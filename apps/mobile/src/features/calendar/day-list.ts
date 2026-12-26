@@ -9,6 +9,7 @@ import {
   type Calendar,
   type CalendarJob,
   DEFAULT_LOCALE,
+  dateTimeFormat,
   formatDate,
   formatTime,
   lateNote,
@@ -89,9 +90,7 @@ const FREE_HOURS = Array.from({ length: 13 }, (_, index) => index + 8);
 
 const commas = (parts: (string | null)[]) => parts.filter((part) => part).join(", ");
 const dayText = (day: string, show: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat(DEFAULT_LOCALE, { ...show, timeZone: "UTC" }).format(
-    new Date(`${day}T00:00:00Z`),
-  );
+  dateTimeFormat(DEFAULT_LOCALE, { ...show, timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
 const timeText = (at: string | Date, timeZone: string) =>
   formatTime(at, { locale: DEFAULT_LOCALE, timeZone });
 const monthDay = (day: string) => dayText(day, { month: "long", day: "numeric" });

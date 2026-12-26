@@ -21,6 +21,7 @@ vi.mock("../shell", () => {
     },
   });
   return {
+    listStaleTime: () => 0,
     shareDevice: device("nobody's device"),
     shareDeviceNow: () => {
       log.push("asked for the person's device");

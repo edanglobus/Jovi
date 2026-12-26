@@ -1,7 +1,8 @@
 // Spec: agent-os/specs/2026-12-15-1110-restore-test, agent-os/specs/2026-12-18-2231-re-erase-after-restore,
 // agent-os/specs/2026-12-22-1601-restore-reerase-people,
 // agent-os/specs/2026-12-22-1806-restore-closed-businesses,
-// agent-os/specs/2026-12-22-2105-restore-login-wiped
+// agent-os/specs/2026-12-22-2105-restore-login-wiped,
+// agent-os/specs/2026-12-26-1810-unreadable-answers (B742)
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
@@ -300,12 +301,13 @@ describe("restore check", () => {
 });
 
 /** A listed customer in the copy: counts of personal columns and jobs that still hold data. */
-function listed(customerId, { personal = 0, jobs = 0 } = {}) {
+function listed(customerId, { personal = 0, jobs = 0, open = 0 } = {}) {
   return {
     business_id: bizA,
     customer_id: customerId,
     personal_columns: personal,
     unclean_jobs: jobs,
+    open_jobs: open,
   };
 }
 
@@ -358,6 +360,46 @@ describe("restore check: erased customers", () => {
     assert.ok(!out.includes(rowValue), "a row value was printed");
     // Only ids, counts and plain words: no quoted text or @, as a value would bring.
     assert.doesNotMatch(lines[0], /["'@]/);
+  });
+
+  it("Given a copy where a listed customer has an open job, when it is checked, then the erased check fails and names only ids and counts", async () => {
+    const withOpenJobs = "00000000-0000-0000-0000-0000000742f1";
+    const clean = "00000000-0000-0000-0000-0000000742f2";
+
+    const { code, out } = await check({
+      copy: restored({ erased: [listed(withOpenJobs, { open: 3 }), listed(clean)] }),
+    });
+
+    assert.equal(code, 1, out);
+    const line = out.split("\n").find((text) => /^fail erased: /.test(text)) ?? "";
+    assert.match(
+      line,
+      new RegExp(`customer ${withOpenJobs} of business ${bizA} [^;]*\\b3 open jobs\\b`),
+    );
+    assert.ok(!line.includes(clean), "a clean customer is named");
+    // Only ids, counts and plain words: no quoted text or @, as a value would bring.
+    assert.doesNotMatch(line, /["'@]/);
+  });
+
+  it("Given a copy with more job events, month stats or board changes than the manifest, when it is checked, then the row counts pass; with fewer, they fail", async () => {
+    const grown = ["jobs.job_events", "analytics.monthly_stats", "jobs.board_changes"];
+
+    for (const table of grown) {
+      const man = manifest({ tables: { ...manifest().tables, [table]: 2 } });
+      const withRows = (rows) => restored({ tables: { ...manifest().tables, [table]: rows } });
+
+      const more = await check({ man, copy: withRows(3) });
+      // Even after a replay that erased a person, which lets some tables shrink.
+      const fewer = await check({ man, copy: withRows(1), reErased: 1 });
+
+      assert.equal(more.code, 0, `${table}: ${more.out}`);
+      assert.match(more.out, /^ok row counts$/m);
+      assert.equal(fewer.code, 1, table);
+      assert.match(
+        fewer.out,
+        new RegExp(`^fail row counts: ${table} manifest 2, restored 1$`, "m"),
+      );
+    }
   });
 
   it("Given a copy where every listed customer, member and account is clean, when the check runs, then it prints one ok line for erased with the four counts, zeros included", async () => {

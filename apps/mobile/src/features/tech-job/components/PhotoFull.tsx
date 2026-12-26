@@ -1,7 +1,7 @@
 // The kept close photo full size (B67): a plain full-screen view; a tap or Close leaves.
 import { tokens } from "@jovi/shared";
-import { Button, themed } from "@jovi/ui";
-import { Image, Modal, Pressable } from "react-native";
+import { Button, PressArea, themed } from "@jovi/ui";
+import { Image, Modal } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 
@@ -10,14 +10,14 @@ export function PhotoFull({ uri, onClose }: { uri: string | null; onClose: () =>
   return (
     <Modal visible={uri !== null} animationType="fade" onRequestClose={onClose}>
       <SafeAreaView style={styles.screen}>
-        <Pressable
+        <PressArea
           accessibilityRole="button"
           accessibilityLabel={t("close.photo.closeFull")}
           style={styles.photo}
           onPress={onClose}
         >
           {uri ? <Image source={{ uri }} style={styles.photo} resizeMode="contain" /> : null}
-        </Pressable>
+        </PressArea>
         <Button variant="secondary" onPress={onClose}>
           {t("close.photo.closeFull")}
         </Button>

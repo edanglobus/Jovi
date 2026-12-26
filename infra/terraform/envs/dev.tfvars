@@ -19,7 +19,8 @@ api = {
   max_instances       = 1
   log_level           = "debug"
   sms_provider        = "fake"
-  push_provider       = "expo" # B326: Apple's push key is in the Expo project
+  push_provider       = "expo"     # B326: Apple's push key is in the Expo project
+  storage_provider    = "supabase" # B203: the pilot's photos, logos and invoice PDFs
   deletion_protection = false
   # The web's API base and email links (B125). Same origin as the web (ADR 0021).
   public_api_url = "https://dev.servlex.app"
@@ -48,7 +49,7 @@ backup = {
   # Every 6 hours, as on prod: the pilot's real customers are here.
   database_schedule = "7 */6 * * *"
   # The tag is the hash of the image's source files: node scripts/backup/image.mjs --write
-  image           = "us-east1-docker.pkg.dev/jovi-prod-q4k5/jovi-api/jovi-backup:src-d4acf0fcc62cf5b3"
+  image           = "us-east1-docker.pkg.dev/jovi-prod-q4k5/jovi-api/jovi-backup:src-149013b7777f13aa"
   code_repository = "https://github.com/edanglobus/Jovi.git"
   # false: the jobs log in as the owner. true only after backup-login passed here (infra/README.md).
   read_only_login = false

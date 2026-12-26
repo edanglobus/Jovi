@@ -28,13 +28,13 @@ function Payment({
   detail: JobDetail;
   timeZone: string;
 }) {
-  const paid = paidWithTax(job, detail.taxBasisPoints);
+  const paid = paidWithTax(job, detail.taxBasisPoints, detail.quotedPriceCents);
   return (
     <DrawerSection
       title={t("jobs.money.title")}
       aside={job.paymentMethod ? t(`jobs.payment.${job.paymentMethod}`) : undefined}
     >
-      <DrawerAmount>{paid.amount}</DrawerAmount>
+      <DrawerAmount note={paid.told}>{paid.amount}</DrawerAmount>
       {paid.lines.length > 0 ? <DrawerLines items={paid.lines} /> : null}
       {job.closedAt ? (
         <DrawerNote>
@@ -45,8 +45,16 @@ function Payment({
   );
 }
 
-function DoneMoney({ job, preview }: { job: JobListItem; preview: CorrectionPreviewView }) {
-  const money = preview.state === "ready" ? doneMoney(job, preview.preview) : null;
+function DoneMoney({
+  job,
+  toldCents,
+  preview,
+}: {
+  job: JobListItem;
+  toldCents: number | null;
+  preview: CorrectionPreviewView;
+}) {
+  const money = preview.state === "ready" ? doneMoney(job, preview.preview, toldCents) : null;
   return (
     <DrawerSection title={t("jobs.money.title")} aside={money?.who}>
       {preview.state === "loading" ? (
@@ -66,7 +74,7 @@ function DoneMoney({ job, preview }: { job: JobListItem; preview: CorrectionPrev
       ) : null}
       {money ? (
         <>
-          <DrawerAmount>{money.amount}</DrawerAmount>
+          <DrawerAmount note={money.told}>{money.amount}</DrawerAmount>
           <DrawerLines items={money.lines} />
         </>
       ) : null}
@@ -87,7 +95,8 @@ export function JobMoney({
   share: ShareView | undefined;
   timeZone: string;
 }) {
-  if (correction.shown) return <DoneMoney job={job} preview={correction.preview} />;
+  if (correction.shown)
+    return <DoneMoney job={job} toldCents={detail.quotedPriceCents} preview={correction.preview} />;
   if (job.status === "done") return <Payment job={job} detail={detail} timeZone={timeZone} />;
   return share?.row ? <OpenMoney detail={detail} share={share} row={share.row} /> : null;
 }

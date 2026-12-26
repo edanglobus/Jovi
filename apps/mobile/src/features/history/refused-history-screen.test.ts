@@ -1,5 +1,6 @@
 // Spec: agent-os/specs/2026-12-26-1510-phone-money-refused (B731): a month and the months list drop what the
 // API refuses. The real routes, screens and hooks run on a fake API.
+// Also agent-os/specs/2026-12-26-1915-phone-refusal-leftovers (B743): the totals, and a list left early.
 // Now is 2:10 PM, Tuesday Dec 22 2026, Chicago.
 import { getMonthInsights, type JobSearchRow, listHistoryMonths, searchJobs } from "@jovi/shared";
 import type { QueryClient } from "@tanstack/react-query";
@@ -40,6 +41,7 @@ vi.mock("../shell", async () => ({
 
 const NOW = "2026-12-22T20:10:00.000Z";
 const A = "0193b6a0-7c00-7000-8000-00000000000a";
+const B = "0193b6a0-7c00-7000-8000-00000000000b";
 const ZONE = "America/Chicago";
 const GONE = "You no longer have access to this business.";
 
@@ -95,17 +97,18 @@ const numbers = {
   businessProfitCents: 987_000,
   earningsCents: null,
 };
-const month = () =>
+const monthNamed = (name: string) =>
   good(
     getMonthInsights.response.schema.parse({
       timeZone: ZONE,
-      month: "2026-11",
+      month: name,
       scope: "business",
       current: numbers,
       previous: numbers,
       myMonth: null,
     }),
   );
+const month = () => monthNamed("2026-11");
 const months = () =>
   good(
     listHistoryMonths.response.schema.parse({
@@ -162,9 +165,12 @@ async function answerWith(id: string, answer: (typeof api.routes)[string]) {
   await readAgain();
 }
 
+/** Past the 30 seconds a list is not asked again. */
+const LONG_AGO_MS = 31_000;
+
 /** Only the month's numbers are read again. */
 async function readNumbers() {
-  void (seen.client as QueryClient).invalidateQueries({ queryKey: ["monthInsights"] });
+  void (seen.client as QueryClient).invalidateQueries({ queryKey: ["historyMonth"] });
   await settle();
 }
 /** An answer is not asked again for 30 seconds, as in the app. */
@@ -365,6 +371,170 @@ describe("the numbers", () => {
       expect(before).toEqual(holds);
       expect(page.text()).toContain(GONE);
       expect(page.text()).not.toContain("$");
+    },
+  );
+});
+
+describe("month totals", () => {
+  /** A weak network: the numbers get no answer, the jobs do. */
+  const noNumbers = () => {
+    api.routes.getMonthInsights = offline;
+  };
+  const JOB = ["Maria Lopez", "Mike", "$180"];
+
+  it.each(REFUSALS)(
+    'Given a month, when its numbers are refused (%s) and the next read has no network, then "You no longer have access to this business." still shows and no amount does',
+    async (code, status) => {
+      const page = await openMonth();
+      const before = shown(page, MONTH);
+      await answerWith("getMonthInsights", () => bad(code, status));
+
+      noNumbers();
+      await readAgain();
+
+      expect(before).toEqual(MONTH);
+      expect(page.text()).toContain(GONE);
+      expect(page.text()).not.toContain("$");
+    },
+  );
+
+  it("Given two months read before, when one's numbers are refused, then the other shows no amount with no network", async () => {
+    api.routes.getMonthInsights = ({ query }) => monthNamed(query?.month ?? "2026-11");
+    const openOther = () => open(MonthRoute, { month: "2026-10" });
+    const before = shown(await openOther(), MONTH);
+    await leave();
+    await openMonth();
+    await answerWith("getMonthInsights", () => bad("permission_denied", 403));
+    await leave();
+
+    noNumbers();
+    const other = await openOther();
+
+    expect(before).toEqual(MONTH);
+    expect(other.text()).not.toContain("$");
+  });
+
+  it.each(
+    REFUSALS.flatMap(([code, status]) => NO_ANSWERS.map((way) => ({ ...way, code, status }))),
+  )(
+    "Given the months list, when it is refused ($code) and the next read $way, then the same line still shows and no amount does",
+    async ({ code, status, ...way }) => {
+      const page = await openMonths();
+      const before = shown(page, MONTHS);
+      await answerWith("listHistoryMonths", () => bad(code, status));
+
+      await loseAll(way);
+
+      expect(before).toEqual(MONTHS);
+      expect(page.text()).toContain(GONE);
+      expect(page.text()).not.toContain("$");
+    },
+  );
+
+  it.each([
+    { screen: "month", openIt: openMonth, id: "getMonthInsights", answer: month, holds: MONTH },
+    {
+      screen: "months list",
+      openIt: openMonths,
+      id: "listHistoryMonths",
+      answer: months,
+      holds: MONTHS,
+    },
+  ])(
+    "Given a refused $screen, when access is back and it is opened again right away, then the amounts show",
+    async ({ openIt, id, answer, holds }) => {
+      keepFresh();
+      const page = await openIt();
+      await answerWith(id, () => bad("permission_denied", 403));
+      const refused = shown(page, holds);
+      await leave();
+
+      api.routes[id] = answer;
+      const again = await openIt();
+
+      expect(refused).toEqual([]);
+      expect(shown(again, holds)).toEqual(holds);
+    },
+  );
+
+  it("Given a month's jobs under two filters, when the jobs under one are asked again, the screen is left and the refusal then lands, then no job shows under the other with no network", async () => {
+    const other = await openMonth();
+    await other.press("Closed");
+    const before = shown(other, JOB);
+    const late = held();
+    await settle(LONG_AGO_MS);
+    api.routes.searchJobs = late.route;
+    const asked = api.asked("searchJobs").length;
+    const left = await openMonth();
+    const askedAgain = api.asked("searchJobs").length - asked;
+    await left.close();
+
+    late.answer(bad("permission_denied", 403));
+    await settle();
+    await noNetwork();
+
+    expect(before).toEqual(JOB);
+    expect(askedAgain).toBe(1);
+    expect(shown(other, JOB)).toEqual([]);
+  });
+
+  it("Given two months read before, when one is left and its numbers' refusal then lands, then the other shows no job and no amount with no network", async () => {
+    api.routes.getMonthInsights = ({ query }) => monthNamed(query?.month ?? "2026-11");
+    const openOther = () => open(MonthRoute, { month: "2026-10" });
+    const before = shown(await openOther(), MONTH);
+    await leave();
+    await openMonth();
+    await leave();
+    await settle(LONG_AGO_MS);
+    const late = held();
+    api.routes.getMonthInsights = late.route;
+    const asked = api.asked("getMonthInsights").length;
+    await openMonth();
+    const askedAgain = api.asked("getMonthInsights").slice(asked);
+    await leave();
+
+    late.answer(bad("permission_denied", 403));
+    await settle();
+    seen.offline = true;
+    for (const id of Object.keys(api.routes)) api.routes[id] = offline;
+    const other = await openOther();
+
+    expect(before).toEqual(MONTH);
+    expect(askedAgain.map(({ query }) => query?.month)).toEqual(["2026-11"]);
+    expect(shown(other, MONTH)).toEqual([]);
+    expect(other.text()).not.toContain("$");
+  });
+});
+
+describe("permissions", () => {
+  it.each([
+    { read: "month's numbers", openIt: openMonth, id: "getMonthInsights" },
+    { read: "months", openIt: openMonths, id: "listHistoryMonths" },
+  ])(
+    "Given two businesses read before, when A's $read are refused, then B's month totals stay",
+    async ({ openIt, id }) => {
+      const asB = () => {
+        seen.businesses = { [B]: ["job.view_all"] };
+      };
+      asB();
+      await openMonth();
+      await openMonths();
+      await leave();
+      seen.businesses = { [A]: ["job.view_all"] };
+      const refused = await openIt();
+      await answerWith(id, () => bad("permission_denied", 403));
+      const refusedText = refused.text();
+      await leave();
+
+      seen.offline = true;
+      for (const one of Object.keys(api.routes)) api.routes[one] = offline;
+      asB();
+      const bMonth = await openMonth();
+      const bMonths = await openMonths();
+
+      expect(refusedText).toContain(GONE);
+      expect(shown(bMonth, MONTH)).toEqual(MONTH);
+      expect(shown(bMonths, MONTHS)).toEqual(MONTHS);
     },
   );
 });

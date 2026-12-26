@@ -160,6 +160,8 @@ prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
    release.
    `limits-hmac-secret` (32+ random characters, e.g. `openssl rand -hex 32`) is required: the API
    does not start without it, and in staging and prod so is `google-maps-api-key` (B82).
+   Staging and prod also refuse a fake email or push, so they need `email-api-key`,
+   `email-link-secret` and `expo-access-token` too.
    `reserved-names-hmac-secret` (32+ random characters) is required too (B37): it keys the
    HMAC of every username ever saved. Never rotate it: a new key frees every old username.
    `supabase-secret-key` is the project's `sb_secret_...` key; without
@@ -457,7 +459,8 @@ branch `develop`. If dev moves to a new Postgres major, change `PG_MAJOR` and th
 together. Locally: `pnpm test:restore` (seeded data, needs Postgres 16 + pgTAP like `test:db`).
 `restore.sh` ends with
 `erased.sh apply`, so every restore test erases listed customers again (`re-erase: <n> erased
-again`) and the check's `erased` line proves they hold no personal data.
+again`) and the check's `erased` line proves they hold no personal data and no
+open job (B742).
 
 ## Restore runbook
 

@@ -8,6 +8,7 @@ import { onceAsCaller, Refused } from "../../../../platform/idempotency";
 import type { Logger } from "../../../../platform/logger";
 import type {
   CloseAnswer,
+  CloseMoney,
   CloseOutcome,
   CloseRequest,
   CloseWrite,
@@ -15,7 +16,8 @@ import type {
 } from "../../application/ports";
 import { jobRow, saveCustomerEmail } from "./jobs.repo";
 
-const viewAnswer = z.discriminatedUnion("outcome", [
+/** What jobs.close_view answers; the page of a job link reads the same core (B656). */
+export const closeViewAnswer = z.discriminatedUnion("outcome", [
   z
     .object({
       outcome: z.literal("ready"),
@@ -123,28 +125,29 @@ export async function readClosedAgain(
 }
 
 /** The money in the database's snake case, for jobs.close_job. */
-const moneyJson = (write: CloseWrite) =>
-  write.result === "done"
-    ? JSON.stringify({
-        amount_cents: write.money.amountCents,
-        parts: write.money.parts.map((p) => ({
-          name: p.name,
-          quantity: p.quantity,
-          cost_cents: p.costCents,
-          paid_by: p.paidBy,
-        })),
-        payment_method: write.money.paymentMethod,
-        paid_to: write.money.paidTo,
-        tech_percent: write.money.techPercent,
-        tech_share_cents: write.money.techShareCents,
-        business_share_cents: write.money.businessShareCents,
-        balance_change_cents: write.money.balanceChangeCents,
-        tax_basis_points: write.money.taxBasisPoints,
-        // No rate is no tax, not a tax of 0.
-        tax_cents: write.money.taxBasisPoints === null ? null : write.money.taxCents,
-        tech_shares_tax: write.money.techSharesTax,
-      })
-    : null;
+export const closeMoneyJson = (money: CloseMoney) =>
+  JSON.stringify({
+    amount_cents: money.amountCents,
+    parts: money.parts.map((p) => ({
+      name: p.name,
+      quantity: p.quantity,
+      cost_cents: p.costCents,
+      paid_by: p.paidBy,
+    })),
+    payment_method: money.paymentMethod,
+    paid_to: money.paidTo,
+    tech_percent: money.techPercent,
+    tech_share_cents: money.techShareCents,
+    business_share_cents: money.businessShareCents,
+    balance_change_cents: money.balanceChangeCents,
+    tax_basis_points: money.taxBasisPoints,
+    // No rate is no tax, not a tax of 0.
+    tax_cents: money.taxBasisPoints === null ? null : money.taxCents,
+    tech_shares_tax: money.techSharesTax,
+  });
+
+const moneyOf = (write: CloseWrite) =>
+  write.result === "done" ? closeMoneyJson(write.money) : null;
 
 /** A done close's customer email (B124), saved in the close's transaction. */
 async function saveCloseEmail(
@@ -168,7 +171,7 @@ export function createJobCloseRepo(db: Db, logger: Pick<Logger, "warn">): JobClo
             "select jobs.close_view($1, $2, $3) as answer",
             [request.businessId, request.jobId, request.result],
           );
-          const view = viewAnswer.parse(read?.answer);
+          const view = closeViewAnswer.parse(read?.answer);
           if (view.outcome !== "ready") throw new Refused(view.outcome);
           // The job row is locked, so this tech is also the one jobs.close_job pays (B535).
           if (request.techId !== undefined && request.techId !== view.view.techId) {
@@ -181,7 +184,7 @@ export function createJobCloseRepo(db: Db, logger: Pick<Logger, "warn">): JobClo
               request.businessId,
               request.jobId,
               write.result,
-              moneyJson(write),
+              moneyOf(write),
               write.result === "customer_canceled" ? write.cancelReason : null,
             ],
           );

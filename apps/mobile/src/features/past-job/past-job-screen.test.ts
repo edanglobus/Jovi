@@ -36,7 +36,7 @@ beforeEach(async () => {
   await start("2026-12-22T20:10:00.000Z");
   fakeRoutes({
     getJobDetail: () => good({ job }),
-    getMonthInsights: () => good({ timeZone: "America/Chicago" }),
+    getBusinessTimeZone: () => good({ timeZone: "America/Chicago" }),
     getJobClosePhoto: () => good({ photo: null }),
     getJobMoney: () => good({ money: null }),
   });
@@ -65,7 +65,7 @@ it("Given a done job with a saved email, when the owner presses Send receipt, th
   seen.businesses = { [A]: ["job.change_amount_after_close"] };
   const { asked } = fakeRoutes({
     getJobDetail: () => good({ job: { ...job, receipt } }),
-    getMonthInsights: () => good({ timeZone: "America/Chicago" }),
+    getBusinessTimeZone: () => good({ timeZone: "America/Chicago" }),
     getJobClosePhoto: () => good({ photo: null }),
     getJobMoney: () => good({ money: null }),
     sendReceipt: () => {
@@ -87,4 +87,47 @@ it("Given a done job with a saved email, when the owner presses Send receipt, th
   seen.businesses = { [A]: ["job.close"] };
   const other = await open(() => jsx(PastJobScreen, { businessId: A, jobId: JOB }));
   expect(other.text()).not.toContain("receipt");
+});
+
+// Spec: agent-os/specs/2026-12-26-2030-told-and-closed-price (B795), Phone
+it("Given a job told $150 and closed at $220, then Money shows both, before tax when there is one; nothing without a told price or with the same one", async () => {
+  const money = {
+    amountCents: 22_000,
+    paymentMethod: "cash",
+    paidTo: "tech",
+    techPercent: 35,
+    businessPercent: 65,
+    techName: "Dani",
+    businessName: "Bright Home",
+    partsByTechCents: 0,
+    partsByBusinessCents: 0,
+    techCutCents: 7_700,
+    businessCutCents: 14_300,
+    receiptSentAt: null,
+  };
+  const textOf = async (quotedPriceCents: number | null, tax = {}) => {
+    fakeRoutes({
+      getJobDetail: () => good({ job: { ...job, quotedPriceCents } }),
+      getBusinessTimeZone: () => good({ timeZone: "America/Chicago" }),
+      getJobClosePhoto: () => good({ photo: null }),
+      getJobMoney: () => good({ money: { ...money, ...tax } }),
+    });
+    const page = await open(() => jsx(PastJobScreen, { businessId: A, jobId: JOB }));
+    const text = page.text();
+    await leave();
+    return text;
+  };
+
+  const both = await textOf(15_000);
+  const taxed = await textOf(15_000, { taxBasisPoints: 1_000, taxCents: 2_200 });
+  const none = await textOf(null);
+  const same = await textOf(22_000);
+
+  expect(both).toContain("Told $150, closed at $220");
+  expect(both).not.toContain("before tax");
+  expect(taxed).toContain("How the $242 was split");
+  expect(taxed).toContain("Told $150, closed at $220, before tax");
+  expect(none).toContain("How the $220 was split");
+  expect(none).not.toContain("Told");
+  expect(same).not.toContain("Told");
 });

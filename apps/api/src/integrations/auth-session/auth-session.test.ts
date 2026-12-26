@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createFakeDb } from "../../platform/db";
 import type { LogFields, Logger } from "../../platform/logger";
 import { createFakeErrorReporter } from "../../platform/monitoring";
@@ -150,6 +150,34 @@ function errorText(error: unknown): string {
     "\n",
   );
 }
+
+// Spec: agent-os/specs/2026-12-26-2030-integration-safety
+describe("Supabase session minter: time limit", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("given Supabase Auth never answers, when a session is minted, then the call stops after 10 seconds and throws the same 503 as when Auth is down", async () => {
+    // The real limit is 10 seconds: the spy checks the number and ends the wait at once.
+    const timeout = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockImplementation(() => AbortSignal.abort(new DOMException("too slow", "TimeoutError")));
+    const neverAnswers = ((_url: unknown, init?: RequestInit) =>
+      new Promise((_resolve, reject) => {
+        if (init?.signal?.aborted) reject(init.signal.reason);
+      })) as typeof globalThis.fetch;
+    const minter = createSupabaseSessionMinter({
+      url: URL,
+      secretKey: SECRET_KEY,
+      fetch: neverAnswers,
+      db: fakeDb({ email: PLACEHOLDER }),
+      logger: captureLogger().logger,
+      errorReporter: createFakeErrorReporter(),
+    });
+
+    await expect(minter.mint(USER)).rejects.toMatchObject({ status: 503 });
+
+    expect(timeout).toHaveBeenCalledWith(10_000);
+  }, 1_000);
+});
 
 describe("Supabase session minter: mint (B42)", () => {
   it("given a user id, when a session is minted, then the adapter reads GET /admin/users/{id}, calls generate_link (magiclink) then verify with the hashed_token, and returns only access token, refresh token and expiry", async () => {

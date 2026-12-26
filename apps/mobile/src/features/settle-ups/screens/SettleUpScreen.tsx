@@ -4,6 +4,7 @@
 import {
   LegacyButton as Button,
   IconButton,
+  PressArea,
   radius,
   StateCard,
   space,
@@ -12,7 +13,7 @@ import {
 } from "@jovi/ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
@@ -116,7 +117,7 @@ function SettleUp({
         </View>
         <View style={styles.card}>
           {jobs.rows.map((row, index) => (
-            <Pressable
+            <PressArea
               key={row.jobId}
               accessibilityRole="button"
               accessibilityLabel={`${row.title}, ${row.subtitle}, ${row.amount}`}
@@ -129,16 +130,16 @@ function SettleUp({
               </View>
               <Text style={styles.headline}>{row.amount}</Text>
               <Text style={styles.chevron}>›</Text>
-            </Pressable>
+            </PressArea>
           ))}
           {jobs.moreLabel ? (
-            <Pressable
+            <PressArea
               accessibilityRole="button"
               onPress={() => setExpanded(true)}
               style={[styles.jobRow, styles.separated]}
             >
               <Text style={styles.link}>{jobs.moreLabel}</Text>
-            </Pressable>
+            </PressArea>
           ) : null}
         </View>
         <ExportError state={one.exportState} />

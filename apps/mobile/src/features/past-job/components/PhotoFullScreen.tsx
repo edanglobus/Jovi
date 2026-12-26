@@ -1,8 +1,8 @@
 // Full size close photo (design 268:9666): dark screen, Close, the photo fitted, pinch 1x to 4x.
 // Pinch is read from two touches (no gesture library); the zoom rule is photoViewer.
-import { space, textStyles, themed } from "@jovi/ui";
+import { PressArea, space, textStyles, themed } from "@jovi/ui";
 import { useRef } from "react";
-import { Image, Modal, PanResponder, Pressable, Text, View } from "react-native";
+import { Image, Modal, PanResponder, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { FullSizeView } from "../past-job";
 
@@ -45,9 +45,9 @@ export function PhotoFullScreen({
     <Modal visible animationType="fade" onRequestClose={onClose}>
       <SafeAreaView style={styles.screen}>
         <View style={styles.bar}>
-          <Pressable accessibilityRole="button" onPress={onClose}>
+          <PressArea accessibilityRole="button" onPress={onClose}>
             <Text style={styles.light}>{view.close}</Text>
-          </Pressable>
+          </PressArea>
           <Text style={styles.light}>{view.title}</Text>
         </View>
         <View style={styles.photoArea} {...pinch.panHandlers}>

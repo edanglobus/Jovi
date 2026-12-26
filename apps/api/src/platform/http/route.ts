@@ -2,8 +2,8 @@ import { createHash } from "node:crypto";
 import type { RouteContract } from "@jovi/shared";
 import type { Context, Handler, Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import { ZodError, z } from "zod";
-import { AppError } from "../errors";
+import { z } from "zod";
+import { AppError, validationFailed } from "../errors";
 import { checkPermission, notSignedIn, wasChecked } from "./auth";
 import type { AppEnv } from "./context";
 import type { Caller } from "./token";
@@ -72,19 +72,15 @@ async function readJson(c: Context<AppEnv>): Promise<unknown> {
   }
 }
 
-/** A zod error from the handler's own work (a DB row, say) is our bug: 500, not the caller's 400. */
-async function runHandler<T>(routeId: string, work: () => T | Promise<T>): Promise<T> {
-  try {
-    return await work();
-  } catch (error) {
-    if (!(error instanceof ZodError)) throw error;
-    throw new AppError({
-      kind: "internal",
-      code: "internal_error",
-      message: `${routeId} failed to parse its own data`,
-      cause: error,
-    });
+/** The caller's params, query or body. A wrong one is their mistake, so the 400 is made here (B742). */
+function readInput(schema: z.ZodType | undefined, value: unknown): unknown {
+  const parsed = schema?.safeParse(value);
+  if (parsed?.success === false) {
+    throw validationFailed(
+      parsed.error.issues.map(({ path, message }) => ({ path: path.join("."), message })),
+    );
   }
+  return parsed?.data;
 }
 
 /** Weak, because gzip changes the bytes on the wire but not the meaning (B179). */
@@ -130,15 +126,15 @@ export function mountRoute<const R extends RouteContract>(
     const caller = guard(route.access, c.get("caller"));
     const idempotencyKey = readIdempotencyKey(c, route.idempotent);
     const input = {
-      params: route.params?.parse(c.req.param()),
-      query: route.query?.parse(c.req.query()),
-      body: route.body ? route.body.parse(await readJson(c)) : undefined,
+      params: readInput(route.params, c.req.param()),
+      query: readInput(route.query, c.req.query()),
+      body: route.body ? readInput(route.body, await readJson(c)) : undefined,
       caller,
       idempotencyKey,
       c,
     } as RouteInput<R>;
 
-    const answer = await runHandler(route.id, () => handler(input));
+    const answer = await handler(input);
     // A handler that touched no business is a bug (ADR 0010): fail before anything is sent. This
     // runs after the handler, so it holds back the data, not a write: the scan in
     // record-checks.test.ts is the real enforcement, so check before any side effect.

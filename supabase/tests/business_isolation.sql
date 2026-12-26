@@ -780,6 +780,8 @@ select is(
         'dispatch.accept_job_link(bytea,bytea,text)', -- B654
         'dispatch.accept_offer(uuid,uuid)', 'dispatch.assign_job(uuid,uuid,uuid,boolean)',
         'dispatch.availability_of(uuid)',
+        'dispatch.close_job_link(bytea,bytea,jsonb)', -- B656
+        'dispatch.close_view_job_link(bytea,bytea)', -- B656
         'dispatch.decline_job_link(bytea)', -- B654
         'dispatch.decline_offer(uuid,uuid)',
         'dispatch.give_back_job_link(bytea,bytea,text)', -- B655
@@ -879,7 +881,7 @@ select is(
         'identity.user_login_by_username(text)', 'identity.user_login_email_taken(text)',
         'identity.user_login_of(uuid)',
         'identity.web_session_ends_at(uuid,uuid)',
-        'jobs.add_job_type(uuid,text,text,integer,integer,integer)',
+        'jobs.add_job_type(uuid,text,text,integer,integer,integer,jsonb)',
         -- B435: a tech adds a job for themself (undo_own_job takes it back).
         'jobs.add_own_job(uuid,uuid,text,text,text,text,uuid,timestamp with time zone,integer,text,jsonb,boolean,jsonb)',
         'jobs.archive_job_type(uuid,uuid)',

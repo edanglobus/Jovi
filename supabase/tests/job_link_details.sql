@@ -135,9 +135,10 @@ $$;
 -- Anything of the customer or the job that only its browser may see.
 create function pg_temp.tells(answer jsonb) returns boolean language sql as
   $$ select answer::text ~ 'Grace|1655101|example\.com|Cedar|4417|Schlage|15000' $$;
--- The key is there and says null: an answer of before B655 has no key at all.
-create function pg_temp.no_job(answer jsonb) returns boolean language sql as
-  $$ select coalesce(answer -> 'job' = 'null'::jsonb, false) and not pg_temp.tells(answer) $$;
+-- The keys are there and say null: an answer of before B655 has no `job`, one of before B656 no `money`.
+create function pg_temp.no_job(answer jsonb) returns boolean language sql as $$
+  select coalesce(answer -> 'job' = 'null'::jsonb and answer -> 'money' = 'null'::jsonb, false) and not pg_temp.tells(answer)
+$$;
 
 -- "accepted Rosa 55": the job's status, who has it and its own percent.
 create function pg_temp.job(tag text) returns text language sql as $$
@@ -177,7 +178,7 @@ select results_eq(
   $$select answer ->> 'state', answer -> 'job', (answer -> 'facts' ->> 'tech_percent')::int from opened$$,
   $$values ('taken', '{"status": "accepted", "customer": {"name": "Grace Kim", "phone": "+15551655101"},
      "address": "7 Cedar Ct", "notes": "Gate code 4417", "quoted_price_cents": 15000, "tax_basis_points": 825,
-     "fields": [{"key": "brand", "label": "Lock brand", "value": "Schlage"},
+     "start_tax_basis_points": 825, "fields": [{"key": "brand", "label": "Lock brand", "value": "Schlage"},
                 {"key": "locks", "label": "How many locks", "value": 3}],
      "share_changed": false}'::jsonb, 55)$$,
   'Given an accepted job, when its browser opens the link, then it shows the customer''s name and phone, address, note, fields, price told and share'

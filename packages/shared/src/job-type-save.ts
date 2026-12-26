@@ -11,6 +11,7 @@ import {
   setJobTypePercent,
 } from "./contract/jobs";
 import { oneLine } from "./control-characters";
+import { fieldInputsOf, isSameFields } from "./job-type-questions";
 import {
   type JobTypeLines,
   percentOfText,
@@ -37,29 +38,37 @@ export type JobTypeFailure =
   | "addSavedShareNot"
   | "addSavedShareUnsure";
 
-const fieldsOf = (typed: Pick<TypedJobType, "name" | "min" | "max">) => ({
+type TypedFields = Pick<TypedJobType, "name" | "min" | "max" | "questions">;
+
+const fieldsOf = (typed: TypedFields) => ({
   name: oneLine(typed.name),
   priceMinCents: centsOfText(typed.min) ?? null,
   priceMaxCents: centsOfText(typed.max) ?? null,
+  ...(typed.questions && { fields: fieldInputsOf(typed.questions) }),
 });
 type Fields = ReturnType<typeof fieldsOf>;
 
 /** Only what differs from the saved one. */
-function changesOf(fields: Fields, saved: JobType): Partial<Fields> {
-  const { name, priceMinCents, priceMaxCents } = fields;
+function changesOf(sent: Fields, saved: JobType): Partial<Fields> {
+  const { name, priceMinCents, priceMaxCents, fields } = sent;
   return {
     // Cleaned on both sides: an old name with a tab, not touched, is not sent.
     ...(name !== oneLine(saved.name) && { name }),
     ...(priceMinCents !== saved.priceMinCents && { priceMinCents }),
     ...(priceMaxCents !== saved.priceMaxCents && { priceMaxCents }),
+    ...(fields && !isSameFields(fields, saved.fields) && { fields }),
   };
 }
 
-/** Whether a checked name and prices differ from the saved ones. */
-export const isJobTypeChanged = (
-  typed: Pick<TypedJobType, "name" | "min" | "max">,
-  saved: JobType,
-): boolean => Object.keys(changesOf(fieldsOf(typed), saved)).length > 0;
+/** An added type starts with no questions, so none is not sent. */
+const addedOf = ({ fields, ...rest }: Fields) => ({
+  ...rest,
+  ...(fields && fields.length > 0 && { fields }),
+});
+
+/** Whether a checked name, prices and questions differ from the saved ones. */
+export const isJobTypeChanged = (typed: TypedFields, saved: JobType): boolean =>
+  Object.keys(changesOf(fieldsOf(typed), saved)).length > 0;
 
 export type JobTypeSaveEnd =
   | { kind: "done" }
@@ -69,7 +78,7 @@ export type JobTypeSaveEnd =
 
 /**
  * What may be saved though no answer said so. It is sent again even when it looks unchanged, as the
- * API may hold it and not `saved`. `edits`: the names and prices of those tries.
+ * API may hold it and not `saved`. `edits`: the names, prices and questions of those tries.
  */
 export type Unsure = { edits: readonly Fields[]; share: boolean };
 export const NOTHING_UNSURE: Unsure = { edits: [], share: false };
@@ -136,7 +145,7 @@ async function lookAgain(
     : { end: { kind: "failed", line: "gone", isOver: true } };
 }
 
-/** The name and prices: an add or an edit. No `end`: go on with the share. */
+/** The name, prices and questions: an add or an edit. No `end`: go on with the share. */
 async function saveFields(
   input: SaveInput,
 ): Promise<Omit<JobTypeSaveResult, "end"> & { end?: JobTypeSaveEnd }> {
@@ -145,7 +154,7 @@ async function saveFields(
   const { jobType } = saved;
   if (!jobType) {
     const answer = await api.call(addJobType, {
-      body: { businessId, ...fields, icon: ADDED_ICON, durationMinutes: ADDED_MINUTES },
+      body: { businessId, ...addedOf(fields), icon: ADDED_ICON, durationMinutes: ADDED_MINUTES },
       idempotencyKey: addKey,
     });
     return answer.ok

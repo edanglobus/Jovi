@@ -2,7 +2,7 @@
 import { codeOf, isRefused, orRefused } from "@jovi/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, isOffline, valueOrThrow } from "../../auth";
-import { shareDeviceNow } from "../../shell";
+import { listStaleTime, shareDeviceNow } from "../../shell";
 import { askSettleUp, runSettleUpExport, settleUpExportState, settleUpsState } from "../settle-ups";
 
 export function useSettleUp(businessId: string, settlementId: string) {
@@ -11,6 +11,7 @@ export function useSettleUp(businessId: string, settlementId: string) {
     // A refusal is the answer, so it takes the settle-up and its Export away (B731).
     queryFn: () =>
       orRefused(async () => valueOrThrow(await askSettleUp(api.call, businessId, settlementId))),
+    staleTime: listStaleTime,
   });
   const detail = isRefused(one.data) ? undefined : one.data;
   const run = useMutation({

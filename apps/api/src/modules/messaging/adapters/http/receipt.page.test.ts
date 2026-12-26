@@ -92,16 +92,17 @@ function setup({
     return [];
   });
   const { logger, lines } = recordingLogger();
+  const errorReporter = createFakeErrorReporter();
   const app = createApp({
     logger,
-    errorReporter: createFakeErrorReporter(),
+    errorReporter,
     verifyToken: rejectAllTokens,
     ...(dbDown ? {} : { db: fake as Db }),
     emailLinks: { secret: SECRET, publicApiUrl: "https://api.example.com" },
     ...(logoReader === undefined ? {} : { logoReader }),
   } as Parameters<typeof createApp>[0]);
   const pageCalls = () => fake.calls.filter((call) => call.text.includes("receipt_page"));
-  return { app, db: fake, lines, pageCalls };
+  return { app, db: fake, lines, pageCalls, captured: errorReporter.captured };
 }
 
 const goodToken = () => makeReceiptToken(SECRET, BUSINESS, JOB);
@@ -321,6 +322,17 @@ describe("receipt page", () => {
     expect(response.status).toBe(404);
     expect(response.headers.get("content-type")).toMatch(/^text\/html/);
     expect(html).toContain("This link does not work");
+  });
+
+  // B742. Spec: agent-os/specs/2026-12-26-1810-unreadable-answers
+  it("Given the receipt page, when the database answers something its repo can't read, then it answers 500 and it is reported once", async () => {
+    const { app, captured } = setup({ answer: found({ amountCents: "a lot" }) });
+
+    const { response, html } = await open(app, goodToken());
+
+    expect(response.status).toBe(500);
+    expect(JSON.parse(html).error.code).toBe("internal_error");
+    expect(captured).toHaveLength(1);
   });
 
   it('Given the database is down, when the page is opened, then it answers 503 "Try again in a minute"', async () => {

@@ -401,16 +401,22 @@ export {
 } from "./contract/dispatch";
 export {
   acceptJobLink,
+  checkCloseJobLink,
+  closeJobLink,
   declineJobLink,
   dispatchPages,
   type GiveBackReason,
   giveBackJobLink,
   giveBackReasons,
+  jobLinkCloseFormSchema,
   jobLinkDigitsFormSchema,
   jobLinkGiveBackFormSchema,
+  jobLinkSeenFormSchema,
   jobLinkStatusFormSchema,
   jobLinkTokenSchema,
   moveJobLink,
+  reopenCheckJobLink,
+  showCloseJobLink,
   showGiveBack,
   showJobLink,
 } from "./contract/dispatch-pages";
@@ -640,6 +646,8 @@ export {
   doJobNow,
   editJob,
   editJobType,
+  FIELD_LABEL_MAX,
+  type FieldInput,
   type FreeTech,
   type FreeTechs,
   type FreeTechsJob,
@@ -699,6 +707,7 @@ export {
   listSavedFilters,
   MAX_COMING_UP,
   MAX_CORRECTION_REASON,
+  MAX_JOB_TYPE_FIELDS,
   MAX_JOB_TYPES,
   MAX_NEEDS_YOU,
   MAX_QUOTED_PRICE_CENTS,
@@ -963,6 +972,7 @@ export {
 } from "./feedback-steps";
 export { firstNameOf } from "./first-name";
 export { type DateFormat, formatDate, formatDay, formatTime, weekdayName } from "./format/date";
+export { dateTimeFormat } from "./format/kept-formats";
 // Get started card rules both apps use (B330).
 export { getStartedNext, showsMinutes } from "./get-started";
 // Help screens (B328).
@@ -1052,6 +1062,17 @@ export {
   jobEditExtraProblems,
   jobEditExtras,
 } from "./job-edit";
+export {
+  type AnswerKind,
+  answerKinds,
+  canAddQuestion,
+  type QuestionLines,
+  questionLines,
+  type TypedQuestion,
+  withNewQuestion,
+  withoutQuestion,
+  withQuestion,
+} from "./job-type-questions";
 // A job type's checks and its save (B582, moved down from the web).
 export {
   type JobTypeLineCode,
@@ -1232,6 +1253,7 @@ export {
   tokens,
   typography,
 } from "./tokens";
+export { toldAndClosed } from "./told-price";
 export {
   type FieldDefinition,
   fieldDefinitionSchema,

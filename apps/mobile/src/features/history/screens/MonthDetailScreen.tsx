@@ -1,9 +1,18 @@
 // History & Export / Month detail (design owner-companion-history-and-export and its states): the
 // month's tiles, the Filters and Closed chips, the job list, and Export to Excel top-right.
-import { LegacyButton as Button, IconButton, radius, space, textStyles, themed } from "@jovi/ui";
+import { dateTimeFormat } from "@jovi/shared";
+import {
+  LegacyButton as Button,
+  IconButton,
+  PressArea,
+  radius,
+  space,
+  textStyles,
+  themed,
+} from "@jovi/ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { FlatList, Pressable, Text, View } from "react-native";
+import { FlatList, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { type TextKey, t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
@@ -36,7 +45,7 @@ export function MonthDetailScreen() {
 }
 
 const monthTitle = (month: string) =>
-  new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(
+  dateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(
     new Date(`${month}-01T00:00:00Z`),
   );
 
@@ -155,7 +164,7 @@ function MonthDetail({ businessId, month }: { businessId: string; month: string 
           ) : undefined
         }
         renderItem={({ item }) => (
-          <Pressable
+          <PressArea
             style={styles.row}
             accessible
             accessibilityRole={item.route ? "button" : undefined}
@@ -173,7 +182,7 @@ function MonthDetail({ businessId, month }: { businessId: string; month: string 
               </Text>
             </View>
             <Text style={styles.amount}>{item.amount}</Text>
-          </Pressable>
+          </PressArea>
         )}
       />
       <FilterSheet
@@ -195,14 +204,14 @@ function MonthDetail({ businessId, month }: { businessId: string; month: string 
 function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
   const styles = useStyles();
   return (
-    <Pressable
+    <PressArea
       accessibilityRole="button"
       accessibilityState={{ selected: on }}
       onPress={onPress}
       style={[styles.chip, on && styles.chipOn]}
     >
       <Text style={[styles.chipText, on && styles.chipTextOn]}>{label}</Text>
-    </Pressable>
+    </PressArea>
   );
 }
 

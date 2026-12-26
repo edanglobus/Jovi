@@ -17,6 +17,7 @@ following industry practice ([12-factor config](https://12factor.net/config)).
   else). Shared pieces (`appEnvs`, `optionalEnv`, `parseEnv`, the app schema) are in `@jovi/shared`.
   Errors name the bad variables, never their values
 - **Safe defaults.** Missing optional values turn a feature off (deny by default), never on.
+  Staging and prod don't start with a fake that answers "done" and does nothing (email, push)
   Fakes (`SMS_PROVIDER=fake`) are the default outside deployed environments
 - **`.env.example` is the list.** Every variable the schemas know is in `.env.example` with a
   short comment and a safe local value or empty. A test fails when the schema and the file
