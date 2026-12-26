@@ -159,12 +159,12 @@ describe("a view that drops done jobs", () => {
 
   it("Given that view and typed values, when the tech closes the job meanwhile, then the form stays with what was typed and says the job changed", async () => {
     const { leaves } = await filledInView();
-    await fill("Customer paid", "150.25");
+    await fill("Price", "150.25");
     leaves();
 
     await readAgain();
 
-    expect(field("Customer paid")?.value).toBe("150.25");
+    expect(field("Price")?.value).toBe("150.25");
     expect(panel()).toContain(CHANGED);
     expect(isOff(closeButton())).toBe(true);
   });
@@ -189,7 +189,7 @@ describe("a view that drops done jobs", () => {
     await filled();
     api.answers.getJobDetail = () => failed("not_found");
     await readAgain();
-    const said = { text: panel(), amount: field("Customer paid")?.value };
+    const said = { text: panel(), amount: field("Price")?.value };
 
     await press(inPanel("Back to the job"));
 
@@ -284,7 +284,7 @@ describe("a last try that may have closed it", () => {
     api.answers.closeJob = () => failed("service_unavailable");
     await filled();
     await press(closeButton());
-    await fill("Customer paid", "140");
+    await fill("Price", "140");
     const answer = holdClose();
     await press(closeButton());
     await press(inPanel("Close"));
@@ -368,14 +368,14 @@ describe("the amount and the quote", () => {
     await press(backLink());
     await requote(15_000);
     await startClose();
-    const untouched = { amount: field("Customer paid")?.value, button: words(closeButton()) };
-    await fill("Customer paid", "99");
+    const untouched = { amount: field("Price")?.value, button: words(closeButton()) };
+    await fill("Price", "99");
     await press(backLink());
     await requote(17_000);
     await startClose();
 
     expect(untouched).toEqual({ amount: "150.00", button: "Close job · $150.00" });
-    expect(field("Customer paid")?.value).toBe("99");
+    expect(field("Price")?.value).toBe("99");
   });
 
   it("Given a failed close, when the quote then changes an amount nobody typed in, then the old failure and its Try again are gone", async () => {
@@ -433,12 +433,12 @@ describe("another tech under the form", () => {
     api.answers.previewJobClose = () => ok(split({ techPercent: 50 }));
     const asked = sentTo("previewJobClose").length;
 
-    await fill("Customer paid", "150.25");
+    await fill("Price", "150.25");
     await wait(400);
     await pick("Card");
     await wait(400);
 
-    expect(field("Customer paid")?.value).toBe("150.25");
+    expect(field("Price")?.value).toBe("150.25");
     expect(sentTo("previewJobClose").length).toBe(asked);
     expect(sections()).not.toContain("The split");
     expect(panel()).not.toMatch(/50%|Dani (keeps|gives|gets)/);
@@ -447,13 +447,13 @@ describe("another tech under the form", () => {
 
   it("Given a form filled for Dani, who has the money, when it opens again on Mike's job, then the amount and the business's parts stay, and the method and Dani's parts are gone", async () => {
     const row = await filled();
-    await fill("Customer paid", "150.25");
+    await fill("Price", "150.25");
     await addPart("Deadbolt", "12.00");
     await addPart("Safe", "20.00", 1, "tech");
 
     await toMike(row);
 
-    expect(field("Customer paid")?.value).toBe("150.25");
+    expect(field("Price")?.value).toBe("150.25");
     expect(panel()).toContain("Deadbolt");
     expect(panel()).not.toContain("Safe");
     expect(panel()).not.toContain("has it");
@@ -501,7 +501,7 @@ describe("a refusal because the job is another tech's now", () => {
     const asks = {
       closeJob: () => press(closeButton()),
       previewJobClose: async () => {
-        await fill("Customer paid", "150.25");
+        await fill("Price", "150.25");
         await wait(400);
         // The read again starts when `wait` ends: its answer needs one more turn.
         await settle();
@@ -510,18 +510,18 @@ describe("a refusal because the job is another tech's now", () => {
     for (const [route, ask] of Object.entries(asks)) {
       api.answers.previewJobClose = () => ok(split());
       const row = await filled();
-      await fill("Customer paid", "150.25");
+      await fill("Price", "150.25");
       await wait(400);
       refuse(route as keyof typeof asks, row, MIKE);
       const reads = sentTo("getJobDetail").length;
-      if (route === "previewJobClose") await fill("Customer paid", "149");
+      if (route === "previewJobClose") await fill("Price", "149");
 
       await ask();
 
       expect(sentTo("getJobDetail").length, route).toBeGreaterThan(reads);
       expect(panel(), route).toContain(CHANGED);
       expect(panel(), route).toContain("Mike has this job now.");
-      expect(field("Customer paid")?.value, route).toBe("150.25");
+      expect(field("Price")?.value, route).toBe("150.25");
       expect(isOff(closeButton()), route).toBe(true);
     }
   });
@@ -679,7 +679,7 @@ describe("a split below zero", () => {
     await startClose();
     for (const [method, parts] of cases) {
       api.answers.previewJobClose = () => ok(split(parts));
-      await fill("Customer paid", String(100 + seen.length));
+      await fill("Price", String(100 + seen.length));
       await pick(method);
       await wait(400);
       seen.push(panel());

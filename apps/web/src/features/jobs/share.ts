@@ -9,9 +9,16 @@ import {
   type JobPercentPreview,
   type JobStatus,
   type TeamMember,
+  taxPercentText,
 } from "@jovi/shared";
 import { t } from "../../i18n";
 import { isNetworkFailure, percentBody, priceRangeText, type ShareChoice } from "../ui";
+
+/** "8.25%", or "No tax" when someone said so; null: nobody set a rate. */
+export function rateText(taxBasisPoints: number | null | undefined): string | null {
+  if (taxBasisPoints == null) return null;
+  return taxBasisPoints === 0 ? t("priced.noTax") : taxPercentText(taxBasisPoints);
+}
 
 /** A job whose percent may still change (B65): closed jobs keep the split they closed with. */
 const OPEN_STATUSES: readonly JobStatus[] = ["new", "offered", "accepted", "on_the_way", "arrived"];

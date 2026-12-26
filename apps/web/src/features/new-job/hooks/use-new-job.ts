@@ -6,6 +6,7 @@ import {
   hasMoreProblem,
   hasMoreValue,
   type JobType,
+  taxRateText,
   uuidv7,
 } from "@jovi/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -17,6 +18,7 @@ import {
   myBusinessesQuery,
   type NewJobCustomer,
   type NewJobSlot,
+  taxRateQuery,
   useBusinessDay,
 } from "../../ui";
 import { dispatchCall, jobTypesQuery, readCustomer, splitQuery } from "../api";
@@ -177,6 +179,11 @@ export function useNewJob({
 
   const zone = useBusinessDay(businessId === "" ? null : businessId);
   const split = useQuery({ ...splitQuery(businessId), enabled: canSeeSplit && businessId !== "" });
+  const rate = useQuery({
+    ...taxRateQuery(businessId),
+    enabled: businessId !== "" && held.includes("job.close"),
+  });
+  const savedRate = rate.data ?? null;
   const who = useWho({ businessId, held, userId, draft, jobType });
 
   const readListsAgain = () => {
@@ -240,7 +247,10 @@ export function useNewJob({
     if (Object.keys(problems).length > 0 || !jobType) return;
     const allowOpenJob = outcome?.kind === "open_job";
     void run(() =>
-      dispatch.send({ ...draft, who: who.who }, { jobType, allowOpenJob, ...who.sendTo }),
+      dispatch.send(
+        { ...draft, who: who.who },
+        { jobType, allowOpenJob, savedRate, ...who.sendTo },
+      ),
     );
   }
 
@@ -265,6 +275,8 @@ export function useNewJob({
     who,
     // A read that is off still answers from memory.
     techPercent: canSeeSplit ? (split.data?.defaultTechPercent ?? null) : null,
+    /** The Tax field: what is typed, else the business's saved rate. */
+    tax: draft.tax ?? taxRateText(savedRate),
     more: { open: moreOpen, hasValue: hasMore, setOpen: setMorePressed },
     update,
     setField: <K extends keyof NewJobDraft>(key: K, value: NewJobDraft[K]) =>

@@ -93,12 +93,17 @@ export interface DoneClose {
   parts: PartDraft[];
   paymentMethod: PaymentMethod;
   paidTo: MoneyParty;
+  /** Tax on top (B718), null: none. Left out by a form with no Tax field: its amount is all that was paid. */
+  taxBasisPoints?: number | null;
   /** The tech the form was opened for (B535): the API refuses the close when it is another one's. */
   techId?: string;
 }
 
 /** Left out when there is none, so an older body and its key stay the same. */
 const seenTech = ({ techId }: DoneClose) => (techId === undefined ? {} : { techId });
+
+const typedTax = ({ taxBasisPoints }: DoneClose) =>
+  taxBasisPoints === undefined ? {} : { taxBasisPoints };
 
 const partLines = (parts: PartDraft[]) =>
   parts.map((part) => ({
@@ -115,6 +120,7 @@ export const donePreviewBody = (close: DoneClose): PreviewBody => ({
   parts: partLines(close.parts),
   paymentMethod: close.paymentMethod,
   paidTo: close.paidTo,
+  ...typedTax(close),
   ...seenTech(close),
 });
 
@@ -127,6 +133,7 @@ export const doneCloseBody = (close: DoneClose, confirmPartsAboveAmount: boolean
   paymentMethod: close.paymentMethod,
   paidTo: close.paidTo,
   confirmPartsAboveAmount,
+  ...typedTax(close),
   ...seenTech(close),
 });
 

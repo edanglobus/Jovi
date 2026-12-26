@@ -97,6 +97,7 @@ export interface EditBody {
   address?: string;
   placeId?: string;
   quotedPriceCents?: number | null;
+  taxBasisPoints?: number;
   urgent?: boolean;
   notes?: string | null;
   leadSource?: LeadSource | null;
@@ -137,6 +138,7 @@ export type EditPlace =
   | "length"
   | "address"
   | "quotedPriceCents"
+  | "taxBasisPoints"
   | "notes"
   | `customFields.${string}`;
 
@@ -146,7 +148,8 @@ export function problemField(path: string): EditPlace | null {
   if (path === "jobTypeId" || path === "customFields") return "jobType";
   if (path === "scheduledAt") return "startTime";
   if (path === "durationMinutes") return "length";
-  if (path === "address" || path === "quotedPriceCents" || path === "notes") return path;
+  if (path === "quotedPriceCents" || path === "taxBasisPoints") return path;
+  if (path === "address" || path === "notes") return path;
   return null;
 }
 

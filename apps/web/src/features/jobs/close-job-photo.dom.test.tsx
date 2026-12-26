@@ -422,7 +422,7 @@ describe("photo: whose job it was", () => {
   };
   const refusedPhoto = async () => {
     const row = await filled();
-    await fill("Customer paid", "150.25");
+    await fill("Price", "150.25");
     await choose("door.jpg");
     api.answers.startAttachmentUpload = () => refusedForMike(row);
     const reads = sentTo("getJobDetail").length;
@@ -473,7 +473,7 @@ describe("photo: whose job it was", () => {
 
     expect(panel()).toContain(CHANGED);
     expect(panel()).toContain("Mike has this job now.");
-    expect(field("Customer paid")?.value).toBe("150.25");
+    expect(field("Price")?.value).toBe("150.25");
     expect(panel()).toContain("door.jpg");
     expect(isOff(closeButton())).toBe(true);
     expect(panel()).not.toContain("Couldn't send the photo");

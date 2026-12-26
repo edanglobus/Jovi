@@ -23,11 +23,28 @@ describe("Edit job's address, price, notes and Urgent", () => {
       placeId: null,
       notes: "Gate code 4",
       price: "130.50",
+      tax: "",
       urgent: false,
       leadSource: "yelp",
     });
     expect(jobEditExtraChanges(job, extras)).toEqual({});
     expect(jobEditExtras({ ...job, quotedPriceCents: 13_000 }).price).toBe("130");
+  });
+
+  it("Given a tax rate, then it shows as text; a typed one is sent, an emptied one is 0 (no tax), and text is refused (B719)", () => {
+    const taxed = { ...job, taxBasisPoints: 825 };
+    const typed = (tax: string) => jobEditExtraChanges(taxed, { ...jobEditExtras(taxed), tax });
+
+    expect(jobEditExtras(taxed).tax).toBe("8.25%");
+    expect(["8.25%", "5", "", "0"].map(typed)).toEqual([
+      {},
+      { taxBasisPoints: 500 },
+      { taxBasisPoints: 0 },
+      { taxBasisPoints: 0 },
+    ]);
+    expect(jobEditExtraProblems({ ...extras, tax: "101" })).toEqual({
+      taxBasisPoints: "taxInvalid",
+    });
   });
 
   it("Given one of them changes, then only that is sent; an emptied price or notes are cleared", () => {

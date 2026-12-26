@@ -220,10 +220,10 @@ describe("Money: a refusal, then a 500", () => {
       setSplit(() => ok({ preview: moneyPreview({ after: { ...now, techShareCents: 6_030 } }) }));
       await open(<Page />);
       await press(questionsLine());
-      await typeInPanel("New amount", "150");
+      await typeInPanel("New price", "150");
       const held = words(dialog()).includes("$60.30");
 
-      await refuse(setSplit, code, () => typeInPanel("New amount", "160"));
+      await refuse(setSplit, code, () => typeInPanel("New price", "160"));
       await askInto500(setSplit);
       const same = seenSince(["$60.30"]);
       await press(inDialog("Try again"));
@@ -257,7 +257,7 @@ describe("Money: a refused correction", () => {
     api.answers.correctJobAmount = answer;
     await open(<Page />);
     await press(questionsLine());
-    await typeInPanel("New amount", "150");
+    await typeInPanel("New price", "150");
     const before = reads();
     await press(inDialog("Accept and pay"));
     return reads().map((count, at) => count > (before[at] ?? 0));
