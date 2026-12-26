@@ -38,6 +38,7 @@ const extras = {
   placeId: null,
   notes: "Gate code 4" as string | null,
   price: "130",
+  tax: "",
   urgent: false,
   leadSource: null,
 };

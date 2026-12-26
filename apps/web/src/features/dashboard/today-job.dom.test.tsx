@@ -124,7 +124,7 @@ describe("a job opened from Today", () => {
 
     await press(inRow("Omar Haddad", "Close job"));
     const form = words(dialog());
-    await fill("Customer paid", "130");
+    await fill("Price", "130");
     await pick("Cash");
     const before = sentTo("getBoard").length;
     await press(
@@ -133,7 +133,7 @@ describe("a job opened from Today", () => {
       ),
     );
 
-    expect(form).toContain("Customer paid");
+    expect(form).toContain("Price");
     expect(sentTo("closeJob").map(({ input }) => input.params?.jobId)).toEqual([day.omar.row.id]);
     expect(sentTo("getBoard").length).toBeGreaterThan(before);
   });
@@ -148,10 +148,10 @@ describe("a job opened from Today", () => {
 
     await openRow("Omar Haddad");
 
-    expect(back).not.toContain("Customer paid");
-    expect(words(dialog())).not.toContain("Customer paid");
+    expect(back).not.toContain("Price");
+    expect(words(dialog())).not.toContain("Price");
     await startClose();
-    expect(words(dialog())).toContain("Customer paid");
+    expect(words(dialog())).toContain("Price");
   });
 
   it("Given Edit job is open, when Close job is pressed on the same row, then Edit stays and no close waits behind it", async () => {
@@ -165,7 +165,7 @@ describe("a job opened from Today", () => {
     await press(inDialog("Cancel"));
 
     expect(during).toContain("Edit job");
-    expect(words(dialog())).not.toContain("Customer paid");
+    expect(words(dialog())).not.toContain("Price");
   });
 
   it("Given a job of Needs you, when its title is pressed, then the job opens; a question has only its button", async () => {
@@ -196,7 +196,7 @@ describe("a job opened from Today", () => {
 
     expect(all).toBe("/jobs");
     expect(words(dialog())).toContain("Omar Haddad");
-    expect(words(dialog())).toContain("Customer paid");
+    expect(words(dialog())).toContain("Price");
     needsYou = [notClosed(old)];
     await openFresh(<DashboardPage />);
     expect(inRow("1 job not closed", "See all")).toBeUndefined();

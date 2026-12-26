@@ -1,7 +1,7 @@
 // Spec: agent-os/specs/2026-12-18-2300-web-owner-correction (B240, Web). The jobs page with its
 // hooks in happy-dom: the job drawer's Money card and correction, what it asks the API and sends.
 // No network: getApi is a fake; the signed in person is a fake. Assumed markup: the amount is a
-// TextField labeled "New amount"; buttons "Save correction", "Cancel", "Try again".
+// TextField labeled "New price"; buttons "Save correction", "Cancel", "Try again".
 import type { JobListItem } from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
@@ -184,7 +184,7 @@ const button = (name: string) =>
 const shown = () => document.body.textContent?.replace(/\s+/g, " ") ?? "";
 const amountBox = () =>
   [...document.querySelectorAll("label")]
-    .find((label) => words(label).startsWith("New amount"))
+    .find((label) => words(label).startsWith("New price"))
     ?.querySelector("input") ?? null;
 
 async function press(target: HTMLElement | undefined | null) {
@@ -423,7 +423,7 @@ describe("job drawer correction", () => {
 
 // Spec: agent-os/specs/2026-12-19-0026-correction-reason (B259, Web)
 describe("job drawer correction reason", () => {
-  it('Given the correction card, when it shows, then there is a "Reason" box under New amount with the hint "<tech> sees this reason." and it takes at most 300 characters', async () => {
+  it('Given the correction card, when it shows, then there is a "Reason" box under New price with the hint "<tech> sees this reason." and it takes at most 300 characters', async () => {
     await openForm();
 
     const reason = reasonBox();

@@ -70,7 +70,7 @@ const jobTypeProblem = ({ problems, fields }: EditJobView): string | undefined =
 function Extras({ edit, businessId }: { edit: EditJobView; businessId: string }) {
   const { draft, problems } = edit;
   if (!draft) return null;
-  const { address, placeId, notes, price, urgent, leadSource } = draft.extras;
+  const { address, placeId, notes, price, tax, urgent, leadSource } = draft.extras;
   return (
     <>
       {address === null ? null : (
@@ -95,6 +95,17 @@ function Extras({ edit, businessId }: { edit: EditJobView; businessId: string })
         onChange={(event) => edit.onExtras({ price: event.target.value }, "quotedPriceCents")}
         error={problems.quotedPriceCents}
         errorPath="quotedPriceCents"
+      />
+      <Input
+        name="tax"
+        inputMode="decimal"
+        autoComplete="off"
+        label={t("priced.tax")}
+        hint={t("newJob.tax.hint")}
+        value={tax}
+        onChange={(event) => edit.onExtras({ tax: event.target.value }, "taxBasisPoints")}
+        error={problems.taxBasisPoints}
+        errorPath="taxBasisPoints"
       />
       {notes === null ? null : (
         <Textarea

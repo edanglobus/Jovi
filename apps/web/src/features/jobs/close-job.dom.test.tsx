@@ -68,7 +68,7 @@ async function openForm(parts: Parameters<typeof omar>[0] = {}) {
   await startClose();
   return row;
 }
-const amount = () => field("Customer paid")?.value;
+const amount = () => field("Price")?.value;
 const previews = () => sentTo("previewJobClose").map(({ input }) => input.body ?? {});
 const lastPreview = () => previews().at(-1);
 const reopen = async () => {
@@ -116,7 +116,7 @@ describe("opening the form", () => {
 
   it("Given typed values, when Back or Cancel is pressed and the form opens again, then they are all still there", async () => {
     await openForm();
-    await fill("Customer paid", "150.25");
+    await fill("Price", "150.25");
     await pick("Zelle");
     await pick("Bright Home has it");
     await addPart("Deadbolt", "12.00", 1, "tech");
@@ -137,7 +137,7 @@ describe("opening the form", () => {
 
   it("Given typed values, when the dimmed page is clicked, then the form and the values stay", async () => {
     await openForm();
-    await fill("Customer paid", "150.25");
+    await fill("Price", "150.25");
     await pick("Card");
     const dimmed = document.querySelector<HTMLElement>('[class*="bg-text-primary/40"]');
 
@@ -158,7 +158,7 @@ describe("opening the form", () => {
     const first = omar();
     await openJob(<JobsPage />, first, {}, [linda]);
     await startClose();
-    await fill("Customer paid", "99");
+    await fill("Price", "99");
     await pick("Cash");
 
     await press(backLink());
@@ -169,7 +169,7 @@ describe("opening the form", () => {
     await press(openButton(rowOf("Omar Haddad")));
     await startClose();
     const again = { amount: amount(), picked: picked() };
-    await fill("Customer paid", "99");
+    await fill("Price", "99");
     const ofB = omar({ businessId: B, quotedPriceCents: 4_000 });
     api.table = () => page([ofB]);
     api.answers.getJobDetail = detailsOf([ofB]);
@@ -185,17 +185,17 @@ describe("opening the form", () => {
 });
 
 describe("amount, method and who has the money", () => {
-  it('Given a quote of $130.00, then Customer paid starts at 130.00 with "Same as the quote", and the hint goes once it differs', async () => {
+  it('Given a quote of $130.00, then Price starts at 130.00 with "Same as the quote", and the hint goes once it differs', async () => {
     await openForm();
     const start = { amount: amount(), hint: panel().includes("Same as the quote") };
 
-    await fill("Customer paid", "131");
+    await fill("Price", "131");
 
     expect(start).toEqual({ amount: "130.00", hint: true });
     expect(panel()).not.toContain("Same as the quote");
   });
 
-  it("Given no quote, then Customer paid is empty and the main button is off", async () => {
+  it("Given no quote, then Price is empty and the main button is off", async () => {
     await openForm({ quotedPriceCents: null });
 
     await pick("Cash");
@@ -209,14 +209,14 @@ describe("amount, method and who has the money", () => {
     await pick("Cash");
     const seen = [];
     for (const text of ["12,50", "abc", "1.234", "100000.01", ""]) {
-      await fill("Customer paid", text);
+      await fill("Price", text);
       seen.push({
-        invalid: field("Customer paid")?.getAttribute("aria-invalid") === "true",
+        invalid: field("Price")?.getAttribute("aria-invalid") === "true",
         off: isOff(closeButton()),
       });
     }
 
-    await fill("Customer paid", "1,250.50");
+    await fill("Price", "1,250.50");
     await wait(400);
     const preview = lastPreview()?.amountCents;
     await press(closeButton());
@@ -230,7 +230,7 @@ describe("amount, method and who has the money", () => {
 
   it("Given $0, then the job can be closed", async () => {
     await openForm();
-    await fill("Customer paid", "0");
+    await fill("Price", "0");
     await pick("Cash");
 
     await press(closeButton());
@@ -399,9 +399,9 @@ describe("the split", () => {
     await wait(400);
     api.sent.length = 0;
 
-    typeInto("Customer paid", "140");
+    typeInto("Price", "140");
     await wait(200);
-    typeInto("Customer paid", "150");
+    typeInto("Price", "150");
     await wait(299);
     const early = previews().length;
     await wait(1);
@@ -415,6 +415,7 @@ describe("the split", () => {
         parts: [],
         paymentMethod: "cash",
         paidTo: "tech",
+        taxBasisPoints: null,
         techId: row.techId,
       },
     ]);
@@ -488,10 +489,10 @@ describe("the split", () => {
     const answers: ((value: unknown) => void)[] = [];
     api.answers.previewJobClose = () => new Promise((resolve) => answers.push(resolve));
 
-    typeInto("Customer paid", "140");
+    typeInto("Price", "140");
     const atOnce = panel();
     await wait(400);
-    typeInto("Customer paid", "150");
+    typeInto("Price", "150");
     await wait(400);
     answers[1]?.(ok(split({ techShareCents: 6_222 })));
     answers[0]?.(ok(split({ techShareCents: 5_999 })));
@@ -510,7 +511,7 @@ describe("the split", () => {
     const gain = isGreen("Dani gives you");
 
     api.answers.previewJobClose = () => ok(split({ businessShareCents: -2_000 }));
-    await fill("Customer paid", "5");
+    await fill("Price", "5");
     await wait(400);
 
     expect(gain).toBe(true);
@@ -550,7 +551,7 @@ describe("permissions", () => {
 
   it("Given business A's job with the form open, when the business changes to B, then the form is gone and nothing of A is sent", async () => {
     await openForm();
-    await fill("Customer paid", "99");
+    await fill("Price", "99");
     await pick("Cash");
     api.table = () => page([job({ businessId: B, customerName: "Linda Park" })]);
     auth.businesses = { [B]: CLOSER };

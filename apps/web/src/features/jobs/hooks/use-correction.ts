@@ -10,6 +10,8 @@ import {
   codeOf,
   isGoneCode,
   type JobListItem,
+  taxRateOfText,
+  taxRateText,
 } from "@jovi/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
@@ -51,6 +53,9 @@ type CorrectionForm =
       preview: CorrectionPreviewView;
       amount: string;
       amountInvalid: boolean;
+      /** The Tax field: what is typed, else the saved rate (B719). */
+      tax: string;
+      taxInvalid: boolean;
       reason: string;
       /** The picked tech percent while the stepper is open, else null (B260). */
       percent: number | null;
@@ -60,6 +65,7 @@ type CorrectionForm =
       /** An older try of this job that failed after its form went, while no form is open. */
       notice: { title: string; body: string } | null;
       onAmount: (text: string) => void;
+      onTax: (text: string) => void;
       onReason: (text: string) => void;
       onChangePercent: () => void;
       onStepPercent: (delta: number) => void;
@@ -79,6 +85,7 @@ type Save = {
   visit: number;
   cents: number;
   techPercent: number | null;
+  taxBasisPoints: number | null;
   reason: string;
   key: string;
   confirmed: boolean;
@@ -103,6 +110,18 @@ function previewView(
   return { state: "loading" };
 }
 
+/** The Tax field: what is typed, else the saved rate. */
+const taxField = (typed: string | null, preview: CorrectionPreview | undefined) => ({
+  tax: typed ?? taxRateText(preview?.now.taxBasisPoints),
+  taxInvalid: typed !== null && taxRateOfText(typed) === undefined,
+});
+
+/** The rate the preview asks with; null, also for text that is no rate (yet): the saved one. */
+function askedRate(typed: string | null): number | null {
+  const rate = typed === null ? undefined : taxRateOfText(typed);
+  return rate === undefined ? null : (rate ?? 0);
+}
+
 export function useCorrection(
   businessId: string | null,
   job: JobListItem | undefined,
@@ -114,6 +133,8 @@ export function useCorrection(
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
+  // null: not touched, the saved rate shows.
+  const [tax, setTax] = useState<string | null>(null);
   const [percent, setPercent] = useState<number | null>(null);
   // `lost`: what was sent, when it may have saved without an answer.
   const [failed, setFailed] = useState<{ text: string; lost: Save | null } | null>(null);
@@ -128,6 +149,7 @@ export function useCorrection(
     setOpen(false);
     setAmount("");
     setReason("");
+    setTax(null);
     setPercent(null);
     setFailed(null);
     older.forget();
@@ -146,10 +168,12 @@ export function useCorrection(
   // The saved percent asks for no split: the preview's `after` stays the amount's alone.
   const askedPercent = percent === null || settledPercent === savedPercent ? null : settledPercent;
 
+  const askedTax = useSettled(askedRate(tax));
+
   const query = useQuery({
-    queryKey: ["jobs", "correction", businessId, jobId, asked, askedPercent],
+    queryKey: ["jobs", "correction", businessId, jobId, asked, askedPercent, askedTax],
     queryFn: () =>
-      readCorrectionPreview(businessId as string, jobId as string, asked, askedPercent),
+      readCorrectionPreview(businessId as string, jobId as string, asked, askedPercent, askedTax),
     enabled: shown,
     staleTime: 0,
     gcTime: 0,
@@ -174,6 +198,7 @@ export function useCorrection(
         save.key,
         save.techPercent,
         save.confirmed,
+        save.taxBasisPoints,
       ),
     onSuccess: (_answer, save) => {
       if (older.isHere(save)) clear();
@@ -198,7 +223,7 @@ export function useCorrection(
 
   if (!shown) return { shown: false, late: older.late };
   const saving = mutation.isPending && mutation.variables.jobId === jobId;
-  const toSave = correctionToSave(amount, percent, preview, reason);
+  const toSave = correctionToSave(amount, percent, preview, reason, tax);
   const canSave = toSave !== null && !mutation.isPending;
   const change = () => {
     setFailed(null);
@@ -215,6 +240,7 @@ export function useCorrection(
     preview: previewView(preview, query),
     amount,
     amountInvalid: amount.trim() !== "" && correctionCents(amount) === null,
+    ...taxField(tax, preview),
     reason,
     percent,
     canSave,
@@ -223,6 +249,10 @@ export function useCorrection(
     notice: older.notice,
     onAmount: (text) => {
       setAmount(text);
+      change();
+    },
+    onTax: (text) => {
+      setTax(text);
       change();
     },
     onReason: (text) => {
@@ -244,6 +274,7 @@ export function useCorrection(
       if (
         last?.cents !== toSave.cents ||
         last.techPercent !== toSave.techPercent ||
+        last.taxBasisPoints !== toSave.taxBasisPoints ||
         last.reason !== clean
       ) {
         sent.current = {

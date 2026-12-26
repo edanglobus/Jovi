@@ -68,6 +68,14 @@ export function CorrectionCards({
           error={correction.amountInvalid ? t("jobs.correct.amountInvalid") : undefined}
         />
         <TextField
+          label={t("priced.tax")}
+          value={correction.tax}
+          onChange={correction.onTax}
+          inputMode="decimal"
+          placeholder={t("priced.noTax")}
+          error={correction.taxInvalid ? t("priced.problem.tax") : undefined}
+        />
+        <TextField
           label={t("jobs.correct.reason")}
           value={correction.reason}
           onChange={correction.onReason}

@@ -37,6 +37,17 @@ export function CloseJobForm({ close }: { close: CloseJobView }) {
             {...(close.sameAsQuote && { hint: t("jobs.close.sameAsQuote") })}
             error={close.invalid ? t("jobs.close.amountInvalid") : undefined}
           />
+          <Input
+            label={t("priced.tax")}
+            inputMode="decimal"
+            autoComplete="off"
+            placeholder={t("priced.noTax")}
+            hint={t("newJob.tax.hint")}
+            value={draft.tax}
+            onChange={(event) => close.onTax(event.target.value)}
+            disabled={off}
+            error={close.taxInvalid ? t("priced.problem.tax") : undefined}
+          />
           <Segmented
             field
             label={t("jobs.close.how")}

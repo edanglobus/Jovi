@@ -8,6 +8,8 @@ import {
   formatMoney,
   hasNoSplit,
   type JobListItem,
+  taxPercentText,
+  taxRateOfText,
 } from "@jovi/shared";
 import { t } from "../../i18n";
 import { changeText, correctionCents, correctionErrorText } from "../ui";
@@ -32,10 +34,28 @@ const techGets = (job: JobListItem) => {
 
 /** kind names the row, so the drawer finds the Tech share row without matching its label. */
 export type MoneyLine = {
-  kind: "paid" | "parts" | "share" | "techGets";
+  kind: "price" | "tax" | "paid" | "parts" | "share" | "techGets";
   label: string;
   value: string;
 };
+
+type Amounts = CorrectionPreview["now"];
+
+/** Your side with the tax in it: you keep it, or hand it over (B718). */
+const withTax = (cents: number, { taxCents = 0 }: Amounts): number => cents + taxCents;
+
+/** "Price" and "Tax 8.25%" over what the customer paid; nothing without tax. */
+const priceAndTax = ({ amountCents, taxBasisPoints, taxCents = 0 }: Amounts) =>
+  taxCents === 0
+    ? []
+    : ([
+        { key: "price", label: t("newJob.price"), value: money(amountCents) },
+        {
+          key: "tax",
+          label: t("priced.taxRate", { rate: taxPercentText(taxBasisPoints ?? 0) }),
+          value: money(taxCents),
+        },
+      ] as const);
 
 /** The Money card: "Closed <time> by <tech> · <method>", then the saved money. */
 export function moneyCard(
@@ -55,7 +75,12 @@ export function moneyCard(
   return {
     closed,
     lines: [
-      { kind: "paid", label: t("jobs.money.paid"), value: money(preview.now.amountCents) },
+      ...priceAndTax(preview.now).map(({ key, ...line }) => ({ kind: key, ...line })),
+      {
+        kind: "paid",
+        label: t("jobs.money.paid"),
+        value: money(withTax(preview.now.amountCents, preview.now)),
+      },
       { kind: "parts", label: t("jobs.money.parts"), value: money(preview.partsCents) },
       {
         kind: "share",
@@ -80,7 +105,7 @@ export function doneMoney(job: JobListItem, preview: CorrectionPreview): DoneMon
   const name = techFirstName(job) ?? t("jobs.money.theTech");
   const method = job.paymentMethod ? t(`jobs.payment.${job.paymentMethod}`) : t("jobs.none");
   const techHasIt = paidTo === "tech";
-  const yours = techHasIt ? now.businessShareCents : now.businessKeepsCents;
+  const yours = withTax(techHasIt ? now.businessShareCents : now.businessKeepsCents, now);
   // An owner did the job (B641): nothing goes between them and the business.
   const isNoSplit =
     !techHasIt &&
@@ -88,8 +113,9 @@ export function doneMoney(job: JobListItem, preview: CorrectionPreview): DoneMon
   const techLine = techHasIt ? "jobs.money.keeps" : "jobs.money.youGive";
   return {
     who: t(techHasIt ? "jobs.money.techHasIt" : "jobs.money.youHaveIt", { method, name }),
-    amount: money(now.amountCents),
+    amount: money(withTax(now.amountCents, now)),
     lines: [
+      ...priceAndTax(now),
       ...(partsCents === 0
         ? []
         : [{ key: "parts", label: t("jobs.money.parts"), value: money(partsCents) }]),
@@ -125,7 +151,10 @@ export function changeLines(
     { label: techGets(job), change: changeText(now.techShareCents, after.techShareCents) },
     {
       label: t("jobs.correct.keeps"),
-      change: changeText(now.businessKeepsCents, after.businessKeepsCents),
+      change: changeText(
+        withTax(now.businessKeepsCents, now),
+        withTax(after.businessKeepsCents, after),
+      ),
     },
   ];
 }
@@ -137,23 +166,38 @@ export const changedPercent = (
 ): number | null =>
   percent === null || preview === undefined || percent === preview.techPercent ? null : percent;
 
+/** The typed rate when it differs from the saved one; null: nothing to send, undefined: not a rate. */
+export function changedRate(
+  tax: string | null,
+  preview: CorrectionPreview | undefined,
+): number | null | undefined {
+  const typed = tax === null ? null : taxRateOfText(tax);
+  if (typed === undefined) return undefined;
+  if (tax === null || preview === undefined) return null;
+  const rate = typed ?? 0;
+  return rate === (preview.now.taxBasisPoints ?? 0) ? null : rate;
+}
+
 /**
  * The amount and percent Save sends, or null when Save is off: a reason (B259), and a valid new
- * amount or a changed percent (B260). An empty amount box sends the saved amount.
+ * amount, a changed percent (B260) or tax rate (B719). An empty amount box sends the saved amount.
  */
 export function correctionToSave(
   text: string,
   percent: number | null,
   preview: CorrectionPreview | undefined,
   reason: string,
-): { cents: number; techPercent: number | null } | null {
+  tax: string | null = null,
+): { cents: number; techPercent: number | null; taxBasisPoints: number | null } | null {
   if (preview === undefined || cleanLines(reason) === "") return null;
   const blank = text.trim() === "";
   const cents = blank ? preview.now.amountCents : correctionCents(text);
   if (cents === null) return null;
   const techPercent = changedPercent(percent, preview);
-  if (cents === preview.now.amountCents && techPercent === null) return null;
-  return { cents, techPercent };
+  const taxBasisPoints = changedRate(tax, preview);
+  if (taxBasisPoints === undefined) return null;
+  const isSame = cents === preview.now.amountCents && techPercent === null;
+  return isSame && taxBasisPoints === null ? null : { cents, techPercent, taxBasisPoints };
 }
 
 /** Save is on for a valid amount or percent that differs from the saved one, with a reason. */
@@ -177,10 +221,12 @@ export function lateCorrection(
 
 /** After a lost answer: the money read again is what was sent, so it saved. */
 export const didSave = (
-  sent: { cents: number; techPercent: number | null },
+  sent: { cents: number; techPercent: number | null; taxBasisPoints?: number | null },
   preview: CorrectionPreview | undefined,
 ): boolean =>
   preview?.now.amountCents === sent.cents &&
+  ((sent.taxBasisPoints ?? null) === null ||
+    sent.taxBasisPoints === (preview.now.taxBasisPoints ?? 0)) &&
   (sent.techPercent === null || sent.techPercent === preview.techPercent);
 
 /** "Dani sees this reason." under the Reason box (B259). */

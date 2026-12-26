@@ -29,6 +29,8 @@ export const optionalFields = (jobType: TypeWithFields): FieldDefinition[] =>
 
 export interface MoreValues {
   price: string;
+  /** null: the business's saved rate, not touched. Left out by a form with no Tax field. */
+  tax?: string | null;
   aptNote: string;
   email: string;
   notes: string;
@@ -43,6 +45,7 @@ export interface MoreValues {
 export const hasMoreValue = (values: MoreValues, jobType: TypeWithFields): boolean =>
   [values.price, values.aptNote, values.email, values.notes].some((value) => !isBlank(value)) ||
   values.durationMinutes !== null ||
+  (values.tax ?? null) !== null ||
   values.leadSource !== null ||
   values.urgent ||
   optionalFields(jobType).some((field) => !isBlank(values.customFields[field.key]));
@@ -50,6 +53,7 @@ export const hasMoreValue = (values: MoreValues, jobType: TypeWithFields): boole
 /** Request fields that show in that part. */
 const MORE_PATHS = [
   "quotedPriceCents",
+  "taxBasisPoints",
   "durationMinutes",
   "customerEmail",
   "notes",

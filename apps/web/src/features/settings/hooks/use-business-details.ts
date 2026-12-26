@@ -18,6 +18,7 @@ export type DetailsChange = Partial<
   address?: BusinessAddress;
   settleUpWeekday?: number;
   taxBasisPoints?: number | null;
+  techSharesTax?: boolean;
 };
 
 export function useBusinessDetails(businessId: string) {
