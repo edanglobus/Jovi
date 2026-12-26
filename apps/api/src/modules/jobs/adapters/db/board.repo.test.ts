@@ -20,6 +20,7 @@ const savedRow = {
   since: "2026-12-14T16:48:00.123456+00:00",
   offered_to: 0,
   amount_cents: null,
+  tax_cents: null,
 };
 
 describe("board repo", () => {
@@ -38,8 +39,8 @@ describe("board repo", () => {
               tech_name: null,
             },
           ],
-          closed: [{ ...savedRow, status: "done", amount_cents: 18000 }],
-          revenue_cents: 18000,
+          closed: [{ ...savedRow, status: "done", amount_cents: 18000, tax_cents: 1440 }],
+          revenue_cents: 19440,
           needs_you: [
             {
               reason: "late",
@@ -72,6 +73,7 @@ describe("board repo", () => {
           ],
           needs_you_count: 5,
           unpaid: { invoices: 2, total_cents: 19784 },
+          coming_up: { jobs: [savedRow], count: 12 },
           techs: [
             {
               id: ANN,
@@ -122,6 +124,7 @@ describe("board repo", () => {
           since: "2026-12-14T16:48:00.123Z",
           offeredTo: 0,
           amountCents: null,
+          taxCents: null,
         },
       ],
       today: [
@@ -131,8 +134,8 @@ describe("board repo", () => {
           techName: null,
         }),
       ],
-      closed: [expect.objectContaining({ status: "done", amountCents: 18000 })],
-      revenueCents: 18000,
+      closed: [expect.objectContaining({ status: "done", amountCents: 18000, taxCents: 1440 })],
+      revenueCents: 19440,
       // Spec: agent-os/specs/2026-12-22-1807-today-api (B375).
       needsYou: [
         { reason: "late", job: row, lateSince: "2026-12-14T16:00:00.123Z", techPhone: null },
@@ -151,6 +154,8 @@ describe("board repo", () => {
       needsYouCount: 5,
       // Spec: agent-os/specs/2026-12-24-0935-unpaid-needs-you (B590).
       unpaid: { invoices: 2, totalCents: 19784 },
+      // Spec: agent-os/specs/2026-12-26-1930-today-shows-waiting-jobs (B761).
+      comingUp: { jobs: [row], count: 12 },
       techs: [
         {
           id: ANN,
@@ -187,6 +192,7 @@ describe("board repo", () => {
           needs_you: [],
           needs_you_count: 0,
           unpaid: null,
+          coming_up: { jobs: [], count: 0 },
           techs: [],
           totals: { jobs: 0, done: 0, in_progress: 0, booked_cents: 0, techs_owe_cents: null },
           settle_up_on: "2026-12-18",
@@ -209,6 +215,7 @@ describe("board repo", () => {
       needs_you: [],
       needs_you_count: 0,
       unpaid: null,
+      coming_up: { jobs: [], count: 0 },
       techs: [],
       totals: { jobs: 0, done: 0, in_progress: 0, booked_cents: 0, techs_owe_cents: null },
       settle_up_on: "2026-12-18",

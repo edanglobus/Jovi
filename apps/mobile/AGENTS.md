@@ -51,6 +51,10 @@ businesses)`; null means no button. The sheet reads every query again when it wo
   button that asks again) and `backOr(href)` (back, or `href` when a link or push opened the page)
 - `api` answers `session_ended`, with no `status`, once the person who called has left (B697). It is not a refusal: a write may have
   landed, so code that keeps work on the phone treats it like no network
+- The same sheet moves a job a tech holds (B770): push `changeTechRoute`, null when there is no Change
+- Directions (B771): `openDirections(address, onFail)` from `features/map-apps`, never a maps link of your own. On an iPhone it is an
+  action sheet, so over a closing Modal it needs `sheetHandoff` too. A new map app needs its scheme in `app.json` and a new build
+- Copy (B772): `CopyCard` and `copyText` from `features/copy-details`; the job as text is `jobCopyText` from `@jovi/shared`
 - From one sheet to the next: `sheetHandoff` from `features/shell`, as an iPhone can't open one while another closes
 - Money's Look back (B381, `features/money`): a feature adds a row with a plain function behind its door that gives
   `{id, title, line, icon, href}` or null, like `historyLookBack`
@@ -110,6 +114,15 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - `me-links.ts` has Me's own rows, `EditField.tsx` the fields of Account's edit pages, `EmailedCode.tsx` the emailed code of both flows
 - The inbox: a row with nothing to do has no `onPress`. `notifications/hear.ts` says what each person hears about when it is empty:
   it follows what the API sends, so a new category changes it too
+
+## Appearance (B674 to B676, `features/appearance`)
+
+- Every color comes from `themed()` or `useColors()` of `@jovi/ui`, never from `tokens.color` (lint). Look at a new screen in Dark too
+- The look and background are this phone's own: two words in secure-store, kept after sign out, never sent. Log in and `/join` are
+  always light and clean (`useLookOnPhone` in the root layout)
+- The street shows on Today only. `useStreet` says what, `MascotStreet` in `features/brand` draws. A new card on Today that shows the
+  mascot must count in `hasMascot` (`TodayScreen.tsx`), or there are two
+- To see screens in Dark without a phone: agent-os/learnings.md, 2026-12-26 (B674)
 
 ## Customers (B507, `features/customers`)
 
@@ -204,9 +217,9 @@ npx expo-doctor              # diagnose dependency and config issues
   `APP_VARIANT` is `store`. See the final config with `npx expo config` (B630)
 - Builds: `eas.json` profiles (development, preview, testflight, production) read the EAS environment of the
   same name; how to run them and which accounts they need: `infra/README.md` "App builds"
-- The phone's JS engine (Hermes) has only `DateTimeFormat`, `NumberFormat` and `Collator` in `Intl`.
-  Tests run with just those (`vitest.setup.ts`), and `i18n/phone-intl.test.ts` scans the screens, ui
-  and shared. A new language needs a rule in shared's `translator.ts`
+- The phone's JS engine (Hermes) has only `DateTimeFormat`, `NumberFormat` and `Collator` in `Intl`,
+  and no `toSorted` (sort a copy). Tests run with just what it has (`vitest.setup.ts`), and
+  `i18n/phone-intl.test.ts` scans the screens, ui and shared. A new language needs a rule in shared's `translator.ts`
 - Prefer Expo modules over third-party libraries
 - Tokens are stored with `expo-secure-store`, never AsyncStorage (`features/auth/chunked-storage.ts`
   splits a value over several keys, in two places and a pointer to the one in use: a kill while saving leaves the
@@ -264,8 +277,8 @@ npx expo-doctor              # diagnose dependency and config issues
   Ask for the device at the press, before the API call: it is bound to that person. The file goes 5 minutes
   after the sheet closes, when the person leaves, and at app start (B489)
 - New job (B379): `NewJobForm` puts one file per row in order and knows no route, business list or role. The rules are in
-  `form.ts`, `when.ts`, `who.ts` and shared's `new-job.ts` (the web uses it too). A new field: in `MorePart`, and in
-  shared's `hasMoreValue` and `hasMoreProblem`, so its value or problem opens the part
+  `form.ts`, `when.ts`, `who.ts` and shared's `new-job.ts` (the web uses it too). A job type's questions and the
+  description sit in `JobTypeRow` (B750). Another field: in `MorePart`, and in shared's `hasMoreValue` and `hasMoreProblem`, so its value or problem opens the part
 - Add a job (B436, `own-job.ts`, `own-job-send.ts`): a tech's form for a business they work for, with New job's rows. It never calls
   `lookupCustomer`, `getBoard` or `getFreeTechs`: the tech must not learn that the business knows the customer. A change after a send
   with no answer gets a new id and undoes the first job first (`renewed`, `sent`); change its draft only through `edit`

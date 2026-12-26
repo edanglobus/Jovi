@@ -1,8 +1,8 @@
 // Phone StepRow (design/v4/v0-release/phone-get-started.png): one step of a checklist. Done: a check
 // and the title struck through. Open: its number, then Start or a chevron.
-import { tokens } from "@jovi/tokens";
 import { type ReactNode, useState } from "react";
 import { Pressable, Text, View } from "react-native";
+import { useColors } from "../look";
 import { Icon } from "./Icon";
 
 export type StepRowProps = {
@@ -18,18 +18,18 @@ export type StepRowProps = {
   onPress?: (() => void) | undefined;
 };
 
-const { fg, text } = tokens.color.semantic;
 const ROW = "min-h-11 flex-row items-center gap-3 rounded-control";
 
 /** Decorative: the place in the list, or the check. */
 function Mark({ number, done }: { number: number; done: boolean }) {
+  const colors = useColors();
   return (
     <View
       aria-hidden
       className={`min-h-6 min-w-6 items-center justify-center rounded-full border ${done ? "border-transparent bg-bg-page" : "border-border-strong bg-bg-surface"}`}
     >
       {done ? (
-        <Icon name="check" size={16} color={text.secondary} />
+        <Icon name="check" size={16} color={colors.text.secondary} />
       ) : (
         <Text className="font-sans text-caption font-[600] tabular-nums text-text-tertiary">
           {number}
@@ -40,6 +40,7 @@ function Mark({ number, done }: { number: number; done: boolean }) {
 }
 
 export function StepRow({ number, title, done = false, label, end, onPress }: StepRowProps) {
+  const colors = useColors();
   const [pressed, setPressed] = useState(false);
   const words = (
     <>
@@ -77,7 +78,7 @@ export function StepRow({ number, title, done = false, label, end, onPress }: St
     >
       {words}
       <View aria-hidden>
-        <Icon name="chevron-forward" color={fg.icon} />
+        <Icon name="chevron-forward" color={colors.fg.icon} />
       </View>
     </Pressable>
   );

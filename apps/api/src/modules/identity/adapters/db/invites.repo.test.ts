@@ -77,7 +77,11 @@ describe("invites repo", () => {
     };
     const db = createFakeDb(() => [{ answer: { outcome: "joined", business } }]);
     expect(
-      await createInvitesRepo(db, createMemoryRateLimits(), createTestEmailCap()).join(OLIVE, HASH),
+      await createInvitesRepo(db, createMemoryRateLimits(), createTestEmailCap()).join(
+        OLIVE,
+        HASH,
+        "+972501234567",
+      ),
     ).toEqual({
       outcome: "joined",
       business: {
@@ -90,8 +94,8 @@ describe("invites repo", () => {
     expect(db.calls).toEqual([
       {
         userId: OLIVE,
-        text: "select identity.join_invite(decode($1, 'hex')) as answer",
-        params: [HASH],
+        text: "select identity.join_invite(decode($1, 'hex'), $2) as answer",
+        params: [HASH, "+972501234567"],
       },
     ]);
   });
@@ -99,7 +103,11 @@ describe("invites repo", () => {
   it("given an answer outside the known shape, when it is read, then it throws instead of guessing", async () => {
     const db = createFakeDb(() => [{ answer: { outcome: "joined" } }]);
     await expect(
-      createInvitesRepo(db, createMemoryRateLimits(), createTestEmailCap()).join(OLIVE, HASH),
+      createInvitesRepo(db, createMemoryRateLimits(), createTestEmailCap()).join(
+        OLIVE,
+        HASH,
+        "+972501234567",
+      ),
     ).rejects.toThrow();
   });
 

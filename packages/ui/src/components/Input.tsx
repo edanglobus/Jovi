@@ -1,9 +1,9 @@
 // Phone Input (design/v4/ux-review/phone-new-job.png): 48 high, radius 12, text 16. A label always
 // names it (hide it, never drop it).
-import { tokens } from "@jovi/tokens";
 import { type ComponentProps, type ReactNode, useState } from "react";
 import { type StyleProp, Text, TextInput, View, type ViewStyle } from "react-native";
 import type { IconName } from "../icons/names";
+import { useColors } from "../look";
 import type { NativeProps } from "../native-props";
 import { useAnnounce } from "../use-announce";
 import { Icon } from "./Icon";
@@ -18,6 +18,8 @@ export type InputProps = Omit<
   hideLabel?: boolean;
   /** Icon at the start, e.g. search. */
   icon?: IconName;
+  /** Inside the field before the text, e.g. a country code. It brings its own padding. */
+  start?: ReactNode;
   /** A short line under the field; an error takes its place. */
   hint?: string;
   /** Across from the line under the field, e.g. a "Change name" link. */
@@ -35,8 +37,6 @@ export type InputProps = Omit<
   style?: StyleProp<ViewStyle>;
 };
 
-const { text, fg } = tokens.color.semantic;
-
 const TOP = { textAlignVertical: "top" } as const;
 const LTR = { direction: "ltr" } as const;
 
@@ -49,6 +49,7 @@ export function Input({
   label,
   hideLabel,
   icon,
+  start,
   hint,
   hintEnd,
   labelEnd,
@@ -64,6 +65,7 @@ export function Input({
   onBlur,
   ...props
 }: InputProps) {
+  const colors = useColors();
   const [focused, setFocused] = useState(false);
   useAnnounce(error);
   // React Native has no link from a field to its line, so the spoken hint says it.
@@ -85,9 +87,10 @@ export function Input({
       >
         {icon ? (
           <View aria-hidden className="self-center ps-4">
-            <Icon name={icon} color={fg.icon} />
+            <Icon name={icon} color={colors.fg.icon} />
           </View>
         ) : null}
+        {start}
         {/* Size without line height: iOS draws a one-line field with a line height too low. */}
         <TextInput
           {...props}
@@ -96,7 +99,7 @@ export function Input({
           aria-disabled={disabled}
           accessibilityHint={spoken || undefined}
           editable={!disabled}
-          placeholderTextColor={text.quaternary}
+          placeholderTextColor={colors.text.quaternary}
           onFocus={(event) => {
             setFocused(true);
             onFocus?.(event);
@@ -105,7 +108,7 @@ export function Input({
             setFocused(false);
             onBlur?.(event);
           }}
-          className={`min-w-0 flex-1 py-2 pe-4 font-sans text-[16px] text-text-primary ${icon ? "ps-2.5" : "ps-4"} ${multiline ? "min-h-24" : ""}`}
+          className={`min-w-0 flex-1 py-2 pe-4 font-sans text-[16px] text-text-primary ${icon || start ? "ps-2.5" : "ps-4"} ${multiline ? "min-h-24" : ""}`}
           // Android centers more than one line; an iPhone starts at the top.
           style={multiline ? TOP : undefined}
         />

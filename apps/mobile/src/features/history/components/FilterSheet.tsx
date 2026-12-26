@@ -5,12 +5,12 @@ import {
   LegacyButton as Button,
   type Choice,
   ChoiceChips,
-  colors,
   radius,
   space,
   textStyles,
+  themed,
 } from "@jovi/ui";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import {
   filterCountLabel,
@@ -59,6 +59,7 @@ export function FilterSheet({
   onShow: () => void;
   onClose: () => void;
 }) {
+  const styles = useStyles();
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable
@@ -105,7 +106,7 @@ export function FilterSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   shade: { flex: 1 },
   sheet: {
     gap: space.lg,
@@ -113,17 +114,17 @@ const styles = StyleSheet.create({
     paddingBottom: space.xxl,
     borderTopStartRadius: radius.xl,
     borderTopEndRadius: radius.xl,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.legacy.surface,
   },
   grabber: {
     alignSelf: "center",
     width: 36,
     height: 5,
     borderRadius: radius.full,
-    backgroundColor: colors.separator,
+    backgroundColor: colors.legacy.separator,
   },
-  title: { ...textStyles.title2, color: colors.ink },
+  title: { ...textStyles.title2, color: colors.legacy.ink },
   buttons: { flexDirection: "row", gap: space.md },
   reset: { flex: 1 },
   show: { flex: 2 },
-});
+}));

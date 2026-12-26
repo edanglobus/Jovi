@@ -1,7 +1,7 @@
 // New job / Business picker / Sheet (design N.2): "Create this job for", one line per business
 // (initial, name, "You own it" or "You take jobs here") and a check on the chosen one. Words and
 // lines come from pickerSheet in ../business.ts.
-import { colors, radius, space, textStyles } from "@jovi/ui";
+import { radius, space, textStyles, themed } from "@jovi/ui";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import type { pickerSheet } from "../business";
@@ -17,6 +17,7 @@ export function BusinessPickerSheet({
   onPick: (businessId: string) => void;
   onClose: () => void;
 }) {
+  const styles = useStyles();
   return (
     <Modal
       visible={open && sheet !== null}
@@ -71,7 +72,7 @@ export function BusinessPickerSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   shade: { flex: 1 },
   sheet: {
     maxHeight: "90%",
@@ -80,21 +81,21 @@ const styles = StyleSheet.create({
     paddingBottom: space.xxl,
     borderTopStartRadius: radius.xl,
     borderTopEndRadius: radius.xl,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.legacy.surface,
   },
   grabber: {
     alignSelf: "center",
     width: 36,
     height: 5,
     borderRadius: radius.full,
-    backgroundColor: colors.separator,
+    backgroundColor: colors.legacy.separator,
   },
   head: { gap: space.xs },
-  title: { ...textStyles.title2, color: colors.ink },
-  body: { ...textStyles.callout, color: colors.inkMuted },
-  list: { borderRadius: radius.lg, backgroundColor: colors.background },
+  title: { ...textStyles.title2, color: colors.legacy.ink },
+  body: { ...textStyles.callout, color: colors.legacy.inkMuted },
+  list: { borderRadius: radius.lg, backgroundColor: colors.legacy.background },
   row: { flexDirection: "row", alignItems: "center", gap: space.lg, padding: space.lg },
-  rowLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
+  rowLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.legacy.separator },
   pressed: { opacity: 0.85 },
   avatar: {
     width: 40,
@@ -102,11 +103,11 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.accentSoft,
+    backgroundColor: colors.legacy.accentSoft,
   },
-  initial: { ...textStyles.headline, color: colors.accent },
+  initial: { ...textStyles.headline, color: colors.legacy.accent },
   rowText: { flex: 1, gap: space.xs },
-  name: { ...textStyles.headline, color: colors.ink },
-  subtitle: { ...textStyles.callout, color: colors.inkMuted },
-  check: { ...textStyles.headline, color: colors.accent },
-});
+  name: { ...textStyles.headline, color: colors.legacy.ink },
+  subtitle: { ...textStyles.callout, color: colors.legacy.inkMuted },
+  check: { ...textStyles.headline, color: colors.legacy.accent },
+}));

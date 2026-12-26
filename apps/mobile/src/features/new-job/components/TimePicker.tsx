@@ -1,9 +1,9 @@
 // The phone's own date and time picker for New job's When. Its Date carries the business's wall time
 // (../when.ts), never the phone's. Closed without a pick, nothing is told.
-import { Button, colors, space } from "@jovi/ui";
+import { Button, space, themed, useLook } from "@jovi/ui";
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { type ReactElement, useState } from "react";
-import { Modal, Platform, StyleSheet, View } from "react-native";
+import { Modal, Platform, View } from "react-native";
 import { t } from "../../../i18n";
 import type { NewJobDraft } from "../form";
 import { type LaterWhen, pickerDate, pickerMinimum, pickerOpensAt } from "../when";
@@ -36,6 +36,8 @@ export function useTimePicker(onPick: OnPick): {
   open: (draft: NewJobDraft, choice: { when: LaterWhen; timeZone: string }) => void;
   element: ReactElement | null;
 } {
+  const styles = useStyles();
+  const look = useLook();
   const [opened, setOpened] = useState<Opened | null>(null);
   const close = () => setOpened(null);
   return {
@@ -57,6 +59,7 @@ export function useTimePicker(onPick: OnPick): {
             mode={opened.when === "today" ? "time" : "datetime"}
             display={opened.when === "today" ? "spinner" : "inline"}
             minuteInterval={15}
+            themeVariant={look}
             {...(opened.minimum && { minimumDate: opened.minimum })}
             onValueChange={(_event, value) => setOpened({ ...opened, value })}
           />
@@ -79,7 +82,7 @@ export function useTimePicker(onPick: OnPick): {
   };
 }
 
-const styles = StyleSheet.create({
-  sheet: { flex: 1, gap: space.lg, padding: space.xl, backgroundColor: colors.surface },
+const useStyles = themed((colors) => ({
+  sheet: { flex: 1, gap: space.lg, padding: space.xl, backgroundColor: colors.legacy.surface },
   actions: { flexDirection: "row", justifyContent: "flex-end", gap: space.md },
-});
+}));

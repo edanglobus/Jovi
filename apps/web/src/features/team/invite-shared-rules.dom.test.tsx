@@ -87,7 +87,7 @@ describe("the waiting list", () => {
 
 describe("the invite form", () => {
   it.each([
-    ["Text", "Mobile phone", "phone_invalid", "Check the phone number"],
+    ["Text", "Mobile phone", "phone_invalid", "Check the phone number and its country"],
     ["Email", "Email", "email_invalid", "Check the email"],
   ] as const)(
     "Given the shared `checkInviteContact` refuses a contact, then `checkInvite` shows that field's line and sends nothing (%s)",

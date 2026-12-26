@@ -1,5 +1,5 @@
 import { Button, FormNote, Input, PhoneInput } from "@jovi/ui";
-import { t } from "../../../i18n";
+import { countryWords, t } from "../../../i18n";
 import { AuthScreen } from "../components/AuthScreen";
 import { PasswordField } from "../components/form-parts";
 import { LegalLinks } from "../components/LegalLinks";
@@ -33,6 +33,7 @@ export function CreateAccountScreen() {
       />
       <PhoneInput
         label={t("auth.signUp.phone")}
+        countries={countryWords}
         hint={t("auth.signUp.phoneHelper")}
         value={account.form.phone}
         onChangeText={account.change("phone")}

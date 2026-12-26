@@ -454,6 +454,11 @@ export const joinInvite = defineRoute({
   noBusinessCheck: "The caller has no business yet: the invite made for their phone names it",
   body: z.object({
     token: z.string().min(43).max(100).describe("From the invite link"),
+    phone: phoneSchema
+      .optional()
+      .describe(
+        "The person's own contact phone, saved when they join. Left out: it stays as it is. The invite's phone is never copied, as the link may go to another phone",
+      ),
   }),
   response: { status: 200, schema: z.object({ business: businessSchema }) },
   errors: [
@@ -1275,6 +1280,11 @@ export const myLoginWithNameSchema = myLoginSchema.extend({
     .nullable()
     .optional()
     .describe("The person's own name; null when they never gave one. Missing from an older API"),
+  phone: z
+    .string()
+    .nullable()
+    .optional()
+    .describe("Their contact phone, E.164; null when they gave none. Missing from an older API"),
 });
 
 export type MyLoginWithName = z.infer<typeof myLoginWithNameSchema>;
@@ -1284,7 +1294,8 @@ export const getMyLogin = defineRoute({
   method: "get",
   path: "/v1/me/login",
   tag: "identity",
-  summary: "The caller's login email, username and own name (Me > Login & security, web sidebar)",
+  summary:
+    "The caller's login email, username, own name and contact phone (Me > Login & security, web sidebar, Join a business)",
   access: "signed_in",
   noBusinessCheck: "The caller's own login, not tied to a business",
   response: { status: 200, schema: myLoginWithNameSchema },

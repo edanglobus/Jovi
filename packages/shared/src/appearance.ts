@@ -47,12 +47,12 @@ export function streetScene({
 }: {
   look: Look;
   hour: number;
-  jobs: { left: number; closed: number } | null;
+  jobs: { toDo: number; closed: number } | null;
 }): StreetScene {
   const isEvening = hour >= EVENING_HOUR;
   const lightSky = isEvening ? "evening" : "morning";
   const sky = look === "dark" ? "night" : lightSky;
   if (!jobs) return { sky, pose: null };
   if (!isEvening) return { sky, pose: "wave" };
-  return { sky, pose: jobs.left === 0 && jobs.closed > 0 ? "asleep" : "thumbs-up" };
+  return { sky, pose: jobs.toDo === 0 && jobs.closed > 0 ? "asleep" : "thumbs-up" };
 }

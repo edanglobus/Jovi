@@ -7,7 +7,7 @@
 //   startSignIn(store, token, way: "log_in" | "create_account"): keeps the token, -> { href }
 //   afterSignIn(store): the Join sheet to open -> { token } | null
 //   joinSheetView({ businessName, otherBusinesses }): title, rows [{ label, value }], join, notNow
-//   joinBusiness({ mine: [], call, refreshSession, token }): joinInvite, then the session refresh ->
+//   joinBusiness({ mine: [], phone: "", call, refreshSession, token }): joinInvite, then the session refresh ->
 //     { kind: "joined", business, href } | { kind: "gone" | "offline" | "failed", text }
 //   notNow(store): closes the sheet; sends nothing
 //   createInviteTokenStore(): { keep(token), peek(), take(), clear() }, memory only
@@ -106,12 +106,14 @@ describe("Invitation screen", () => {
     const load = await readInvitation({ call: previewGone.call, token: TOKEN });
     const notFound = await joinBusiness({
       mine: [],
+      phone: "",
       call: joinGone.call,
       refreshSession,
       token: TOKEN,
     });
     const expired = await joinBusiness({
       mine: [],
+      phone: "",
       call: joinExpired.call,
       refreshSession,
       token: TOKEN,
@@ -156,11 +158,28 @@ describe("Join sheet", () => {
       log.push("refreshSession");
     };
 
-    const outcome = await joinBusiness({ mine: [], call, refreshSession, token: TOKEN });
+    const outcome = await joinBusiness({ mine: [], phone: "", call, refreshSession, token: TOKEN });
 
     expect(sent).toEqual([{ routeId: "joinInvite", input: { body: { token: TOKEN } } }]);
     expect(log).toEqual(["joinInvite", "refreshSession"]);
     expect(outcome).toEqual({ kind: "joined", business: keyPro, href: "/" });
+  });
+
+  // agent-os/specs/2026-12-26-1615-phone-any-country
+  it("Given the person's own phone, then it goes with the join; a bad one is said and nothing is sent", async () => {
+    const { call, sent } = fakeCall({ joinInvite: ok({ business: keyPro }) });
+    const join = (phone: string) =>
+      joinBusiness({ mine: [], phone, call, refreshSession: async () => undefined, token: TOKEN });
+
+    expect(await join("050")).toEqual({
+      kind: "phone",
+      text: "Check the phone number and its country",
+    });
+    expect(sent).toEqual([]);
+    await join("+972 050-123-4567");
+    expect(sent.map(({ input }) => input)).toEqual([
+      { body: { token: TOKEN, phone: "+972501234567" } },
+    ]);
   });
 
   it("Given a join with no answer, then the sheet says it can't tell if the person joined, and the session is not refreshed", async () => {
@@ -170,7 +189,7 @@ describe("Join sheet", () => {
       refreshes += 1;
     };
 
-    const outcome = await joinBusiness({ mine: [], call, refreshSession, token: TOKEN });
+    const outcome = await joinBusiness({ mine: [], phone: "", call, refreshSession, token: TOKEN });
 
     expect(outcome).toEqual({
       kind: "offline",

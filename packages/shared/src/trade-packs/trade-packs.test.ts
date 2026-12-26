@@ -18,10 +18,11 @@ describe("trade packs", () => {
     for (const key of tradePackKeys) expect(tradePacks[key].key).toBe(key);
   });
 
-  it("given the locksmith pack, when a car job is picked, then it asks for vehicle make and model", () => {
-    const car = pack.jobTypes.find((type) => type.key === "car_lockout");
-    const required = car?.fields.filter((field) => field.required).map((field) => field.key);
-    expect(required).toEqual(["vehicle_make", "vehicle_model"]);
+  it("given the locksmith pack, when a job type is picked, then no question but Other's stops the job from being made", () => {
+    const required = pack.jobTypes.flatMap((type) =>
+      type.fields.filter((field) => field.required).map((field) => `${type.key}.${field.key}`),
+    );
+    expect(required).toEqual(["other.what"]);
   });
 
   it("given a pack with the same job type key twice, when it is checked, then it fails", () => {

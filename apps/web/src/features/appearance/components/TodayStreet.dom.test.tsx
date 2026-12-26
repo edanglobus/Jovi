@@ -9,7 +9,7 @@ import { mascotsIn, streetIn, stubStreetLayout } from "../../../../test/street-l
 
 /** A time on the device's own clock. */
 const at = (hour: number, minute = 0) => new Date(2026, 11, 22, hour, minute);
-const jobsOf = (left: number, closed: number) => ({ left, closed });
+const jobsOf = (left: number, closed: number) => ({ toDo: left, closed });
 const SOME_LEFT = jobsOf(1, 3);
 const ALL_CLOSED = jobsOf(0, 3);
 
@@ -20,7 +20,7 @@ interface Today {
   background?: string;
   look?: string;
   now?: Date;
-  jobs?: { left: number; closed: number } | null;
+  jobs?: { toDo: number; closed: number } | null;
   hasMascot?: boolean;
 }
 /** Today's top in a new page of a browser that keeps this look and background. */

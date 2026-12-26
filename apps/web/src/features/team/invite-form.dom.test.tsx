@@ -165,22 +165,29 @@ describe("the invite form", () => {
     expect(choice("Business default").words).not.toMatch(/\d/);
   });
 
-  it('Given Business default, when sent, then no `techPercent` is sent; given "Only for Luis" at 0, 41 or 100, then that number is', async () => {
+  it("Given Business default, when sent, then no `techPercent` is sent", async () => {
     inviteWorld.split = 40;
     await inviteLuis("Text");
-
-    for (const percent of [0, 41, 100]) {
-      await openForm();
-      await fillLuis("Text");
-      await pickShare("Only for Luis", 40, percent);
-      await pressMain(BUTTONS.Text);
-    }
 
     const [first, ...others] = bodies("createInvite");
     expect(first).toBeDefined();
     expect(first).not.toHaveProperty("techPercent");
-    expect(others.map((body) => body?.techPercent)).toEqual([0, 41, 100]);
+    expect(others).toEqual([]);
   });
+
+  // One test each: four whole invites in one ran out of time on a slow machine.
+  it.each([0, 41, 100])(
+    'Given "Only for Luis" at %i, when sent, then that number is',
+    async (percent) => {
+      inviteWorld.split = 40;
+      await openForm();
+      await fillLuis("Text");
+      await pickShare("Only for Luis", 40, percent);
+      await pressMain(BUTTONS.Text);
+
+      expect(bodies("createInvite").map((body) => body?.techPercent)).toEqual([percent]);
+    },
+  );
 
   it("Given a tech is open under the form, when a share is picked in the form, then the tech's picked share does not change", async () => {
     await openPage("/team");
@@ -237,6 +244,22 @@ describe("sending an invite", () => {
       body: `${MESSAGE} ${lastLink()}`,
     });
     expect(browser.texts).toEqual([]);
+  });
+
+  // agent-os/specs/2026-12-26-1615-phone-any-country
+  it("Given Israel is picked and a phone as written there, then the invite is made with the whole number and `wa.me` opens with it", async () => {
+    await openForm();
+    await fillLuis("WhatsApp");
+    const country = document.querySelector<HTMLSelectElement>('select[aria-label="Country code"]');
+    await act(async () => {
+      if (country) country.value = "Israel";
+      country?.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await typeIn("Mobile phone", "050-123-4567");
+    await pressMain(BUTTONS.WhatsApp);
+
+    expect(bodies("createInvite")).toMatchObject([{ phone: "+972501234567" }]);
+    expect(readWhatsApp(browser.tabs[0]?.url).to).toBe("972501234567");
   });
 
   it("Given Text, when the button is pressed, then the invite is made with channel `text`, and an `sms:` link opens with the number and the message with the link", async () => {

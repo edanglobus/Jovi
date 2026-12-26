@@ -1,8 +1,8 @@
 // Phone OutlineChart (design/v4/empty-states/phone-insights.png), the web's twin: the shape of a chart that
 // has nothing to show yet, in a ChartCard. Still, and silent to screen readers, as `OutlineRows`.
-import { tokens } from "@jovi/tokens";
 import { useWindowDimensions, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
+import { useColors } from "../look";
 
 export type OutlineChartProps = {
   /** bars: a list with a bar under each name. line: for the tinted card's bottom. */
@@ -20,6 +20,7 @@ const BASE = 72;
 const RISE = 58;
 
 export function OutlineChart({ look }: OutlineChartProps) {
+  const colors = useColors();
   const { width } = useWindowDimensions();
   if (look === "line") {
     return (
@@ -27,7 +28,7 @@ export function OutlineChart({ look }: OutlineChartProps) {
         <Svg width={width} height={HEIGHT} fill="none">
           <Path
             d={`M8 ${BASE}C${width * 0.4} ${BASE - 8} ${width * 0.6} ${BASE - RISE * 0.7} ${width} ${BASE - RISE}`}
-            stroke={tokens.color.semantic.chart.busy4}
+            stroke={colors.chart.busy4}
             strokeWidth={2}
             strokeDasharray={[4, 5]}
           />

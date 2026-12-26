@@ -16,6 +16,7 @@ import {
   type JobSearch,
   type JobSearchPage,
   type JobSearchRow,
+  paidCents,
 } from "@jovi/shared";
 import type { DataTableTextProps, DrawerStat } from "@jovi/ui/web";
 import { personName, t } from "../../i18n";
@@ -133,13 +134,13 @@ export const heldText = (page: CustomerSearchPage): string =>
     count: page.nextCursor === null ? page.items.length : page.total,
   });
 
-/** The customer's job count and done total in their business (totals are per business). */
+/** The customer's job count and what they paid, tax in it, in their business (totals are per business). */
 export function jobTotals(
   page: JobSearchPage | undefined,
   businessId: string,
-): { jobs: number; amountCents: number } {
+): { jobs: number; spentCents: number } {
   const totals = page?.totals.find((one) => one.businessId === businessId);
-  return { jobs: totals?.jobs ?? 0, amountCents: totals?.amountCents ?? 0 };
+  return { jobs: totals?.jobs ?? 0, spentCents: (totals && paidCents(totals)) ?? 0 };
 }
 
 /** "New job for Sarah" */
@@ -158,13 +159,13 @@ export function statsOf(
   timeZone: string,
   now: Date,
 ): DrawerStat[] {
-  const { jobs, amountCents } = jobTotals(first, businessId);
+  const { jobs, spentCents } = jobTotals(first, businessId);
   const last = first.items[0];
   return [
     {
       label: t("customers.drawer.spent"),
-      value: moneyText(amountCents),
-      positive: amountCents > 0,
+      value: moneyText(spentCents),
+      positive: spentCents > 0,
     },
     { label: t("customers.drawer.jobs"), value: String(jobs) },
     ...(last
@@ -196,9 +197,11 @@ export const jobRowLine = (job: JobSearchRow, timeZone: string): string =>
 export const withoutNotes = (pages: JobSearchPage[]): JobSearchPage[] =>
   pages.map((page) => ({ ...page, items: page.items.map((job) => ({ ...job, notes: null })) }));
 
-/** What a done job was paid; an open one has no amount. */
-export const doneAmount = (job: JobListItem): string | undefined =>
-  job.status === "done" && job.amountCents !== null ? moneyText(job.amountCents) : undefined;
+/** What a done job was paid with its tax; an open one has no amount. */
+export function doneAmount(job: JobListItem): string | undefined {
+  const cents = job.status === "done" ? paidCents(job) : null;
+  return cents === null ? undefined : moneyText(cents);
+}
 
 /** The page's states: the shared ones, a held list after a failed reload, and no business. */
 export type CustomersPageState = PageState | "stale" | "no_access";

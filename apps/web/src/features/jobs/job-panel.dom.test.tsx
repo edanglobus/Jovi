@@ -216,7 +216,7 @@ describe("the job beside the list", () => {
       "512-870-2291",
       "Found you on",
       "Google",
-      "Notes",
+      "Description",
       "Lost the only key.",
     ]) {
       expect(full).toContain(part);
@@ -224,7 +224,8 @@ describe("the job beside the list", () => {
     expect(full.replace(/ /g, "")).toMatch(/CarmakeToyota.*Caryear2008.*AllkeyslostYes/);
     expect(opens).toBe(`/customers?customer=${customer.id}`);
     expect(empty).toContain("Address");
-    for (const label of ["Found you on", "Notes", "Car make"]) expect(empty).not.toContain(label);
+    for (const label of ["Found you on", "Description", "Car make"])
+      expect(empty).not.toContain(label);
   });
 
   it('Given a job with status changes, then History shows them newest first; an offered job starts with "Waiting for accept"', async () => {
@@ -517,7 +518,8 @@ describe("the job's panel: permissions", () => {
     expect(title()).toBe("Car key");
     expect(panelText()).toContain("No access to customer details");
     expect(links().filter((one) => /^(tel|sms):|maps/.test(one.href))).toEqual([]);
-    for (const label of ["Address", "Phone", "Notes"]) expect(panelText()).not.toContain(label);
+    for (const label of ["Address", "Phone", "Description"])
+      expect(panelText()).not.toContain(label);
   });
 
   it("Given no `job.assign`, then there is no Who can take it, Send or Resend, and the free techs are not asked for", async () => {

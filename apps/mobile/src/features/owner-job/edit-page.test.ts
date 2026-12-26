@@ -72,7 +72,7 @@ describe("Edit job", () => {
   it('Given a job, then the page shows Cancel, "Edit job", the number and tech, the job type row, every field and Save changes, all from v4 parts', async () => {
     const { page } = await openEdit();
 
-    const fields = ["Date", "Start time", "Address", "Price", "Tax", "Notes for the tech"];
+    const fields = ["Date", "Start time", "Address", "Price", "Tax", "Description (optional)"];
     expect(page.parts("EditPage")).toEqual([
       expect.objectContaining({ title: "Edit job", why: "#1042 · Dani" }),
     ]);

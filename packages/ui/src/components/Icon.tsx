@@ -18,6 +18,7 @@ import ChevronRight from "lucide-react-native/icons/chevron-right";
 import CircleCheck from "lucide-react-native/icons/circle-check";
 import Clock from "lucide-react-native/icons/clock";
 import CookingPot from "lucide-react-native/icons/cooking-pot";
+import Copy from "lucide-react-native/icons/copy";
 import Download from "lucide-react-native/icons/download";
 import Droplets from "lucide-react-native/icons/droplets";
 import Ellipsis from "lucide-react-native/icons/ellipsis";
@@ -67,7 +68,7 @@ import Zap from "lucide-react-native/icons/zap";
 import { I18nManager } from "react-native";
 import type { JobTypeIconName } from "../icons/job-type-names";
 import { ICON_SIZE, type IconName, type IconProps, mirrors } from "../icons/names";
-import { colors } from "../tokens";
+import { useColors } from "../look";
 
 export type { IconName, IconProps };
 
@@ -112,6 +113,7 @@ const GLYPHS: Record<IconName | JobTypeIconName, LucideIcon> = {
   mail: Mail,
   link: Link,
   clock: Clock,
+  copy: Copy,
   droplets: Droplets,
   faucet: Faucet,
   toilet: Toilet,
@@ -140,18 +142,15 @@ const GLYPHS: Record<IconName | JobTypeIconName, LucideIcon> = {
 const MIRROR = { transform: [{ scaleX: -1 }] };
 
 /** Decorative: the button or row around it carries the meaning for screen readers. */
-export function Icon({
-  name,
-  size = ICON_SIZE,
-  color = colors.ink,
-}: IconProps<IconName | JobTypeIconName>) {
+export function Icon({ name, size = ICON_SIZE, color }: IconProps<IconName | JobTypeIconName>) {
+  const colors = useColors();
   const Glyph = GLYPHS[name];
   // Boolean(): react-native-web leaves isRTL undefined.
   const turn = mirrors(name) && Boolean(I18nManager.isRTL);
   return (
     <Glyph
       size={size}
-      color={color}
+      color={color ?? colors.legacy.ink}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       style={turn ? MIRROR : undefined}

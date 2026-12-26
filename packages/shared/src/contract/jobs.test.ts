@@ -580,7 +580,8 @@ describe("custom field list contract (B367)", () => {
 
 describe("getBoard contract", () => {
   // Spec: agent-os/specs/2026-12-25-2050-iphone-screens (B640)
-  it("Given a board without `unpaid` (an older API), when the client reads it, then the board is there and `unpaid` is null", async () => {
+  // Spec: agent-os/specs/2026-12-26-1930-today-shows-waiting-jobs (B761)
+  it("Given a board without `unpaid` and `comingUp` (an older API), when the client reads it, then the board is there, `unpaid` is null and `comingUp` is empty", async () => {
     const older = {
       timeZone: "America/New_York",
       day: "2026-12-25",
@@ -597,7 +598,7 @@ describe("getBoard contract", () => {
 
     const read = getBoard.response.reads.safeParse(older);
 
-    expect(read.data).toEqual({ ...older, unpaid: null });
+    expect(read.data).toEqual({ ...older, unpaid: null, comingUp: { jobs: [], count: 0 } });
     expect(getBoard.response.schema.safeParse(older).success).toBe(false);
   });
 
@@ -690,6 +691,7 @@ describe("getBoard contract", () => {
       needsYou: [],
       needsYouCount: 0,
       unpaid: null,
+      comingUp: { jobs: [], count: 0 },
       techs: [],
       totals: { jobs: 0, done: 0, inProgress: 0, bookedCents: 0, techsOweCents: null },
       settleUpOn: "2026-12-18",
@@ -1256,6 +1258,7 @@ describe("unpaid beside Needs you on the board", () => {
     needsYou: [],
     needsYouCount: 0,
     unpaid: { invoices: 2, totalCents: 19784 },
+    comingUp: { jobs: [], count: 0 },
     techs: [],
     totals: { jobs: 0, done: 0, inProgress: 0, bookedCents: 0, techsOweCents: null },
     settleUpOn: "2026-12-18",

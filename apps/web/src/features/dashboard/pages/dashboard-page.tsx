@@ -17,6 +17,7 @@ import {
   useNow,
   useOpenNewJob,
 } from "../../ui";
+import { ComingUp } from "../components/ComingUp";
 import { GetStartedCard } from "../components/GetStartedCard";
 import { NeedsYou } from "../components/NeedsYou";
 import { Schedule } from "../components/Schedule";
@@ -29,7 +30,7 @@ import { useGetStarted } from "../hooks/use-get-started";
 import { type OpenTodayJob, useTodayJob } from "../hooks/use-today-job";
 import { dayStats, greeting, jobDay, subtitle } from "../today";
 
-/** The day in one line, Needs you by Your techs, then the schedule. */
+/** The day in one line, Needs you by Your techs, then the schedule and the days after it. */
 function TodayBody({
   board,
   data,
@@ -77,6 +78,7 @@ function TodayBody({
         canAdd={data.can.create}
         onFirstJob={onFirstJob}
       />
+      <ComingUp board={board} onOpenJob={onOpenJob} />
     </div>
   );
 }

@@ -1,8 +1,8 @@
 // Spec: agent-os/specs/2026-12-23-1435-phone-new-job-short (B379), "Shared with the web": the New job rules both apps use.
 // Assumed door (plain values, not a draft):
 //   whenChoices, todayIn(now, timeZone)
-//   hasMoreValue({ price, aptNote, email, notes, durationMinutes, leadSource, urgent, customFields }, jobType)
-//   hasMoreProblem(errors by path, jobType), requiredFields(jobType), optionalFields(jobType)
+//   hasMoreValue({ price, aptNote, email, durationMinutes, leadSource, urgent })
+//   hasMoreProblem(errors by path)
 //   shownJobTypes(types, picked, showAll)
 //   fillFromCustomer({ name, address }, customer) -> { name, address }, isLastAddress(address, customer)
 //   techsOf(boardTechs, me) -> { others, freeNow }
@@ -16,8 +16,6 @@ import {
   isLastAddress,
   type JobType,
   offerTo,
-  optionalFields,
-  requiredFields,
   shownJobTypes,
   type TodayTech,
   techsOf,
@@ -41,7 +39,6 @@ const jobType = (name: string): JobType => ({
     { key: "floors", label: "Floors", type: "number", required: false },
   ],
 });
-const lockout = jobType("lockout");
 const types = (count: number) => Array.from({ length: count }, (_, i) => jobType(`type${i + 1}`));
 const names = (list: readonly JobType[]) => list.map(({ name }) => name);
 
@@ -49,11 +46,9 @@ const nothing = {
   price: "",
   aptNote: "",
   email: "",
-  notes: " ",
   durationMinutes: null,
   leadSource: null,
   urgent: false,
-  customFields: {},
 };
 
 const sarah: CustomerLookup = {
@@ -86,36 +81,24 @@ describe("New job rules both apps use", () => {
       { price: "150" },
       { aptNote: "4B" },
       { email: "sarah@example.com" },
-      { notes: "Dog" },
       { durationMinutes: 90 },
       { leadSource: "yelp" as const },
       { urgent: true },
-      { customFields: { floors: "2" } },
     ];
 
-    const opened = typed.map((value) => hasMoreValue({ ...nothing, ...value }, lockout));
+    const opened = typed.map((value) => hasMoreValue({ ...nothing, ...value }));
 
     expect(opened).toEqual(typed.map(() => true));
-    expect(hasMoreValue(nothing, lockout)).toBe(false);
-    expect(hasMoreValue({ ...nothing, customFields: { unit: "4B" } }, lockout)).toBe(false);
-    expect(hasMoreValue(nothing, undefined)).toBe(false);
+    expect(hasMoreValue(nothing)).toBe(false);
     // Sent as nothing by `oneLine`, so it is nothing here too.
-    expect(hasMoreValue({ ...nothing, notes: "\u0000 \u0007" }, lockout)).toBe(false);
+    expect(hasMoreValue({ ...nothing, aptNote: "\u0000 \u0007" })).toBe(false);
   });
 
   it("Given a problem on a hidden field, from the form or the API, then that part opens", () => {
-    const hidden = [
-      "quotedPriceCents",
-      "durationMinutes",
-      "customerEmail",
-      "notes",
-      "leadSource",
-      "urgent",
-      "customFields.floors",
-    ];
-    const shown = ["phone", "address", "jobTypeId", "scheduledAt", "customFields.unit"];
+    const hidden = ["quotedPriceCents", "durationMinutes", "customerEmail", "leadSource", "urgent"];
+    const shown = ["phone", "address", "jobTypeId", "scheduledAt", "customFields.unit", "notes"];
 
-    const opens = (path: string) => hasMoreProblem({ [path]: "Too long" }, lockout);
+    const opens = (path: string) => hasMoreProblem({ [path]: "Too long" });
 
     expect(hidden.filter(opens)).toEqual(hidden);
     expect(shown.filter(opens)).toEqual([]);
@@ -133,15 +116,6 @@ describe("New job rules both apps use", () => {
     expect(names(all)).toEqual(names(seven));
     expect(names(shownJobTypes(five, null, false))).toEqual(names(five));
     expect(names(withSixth)).toEqual(["type1", "type2", "type3", "type4", "type6"]);
-  });
-
-  it("Given a picked type, then its required fields show under Job type and its optional ones in the open part", () => {
-    const required = requiredFields(lockout).map(({ key }) => key);
-    const optional = optionalFields(lockout).map(({ key }) => key);
-
-    expect(required).toEqual(["unit"]);
-    expect(optional).toEqual(["floors"]);
-    expect([requiredFields(undefined), optionalFields(undefined)]).toEqual([[], []]);
   });
 
   it('Given a known phone number, then the customer\'s name and last address fill in, with "Same as last time" under Address', () => {

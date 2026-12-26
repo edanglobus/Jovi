@@ -156,7 +156,7 @@ export async function open(businesses?: Record<string, readonly string[]>) {
   await openNewJob();
 }
 export const openMore = () =>
-  press(button("Add price, notes or source") ?? button("Show price, notes and source"));
+  press(button("Add price, email or source") ?? button("Show price, email and source"));
 
 export async function type(name: string, value: string) {
   const target = input(name);

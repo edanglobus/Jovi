@@ -1,10 +1,12 @@
 // New job / Details / Business row (design N.1): initial, name, "Business for this job" and a
 // chevron when it opens the sheet. Words come from ../business.ts.
-import { colors, Icon, radius, space, textStyles } from "@jovi/ui";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Icon, radius, space, textStyles, themed, useColors } from "@jovi/ui";
+import { Pressable, Text, View } from "react-native";
 import type { BusinessRowView } from "../business";
 
 export function BusinessRow({ row, onPress }: { row: BusinessRowView; onPress: () => void }) {
+  const colors = useColors();
+  const styles = useStyles();
   return (
     <Pressable
       accessibilityRole={row.opensSheet ? "button" : undefined}
@@ -24,19 +26,19 @@ export function BusinessRow({ row, onPress }: { row: BusinessRowView; onPress: (
         ) : null}
         <Text style={styles.hint}>{row.hint}</Text>
       </View>
-      {row.opensSheet ? <Icon name="chevron-forward" color={colors.inkMuted} /> : null}
+      {row.opensSheet ? <Icon name="chevron-forward" color={colors.legacy.inkMuted} /> : null}
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   row: {
     flexDirection: "row",
     alignItems: "center",
     gap: space.lg,
     padding: space.lg,
     borderRadius: radius.lg,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.legacy.surface,
   },
   pressed: { opacity: 0.85 },
   avatar: {
@@ -45,10 +47,10 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.accentSoft,
+    backgroundColor: colors.legacy.accentSoft,
   },
-  initial: { ...textStyles.headline, color: colors.accent },
+  initial: { ...textStyles.headline, color: colors.legacy.accent },
   text: { flex: 1, gap: space.xs },
-  name: { ...textStyles.headline, color: colors.ink },
-  hint: { ...textStyles.callout, color: colors.inkMuted },
-});
+  name: { ...textStyles.headline, color: colors.legacy.ink },
+  hint: { ...textStyles.callout, color: colors.legacy.inkMuted },
+}));

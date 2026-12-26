@@ -272,38 +272,25 @@ export function withPhone(
     : { ...own, id: uuidv7({ randomBytes }), sentFor: null };
 }
 
-/** Is something typed in the part under "Add price, notes or source"? */
-const hasMore = (draft: NewJobDraft, jobType: JobType | undefined): boolean =>
-  hasMoreValue({ ...draft, email: draft.customerEmail }, jobType);
+/** Is something typed in the part under "Add price, email or source"? */
+const hasMore = (draft: NewJobDraft): boolean =>
+  hasMoreValue({ ...draft, email: draft.customerEmail });
 
 /** Open when it was pressed open; before any press, only with something typed in it. */
-export const isMoreOpen = (
-  pressed: boolean | null,
-  draft: NewJobDraft,
-  jobType: JobType | undefined,
-): boolean => pressed ?? hasMore(draft, jobType);
+export const isMoreOpen = (pressed: boolean | null, draft: NewJobDraft): boolean =>
+  pressed ?? hasMore(draft);
 
 /** The next `pressed`, from the draft before an edit: emptying its last field must not close the part. */
-export const moreAfterEdit = (
-  pressed: boolean | null,
-  before: NewJobDraft,
-  jobType: JobType | undefined,
-): boolean | null => (isMoreOpen(pressed, before, jobType) ? true : pressed);
+export const moreAfterEdit = (pressed: boolean | null, before: NewJobDraft): boolean | null =>
+  isMoreOpen(pressed, before) ? true : pressed;
 
 /** The next `pressed` after a refused send: a problem in the part opens it. */
-export const moreAfterProblems = (
-  pressed: boolean | null,
-  errors: FieldErrors,
-  jobType: JobType | undefined,
-): boolean | null => (hasMoreProblem(errors, jobType) ? true : pressed);
+export const moreAfterProblems = (pressed: boolean | null, errors: FieldErrors): boolean | null =>
+  hasMoreProblem(errors) ? true : pressed;
 
 /** The link of the closed part; after Hide it says there is something in it. */
-export const moreLabel = (
-  draft: NewJobDraft,
-  jobType: JobType | undefined,
-  isOwn = false,
-): string => {
-  if (hasMore(draft, jobType)) return t(isOwn ? "addJob.more.show" : "newJob.more.show");
+export const moreLabel = (draft: NewJobDraft, isOwn = false): string => {
+  if (hasMore(draft)) return t(isOwn ? "addJob.more.show" : "newJob.more.show");
   return t(isOwn ? "addJob.more.add" : "newJob.more.add");
 };
 

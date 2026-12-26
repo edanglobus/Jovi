@@ -56,6 +56,17 @@ const form = (parts: Partial<SignUpForm> = {}): SignUpForm => ({
 });
 
 describe("Create account (B132)", () => {
+  // agent-os/specs/2026-12-26-1615-phone-any-country
+  it("Given a phone abroad, then it passes and goes out whole; a picked country with no number is no phone", () => {
+    const abroad = form({ phone: "+972 050-123-4567" });
+    const onlyCountry = form({ phone: "+972 " });
+
+    expect(checkSignUpForm(abroad)).toEqual({});
+    expect(signUpDetails(abroad).phone).toBe("+972501234567");
+    expect(checkSignUpForm(onlyCountry)).toEqual({});
+    expect(signUpDetails(onlyCountry).phone).toBeNull();
+  });
+
   it("Given a name, an email, an optional phone and a password of at least 10 characters, when the form is checked, then it passes; empty, bad or short fields are each marked", () => {
     expect(checkSignUpForm(form())).toEqual({});
     expect(checkSignUpForm(form({ phone: "" }))).toEqual({});

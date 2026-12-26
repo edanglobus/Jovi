@@ -3,10 +3,20 @@
 // ../owner-job.ts. B198 adds the given-back banner; B311 the Edit job button (design 252:8929), B522 Close job,
 // B584 Assign; a job that is done by now is Past job. The other dispatch buttons are another item.
 import { type JobDetail, type JobPercentPreview, tokens } from "@jovi/shared";
-import { Button, Card, FormNote, GroupCard, Icon, ListRow, TabPage } from "@jovi/ui";
+import {
+  Button,
+  Card,
+  FormNote,
+  GroupCard,
+  Icon,
+  ListRow,
+  TabPage,
+  themed,
+  useColors,
+} from "@jovi/ui";
 import { Redirect, useRouter } from "expo-router";
 import { type ReactNode, useState } from "react";
-import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
@@ -14,7 +24,8 @@ import { EstimateCard } from "../../estimates";
 import { InvoiceCard } from "../../invoices";
 import { pastJobRoute } from "../../past-job";
 import { ReadNote } from "../../shell";
-import { whoTakesItRoute } from "../../who-takes-it";
+import { changeTechRoute, whoTakesItRoute } from "../../who-takes-it";
+import { JobContact } from "../components/JobContact";
 import { TechShareSheet } from "../components/TechShareSheet";
 import { useOwnerJob } from "../hooks/use-owner-job";
 import {
@@ -101,6 +112,8 @@ function OpenJob({
   sheet: Sheet;
   onSheet: (sheet: Sheet) => void;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   const router = useRouter();
   const { bottom } = useSafeAreaInsets();
   const { id: jobId, businessId } = job;
@@ -109,18 +122,18 @@ function OpenJob({
   const edit = editJobButton(job, businesses);
   const close = closeJobButton(job, businesses);
   const assign = whoTakesItRoute(job, businessId, businesses);
+  const change = changeTechRoute(job, businessId, businesses);
   return (
     <JobPage title={view.jobType} subtitle={view.header}>
       <ScrollView
         style={styles.fill}
         contentContainerStyle={[styles.content, { paddingBottom: bottom + tokens.space[4] }]}
       >
-        {view.customerLine ? <FormNote>{view.customerLine}</FormNote> : null}
         {view.addedLine ? <FormNote>{view.addedLine}</FormNote> : null}
         {view.givenBack ? (
           <Card>
             <View style={styles.givenBack}>
-              <Icon name="undo" color={tokens.color.semantic.status.warning} />
+              <Icon name="undo" color={colors.status.warning} />
               <View style={styles.fill}>
                 <Text style={styles.givenBackTitle}>{view.givenBack.title}</Text>
                 <FormNote>{view.givenBack.line}</FormNote>
@@ -128,15 +141,29 @@ function OpenJob({
             </View>
           </Card>
         ) : null}
+        {view.contact ? <JobContact contact={view.contact} /> : null}
         <GroupCard>
           {view.rows.map(({ key, label, value, hint, opens }) => (
-            // One stop for a screen reader, also when it can't be pressed.
+            // One stop for a screen reader, also when it can't be pressed; not around a button.
             <ListRow
               key={key}
-              accessible
+              accessible={!(key === "tech" && change)}
               title={label}
               {...(key === "price" ? { line: hint, amount: value } : { line: value })}
               {...(opens && { onPress: () => onSheet("open") })}
+              {...(key === "tech" &&
+                change && {
+                  end: (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      aria-label={t("whoTakesIt.changeTitle")}
+                      onPress={() => router.push(change)}
+                    >
+                      {t("whoTakesIt.change")}
+                    </Button>
+                  ),
+                })}
             />
           ))}
         </GroupCard>
@@ -176,13 +203,13 @@ function OpenJob({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   fill: { flex: 1 },
   content: { gap: tokens.space[4] },
   givenBack: { flexDirection: "row", gap: tokens.space[3] },
   givenBackTitle: {
     ...tokens.text.body,
     fontWeight: "500",
-    color: tokens.color.semantic.text.primary,
+    color: colors.text.primary,
   },
-});
+}));

@@ -1,11 +1,11 @@
 // One business's get started card (B330), read while Today is in front. Rules in ../get-started.ts.
 import { codeOf } from "@jovi/shared";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useIsFocused } from "expo-router";
 import { useState } from "react";
 import { api, useSignedIn } from "../../auth";
 import { useAppActive } from "../../shell";
-import { getStartedOptions, getStartedView, hideFlow } from "../get-started";
+import { getStartedOptions, getStartedView, hideFlow, mayShowGetStarted } from "../get-started";
 
 export function useGetStarted(businessId: string) {
   const businesses = useSignedIn()?.businesses ?? {};
@@ -35,4 +35,21 @@ export function useGetStarted(businessId: string) {
     hiding,
     hide: () => void hide(),
   };
+}
+
+/** Any of these businesses' cards shows, or may soon. */
+export function useMayShowGetStarted(businessIds: readonly string[]): boolean {
+  const businesses = useSignedIn()?.businesses ?? {};
+  const view = { focused: useIsFocused(), appActive: useAppActive(), businesses };
+  const reads = useQueries({
+    // The cards ask again; this only looks at what they read.
+    queries: businessIds.map((id) => ({
+      ...getStartedOptions(api, id, view),
+      refetchInterval: false as const,
+    })),
+  });
+  return businessIds.some((id, index) => {
+    const read = reads[index];
+    return mayShowGetStarted({ data: read?.data, errorCode: codeOf(read?.error) }, id, businesses);
+  });
 }
