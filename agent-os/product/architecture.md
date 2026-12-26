@@ -140,7 +140,7 @@ Money to act on (B463): `analytics.money_to_act_on` reads the unpaid invoices' s
 The Jobs table's `estimateWaiting` (B594) reads the same `jobs.last_estimates`, so both name the same jobs.
 Unpaid on Today (B590): `jobs.unpaid_waiting`, part of `jobs.board`, reads the same door `documents.unpaid_sent`.
 A failed invoice email (B451): a trigger on `platform.queue` plans a `documents.invoice_email_failed`
-item {invoiceId, emailId} when a `documents.email_invoice` item is parked; it and a refused email run
+item {invoiceId, emailId} when a `documents.email_invoice` item is parked; it, a refused email and a too big PDF run
 `documents.settle_invoice_email`, which marks the invoice and tells each `job.view_all` holder once
 through the door `messaging.notify_invoice_email_failed`. Messaging's
 queue handlers leave through `messagingQueueHandlers` in its `index.ts`.
