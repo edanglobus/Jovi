@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { leave, open, seen, settle, signInAs, start } from "../../../test/screen.fake";
 import TodayRoute from "../../app/(tabs)/today";
 import PermissionRoute from "../../app/notifications/permission";
+import { deviceStorage } from "../auth";
+import { askOnce } from "./ask-once";
 import { expoPushDevice } from "./expo-push-device";
 import type { FakePushDevice } from "./fake-push-device";
 
@@ -122,6 +124,33 @@ describe("when Today asks", () => {
     const before = opened();
 
     await today.press("Join");
+
+    expect(before).toEqual([]);
+    expect(opened()).toEqual([PAGE]);
+  });
+
+  it("Given another page opens while the note is saved, then nothing opens; when Today is back, then it opens", async () => {
+    vi.spyOn(seen.kept, "set").mockImplementationOnce((key, value) => {
+      Map.prototype.set.call(seen.kept, key, value);
+      ask.isInFront = false;
+      return seen.kept;
+    });
+    const ask = {
+      isInFront: true,
+      run: () =>
+        askOnce({
+          phone,
+          storage: deviceStorage,
+          userId: seen.userId,
+          isInFront: () => ask.isInFront,
+          open: () => seen.router.push(PAGE),
+        }),
+    };
+    await ask.run();
+    const before = opened();
+
+    ask.isInFront = true;
+    await ask.run();
 
     expect(before).toEqual([]);
     expect(opened()).toEqual([PAGE]);

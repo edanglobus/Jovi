@@ -30,13 +30,15 @@ export async function askOnce({
     console.warn("notification ask note failed", error instanceof Error ? error.name : "unknown");
     return;
   }
-  open();
+  // Another page came to the front during the save: ask at the next visit.
+  if (isInFront()) open();
+  else await forgetAsk({ storage, userId });
 }
 
 /** The person has seen the page, from Today or from Me. */
 export const noteAsk = ({ storage, userId }: Kept) => storage.setItem(keyOf(userId), "yes");
 
-/** After a yes: an iPhone moves the note to a new phone, which has to be asked again. */
+/** Not shown after all, or after a yes: an iPhone moves the note to a new phone, which has to be asked again. */
 export async function forgetAsk({ storage, userId }: Kept): Promise<void> {
   await storage.removeItem(keyOf(userId)).catch(() => undefined);
 }

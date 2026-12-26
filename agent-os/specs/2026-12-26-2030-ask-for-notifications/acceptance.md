@@ -6,6 +6,7 @@
 - [x] Given a person in no business, then nothing opens; when they are in one, then it opens
 - [x] Given a person asked to join a team, then nothing opens over the join sheet; when it closes, then it opens
 - [x] Given a phone that said yes or no before, or that can't tell, then nothing opens
+- [x] Given another page opens while the note is saved, then nothing opens; when Today is back, then it opens
 - [x] Given a person in a business that sends them nothing, then nothing opens
 - [x] Given an Android phone that says "denied" but can still be asked, then it counts as never asked; given one that can't, or an iPhone, then as no
 - [x] Given Today is not in front, then nothing opens; when it comes to the front, then it opens
