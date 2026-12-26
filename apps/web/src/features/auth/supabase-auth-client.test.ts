@@ -695,3 +695,34 @@ describe("web Supabase auth client: a call that hangs (B696)", () => {
     expect(result).toEqual({ ok: false, error: "send_failed" });
   });
 });
+
+// Spec: agent-os/specs/2026-12-26-1515-lost-answer-sign-up (B732), "A caller's stop signal".
+describe("web Supabase client: a call its caller can stop (B732)", () => {
+  it("Given a Supabase call with a caller's signal, when the caller stops it, then the request is stopped", async () => {
+    fakeClock();
+    stubBrowser();
+    createSupabaseWeb(SUPABASE_URL, PUBLISHABLE_KEY);
+    // auth-js passes no signal of a caller, so a table read goes through the same `fetch`.
+    const supabase = clients.at(-1) as SupabaseClient;
+    const listed = globalThis.fetch;
+    let sent: AbortSignal | null | undefined;
+    vi.stubGlobal("fetch", (input: string, init?: RequestInit) => {
+      if (!String(input).includes("/rest/v1/")) return listed(input, init);
+      sent = init?.signal;
+      return new Promise(() => undefined);
+    });
+    const caller = new AbortController();
+    void supabase
+      .from("any")
+      .select()
+      .abortSignal(caller.signal)
+      .then(() => undefined);
+    await vi.advanceTimersByTimeAsync(1000);
+    const before = sent?.aborted;
+
+    caller.abort();
+
+    expect(before).toBe(false);
+    expect(sent?.aborted).toBe(true);
+  });
+});

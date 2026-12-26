@@ -81,7 +81,10 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
   (`infra/terraform/modules/api-service`): change it and the 35 s together
 - A call outside that client has its own limit, with `stopAfter` of `@jovi/shared` (B696): a file's PUT to Storage gets
   `uploadLimitMs(bytes)` (35 s and 1 s more for each 8 KB), a Supabase call 10 s on the web and 30 s on the phone. Never a bare `fetch`.
-  `fetch` answers at the headers, also on the phone (Expo's own `fetch`): read the body inside the limit too
+  `fetch` answers at the headers, also on the phone (Expo's own `fetch`): read the body inside the limit too.
+  A caller's own signal goes in as the third argument: put in `init` beside the limit's, one replaces the other (B732)
+- `mayHaveWorked(answer)` of `@jovi/shared` says if a failed write may be saved. False when nothing was sent: the client's own check
+  failed, or config has no API URL (`isUnsent`)
 - Errors: the one body `{ error: { code, message, requestId, details? } }` (`standards/global/errors.md`).
   List each route-specific code in `errors: [{ status, code, when }]`. Common codes (400, 401,
   403, 413 for a body over 256 KiB, 500) are added by `errorsOf` in `contract/openapi.ts`

@@ -95,6 +95,23 @@ async function techOf(businessId: string, phone: string, name = "Tech") {
   return userId;
 }
 
+/** Olga of the business's office: a role that creates jobs and sees customers. */
+async function officeOf(businessId: string, phone: string) {
+  const userId = await db.signUp(phone);
+  await db.admin`update identity.users set name = 'Olga' where id = ${userId}`;
+  const roleId = randomUUID();
+  await db.admin`
+    insert into identity.roles (id, business_id, key, name)
+    values (${roleId}, ${businessId}, 'office', 'Office')`;
+  await db.admin`
+    insert into identity.role_permissions (business_id, role_id, permission_key)
+    values (${businessId}, ${roleId}, 'job.create'), (${businessId}, ${roleId}, 'customer.view')`;
+  await db.admin`
+    insert into identity.memberships (business_id, user_id, role_id)
+    values (${businessId}, ${userId}, ${roleId})`;
+  return userId;
+}
+
 const post = async (userId: string, path: string, body: unknown) => {
   const { bearer } = await db.tokenFor(userId);
   return db.app().request(path, {
@@ -729,6 +746,36 @@ describe("who added a customer's email (B596)", () => {
     const { customer } = (await response.json()) as { customer: CustomerCard };
     expect(customer.email).toBe("typed@example.com");
     expect(customer.emailAddedBy).toEqual({ name: "Dani Reyes" });
+  });
+
+  // Spec: agent-os/specs/2026-12-26-1500-job-panel-refused (B699)
+  it("Given Olga's email and Olga turned off, when Olive opens the customer (`getCustomer`), then `emailAddedBy` is null", async () => {
+    const olive = await ownerWithBusiness("+15125555963");
+    const olga = await officeOf(olive.businessId, "+15125555964");
+    const created = await post(olga, "/v1/jobs", {
+      id: randomUUID(),
+      businessId: olive.businessId,
+      phone: "+15125555992",
+      customerName: "Carla",
+      customerEmail: "typed@example.com",
+      address: "9 Oak Ave, Austin",
+      jobTypeId: await jobTypeOf(olive.businessId),
+    });
+    expect(created.status, await created.clone().text()).toBe(201);
+    const made = (await created.json()) as { customer: { id: string } };
+    await db.admin`update identity.memberships set active = false where user_id = ${olga}`;
+    const { bearer } = await db.tokenFor(olive.userId);
+
+    const response = await db
+      .app()
+      .request(`/v1/customers/${made.customer.id}?businessId=${olive.businessId}`, {
+        headers: { authorization: `Bearer ${bearer}` },
+      });
+
+    expect(response.status).toBe(200);
+    const { customer } = (await response.json()) as { customer: CustomerCard };
+    expect(customer.email).toBe("typed@example.com");
+    expect(customer.emailAddedBy).toBeNull();
   });
 });
 

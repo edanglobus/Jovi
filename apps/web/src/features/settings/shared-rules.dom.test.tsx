@@ -192,7 +192,6 @@ describe("the Tech share row", () => {
     vi.mocked(shareFacts).mockReturnValue({
       setShares: [{ ...tech("Zoe"), techPercent: 12 }],
       everyTechSet: true,
-      ownerFollows: true,
     });
     await open(pages);
     const closed = says("Tech share");

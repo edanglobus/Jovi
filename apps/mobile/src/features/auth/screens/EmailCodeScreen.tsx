@@ -1,5 +1,5 @@
 import type { SignUpDetails } from "@jovi/shared";
-import { Button, TextLink } from "@jovi/ui";
+import { Button, FormNote, TextLink } from "@jovi/ui";
 import { Redirect, useRouter } from "expo-router";
 import { t } from "../../../i18n";
 import { AuthScreen } from "../components/AuthScreen";
@@ -39,11 +39,12 @@ function EmailCode({
       <CodeStep
         digits={code.digits}
         onChange={(typed) => void code.change(typed)}
-        error={code.error}
+        error={code.isCodeWrong ? code.error : null}
         busy={code.busy}
         resendIn={code.wait ? t("auth.emailCode.resendIn", { time: code.wait }) : null}
         onResend={() => void code.resend()}
       />
+      {code.error && !code.isCodeWrong ? <FormNote tone="error">{code.error}</FormNote> : null}
       <Button loading={code.busy} disabled={!code.complete} onPress={() => void code.submit()}>
         {t("auth.emailCode.create")}
       </Button>

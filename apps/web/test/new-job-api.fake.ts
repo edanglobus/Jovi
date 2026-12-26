@@ -12,6 +12,7 @@ import {
   type Job,
   type JobType,
   listJobTypes,
+  listMembers,
   listTechsFreeAt,
   lookupCustomer,
   sendOffers,
@@ -203,6 +204,7 @@ export const defaults = (): Record<string, Handler> => ({
 const routes = Object.fromEntries(
   [
     listJobTypes,
+    listMembers,
     listTechsFreeAt,
     lookupCustomer,
     suggestAddresses,

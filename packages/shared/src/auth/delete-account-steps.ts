@@ -76,9 +76,11 @@ const sessionIsOver = ({ status, error }: Refusal) =>
   status === 401 || error.code === "session_ended";
 
 /** True when the API may have done the work: no answer, a 5xx, or a 200 we could not read. */
-export const mayHaveWorked = ({ status, error }: Refusal): boolean =>
+export const mayHaveWorked = ({ status, error, isUnsent }: Refusal): boolean =>
   // The client's own check failed: nothing was sent.
-  error.code !== "validation_failed" && (status === undefined || status < 400 || status >= 500);
+  !isUnsent &&
+  error.code !== "validation_failed" &&
+  (status === undefined || status < 400 || status >= 500);
 
 /** True when a business closes now and did not when the person read step 1. */
 function closesMore(before: AccountDeletion | null, now: AccountDeletion): boolean {

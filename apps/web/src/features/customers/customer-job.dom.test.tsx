@@ -358,15 +358,16 @@ describe("a customer's job in the same panel", () => {
     expect(shown()).toContain("The tech has another job then.");
   });
 
-  it("Given the open job answers 404, then the customer's name, phone and address leave its title and Details; Back still works", async () => {
+  it("Given the open job answers 404, then the job type and the customer's name, phone and address leave its panel; Back still works", async () => {
     world.fails.getJobDetail = "not_found";
     await openSarahsJob();
     const refused = { title: title(), text: panelText(), details: section("Details") };
 
     await press(back("Sarah Miller"));
 
-    expect(refused.title).toBe("Lockout");
-    expect(refused.text).toContain("The details didn't load");
+    expect(refused.title).toBe("This job didn't open");
+    expect(refused.text).toContain("It may be gone");
+    expect(refused.text).not.toContain("Lockout");
     expect(refused.text).not.toContain("201-4410");
     expect(refused.text).not.toContain("Oak St");
     expect(refused.details).toBeUndefined();
