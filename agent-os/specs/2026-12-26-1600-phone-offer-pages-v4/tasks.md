@@ -10,4 +10,6 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-26
 - [x] 5. Location views, photo sheet and full photo
 - [x] 6. `OutboxBar`, `HandBackToast`, `OfferCards`, `NextJobCard`
 - [ ] 7. Measure the bundle against the base, iOS and Android; look at each page at 320 wide
+  - Measured 2026-12-26: iOS 5,026,860 -> 5,021,388 bytes, Android 5,031,100 -> 5,025,688 (JS). Looked at once at 390 wide
+    in a throwaway Storybook; 320 wide and large text not yet
 - [ ] 8. `apps/mobile/AGENTS.md` (one line: `FullPage`), `pnpm verify` green, reviews, PR ready
