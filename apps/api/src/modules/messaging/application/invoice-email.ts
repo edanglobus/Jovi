@@ -4,7 +4,12 @@
 import { type Cents, formatMoney } from "@jovi/shared";
 import type { EmailCap } from "../../../platform/email-cap";
 import { escapeHtml } from "../../../platform/html";
-import { composeCustomerEmail, type LogoUrl, type WebAddress } from "./customer-email";
+import {
+  composeCustomerEmail,
+  type LogoUrl,
+  type ReplyAddress,
+  type WebAddress,
+} from "./customer-email";
 import type { EmailPort, PostalAddress } from "./ports";
 
 export interface InvoiceEmail {
@@ -26,6 +31,7 @@ interface Deps {
   unsubscribeUrl: (businessId: string, email: string) => string;
   logoUrl?: LogoUrl | undefined;
   webAddress: WebAddress;
+  replyAddress: ReplyAddress;
 }
 
 /**
@@ -33,7 +39,7 @@ interface Deps {
  * throws `TryLater`, which the caller must pass on (B467).
  */
 export const sendInvoiceEmail =
-  ({ email, emailCap, unsubscribeUrl, logoUrl, webAddress }: Deps) =>
+  ({ email, emailCap, unsubscribeUrl, logoUrl, webAddress, replyAddress }: Deps) =>
   async (invoice: InvoiceEmail): Promise<void> => {
     const { business, number } = invoice;
     const total = formatMoney(invoice.totalCents);
@@ -52,6 +58,7 @@ export const sendInvoiceEmail =
         subject: `Invoice ${number} from ${business.name}`,
         text: lines.join("\n\n"),
         html: lines.map((line) => `<p>${escapeHtml(line)}</p>`).join(""),
+        replyTo: await replyAddress(invoice.businessId),
         idempotencyKey: key,
         attachments: [
           { fileName: `invoice-${number}.pdf`, bytes: invoice.pdf, mimeType: "application/pdf" },

@@ -15,6 +15,7 @@ import {
   composeCustomerEmail,
   type LogoUrl,
   notRetriedReason,
+  type ReplyAddress,
   type WebAddress,
 } from "./customer-email";
 import { saveWait } from "./email-wait";
@@ -29,6 +30,7 @@ interface Deps {
   /** B148: the logo link; not set, no logo. */
   logoUrl?: LogoUrl | undefined;
   webAddress: WebAddress;
+  replyAddress: ReplyAddress;
   logger: Logger;
   errorReporter: ErrorReporter;
 }
@@ -51,6 +53,7 @@ export const sendReviewRequest =
     unsubscribeUrl,
     logoUrl,
     webAddress,
+    replyAddress,
     logger,
     errorReporter,
   }: Deps) =>
@@ -76,6 +79,7 @@ export const sendReviewRequest =
         subject: `How did ${facts.name} do?`,
         text: [thanks, ask, `Leave a review: ${link}`].join("\n\n"),
         html: `<p>${escapeHtml(thanks)}</p><p>${escapeHtml(ask)}</p><p><a href="${escapeHtml(link)}">Leave a review</a></p>`,
+        replyTo: await replyAddress(businessId),
         idempotencyKey: key,
       },
       { unsubscribeUrl, logoUrl, webAddress },

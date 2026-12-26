@@ -25,7 +25,7 @@ const facts = (businessName: string): FeedbackFacts => ({
   createdAt: "2026-12-22T09:00:00.123Z",
 });
 
-async function subjectFor(businessName: string) {
+async function emailFor(businessName: string) {
   const sent: SupportEmailMessage[] = [];
   const listener = emailFeedback({
     emailCap: createTestEmailCap(),
@@ -40,8 +40,10 @@ async function subjectFor(businessName: string) {
     errorReporter: createFakeErrorReporter(),
   });
   await listener({ name: "FeedbackSent", businessId: BUSINESS, payload: { feedbackId: FEEDBACK } });
-  return sent[0]?.subject;
+  return sent[0];
 }
+
+const subjectFor = async (businessName: string) => (await emailFor(businessName))?.subject;
 
 describe("FeedbackSent listener: email subject", () => {
   it("given a business name with CR, LF or other control characters, when the email is sent, then the subject is one line with each run of them as one space", async () => {
@@ -53,5 +55,15 @@ describe("FeedbackSent listener: email subject", () => {
 
   it(`given a plain business name, when the email is sent, then the subject is ${PRODUCT_NAME} feedback: <name>`, async () => {
     expect(await subjectFor("Lock Pros")).toBe(`${PRODUCT_NAME} feedback: Lock Pros`);
+  });
+});
+
+// B722. Spec: agent-os/specs/2026-12-26-1300-customer-reply-address
+describe("FeedbackSent listener: no reply address (B722)", () => {
+  it("Given a feedback email, when it is sent, then it has no `replyTo`", async () => {
+    const message = await emailFor("Lock Pros");
+
+    expect(message).toBeDefined();
+    expect(message).not.toHaveProperty("replyTo");
   });
 });
