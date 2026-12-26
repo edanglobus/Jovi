@@ -84,7 +84,7 @@ beforeEach(async () => {
   await start("2026-12-24T16:00:00.000Z");
   alert.mockReset();
   seen.businesses = { [A]: OWNER };
-  api = fakeRoutes({ getMonthInsights: () => good({ timeZone: "America/Chicago" }) });
+  api = fakeRoutes({ getBusinessTimeZone: () => good({ timeZone: "America/Chicago" }) });
   jobIs("new");
 });
 afterEach(async () => {

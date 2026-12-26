@@ -36,7 +36,7 @@ beforeEach(async () => {
   await start("2026-12-22T20:10:00.000Z");
   fakeRoutes({
     getJobDetail: () => good({ job }),
-    getMonthInsights: () => good({ timeZone: "America/Chicago" }),
+    getBusinessTimeZone: () => good({ timeZone: "America/Chicago" }),
     getJobClosePhoto: () => good({ photo: null }),
     getJobMoney: () => good({ money: null }),
   });
@@ -65,7 +65,7 @@ it("Given a done job with a saved email, when the owner presses Send receipt, th
   seen.businesses = { [A]: ["job.change_amount_after_close"] };
   const { asked } = fakeRoutes({
     getJobDetail: () => good({ job: { ...job, receipt } }),
-    getMonthInsights: () => good({ timeZone: "America/Chicago" }),
+    getBusinessTimeZone: () => good({ timeZone: "America/Chicago" }),
     getJobClosePhoto: () => good({ photo: null }),
     getJobMoney: () => good({ money: null }),
     sendReceipt: () => {

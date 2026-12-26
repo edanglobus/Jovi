@@ -1,5 +1,6 @@
 // Phone MonthGrid (design/v4/insights/phone-my-month.png): a month as a calendar, darker for more. On a
 // narrow screen or with large text it is a list of the days with an amount.
+import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useWide } from "../use-wide";
 
@@ -84,8 +85,11 @@ export function MonthGrid({ weekdays, startsOn, days, top = null }: MonthGridPro
 
 function Day({ day: one, top }: { day: MonthGridDay; top: number | null }) {
   const { day, amount, title, onPress } = one;
+  const [pressed, setPressed] = useState(false);
   const square = (
-    <View className={`min-h-12 justify-between rounded-control px-0.5 py-1 ${lookOf(one, top)}`}>
+    <View
+      className={`${pressed ? "opacity-60" : "opacity-100"} min-h-12 justify-between rounded-control px-0.5 py-1 ${lookOf(one, top)}`}
+    >
       <Text
         className={`ps-0.5 font-sans text-caption leading-[16px] ${amount === null ? "text-text-tertiary" : "text-text-primary"}`}
       >
@@ -105,7 +109,14 @@ function Day({ day: one, top }: { day: MonthGridDay; top: number | null }) {
   );
   // The gap between squares is inside the button: they are narrower than 44, so none of it is lost.
   return onPress ? (
-    <Pressable role="button" aria-label={title} onPress={onPress} className="flex-1 p-0.5">
+    <Pressable
+      role="button"
+      aria-label={title}
+      onPress={onPress}
+      onPressIn={() => setPressed(true)}
+      onPressOut={() => setPressed(false)}
+      className="flex-1 p-0.5"
+    >
       {square}
     </Pressable>
   ) : (
@@ -120,16 +131,24 @@ function Worked({ days }: { days: readonly MonthGridDay[] }) {
     <View>
       {days
         .filter(({ amount }) => amount !== null)
-        .map(({ day, title, onPress }) => (
-          <Pressable
-            key={day}
-            role="button"
-            onPress={onPress}
-            className="min-h-11 justify-center border-t border-border-default py-2"
-          >
-            <Text className="font-sans text-body tabular-nums text-text-primary">{title}</Text>
-          </Pressable>
+        .map((one) => (
+          <WorkedDay key={one.day} {...one} />
         ))}
     </View>
+  );
+}
+
+function WorkedDay({ title, onPress }: MonthGridDay) {
+  const [pressed, setPressed] = useState(false);
+  return (
+    <Pressable
+      role="button"
+      onPress={onPress}
+      onPressIn={() => setPressed(true)}
+      onPressOut={() => setPressed(false)}
+      className={`min-h-11 justify-center border-t border-border-default py-2 ${pressed ? "bg-bg-selected" : "bg-transparent"}`}
+    >
+      <Text className="font-sans text-body tabular-nums text-text-primary">{title}</Text>
+    </Pressable>
   );
 }
