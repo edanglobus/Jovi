@@ -182,7 +182,8 @@ describe("Email code (B132)", () => {
       { kind: "wrong_code" },
       { kind: "password", problem: "leaked" },
       { kind: "limited" },
-      { kind: "failed" },
+      // The account is there: only the session is missing (B696).
+      { kind: "log_in_next" },
       { kind: "failed" },
     ]);
   });

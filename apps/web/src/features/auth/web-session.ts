@@ -26,7 +26,7 @@ export interface WebSessionApi {
 }
 
 /** How long a log in or log out waits for one answer, so that a hung call holds no button. */
-const LIMIT_MS = 10 * 1000;
+export const LIMIT_MS = 10 * 1000;
 
 /** The shared `withinLimit`, with the web's log in limit when none is given. */
 export const withinLimit = <T>(work: Promise<T>, limitMs = LIMIT_MS): Promise<T> =>

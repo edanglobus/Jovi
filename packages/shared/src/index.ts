@@ -1166,5 +1166,5 @@ export {
   waitsForTech,
   waitUntil,
 } from "./who-takes-it";
-// The time limit on one wait (B604, moved down from the web).
-export { withinLimit } from "./within-limit";
+// The time limit on one wait (B604, moved down from the web), and on a file upload (B696).
+export { stopAfter, uploadLimitMs, withinLimit } from "./within-limit";

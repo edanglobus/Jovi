@@ -9,7 +9,7 @@ import type * as ExpoFileSystem from "expo-file-system";
 import type * as ExpoImageManipulator from "expo-image-manipulator";
 import { isKeptPhotoUri, keptPhotoUri } from "./kept-folder";
 import type { PhotoDevice, PutAnswer } from "./photo-device";
-import { putAnswerFor } from "./put-answer";
+import { putFile } from "./put-file";
 import { createShrunkFiles } from "./shrunk-files";
 
 // secure folder names: letters, digits and "-" only.
@@ -63,13 +63,7 @@ function adapter(userId: string): PhotoDevice {
       if (!isKept(uri)) return { kind: "refused", status: 0 };
       try {
         const body = await new File(uri).bytes();
-        const answer = await fetch(url, {
-          method: "PUT",
-          headers: { "Content-Type": mimeType },
-          body,
-        });
-        const said = answer.ok ? "" : await answer.text().catch(() => "");
-        return putAnswerFor(answer.status, said);
+        return await putFile(fetch, url, body, mimeType);
       } catch {
         return { kind: "unreachable" };
       }
