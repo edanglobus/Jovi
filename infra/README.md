@@ -264,6 +264,7 @@ select changed_at, changed_by, what, before, after, reason from billing.admin_ch
 ```
 
 - The email "is paused until midnight UTC" came: run "Now" and "Who used the most". Normal use: raise the number. One business far above the others: leave it full and look why
+- One person far above the others meets their own number first: 100 new address searches a UTC day, in all their businesses (B734). No email comes
 - Turning the switch on does not lift a full day; only a higher number does
 - 1,000 more address searches cost at most about $40 a day
 - **Today only `address_search` asks the switch.** Pausing `texts`, `emails` or `photos` is saved but stops nothing until B687 and B684. To stop our emails now, use Resend

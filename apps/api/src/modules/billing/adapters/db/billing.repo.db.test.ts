@@ -212,3 +212,97 @@ describe("billing: the day is full", () => {
     expect(email.sent.map((message) => message.to)).toEqual(["support@jovi.test"]);
   });
 });
+
+// B734. Spec: agent-os/specs/2026-12-25-2350-paid-features/b734.md
+describe("billing: one person's searches a day, at once", () => {
+  let people = 0;
+
+  /** A person active in each of these businesses. Nothing is counted yet today, for anyone. */
+  async function personIn(businesses: string[]) {
+    // The tests of a full day leave a number of 1.
+    await db.admin`update billing.features set day_limit = 2000 where key = 'address_search'`;
+    await db.admin`delete from billing.usage_days where feature = 'address_search'`;
+    await db.admin`delete from platform.rate_limit_counters where name = 'paid_feature_person_day'`;
+    const userId = await db.signUp(`+1512557${String(1000 + ++people)}`);
+    for (const businessId of businesses) {
+      const roleId = randomUUID();
+      await db.admin`
+        insert into identity.roles (id, business_id, key, name)
+        values (${roleId}, ${businessId}, 'owner', 'Owner')`;
+      await db.admin`
+        insert into identity.memberships (business_id, user_id, role_id, active)
+        values (${businessId}, ${userId}, ${roleId}, true)`;
+    }
+    return userId;
+  }
+
+  async function countedForPerson() {
+    const [row] = await db.admin`
+      select coalesce(sum(hits), 0)::int as counted from platform.rate_limit_counters
+       where name = 'paid_feature_person_day' and ends_at > now()`;
+    return row?.counted as number;
+  }
+
+  it("Given a person with 99 searches today, when two new sessions ask at once, then one is `taken`, one is `limit_reached` and 100 are counted", async () => {
+    const businessId = await newBusiness();
+    const userId = await personIn([businessId]);
+    await db.admin.begin(async (tx) => {
+      await tx`select set_config('request.jwt.claims', ${JSON.stringify({ sub: userId })}, true)`;
+      await tx`
+        select billing.take(${businessId}, 'address_search', 'before-' || n, 1)
+          from generate_series(1, 99) n`;
+    });
+    const ask = (key: string) => () =>
+      billing().take({ businessId, feature: "address_search", key, as: { userId } });
+
+    const outcomes = await atOnce(businessId, [ask("one"), ask("two")]);
+
+    expect(outcomes.sort()).toEqual(["limit_reached", "taken"]);
+    expect(await countedForPerson()).toBe(100);
+    expect(await used(businessId)).toBe(100);
+  });
+
+  it("Given the same new session asked twice at once, when both end, then the person has one search", async () => {
+    const businessId = await newBusiness();
+    const userId = await personIn([businessId]);
+    await monthRow(businessId, 0);
+    const ask = () =>
+      billing().take({ businessId, feature: "address_search", key: "same", as: { userId } });
+
+    const outcomes = await atOnce(businessId, [ask, ask]);
+
+    expect(outcomes).toEqual(["taken", "taken"]);
+    expect(await countedForPerson()).toBe(1);
+  });
+
+  it("Given one person who asks and gives back in two businesses at once, when many run, then none deadlocks and the counts are right", async () => {
+    const businesses = [await newBusiness(), await newBusiness()];
+    const userId = await personIn(businesses);
+    const module = createBillingModule({ db: db.openDb(10) });
+    const calls = businesses.flatMap((businessId) =>
+      Array.from({ length: 20 }, async (_, n) => {
+        const call = {
+          businessId,
+          feature: "address_search",
+          key: `key-${n}`,
+          as: { userId },
+        } as const;
+        const outcome = await module.take(call);
+        if (n % 2 === 0) await module.giveBack(call);
+        if (n % 4 === 0) await Promise.all([module.take(call), module.giveBack(call)]);
+        return outcome;
+      }),
+    );
+
+    const outcomes = await Promise.all(calls);
+
+    expect(new Set(outcomes)).toEqual(new Set(["taken"]));
+    const [kept] = await db.admin`
+      select count(*)::int as searches from billing.usage_keys
+       where business_id = any(${businesses}::uuid[]) and answer = 'taken' and not given_back`;
+    expect(kept?.searches).toBeGreaterThanOrEqual(20);
+    expect(await countedForPerson()).toBe(kept?.searches);
+    const months = await Promise.all(businesses.map(used));
+    expect(months.reduce((sum, month) => sum + month, 0)).toBe(kept?.searches);
+  });
+});

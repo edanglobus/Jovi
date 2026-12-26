@@ -81,12 +81,14 @@
   job.change_amount_after_close and customer.view live). An ask clears the row's outcome; until it has a new one a
   second ask writes nothing, for a day. It answers a hash of the address for the limits: never log it
 - Paid features (B677): `billing.take` and `billing.give_back` (`jovi_api`) are the only way to count a paid
-  call. Who has what is only in `billing.rules_of`. Lock order: key row, month row, day row. The day row is one
+  call. Who has what is only in `billing.rules_of`. Lock order: key row, person row, month row, day row. The day row is one
   for every business, so never call them inside a longer transaction. A new business gets its plan by the
   trigger `start_plan`. pg_cron `delete-old-usage-keys` (`23 4 * * *`) deletes keys after 35 days
 - The switch and the number a day (B679): change them only with `billing.set_feature`, granted to no one (runbook in
   `infra/README.md`), or there is no history. `billing.admin_changes` is that history, append-only for the owner too; no
   role reads it. `take_at` writes one `PaidFeatureDayFull` a day per feature (`usage_days.full_at`)
+- One person's number a day (B734): `billing.features.person_day_limit`, counted in `platform.rate_limit_counters`
+  under `billing.person_day_key`. `platform.give_back_rate_limit` takes one hit back. Both granted to no one
 - `dispatch.send_offers(business, job, techs, only_who)` (B501, `jovi_api`): `free` or `taking_offers`
   skips techs and answers `skipped` with a reason; null refuses the list. An unlisted tech who takes
   no offers is named only with `job.view_all`
