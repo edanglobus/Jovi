@@ -2,7 +2,7 @@
 // The real page over the fake API of fake-invoices.ts.
 import type { Invoice } from "@jovi/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { bad, held, leave, seen, settle, start } from "../../../test/screen.fake";
+import { bad, good, held, leave, seen, settle, start } from "../../../test/screen.fake";
 import {
   A,
   type Api,
@@ -17,6 +17,7 @@ import {
   OWNER,
   offline,
   openInvoice,
+  pressTogether,
   readAgain,
   timesLeft,
   twoVersions,
@@ -113,6 +114,14 @@ describe("create", () => {
     expect(again).toBe(first);
     expect(page.words()).toContain("Draft");
   });
+
+  it("Given Create invoice is pressed twice at once, then one create goes", async () => {
+    const page = await openInvoice();
+
+    await pressTogether(page, "Create invoice");
+
+    expect(api.writes()).toEqual(["createInvoice"]);
+  });
 });
 
 describe("edit", () => {
@@ -202,6 +211,70 @@ describe("edit", () => {
     expect(page.reads("Total", "$434.00")).toBe(true);
     expect(page.words()).not.toContain(CHANGED);
     expect(isOff(page, "Save draft")).toBe(true);
+  });
+
+  it("Given a save that failed, when the old text is put back and Try again is pressed, then nothing is sent", async () => {
+    const page = await draft();
+    await page.type(NOTE, "First");
+    const works = api.breaks("editInvoice");
+    await page.press("Save draft");
+    works();
+    await page.type(NOTE, "Thank you.");
+    const before = api.writes();
+
+    await page.press("Try again");
+
+    expect(api.writes()).toEqual(before);
+    expect(api.world.invoices[0]?.note).toBe("Thank you.");
+    expect(page.field(NOTE)?.value).toBe("Thank you.");
+    expect(page.canPress("Try again")).toBe(false);
+  });
+
+  it("Given a save that failed, when other text is typed and Try again is pressed, then the text on the page is saved", async () => {
+    const page = await draft();
+    await page.type(NOTE, "First");
+    const works = api.breaks("editInvoice");
+    await page.press("Save draft");
+    works();
+    await page.type(NOTE, "Second");
+
+    await page.press("Try again");
+
+    expect(api.world.invoices[0]?.note).toBe("Second");
+    expect(page.field(NOTE)?.value).toBe("Second");
+    expect(isOff(page, "Save draft")).toBe(true);
+  });
+
+  it("Given a read asked before a save and answered after it, then the saved draft still shows", async () => {
+    const page = await draft();
+    const old = api.world.invoices[0];
+    const real = api.routes.getJobInvoice as (input: object) => unknown;
+    const { route, answer } = held();
+    api.routes.getJobInvoice = route;
+    await readAgain();
+    api.routes.getJobInvoice = real;
+    await page.type(NOTE, "New note");
+    await page.press("Save draft");
+
+    answer(good({ invoice: old }));
+    await settle();
+
+    expect(page.field(NOTE)?.value).toBe("New note");
+  });
+
+  it("Given typed text on version 2, when version 1 can't be found, then a line says so and the text stays", async () => {
+    api.world.invoices = twoVersions();
+    api.breaks("getInvoice", () => bad("not_found", 404));
+    const page = await openInvoice();
+    await page.type(NOTE, "My words");
+
+    await page.press("See version 1");
+
+    expect(page.words()).toContain(
+      "That can't be done any more. This is the invoice as it is now.",
+    );
+    expect(page.field(NOTE)?.value).toBe("My words");
+    expect(isOff(page, "Save draft")).toBe(false);
   });
 
   it("Given `total_too_large`, then a line says the total is too high and the typed text stays", async () => {

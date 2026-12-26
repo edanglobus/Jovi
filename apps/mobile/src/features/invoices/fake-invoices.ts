@@ -303,6 +303,18 @@ export function isOff(page: Page, label: string): boolean | undefined {
     .find(({ props, kids }) => typeof props.onPress === "function" && kids.includes(label));
   return button && Boolean(button.props.disabled || button.props.loading);
 }
+/** Two presses before the page can draw again: the second lands on a button that still looks on. */
+export async function pressTogether(page: Page, first: string, second = first) {
+  const presses = [first, second].map((label) => {
+    const button = page
+      .all()
+      .find(({ props, kids }) => typeof props.onPress === "function" && kids.includes(label));
+    if (!button || button.props.disabled) throw new Error(`nothing to press says "${label}"`);
+    return button.props.onPress as () => void;
+  });
+  for (const press of presses) press();
+  await settle();
+}
 /** What the open check says; undefined when none is open. */
 export const check = (page: Page) => page.parts("Dialog")[0];
 /** How many times the person really went back. */

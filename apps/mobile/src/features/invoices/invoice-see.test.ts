@@ -19,6 +19,7 @@ import {
   openCard,
   openInvoice,
   PDF_LINK,
+  pressTogether,
   readAgain,
   twoVersions,
 } from "./fake-invoices";
@@ -293,6 +294,15 @@ describe("PDF and Resend", () => {
     expect(new Set(api.keysOf("resendInvoice")).size).toBe(2);
   });
 
+  it("Given Resend email is pressed twice at once, then one `resendInvoice` goes", async () => {
+    api.world.invoices = [invoice()];
+    const page = await openInvoice();
+
+    await pressTogether(page, "Resend email");
+
+    expect(api.writes()).toEqual(["resendInvoice"]);
+  });
+
   it("Given an invoice whose email failed, then a notice says so; given `wentOutPaid`, then a line says its PDF still says paid, and there is Make a new version and no Resend", async () => {
     api.world.invoices = [invoice({ emailFailedAt: FAILED_AT, wentOutPaid: true })];
 
@@ -342,6 +352,22 @@ describe("offline and permissions", () => {
       expect(api.calls).toEqual([]);
     },
   );
+
+  it("Given a person without `customer.view`, then no email is asked for, and they can make and send the invoice", async () => {
+    seen.businesses = { [A]: OWNER.filter((key) => key !== "customer.view") };
+    api.world.job = jobOf({ customer: null });
+    const page = await openInvoice();
+
+    await page.press("Create invoice");
+    const words = page.text();
+    await page.press("Send by email");
+    await page.press("Confirm");
+
+    expect(api.sentTo("getCustomer")).toEqual([]);
+    expect(words).not.toContain("This customer has no email");
+    expect(words).not.toContain(EMAIL);
+    expect(api.writes()).toEqual(["createInvoice", "sendInvoice"]);
+  });
 
   it.each([
     ["getJobInvoice", "permission_denied", 403],

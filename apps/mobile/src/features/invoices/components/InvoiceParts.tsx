@@ -154,7 +154,7 @@ export function InvoiceFooter({ view, flow, hasNoEmail }: Props & { hasNoEmail: 
         />
       ) : null}
       {actions.includes("pay") ? (
-        <Button icon="check" disabled={isOff} onPress={flow.press.pay}>
+        <Button variant="secondary" icon="check" disabled={isOff} onPress={flow.press.pay}>
           {t("invoices.pay")}
         </Button>
       ) : null}

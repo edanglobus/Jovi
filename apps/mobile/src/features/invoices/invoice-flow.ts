@@ -408,8 +408,9 @@ export function createInvoiceFlow(deps: {
     pay: onShown((shown) => askPaid("pay", shown)),
     undo: onShown((shown) => askPaid("undo", shown)),
     save: () => {
-      const { typed } = state;
-      if (typed) void run("save", () => save(typed));
+      if (!state.typed) return;
+      // Read again at each try: Try again saves the text as it is then.
+      void run("save", async () => (state.typed ? save(state.typed) : null));
     },
     send: onShown((shown) => void run("ask", () => askSend(shown))),
   };

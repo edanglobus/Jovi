@@ -15,6 +15,8 @@ import {
   OWNER,
   offline,
   openInvoice,
+  pressTogether,
+  readAgain,
   twoVersions,
 } from "./fake-invoices";
 
@@ -214,6 +216,35 @@ describe("confirm", () => {
 
     expect(check(page)).toBeUndefined();
     expect(page.words()).toContain("Their line");
+  });
+
+  it("Given Confirm is pressed twice at once, then one `sendInvoice` goes", async () => {
+    const page = await draft();
+    await page.press("Send by email");
+
+    await pressTogether(page, "Confirm");
+
+    expect(api.writes()).toEqual(["sendInvoice"]);
+  });
+
+  it("Given a send that got no answer, when a read shows the draft changed since and it is sent again, then a new key goes", async () => {
+    const page = await draft();
+    await page.press("Send by email");
+    const works = api.breaks("sendInvoice", offline);
+    await page.press("Confirm");
+    works();
+    await page.press("Cancel");
+    api.savedByAnother();
+    await readAgain();
+    await page.press("Send by email");
+
+    await page.press("Confirm");
+
+    const [first, second, ...more] = api.keysOf("sendInvoice");
+    expect(first).toBeTruthy();
+    expect(second).toBeTruthy();
+    expect(second).not.toBe(first);
+    expect(more).toEqual([]);
   });
 
   it("Given no network at Confirm, then Confirm again sends the same Idempotency-Key", async () => {

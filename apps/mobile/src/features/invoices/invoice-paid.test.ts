@@ -14,6 +14,8 @@ import {
   OWNER,
   offline,
   openInvoice,
+  pressTogether,
+  readAgain,
 } from "./fake-invoices";
 
 vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
@@ -123,6 +125,59 @@ describe("mark as paid", () => {
   });
 });
 
+describe("two presses at once", () => {
+  it("Given Confirm is pressed twice at once, then one `payInvoice` goes", async () => {
+    const page = await openWith("sent");
+    await page.press("Mark as paid");
+    await page.pick("Cash");
+
+    await pressTogether(page, "Confirm");
+
+    expect(api.writes()).toEqual(["payInvoice"]);
+  });
+
+  it("Given Mark as paid is pressed while a resend is on its way, then no check opens", async () => {
+    const page = await openWith("sent");
+    const never = new Promise(() => undefined);
+    api.breaks("resendInvoice", () => never);
+
+    await pressTogether(page, "Resend email", "Mark as paid");
+
+    expect(check(page)).toBeUndefined();
+  });
+});
+
+it("Given a pay that got no answer, when a read shows the invoice changed since and it is paid again, then a new key goes", async () => {
+  const page = await openWith("sent");
+  const payInCash = async () => {
+    await page.press("Mark as paid");
+    await page.pick("Cash");
+    await page.press("Confirm");
+  };
+  const works = api.breaks("payInvoice", offline);
+  await payInCash();
+  works();
+  await page.press("Cancel");
+  api.world.invoices = api.world.invoices.map((one) => ({ ...one, updatedAt: NOW }));
+  await readAgain();
+
+  await payInCash();
+
+  const [first, second, ...more] = api.keysOf("payInvoice");
+  expect(first).toBeTruthy();
+  expect(second).toBeTruthy();
+  expect(second).not.toBe(first);
+  expect(more).toEqual([]);
+});
+
+it("Mark as paid is the outlined button, as drawn", async () => {
+  const page = await openWith("sent");
+
+  expect(page.parts("Button").find((one) => one.children === "Mark as paid")?.variant).toBe(
+    "secondary",
+  );
+});
+
 describe("undo", () => {
   it("Given a paid invoice, when Undo paid is pressed and confirmed, then `undoInvoicePaid` is sent and the page shows Unpaid", async () => {
     const page = await openWith("paid");
@@ -138,6 +193,21 @@ describe("undo", () => {
     expect(page.words()).toEqual(
       expect.arrayContaining(["Unpaid", "Invoice 1042 is unpaid again"]),
     );
+  });
+
+  it("Given no network at Confirm, then Confirm again sends the same Idempotency-Key", async () => {
+    const page = await openWith("paid");
+    await page.press("Undo paid");
+    const works = api.breaks("undoInvoicePaid", offline);
+    await page.press("Confirm");
+    works();
+
+    await page.press("Confirm");
+
+    const [first, again, ...more] = api.keysOf("undoInvoicePaid");
+    expect(first).toBeTruthy();
+    expect([again, more]).toEqual([first, []]);
+    expect(page.words()).toContain("Unpaid");
   });
 
   it("Given a person without `job.change_amount_after_close`, then there is no Undo paid", async () => {
