@@ -1501,3 +1501,6 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-26 [mobile] (#1003) a fake API route that "loses" its answer went on losing it, so a test of "the next try answers 404" never saw the 404 -> stop the loss before the second press
 - 2026-12-26 [mobile] (#1003) the phone's API client sends whoever is signed in now, the web's stops by itself -> a shared save with two calls takes `isSamePerson`, and the phone passes it
 - 2026-12-26 [agents] a PR whose `autopilot-running` label is taken off when it is marked ready can be claimed by the other lane's run while its CI is red (#1001) -> read the PR's labels and head again before each fix, also inside a long build
+- 2026-12-26 [api] (app speed) with `prepare: false`, `postgres` asks the database for a query's param types on every call that has params, a hidden extra trip -> give the types (`sql.typed`), as `platform/param-types.ts` does
+- 2026-12-26 [testing] (app speed) `press` in the phone test helper is a click, so a missing pressed look was never seen by a test -> use `hold` from `packages/ui/testing/phone.ts`
+- 2026-12-26 [shared] (app speed) `new Intl.DateTimeFormat` costs about 50 µs and lists made several for each row -> use `dateTimeFormat` and `numberFormat` in `packages/shared/src/format/kept-formats.ts`
