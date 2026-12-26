@@ -477,6 +477,7 @@ describe("Change", () => {
       true,
       true,
     ]);
+    expect(page.parts("ShareChoices").map((one) => one.disabled)).toEqual([true]);
     expect(sheet.input("name")?.value).toBe("AC tune-up");
     wait.answer(undefined);
     await settle();
@@ -767,6 +768,27 @@ describe("Around it", () => {
       expect(cached()).toBe(before);
       expect(cached()).not.toContain("AC tune-up");
       expect(listReads()).toBe(asked);
+    },
+  );
+
+  it.each([
+    ["someone else signed in", "0193b6a0-7c00-7000-8000-0000000000ff"],
+    ["no one is signed in", null],
+  ])(
+    "Given a new name and a new share, when %s before the edit answers, then the share is not sent",
+    async (_who, next) => {
+      const wait = held();
+      api.world.waits.editJobType = wait.route();
+      const { sheet } = await openRow();
+      await sheet.type("name", "AC tune-up");
+      await sheet.pickShare(1);
+      await sheet.save();
+      signInAs(next);
+
+      wait.answer(undefined);
+      await settle();
+
+      expect(sentIds()).toEqual(["editJobType"]);
     },
   );
 

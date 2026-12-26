@@ -116,6 +116,8 @@ type SaveInput = {
   typed: TypedJobType;
   /** The live job types read again; null when that failed. */
   readAgain: ReadAgain;
+  /** Asked before a second call: a client that sends whoever is signed in now must pass it. */
+  isSamePerson?: () => boolean;
 };
 
 /**
@@ -172,7 +174,8 @@ async function saveFields(
   const found = { saved: { ...saved, jobType: live }, unsure: sure };
   if (isLive(fields)) return { ...found, wrote: true };
   // Our own earlier try made it: go on from there, once, as no try is left.
-  if (unsure.edits.some(isLive)) return saveFields({ ...input, ...found });
+  const isSamePerson = input.isSamePerson?.() ?? true;
+  if (isSamePerson && unsure.edits.some(isLive)) return saveFields({ ...input, ...found });
   return { saved, unsure, wrote: false, end };
 }
 
@@ -194,6 +197,10 @@ export async function saveJobType(input: SaveInput): Promise<JobTypeSaveResult> 
   if (!jobType || percent === undefined || (techPercent === percent && !unsure.share)) {
     return { ...first, end: { kind: "done" } };
   }
+  const before = first.wrote ? (input.saved.jobType ? "edit" : "add") : null;
+  if (input.isSamePerson?.() === false) {
+    return { ...first, end: { kind: "failed", line: shareLine(before, false) } };
+  }
   const answer = await input.api.call(setJobTypePercent, {
     params: { jobTypeId: jobType.id },
     body: { businessId: input.businessId, techPercent },
@@ -206,11 +213,7 @@ export async function saveJobType(input: SaveInput): Promise<JobTypeSaveResult> 
   if (answer.status === 404 && !first.wrote) {
     return { ...failed, end: (await lookAgain(jobType.key, input.readAgain)).end };
   }
-  const before = input.saved.jobType ? "edit" : "add";
-  return {
-    ...failed,
-    end: { kind: "failed", line: shareLine(first.wrote ? before : null, isLost(answer)) },
-  };
+  return { ...failed, end: { kind: "failed", line: shareLine(before, isLost(answer)) } };
 }
 
 /** "changed": someone made a new version of it. Else why it failed. */

@@ -153,6 +153,59 @@ describe("a save that didn't work, and what may be saved all the same (B582)", (
     ]);
   });
 
+  it("Given someone else signed in while the name was saved, then the share is not sent and the end says so", async () => {
+    const sent: string[] = [];
+    let isSamePerson = true;
+    const call = async ({ id }: { id: string }) => {
+      sent.push(id);
+      isSamePerson = false;
+      return { ok: true, value: { jobType: { ...REKEY, ...NAME } } };
+    };
+
+    const { end, unsure, wrote } = await saveJobType({
+      api: { call } as unknown as Pick<ApiClient, "call">,
+      businessId: BUSINESS,
+      addKey: "key-1",
+      saved: { jobType: REKEY, percent: null },
+      unsure: NOTHING_UNSURE,
+      typed: { min: "", max: "", ...NAME, ...SHARE },
+      readAgain: async () => [REKEY],
+      isSamePerson: () => isSamePerson,
+    });
+
+    expect(sent).toEqual(["editJobType"]);
+    expect(end).toEqual({ kind: "failed", line: "editSavedShareNot" });
+    expect([unsure, wrote]).toEqual([NOTHING_UNSURE, true]);
+  });
+
+  it("Given someone else signed in while the list was read again, then the edit is not sent a second time", async () => {
+    const sent: string[] = [];
+    let isSamePerson = true;
+    const call = async ({ id }: { id: string }) => {
+      sent.push(id);
+      return refused("not_found", { status: 404 });
+    };
+    const tried = { name: "Rekeying", priceMinCents: null, priceMaxCents: null };
+
+    const { end } = await saveJobType({
+      api: { call } as unknown as Pick<ApiClient, "call">,
+      businessId: BUSINESS,
+      addKey: "key-1",
+      saved: { jobType: REKEY, percent: null },
+      unsure: { edits: [tried], share: false },
+      typed: { name: "Rekey locks", min: "", max: "", isOwnShare: false, percent: "" },
+      readAgain: async () => {
+        isSamePerson = false;
+        // Their own lost try is live.
+        return [{ ...REKEY, ...tried }];
+      },
+      isSamePerson: () => isSamePerson,
+    });
+
+    expect(sent).toEqual(["editJobType"]);
+    expect(end).toEqual({ kind: "failed", line: "changed", isOver: true });
+  });
+
   it.each(LOST)(
     "Given no answer or a 2xx that can't be read, then it is unsure and says to check the connection (%s)",
     async (_how, answer) => {

@@ -108,19 +108,22 @@ export function useJobTypeSheet({
 
   /** One call at a time. `readAgain` and `refresh` stop once the person has left. */
   const once = async (
-    work: (reads: Pick<JobTypesList, "readAgain" | "refresh">) => Promise<void>,
+    work: (
+      reads: Pick<JobTypesList, "readAgain" | "refresh"> & { isSamePerson: () => boolean },
+    ) => Promise<void>,
   ) => {
     if (isSending.current) return;
     isSending.current = true;
     setBusy(true);
     const person = personNow();
-    const isTheirs = () => person !== null && personNow() === person;
+    const isSamePerson = () => person !== null && personNow() === person;
     try {
       await work({
-        readAgain: async () => (isOpen.current && isTheirs() ? list.readAgain() : null),
+        readAgain: async () => (isOpen.current && isSamePerson() ? list.readAgain() : null),
         refresh: () => {
-          if (isTheirs()) list.refresh();
+          if (isSamePerson()) list.refresh();
         },
+        isSamePerson,
       });
     } finally {
       isSending.current = false;
@@ -132,7 +135,7 @@ export function useJobTypeSheet({
     if (state.isOver || isSending.current) return;
     update({ isChecked: true, refused: {}, failure: null });
     if (Object.keys(lines).length > 0) return;
-    await once(async ({ readAgain, refresh }) => {
+    await once(async ({ readAgain, refresh, isSamePerson }) => {
       const { end, wrote, ...now } = await saveJobType({
         api,
         businessId,
@@ -141,6 +144,7 @@ export function useJobTypeSheet({
         unsure: state.unsure,
         typed: sent,
         readAgain,
+        isSamePerson,
       });
       update(now);
       // Failed: this or an earlier try may be saved all the same.

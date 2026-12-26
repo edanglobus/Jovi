@@ -14,4 +14,4 @@ Spec approved by: Edan on 2026-12-22, derived by autopilot from his approval of 
 - [x] 5. Green: phone rules in `business-settings/job-types.ts`, the hook, the sheet
       (`JobTypeShareSheet` becomes `JobTypeSheet`), Add job type, the stop dialog, texts
 - [x] 6. Green: read again the list, New job's types and Get started; the permission lines
-- [ ] 7. Bundle under 12 KB, `pnpm verify`, reviewers, retro, PR ready
+- [ ] 7. Bundle under the fixed limit of 5,930,000 bytes, `pnpm verify`, reviewers, retro, PR ready

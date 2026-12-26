@@ -72,6 +72,7 @@ export function JobTypeSheet({
                 )
               }
               onStep={sheet.step}
+              disabled={sheet.busy}
             />
             <Text style={styles.muted}>{t("businessSettings.share.body")}</Text>
             {failure ? (
