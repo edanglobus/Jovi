@@ -80,7 +80,9 @@ describe("iOS and Android only", () => {
 
     // An option of the client itself (4 spaces in), never inside another `{ }`.
     const storageIsAlways =
-      /new \w+\(\{\n(?: {4}.*\n)*? {4}storage: createChunkedStorage\(SecureStore\),\n/.test(source);
+      /new \w+\(\{\n(?: {4}.*\n)*? {4}storage: createHeldStorage\(createChunkedStorage\(SecureStore\)\),\n/.test(
+        source,
+      );
 
     expect(storageIsAlways).toBe(true);
     expect(source).toMatch(/\n {2}AppState\.addEventListener\("change"/);

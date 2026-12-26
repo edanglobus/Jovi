@@ -1,4 +1,5 @@
 // Dates and times in the business time zone (time is UTC everywhere else).
+import { dateTimeFormat } from "./kept-formats";
 
 export interface DateFormat {
   locale: string;
@@ -23,7 +24,7 @@ const styles = {
 export function formatDate(at: string | Date, format: DateFormat): string {
   const { locale, timeZone, show = "dateTime" } = format;
   const when = typeof at === "string" ? new Date(at) : at;
-  return new Intl.DateTimeFormat(locale, { ...styles[show], timeZone }).format(when);
+  return dateTimeFormat(locale, { ...styles[show], timeZone }).format(when);
 }
 
 /**
@@ -36,7 +37,7 @@ export function formatTime(at: string | Date, format: Omit<DateFormat, "show">):
 
 /** "Fri, Dec 25" for a calendar day (`yyyy-mm-dd`, already in the business zone). */
 export function formatDay(day: string, locale: string): string {
-  return new Intl.DateTimeFormat(locale, {
+  return dateTimeFormat(locale, {
     weekday: "short",
     month: "short",
     day: "numeric",
@@ -50,7 +51,7 @@ const DAY_MS = 86_400_000;
 
 /** "Friday" for 5 (0 Sunday to 6 Saturday). */
 export function weekdayName(weekday: number, locale: string): string {
-  return new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" }).format(
+  return dateTimeFormat(locale, { weekday: "long", timeZone: "UTC" }).format(
     new Date(A_SUNDAY + weekday * DAY_MS),
   );
 }

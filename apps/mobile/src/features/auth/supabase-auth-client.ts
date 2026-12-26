@@ -16,6 +16,7 @@ import * as SecureStore from "expo-secure-store";
 import { AppState } from "react-native";
 import { createChunkedStorage } from "./chunked-storage";
 import { deviceStorage } from "./device-storage";
+import { createHeldStorage } from "./held-storage";
 
 /** Gets a new access token now, so claims the API just changed (a joined business) show. */
 export interface SessionRefresher {
@@ -55,7 +56,7 @@ export function createSupabaseAuthClient(
     },
     storageKey,
     // The session stays in the keychain or keystore, never AsyncStorage.
-    storage: createChunkedStorage(SecureStore),
+    storage: createHeldStorage(createChunkedStorage(SecureStore)),
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,
