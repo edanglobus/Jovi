@@ -130,7 +130,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   (Tailwind leaves the others out of the build). The tabs are one list,
   `settings-tabs.ts` (a new tab is one line there and a route). `/settings/job-types` (B475): `DataTable`
   and a modal `Drawer`, the one place to change job types after setup. Rows are keyed by the type's `key`: an
-  edit can answer a new id, the `key` stays. `saveJobType` (`features/ui/job-type-save.ts`, shared with setup) sends name and prices, then the
+  edit can answer a new id, the `key` stays. `saveJobType` (`job-type-save.ts` of `@jovi/shared`, also setup and the phone; it answers codes) sends name and prices, then the
   share on the answered id; a 404 reads the list again and looks for the `key`. A share that wasn't read is
   never "Business default" and never sent. After a lost answer or a 5xx what was sent is `unsure`: Save sends it again even when it looks unchanged. One Idempotency-Key per opened add panel. `/settings/account` (B324): login
   rows, "Your data" with Download my data and Delete my account. The steps are `createMyDataSteps`
