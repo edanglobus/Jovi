@@ -9,5 +9,5 @@ Traces: `product-spec.md` F8 ("past jobs, amounts, notes"); access as in B580; r
 - [x] 2. Red (`test-writer`): the fake takes notes; `customer-notes.dom.test.tsx`
 - [x] 3. Green: `customers.ts` (the row's line), `CustomerDrawer.tsx`, `hooks/use-customers.ts` (notes hide after the customer's refusal)
 - [x] 4. `apps/web/AGENTS.md`: notes in the panel
-- [ ] 5. Look at the built panel with long notes, wide and at 393 px
+- [x] 5. Look at the built panel with long notes, wide and at 393 px
 - [ ] 6. `pnpm verify` green, reviewers (`security-reviewer` too), retro, PR ready

@@ -85,7 +85,7 @@ const keepsBreaks = (number: number) =>
   lineOf(number)?.closest(".whitespace-pre-line, .whitespace-pre-wrap") != null;
 
 describe("job notes in the customer panel: the row", () => {
-  it('Given a job with notes, when the customer\'s panel opens, then the notes stand on their own line under "#1042 · Dec 17 · Dani", and the amount and status stay as before', async () => {
+  it('Given a job with notes, when the customer\'s panel opens, then the notes stand on their own line under "1042 · Dec 17 · Dani" with its number sign, and the amount and status stay as before', async () => {
     world.jobs = [noted(1042, GATE)];
 
     await openSarah();
