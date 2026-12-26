@@ -5,35 +5,35 @@ Sources: `reference/v0-acceptance.md` ("Disabling a tech blocks that business at
 
 ## Month totals
 
-- [ ] (3) Given a month, when its numbers are refused and the next read has no network, then "You no longer have access to this business." still shows and no amount does
-- [ ] Given two months read before, when one's numbers are refused, then the other shows no amount with no network
-- [ ] (3) Given the months list, when it is refused and the next read has no network or gets a 500, then the same line still shows and no amount does
-- [ ] Given a refused month or months list, when access is back and it is opened again right away, then the amounts show
-- [ ] Given My settle-ups with a settle-up day, when `historyMonths` is refused and the next read has no network, then the day is gone and the balance stays
-- [ ] Given My month with a settle-up day, when `historyMonths` is refused and the next read has no network, then the day is gone and the month's pay stays
-- [ ] Given a refused months list in History, when My settle-ups or My month opens with no network, then it opens with no settle-up day and does not crash
+- [x] (3) Given a month, when its numbers are refused and the next read has no network, then "You no longer have access to this business." still shows and no amount does
+- [x] Given two months read before, when one's numbers are refused, then the other shows no amount with no network
+- [x] (3) Given the months list, when it is refused and the next read has no network or gets a 500, then the same line still shows and no amount does
+- [x] Given a refused month or months list, when access is back and it is opened again right away, then the amounts show
+- [x] Given My settle-ups with a settle-up day, when `historyMonths` is refused and the next read has no network, then the day is gone and the balance stays
+- [x] Given My month with a settle-up day, when `historyMonths` is refused and the next read has no network, then the day is gone and the month's pay stays
+- [x] Given a refused months list in History, when My settle-ups or My month opens with no network, then it opens with no settle-up day and does not crash
 
 ## A list left before its refusal lands
 
-- [ ] Given two techs' settle-ups read before, when one is asked again, the screen is left and the refusal then lands, then the other shows no name or amount with no network
-- [ ] Given two techs' lines read before, when the same happens, then the other tech's page shows no line with no network
-- [ ] Given a month's jobs under two filters, when the same happens to the jobs under one, then no job shows under the other with no network
-- [ ] Given two months read before, when one is left and its numbers' refusal then lands, then the other shows no job and no amount with no network
+- [x] Given two techs' settle-ups read before, when one is asked again, the screen is left and the refusal then lands, then the other shows no name or amount with no network
+- [x] Given two techs' lines read before, when the same happens, then the other tech's page shows no line with no network
+- [x] Given a month's jobs under two filters, when the same happens to the jobs under one, then no job shows under the other with no network
+- [x] Given two months read before, when one is left and its numbers' refusal then lands, then the other shows no job and no amount with no network
 
 ## One opened settle-up
 
-- [ ] (3) Given a settle-up opened before, when the settle-ups list is refused, then opening it with no network shows no name, amount, job or Export
-- [ ] Given a settle-up opened before, when My settle-ups' balance or list is refused, then the same
-- [ ] Given such a settle-up, when access is back and it is opened again right away, then it shows
-- [ ] Pin: given the settle-ups list and one settle-up, when only that one is refused, then the list stays
+- [x] (3) Given a settle-up opened before, when the settle-ups list is refused, then opening it with no network shows no name, amount, job or Export
+- [x] Given a settle-up opened before, when My settle-ups' balance or list is refused, then the same
+- [x] Given such a settle-up, when access is back and it is opened again right away, then it shows
+- [x] Pin: given the settle-ups list and one settle-up, when only that one is refused, then the list stays
 
 ## Unchanged
 
-- [ ] Pin: given a month, the months list or a settle-up with data, when a read has no network or gets a 500, then the data stays
+- [x] Pin: given a month, the months list or a settle-up with data, when a read has no network or gets a 500, then the data stays
 
 ## Permissions
 
-- [ ] Given two businesses read before, when A's settle-ups list or months are refused, then B's settle-ups, opened settle-up and month totals stay
+- [x] Given two businesses read before, when A's settle-ups list or months are refused, then B's settle-ups, opened settle-up and month totals stay
 
 ## Out of scope
 

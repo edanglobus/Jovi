@@ -1,33 +1,42 @@
 // My settle-ups (B317): the caller's own balance, their settle-ups a page at a time and the
 // settle-up day, all asked again each time the screen shows. A refused balance or list hides both (B731).
-import { isRefused, listBalances, orRefused, pagesOrRefused } from "@jovi/shared";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { isRefused, listBalances, orRefused, pagesOrRefused, unlessRefused } from "@jovi/shared";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFocusEffect } from "expo-router";
 import { useCallback } from "react";
 import { ApiFailure, api, isOffline, valueOrThrow } from "../../auth";
-import { useBusinessName } from "../../shell";
+import { listStaleTime, orRefuseHeld, refuseAnswers, useBusinessName } from "../../shell";
 import { askMySettleUpDay, askMySettleUps, mySettleUpsState } from "../my-settle-ups";
 import { nextSettleUpsCursor } from "../settle-ups";
 
 export function useMySettleUps(businessId: string, userId: string) {
+  const client = useQueryClient();
+  // An opened settle-up has its own copy of the names and amounts (B743).
+  const refuseOpened = (code: string) => refuseAnswers(client, ["settleUp", businessId], code);
   const balances = useQuery({
     queryKey: ["myBalances", businessId, userId],
     queryFn: () =>
-      orRefused(
+      orRefuseHeld(
         async () => valueOrThrow(await api.call(listBalances, { query: { businessId } })).balances,
+        refuseOpened,
       ),
   });
   const list = useInfiniteQuery({
     queryKey: ["mySettleUps", businessId, userId],
     queryFn: ({ pageParam }) =>
-      orRefused(async () => valueOrThrow(await askMySettleUps(api.call, businessId, pageParam))),
+      orRefuseHeld(
+        async () => valueOrThrow(await askMySettleUps(api.call, businessId, pageParam)),
+        refuseOpened,
+      ),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: nextSettleUpsCursor,
   });
   // Same key and answer as History's months, so one read serves both.
   const months = useQuery({
     queryKey: ["historyMonths", businessId],
-    queryFn: async () => valueOrThrow(await askMySettleUpDay(api.call, businessId)),
+    queryFn: () =>
+      orRefused(async () => valueOrThrow(await askMySettleUpDay(api.call, businessId))),
+    staleTime: listStaleTime,
   });
   const businessName = useBusinessName(userId, businessId);
 
@@ -55,7 +64,7 @@ export function useMySettleUps(businessId: string, userId: string) {
     pages: pages ?? [],
     timeZone: pages?.[0]?.timeZone ?? null,
     lastClosedAt: lastClosed?.closedAt ?? null,
-    settleUpDay: months.data?.settleUp ?? null,
+    settleUpDay: unlessRefused(months.data)?.settleUp ?? null,
     businessName,
     state: mySettleUpsState({
       refused,

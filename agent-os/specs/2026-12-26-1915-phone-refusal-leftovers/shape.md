@@ -45,6 +45,6 @@ took stays gone when the next read gets no answer. Three places still broke it. 
 
 `apps/mobile/src/features/history`, `apps/mobile/src/features/insights` (`use-own-month.ts`), `apps/mobile/src/features/settle-ups`,
 `apps/mobile/src/features/money` (`use-ledger-lines.ts`), `apps/mobile/src/features/shell` (`refused-lists.ts`, `index.ts`). No tables.
-Phone bundle: well under 1 KB more; measure it with the flags of `phone-bundle.yml`.
+Phone bundle, measured with the flags of `phone-bundle.yml`: iPhone 1.7 KB more, Android 4.4 KB more (0.1%).
 
 Standards: `security/permissions.md`, `global/reuse.md`, `mobile/features.md`, `testing/tdd.md`.
