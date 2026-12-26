@@ -144,7 +144,8 @@ export interface AppDeps {
   storageRemover?: StorageRemover;
   /**
    * Not set: off, so no logo links are made and customers see the initials (B148). server.ts
-   * passes the secret-key reader (B318); only the files module gets it.
+   * passes the secret-key reader (B318); only the files module gets it, for the logo link and the
+   * invoice PDF (B454).
    */
   logoReader?: LogoReader;
   /** Not set: the fake. The secret-key writer, given only to the queue handlers (B173, B410). */
@@ -436,6 +437,7 @@ export function createApp(deps: AppDeps) {
         pdf: deps.pdf ?? createFakePdfWriter(),
         writer: storageWriter,
         sendInvoiceEmail: messaging.sendInvoiceEmail,
+        readInvoiceLogo: files.readInvoiceLogo,
         logger: deps.logger,
         errorReporter: deps.errorReporter,
       }),

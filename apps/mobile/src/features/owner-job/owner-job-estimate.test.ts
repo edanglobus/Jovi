@@ -54,7 +54,7 @@ const job: JobDetail = {
   givenBack: null,
 };
 const answers: Record<string, unknown> = {
-  getMonthInsights: { timeZone: "America/Chicago" },
+  getBusinessTimeZone: { timeZone: "America/Chicago" },
   getJobDetail: { job },
   previewJobPercent: { preview: { followPercent: 40 } },
 };

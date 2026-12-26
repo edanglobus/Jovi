@@ -29,7 +29,8 @@ vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui()
 vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
 vi.mock("expo-crypto", () => ({ randomUUID: () => "0193b6a0-7c00-7000-8000-0000000000ff" }));
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
-vi.mock("../shell", () => ({
+vi.mock("../shell", async () => ({
+  ...(await vi.importActual<object>("../shell/hooks/use-business-time-zone")),
   useLockedSheetInsets: () => ({}),
   ReadNote: "ReadNote",
   onAccountWipe: () => undefined,
@@ -110,7 +111,7 @@ beforeEach(async () => {
   tech = { techId: DANI, techName: "Dani Levi" };
   api = fakeRoutes({
     getBusinessTaxRate: () => good({ taxBasisPoints: null }),
-    getMonthInsights: () => good({ timeZone: "America/Chicago" }),
+    getBusinessTimeZone: () => good({ timeZone: "America/Chicago" }),
     getJobDetail: () => good({ job: { ...arrived, ...tech } }),
     previewJobPercent: () => good({ preview: {} }),
     previewJobClose: (input) =>
