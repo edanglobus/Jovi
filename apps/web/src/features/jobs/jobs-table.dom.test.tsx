@@ -48,6 +48,8 @@ import {
   setWindowWidth,
   shown,
   tearDown,
+  unpaidGrace,
+  unpaidInvoice,
   wait,
   words,
 } from "../../../test/jobs-page.fake";
@@ -551,5 +553,31 @@ describe("web Jobs v4 permissions", () => {
     expect(asked).toEqual([A]);
     expect(shown()).toContain("No access to jobs");
     expect(api.sent).toEqual([]);
+  });
+});
+
+// B738: agent-os/specs/2026-12-26-0900-tax-on-top/b738.md
+describe("a done job's amount with tax", () => {
+  const amountOf = async (one: Row) => cell(await showRow(one), "amount");
+
+  it("W9. Given a done row with tax in Jobs, then it shows $108.00 and Paid; an open row its quote, an unpaid one its invoice total", async () => {
+    const done = await amountOf(doneJob({ amountCents: 10_000, taxCents: 800 }));
+    const open = await amountOf(kevin({ taxCents: null }));
+    const unpaid = await amountOf(
+      unpaidGrace({ taxCents: 760, unpaidInvoice: unpaidInvoice(10_260) }),
+    );
+
+    expect(done).toEqual(["$108.00", "Paid"]);
+    expect(open).toEqual(["$150.00", "Quote"]);
+    expect(unpaid).toEqual(["$102.60", "Unpaid"]);
+  });
+
+  it("W15. Given `taxCents` 0, null or left out, then a done row in Jobs reads exactly as today", async () => {
+    const seen = [];
+    for (const tax of [{ taxCents: 0 }, { taxCents: null }, {}]) {
+      seen.push(await amountOf(doneJob({ amountCents: 10_000, ...tax })));
+    }
+
+    expect(seen).toEqual(Array(3).fill(["$100.00", "Paid"]));
   });
 });

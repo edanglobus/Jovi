@@ -636,6 +636,7 @@ export {
   customFieldsSchema,
   customFieldValueSchema,
   defaultPaidTo,
+  doJobNow,
   editJob,
   editJobType,
   type FreeTech,
@@ -901,6 +902,8 @@ export {
   propertyChoices,
   sendCustomerEdit,
 } from "./customer-edit";
+// Do it now on Today, the same in both apps (B764).
+export { type DoNowProblem, doNowProblem, mayDoNow } from "./do-now";
 export {
   type ApiError,
   apiErrorSchema,
@@ -1041,6 +1044,7 @@ export {
   type SeenInvoice,
   saveInvoiceOver,
 } from "./invoice-writes";
+export { type JobToCopy, jobCopyText } from "./job-copy";
 export {
   type JobEditExtras,
   jobEditExtraChanges,
@@ -1095,7 +1099,7 @@ export {
 // Terms and Privacy (B325).
 export { LEGAL_DETAILS, LEGAL_PAGES, type LegalDetails, legalUrls } from "./legal";
 export { type MadeBusiness, makeBusiness, type NewBusiness } from "./make-business";
-export { directionsUrl } from "./maps";
+export { directionsUrl, type MapApp, mapApps, mapAppUrl } from "./maps";
 export { type Cents, centsOfText, centsSchema, formatMoney, toCents } from "./money";
 // New job's rules, the same on the phone and the web (B379).
 export {
@@ -1206,7 +1210,7 @@ export {
   statusWord,
 } from "./status-words";
 export { isAlreadyStored } from "./storage-answer";
-export { taxOf, taxRateOfText, taxRateText } from "./tax";
+export { paidCents, taxOf, taxRateOfText, taxRateText } from "./tax";
 export { offDayText, offOn, offWithin } from "./time-off";
 export {
   colors,

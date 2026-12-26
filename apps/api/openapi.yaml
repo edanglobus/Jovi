@@ -5265,7 +5265,7 @@ paths:
                           type: integer
                           minimum: 0
                           maximum: 9007199254740991
-                          description: Sum of the customer's done jobs in this business
+                          description: What the customer paid for done jobs in this business, tax too
                         lastAddress:
                           description: The customer's saved last address
                           type:
@@ -5465,7 +5465,7 @@ paths:
                         type: integer
                         minimum: 0
                         maximum: 9007199254740991
-                        description: Sum of the customer's done jobs in this business
+                        description: What the customer paid for done jobs in this business, tax too
                       lastJob:
                         anyOf:
                           - type: object
@@ -5718,7 +5718,7 @@ paths:
                         type: integer
                         minimum: 0
                         maximum: 9007199254740991
-                        description: Sum of the customer's done jobs in this business
+                        description: What the customer paid for done jobs in this business, tax too
                       lastJob:
                         anyOf:
                           - type: object
@@ -9589,6 +9589,137 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/jobs/{jobId}/now:
+    post:
+      operationId: doJobNow
+      summary:
+        "Do a taken job now: its planned time becomes now. For the job's own tech, or someone with
+        job.create and job.view_all. The status stays accepted, and the customer is told nothing. A
+        job whose time already came changes nothing"
+      tags:
+        - jobs
+      security:
+        - bearer: []
+      x-permission:
+        - job.update_status
+        - job.create
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                techId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                  description: The tech the person saw on the job; another one now is a 409
+                allowOverlap:
+                  default: false
+                  description: Send true after the person saw the overlap warning
+                  type: boolean
+              required:
+                - businessId
+                - techId
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  techNotified:
+                    type: boolean
+                    description: true when the job's tech got a job_changed notification; never for the caller
+                required:
+                  - techNotified
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks job.update_status or job.create
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business, or no such job they can see"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: >-
+            illegal_status_change: The job is not accepted (any more)
+
+
+            tech_busy: The tech has another taken job at this time and allowOverlap is not true.
+            details lists each (path busyJobIds, message = job id)
+
+
+            job_tech_changed: techId is not the job's tech now. Nothing was saved: read the job
+            again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/jobs/{jobId}:
     patch:
       operationId: editJob
@@ -11087,6 +11218,14 @@ paths:
                               minimum: -9007199254740991
                               maximum: 9007199254740991
                             - type: "null"
+                          description: Done jobs only, before tax
+                        taxCents:
+                          description: "Done jobs only: the tax on top of amountCents; 0 without a rate"
+                          anyOf:
+                            - type: integer
+                              minimum: 0
+                              maximum: 9007199254740991
+                            - type: "null"
                       required:
                         - id
                         - number
@@ -11170,6 +11309,14 @@ paths:
                           anyOf:
                             - type: integer
                               minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            - type: "null"
+                          description: Done jobs only, before tax
+                        taxCents:
+                          description: "Done jobs only: the tax on top of amountCents; 0 without a rate"
+                          anyOf:
+                            - type: integer
+                              minimum: 0
                               maximum: 9007199254740991
                             - type: "null"
                       required:
@@ -11257,6 +11404,14 @@ paths:
                               minimum: -9007199254740991
                               maximum: 9007199254740991
                             - type: "null"
+                          description: Done jobs only, before tax
+                        taxCents:
+                          description: "Done jobs only: the tax on top of amountCents; 0 without a rate"
+                          anyOf:
+                            - type: integer
+                              minimum: 0
+                              maximum: 9007199254740991
+                            - type: "null"
                       required:
                         - id
                         - number
@@ -11275,6 +11430,7 @@ paths:
                     type: integer
                     minimum: -9007199254740991
                     maximum: 9007199254740991
+                    description: What customers paid for the jobs done today, tax too
                   needsYou:
                     maxItems: 50
                     type: array
@@ -11352,6 +11508,14 @@ paths:
                                   anyOf:
                                     - type: integer
                                       minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                  description: Done jobs only, before tax
+                                taxCents:
+                                  description: "Done jobs only: the tax on top of amountCents; 0 without a rate"
+                                  anyOf:
+                                    - type: integer
+                                      minimum: 0
                                       maximum: 9007199254740991
                                     - type: "null"
                               required:
@@ -11459,6 +11623,14 @@ paths:
                                       minimum: -9007199254740991
                                       maximum: 9007199254740991
                                     - type: "null"
+                                  description: Done jobs only, before tax
+                                taxCents:
+                                  description: "Done jobs only: the tax on top of amountCents; 0 without a rate"
+                                  anyOf:
+                                    - type: integer
+                                      minimum: 0
+                                      maximum: 9007199254740991
+                                    - type: "null"
                               required:
                                 - id
                                 - number
@@ -11550,6 +11722,14 @@ paths:
                                   anyOf:
                                     - type: integer
                                       minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                  description: Done jobs only, before tax
+                                taxCents:
+                                  description: "Done jobs only: the tax on top of amountCents; 0 without a rate"
+                                  anyOf:
+                                    - type: integer
+                                      minimum: 0
                                       maximum: 9007199254740991
                                     - type: "null"
                               required:
@@ -11661,6 +11841,14 @@ paths:
                                   anyOf:
                                     - type: integer
                                       minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                  description: Done jobs only, before tax
+                                taxCents:
+                                  description: "Done jobs only: the tax on top of amountCents; 0 without a rate"
+                                  anyOf:
+                                    - type: integer
+                                      minimum: 0
                                       maximum: 9007199254740991
                                     - type: "null"
                               required:
@@ -11835,6 +12023,14 @@ paths:
                                   minimum: -9007199254740991
                                   maximum: 9007199254740991
                                 - type: "null"
+                              description: Done jobs only, before tax
+                            taxCents:
+                              description: "Done jobs only: the tax on top of amountCents; 0 without a rate"
+                              anyOf:
+                                - type: integer
+                                  minimum: 0
+                                  maximum: 9007199254740991
+                                - type: "null"
                           required:
                             - id
                             - number
@@ -11954,6 +12150,14 @@ paths:
                                           minimum: -9007199254740991
                                           maximum: 9007199254740991
                                         - type: "null"
+                                      description: Done jobs only, before tax
+                                    taxCents:
+                                      description: "Done jobs only: the tax on top of amountCents; 0 without a rate"
+                                      anyOf:
+                                        - type: integer
+                                          minimum: 0
+                                          maximum: 9007199254740991
+                                        - type: "null"
                                   required:
                                     - id
                                     - number
@@ -12019,7 +12223,7 @@ paths:
                         type: integer
                         minimum: -9007199254740991
                         maximum: 9007199254740991
-                        description: Amounts of done jobs plus quoted prices of open ones
+                        description: Amounts of done jobs plus quoted prices of open ones, before tax
                       techsOweCents:
                         anyOf:
                           - type: integer

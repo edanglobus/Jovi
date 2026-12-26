@@ -33,6 +33,6 @@ never over a drawing, one mascot per screen, decoration for screen readers, noth
 
 ## Size
 
-- Phone: 6,053,406 bytes on iOS with this on top of PR 1005, of which about 80 KB is this. `bundle-limit.json` goes from 6,000,000 to
-  6,150,000, the documented way
+- Phone: 6,053,406 bytes on iOS with this on top of PR 1005, of which about 80 KB is this. `bundle-limit.json` goes from 6,050,000 to
+  6,200,000, the documented way
 - Web's first load: 343,249 of 350,000 bytes, 7 KB more. If the room is needed: load `drawScene` only for who picked a scene

@@ -9,9 +9,9 @@
 //     `works`: Map by job id of what getJobWork answered; null: the API says it is not theirs any more
 //     next: { jobId, label, when, title, line, step: { label, to } | null, call: url | null, href } | null
 //     later: { id, title, line, href }[]; `empty`: the words in place of the next job, or null
-//   directionsAfter(to, moved, address, os)   the maps url to open after a move, or null
+//   opensDirections(to, moved)            whether a move opens directions
 //   scheduleProblem({ state, hasData })   { title, action } or null; `state` as scheduleState gives it
-import { type BusinessActions, directionsUrl, type JobWork, type ScheduleJob } from "@jovi/shared";
+import type { BusinessActions, JobWork, ScheduleJob } from "@jovi/shared";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -345,20 +345,17 @@ describe("next job", () => {
 });
 
 describe("On my way", () => {
-  const ADDRESS = "12 Oak St";
-
   it("Given the next job, when On my way is tapped, then the status moves once and directions open", async () => {
-    const { directionsAfter } = await load();
+    const { opensDirections } = await load();
     const card = read("./components/NextJobCard.tsx");
 
-    const urls = (["ios", "android"] as const).map((os) =>
-      directionsAfter("on_the_way", { kind: "moved" }, ADDRESS, os),
-    );
-    const afterArrived = directionsAfter("arrived", { kind: "moved" }, ADDRESS, "ios");
-    const beforeAnswer = directionsAfter("on_the_way", null, ADDRESS, "ios");
+    const afterMove = opensDirections("on_the_way", { kind: "moved" });
+    const afterArrived = opensDirections("arrived", { kind: "moved" });
+    const beforeAnswer = opensDirections("on_the_way", null);
 
-    expect(urls).toEqual([directionsUrl(ADDRESS, "ios"), directionsUrl(ADDRESS, "android")]);
-    expect([afterArrived, beforeAnswer]).toEqual([null, null]);
+    expect([afterMove, afterArrived, beforeAnswer]).toEqual([true, false, false]);
+    // The question which map app: next-job-directions.test.ts.
+    expect(card).toContain("openDirections(");
     // One move: the job page's own hook, and the button waits while it is on its way.
     expect(card).toMatch(/\buseJobWork\(/);
     expect(card).toMatch(/(?:loading|disabled)=\{[^}]*\bmoving\b/);
@@ -387,28 +384,28 @@ describe("On my way", () => {
   });
 
   it("Given no network, when On my way is tapped, then the move is saved, the card shows the saved status and directions open", async () => {
-    const { directionsAfter } = await load();
+    const { opensDirections } = await load();
 
-    const url = directionsAfter("on_the_way", { kind: "saved" }, ADDRESS, "ios");
+    const opens = opensDirections("on_the_way", { kind: "saved" });
     const { next } = await dayOf([sarahs], { saved: [savedMove(sarahs, "on_the_way")] });
 
-    expect(url).toBe(directionsUrl(ADDRESS, "ios"));
+    expect(opens).toBe(true);
     expect(next).toMatchObject({ label: "On the way", step: { to: "arrived" } });
   });
 
   it("Given the API refuses the move, then directions don't open and the job is read again", async () => {
-    const { directionsAfter } = await load();
+    const { opensDirections } = await load();
     const error = { code: "illegal_status_change", message: "No" };
     const step = afterMove({ ok: false, status: 409, error });
 
-    const urls = [
+    const opened = [
       step.outcome,
       { kind: "offline" } as const,
       { kind: "failed", error } as const,
-    ].map((moved) => directionsAfter("on_the_way", moved, ADDRESS, "ios"));
+    ].map((moved) => opensDirections("on_the_way", moved));
 
     expect(step.reread).toBe(true);
-    expect(urls).toEqual([null, null, null]);
+    expect(opened).toEqual([false, false, false]);
   });
 });
 
@@ -479,6 +476,37 @@ describe("coming up", () => {
     const day = await dayOf([sarahs, tomorrow, atB], { businesses });
 
     expect(day.comingUp.map((row) => row.id)).toEqual([atB.id]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-1930-today-shows-waiting-jobs (B764).
+describe("Do it now on a tech's Today", () => {
+  const tomorrow = scheduled("d1", "09:00", { day: "2026-12-23" });
+  const monday = scheduled("d2", "13:30", { day: "2026-12-28" });
+
+  it("Given a next job of another day, then it has Do it now, and so has one under Coming up", async () => {
+    const day = await dayOf([tomorrow, monday]);
+
+    expect(day.next?.step).toBeNull();
+    expect(day.next?.now).toMatchObject({
+      id: tomorrow.id,
+      tech: null,
+      planned: "Wed, Dec 23, 9:00 AM",
+    });
+    expect(day.comingUp[0]?.now).toMatchObject({ id: monday.id, planned: "Mon, Dec 28, 1:30 PM" });
+  });
+
+  it("Given another job later today, then its row has Do it now", async () => {
+    const day = await dayOf([sarahs, lindas]);
+
+    expect(day.later[0]?.now).toMatchObject({ id: lindas.id, planned: "Tue, Dec 22, 1:30 PM" });
+  });
+
+  it("Given a next job of today, then it has On my way and no Do it now", async () => {
+    const day = await dayOf([sarahs]);
+
+    expect(day.next?.step?.to).toBe("on_the_way");
+    expect(day.next?.now).toBeNull();
   });
 });
 

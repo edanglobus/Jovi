@@ -20,6 +20,7 @@ import {
 import { type JobDetailRouteDeps, mountJobDetailRoutes } from "./job-detail.routes";
 import { type JobEditRouteDeps, mountJobEditRoutes } from "./job-edit.routes";
 import { type JobMoneyRouteDeps, mountJobMoneyRoutes } from "./job-money.routes";
+import { type JobNowRouteDeps, mountJobNowRoutes } from "./job-now.routes";
 import { type JobPercentRouteDeps, mountJobPercentRoutes } from "./job-percent.routes";
 import {
   type JobPercentPreviewRouteDeps,
@@ -42,6 +43,7 @@ export interface JobRouteDeps
     JobCorrectionPreviewRouteDeps,
     JobCancelRouteDeps,
     JobEditRouteDeps,
+    JobNowRouteDeps,
     JobPercentRouteDeps,
     JobPercentPreviewRouteDeps,
     JobTypesRouteDeps,
@@ -74,6 +76,7 @@ export function mountJobRoutes(app: Hono<AppEnv>, deps: JobRouteDeps) {
   mountJobCorrectionPreviewRoutes(app, deps);
   mountJobCancelRoutes(app, deps);
   mountJobEditRoutes(app, deps, addressLimit);
+  mountJobNowRoutes(app, deps);
   mountJobPercentRoutes(app, deps);
   mountJobPercentPreviewRoutes(app, deps);
   mountJobWorkRoutes(app, deps);

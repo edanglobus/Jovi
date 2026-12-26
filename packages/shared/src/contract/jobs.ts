@@ -386,6 +386,48 @@ export const moveJobStatus = defineRoute({
   ],
 });
 
+// Spec: agent-os/specs/2026-12-26-1930-today-shows-waiting-jobs (B764)
+export const doJobNow = defineRoute({
+  id: "doJobNow",
+  method: "post",
+  path: "/v1/jobs/{jobId}/now",
+  tag: "jobs",
+  summary:
+    "Do a taken job now: its planned time becomes now. For the job's own tech, or someone with job.create and job.view_all. The status stays accepted, and the customer is told nothing. A job whose time already came changes nothing",
+  access: ["job.update_status", "job.create"],
+  params: z.object({ jobId: z.uuid() }),
+  body: z.object({
+    businessId: z.uuid(),
+    techId: z.uuid().describe("The tech the person saw on the job; another one now is a 409"),
+    allowOverlap: z
+      .boolean()
+      .default(false)
+      .describe("Send true after the person saw the overlap warning"),
+  }),
+  response: {
+    status: 200,
+    schema: z.object({
+      techNotified: z
+        .boolean()
+        .describe("true when the job's tech got a job_changed notification; never for the caller"),
+    }),
+  },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or no such job they can see",
+    },
+    { status: 409, code: "illegal_status_change", when: "The job is not accepted (any more)" },
+    {
+      status: 409,
+      code: "tech_busy",
+      when: "The tech has another taken job at this time and allowOverlap is not true. details lists each (path busyJobIds, message = job id)",
+    },
+    jobTechChanged,
+  ],
+});
+
 /** How the customer paid (F4). Card means the business's own terminal. */
 export const paymentMethods = ["cash", "card", "check", "zelle", "venmo"] as const;
 export type PaymentMethod = (typeof paymentMethods)[number];
@@ -1372,8 +1414,8 @@ export const boardJobSchema = z.object({
   since: z.iso.datetime(),
   /** Techs who hold an open offer for it. */
   offeredTo: z.int().min(0),
-  /** Done jobs only. */
-  amountCents: z.int().nullable(),
+  amountCents: z.int().nullable().describe("Done jobs only, before tax"),
+  taxCents: listedTax.describe("Done jobs only: the tax on top of amountCents; 0 without a rate"),
 });
 
 export type BoardJob = z.infer<typeof boardJobSchema>;
@@ -1482,8 +1524,7 @@ const boardSchema = z.object({
   today: z.array(boardJobSchema),
   /** Done or canceled today. */
   closed: z.array(boardJobSchema),
-  /** Sum of amounts of jobs done today. */
-  revenueCents: z.int(),
+  revenueCents: z.int().describe("What customers paid for the jobs done today, tax too"),
   needsYou: z
     .array(todayItemSchema)
     .max(MAX_NEEDS_YOU)
@@ -1514,7 +1555,9 @@ const boardSchema = z.object({
       jobs: z.int().min(0),
       done: z.int().min(0),
       inProgress: z.int().min(0).describe("On the way or arrived"),
-      bookedCents: z.int().describe("Amounts of done jobs plus quoted prices of open ones"),
+      bookedCents: z
+        .int()
+        .describe("Amounts of done jobs plus quoted prices of open ones, before tax"),
       techsOweCents: z
         .int()
         .nullable()
@@ -2312,6 +2355,7 @@ export const jobRoutes = [
   setJobPercent,
   previewJobPercent,
   cancelJob,
+  doJobNow,
   editJob,
   getJobWork,
   getCanceledJob,

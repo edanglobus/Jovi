@@ -3,7 +3,7 @@
 // stops the queries and the watch. While the board is empty, a one-job search on the same poll says
 // whether the business has any job (B286, new owner home).
 import { useQuery } from "@tanstack/react-query";
-import { useBusinesses } from "../../auth";
+import { useBusinesses, useUserId } from "../../auth";
 import { useOnline, useVisible, viewAllBusiness } from "../../ui";
 import { codeOf, hasAnyJob, readBoard, readSchedule } from "../api";
 import {
@@ -20,6 +20,7 @@ const failureOf = (error: unknown): string | null => (error ? (codeOf(error) ?? 
 
 export function useDashboard() {
   const businesses = useBusinesses();
+  const userId = useUserId();
   const businessId = dashboardBusiness(businesses);
   const visible = useVisible();
   const online = useOnline();
@@ -92,6 +93,8 @@ export function useDashboard() {
         canClose: actions.includes("job.close"),
         canSeeAll: actions.includes("job.view_all"),
       },
+      /** Do it now (B764). */
+      now: { actions, userId },
       money,
       settle: actions.includes("settlement.manage"),
     },
