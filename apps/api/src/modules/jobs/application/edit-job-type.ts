@@ -21,7 +21,8 @@ export const editJobType =
   ): Promise<{ ok: true; value: JobType } | { ok: false; error: EditJobTypeError }> => {
     const { businessId, jobTypeId, fields, ...changes } = input;
     if (fields?.some(({ key }) => key !== undefined)) {
-      // Safe to read first: new questions always make a new version, so this id is then gone.
+      // Safe to read first: new questions always make a new version, so after a race this id is gone
+      // and the edit answers not_found; the apps then read the list again.
       const all = await jobTypes.list(userId, businessId);
       const now = all.find(({ id }) => id === jobTypeId);
       if (!now) return { ok: false, error: { code: "not_found" } };
