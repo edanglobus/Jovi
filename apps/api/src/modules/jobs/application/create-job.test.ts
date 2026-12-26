@@ -1,8 +1,8 @@
 import type { Customer, FieldDefinition, Job, PhoneE164 } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createJob, type NewJob } from "./create-job";
-import { placeLookup } from "./place-lookup";
-import type { AddressLookupFailure, JobIdState, JobsRepo, NewJobRow } from "./ports";
+import { lookupRefusedWith } from "./lookup-refused";
+import type { JobsRepo, NewJobRow } from "./ports";
 
 const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
@@ -148,22 +148,6 @@ describe("createJob", () => {
 });
 
 // Spec: agent-os/specs/2026-12-25-2350-paid-features/b678.md (A job never stops)
-/** The real place lookup, on an address search that refuses; it keeps each log line. */
-function lookupRefusedWith(reason: AddressLookupFailure, state: JobIdState) {
-  const lines: string[] = [];
-  const places = placeLookup({
-    addresses: {
-      suggest: async () => ({ ok: false, error: reason }),
-      resolve: async () => ({ ok: false, error: reason }),
-    },
-    rights: { check: async () => undefined },
-    jobIds: { state: async () => state },
-    picks: { find: async () => null, remember: async () => undefined },
-    logger: { warn: (line) => lines.push(line), error: (line) => lines.push(line) },
-  });
-  return { places, lines };
-}
-
 describe("createJob when address search is off (B678)", () => {
   it.each([
     ["no address searches left", "search_off"],

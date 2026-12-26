@@ -71,13 +71,34 @@ describe("the point suggestions are near", () => {
     expect(answers).toEqual([null, AUSTIN]);
   });
 
-  it("Given the address service was down, then the next ask looks again", async () => {
+  // Each lookup has its own token, so each one may count a search (B678).
+  it.each([
+    ["suggest", "unavailable"],
+    ["suggest", "search_off"],
+    ["resolve", "unavailable"],
+  ] as const)(
+    "Given the usual area's %s failed with %s, when an address is asked again, then it is not looked up again for ten minutes",
+    async (call, error) => {
+      const { time, near, ...calls } = setup({ point: null, text: "Austin, TX" });
+      calls[call].mockResolvedValueOnce({ ok: false, error });
+
+      const inside = [await near(), await near()];
+      const looksInside = calls.suggest.mock.calls.length;
+      time.now = 11 * 60_000;
+
+      expect([inside, looksInside]).toEqual([[null, null], 1]);
+      expect(await near()).toEqual(AUSTIN);
+    },
+  );
+
+  it("Given the lookup of the usual area throws, when an address is asked again, then it is not looked up again", async () => {
     const { suggest, near } = setup({ point: null, text: "Austin, TX" });
-    suggest.mockResolvedValueOnce({ ok: false, error: "unavailable" });
+    suggest.mockRejectedValueOnce(new Error("no idea"));
 
     const answers = [await near(), await near()];
 
-    expect(answers).toEqual([null, AUSTIN]);
+    expect(answers).toEqual([null, null]);
+    expect(suggest).toHaveBeenCalledOnce();
   });
 
   it("Given a slow lookup, then the suggestions don't wait for it, and a later ask has its point", async () => {
