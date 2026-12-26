@@ -1,5 +1,5 @@
 // Spec: agent-os/specs/2026-12-19-0135-receipt-email (B126). Runs with `pnpm test:db`: a job
-// closed done through the real route writes JobDone, and the outbox delivers it to the messaging
+// closed done through the real route, whose receipt is asked for, is delivered by the outbox to the messaging
 // listener, which reads messaging.receipt_email and sends through the email port.
 // The SQL rules are in supabase/tests/receipt_email.sql.
 import { randomUUID } from "node:crypto";
@@ -9,7 +9,7 @@ import {
   type EmailSender,
   EmailSendFailed,
 } from "../../../../integrations/email";
-import { startTestDb, type TestDb } from "../../../../platform/testing";
+import { queueReceipt, startTestDb, type TestDb } from "../../../../platform/testing";
 
 let db: TestDb;
 
@@ -115,12 +115,13 @@ async function arrivedJobOfDani(app: App) {
   return { businessId, jobId, dani, owner, jobType: String(type?.name) };
 }
 
-const closeDone = (
+/** Closes the job, then writes the event its receipt goes out by (B717: the close itself writes none). */
+const closeDone = async (
   app: App,
   s: { businessId: string; jobId: string; dani: string },
   customerEmail?: string,
-) =>
-  send(
+) => {
+  const closed = await send(
     app,
     s.dani,
     "POST",
@@ -135,6 +136,9 @@ const closeDone = (
     },
     randomUUID(),
   );
+  await queueReceipt(db.admin, s.jobId);
+  return closed;
+};
 
 const jobDoneRows = (jobId: string) => db.admin<
   { state: string; attempts: number; event_id: string }[]

@@ -40,6 +40,7 @@ const savedJob = {
   start: "2026-12-14T15:00:00.000000+00:00",
   minutes: 30,
   quoted_price_cents: null,
+  tax_basis_points: null,
   offered_to: 0,
   customer_name: null,
   late_since: null,
@@ -222,6 +223,7 @@ describe("GET /v1/calendar price and offer count (B264)", () => {
     status: "new",
     tech_id: null,
     quoted_price_cents: 12000,
+    tax_basis_points: null,
     offered_to: 0,
   };
   const offered = {
@@ -230,6 +232,7 @@ describe("GET /v1/calendar price and offer count (B264)", () => {
     status: "offered",
     tech_id: null,
     quoted_price_cents: 9500,
+    tax_basis_points: null,
     offered_to: 2,
   };
   const jobOf = (body: Calendar, id: string) => body.jobs.find((one) => one.id === id);

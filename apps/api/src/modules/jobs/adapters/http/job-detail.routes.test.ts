@@ -64,6 +64,7 @@ const savedDetail = {
   tech_id: DANI,
   tech_name: "Dani",
   quoted_price_cents: 18000,
+  tax_basis_points: null,
   job_percent: 40,
   customer: {
     id: CUSTOMER,
@@ -81,6 +82,7 @@ const savedDetail = {
   declined_tech_ids: [],
   given_back: null,
   customer_not_told: true,
+  receipt: null,
   receipt_waits_until: null,
   receipt_failed_at: null,
   review_request_waits_until: null,
@@ -206,6 +208,7 @@ describe("GET /v1/jobs/{jobId}", () => {
         techId: DANI,
         techName: "Dani",
         quotedPriceCents: 18000,
+        taxBasisPoints: null,
         jobPercent: 40,
         customer: {
           id: CUSTOMER,
@@ -220,6 +223,7 @@ describe("GET /v1/jobs/{jobId}", () => {
         givenBack: null,
         customerNotTold: true,
         receiptWaitsUntil: null,
+        receipt: null,
         receiptFailedAt: null,
         reviewRequestWaitsUntil: null,
         timeline: [

@@ -49,6 +49,7 @@ const jobRow = (status: string, techId: string | null) => ({
   scheduled_at: "2026-12-16T15:00:00+00:00",
   urgent: false,
   quoted_price_cents: null,
+  tax_basis_points: null,
   lead_source: null,
   notes: null,
   custom_fields: {},

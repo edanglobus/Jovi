@@ -152,6 +152,7 @@ create function pg_temp.end_job(n int, how text) returns void language sql as $$
     when 'canceled' then format('update jobs.jobs set status = ''canceled'' where id = %L', pg_temp.job(n))
     when 'deleted' then format('update jobs.jobs set deleted_at = now() where id = %L', pg_temp.job(n))
     else format('update jobs.jobs set tech_id = %L, status = ''done'', amount_cents = 100,
+                        tax_basis_points = null,
                         payment_method = ''cash'', paid_to = ''business'', tech_percent = 0,
                         tech_share_cents = 0, business_share_cents = 100, closed_at = now(), closed_by = %L
                   where id = %L', pg_temp.person('ann'), pg_temp.person('ann'), pg_temp.job(n)) end) $$;

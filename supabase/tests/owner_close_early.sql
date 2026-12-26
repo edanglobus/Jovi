@@ -244,7 +244,8 @@ select is(
     || jsonb_build_object('wrote_nothing', pg_temp.traces() = (select traces from before_preview)),
   (select jsonb_build_array(ann, ann, '{"wrote_nothing": true}'::jsonb)
      from jsonb_build_object('outcome', 'ready', 'tech_id', pg_temp.id('a1'), 'tech_percent', 35,
-                             'business_percent', 40, 'tech_owns', false, 'job_percent', null, 'job_type_percent', null) ann),
+                             'business_percent', 40, 'tech_owns', false, 'job_percent', null, 'job_type_percent', null,
+                             'tax_basis_points', null, 'tech_shares_tax', false) ann),
   'Given Ann''s accepted or on the way job, when Olive asks for the preview, then it answers Ann''s percents and writes nothing'
 );
 
@@ -295,8 +296,8 @@ select is(
 select pg_temp.make('33', 'a1', array['accepted', 'on_the_way', 'arrived']);
 select pg_temp.done('a0', '33');
 select is(
-  pg_temp.messages('33'), '{"on_the_way": 1, "receipt": 1, "review": 1, "review_item": 1}'::jsonb,
-  'Given Olive closes an arrived job, then the receipt and the review request are queued as before'
+  pg_temp.messages('33'), '{"on_the_way": 1, "receipt": 0, "review": 1, "review_item": 1}'::jsonb,
+  'Given Olive closes an arrived job, then the review request is queued as before, and no receipt (B717)'
 );
 
 select is(

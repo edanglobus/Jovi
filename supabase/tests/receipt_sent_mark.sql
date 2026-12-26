@@ -213,7 +213,8 @@ select is(
       'amount_cents', 15000, 'payment_method', 'cash', 'paid_to', 'tech', 'tech_percent', 35,
       'tech_name', 'Dani', 'business_name', 'Bright Home',
       'tech_share_cents', 6875, 'business_share_cents', 8125,
-      'parts_by_tech_cents', 2500, 'parts_by_business_cents', 0)),
+      'parts_by_tech_cents', 2500, 'parts_by_business_cents', 0,
+      'tax_basis_points', null, 'tax_cents', 0)),
   'Given a done job whose receipt email was sent, when the owner asks for its money, then receipt_sent_at is the time it was sent'
 );
 
@@ -224,7 +225,7 @@ select is(
     'tech_name', 'Dani', 'business_name', 'Bright Home',
     'tech_share_cents', 6875, 'business_share_cents', 8125,
     'parts_by_tech_cents', 2500, 'parts_by_business_cents', 0,
-    'receipt_sent_at', null)),
+    'receipt_sent_at', null, 'tax_basis_points', null, 'tax_cents', 0)),
   'Given a done job with no receipt sent, when the owner asks, then receipt_sent_at is null and the rest of the money is as before'
 );
 
@@ -305,7 +306,7 @@ select is(
     'audit_trigger', exists (select 1 from pg_trigger t
                               where t.tgrelid = to_regclass('messaging.receipt_sends')
                                 and t.tgname = 'audit')),
-  '{"columns": ["business_id:false", "created_at:false", "failed_at:false", "id:false", "job_id:false",
+  '{"columns": ["asked_at:false", "business_id:false", "created_at:false", "failed_at:false", "id:false", "job_id:false",
                 "sent_at:false", "waits_until:false"], "audit_trigger": true}'::jsonb,
   'Given messaging.receipt_sends, when the audit lists are read, then every column is listed (none personal) and the audit trigger is on'
 );

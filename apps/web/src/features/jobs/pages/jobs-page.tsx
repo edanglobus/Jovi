@@ -12,11 +12,12 @@ import { JobsToolbar } from "../components/JobsToolbar";
 import { LateAssigns } from "../components/LateAssigns";
 import { NoJobsYet } from "../components/NoJobsYet";
 import { LinkedJobBanner, StateBanner } from "../components/StateBanner";
-import { jobsPageDrill, linkedJob, linkedView, type PageDrill } from "../drill";
+import { jobsPageDrill, type LinkedJob, linkedJob, linkedView, type PageDrill } from "../drill";
 import { filterChips } from "../filter-chips";
 import type { JobPanelView } from "../hooks/use-job-panel";
 import { useJobs } from "../hooks/use-jobs";
 import type { JobsPages } from "../hooks/use-jobs-pages";
+import type { useOtherJob } from "../hooks/use-other-job";
 import {
   type DateFilter,
   filtersOn,
@@ -52,6 +53,8 @@ type PanelProps = JobPanelView & {
   onSelect: (id: string) => void;
   onCloseJob: () => void;
   onRetryLinked: (() => void) | null;
+  /** The open job is of another business (B708): its panel, whatever the list does. */
+  other: ReturnType<typeof useOtherJob> | null;
   /** Assign tech in a row: opens the job's panel. */
   onAssign: (id: string) => void;
   markPaid: MarkPaid;
@@ -94,8 +97,38 @@ function Body(props: PanelProps) {
   );
 }
 
+/** The job of the list whose panel shows; none when the page shows no list. */
+const listJob = ({ state, noJobsYet, openJob }: PanelProps) =>
+  state === "error" || state === "no_access" || noJobsYet ? undefined : openJob;
+
 /** The jobs page without hooks (data and state come in), so it renders in node tests. */
 export function JobsPanel(props: PanelProps) {
+  const { other, onCloseJob } = props;
+  // One panel in one place, so it stays through every state of the list.
+  return (
+    <>
+      <JobsList {...props} />
+      {other ? (
+        <JobPanel
+          view={other.panel}
+          timeZone={other.timeZone}
+          otherBusiness={other.otherBusiness}
+          // Customers shows only its own business: no link there.
+          isFromCustomer
+          onClose={onCloseJob}
+        />
+      ) : (
+        <JobPanel
+          view={{ ...props, openJob: listJob(props) }}
+          timeZone={props.timeZone}
+          onClose={onCloseJob}
+        />
+      )}
+    </>
+  );
+}
+
+function JobsList(props: PanelProps) {
   const header = <PageHeader title={t("jobs.title")} subtitle={t("jobs.subtitle")} />;
   if (props.state === "no_access") {
     return (
@@ -105,20 +138,22 @@ export function JobsPanel(props: PanelProps) {
       </>
     );
   }
+  // An open job keeps its room free.
+  const hasPanel = (props.other ? props.other.panel.openJob : listJob(props)) !== undefined;
+  const room = hasPanel ? DRAWER_ROOM : undefined;
   if (props.noJobsYet && props.state !== "error") {
     return (
-      <>
+      <div className={room}>
         <LateAssigns late={props.late} />
         {header}
         <LinkedJobBanner onRetry={props.onRetryLinked} />
         <StateBanner state={props.state} onRetry={props.onRetry} />
         <NoJobsYet canCreate={props.canCreate} />
-      </>
+      </div>
     );
   }
-  // After a 403 or 404 the held jobs must not show, the drawer's either.
+  // After a 403 or 404 the held jobs must not show.
   const shown = props.state === "error" ? undefined : props.page;
-  const openJob = props.state === "error" ? undefined : props.openJob;
   const chips = filterChips({
     filters: props.filters,
     techs: props.techs,
@@ -128,12 +163,8 @@ export function JobsPanel(props: PanelProps) {
   });
   return (
     <>
-      {/* Its own layer, so the banners stay under an open drawer. An open job keeps its room free. */}
-      <div
-        ref={props.markPaid.root}
-        className={openJob && DRAWER_ROOM}
-        style={{ isolation: "isolate" }}
-      >
+      {/* Its own layer, so the banners stay under an open drawer. */}
+      <div ref={props.markPaid.root} className={room} style={{ isolation: "isolate" }}>
         <LateAssigns late={props.late} />
         {header}
         <div
@@ -176,7 +207,6 @@ export function JobsPanel(props: PanelProps) {
         onReset={props.onReset}
         onClose={props.onCloseFilters}
       />
-      <JobPanel view={{ ...props, openJob }} timeZone={props.timeZone} onClose={props.onCloseJob} />
     </>
   );
 }
@@ -190,7 +220,7 @@ function JobsFromUrl({
 }: {
   drill: PageDrill | null;
   linked: QuickView | null;
-  openJob: string | null;
+  openJob: LinkedJob | null;
   onLeaveUrl: () => void;
 }) {
   const jobs = useJobs(drill, linked, openJob, onLeaveUrl);

@@ -68,15 +68,19 @@ const address = {
  * What messaging.receipt_email answers for a done job. Closed 03:30 UTC on Dec 18, which is
  * 9:30 PM on Dec 17 in Chicago: the email must say Dec 17.
  */
+/** messaging.email_hash of the address, in hex. */
+const INBOX = "a1".repeat(32);
 const sendFacts = (change: Record<string, unknown> = {}) => ({
   outcome: "send",
   to: MARIA,
+  inbox: INBOX,
   name: "Lock Pros",
   address,
   suppressed: false,
   number: 1042,
   title: "Lockout",
   amountCents: 37000,
+  taxCents: 0,
   closedAt: "2026-12-18T03:30:00+00:00",
   timeZone: "America/Chicago",
   ...change,
@@ -311,6 +315,7 @@ describe("receipt email", () => {
     expect(readReceiptToken(SECRET, link.slice(RECEIPT_PREFIX.length))).toEqual({
       businessId: BUSINESS,
       jobId: JOB,
+      inbox: INBOX,
     });
     expect(
       readUnsubscribeToken(SECRET, url.slice(`${PUBLIC_API_URL}/email/unsubscribe/`.length)),
@@ -813,5 +818,42 @@ describe("a receipt that waits or failed (B692)", () => {
     }
     // The control: a skip that is a failure is marked.
     expect(noAddress.failures()).toHaveLength(1);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-0845-owner-sends-receipt
+describe("A receipt the owner sent (B717)", () => {
+  const SEND = "0197a000-0000-7000-8000-0000000000aa";
+  const asked = () => ({ ...jobDone(), payload: { ...jobDone().payload, sendId: SEND } });
+
+  it("Given a sendId, then it is the email's idempotency key, so sending again is a new email", async () => {
+    const { bus, sent } = setup();
+
+    await bus.publish(asked());
+
+    expect(sent.map((one) => one.idempotencyKey)).toEqual([`receipt-${SEND}`]);
+  });
+
+  it("Given the email was removed or an invoice was emailed before it ran, then it is marked failed", async () => {
+    for (const reason of ["no_email", "invoiced"] as const) {
+      const { bus, sent, failures } = setup({ facts: skipped(reason) });
+
+      await bus.publish(asked());
+
+      expect(sent).toEqual([]);
+      expect(failures()).toEqual([["system", BUSINESS, JOB]]);
+    }
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-0900-tax-on-top (B718)
+describe("A receipt with tax", () => {
+  it("Given a taxed job, then the email says the total paid", async () => {
+    const { bus, sent } = setup({ facts: sendFacts({ taxCents: 3053 }) });
+
+    await bus.publish(jobDone());
+
+    expect(sent[0]?.text).toContain("$400.53 paid");
+    expect(sent[0]?.text).not.toContain("$370.00");
   });
 });

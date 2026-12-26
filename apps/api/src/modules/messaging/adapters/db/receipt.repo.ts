@@ -11,12 +11,14 @@ const receiptAnswer: z.ZodType<ReceiptFacts> = z.discriminatedUnion("outcome", [
   z.object({
     outcome: z.literal("send"),
     to: z.string(),
+    inbox: z.string(),
     name: z.string(),
     address: postalAddress,
     suppressed: z.boolean(),
     number: z.number().int(),
     title: z.string(),
     amountCents: centsSchema,
+    taxCents: centsSchema,
     closedAt: z.string(),
     timeZone: z.string(),
     logoId,
@@ -41,6 +43,8 @@ const receiptPageAnswer: z.ZodType<ReceiptPageFacts> = z.discriminatedUnion("out
     address: z.string().nullable(),
     title: z.string(),
     amountCents: centsSchema,
+    taxBasisPoints: z.int(),
+    taxCents: centsSchema,
     paymentMethod: z.enum(paymentMethods),
     techName: z.string().nullable(),
     logoId,
@@ -59,11 +63,11 @@ export function createReceiptRepo(db: Db): ReceiptRepo {
         );
         return receiptAnswer.parse(row?.answer);
       }),
-    page: (businessId, jobId) =>
+    page: (businessId, jobId, inbox) =>
       db.asSystem(async (query) => {
         const [row] = await query<{ answer: unknown }>(
-          "select messaging.receipt_page($1, $2) as answer",
-          [businessId, jobId],
+          "select messaging.receipt_page($1, $2, $3) as answer",
+          [businessId, jobId, inbox],
         );
         return receiptPageAnswer.parse(row?.answer);
       }),

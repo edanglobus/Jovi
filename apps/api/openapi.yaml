@@ -395,10 +395,17 @@ paths:
                         description: "The owner's answer in setup: alone, or with techs (B537); left out: not answered"
                         type: boolean
                       taxBasisPoints:
-                        description: "The tax rate a new estimate starts with (B487): 825 is 8.25%; left out: none saved"
+                        description:
+                          "The tax rate a new job, estimate and invoice starts with (B487): 825 is 8.25%; left
+                          out: none saved"
                         type: integer
                         minimum: 0
                         maximum: 10000
+                      techSharesTax:
+                        description:
+                          "Who keeps the tax (B718): false, the business keeps it all; true, it is split like the
+                          price. Left out by an older API"
+                        type: boolean
                     required:
                       - id
                       - name
@@ -468,8 +475,9 @@ paths:
       operationId: updateBusinessDetails
       summary:
         Change the business's name, phone, address, time zone, Google place, settle-up day, tax
-        rate or whether the owner works alone. Only the fields sent change; phone, address or tax
-        rate null clears it, an address is sent whole. Answers the whole business
+        rate, who keeps the tax or whether the owner works alone. Only the fields sent change;
+        phone, address or tax rate null clears it, an address is sent whole. Answers the whole
+        business
       tags:
         - identity
       security:
@@ -577,14 +585,19 @@ paths:
                   type: boolean
                 taxBasisPoints:
                   description:
-                    B487; the tax rate a new estimate starts with, 825 is 8.25%. null clears it. Saved
-                    estimates and invoices never change
+                    B487; the tax rate a new job, estimate and invoice starts with, 825 is 8.25%. null
+                    clears it. Saved ones never change
                   anyOf:
                     - type: integer
                       minimum: 0
                       maximum: 10000
                       description: "Tax rate in basis points: 825 is 8.25%"
                     - type: "null"
+                techSharesTax:
+                  description:
+                    B718; true splits the tax like the price, false gives it all to the business. Counts
+                    for jobs closed after it
+                  type: boolean
       responses:
         "200":
           description: Done
@@ -700,10 +713,17 @@ paths:
                         description: "The owner's answer in setup: alone, or with techs (B537); left out: not answered"
                         type: boolean
                       taxBasisPoints:
-                        description: "The tax rate a new estimate starts with (B487): 825 is 8.25%; left out: none saved"
+                        description:
+                          "The tax rate a new job, estimate and invoice starts with (B487): 825 is 8.25%; left
+                          out: none saved"
                         type: integer
                         minimum: 0
                         maximum: 10000
+                      techSharesTax:
+                        description:
+                          "Who keeps the tax (B718): false, the business keeps it all; true, it is split like the
+                          price. Left out by an older API"
+                        type: boolean
                     required:
                       - id
                       - name
@@ -6811,10 +6831,15 @@ paths:
                   minimum: 5
                   maximum: 1440
                 quotedPriceCents:
-                  description: Cents
+                  description: Cents, before tax
                   type: integer
                   minimum: 0
                   maximum: 10000000
+                taxBasisPoints:
+                  description: "Tax on top of the price: 825 is 8.25%; leave out when not known yet"
+                  type: integer
+                  minimum: 0
+                  maximum: 10000
                 leadSource:
                   type: string
                   enum:
@@ -6919,6 +6944,14 @@ paths:
                       urgent:
                         type: boolean
                       quotedPriceCents:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                        description: Cents, before tax
+                      taxBasisPoints:
+                        description: "Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one"
                         anyOf:
                           - type: integer
                             minimum: -9007199254740991
@@ -7183,10 +7216,15 @@ paths:
                   format: date-time
                   pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                 quotedPriceCents:
-                  description: Cents
+                  description: Cents, before tax
                   type: integer
                   minimum: 0
                   maximum: 10000000
+                taxBasisPoints:
+                  description: "Tax on top of the price: 825 is 8.25%; leave out when not known yet"
+                  type: integer
+                  minimum: 0
+                  maximum: 10000
                 notes:
                   type: string
                   minLength: 1
@@ -7276,6 +7314,14 @@ paths:
                       urgent:
                         type: boolean
                       quotedPriceCents:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                        description: Cents, before tax
+                      taxBasisPoints:
+                        description: "Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one"
                         anyOf:
                           - type: integer
                             minimum: -9007199254740991
@@ -7662,6 +7708,14 @@ paths:
                             minimum: -9007199254740991
                             maximum: 9007199254740991
                           - type: "null"
+                        description: Cents, before tax
+                      taxBasisPoints:
+                        description: "Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one"
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
                       leadSource:
                         anyOf:
                           - type: string
@@ -7793,10 +7847,9 @@ paths:
       operationId: closeJob
       summary:
         "Close an arrived job with the money and parts (with job.view_all also an accepted or on
-        the way job: no skipped time is made up and the customer gets no receipt or review request),
-        or close a taken job as customer canceled. Splits the money and writes the tech's ledger
-        move. For a tech the answer hides the customer: address is empty, notes null, customFields
-        {}"
+        the way job: no skipped time is made up and the customer gets no review request), or close a
+        taken job as customer canceled. Splits the money and writes the tech's ledger move. For a
+        tech the answer hides the customer: address is empty, notes null, customFields {}"
       tags:
         - jobs
       security:
@@ -7835,7 +7888,17 @@ paths:
                       type: integer
                       minimum: 0
                       maximum: 10000000
-                      description: What the customer paid, in cents
+                      description: The price before tax, in cents
+                    taxBasisPoints:
+                      description:
+                        "Tax on top of the amount: 825 is 8.25%. Send the job's rate to use it: left out, null
+                        or 0 is no tax"
+                      anyOf:
+                        - type: integer
+                          minimum: 0
+                          maximum: 10000
+                          description: "Tax rate in basis points: 825 is 8.25%"
+                        - type: "null"
                     parts:
                       default: []
                       maxItems: 50
@@ -7994,6 +8057,14 @@ paths:
                             minimum: -9007199254740991
                             maximum: 9007199254740991
                           - type: "null"
+                        description: Cents, before tax
+                      taxBasisPoints:
+                        description: "Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one"
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
                       leadSource:
                         anyOf:
                           - type: string
@@ -8074,6 +8145,24 @@ paths:
                           - type: object
                             properties:
                               amountCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                                description: Before tax
+                              taxBasisPoints:
+                                description: "Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one"
+                                anyOf:
+                                  - type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                  - type: "null"
+                              taxCents:
+                                description: The tax on top of amountCents; 0 without a rate
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              totalCents:
+                                description: "What the customer paid: amountCents and the tax"
                                 type: integer
                                 minimum: -9007199254740991
                                 maximum: 9007199254740991
@@ -8283,7 +8372,15 @@ paths:
                   type: integer
                   minimum: 0
                   maximum: 10000000
-                  description: The new amount the customer paid, in cents
+                  description: The new price before tax, in cents
+                taxBasisPoints:
+                  description: The new tax rate; leave out for the rate it closed with, null or 0 is no tax
+                  anyOf:
+                    - type: integer
+                      minimum: 0
+                      maximum: 10000
+                      description: "Tax rate in basis points: 825 is 8.25%"
+                    - type: "null"
                 confirmPartsAboveAmount:
                   default: false
                   description: The person confirmed parts that cost more than the new amount (B78)
@@ -8373,6 +8470,14 @@ paths:
                             minimum: -9007199254740991
                             maximum: 9007199254740991
                           - type: "null"
+                        description: Cents, before tax
+                      taxBasisPoints:
+                        description: "Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one"
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
                       leadSource:
                         anyOf:
                           - type: string
@@ -8453,6 +8558,24 @@ paths:
                           - type: object
                             properties:
                               amountCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                                description: Before tax
+                              taxBasisPoints:
+                                description: "Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one"
+                                anyOf:
+                                  - type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                  - type: "null"
+                              taxCents:
+                                description: The tax on top of amountCents; 0 without a rate
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              totalCents:
+                                description: "What the customer paid: amountCents and the tax"
                                 type: integer
                                 minimum: -9007199254740991
                                 maximum: 9007199254740991
@@ -8660,10 +8783,18 @@ paths:
           in: query
           required: false
           schema:
-            description: The new amount the customer paid, in cents
+            description: The new price before tax, in cents
             type: integer
             minimum: 0
             maximum: 10000000
+        - name: taxBasisPoints
+          in: query
+          required: false
+          schema:
+            description: "The new tax rate; 0 is no tax, left out: the rate it closed with"
+            type: integer
+            minimum: 0
+            maximum: 10000
         - name: techPercent
           in: query
           required: false
@@ -8704,6 +8835,24 @@ paths:
                             type: integer
                             minimum: -9007199254740991
                             maximum: 9007199254740991
+                            description: Before tax
+                          taxBasisPoints:
+                            description: "Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one"
+                            anyOf:
+                              - type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              - type: "null"
+                          taxCents:
+                            description: The tax on top of amountCents; 0 without a rate
+                            type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          totalCents:
+                            description: "What the customer paid: amountCents and the tax"
+                            type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
                           techShareCents:
                             type: integer
                             minimum: -9007199254740991
@@ -8734,6 +8883,24 @@ paths:
                                 type: integer
                                 minimum: -9007199254740991
                                 maximum: 9007199254740991
+                                description: Before tax
+                              taxBasisPoints:
+                                description: "Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one"
+                                anyOf:
+                                  - type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                  - type: "null"
+                              taxCents:
+                                description: The tax on top of amountCents; 0 without a rate
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              totalCents:
+                                description: "What the customer paid: amountCents and the tax"
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
                               techShareCents:
                                 type: integer
                                 minimum: -9007199254740991
@@ -8756,7 +8923,7 @@ paths:
                               - businessKeepsCents
                             additionalProperties: false
                           - type: "null"
-                        description: The split correctJobAmount would save for amountCents; null without it
+                        description: The split correctJobAmount would save; null when nothing to change was sent
                     required:
                       - techPercent
                       - partsCents
@@ -8772,8 +8939,8 @@ paths:
             validation_failed: A field is missing or wrong; details names each one
 
 
-            validation_failed: amountCents is not whole cents 0 to the most, or techPercent is not a
-            whole percent 0 to 100
+            validation_failed: amountCents is not whole cents 0 to the most, techPercent is not a
+            whole percent 0 to 100, or taxBasisPoints is not whole basis points 0 to 10000
           content:
             application/json:
               schema:
@@ -9070,7 +9237,9 @@ paths:
                                 type: integer
                                 minimum: -9007199254740991
                                 maximum: 9007199254740991
-                                description: percent of netCents, rounded as the close rounds
+                                description:
+                                  percent of netCents, and of the tax when the business splits it, rounded as the close
+                                  rounds
                               businessKeepsCents:
                                 type: integer
                                 minimum: -9007199254740991
@@ -9262,6 +9431,14 @@ paths:
                       urgent:
                         type: boolean
                       quotedPriceCents:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                        description: Cents, before tax
+                      taxBasisPoints:
+                        description: "Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one"
                         anyOf:
                           - type: integer
                             minimum: -9007199254740991
@@ -9461,11 +9638,19 @@ paths:
                   minimum: 5
                   maximum: 1440
                 quotedPriceCents:
-                  description: Cents; null clears it
+                  description: Cents, before tax; null clears it
                   anyOf:
                     - type: integer
                       minimum: 0
                       maximum: 10000000
+                    - type: "null"
+                taxBasisPoints:
+                  description: "Tax on top of the price: 825 is 8.25%; null clears it"
+                  anyOf:
+                    - type: integer
+                      minimum: 0
+                      maximum: 10000
+                      description: "Tax rate in basis points: 825 is 8.25%"
                     - type: "null"
                 leadSource:
                   description: null clears it
@@ -9560,6 +9745,14 @@ paths:
                       urgent:
                         type: boolean
                       quotedPriceCents:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                        description: Cents, before tax
+                      taxBasisPoints:
+                        description: "Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one"
                         anyOf:
                           - type: integer
                             minimum: -9007199254740991
@@ -9845,6 +10038,14 @@ paths:
                             minimum: -9007199254740991
                             maximum: 9007199254740991
                           - type: "null"
+                        description: Cents, before tax
+                      taxBasisPoints:
+                        description: "Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one"
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
                       jobPercent:
                         anyOf:
                           - type: integer
@@ -10013,6 +10214,40 @@ paths:
                           The job is on the way and no message about it went out to the customer; false when
                           customer is null
                         type: boolean
+                      receipt:
+                        description: A done job's receipt; null on a job that is not done, and when customer is null
+                        anyOf:
+                          - type: object
+                            properties:
+                              to:
+                                description: "The customer's saved email; null: none saved"
+                                type:
+                                  - string
+                                  - "null"
+                              invoiced:
+                                type: boolean
+                                description: "An invoice was emailed for this job, so no receipt can be sent: sendReceipt refuses"
+                              askedAt:
+                                anyOf:
+                                  - type: string
+                                    format: date-time
+                                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                  - type: "null"
+                                description: "When the owner sent it last; null: never"
+                              sentAt:
+                                anyOf:
+                                  - type: string
+                                    format: date-time
+                                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                  - type: "null"
+                                description: When it went out; null while it is on its way, waits, failed or was never sent
+                            required:
+                              - to
+                              - invoiced
+                              - askedAt
+                              - sentAt
+                            additionalProperties: false
+                          - type: "null"
                       receiptWaitsUntil:
                         description:
                           "When today's email limit holds the receipt email back: it goes out by itself after
@@ -10209,6 +10444,14 @@ paths:
                       urgent:
                         type: boolean
                       quotedPriceCents:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                        description: Cents, before tax
+                      taxBasisPoints:
+                        description: "Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one"
                         anyOf:
                           - type: integer
                             minimum: -9007199254740991
@@ -10571,7 +10814,24 @@ paths:
                         type: integer
                         minimum: -9007199254740991
                         maximum: 9007199254740991
-                        description: What the customer paid
+                        description: The price before tax
+                      taxBasisPoints:
+                        description: "Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one"
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                      taxCents:
+                        description: The tax on top of amountCents; 0 without a rate
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      totalCents:
+                        description: "What the customer paid: amountCents and the tax"
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
                       paymentMethod:
                         type: string
                         enum:
@@ -10628,8 +10888,8 @@ paths:
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
                         description:
-                          When the receipt email went out; null when none was sent (no email, failed, or closed
-                          before B319)
+                          "When the receipt email went out; null when none was sent: only the owner sends it
+                          (sendReceipt)"
                     required:
                       - amountCents
                       - paymentMethod
@@ -16223,7 +16483,8 @@ paths:
       summary:
         "Mark a draft, sent or expired estimate approved or declined for the customer, who said so
         by phone, in person or in a message. Freezes a draft, emails nothing, needs no customer
-        email. Approved: its total becomes the job's quoted price, for good"
+        email. Approved: its subtotal becomes the job's quoted price, for good, and its tax rate the
+        job's"
       tags:
         - jobs
       security:
@@ -16701,6 +16962,14 @@ paths:
                             minimum: -9007199254740991
                             maximum: 9007199254740991
                           - type: "null"
+                        description: Cents, before tax
+                      taxBasisPoints:
+                        description: "Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one"
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
                       leadSource:
                         anyOf:
                           - type: string
@@ -17010,6 +17279,14 @@ paths:
                       urgent:
                         type: boolean
                       quotedPriceCents:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                        description: Cents, before tax
+                      taxBasisPoints:
+                        description: "Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one"
                         anyOf:
                           - type: integer
                             minimum: -9007199254740991
@@ -17621,6 +17898,14 @@ paths:
                       urgent:
                         type: boolean
                       quotedPriceCents:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                        description: Cents, before tax
+                      taxBasisPoints:
+                        description: "Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one"
                         anyOf:
                           - type: integer
                             minimum: -9007199254740991
@@ -18524,6 +18809,14 @@ paths:
                             minimum: -9007199254740991
                             maximum: 9007199254740991
                           - type: "null"
+                        description: Cents, before tax
+                      taxBasisPoints:
+                        description: "Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one"
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
                       leadSource:
                         anyOf:
                           - type: string
@@ -18760,6 +19053,14 @@ paths:
                       urgent:
                         type: boolean
                       quotedPriceCents:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                        description: Cents, before tax
+                      taxBasisPoints:
+                        description: "Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one"
                         anyOf:
                           - type: integer
                             minimum: -9007199254740991
@@ -20038,7 +20339,15 @@ paths:
                   type: integer
                   minimum: 0
                   maximum: 10000000
-                  description: What the customer paid, in cents
+                  description: The price before tax, in cents
+                taxBasisPoints:
+                  description: Tax on top; left out, null or 0 is no tax
+                  anyOf:
+                    - type: integer
+                      minimum: 0
+                      maximum: 10000
+                      description: "Tax rate in basis points: 825 is 8.25%"
+                    - type: "null"
                 parts:
                   default: []
                   maxItems: 50
@@ -20109,6 +20418,24 @@ paths:
                         type: integer
                         minimum: -9007199254740991
                         maximum: 9007199254740991
+                        description: Before tax
+                      taxBasisPoints:
+                        description: "Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one"
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                      taxCents:
+                        description: The tax on top of amountCents; 0 without a rate
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      totalCents:
+                        description: "What the customer paid: amountCents and the tax"
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
                       partsCents:
                         type: integer
                         minimum: -9007199254740991
@@ -20132,7 +20459,9 @@ paths:
                         type: integer
                         minimum: -9007199254740991
                         maximum: 9007199254740991
-                        description: "The tech's percent of the amount after parts: below zero when parts cost more"
+                        description:
+                          "The tech's percent of the amount after parts, and of the tax when the business splits
+                          it: below zero when parts cost more"
                       techShareCents:
                         type: integer
                         minimum: -9007199254740991
@@ -20281,7 +20610,7 @@ paths:
                         type: integer
                         minimum: -9007199254740991
                         maximum: 9007199254740991
-                        description: What the customer paid, as last closed or corrected
+                        description: The price before tax, as last closed or corrected
                       techPercent:
                         type: integer
                         minimum: -9007199254740991
@@ -21763,6 +22092,178 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "429":
           description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/jobs/{jobId}/send-receipt:
+    post:
+      operationId: sendReceipt
+      summary:
+        Email the customer the receipt of a done job; a close never does it by itself. Again after
+        it went out or failed is a new email; while one is on its way or waits for the next day
+        nothing more is sent
+      tags:
+        - messaging
+      security:
+        - bearer: []
+      x-permission: job.change_amount_after_close
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                customerEmail:
+                  description: Saved on the job's customer first, in place of a saved one. Leave out to keep it
+                  type: string
+              required:
+                - businessId
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  receipt:
+                    type: object
+                    properties:
+                      to:
+                        description: "The customer's saved email; null: none saved"
+                        type:
+                          - string
+                          - "null"
+                      invoiced:
+                        type: boolean
+                        description: "An invoice was emailed for this job, so no receipt can be sent: sendReceipt refuses"
+                      askedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description: "When the owner sent it last; null: never"
+                      sentAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description: When it went out; null while it is on its way, waits, failed or was never sent
+                    required:
+                      - to
+                      - invoiced
+                      - askedAt
+                      - sentAt
+                    additionalProperties: false
+                required:
+                  - receipt
+                additionalProperties: false
+        "400":
+          description: |-
+            validation_failed: A field is missing or wrong; details names each one
+
+            idempotency_key_required: The Idempotency-Key header is missing or not a UUID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks job.change_amount_after_close
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business, or no such job"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: >-
+            idempotency_key_reused: This Idempotency-Key was sent before with another request. Make
+            a new key per action
+
+
+            illegal_status_change: Only a done job has a receipt
+
+
+            job_invoiced: An invoice was emailed for this job: it is the job's document
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "422":
+          description: >-
+            no_customer_email: The job's customer has no email
+
+
+            no_business_address: The business has no postal address, which every customer email must
+            show
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description:
+            "rate_limited: Too many receipt emails in an hour: for this job, to this address or by
+            this caller. Nothing was sent. Retry-After says when to try again; a repeat of an
+            Idempotency-Key does not count"
           content:
             application/json:
               schema:
@@ -30994,7 +31495,9 @@ paths:
                       - quantity
                       - unitCents
                 taxBasisPoints:
-                  description: "Tax rate in basis points: 825 is 8.25%. Default: the copied estimate's, else 0"
+                  description:
+                    "Tax rate in basis points: 825 is 8.25%. Default: the copied estimate's, else the
+                    job's, else (an open job) the business's saved one"
                   type: integer
                   minimum: 0
                   maximum: 10000

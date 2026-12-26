@@ -297,6 +297,20 @@ describe("states", () => {
     },
   );
 
+  // Spec: agent-os/specs/2026-12-26-1000-late-answers-after-log-out (B697)
+  it("Given the sheet was swiped away while sending, when the person logged out before the answer, then no alert shows on the next screen", async () => {
+    const waiting = later();
+    const { flow, done, alert } = await setUp({ assignJob: [waiting.promise] });
+    const sent = flow.assign(carlos);
+
+    flow.leave();
+    waiting.answer(fail("session_ended"));
+    await sent;
+
+    expect(alert).not.toHaveBeenCalled();
+    expect(done).not.toHaveBeenCalled();
+  });
+
   it("Given it worked, then every read on screen runs again", async () => {
     const assign = await setUp({ assignJob: [ok()] });
     const offer = await setUp({ sendOffers: [ok({ offers: [{}] })] });

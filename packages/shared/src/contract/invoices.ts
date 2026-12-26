@@ -156,7 +156,9 @@ export const createInvoice = defineRoute({
       .describe("Leave out to copy the approved estimate or the job's price or charged amount"),
     taxBasisPoints: taxBasisPoints
       .optional()
-      .describe("Tax rate in basis points: 825 is 8.25%. Default: the copied estimate's, else 0"),
+      .describe(
+        "Tax rate in basis points: 825 is 8.25%. Default: the copied estimate's, else the job's, else (an open job) the business's saved one",
+      ),
     note: customerNote.optional(),
   }),
   response: { status: 201, schema: invoiceAnswer },

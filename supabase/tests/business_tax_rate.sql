@@ -164,7 +164,7 @@ select is(
   array[array_to_string(array(
           select r::text from unnest(array['anon', 'authenticated', 'jovi_api', 'public', 'service_role']) r
            where has_function_privilege(r, to_regprocedure(
-             'identity.update_business(uuid,text,text,boolean,text,jsonb,boolean,jsonb,boolean,smallint,boolean,integer,boolean)')::oid, 'EXECUTE')
+             'identity.update_business(uuid,text,text,boolean,text,jsonb,boolean,jsonb,boolean,smallint,boolean,integer,boolean,boolean)')::oid, 'EXECUTE')
            order by r), ','),
         pg_temp.member_write()],
   array['jovi_api', '42501'],
