@@ -64,6 +64,6 @@ gone), B244 (job canceled) and B187 (owner job).
 
 ## Out of scope
 
-- Owner notices that open Today: change to Owner job or Past job (see `shape.md`, new backlog item)
+- Owner notices that open Today: change to Owner job or Past job (done in `2026-12-24-0925-owner-notices-open-job`, B584)
 - An in-app banner of our own, refreshing screens when a push arrives, a badge count
 - Android buttons with the app closed (#660), web, real phones with live keys (B326)
