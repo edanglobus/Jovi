@@ -5,6 +5,7 @@
 import {
   type BusinessActions,
   DEFAULT_LOCALE,
+  dateTimeFormat,
   formatDay,
   type HistoryMonth,
   type HistoryMonths,
@@ -37,7 +38,7 @@ export const monthRoute = (month: string) =>
   ({ pathname: "/history/[month]", params: { month } }) as const;
 
 const monthName = (month: string) =>
-  new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "UTC" }).format(
+  dateTimeFormat("en-US", { month: "long", timeZone: "UTC" }).format(
     new Date(`${month}-01T00:00:00Z`),
   );
 

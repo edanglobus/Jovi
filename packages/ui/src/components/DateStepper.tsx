@@ -1,9 +1,10 @@
 // Phone DateStepper (design/v4/insights/phone-my-month.png): the month or week shown, between two arrows.
 // The web's twin.
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { useColors } from "../look";
 import { LINE_SHADOW } from "../shadows";
 import { Icon } from "./Icon";
+import { DimmingPressable } from "./PressArea";
 
 export type DateStep = {
   /** Read aloud, as "Month before". */
@@ -43,7 +44,7 @@ function Arrow({ step, icon }: { step: DateStep; icon: "chevron-back" | "chevron
   const colors = useColors();
   const off = step.onPress === undefined;
   return (
-    <Pressable
+    <DimmingPressable
       role="button"
       aria-label={step.label}
       disabled={off}
@@ -51,6 +52,6 @@ function Arrow({ step, icon }: { step: DateStep; icon: "chevron-back" | "chevron
       className={`size-11 items-center justify-center ${off ? "opacity-35" : "opacity-100"}`}
     >
       <Icon name={icon} size={16} color={colors.text.secondary} />
-    </Pressable>
+    </DimmingPressable>
   );
 }

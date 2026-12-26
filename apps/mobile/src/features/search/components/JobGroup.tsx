@@ -1,9 +1,11 @@
 // One group of the Jobs tab (design/v4/calendar-customers/phone-jobs.png): a card, its count on the
 // band, and a row per job with at most one button. The words come from jobs-tab.ts.
 import { Button, GroupCard, ListRow } from "@jovi/ui";
+import { memo } from "react";
 import type { JobRow, JobRowGroup, RowButton } from "../jobs-tab";
 
-export function JobGroup({
+/** Drawn again only when its own jobs change: a letter in the search box leaves it alone. */
+export const JobGroup = memo(function JobGroup({
   group,
   onOpen,
   onButton,
@@ -27,7 +29,7 @@ export function JobGroup({
       ))}
     </GroupCard>
   );
-}
+});
 
 function EndButton({
   button,

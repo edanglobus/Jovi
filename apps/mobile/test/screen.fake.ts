@@ -348,6 +348,7 @@ const THEME = {
 
 export const ui = () => ({
   ...Object.fromEntries(UI_PARTS.map((name) => [name, name])),
+  PressArea: "Pressable",
   radius,
   space,
   textStyles,
