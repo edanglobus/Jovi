@@ -25,3 +25,17 @@ https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk . Rules and color values:
 
 `scenes/` has the street with no Bax, as SVG: phone morning, evening and night, and web morning. The web's evening and night use
 the colors of the phone's. Bax's poses are in `../bax/poses`. The names and amounts are made up.
+
+## Six more (approved 2026-12-26)
+
+Edan picked all six. Figma section 453:6589 on the same page. Rules: `agent-os/specs/2026-12-26-1800-more-backgrounds/shape.md`.
+Each picture has the phone and the web, in Light and Dark. The drawings are code: `packages/tokens/src/scenes`.
+
+| Picture         | Row              | Changes with the day               |
+| --------------- | ---------------- | ---------------------------------- |
+| `more/road`     | B780, B781, B782 | Pins turn green as jobs close      |
+| `more/workshop` | B780, B781, B782 | No. Bax has the wrench of the wall |
+| `more/town`     | B780, B781, B782 | No                                 |
+| `more/lights`   | B780, B781, B782 | Rooms light up as jobs close       |
+| `more/kites`    | B780, B781, B782 | No. In Dark: star pictures         |
+| `more/close`    | B780, B781, B782 | No                                 |

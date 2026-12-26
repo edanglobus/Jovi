@@ -13,11 +13,13 @@ export {
   backgroundChoiceOf,
   DEFAULT_BACKGROUND_CHOICE,
   DEFAULT_LOOK_CHOICE,
+  dayShare,
   LOOK_CHOICES,
   type Look,
   type LookChoice,
   lookChoiceOf,
   type StreetScene,
+  sceneOf,
   shownLook,
   streetScene,
 } from "./appearance";
@@ -635,6 +637,7 @@ export {
   customFieldsSchema,
   customFieldValueSchema,
   defaultPaidTo,
+  doJobNow,
   editJob,
   editJobType,
   type FreeTech,
@@ -900,6 +903,8 @@ export {
   propertyChoices,
   sendCustomerEdit,
 } from "./customer-edit";
+// Do it now on Today, the same in both apps (B764).
+export { type DoNowProblem, doNowProblem, mayDoNow } from "./do-now";
 export {
   type ApiError,
   apiErrorSchema,
@@ -1210,8 +1215,16 @@ export { paidCents, taxOf, taxRateOfText, taxRateText } from "./tax";
 export { offDayText, offOn, offWithin } from "./time-off";
 export {
   colors,
+  drawScene,
   radius,
+  SCENES,
+  type Scene,
+  type SceneSize,
   type StreetColors,
+  sceneBox,
+  sceneMascots,
+  sceneNeeds,
+  sceneSkies,
   space,
   streetColors,
   type TextStyle,

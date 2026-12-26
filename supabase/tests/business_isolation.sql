@@ -819,6 +819,7 @@ select is(
         'files.finish_logo(uuid,uuid)',
         'files.finish_upload(uuid,uuid)',
         'files.job_attachments(uuid,uuid,timestamp with time zone,uuid,integer)',
+        'files.logo_for_invoice(uuid,uuid)', -- B454
         'files.logo_of(uuid)', 'files.logo_target(uuid,uuid)',
         'files.mark_files_removed(uuid,uuid[])', 'files.mark_logos_removed(uuid,uuid[])',
         'files.read_target(uuid,uuid)', 'files.remove_logo(uuid)',
@@ -894,6 +895,7 @@ select is(
         'jobs.create_job(uuid,uuid,text,text,text,uuid,timestamp with time zone,boolean,integer,text,text,jsonb,boolean,integer,integer)',
         'jobs.decide_estimate(uuid,uuid,text,text)', -- B533
         'jobs.decide_estimate_by_hand(uuid,uuid,text,text,bigint,timestamp with time zone)',
+        'jobs.do_job_now(uuid,uuid,uuid,boolean)', -- B764
         'jobs.edit_estimate(uuid,uuid,jsonb,timestamp with time zone)',
         'jobs.edit_job(uuid,uuid,jsonb,boolean)', 'jobs.edit_job_type(uuid,uuid,jsonb)',
         'jobs.estimate(uuid,uuid)', 'jobs.estimate_inbox(uuid,uuid)', -- B333
