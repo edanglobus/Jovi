@@ -1510,3 +1510,5 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-26 [mobile] (#1003) a fake API route that "loses" its answer went on losing it, so a test of "the next try answers 404" never saw the 404 -> stop the loss before the second press
 - 2026-12-26 [mobile] (#1003) the phone's API client sends whoever is signed in now, the web's stops by itself -> a shared save with two calls takes `isSamePerson`, and the phone passes it
 - 2026-12-26 [agents] a PR whose `autopilot-running` label is taken off when it is marked ready can be claimed by the other lane's run while its CI is red (#1001) -> read the PR's labels and head again before each fix, also inside a long build
+- 2026-12-26 [web, mobile] (B751) a row shown open only because of its error closed at the first good letter, with the cursor in it -> editing a row must also make it the open one, and the test types on after the refusal
+- 2026-12-26 [api] (B751) an edit in place of a job type with no jobs yet could change its questions under a job being saved -> what a later call was checked against must get a new id when it changes

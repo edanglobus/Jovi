@@ -231,6 +231,14 @@ const percentOf = ({ id, name }: JobType) => ({
   techPercent: world.shares[id] ?? null,
 });
 
+/** As the API: a new question gets a key. */
+const withKeys = ({ fields, ...rest }: Body): Body => ({
+  ...rest,
+  ...(Array.isArray(fields) && {
+    fields: fields.map((one, at) => ({ key: `new_${at}`, ...one })),
+  }),
+});
+
 function add(businessId: string, body: Body, input: Input): Answer {
   const key = input.idempotencyKey ?? "";
   const before = world.added.get(key);
@@ -241,7 +249,7 @@ function add(businessId: string, body: Body, input: Input): Answer {
   }
   if (nameTaken(businessId, body.name)) return failed("job_type_name_taken", 409);
   if (liveOf(businessId).length >= MAX_JOB_TYPES) return failed("job_types_full", 409);
-  const { businessId: _, ...fields } = body;
+  const { businessId: _, ...fields } = withKeys(body);
   const made = jobType(String(body.name), fields as Partial<JobType>);
   world.jobTypes[businessId] = [...liveOf(businessId), made];
   world.added.set(key, { body: JSON.stringify(body), jobType: made });
@@ -255,7 +263,7 @@ function editType(businessId: string, body: Body, input: Input): Answer {
   if (body.name !== undefined && nameTaken(businessId, body.name, id)) {
     return failed("job_type_name_taken", 409);
   }
-  const { businessId: _, ...changes } = body;
+  const { businessId: _, ...changes } = withKeys(body);
   const next = { ...saved, ...(changes as Partial<JobType>) };
   if (world.inUse.has(id)) {
     next.id = jobType(next.name).id;

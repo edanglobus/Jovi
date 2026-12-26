@@ -152,7 +152,7 @@ type TypeRow = Record<string, unknown> & { id: string };
 
 /** Answers like jobs.add_job_type: "Lockout" is taken, "Full" finds 200 live types. */
 function addAnswer(live: TypeRow[], params: readonly unknown[]) {
-  const [, name, icon, duration, min, max] = params;
+  const [, name, icon, duration, min, max, fields] = params;
   if (String(name).toLowerCase() === "lockout") return { outcome: "name_taken" };
   if (name === "Full") return { outcome: "full" };
   const added = {
@@ -163,7 +163,7 @@ function addAnswer(live: TypeRow[], params: readonly unknown[]) {
     duration_minutes: duration,
     price_min_cents: min,
     price_max_cents: max,
-    fields: [],
+    fields: JSON.parse(String(fields)),
   };
   live.push(added);
   return { outcome: "added", job_type: added };
@@ -292,7 +292,7 @@ describe("POST /v1/job-types", () => {
     expect(again.status).toBe(201);
     expect(await again.json()).toEqual(body);
     expect(writes()).toHaveLength(1);
-    expect(writes()[0]?.params).toEqual([BUSINESS, "Garage door", "wrench", 45, 5000, 9000]);
+    expect(writes()[0]?.params).toEqual([BUSINESS, "Garage door", "wrench", 45, 5000, 9000, "[]"]);
   });
 
   it("Given a blank or over 60 character name, an icon not in `jobTypeIcons`, a duration outside 5-1440, a negative price, a price above `MAX_QUOTED_PRICE_CENTS`, or min above max, when it is sent, then the answer is 400 `validation_failed` with that field's path", async () => {
@@ -388,6 +388,65 @@ describe("PATCH /v1/job-types/{jobTypeId}", () => {
     const error = await errorOf(res);
     expect(error.code).toBe("validation_failed");
     expect(error.details?.map((d) => d.path)).toEqual(["priceMinCents"]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-2000-job-type-questions (B751)
+describe("the questions of a job type", () => {
+  const color = { label: "Car color", type: "text", required: false };
+
+  it("Given a job type, when its questions are changed, then the answer has them in the order sent, a saved one with its key and a new one with a key made from its words", async () => {
+    const { edit, writes } = manageSetup();
+    const make = { ...carLockout.fields[0], label: "Make", required: false };
+
+    const res = await edit(USED_TYPE, { fields: [color, make] });
+
+    const fields = [{ key: "car_color", ...color }, make];
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { jobType: unknown }).jobType).toMatchObject({ fields });
+    expect(JSON.parse(String(writes()[0]?.params[2]))).toEqual({ fields });
+  });
+
+  it("Given a key the job type doesn't have, when it is sent, then it is refused with `validation_failed` at that question", async () => {
+    const { edit, add, writes } = manageSetup();
+    const invented = { ...color, key: "constructor" };
+
+    const edited = await edit(USED_TYPE, { fields: [carLockout.fields[0], invented] });
+    const added = await add({ fields: [invented] });
+    const gone = await edit(GONE_TYPE, { fields: [invented] });
+
+    expect([edited.status, added.status, gone.status]).toEqual([400, 400, 404]);
+    expect((await errorOf(edited)).details?.map(({ path }) => path)).toEqual(["fields.1.key"]);
+    expect((await errorOf(added)).details?.map(({ path }) => path)).toEqual(["fields.0.key"]);
+    expect(writes()).toEqual([]);
+  });
+
+  it("Given a new job type with questions, when it is added, then they are saved with it", async () => {
+    const { add } = manageSetup();
+
+    const res = await add({ fields: [color] });
+
+    expect(res.status).toBe(201);
+    expect(((await res.json()) as { jobType: unknown }).jobType).toMatchObject({
+      fields: [{ key: "car_color", ...color }],
+    });
+  });
+
+  it("Given a question with no words, when it is sent, then the answer is 400 `validation_failed` at that question and nothing is written", async () => {
+    const { edit, writes } = manageSetup();
+
+    const res = await edit(USED_TYPE, { fields: [color, { ...color, label: " " }] });
+
+    expect(res.status).toBe(400);
+    expect((await errorOf(res)).details?.map(({ path }) => path)).toEqual(["fields.1.label"]);
+    expect(writes()).toEqual([]);
+  });
+
+  it("Given a tech, when they change questions, then it is refused", async () => {
+    const { edit, writes } = manageSetup();
+
+    expect((await edit(USED_TYPE, { fields: [color] }, "ann")).status).toBe(403);
+    expect(writes()).toEqual([]);
   });
 });
 

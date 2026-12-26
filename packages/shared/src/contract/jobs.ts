@@ -10,7 +10,7 @@ import {
 } from "../constants/limits";
 import { addressSearchOffError, featureOffError } from "../paid-features";
 import { phoneSchema } from "../phone";
-import { fieldDefinitionSchema, jobTypeIcons } from "../trade-packs";
+import { fieldDefinitionSchema, fieldTypes, jobTypeIcons, keySchema } from "../trade-packs";
 import { customerEmailSchema, customerSchema, workContactSchema } from "./customers";
 import { estimateLimits, taxBasisPoints } from "./estimates";
 import { receiptSchema } from "./receipts";
@@ -802,6 +802,58 @@ export const editJob = defineRoute({
 export const JOB_TYPE_NAME_MAX = 60;
 const jobTypeName = cleanLine(z.string().trim().min(1).max(JOB_TYPE_NAME_MAX));
 const jobTypePrice = quotedPriceCents.nullable();
+
+// Spec: agent-os/specs/2026-12-26-2000-job-type-questions (B751)
+/** Most questions (custom fields) one job type may ask. */
+export const MAX_JOB_TYPE_FIELDS = 10;
+/** Longest question, counted as zod does (`label.length`, after trim). */
+export const FIELD_LABEL_MAX = 60;
+const fieldInputSchema = z
+  .object({
+    key: keySchema
+      .max(FIELD_LABEL_MAX)
+      .optional()
+      .describe("A saved question's key; leave out for a new one, the API makes it from the label"),
+    label: cleanLine(z.string().trim().min(1).max(FIELD_LABEL_MAX)),
+    type: z.enum(fieldTypes),
+    required: z.boolean(),
+    options: z
+      .array(cleanLine(z.string().trim().min(1).max(200)))
+      .min(1)
+      .max(20)
+      .optional(),
+  })
+  .refine((field) => (field.type === "select") === (field.options !== undefined), {
+    message: "A select field has options; other fields have none",
+    path: ["options"],
+  });
+/** One question as the API takes it. */
+export type FieldInput = z.infer<typeof fieldInputSchema>;
+const fieldsInput = z
+  .array(fieldInputSchema)
+  .max(MAX_JOB_TYPE_FIELDS)
+  .superRefine((fields, context) => {
+    const labels = fields.map(({ label }) => label.toLowerCase());
+    const keys = fields.map(({ key }) => key);
+    fields.forEach(({ key }, at) => {
+      if (labels.indexOf(labels[at] ?? "") < at) {
+        context.addIssue({ code: "custom", message: "Asked twice", path: [at, "label"] });
+      }
+      if (key !== undefined && keys.indexOf(key) < at) {
+        context.addIssue({ code: "custom", message: "Key used twice", path: [at, "key"] });
+      }
+    });
+  });
+
+const newFieldsInput = fieldsInput.superRefine((fields, context) => {
+  fields.forEach(({ key }, at) => {
+    if (key !== undefined) {
+      const message = "A new job type has no saved question";
+      context.addIssue({ code: "custom", message, path: [at, "key"] });
+    }
+  });
+});
+
 const jobTypeNameTaken = {
   status: 409,
   code: "job_type_name_taken",
@@ -818,8 +870,7 @@ export const addJobType = defineRoute({
   method: "post",
   path: "/v1/job-types",
   tag: "jobs",
-  summary:
-    "Add a job type to the business, with no custom fields, after the others. Its key is made from the name",
+  summary: "Add a job type to the business, after the others. Its key is made from the name",
   access: "business.manage",
   idempotent: true,
   body: z
@@ -830,6 +881,9 @@ export const addJobType = defineRoute({
       durationMinutes: z.int().min(5).max(1440),
       priceMinCents: jobTypePrice,
       priceMaxCents: jobTypePrice,
+      fields: newFieldsInput
+        .optional()
+        .describe("The questions New job asks for it, in order; leave out for none"),
     })
     .refine(
       (body) =>
@@ -854,6 +908,9 @@ const jobTypeEditFields = z.object({
   name: jobTypeName.optional(),
   priceMinCents: jobTypePrice.optional(),
   priceMaxCents: jobTypePrice.optional(),
+  fields: fieldsInput
+    .optional()
+    .describe("All its questions, in order: one left out is not asked any more"),
 });
 
 export const editJobType = defineRoute({
@@ -862,7 +919,7 @@ export const editJobType = defineRoute({
   path: "/v1/job-types/{jobTypeId}",
   tag: "jobs",
   summary:
-    "Rename a job type or change its price range; only the fields sent change. Jobs keep the old name and price: when jobs use the type, the answer is a new job type (new id) and the old one is archived. An edit that changes nothing writes nothing",
+    "Rename a job type, or change its price range or the questions it asks; only the fields sent change. Jobs keep the old name, price and questions: when jobs use the type, the answer is a new job type (new id) and the old one is archived. An edit that changes nothing writes nothing",
   access: "business.manage",
   params: z.object({ jobTypeId: z.uuid() }),
   body: z
@@ -882,7 +939,7 @@ export const editJobType = defineRoute({
     {
       status: 400,
       code: "validation_failed",
-      when: "No field to change, a field is wrong, or the new min price is above the max price (sent or stored; path priceMinCents)",
+      when: "No field to change, a field is wrong, a question's key is not one the job type has (path fields.N.key), or the new min price is above the max price (sent or stored; path priceMinCents)",
     },
     jobTypeNotFound,
     jobTypeNameTaken,

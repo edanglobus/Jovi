@@ -412,6 +412,7 @@ export interface NewJobType {
   durationMinutes: number;
   priceMinCents: number | null;
   priceMaxCents: number | null;
+  fields: FieldDefinition[];
 }
 
 /** The fields an edit changes; a key left out stays as it is, null clears a price. */
@@ -419,6 +420,8 @@ export interface JobTypeChanges {
   name?: string | undefined;
   priceMinCents?: number | null | undefined;
   priceMaxCents?: number | null | undefined;
+  /** The whole list, in order. */
+  fields?: FieldDefinition[] | undefined;
 }
 
 export type AddJobTypeOutcome =

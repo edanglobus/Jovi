@@ -35,7 +35,7 @@ export type OpenedJobType = { jobType: JobType | null; techPercent: number | nul
 type State = {
   saved: SavedJobType;
   unsure: Unsure;
-  typed: Pick<TypedJobType, "name" | "min" | "max">;
+  typed: Pick<TypedJobType, "name" | "min" | "max" | "questions">;
   pick: JobTypePick;
   /** The same for every try of one sheet. */
   addKey: string;

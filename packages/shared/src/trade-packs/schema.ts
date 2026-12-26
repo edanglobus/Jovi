@@ -4,12 +4,15 @@ import { z } from "zod";
 
 export const keySchema = z.string().regex(/^[a-z][a-z0-9_]*$/);
 
+/** How a custom field is answered. */
+export const fieldTypes = ["text", "number", "boolean", "select"] as const;
+
 /** One custom field a job type asks for. Its value lives in the job's `custom_fields`. */
 export const fieldDefinitionSchema = z
   .object({
     key: keySchema,
     label: z.string().min(1).max(60),
-    type: z.enum(["text", "number", "boolean", "select"]),
+    type: z.enum(fieldTypes),
     required: z.boolean(),
     options: z.array(z.string().min(1)).min(1).optional(),
   })
