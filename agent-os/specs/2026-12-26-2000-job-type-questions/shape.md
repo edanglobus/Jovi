@@ -33,6 +33,8 @@ optional description, and the owner decides per job type what is asked and what 
 - The approved sheet and panel stay as they are; the questions use their existing inputs and chips.
   Figma gets the two screens after the build (Edan 2026-12-18: make missing designs yourselves)
 - Answers are not translated and not in reports: they are for the tech and the office
+- The migration writes to the audit log, so a business made before counts as having checked its job types
+  in Get started. Accepted: only our own test businesses exist
 
 ## Touches
 

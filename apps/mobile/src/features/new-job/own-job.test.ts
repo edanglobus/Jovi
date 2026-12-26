@@ -602,6 +602,22 @@ describe("the pick by itself", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-26-2000-job-type-questions (B738)
+describe("a job type's questions", () => {
+  it('Given an optional question, then its label says "(optional)"; given a required one, then it does not', async () => {
+    const screen = await openSheet();
+    await screen.press(BRIGHT);
+
+    await screen.press("Lockout");
+
+    const labels = ["Door", "Door (optional)", "Floors", "Floors (optional)"];
+    expect(labels.filter((label) => screen.words().includes(label))).toEqual([
+      "Door",
+      "Floors (optional)",
+    ]);
+  });
+});
+
 describe("new job stays", () => {
   it("Given an owner, then New job has the same rows, words and request body as before", async () => {
     fake.signIn(DANI, { [A]: OWNS });

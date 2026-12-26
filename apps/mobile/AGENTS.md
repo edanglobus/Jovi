@@ -252,8 +252,8 @@ npx expo-doctor              # diagnose dependency and config issues
   Ask for the device at the press, before the API call: it is bound to that person. The file goes 5 minutes
   after the sheet closes, when the person leaves, and at app start (B489)
 - New job (B379): `NewJobForm` puts one file per row in order and knows no route, business list or role. The rules are in
-  `form.ts`, `when.ts`, `who.ts` and shared's `new-job.ts` (the web uses it too). A new field: in `MorePart`, and in
-  shared's `hasMoreValue` and `hasMoreProblem`, so its value or problem opens the part
+  `form.ts`, `when.ts`, `who.ts` and shared's `new-job.ts` (the web uses it too). A job type's questions and the
+  description sit in `JobTypeRow` (B738). Another field: in `MorePart`, and in shared's `hasMoreValue` and `hasMoreProblem`, so its value or problem opens the part
 - Add a job (B436, `own-job.ts`, `own-job-send.ts`): a tech's form for a business they work for, with New job's rows. It never calls
   `lookupCustomer`, `getBoard` or `getFreeTechs`: the tech must not learn that the business knows the customer. A change after a send
   with no answer gets a new id and undoes the first job first (`renewed`, `sent`); change its draft only through `edit`
