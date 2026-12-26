@@ -780,9 +780,12 @@ select is(
         'dispatch.accept_offer(uuid,uuid)', 'dispatch.assign_job(uuid,uuid,uuid,boolean)',
         'dispatch.availability_of(uuid)',
         'dispatch.decline_job_link(bytea)', -- B654
-        'dispatch.decline_offer(uuid,uuid)', 'dispatch.hand_back(uuid,uuid,text)',
+        'dispatch.decline_offer(uuid,uuid)',
+        'dispatch.give_back_job_link(bytea,bytea,text)', -- B655
+        'dispatch.hand_back(uuid,uuid,text)',
         'dispatch.job_link_page(bytea,bytea)', -- B654
         'dispatch.job_links_of(uuid,uuid)', -- B653
+        'dispatch.move_job_link(bytea,bytea,text)', -- B655
         'dispatch.my_open_offers()',
         'dispatch.offer_point(uuid,uuid)', 'dispatch.offer_view(uuid,uuid)',
         'dispatch.pull_back_job(uuid,uuid)',

@@ -378,6 +378,10 @@
   to no one: add facts there, never in the HTML. `accepted_at` and `job_percent_before` of a link are what Accept left;
   `end_links_with_offer` puts the percent back when the job leaves them, and `renew_link` copies both. A wrong try is an
   answer, never an exception, or it is not counted
+- The job behind a link (B655): `dispatch.move_job_link` and `give_back_job_link`, same rules. Every press goes through
+  `dispatch.hold_link` (find, hold the person and the job, read again), then calls a core with the link's person; what
+  the core did is read from `link_view`. The customer, address, note and price come only from `jobs.held_job_as`: null
+  unless that person holds the open job
 - SMS login (B42): `identity.sms_codes`, `identity.sms_verify_attempts` and
   `identity.login_emails` have no `business_id` (a login has none): RLS on, no policy, no table
   grant to anyone: `jovi_api` uses only the `identity.sms_*` and login email definer

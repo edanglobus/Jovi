@@ -1,9 +1,10 @@
-// B654: presses that arrive at once, each on its own connection. The job row is held so their order
-// is known; every case runs both ways round.
-// Spec: agent-os/specs/2026-12-25-2200-job-by-link/b654.md ("Lock order and races")
+// B654, B655: presses that arrive at once, each on its own connection. The job row is held so their
+// order is known; every case runs both ways round.
+// Spec: agent-os/specs/2026-12-25-2200-job-by-link (b654.md and b655.md, "Lock order and races")
 import { randomUUID } from "node:crypto";
 import type { MadeJobLink } from "@jovi/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createFakeEmailSender } from "../../../../integrations/email";
 import {
   expectNoCrash,
   inOrderAtJobRow,
@@ -16,11 +17,12 @@ let db: TestDb;
 // The page's own pool: 6 presses at once are 6 connections.
 let page: ReturnType<TestDb["app"]>;
 let office: ReturnType<TestDb["app"]>;
+const email = createFakeEmailSender();
 
 beforeAll(async () => {
   db = await startTestDb();
   page = db.app({ db: db.openDb(8) });
-  office = db.app({ db: db.openDb(4) });
+  office = db.app({ db: db.openDb(4), email });
 }, 120_000);
 
 afterAll(async () => {
@@ -59,6 +61,12 @@ async function setup() {
     }),
     201,
   );
+  // An email to a customer needs the postal address.
+  await db.admin`
+    update identity.businesses
+       set address_street = '412 7th St', address_city = 'Austin', address_region = 'TX',
+           address_postal_code = '78701', address_country = 'US'
+     where id = ${businessId}`;
   const owner = (await db.tokenFor(ownerId)).bearer;
   const phone = nextPhone();
   const techId = await db.signUp(phone);
@@ -75,12 +83,14 @@ async function setup() {
       .map((field) => [field.key, field.type === "number" ? 1 : "x"]),
   );
   const jobId = randomUUID();
+  const customerEmail = `carla-${jobId}@example.com`;
   await ok(
     call(owner, "POST", "/v1/jobs", {
       id: jobId,
       businessId,
       phone: nextPhone(),
       customerName: "Carla",
+      customerEmail,
       address: "1 Main St, Austin",
       jobTypeId: type?.id,
       urgent: true,
@@ -91,6 +101,7 @@ async function setup() {
   return {
     businessId,
     jobId,
+    customerEmail,
     owner,
     tech: { id: techId, bearer: (await db.tokenFor(techId)).bearer },
   };
@@ -132,6 +143,18 @@ const press = (link: Link, button: string, cookie: string, body = "") =>
   });
 const accept = (link: Link, cookie: string, digits = link.digits) =>
   press(link, "accept", cookie, `digits=${digits}`);
+const move = (link: Link, cookie: string, status: string) =>
+  press(link, "status", cookie, `status=${status}`);
+const giveBack = (link: Link, cookie: string) => press(link, "give-back", cookie, "reason=late");
+
+/** A job on a link that its browser has. */
+async function taken() {
+  const s = await setup();
+  const link = await send(s);
+  const cookie = await opened(link);
+  expect((await accept(link, cookie)).status).toBe(303);
+  return { s, link, cookie };
+}
 
 const inOffice = (s: Setup, path: string, more: object = {}) =>
   call(s.owner, "POST", `/v1/jobs/${s.jobId}/${path}`, { businessId: s.businessId, ...more });
@@ -144,6 +167,76 @@ const linkOf = async (link: Link) =>
       select end_reason, wrong_tries::int as tries from dispatch.job_links where id = ${link.id}`
   )[0];
 const statuses = (answers: Response[]) => answers.map((answer) => answer.status);
+
+const movesOf = async (jobId: string) =>
+  (
+    await db.admin<{ to_status: string }[]>`
+      select to_status from jobs.job_events
+       where job_id = ${jobId} and to_status in ('on_the_way', 'arrived') order by occurred_at, id`
+  ).map((row) => row.to_status);
+
+/** Per rival of a press on a taken job: both answers in order, and what is left, for each order. */
+interface TakenLeft {
+  answers: number[];
+  end: string | null;
+  job: "new" | "accepted" | "on_the_way" | "canceled";
+}
+const takenRivals: {
+  name: string;
+  rival: (s: Setup, link: Link) => Response | Promise<Response>;
+  status: { first: TakenLeft; second: TakenLeft };
+  giveBack: { first: TakenLeft; second: TakenLeft };
+}[] = [
+  {
+    name: "take back",
+    rival: (s) => inOffice(s, "take-back"),
+    status: {
+      first: { answers: [200, 410], end: "taken_back", job: "new" },
+      second: { answers: [303, 200], end: "taken_back", job: "new" },
+    },
+    giveBack: {
+      first: { answers: [200, 410], end: "taken_back", job: "new" },
+      // Second, the job has no tech already: 200, and nothing changes.
+      second: { answers: [200, 200], end: "given_back", job: "new" },
+    },
+  },
+  {
+    name: "cancel",
+    rival: (s) => inOffice(s, "cancel", { reason: "Customer changed their mind" }),
+    status: {
+      first: { answers: [200, 410], end: "canceled", job: "canceled" },
+      second: { answers: [303, 200], end: "canceled", job: "canceled" },
+    },
+    giveBack: {
+      first: { answers: [200, 410], end: "canceled", job: "canceled" },
+      second: { answers: [200, 200], end: "given_back", job: "canceled" },
+    },
+  },
+  {
+    name: "New link",
+    rival: (s, link) => inOffice(s, `links/${link.id}/renew`),
+    status: {
+      first: { answers: [201, 410], end: "replaced", job: "accepted" },
+      second: { answers: [303, 201], end: "replaced", job: "on_the_way" },
+    },
+    giveBack: {
+      first: { answers: [201, 410], end: "replaced", job: "accepted" },
+      second: { answers: [200, 409], end: "given_back", job: "new" },
+    },
+  },
+  {
+    name: "the owner's own status",
+    rival: (s) => inOffice(s, "status", { status: "on_the_way" }),
+    status: {
+      first: { answers: [200, 303], end: null, job: "on_the_way" },
+      second: { answers: [303, 200], end: null, job: "on_the_way" },
+    },
+    giveBack: {
+      first: { answers: [200, 200], end: "given_back", job: "new" },
+      second: { answers: [200, 409], end: "given_back", job: "new" },
+    },
+  },
+];
 
 interface Left {
   answers: number[];
@@ -362,6 +455,84 @@ describe("presses at once", () => {
         tech_id: taken ? link.techId : null,
       });
       expect((await linkOf(link))?.end_reason).toBe(end);
+    },
+  );
+});
+
+describe("presses on a taken job at once (B655)", () => {
+  it.each(
+    takenRivals.flatMap(({ name, rival, ...wants }) =>
+      (["status", "giveBack"] as const).flatMap((button) =>
+        (["first", "second"] as const).map((order) => ({
+          name,
+          rival,
+          button,
+          order,
+          want: wants[button][order],
+        })),
+      ),
+    ),
+  )(
+    "Given a status or give back beside take back, cancel, New link or the owner's own status, when both arrive, then the first one at the job decides and there is no deadlock ($button, $name $order)",
+    async ({ rival, button, order, want }) => {
+      const { s, link, cookie } = await taken();
+      const pressed = () =>
+        button === "status" ? move(link, cookie, "on_the_way") : giveBack(link, cookie);
+      const both = [() => rival(s, link), pressed];
+
+      const answers = await inOrderAtJobRow(
+        db.admin,
+        s.jobId,
+        order === "first" ? both : both.reverse(),
+      );
+
+      await expectNoCrash(answers);
+      expect(statuses(answers)).toEqual(want.answers);
+      expect((await linkOf(link))?.end_reason).toBe(want.end);
+      expect((await jobOf(s.jobId))?.status).toBe(want.job);
+      // Never a second event of one move.
+      expect((await movesOf(s.jobId)).length).toBeLessThanOrEqual(1);
+    },
+  );
+
+  it("Given On my way pressed twice at once, when both arrive, then there is one event and one email", async () => {
+    const { s, link, cookie } = await taken();
+
+    const answers = await inOrderAtJobRow(db.admin, s.jobId, [
+      () => move(link, cookie, "on_the_way"),
+      () => move(link, cookie, "on_the_way"),
+    ]);
+    await office.outbox.deliverDue();
+
+    await expectNoCrash(answers);
+    expect(statuses(answers)).toEqual([303, 303]);
+    expect(await movesOf(s.jobId)).toEqual(["on_the_way"]);
+    expect(email.sent.filter((one) => one.to === s.customerEmail)).toHaveLength(1);
+  });
+
+  it.each([
+    { order: "arrived first", want: [303, 409], job: "arrived", end: null },
+    { order: "give back first", want: [200, 410], job: "new", end: "given_back" },
+  ])(
+    "Given Give it back beside I've arrived, when both arrive, then the job is either given back or arrived, never both ($order)",
+    async ({ want, job, end }) => {
+      const { s, link, cookie } = await taken();
+      await move(link, cookie, "on_the_way");
+      const both = [() => move(link, cookie, "arrived"), () => giveBack(link, cookie)];
+
+      const answers = await inOrderAtJobRow(
+        db.admin,
+        s.jobId,
+        job === "arrived" ? both : both.reverse(),
+      );
+
+      await expectNoCrash(answers);
+      expect(statuses(answers)).toEqual(want);
+      expect((await jobOf(s.jobId))?.status).toBe(job);
+      expect((await linkOf(link))?.end_reason).toBe(end);
+      const [kept] = await db.admin`
+        select count(*)::int as n from dispatch.hand_backs where job_id = ${s.jobId}`;
+      expect(kept?.n).toBe(job === "arrived" ? 0 : 1);
     },
   );
 });

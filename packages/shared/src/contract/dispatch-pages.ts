@@ -86,4 +86,11 @@ export const giveBackJobLink = definePage({
   params: jobLinkPageParams,
 });
 
-export const dispatchPages = [showJobLink, acceptJobLink, declineJobLink] as const;
+export const dispatchPages = [
+  showJobLink,
+  acceptJobLink,
+  declineJobLink,
+  moveJobLink,
+  showGiveBack,
+  giveBackJobLink,
+] as const;
