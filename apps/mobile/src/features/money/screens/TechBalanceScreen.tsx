@@ -9,6 +9,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { LedgerLines } from "../components/LedgerLines";
+import { SavedLine } from "../components/SavedLine";
 import { SettleConfirm } from "../components/SettleConfirm";
 import { useOwnerBalances } from "../hooks/use-owner-balances";
 import { useSettle } from "../hooks/use-settle";
@@ -45,7 +46,7 @@ function TechBalance({
   actions: readonly string[];
 }) {
   const router = useRouter();
-  const { query, view } = useOwnerBalances(businessId, actions);
+  const { query, view, saved, canSend } = useOwnerBalances(businessId, actions);
   const settle = useSettle({ userId, businessId, techId });
   const head = techBalanceHead(query.data, techId);
   const row = head?.row ?? null;
@@ -61,11 +62,13 @@ function TechBalance({
       </View>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.card}>
+          <SavedLine saved={saved} onRetry={() => void query.refetch()} />
           {head ? (
             <BalanceHead
               cents={head.cents}
               title={head.title}
               note={settle.note}
+              canSend={canSend}
               onCloseWeek={
                 row !== null && canCloseWeek(actions, head.cents) ? () => settle.open(row) : null
               }
@@ -79,7 +82,7 @@ function TechBalance({
           <LedgerLines businessId={businessId} techId={techId} />
         </View>
       </ScrollView>
-      <SettleConfirm settle={settle} />
+      <SettleConfirm settle={settle} canSend={canSend} />
     </SafeAreaView>
   );
 }
@@ -89,11 +92,14 @@ function BalanceHead({
   cents,
   title,
   note,
+  canSend,
   onCloseWeek,
 }: {
   cents: number;
   title: string;
   note: string | null;
+  /** False on old balances. */
+  canSend: boolean;
   onCloseWeek: (() => void) | null;
 }) {
   return (
@@ -110,7 +116,12 @@ function BalanceHead({
       )}
       {note ? <Text style={styles.muted}>{note}</Text> : null}
       {onCloseWeek ? (
-        <Button variant="accent" label={t("money.owner.closeWeek")} onPress={onCloseWeek} />
+        <Button
+          variant="accent"
+          label={t("money.owner.closeWeek")}
+          disabled={!canSend}
+          onPress={onCloseWeek}
+        />
       ) : null}
     </>
   );

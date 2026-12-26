@@ -6,11 +6,11 @@ import type { useSettle } from "../hooks/use-settle";
 
 export function SettleConfirm({
   settle,
-  canSend = true,
+  canSend,
 }: {
   settle: ReturnType<typeof useSettle>;
   /** False on a saved list: the balance may have changed since. */
-  canSend?: boolean;
+  canSend: boolean;
 }) {
   const { dialog, cancel, confirm } = settle;
   const failed = dialog?.failed ?? null;
