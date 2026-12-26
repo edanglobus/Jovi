@@ -936,6 +936,7 @@ select is(
         'messaging.register_push_token(text,uuid)',
         'messaging.remind_scheduled_jobs(integer,integer)',
         'messaging.remove_push_token(text)',
+        'messaging.reply_address(uuid)',
         'messaging.review_request_email(uuid,uuid)',
         'messaging.set_quiet_hours(uuid,time without time zone,time without time zone)',
         'messaging.set_setting(uuid,text,boolean)',
