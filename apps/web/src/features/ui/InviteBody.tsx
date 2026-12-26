@@ -67,6 +67,7 @@ function ContactFields({ invite, size }: FieldsProps) {
         <PhoneInput
           {...common}
           label={t("team.invite.phone")}
+          countries={{ label: t("phone.country") }}
           value={form.phone}
           error={errors.phone}
           onValueChange={invite.onContact}

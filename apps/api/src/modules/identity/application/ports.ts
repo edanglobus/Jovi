@@ -169,7 +169,8 @@ export interface InvitesRepo {
   /** Saves an invite with the token's hash (hex); the token itself never reaches the database. */
   create(userId: string, invite: NewInviteRow, tokenHash: string): Promise<CreateInviteOutcome>;
   /** Adds the caller to the business of the invite with this token hash (hex). */
-  join(userId: string, tokenHash: string): Promise<JoinInviteOutcome>;
+  /** `ownPhone`: the person's contact phone from now on; null keeps what they have. */
+  join(userId: string, tokenHash: string, ownPhone: string | null): Promise<JoinInviteOutcome>;
   /** Business name, invited name, end and time zone of a live invite, before sign in; else null. */
   preview(tokenHash: string): Promise<InvitePreview | null>;
   /** Open invites of the business, newest first; expired ones too. */
@@ -528,6 +529,8 @@ export interface UserLoginStore {
   loginOf(userId: string): Promise<UserLogin | null>;
   /** The caller's own name, trimmed; null when they never gave one (B483). */
   nameOf(userId: string): Promise<string | null>;
+  /** The caller's own contact phone; null when they gave none. */
+  phoneOf(userId: string): Promise<string | null>;
   /**
    * Saves a username with its reserved HMAC, ends the person's other sessions (all but
    * `keepSession`) and writes an audit row with no values. "taken": someone else has or had it

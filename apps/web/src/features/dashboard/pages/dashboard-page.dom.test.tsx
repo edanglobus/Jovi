@@ -185,7 +185,15 @@ describe("New owner home", () => {
     await press(buttonIn(host, "New job"));
 
     expect(fromCard).toBe("New job");
-    expect(rowsFromCard).toEqual(["phone", "customerName", "address", "jobTypeId", "when", "who"]);
+    expect(rowsFromCard).toEqual([
+      "phone",
+      "customerName",
+      "address",
+      "jobTypeId",
+      "notes",
+      "when",
+      "who",
+    ]);
     expect(clean(drawer()?.querySelector("h2"))).toBe(fromCard);
     expect(rows()).toEqual(rowsFromCard);
   });

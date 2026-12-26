@@ -116,3 +116,22 @@ describe("the mascot in a scene", () => {
     }
   });
 });
+
+describe("what the phone can read (B782)", () => {
+  // `metro.config.js` in apps/mobile leaves the filters out; `<style>` needs another reader.
+  const READS =
+    "svg g path rect circle ellipse line polyline polygon defs linearGradient radialGradient stop clipPath mask";
+
+  it("Given every drawing, then it has only plain parts, and each color and shape it names is in it", () => {
+    for (const one of every) {
+      const svg = drawScene({ ...one, ...DAY });
+
+      const tags = new Set([...svg.matchAll(/<([a-zA-Z]+)/g)].map(([, tag]) => tag));
+      const ids = [...svg.matchAll(/ id="([^"]+)"/g)].map(([, id]) => id);
+      const named = [...svg.matchAll(/url\(#([^)]+)\)/g)].map(([, id]) => id);
+      expect(READS.split(" ")).toEqual(expect.arrayContaining([...tags]));
+      expect(ids).toEqual(expect.arrayContaining(named));
+      expect(new Set(ids).size).toBe(ids.length);
+    }
+  });
+});
