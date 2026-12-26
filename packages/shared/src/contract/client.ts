@@ -26,6 +26,8 @@ export type ApiResult<T> =
       ok: false;
       error: ErrorBody;
       status?: number;
+      /** No API URL in config: it never left the app, so it can't have worked. */
+      isUnsent?: true;
       cause?: unknown;
       /** From `Retry-After`: seconds until it is worth asking again. */
       retryAfterSeconds?: number;
@@ -200,7 +202,10 @@ export function createApiClient(options: ApiClientOptions) {
     input: CallInput<R>,
   ): Promise<ApiResult<Output<R>>> {
     const { baseUrl } = options;
-    if (!baseUrl) return failure("service_unavailable", "No API URL in config");
+    if (!baseUrl) {
+      const error = { code: "service_unavailable", message: "No API URL in config" };
+      return { ok: false, error, isUnsent: true };
+    }
     const given = input as Record<string, unknown>;
     const checked = checkInput(route, given);
     if (!checked.ok) return checked;

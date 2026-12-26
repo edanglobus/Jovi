@@ -1,20 +1,18 @@
 // The open job's tech share (B296): one preview read per open drawer (under ["jobs"], so every
 // jobs reload asks it again), the change card's pick and Save share. A save, or a closed or gone
 // job, reads every jobs query again. The words and rules live in ../share.ts.
-import { codeOf, type JobPercentPreview, type JobStatus } from "@jovi/shared";
+import {
+  codeOf,
+  isOwners,
+  type JobPercentPreview,
+  type JobStatus,
+  mayBeOwners,
+} from "@jovi/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { percentBody, type ShareChoice, stepPercent } from "../../ui";
 import { readJobShare, readJobTeam, saveJobShare } from "../api";
-import {
-  customChoice,
-  isOwners,
-  mayBeOwners,
-  shareChanged,
-  shareFailure,
-  showsShare,
-  startChoice,
-} from "../share";
+import { customChoice, shareChanged, shareFailure, showsShare, startChoice } from "../share";
 
 export type ShareRowView =
   | { state: "loading" }
