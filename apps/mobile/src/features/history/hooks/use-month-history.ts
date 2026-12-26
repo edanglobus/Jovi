@@ -2,13 +2,16 @@
 import {
   codeOf,
   getMonthInsights,
+  isGoneCode,
   isRefused,
   orRefused,
   pagesOrRefused,
   searchJobs,
 } from "@jovi/shared";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { api, isOffline, valueOrThrow } from "../../auth";
+import { listStaleTime, refuseLists } from "../../shell";
 import {
   type HistoryContext,
   type HistoryFilters,
@@ -32,10 +35,19 @@ export function useMonthHistory(businessId: string, month: string | null, filter
   const ctx: HistoryContext | null = numbers.data
     ? { businessId, month: numbers.data.month, timeZone: numbers.data.timeZone }
     : null;
+  // Other features read this key too, so its refusal stays an error, which the next failed read
+  // replaces. So it empties the held job lists, and none is asked until the numbers are back (B731).
+  const numbersCode = codeOf(numbers.error);
+  const refusedCode = isGoneCode(numbersCode) ? numbersCode : null;
+  const client = useQueryClient();
+  useEffect(() => {
+    if (refusedCode) void refuseLists(client, ["history", { businessId }], refusedCode);
+  }, [client, businessId, refusedCode]);
 
   const list = useInfiniteQuery({
     queryKey: ["history", ctx, filters],
-    enabled: ctx !== null,
+    enabled: ctx !== null && refusedCode === null,
+    staleTime: listStaleTime,
     // A refusal is the answer, so it takes the whole month away (B731).
     queryFn: ({ pageParam }) =>
       orRefused(async () =>

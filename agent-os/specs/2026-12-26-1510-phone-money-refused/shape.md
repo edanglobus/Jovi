@@ -27,7 +27,11 @@ permission changes.
 | `history` month numbers and months list                       | Hidden while the refusal is the last answer, now for all three codes (today only `not_found`)                   |
 
 - **Shared keys**: `monthInsights` and `historyMonths` are also read by owner-job, past-job, search and insights, so their
-  answer keeps its shape here: a `Refused` in that cache would break those screens
+  answer keeps its shape here: a `Refused` in that cache would break those screens. A refusal there stays an error, which the
+  next failed read replaces. So Month detail turns this business's held job lists into the refusal (`refuseLists`), stops one on
+  its way, and asks for none until the numbers are back
+- **Held copies**: every month, filter and tech chip has its own copy. A refused month or settle-ups list takes all copies of
+  that list in the business. A refused list is old at once (`listStaleTime`), so it is asked again as soon as it opens
 - **The check**: `useSettle` is told that the balances are refused. It shows no check and no note, and the settle desk drops
   both (`desk.drop()`), so they don't open again by themselves
 - Jobs to settle and the settle-up day handle a refusal already
@@ -37,11 +41,13 @@ permission changes.
 - Words: `money.refused` "You can't see balances here any more." and `settleUps.refused` "You can't see settle-ups here any
   more.", with Try again. History keeps `history.gone`, with no button
 - A refusal of the balances also drops the settle desk's note and open check, so nothing comes back with the balances. The
-  answer of a settle-up already on its way then writes no note; the desk keeps its key, so it is never sent twice
+  answer of a settle-up already on its way then writes no note. The desk stops a second send only while that call is out; after
+  an "unsure" answer the server is the guard
 - A refused next page counts as a refusal of the whole list
-- Each read drops only what it holds. A copy under another key (another tech's chip) goes when that one is read again
+- `money.lines.refused` "You can't see these lines any more." when only the lines are refused
+- Each read drops only its own list, in all its copies. Another list (one settle-up, My settle-ups) goes when it is read again
 
 ## Touches
 
-`apps/mobile/src/features/money`, `apps/mobile/src/features/settle-ups`, `apps/mobile/src/features/history`, two lines in
+`apps/mobile/src/features/money`, `apps/mobile/src/features/settle-ups`, `apps/mobile/src/features/history`, `apps/mobile/src/features/shell` (`refused-lists.ts`), three lines in
 `apps/mobile/src/i18n/en.ts`, `apps/mobile/AGENTS.md`. No tables.

@@ -1,7 +1,9 @@
 // Settle-ups list, a page at a time, for every tech or one.
 import { isRefused, orRefused, pagesOrRefused } from "@jovi/shared";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { ApiFailure, api, isOffline, valueOrThrow } from "../../auth";
+import { listStaleTime, refuseLists } from "../../shell";
 import { askSettleUps, nextSettleUpsCursor, settleUpsState } from "../settle-ups";
 
 export function useSettleUps(businessId: string, techId: string | null) {
@@ -14,8 +16,15 @@ export function useSettleUps(businessId: string, techId: string | null) {
       ),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: nextSettleUpsCursor,
+    staleTime: listStaleTime,
   });
   const read = pagesOrRefused(list.data?.pages);
+  const refusedCode = isRefused(read) ? read.refused : null;
+  const client = useQueryClient();
+  // Every chip has its own copy of the names, so one refusal takes them all.
+  useEffect(() => {
+    if (refusedCode) void refuseLists(client, ["settleUps", businessId], refusedCode);
+  }, [client, businessId, refusedCode]);
   const pages = isRefused(read) ? undefined : read;
   const items = pages?.flatMap((page) => page.items);
   return {

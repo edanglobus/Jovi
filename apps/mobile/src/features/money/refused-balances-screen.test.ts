@@ -314,7 +314,8 @@ describe("lines and a person's own balance", () => {
 
       expect(before).toEqual(LINES);
       expect(shown(page, LINES)).toEqual([]);
-      expect(page.text()).toContain(REFUSED);
+      expect(page.text()).toContain("You can't see these lines any more.");
+      expect(page.text()).not.toContain(REFUSED);
       expect(button(page, "Try again")).toBeDefined();
     },
   );

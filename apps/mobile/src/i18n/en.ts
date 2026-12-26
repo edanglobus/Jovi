@@ -748,6 +748,7 @@ export const en = {
   "money.lines.loading": "Loading…",
   "money.lines.failed": "We couldn't load your lines.",
   "money.lines.offline": "No connection. Your lines show when you're back online.",
+  "money.lines.refused": "You can't see these lines any more.",
   "money.lines.showMore": "Show more",
   "money.lines.moreFailed": "We couldn't load more lines.",
   // Who owes you, Settle up and Close week (B89, B381)

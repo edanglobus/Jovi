@@ -181,6 +181,12 @@ async function answerWith(id: string, answer: (typeof api.routes)[string]) {
   await readAgain();
 }
 
+/** An answer is not asked again for 30 seconds, as in the app. */
+const keepFresh = () =>
+  (seen.client as QueryClient).setDefaultOptions({
+    queries: { retry: false, staleTime: 30_000 },
+  });
+
 /** Every read fails the same way from now on, and the screen reads again. */
 async function loseAll({ isOffline, answer }: { isOffline: boolean; answer: () => unknown }) {
   seen.offline = isOffline;
@@ -238,6 +244,38 @@ describe("the settle-ups list", () => {
     expect(before).toEqual(LIST);
     expect(api.asked("listSettleUps").at(-1)?.query?.cursor).toBe("second");
     expect(shown(page, LIST)).toEqual([]);
+  });
+
+  it("Given every tech's settle-ups read before, when one tech's are refused, then opening the list again with no network shows no name or amount", async () => {
+    keepFresh();
+    const page = await openList();
+    const before = shown(page, LIST);
+    api.routes.listSettleUps = refuse;
+    await page.press("Dani");
+    const refused = shown(page, LIST);
+    await leave();
+
+    seen.offline = true;
+    api.routes.listSettleUps = offline;
+    const again = await openList();
+
+    expect(before).toEqual(LIST);
+    expect(refused).toEqual([]);
+    expect(shown(again, LIST)).toEqual([]);
+  });
+
+  it("Given a refused list, when access is back and the list is opened again right away, then the rows show", async () => {
+    keepFresh();
+    const page = await openList();
+    await answerWith("listSettleUps", refuse);
+    const refused = shown(page, LIST);
+    await leave();
+
+    api.routes.listSettleUps = () => listPage([settleUp(1)]);
+    const again = await openList();
+
+    expect(refused).toEqual([]);
+    expect(shown(again, LIST)).toEqual(LIST);
   });
 });
 

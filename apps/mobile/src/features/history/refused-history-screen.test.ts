@@ -8,6 +8,7 @@ import {
   bad,
   fakeRoutes,
   good,
+  held,
   leave,
   open,
   type Page,
@@ -161,6 +162,17 @@ async function answerWith(id: string, answer: (typeof api.routes)[string]) {
   await readAgain();
 }
 
+/** Only the month's numbers are read again. */
+async function readNumbers() {
+  void (seen.client as QueryClient).invalidateQueries({ queryKey: ["monthInsights"] });
+  await settle();
+}
+/** An answer is not asked again for 30 seconds, as in the app. */
+const keepFresh = () =>
+  (seen.client as QueryClient).setDefaultOptions({
+    queries: { retry: false, staleTime: 30_000 },
+  });
+
 /** Every read fails the same way from now on, and the screen reads again. */
 async function loseAll({ isOffline, answer }: { isOffline: boolean; answer: () => unknown }) {
   seen.offline = isOffline;
@@ -214,6 +226,97 @@ describe("a month's jobs", () => {
       expect(shown(page, MONTH)).toEqual([]);
     },
   );
+
+  // B731, review: the numbers and the list don't always answer in the same round.
+  it.each(REFUSALS)(
+    "Given a month's jobs, when only its numbers are refused (%s), then no job comes back after a read with no network, nor when the month is opened again",
+    async (code, status) => {
+      keepFresh();
+      const page = await openMonth();
+      const before = shown(page, MONTH);
+      const jobsAsked = api.asked("searchJobs").length;
+
+      api.routes.getMonthInsights = () => bad(code, status);
+      await readNumbers();
+      const refused = page.text();
+      const asked = api.asked("searchJobs").length;
+      seen.offline = true;
+      for (const id of Object.keys(api.routes)) api.routes[id] = offline;
+      await readNumbers();
+      const later = shown(page, MONTH);
+      await leave();
+      const again = await openMonth();
+
+      expect(before).toEqual(MONTH);
+      expect(refused).toContain(GONE);
+      expect(asked).toBe(jobsAsked);
+      expect(later).toEqual([]);
+      expect(shown(again, MONTH)).toEqual([]);
+    },
+  );
+
+  it("Given a month whose jobs are still on their way, when its numbers are refused and the jobs then land, then no job shows with no network", async () => {
+    const page = await openMonth();
+    const late = held();
+    api.routes.searchJobs = late.route;
+    api.routes.getMonthInsights = () => bad("permission_denied", 403);
+    await readAgain();
+
+    late.answer(jobsPage([job(1)]));
+    await settle();
+    await noNetwork();
+
+    expect(shown(page, MONTH)).toEqual([]);
+  });
+
+  it("Given two months read before, when one's numbers are refused, then the other shows no job with no network", async () => {
+    keepFresh();
+    await open(MonthRoute, { month: "2026-10" });
+    await leave();
+    await openMonth();
+    api.routes.getMonthInsights = () => bad("permission_denied", 403);
+    await readNumbers();
+    await leave();
+
+    seen.offline = true;
+    for (const id of Object.keys(api.routes)) api.routes[id] = offline;
+    const other = await open(MonthRoute, { month: "2026-10" });
+
+    expect(shown(other, ["Maria Lopez", "Mike", "$180"])).toEqual([]);
+  });
+
+  it.each([
+    ["the list", "searchJobs"],
+    ["the numbers", "getMonthInsights"],
+  ])(
+    "Given a month gone because %s was refused, when access is back and the month is opened again right away, then the jobs show",
+    async (_, id) => {
+      keepFresh();
+      const page = await openMonth();
+      const allowed = api.routes[id] as (typeof api.routes)[string];
+      await answerWith(id, () => bad("permission_denied", 403));
+      const refused = shown(page, MONTH);
+      await leave();
+
+      api.routes[id] = allowed;
+      const again = await openMonth();
+
+      expect(refused).toEqual([]);
+      expect(shown(again, MONTH)).toEqual(MONTH);
+    },
+  );
+
+  it("Given a month gone because its numbers were refused, when they are read again with access back, then the jobs show", async () => {
+    keepFresh();
+    const page = await openMonth();
+    await answerWith("getMonthInsights", () => bad("permission_denied", 403));
+    const refused = shown(page, MONTH);
+
+    await answerWith("getMonthInsights", month);
+
+    expect(refused).toEqual([]);
+    expect(shown(page, MONTH)).toEqual(MONTH);
+  });
 });
 
 describe("the numbers", () => {
