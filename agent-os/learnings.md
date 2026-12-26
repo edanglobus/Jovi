@@ -1510,3 +1510,9 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-26 [mobile] (#1003) a fake API route that "loses" its answer went on losing it, so a test of "the next try answers 404" never saw the 404 -> stop the loss before the second press
 - 2026-12-26 [mobile] (#1003) the phone's API client sends whoever is signed in now, the web's stops by itself -> a shared save with two calls takes `isSamePerson`, and the phone passes it
 - 2026-12-26 [agents] a PR whose `autopilot-running` label is taken off when it is marked ready can be claimed by the other lane's run while its CI is red (#1001) -> read the PR's labels and head again before each fix, also inside a long build
+- 2026-12-26 [db] (#1008) two clones ran `pnpm test:db` on one Postgres: 100 connections ran out ("remaining connection slots are reserved") and both sat still with no error -> run one `test:db` at a time on a shared Postgres, look at `pg_stat_activity` when it is quiet
+- 2026-12-26 [db] (#1008) `pnpm test:db` takes about 9 minutes and prints nothing until the end, so a 10 minute limit looks like a hang -> run it in the background with `--reporter=verbose` to a file
+- 2026-12-26 [pdf] (#1009) pdfkit 0.21 reads a see-through PNG with a palette under 8 bits byte by byte, not pixel by pixel, and skips unpacking an interlaced one with a clear color -> leave such pictures out before drawing (`integrations/pdf/picture.ts`)
+- 2026-12-26 [api] (#1009) a port wrapper that copies `reader.on` once misses a later change -> pass it on with a getter
+- 2026-12-26 [docs] (#1009) Biome formats tables in `.md` too, and the pre-commit hook did not catch it: only `pnpm verify` did -> run `biome check --write` on changed spec files before verify
+- 2026-12-26 [api] (#1009) a new file in `apps/api/src/integrations/*` fails the web test `legal.dom.test.tsx` until it is listed in `COMPANY_OF` -> add it there (null when no vendor) with the file
