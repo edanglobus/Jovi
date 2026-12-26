@@ -1,6 +1,6 @@
 // Postgres side of JobDetailRepo: jobs.job_detail (migrations 20261218203000,
 // 20261218233300, 20261219163000, 20261219170000, 20261220203400, 20261220213000,
-// 20261220230000, 20261222200000, 20261226190000, 20261227050000).
+// 20261220230000, 20261222200000, 20261226190000, 20261227050000, 20261227080000).
 import {
   customFieldListSchema,
   type JobDetail,
@@ -11,6 +11,21 @@ import {
 import { z } from "zod";
 import { type Db, utcTime as utc } from "../../../../platform/db";
 import type { JobDetailRepo } from "../../application/ports";
+
+/** messaging.receipt_facts (B717). messaging's receipt-asks.repo.ts reads it too: change both. */
+const receiptRow = z
+  .object({
+    to: z.string().nullable(),
+    invoiced: z.boolean(),
+    asked_at: utc.nullable(),
+    sent_at: utc.nullable(),
+  })
+  .transform((r) => ({
+    to: r.to,
+    invoiced: r.invoiced,
+    askedAt: r.asked_at,
+    sentAt: r.sent_at,
+  }));
 
 const detailRow = z
   .object({
@@ -53,6 +68,7 @@ const detailRow = z
       .object({ tech_name: z.string().nullable(), reason: z.string(), at: utc })
       .nullable(),
     customer_not_told: z.boolean(),
+    receipt: receiptRow.nullable(),
     receipt_waits_until: utc.nullable(),
     receipt_failed_at: utc.nullable(),
     review_request_waits_until: utc.nullable(),
@@ -102,6 +118,7 @@ const detailRow = z
         at: j.given_back.at,
       },
       customerNotTold: j.customer_not_told,
+      receipt: j.receipt,
       receiptWaitsUntil: j.receipt_waits_until,
       receiptFailedAt: j.receipt_failed_at,
       reviewRequestWaitsUntil: j.review_request_waits_until,

@@ -295,8 +295,8 @@ select is(
 select pg_temp.make('33', 'a1', array['accepted', 'on_the_way', 'arrived']);
 select pg_temp.done('a0', '33');
 select is(
-  pg_temp.messages('33'), '{"on_the_way": 1, "receipt": 1, "review": 1, "review_item": 1}'::jsonb,
-  'Given Olive closes an arrived job, then the receipt and the review request are queued as before'
+  pg_temp.messages('33'), '{"on_the_way": 1, "receipt": 0, "review": 1, "review_item": 1}'::jsonb,
+  'Given Olive closes an arrived job, then the review request is queued as before, and no receipt (B717)'
 );
 
 select is(

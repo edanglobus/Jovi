@@ -335,12 +335,12 @@ describe("close customer email", () => {
     expect(body).not.toHaveProperty("customerEmail");
   });
 
-  it('Given the Close the job screen text, when it is read, then the email label is "Customer email (optional)" and the hint is "For the receipt and review request."', () => {
+  it('Given the Close the job screen text, when it is read, then the email label is "Customer email (optional)" and the hint is "For a receipt and the review request."', () => {
     const label = t("close.email.label");
     const hint = t("close.email.hint");
 
     expect(label).toBe("Customer email (optional)");
-    expect(hint).toBe("For the receipt and review request.");
+    expect(hint).toBe("For a receipt and the review request.");
   });
 });
 

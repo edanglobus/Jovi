@@ -7793,10 +7793,9 @@ paths:
       operationId: closeJob
       summary:
         "Close an arrived job with the money and parts (with job.view_all also an accepted or on
-        the way job: no skipped time is made up and the customer gets no receipt or review request),
-        or close a taken job as customer canceled. Splits the money and writes the tech's ledger
-        move. For a tech the answer hides the customer: address is empty, notes null, customFields
-        {}"
+        the way job: no skipped time is made up and the customer gets no review request), or close a
+        taken job as customer canceled. Splits the money and writes the tech's ledger move. For a
+        tech the answer hides the customer: address is empty, notes null, customFields {}"
       tags:
         - jobs
       security:
@@ -10013,6 +10012,40 @@ paths:
                           The job is on the way and no message about it went out to the customer; false when
                           customer is null
                         type: boolean
+                      receipt:
+                        description: A done job's receipt; null on a job that is not done, and when customer is null
+                        anyOf:
+                          - type: object
+                            properties:
+                              to:
+                                description: "The customer's saved email; null: none saved"
+                                type:
+                                  - string
+                                  - "null"
+                              invoiced:
+                                type: boolean
+                                description: "An invoice was emailed for this job, so no receipt can be sent: sendReceipt refuses"
+                              askedAt:
+                                anyOf:
+                                  - type: string
+                                    format: date-time
+                                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                  - type: "null"
+                                description: "When the owner sent it last; null: never"
+                              sentAt:
+                                anyOf:
+                                  - type: string
+                                    format: date-time
+                                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                  - type: "null"
+                                description: When it went out; null while it is on its way, waits, failed or was never sent
+                            required:
+                              - to
+                              - invoiced
+                              - askedAt
+                              - sentAt
+                            additionalProperties: false
+                          - type: "null"
                       receiptWaitsUntil:
                         description:
                           "When today's email limit holds the receipt email back: it goes out by itself after
@@ -10628,8 +10661,8 @@ paths:
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
                         description:
-                          When the receipt email went out; null when none was sent (no email, failed, or closed
-                          before B319)
+                          "When the receipt email went out; null when none was sent: only the owner sends it
+                          (sendReceipt)"
                     required:
                       - amountCents
                       - paymentMethod
@@ -21763,6 +21796,178 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "429":
           description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/jobs/{jobId}/send-receipt:
+    post:
+      operationId: sendReceipt
+      summary:
+        Email the customer the receipt of a done job; a close never does it by itself. Again after
+        it went out or failed is a new email; while one is on its way or waits for the next day
+        nothing more is sent
+      tags:
+        - messaging
+      security:
+        - bearer: []
+      x-permission: job.change_amount_after_close
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                customerEmail:
+                  description: Saved on the job's customer first, in place of a saved one. Leave out to keep it
+                  type: string
+              required:
+                - businessId
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  receipt:
+                    type: object
+                    properties:
+                      to:
+                        description: "The customer's saved email; null: none saved"
+                        type:
+                          - string
+                          - "null"
+                      invoiced:
+                        type: boolean
+                        description: "An invoice was emailed for this job, so no receipt can be sent: sendReceipt refuses"
+                      askedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description: "When the owner sent it last; null: never"
+                      sentAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description: When it went out; null while it is on its way, waits, failed or was never sent
+                    required:
+                      - to
+                      - invoiced
+                      - askedAt
+                      - sentAt
+                    additionalProperties: false
+                required:
+                  - receipt
+                additionalProperties: false
+        "400":
+          description: |-
+            validation_failed: A field is missing or wrong; details names each one
+
+            idempotency_key_required: The Idempotency-Key header is missing or not a UUID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks job.change_amount_after_close
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business, or no such job"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: >-
+            idempotency_key_reused: This Idempotency-Key was sent before with another request. Make
+            a new key per action
+
+
+            illegal_status_change: Only a done job has a receipt
+
+
+            job_invoiced: An invoice was emailed for this job: it is the job's document
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "422":
+          description: >-
+            no_customer_email: The job's customer has no email
+
+
+            no_business_address: The business has no postal address, which every customer email must
+            show
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description:
+            "rate_limited: Too many receipt emails in an hour: for this job, to this address or by
+            this caller. Nothing was sent. Retry-After says when to try again; a repeat of an
+            Idempotency-Key does not count"
           content:
             application/json:
               schema:
