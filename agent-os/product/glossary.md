@@ -20,6 +20,7 @@ first. Source of truth for behavior: `reference/product-spec.md`.
 | Technician (tech) | Does the jobs. Usually a subcontractor                                                                                                      | role `technician` (never "worker", "employee") |
 | Outside tech      | A person or business with no login who gets jobs by link. "Works by link" in the apps                                                       | `outside_tech`                                 |
 | Jobs to settle    | Done jobs with open money: with the tech since the last settle-up, or an unpaid invoice                                                     | `jobsToSettle`                                 |
+| Passed share      | The percent of the rest a business gets for a job passed to it. The sender keeps 100% less it. UI word: "share"                             | `passedShare`                                  |
 | Pay to set        | A done job sent with agree later whose share is not set yet: no ledger line, in no total                                                    | `payLater`                                     |
 | Open link         | A job link for anyone, with no phone number: people ask, the owner picks                                                                    | `openLink`, `linkAsk`                          |
 | Customer          | Person who needs the service. Gets email (SMS in V1), has no account                                                                        | `customer`                                     |
