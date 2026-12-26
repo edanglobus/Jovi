@@ -13,6 +13,8 @@ export type InputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "size"> & {
   icon?: IconName;
   /** One sign inside the field at the start, e.g. "$" before an amount. */
   start?: string;
+  /** A control inside the field at the start, 72 px wide, e.g. a country code. */
+  before?: ReactNode;
   /** md 40 px, lg 48 px with 16 px text (a page with one form). */
   size?: "md" | "lg";
   /** `end`: numbers and money, so their digits line up. */
@@ -59,6 +61,7 @@ export function Input({
   hideLabel,
   icon,
   start,
+  before,
   size = "md",
   align = "start",
   hint,
@@ -101,10 +104,14 @@ export function Input({
             align === "end" && "text-end tabular-nums",
             roomBefore(icon, start),
             end && "pe-18",
+            before && "ps-20",
             error && "border-status-danger",
           )}
           {...props}
         />
+        {before !== undefined ? (
+          <span className="absolute inset-y-0 start-0 flex w-18">{before}</span>
+        ) : null}
         {end !== undefined ? (
           <span className="absolute inset-y-0 end-3 flex items-center">{end}</span>
         ) : null}

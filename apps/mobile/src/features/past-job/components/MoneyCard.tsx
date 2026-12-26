@@ -1,9 +1,10 @@
 // Money card (design 73:4165): collected, parts by payer, both shares. Words in ../past-job.ts.
-import { LegacyButton as Button, colors, radius, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, radius, space, textStyles, themed } from "@jovi/ui";
 import { StyleSheet, Text, View } from "react-native";
 import type { MoneyCard as Card } from "../past-job";
 
 export function MoneyCard({ card, onRetry }: { card: Card; onRetry: () => void }) {
+  const styles = useStyles();
   if (card.kind === "loading") {
     return (
       <View style={[styles.card, styles.center]}>
@@ -35,12 +36,12 @@ export function MoneyCard({ card, onRetry }: { card: Card; onRetry: () => void }
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   card: {
     gap: space.sm,
     padding: space.lg,
     borderRadius: radius.xl,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.legacy.surface,
   },
   center: { alignItems: "center" },
   row: {
@@ -48,10 +49,10 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingTop: space.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.separator,
+    borderTopColor: colors.legacy.separator,
   },
-  headline: { ...textStyles.headline, color: colors.ink },
-  muted: { ...textStyles.callout, color: colors.inkMuted },
-  label: { ...textStyles.body, color: colors.ink },
-  value: { ...textStyles.body, color: colors.ink },
-});
+  headline: { ...textStyles.headline, color: colors.legacy.ink },
+  muted: { ...textStyles.callout, color: colors.legacy.inkMuted },
+  label: { ...textStyles.body, color: colors.legacy.ink },
+  value: { ...textStyles.body, color: colors.legacy.ink },
+}));

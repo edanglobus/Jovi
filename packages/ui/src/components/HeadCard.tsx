@@ -1,9 +1,9 @@
 // Phone HeadCard (design/v4/ux-review/phone-tech-job.png): the top of a page about one thing. How far
 // it is, what it is, and the quick actions.
-import { tokens } from "@jovi/tokens";
 import type { ReactNode } from "react";
 import { Animated, Pressable, Text, View } from "react-native";
 import type { IconName } from "../icons/names";
+import { useColors } from "../look";
 import { usePressScale } from "../motion/use-press-scale";
 import { useRoomy } from "../use-roomy";
 import { Card } from "./Card";
@@ -66,6 +66,7 @@ function StepName({ name, isCurrent }: { name: string; isCurrent: boolean }) {
 }
 
 function Action({ label, icon, onPress, roomy }: HeadCardAction & { roomy: boolean }) {
+  const colors = useColors();
   const press = usePressScale();
   return (
     <Pressable
@@ -81,7 +82,7 @@ function Action({ label, icon, onPress, roomy }: HeadCardAction & { roomy: boole
             className={`grow items-center justify-center rounded-card ${roomy ? "min-h-17 flex-col gap-1 px-1 py-2" : "min-h-11 flex-row gap-2 px-3 py-2"} ${pressed ? "bg-bg-selected" : "bg-bg-brand-selected"}`}
           >
             <View aria-hidden>
-              <Icon name={icon} color={tokens.color.semantic.text.link} />
+              <Icon name={icon} color={colors.text.link} />
             </View>
             <Text className="shrink text-center font-sans text-label font-[500] text-text-link">
               {label}

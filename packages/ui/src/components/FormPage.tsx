@@ -1,9 +1,9 @@
 // Phone FormPage (design/v4/login, Figma 362:6067): a page with one form. Back and the logo at the
 // top, then the title and the fields. It scrolls when the keyboard takes the room.
 
-import { tokens } from "@jovi/tokens";
 import type { ReactNode } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { useColors } from "../look";
 import { LINE_SHADOW } from "../shadows";
 import { Icon } from "./Icon";
 import type { PageInsets } from "./WelcomePage";
@@ -35,6 +35,7 @@ export function FormPage({
   children,
   insets = { top: 0, bottom: 0 },
 }: FormPageProps) {
+  const colors = useColors();
   return (
     <View className="flex-1 bg-bg-surface" style={{ paddingTop: insets.top }}>
       <KeyboardAvoidingView style={FILL} behavior={Platform.OS === "ios" ? "padding" : undefined}>
@@ -53,7 +54,7 @@ export function FormPage({
                     className={`size-11 items-center justify-center rounded-full border border-border-default ${pressed ? "bg-bg-selected" : "bg-bg-surface"}`}
                     style={LINE_SHADOW}
                   >
-                    <Icon name="chevron-back" color={tokens.color.semantic.text.primary} />
+                    <Icon name="chevron-back" color={colors.text.primary} />
                   </View>
                 )}
               </Pressable>

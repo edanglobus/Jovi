@@ -4,15 +4,15 @@
 import type { BoardJob } from "@jovi/shared";
 import {
   LegacyButton as Button,
-  colors,
   radius,
   StateCard,
   space,
   TextField,
   textStyles,
+  themed,
 } from "@jovi/ui";
 import { useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { CANCEL_NOTE_MAX, CANCEL_REASONS, type CancelChoice, cancelSheetStart } from "../cancel";
 import type { CancelCard } from "../hooks/use-cancel-job";
@@ -28,6 +28,7 @@ function Card({
   onAgain: () => void;
   onClose: () => void;
 }) {
+  const styles = useStyles();
   if (card.kind === "offline" || card.kind === "failed") {
     const offline = card.kind === "offline";
     return (
@@ -79,6 +80,7 @@ export function CancelJobSheet({
   onAgain: () => void;
   onKeep: () => void;
 }) {
+  const styles = useStyles();
   const [form, setForm] = useState(cancelSheetStart);
   return (
     // While a cancel is on its way it can't be undone: Keep, the backdrop and back wait for it.
@@ -165,19 +167,19 @@ export function CancelJobSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   shade: { flex: 1 },
   sheet: {
     maxHeight: "90%",
     borderTopStartRadius: radius.lg,
     borderTopEndRadius: radius.lg,
     borderWidth: 1,
-    borderColor: colors.separator,
-    backgroundColor: colors.surface,
+    borderColor: colors.legacy.separator,
+    backgroundColor: colors.legacy.surface,
   },
   content: { gap: space.lg, padding: space.xl, paddingBottom: space.xxl },
-  title: { ...textStyles.title2, color: colors.ink },
-  muted: { ...textStyles.callout, color: colors.inkMuted },
+  title: { ...textStyles.title2, color: colors.legacy.ink },
+  muted: { ...textStyles.callout, color: colors.legacy.inkMuted },
   choices: { gap: space.sm },
   choice: {
     minHeight: 44,
@@ -188,18 +190,18 @@ const styles = StyleSheet.create({
     paddingVertical: space.md,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.separator,
+    borderColor: colors.legacy.separator,
   },
-  choiceOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
+  choiceOn: { borderColor: colors.legacy.accent, backgroundColor: colors.legacy.accentSoft },
   dot: {
     width: 20,
     height: 20,
     borderRadius: radius.full,
     borderWidth: 2,
-    borderColor: colors.inkMuted,
+    borderColor: colors.legacy.inkMuted,
   },
-  dotOn: { borderColor: colors.accent, backgroundColor: colors.accent },
-  choiceText: { ...textStyles.body, color: colors.ink },
-  choiceTextOn: { ...textStyles.headline, color: colors.ink },
+  dotOn: { borderColor: colors.legacy.accent, backgroundColor: colors.legacy.accent },
+  choiceText: { ...textStyles.body, color: colors.legacy.ink },
+  choiceTextOn: { ...textStyles.headline, color: colors.legacy.ink },
   cardBox: { gap: space.md },
-});
+}));

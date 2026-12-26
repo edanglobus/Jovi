@@ -1,19 +1,19 @@
-// One business's board on Today (design/v4/ux-review/phone-owner-today.png): needs you, techs, later
-// today and closed today. Loading, offline and failed too. A tap on a tech's job opens Job actions,
-// then the cancel reason sheet (B220).
+// One business's board on Today (design/v4/ux-review/phone-owner-today.png): needs you, techs, the
+// rest of today, coming up (B762) and closed today. Loading, offline and failed too. A tap on a tech's
+// job opens Job actions, then the cancel reason sheet (B220).
 import type { BoardJob } from "@jovi/shared";
-import { colors, FormNote, StateCard, space, textStyles } from "@jovi/ui";
+import { FormNote, StateCard, space, textStyles, themed } from "@jovi/ui";
 import { type Href, router } from "expo-router";
 import { useState } from "react";
-import { Linking, StyleSheet, Text, View } from "react-native";
+import { Linking, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import type { Me } from "../../job-words";
 import type { BoardRead } from "../hooks/use-board";
 import { type NeedButton, needsYouCard } from "../needs-you";
 import { jobsBehind } from "../open-jobs";
-import { closedCard, laterCard, techsCard } from "../techs";
-import { ClosedToday, LaterToday, NeedsYou, Techs } from "./BoardCards";
+import { closedCard, comingUpCard, laterCard, techsCard } from "../techs";
+import { ClosedToday, ComingUp, NeedsYou, RestOfToday, Techs } from "./BoardCards";
 import { BoardJobActions } from "./BoardJobActions";
 
 interface Props {
@@ -24,6 +24,7 @@ interface Props {
 }
 
 export function BusinessBoard({ read, name, jobRoute }: Props) {
+  const styles = useStyles();
   return (
     <View style={styles.box}>
       {name ? (
@@ -57,6 +58,7 @@ function Cards({ read, jobRoute }: Omit<Props, "name">) {
   const me = { userId: signedIn?.userId ?? "", jobRoute };
   const view = { now: readAt, businessId, businesses: signedIn?.businesses ?? {}, me };
   const closed = closedCard(board, view);
+  const comingUp = comingUpCard(board, view);
   const open = (href: Href) => router.push(href);
   const pick = (job: BoardJob) => setPicked(jobsBehind(job, board, view));
   const pressButton = (button: NeedButton) => {
@@ -76,7 +78,8 @@ function Cards({ read, jobRoute }: Omit<Props, "name">) {
         onButton={pressButton}
       />
       <Techs card={techsCard(board, view)} onJob={pick} onOpen={open} />
-      <LaterToday card={laterCard(board, view)} onJob={pick} />
+      <RestOfToday card={laterCard(board, view)} onJob={pick} />
+      {comingUp ? <ComingUp card={comingUp} onJob={pick} /> : null}
       {closed ? <ClosedToday card={closed} onOpen={open} /> : null}
       <BoardJobActions
         businessId={businessId}
@@ -89,7 +92,7 @@ function Cards({ read, jobRoute }: Omit<Props, "name">) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   box: { gap: space.lg },
-  name: { ...textStyles.title2, color: colors.ink, paddingHorizontal: space.xs },
-});
+  name: { ...textStyles.title2, color: colors.legacy.ink, paddingHorizontal: space.xs },
+}));

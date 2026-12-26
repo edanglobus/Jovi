@@ -145,8 +145,8 @@ select results_eq(
 
 select results_eq(
   $$select phone, name from identity.users where id = '00000000-0000-0000-0000-0000000008c1'$$,
-  $$values ('+15550000831', 'Tia')$$,
-  'Given a person with no contact phone, when they join, then the invite''s phone becomes their contact phone and their name stays'
+  $$values (null::text, 'Tia')$$,
+  'Given a person with no contact phone, when they join, then they still have none, never the invite''s, and their name stays'
 );
 
 create temp table memberships_before as select count(*) n from identity.memberships;
@@ -313,7 +313,7 @@ reset role;
 select is(
   (select coalesce(array_agg(format('%s %s', f, r) order by 1), '{}')
      from unnest(array['identity.create_invite(uuid,text,text,text,text,smallint,bytea)',
-                       'identity.join_invite(bytea)']) f
+                       'identity.join_invite(bytea)', 'identity.join_invite(bytea,text)']) f
     cross join (values ('anon'), ('authenticated'), ('public'), ('jovi_api')) roles(r)
     where has_function_privilege(r, f::regprocedure, 'EXECUTE') <> (r = 'jovi_api')),
   '{}'::text[],

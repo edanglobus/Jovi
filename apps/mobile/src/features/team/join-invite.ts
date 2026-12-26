@@ -1,7 +1,7 @@
 // Join by invite link (B38, design 210:9005 Invitation and 102:2947 Join sheet): the preview,
 // the words, the join and the token kept while the person logs in. No inviter name and no
 // percent until issue #539. Spec: agent-os/specs/2026-12-21-0300-invite-a-tech-phone
-import { type ApiClient, type Business, joinInvite, previewInvite } from "@jovi/shared";
+import { type ApiClient, type Business, joinInvite, previewInvite, toE164 } from "@jovi/shared";
 import { t } from "../../i18n";
 
 type Call = ApiClient["call"];
@@ -145,6 +145,8 @@ export function joinSheetView(read: { businessName: string; otherBusinesses: str
     });
   }
   return {
+    phone: t("team.join.sheet.phone"),
+    phoneHint: t("team.join.sheet.phoneHint"),
     eyebrow: t("team.join.sheet.eyebrow"),
     initials: initials(read.businessName),
     title: t("team.join.sheet.title", { business: read.businessName }),
@@ -157,17 +159,25 @@ export function joinSheetView(read: { businessName: string; otherBusinesses: str
 
 export type JoinOutcome =
   | { kind: "joined"; business: Business; href: "/" }
-  | { kind: "already" | "gone" | "offline" | "failed"; text: string };
+  | { kind: "phone" | "already" | "gone" | "offline" | "failed"; text: string };
 
 /** Join this business: joinInvite, then a session refresh so the token holds the business. */
 export async function joinBusiness(deps: {
   call: Call;
   refreshSession: () => Promise<unknown>;
   token: string;
+  /** The person's own phone as typed: the invite may have gone to another one. Empty: none given. */
+  phone: string;
   /** The businesses this phone knew before the join. */
   mine: readonly string[];
 }): Promise<JoinOutcome> {
-  const answer = await deps.call(joinInvite, { body: { token: deps.token } });
+  const phone = toE164(deps.phone);
+  if (!phone.ok && phone.error === "phone_invalid") {
+    return { kind: "phone", text: t("team.invite.phoneInvalid") };
+  }
+  const answer = await deps.call(joinInvite, {
+    body: { token: deps.token, ...(phone.ok && { phone: phone.value }) },
+  });
   if (answer.ok) {
     // `mine` can be old, so read the session again before either answer.
     await deps.refreshSession();

@@ -1393,6 +1393,9 @@ export type TodayReason = (typeof todayReasons)[number];
 /** Most rows under Needs you; `needsYouCount` says them all. */
 export const MAX_NEEDS_YOU = 50;
 
+/** Most jobs under Coming up; `comingUp.count` says them all. */
+export const MAX_COMING_UP = 10;
+
 /** One row under Needs you, with what its one button needs. */
 export const todayItemSchema = z.discriminatedUnion("reason", [
   z
@@ -1497,6 +1500,13 @@ const boardSchema = z.object({
     .describe(
       "Done jobs' invoices sent more than 7 days ago and not marked paid. Null when none, or without job.close. Not in needsYou or needsYouCount",
     ),
+  // Spec: agent-os/specs/2026-12-26-1930-today-shows-waiting-jobs
+  comingUp: z
+    .object({
+      jobs: z.array(boardJobSchema).max(MAX_COMING_UP).describe("The earliest first"),
+      count: z.int().min(0).describe("Every such job, past the listed ones too"),
+    })
+    .describe("Taken jobs, not set off to, planned for after today"),
   techs: z.array(todayTechSchema).describe("Everyone who can take jobs now, by name"),
   totals: z
     .object({
@@ -1521,14 +1531,17 @@ export const getBoard = defineRoute({
   path: "/v1/board",
   tag: "jobs",
   summary:
-    "The owner's board for one business: what needs the owner and why, each tech now, jobs open now, later today and closed today, by the business time zone, and the day's totals",
+    "The owner's board for one business: what needs the owner and why, each tech now, jobs open now, later today, coming up and closed today, by the business time zone, and the day's totals",
   access: "job.view_all",
   query: z.object({ businessId: z.uuid() }),
   response: {
     status: 200,
     schema: boardSchema,
-    // An API older than the app has no `unpaid` yet (B640).
-    reads: boardSchema.extend({ unpaid: boardSchema.shape.unpaid.default(null) }),
+    // An API older than the app has no `unpaid` (B640) or `comingUp` (B761) yet.
+    reads: boardSchema.extend({
+      unpaid: boardSchema.shape.unpaid.default(null),
+      comingUp: boardSchema.shape.comingUp.default({ jobs: [], count: 0 }),
+    }),
   },
   errors: [{ status: 404, code: "not_found", when: "The caller is not in the business" }],
 });

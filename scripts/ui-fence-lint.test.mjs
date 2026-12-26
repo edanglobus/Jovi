@@ -155,3 +155,31 @@ test("given style={[styles.x, { padding: 4 }]} or style={() => [styles.x, { padd
   assert.equal(named.status, 0, named.out);
   assert.equal(times(named.out, PHONE_INLINE), 0, named.out);
 });
+
+test("given a color from `tokens.color` or `colors` in apps/mobile/src or a phone file of packages/ui, when lint runs, then it is an error that says themed() or useColors() (B674); a color of the hook passes", () => {
+  const FIXED = "A fixed color stays light in Dark";
+  const fixed = `import { colors, tokens } from "@jovi/shared";
+
+export const a = tokens.color.semantic.text.primary;
+export const b = colors.ink;
+`;
+  const themed = `import { tokens } from "@jovi/shared";
+import { themed } from "@jovi/ui";
+
+export const useStyles = themed((colors) => ({
+  a: { color: colors.text.primary, padding: tokens.space[4] },
+}));
+`;
+  for (const path of ["apps/mobile/src", "packages/ui/src/components"]) {
+    const { status, out } = lint(path, fixed, "fence.ts");
+    assert.notEqual(status, 0, `${path}: lint should fail\n${out}`);
+    assert.equal(count(out, FIXED), 2, `${path}: ${out}`);
+  }
+  for (const [path, code] of [
+    ["apps/mobile/src", themed],
+    ["packages/ui/src/web", fixed],
+  ]) {
+    const { status, out } = lint(path, code, "fence.ts");
+    assert.equal(status, 0, `${path}: ${out}`);
+  }
+});
