@@ -160,6 +160,8 @@ prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
    release.
    `limits-hmac-secret` (32+ random characters, e.g. `openssl rand -hex 32`) is required: the API
    does not start without it, and in staging and prod so is `google-maps-api-key` (B82).
+   Staging and prod also refuse a fake email or push, so they need `email-api-key`,
+   `email-link-secret` and `expo-access-token` too.
    `reserved-names-hmac-secret` (32+ random characters) is required too (B37): it keys the
    HMAC of every username ever saved. Never rotate it: a new key frees every old username.
    `supabase-secret-key` is the project's `sb_secret_...` key; without
