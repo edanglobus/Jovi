@@ -1,5 +1,6 @@
 // Spec: agent-os/specs/2026-12-24-0642-phone-last-screens-v4 (B354), "The old kit and size" and the parts it
-// replaces. File guard: what the screens show and do is tested on the screens.
+// replaces; agent-os/specs/2026-12-26-1600-phone-offer-pages-v4 (B642) for `features/tech-job`.
+// File guard: what the screens show and do is tested on the screens.
 // Not a unit test: the bundle against its base (tasks.md 11), CI measures it against the cap below.
 import { describe, expect, it } from "vitest";
 import bundleLimit from "../../../bundle-limit.json";
@@ -36,7 +37,7 @@ const codeIn = (dir: string): Code[] =>
     return [{ path, text }];
   });
 
-const FEATURES = ["me", "notifications", "my-schedule", "shell"];
+const FEATURES = ["me", "notifications", "my-schedule", "shell", "tech-job"];
 const files = FEATURES.flatMap((name) => codeIn(`features/${name}`));
 const screens = files.filter(({ path }) => path.endsWith(".tsx"));
 const where = (code: Code[], found: RegExp) =>
@@ -56,7 +57,7 @@ const KEYS = Object.keys(en).filter(
 );
 
 describe("The old kit and size", () => {
-  it("Given `features/me`, `features/notifications`, `features/my-schedule` and `features/shell`, then no file imports `LegacyButton`, `StateCard`, `Notice`, `TextField`, `colors` or `textStyles`", () => {
+  it("Given `features/me`, `features/notifications`, `features/my-schedule`, `features/shell` and `features/tech-job`, then no file imports `LegacyButton`, `StateCard`, `Notice`, `TextField`, `colors` or `textStyles`", () => {
     const old = files.flatMap(({ path, text }) =>
       imported(text)
         .filter((name) => OLD.includes(name))
@@ -89,6 +90,20 @@ describe("The old kit and size", () => {
     expect(where(screens, /\b(?:padding|margin|gap|fontSize|borderRadius)\w*:\s*[1-9]/)).toEqual(
       [],
     );
+  });
+
+  it("Given `features/tech-job`, then `ReasonRow` is gone, and every color and size of its pages comes from `tokens`", () => {
+    const techJob = files.filter(({ path }) => path.startsWith("features/tech-job/"));
+    const oldLook = ["colors", "radius", "space", "textStyles", "typography"];
+
+    const old = techJob.flatMap(({ path, text }) =>
+      imported(text)
+        .filter((name) => oldLook.includes(name))
+        .map((name) => `${path}: ${name}`),
+    );
+
+    expect(where(techJob, /\bReasonRow\b/)).toEqual([]);
+    expect(old).toEqual([]);
   });
 
   it("Given the app bundle, then it is smaller than its base on iOS and on Android, measured with CI's flags, and the cap is not raised", () => {

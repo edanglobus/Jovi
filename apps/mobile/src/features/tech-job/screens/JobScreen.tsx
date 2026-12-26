@@ -1,14 +1,15 @@
 // The tech's job page (B378, design/v4/ux-review/phone-tech-job.png): the steps, what to know, where, and
 // one next step fixed at the bottom. A move saved offline shows a notice and the next step from its
 // status (B94). A job the owner canceled shows the canceled view (B244).
-import { colors, DetailPage, GroupCard, ListRow, Notice, space } from "@jovi/ui";
+import { DetailPage, GroupCard, ListRow } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Linking, StyleSheet, View } from "react-native";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { Linking } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { EstimateCard } from "../../estimates";
+import { AlertRow } from "../../shell";
 import { askCanceled } from "../canceled";
 import { jobCloseState } from "../close-outbox";
 import { CanceledJob } from "../components/CanceledJob";
@@ -48,12 +49,10 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
   if (state === "gone") return <Gone ask={askCanceled(errorCode, businessId, jobId)} />;
   if (state !== "ready" || !work.data) {
     return (
-      <SafeAreaView style={[styles.screen, styles.page]}>
-        <StateView
-          state={state === "ready" ? "loading" : state}
-          onRetry={() => void work.refetch()}
-        />
-      </SafeAreaView>
+      <StateView
+        state={state === "ready" ? "loading" : state}
+        onRetry={() => void work.refetch()}
+      />
     );
   }
 
@@ -99,9 +98,7 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
       }
     >
       {pending ? (
-        <View accessibilityRole="alert">
-          <Notice title={pending.title} body={pending.body} />
-        </View>
+        <AlertRow accessible icon="clock" title={pending.title} line={pending.body} />
       ) : null}
       <JobHead work={work.data} status={status} onOpen={open} />
       {/* A saved move or close is newer than the answer: then nobody is on the way any more. */}
@@ -129,18 +126,7 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
 /** A not_found may be a job the owner canceled: ask once, then show it or the old message. */
 function Gone({ ask }: { ask: Parameters<typeof useCanceledJob>[0] }) {
   const canceled = useCanceledJob(ask);
-  if (canceled.isPending) {
-    return (
-      <SafeAreaView style={[styles.screen, styles.page]}>
-        <StateView state="loading" onRetry={() => undefined} />
-      </SafeAreaView>
-    );
-  }
+  if (canceled.isPending) return <StateView state="loading" onRetry={() => undefined} />;
   if (canceled.outcome?.kind === "canceled") return <CanceledJob job={canceled.outcome.job} />;
   return <Message title={t("techJob.noJob")} />;
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  page: { padding: space.lg, gap: space.lg },
-});

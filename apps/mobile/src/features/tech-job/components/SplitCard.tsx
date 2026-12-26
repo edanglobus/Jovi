@@ -1,6 +1,7 @@
 // Close the job, the last card (design/v4/ux-review/phone-close-job.png): You keep and You give, as the
 // API worked them out. Loading, failed and offline stay in the card and never block Close job.
-import { Button, Card, FormNote, MoneyLines, space } from "@jovi/ui";
+import { tokens } from "@jovi/shared";
+import { Button, Card, FormNote, MoneyLines } from "@jovi/ui";
 import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
 import { type PreviewView, splitCard } from "../close-preview";
@@ -33,4 +34,4 @@ export function SplitCard({
   );
 }
 
-const styles = StyleSheet.create({ message: { gap: space.md } });
+const styles = StyleSheet.create({ message: { gap: tokens.space[3] } });
