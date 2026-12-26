@@ -1,6 +1,12 @@
 // The tech's ledger lines since the last settle-up, a page at a time (F5, B91): what to ask and
 // what the list shows. Spec: agent-os/specs/2026-12-14-2034-tech-ledger-lines
-import { type ListedLedgerEntry, listLedgerEntries } from "@jovi/shared";
+import {
+  isRefused,
+  type ListedLedgerEntry,
+  listLedgerEntries,
+  pagesOrRefused,
+  type Refused,
+} from "@jovi/shared";
 import { balanceState, seesOwnOnly } from "./balance";
 
 /** Lines per page. */
@@ -33,11 +39,11 @@ export function askLinesPage<R>(
   return call(listLedgerEntries, { query: cursor === undefined ? query : { ...query, cursor } });
 }
 
-export const nextLinesCursor = (page: LinesPage): string | undefined =>
-  page.nextCursor ?? undefined;
+export const nextLinesCursor = (page: LinesPage | Refused): string | undefined =>
+  isRefused(page) ? undefined : (page.nextCursor ?? undefined);
 
 export type LinesView = {
-  state: "loading" | "offline" | "failed" | "settled" | "ready";
+  state: "loading" | "offline" | "failed" | "refused" | "settled" | "ready";
   lines: ListedLedgerEntry[];
   showMore: boolean;
   /** "Show more" failed: the shown lines stay and a retry shows. */
@@ -45,20 +51,17 @@ export type LinesView = {
 };
 
 export function linesView(query: {
-  pages: readonly LinesPage[] | undefined;
+  pages: readonly (LinesPage | Refused)[] | undefined;
   isPending: boolean;
   errorCode: string | null;
   isFetchNextPageError: boolean;
 }): LinesView {
-  const { pages } = query;
+  const pages = pagesOrRefused(query.pages);
+  const none = { lines: [], showMore: false, moreFailed: false };
+  if (isRefused(pages)) return { state: "refused", ...none };
   if (pages === undefined) {
     const state = balanceState({ ...query, hasData: false });
-    return {
-      state: state === "ready" ? "failed" : state,
-      lines: [],
-      showMore: false,
-      moreFailed: false,
-    };
+    return { state: state === "ready" ? "failed" : state, ...none };
   }
   const lines = pages.flatMap((one) => one.items);
   return {
