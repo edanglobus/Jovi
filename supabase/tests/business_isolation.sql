@@ -357,6 +357,12 @@ begin
                  select id, 'texts', 'iso', 'taken', 1, 1, now() from identity.businesses
                   where id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b')$q$;
   end if;
+  -- B679: the history of changes. A row for everyone has no business; these two have one.
+  if to_regclass('billing.admin_changes') is not null then
+    execute $q$insert into billing.admin_changes (business_id, what, before, after, reason)
+                 select id, 'feature.texts', '{}', '{}', 'isolation' from identity.businesses
+                  where id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b')$q$;
+  end if;
 end
 $$;
 -- dispatch.job_links (B653): one link per offer of a person with no login; no role reads it, only
