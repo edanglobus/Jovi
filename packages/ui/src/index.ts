@@ -22,6 +22,7 @@ export {
   type CompareTableCell,
   type CompareTableProps,
 } from "./components/CompareTable";
+export { CopyRow, type CopyRowProps } from "./components/CopyRow";
 export { CountRow, type CountRowProps } from "./components/CountRow";
 export { type DateStep, DateStepper, type DateStepperProps } from "./components/DateStepper";
 export { DetailPage, type DetailPageProps } from "./components/DetailPage";

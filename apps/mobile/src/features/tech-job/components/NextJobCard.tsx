@@ -3,15 +3,16 @@
 // move goes as on the job page (use-job-work.ts); after On my way, directions open.
 import { Button, EmptyRow, FormNote, GroupCard, OutlineRows } from "@jovi/ui";
 import { router } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, Modal, Platform } from "react-native";
 import { t } from "../../../i18n";
 import { DoNowButton, type NowJob } from "../../do-now";
-import { ReadNote } from "../../shell";
+import { openDirections } from "../../map-apps";
+import { ReadNote, sheetHandoff } from "../../shell";
 import { useJobWork } from "../hooks/use-job-work";
 import type { useTechDay } from "../hooks/use-tech-day";
 import { closeRoute } from "../routes";
-import { directionsAfter, type NextJob as Job } from "../tech-today";
+import { type NextJob as Job, opensDirections } from "../tech-today";
 import type { NextStep } from "../work";
 import { jobNotes } from "./JobActions";
 import { LocationDenied, LocationExplainer } from "./LocationViews";
@@ -49,14 +50,28 @@ function NextJobCard({ job, onDoNow }: { job: Job; onDoNow: OnDoNow }) {
     Linking.openURL(url).catch(() => setLinkFailed(true));
   };
 
+  const goThere = useCallback(
+    (to: string) => void openDirections(to, () => setLinkFailed(true)),
+    [],
+  );
+  // The map question can't show while the location question over the page is still closing (sheetHandoff).
+  const [handoff] = useState(() => sheetHandoff<string>(Platform.OS));
+  const isCovered = useRef(false);
+  if (location.view !== null) isCovered.current = true;
+  const onUncovered = () => {
+    isCovered.current = false;
+    handoff.dismissed(goThere);
+  };
+
   const pressed = useRef<NextStep["to"] | null>(null);
   useEffect(() => {
     const to = pressed.current;
     if (!moved || !to) return;
     pressed.current = null;
-    const url = directionsAfter(to, moved, address, Platform.OS === "ios" ? "ios" : "android");
-    if (url) Linking.openURL(url).catch(() => setLinkFailed(true));
-  }, [moved, address]);
+    if (!opensDirections(to, moved)) return;
+    if (isCovered.current) handoff.hand(address, goThere);
+    else goThere(address);
+  }, [moved, address, handoff, goThere]);
 
   const onStep = (to: NextStep["to"]) => {
     if (to === "close") return router.push(closeRoute(businessId, jobId, "done"));
@@ -108,6 +123,7 @@ function NextJobCard({ job, onDoNow }: { job: Job; onDoNow: OnDoNow }) {
         visible={location.view !== null}
         animationType="slide"
         onRequestClose={location.cancel}
+        onDismiss={onUncovered}
       >
         {location.view?.kind === "explainer" ? (
           <LocationExplainer busy={moving} onAnswer={location.explainer} />

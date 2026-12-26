@@ -34,6 +34,8 @@ export const seen = {
   api: (_id: string, _input: unknown): unknown => undefined,
   openUrl: vi.fn(async (_url: string) => undefined),
   openSettings: vi.fn(async () => undefined),
+  /** The iPhone's action sheet: a test reads its `options` and answers with an index. */
+  actionSheet: vi.fn((_ask: { options: string[] }, _pick: (index: number) => void) => undefined),
   share: vi.fn(async (_uri: string) => undefined),
   signOut: vi.fn(async () => undefined),
   router: {
@@ -286,6 +288,10 @@ export const reactNative = () => ({
     canOpenURL: async () => true,
     openSettings: () => seen.openSettings(),
   },
+  ActionSheetIOS: {
+    showActionSheetWithOptions: (ask: { options: string[] }, pick: (index: number) => void) =>
+      seen.actionSheet(ask, pick),
+  },
   Keyboard: { dismiss: () => undefined },
   AccessibilityInfo: { announceForAccessibility: () => undefined },
   useWindowDimensions: () => ({ width: 390, height: 844, fontScale: 1, scale: 3 }),
@@ -324,7 +330,7 @@ const part = (value: unknown) => (typeof value === "function" ? (value as () => 
 
 const UI_PARTS = (
   "AmountInput Avatar Badge BarList Button Card CardPart ChartCard Checkbox ChoiceChips CodeBoxes ColumnChart " +
-  "CompareTable CountRow DateStepper DetailPage Dialog DisclosureRow DonePage EmptyRow EmptyState " +
+  "CompareTable CopyRow CountRow DateStepper DetailPage Dialog DisclosureRow DonePage EmptyRow EmptyState " +
   "FilterChips FormNote FormPage FramePlayer GroupCard HeadCard Icon IconButton InfoRow Input " +
   "LegacyButton ListRow Logo MoneyLines MonthGrid MoreRow NoteBox Notice NumberColumns OutlineRows PagePicture " +
   "PageSection PasswordInput PeekOver PhoneInput PictureChoices ProgressBar RunningChart Segmented ShareChoices SheetPage StartPage " +
@@ -473,11 +479,13 @@ export async function shell() {
   const active = await vi.importActual<object>("../src/features/shell/hooks/use-app-active");
   const back = await vi.importActual<object>("../src/features/shell/back");
   const refused = await vi.importActual<object>("../src/features/shell/refused-lists");
+  const handoff = await vi.importActual<object>("../src/features/shell/sheet-handoff");
   const alertRow = await vi.importActual<object>("../src/features/shell/components/AlertRow");
   const checkRow = await vi.importActual<object>("../src/features/shell/components/CheckRow");
   return {
     ...back,
     ...refused,
+    ...handoff,
     ...alertRow,
     ...checkRow,
     ...zone,
@@ -885,6 +893,7 @@ export async function start(now: string) {
   seen.behind = true;
   seen.kept.clear();
   seen.openSettings.mockClear();
+  seen.actionSheet.mockReset();
   seen.share.mockClear();
   seen.signOut.mockClear();
   seen.refresh.mockReset();
