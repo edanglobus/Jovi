@@ -2,6 +2,7 @@ import type { Board, BoardJob } from "@jovi/shared";
 import { DRAWER_ROOM, StatStrip } from "@jovi/ui/web";
 import { useQuery } from "@tanstack/react-query";
 import { t } from "../../../i18n";
+import { TodayStreet } from "../../appearance";
 import { useBusinesses } from "../../auth";
 import { AssignJob, JobSide } from "../../calendar";
 import { LateAssigns, lateOnce } from "../../jobs";
@@ -20,7 +21,7 @@ import { GetStartedCard } from "../components/GetStartedCard";
 import { NeedsYou } from "../components/NeedsYou";
 import { Schedule } from "../components/Schedule";
 import { YourTechs } from "../components/YourTechs";
-import { bannerState } from "../dashboard";
+import { bannerState, streetJobs } from "../dashboard";
 import { stepOpens } from "../get-started";
 import { useAssigning } from "../hooks/use-assigning";
 import { type DashboardData, useDashboard } from "../hooks/use-dashboard";
@@ -111,7 +112,7 @@ function StateBanner({ data }: { data: DashboardData }) {
 export function DashboardPage() {
   const data = useDashboard();
   const businesses = useBusinesses();
-  const started = useGetStarted(data.businessId);
+  const { started, isWaiting } = useGetStarted(data.businessId);
   const now = useNow();
   // Only for the name: Today never waits for it or says it failed.
   const { data: login } = useQuery(myLoginQuery);
@@ -124,10 +125,13 @@ export function DashboardPage() {
   const { side, onOpenJob } = useTodayJob(data.businessId, board, data.schedule);
   if (!board || data.businessId === null) {
     return (
-      <>
-        <PageHeader title={t("dashboard.title")} />
+      // Its own layer, as below: the street stands behind it.
+      <div style={{ isolation: "isolate" }}>
+        <TodayStreet now={now} jobs={null} hasMascot={false}>
+          <PageHeader title={t("dashboard.title")} />
+        </TodayStreet>
         <NoBoard data={data} />
-      </>
+      </div>
     );
   }
   const { businessId } = data;
@@ -159,10 +163,16 @@ export function DashboardPage() {
       {/* Its own layer, so nothing here is over an open panel, which keeps its room free. */}
       <div className={job || side.job ? DRAWER_ROOM : undefined} style={{ isolation: "isolate" }}>
         <LateAssigns late={lateOnce(assigning.late, side.panel.late)} />
-        <PageHeader
-          title={greeting(now, board.timeZone, login?.name)}
-          subtitle={subtitle(board, newOwner && card !== null)}
-        />
+        <TodayStreet
+          now={now}
+          jobs={streetJobs(board, data.state, data.schedule)}
+          hasMascot={isWaiting || card !== null}
+        >
+          <PageHeader
+            title={greeting(now, board.timeZone, login?.name)}
+            subtitle={subtitle(board, newOwner && card !== null)}
+          />
+        </TodayStreet>
         <StateBanner data={data} />
         <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-xxl)" }}>
           {card}

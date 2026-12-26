@@ -59,6 +59,15 @@ const GZIP_FROM_BYTES = 1024;
 // Vite names files under assets/ by content hash, so a browser may keep them for good.
 const ASSET_CACHE = "public, max-age=31536000, immutable";
 const ROOT_FILE_CACHE = "public, max-age=3600";
+// Asked again each time, so it always fits the page and script beside it.
+const ALWAYS_NEW = "no-cache";
+/** Sets the look before the first paint (B672): an old copy would flash the wrong one. */
+const FIRST_PAINT_FILE = "/look.js";
+
+function cacheOf(path: string): string {
+  if (path === FIRST_PAINT_FILE) return ALWAYS_NEW;
+  return path.startsWith("/assets/") ? ASSET_CACHE : ROOT_FILE_CACHE;
+}
 
 interface FileBody {
   type: string;
@@ -183,7 +192,7 @@ export function createWebHost(options: WebHostOptions): WebHost {
     if (!full) return undefined;
     const asset = path.startsWith("/assets/");
     const file = full === indexPath ? undefined : files.get(full);
-    if (file) return { file, cache: asset ? ASSET_CACHE : ROOT_FILE_CACHE };
+    if (file) return { file, cache: cacheOf(path) };
     // A missing hashed file is a real 404: answering the page would break as a script.
     return asset ? undefined : "page";
   };
@@ -210,7 +219,7 @@ export function createWebHost(options: WebHostOptions): WebHost {
           }
           c.header("Content-Security-Policy", policy);
           setLinkPrivacy(c);
-          return send(c, page, "no-cache");
+          return send(c, page, ALWAYS_NEW);
         }
         return send(c, answer.file, answer.cache);
       });

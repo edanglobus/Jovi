@@ -2057,6 +2057,14 @@ export const en = {
   "settings.appearance.look.light": "Light",
   "settings.appearance.look.dark": "Dark",
   "settings.appearance.look.device": "Same as computer",
+  "settings.appearance.background": "Background",
+  "settings.appearance.backgroundLine":
+    "The street picture shows on Today. The colors show on every page.",
+  "settings.appearance.background.clean": "Clean",
+  "settings.appearance.background.street": "{name}'s street",
+  "settings.appearance.background.sky": "Sky",
+  "settings.appearance.background.sand": "Sand",
+  "settings.appearance.background.sage": "Sage",
   "settings.appearance.onlyYou":
     "Only you see this, on this computer. Your customers and your team don't.",
   // Help (B328, design v0-release/web-help). Never a promise of how soon we answer

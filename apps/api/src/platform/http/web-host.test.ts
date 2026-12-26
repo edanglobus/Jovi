@@ -25,6 +25,7 @@ beforeAll(() => {
   mkdirSync(join(webDir, "assets"), { recursive: true });
   writeFileSync(join(webDir, "index.html"), INDEX);
   writeFileSync(join(webDir, "assets", "index-abc123.js"), SCRIPT);
+  writeFileSync(join(webDir, "look.js"), "(() => {})();");
   writeFileSync(join(webDir, "favicon.svg"), "<svg xmlns='http://www.w3.org/2000/svg'/>");
   // The build ships public/config.json for local use; the API's answer must win (HW11).
   writeFileSync(join(webDir, "config.json"), '{"EXPO_PUBLIC_APP_ENV":"local"}');
@@ -134,6 +135,18 @@ describe("pages and files", () => {
       expect(response.headers.get("cache-control")).toBe("no-cache");
       expect(await response.text()).toBe(INDEX);
     }
+  });
+
+  // B673: /look.js sets the look before the first paint; an old copy for an hour would flash.
+  it("Given the web has a new version, when GET /look.js, then the browser asks again each time (no-cache); another file with no hash stays for an hour", async () => {
+    const app = appWith(devEnv);
+
+    const look = await app.request("/look.js");
+    const icon = await app.request("/favicon.svg");
+
+    expect(look.headers.get("content-type")).toMatch(/javascript/);
+    expect(look.headers.get("cache-control")).toBe("no-cache");
+    expect(icon.headers.get("cache-control")).toBe("public, max-age=3600");
   });
 
   it("HW4. Given a web folder, when GET /assets/index-abc123.js, then it answers the file as JavaScript with cache-control: public, max-age=31536000, immutable", async () => {

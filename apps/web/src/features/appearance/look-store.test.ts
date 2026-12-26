@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { memoryStorage } from "../../../test/auth.fake";
 import { stubWindowWidth } from "../../../test/match-media.fake";
-import { createLookStore } from "./look-store";
+import { createBackgroundStore, createLookStore } from "./look-store";
 
 const KEY = "jovi.look";
 type Kept = Pick<Storage, "getItem" | "setItem">;
@@ -130,5 +130,44 @@ describe("the look store (B672)", () => {
     store.pick("dark");
 
     expect(heard).not.toHaveBeenCalled();
+  });
+});
+
+describe("the background store (B673)", () => {
+  const BACKGROUND_KEY = "jovi.background";
+
+  it("Given nothing was chosen, then it is Clean; given Sand is picked, then it is on at once, heard and saved apart from the look", () => {
+    const storage = keeping("dark");
+    const store = createBackgroundStore({ storage });
+    const opened = store.choice();
+    const heard = vi.fn();
+    store.subscribe(heard);
+
+    store.pick("sand");
+    const again = createBackgroundStore({ storage }).choice();
+
+    expect([opened, store.choice(), again]).toEqual(["clean", "sand", "sand"]);
+    expect(heard).toHaveBeenCalledTimes(1);
+    expect([storage.getItem(KEY), storage.getItem(BACKGROUND_KEY)]).toEqual(["dark", "sand"]);
+  });
+
+  it("Given a saved value this version does not know, when the app opens, then it is Clean and nothing breaks", () => {
+    const storage = memoryStorage();
+    storage.setItem(BACKGROUND_KEY, "beach");
+
+    const store = createBackgroundStore({ storage });
+
+    expect(store.choice()).toBe("clean");
+  });
+
+  it("Given the browser refuses to read and to save, when Sky is picked, then it works until the page closes", () => {
+    const storage: Kept = { getItem: refuse, setItem: refuse };
+    const store = createBackgroundStore({ storage });
+    const opened = store.choice();
+
+    store.pick("sky");
+
+    expect([opened, store.choice()]).toEqual(["clean", "sky"]);
+    expect(createBackgroundStore({ storage }).choice()).toBe("clean");
   });
 });

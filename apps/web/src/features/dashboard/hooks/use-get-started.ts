@@ -7,12 +7,18 @@ import { useVisible } from "../../ui";
 import { codeOf, readGetStarted, sendHideGetStarted } from "../api";
 import { GET_STARTED_REFRESH_MS, getStartedKey, isOver, mayGetStarted } from "../get-started";
 
-/** The checklist while its card shows, else null: loading, failed, hidden, done or not theirs. */
-export function useGetStarted(businessId: string | null): GetStarted | null {
+/**
+ * `started`: the checklist while its card shows, else null: loading, failed, hidden, done or not
+ * theirs. `isWaiting`: the first answer is still on its way, so the card may come.
+ */
+export function useGetStarted(businessId: string | null): {
+  started: GetStarted | null;
+  isWaiting: boolean;
+} {
   const businesses = useBusinesses();
   const visible = useVisible();
   const allowed = mayGetStarted(businesses, businessId);
-  const { data, error } = useQuery({
+  const { data, error, isFetched } = useQuery({
     queryKey: getStartedKey(businessId),
     queryFn: () => readGetStarted(businessId as string),
     enabled: ({ state }) => allowed && !isOver(state.data, codeOf(state.error)),
@@ -23,7 +29,10 @@ export function useGetStarted(businessId: string | null): GetStarted | null {
     // A new visit asks again.
     gcTime: 0,
   });
-  return allowed && data && !isOver(data, codeOf(error)) ? data : null;
+  return {
+    started: allowed && data && !isOver(data, codeOf(error)) ? data : null,
+    isWaiting: allowed && !isFetched,
+  };
 }
 
 /** Hide for one business. The card goes when the API answers, not before. */

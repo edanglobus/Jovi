@@ -31,7 +31,9 @@ names him or a picture, so a change stays here:
    draws the files of the apps, the invite email and the phone notices (needs `cwebp`). `peek.webp` cut at another height: `MASCOT_PEEK` in `constants/mascot.ts`
 3. A pose that is new to an app: add it to `PICTURES` in the script, run it, then to `pictures` in that app's
    `features/brand/Mascot.tsx`. A whole new pose: `MASCOT_POSES` too
-4. His yellow: `bg/mascot` in `packages/tokens`
+4. His street behind Today (B673): `street-sky-*.svg` and `street-houses-*.svg` in `apps/web/src/features/brand/assets`, drawn from
+   `design/v4/backgrounds/scenes`. The sky stretches, its last 150 px fade into the page. The houses keep their size, the first one at x 426
+5. His yellow: `bg/mascot` in `packages/tokens`
 
 Not part of a rename (accounts and installed apps depend on them): the `jovi://` link, bundle ids,
 Expo slug, cloud projects, the repository, `@jovi/*` packages, storage keys and cookies.

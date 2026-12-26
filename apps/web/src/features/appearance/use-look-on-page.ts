@@ -1,17 +1,23 @@
 import { useLayoutEffect, useSyncExternalStore } from "react";
-import { getLookStore } from "./look-store";
+import { getBackgroundStore, getLookStore } from "./look-store";
 
-/** Writes the look on `<html>` before the paint. `isLightPage`: this page is light in every look. */
+/**
+ * Writes the look and the background on `<html>` before the paint. `isLightPage`: this page is light
+ * and clean whatever was chosen.
+ */
 export function useLookOnPage(isLightPage: boolean): void {
-  const { look, subscribe } = getLookStore();
-  const picked = useSyncExternalStore(subscribe, look);
-  const shown = isLightPage ? "light" : picked;
+  const lookStore = getLookStore();
+  const backgroundStore = getBackgroundStore();
+  const pickedLook = useSyncExternalStore(lookStore.subscribe, lookStore.look);
+  const pickedBackground = useSyncExternalStore(backgroundStore.subscribe, backgroundStore.choice);
+  const look = isLightPage ? "light" : pickedLook;
+  const background = isLightPage ? "clean" : pickedBackground;
   useLayoutEffect(() => {
     const page = document.documentElement;
-    page.dataset.look = shown;
-    // The log out card has no router around it, and it is light (B442).
+    Object.assign(page.dataset, { look, background });
+    // The log out card has no router around it, and it is light and clean (B442).
     return () => {
-      page.dataset.look = "light";
+      Object.assign(page.dataset, { look: "light", background: "clean" });
     };
-  }, [shown]);
+  }, [look, background]);
 }
