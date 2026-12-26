@@ -1,40 +1,50 @@
 // Call, Text and Map of one customer, each in the phone's own app (B507).
-import { type CustomerCard, callUrl, directionsUrl, smsUrl, tokens } from "@jovi/shared";
+import { type CustomerCard, callUrl, smsUrl, tokens } from "@jovi/shared";
 import { Button, FormNote, type IconName } from "@jovi/ui";
 import { useState } from "react";
-import { Linking, Platform, StyleSheet, View } from "react-native";
+import { Linking, StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
+import { openDirections } from "../../map-apps";
 
 interface Way {
   label: string;
   icon: IconName;
-  url: string;
+  onPress: () => void;
 }
 
 export function CustomerContact({ phone, lastAddress }: CustomerCard) {
   const [hasFailed, setHasFailed] = useState(false);
-  const os = Platform.OS === "ios" ? "ios" : "android";
-  const ways: Way[] = [
-    { label: t("search.call"), icon: "phone", url: callUrl(phone) },
-    { label: t("customers.text"), icon: "message", url: smsUrl(phone, "") },
-    ...(lastAddress
-      ? [{ label: t("customers.map"), icon: "map" as const, url: directionsUrl(lastAddress, os) }]
-      : []),
-  ];
   const open = (url: string) => {
     setHasFailed(false);
     Linking.openURL(url).catch(() => setHasFailed(true));
   };
+  const directions = (address: string) => {
+    setHasFailed(false);
+    void openDirections(address, () => setHasFailed(true));
+  };
+  const ways: Way[] = [
+    { label: t("search.call"), icon: "phone", onPress: () => open(callUrl(phone)) },
+    { label: t("customers.text"), icon: "message", onPress: () => open(smsUrl(phone, "")) },
+    ...(lastAddress
+      ? [
+          {
+            label: t("customers.map"),
+            icon: "map" as const,
+            onPress: () => directions(lastAddress),
+          },
+        ]
+      : []),
+  ];
   return (
     <>
       <View style={styles.ways}>
-        {ways.map(({ label, icon, url }) => (
+        {ways.map(({ label, icon, onPress }) => (
           <Button
             key={label}
             variant="secondary"
             size="md"
             icon={icon}
-            onPress={() => open(url)}
+            onPress={onPress}
             style={styles.way}
           >
             {label}

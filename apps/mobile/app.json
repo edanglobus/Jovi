@@ -11,6 +11,7 @@
       "supportsTablet": true,
       "bundleIdentifier": "app.jovi.mobile",
       "config": { "usesNonExemptEncryption": false },
+      "infoPlist": { "LSApplicationQueriesSchemes": ["waze"] },
       "entitlements": {
         "com.apple.developer.usernotifications.time-sensitive": true
       }

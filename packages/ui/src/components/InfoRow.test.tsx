@@ -33,4 +33,30 @@ describe("@jovi/ui InfoRow", () => {
     expect(view.all("button")).toEqual([]);
     view.done();
   });
+
+  // Spec: agent-os/specs/2026-12-26-1930-job-page-actions (B772)
+  it("Given `copy`, then the whole row is one button that says what it copies, and Copied once it did", () => {
+    const onPress = vi.fn();
+    const row = (done: string | null) =>
+      mount(
+        <InfoRow
+          icon="phone"
+          label="Phone"
+          value="512-201-4410"
+          copy={{ spoken: "Copy the phone number", onPress, done }}
+        />,
+      );
+    const view = row(null);
+    const button = view.host.querySelector<HTMLElement>('[role="button"], button');
+
+    button?.click();
+
+    expect(button?.getAttribute("aria-label")).toBe("Copy the phone number, 512-201-4410");
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(view.host.textContent).not.toContain("Copied");
+    view.done();
+    const copied = row("Copied");
+    expect(copied.host.textContent).toContain("Copied");
+    copied.done();
+  });
 });

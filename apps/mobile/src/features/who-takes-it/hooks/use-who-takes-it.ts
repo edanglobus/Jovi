@@ -1,4 +1,4 @@
-// The sheet's read and its two calls for one job (B377). Rules in ../view.ts and ../send.ts.
+// The sheet's read and its calls for one job (B377). Rules in ../view.ts and ../send.ts.
 import { codeOf } from "@jovi/shared";
 import { haptic } from "@jovi/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -24,7 +24,7 @@ function done(text: string) {
   AccessibilityInfo.announceForAccessibility(text);
 }
 
-export function useWhoTakesIt(businessId: string, jobId: string) {
+export function useWhoTakesIt(businessId: string, jobId: string, isChange: boolean) {
   const signedIn = useSignedIn();
   const canOpen = canOpenWhoTakesIt(businessId, signedIn?.businesses ?? {});
   const client = useQueryClient();
@@ -64,6 +64,7 @@ export function useWhoTakesIt(businessId: string, jobId: string) {
     selfId: signedIn?.userId ?? null,
     now: new Date(read.dataUpdatedAt),
     canOpen,
+    isChange,
   });
   return { view, flow, isReading: read.isFetching, readAgain: () => void read.refetch() };
 }

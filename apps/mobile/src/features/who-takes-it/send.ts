@@ -1,4 +1,5 @@
-// The sheet's two calls (B377), one at a time: assign one tech, or offer to all free ones. The API
+// The sheet's calls (B377, B770), one at a time: assign one tech, offer to all free ones, or move a job
+// a tech holds. The API
 // decides; this sends, sorts the answers and says what a late one means.
 // Spec: agent-os/specs/2026-12-23-1046-who-should-take-it
 import {
@@ -8,6 +9,7 @@ import {
   assignJob,
   refusedTechIds,
   sendOffers,
+  takeBackJob,
 } from "@jovi/shared";
 import type { QueryClient } from "@tanstack/react-query";
 import { t } from "../../i18n";
@@ -18,13 +20,17 @@ export interface PickedTech {
   name: string;
 }
 
-type Sending = { kind: "assign"; techId: string } | { kind: "offer" };
+type Sending = { kind: "assign" | "move"; techId: string } | { kind: "offer" | "takeBack" };
+
+/** What waits for a yes: a job taken from someone who is driving or at the door, or left with no tech (B770). */
+export type Asking = { kind: "move"; tech: PickedTech } | { kind: "takeBack" };
 
 export interface SendState {
   /** The call on its way. */
   sending: Sending | null;
   /** The overlap question is open for this tech. */
   overlap: PickedTech | null;
+  asking: Asking | null;
   /** Techs an offer was refused for (400 `techIds.<n>`): marked, and left out of the next one. */
   refused: readonly string[];
   /** The last call's error code. */
@@ -36,18 +42,27 @@ export interface SendState {
 type Details = Parameters<typeof refusedTechIds>[0];
 
 type Send =
-  | { kind: "assign"; tech: PickedTech; allowOverlap: boolean }
+  | { kind: "assign" | "move"; tech: PickedTech; allowOverlap: boolean }
+  | { kind: "takeBack" }
   | { kind: "offer"; techIds: readonly string[] };
 
 /** The job or the techs are not what the screens show, so they read again. */
 const CHANGED = new Set([
   "job_not_open",
+  "illegal_status_change",
   "tech_busy",
   "no_techs",
   "validation_failed",
   "not_found",
   "permission_denied",
 ]);
+
+const LATE_TITLES = {
+  assign: "whoTakesIt.lateAssign",
+  offer: "whoTakesIt.lateOffer",
+  move: "whoTakesIt.lateMove",
+  takeBack: "whoTakesIt.lateMove",
+} as const;
 
 export function createSendFlow(options: {
   call: ApiClient["call"];
@@ -66,6 +81,7 @@ export function createSendFlow(options: {
   let state: SendState = {
     sending: null,
     overlap: null,
+    asking: null,
     refused: [],
     failed: null,
     isDone: false,
@@ -93,23 +109,28 @@ export function createSendFlow(options: {
       if (result.ok) keys.done(techs);
       return result;
     }
+    if (send.kind === "takeBack") {
+      return options.call(takeBackJob, { params, body: { businessId, allowOverlap: false } });
+    }
     const { tech, allowOverlap } = send;
-    return options.call(assignJob, { params, body: { businessId, techId: tech.id, allowOverlap } });
+    const body = { businessId, techId: tech.id, allowOverlap };
+    return options.call(send.kind === "move" ? takeBackJob : assignJob, { params, body });
   };
 
-  const doneText = (send: Send) =>
-    send.kind === "assign"
-      ? t("whoTakesIt.assigned", { name: send.tech.name })
-      : t("whoTakesIt.offered", { count: send.techIds.length });
+  const doneText = (send: Send) => {
+    if (send.kind === "offer") return t("whoTakesIt.offered", { count: send.techIds.length });
+    if (send.kind === "takeBack") return t("whoTakesIt.takenBack");
+    const words = send.kind === "move" ? "whoTakesIt.moved" : "whoTakesIt.assigned";
+    return t(words, { name: send.tech.name });
+  };
 
   // The sheet is gone, so an alert says it. It names the job and never the tech.
   const lateFailure = (send: Send, code: string) => {
-    const title = send.kind === "assign" ? "whoTakesIt.lateAssign" : "whoTakesIt.lateOffer";
-    options.alert(t(title, { job: options.jobTitle() }), failureText(code));
+    options.alert(t(LATE_TITLES[send.kind], { job: options.jobTitle() }), failureText(code));
   };
 
   const showFailure = (send: Send, error: { code: string; details?: Details }) => {
-    if (send.kind === "assign" && error.code === "tech_busy") {
+    if ("tech" in send && error.code === "tech_busy") {
       set({ sending: null, overlap: send.tech });
       return;
     }
@@ -129,8 +150,8 @@ export function createSendFlow(options: {
     if (state.sending || state.isDone) return;
     last = send;
     const sending: Sending =
-      send.kind === "assign" ? { kind: "assign", techId: send.tech.id } : { kind: "offer" };
-    set({ sending, overlap: null, failed: null });
+      "tech" in send ? { kind: send.kind, techId: send.tech.id } : { kind: send.kind };
+    set({ sending, overlap: null, asking: null, failed: null });
     const result = await call(send);
     if (result.ok) {
       set({ sending: null, isDone: !hasLeft });
@@ -150,8 +171,22 @@ export function createSendFlow(options: {
       };
     },
     assign: (tech: PickedTech) => run({ kind: "assign", tech, allowOverlap: false }),
+    /** `asks`: someone is on the way or at the door, so the person says yes first. */
+    async move(tech: PickedTech, asks: boolean): Promise<void> {
+      if (asks) set({ asking: { kind: "move", tech } });
+      else await run({ kind: "move", tech, allowOverlap: false });
+    },
+    /** To no tech: always asks first. */
+    takeBack: () => set({ asking: { kind: "takeBack" } }),
+    keepTech: () => set({ asking: null }),
+    async goOn(): Promise<void> {
+      const { asking } = state;
+      if (asking) await run(asking.kind === "move" ? { ...asking, allowOverlap: false } : asking);
+    },
     async assignAnyway(): Promise<void> {
-      if (state.overlap) await run({ kind: "assign", tech: state.overlap, allowOverlap: true });
+      if (!state.overlap) return;
+      const kind = last?.kind === "move" ? "move" : "assign";
+      await run({ kind, tech: state.overlap, allowOverlap: true });
     },
     pickAnother: () => set({ overlap: null }),
     offer: (techIds: readonly string[]) => run({ kind: "offer", techIds }),
