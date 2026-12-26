@@ -2,7 +2,7 @@
 -- Spec: agent-os/specs/2026-12-22-2345-invite-channels
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(42);
+select plan(43);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro (default 40%), Ann is its tech and
 -- logs in with ann@example.com, Bob owns Bob Locks. Tia has an account with her own phone.
@@ -202,6 +202,8 @@ insert into identity.invites (business_id, phone, email, channel, name, tech_per
 values
   ('00000000-0000-0000-0000-00000004770a', null, 'shop@example.com', 'email', 'Kay', 40, pg_temp.hash('kay-2'),
    now() + interval '1 day', '00000000-0000-0000-0000-0000000477a0'),
+  ('00000000-0000-0000-0000-00000004770a', '+15550477055', null, 'text', 'Moe', 40, pg_temp.hash('moe-1'),
+   now() + interval '1 day', '00000000-0000-0000-0000-0000000477a0'),
   ('00000000-0000-0000-0000-00000004770b', null, 'shop@example.com', 'email', 'Kay', 40, pg_temp.hash('kay-3'),
    now() + interval '1 day', '00000000-0000-0000-0000-0000000477b0'),
   ('00000000-0000-0000-0000-00000004770a', '+15550477056', null, 'text', 'Lea', 40, pg_temp.hash('lea-1'),
@@ -210,6 +212,7 @@ select pg_temp.as_caller('00000000-0000-0000-0000-0000000477c3');
 select identity.leave_business('00000000-0000-0000-0000-00000004770a');
 reset role;
 select ok(not pg_temp.is_open('kay-2'), 'leaving closes a second link to where the first one went');
+select ok(not pg_temp.is_open('moe-1'), 'also one meant for another person who shares the phone: the leaver can read it');
 select ok(pg_temp.is_open('kay-3'), 'not the one of another business');
 select ok(pg_temp.is_open('lea-1'), 'and not another person''s');
 

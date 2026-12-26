@@ -27,7 +27,9 @@ the one the tech is working with".
 - The Join sheet shows the person's own phone to confirm, or an empty field to give it (optional).
   It is one phone per person, so all their businesses see the change
 - Turning a tech off closed open invites to the tech's phone. Now it also closes those to the phone
-  or email their own invite went to, so a second link can't let them back in
+  or email their own invite went to, so a second link can't let them back in.
+  When two people share that phone, the other one's open invite closes too: the one who left can read
+  it. The owner sends a new link
 
 ## Choices (Claude's, easy to change)
 

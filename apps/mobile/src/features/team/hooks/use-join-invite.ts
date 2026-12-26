@@ -55,7 +55,7 @@ export function useJoinSheet(token: string, businessName: string) {
       return answer.ok ? answer.value.businesses : [];
     },
   });
-  // Their own phone, to confirm. Not read: the field starts empty, and empty changes nothing.
+  // Their own phone fills the field, to confirm. When the read fails it is empty: nothing changes.
   const saved = useQuery({
     queryKey: ["myPhone", "joinSheet"],
     queryFn: async () => {
