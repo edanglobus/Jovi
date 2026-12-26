@@ -186,6 +186,33 @@ describe("money opens by URL", () => {
     expect(api.settled).toEqual([{ businessId: A, techId: DANI, seenBalanceCents: -31000 }]);
   });
 
+  // Spec: agent-os/specs/2026-12-25-2330-jobs-to-settle (B670)
+  it("Given `/money?tech=<techId>`, when it opens, then that tech's balance shows with no confirm step, an even tech's too, and nothing is sent", async () => {
+    await open(`/money?tech=${DANI}&business=${A}`);
+    const dani = words(dialog());
+    const asksToConfirm = confirmButton() !== undefined;
+    act(() => root.unmount());
+    root = createRoot(host);
+    await open(`/money?tech=${SARA}`);
+
+    expect(dani).toContain("Dani owes you$310.00");
+    expect(asksToConfirm).toBe(false);
+    expect(words(dialog()?.querySelector("h2"))).toBe("Sara");
+    expect(api.calls).not.toContain("closeSettlement");
+  });
+
+  it("Given `tech` with a tech not in the balances, or a link of another business, then nothing opens", async () => {
+    const opened: unknown[] = [];
+    for (const search of [`tech=${STRANGER}`, `tech=${DANI}&business=${OTHER}`]) {
+      await open(`/money?${search}`);
+      opened.push(dialog());
+      act(() => root.unmount());
+      root = createRoot(host);
+    }
+
+    expect(opened).toEqual([null, null]);
+  });
+
   it("Given `settle` with a tech not in the balances or even, then no confirm step opens", async () => {
     // First that a tech who owes opens, so "nothing opens" is not true by accident.
     await open(`/money?settle=${DANI}`);

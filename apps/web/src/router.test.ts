@@ -50,6 +50,16 @@ describe("router", () => {
     expect(component).toBe(money.MoneyPage);
   });
 
+  // Spec: agent-os/specs/2026-12-25-2330-jobs-to-settle (B670).
+  it("Given `/money/to-settle`, when it opens, then the jobs to settle list shows inside the shell", async () => {
+    const money = (await import("./features/money")) as Record<string, unknown>;
+
+    const route = byPath["/money/to-settle"];
+
+    expect(route?.parentRoute).toBe(byPath["/money"]?.parentRoute);
+    expect(await pageOf(route)).toBe(money.JobsToSettlePage);
+  });
+
   // Spec: agent-os/specs/2026-12-23-0012-web-insights (One tech).
   it("Given `/insights/techs/<id>`, when it opens, then the tech page shows inside the shell and its search keeps only a month", async () => {
     const insights = (await import("./features/insights")) as Record<string, unknown>;

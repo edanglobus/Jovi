@@ -7,12 +7,16 @@ import { LINE_SHADOW } from "../shadows";
 
 export type GroupCardProps = Omit<NativeProps<ViewProps>, "children"> & {
   title?: string;
+  /** Under the title, on the band ("6 jobs since Fri, Dec 18"). */
+  line?: string | undefined;
   /** How many, at the end of the band ("3"). */
   count?: string;
   /** Money at the end of the band, strong: the rows' sum ("$161.00"). */
   amount?: string;
   /** At the end of the band (a tertiary sm Button). */
-  action?: ReactElement;
+  action?: ReactElement | undefined;
+  /** The `action` is a secondary Button: it has an edge to line up, so it keeps its room. */
+  hasBoxedAction?: boolean;
   /** ListRows, one by one or a list; rows in one fragment get no lines. */
   children?: ReactNode;
   /** A calm line under the rows, or in their place when there are none. */
@@ -20,13 +24,26 @@ export type GroupCardProps = Omit<NativeProps<ViewProps>, "children"> & {
 };
 
 // The first one has none: the band or the card's own line is above it.
-const line = (index: number) => (index > 0 ? "border-t border-border-default" : "border-t-0");
+const divider = (index: number) => (index > 0 ? "border-t border-border-default" : "border-t-0");
+
+function Title({ title, line }: { title: string | undefined; line: string | undefined }) {
+  return (
+    <View className="min-w-0 shrink">
+      <Text role="heading" className="font-sans text-body font-[600] text-text-primary">
+        {title}
+      </Text>
+      {line ? <Text className="font-sans text-body-small text-text-tertiary">{line}</Text> : null}
+    </View>
+  );
+}
 
 export function GroupCard({
   title,
+  line,
   count,
   amount,
   action,
+  hasBoxedAction = false,
   children,
   note,
   style,
@@ -41,11 +58,9 @@ export function GroupCard({
     >
       {title || action ? (
         <View
-          className={`min-h-10 flex-row items-center justify-between gap-4 bg-bg-selected px-4 ${action ? "py-0" : "py-2"}`}
+          className={`min-h-10 flex-row items-center justify-between gap-4 bg-bg-selected px-4 ${action && !hasBoxedAction ? "py-0" : "py-2"}`}
         >
-          <Text role="heading" className="shrink font-sans text-body font-[600] text-text-primary">
-            {title}
-          </Text>
+          <Title title={title} line={line} />
           {count ? (
             <Text className="font-sans text-body-small tabular-nums text-text-tertiary">
               {count}
@@ -56,17 +71,17 @@ export function GroupCard({
               {amount}
             </Text>
           ) : null}
-          {/* The action's words line up with the rows' end, not its padding. */}
-          {action ? <View className="-me-3.5">{action}</View> : null}
+          {/* A tertiary action's words line up with the rows' end, not its padding. */}
+          {action ? <View className={hasBoxedAction ? "" : "-me-3.5"}>{action}</View> : null}
         </View>
       ) : null}
       {rows.map((row, index) => (
-        <View key={isValidElement(row) ? row.key : String(row)} className={line(index)}>
+        <View key={isValidElement(row) ? row.key : String(row)} className={divider(index)}>
           {row}
         </View>
       ))}
       {note ? (
-        <View className={`px-4 py-3 ${line(rows.length)}`}>
+        <View className={`px-4 py-3 ${divider(rows.length)}`}>
           <Text className="font-sans text-body-small text-text-tertiary">{note}</Text>
         </View>
       ) : null}

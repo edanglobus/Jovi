@@ -17,10 +17,11 @@ export function useUrlDrawer(
     ready: boolean;
     onQuestions: () => void;
     onSettle: (techId: string) => void;
+    onTech: (techId: string) => void;
   },
 ): { onOpened: () => void; onClosed: () => void } {
-  const { business, settle, questions } = url?.search ?? {};
-  const asked = settle ?? questions ?? null;
+  const { business, settle, tech, questions } = url?.search ?? {};
+  const asked = settle ?? tech ?? questions ?? null;
   const [handled, setHandled] = useState<string | null>(null);
   useEffect(() => {
     if (asked === handled || (asked !== null && !page.ready)) return;
@@ -29,8 +30,9 @@ export function useUrlDrawer(
     // A link made for another business opens nothing here.
     if (business && business !== page.businessId) return;
     if (settle) page.onSettle(settle);
+    else if (tech) page.onTech(tech);
     else if (questions) page.onQuestions();
-  }, [asked, handled, page, business, settle, questions]);
+  }, [asked, handled, page, business, settle, tech, questions]);
   return {
     onOpened: () => setHandled(asked),
     onClosed: () => {

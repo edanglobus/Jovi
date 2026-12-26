@@ -103,7 +103,7 @@ export function DataTableGrid<Row extends object>({
             {section.title === undefined ? null : (
               <tr className="h-12 border-b border-border-default bg-bg-selected">
                 <th scope="rowgroup" colSpan={columnCount} className="px-5 text-start">
-                  <BandText title={section.title} total={section.total} />
+                  <BandText section={section} />
                 </th>
               </tr>
             )}
@@ -117,6 +117,13 @@ export function DataTableGrid<Row extends object>({
                 rowAction={rowAction}
               />
             ))}
+            {section.more ? (
+              <tr className="h-12 border-b border-border-default in-[tbody:last-child]:last:border-b-0">
+                <td colSpan={columnCount} className="px-5 text-center">
+                  {section.more}
+                </td>
+              </tr>
+            ) : null}
           </tbody>
         ))}
         {empty ? (
