@@ -12301,7 +12301,7 @@ paths:
                         type: integer
                         minimum: -9007199254740991
                         maximum: 9007199254740991
-                        description: Amounts of done jobs plus quoted prices of open ones, before tax
+                        description: Amounts of done jobs with their tax, plus quoted prices of open ones before tax
                       techsOweCents:
                         anyOf:
                           - type: integer
