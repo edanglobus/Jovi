@@ -610,6 +610,11 @@ export const signUp =
     }
   };
 
+/** The reset saved the new password, but no session could be made (B744): log in with it. */
+export class PasswordSavedNoSession extends Error {
+  override readonly name = "PasswordSavedNoSession";
+}
+
 export interface ConfirmResetInput {
   name: string;
   code: string;
@@ -655,6 +660,11 @@ export const confirmPasswordReset =
     }
     // The Postgres save cleared them in its transaction; a store apart from it (memory) here.
     await deps.attempts.clear(names);
-    const minted = await mintAfterClaim(deps, logger, claim.value, async () => userId);
-    return ok({ session: minted.session });
+    try {
+      const minted = await mintAfterClaim(deps, logger, claim.value, async () => userId);
+      return ok({ session: minted.session });
+    } catch (error) {
+      if (!(error instanceof LoginUnavailable)) throw error;
+      throw new PasswordSavedNoSession("The password is saved, but no session", { cause: error });
+    }
   };

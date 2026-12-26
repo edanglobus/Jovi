@@ -114,3 +114,31 @@ describe("a lost answer (B732)", () => {
     expect(page.parts("CodeBoxes")).toEqual([expect.objectContaining({ hasError: true })]);
   });
 });
+
+// Spec: agent-os/specs/2026-12-26-2050-reset-saved-words (B744), "Words".
+describe("a reset that saved the password says so (B744)", () => {
+  const SAVED_LINE =
+    "Your password is saved, but we couldn't log you in. Go back and log in with it.";
+
+  it("Given a reset that the API answers with `password_saved`, then the phone says the same line above the button, and the code boxes are not red", async () => {
+    api = fakeRoutes({ confirmPasswordReset: () => bad("password_saved", 503) });
+
+    const page = await resetWith("dani@example.com");
+
+    const words = page.words();
+    expect(api.asked("confirmPasswordReset")).toHaveLength(1);
+    expect(words).toContain(SAVED_LINE);
+    expect(words.indexOf(SAVED_LINE)).toBeLessThan(words.lastIndexOf("Save and log in"));
+    expect(page.parts("CodeBoxes")).toEqual([expect.objectContaining({ hasError: false })]);
+  });
+
+  it('Given a reset that the API answers with `auth_unavailable`, then phone says "We couldn\'t finish. Try again.", never that the password is saved', async () => {
+    api = fakeRoutes({ confirmPasswordReset: () => bad("auth_unavailable", 503) });
+
+    const page = await resetWith("dani@example.com");
+
+    const words = page.words();
+    expect(words).toContain("We couldn't finish. Try again.");
+    expect(words).not.toContain("password is saved");
+  });
+});

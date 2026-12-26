@@ -136,7 +136,7 @@ export type FinishResult =
   | { kind: "wrong_code" }
   | { kind: "password"; problem: "too_short" | "too_long" | "leaked" }
   | { kind: "limited" }
-  /** The API took it, but the session can't be kept here (B696). The code is used up. */
+  /** It worked, but there is no session: not kept here (B696) or not made by the API (B744). */
   | { kind: "log_in_next" }
   /** The answer is lost: it may have worked, and then the code is used up (B732). */
   | { kind: "unknown" }
@@ -157,6 +157,7 @@ async function finish(adopter: SessionAdopter, answer: AskAnswer): Promise<Finis
   const { code } = answer.error;
   if (code === "code_invalid") return { kind: "wrong_code" };
   if (code === "rate_limited") return { kind: "limited" };
+  if (code === "password_saved") return { kind: "log_in_next" };
   const rejected = rejectedPassword(answer);
   if (rejected) return { kind: "password", problem: rejected };
   // `auth_unavailable` is a 5xx, but the API's own "try again".
