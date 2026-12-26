@@ -61,6 +61,9 @@ of code, so one PR. If it grows past 600, leave `OfferCards` and `NextJobCard` t
 - The canceled job's soft red card becomes a plain card: v4 has no colored cards. Its header "#1042 · Key Pro" is the card's title
 - Location: the main button comes first, "Not now" and "Continue without" are `tertiary`, as in "Don't miss a job". The arrow picture goes
 - Not sent changes: ink words with a warning icon in place of all red words
+- The three reasons stay one radio group named "Reason", on the `GroupCard`
+- While the hand-back is sent, its "Giving the job back…" words stand over the buttons too
+- `PartsEditor`, `PaidCard` and `SplitCard` take their sizes from `tokens` too (same numbers)
 - Take and Choose have a chevron (they open something); Remove photo acts at once, so it is no row
 
 ## Not here

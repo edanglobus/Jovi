@@ -8,6 +8,7 @@
 export type { AccountWipe } from "./account-wipe";
 export { backOr } from "./back";
 export { AboveTabBar } from "./components/AboveTabBar";
+export { AlertRow } from "./components/AlertRow";
 export { AppTabBar } from "./components/AppTabBar";
 export { BusinessesLeftOutNotice } from "./components/BusinessesLeftOutNotice";
 export { CheckRow } from "./components/CheckRow";

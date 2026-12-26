@@ -1,14 +1,15 @@
-// Permissions / Location / Prompt and Location / Denied (design new-account-access-and-roles),
-// shown in place of the job on "On the way". The decisions are in ../status-point.ts.
-import { LegacyButton as Button, colors, radius, space, textStyles } from "@jovi/ui";
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { type TextKey, t } from "../../../i18n";
+// Location before "On the way" (B87): the explainer, and what shows when it is off. They look like "Don't
+// miss a job". The decisions are in ../status-point.ts.
+import { Button, GroupCard, ListRow, SheetPage } from "@jovi/ui";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { t } from "../../../i18n";
+import { CheckRow } from "../../shell";
 
-const rows: { title: TextKey; body: TextKey }[] = [
-  { title: "techJob.location.onlyJobs", body: "techJob.location.onlyJobsBody" },
-  { title: "techJob.location.turnOff", body: "techJob.location.turnOffBody" },
-];
+/** The room of the phone's clock too: these fill the screen, in a `Modal` or in place of the job. */
+function useInsets() {
+  const { top, bottom } = useSafeAreaInsets();
+  return { topInset: top, bottomInset: bottom };
+}
 
 interface ExplainerProps {
   busy: boolean;
@@ -17,39 +18,29 @@ interface ExplainerProps {
 
 export function LocationExplainer({ busy, onAnswer }: ExplainerProps) {
   return (
-    <SafeAreaView style={styles.screen}>
-      <View style={styles.top}>
-        <Text accessibilityRole="header" style={styles.title}>
-          {t("techJob.location.title")}
-        </Text>
-        <Text style={styles.body}>{t("techJob.location.body")}</Text>
-        <View style={styles.mark} accessibilityElementsHidden importantForAccessibility="no">
-          <Text style={styles.markText}>➤</Text>
-        </View>
-        <View style={styles.group}>
-          {rows.map((row, index) => (
-            <View key={row.title} style={[styles.row, index > 0 && styles.rowLine]}>
-              <Text style={styles.rowTitle}>{t(row.title)}</Text>
-              <Text style={styles.rowBody}>{t(row.body)}</Text>
-            </View>
-          ))}
-        </View>
-      </View>
-      <View style={styles.buttons}>
-        <Button
-          variant="tinted"
-          label={t("techJob.location.notNow")}
-          disabled={busy}
-          onPress={() => onAnswer("not_now")}
+    <SheetPage
+      title={t("techJob.location.title")}
+      lead={t("techJob.location.body")}
+      {...useInsets()}
+      footer={
+        <>
+          <Button loading={busy} onPress={() => onAnswer("continue")}>
+            {t("techJob.location.continue")}
+          </Button>
+          <Button variant="tertiary" disabled={busy} onPress={() => onAnswer("not_now")}>
+            {t("techJob.location.notNow")}
+          </Button>
+        </>
+      }
+    >
+      <GroupCard>
+        <CheckRow
+          title={t("techJob.location.onlyJobs")}
+          line={t("techJob.location.onlyJobsBody")}
         />
-        <Button
-          variant="accent"
-          label={t("techJob.location.continue")}
-          loading={busy}
-          onPress={() => onAnswer("continue")}
-        />
-      </View>
-    </SafeAreaView>
+        <CheckRow title={t("techJob.location.turnOff")} line={t("techJob.location.turnOffBody")} />
+      </GroupCard>
+    </SheetPage>
   );
 }
 
@@ -60,99 +51,32 @@ export function LocationDenied({
 }) {
   const openSettings = () => onAnswer("open_settings");
   return (
-    <SafeAreaView style={styles.screen}>
-      <View style={styles.top}>
-        <Text accessibilityRole="header" style={styles.title}>
-          {t("techJob.location.offTitle")}
-        </Text>
-        <Text style={styles.body}>{t("techJob.location.offBody")}</Text>
-        <View style={styles.warning}>
-          <Text
-            style={styles.warningMark}
-            accessibilityElementsHidden
-            importantForAccessibility="no"
-          >
-            ⚠
-          </Text>
-          <View style={styles.words}>
-            <Text style={styles.rowTitle}>{t("techJob.location.offWarning")}</Text>
-            <Text style={styles.rowBody}>{t("techJob.location.offWarningBody")}</Text>
-          </View>
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t("techJob.location.settingsRow")}
-          onPress={openSettings}
-          style={[styles.group, styles.settingsRow]}
-        >
-          <View style={styles.words}>
-            <Text style={styles.rowTitle}>{t("techJob.location.settingsRow")}</Text>
-            <Text style={styles.rowBody}>{t("techJob.location.settingsPath")}</Text>
-          </View>
-          <Text style={styles.chevron}>›</Text>
-        </Pressable>
-      </View>
-      <View style={styles.buttons}>
-        <Button
-          variant="tinted"
-          label={t("techJob.location.continueWithout")}
-          onPress={() => onAnswer("continue_without")}
+    <SheetPage
+      title={t("techJob.location.offTitle")}
+      lead={t("techJob.location.offBody")}
+      {...useInsets()}
+      footer={
+        <>
+          <Button onPress={openSettings}>{t("techJob.location.openSettings")}</Button>
+          <Button variant="tertiary" onPress={() => onAnswer("continue_without")}>
+            {t("techJob.location.continueWithout")}
+          </Button>
+        </>
+      }
+    >
+      <GroupCard>
+        <ListRow
+          icon="warning"
+          title={t("techJob.location.offWarning")}
+          line={t("techJob.location.offWarningBody")}
         />
-        <Button
-          variant="accent"
-          label={t("techJob.location.openSettings")}
+        <ListRow
+          icon="settings"
+          title={t("techJob.location.settingsRow")}
+          line={t("techJob.location.settingsPath")}
           onPress={openSettings}
         />
-      </View>
-    </SafeAreaView>
+      </GroupCard>
+    </SheetPage>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    justifyContent: "space-between",
-    padding: space.xxl,
-    backgroundColor: colors.background,
-  },
-  top: { gap: space.xl, paddingTop: space.xxxl },
-  title: { ...textStyles.title1, color: colors.ink },
-  body: { ...textStyles.callout, color: colors.inkMuted },
-  mark: {
-    width: 64,
-    height: 64,
-    borderRadius: radius.full,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.accentSoft,
-  },
-  markText: { ...textStyles.title2, color: colors.ink },
-  group: {
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.separator,
-    backgroundColor: colors.surface,
-  },
-  row: { gap: space.xs, padding: space.lg },
-  rowLine: { borderTopWidth: 1, borderTopColor: colors.separator },
-  rowTitle: { ...textStyles.body, color: colors.ink },
-  rowBody: { ...textStyles.callout, color: colors.inkMuted },
-  warning: {
-    flexDirection: "row",
-    gap: space.md,
-    padding: space.lg,
-    borderRadius: radius.lg,
-    backgroundColor: colors.warningSoft,
-  },
-  warningMark: { ...textStyles.headline, color: colors.warning },
-  words: { flex: 1, gap: space.xs },
-  settingsRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.md,
-    padding: space.lg,
-    minHeight: 44,
-  },
-  chevron: { ...textStyles.title2, color: colors.ink },
-  buttons: { gap: space.sm },
-});

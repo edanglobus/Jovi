@@ -14,6 +14,7 @@ old kit. All tests of today stay as they are: this moves the look only.
 ## Hand back
 
 - [ ] Given Give job back, then the question, who sees the reason, three reasons as radio rows with none picked, the note and both buttons show, all from v4 parts
+- [ ] Given the three reasons, then they are one radio group named "Reason"
 - [ ] Given a reason is pressed, then only that row is picked and read as checked
 - [ ] Given no reason, when Give this job back is pressed, then "No reason selected" shows over the buttons, nothing is sent and the button is off until a reason is picked
 - [ ] Given "Something else" with no note, when it is sent, then "Add a note to say why" shows under the note and nothing is sent
