@@ -295,3 +295,44 @@ describe("GET /v1/board: unpaid invoices", () => {
     expect(((await other.json()) as ApiError).error.code).toBe("not_found");
   });
 });
+
+// Spec: agent-os/specs/2026-12-26-0900-tax-on-top/b738.md (B738).
+describe("GET /v1/board: tax", () => {
+  it("W7. Given a taxed job done today, when `getBoard` is called, then the job has `taxCents` and `revenueCents` counts it", async () => {
+    const owner = await db.signUp("+15553750738");
+    const businessId = randomUUID();
+    const created = await call(owner, "/v1/businesses", {
+      id: businessId,
+      name: "Key Pro",
+      timeZone: "America/Chicago",
+      tradePack: "locksmith",
+    });
+    expect(created.status).toBe(201);
+    const job = randomUUID();
+    await db.admin.begin(async (tx) => {
+      await tx.unsafe("set local session_replication_role = replica");
+      await tx`
+        with customer as (
+          insert into customers.customers (business_id, phone, name, job_count)
+          values (${businessId}, '+15558880738', 'Grace Kim', 1) returning id)
+        insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by,
+                               status, closed_at, closed_by, amount_cents, payment_method, paid_to,
+                               tech_percent, tech_share_cents, business_share_cents,
+                               tax_basis_points, tax_cents, tech_shares_tax, number, duration_minutes)
+        select ${job}, ${businessId}, customer.id,
+               (select id from jobs.job_types where business_id = ${businessId} limit 1), '7 Cedar Ct',
+               ${owner}, 'done', now(), ${owner}, 10000, 'cash', 'business', 0, 0, 10000,
+               800, 800, false, 4001, 60
+          from customer`;
+    });
+
+    const response = await call(owner, `/v1/board?businessId=${businessId}`);
+
+    expect(response.status).toBe(200);
+    const board = (await response.json()) as Board;
+    expect(board.closed).toEqual([
+      expect.objectContaining({ id: job, amountCents: 10_000, taxCents: 800 }),
+    ]);
+    expect(board.revenueCents).toBe(10_800);
+  });
+});

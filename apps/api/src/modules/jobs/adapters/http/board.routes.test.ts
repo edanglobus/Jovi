@@ -38,6 +38,7 @@ function setup(refuse = false) {
               since: "2026-12-14T15:00:00+00:00",
               offered_to: 3,
               amount_cents: null,
+              tax_cents: null,
             },
           ],
           today: [],

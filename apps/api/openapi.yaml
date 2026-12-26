@@ -5265,7 +5265,7 @@ paths:
                           type: integer
                           minimum: 0
                           maximum: 9007199254740991
-                          description: Sum of the customer's done jobs in this business
+                          description: What the customer paid for done jobs in this business, tax too
                         lastAddress:
                           description: The customer's saved last address
                           type:
@@ -5465,7 +5465,7 @@ paths:
                         type: integer
                         minimum: 0
                         maximum: 9007199254740991
-                        description: Sum of the customer's done jobs in this business
+                        description: What the customer paid for done jobs in this business, tax too
                       lastJob:
                         anyOf:
                           - type: object
@@ -5718,7 +5718,7 @@ paths:
                         type: integer
                         minimum: 0
                         maximum: 9007199254740991
-                        description: Sum of the customer's done jobs in this business
+                        description: What the customer paid for done jobs in this business, tax too
                       lastJob:
                         anyOf:
                           - type: object
@@ -11218,6 +11218,14 @@ paths:
                               minimum: -9007199254740991
                               maximum: 9007199254740991
                             - type: "null"
+                          description: Done jobs only, before tax
+                        taxCents:
+                          description: "Done jobs only: the tax on top of amountCents; 0 without a rate"
+                          anyOf:
+                            - type: integer
+                              minimum: 0
+                              maximum: 9007199254740991
+                            - type: "null"
                       required:
                         - id
                         - number
@@ -11301,6 +11309,14 @@ paths:
                           anyOf:
                             - type: integer
                               minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            - type: "null"
+                          description: Done jobs only, before tax
+                        taxCents:
+                          description: "Done jobs only: the tax on top of amountCents; 0 without a rate"
+                          anyOf:
+                            - type: integer
+                              minimum: 0
                               maximum: 9007199254740991
                             - type: "null"
                       required:
@@ -11388,6 +11404,14 @@ paths:
                               minimum: -9007199254740991
                               maximum: 9007199254740991
                             - type: "null"
+                          description: Done jobs only, before tax
+                        taxCents:
+                          description: "Done jobs only: the tax on top of amountCents; 0 without a rate"
+                          anyOf:
+                            - type: integer
+                              minimum: 0
+                              maximum: 9007199254740991
+                            - type: "null"
                       required:
                         - id
                         - number
@@ -11406,6 +11430,7 @@ paths:
                     type: integer
                     minimum: -9007199254740991
                     maximum: 9007199254740991
+                    description: What customers paid for the jobs done today, tax too
                   needsYou:
                     maxItems: 50
                     type: array
@@ -11483,6 +11508,14 @@ paths:
                                   anyOf:
                                     - type: integer
                                       minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                  description: Done jobs only, before tax
+                                taxCents:
+                                  description: "Done jobs only: the tax on top of amountCents; 0 without a rate"
+                                  anyOf:
+                                    - type: integer
+                                      minimum: 0
                                       maximum: 9007199254740991
                                     - type: "null"
                               required:
@@ -11590,6 +11623,14 @@ paths:
                                       minimum: -9007199254740991
                                       maximum: 9007199254740991
                                     - type: "null"
+                                  description: Done jobs only, before tax
+                                taxCents:
+                                  description: "Done jobs only: the tax on top of amountCents; 0 without a rate"
+                                  anyOf:
+                                    - type: integer
+                                      minimum: 0
+                                      maximum: 9007199254740991
+                                    - type: "null"
                               required:
                                 - id
                                 - number
@@ -11681,6 +11722,14 @@ paths:
                                   anyOf:
                                     - type: integer
                                       minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                  description: Done jobs only, before tax
+                                taxCents:
+                                  description: "Done jobs only: the tax on top of amountCents; 0 without a rate"
+                                  anyOf:
+                                    - type: integer
+                                      minimum: 0
                                       maximum: 9007199254740991
                                     - type: "null"
                               required:
@@ -11792,6 +11841,14 @@ paths:
                                   anyOf:
                                     - type: integer
                                       minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                  description: Done jobs only, before tax
+                                taxCents:
+                                  description: "Done jobs only: the tax on top of amountCents; 0 without a rate"
+                                  anyOf:
+                                    - type: integer
+                                      minimum: 0
                                       maximum: 9007199254740991
                                     - type: "null"
                               required:
@@ -11966,6 +12023,14 @@ paths:
                                   minimum: -9007199254740991
                                   maximum: 9007199254740991
                                 - type: "null"
+                              description: Done jobs only, before tax
+                            taxCents:
+                              description: "Done jobs only: the tax on top of amountCents; 0 without a rate"
+                              anyOf:
+                                - type: integer
+                                  minimum: 0
+                                  maximum: 9007199254740991
+                                - type: "null"
                           required:
                             - id
                             - number
@@ -12085,6 +12150,14 @@ paths:
                                           minimum: -9007199254740991
                                           maximum: 9007199254740991
                                         - type: "null"
+                                      description: Done jobs only, before tax
+                                    taxCents:
+                                      description: "Done jobs only: the tax on top of amountCents; 0 without a rate"
+                                      anyOf:
+                                        - type: integer
+                                          minimum: 0
+                                          maximum: 9007199254740991
+                                        - type: "null"
                                   required:
                                     - id
                                     - number
@@ -12150,7 +12223,7 @@ paths:
                         type: integer
                         minimum: -9007199254740991
                         maximum: 9007199254740991
-                        description: Amounts of done jobs plus quoted prices of open ones
+                        description: Amounts of done jobs plus quoted prices of open ones, before tax
                       techsOweCents:
                         anyOf:
                           - type: integer

@@ -16,6 +16,7 @@ import {
   jobsGroupRows,
   lateNote,
   minutesSince,
+  paidCents,
   type StatusDot,
   spanOf,
   statusDot,
@@ -182,7 +183,7 @@ export function statusText(job: JobsTableRow): StatusBadge {
 }
 
 /** The waiting estimate when the list is of those (B594); then what is still owed, whatever the status;
- * else an open job's quote, what a done one was paid, and no charge for a canceled one. */
+ * else an open job's quote, what a done one was paid with its tax, and no charge for a canceled one. */
 export function amountText(job: JobsTableRow): DataTableTextProps {
   if (job.waitingEstimateCents !== undefined) {
     return { top: money(job.waitingEstimateCents), bottom: t("jobs.amount.estimate") };
@@ -193,7 +194,7 @@ export function amountText(job: JobsTableRow): DataTableTextProps {
   }
   if (job.status === "canceled") return { top: t("jobs.amount.noCharge"), muted: true };
   const done = job.status === "done";
-  const cents = done ? job.amountCents : job.quotedPriceCents;
+  const cents = done ? paidCents(job) : job.quotedPriceCents;
   if (cents === null) return { top: t("jobs.none"), muted: true };
   return { top: money(cents), bottom: t(done ? "jobs.amount.paid" : "jobs.amount.quote") };
 }

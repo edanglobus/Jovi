@@ -1414,8 +1414,8 @@ export const boardJobSchema = z.object({
   since: z.iso.datetime(),
   /** Techs who hold an open offer for it. */
   offeredTo: z.int().min(0),
-  /** Done jobs only. */
-  amountCents: z.int().nullable(),
+  amountCents: z.int().nullable().describe("Done jobs only, before tax"),
+  taxCents: listedTax.describe("Done jobs only: the tax on top of amountCents; 0 without a rate"),
 });
 
 export type BoardJob = z.infer<typeof boardJobSchema>;
@@ -1524,8 +1524,7 @@ const boardSchema = z.object({
   today: z.array(boardJobSchema),
   /** Done or canceled today. */
   closed: z.array(boardJobSchema),
-  /** Sum of amounts of jobs done today. */
-  revenueCents: z.int(),
+  revenueCents: z.int().describe("What customers paid for the jobs done today, tax too"),
   needsYou: z
     .array(todayItemSchema)
     .max(MAX_NEEDS_YOU)
@@ -1556,7 +1555,9 @@ const boardSchema = z.object({
       jobs: z.int().min(0),
       done: z.int().min(0),
       inProgress: z.int().min(0).describe("On the way or arrived"),
-      bookedCents: z.int().describe("Amounts of done jobs plus quoted prices of open ones"),
+      bookedCents: z
+        .int()
+        .describe("Amounts of done jobs plus quoted prices of open ones, before tax"),
       techsOweCents: z
         .int()
         .nullable()
