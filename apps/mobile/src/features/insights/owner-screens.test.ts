@@ -53,6 +53,20 @@ describe("the pages", () => {
     }
   });
 
+  // Spec: agent-os/specs/2026-12-26-1610-phone-customers-back (B465).
+  it("Given Customers who come back and Call again, then each is a route with its screen, not a sheet", () => {
+    const layout = read("app/_layout.tsx");
+    const line = (name: string) =>
+      layout.split("<Stack.Screen").find((part) => part.includes(`name="${name}"`)) ?? "";
+
+    expect(read("app/insights/customers.tsx")).toMatch(/<ReturningCustomersScreen\b/);
+    expect(read("app/insights/call-again.tsx")).toMatch(/<CallAgainScreen\b/);
+    for (const name of ["insights/customers", "insights/call-again"]) {
+      expect(line(name), name).not.toBe("");
+      expect(line(name)).not.toMatch(/presentation|sheetOptions/);
+    }
+  });
+
   it("Given Insights, then only the first card is tinted", () => {
     owner();
 
@@ -174,6 +188,55 @@ describe("shared", () => {
     for (const code of apps) {
       expect(code).toContain("...insightTexts");
       expect(Object.keys(both).filter((key) => code.includes(`"${key}":`))).toEqual([]);
+    }
+  });
+
+  // Spec: agent-os/specs/2026-12-26-1610-phone-customers-back (B465).
+  it("Given the words and rules both apps use, then they are in `insightTexts` and `returningCustomerWords`, and neither app has a second copy", () => {
+    const both = [
+      "comeBack",
+      "comeBackError",
+      "cameFromPast",
+      "toCallAgain",
+      "toCallAgainToday",
+      "callAgainError",
+      "wentQuiet",
+      "nobodyQuiet",
+      "jobsLastIn",
+      "callName",
+      "seeAll",
+      "seeFirst",
+      "keptFromPast",
+      "jobsOf",
+      "moreBooked",
+      "newAndReturning",
+      "shareFromPast",
+      "shareAgainst.same",
+      "shareAgainst.more",
+      "shareAgainst.fewer",
+      "cameBack",
+      "newCustomers",
+      "percent",
+      "bestCustomers",
+      "usedYou",
+      "bringsBack",
+      "afterType",
+      "byFirstTech",
+      "afterTech",
+      "cameBackOf",
+    ].map((key) => `insights.${key}`);
+    const apps = ["apps/mobile/src/i18n/en.ts", "apps/web/src/i18n/en.ts"].map(inRepo);
+    const rules = [
+      feature("customers-back.ts"),
+      inRepo("apps/web/src/features/insights/returning-customers.ts"),
+    ];
+
+    expect(both.filter((key) => !(key in insightTexts))).toEqual([]);
+    for (const code of apps) expect(both.filter((key) => code.includes(`"${key}":`))).toEqual([]);
+    for (const code of rules) {
+      expect(code).toMatch(/\breturningCustomerWords\(/);
+      // The month of a last job and the number to call are worked out in the shared rules.
+      expect(code).not.toMatch(/\bbusinessClock\(|\bcallUrl\(|MONTHS_IN_YEAR/);
     }
   });
 

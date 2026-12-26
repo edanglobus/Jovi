@@ -787,7 +787,19 @@ function page(root: Root) {
       }
       for (const one of roots) renderRoot(one);
     },
+    /** The person leaves this screen; the others stay open. */
+    async close() {
+      roots = roots.filter((one) => one !== root);
+      cleanUp(root);
+      await settle(1);
+    },
   };
+}
+
+function cleanUp(root: Root) {
+  for (const { cells } of root.instances.values()) {
+    for (const { cleanup } of cells) if (typeof cleanup === "function") cleanup();
+  }
 }
 
 /** Opens a route (or any component) beside the ones already open; they share one query client. */
@@ -807,11 +819,7 @@ export async function open(component: unknown, params: Record<string, string> = 
 
 /** The person leaves every screen. */
 export async function leave() {
-  for (const root of roots) {
-    for (const instance of root.instances.values()) {
-      for (const one of instance.cells) if (typeof one.cleanup === "function") one.cleanup();
-    }
-  }
+  for (const root of roots) cleanUp(root);
   roots = [];
   await settle(1);
 }
