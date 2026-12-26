@@ -1,7 +1,7 @@
 // Postgres side of job types: jobs.load_trade_pack (migration 20261223222000),
 // jobs.list_job_types (20261214120000), add, edit and archive (20261215214000, B112), and the
 // tech percent per job type (20261220190000, B298). Questions of a
-// type an owner makes or edits: 20261227210000, B751.
+// type an owner makes or edits: 20261227230000, B751.
 import {
   fieldDefinitionSchema,
   type JobType,
