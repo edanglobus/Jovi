@@ -27,9 +27,10 @@ After this item no file in `features/owner-job` and `features/help` uses the old
 
 ## Shared parts
 
-- Nothing new in `@jovi/ui` or `features/shell`: `EditPage` and `ReadNote` are out of the shell's door
+- Nothing new in `@jovi/ui` or `features/shell`: `EditPage` and `ReadNote` are out of the shell's door. `ReadNote` gets one stop for its two lines
 - `owner-job/components/BottomSheet.tsx` (new, small): the frame both sheets copy today: `Modal`, the shade that closes, 85% at most,
   title, line, scroll. It stays in this feature; B645 may move it up when it does the other sheets
+- `owner-job/components/JobStateNote.tsx` (new, small): `ReadNote` with the words of `ownerJobStateCard`, for the edit page, the job type sheet and the close page
 - `ownerJobStateCard` keeps its shape (`owner-job.test.ts`, `edit-job` and the sheets read it): `tone` "danger" is `isError`
 
 ## Traps for the builder
@@ -66,6 +67,12 @@ tests, so one PR. If it grows past 600, leave `features/help` to B645 and say so
 - The soft amber given-back card becomes a plain card with the amber arrow: v4 has no colored cards
 - A picked job type has v4's check at the end in place of the filled circle
 - Help keeps its small title in the middle and the arrow alone: the picture's "‹ Me" is another word
+- Screen reader, the same stops: each row of Owner job is one stop, also when it can't be pressed. `ReadNote`'s two lines are now one stop
+  on every page that uses it, as the old state card was
+- Screen reader, read out now (it was silent before): what a job, the job types or the close page says while it loads, failed or is offline;
+  what went wrong with Save changes, the job type and Save share. On Owner job the state's title is the page's heading and only
+  the line under it is read out. The given-back card stays silent
+- Each amount of the Tech share sheet is one stop with its words; before, words and amount were two
 
 ## Not here
 
