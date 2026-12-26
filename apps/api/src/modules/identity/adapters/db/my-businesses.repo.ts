@@ -1,11 +1,18 @@
 // Postgres side of MyBusinessesRepo: identity.my_businesses (migration 20261227010100, B80, B677).
-import { listMyBusinesses } from "@jovi/shared";
+import { myBusinessSchema, type PaidFeature, paidFeatures } from "@jovi/shared";
+import { z } from "zod";
 import type { Db } from "../../../../platform/db";
 import type { MyBusinessesRepo } from "../../application/ports";
 
-// The contract's reader: a deploy migrates first, so the database may know a feature this API
-// does not (B677).
-const listAnswer = listMyBusinesses.response.reads.shape.businesses;
+const known = (key: string): key is PaidFeature => paidFeatures.some((feature) => feature === key);
+
+// A deploy migrates first, so the database may know a feature this API does not: that key is
+// dropped. No list at all is a bug and fails, unlike the apps' reader, which shows nothing (B677).
+const listAnswer = z.array(
+  myBusinessSchema.extend({
+    features: z.array(z.string()).transform((keys) => keys.filter(known)),
+  }),
+);
 
 export function createMyBusinessesRepo(db: Db): MyBusinessesRepo {
   return {

@@ -77,15 +77,15 @@ select results_eq(
 create function pg_temp.open_doors() returns text[] language sql as $$
   select coalesce(array_agg(format('%s %s %s', r, p, c.relname) order by 1), '{}')
     from pg_class c
-   cross join unnest(array['authenticated', 'service_role', 'jovi_api']) r
-   cross join unnest(array['select', 'insert', 'update', 'delete']) p
+   cross join unnest(array['anon', 'authenticated', 'service_role', 'jovi_api']) r
+   cross join unnest(array['select', 'insert', 'update', 'delete', 'truncate']) p
    where c.relnamespace = to_regnamespace('billing') and c.relkind = 'r'
      and (has_table_privilege(r, c.oid, p) or not c.relrowsecurity)
 $$;
 select ok(
   pg_temp.open_doors() = '{}'
   and (select count(*) from pg_class where relnamespace = to_regnamespace('billing') and relkind = 'r') >= 8,
-  'Given `authenticated`, `service_role` or `jovi_api`, when it reads or writes any table of `billing`, then it is refused');
+  'Given `anon`, `authenticated`, `service_role` or `jovi_api`, when it reads, writes or empties any table of `billing`, then it is refused');
 
 -- A business made before this has no plan. The migration ran start_missing_plans() on it.
 insert into identity.businesses (id, name, time_zone, default_tech_percent) values

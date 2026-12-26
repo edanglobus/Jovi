@@ -124,7 +124,8 @@ end
 $$;
 
 -- A paid call that surely did not happen: its last units go back to the month and the day they
--- were taken from. Same lock order as take_at.
+-- were taken from. Only while its last unit covered one call: with more, an earlier call was paid,
+-- and giving back would make a loop with no limit. Same lock order as take_at.
 create function billing.give_back(business uuid, feature text, key text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 #variable_conflict use_column
@@ -139,7 +140,7 @@ begin
    where k.business_id = give_back.business and k.feature = give_back.feature
      and k.key = give_back.key
      for update;
-  if not found or kept.answer <> 'taken' or kept.given_back then
+  if not found or kept.answer <> 'taken' or kept.given_back or kept.calls > 1 then
     return jsonb_build_object('outcome', 'nothing');
   end if;
   update billing.usage u set used = greatest(u.used - kept.units, 0)

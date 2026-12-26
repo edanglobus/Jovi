@@ -2,7 +2,7 @@
 -- The lines that ask "at once" are in apps/api billing.repo.db.test.ts (two connections).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(16);
+select plan(18);
 
 insert into auth.users (id, phone, phone_confirmed_at) values
   ('00000000-0000-0000-0000-0000006770a1', '+15550006771', now()),
@@ -75,6 +75,19 @@ select pg_temp.ask('again') \g /dev/null
 select pg_temp.back('again') \g /dev/null
 select is(array[pg_temp.ask('again'), pg_temp.used()::text], array['taken', '1'],
   'Given a key that was given back, when it is asked again, then it is counted again');
+
+select pg_temp.fresh(5) \g /dev/null
+select pg_temp.ask('twice') from generate_series(1, 2) \g /dev/null
+select is(array[pg_temp.back('twice'), pg_temp.used()::text], array['nothing', '1'],
+  'Given a key that covered two calls, when it is given back, then nothing goes back: the first call was paid');
+
+select pg_temp.fresh(5) \g /dev/null
+select pg_temp.ask('thirteen', 1, 'address_search') from generate_series(1, 13) \g /dev/null
+create temp table back_13 as
+  select billing.give_back(pg_temp.a(), 'address_search', 'thirteen') ->> 'outcome' as outcome;
+select is(array[(select outcome from back_13), pg_temp.used(pg_temp.a(), 'address_search')::text],
+  array['given_back', '1'],
+  'Given a 13th call that counted one more, when it is given back, then only that one goes back');
 
 select pg_temp.fresh(5) \g /dev/null
 create temp table calls as

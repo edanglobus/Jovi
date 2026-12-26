@@ -74,7 +74,7 @@ describe("billing: asked at once", () => {
     const businessId = await newBusiness();
     await monthRow(businessId, 499);
     const ask = (key: string) => () =>
-      billing().take({ businessId, feature: "address_search", key });
+      billing().take({ businessId, feature: "address_search", key, as: "system" });
 
     const outcomes = await atOnce(businessId, [ask("one"), ask("two")]);
 
@@ -85,7 +85,8 @@ describe("billing: asked at once", () => {
   it("Given the same key twice, also at once, when it is asked, then one is counted", async () => {
     const businessId = await newBusiness();
     await monthRow(businessId, 0);
-    const ask = () => billing().take({ businessId, feature: "address_search", key: "same" });
+    const ask = () =>
+      billing().take({ businessId, feature: "address_search", key: "same", as: "system" });
 
     const outcomes = await atOnce(businessId, [ask, ask]);
     const later = await ask();
@@ -119,7 +120,12 @@ describe("billing: asked at once", () => {
     const module = createBillingModule({ db: db.openDb(10) });
     const calls = businesses.flatMap((businessId) =>
       Array.from({ length: 20 }, async (_, n) => {
-        const call = { businessId, feature: "address_search" as const, key: `key-${n}` };
+        const call = {
+          businessId,
+          feature: "address_search",
+          key: `key-${n}`,
+          as: "system",
+        } as const;
         const outcome = await module.take(call);
         if (n % 2 === 0) await Promise.all([module.giveBack(call), module.take(call)]);
         return outcome;

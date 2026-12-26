@@ -8,8 +8,9 @@ export interface FeatureUse {
   feature: PaidFeature;
   /** An event id, an email id or the app's session token. Never a phone, an email or a name. */
   key: string;
-  /** The person who asks. Without one it runs as the system (outbox, queue). */
-  userId?: string | undefined;
+  /** The person who asks, or the system (outbox, queue). Always said: the system skips the check
+   * that the person is in the business. */
+  as: { userId: string } | "system";
 }
 
 const takeAnswer = z.object({
@@ -21,20 +22,21 @@ export type TakeOutcome = z.infer<typeof takeAnswer>["outcome"];
 export type GiveBackOutcome = z.infer<typeof giveBackAnswer>["outcome"];
 
 export function createBillingRepo(db: Db) {
-  const run = <T>(userId: string | undefined, work: (query: Query) => Promise<T>) =>
-    userId === undefined ? db.asSystem(work) : db.asCaller(userId, work);
+  const run = <T>(as: FeatureUse["as"], work: (query: Query) => Promise<T>) =>
+    as === "system" ? db.asSystem(work) : db.asCaller(as.userId, work);
 
+  // `async`, so outsideTransaction answers with a refused promise and not a plain throw.
   return {
-    take: (use: FeatureUse & { units?: number | undefined }): Promise<TakeOutcome> =>
-      run(use.userId, async (query) => {
+    take: async (use: FeatureUse & { units?: number | undefined }): Promise<TakeOutcome> =>
+      run(use.as, async (query) => {
         const [row] = await query<{ answer: unknown }>(
           "select billing.take($1, $2, $3, $4) as answer",
           [use.businessId, use.feature, use.key, use.units ?? 1],
         );
         return takeAnswer.parse(row?.answer).outcome;
       }),
-    giveBack: (use: FeatureUse): Promise<GiveBackOutcome> =>
-      run(use.userId, async (query) => {
+    giveBack: async (use: FeatureUse): Promise<GiveBackOutcome> =>
+      run(use.as, async (query) => {
         const [row] = await query<{ answer: unknown }>(
           "select billing.give_back($1, $2, $3) as answer",
           [use.businessId, use.feature, use.key],
