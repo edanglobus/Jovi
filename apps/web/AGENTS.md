@@ -22,7 +22,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `sideEffects` in `package.json` (here, `packages/ui`, `packages/shared`, `packages/tokens`) lets the build take one
   export from a door. A file that does work on import (a CSS import, a global) must be listed there,
   or the build drops it with no warning
-- First load budget: `node scripts/web-bundle.mjs apps/web/dist` after a build (from the root; CI runs it)
+- First load budget: `node scripts/web-bundle.mjs apps/web/dist` after a build (from the root; CI runs it). A route's search
+  (`validateSearch`) is in the first load with every import of its file: keep it in the feature's `url.ts` (B672)
 - Words load with the code that names them (B518, `scripts/words-where-used.ts`, build only: dev and Vitest have
   them all). Name a key whole (`"jobs.open"`) or by its start (`` `jobs.status.${status}` ``). The build fails on a
   word no file names, on a key that starts with `${` (`` `${section}.title` ``), and over `MAX_FIRST_LOAD_WORDS` in the first load.

@@ -48,25 +48,24 @@ layout only, no `className` (`src/native-props.ts`).
 
 Form pages (B450, `design/v4/login/phone-*.png`):
 
-| Name             | Props                                                                                                                                                        |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `StartPage`      | `picture` (silent, in the middle), `logo`, `line`: while the app opens (B541)                                                                                |
-| `AmountInput`    | `label`, `value` (with its `$`), `onChangeText`, `placeholder`, `disabled?`: the big amount of Close the job (B353)                                          |
-| `CountRow`       | `title`, `line`, `count`, `disabled?`, `onLess`, `onMore`, `onRemove`, `words`: one part of Close the job (B353)                                             |
-| `MoneyLines`     | `lines` (`{ key, label, amount, look? }`), `note?`: amounts with their words; `positive` for money to the reader (B353), `quiet` for parts of a total (B485) |
-| `DonePage`       | `picture` (silent), `title`, `subtitle?`, `children`, `footer`, `topInset?`, `bottomInset`: something is done, e.g. a closed job (B543)                      |
-| `FramePlayer`    | `still`, `sheet`, `columns`, `rows`, `order`, `framesPerSecond`, `size`: a short movement from one picture; only `still` with reduced motion (B543)          |
-| `EmptyState`     | `picture` (silent), `title`, `body?`, `children` (the one Button): a page with nothing to show (B541)                                                        |
-| `PeekOver`       | `source`, `size`, `top`, `edge`, `children` (a card), as on the web; the app uses it through `MascotPeek` (B540)                                             |
-| `WelcomePage`    | `logo`, `picture` (silent, 6:5, shrinks to the room over the sheet), `title`, `subtitle`, `children` (buttons), `note?`, `insets?`                           |
-| `FormPage`       | `logo`, `title`, `subtitle?`, `subtitleEnd?`, `onBack`, `backLabel`, `children`, `insets?`                                                                   |
-| `PictureChoices` | Radio pictures with a name under each (B672): `label`, `choices` (`value`, `label`, `picture`: hidden from screen readers), `picked`, `onPick`               |
-| `PasswordInput`  | `Input` props, `showLabel`, `hideLabel`, `sending?`; hides when sent                                                                                         |
-| `PhoneInput`     | `Input` props; `onChangeText` gets a US number as 718-555-0142 while it is typed (B621). Every phone field is one                                            |
-| `CodeBoxes`      | `digits`, `onChange`, `hasError`, `editable`, `accessibilityLabel`                                                                                           |
-| `TextLink`       | `children` (a string), `tone?` danger, `Pressable` props; 44 high with negative margins, so it fits on a label row                                           |
-| `FormNote`       | `tone?` error, `align?` center, `announce?` (reads a neutral line out: "Sent"), `children` (a string)                                                        |
-| `Logo`           | `label`, `mark` (picture), `collapsed?` (icon only), `size?`                                                                                                 |
+| Name            | Props                                                                                                                                                        |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `StartPage`     | `picture` (silent, in the middle), `logo`, `line`: while the app opens (B541)                                                                                |
+| `AmountInput`   | `label`, `value` (with its `$`), `onChangeText`, `placeholder`, `disabled?`: the big amount of Close the job (B353)                                          |
+| `CountRow`      | `title`, `line`, `count`, `disabled?`, `onLess`, `onMore`, `onRemove`, `words`: one part of Close the job (B353)                                             |
+| `MoneyLines`    | `lines` (`{ key, label, amount, look? }`), `note?`: amounts with their words; `positive` for money to the reader (B353), `quiet` for parts of a total (B485) |
+| `DonePage`      | `picture` (silent), `title`, `subtitle?`, `children`, `footer`, `topInset?`, `bottomInset`: something is done, e.g. a closed job (B543)                      |
+| `FramePlayer`   | `still`, `sheet`, `columns`, `rows`, `order`, `framesPerSecond`, `size`: a short movement from one picture; only `still` with reduced motion (B543)          |
+| `EmptyState`    | `picture` (silent), `title`, `body?`, `children` (the one Button): a page with nothing to show (B541)                                                        |
+| `PeekOver`      | `source`, `size`, `top`, `edge`, `children` (a card), as on the web; the app uses it through `MascotPeek` (B540)                                             |
+| `WelcomePage`   | `logo`, `picture` (silent, 6:5, shrinks to the room over the sheet), `title`, `subtitle`, `children` (buttons), `note?`, `insets?`                           |
+| `FormPage`      | `logo`, `title`, `subtitle?`, `subtitleEnd?`, `onBack`, `backLabel`, `children`, `insets?`                                                                   |
+| `PasswordInput` | `Input` props, `showLabel`, `hideLabel`, `sending?`; hides when sent                                                                                         |
+| `PhoneInput`    | `Input` props; `onChangeText` gets a US number as 718-555-0142 while it is typed (B621). Every phone field is one                                            |
+| `CodeBoxes`     | `digits`, `onChange`, `hasError`, `editable`, `accessibilityLabel`                                                                                           |
+| `TextLink`      | `children` (a string), `tone?` danger, `Pressable` props; 44 high with negative margins, so it fits on a label row                                           |
+| `FormNote`      | `tone?` error, `align?` center, `announce?` (reads a neutral line out: "Sent"), `children` (a string)                                                        |
+| `Logo`          | `label`, `mark` (picture), `collapsed?` (icon only), `size?`                                                                                                 |
 
 The app's shell (B351, `design/v4/ux-review/phone-*.png`):
 
@@ -209,6 +208,8 @@ Same names on the phone (B350, above). Each takes its native element's props too
 | `TextLink`      | `href` (a link, `render?` as `NavItem`) or `onClick` (a button), `align?`, `icon?`                                                                                                                                                |
 | `FormNote`      | `tone?` error (read out at once), `align?`, `children`                                                                                                                                                                            |
 
+- `PictureChoices` (B672): radio pictures with a name under each: `label`, `choices` (`value`, `label`, `picture`: hidden from
+  screen readers), `picked`, `onPick`
 - `NoticePage` (`note?`, `children`) with `NoticeCard` (`title`, `heading?` page \| section, `mark?`,
   `body?`, `steps?`, `wideHint?`, `children` buttons): a page opened from a link, no log in (B478)
 - `TextPage` (`logo`, `title`, `note?`, `children`, `foot?`): a long text, 680 px wide at most; lays out the h2,
@@ -274,7 +275,7 @@ string, `packages/ui` never calls `t()`.
   to what replaced it. A `Dialog` over it whose opener goes away gives the focus to the panel: `returnTo={openDrawer}`, or with no panel open to the title: `pageHeading`
 - A Drawer's body is `DrawerSection` (title, aside), `DrawerFields` (a form's fields), `DrawerFacts`, `DrawerPeople` / `DrawerPerson`,
   `DrawerLines` (`size` lg: the split), `DrawerRow` (icon, title, line, end), `DrawerAmount`, `DrawerNote`, `DrawerPhoto`,
-  `DrawerStats` (numbers side by side) and `DrawerOpenRow` (a job in a `DrawerPeople` list, one button, B469) and `DrawerActions` (ways to go on: icon, words, chevron, each a button or a link, `newTab`, B479) (all in `DrawerParts.tsx`): the app can't
+  `DrawerStats` (numbers side by side) and `DrawerOpenRow` (a job in a `DrawerPeople` list, one button, B469) and `DrawerActions` (ways to go on: icon, words, chevron, each a button or a link, `newTab`, B479) (all in `DrawerParts.tsx`, `DrawerNote` in its own file): the app can't
   style with classes, so a new look goes there
 - A typing Drawer's body is `DrawerFields` with `DrawerPair` (two fields in a line), `DrawerField` (a label
   over a line, while its field can't show), `DrawerMore` (a part under a link, moves the focus) and `DrawerPicks`

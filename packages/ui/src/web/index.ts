@@ -63,6 +63,7 @@ export {
   type DrawerPick,
   DrawerPicks,
 } from "./DrawerForm";
+export { DrawerNote } from "./DrawerNote";
 export {
   type DrawerActionRow,
   DrawerActions,
@@ -73,7 +74,6 @@ export {
   DrawerFields,
   type DrawerLine,
   DrawerLines,
-  DrawerNote,
   DrawerOpenRow,
   type DrawerOpenRowProps,
   DrawerPeople,
