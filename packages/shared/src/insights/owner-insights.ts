@@ -51,7 +51,7 @@ const NONE = "none";
 const areaId = (area: string | null) => (area === null ? NONE : `area ${area}`);
 
 /** Whole percent, or dollars of a hundred, from basis points (5494 is 55). */
-const percent = (basisPoints: number) => Math.round(basisPoints / 100);
+export const wholePercent = (basisPoints: number) => Math.round(basisPoints / 100);
 
 // Monday first; the API's weekday 0 is Sunday. The day starts at 6 AM, so the night comes last.
 const WEEK = [1, 2, 3, 4, 5, 6, 0] as const;
@@ -76,15 +76,20 @@ function closedDay(closedAt: string, timeZone: string, now: Date) {
   }).format(at);
 }
 
+/** The words that every page of Insights needs. */
+export const commonInsightWords = (t: OwnerInsightTools["t"]) => ({
+  nothingToName: ({ kind }: { kind: "not_enough_jobs" | "no_jobs" }) =>
+    t(kind === "no_jobs" ? "insights.noJobs" : "insights.notEnoughJobs"),
+  dayName: (month: string, day: number, form: "long" | "short" = "short") =>
+    t("insights.dayOfMonth", { month: monthWord(month, form), day }),
+});
+
 export function ownerInsightWords(tools: OwnerInsightTools) {
   const { t, money, personName, sourceName, methodName, reasonName } = tools;
+  const { nothingToName, dayName } = commonInsightWords(t);
 
   const jobsWords = (count: number) => t("insights.jobsCount", { count });
   const orNone = (cents: number | null) => (cents === null ? t("insights.noValue") : money(cents));
-  const nothingToName = ({ kind }: { kind: "not_enough_jobs" | "no_jobs" }) =>
-    t(kind === "no_jobs" ? "insights.noJobs" : "insights.notEnoughJobs");
-  const dayName = (month: string, day: number, form: "long" | "short" = "short") =>
-    t("insights.dayOfMonth", { month: monthWord(month, form), day });
   /** "$16,260 by Nov 22" while the month runs, "$20,800 in October" once it is over. */
   const beforeLine = (
     {
@@ -168,7 +173,9 @@ export function ownerInsightWords(tools: OwnerInsightTools) {
         t("insights.whereWent"),
         title.kind === "nothing_kept"
           ? t("insights.nothingKept")
-          : t("insights.keepOfHundred", { amount: money(percent(title.keptBasisPoints) * 100) }),
+          : t("insights.keepOfHundred", {
+              amount: money(wholePercent(title.keptBasisPoints) * 100),
+            }),
       ),
       highest,
       legend: [
@@ -232,8 +239,8 @@ export function ownerInsightWords(tools: OwnerInsightTools) {
         t("insights.canceled"),
         String(numbers.jobsCanceled),
         [
-          rateNow === null ? null : t("insights.ofJobs", { percent: percent(rateNow) }),
-          beforeLine(insights, rateThen === null ? null : `${percent(rateThen)}%`),
+          rateNow === null ? null : t("insights.ofJobs", { percent: wholePercent(rateNow) }),
+          beforeLine(insights, rateThen === null ? null : `${wholePercent(rateThen)}%`),
         ]
           .filter((part) => part !== null)
           .join(", "),

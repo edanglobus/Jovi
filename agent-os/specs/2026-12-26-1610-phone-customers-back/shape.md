@@ -44,7 +44,13 @@ book them a job." Always as of today, so it has no month.
 | 403 or 404             | No row. The money read or the month refused: no card at all                         | "You can't see Insights here"; only the list: no names, see below | "You can't see Insights here" |
 | Fewer than 10 jobs     | Not shown, not asked                                                                | Insights shows in its place                                       | The list, mostly empty        |
 
-**Names after a refusal.** The numbers refused: the held list leaves memory, so its names and phones do not come back
+**Only the money read is on its way.** The card has the pages' usual "Loading your numbers…" row where Unpaid and
+Estimates will be, and the row of customers who come back under it. No "$0" and no "Nobody owes you money" before the
+answer says so. The same the other way round: the money rows, then this row with its title and "Loading your numbers…".
+
+**Names after a refusal.** As `orRefused` / `unlessRefused` (#989): a refusal is the read's answer, so a later failed read
+keeps it. Any month held of the numbers becomes that refusal too, because the page opens with what Insights holds. A
+money read that is refused does the same. Your best customers waits for the list's first answer. The numbers refused: the held list leaves memory, so its names and phones do not come back
 when the next read fails. The list refused: Your best customers goes too, as both need `customer.view`; it is back only
 when the list is. A page that closes keeps nothing (`ownPayLife`).
 
