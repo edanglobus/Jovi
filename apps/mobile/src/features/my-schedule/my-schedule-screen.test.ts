@@ -11,6 +11,7 @@ import {
   never,
   open,
   seen,
+  settle,
   signInAs,
   start,
 } from "../../../test/screen.fake";
@@ -130,6 +131,27 @@ describe("My schedule", () => {
     expect(off.words()).toContain("Car lockout");
     expect(off.text()).not.toContain("Reminder at");
     expect(drawn).toBe(true);
+  });
+
+  // B584. Spec: agent-os/specs/2026-12-24-0925-owner-notices-open-job
+  it("Given a refused settings read, when My schedule shows, then it opens and has no reminder line for that business", async () => {
+    schedule(
+      [job(11), job(12, { businessId: B, jobType: { name: "Rekey", icon: "key" } })],
+      [HOME, FAST],
+    );
+    const page = await open(ScheduleRoute);
+    const before = plain(page.text()).match(/Reminder at/g);
+    api.routes.listNotificationSettings = ({ query }) =>
+      query?.businessId === A
+        ? bad("permission_denied", 403)
+        : good({ settings: [reminder(true)] });
+
+    await (seen.client as { invalidateQueries(): Promise<void> }).invalidateQueries();
+    await settle();
+
+    expect(before).toHaveLength(2);
+    expect(page.words()).toContain("Car lockout");
+    expect(plain(page.text()).match(/Reminder at/g)).toHaveLength(1);
   });
 
   it("Given a row, when pressed, then that job opens in its own business", async () => {

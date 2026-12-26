@@ -1432,6 +1432,7 @@ export const en = {
   "ownerJob.loading": "Loading the job…",
   "ownerJob.failed": "This job couldn't load",
   "ownerJob.failedBody": "Nothing was changed. Try again.",
+  "ownerJob.canceled": "This job was canceled",
   "ownerJob.offline": "You're offline",
   "ownerJob.offlineBody": "Connect to see this job.",
   "ownerJob.retry": "Try again",

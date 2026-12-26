@@ -11,6 +11,7 @@ import {
   bad,
   fakeRoutes,
   good,
+  held,
   leave,
   never,
   open,
@@ -238,13 +239,35 @@ describe("nothing yet", () => {
     expect(rowsAfter(both, ALL)).toEqual(ALL);
   });
 
-  it('Given someone with `job.view_all` but not `balance.view_all` or `job.accept`, then only the first three show, and "A job is closed" says nothing about an amount', async () => {
+  // B584. Spec: agent-os/specs/2026-12-24-0925-owner-notices-open-job
+  it('Given someone with `job.assign` but not `job.view_all`, when nothing is in the inbox, then "A tech takes a job" and "A tech gives a job back" show, and not "A job is closed"', async () => {
+    seen.businesses = { [A]: ["job.assign"] };
+
+    const inbox = await open(InboxRoute);
+
+    expect(rowsAfter(inbox, ALL)).toEqual(["A tech takes a job", "A tech gives a job back"]);
+  });
+
+  it('Given someone with `job.view_all` but not `job.assign`, when nothing is in the inbox, then of the owner rows only "A job is closed" shows', async () => {
     seen.businesses = { [A]: ["job.view_all"] };
 
     const inbox = await open(InboxRoute);
 
-    expect(rowsAfter(inbox, ALL)).toEqual(ALL_JOBS_ROWS);
+    expect(rowsAfter(inbox, ALL)).toEqual(["A job is closed"]);
     expect(inbox.text()).not.toMatch(/amount/i);
+  });
+
+  it('Given `job.view_all` in one business and `balance.view_all` only in another, when nothing is in the inbox, then "A job is closed" says nothing about an amount; with both in one business it does', async () => {
+    seen.businesses = { [A]: ["job.view_all"], [B]: ["balance.view_all"] };
+    const apart = (await open(InboxRoute)).text();
+    await leave();
+    seen.businesses = { [A]: ["job.view_all", "balance.view_all"] };
+
+    const together = await open(InboxRoute);
+
+    expect(apart).toContain("A job is closed");
+    expect(apart).not.toMatch(/amount/i);
+    expect(together.reads("A job is closed", "With the amount the customer paid")).toBe(true);
   });
 
   it('Given no notifications, when "Choose what you hear about" is pressed, then the settings open', async () => {
@@ -350,6 +373,135 @@ describe("the settings", () => {
     seen.businesses = { [A]: TECH };
     expect((await open(SettingsRoute)).chips()).toEqual([]);
   });
+});
+
+// B584. Spec: agent-os/specs/2026-12-24-0925-owner-notices-open-job
+describe("refused reads", () => {
+  const FAILED = "We couldn't load your notifications.";
+  const REFUSALS = [
+    ["permission_denied", 403],
+    ["not_found", 404],
+  ] as const;
+  const readAgain = async () => {
+    await (seen.client as { invalidateQueries(): Promise<void> }).invalidateQueries();
+    await settle();
+  };
+
+  it.each(REFUSALS)(
+    "Given the inbox shows rows, when a re-read answers 403 or 404, then the rows are gone and the failed words show with Try again (%s)",
+    async (code, status) => {
+      list([notice(1)]);
+      const inbox = await open(InboxRoute);
+      const before = inbox.rows().length;
+      api.routes.listNotifications = () => bad(code, status);
+
+      await readAgain();
+
+      expect(before).toBe(1);
+      expect(inbox.text()).not.toContain("Lockout");
+      expect(inbox.words()).toContain(FAILED);
+      expect(inbox.canPress("Try again")).toBe(true);
+    },
+  );
+
+  it("Given a refused inbox, when the next read gets no answer, then the old rows do not come back", async () => {
+    list([notice(1)]);
+    const inbox = await open(InboxRoute);
+    api.routes.listNotifications = () => bad("permission_denied", 403);
+    await readAgain();
+    api.routes.listNotifications = () => bad("service_unavailable");
+
+    await inbox.press("Try again");
+    const offline = inbox.text();
+    list([notice(2, { jobTitle: "Rekey" })]);
+    await inbox.press("Try again");
+
+    expect(offline).not.toContain("Lockout");
+    expect(offline).toContain("Try again");
+    expect(inbox.rows().map(({ title }) => title)).toEqual(["Job offer · Rekey"]);
+  });
+
+  it.each(REFUSALS)(
+    "Given two pages of rows, when the second page answers 403 or 404, then no row shows and no further page is asked (%s)",
+    async (code, status) => {
+      api.routes.listNotifications = ({ query }) =>
+        query?.cursor
+          ? bad(code, status)
+          : good({ items: [notice(1), notice(2)], nextCursor: "page-2" });
+      const inbox = await open(InboxRoute);
+      const before = inbox.rows().length;
+      inbox.scrollToEnd();
+      await settle();
+      const asked = api.asked("listNotifications").length;
+
+      inbox.scrollToEnd();
+      await settle();
+
+      expect(before).toBe(2);
+      expect(inbox.rows()).toEqual([]);
+      expect(inbox.words()).toContain(FAILED);
+      expect(api.asked("listNotifications")).toHaveLength(asked);
+    },
+  );
+
+  it.each(REFUSALS)(
+    "Given the settings show switches, when a re-read answers 403 or 404, then the switches are gone and the failed words show with Try again (%s)",
+    async (code, status) => {
+      const settings = await open(SettingsRoute);
+      const before = settings.switches().length;
+      api.routes.listNotificationSettings = () => bad(code, status);
+
+      await readAgain();
+
+      expect(before).toBe(2);
+      expect(settings.switches()).toEqual([]);
+      expect(settings.words()).toContain(FAILED);
+      expect(settings.canPress("Try again")).toBe(true);
+    },
+  );
+
+  it.each([
+    ["saved", good({ setting: setting("job_reminder", { enabled: false }) })],
+    ["not saved", bad("internal_error", 500)],
+  ])(
+    "Given a switch is being saved, when a re-read is refused before the save answers, then the switches do not come back (%s)",
+    async (_name, answer) => {
+      const save = held();
+      api.routes.setNotificationSetting = save.route;
+      const settings = await open(SettingsRoute);
+      await settings.toggle("Job reminder", false);
+      api.routes.listNotificationSettings = () => bad("permission_denied", 403);
+      await readAgain();
+      const refused = settings.switches();
+
+      save.answer(answer);
+      await settle();
+
+      expect(refused).toEqual([]);
+      expect(settings.switches()).toEqual([]);
+      expect(settings.words()).toContain(FAILED);
+    },
+  );
+
+  // Holds before B584 too: a guard.
+  it.each([
+    ["500", bad("internal_error", 500)],
+    ["no connection", bad("service_unavailable")],
+  ])(
+    "Given rows or switches, when a re-read fails with 500 or no connection, then they stay (%s)",
+    async (_name, answer) => {
+      list([notice(1)]);
+      const inbox = await open(InboxRoute);
+      const settings = await open(SettingsRoute);
+      api.routes.listNotifications = () => answer;
+      api.routes.listNotificationSettings = () => answer;
+
+      await readAgain();
+
+      expect(inbox.rows()).toHaveLength(1);
+      expect(settings.switches()).toHaveLength(2);
+    },
+  );
 });
 
 describe("the phone's permission", () => {

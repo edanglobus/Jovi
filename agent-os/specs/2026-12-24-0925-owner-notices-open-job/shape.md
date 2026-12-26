@@ -60,8 +60,8 @@ the view takes it as no data with that error code. The screen shows its failed w
   not bring the old rows back
 - Settings: no switches. A save that ends after a refusal writes nothing back into the held answer
 - **Shared key**: My schedule's `useReminderSettings` reads the same `["notificationSettings", id]`
-  key and takes the answer as a list. It must skip a refusal and read through `orRefused` too, or the
-  reminder line breaks. Only those lines change there
+  key and takes the answer as a list. It must read through `orRefused` too, and a refused business gets no
+  reminder line (settings not read yet still count as on). Only those lines and `reminderLine` change there
 
 A 500 or no connection keeps the last rows, as today.
 
@@ -96,5 +96,5 @@ At most +1 KB per platform. No new package, screen or read.
 ## Touches
 
 `apps/mobile/src/features/notifications`, `apps/mobile/src/features/owner-job`,
-`apps/mobile/src/features/my-schedule/hooks/use-my-schedule.ts`, `apps/mobile/src/i18n/en.ts`,
+`apps/mobile/src/features/my-schedule` (`use-my-schedule.ts`, `schedule.ts`), `apps/mobile/src/i18n/en.ts`,
 `apps/mobile/AGENTS.md`. No tables. Not `features/tech-job`: open PR 948 changes it.
