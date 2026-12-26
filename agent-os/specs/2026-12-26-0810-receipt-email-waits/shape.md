@@ -45,7 +45,7 @@ The API always sends them. Optional as `customerNotTold`, for a copy saved by an
 ## Data (migration `20261227030000_receipt_email_waits.sql`; look for a newer one first)
 
 - `messaging.receipt_sends`: `sent_at` may be null now; new `waits_until`, `failed_at` (timestamptz, null). Still one row per job, now
-  written at its first outcome. `messaging.review_requests`: new `waits_until`. All in `audit.columns`, not personal. No backfill
+  written at its first outcome, and with exactly one of the three set (a check). `messaging.review_requests`: new `waits_until`. All in `audit.columns`, not personal. No backfill
 - `messaging.mark_receipt_sent(business, job)`: same signature and grants. Sets `sent_at` on the row when it has none (the first
   time stays) and clears both marks
 - New, `jovi_api` only, 42501 with a caller, `security definer`, `search_path = ''`, safe to repeat, and writing nothing when the job
@@ -55,7 +55,7 @@ The API always sends them. Optional as `customerNotTold`, for a copy saved by an
   - `messaging.hold_review_request(business, job, until)`: only an existing planned row
   - `until` null or more than 25 hours ahead: 22023, as `platform.queue_later`
 - Outbox gave up: trigger `messaging.receipt_gave_up` on `platform.outbox`, `after update of state`, when `JobDone` turns `failed`. It marks
-  the receipt failed inside its own `exception` block (a warning with the `sqlstate` only), so it can never stop
+  the receipt failed, only when `messaging.receipt_email` says there was one to send, inside its own `exception` block (a warning with the `sqlstate` only), so it can never stop
   `platform.event_failed`. No new queue kind: unlike B532 there is nobody to tell
 - `messaging.done_job_emails(business, job)`: answers `{receipt_waits_until, receipt_failed_at, review_request_waits_until}` by the rules above.
   Whether an email would still go is asked from `messaging.receipt_email` and `messaging.review_request_email`, the facts the

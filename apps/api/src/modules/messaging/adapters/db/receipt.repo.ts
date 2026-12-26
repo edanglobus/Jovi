@@ -1,6 +1,6 @@
 // Postgres side of ReceiptRepo: messaging.receipt_email and receipt_page (migration
-// 20261219095000, B126), and mark_receipt_sent (B319). Both run with no caller: the outbox listener, and the page after the
-// link token checked out.
+// 20261219095000, B126), mark_receipt_sent (B319), hold_receipt and mark_receipt_failed (B692). All run with
+// no caller: the outbox listener, and the page after the link token checked out.
 import { centsSchema, paymentMethods } from "@jovi/shared";
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
@@ -70,6 +70,14 @@ export function createReceiptRepo(db: Db): ReceiptRepo {
     markSent: (businessId, jobId) =>
       db.asSystem(async (query) => {
         await query("select messaging.mark_receipt_sent($1, $2)", [businessId, jobId]);
+      }),
+    hold: (businessId, jobId, until) =>
+      db.asSystem(async (query) => {
+        await query("select messaging.hold_receipt($1, $2, $3)", [businessId, jobId, until]);
+      }),
+    markFailed: (businessId, jobId) =>
+      db.asSystem(async (query) => {
+        await query("select messaging.mark_receipt_failed($1, $2)", [businessId, jobId]);
       }),
   };
 }

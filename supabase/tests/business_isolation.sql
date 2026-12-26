@@ -918,8 +918,11 @@ select is(
         'messaging.evening_summary(uuid,date)',
         'messaging.forget_push_tokens(text[])',
         'messaging.hold_estimate_email(uuid,uuid,uuid,timestamp with time zone)', -- B525
+        'messaging.hold_receipt(uuid,uuid,timestamp with time zone)', -- B692
+        'messaging.hold_review_request(uuid,uuid,timestamp with time zone)', -- B692
         'messaging.keep_push_tickets(uuid,jsonb)',
-        'messaging.mark_read(uuid)', 'messaging.mark_receipt_sent(uuid,uuid)',
+        'messaging.mark_read(uuid)',
+        'messaging.mark_receipt_failed(uuid,uuid)', 'messaging.mark_receipt_sent(uuid,uuid)', -- B692
         'messaging.notifications_page(uuid,timestamp with time zone,uuid,integer)',
         'messaging.notify_offers(uuid,uuid)', 'messaging.on_the_way_email(uuid,uuid,uuid)',
         'messaging.push_tokens_of(uuid)',

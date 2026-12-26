@@ -112,7 +112,7 @@ async function arrivedJobOfDani(app: App) {
     const moved = await send(app, dani, "POST", `/v1/jobs/${jobId}/status`, { businessId, status });
     expect(moved.status, await moved.clone().text()).toBe(200);
   }
-  return { businessId, jobId, dani, jobType: String(type?.name) };
+  return { businessId, jobId, dani, owner, jobType: String(type?.name) };
 }
 
 const closeDone = (
@@ -220,8 +220,10 @@ describe("receipt email on a real database (B126)", () => {
 // B319: the JobDone listener saves a "receipt sent" mark (messaging.receipt_sends) after the email
 // goes out. The SQL rules are in supabase/tests/receipt_sent_mark.sql.
 // Spec: agent-os/specs/2026-12-21-1122-receipt-sent-mark
+// B692: a row without sent_at is a receipt that waits or failed.
 const receiptSends = (jobId: string) => db.admin<{ business_id: string; sent_at: Date }[]>`
-  select business_id, sent_at from messaging.receipt_sends where job_id = ${jobId}`;
+  select business_id, sent_at from messaging.receipt_sends
+   where job_id = ${jobId} and sent_at is not null`;
 
 /** Puts the job's JobDone back in the outbox, as a retry of the same event. */
 const redeliver = (jobId: string) => db.admin`
@@ -328,5 +330,62 @@ describe("The receipt sent mark on a real database (B319)", () => {
 
     expect(read?.own).toBeInstanceOf(Date);
     expect(read?.other).toBeNull();
+  }, 60_000);
+});
+
+// B692: the job says that its receipt waits or failed. The rules are in
+// supabase/tests/receipt_email_waits.sql.
+// Spec: agent-os/specs/2026-12-26-0810-receipt-email-waits
+describe("a receipt that waits or failed, on a real database (B692)", () => {
+  /** What the owner reads on the job. */
+  async function marksOf(app: App, s: { businessId: string; jobId: string; owner: string }) {
+    const read = await send(app, s.owner, "GET", `/v1/jobs/${s.jobId}?businessId=${s.businessId}`);
+    expect(read.status, await read.clone().text()).toBe(200);
+    const { job } = (await read.json()) as { job: Record<string, unknown> };
+    const { receiptWaitsUntil, receiptFailedAt, reviewRequestWaitsUntil } = job;
+    return { receiptWaitsUntil, receiptFailedAt, reviewRequestWaitsUntil };
+  }
+  const none = { receiptWaitsUntil: null, receiptFailedAt: null, reviewRequestWaitsUntil: null };
+
+  it("Given a full day or Resend's quota used up, when the receipt is tried, then the owner reads on the job when it goes out, and nothing once it went", async () => {
+    const working = createFakeEmailSender();
+    const provider = { quota: true };
+    const app = db.app({
+      email: {
+        send: async (message) => {
+          if (provider.quota) throw new EmailSendFailed("quota", 429);
+          return working.send(message);
+        },
+      },
+    } as Parameters<TestDb["app"]>[0]);
+    const s = await arrivedJobOfDani(app);
+    const closed = await closeDone(app, s, "maria@example.com");
+    expect(closed.status, await closed.clone().text()).toBe(200);
+
+    await app.outbox.deliverDue();
+    const waiting = await marksOf(app, s);
+    provider.quota = false;
+    await redeliver(s.jobId);
+    await app.outbox.deliverDue();
+    const sent = await marksOf(app, s);
+
+    // One minute past the next UTC midnight.
+    expect(waiting).toEqual({
+      ...none,
+      receiptWaitsUntil: expect.stringMatching(/T00:01:00\.000Z$/),
+    });
+    expect(sent).toEqual(none);
+    expect(await receiptSends(s.jobId)).toHaveLength(1);
+  }, 60_000);
+
+  it("Given the provider refuses the receipt, then the owner reads on the job that it failed", async () => {
+    const app = db.app({ email: refusingEmail("rejected") } as Parameters<TestDb["app"]>[0]);
+    const s = await arrivedJobOfDani(app);
+    const closed = await closeDone(app, s, "maria@example.com");
+    expect(closed.status, await closed.clone().text()).toBe(200);
+
+    await app.outbox.deliverDue();
+
+    expect(await marksOf(app, s)).toEqual({ ...none, receiptFailedAt: expect.any(String) });
   }, 60_000);
 });

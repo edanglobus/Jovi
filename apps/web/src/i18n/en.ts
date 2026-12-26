@@ -701,6 +701,13 @@ export const en = {
   "jobs.panel.notTold.theCustomer": "the customer",
   "jobs.panel.notTold.theCustomerFirst": "The customer",
   "jobs.panel.notTold.theTech": "the tech",
+  // A done job's emails that wait or failed (B692). One that waits alone uses priced.emailWaitsBody.
+  "jobs.panel.emails.title": "Emails",
+  "jobs.panel.emails.receiptWaits": "The receipt email is waiting",
+  "jobs.panel.emails.reviewWaits": "The review request is waiting",
+  "jobs.panel.emails.receiptFailed": "The receipt email didn't go out",
+  "jobs.panel.emails.bothWait":
+    "The email limit is reached. They go out by themselves after {time} on {day}.",
   "jobs.who.title": "Who can take it",
   "jobs.who.at": "At {time}",
   "jobs.who.assign": "Assign",

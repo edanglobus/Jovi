@@ -72,6 +72,11 @@
   move `updated_at`. `documents.invoice_to_email` answers `newer_email`: only the newest invoice email goes out
   B693: it also writes: a held email whose paid mark changed is swapped for a new one, through the door
   `documents.swap_held_email` (granted to no one), never one that may have gone out
+- A done job's receipt or review request that waits, or a failed receipt (B692): `messaging.hold_receipt`,
+  `messaging.mark_receipt_failed` and `messaging.hold_review_request` (`jovi_api`, no caller). A `messaging.receipt_sends`
+  row has one outcome: sent, waits or failed; sent is final. `messaging.done_job_emails` (read by `jobs.job_detail`)
+  and the trigger `receipt_gave_up` on `platform.outbox` (never throws) ask the facts of the sends if there is still
+  something to send; both granted to no one. A new reason to skip one of these emails goes into those facts
 - Paid features (B677): `billing.take` and `billing.give_back` (`jovi_api`) are the only way to count a paid
   call. Who has what is only in `billing.rules_of`. Lock order: key row, month row, day row. The day row is one
   for every business, so never call them inside a longer transaction. A new business gets its plan by the

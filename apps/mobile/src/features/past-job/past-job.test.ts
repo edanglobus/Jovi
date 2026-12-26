@@ -649,3 +649,59 @@ describe("Past job Timeline card receipt sent (B319)", () => {
     expect(withReceipt.map((line) => line.time)).toEqual(without.map((line) => line.time));
   });
 });
+
+// Spec: agent-os/specs/2026-12-26-0810-receipt-email-waits (B692), "Phone: Past job". The marks come with the
+// job itself: timelineLines(job, timeZone, receiptSentAt) keeps its door.
+describe("Past job Timeline card receipt email waits (B692)", () => {
+  const WAITS_UNTIL = "2026-12-01T00:01:00.000Z";
+  const FAILED_AT = "2026-11-30T21:26:00.000Z";
+  const closeLine = (parts: Partial<JobDetail>, receiptSentAt: string | null = null) =>
+    timelineLines(job({ timeline: fullTimeline, ...parts }), ZONE, receiptSentAt).at(-1);
+
+  it('Given a waiting receipt, then the close line says "Done · receipt email is waiting"', () => {
+    const detail = job({ timeline: fullTimeline, receiptWaitsUntil: WAITS_UNTIL });
+
+    const lines = timelineLines(detail, ZONE, null);
+
+    expect(lines.at(-1)).toEqual({ label: "Done · receipt email is waiting", time: "3:25 PM" });
+    expect(lines.slice(0, -1)).toEqual(
+      timelineLines(job({ timeline: fullTimeline }), ZONE, null).slice(0, -1),
+    );
+  });
+
+  it('Given a failed receipt, then it says "Done · receipt email didn\'t go out"', () => {
+    const failed = closeLine({ receiptFailedAt: FAILED_AT, receiptWaitsUntil: null });
+    // shape.md: failed wins over waiting.
+    const both = closeLine({ receiptFailedAt: FAILED_AT, receiptWaitsUntil: WAITS_UNTIL });
+
+    expect(failed?.label).toBe("Done · receipt email didn't go out");
+    expect(both?.label).toBe("Done · receipt email didn't go out");
+  });
+
+  it('Given a receipt that went out, then it says "Done · receipt sent" also when an older copy of the job still has a mark', () => {
+    const marks = [{ receiptWaitsUntil: WAITS_UNTIL }, { receiptFailedAt: FAILED_AT }];
+
+    const sent = marks.map((mark) => closeLine(mark, RECEIPT_SENT_AT)?.label);
+    const notSent = marks.map((mark) => closeLine(mark)?.label);
+
+    expect(sent).toEqual(["Done · receipt sent", "Done · receipt sent"]);
+    // The control: the same marks show while it is not sent.
+    expect(notSent).toEqual([
+      "Done · receipt email is waiting",
+      "Done · receipt email didn't go out",
+    ]);
+  });
+
+  it("Given fields that are missing, then the close line reads as before", () => {
+    const missing = closeLine({});
+    const empty = closeLine({ receiptWaitsUntil: null, receiptFailedAt: null });
+    const review = closeLine({ reviewRequestWaitsUntil: WAITS_UNTIL });
+    const marked = closeLine({ receiptWaitsUntil: WAITS_UNTIL });
+
+    // The phone has no place for the review request (shape.md).
+    for (const line of [missing, empty, review]) {
+      expect(line).toEqual({ label: "Done", time: "3:25 PM" });
+    }
+    expect(marked?.label).not.toBe("Done");
+  });
+});
