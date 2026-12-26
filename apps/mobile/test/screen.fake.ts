@@ -446,8 +446,10 @@ export async function shell() {
   const zone = await vi.importActual<object>("../src/features/shell/hooks/use-business-time-zone");
   const active = await vi.importActual<object>("../src/features/shell/hooks/use-app-active");
   const back = await vi.importActual<object>("../src/features/shell/back");
+  const refused = await vi.importActual<object>("../src/features/shell/refused-lists");
   return {
     ...back,
+    ...refused,
     ...zone,
     ...active,
     useTabBarRoom: () => 0,

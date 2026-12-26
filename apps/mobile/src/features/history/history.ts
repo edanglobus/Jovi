@@ -11,6 +11,7 @@ import type {
   MonthInsights,
   PaymentMethod,
   QueueJobsExportBody,
+  Refused,
   SavedExport,
 } from "@jovi/shared";
 import {
@@ -18,6 +19,8 @@ import {
   DEFAULT_LOCALE,
   EXPORT_INSTANT_MAX_JOBS,
   EXPORT_MAX_BUILDING,
+  isGoneCode,
+  isRefused,
   monthBounds,
 } from "@jovi/shared";
 import { personName, t } from "../../i18n";
@@ -83,8 +86,8 @@ export const filterCountQuery = (ctx: HistoryContext, filters: HistoryFilters) =
 export const exportRequest = (ctx: HistoryContext, filters: HistoryFilters): JobFilters =>
   filtersOf(ctx, filters);
 
-export const nextHistoryCursor = (page: JobSearchPage): string | undefined =>
-  page.nextCursor ?? undefined;
+export const nextHistoryCursor = (page: JobSearchPage | Refused): string | undefined =>
+  isRefused(page) ? undefined : (page.nextCursor ?? undefined);
 
 /** Jobs counted by searchJobs, across the businesses of the answer. */
 export const totalJobs = (totals: JobSearchPage["totals"]): number =>
@@ -140,7 +143,7 @@ export function historyState(query: {
   errorCode: string | null;
   offline: boolean;
 }): HistoryState {
-  if (query.errorCode === "not_found") return "gone";
+  if (isGoneCode(query.errorCode)) return "gone";
   if (query.data) return query.data.items.length === 0 ? "empty" : "ready";
   if (query.isPending) return "loading";
   return query.offline ? "offline" : "failed";

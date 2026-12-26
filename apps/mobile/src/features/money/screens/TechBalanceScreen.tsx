@@ -46,9 +46,10 @@ function TechBalance({
   actions: readonly string[];
 }) {
   const router = useRouter();
-  const { query, view, saved, canSend } = useOwnerBalances(businessId, actions);
-  const settle = useSettle({ userId, businessId, techId });
-  const head = techBalanceHead(query.data, techId);
+  const { query, balances, view, saved, canSend } = useOwnerBalances(businessId, actions);
+  const isRefused = view.state === "refused";
+  const settle = useSettle({ userId, businessId, techId, isRefused });
+  const head = techBalanceHead(balances, techId);
   const row = head?.row ?? null;
   return (
     <SafeAreaView style={styles.screen}>
@@ -79,7 +80,7 @@ function TechBalance({
               onRetry={view.state === "loading" ? null : () => void query.refetch()}
             />
           )}
-          <LedgerLines businessId={businessId} techId={techId} />
+          {isRefused ? null : <LedgerLines businessId={businessId} techId={techId} />}
         </View>
       </ScrollView>
       <SettleConfirm settle={settle} canSend={canSend} />
@@ -127,7 +128,7 @@ function BalanceHead({
   );
 }
 
-/** Loading, offline or failed with nothing read yet; Try again where a read failed. */
+/** Loading, offline, refused or failed with nothing read yet; Try again where a read failed. */
 function NotReady({ message, onRetry }: { message: string | null; onRetry: (() => void) | null }) {
   return (
     <>

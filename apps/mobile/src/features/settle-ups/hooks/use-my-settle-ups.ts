@@ -1,6 +1,6 @@
 // My settle-ups (B317): the caller's own balance, their settle-ups a page at a time and the
-// settle-up day, all asked again each time the screen shows.
-import { listBalances } from "@jovi/shared";
+// settle-up day, all asked again each time the screen shows. A refused balance or list hides both (B731).
+import { isRefused, listBalances, orRefused, pagesOrRefused } from "@jovi/shared";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useFocusEffect } from "expo-router";
 import { useCallback } from "react";
@@ -12,13 +12,15 @@ import { nextSettleUpsCursor } from "../settle-ups";
 export function useMySettleUps(businessId: string, userId: string) {
   const balances = useQuery({
     queryKey: ["myBalances", businessId, userId],
-    queryFn: async () =>
-      valueOrThrow(await api.call(listBalances, { query: { businessId } })).balances,
+    queryFn: () =>
+      orRefused(
+        async () => valueOrThrow(await api.call(listBalances, { query: { businessId } })).balances,
+      ),
   });
   const list = useInfiniteQuery({
     queryKey: ["mySettleUps", businessId, userId],
-    queryFn: async ({ pageParam }) =>
-      valueOrThrow(await askMySettleUps(api.call, businessId, pageParam)),
+    queryFn: ({ pageParam }) =>
+      orRefused(async () => valueOrThrow(await askMySettleUps(api.call, businessId, pageParam))),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: nextSettleUpsCursor,
   });
@@ -39,24 +41,29 @@ export function useMySettleUps(businessId: string, userId: string) {
   }, [refetchBalances, refetchList, refetchMonths]);
   useFocusEffect(retry);
 
-  const pages = list.data?.pages ?? [];
+  const read = pagesOrRefused(list.data?.pages);
+  const refused = isRefused(balances.data) || isRefused(read);
+  const rows = isRefused(balances.data) ? undefined : balances.data;
+  const pages = isRefused(read) ? undefined : read;
+  const items = pages?.flatMap((page) => page.items);
   const error = balances.error ?? list.error;
-  const own = balances.data?.find((row) => row.techId === userId);
+  const own = rows?.find((row) => row.techId === userId);
   // Newest first, and only the caller's own, like the Past rows.
-  const lastClosed = pages.flatMap((page) => page.items).find((item) => item.techId === userId);
+  const lastClosed = items?.find((item) => item.techId === userId);
   return {
-    balances: balances.data ?? [],
-    pages,
-    timeZone: pages[0]?.timeZone ?? null,
+    balances: rows ?? [],
+    pages: pages ?? [],
+    timeZone: pages?.[0]?.timeZone ?? null,
     lastClosedAt: lastClosed?.closedAt ?? null,
     settleUpDay: months.data?.settleUp ?? null,
     businessName,
     state: mySettleUpsState({
+      refused,
       isPending: balances.isPending || list.isPending,
       errorCode: error instanceof ApiFailure ? error.code : error ? "internal_error" : null,
       offline: isOffline(error),
-      balanceCents: balances.data ? (own?.balanceCents ?? 0) : undefined,
-      settleUpCount: list.data ? pages.flatMap((page) => page.items).length : undefined,
+      balanceCents: rows ? (own?.balanceCents ?? 0) : undefined,
+      settleUpCount: items?.length,
     }),
     loadMore: () => {
       if (list.hasNextPage && !list.isFetchingNextPage) void list.fetchNextPage();
