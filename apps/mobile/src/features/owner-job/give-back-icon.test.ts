@@ -52,7 +52,7 @@ describe("Undo arrow icon, phone owner (B271)", () => {
 
     const banner = bannerOf(screen);
 
-    expect(banner).toContain('<Icon name="undo" color={colors.warning} />');
+    expect(banner).toContain('<Icon name="undo" color={colors.legacy.warning} />');
     expect(banner).not.toContain("chevron-back");
   });
 });

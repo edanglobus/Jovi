@@ -1,7 +1,9 @@
 // Monday to Sunday with each day's count (design/v4/calendar-customers/phone-calendar.png). The box is the day
 // shown, blue is today.
+
 import { tokens } from "@jovi/shared";
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { themed } from "@jovi/ui";
+import { Pressable, Text, useWindowDimensions, View } from "react-native";
 import { t } from "../../../i18n";
 import type { StripDay } from "../day-list";
 
@@ -15,6 +17,7 @@ export function WeekStrip({
   days: readonly StripDay[];
   onPick: (day: string) => void;
 }) {
+  const styles = useStyles();
   // Large text: the days go on in a second row, so none is cut.
   const { fontScale } = useWindowDimensions();
   const room = { minWidth: LEAST * fontScale };
@@ -44,9 +47,7 @@ export function WeekStrip({
   );
 }
 
-const { bg, border, text } = tokens.color.semantic;
-
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   // A little past the cards, so a day is 44 wide on a phone of 320.
   strip: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -tokens.space[3] },
   day: {
@@ -58,15 +59,15 @@ const styles = StyleSheet.create({
     borderColor: "transparent",
     borderRadius: tokens.radius.sheet,
   },
-  shown: { borderColor: border.strong, backgroundColor: bg.surface },
-  pressed: { backgroundColor: bg.selected },
-  weekday: { ...tokens.text.caption, color: text.tertiary },
+  shown: { borderColor: colors.border.strong, backgroundColor: colors.bg.surface },
+  pressed: { backgroundColor: colors.bg.selected },
+  weekday: { ...tokens.text.caption, color: colors.text.tertiary },
   date: {
     ...tokens.text.title,
     lineHeight: 24,
     fontVariant: ["tabular-nums"],
-    color: text.primary,
+    color: colors.text.primary,
   },
-  today: { color: text.link },
-  count: { ...tokens.text.caption, fontVariant: ["tabular-nums"], color: text.quaternary },
-});
+  today: { color: colors.text.link },
+  count: { ...tokens.text.caption, fontVariant: ["tabular-nums"], color: colors.text.quaternary },
+}));

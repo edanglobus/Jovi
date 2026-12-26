@@ -1,7 +1,9 @@
 // The day's time column: a time with what belongs to it beside it. With large text the time goes over it.
+
 import { tokens } from "@jovi/shared";
+import { themed } from "@jovi/ui";
 import type { ReactNode } from "react";
-import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Text, useWindowDimensions, View } from "react-native";
 
 /** "10:30" and "12 PM" at normal text. */
 export const TIME_WIDTH = 56;
@@ -17,6 +19,7 @@ export function TimeRow({
   half: string;
   children: ReactNode;
 }) {
+  const styles = useStyles();
   const { width, fontScale } = useWindowDimensions();
   const isStacked = width / fontScale < LEAST;
   const column = { width: TIME_WIDTH * fontScale };
@@ -37,9 +40,7 @@ export function TimeRow({
   );
 }
 
-const { text } = tokens.color.semantic;
-
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   row: { flexDirection: "row", gap: 10 },
   stack: { gap: tokens.space[1] },
   column: { alignItems: "flex-end", paddingTop: 13 },
@@ -47,7 +48,7 @@ const styles = StyleSheet.create({
     ...tokens.text.bodySmall,
     fontWeight: "500",
     fontVariant: ["tabular-nums"],
-    color: text.secondary,
+    color: colors.text.secondary,
   },
-  half: { ...tokens.text.caption, lineHeight: 16, color: text.quaternary },
-});
+  half: { ...tokens.text.caption, lineHeight: 16, color: colors.text.quaternary },
+}));

@@ -4,8 +4,10 @@
 // second actions, Ghost for links, Destructive for cancel and delete. Outline (surface, hairline
 // border, ink text) opens a second screen, as Owner job's Edit job (B311, design 252:8929). Large
 // buttons fill the width.
+
 import { ActivityIndicator, Pressable, StyleSheet, Text, type TextStyle } from "react-native";
-import { colors, radius, space, textStyles } from "../tokens";
+import { themed } from "../look";
+import { radius, space, textStyles } from "../tokens";
 
 export type LegacyButtonVariant =
   | "primary"
@@ -28,14 +30,24 @@ export interface LegacyButtonProps {
   accessibilityLabel?: string;
 }
 
-const fill: Record<LegacyButtonVariant, { background: string; text: string; border?: string }> = {
-  primary: { background: colors.ink, text: colors.surface },
-  accent: { background: colors.accentFill, text: colors.accentFillInk },
-  tinted: { background: colors.surface, text: colors.accent, border: colors.separator },
-  ghost: { background: "transparent", text: colors.accent },
-  destructive: { background: colors.dangerSoft, text: colors.danger },
-  outline: { background: colors.surface, text: colors.ink, border: colors.separator },
-};
+const useFills = themed(
+  (colors): Record<LegacyButtonVariant, { background: string; text: string; border?: string }> => ({
+    primary: { background: colors.legacy.ink, text: colors.legacy.surface },
+    accent: { background: colors.legacy.accentFill, text: colors.legacy.accentFillInk },
+    tinted: {
+      background: colors.legacy.surface,
+      text: colors.legacy.accent,
+      border: colors.legacy.separator,
+    },
+    ghost: { background: "transparent", text: colors.legacy.accent },
+    destructive: { background: colors.legacy.dangerSoft, text: colors.legacy.danger },
+    outline: {
+      background: colors.legacy.surface,
+      text: colors.legacy.ink,
+      border: colors.legacy.separator,
+    },
+  }),
+);
 
 const sizes: Record<
   LegacyButtonSize,
@@ -58,7 +70,7 @@ export function LegacyButton({
   loading = false,
   accessibilityLabel,
 }: LegacyButtonProps) {
-  const look = fill[variant];
+  const look = useFills()[variant];
   const shape = sizes[size];
   const blocked = disabled || loading;
   return (

@@ -1,6 +1,7 @@
 // The phone door's Icon: Lucide (react-native-svg) behind the shared name map, the same names and
 // props as @jovi/ui/web. Each icon comes from its own file: Metro does not tree-shake, so the
 // package root would ship every Lucide icon.
+
 import type { LucideIcon } from "lucide-react-native";
 import AirVent from "lucide-react-native/icons/air-vent";
 import ArrowUpRight from "lucide-react-native/icons/arrow-up-right";
@@ -67,7 +68,7 @@ import Zap from "lucide-react-native/icons/zap";
 import { I18nManager } from "react-native";
 import type { JobTypeIconName } from "../icons/job-type-names";
 import { ICON_SIZE, type IconName, type IconProps, mirrors } from "../icons/names";
-import { colors } from "../tokens";
+import { useColors } from "../look";
 
 export type { IconName, IconProps };
 
@@ -140,18 +141,15 @@ const GLYPHS: Record<IconName | JobTypeIconName, LucideIcon> = {
 const MIRROR = { transform: [{ scaleX: -1 }] };
 
 /** Decorative: the button or row around it carries the meaning for screen readers. */
-export function Icon({
-  name,
-  size = ICON_SIZE,
-  color = colors.ink,
-}: IconProps<IconName | JobTypeIconName>) {
+export function Icon({ name, size = ICON_SIZE, color }: IconProps<IconName | JobTypeIconName>) {
+  const colors = useColors();
   const Glyph = GLYPHS[name];
   // Boolean(): react-native-web leaves isRTL undefined.
   const turn = mirrors(name) && Boolean(I18nManager.isRTL);
   return (
     <Glyph
       size={size}
-      color={color}
+      color={color ?? colors.legacy.ink}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       style={turn ? MIRROR : undefined}

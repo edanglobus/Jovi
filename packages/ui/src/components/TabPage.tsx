@@ -1,9 +1,9 @@
 // Phone TabPage (design/v4/ux-review/phone-money.png): a tab's large title on the page color, with
 // its content under it. The title stays while the content scrolls.
 
-import { tokens } from "@jovi/tokens";
 import type { ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
+import { useColors } from "../look";
 import { Icon } from "./Icon";
 
 export type TabPageProps = {
@@ -62,6 +62,7 @@ export function TabPage({ title, subtitle, back, start, end, topInset, children 
 }
 
 function Back({ label, onPress }: { label: string; onPress: () => void }) {
+  const colors = useColors();
   return (
     <Pressable
       role="button"
@@ -69,7 +70,7 @@ function Back({ label, onPress }: { label: string; onPress: () => void }) {
       className="-ms-1 min-h-11 flex-row items-center gap-1 self-start pe-4"
     >
       <View aria-hidden>
-        <Icon name="chevron-back" color={tokens.color.semantic.text.link} />
+        <Icon name="chevron-back" color={colors.text.link} />
       </View>
       <Text className="shrink font-sans text-body font-[500] text-text-link">{label}</Text>
     </Pressable>

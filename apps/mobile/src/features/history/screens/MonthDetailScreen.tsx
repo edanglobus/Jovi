@@ -1,9 +1,9 @@
 // History & Export / Month detail (design owner-companion-history-and-export and its states): the
 // month's tiles, the Filters and Closed chips, the job list, and Export to Excel top-right.
-import { LegacyButton as Button, colors, IconButton, radius, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, IconButton, radius, space, textStyles, themed } from "@jovi/ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { FlatList, Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { type TextKey, t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
@@ -41,6 +41,7 @@ const monthTitle = (month: string) =>
   );
 
 function MonthDetail({ businessId, month }: { businessId: string; month: string | null }) {
+  const styles = useStyles();
   const router = useRouter();
   const businesses = useSignedIn()?.businesses ?? {};
   const [filters, setFilters] = useState<HistoryFilters>(defaultHistoryFilters);
@@ -192,6 +193,7 @@ function MonthDetail({ businessId, month }: { businessId: string; month: string 
 }
 
 function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+  const styles = useStyles();
   return (
     <Pressable
       accessibilityRole="button"
@@ -282,6 +284,7 @@ function StateScreen({
   onBack: () => void;
   onAction: (() => void) | undefined;
 }) {
+  const styles = useStyles();
   const tone =
     look.tone === "danger"
       ? styles.danger
@@ -316,8 +319,8 @@ function StateScreen({
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
+const useStyles = themed((colors) => ({
+  screen: { flex: 1, backgroundColor: colors.legacy.background },
   bar: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -334,7 +337,7 @@ const styles = StyleSheet.create({
   top: { gap: space.md, paddingBottom: space.sm },
   stateBody: { flex: 1, gap: space.xl, padding: space.lg },
   bottom: { padding: space.lg },
-  title: { ...textStyles.largeTitle, color: colors.ink },
+  title: { ...textStyles.largeTitle, color: colors.legacy.ink },
   tiles: { flexDirection: "row", gap: space.md },
   tile: { flex: 1 },
   card: {
@@ -342,36 +345,36 @@ const styles = StyleSheet.create({
     padding: space.lg,
     borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: colors.separator,
+    borderColor: colors.legacy.separator,
   },
-  surface: { backgroundColor: colors.surface },
-  danger: { backgroundColor: colors.dangerSoft },
-  warning: { backgroundColor: colors.warningSoft },
+  surface: { backgroundColor: colors.legacy.surface },
+  danger: { backgroundColor: colors.legacy.dangerSoft },
+  warning: { backgroundColor: colors.legacy.warningSoft },
   chips: { flexDirection: "row", gap: space.sm },
   chip: {
     paddingHorizontal: space.lg,
     paddingVertical: space.sm,
     borderRadius: radius.full,
     borderWidth: 1,
-    borderColor: colors.separator,
-    backgroundColor: colors.surface,
+    borderColor: colors.legacy.separator,
+    backgroundColor: colors.legacy.surface,
   },
-  chipOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
-  chipText: { ...textStyles.callout, color: colors.ink },
-  chipTextOn: { color: colors.accent },
+  chipOn: { borderColor: colors.legacy.accent, backgroundColor: colors.legacy.accentSoft },
+  chipText: { ...textStyles.callout, color: colors.legacy.ink },
+  chipTextOn: { color: colors.legacy.accent },
   row: {
     flexDirection: "row",
     alignItems: "center",
     gap: space.md,
     padding: space.md,
     borderRadius: radius.md,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.legacy.surface,
   },
   rowText: { flex: 1, gap: space.xs },
-  rowTitle: { ...textStyles.headline, color: colors.ink },
-  amount: { ...textStyles.headline, color: colors.ink },
-  headline: { ...textStyles.headline, color: colors.ink },
-  number: { ...textStyles.numberL, color: colors.ink },
-  caption: { ...textStyles.caption, color: colors.inkMuted },
-  muted: { ...textStyles.callout, color: colors.inkMuted },
-});
+  rowTitle: { ...textStyles.headline, color: colors.legacy.ink },
+  amount: { ...textStyles.headline, color: colors.legacy.ink },
+  headline: { ...textStyles.headline, color: colors.legacy.ink },
+  number: { ...textStyles.numberL, color: colors.legacy.ink },
+  caption: { ...textStyles.caption, color: colors.legacy.inkMuted },
+  muted: { ...textStyles.callout, color: colors.legacy.inkMuted },
+}));

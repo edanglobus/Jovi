@@ -1,8 +1,8 @@
 import "@jovi/ui/styles.css";
-import { colors, StartPage, space } from "@jovi/ui";
+import { StartPage, space, themed } from "@jovi/ui";
 import { type ErrorBoundaryProps, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, Text, View } from "react-native";
 // Loads and checks the config at startup, so a bad build fails at once (config.md). On
 // purpose outside the ErrorBoundary: don't wrap it to "recover" from a wrong build.
 import "../config";
@@ -103,6 +103,7 @@ export default function RootLayout() {
 // Expo Router shows this when a screen crashes, instead of a white screen.
 // Sentry (@sentry/react-native) will report the error here once it is set up (ADR 0005).
 export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
+  const styles = useStyles();
   return (
     <View style={styles.screen}>
       <AppLogo collapsed size={64} />
@@ -115,23 +116,23 @@ export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   screen: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
     gap: space.md,
     padding: space.xxl,
-    backgroundColor: colors.background,
+    backgroundColor: colors.legacy.background,
   },
-  title: { fontSize: 20, fontWeight: "600", color: colors.ink },
-  body: { fontSize: 16, color: colors.inkMuted },
+  title: { fontSize: 20, fontWeight: "600", color: colors.legacy.ink },
+  body: { fontSize: 16, color: colors.legacy.inkMuted },
   button: {
     minHeight: 44,
     justifyContent: "center",
     paddingHorizontal: space.xxl,
     borderRadius: 12,
-    backgroundColor: colors.accentFill,
+    backgroundColor: colors.legacy.accentFill,
   },
-  buttonText: { fontSize: 16, color: colors.accentFillInk, fontWeight: "600" },
-});
+  buttonText: { fontSize: 16, color: colors.legacy.accentFillInk, fontWeight: "600" },
+}));

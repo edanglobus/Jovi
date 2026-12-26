@@ -4,16 +4,17 @@
 import { businessClock } from "@jovi/shared";
 import {
   LegacyButton as Button,
-  colors,
   Dialog,
   Icon,
   radius,
   StateCard,
   space,
   textStyles,
+  themed,
+  useColors,
 } from "@jovi/ui";
 import { useRouter } from "expo-router";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { pickerDate } from "../../job-time";
@@ -26,6 +27,8 @@ import { type EditJobForm, useEditJob } from "../hooks/use-edit-job";
 import { ownerJobStateCard } from "../owner-job";
 
 export function OwnerJobEditScreen({ businessId, jobId }: { businessId: string; jobId: string }) {
+  const colors = useColors();
+  const styles = useStyles();
   const router = useRouter();
   const form = useEditJob(businessId, jobId, () => router.back());
 
@@ -74,7 +77,7 @@ export function OwnerJobEditScreen({ businessId, jobId }: { businessId: string; 
               <Text style={styles.headline}>{view.jobType.name}</Text>
               <Text style={styles.muted}>{view.jobType.line}</Text>
             </View>
-            <Icon name="chevron-forward" color={colors.inkMuted} />
+            <Icon name="chevron-forward" color={colors.legacy.inkMuted} />
           </Pressable>
           {view.jobTypeProblem ? <Text style={styles.error}>{view.jobTypeProblem}</Text> : null}
         </View>
@@ -161,23 +164,23 @@ function Overlap({ form }: { form: EditJobForm }) {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
+const useStyles = themed((colors) => ({
+  screen: { flex: 1, backgroundColor: colors.legacy.background },
   cancelRow: { flexDirection: "row", paddingHorizontal: space.lg, paddingTop: space.lg },
   content: { gap: space.lg, padding: space.lg },
   head: { gap: space.xs },
-  title: { ...textStyles.largeTitle, color: colors.ink },
-  headline: { ...textStyles.headline, color: colors.ink },
-  muted: { ...textStyles.callout, color: colors.inkMuted },
+  title: { ...textStyles.largeTitle, color: colors.legacy.ink },
+  headline: { ...textStyles.headline, color: colors.legacy.ink },
+  muted: { ...textStyles.callout, color: colors.legacy.inkMuted },
   card: {
     flexDirection: "row",
     alignItems: "center",
     gap: space.md,
     padding: space.xl,
     borderRadius: radius.xl,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.legacy.surface,
   },
   field: { gap: space.xs },
   grow: { flex: 1, gap: space.xs },
-  error: { ...textStyles.callout, color: colors.danger },
-});
+  error: { ...textStyles.callout, color: colors.legacy.danger },
+}));

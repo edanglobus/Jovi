@@ -5,17 +5,18 @@
 import type { JobDetail, JobPercentPreview } from "@jovi/shared";
 import {
   LegacyButton as Button,
-  colors,
   Icon,
   IconButton,
   radius,
   StateCard,
   space,
   textStyles,
+  themed,
+  useColors,
 } from "@jovi/ui";
 import { Redirect, useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
@@ -38,6 +39,7 @@ import {
 type Sheet = "shut" | "open" | "left";
 
 export function OwnerJobScreen({ businessId, jobId }: { businessId: string; jobId: string }) {
+  const styles = useStyles();
   const owner = useOwnerJob(businessId, jobId);
   const [sheet, setSheet] = useState<Sheet>("shut");
 
@@ -78,6 +80,7 @@ export function OwnerJobScreen({ businessId, jobId }: { businessId: string; jobI
 }
 
 function Back() {
+  const styles = useStyles();
   const router = useRouter();
   return (
     <View style={styles.backRow}>
@@ -106,6 +109,8 @@ function OpenJob({
   sheet: Sheet;
   onSheet: (sheet: Sheet) => void;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   const router = useRouter();
   const { id: jobId, businessId } = job;
   const businesses = useSignedIn()?.businesses ?? {};
@@ -127,7 +132,7 @@ function OpenJob({
         </View>
         {view.givenBack ? (
           <View style={styles.banner}>
-            <Icon name="undo" color={colors.warning} />
+            <Icon name="undo" color={colors.legacy.warning} />
             <View style={styles.grow}>
               <Text style={styles.headline}>{view.givenBack.title}</Text>
               <Text style={styles.bannerLine}>{view.givenBack.line}</Text>
@@ -190,6 +195,8 @@ function Row({
   first: boolean;
   onPress: (() => void) | undefined;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   const price = row.key === "price";
   return (
     <Pressable
@@ -203,22 +210,26 @@ function Row({
         <Text style={styles.muted}>{price ? row.hint : row.value}</Text>
       </View>
       {price ? <Text style={styles.headline}>{row.value}</Text> : null}
-      {onPress ? <Icon name="chevron-forward" color={colors.inkMuted} /> : null}
+      {onPress ? <Icon name="chevron-forward" color={colors.legacy.inkMuted} /> : null}
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
+const useStyles = themed((colors) => ({
+  screen: { flex: 1, backgroundColor: colors.legacy.background },
   backRow: { flexDirection: "row", alignItems: "center", gap: space.sm, padding: space.lg },
   content: { gap: space.lg, padding: space.lg },
   head: { gap: space.xs },
-  title: { ...textStyles.largeTitle, color: colors.ink },
-  headline: { ...textStyles.headline, color: colors.ink },
-  muted: { ...textStyles.callout, color: colors.inkMuted },
-  card: { paddingHorizontal: space.xl, borderRadius: radius.xl, backgroundColor: colors.surface },
+  title: { ...textStyles.largeTitle, color: colors.legacy.ink },
+  headline: { ...textStyles.headline, color: colors.legacy.ink },
+  muted: { ...textStyles.callout, color: colors.legacy.inkMuted },
+  card: {
+    paddingHorizontal: space.xl,
+    borderRadius: radius.xl,
+    backgroundColor: colors.legacy.surface,
+  },
   row: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.lg },
-  separated: { borderTopWidth: 1, borderTopColor: colors.separator },
+  separated: { borderTopWidth: 1, borderTopColor: colors.legacy.separator },
   grow: { flex: 1, gap: space.xs },
   banner: {
     flexDirection: "row",
@@ -226,7 +237,7 @@ const styles = StyleSheet.create({
     gap: space.md,
     padding: space.lg,
     borderRadius: radius.xl,
-    backgroundColor: colors.warningSoft,
+    backgroundColor: colors.legacy.warningSoft,
   },
-  bannerLine: { ...textStyles.callout, color: colors.ink },
-});
+  bannerLine: { ...textStyles.callout, color: colors.legacy.ink },
+}));

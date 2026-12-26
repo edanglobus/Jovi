@@ -1,8 +1,9 @@
 // Phone MoreRow (design/v4/ux-review/phone-new-job.png): the rest of a form under one link, the
 // web's `DrawerMore`. The caller holds `open`, so it can open the part for a problem in it.
-import { tokens } from "@jovi/tokens";
+
 import { type ReactNode, useState } from "react";
 import { Pressable, Text, View } from "react-native";
+import { useColors } from "../look";
 import { Icon } from "./Icon";
 import { TextLink } from "./TextLink";
 
@@ -34,6 +35,7 @@ export function MoreRow({ open, onOpenChange, label, title, hideLabel, children 
 }
 
 function OpenLink({ label, onPress }: { label: string; onPress: () => void }) {
+  const colors = useColors();
   const [pressed, setPressed] = useState(false);
   return (
     <Pressable
@@ -45,7 +47,7 @@ function OpenLink({ label, onPress }: { label: string; onPress: () => void }) {
       className={`min-h-11 flex-row items-center gap-2 self-start rounded-full px-3.5 ${pressed ? "bg-bg-brand-subtle" : "bg-transparent"}`}
     >
       <View aria-hidden>
-        <Icon name="plus" color={tokens.color.semantic.fg.icon} />
+        <Icon name="plus" color={colors.fg.icon} />
       </View>
       <Text className="shrink font-sans text-label font-[600] text-text-link">{label}</Text>
     </Pressable>

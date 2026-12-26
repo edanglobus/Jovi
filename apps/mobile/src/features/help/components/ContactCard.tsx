@@ -1,8 +1,8 @@
 // "Stuck? Ask me." (B328, B541, design v4/bax/phone-help): Email us when there is an address, and
 // Send feedback, which opens its form in the same card.
-import { Button, Card, colors, FormNote, Input, space, textStyles } from "@jovi/ui";
+import { Button, Card, FormNote, Input, space, textStyles, themed } from "@jovi/ui";
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { Mascot } from "../../brand";
 import type { HelpView } from "../help";
@@ -18,6 +18,7 @@ function FeedbackForm({
   onText: (text: string) => void;
   onSend: () => void;
 }) {
+  const styles = useStyles();
   return (
     <View style={styles.form}>
       <Input
@@ -55,6 +56,7 @@ export function ContactCard({
   onText: (text: string) => void;
   onSend: () => void;
 }) {
+  const styles = useStyles();
   const [isWriting, setWriting] = useState(false);
   if (!email && !feedback) return null;
   return (
@@ -105,14 +107,14 @@ export function ContactCard({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   content: { gap: space.md },
   head: { flexDirection: "row", alignItems: "center", gap: space.lg },
   words: { flex: 1, gap: space.xs },
-  heading: { ...textStyles.title2, color: colors.ink },
-  address: { ...textStyles.subhead, color: colors.inkMuted },
+  heading: { ...textStyles.title2, color: colors.legacy.ink },
+  address: { ...textStyles.subhead, color: colors.legacy.inkMuted },
   buttons: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   // Side by side; one under the other when large text leaves no room.
   button: { flexGrow: 1, flexBasis: 140 },
   form: { gap: space.md },
-});
+}));

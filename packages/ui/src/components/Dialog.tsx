@@ -1,8 +1,10 @@
 // Figma "Components · Messages & Overlays" (node 62:842, Type=Confirm): the centered warning
 // dialog over a dimmed screen. The screen picks the words and handlers; this draws them.
+
 import type { ReactNode } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { colors, radius, space, textStyles } from "../tokens";
+import { SHADE, themed } from "../look";
+import { radius, space, textStyles } from "../tokens";
 import { LegacyButton as Button } from "./LegacyButton";
 
 export interface DialogAction {
@@ -31,6 +33,7 @@ export interface DialogProps {
 }
 
 export function Dialog({ visible, onClose, inline = false, ...card }: DialogProps) {
+  const styles = useStyles();
   if (inline) return <Card {...card} />;
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -50,6 +53,7 @@ function Card({
   main,
   second,
 }: Omit<DialogProps, "visible" | "onClose">) {
+  const styles = useStyles();
   const blocked = second.disabled === true || second.loading === true;
   return (
     <View style={styles.card} accessibilityRole="alert">
@@ -98,16 +102,16 @@ function Card({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   center: { flex: 1, justifyContent: "center", padding: space.xxxl },
-  // The screen shows dimmed behind (design); no scrim token yet, so ink at 40%.
-  shade: { ...StyleSheet.absoluteFill, backgroundColor: colors.ink, opacity: 0.4 },
+  // The screen shows dimmed behind (design); no scrim token yet, so Light's ink at 40% in both looks.
+  shade: { ...StyleSheet.absoluteFill, backgroundColor: SHADE, opacity: 0.4 },
   card: {
     maxHeight: "100%",
     gap: space.md,
     padding: space.xl,
     borderRadius: radius.lg,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.legacy.surface,
   },
   scroll: { flexGrow: 0, flexShrink: 1 },
   words: { alignItems: "center", gap: space.md },
@@ -117,16 +121,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: radius.full,
-    backgroundColor: colors.warningSoft,
+    backgroundColor: colors.legacy.warningSoft,
   },
-  iconText: { ...textStyles.headline, color: colors.warning },
-  title: { ...textStyles.title2, color: colors.ink, textAlign: "center" },
-  body: { ...textStyles.callout, color: colors.inkMuted, textAlign: "center" },
+  iconText: { ...textStyles.headline, color: colors.legacy.warning },
+  title: { ...textStyles.title2, color: colors.legacy.ink, textAlign: "center" },
+  body: { ...textStyles.callout, color: colors.legacy.inkMuted, textAlign: "center" },
   children: { alignSelf: "stretch" },
-  failed: { ...textStyles.callout, color: colors.danger, textAlign: "center" },
+  failed: { ...textStyles.callout, color: colors.legacy.danger, textAlign: "center" },
   buttons: { alignSelf: "stretch", gap: space.sm },
   // 44 pt tap (ui-and-design.md).
   danger: { minHeight: 44, alignItems: "center", justifyContent: "center" },
   off: { opacity: 0.5 },
-  dangerText: { ...textStyles.headline, color: colors.danger },
-});
+  dangerText: { ...textStyles.headline, color: colors.legacy.danger },
+}));

@@ -1,5 +1,4 @@
 import {
-  colors,
   DisclosureRow,
   FormNote,
   GroupCard,
@@ -7,9 +6,10 @@ import {
   ListRow,
   space,
   textStyles,
+  themed,
 } from "@jovi/ui";
 import { useRouter } from "expo-router";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { ContactCard } from "../components/ContactCard";
@@ -22,6 +22,7 @@ function About({
   version,
   onLegal,
 }: Pick<HelpView, "legal" | "legalFailed" | "version"> & { onLegal: (url: string) => void }) {
+  const styles = useStyles();
   return (
     <View style={styles.section}>
       <Text accessibilityRole="header" style={styles.sectionTitle}>
@@ -40,6 +41,7 @@ function About({
 
 /** Me > Help (B328, design v0-release/phone-help). */
 export function HelpScreen() {
+  const styles = useStyles();
   const router = useRouter();
   const { view, setText, send, emailUs, openLegal } = useHelp();
   return (
@@ -91,8 +93,8 @@ export function HelpScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
+const useStyles = themed((colors) => ({
+  screen: { flex: 1, backgroundColor: colors.legacy.background },
   header: {
     flexDirection: "row",
     alignItems: "center",
@@ -101,9 +103,9 @@ const styles = StyleSheet.create({
   },
   // The same on both sides, so the title sits in the middle.
   side: { flex: 1, flexDirection: "row" },
-  title: { ...textStyles.headline, color: colors.ink },
+  title: { ...textStyles.headline, color: colors.legacy.ink },
   content: { gap: space.xl, padding: space.lg },
   section: { gap: space.sm },
-  sectionTitle: { ...textStyles.subhead, color: colors.inkMuted },
-  version: { ...textStyles.body, color: colors.inkMuted },
-});
+  sectionTitle: { ...textStyles.subhead, color: colors.legacy.inkMuted },
+  version: { ...textStyles.body, color: colors.legacy.inkMuted },
+}));

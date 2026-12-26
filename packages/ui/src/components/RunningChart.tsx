@@ -1,9 +1,10 @@
 // Phone RunningChart (design/v4/insights/phone-my-month.png): running totals by day as lines, along the
 // bottom of the tinted ChartCard. The web's twin. Each line is read aloud day by day.
-import { tokens } from "@jovi/tokens";
+
 import { useState } from "react";
 import { Text, useWindowDimensions, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
+import { themed, useColors } from "../look";
 
 export type RunningChartLine = {
   id: string;
@@ -34,14 +35,11 @@ const DOT = 12;
 /** The page's sides, outside the card. */
 const PAGE_SIDES = 32;
 
-const { kept } = tokens.color.semantic.chart;
-const { icon: gray } = tokens.color.semantic.fg;
-
-const STROKES = {
-  solid: { stroke: kept, strokeWidth: 2.5 },
-  dotted: { stroke: kept, strokeWidth: 2.5, strokeDasharray: [0.1, 5] },
-  thin: { stroke: gray, strokeWidth: 1.25 },
-} as const;
+const useStrokes = themed((colors) => ({
+  solid: { stroke: colors.chart.kept, strokeWidth: 2.5 },
+  dotted: { stroke: colors.chart.kept, strokeWidth: 2.5, strokeDasharray: [0.1, 5] },
+  thin: { stroke: colors.fg.icon, strokeWidth: 1.25 },
+}));
 
 const KEYS: Record<RunningChartLine["look"], string> = {
   solid: "border-t-[3px] border-solid border-chart-kept",
@@ -56,6 +54,8 @@ const area = (at: readonly Spot[]) =>
   `${path(at)}L${at.at(-1)?.x.toFixed(1)} ${HEIGHT}L${at[0]?.x.toFixed(1)} ${HEIGHT}Z`;
 
 export function RunningChart({ days, lines, marks = [] }: RunningChartProps) {
+  const colors = useColors();
+  const strokes = useStrokes();
   // The card is about this wide; the layout then says it exactly.
   const [width, setWidth] = useState(Math.max(0, useWindowDimensions().width - PAGE_SIDES));
   const x = (day: number) => (days > 1 ? ((day - 1) / (days - 1)) * LAST_X * width : 0);
@@ -82,7 +82,9 @@ export function RunningChart({ days, lines, marks = [] }: RunningChartProps) {
       >
         <Svg width={width} height={HEIGHT} fill="none">
           {drawn.map(({ id, look, at }) =>
-            look === "solid" ? <Path key={id} d={area(at)} fill={kept} fillOpacity={0.12} /> : null,
+            look === "solid" ? (
+              <Path key={id} d={area(at)} fill={colors.chart.kept} fillOpacity={0.12} />
+            ) : null,
           )}
           {/* The month before goes under the others. */}
           {[...drawn].reverse().map(({ id, look, at }) => (
@@ -91,7 +93,7 @@ export function RunningChart({ days, lines, marks = [] }: RunningChartProps) {
               d={path(at)}
               strokeLinecap="round"
               strokeLinejoin="round"
-              {...STROKES[look]}
+              {...strokes[look]}
             />
           ))}
         </Svg>

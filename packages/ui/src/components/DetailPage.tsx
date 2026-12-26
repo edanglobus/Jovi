@@ -1,8 +1,9 @@
 // Phone DetailPage (design/v4/ux-review/phone-tech-job.png): a page about one thing, opened from a list.
 // Back and a short title at the top, what scrolls, and a bar at the bottom for the one main button.
-import { tokens } from "@jovi/tokens";
+
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
+import { useColors } from "../look";
 import { useRoomy } from "../use-roomy";
 import { Icon } from "./Icon";
 import type { PageInsets } from "./WelcomePage";
@@ -29,6 +30,7 @@ export function DetailPage({
   footer,
   insets,
 }: DetailPageProps) {
+  const colors = useColors();
   // Centered between two equal sides; with large text the sides keep the width they need.
   const side = useRoomy() ? "flex-1" : "flex-none";
   const room = insets.bottom + END;
@@ -42,7 +44,7 @@ export function DetailPage({
               <View
                 className={`min-h-11 min-w-11 flex-row items-center gap-1 ${pressed ? "opacity-60" : "opacity-100"}`}
               >
-                <Icon name="chevron-back" color={tokens.color.semantic.text.link} />
+                <Icon name="chevron-back" color={colors.text.link} />
                 <Text className="shrink font-sans text-body text-text-link">{backLabel}</Text>
               </View>
             )}

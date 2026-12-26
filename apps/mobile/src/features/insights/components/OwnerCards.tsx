@@ -1,6 +1,6 @@
 // The cards of a month of the business (B461, design/v4/insights/phone-insights.png). ../insights.ts says
 // what shows.
-import { tokens } from "@jovi/shared";
+
 import {
   BarList,
   Button,
@@ -14,9 +14,10 @@ import {
   RunningChart,
   StatStrip,
   space,
+  themed,
 } from "@jovi/ui";
 import { router } from "expo-router";
-import { StyleSheet, View } from "react-native";
+import { View } from "react-native";
 import { t } from "../../../i18n";
 import type { OwnerMonthBody } from "../insights";
 import type { MoneyToActOnCard } from "../money-to-act-on";
@@ -86,6 +87,7 @@ function ToActOn({ card, onReadAgain }: { card: MoneyToActOnCard; onReadAgain: (
 }
 
 function Techs({ techs }: { techs: NonNullable<OwnerMonthBody["techs"]> }) {
+  const styles = useStyles();
   return (
     <ChartCard topic={techs.topic} title={techs.title}>
       <View>
@@ -106,8 +108,8 @@ function Techs({ techs }: { techs: NonNullable<OwnerMonthBody["techs"]> }) {
   );
 }
 
-const styles = StyleSheet.create({
-  line: { borderTopWidth: 1, borderColor: tokens.color.semantic.border.default },
+const useStyles = themed((colors) => ({
+  line: { borderTopWidth: 1, borderColor: colors.border.default },
   // The row's own sides: its words start where the card's title does.
   row: { marginHorizontal: -space.lg },
-});
+}));

@@ -1,8 +1,8 @@
 // Job type sheet (design 252:9008): the business's job types as radio rows, each with its usual
 // length, and Cancel. Rows and words come from ../edit-job.ts; the types from New job's read.
 import type { JobDetail } from "@jovi/shared";
-import { LegacyButton as Button, colors, radius, StateCard, space, textStyles } from "@jovi/ui";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { LegacyButton as Button, radius, StateCard, space, textStyles, themed } from "@jovi/ui";
+import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { isOffline } from "../../auth";
 import { useJobTypes } from "../../new-job";
 import { jobTypeRows, jobTypeSheetWords, type PickedType } from "../edit-job";
@@ -19,6 +19,7 @@ export function JobTypeSheet({
   onPick: (type: PickedType) => void;
   onClose: () => void;
 }) {
+  const styles = useStyles();
   const read = useJobTypes(job.businessId);
   const words = jobTypeSheetWords();
   const types = read.data;
@@ -81,39 +82,39 @@ export function JobTypeSheet({
 
 const RADIO = space.xl;
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   shade: { flex: 1 },
   sheet: {
     maxHeight: "85%",
     borderTopStartRadius: radius.xl,
     borderTopEndRadius: radius.xl,
     borderWidth: 1,
-    borderColor: colors.separator,
-    backgroundColor: colors.surface,
+    borderColor: colors.legacy.separator,
+    backgroundColor: colors.legacy.surface,
   },
   content: { gap: space.lg, padding: space.xl },
-  title: { ...textStyles.title2, color: colors.ink },
-  body: { ...textStyles.body, color: colors.ink },
-  muted: { ...textStyles.callout, color: colors.inkMuted },
-  rows: { borderRadius: radius.lg, backgroundColor: colors.background, overflow: "hidden" },
+  title: { ...textStyles.title2, color: colors.legacy.ink },
+  body: { ...textStyles.body, color: colors.legacy.ink },
+  muted: { ...textStyles.callout, color: colors.legacy.inkMuted },
+  rows: { borderRadius: radius.lg, backgroundColor: colors.legacy.background, overflow: "hidden" },
   row: { flexDirection: "row", alignItems: "center", gap: space.lg, padding: space.lg },
-  separated: { borderTopWidth: 1, borderTopColor: colors.separator },
+  separated: { borderTopWidth: 1, borderTopColor: colors.legacy.separator },
   grow: { flex: 1, gap: space.xs },
   radio: {
     width: RADIO,
     height: RADIO,
     borderRadius: radius.full,
     borderWidth: 2,
-    borderColor: colors.separator,
+    borderColor: colors.legacy.separator,
     alignItems: "center",
     justifyContent: "center",
   },
-  radioOn: { borderColor: colors.accent, backgroundColor: colors.accent },
+  radioOn: { borderColor: colors.legacy.accent, backgroundColor: colors.legacy.accent },
   dot: {
     width: RADIO / 3,
     height: RADIO / 3,
     borderRadius: radius.full,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.legacy.surface,
   },
   cancelRow: { alignItems: "center" },
-});
+}));

@@ -327,13 +327,22 @@ const UI_PARTS = (
   "StateCard StatStrip StepRow TabBar TabPage TextField TextLink WelcomePage"
 ).split(" ");
 
+/** The colors of Light, as `useColors` gives them. */
+const THEME = {
+  ...tokens.color.semantic,
+  legacy: colors,
+  stage: { back: "stage", line: "stage", words: "stage", success: "stage" },
+};
+
 export const ui = () => ({
   ...Object.fromEntries(UI_PARTS.map((name) => [name, name])),
-  colors,
   radius,
   space,
   textStyles,
   typography,
+  themed: (make: (colors: unknown) => unknown) => () => make(THEME),
+  useColors: () => THEME,
+  useLook: () => "light",
   haptic: () => undefined,
   tabBarRoom: () => 0,
   useRoomy: () => true,

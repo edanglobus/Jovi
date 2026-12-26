@@ -1,10 +1,20 @@
 // Job types (design 252:9257): each live job type with its price range and tech share; a tap
 // opens the tech share sheet. Words and rules come from ../job-types.ts.
 // Spec: agent-os/specs/2026-12-21-0230-job-type-tech-share-phone
-import { colors, Icon, IconButton, Notice, radius, StateCard, space, textStyles } from "@jovi/ui";
+import {
+  Icon,
+  IconButton,
+  Notice,
+  radius,
+  StateCard,
+  space,
+  textStyles,
+  themed,
+  useColors,
+} from "@jovi/ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { JobTypeShareSheet } from "../components/JobTypeShareSheet";
@@ -12,6 +22,7 @@ import { useJobTypes } from "../hooks/use-job-types";
 import type { JobTypeRow, JobTypesView } from "../job-types";
 
 export function JobTypesScreen() {
+  const styles = useStyles();
   const router = useRouter();
   const params = useLocalSearchParams<{ businessId?: string }>();
   const businessId = params.businessId ?? "";
@@ -66,6 +77,8 @@ function Body({
   onRetry: () => void;
   onOpen: (row: JobTypeRow) => void;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   if (view.kind === "loading") return <StateCard inline tone="neutral" title={view.title} />;
   if (view.kind === "empty") {
     return <StateCard inline tone="neutral" title={view.title} body={view.body} />;
@@ -95,28 +108,28 @@ function Body({
             <Text style={styles.name}>{row.name}</Text>
             <Text style={styles.detail}>{row.line}</Text>
           </View>
-          <Icon name="chevron-forward" color={colors.ink} />
+          <Icon name="chevron-forward" color={colors.legacy.ink} />
         </Pressable>
       ))}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
+const useStyles = themed((colors) => ({
+  screen: { flex: 1, backgroundColor: colors.legacy.background },
   header: { paddingHorizontal: space.lg, paddingTop: space.md },
   content: { gap: space.xl, padding: space.lg },
-  title: { ...textStyles.largeTitle, color: colors.ink },
+  title: { ...textStyles.largeTitle, color: colors.legacy.ink },
   card: {
     borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: colors.separator,
-    backgroundColor: colors.surface,
+    borderColor: colors.legacy.separator,
+    backgroundColor: colors.legacy.surface,
     overflow: "hidden",
   },
   row: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.lg },
   rowText: { flex: 1, gap: space.xs },
-  line: { borderTopWidth: 1, borderTopColor: colors.separator },
-  name: { ...textStyles.body, color: colors.ink },
-  detail: { ...textStyles.callout, color: colors.inkMuted },
-});
+  line: { borderTopWidth: 1, borderTopColor: colors.legacy.separator },
+  name: { ...textStyles.body, color: colors.legacy.ink },
+  detail: { ...textStyles.callout, color: colors.legacy.inkMuted },
+}));

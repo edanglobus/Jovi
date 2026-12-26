@@ -1,11 +1,13 @@
 // Pieces of the delete screen (B324): what is erased or blocks, work not sent yet.
 import { tokens } from "@jovi/shared";
-import { Button, Icon } from "@jovi/ui";
-import { StyleSheet, Text, View } from "react-native";
+import { Button, Icon, themed, useColors } from "@jovi/ui";
+import { Text, View } from "react-native";
 import type { DeleteAccountView } from "../delete-account";
 
 /** The soft card with a line each: a check for what will happen, a warning for what blocks. */
 export function DeleteLines({ lines, isWarning }: { lines: string[]; isWarning: boolean }) {
+  const colors = useColors();
+  const styles = useStyles();
   if (lines.length === 0) return null;
   return (
     <View style={styles.card}>
@@ -15,7 +17,7 @@ export function DeleteLines({ lines, isWarning }: { lines: string[]; isWarning: 
           <View>
             <Icon
               name={isWarning ? "warning" : "check"}
-              color={isWarning ? status.warning : text.tertiary}
+              color={isWarning ? colors.status.warning : colors.text.tertiary}
             />
           </View>
           <Text style={styles.text}>{line}</Text>
@@ -45,15 +47,13 @@ export function UnsentWork({
   );
 }
 
-const { bg, status, text } = tokens.color.semantic;
-
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   card: {
     gap: tokens.space[3],
     padding: tokens.space[4],
     borderRadius: tokens.radius.sheet,
-    backgroundColor: bg.page,
+    backgroundColor: colors.bg.page,
   },
   line: { flexDirection: "row", alignItems: "flex-start", gap: tokens.space[3] },
-  text: { ...tokens.text.body, color: text.secondary, flexShrink: 1 },
-});
+  text: { ...tokens.text.body, color: colors.text.secondary, flexShrink: 1 },
+}));

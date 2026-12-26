@@ -4,14 +4,14 @@
 import type { JobPercentPreview } from "@jovi/shared";
 import {
   LegacyButton as Button,
-  colors,
   radius,
   ShareChoices,
   StateCard,
   space,
   textStyles,
+  themed,
 } from "@jovi/ui";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { useTechShare } from "../hooks/use-tech-share";
 import { techShareSheet } from "../tech-share";
@@ -30,6 +30,7 @@ export function TechShareSheet({
   /** The job closed meanwhile: Owner job goes back to the Jobs list with this text. */
   onLeave: (text: string) => void;
 }) {
+  const styles = useStyles();
   const share = useTechShare(businessId, jobId, saved);
   const sheet = techShareSheet(share.preview, share.pick);
   const { outcome } = share;
@@ -95,26 +96,26 @@ export function TechShareSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   shade: { flex: 1 },
   sheet: {
     maxHeight: "85%",
     borderTopStartRadius: radius.xl,
     borderTopEndRadius: radius.xl,
     borderWidth: 1,
-    borderColor: colors.separator,
-    backgroundColor: colors.surface,
+    borderColor: colors.legacy.separator,
+    backgroundColor: colors.legacy.surface,
   },
   content: { gap: space.lg, padding: space.xl },
-  title: { ...textStyles.title2, color: colors.ink },
-  headline: { ...textStyles.headline, color: colors.ink },
-  body: { ...textStyles.body, color: colors.ink },
-  muted: { ...textStyles.callout, color: colors.inkMuted },
+  title: { ...textStyles.title2, color: colors.legacy.ink },
+  headline: { ...textStyles.headline, color: colors.legacy.ink },
+  body: { ...textStyles.body, color: colors.legacy.ink },
+  muted: { ...textStyles.callout, color: colors.legacy.inkMuted },
   money: {
     gap: space.sm,
     padding: space.lg,
     borderRadius: radius.lg,
-    backgroundColor: colors.background,
+    backgroundColor: colors.legacy.background,
   },
   moneyRow: { flexDirection: "row", justifyContent: "space-between", gap: space.md },
-});
+}));
