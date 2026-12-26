@@ -12,5 +12,6 @@ still say no. For the pilot release, the app just stops asking.
 - **Not changed**: the API still takes a point, as older builds send one. `app.json` keeps its permission text: Apple wants
   it for any app that has the library, and it shows only when the app asks. The privacy page says "if a tech allows it", which
   stays true for older builds and for B802
+- **Accepted**: a move an older build saved offline with a point is still sent once with it. No pilot tech has such a build
 - **Later (B802 to B804, after the release)**: the switch per tech, a tech closes without Arrived, and the app says that On my
   way can email the customer
