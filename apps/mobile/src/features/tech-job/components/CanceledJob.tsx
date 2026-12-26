@@ -1,18 +1,16 @@
 // Job / Canceled by owner / Default (design new-settle-ups-job-share-and-give-backs, B244): what
 // was canceled, by whom and why, and that no money moves. Words come from ../canceled.ts.
-import { type CanceledJob as CanceledJobData, DEFAULT_LOCALE } from "@jovi/shared";
+import type { CanceledJob as CanceledJobData } from "@jovi/shared";
 import { LegacyButton as Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { router } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { canceledView } from "../canceled";
-
-// The phone's zone, as OfferScreen: "Today" is the tech's today.
-const zone = { locale: DEFAULT_LOCALE, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone };
+import { phoneZone } from "../when";
 
 export function CanceledJob({ job }: { job: CanceledJobData }) {
-  const view = canceledView(job, zone, new Date());
+  const view = canceledView(job, phoneZone(), new Date());
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.top}>
