@@ -48,6 +48,7 @@ import {
   mountDispatchRoutes,
   mountFreeAtRoutes,
   mountHandBackRoutes,
+  mountJobLinkRoutes,
   mountPullBackRoutes,
   mountTakeBackRoutes,
   mountUnavailableRoutes,
@@ -322,13 +323,19 @@ export function createApp(deps: AppDeps) {
   mountCustomerRoutes(app, customers);
   mountCustomerEditRoutes(app, customers);
   mountJobRoutes(app, jobs);
-  const dispatch = createDispatchModule({ db, outbox, rateLimits });
+  const dispatch = createDispatchModule({
+    db,
+    outbox,
+    rateLimits,
+    publicApiUrl: links.publicApiUrl,
+  });
   mountDispatchRoutes(app, dispatch);
   mountUnavailableRoutes(app, dispatch);
   mountFreeAtRoutes(app, dispatch);
   mountHandBackRoutes(app, dispatch);
   mountTakeBackRoutes(app, dispatch);
   mountPullBackRoutes(app, dispatch);
+  mountJobLinkRoutes(app, dispatch);
   mountLedgerRoutes(app, createLedgerModule({ db, outbox }));
   const analytics = createAnalyticsModule({
     db,

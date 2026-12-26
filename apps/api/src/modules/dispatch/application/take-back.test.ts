@@ -42,7 +42,12 @@ function setup(answer: unknown) {
       deliverLimits.push(limit);
     },
   };
-  const dispatch = createDispatchModule({ db, outbox, rateLimits: createMemoryRateLimits() });
+  const dispatch = createDispatchModule({
+    db,
+    outbox,
+    rateLimits: createMemoryRateLimits(),
+    publicApiUrl: "https://api.example.com",
+  });
   return { dispatch, db, deliverLimits };
 }
 

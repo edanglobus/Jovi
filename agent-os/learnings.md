@@ -1395,3 +1395,15 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-25 [testing] (#910) `pnpm verify` does not run the `*.db.test.ts` files, so an older one that a new field broke showed only in `test:db` -> run the database tests of every module that uses a changed SQL function
 - 2026-12-25 [pgtap] (#910) red tests that never ran green can hold a wrong expected value -> when only the ids differ, check the fixture's id helper before the SQL
 - 2026-12-25 [database] (#910) a start that depends on the time zone (`jobs.shown_start`) has no index in its order, so the planner picks any index of the customer -> check "no full scan" and the allowed indexes, not one index
+- 2026-12-26 [tooling] (#945) commitlint has no `tokens` scope -> use `ui` for `packages/tokens`
+- 2026-12-26 [web] (#946) TanStack Query saves an answer a few microtasks after its `queryFn` returns, and a reset can't stop that save -> wait for `query.promise`, then reset; test it with 0 to 6 steps between the two answers
+- 2026-12-26 [web] (#952) a job number typed as `#1042` under `apps/web/src`, a test's name too, fails the raw hex color test, only in the full `pnpm verify` -> leave out the sign, or use `numbered(1042)` of `test/people-panel.fake.tsx`
+- 2026-12-26 [web] (#952) rows mapped anew in every render and passed to `useJobPanel` as `listed` crash the page with "Too many re-renders" -> map them in a `useMemo`, and test it with a job open
+- 2026-12-26 [web] (#957) the test page fake shows the first business by id, so a "tech in business B" test signed in to A and B asks A -> sign in to B only, and assert which business was asked
+- 2026-12-26 [web] (#958) a `key` on a child does not reset hooks that run above it, so business A's open check stayed over B -> call the page's hook inside the keyed component, and test a switch with each check open
+- 2026-12-26 [web] (#958) asking again after a failed first read shows loading, not the error -> in a test, wait for the read to fail; don't refetch
+- 2026-12-26 [mobile] (#958) the settle desk is one for the whole app and keeps the query client of the first test that signs in -> sign in after the test starts, and out in `afterEach`
+- 2026-12-26 [ui] (#948, #958) `storybook dev` fails on `TurboModuleRegistry` for any story of `@jovi/ui` or app code -> a throwaway story, `storybook build`, and serve the folder
+- 2026-12-26 [agents] several full `pnpm verify` or push hooks at once on 4 cores make tests hit their 5 s limit (`docs.test.ts` drift, `session-owner.test.ts`, `team/api.test.ts`), and pushes fail after 15 minutes -> one heavy run at a time: `flock /tmp/heavy.lock env TURBO_CONCURRENCY=2 ...`, in the background with a log
+- 2026-12-26 [ui] (#958) a new icon name changes the picture of `components-icon--names`, and CI's `visual` fails after the PR is built -> take the new baseline from that run's `visual-report` artifact in the same PR
+- 2026-12-26 [mobile] (#958) `phone-bundle` is not part of `pnpm verify`, so a phone page over the limit shows only in CI; about 23 KB are left of 5,960,000 -> measure with `scripts/phone-bundle.mjs` before the PR is ready
