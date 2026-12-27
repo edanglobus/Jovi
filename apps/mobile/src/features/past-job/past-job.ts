@@ -57,6 +57,10 @@ export function pastJobHeader(job: JobDetail, timeZone: string): PastJobHeader {
   };
 }
 
+/** Display only: the API checks each correction. */
+export const canFixAmount = (actions: readonly string[] | undefined): boolean =>
+  actions?.includes("job.change_amount_after_close") ?? false;
+
 export type PastJobState = "loading" | "failed" | "offline" | "ready";
 
 export function pastJobState(read: {

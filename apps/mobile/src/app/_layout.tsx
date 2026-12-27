@@ -69,6 +69,7 @@ export default function RootLayout() {
           <Stack.Screen name="estimate/[jobId]" />
           <Stack.Screen name="invoice/[jobId]" />
           <Stack.Screen name="past-job/[jobId]" />
+          <Stack.Screen name="past-job/fix/[jobId]" options={lockedSheetOptions(Platform.OS)} />
           <Stack.Screen name="calendar" />
           <Stack.Screen name="insights/index" />
           <Stack.Screen name="insights/techs/[techId]" />

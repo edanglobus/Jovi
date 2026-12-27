@@ -5,6 +5,7 @@
 // No network: getApi is a fake.
 import { assignJob, getCalendar, getFreeTechs, takeBackJob } from "@jovi/shared";
 import { describe, expect, it, vi } from "vitest";
+import { assignTech, moveTech, readCalendar, readFreeTechs } from "./api";
 
 const calls = vi.hoisted(() => [] as { route: unknown; input: unknown }[]);
 vi.mock("../../api", () => ({
@@ -21,7 +22,6 @@ vi.mock("../../api", () => ({
 
 describe("calendar api", () => {
   it("Given a person with `job.view_all` in two businesses, when the page opens, then it asks the calendar of the first business by id with `days` 1", async () => {
-    const { readCalendar } = await import("./api");
     const A = "0193b6a0-7c00-7000-8000-00000000000a";
 
     await readCalendar(A, "day", "2026-12-11");
@@ -33,7 +33,6 @@ describe("calendar api", () => {
   });
 
   it("Given a person with `job.view_all` in two businesses, when the Week view opens, then it asks the calendar of the first business by id from Monday with `days` 7", async () => {
-    const { readCalendar } = await import("./api");
     const A = "0193b6a0-7c00-7000-8000-00000000000a";
     calls.length = 0;
 
@@ -46,7 +45,6 @@ describe("calendar api", () => {
   });
 
   it("Given the shown business is A, when the drawer asks free techs, then the call carries business A's id and the job id", async () => {
-    const { readFreeTechs } = await import("./api");
     const A = "0193b6a0-7c00-7000-8000-00000000000a";
     const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
     calls.length = 0;
@@ -58,7 +56,6 @@ describe("calendar api", () => {
   });
 
   it("Given Dani picked on a `new` or `offered` job, when the owner presses Assign to Dani, then `POST /v1/jobs/{jobId}/assign` is sent with the business id, Dani's id and `allowOverlap` false", async () => {
-    const { assignTech } = await import("./api");
     const A = "0193b6a0-7c00-7000-8000-00000000000a";
     const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
     const DANI = "0193b6a0-7c00-7000-8000-0000000000a2";
@@ -75,7 +72,6 @@ describe("calendar api", () => {
   });
 
   it("Given Mike picked on an `accepted` job held by Dani, when the owner presses Move to Mike, then `POST /v1/jobs/{jobId}/take-back` is sent with the business id, Mike's id and `allowOverlap` false", async () => {
-    const { moveTech } = await import("./api");
     const A = "0193b6a0-7c00-7000-8000-00000000000a";
     const JOB = "0193b6a0-7c00-7000-8000-0000000000c3";
     const MIKE = "0193b6a0-7c00-7000-8000-0000000000a3";
