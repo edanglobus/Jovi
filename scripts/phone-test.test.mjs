@@ -72,7 +72,8 @@ describe("phone test build", () => {
         file,
       );
     }
-    assert.match(read(".gitignore"), /^apps\/mobile\/android\/$/m);
+    // Expo's servers never get a folder made here.
+    assert.match(read(".easignore"), /^apps\/mobile\/android\/$/m);
   });
 });
 
