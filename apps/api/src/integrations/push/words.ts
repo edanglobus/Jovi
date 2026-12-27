@@ -1,4 +1,4 @@
-// Title of a push with no text (text null): a locked phone runs no app code, so the API sends
+// Title of a push that brings no title of its own: a locked phone runs no app code, so the API sends
 // the words. Same English as notifications.category.* in apps/mobile/src/i18n/en.ts.
 import type { NotificationCategory } from "@jovi/shared";
 

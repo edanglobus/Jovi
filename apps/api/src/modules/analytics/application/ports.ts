@@ -306,6 +306,9 @@ export type JobListPort = (
   input: JobSearch,
 ) => Promise<Result<JobListPage, "bad_cursor">>;
 
+/** The caller's businesses by name, as the identity module answers them (its listMyBusinesses). */
+export type BusinessNamesPort = (userId: string) => Promise<{ id: string; name: string }[]>;
+
 export interface TimeZoneRepo {
   /** IANA zone of a business the caller is in; null when they are not. */
   read(userId: string, businessId: string): Promise<string | null>;

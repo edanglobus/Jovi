@@ -130,6 +130,19 @@ describe("Expo push sender", () => {
     }
   });
 
+  // Spec: agent-os/specs/2026-12-27-2050-notice-facts (B886)
+  it("Given a push with a line and no title, when it is sent, then the title is the category's words", async () => {
+    const { sender, sentMessages } = setup();
+
+    await sender.send({
+      ...message(),
+      category: "job_taken",
+      text: { body: "Rekey · Austin · Dana" },
+    });
+
+    expect(sentMessages()[0]).toMatchObject({ title: "Job taken", body: "Rekey · Austin · Dana" });
+  });
+
   it("Given a push with text null, when it is sent, then the title is the category's words (as the app shows them) and the body is empty", async () => {
     // The same English as notifications.category.* in apps/mobile/src/i18n/en.ts.
     const words = {

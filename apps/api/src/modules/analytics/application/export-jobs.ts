@@ -18,6 +18,7 @@ import {
 } from "@jovi/shared";
 import { AppError } from "../../../platform/errors";
 import type {
+  BusinessNamesPort,
   ExportAuditRepo,
   ExportedJob,
   JobListPort,
@@ -46,7 +47,8 @@ const startCell = (job: ExportedJob, zone: string) =>
 export function jobsSheet(
   items: ExportedJob[],
   zones: Map<string, string>,
-  manyBusinesses: boolean,
+  /** Names by business id, when the list spans more than one; else null. */
+  names: ReadonlyMap<string, string> | null,
   withTax = hasTax(items),
 ) {
   const tax = taxColumns(withTax);
@@ -60,7 +62,7 @@ export function jobsSheet(
     "Payment",
     "Amount",
     ...tax.columns,
-    ...(manyBusinesses ? ["Business"] : []),
+    ...(names ? ["Business"] : []),
   ];
   const rows = items.map((job): SheetCell[] => [
     startCell(job, zones.get(job.businessId) ?? "UTC"),
@@ -72,19 +74,23 @@ export function jobsSheet(
     job.paymentMethod === null ? null : paymentMethodWords[job.paymentMethod],
     job.amountCents === null ? null : dollars(job.amountCents),
     ...tax.cells(job),
-    ...(manyBusinesses ? [job.businessId] : []),
+    ...(names ? [names.get(job.businessId) ?? job.businessId] : []),
   ]);
   return { name: "Jobs", columns, rows, formats: { Amount: MONEY_FORMAT, ...tax.formats } };
 }
 
 /** One line per business: all listed jobs and the done amount (the list's totals). */
-function summarySheet(totals: JobSearchPage["totals"], withTax: boolean) {
+function summarySheet(
+  totals: JobSearchPage["totals"],
+  names: ReadonlyMap<string, string>,
+  withTax: boolean,
+) {
   const tax = taxColumns(withTax);
   return {
     name: "Summary",
     columns: ["Business", "Jobs", "Amount", ...tax.columns],
     rows: totals.map((t): SheetCell[] => [
-      t.businessId,
+      names.get(t.businessId) ?? t.businessId,
       t.jobs,
       dollars(t.amountCents),
       ...tax.cells(t),
@@ -96,6 +102,7 @@ function summarySheet(totals: JobSearchPage["totals"], withTax: boolean) {
 export interface ExportJobsDeps {
   searchJobs: JobListPort;
   timeZones: TimeZoneRepo;
+  businessNames: BusinessNamesPort;
   sheets: SheetPort;
   exportAudit: ExportAuditRepo;
 }
@@ -173,12 +180,15 @@ export async function jobsExportFile(
   // row per business, only the count (ADR 0011).
   await record(totals);
 
-  const manyBusinesses = totals.length > 1;
+  const names = new Map(
+    (await deps.businessNames(userId)).map(({ id, name }) => [id, name] as const),
+  );
+  const nameColumn = totals.length > 1 ? names : null;
   const file = await deps.sheets.write({
     sheets: [
-      jobsSheet(items, zones, manyBusinesses),
-      summarySheet(totals, hasTax(items)),
-      techSheet(items, totals, manyBusinesses),
+      jobsSheet(items, zones, nameColumn),
+      summarySheet(totals, names, hasTax(items)),
+      techSheet(items, totals, nameColumn),
     ],
   });
   return ok({ file, totals });
