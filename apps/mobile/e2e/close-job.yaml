@@ -1,0 +1,67 @@
+# A tech logs in and closes a job (B392). Run by scripts/e2e/phone.mjs, which gives every ${...}:
+# the words come from the app's en.ts (phone-words.mjs), the money from phone-money.mjs.
+# Spec: agent-os/specs/2026-12-27-0000-phone-app-test
+appId: ${APP_ID}
+name: A tech logs in and closes a job
+---
+# A new phone: nobody logged in, and no yes or no to notifications yet.
+- launchApp:
+    clearState: true
+    permissions:
+      notifications: unset
+- extendedWaitUntil:
+    visible: ${WELCOME_LOG_IN}
+    timeout: 60000
+- tapOn: ${WELCOME_LOG_IN}
+
+- tapOn: ${NAME_FIELD}
+- inputText: ${EMAIL}
+- tapOn: ${PASSWORD_FIELD}
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn: ${LOG_IN}
+
+# Asked once, over Today, on every new phone (B790).
+- extendedWaitUntil:
+    visible: ${ASK_NOTIFICATIONS}
+    timeout: 30000
+- tapOn: ${NOT_NOW}
+
+- extendedWaitUntil:
+    visible: ${OPEN_CLOSE}
+    timeout: 30000
+- tapOn: ${OPEN_CLOSE}
+- tapOn: ${PRICE_FIELD}
+- inputText: ${PRICE}
+- hideKeyboard
+- tapOn: ${CASH}
+# The split the API worked out, before anything is sent.
+- scrollUntilVisible:
+    element: ${GIVES}
+- assertVisible:
+    text: ${KEEPS_AMOUNT}
+    rightOf: ${KEEPS}
+    above: ${GIVES}
+- assertVisible:
+    text: ${GIVES_AMOUNT}
+    rightOf: ${GIVES}
+    below: ${KEEPS}
+- tapOn: ${CLOSE_JOB}
+
+- extendedWaitUntil:
+    visible: ${ALL_SPLIT}
+    timeout: 30000
+- assertVisible:
+    text: ${KEEPS_AMOUNT}
+    rightOf: ${KEEPS}
+    above: ${GIVES}
+- assertVisible:
+    text: ${GIVES_AMOUNT}
+    rightOf: ${GIVES}
+    below: ${KEEPS}
+- tapOn: ${NEXT_JOB}
+
+# Today again, with no job left.
+- extendedWaitUntil:
+    visible: ${NO_JOB_LEFT}
+    timeout: 30000

@@ -67,3 +67,4 @@ scripts/perf/out/
 
 # Browser test: screenshot and API log of the last run
 scripts/e2e/out/
+scripts/e2e/build/

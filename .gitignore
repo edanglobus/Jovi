@@ -55,5 +55,6 @@ supabase/signing_keys.json
 # Perf runs (pnpm perf:web without --save)
 scripts/perf/out/
 
-# Browser test: screenshot and API log of the last run
+# Browser and phone test: screenshots and logs of the last run, and the phone app it built
 scripts/e2e/out/
+scripts/e2e/build/
