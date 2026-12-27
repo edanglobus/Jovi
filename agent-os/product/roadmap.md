@@ -24,6 +24,18 @@ Build order with dependencies: `backlog.md` (used by the `autopilot` skill).
 - Locksmith trade pack only, generic core. Owner web = its own React app
   (`apps/web`, ADR 0016), owner only, sharing contract and tokens through `packages/shared`
 
+## Before the first production release (gate, Edan 2026-12-27)
+
+Production does not open to a real business until every row here is `done` in `backlog.md`:
+
+- **Data**: B868 to B873 (review, JSON, how long we keep it, health check, clean start, move the pilot)
+- **Speed**: B874 to B876, and the load test B205, never on dev while the pilot runs there
+- **UI**: B877 to B879, after the new look is finished (B355)
+- **Safety**: backups B182, B231, B403, B404, and the phone app test B392
+
+A review writes a report first. Each fix it finds becomes a row with `Before prod` in Feature, and
+that row is part of this gate. Small things that can wait get a normal row, with the reason.
+
 ## V1: Full daily tool, more businesses
 
 - Customer SMS as a second channel and phone code login (ADR 0020). Start A2P 10DLC registration

@@ -1,7 +1,8 @@
 # Load test (B180)
 
 Spec: `agent-os/specs/2026-12-15-1110-load-test`. Target: `agent-os/product/scale-1000.md`
-(75 requests/s, p95 under 300 ms, errors under 0.5%). Local or dev only, never a pilot business.
+(75 requests/s, p95 under 300 ms, errors under 0.5%). Never a pilot business, so not dev
+while the pilot runs there (B205).
 
 ## In GitHub
 

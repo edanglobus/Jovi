@@ -50,7 +50,8 @@ and a run with `base_url`; decide compute with that one, not the runner's.
   (that leaves the file behind)
 - Queue jobs carry ids, not personal data; handlers are idempotent (a job may run twice)
 - Never cache permissions, memberships or money; a disabled tech is blocked at once (B117)
-- Load tests run against local or dev only, never against a pilot business
+- Load tests never run against a pilot business. Dev holds the pilot's real data since 2026-12, so
+  use local, staging or a still empty prod (B205)
 
 ## Money (Edan decides)
 
