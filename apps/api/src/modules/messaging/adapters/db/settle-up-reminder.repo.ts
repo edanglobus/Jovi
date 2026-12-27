@@ -1,4 +1,4 @@
-// Postgres side of SettleUpReminderRepo: messaging.settle_up_reminder (migration 20261229120000,
+// Postgres side of SettleUpReminderRepo: messaging.settle_up_reminder (migration 20261230120000,
 // B809). Runs with no caller: the queue worker.
 import { centsSchema } from "@jovi/shared";
 import { z } from "zod";
