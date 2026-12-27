@@ -4,7 +4,7 @@
 import { tokens } from "@jovi/shared";
 import { jsx } from "react/jsx-runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { good, leave, open, seen, start } from "../../../test/screen.fake";
+import { good, leave, open, seen, settle, start } from "../../../test/screen.fake";
 import {
   A,
   DANI,
@@ -200,5 +200,64 @@ describe("Owner job", () => {
     await page.press("Jobs");
 
     expect(seen.router.back).toHaveBeenCalledTimes(1);
+  });
+
+  // Spec: agent-os/specs/2026-12-27-0140-eighteen-design-changes, 13
+  it.each([
+    ["new", null, ["Assign", "Edit job", "Cancel job"]],
+    ["accepted", DANI, ["Close job", "Edit job", "Cancel job"]],
+    ["arrived", DANI, ["Close job", "Edit job", "Cancel job"]],
+  ])(
+    "Given a job that is %s, then its buttons stand main first and Cancel job last, in red words",
+    async (status, techId, labels) => {
+      const { page } = await openJob({ status, techId } as never);
+
+      const buttons = page.parts("Button").filter(({ size }) => size !== "sm");
+
+      expect(buttons.map(({ children }) => children)).toEqual(labels);
+      expect(buttons.at(-1)?.variant).toBe("quietDestructive");
+      expect(buttons.filter(({ variant }) => (variant ?? "primary") === "primary").length).toBe(
+        status === "accepted" ? 0 : 1,
+      );
+    },
+  );
+
+  it("Given Cancel job is pressed, then it asks why first, and the cancel goes to the API with the reason", async () => {
+    const { api, page } = await openJob(
+      {},
+      { cancelJob: () => good({ job: {}, techNotified: true }) },
+    );
+    await page.press("Cancel job");
+    const asked = page.words().includes("Why was the job canceled?");
+    const before = api.asked("cancelJob").length;
+    await page.press("Cancel this job");
+
+    expect([asked, before]).toEqual([true, 0]);
+    expect(api.asked("cancelJob").map(({ body }) => body)).toEqual([
+      { businessId: A, reason: "Customer canceled" },
+    ]);
+  });
+
+  it("Given the cancel went through, then the page says who was told, also when the job reads as canceled", async () => {
+    const { api, page } = await openJob(
+      {},
+      { cancelJob: () => good({ job: {}, techNotified: true }) },
+    );
+    await page.press("Cancel job");
+    api.routes.getJobDetail = () => good({ job: { ...job, status: "canceled" } });
+    await page.press("Cancel this job");
+    await settle();
+
+    expect(page.text()).toContain("This job was canceled");
+    expect(page.text()).toMatch(/Job canceled\. .*told/);
+  });
+
+  it("Given a person without `job.cancel`, then there is no Cancel job", async () => {
+    ownerApi();
+    const actions = seen.businesses[A] ?? [];
+    seen.businesses = { [A]: actions.filter((action) => action !== "job.cancel") };
+    const page = await open(() => jsx(OwnerJobScreen, { businessId: A, jobId: JOB }));
+
+    expect(page.words()).not.toContain("Cancel job");
   });
 });

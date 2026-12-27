@@ -293,7 +293,7 @@ describe("unpaid invoices", () => {
 
 describe("permissions", () => {
   it("Given no job.assign, settlement.manage or job.cancel in that business, then no Assign, no Settle up and no Cancel job", async () => {
-    const { jobActions } = await import("./cancel");
+    const { jobActions } = await import("./job-actions");
     const { me } = viewOf();
     const assign = await rowOf(noTech, without("job.assign"));
     const settle = await rowOf(balance, without("settlement.manage"));

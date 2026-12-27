@@ -1,21 +1,18 @@
-// The owner cancels a job from Today (B220): one cancelFlow per open reason sheet, the board read
-// again after an answer. Rules live in ../cancel.ts. Not a TanStack mutation on purpose: its
+// The owner cancels a job (B220): one cancelFlow per open reason sheet, the jobs read again after an
+// answer. Rules live in ../cancel.ts. Not a TanStack mutation on purpose: its
 // cache keeps the variables (the reason) after the sheet closes, and the reason is personal.
 // Spec: agent-os/specs/2026-12-15-1805-cancel-taken-job-app
-import type { BoardJob } from "@jovi/shared";
-import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { api } from "../../auth";
-import { boardKey } from "../board-read";
-import { type CancelChoice, type CancelOutcome, cancelFlow } from "../cancel";
+import { type CancelChoice, type CancelJob, type CancelOutcome, cancelFlow } from "../cancel";
 
 /** What the reason sheet shows instead of its form: done, refused, offline or failed. */
 export type CancelCard = Extract<CancelOutcome, { text: string }>;
 
-export function useCancelJob(businessId: string) {
-  const queryClient = useQueryClient();
+/** `reread`: the lists that show the job. */
+export function useCancelJob(businessId: string, reread: () => Promise<unknown>) {
   const flow = useRef<ReturnType<typeof cancelFlow> | null>(null);
-  const [job, setJob] = useState<BoardJob | null>(null);
+  const [job, setJob] = useState<CancelJob | null>(null);
   const [sending, setSending] = useState(false);
   const [card, setCard] = useState<CancelCard | null>(null);
   const [line, setLine] = useState<string | null>(null);
@@ -56,12 +53,12 @@ export function useCancelJob(businessId: string) {
     card,
     /** "Job canceled. …" under the board after the sheet closes. */
     line,
-    open: (picked: BoardJob) => {
+    open: (picked: CancelJob) => {
       flow.current = cancelFlow({
         businessId,
         job: picked,
         call: (route, input) => api.call(route, input),
-        reread: () => queryClient.invalidateQueries({ queryKey: boardKey(businessId) }),
+        reread,
       });
       setLine(null);
       setCard(null);
@@ -76,3 +73,5 @@ export function useCancelJob(businessId: string) {
     },
   };
 }
+
+export type CancelView = ReturnType<typeof useCancelJob>;

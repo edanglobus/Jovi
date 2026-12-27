@@ -41,3 +41,22 @@ This changes Edan's choice of 2026-12-22 (white buttons, B364), as Edan approved
 - Not counted as the page's main button: the round New job in the phone's tab bar, and Accept, which each offer card has
 - `quietDestructive`, red words with no fill, is new for Cancel job (13)
 - The old phone pages (`LegacyButton`) get the same blue main button and the solid red one until they move
+
+## 13. The same button order on every job (phone)
+
+- The main button first (Assign, or Close job once the tech arrived), then the white ones, and Cancel job last, in red words
+- The owner's job page gets Cancel job, for an open job and who may (`job.cancel`): the reason sheet of Today opens. The sheet
+  and its call move from `board` to a feature of their own, `cancel-job`
+- The web's side of this is the thread that works on the web pages
+
+## 3. A tech's Money opens with what they earned
+
+- Order: "You earned this week" (the week of My week, `getOwnWeek`), the balance with a reason per job, Look back last. With
+  two employers each has both cards, with its number
+- A week that can't be read shows no card: the balance under it already says "No connection" or "Try again"
+- A job line reads "House lockout · #1007" and "You took $140 cash, you keep $49" (or "The business was paid $150, you keep
+  $52.50"). The owner's page of that tech reads "They took ..., they keep ..."
+- The API answers `jobNumber` and `pay` (what was paid, to whom, how, and what the tech keeps) with each line. `pay` is null on
+  a correction and on the first line of a job corrected since: the job's money no longer adds up to that line
+- Under "You owe the business" a line that adds to it has no sign; one that takes off it has a minus. No sums in the app
+- Not here: the settle-up day in the tech's card. A tech may not read that business setting yet

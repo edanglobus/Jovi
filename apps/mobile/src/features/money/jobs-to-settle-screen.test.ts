@@ -38,6 +38,7 @@ vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth(
 vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shell());
 vi.mock("../invoices", async () => (await import("../../../test/screen.fake")).invoices());
 // Money's other parts are their own features and have their own tests.
+vi.mock("../insights", () => ({ EarnedThisWeek: () => null }));
 vi.mock("./components/LookBack", () => ({ LookBack: () => null }));
 vi.mock("../business-settings", () => ({ useSettleUpWeekday: () => undefined }));
 

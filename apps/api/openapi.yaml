@@ -20181,6 +20181,49 @@ paths:
                           type:
                             - string
                             - "null"
+                        jobNumber:
+                          anyOf:
+                            - type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            - type: "null"
+                          description: "Shown as #1042; null when the entry has no job"
+                        pay:
+                          anyOf:
+                            - type: object
+                              properties:
+                                paidTo:
+                                  type: string
+                                  enum:
+                                    - tech
+                                    - business
+                                paymentMethod:
+                                  anyOf:
+                                    - type: string
+                                      enum:
+                                        - cash
+                                        - card
+                                        - check
+                                        - zelle
+                                        - venmo
+                                    - type: "null"
+                                paidCents:
+                                  type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                                  description: With the tax
+                                techShareCents:
+                                  type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                              required:
+                                - paidTo
+                                - paymentMethod
+                                - paidCents
+                                - techShareCents
+                              additionalProperties: false
+                            - type: "null"
+                          description: Why the line is this much; null on a correction and on a job corrected since
                       required:
                         - id
                         - techId
@@ -20191,6 +20234,8 @@ paths:
                         - createdAt
                         - reason
                         - jobTypeName
+                        - jobNumber
+                        - pay
                       additionalProperties: false
                   nextCursor:
                     type:

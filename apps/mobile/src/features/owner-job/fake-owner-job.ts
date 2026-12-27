@@ -16,6 +16,7 @@ export const DANI = "0193b6a0-7c00-7000-8000-0000000000d1";
 export const LOCKOUT = "0193b6a0-7c00-7000-8000-0000000000e1";
 export const OWNER: PermissionKey[] = [
   "job.view_all",
+  "job.cancel",
   "job.assign",
   "job.create",
   "job.close",
