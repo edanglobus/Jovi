@@ -16,4 +16,10 @@ export { createTestUses } from "./paid-uses";
 export { type Pressed, pressButton } from "./press-button";
 export { queueReceipt } from "./queue-receipt";
 export { recordQueries } from "./record-queries";
+export {
+  codeClaims,
+  createSignedTokens,
+  noCodeClaims,
+  type SignedTokens,
+} from "./signed-tokens";
 export { startTestDb, type TestDb, type TestDbOptions } from "./test-db";

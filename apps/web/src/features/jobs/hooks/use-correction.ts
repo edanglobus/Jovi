@@ -23,6 +23,7 @@ import {
   correctionErrorText,
   correctionToSave,
   didSave,
+  missingForCorrection,
   showsCorrection,
 } from "../correction";
 import { jobTitle } from "../jobs";
@@ -60,6 +61,7 @@ type CorrectionForm =
       /** The picked tech percent while the stepper is open, else null (B260). */
       percent: number | null;
       canSave: boolean;
+      missing: "change" | "reason" | null;
       saving: boolean;
       failed: string | null;
       /** An older try of this job that failed after its form went, while no form is open. */
@@ -244,6 +246,7 @@ export function useCorrection(
     reason,
     percent,
     canSave,
+    missing: missingForCorrection(amount, percent, preview, reason, tax),
     saving,
     failed: failed?.text ?? older.line,
     notice: older.notice,

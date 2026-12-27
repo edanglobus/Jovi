@@ -277,7 +277,27 @@ describe("business card and user footer", () => {
 });
 
 describe("toolbar", () => {
-  it('Given a business gives `job.create`, then the toolbar\'s "New job" is the white Primary (`bg-bg-surface`, `border-text-primary`) and still opens the New job drawer; none gives it, then no button', async () => {
+  // Spec: agent-os/specs/2026-12-27-0140-eighteen-design-changes, 12
+  it.each([
+    ["/", "main"],
+    ["/jobs", "main"],
+    ["/calendar", "main"],
+    ["/customers", "main"],
+    ["/money", "second"],
+    ["/team", "second"],
+    ["/settings/job-types", "second"],
+  ])(
+    'Given the page %s, then "New job" is its %s button: one blue button per page',
+    async (path, kind) => {
+      await mount(path);
+
+      const isBlue = buttonNamed(main(), "New job")?.classList.contains("bg-action-primary");
+
+      expect(isBlue ? "main" : "second").toBe(kind);
+    },
+  );
+
+  it('Given a business gives `job.create`, then the toolbar\'s "New job" is the blue main button and still opens the New job drawer; none gives it, then no button', async () => {
     await mount("/");
     const newJob = buttonNamed(main(), "New job");
     const inSidebar = buttonNamed(nav(), "New job");
@@ -289,10 +309,7 @@ describe("toolbar", () => {
     await mount("/", { [A]: OWNER_ALL.filter((action) => action !== "job.create") });
 
     expect(newJob).toBeDefined();
-    expect([...(newJob?.classList ?? [])]).toEqual(
-      expect.arrayContaining(["bg-bg-surface", "border-text-primary"]),
-    );
-    expect(newJob?.className).not.toContain("bg-action-primary");
+    expect(newJob?.classList).toContain("bg-action-primary");
     expect(inSidebar).toBeUndefined();
     expect(drawer).not.toBeNull();
     expect(words(drawer)).toContain("New job");

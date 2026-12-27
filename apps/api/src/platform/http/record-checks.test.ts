@@ -148,7 +148,7 @@ describe("the routes of the API", () => {
     expect(unmounted).toEqual([]);
   });
 
-  it("given the contract, when noBusinessCheck is read, then only changePassword, confirmEmailChange, confirmPasswordReset, createBusiness, deleteMyAccount, endWebSession, exportJobs, getAccountDeletion, getMyLogin, getMySchedule, joinInvite, listMyBusinesses, listMyOffers, listNotifications, logInWithPassword, lookAtPassedJob, previewInvite, readNotification, refreshWebSession, registerPushToken, removePushToken, requestAccountDeletionCode, requestEmailChange, requestPasswordReset, searchCustomers, searchJobs, sendSignUpCode, sendSmsCode, setUsername, signUp, startWebSession and verifySmsCode have it, each with a reason", () => {
+  it("given the contract, when noBusinessCheck is read, then only changePassword, confirmEmailChange, confirmPasswordReset, createBusiness, deleteMyAccount, endWebSession, exportJobs, getAccountDeletion, getAdminDoor, getMyLogin, getMySchedule, joinInvite, listMyBusinesses, listMyOffers, listNotifications, logInWithPassword, lookAtPassedJob, previewInvite, readNotification, refreshWebSession, registerPushToken, removePushToken, requestAccountDeletionCode, requestEmailChange, requestPasswordReset, searchCustomers, searchJobs, sendSignUpCode, sendSmsCode, setUsername, signUp, startWebSession and verifySmsCode have it, each with a reason", () => {
     const exempted = apiRoutes.filter((route) => "noBusinessCheck" in route);
     expect(exempted.map((route) => route.id).sort()).toEqual([
       // Me > Login & security (B37): the caller's own login, not tied to a business.
@@ -164,6 +164,8 @@ describe("the routes of the API", () => {
       // Reads through searchJobs (B27), with the same checks.
       "exportJobs",
       "getAccountDeletion",
+      // The admin door (B680): an admin is in no business, the door checks the caller.
+      "getAdminDoor",
       // The tech's own jobs across businesses (B138): jobs.my_schedule keeps only theirs.
       "getMyLogin",
       "getMySchedule",

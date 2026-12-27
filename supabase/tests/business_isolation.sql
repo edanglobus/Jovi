@@ -657,6 +657,7 @@ select is(
         'platform.acting_person', -- who a core acts for, never seen committed (B662): job_doors.sql
         'jobs.copying', -- which copy a function has open, never seen committed (B661): passed_jobs.sql
         'platform.backup_storage_key', -- hash of the file backup's key, no business (B419): backup_reads_files.sql
+        'platform.admins',       -- who may open the admin page, ids only, no business (B680): admin_door.sql
         'billing.features',      -- global catalog of paid features (B677): billing_plans.sql
         'billing.plans',         -- global list of plans (B677)
         'billing.plan_features', -- what each plan has (B677)
@@ -1011,6 +1012,7 @@ select is(
         'messaging.tell_job_added(uuid,uuid)',
         'messaging.unsubscribe_email(uuid,text)', 'messaging.unsubscribe_target(uuid)',
         'platform.add_event(uuid,text,timestamp with time zone,jsonb)',
+        'platform.check_admin(uuid)', -- B680
         'platform.claim_events(integer)',
         'platform.claim_idempotency_key(uuid,uuid,text)', 'platform.claim_queue(integer)',
         'platform.email_cap_owner(uuid)', -- B526: whose day count an email of a business is on
@@ -1018,6 +1020,7 @@ select is(
         'platform.event_delivered(uuid)', 'platform.event_failed(uuid,text)',
         -- B467: an event or queue item that waits for a later day, without spending a try.
         'platform.event_later(uuid,timestamp with time zone)',
+        'platform.is_admin()', -- B680
         'platform.queue_done(uuid)', 'platform.queue_failed(uuid,text)',
         'platform.queue_later(uuid,timestamp with time zone)',
         'platform.save_idempotency_answer(uuid,uuid,jsonb)',

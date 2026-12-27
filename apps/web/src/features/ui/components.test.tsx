@@ -26,10 +26,10 @@ describe("PageHeader", () => {
 });
 
 describe("Button", () => {
-  it("Given the web's old accent Button, when it renders, then it uses the soft blue fill and its deep blue text", () => {
+  it("Given the web's old accent Button, when it renders, then it uses the blue fill and white text of the main button", () => {
     expect(buttonStyle("accent")).toMatchObject({
-      background: "var(--color-accent-fill)",
-      color: "var(--color-accent-fill-ink)",
+      background: "var(--color-action-primary)",
+      color: "var(--color-text-on-action)",
     });
   });
 });

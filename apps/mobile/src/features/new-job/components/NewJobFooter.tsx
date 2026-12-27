@@ -26,7 +26,11 @@ export function NewJobFooter({ form, onClose }: { form: NewJobForm; onClose: () 
         <FormNote tone="error">{made.text}</FormNote>
         {/* Only the step that failed is sent again, never a second job. */}
         {made.canRetry ? (
-          <Button loading={form.sending} onPress={form.retryAssign}>
+          <Button
+            loading={form.sending}
+            loadingLabel={t("working.sending")}
+            onPress={form.retryAssign}
+          >
             {t("newJob.assign.retry")}
           </Button>
         ) : null}
@@ -44,6 +48,7 @@ export function NewJobFooter({ form, onClose }: { form: NewJobForm; onClose: () 
       {problem ? <FormNote tone="error">{problem}</FormNote> : null}
       <Button
         loading={form.sending}
+        loadingLabel={t("working.creating")}
         // Job types first: without them the job type can't be checked or marked.
         disabled={main.disabled || !form.jobTypes.isSuccess}
         onPress={() => form.submit(form.openJob)}

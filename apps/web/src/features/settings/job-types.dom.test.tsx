@@ -355,7 +355,7 @@ describe("Job types, one job type", () => {
     const release = hold("editJobType");
     await save();
 
-    await save();
+    await press(named(panel(), "Saving"));
     await pressEscape(nameField());
     const during = {
       sent: callsOf("editJobType").length,

@@ -209,7 +209,12 @@ export function EditJobFooter({ edit, timeZone }: { edit: EditJobView; timeZone:
       <Button variant="secondary" size="sm" onClick={edit.onCancel}>
         {t("jobs.edit.cancel")}
       </Button>
-      <Button size="sm" onClick={() => edit.onSave(timeZone)} disabled={edit.sending}>
+      <Button
+        size="sm"
+        onClick={() => edit.onSave(timeZone)}
+        loading={edit.sending}
+        loadingLabel={t("working.saving")}
+      >
         {t("jobs.edit.save")}
       </Button>
     </>

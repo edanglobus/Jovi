@@ -25,3 +25,19 @@ business's name. Contact details stays where it is, as it copies the address and
 Assigning or moving a job closes the sheet and shows "Lucy Hart sent to Chris" with Change over the tab bar, for 6 seconds.
 Change opens "Change the tech". With no customer name it names the job. It goes when the person logs out, as it holds a name,
 and when the job is taken back. It is for the tabs only: a job page under the sheet shows the new tech itself.
+
+## 12, 14, 15. One blue main button, buttons that explain themselves, one look for "chosen" (phone and web)
+
+This changes Edan's choice of 2026-12-22 (white buttons, B364), as Edan approved on 2026-12-27.
+
+- **Main** (`primary`): blue #155EEF with a white label; pressed #0040C1 and 97%. In Dark the link blue with dark words. One
+  per page, plus one per open panel. Second, link and red buttons stay as they are
+- **Off**: the main button is gray (#E6E3DC, words #5A6270), not a faded blue. The page says over it what is missing:
+  "Add how they paid"
+- **Working**: a spinner and a new word ("Closing"). The web's Button gets `loading` and `loadingLabel` as the phone's
+- **Chosen chip**: blue line, light blue fill and blue words, in `FilterChips` and `ChoiceChips`, on the phone and the web
+- **One per page**: buttons in the rows of a list are second ones. On the web New job is blue on Today, Jobs, Calendar and
+  Customers; a page with its own main button keeps New job white
+- Not counted as the page's main button: the round New job in the phone's tab bar, and Accept, which each offer card has
+- `quietDestructive`, red words with no fill, is new for Cancel job (13)
+- The old phone pages (`LegacyButton`) get the same blue main button and the solid red one until they move

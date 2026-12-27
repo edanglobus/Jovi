@@ -19,18 +19,18 @@
 
 ## Calendar
 
-- [ ] Given today's Day, when it opens, then the current time is in view near the top, and earlier hours are a scroll up
-- [ ] Given another day, then it opens at its first hour
-- [ ] Given the Day is read again, then it does not move
-- [ ] Given a Day scrolled down, then the tech names stay in view
-- [ ] Given three techs at 1280 px, then all columns are in view
+- [x] Given today's Day, when it opens, then the current time is in view near the top, and earlier hours are a scroll up
+- [x] Given another day, then it opens at its first hour
+- [x] Given the Day is read again, then it does not move
+- [x] Given a Day scrolled down, then the tech names stay in view
+- [x] Given three techs at 1280 px, then all columns are in view (jobs that overlap make their column wider)
 
 ## After Assign
 
-- [ ] Given a job was given to a tech, then a message says "Lucy Hart sent to Chris" with Change
-- [ ] Given Change, then the list of techs opens on that job to move it
-- [ ] Given the assign failed, then no message says it was sent
-- [ ] Given the business or the person changes, then the message goes
+- [x] Given a job was given to a tech, then a message says "Lucy Hart sent to Chris" with Change
+- [x] Given Change, then the list of techs opens on that job to move it
+- [x] Given the assign failed, then no message says it was sent
+- [x] Given the business or the person changes, then the message goes
 
 ## Out of scope
 

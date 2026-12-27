@@ -25,6 +25,7 @@ export function EstimateFooter({ view, flow, hasNoEmail }: Props) {
         conflict={t("estimates.conflict")}
         onShowSaved={flow.showSaved}
       />
+      {isEditing && !hasItems ? <FormNote>{t("priced.noItems")}</FormNote> : null}
       {isEditing ? (
         <DraftButtons
           isSaving={busy === "save"}

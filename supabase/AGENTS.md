@@ -92,6 +92,11 @@
 - The switch and the number a day (B679): change them only with `billing.set_feature`, granted to no one (runbook in
   `infra/README.md`), or there is no history. `billing.admin_changes` is that history, append-only for the owner too; no
   role reads it. `take_at` writes one `PaidFeatureDayFull` a day per feature (`usage_days.full_at`)
+- The admin door (B680, ADR 0025): `platform.is_admin()` and `platform.check_admin(session_id)` (`jovi_api`). Every
+  admin function calls `check_admin` first, with the session id of the token (`asAdmin` in the API gives it). It
+  reads the 2-step code from Auth's own `mfa_amr_claims` (`updated_at`, not `created_at`), `mfa_factors` (only the
+  device of this session's code, `sessions.factor_id`) and `sessions.aal`, and raises 42501 `not_admin` (a banned login too) or
+  `second_step_needed`. Rows of `platform.admins` only by hand
 - A feature of kind `counts` (emails, photos) goes over its month number and is still counted (B684): `take` never
   answers `limit_reached` for it
 - One person's number a day (B734): `billing.features.person_day_limit`, counted in `platform.rate_limit_counters`

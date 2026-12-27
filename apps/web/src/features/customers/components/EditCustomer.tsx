@@ -230,7 +230,12 @@ export function EditCustomer({
           <Button variant="secondary" size="sm" onClick={back} disabled={edit.isSending}>
             {t("customers.edit.cancel")}
           </Button>
-          <Button size="sm" onClick={edit.save} disabled={edit.isSending}>
+          <Button
+            size="sm"
+            onClick={edit.save}
+            loading={edit.isSending}
+            loadingLabel={t("working.saving")}
+          >
             {t("customers.edit.save")}
           </Button>
         </>

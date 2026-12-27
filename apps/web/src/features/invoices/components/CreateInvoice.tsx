@@ -54,7 +54,12 @@ export function CreateInvoice({
       />
       {reason === null ? (
         <div style={{ display: "flex", justifyContent: "center" }}>
-          <Button disabled={!canPress} onClick={onCreate}>
+          <Button
+            disabled={!canPress}
+            loading={busy}
+            loadingLabel={t("working.creating")}
+            onClick={onCreate}
+          >
             {t("invoices.create")}
           </Button>
         </div>

@@ -27,8 +27,8 @@ export const looks = {
       "brand": "#4F7BD9"
     },
     "action": {
-      "primary": "#F3F5F8",
-      "primaryHover": "#D9E0EA",
+      "primary": "#8DB3FF",
+      "primaryHover": "#A9C6FF",
       "destructive": "#FF9A90",
       "destructivePressed": "#FFB4AC"
     },

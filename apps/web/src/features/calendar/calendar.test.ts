@@ -79,6 +79,9 @@ const query = (parts: Partial<Parameters<typeof calendarState>[0]> = {}) => ({
   ...parts,
 });
 
+/** Not the shown day, so now adds no hours. */
+const NEXT_DAY = new Date("2026-12-12T18:00:00.000Z");
+
 describe("calendar columns and hours", () => {
   it("Given a calendar with techs Carlos and Dani and no jobs, when the page shows, then the columns read Needs a tech, Carlos, Dani in that order", () => {
     expect(dayColumns(calendar()).map((column) => column.name)).toEqual([
@@ -112,8 +115,18 @@ describe("calendar columns and hours", () => {
   it("Given no job before 8 AM or after 8 PM, when the grid shows, then the hours run 8 AM to 8 PM; given a job 6:30 to 7:30 AM, then the hours start at 6 AM", () => {
     const early = job({ start: "2026-12-11T12:30:00.000Z" }); // 6:30 in Chicago
 
-    expect(gridHours(calendar([job()]))).toEqual({ from: 8, to: 20 });
-    expect(gridHours(calendar([early])).from).toBe(6);
+    expect(gridHours(calendar([job()]), NEXT_DAY)).toEqual({ from: 8, to: 20 });
+    expect(gridHours(calendar([early]), NEXT_DAY).from).toBe(6);
+  });
+
+  // Spec: agent-os/specs/2026-12-27-0140-web-getting-around (Calendar).
+  it("Given today at 9:10 PM, then the hours run to 11 PM, so now is on the grid; at 5:10 AM they start at 5 AM; at 11:30 PM they end at midnight", () => {
+    const at = (time: string) => gridHours(calendar([]), new Date(time));
+
+    expect(at("2026-12-12T03:10:00.000Z")).toEqual({ from: 8, to: 23 });
+    expect(at("2026-12-11T11:10:00.000Z")).toEqual({ from: 5, to: 20 });
+    expect(at("2026-12-12T05:30:00.000Z")).toEqual({ from: 8, to: 24 });
+    expect(at("2026-12-11T20:00:00.000Z")).toEqual({ from: 8, to: 20 });
   });
 });
 

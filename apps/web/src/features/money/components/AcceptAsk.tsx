@@ -3,7 +3,16 @@
 import type { FixRequest } from "@jovi/shared";
 import { Button } from "@jovi/ui/web";
 import { personName, t } from "../../../i18n";
-import { cardStyle, ErrorState, Icon, LoadingState, muted, TextField, text } from "../../ui";
+import {
+  cardStyle,
+  ErrorState,
+  Icon,
+  LoadingState,
+  muted,
+  OffReason,
+  TextField,
+  text,
+} from "../../ui";
 import { type AnswerLine, askedLine, changeLines, nowLines, reasonName } from "../accept";
 import type { AcceptView } from "../hooks/use-accept";
 import { askBlock } from "../questions";
@@ -138,10 +147,17 @@ export function AcceptAsk({
 export function AcceptFooter({ accept, onCancel }: { accept: AcceptView; onCancel: () => void }) {
   return (
     <>
+      {accept.amount.trim() === "" ? <OffReason>{t("money.accept.missing")}</OffReason> : null}
       <Button variant="secondary" size="sm" onClick={onCancel}>
         {t("money.accept.cancel")}
       </Button>
-      <Button size="sm" onClick={accept.onSend} disabled={!accept.canSend}>
+      <Button
+        size="sm"
+        onClick={accept.onSend}
+        disabled={!accept.canSend}
+        loading={accept.saving}
+        loadingLabel={t("working.saving")}
+      >
         {t("money.accept.send")}
       </Button>
     </>
