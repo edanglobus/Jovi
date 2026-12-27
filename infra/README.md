@@ -319,7 +319,7 @@ there. On dev first, then prod. Never write an admin's email or id in the repo o
   3. Only then, for a lost device, do 4 to 6 again. In 4 there must be only the devices you just made
 - **In a hurry**: ban the login (its page under Authentication > Users). The door shuts on the next call. Then do the steps above
 - **An email "admin: ..., the plan is ..." came** (B681; "admin: every business, ..." for a plan or a switch, B848): every change made on the admin page emails every admin, at most 10 emails a UTC
-  day for all of you together, the rest the next day (the log then says `admin_change_emails_full`, once a day). None of you did it? Ban the login it names first, then look at the history (SQL above): there may be more
+  day for all of you together, the rest the next day (the log then says `admin_change_emails_full`, once a day). The first one a day about each admin is outside the 10 and comes at once (B852). None of you did it? Ban the login it names first, then look at the history (SQL above): there may be more
   changes than emails. An admin with no login email gets it at `SUPPORT_EMAIL`
 
 ## Link tokens stay out of Google's request log (B534)

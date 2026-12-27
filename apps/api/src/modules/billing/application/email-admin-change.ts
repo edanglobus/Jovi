@@ -1,6 +1,6 @@
 // AdminChangeSaved listener (B681): one plain text email to one admin about a change on the admin
 // page, so nobody can change a business, a plan or a switch unseen. The database writes one event per admin.
-// Spec: agent-os/specs/2026-12-25-2350-paid-features/b681.md
+// Specs: agent-os/specs/2026-12-25-2350-paid-features/b681.md, b852.md
 import { oneLine, PRODUCT_NAME } from "@jovi/shared";
 import { z } from "zod";
 import { type EmailCap, nextEmailDay } from "../../../platform/email-cap";
@@ -28,6 +28,11 @@ const payloadSchema = z.object({ changeId: z.uuid(), adminId: z.uuid() });
  * provider's 100 emails a day, and with them everyone's login codes.
  */
 const CHANGE_EMAILS_PER_DAY = 10;
+/**
+ * Outside that number (B852): the first email of the day about each admin's changes, so one busy
+ * admin can't make the news of a stolen login wait. Also limited, as a login can change its email.
+ */
+const FIRST_EMAILS_PER_DAY = 10;
 const DAY_MS = 24 * 60 * 60_000;
 
 /** The reason stays out: it is typed text, and the provider keeps the email. */
@@ -67,15 +72,27 @@ export const emailAdminChange = ({
   errorReporter: ErrorReporter;
 }) => {
   /** Counted before the send. A retry of the same email was counted already and goes out. */
-  const waitForRoom = async (key: string, ids: { changeId: string; adminId: string }) => {
+  const waitForRoom = async (
+    key: string,
+    by: string | null,
+    ids: { changeId: string; adminId: string },
+  ) => {
     const day = new Date().toISOString().slice(0, 10);
-    const once = { name: "admin_change_once", key: `${day}:${key}`, limit: 1, windowMs: DAY_MS };
-    const all = {
-      name: "admin_change_emails",
-      key: day,
-      limit: CHANGE_EMAILS_PER_DAY,
+    const check = (name: string, of: string, limit: number) => ({
+      name,
+      key: of,
+      limit,
       windowMs: DAY_MS,
-    };
+    });
+    const once = check("admin_change_once", `${day}:${key}`, 1);
+    const notFirst = await rateLimits.take([
+      once,
+      check("admin_change_first", `${day}:${ids.adminId}:${by ?? "no_email"}`, 1),
+      check("admin_change_firsts", day, FIRST_EMAILS_PER_DAY),
+    ]);
+    if (notFirst === null || notFirst.name === once.name) return;
+
+    const all = check("admin_change_emails", day, CHANGE_EMAILS_PER_DAY);
     const full = await rateLimits.take([once, all]);
     if (full?.name !== all.name) return;
     // So many changes in a day may be a stolen login: say it now, not with tomorrow's emails.
@@ -97,7 +114,7 @@ export const emailAdminChange = ({
       return;
     }
     const idempotencyKey = `admin-change-${changeId}-${adminId}`;
-    await waitForRoom(idempotencyKey, { changeId, adminId });
+    await waitForRoom(idempotencyKey, facts.by, { changeId, adminId });
     try {
       await email.send({ to, ...changeEmail(facts), idempotencyKey });
     } catch (error) {
