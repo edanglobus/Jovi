@@ -17,7 +17,7 @@ Spec approved by: Edan, 2026-12-25 (screens, rules and ADR 0025)
 10. **B686** "Tell Kevin you're on the way" when nothing was sent, phone and web. Useful before texts too: today a customer with no email gets nothing and nobody says so
 11. **B687** Texts to customers ask the check, email when they can't (with B30, V1)
 12. **B734** A number of address searches per person per day (after 2, 3), see `b734.md`. Added by the autopilot from `b678.md`; the number is Claude's default. db-reviewer, security review
-13. **B852** The first change of each admin a day is told at once, outside the 10 emails a day (after 5, before 6), see `b852.md`
+13. **B852** The first change of each admin a day is told at once: 5 of the 10 emails a day are kept for these (after 5, before 6), see `b852.md`
 
 Until 6 is done, a change is made by hand with the same database functions, so history is kept.
 Order: 1 to 3 before the pilot, 4 to 9 before the second business, 11 with SMS.

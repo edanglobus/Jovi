@@ -5,9 +5,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type AppDeps, createApp } from "../../../app";
 import { createFakeDb } from "../../../platform/db";
+import {
+  COUNTED_EMAILS_PER_DAY,
+  EMAIL_CODES_PER_DAY,
+  EMAIL_SPARE_PER_DAY,
+} from "../../../platform/email-cap";
 import { rejectAllTokens } from "../../../platform/http";
 import { createLogger } from "../../../platform/logger";
 import { createFakeErrorReporter } from "../../../platform/monitoring";
+import { FIRST_EMAILS_PER_DAY, OTHER_EMAILS_PER_DAY } from "./email-admin-change";
 
 const NOW = new Date("2026-12-28T15:00:00Z");
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
@@ -153,14 +159,14 @@ describe("AdminChangeSaved listener (B681)", () => {
     expect(without.marks("event_delivered")).toHaveLength(1);
   });
 
-  /** One admin's day: the first email is outside the 10 (B852), the other 10 use them up. */
-  const busyDay = Array.from({ length: 11 }, (_, n): [string, string] => [change(n + 1), ADA]);
+  /** One admin's day: one first email (B852), then the 5 others are used up. */
+  const busyDay = Array.from({ length: 6 }, (_, n): [string, string] => [change(n + 1), ADA]);
   const CY = "cy@admins.test";
   /** Changes from 50 on are Cy's, all others Bea's. */
   const byCyFrom50 = (_admin: string, changeId: string) =>
     changeId >= change(50) ? { ...facts, by: CY } : facts;
 
-  it("Given 10 of these emails went out on a UTC day, when there are more, then each waits for the next day and none is dropped", async () => {
+  it("Given 5 of these emails went out on a UTC day after the first one, when there are more, then each waits for the next day and none is dropped", async () => {
     const { deliver, sent, marks } = setup();
     const more: [string, string][] = [
       [change(12), ADA],
@@ -174,16 +180,16 @@ describe("AdminChangeSaved listener (B681)", () => {
     vi.setSystemTime(new Date("2026-12-29T00:02:00Z"));
     await deliver(...more);
 
-    expect(sentToday).toBe(11);
+    expect(sentToday).toBe(6);
     expect(waits).toHaveLength(2);
     for (const at of waits) expect(at).toMatch(/^2026-12-29T00:0/);
-    expect(sent.slice(11).map(({ idempotencyKey }) => idempotencyKey)).toEqual([
+    expect(sent.slice(6).map(({ idempotencyKey }) => idempotencyKey)).toEqual([
       `admin-change-${change(12)}-${ADA}`,
       `admin-change-${change(13)}-${ADA}`,
     ]);
   });
 
-  it("Given the 10 of a UTC day are used up, when emails are held back, then the first one is reported once that day, with ids only", async () => {
+  it("Given the 5 of a UTC day are used up, when emails are held back, then the first one is reported once that day, with ids only", async () => {
     const { deliver, lines, captured } = setup();
     const name = "admin_change_emails_full";
     const told = () => lines.filter((line) => line.includes(name));
@@ -200,7 +206,7 @@ describe("AdminChangeSaved listener (B681)", () => {
     expect(captured[0]?.context).toEqual({ alert: name, changeId: change(12), adminId: ADA });
   });
 
-  it("Given the 10 of a UTC day are used up by one admin's changes, when another admin saves their first change that day, then every admin gets that email at once, and the second one waits", async () => {
+  it("Given the 5 of a UTC day are used up by one admin's changes, when another admin saves their first change that day, then every admin gets that email at once, and the second one waits", async () => {
     const { deliver, sent, marks } = setup({ factsFor: byCyFrom50 });
     await deliver(...busyDay);
     const before = sent.length;
@@ -229,8 +235,8 @@ describe("AdminChangeSaved listener (B681)", () => {
         return { providerMessageId: `fake-${sent.push(String(idempotencyKey))}` };
       },
     });
-    // 9 of the 10, so one is left to see that the retry doesn't take it.
-    await deliver(...busyDay.slice(0, 10));
+    // 4 of the 5, so one is left to see that the retry doesn't take it.
+    await deliver(...busyDay.slice(0, 5));
     isDown = true;
     await deliver([change(50), ADA]);
     isDown = false;
@@ -238,12 +244,14 @@ describe("AdminChangeSaved listener (B681)", () => {
     await deliver([change(50), ADA]);
     await deliver([change(51), ADA]);
 
-    expect(sent.slice(10)).toEqual([50, 51].map((n) => `admin-change-${change(n)}-${ADA}`));
+    expect(sent.slice(5)).toEqual([50, 51].map((n) => `admin-change-${change(n)}-${ADA}`));
     expect(marks("event_later")).toHaveLength(0);
   });
 
   it("Given a new UTC day, when an admin saves a change, then it is their first again", async () => {
-    const { deliver, sent } = setup({ factsFor: byCyFrom50 });
+    const { deliver, sent } = setup({
+      factsFor: (admin, id) => ({ ...byCyFrom50(admin, id), at: new Date().toISOString() }),
+    });
     await deliver([change(50), ADA]);
     vi.setSystemTime(new Date("2026-12-29T15:00:00Z"));
     await deliver(...busyDay);
@@ -251,21 +259,45 @@ describe("AdminChangeSaved listener (B681)", () => {
 
     await deliver([change(51), ADA]);
 
-    expect(before).toBe(12);
-    expect(sent).toHaveLength(13);
+    expect(before).toBe(7);
+    expect(sent).toHaveLength(8);
   });
 
-  it("Given 10 first emails went out on a UTC day, when one more admin saves their first change, then it needs room in the 10", async () => {
+  it("Given an admin's emails waited since yesterday, when they go out, then the first change that admin saves today is still told at once", async () => {
+    const today = "2026-12-29T00:30:00.000Z";
+    const { deliver, sent, marks } = setup({
+      factsFor: (_admin, id) => ({ ...facts, at: id >= change(50) ? today : facts.at }),
+    });
+    await deliver(...busyDay);
+    vi.setSystemTime(new Date("2026-12-29T00:31:00Z"));
+    const waited = [12, 13, 14, 15, 16, 17].map((n): [string, string] => [change(n), ADA]);
+    await deliver(...waited);
+    const waits = marks("event_later").length;
+
+    await deliver([change(50), ADA]);
+
+    expect(waits).toBe(1);
+    expect(sent.at(-1)?.idempotencyKey).toBe(`admin-change-${change(50)}-${ADA}`);
+  });
+
+  it("Given 5 first emails went out on a UTC day, when one more admin saves their first change, then it needs room in the other 5", async () => {
     // Every change is by another login email, as of a login that keeps changing its own.
     const { deliver, sent, marks } = setup({
       factsFor: (_admin, changeId) => ({ ...facts, by: `${changeId}@admins.test` }),
     });
-    const days = Array.from({ length: 21 }, (_, n): [string, string] => [change(n + 1), ADA]);
+    const days = Array.from({ length: 11 }, (_, n): [string, string] => [change(n + 1), ADA]);
 
     await deliver(...days);
 
-    expect(sent).toHaveLength(20);
+    expect(sent).toHaveLength(10);
     expect(marks("event_later")).toHaveLength(1);
+  });
+
+  it("Given the emails of a day, when codes, counted and admin change emails are added up, then they fit the provider's 100", () => {
+    const changes = FIRST_EMAILS_PER_DAY + OTHER_EMAILS_PER_DAY;
+
+    expect(changes).toBeLessThanOrEqual(EMAIL_SPARE_PER_DAY);
+    expect(EMAIL_CODES_PER_DAY + COUNTED_EMAILS_PER_DAY + changes).toBeLessThanOrEqual(100);
   });
 
   it("Given the provider is down, when it is delivered, then the outbox tries again", async () => {
