@@ -80,11 +80,12 @@ const ownFeatureSchema = z.object({
   endsAt: z.iso.datetime().nullable().describe("Then the plan decides again; null: no end"),
 });
 
-/** What the caller saw. Its time goes to the database as it is, which can't read the year 0000. */
+/** What the caller saw. It goes to the database as it is, which reads no year 0000 and no bigger number. */
 const seenFeatureSchema = ownFeatureSchema.extend({
+  monthLimit: z.int().min(0).max(2_147_483_647).nullable(),
   endsAt: z.iso
     .datetime()
-    .regex(/^(?!0|9999)/)
+    .regex(/^(?!0000)/)
     .nullable(),
 });
 
