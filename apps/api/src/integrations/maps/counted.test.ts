@@ -10,6 +10,7 @@ import {
   createFakeMapsProvider,
   createMapsProvider,
   MapsUnavailable,
+  type PlaceKind,
 } from "./index";
 
 const BY = {
@@ -77,7 +78,7 @@ function setup({
     logger: { warn: at("warn"), error: at("error") },
   });
   const calls = {
-    suggest: () => maps.suggest(BY, { text: TYPED, sessionToken: TOKEN }),
+    suggest: (kind?: PlaceKind) => maps.suggest(BY, { text: TYPED, sessionToken: TOKEN, kind }),
     resolve: () => maps.resolve(BY, { placeId: PLACE, sessionToken: TOKEN }),
   };
   /** The countries Google was asked for. */
@@ -284,6 +285,14 @@ describe("the country an address is looked for in", () => {
     await calls.suggest();
 
     expect(countries()).toEqual(wanted);
+  });
+
+  it("Given a business in Israel searches its own Google place, then it is Israel too", async () => {
+    const { calls, countries } = setup({ timeZoneOf: async () => "Asia/Jerusalem" });
+
+    await calls.suggest("business");
+
+    expect(countries()).toEqual(["il"]);
   });
 
   it("Given the time zone can't be read, then US addresses still come, and a log line says so without the text", async () => {

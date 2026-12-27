@@ -12,6 +12,8 @@ export function useOpenQuestion(businessId: string, jobId: string, canSee: boole
   const query = useQuery({
     queryKey: ["openQuestions", businessId],
     enabled: canSee,
+    // Review opens the page for a question that may be seconds old.
+    staleTime: 0,
     queryFn: () =>
       orRefused(
         async () =>
