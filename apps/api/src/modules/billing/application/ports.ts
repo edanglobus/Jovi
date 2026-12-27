@@ -143,6 +143,10 @@ export interface ChangeEmailFacts extends SavedChange {
   email: string | null;
   /** The login email of who changed it. */
   by: string | null;
+  /** Never changes, so it finds the login also after its email changed. */
+  byId: string;
+  /** The first login email they had before, and until when. Kept 30 days (B853). */
+  byOld: { email: string; until: string } | null;
   at: string;
   business: string | null;
 }

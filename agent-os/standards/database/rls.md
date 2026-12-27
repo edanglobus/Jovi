@@ -26,7 +26,7 @@
   `platform.acting_person` (B662: the person a core acts for, one row while a transaction writes, never
   committed; RLS on, no policy, no grant to any role, only functions granted to no one touch it), and
   `platform.admins` (B680: who may open the admin page, ids only; same rules, not even `jovi_api` reads it, rows only
-  by hand), and
+  by hand), and `platform.admin_old_emails` (B853: the login email an admin had before, 30 days; the same, rows only by a trigger), and
   `jobs.copying` (B661: which copy a function has open; the same), and
   `platform.open_marks` (B843: which guard a function has open; the same), and
   `billing.features`, `billing.plans`, `billing.plan_features`, `billing.usage_days` (B677: the same for every

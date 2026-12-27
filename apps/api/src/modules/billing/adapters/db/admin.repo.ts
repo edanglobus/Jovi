@@ -389,10 +389,21 @@ const emailFacts = z
   .object({
     email: z.string().nullable(),
     by: z.string().nullable(),
+    by_id: z.string(),
+    by_old_email: z.string().nullable(),
+    by_old_until: z.string().nullable(),
     at: z.string(),
     business: z.string().nullable(),
     ...savedChange,
   })
+  .transform(({ by_id, by_old_email, by_old_until, ...facts }) => ({
+    ...facts,
+    byId: by_id,
+    byOld:
+      by_old_email !== null && by_old_until !== null
+        ? { email: by_old_email, until: by_old_until }
+        : null,
+  }))
   .nullable();
 
 export const createChangeEmails = (db: Db): ChangeEmails => ({
