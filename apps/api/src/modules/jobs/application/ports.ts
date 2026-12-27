@@ -521,9 +521,13 @@ export interface JobSearchRequest extends JobFilterValues {
   rows: number;
 }
 
+/** `isCopy`: another business sent it (B661). For the export only: the answer to the apps leaves it out. */
+export type FoundJob = JobSearchRow & { isCopy?: true };
+export type FoundJobsPage = Omit<JobSearchPage, "items"> & { items: FoundJob[] };
+
 export interface JobSearchRows {
   /** Each item with its start as the database wrote it, for the cursor. */
-  items: { at: string; item: JobSearchRow }[];
+  items: { at: string; item: FoundJob }[];
   totals: JobSearchPage["totals"];
 }
 

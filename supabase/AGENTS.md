@@ -168,6 +168,15 @@
   core starts with `platform.need_person(person)` (22004 on null), else null counts as the caller or as the
   holder of a job with no tech. The audit log, job events and ledger lines read `platform.acting_user_id()`. It is a table, not a setting: any
   role can set a setting. All granted to no one
+- A copy of another business's job (B661, ADR 0026): `jobs.jobs.is_copy`, its pair in `dispatch.passes`. Every write of a
+  copy or its place is refused (`JV409`, `passed_job`) unless `jobs.copying` holds its id, which only an owner's function sets;
+  estimates, invoices and receipts of it always. Its customer has `customers.passed`: in no list, no search, not in the unique
+  phone index (`on conflict (business_id, phone) where deleted_at is null and not passed`). `passed_customers.sql` sorts
+  every function that reads `customers.customers`: a new one fails there. The sender's rows change as the outside person
+  (`platform.act_as`), so its log never names the receiver. Doors for `jovi_api`: `dispatch.make_pass_code` (no caller, no route
+  yet), `look_at_pass`, `take_pass`, `taken_pass`; `take_pass` locks the receiver's business, person, sender's job, then the copy
+- A flag check in a trigger is plpgsql, not sql (B661): an sql function is inlined into a kept plan, and its execute right is
+  then not asked again for the next role of the session
 - Who may close as done from where (B508) is only `jobs.can_close_done` (arrived; accepted or on the
   way with `job.view_all`). Whether a done close plans the review request is only
   `jobs.close_tells_customer` (from arrived). Both granted to no one

@@ -94,5 +94,4 @@ export const takePassedJob = defineRoute({
 });
 export type TakePassedJob = z.infer<typeof takePassedJob.body>;
 
-/** Not in apiRoutes until the API serves them. */
 export const passedJobRoutes = [lookAtPassedJob, takePassedJob] as const;

@@ -35,6 +35,9 @@ Code: `apps/api/src/platform/errors.ts`, `platform/http/errors.ts`, `@jovi/share
   404 from `assertCan` before the database is called, so a definer function may raise
   `insufficient_privilege` for a missing action in a business; for a record the caller may not
   know exists it returns `not_found`
+- `JV409` (B661) is a refusal of our own, raised by a trigger, with the code of the 409 as its detail: for a wall no door
+  may forget. `mapDbError` knows each code by name; a new one is added there and in the contract. A door that can say no
+  itself answers an outcome instead
 - Turning a 42501 into a 404 (`notMemberIsNotFound`) keeps the database error as `cause`. The
   `expected error` log line then has its code as `causeCode`: a broken grant is 42501 too.
   Only a code-shaped value is logged (`42501`, `ECONNRESET`), so no phone, email or sentence

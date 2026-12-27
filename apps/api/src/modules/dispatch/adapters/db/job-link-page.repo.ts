@@ -101,6 +101,8 @@ const pageAnswer = z
       .nullable(),
     job: heldJob.nullable(),
     money: closedMoney.nullable(),
+    // Left out by a database from before B661.
+    in_business: z.string().nullish(),
     was_taken: z.boolean(),
     tries_left: z.int().nullable(),
   })
@@ -114,6 +116,7 @@ const pageAnswer = z
       facts: a.facts,
       job: a.job,
       money: a.money,
+      inBusiness: a.in_business ?? null,
       wasTaken: a.was_taken,
       triesLeft: a.tries_left,
     }),

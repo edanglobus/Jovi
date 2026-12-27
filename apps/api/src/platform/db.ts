@@ -68,15 +68,32 @@ const lostCodes = new Set([
 export const isConnectionLost = (error: unknown) =>
   error instanceof Error && lostCodes.has(String((error as { code?: unknown }).code));
 
+const refusedByWall = new Map([
+  [
+    "passed_job",
+    { code: "passed_job", message: "Only the business that sent this job can do this" },
+  ],
+]);
+
 /**
  * Postgres errors the caller caused. 57014 (statement timeout) and 55P03 (lock timeout) mean the
  * database was too busy: answer 503, retry-safe. 42501 means the database's live rights said no while the
  * token still said yes (a stale token, B58): answer like the API's own check, never with the
- * database's message. Anything else goes on unchanged.
+ * database's message. JV409: a write the database refused for a reason of ours, with the code of the answer
+ * as its detail (the wall around a copy, B661); only codes named here. Anything else goes on unchanged.
  */
 export function mapDbError(error: unknown): unknown {
   if (!(error instanceof postgres.PostgresError)) return error;
   if (isRefusedByDb(error)) return permissionDenied(error);
+  const refused = error.code === "JV409" && refusedByWall.get(error.detail ?? "");
+  if (refused) {
+    return new AppError({
+      kind: "conflict",
+      code: refused.code,
+      message: refused.message,
+      cause: error,
+    });
+  }
   if (error.code === "57014" || error.code === "55P03") return databaseBusy(error);
   return error;
 }

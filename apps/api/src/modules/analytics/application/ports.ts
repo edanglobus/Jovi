@@ -284,8 +284,11 @@ export interface ExportAuditRepo {
   recordCompareExport(userId: string, businessId: string, jobs: number): Promise<void>;
 }
 
+/** `isCopy`: another business sent the job, and its customer stays theirs (B661). */
+export type ExportedJob = JobListItem & { isCopy?: true };
+
 /** What the exports read of a page: the job list row, not the quote and notes the API adds (B580). */
-export type JobListPage = Omit<JobSearchPage, "items"> & { items: JobListItem[] };
+export type JobListPage = Omit<JobSearchPage, "items"> & { items: ExportedJob[] };
 
 /** The job list as the jobs module answers it (its door's searchJobs), for the export. */
 export type JobListPort = (
