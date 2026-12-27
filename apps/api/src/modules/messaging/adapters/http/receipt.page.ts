@@ -20,16 +20,18 @@ import {
   businessHeader,
   htmlPage,
   messageBody,
+  orDownPage,
   poweredBy,
-  toAppError,
   toHonoPath,
 } from "../../../../platform/http";
+import type { ErrorReporter } from "../../../../platform/monitoring";
 import type { ReceiptPage } from "../../application/receipt";
 
 export interface ReceiptPageDeps {
   receiptPage: (token: string) => Promise<ReceiptPage>;
   /** Origins logo images load from (the logo link, then Storage); empty when there is no logo. */
   logoImageSources: () => string[];
+  errorReporter: ErrorReporter;
 }
 
 // Every word the page shows (English, US pilot).
@@ -108,18 +110,21 @@ export function mountReceiptPage(app: Hono<AppEnv>, deps: ReceiptPageDeps) {
     // The link token checked at the edge (input-and-data standard): a bad one costs no query.
     const parsed = pageTokenSchema.safeParse(c.req.param("token"));
     if (!parsed.success) return answerPage(c, 404, messagePage(text.badTitle, text.bad));
-    let facts: ReceiptPage;
-    try {
-      facts = await deps.receiptPage(parsed.data);
-    } catch (error) {
-      if (toAppError(error).kind !== "unavailable") throw error;
-      return answerPage(c, 503, messagePage(text.downTitle, text.down));
-    }
-    if (facts.outcome === "not_found")
-      return answerPage(c, 404, messagePage(text.badTitle, text.bad));
-    const images = facts.logoUrl ? deps.logoImageSources() : [];
-    if (facts.outcome === "expired")
-      return answerPage(c, 410, messagePage(text.expiredTitle, text.expired, facts), { images });
-    return answerPage(c, 200, receiptHtml(facts), { images });
+    return orDownPage(
+      c,
+      { name: "receipt page", errorReporter: deps.errorReporter },
+      async () => {
+        const facts = await deps.receiptPage(parsed.data);
+        if (facts.outcome === "not_found")
+          return answerPage(c, 404, messagePage(text.badTitle, text.bad));
+        const images = facts.logoUrl ? deps.logoImageSources() : [];
+        if (facts.outcome === "expired")
+          return answerPage(c, 410, messagePage(text.expiredTitle, text.expired, facts), {
+            images,
+          });
+        return answerPage(c, 200, receiptHtml(facts), { images });
+      },
+      () => answerPage(c, 503, messagePage(text.downTitle, text.down)),
+    );
   });
 }

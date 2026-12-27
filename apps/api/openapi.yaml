@@ -248,10 +248,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -463,10 +468,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -788,12 +798,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
 
             database_busy: The database took too long. Nothing was saved; retry with the same ids
 
+
             database_busy: The database took too long. Nothing was saved; retry
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -865,10 +881,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -954,10 +975,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -1107,6 +1133,10 @@ paths:
 
             address_search_off: Address search is off for now. No vendor was called. Type the
             address; it can be sent as typed
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -1290,10 +1320,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -1427,10 +1462,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -1548,10 +1588,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -1640,6 +1685,14 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "500":
           description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description:
+            "internal_error: The database connection was lost. A write may have been saved: to
+            retry, send the same Idempotency-Key"
           content:
             application/json:
               schema:
@@ -1757,10 +1810,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -1878,10 +1936,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -1989,10 +2052,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -2118,10 +2186,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -2284,10 +2357,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -2422,10 +2500,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -2612,10 +2695,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -2710,10 +2798,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -2849,10 +2942,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -2965,10 +3063,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -3060,10 +3163,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -3145,6 +3253,10 @@ paths:
 
 
             database_busy: The database took too long. Nothing was saved; retry
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -3243,10 +3355,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: Sign-in could not finish. The code is not spent; retry
 
+
             database_busy: The database took too long. Nothing was saved; retry
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -3349,6 +3466,10 @@ paths:
 
 
             database_busy: The database took too long. Nothing was saved; retry
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -3464,6 +3585,10 @@ paths:
 
 
             database_busy: The database took too long. Nothing was saved; retry
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -3543,7 +3668,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "database_busy: The database took too long. Nothing was saved; retry"
+          description: >-
+            database_busy: The database took too long. Nothing was saved; retry
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -3664,6 +3794,10 @@ paths:
 
 
             database_busy: The database took too long. Nothing was saved; retry
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -3767,10 +3901,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The password was right but sign-in could not finish. Retry
 
+
             database_busy: The database took too long. Nothing was saved; retry
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -3842,12 +3981,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
 
             database_busy: The database took too long. Nothing was saved; retry with the same ids
 
+
             database_busy: The database took too long. Nothing was saved; retry
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -3926,12 +4071,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
 
             database_busy: The database took too long. Nothing was saved; retry with the same ids
 
+
             database_busy: The database took too long. Nothing was saved; retry
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -4013,14 +4164,21 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
 
             database_busy: The database took too long. Nothing was saved; retry with the same ids
 
+
             auth_unavailable: The leaked-password check could not be reached. Nothing changed; retry
 
+
             database_busy: The database took too long. Nothing was saved; retry
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -4134,12 +4292,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
 
             database_busy: The database took too long. Nothing was saved; retry with the same ids
 
+
             database_busy: The database took too long. Nothing was saved; retry
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -4221,6 +4385,10 @@ paths:
 
 
             database_busy: The database took too long. Nothing was saved; retry
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -4334,12 +4502,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
 
             database_busy: The database took too long. Nothing was saved; retry with the same ids
 
+
             database_busy: The database took too long. Nothing was saved; retry
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -4443,12 +4617,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
 
             database_busy: The database took too long. Nothing was saved; retry with the same ids
 
+
             database_busy: The database took too long. Nothing was saved; retry
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -4542,12 +4722,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
 
             database_busy: The database took too long. Nothing was saved; retry with the same ids
 
+
             database_busy: The database took too long. Nothing was saved; retry
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -4646,12 +4832,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
 
             database_busy: The database took too long. Nothing was saved; retry with the same ids
 
+
             database_busy: The database took too long. Nothing was saved; retry
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -4742,10 +4934,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: Supabase Auth could not be reached. Nothing changed; retry
 
+
             database_busy: The database took too long. Nothing was saved; retry
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -4815,6 +5012,10 @@ paths:
 
             database_busy: The database is busy after the token was rotated. The new token is set in
             the cookie; retry
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -4878,9 +5079,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description:
-            "auth_unavailable: Supabase Auth could not be reached, so the session could not be
-            ended. The cookie holds a working token (the new one if it was rotated); retry"
+          description: >-
+            auth_unavailable: Supabase Auth could not be reached, so the session could not be ended.
+            The cookie holds a working token (the new one if it was rotated); retry
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -5049,10 +5254,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -5178,10 +5388,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -5367,10 +5582,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -5567,10 +5787,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -5834,10 +6059,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -5986,10 +6216,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -6261,10 +6496,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -6504,10 +6744,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -6610,10 +6855,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -6724,10 +6974,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -6860,10 +7115,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -7251,10 +7511,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -7550,10 +7815,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -7663,10 +7933,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -7930,10 +8205,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -8421,10 +8701,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -8845,10 +9130,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -9088,10 +9378,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -9232,10 +9527,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -9419,10 +9719,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -9663,10 +9968,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -9798,10 +10108,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -10130,10 +10445,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -10585,10 +10905,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -10865,10 +11190,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -11004,10 +11334,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -11195,10 +11530,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -12392,10 +12732,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -12635,10 +12980,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -12848,10 +13198,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -13014,10 +13369,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -13468,10 +13828,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -14024,10 +14389,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -14166,10 +14536,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -14375,10 +14750,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -14515,6 +14895,10 @@ paths:
 
             address_search_off: Address search is off for now. No vendor was called. Type the
             address; it can be sent as typed
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -14661,6 +15045,10 @@ paths:
 
             address_search_off: Address search is off for now. No vendor was called. Type the
             address; it can be sent as typed
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -15021,10 +15409,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -15297,10 +15690,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -15573,10 +15971,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -15924,10 +16327,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -16266,10 +16674,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -16604,10 +17017,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -16923,10 +17341,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -17282,10 +17705,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -17620,10 +18048,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -17873,10 +18306,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -18018,10 +18456,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -18131,10 +18574,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -18250,10 +18698,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -18495,10 +18948,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -18591,10 +19049,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -18682,10 +19145,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -18786,10 +19254,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -18877,10 +19350,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -19019,10 +19497,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -19145,10 +19628,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -19403,10 +19891,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -19640,10 +20133,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -19956,10 +20454,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -20075,10 +20578,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -20248,10 +20756,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -20422,10 +20935,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -20580,10 +21098,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -20769,10 +21292,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -21022,10 +21550,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -21228,10 +21761,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -21431,10 +21969,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -21610,10 +22153,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -21834,10 +22382,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -21964,10 +22517,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -22076,10 +22634,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -22230,10 +22793,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -22321,10 +22889,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -22439,10 +23012,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -22511,10 +23089,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -22582,10 +23165,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -22758,10 +23346,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -22994,10 +23587,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -23408,10 +24006,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -23525,10 +24128,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -24765,10 +25373,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -25448,10 +26061,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -25577,10 +26195,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -25802,10 +26425,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -26333,10 +26961,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -26566,10 +27199,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -26846,10 +27484,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -27157,10 +27800,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -27325,6 +27973,10 @@ paths:
 
             storage_unavailable: Storage could not be reached, or is not set up here (staging,
             prod). Nothing was signed; retry
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -27492,10 +28144,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -27650,10 +28307,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -27815,10 +28477,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -27960,10 +28627,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -28120,10 +28792,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -28317,10 +28994,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -28564,10 +29246,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -28695,10 +29382,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -28827,10 +29519,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -28959,10 +29656,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -29146,6 +29848,10 @@ paths:
 
             storage_unavailable: Storage could not be reached, or is not set up here (staging,
             prod). Nothing was signed; retry
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -29296,10 +30002,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -29390,6 +30101,10 @@ paths:
 
             storage_unavailable: Storage could not be reached, or is not set up here (staging,
             prod). Nothing was signed; retry
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -29536,10 +30251,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -29658,6 +30378,10 @@ paths:
 
             storage_unavailable: Storage could not be reached, or is not set up here (staging,
             prod). Nothing was signed; retry
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -29792,6 +30516,10 @@ paths:
 
             storage_unavailable: Storage could not be reached, or is not set up here (staging,
             prod). Nothing was signed; retry
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -29951,6 +30679,10 @@ paths:
 
             storage_unavailable: Storage could not be reached, or is not set up here (staging,
             prod). Nothing was signed; retry
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -30017,10 +30749,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -30161,6 +30898,10 @@ paths:
 
             storage_unavailable: Storage could not be reached, or is not set up here (staging,
             prod). Nothing was signed; retry
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -30273,10 +31014,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -30383,10 +31129,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -30531,10 +31282,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -30603,10 +31359,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -30744,10 +31505,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -30908,10 +31674,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -30998,10 +31769,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -31229,10 +32005,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -31387,10 +32168,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -31604,10 +32390,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -31789,10 +32580,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -31933,10 +32729,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -32090,10 +32891,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -32233,10 +33039,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -32684,10 +33495,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -33050,10 +33866,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -33414,10 +34235,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -33850,10 +34676,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -34293,10 +35124,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -34705,10 +35541,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -35121,10 +35962,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -35520,10 +36366,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -35944,10 +36795,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -36359,10 +37215,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -36477,6 +37338,10 @@ paths:
 
             storage_unavailable: Storage could not be reached, or is not set up here. Nothing was
             signed; retry
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -36542,10 +37407,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
