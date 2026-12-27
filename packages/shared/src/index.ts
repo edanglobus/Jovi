@@ -785,6 +785,7 @@ export {
   jobsToSettleSchema,
   jobToSettleSchema,
   type LedgerEntry,
+  type LinePay,
   type ListedBalance,
   type ListedLedgerEntry,
   ledgerEntryKinds,

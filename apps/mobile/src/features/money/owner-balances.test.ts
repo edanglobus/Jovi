@@ -354,12 +354,12 @@ describe("the Money page's order (B381)", () => {
     ]);
   });
 
-  it("Given a tech, then Look back comes first with This month, History and My settle-ups, then their own balance card", () => {
+  it("Given a tech, then their own part comes first and Look back last", () => {
     const parts = moneyParts({ [shopA]: tech });
 
     expect(parts).toEqual([
-      { kind: "look_back" },
       { kind: "own", businessId: shopA, number: null },
+      { kind: "look_back" },
     ]);
   });
 
@@ -374,14 +374,14 @@ describe("the Money page's order (B381)", () => {
     expect(settleDayLine(businesses, 5)).toBeNull();
   });
 
-  it("Given a person who owns one business and works in another, then the owner parts, Look back once, then the balance card of the other business", () => {
+  it("Given a person who owns one business and works in another, then the owner parts, the own part of the other business, and Look back once", () => {
     // The own business sorts last, so sorting alone would be wrong.
     const parts = moneyParts({ [shopA]: tech, [shopB]: owner });
 
     expect(parts).toEqual([
       { kind: "owner", businessId: shopB, number: null },
-      { kind: "look_back" },
       { kind: "own", businessId: shopA, number: null },
+      { kind: "look_back" },
     ]);
   });
 
