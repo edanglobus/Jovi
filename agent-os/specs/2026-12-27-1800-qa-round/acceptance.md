@@ -30,3 +30,8 @@
 ## Excel (B887)
 
 - [x] Given an export of the job list, then the file says the business's name, not its id; the audit row keeps the id
+
+## Second look
+
+- [x] Given an item of an estimate or invoice with no quantity, when it is saved, then it is one of them (B888)
+- [x] Given an owner closes their own job on the web, then nobody is asked who has the money or who paid for a part, as on the phone (B889)

@@ -1213,6 +1213,7 @@ When you're done, tell me: how many jobs my file has, how many rows you wrote, t
   "jobs.close.edit": "Edit",
   "jobs.close.done": "Done",
   "jobs.close.partLine": "{price} each · {name} paid",
+  "jobs.close.partEach": "{price} each",
   "jobs.close.less": "One less: {name}",
   "jobs.close.more": "One more: {name}",
   "jobs.close.removePart": "Remove {name}",
