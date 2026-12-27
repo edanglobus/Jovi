@@ -1,4 +1,4 @@
-// Postgres side of MyBusinessesRepo: identity.my_businesses (migrations 20261227010100, 20261229020000,
+// Postgres side of MyBusinessesRepo: identity.my_businesses (migrations 20261227010100, 20270102020000,
 // B80, B677, B802).
 import { myBusinessSchema, type PaidFeature, paidFeatures } from "@jovi/shared";
 import { z } from "zod";

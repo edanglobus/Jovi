@@ -110,10 +110,10 @@ select pg_temp.done('00000000-0000-0000-0000-0000000060c7', '00000000-0000-0000-
 select pg_temp.done('00000000-0000-0000-0000-0000000060c8', '00000000-0000-0000-0000-0000000060a3', 1000, 400, '2026-10-01 03:30Z');
 select pg_temp.done('00000000-0000-0000-0000-0000000060cb', '00000000-0000-0000-0000-0000000060b0', 12345, 0, '2026-10-15 15:00Z');
 -- The correction updates the job in place (as jobs.correct_amount's owner, like a real correction).
-select set_config('jobs.correcting', 'on', true);
+select platform.open_mark('jobs.correcting', '00000000-0000-0000-0000-0000000060c2');
 update jobs.jobs set amount_cents = 25000, tech_share_cents = 10000, business_share_cents = 15000
  where id = '00000000-0000-0000-0000-0000000060c2';
-select set_config('jobs.correcting', '', true);
+select platform.close_mark('jobs.correcting');
 update jobs.jobs set deleted_at = now() where id = '00000000-0000-0000-0000-0000000060c6';
 insert into jobs.job_parts (business_id, job_id, line, name, quantity, cost_cents, paid_by) values
   ('00000000-0000-0000-0000-00000000600a', '00000000-0000-0000-0000-0000000060c1', 1, 'Key blank', 1, 500, 'business'),

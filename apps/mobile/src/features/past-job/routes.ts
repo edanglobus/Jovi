@@ -3,3 +3,7 @@
 
 export const pastJobRoute = (jobId: string, businessId: string) =>
   ({ pathname: "/past-job/[jobId]", params: { jobId, businessId } }) as const;
+
+/** The sheet that fixes a closed job's price. */
+export const fixAmountRoute = (jobId: string, businessId: string) =>
+  ({ pathname: "/past-job/fix/[jobId]", params: { jobId, businessId } }) as const;

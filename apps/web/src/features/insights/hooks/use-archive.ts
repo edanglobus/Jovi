@@ -2,6 +2,7 @@
 // (TanStack Query); no polling. The year lives in the URL search; pressing a chip navigates.
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useBusinesses } from "../../auth";
+import { importJobsHref } from "../../imports";
 import { useOnline, viewAllBusiness } from "../../ui";
 import { readHistoryMonths } from "../api";
 import {
@@ -14,6 +15,7 @@ import {
   yearChips,
 } from "../archive";
 import { insightsState, mayExport } from "../insights";
+import { archiveSearch } from "../url";
 import { useExport } from "./use-export";
 import { useRead } from "./use-read";
 
@@ -35,6 +37,7 @@ export function useArchive() {
     online,
   });
   const answer = query.data;
+  const { from } = archiveSearch(search);
   const years = answer?.years.map((one) => one.year) ?? [];
   const year = archiveYear(search, years);
   // The pressed year's jobs (B211); nothing to ask until the months (and time zone) are held.
@@ -50,13 +53,18 @@ export function useArchive() {
   );
   return {
     state,
+    isFromMoney: from !== undefined,
     empty: answer !== undefined && archiveEmpty(answer.months),
     chips: answer ? yearChips(years, year) : [],
     rows: answer ? archiveRows(answer.months, year) : [],
+    importHref:
+      businessId !== null && (businesses[businessId] ?? []).includes("import.run")
+        ? importJobsHref(businessId)
+        : null,
     showExport: mayExport(businesses, businessId),
     ...exporter,
     onYear: (next: ArchiveYear) => {
-      void navigate({ to: "/insights/history", search: { year: next } });
+      void navigate({ to: "/insights/history", search: { year: next, ...(from && { from }) } });
       // No banner from another year.
       exporter.reset();
     },

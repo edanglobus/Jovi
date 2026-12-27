@@ -1,17 +1,17 @@
-// Spec: agent-os/specs/2026-12-23-1435-phone-new-job-short (B379): The short form, Customer and address.
+// Specs: agent-os/specs/2026-12-23-1435-phone-new-job-short (B379): The short form, Customer and address;
+// what shows and in what order since 2026-12-27-1120-new-job-any-order (B858).
 // Assumed:
 //   form.ts: isMoreOpen(pressed, draft); `pressed` is null until the link or Hide is pressed
 //     moreAfterEdit(pressed, draft): the next `pressed`, asked with the draft before the edit
 //     moreAfterProblems(pressed, errors): the next `pressed` after a refused send
 //     moreLabel(draft), usualPrice(jobType): "" when the type has no range
-//   customer-chip.ts: showsName({ name, customer, isKeptOpen }); typing in Name or Change name keeps it open
 // Screens don't load in node, so the order of rows is read from disk. In CustomerRows.tsx and MorePart.tsx the
 // fields stand in the file in the order they show; every word is a t("key") there.
 import type { JobType } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { en, type TextKey } from "../../i18n/en";
 import { businessRow } from "./business";
-import { customerChipText, showsName } from "./customer-chip";
+import { customerNote } from "./customer-chip";
 import { A, B, filled, JOB, lockout, sarah } from "./fake-new-job";
 import {
   emptyDraft,
@@ -58,20 +58,35 @@ const expectInOrder = (places: number[]) => {
 const bodyOf = (draft: NewJobDraft) => toCreateBody(draft, { businessId: A, jobType: lockout });
 
 describe("The short form", () => {
-  it('Given a new job, when the sheet opens, then Phone, Name, Address, Job type, When and Who gets it show in that order, and the rest is under "Add price, email or source"', () => {
+  it('Given a new job, when the sheet opens, then the latest customers, Phone, Name, Address, Job type, When, Who gets it, Price and the note show in that order, and the rest is under "Add email, source or tax"', () => {
     const form = read("NewJobForm");
     const customer = read("CustomerRows");
-    const rows = ["CustomerRows", "JobTypeRow", "WhenRow", "WhoRow", "MorePart"];
+    const rows = [
+      "LatestCustomers",
+      "CustomerRows",
+      "JobTypeRow",
+      "WhenRow",
+      "WhoCard",
+      "PriceAndNote",
+      "MorePart",
+    ];
 
     const isOpen = isMoreOpen(null, emptyDraft(JOB));
 
     expectInOrder(rows.map((row) => form.indexOf(`<${row}`)));
-    expectInOrder(["Phone", "Name", "Address"].map((word) => placeOf(customer, word)));
+    expectInOrder([
+      placeOf(customer, "Phone"),
+      placeOf(customer, "Name"),
+      customer.indexOf("{addressParts("),
+    ]);
+    expectInOrder(
+      ["Price", "Note for the tech"].map((word) => placeOf(read("PriceAndNote"), word)),
+    );
     expect(isOpen).toBe(false);
-    expect(moreLabel(emptyDraft(JOB))).toBe("Add price, email or source");
+    expect(moreLabel(emptyDraft(JOB))).toBe("Add email, source or tax");
   });
 
-  it('Given the open part, then it has Price, Length, Apt or gate, Email, "Where did they find you?" and Urgent in that order', () => {
+  it('Given the open part, then it has Price (Add a job only), Length, Apt or gate, Email, "Where did they find you?" and Urgent in that order', () => {
     const more = read("MorePart");
     const words = ["Apt or gate", "Email", "Where did they find you?"];
 
@@ -87,7 +102,6 @@ describe("The short form", () => {
 
   it("Given a draft with a value in a hidden field, then that part opens by itself; given only the job type's own length, then it stays closed", () => {
     const typed: Partial<NewJobDraft>[] = [
-      { price: "150" },
       { aptNote: "4B" },
       { customerEmail: "sarah@example.com" },
       { durationMinutes: 90 },
@@ -99,35 +113,41 @@ describe("The short form", () => {
 
     expect(opened).toEqual(typed.map(() => true));
     expect(isMoreOpen(null, filled())).toBe(false);
+    // New job has Price on the page; Add a job has it in there.
+    expect(isMoreOpen(null, filled({ price: "150" }))).toBe(false);
+    expect(isMoreOpen(null, filled({ price: "150" }), true)).toBe(true);
   });
 
   it("Given a problem on a hidden field, from the form or the API, then that part opens", () => {
     const afterHide = false;
 
-    const price = moreAfterProblems(afterHide, { quotedPriceCents: "Enter an amount" });
+    const email = moreAfterProblems(afterHide, { customerEmail: "Enter an email" });
     const phone = moreAfterProblems(afterHide, { phone: "Required" });
+    const price = { quotedPriceCents: "Enter an amount" };
 
-    expect(isMoreOpen(price, filled({ price: "abc" }))).toBe(true);
-    expect(isMoreOpen(phone, filled({ price: "150" }))).toBe(false);
+    expect(isMoreOpen(email, filled({ customerEmail: "abc" }))).toBe(true);
+    expect(isMoreOpen(phone, filled({ customerEmail: "a@b.co" }))).toBe(false);
+    expect(moreAfterProblems(afterHide, price)).toBe(false);
+    expect(moreAfterProblems(afterHide, price, true)).toBe(true);
   });
 
-  it('Given Hide after a price was typed, then the link reads "Show price, email and source" and the price is still sent', () => {
-    const draft = filled({ price: "180" });
+  it('Given Hide after an email was typed, then the link reads "Show email, source and tax" and the email is still sent', () => {
+    const draft = filled({ customerEmail: "sarah@example.com" });
     const pressedHide = false;
 
     const isOpen = isMoreOpen(pressedHide, draft);
 
     expect(isOpen).toBe(false);
-    expect(moreLabel(draft)).toBe("Show price, email and source");
-    expect(bodyOf(draft).quotedPriceCents).toBe(18000);
+    expect(moreLabel(draft)).toBe("Show email, source and tax");
+    expect(bodyOf(draft).customerEmail).toBe("sarah@example.com");
   });
 
   it("Given the last value of the open part is emptied, then the part stays open", () => {
-    const before = filled({ price: "1" });
+    const before = filled({ customerEmail: "s" });
 
     const pressed = moreAfterEdit(null, before);
 
-    expect(isMoreOpen(pressed, filled({ price: "" }))).toBe(true);
+    expect(isMoreOpen(pressed, filled({ customerEmail: "" }))).toBe(true);
     expect(moreAfterEdit(false, before)).toBe(false);
     expect(isMoreOpen(moreAfterEdit(null, filled()), filled())).toBe(false);
   });
@@ -141,7 +161,7 @@ describe("The short form", () => {
     expect(placeOf(row, "More")).toBeGreaterThan(-1);
   });
 
-  it("Given a picked type, then all its questions show under Job type, then the description, and none in the open part", () => {
+  it("Given a picked type, then all its questions show under Job type, then Add a job's description, and none in the open part", () => {
     const row = read("JobTypeRow");
     const more = read("MorePart");
 
@@ -191,65 +211,26 @@ describe("The short form", () => {
 });
 
 describe("Customer and address", () => {
-  const known = { name: "Sarah Miller", customer: sarah, isKeptOpen: false };
-
-  it('Given a known phone number, then the customer\'s name and last address fill in, with "Sarah Miller · 3 past jobs, last $180" under Phone and "Same as last time" under Address', () => {
+  it('Given a known phone number, then the customer\'s name and last address fill in, with "3 past jobs, last $180" by the Name label and "Same as last time" under Address', () => {
     const draft = fillFromCustomer({ ...emptyDraft(JOB), phone: "5122014410" }, sarah);
     const rows = read("CustomerRows");
 
     expect(draft).toMatchObject({ customerName: "Sarah Miller", street: sarah.lastAddress });
-    expect(customerChipText(sarah)).toBe("Sarah Miller · 3 past jobs, last $180");
+    expect(customerNote(sarah)).toBe("3 past jobs, last $180");
     expect(rows).toContain("isLastAddress(");
     expect(placeOf(rows, "Same as last time")).toBeGreaterThan(-1);
   });
 
-  it('Given a known customer with no done job, then the line has the name and the count; with no job, "New customer"; with no name, no name and no dot', () => {
-    const lineOf = (parts: Partial<typeof sarah>) => customerChipText({ ...sarah, ...parts });
-
-    expect(lineOf({ lastJobAmountCents: null })).toBe("Sarah Miller · 3 past jobs");
-    expect(lineOf({ pastJobCount: 0, lastJobAmountCents: null })).toBe("New customer");
-    expect(lineOf({ name: null })).toBe("3 past jobs, last $180");
-  });
-
-  it("Given the known customer's name was filled in, then the Name field is hidden; given Change name, then it shows and the new name is sent", () => {
-    const afterFill = showsName(known);
-    const afterChangeName = showsName({ ...known, isKeptOpen: true });
-
-    expect(afterFill).toBe(false);
-    expect(afterChangeName).toBe(true);
-    expect(placeOf(read("CustomerRows"), "Change name")).toBeGreaterThan(-1);
-    expect(bodyOf(filled({ customerName: "Sarah Cole" })).customerName).toBe("Sarah Cole");
-  });
-
-  it("Given a number nobody has used, a known customer with no name, a failed lookup or half a number, then the Name field shows", () => {
-    const halfNumber = lookupPhone("512201");
-    // The hook gives no customer for all but the second.
-    const nobody = showsName({ name: "", customer: null, isKeptOpen: false });
-    const noName = showsName({
-      name: "",
-      customer: { ...sarah, name: null },
-      isKeptOpen: false,
-    });
-
-    expect(halfNumber).toBeNull();
-    expect([nobody, noName]).toEqual([true, true]);
-  });
-
-  it("Given a name or address was typed first, when the number is known, then what was typed stays and the Name field stays", () => {
+  it("Given a name or address was typed first, when the number is known, then what was typed stays", () => {
     const typed = { ...emptyDraft(JOB), customerName: "Sara", street: "1 Main St" };
 
     const draft = fillFromCustomer(typed, sarah);
 
     expect(draft).toMatchObject({ customerName: "Sara", street: "1 Main St" });
-    expect(showsName({ ...known, name: draft.customerName })).toBe(true);
   });
 
-  it("Given a typed name that becomes equal to the known one, then the field stays while it is open", () => {
-    const isKeptOpen = true;
-
-    const shows = showsName({ name: "Sarah Miller", customer: sarah, isKeptOpen });
-
-    expect(shows).toBe(true);
+  it("Given half a number, then no customer is asked for", () => {
+    expect(lookupPhone("512201")).toBeNull();
   });
 
   it("Given a picked suggestion, then its `placeId` is sent; given the text is changed after, then none is", () => {
@@ -276,7 +257,7 @@ describe("What Edan's iPhone showed", () => {
   it("Given Phone and Address, then an odd number and a town alone each have a hint, and a known customer's line wins", () => {
     const rows = read("CustomerRows");
 
-    expectInOrder(['t("newJob.phone.odd")', "customerChipText("].map((part) => rows.indexOf(part)));
+    expect(rows).toContain('t("newJob.phone.odd")');
     expectInOrder(
       ['t("newJob.address.noNumber")', 't("newJob.address.lastUsed")'].map((part) =>
         rows.indexOf(part),

@@ -10,7 +10,8 @@ import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { EstimateCard } from "../../estimates";
 import { openDirections } from "../../map-apps";
-import { AlertRow } from "../../shell";
+import { NextTimeCard } from "../../next-time-note";
+import { AlertRow, usePageBack } from "../../shell";
 import { changeTechRoute } from "../../who-takes-it";
 import { askCanceled } from "../canceled";
 import { jobCloseState } from "../close-outbox";
@@ -29,6 +30,7 @@ import { useCloseOutbox } from "../hooks/use-close-outbox";
 import { useJobWork } from "../hooks/use-job-work";
 import { closeRoute, handBackRoute } from "../routes";
 import { screenState } from "../screen-state";
+import { phoneZone } from "../when";
 import { jobButtons, mayClose, moveHint, type NextStep } from "../work";
 
 export function JobScreen({ businessId, jobId }: { businessId: string; jobId: string }) {
@@ -39,6 +41,7 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
   const [linkFailed, setLinkFailed] = useState(false);
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const back = usePageBack({ label: t("tabs.today"), href: "/today" });
   const businesses = useSignedIn()?.businesses ?? {};
   const closer = mayClose(businesses, businessId);
   const businessName = useBusinessName(businessId);
@@ -103,9 +106,8 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
   return (
     <DetailPage
       title={t("techJob.number", { number: job.number })}
-      // A push opens this page with no screen behind it.
-      onBack={() => (router.canGoBack() ? router.back() : router.replace("/today"))}
-      backLabel={t("common.back")}
+      onBack={back.onPress}
+      backLabel={back.label}
       insets={insets}
       footer={
         step || notes.length > 0 ? (
@@ -121,12 +123,18 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
       {customerNotTold && status === "on_the_way" && !saved.hideClose ? (
         <NotToldCard customer={customer} businessName={businessName} onOpen={open} />
       ) : null}
+      <NextTimeCard
+        businessId={businessId}
+        note={work.data.nextTimeNote}
+        timeZone={phoneZone().timeZone}
+        onRemoved={() => void work.refetch()}
+      />
+      <JobDetails work={work.data} />
       {businessName ? (
         <GroupCard>
           <ListRow title={businessName} avatar={businessName} />
         </GroupCard>
       ) : null}
-      <JobDetails work={work.data} />
       <EstimateCard businessId={businessId} jobId={jobId} status={status} />
       <JobWhere work={work.data} />
       <JobActions

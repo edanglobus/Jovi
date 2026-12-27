@@ -4,8 +4,9 @@
 // phone-filterchips--row        "Show" with All (on), Needs you 3, In progress, Canceled, This week, Filters · 1:
 //                               more than fit in the width of the phone
 // phone-groupcard--with-count   GroupCard "Needs you" with `count` "3" and one row
+import { tokens } from "@jovi/tokens";
 import { expect, test } from "@playwright/test";
-import { box, open } from "./phone-page";
+import { box, open, rgb } from "./phone-page";
 
 const TOUCH = 44;
 
@@ -24,6 +25,15 @@ test("Given `FilterChips`, then each chip is at least 44 high, in one row that s
   expect(new Set(boxes.map((chip) => Math.round(chip.y))).size).toBe(1);
   expect(boxes.at(-1)?.endX).toBeGreaterThan(width);
   await expect(chips.last()).toBeInViewport({ ratio: 1 });
+});
+
+// Spec: agent-os/specs/2026-12-27-0140-eighteen-design-changes, 15
+test("Given a chosen chip, then its words are blue and an off one's are gray", async ({ page }) => {
+  await open(page, "phone-filterchips--row");
+  const { text } = tokens.color.semantic;
+
+  await expect(page.getByText("All", { exact: true })).toHaveCSS("color", rgb(text.link));
+  await expect(page.getByText("Canceled")).toHaveCSS("color", rgb(text.secondary));
 });
 
 test("Given `GroupCard` with a count, then the count is at the end of the band", async ({

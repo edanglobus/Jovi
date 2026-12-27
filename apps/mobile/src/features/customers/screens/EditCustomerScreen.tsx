@@ -117,7 +117,11 @@ function EditFields({ customer, onRefused }: { customer: CustomerCard; onRefused
       footer={
         <>
           {failed ? <FormNote tone="error">{failed}</FormNote> : null}
-          <Button loading={isSending} onPress={() => void save()}>
+          <Button
+            loading={isSending}
+            loadingLabel={t("working.saving")}
+            onPress={() => void save()}
+          >
             {t("customers.edit.save")}
           </Button>
         </>

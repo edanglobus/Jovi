@@ -192,7 +192,7 @@ select is(
   'given a business created in 2026-09 and today in 2026-11, when the owner lists months, then the answer has 2026-11, 2026-10, 2026-09 in that order');
 select is(pg_temp.month_of(analytics.history_months(pg_temp.id('0c')), pg_temp.this_month(1)),
   jsonb_build_object('month', pg_temp.this_month(1), 'revenue_cents', 0, 'jobs_done', 0, 'average_cents', null,
-                     'business_profit_cents', 0, 'earnings_cents', null, 'settlement', 'closed'),
+                     'business_profit_cents', 0, 'earnings_cents', null, 'settlement', 'closed', 'imported_jobs', 0),
   'a month with no job is included with zeros');
 select is(pg_temp.month_of(analytics.history_months(pg_temp.id('0a')), '2026-10') -> 'revenue_cents', '35025'::jsonb,
   'given done jobs of $50.00 and $300.25 closed in 2026-10 and a canceled job, when the owner lists months, then 2026-10 has revenue_cents 35025');
@@ -242,7 +242,7 @@ select is(analytics.history_months(pg_temp.id('0a')) ->> 'scope', 'own',
   'given a tech, when they list months, then scope is own');
 select is(pg_temp.month_of(analytics.history_months(pg_temp.id('0a')), '2026-10'),
   jsonb_build_object('month', '2026-10', 'revenue_cents', 5000, 'jobs_done', 1, 'average_cents', 5000,
-    'business_profit_cents', null,
+    'imported_jobs', null, 'business_profit_cents', null,
     'earnings_cents', analytics.month_numbers(pg_temp.id('0a'), '2026-10') #> '{current,earnings_cents}',
     'settlement', 'closed'),
   'given a tech, numbers count only their jobs with earnings_cents, and business_profit_cents is null');

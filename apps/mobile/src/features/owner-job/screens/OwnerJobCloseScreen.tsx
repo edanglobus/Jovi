@@ -17,8 +17,8 @@ export type ClosePage = ComponentType<{
   jobId: string;
   mode: "done";
   number: number;
-  /** The job's tax rate as they saw it (B720); null: it has none. */
-  jobRate: number | null;
+  /** The job's tax rate (B720) and told price as they saw them. */
+  job: Pick<JobDetail, "quotedPriceCents" | "taxBasisPoints">;
   /** Null: the person closes their own job. */
   owner: { tech: { techId: string; name: string }; onLeave: () => void } | null;
 }>;
@@ -55,16 +55,27 @@ export function OwnerJobCloseScreen({
       </SheetPage>
     );
   }
-  return <Page job={shown} techId={shown.techId} onLeave={leave} closePage={closePage} />;
+  // The price and tax are the newest read: only the tech stays as seen.
+  return (
+    <Page
+      job={shown}
+      money={job ?? shown}
+      techId={shown.techId}
+      onLeave={leave}
+      closePage={closePage}
+    />
+  );
 }
 
 function Page({
   job,
+  money,
   techId,
   onLeave,
   closePage: CloseJob,
 }: {
   job: JobDetail;
+  money: JobDetail;
   techId: string;
   onLeave: () => void;
   closePage: ClosePage;
@@ -78,7 +89,7 @@ function Page({
       jobId={job.id}
       mode="done"
       number={job.number}
-      jobRate={job.taxBasisPoints ?? null}
+      job={money}
       owner={isOwn ? null : { tech, onLeave }}
     />
   );

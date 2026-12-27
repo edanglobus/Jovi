@@ -10,7 +10,7 @@ import { Card } from "./Card";
 import { Icon } from "./Icon";
 
 export type HeadCardSteps = {
-  /** All a screen reader hears of the steps: "Step 2 of 4, On the way". */
+  /** All a screen reader hears of the steps, and all that shows with large text: "Step 2 of 4, On the way". */
   label: string;
   names: string[];
   /** Counted from 1: this many bars are filled. */
@@ -28,6 +28,8 @@ export type HeadCardProps = {
   amount?: string | undefined;
   /** One line under the title. */
   line?: string;
+  /** Where it is, over the actions: the street, then the city under it. */
+  place?: { street: string; city?: string };
   actions?: HeadCardAction[];
 };
 
@@ -35,9 +37,6 @@ const FILL = { flex: 1 } as const;
 
 function Steps({ steps, roomy }: { steps: HeadCardSteps; roomy: boolean }) {
   const { label, names, current } = steps;
-  const words = names.map((name, index) => (
-    <StepName key={name} name={name} isCurrent={index === current - 1} />
-  ));
   return (
     <View accessible aria-label={label} className="gap-2">
       <View className="flex-row gap-1.5">
@@ -46,11 +45,12 @@ function Steps({ steps, roomy }: { steps: HeadCardSteps; roomy: boolean }) {
             <View
               className={`h-1 rounded-full ${index < current ? "bg-text-primary" : "bg-border-default"}`}
             />
-            {roomy ? words[index] : null}
+            {roomy ? <StepName name={name} isCurrent={index === current - 1} /> : null}
           </View>
         ))}
       </View>
-      {roomy ? null : <View className="flex-row flex-wrap gap-x-3">{words}</View>}
+      {/* Large text: four names would not stand under their own bars. */}
+      {roomy ? null : <StepName name={label} isCurrent />}
     </View>
   );
 }
@@ -94,7 +94,7 @@ function Action({ label, icon, onPress, roomy }: HeadCardAction & { roomy: boole
   );
 }
 
-export function HeadCard({ steps, title, end, amount, line, actions = [] }: HeadCardProps) {
+export function HeadCard({ steps, title, end, amount, line, place, actions = [] }: HeadCardProps) {
   const roomy = useRoomy();
   return (
     <Card>
@@ -117,6 +117,15 @@ export function HeadCard({ steps, title, end, amount, line, actions = [] }: Head
           ) : null}
           {line ? <Text className="font-sans text-body text-text-tertiary">{line}</Text> : null}
         </View>
+        {place ? (
+          // One stop for a screen reader: the whole address.
+          <View accessible>
+            <Text className="font-sans text-title text-text-primary">{place.street}</Text>
+            {place.city ? (
+              <Text className="font-sans text-body text-text-tertiary">{place.city}</Text>
+            ) : null}
+          </View>
+        ) : null}
         {actions.length > 0 ? (
           <View className={`gap-2 ${roomy ? "flex-row" : "flex-col"}`}>
             {actions.map((action) => (

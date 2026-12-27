@@ -146,12 +146,12 @@ describe("panel footer", () => {
     expect(footer("done", { canEdit: false })).toEqual({ main: null, others: ["correct"] });
   });
 
-  // Spec: agent-os/specs/2026-12-23-0951-owner-close-early (B521).
-  it("Given an accepted or on the way job, then Close the job is the last button but not the main one", () => {
+  // Spec: agent-os/specs/2026-12-27-0140-web-getting-around (was not the main one, B521).
+  it("Given an accepted or on the way job, then Close the job is the main button, as after Arrived", () => {
     for (const status of ["accepted", "on_the_way"] as const) {
       const footer = panelFooter({ status, ...all });
 
-      expect(footer, status).toEqual({ main: null, others: ["cancel", "edit", "close"] });
+      expect(footer, status).toEqual({ main: "close", others: ["cancel", "edit"] });
     }
   });
 

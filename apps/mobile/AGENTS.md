@@ -26,6 +26,8 @@ Before writing code that touches an Expo, EAS or React Native API:
 
 - The tab bar and its "+" float over every tab. A tab's content ends with free room under it: `TabScreen scroll` gives it, a
   list that scrolls itself adds `useTabBarRoom()` to its `paddingBottom`
+- Numbers (B823): `useNeedsYouCount` (`features/search`) is the red number on the Jobs tab, the same one as its Needs you chip; the
+  bell on Today counts the new ones of the newest page of notices. Both keep still behind another page and in the background
 - A toast goes in `AboveTabBar` in `app/(tabs)/_layout.tsx`, so it shows on every tab
 - A route that opens as a sheet uses `options={fullSheetOptions(Platform.OS)}` in the root layout, or `sheetOptions([0.6, 1])` for
   its own heights: never with a `footer`, an iPhone draws it over the last rows.
@@ -49,6 +51,8 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - Owner job shows an open job only (B584): a done one becomes Past job, a canceled one says so. A link may open it for any job
 - Shared by the pages (B354): `EditPage` (back, title, fields, Save over the keyboard), `ReadNote` (loading, failed, offline, with a
   button that asks again) and `backOr(href)` (back, or `href` when a link or push opened the page)
+- A page under a tab is `BackPage` (B820): `title` and `parent` `{label, href}`. Its Back names the page it was opened from, and the
+  parent when nothing is behind it. A new page with a fixed title goes in `pageNames` (`shell/page-back.ts`), else pages opened from it say "Back"
 - `api` answers `session_ended`, with no `status`, once the person who called has left (B697). It is not a refusal: a write may have
   landed, so code that keeps work on the phone treats it like no network
 - The same sheet moves a job a tech holds (B786): push `changeTechRoute`, null when there is no Change
@@ -73,6 +77,8 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 
 - `today.ts` says which parts show and in which order. The owner's cards are in `features/board`, the tech's in `features/tech-job`
 - `features/job-words` has what Jobs and Today both say about a job (title, late line, money, which page a row opens): plain `.ts`
+- Two parts or more that can't load give one note with one Try again (`shownParts` in `today.ts`, B821): a new part
+  that reads goes in there
 - A 403 or 404 to a read that has names is data, not an error: `orRefused` and `isRefused` from `@jovi/shared`
 - Today reads My schedule from memory. A job that closed, moved or left goes through `dropEarlierRow` or `showMovedRow`
   (`features/my-schedule`), or its card stays until the next read
@@ -281,9 +287,11 @@ npx expo-doctor              # diagnose dependency and config issues
   exports up to `EXPORT_INSTANT_MAX_JOBS` listed jobs at once and queues more (B302).
   Ask for the device at the press, before the API call: it is bound to that person. The file goes 5 minutes
   after the sheet closes, when the person leaves, and at app start (B489)
-- New job (B379): `NewJobForm` puts one file per row in order and knows no route, business list or role. The rules are in
-  `form.ts`, `when.ts`, `who.ts` and shared's `new-job.ts` (the web uses it too). A job type's questions and the
-  description sit in `JobTypeRow` (B750). Another field: in `MorePart`, and in shared's `hasMoreValue` and `hasMoreProblem`, so its value or problem opens the part
+- New job (B379, B858): the parts may be filled in any order. `NewJobForm` puts one file per part in place and knows no route, business
+  list or role. The rules are in `form.ts`, `when.ts`, `who.ts` and shared's `new-job.ts`, `new-job-customer.ts` and `new-job-who.ts` (the web
+  uses them too). `missingPart` names what the main button asks for next. Read who gets it from `settledDraft`, never from the draft: with one
+  tech or none the choice is made with no press. Another field: in `MorePart`, and in shared's `hasMoreValue` and `hasMoreProblem`
+- Not finished on Today (B858) is `UnfinishedJobs` from this feature: Finish later keeps a draft, `/new-job?draftId=` opens it again
 - Add a job (B436, `own-job.ts`, `own-job-send.ts`): a tech's form for a business they work for, with New job's rows. It never calls
   `lookupCustomer`, `getBoard` or `getFreeTechs`: the tech must not learn that the business knows the customer. A change after a send
   with no answer gets a new id and undoes the first job first (`renewed`, `sent`); change its draft only through `edit`

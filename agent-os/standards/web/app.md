@@ -85,7 +85,8 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
 - **Dark** (B672): colors only from tokens, and check a new part in Dark too. No shadow, veil or line made of `text/primary`
   without a `dark:` look: it turns white
 - **Top of a page** (B673): its top 260 px can have the color of a background. There `text/link`, `status/warning` and `text/quaternary` are too weak
-  with no card under them: use `text/primary`, `secondary` or `tertiary`; a way back is `BackLink` or `JobsLink` of `features/ui`
+  with no card under them: use `text/primary`, `secondary` or `tertiary`; an inner page has a `Breadcrumb` (`JobBreadcrumb` for a job's page) of `features/ui`, in the header's `eyebrow`
+- **A message after an action** ("Lucy Hart sent to Chris", Change): `useSentMessage` of `features/ui`, over the web `Toast`; the shell's `Messages` is its place. In a test a toast is a `role="dialog"` too
 - **Components**: `features/ui` (door `index.ts`) holds `PageHeader`, `Drawer` (optional `eyebrow` line above the title),
   `Dialog` (centered check, `role="alertdialog"`), `Pill`, `EmptyState`, `LoadingState` (optional `label`), `ErrorState` (optional `title`, `body`), `Banner`/`OfflineBanner`,
   `Button`, `Icon` (from `@jovi/ui/web`: Lucide, names in `packages/ui/src/icons/names.ts`), `cardStyle`; numbers in a row are `StatStrip`, charts `ChartCard` with one of its charts (`packages/ui/AGENTS.md`), all from `@jovi/ui/web`. Reuse them, named like the Figma library. A table is
@@ -110,7 +111,8 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   A test that opens the real router imports `router` at the top of the file too: its first load
   is slow and must not count in the first test's 5 s (B362)
   A test opens its page once: a loop over codes, statuses or ways that opens it again is `it.each`, one test per
-  case. A slow first test on the Jobs page takes `beforeAll(() => openOnce(<JobsPage />))` (B516)
+  case. A slow first test on the Jobs page takes `beforeAll(() => openOnce(<JobsPage />))` (B516).
+  A file that calls `loadPage` in many tests calls `shareSharedCode()` once at its top (B845)
   The router's memory history asks a leave check (`useBlocker`) only for push and replace, not for back:
   use `browserLikeHistory` of `test/estimate-page.fake.tsx`, and try Back in a real browser (B334)
   A timed-out test runs on, and two tests inside React's `act` at once break every later one:

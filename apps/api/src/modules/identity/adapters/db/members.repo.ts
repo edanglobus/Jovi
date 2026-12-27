@@ -2,7 +2,7 @@
 // identity.leave_business, identity.erase_member, identity.team_members and
 // identity.past_members (migrations 20261213220500, 20261215064000, 20261219102000,
 // 20261219230100, 20261215074000, 20261221003000, 20261221142700, 20261226010000,
-// 20261229020000).
+// 20270102020000).
 import type { ErasedMember, Member, PastMember, TeamMember } from "@jovi/shared";
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";

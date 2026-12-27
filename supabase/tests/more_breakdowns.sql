@@ -147,10 +147,10 @@ select pg_temp.done(pg_temp.bulk(n), 'a3', 17650, 'cash', 'business', '2025-09-1
 select pg_temp.done(pg_temp.bulk(n), 'a3', 117000, 'card', 'business', '2025-09-12 16:00Z') from generate_series(81, 90) n;
 select pg_temp.done(pg_temp.id('b1'), 'b0', 12345, 'venmo', 'business', '2026-11-09 15:00Z');
 -- The correction updates the job in place (as jobs.correct_amount's owner, like a real correction).
-select set_config('jobs.correcting', 'on', true);
+select platform.open_mark('jobs.correcting', pg_temp.id('03'));
 update jobs.jobs set amount_cents = 25000, tech_share_cents = 10000, business_share_cents = 15000
  where id = pg_temp.id('03');
-select set_config('jobs.correcting', '', true);
+select platform.close_mark('jobs.correcting');
 update jobs.jobs set deleted_at = now() where id = pg_temp.id('12');
 
 grant usage on schema extensions to jovi_api;

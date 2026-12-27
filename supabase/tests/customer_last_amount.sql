@@ -100,10 +100,10 @@ select pg_temp.open('31', 'f3');
 select pg_temp.canceled('32', 'f3', '2026-12-11 15:00Z');
 -- Fay: a done job of 20000, corrected to 25000 the way jobs.correct_amount does it (B17).
 select pg_temp.done('41', 'a', 'f4', 20000, '2026-12-10 15:00Z');
-select set_config('jobs.correcting', 'on', true);
+select platform.open_mark('jobs.correcting', '00000000-0000-0000-0000-000000008341');
 update jobs.jobs set amount_cents = 25000, tech_share_cents = 10000, business_share_cents = 15000
  where id = '00000000-0000-0000-0000-000000008341';
-select set_config('jobs.correcting', '', true);
+select platform.close_mark('jobs.correcting');
 -- Gus: a done job for $0.
 select pg_temp.done('51', 'a', 'f5', 0, '2026-12-10 15:00Z');
 -- Carla and Hal in Bob Locks: later done jobs there must not leak into Key Pro.

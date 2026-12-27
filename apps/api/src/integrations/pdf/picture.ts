@@ -1,14 +1,17 @@
 // Checks an uploaded picture before pdfkit gets it (B454): pdfkit unpacks a PNG with no limit, so a
 // small file could fill the memory. Reads only the headers first; a PNG is then unpacked once with a
-// hard cap. Refuses the few kinds pdfkit 0.21 draws wrong.
+// hard cap. A see-through PNG with few colors becomes an 8 bit copy (B784); the interlaced kinds
+// pdfkit 0.21 draws wrong are refused.
 import { promisify } from "node:util";
-import { inflate } from "node:zlib";
+import { crc32, deflate, inflate } from "node:zlib";
+import { oneBytePerPixel } from "./few-colors";
 
 const MAX_PIXELS = 4_000_000;
 /** About 16 MB: 2000 x 2000 with transparency at 8 bits, and a filter byte per row. */
 const MAX_UNPACKED = 16_002_000;
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const unpack = promisify(inflate);
+const pack = promisify(deflate);
 
 const isFairSize = (width: number, height: number) =>
   width > 0 && height > 0 && width * height <= MAX_PIXELS;
@@ -68,7 +71,7 @@ function pngHeader(data: Buffer) {
       )
     : rows(width, height);
   if (unpacked > MAX_UNPACKED) return null;
-  return { depth, color, interlaced: interlace === 1, unpacked };
+  return { width, height, depth, color, interlaced: interlace === 1, unpacked };
 }
 
 type PngHeader = NonNullable<ReturnType<typeof pngHeader>>;
@@ -79,27 +82,62 @@ function areColorsFair(header: PngHeader, palettes: Buffer[], clears: Buffer[]) 
   if (palettes.length !== Number(usesPalette) || clears.length > 1) return false;
   if (palettes.some(({ length }) => length === 0 || length > 768 || length % 3 > 0)) return false;
   if (clears.length === 0) return true;
-  // pdfkit mixes up a palette of under 8 bits, or an interlaced picture, with a see-through color.
-  return usesPalette ? header.depth === 8 : !header.interlaced;
+  // pdfkit mixes up an interlaced picture with a see-through color.
+  return !header.interlaced || (usesPalette && header.depth === 8);
 }
 
 /** Unpacks with a hard cap: stops at the first byte more than the size header allows. */
-async function unpacksTo(size: number, packed: Buffer) {
+async function unpackTo(size: number, packed: Buffer) {
   try {
-    return (await unpack(packed, { maxOutputLength: size })).length === size;
+    const rows = await unpack(packed, { maxOutputLength: size });
+    return rows.length === size ? rows : null;
   } catch {
     // Cut off, broken, or more than its size allows.
-    return false;
+    return null;
   }
 }
 
-async function isDrawablePng(file: Buffer) {
+function pngPart(type: string, data: Buffer) {
+  const body = Buffer.concat([Buffer.from(type, "latin1"), data]);
+  const part = Buffer.alloc(body.length + 8);
+  part.writeUInt32BE(data.length, 0);
+  body.copy(part, 4);
+  part.writeUInt32BE(crc32(body), body.length + 4);
+  return part;
+}
+
+/** The same picture at 8 bits per pixel, or null when it is not sound. Copies nothing else of the file. */
+async function eightBitPng(header: PngHeader, rows: Buffer, palette: Buffer, clear: Buffer) {
+  const colors = palette.length / 3;
+  const pixels = clear.length > colors ? null : oneBytePerPixel(rows, { ...header, colors });
+  if (!pixels) return null;
+  const size = Buffer.alloc(13);
+  size.writeUInt32BE(header.width, 0);
+  size.writeUInt32BE(header.height, 4);
+  size.set([8, PALETTE], 8);
+  return Buffer.concat([
+    PNG_SIGNATURE,
+    pngPart("IHDR", size),
+    pngPart("PLTE", palette),
+    pngPart("tRNS", clear),
+    pngPart("IDAT", await pack(pixels)),
+    pngPart("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+async function drawablePng(file: Buffer) {
   const [first, ...rest] = pngParts(file) ?? [];
-  if (first?.type !== "IHDR" || rest.some(({ type }) => type === "IHDR")) return false;
+  if (first?.type !== "IHDR" || rest.some(({ type }) => type === "IHDR")) return null;
   const header = pngHeader(first.data);
   const dataOf = (type: string) => rest.filter((part) => part.type === type).map((p) => p.data);
-  if (!header || !areColorsFair(header, dataOf("PLTE"), dataOf("tRNS"))) return false;
-  return unpacksTo(header.unpacked, Buffer.concat(dataOf("IDAT")));
+  const [palettes, clears] = [dataOf("PLTE"), dataOf("tRNS")];
+  if (!header || !areColorsFair(header, palettes, clears)) return null;
+  const rows = await unpackTo(header.unpacked, Buffer.concat(dataOf("IDAT")));
+  if (!rows) return null;
+  const [[palette], [clear]] = [palettes, clears];
+  // pdfkit also mixes up a palette of under 8 bits with a see-through color.
+  if (palette && clear && header.depth < 8) return eightBitPng(header, rows, palette, clear);
+  return file;
 }
 
 /** Baseline, extended and progressive: what a PDF viewer reads. */
@@ -149,9 +187,10 @@ function isDrawableJpg(file: Buffer) {
   return isFairSize(size.data.readUInt16BE(3), size.data.readUInt16BE(1));
 }
 
-/** True when the picture is a whole PNG or JPG of a fair size that pdfkit may draw. */
-export async function isDrawable(picture: Uint8Array): Promise<boolean> {
+/** The bytes pdfkit may draw: the picture itself, or an 8 bit copy of it. Null when it is no whole PNG
+ * or JPG of a fair size that pdfkit draws right. Never throws. */
+export async function drawable(picture: Uint8Array): Promise<Uint8Array | null> {
   const file = Buffer.from(picture.buffer, picture.byteOffset, picture.byteLength);
-  if (file.subarray(0, 8).equals(PNG_SIGNATURE)) return isDrawablePng(file);
-  return file[0] === 0xff && file[1] === 0xd8 && isDrawableJpg(file);
+  if (file.subarray(0, 8).equals(PNG_SIGNATURE)) return drawablePng(file);
+  return file[0] === 0xff && file[1] === 0xd8 && isDrawableJpg(file) ? file : null;
 }

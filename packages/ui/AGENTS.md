@@ -32,7 +32,7 @@ layout only, no `className` (`src/native-props.ts`).
 
 | Name          | Props                                                                                                                                                                                                                            |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Button`      | `variant`, `size` sm 36 \| md 40 \| xl 48 (default xl), `icon?`, `loading?`, `children` (a string)                                                                                                                               |
+| `Button`      | `variant`, `size` sm 36 \| md 40 \| xl 48 (default xl), `icon?`, `loading?`, `loadingLabel?`, `children` (a string)                                                                                                              |
 | `Badge`       | `tone`, `hollow?` (a ring: On the way), `children` (a string)                                                                                                                                                                    |
 | `Input`       | `label`, `hideLabel?`, `icon?`, `hint?`, `hintEnd?`, `error?`, `labelEnd?`, `end?`, `ltr?`, `disabled?`, `TextInput`                                                                                                             |
 | `Checkbox`    | `label`, `hideLabel?`, `checked?`, `defaultChecked?`, `onCheckedChange?`, `disabled?`, `indeterminate?`                                                                                                                          |
@@ -73,10 +73,10 @@ Form pages (B450, `design/v4/login/phone-*.png`):
 
 The app's shell (B351, `design/v4/ux-review/phone-*.png`):
 
-| Name      | Props                                                                                                                                                                                                                                                                                                                              |
-| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TabBar`  | `items` `{id, label, icon}[]`, `active`, `onSelect(id)` (the open tab too), `action?` `{label, icon, onPress}` (round button), `bottomInset`                                                                                                                                                                                       |
-| `TabPage` | `backdrop?` `(wordsEnd) => picture` (behind the title, takes no room, B676), `title`, `subtitle?`, `back?` `{label, onPress}` (above the title), `steps?` `{label, value, max}` (a flow's bar), `start?` (logo), `end?` (a button), `topInset`, `children`; `back` with `start` (an avatar): a person's page, `subtitle` beside it |
+| Name      | Props                                                                                                                                                                                                                                                                                                                                                                           |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TabBar`  | `items` `{id, label, icon, count?: {value, words}}[]` (a `CountBadge` on the icon, `words` read aloud, B823), `active`, `onSelect(id)` (the open tab too), `action?` `{label, icon, onPress}` (round button), `bottomInset`                                                                                                                                                     |
+| `TabPage` | `backdrop?` `(wordsEnd) => picture` (behind the title, takes no room, B676), `title`, `subtitle?`, `back?` `{label, onPress}` (above the title), `steps?` `{label, value, max}` (a flow's bar), `start?` (logo), `end?` (a button; beside the title when there is a `backdrop`), `topInset`, `children`; `back` with `start` (an avatar): a person's page, `subtitle` beside it |
 
 `PictureChoices` (B675, `design/v4/backgrounds/phone-appearance.png`), the web's twin: `label`, `choices` `{value, label, picture}[]`,
 `picked`, `onPick`. `PagePicture` `look` (`device`: half and half), `background`, `scene?`: a small page in those colors. `TopFade`
@@ -96,11 +96,11 @@ its parent needs 16 of side padding and must not clip.
 
 A page about one thing (B378, `phone-tech-job.png`):
 
-| Name         | Props                                                                                                                                              |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DetailPage` | `title`, `onBack`, `backLabel`, `children` (scrolls, over the keyboard), `footer?` (fixed; none, no bar), `insets`                                 |
-| `HeadCard`   | `steps?` `{label, names, current}` (from 1; `label` is read aloud), `title`, `line?`, `end?` (e.g. a badge), `actions?` `{label, icon, onPress}[]` |
-| `InfoRow`    | `icon`, `label`, `value`: a `GroupCard` row to read; `CopyRow` (`spoken`, `onPress`, `done`) copies it                                             |
+| Name         | Props                                                                                                                                                                          |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `DetailPage` | `title`, `onBack`, `backLabel`, `children` (scrolls, over the keyboard), `footer?` (fixed; none, no bar), `insets`                                                             |
+| `HeadCard`   | `steps?` `{label, names, current}` (from 1; `label` is read aloud), `title`, `line?`, `place?` `{street, city?}`, `end?` (e.g. a badge), `actions?` `{label, icon, onPress}[]` |
+| `InfoRow`    | `icon`, `label`, `value`: a `GroupCard` row to read; `CopyRow` (`spoken`, `onPress`, `done`) copies it                                                                         |
 
 `PressArea` (`Pressable` props, `style` for the look): what is tapped but is no Button or ListRow. It dims while pressed. A plain
 `Pressable` that draws something and shows no press fails `scripts/press-look.test.mjs`; a shade behind a sheet may stay one.
@@ -140,6 +140,9 @@ A list that never had any (B561, `design/v4/empty-states`), inside its `GroupCar
 `tone?` next or done (a green check's look), one `Button`), then `OutlineRows` (`rows?` 3, `avatar?`, `picture?` with `words?` over the faded rows). `EmptyState` is for a page
 with no frame to keep (no internet).
 
+`LoadingRows` (B821: `rows?` 2, `shape?` button or avatar): the same card while its first read is on its way. Silent, so the
+page wraps its cards in one `accessible` View with the loading words.
+
 - `useAnnounce(line)` (`src/use-announce.ts`): `aria-live` is silent on an iPhone, so an error calls it too
 - `LegacyButton` is the v3 button of today's screens. B351-B354 move them, B355 deletes it
 - The target is a real 44 pt box (`min-h-11`) around the look, not `hitSlop`. Heights are `min-h-*`
@@ -174,7 +177,7 @@ Same names on the phone (B350, above). Each takes its native element's props too
 
 | Name        | Props                                                                                                                                                                                        |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Button`    | `variant` primary \| secondary \| tertiary \| destructive, `size` sm 36 \| md 40 \| xl 48, `icon?`                                                                                           |
+| `Button`    | `variant` primary \| secondary \| tertiary \| destructive \| quietDestructive, `size` sm 36 \| md 40 \| xl 48, `icon?`, `loading?`, `loadingLabel?`                                          |
 | `Badge`     | `tone` success \| warning \| error \| info \| neutral, `children` (dot + gray text, no fill)                                                                                                 |
 | `Input`     | `label` (required), `hideLabel?`, `icon?`, `size` md 40 \| lg 48, `hint?`, `error?`, `labelEnd?`, `start?` ("$"), `end?`, `align?` end (money), `errorPath?`                                 |
 | `Checkbox`  | `label` (required), `hideLabel?`, `checked?`, `defaultChecked?`, `onCheckedChange?`, `disabled?`, `indeterminate?`, `hint?`                                                                  |
@@ -182,9 +185,10 @@ Same names on the phone (B350, above). Each takes its native element's props too
 | `Segmented` | `label` (required, names the group), `options` `{value, label}[]`, `value?` (`null`: none), `defaultValue?`, `onValueChange?`, `field?` (in a form: label shown, full width on a gray track) |
 | `Card`      | `div` props; white, 1 px line, radius 12, padding 16                                                                                                                                         |
 
-- `Button` looks (B364): primary is white with an ink border, secondary white with a gray line
-  (label 500), tertiary blue with no fill, destructive red. Hover and press fill with
-  `bg/selected` (tertiary `bg/brand-subtle`); press scales to 97% on `PRESS_SPRING` (`layer.ts`)
+- `Button` looks (blue since 2026-12-27, phone and web): primary is blue, one per page plus one per
+  open panel, gray while off; secondary white with a gray line (label 500), tertiary blue words with
+  no fill, destructive red, `quietDestructive` red words with no fill. `loading` + `loadingLabel`
+  ("Closing") while it works. Hover and press fill with `bg/selected` (primary darker blue); press scales to 97% on `PRESS_SPRING` (`layer.ts`)
 - No preflight: each primitive sets its own `m-0`, `box-border`, `font-sans`, border reset
 - The theme starts from `--*: initial`, so stock Tailwind scales are gone: `font-semibold`,
   `shadow-sm` make no CSS. Use `font-[600]` or a token, and look at the screenshot
@@ -201,6 +205,9 @@ Same names on the phone (B350, above). Each takes its native element's props too
 - `Select` (B380): `label`, `options` `{value, label, group?}[]` (`group`: options under one heading), `hint?`, `error?`, native `select` props; the Input's look
 - `ChoiceChips` (B380): the phone's props (`label`, `choices`, `picked`, `onPick`: `null` when the picked one is
   pressed again, `error?`, `disabled?`) and `more?` `{label, onMore}`, a last chip that brings the rest
+- `PickCard` (B859): `title`, `aside?` (what the choice does), `isAsideWarning?`, `choices` (stand alone, under the rows), `onChoose`,
+  `children`: `PickRows` (`rows` `{id, title, line?, tone?, icon?, checked}[]`, several at once; `checked` null: words only),
+  `PickScroll` (a long list), `PickPart` (anything else). `MatchList` (`label`, `items`, `onPick`, `more?`): what fits a typed text
 - `errorPath` on a field puts the request's field name on its error line (`data-error`)
 
 ## Web form page (B449, `design/v4/login`)
@@ -233,15 +240,15 @@ Built on B342 primitives, Base UI (Dialog, AlertDialog, Menu, Toast) and TanStac
 (`@tanstack/react-table`, `useTable` with `tableFeatures`). Text props only: callers pass every
 string, `packages/ui` never calls `t()`.
 
-| Name            | Props                                                                                                                                                                                                                                                                                                                                         |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DataTable`     | `label`, `columns` `{id, header, cell(row), align?, width?, minWidth?, besideNeeds?}[]`, `rowId`, `rows` or `groups` (below), `selection?` `{selectAllLabel, rowLabel, selected?, onSelectedChange?}`, `totals?`, `rowOpen?`, `rowAction?`, `card?`, `header?`, `empty?`, `outline?`, `emptyPicture?`                                         |
-| `DataTableText` | `top`, `bottom?`, `tone?` error \| warning (colors the last line), `muted?` (grays `top`): the two-line cell                                                                                                                                                                                                                                  |
-| `Dialog`        | `title`, `description?`, `icon?`, `iconTone?` neutral \| danger, `role?` dialog \| alertdialog, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `returnTo?`, `children`, `footer?`                                                                                                                                                      |
-| `Drawer`        | `title`, `eyebrow?`, `back?` `{label, onBack, disabled?}`, `facts?`, `links?`, `closeLabel`, `modal?` true, `subject?`, `startAt?`, `returnTo?`, `main?`, `actions?` `{label, onSelect, destructive?, disabled?}`, `moreLabel?`, `footer?`, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children`, `footerNote?` (before `footer`) |
-| `Menu`          | `label` (names the icon button), `items` `{label, onSelect?, href? (a link in a new tab), icon?, destructive?, disabled?, checked?}[]` (`checked`: one choice of a set, `menuitemradio`), `icon?` (`more`), `trigger?`, `defaultOpen?`, `open?`, `onOpenChange?`, `align?` start \| end (default)                                             |
-| `ToastProvider` | `label` (names the live region), `closeLabel`, `timeout?` 5000; any child calls `useToast().show({title, description?, tone?})`                                                                                                                                                                                                               |
-| `EmptyState`    | `title`, `body?`, `icon?`, `picture?` (a big image in the icon's place, with bigger words: B545), `children` (the action buttons)                                                                                                                                                                                                             |
+| Name            | Props                                                                                                                                                                                                                                                                                                                                                                                            |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `DataTable`     | `label`, `columns` `{id, header, cell(row), align?, width?, minWidth?, besideNeeds?}[]`, `rowId`, `rows` or `groups` (below), `selection?` `{selectAllLabel, rowLabel, selected?, onSelectedChange?}`, `totals?`, `rowOpen?`, `rowAction?`, `card?`, `header?`, `empty?`, `outline?`, `emptyPicture?`                                                                                            |
+| `DataTableText` | `top`, `bottom?`, `tone?` error \| warning (colors the last line), `muted?` (grays `top`): the two-line cell                                                                                                                                                                                                                                                                                     |
+| `Dialog`        | `title`, `description?`, `icon?`, `iconTone?` neutral \| danger, `role?` dialog \| alertdialog, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `returnTo?`, `children`, `footer?`                                                                                                                                                                                                         |
+| `Drawer`        | `title`, `eyebrow?`, `back?` `{label, onBack, disabled?, here?}` (`here`: a trail, "Peter Lang / Job #1005"), `facts?`, `links?`, `closeLabel`, `modal?` true, `subject?`, `startAt?`, `returnTo?`, `main?`, `actions?` `{label, onSelect, destructive?, disabled?}`, `moreLabel?`, `footer?`, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children`, `footerNote?` (before `footer`) |
+| `Menu`          | `label` (names the icon button), `items` `{label, onSelect?, href? (a link in a new tab), icon?, destructive?, disabled?, checked?}[]` (`checked`: one choice of a set, `menuitemradio`), `icon?` (`more`), `trigger?`, `defaultOpen?`, `open?`, `onOpenChange?`, `align?` start \| end (default)                                                                                                |
+| `ToastProvider` | `label` (names the live region), `closeLabel`, `timeout?` 5000; any child calls `useToast().show({title, description?, tone?, action?})`: the id for `close(id)`; `action` `{label, onPress}`                                                                                                                                                                                                    |
+| `EmptyState`    | `title`, `body?`, `icon?`, `picture?` (a big image in the icon's place, with bigger words: B545), `children` (the action buttons)                                                                                                                                                                                                                                                                |
 
 - `EmptyNote` (B558): `icon`, `title`, `body`: a slim line over a page that keeps its frame with nothing in it yet.
   `EmptyState` is for a page with no frame to keep, and for "no match" inside a `DataTable`
@@ -344,6 +351,7 @@ Text props only, as the composites. The app can't style with classes (`styles.cs
   - Colors are `chart/*` tokens: the one bar that matters `chart/kept`, the rest `chart/light`,
     techs' pay striped, parts gray, money that waits too long `chart/late`. Only charts use them; a meaning is never by color alone
 - Calendar (B504): `CalendarDay` `label`, `fromHour`, `hours`, `now?`, `columns` `{id, name, line, isPerson, blocks, slots?, preview?}[]`;
+  it scrolls in its own box (the page must not) and opens 2 hours before `now`, once per `label`;
   a block is `{id, startMinute, minutes, title, line, status, look, late?, note?, button?, move?, onOpen, lane}`. Each line of a
   block has a fixed height (`PART` in `CalendarBlock.tsx`): change it with the classes. `calendarBlockMinutes(block)` is how long it looks,
   for the lanes; up to 60 minutes (`isShortCalendarBlock`) the status is beside the title. `CalendarWeek` `label`, `days`, `rows`: a table of cards.
@@ -381,5 +389,7 @@ Text props only, as the composites. The app can't style with classes (`styles.cs
   baseline made locally can fail CI on text anti-aliasing (run it with the Chromium of this Playwright version:
   `PLAYWRIGHT_BROWSERS_PATH=/tmp/pw pnpm exec playwright install chromium-headless-shell`), else take `*-actual.png` from the failed
   run's `visual-report` artifact (`gh api .../actions/artifacts/<id>/zip`) as the baseline
+  In a cloud session with no browser download: `PLAYWRIGHT_CHROMIUM_PATH` to the headless shell in `/opt/pw-browsers`; `*-small-screen`
+  stories differ there by 2% with no change, so leave their baselines
 - One component per file, exported through `src/index.ts`
 - Standards: `@agent-os/standards/mobile/components.md`, `@agent-os/standards/mobile/ui-and-design.md`

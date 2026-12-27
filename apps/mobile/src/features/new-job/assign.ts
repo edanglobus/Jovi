@@ -26,12 +26,11 @@ export interface SlotParams {
   techName?: string | undefined;
 }
 
-/** No tech; One tech goes back to All free techs. */
-const withoutTech = (draft: NewJobDraft): NewJobDraft => ({
-  ...draft,
-  assignTo: null,
-  who: draft.who === "assign" ? "all" : draft.who,
-});
+/** Nobody by name: one tech and a few techs go back to Everyone free. */
+const withoutTech = (draft: NewJobDraft): NewJobDraft =>
+  draft.who === "assign" || draft.who === "pick"
+    ? withWho(draft, "all")
+    : { ...draft, assignTo: null };
 
 /** The slot's time and tech replace the draft's; everything else typed stays. */
 export function draftFromSlot(draft: NewJobDraft, slot: SlotParams): NewJobDraft {

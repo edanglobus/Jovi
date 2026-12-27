@@ -6,6 +6,7 @@ import {
   type ApiResult,
   type Cents,
   closeSettlement,
+  firstNameOf,
   formatMoney,
   type Settlement,
   settleSide,
@@ -13,7 +14,17 @@ import {
 import { personName, t } from "../../i18n";
 import { isNetworkFailure } from "../ui";
 
-export type SettleDialog = { title: string; body: string; confirm: string; cancel: string };
+export type SettleDialog = {
+  title: string;
+  body: string;
+  confirm: string;
+  cancel: string;
+  /** Once it is settled: "You and Dani are square". */
+  square: string;
+};
+
+/** "Dani", or the whole "Removed person". */
+const firstOf = (techName: string | null) => firstNameOf(techName) || personName(techName);
 
 /** Below 0 the tech owes and the owner receives; above 0 the business pays the tech. */
 export function settleDialog(tech: {
@@ -24,11 +35,13 @@ export function settleDialog(tech: {
   const name = personName(tech.techName);
   // The step only opens for a balance not 0 (Close week and Settle up hide at 0).
   const side = settleSide(tech.balanceCents) ?? "paid";
+  const first = firstOf(tech.techName);
   return {
-    title: t(`money.settle.${side}.title`, { amount }),
+    title: t(`money.settle.${side}.title`, { first, amount }),
     body: t(`money.settle.${side}.body`, { name }),
-    confirm: t(`money.settle.${side}.confirm`),
+    confirm: t(`money.settle.${side}.confirm`, { first, amount }),
     cancel: t("money.settle.cancel"),
+    square: t("money.settle.square", { first }),
   };
 }
 

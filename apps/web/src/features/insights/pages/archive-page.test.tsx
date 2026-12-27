@@ -215,6 +215,13 @@ describe("archive page export to excel", () => {
     expect(words).toContain("November 2026");
     expect(words).not.toContain("Export to Excel");
   });
+
+  it("Given someone who may import, then the header has the way to Import, also with no export; nobody else sees it (B856)", () => {
+    const page = (importHref: string | null) => htmlOf(<ArchivePanel {...props({ importHref })} />);
+
+    expect(page("/jobs/import?business=a")).toMatch(/<a\b[^>]*href="\/jobs\/import\?business=a"/);
+    expect(plain(page(null))).not.toContain("Import");
+  });
 });
 
 // B215 (agent-os/specs/2026-12-15-1710-history-empty-state), design 07 Empty. Assumed: a prop

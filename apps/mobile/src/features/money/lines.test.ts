@@ -16,6 +16,8 @@ const entry = (parts: Partial<ListedLedgerEntry> = {}): ListedLedgerEntry => ({
   reason: null,
   createdAt: "2026-12-14T15:00:00.000Z",
   jobTypeName: null,
+  jobNumber: null,
+  pay: null,
   ...parts,
 });
 
@@ -85,5 +87,71 @@ describe("ledgerLine", () => {
 
     expect(job).toMatchObject({ title: "Job", detail: "Dec 14, 2026" });
     expect(correction).toMatchObject({ title: "Amount corrected", detail: "Dec 14, 2026" });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-27-0140-eighteen-design-changes (3)
+describe("why a line is this much", () => {
+  const cashToTech = entry({
+    cents: -9100,
+    jobTypeName: "House lockout",
+    jobNumber: 1007,
+    pay: { paidTo: "tech", paymentMethod: "cash", paidCents: 14000, techShareCents: 4900 },
+  });
+  const cardToBusiness = entry({
+    cents: 5250,
+    jobTypeName: "Rekey",
+    jobNumber: 1002,
+    pay: { paidTo: "business", paymentMethod: "card", paidCents: 15000, techShareCents: 5250 },
+  });
+
+  it("Given a job line, then it names the job's number, and says what was paid, to whom, and what the tech keeps", () => {
+    const lines = [cashToTech, cardToBusiness].map((one) => ledgerLine(one, utc, {}));
+
+    expect(lines.map(({ title, detail }) => [title, detail])).toEqual([
+      ["House lockout · #1007", "You took $140 cash, you keep $49"],
+      ["Rekey · #1002", "The business was paid $150, you keep $52.50"],
+    ]);
+  });
+
+  it("Given the owner reads a tech's lines, then the words are about the tech", () => {
+    const lines = [cashToTech, cardToBusiness].map((one) => ledgerLine(one, utc));
+
+    expect(lines.map(({ detail }) => detail)).toEqual([
+      "They took $140 cash, they keep $49",
+      "You were paid $150, they keep $52.50",
+    ]);
+  });
+
+  it("Given money taken another way than cash, then the line leaves the way out", () => {
+    const byZelle = entry({
+      ...cashToTech,
+      pay: { paidTo: "tech", paymentMethod: "zelle", paidCents: 14000, techShareCents: 4900 },
+    });
+
+    expect(ledgerLine(byZelle, utc, {}).detail).toBe("You took $140, you keep $49");
+  });
+
+  it.each([
+    ["nothing was paid", { paidCents: 0, techShareCents: 0 }],
+    ["the parts cost more than the job", { paidCents: 5000, techShareCents: -1000 }],
+  ])("Given %s, or a correction, then the date stays", (_case, money) => {
+    const odd = entry({
+      ...cashToTech,
+      pay: { paidTo: "tech", paymentMethod: "cash", ...money },
+    });
+    const correction = entry({ kind: "correction", jobTypeName: "Rekey", jobNumber: 1002 });
+
+    expect(ledgerLine(odd, utc, {}).detail).toBe("Dec 14, 2026");
+    expect(ledgerLine(correction, utc, {}).detail).toBe("Rekey · #1002 · Dec 14, 2026");
+  });
+
+  it("Given the tech owes the business, then a line that adds to it has no sign, and one that takes off it has a minus", () => {
+    const amounts = (balance: "you_owe" | "owed_to_you" | "settled") =>
+      [cashToTech, cardToBusiness].map((one) => ledgerLine(one, utc, { balance }).amount);
+
+    expect(amounts("you_owe")).toEqual(["$91.00", "−$52.50"]);
+    expect(amounts("owed_to_you")).toEqual(["−$91.00", "$52.50"]);
+    expect(amounts("settled")).toEqual(["−$91.00", "+$52.50"]);
   });
 });

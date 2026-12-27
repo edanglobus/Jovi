@@ -83,7 +83,7 @@ async function expectTarget(target: Locator) {
 }
 
 test.describe("Button", () => {
-  test("Given a phone Button with no variant or size, then it is primary and xl: 48 high, white, ink border, ink 16/600 label, a shadow, fully round", async ({
+  test("Given a phone Button with no variant or size, then it is primary and xl: 48 high, blue, white 16/600 label, a shadow, fully round", async ({
     page,
   }) => {
     await open(page, "phone-button--variants");
@@ -96,10 +96,9 @@ test.describe("Button", () => {
     );
     expect(height).toBe(48);
     expect(radius).toBeGreaterThanOrEqual(24);
-    await expect(look).toHaveCSS("background-color", rgb(bg.surface));
-    await expectBorder(look, text.primary);
+    await expect(look).toHaveCSS("background-color", rgb(action.primary));
     await expect(look).not.toHaveCSS("box-shadow", "none");
-    await expectText(label(page, "Primary"), { size: 16, weight: "600", color: text.primary });
+    await expectText(label(page, "Primary"), { size: 16, weight: "600", color: text.onAction });
   });
 
   test("Given each variant, then secondary is white with the border/strong line and a gray 500 label, tertiary is blue with no fill and no border, and destructive is red with a white label", async ({
@@ -161,7 +160,7 @@ test.describe("Button", () => {
     }
   });
 
-  test("Given disabled, then it is drawn at 45% (destructive 50%); given loading, then the label stays next to the spinner", async ({
+  test("Given disabled, then primary is gray and not faded (destructive 50%); given loading, then the label stays next to the spinner", async ({
     page,
   }) => {
     await open(page, "phone-button--states");
@@ -169,19 +168,23 @@ test.describe("Button", () => {
     const primary = await opacity(label(page, "Disabled"));
     const destructive = await opacity(label(page, "Disabled destructive"));
 
-    expect(primary).toBeCloseTo(0.45, 2);
+    expect(primary).toBe(1);
+    await expect(await rounded(button(page, "Disabled"), "in")).toHaveCSS(
+      "background-color",
+      rgb(border.default),
+    );
     expect(destructive).toBeCloseTo(0.5, 2);
     const spinner = await box(button(page, "Loading").getByRole("progressbar"));
     expect(spinner.endX).toBeLessThanOrEqual((await box(label(page, "Loading"))).x);
   });
 
-  test("Given a pressed Button, then primary and secondary fill with bg/selected, tertiary with bg/brand-subtle and destructive with action/destructive-pressed", async ({
+  test("Given a pressed Button, then primary fills with action/primary-hover, secondary with bg/selected, tertiary with bg/brand-subtle and destructive with action/destructive-pressed", async ({
     page,
   }) => {
     await open(page, "phone-button--variants");
 
     for (const [name, fill] of [
-      ["Primary", bg.selected],
+      ["Primary", action.primaryHover],
       ["Secondary", bg.selected],
       ["Tertiary", bg.brandSubtle],
       ["Destructive", action.destructivePressed],

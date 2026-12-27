@@ -2,7 +2,7 @@
 -- Spec: agent-os/specs/2026-12-25-2100-closed-early-near-addresses
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(8);
+select plan(10);
 
 create function pg_temp.id(tag text) returns uuid language sql immutable as $$
   select ('00000000-0000-0000-0000-000000626' || tag)::uuid
@@ -35,6 +35,13 @@ update jobs.jobs set created_at = now() + number * interval '1 second' where bus
 select is(jobs.usual_area(pg_temp.id('00a')) ->> 'text', '3 Oak Ave, Austin',
           'Given only typed addresses, then the newest one is the text to look up');
 
+-- Copies of another business's jobs (B661).
+insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by, number, duration_minutes, is_copy, created_at)
+  select pg_temp.id('c0' || n), pg_temp.id('00a'), pg_temp.id('d01'), pg_temp.id('e00'), n || ' Far St, Boston',
+         pg_temp.id('a00'), 1000 + n, 60, true, now() + interval '1 day' from generate_series(4, 8) n;
+select is(jobs.usual_area(pg_temp.id('00a')) ->> 'text', '3 Oak Ave, Austin',
+          'Given newer jobs another business sent, then their address is not the text to look up');
+
 update jobs.jobs set address = 'erased' where id = pg_temp.id('c03');
 select is(jobs.usual_area(pg_temp.id('00a')) ->> 'text', '2 Oak Ave, Austin',
           'Given the newest job is of an erased customer, then the one before it');
@@ -48,9 +55,13 @@ select is(jobs.usual_area(pg_temp.id('00a')) ->> 'text', '100 Congress Ave, Aust
 insert into jobs.job_places (job_id, business_id, lat, lng) values
   (pg_temp.id('c01'), pg_temp.id('00a'), 30.2, -97.7), (pg_temp.id('c02'), pg_temp.id('00a'), 30.3, -97.8),
   (pg_temp.id('c03'), pg_temp.id('00a'), 40.7, -74.0);
-set local session_replication_role = origin;
 select is(jobs.usual_area(pg_temp.id('00a')), '{"lat": 30.3, "lng": -97.7, "text": null}'::jsonb,
           'Given picked addresses, then their middle, which one far away does not move');
+insert into jobs.job_places (job_id, business_id, lat, lng)
+  select pg_temp.id('c0' || n), pg_temp.id('00a'), 42.3, -71.0 from generate_series(4, 8) n;
+set local session_replication_role = origin;
+select is(jobs.usual_area(pg_temp.id('00a')), '{"lat": 30.3, "lng": -97.7, "text": null}'::jsonb,
+          'Given places of jobs another business sent, then they do not move the middle');
 
 select pg_temp.act_as('b00');
 select throws_ok($$ select jobs.usual_area(pg_temp.id('00a')) $$, '42501', null,

@@ -32,19 +32,20 @@ export function BalanceCard({
     errorCode,
   });
   const refused = isRefused(query.data);
+  const shown = isRefused(query.data) ? undefined : query.data;
   const title = number === null ? t("money.yourBalance") : t("money.businessNumber", { number });
   return (
     <View style={styles.card}>
       <Text accessibilityRole="header" style={styles.muted}>
         {title}
       </Text>
-      {/* query.data again only narrows the type: "ready" means there is an answer. */}
-      {state === "ready" && query.data && !isRefused(query.data) ? (
+      {/* shown again only narrows the type: "ready" means there is an answer. */}
+      {state === "ready" && shown ? (
         <>
-          <Text style={styles.label}>{t(`money.${query.data.kind}`)}</Text>
-          {query.data.kind === "settled" ? null : (
+          <Text style={styles.label}>{t(`money.${shown.kind}`)}</Text>
+          {shown.kind === "settled" ? null : (
             <Text numberOfLines={1} adjustsFontSizeToFit style={styles.amount}>
-              {formatMoney(query.data.cents)}
+              {formatMoney(shown.cents)}
             </Text>
           )}
         </>
@@ -57,6 +58,7 @@ export function BalanceCard({
         <LedgerLines
           businessId={ask.businessId}
           techId={ask.techId}
+          own={{ balance: shown?.kind }}
           onAskFix={openQuestionLine(ask.businessId, (href) => router.push(href))}
         />
       ) : null}

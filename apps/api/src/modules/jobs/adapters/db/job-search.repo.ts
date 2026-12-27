@@ -1,7 +1,7 @@
 // Postgres side of JobSearchRepo: jobs.search_jobs (migration 20261214213000, number 20261215062200,
 // drill-down filters 20261219090000, shared filter 20261222183000,
 // cancel reason 20261223232000, unpaid 20261224090100, closed early 20261225210000,
-// quote and notes 20261226180100, tax 20261227170000).
+// quote and notes 20261226180100, tax 20261227170000, is_copy 20261229130000).
 import {
   type JobListItem,
   jobNumberSchema,
@@ -37,9 +37,13 @@ export const listRow = z.object({
     .object({ id: z.uuid(), number: z.int(), total_cents: z.int() })
     .transform((i): UnpaidInvoice => ({ id: i.id, number: i.number, totalCents: i.total_cents }))
     .nullable(),
+  // Left out by a database from before B661.
+  is_copy: z.boolean().optional(),
+  // Left out by a database from before B855.
+  imported: z.boolean().optional(),
 });
 
-export const listItem = (r: z.infer<typeof listRow>): JobListItem => ({
+export const listItem = (r: z.infer<typeof listRow>): JobListItem & { isCopy?: true } => ({
   id: r.id,
   businessId: r.business_id,
   number: r.number,
@@ -58,6 +62,8 @@ export const listItem = (r: z.infer<typeof listRow>): JobListItem => ({
   taxCents: r.tax_cents,
   paymentMethod: r.payment_method,
   unpaidInvoice: r.unpaid_invoice,
+  ...(r.is_copy && { isCopy: true as const }),
+  ...(r.imported && { imported: true }),
 });
 
 const itemRow = listRow

@@ -5,7 +5,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useInvite } from "../../ui";
 import { keep, keptOf } from "../kept";
-import { SETUP_READY_PATH, SETUP_TECHS_PATH } from "../setup-steps";
+import { SETUP_IMPORT_PATH, SETUP_TECHS_PATH } from "../setup-steps";
 
 export function useSetupInvite(businessId: string) {
   const navigate = useNavigate();
@@ -22,6 +22,6 @@ export function useSetupInvite(businessId: string) {
     invite,
     back: () => void navigate({ to: SETUP_TECHS_PATH, search: { businessId } }),
     /** Skip for now and Continue. The link goes with the page. */
-    leave: () => void navigate({ to: SETUP_READY_PATH, search: { businessId } }),
+    leave: () => void navigate({ to: SETUP_IMPORT_PATH, search: { businessId } }),
   };
 }

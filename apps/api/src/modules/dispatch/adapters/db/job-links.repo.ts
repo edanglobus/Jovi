@@ -1,21 +1,13 @@
 // Postgres side of JobLinksRepo: the link functions of dispatch (migration 20261227000100), with the
 // Idempotency-Key claimed in the write's own transaction.
-import { err, JOB_LINKS_PER_DAY, type JobLink, jobLinkStates, ok, type Result } from "@jovi/shared";
+import { err, type JobLink, jobLinkStates, ok } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, type Query, utcTime } from "../../../../platform/db";
-import { rateLimited } from "../../../../platform/errors";
-import { onceAsCaller, Refused } from "../../../../platform/idempotency";
-import { type RateLimits, retryAfterSeconds } from "../../../../platform/rate-limit";
+import { Refused } from "../../../../platform/idempotency";
+import type { RateLimits } from "../../../../platform/rate-limit";
 import type { LinkFacts } from "../../application/link-message";
-import {
-  type JobLinksRepo,
-  type LinkOnce,
-  type LinkRefusal,
-  linkRefusals,
-  type MadeLink,
-} from "../../application/ports";
-
-const DAY_MS = 24 * 60 * 60 * 1000;
+import { type JobLinksRepo, linkRefusals, type MadeLink } from "../../application/ports";
+import { linkMaker } from "./link-maker";
 
 const linkRow = z
   .object({
@@ -59,7 +51,7 @@ export const factsOf = (f: z.output<typeof factsFields>): LinkFacts => ({
   startsAt: f.starts_at,
   timeZone: f.time_zone,
 });
-const factsRow = factsFields.transform(factsOf);
+export const factsRow = factsFields.transform(factsOf);
 
 const refusal = z.object({ outcome: z.enum(linkRefusals) });
 const madeAnswer = z.union([
@@ -72,10 +64,8 @@ const listAnswer = z.union([
 ]);
 const stopAnswer = z.union([z.object({ outcome: z.literal("stopped"), link: linkRow }), refusal]);
 
-/** Only the id is stored with the key: never the link, the phone or the message. */
-const storedAnswer = z.object({ linkId: z.uuid() });
-
 export function createJobLinksRepo(db: Db, rateLimits: RateLimits): JobLinksRepo {
+  const { countLink, makeOnce } = linkMaker(db, rateLimits);
   const answerOf = async (query: Query, sql: string, params: unknown[]) =>
     (await query<{ answer: unknown }>(`select ${sql} as answer`, params))[0]?.answer;
 
@@ -85,66 +75,24 @@ export function createJobLinksRepo(db: Db, rateLimits: RateLimits): JobLinksRepo
     return { link: answer.link, facts: answer.facts };
   };
 
-  /** Last in the transaction: a refused send counts nothing, and the counter stays locked shortly. */
-  const countLink = async (query: Query, businessId: string) => {
-    const full = await rateLimits.take(
-      [
-        {
-          name: "job_links_per_business",
-          key: businessId,
-          limit: JOB_LINKS_PER_DAY,
-          windowMs: DAY_MS,
-        },
-      ],
-      query,
-    );
-    if (full) throw rateLimited(full.name, retryAfterSeconds(full.waitMs));
-  };
-
-  const makeOnce = async (
-    userId: string,
+  /** The repeat of a key: the same row with a new token. */
+  const again = (
+    query: Query,
+    door: "dispatch.send_link_again" | "dispatch.renew_link_again",
     at: { businessId: string; jobId: string; tokenHash: string },
-    once: LinkOnce,
-    first: (query: Query) => Promise<MadeLink>,
-    again: "dispatch.send_link_again" | "dispatch.renew_link_again",
-  ): Promise<Result<MadeLink, LinkRefusal>> => {
-    // Beside the stored answer, which keeps only the id.
-    const answer: { made?: MadeLink } = {};
-    const keep = (made: MadeLink) => {
-      answer.made = made;
-      return { linkId: made.link.id };
-    };
-    const done = await onceAsCaller<{ linkId: string }, LinkRefusal>(
-      db,
-      userId,
-      { businessId: at.businessId, ...once },
-      {
-        work: async (query) => keep(await first(query)),
-        readAgain: async (query, stored) => {
-          const { linkId } = storedAnswer.parse(stored);
-          return keep(
-            await make(query, `${again}($1, $2, $3, decode($4, 'hex'))`, [
-              at.businessId,
-              at.jobId,
-              linkId,
-              at.tokenHash,
-            ]),
-          );
-        },
-      },
-    );
-    if (!done.ok) return done;
-    if (!answer.made) throw new Error("A made link has no answer");
-    return ok(answer.made);
-  };
+    linkId: string,
+  ) =>
+    make(query, `${door}($1, $2, $3, decode($4, 'hex'))`, [
+      at.businessId,
+      at.jobId,
+      linkId,
+      at.tokenHash,
+    ]);
 
   return {
     send: (userId, to, once) =>
-      makeOnce(
-        userId,
-        to,
-        once,
-        async (query) => {
+      makeOnce(userId, to, once, {
+        first: async (query) => {
           const made = await make(
             query,
             "dispatch.send_link($1, $2, $3, $4, $5, $6::smallint, decode($7, 'hex'))",
@@ -161,22 +109,19 @@ export function createJobLinksRepo(db: Db, rateLimits: RateLimits): JobLinksRepo
           await countLink(query, to.businessId);
           return made;
         },
-        "dispatch.send_link_again",
-      ),
+        again: (query, linkId) => again(query, "dispatch.send_link_again", to, linkId),
+      }),
     renew: (userId, link, once) =>
-      makeOnce(
-        userId,
-        link,
-        once,
-        (query) =>
+      makeOnce(userId, link, once, {
+        first: (query) =>
           make(query, "dispatch.renew_link($1, $2, $3, decode($4, 'hex'))", [
             link.businessId,
             link.jobId,
             link.linkId,
             link.tokenHash,
           ]),
-        "dispatch.renew_link_again",
-      ),
+        again: (query, linkId) => again(query, "dispatch.renew_link_again", link, linkId),
+      }),
     list: async (userId, { businessId, jobId }) => {
       const answer = listAnswer.parse(
         await db.asCaller(userId, (query) =>

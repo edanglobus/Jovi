@@ -25,6 +25,8 @@ export const seen = {
   truncated: false,
   /** The last call found no network. */
   offline: false,
+  /** The route names under the page, first to last, as `usePageBack` reads them (B820). */
+  under: [] as string[],
   /** False: the page was opened with nothing behind it. */
   behind: true,
   params: {} as Record<string, string>,
@@ -333,11 +335,11 @@ function list(props: Props, data: unknown[]) {
 const part = (value: unknown) => (typeof value === "function" ? (value as () => unknown)() : value);
 
 const UI_PARTS = (
-  "AmountInput Avatar Badge BarList Button Card CardPart ChartCard Checkbox ChoiceChips CodeBoxes ColumnChart " +
+  "AmountInput Avatar CountBadge Badge BarList Button Card CardPart ChartCard Checkbox ChoiceChips ChoicePair CodeBoxes ColumnChart " +
   "CompareTable CopyRow CountRow DateStepper DetailPage Dialog DisclosureRow DonePage EmptyRow EmptyState " +
-  "FilterChips FormNote FormPage FramePlayer GroupCard HeadCard Icon IconButton InfoRow Input " +
+  "FilterChips FormNote FormPage FramePlayer GroupCard HeadCard Icon IconButton InfoRow Input InputRow " +
   "LegacyButton ListRow Logo MoneyLines MonthGrid MoreRow NoteBox Notice NumberColumns OutlineRows PagePicture " +
-  "PageSection PasswordInput PeekOver PhoneInput PictureChoices ProgressBar RunningChart Segmented ShareChoices SheetPage StartPage " +
+  "LoadingRows PageSection PasswordInput PeekOver PhoneInput PictureChoices ProgressBar RunningChart Segmented ShareChoices SheetPage StartPage " +
   "StateCard StatStrip StepRow TabBar TabPage TextField TextLink WelcomePage"
 ).split(" ");
 
@@ -364,11 +366,18 @@ export const ui = () => ({
   useRoomy: () => true,
 });
 
+/** The page that is open, on the stack of its app. */
+const PAGE = "the page";
 const navigation = {
   addListener: () => () => undefined,
   setOptions: () => undefined,
   dispatch: seen.dispatch,
   goBack: seen.router.back,
+  getParent: () => undefined,
+  getState: () => ({
+    index: seen.under.length,
+    routes: [...seen.under, PAGE].map((name) => ({ key: name, name })),
+  }),
 };
 
 export const expoRouter = () => ({
@@ -394,6 +403,7 @@ export const expoRouter = () => ({
     });
   },
   useNavigation: () => navigation,
+  useRoute: () => ({ key: PAGE }),
   Redirect: "Redirect",
   Stack: { Screen: () => null },
 });
@@ -479,16 +489,26 @@ const action = (props: unknown) =>
 export const invoices = () =>
   vi.importActual<object>("../src/features/invoices/components/MarkPaidCheck");
 
+/** The frame of a page under a tab, with the real way back in it. */
+const backPage =
+  (wayBack: (parent: unknown) => unknown) =>
+  ({ parent, ...page }: Props) =>
+    host("TabPage", { ...page, back: wayBack(parent) }, page.children);
+
 export async function shell() {
   const zone = await vi.importActual<object>("../src/features/shell/hooks/use-business-time-zone");
   const active = await vi.importActual<object>("../src/features/shell/hooks/use-app-active");
   const back = await vi.importActual<object>("../src/features/shell/back");
+  const pageBack = await vi.importActual<
+    typeof import("../src/features/shell/hooks/use-page-back")
+  >("../src/features/shell/hooks/use-page-back");
   const refused = await vi.importActual<object>("../src/features/shell/refused-lists");
   const handoff = await vi.importActual<object>("../src/features/shell/sheet-handoff");
   const alertRow = await vi.importActual<object>("../src/features/shell/components/AlertRow");
   const checkRow = await vi.importActual<object>("../src/features/shell/components/CheckRow");
   return {
     ...back,
+    ...pageBack,
     ...refused,
     ...handoff,
     ...alertRow,
@@ -498,11 +518,12 @@ export async function shell() {
     useBusinessNames: () => seen.names,
     useTabBarRoom: () => 0,
     useLockedSheetInsets: () => ({ topInset: 0, bottomInset: 0 }),
+    BackPage: backPage(pageBack.usePageBack as never),
     ReadNote: ({ text, line, isError, retry }: Props) =>
       host("ReadNote", { body: text, note: line, isError }, action(retry)),
     EditPage: ({ save, problem, children, ...props }: Props) =>
       host("EditPage", props, [children, problem, action(save)]),
-    TabScreen: (props: Props) => host("TabScreen", {}, [props.action, props.children]),
+    TabScreen: (props: Props) => host("TabScreen", {}, [props.titleAction, props.children]),
   };
 }
 
@@ -533,6 +554,7 @@ export async function newJob() {
   return {
     ...(await vi.importActual<object>("../src/features/new-job/routes")),
     ...(await vi.importActual<object>("../src/features/new-job/hooks/use-new-job-action")),
+    UnfinishedJobs: () => null,
   };
 }
 
@@ -672,7 +694,7 @@ function redWords({ type, props, kids }: Exclude<Node, string>): string[] {
   return isRed ? wordsOf(kids) : [];
 }
 
-const FIELDS = ["Input", "PasswordInput", "PhoneInput", "TextField"];
+const FIELDS = ["Input", "InputRow", "PasswordInput", "PhoneInput", "TextField"];
 const OLD = ["LegacyButton", "StateCard", "Notice", "TextField"];
 
 export type Page = ReturnType<typeof page>;

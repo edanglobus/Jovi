@@ -113,7 +113,12 @@ function Fields({ form, edit, today }: FieldsProps) {
           <Button variant="tertiary" size="md" disabled={edit.isSending} onPress={edit.onCancel}>
             {t("team.invite.cancel")}
           </Button>
-          <Button size="md" loading={edit.isSending} onPress={edit.onSave}>
+          <Button
+            size="md"
+            loading={edit.isSending}
+            loadingLabel={t("working.saving")}
+            onPress={edit.onSave}
+          >
             {t("team.daysOff.save")}
           </Button>
         </View>

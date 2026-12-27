@@ -1,6 +1,6 @@
-// New job (design/v4/side-panel/web-new-job.png, web-new-job-more.png): the short form in the shared
-// side panel. Phone, name, address, job type, when and who first; the rest is under one link.
-// Spec: agent-os/specs/2026-12-23-0017-web-new-job-short
+// New job (design/v4/new-job-any-order/web.png): what the caller says, in any order, in the shared side panel.
+// The rest is under one link.
+// Specs: agent-os/specs/2026-12-23-0017-web-new-job-short, 2026-12-27-1120-new-job-any-order
 import type { BusinessActions } from "@jovi/shared";
 import { Drawer, DrawerFields } from "@jovi/ui/web";
 import { useEffect, useRef, useState } from "react";
@@ -8,10 +8,12 @@ import { t } from "../../../i18n";
 import { Banner, type NewJobCustomer, type NewJobSlot } from "../../ui";
 import { type NewJobForm as Form, openingFor, useNewJob } from "../hooks/use-new-job";
 import type { LateJob } from "../outcome";
-import { Address, PhoneAndName } from "./CustomerRows";
+import { Address, Matches, PhoneAndName } from "./CustomerRows";
 import { JobTypeField } from "./JobTypeField";
+import { LatestCustomers } from "./LatestCustomers";
 import { MorePart } from "./MorePart";
 import { footerLine, NewJobFooter } from "./NewJobFooter";
+import { PriceAndNote } from "./PriceAndNote";
 import { WhenField } from "./WhenField";
 import { WhoGetsIt } from "./WhoGetsIt";
 
@@ -20,10 +22,11 @@ function useFirstProblem({ refusals, outcome }: Form) {
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (refusals === 0) return;
-    body.current
-      ?.querySelector("[data-error]")
-      ?.parentElement?.querySelector<HTMLElement>(
-        'input:not([aria-hidden]), select, textarea, [role="radio"]',
+    const at = body.current?.querySelector("[data-error]")?.parentElement;
+    // No problem in a field: nobody is free, and who gets it is still to be said.
+    (at ?? body.current?.querySelector('[data-field="who"]'))
+      ?.querySelector<HTMLElement>(
+        'input:not([aria-hidden]), select, textarea, [role="radio"], [role="checkbox"]',
       )
       ?.focus();
   }, [refusals]);
@@ -82,11 +85,15 @@ function BusinessForm({ businesses, customer, slot, onClose, onLate }: Props) {
           />
         ) : null}
         <DrawerFields>
+          <LatestCustomers form={form} />
           <PhoneAndName form={form} />
+          <Matches form={form} by="person" />
           <Address form={form} />
+          <Matches form={form} by="address" />
           <JobTypeField form={form} />
           <WhenField form={form} />
           <WhoGetsIt form={form} />
+          <PriceAndNote form={form} />
           <MorePart form={form} />
         </DrawerFields>
       </div>

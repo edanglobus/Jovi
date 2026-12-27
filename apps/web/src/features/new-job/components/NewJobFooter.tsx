@@ -37,7 +37,12 @@ function BusyCheck({ form }: { form: NewJobForm }) {
           <Button size="sm" variant="secondary" disabled={form.sending} onClick={form.done}>
             {t("newJob.busy.later")}
           </Button>
-          <Button size="sm" disabled={form.sending} onClick={form.assignAnyway}>
+          <Button
+            size="sm"
+            loading={form.sending}
+            loadingLabel={t("working.sending")}
+            onClick={form.assignAnyway}
+          >
             {t("newJob.busy.anyway")}
           </Button>
         </>
@@ -67,6 +72,14 @@ function MadeJobButtons({ form }: { form: NewJobForm }) {
   );
 }
 
+/** What is missing ("Next: which job?"), else what the press does. */
+function mainLabel({ missing, outcome, who, draft, addresses }: NewJobForm): string {
+  if (missing === "phone" && draft.customerName.trim()) return t("newJob.next.phoneOf");
+  if (missing === "address" && addresses.length > 1) return t("newJob.next.whichAddress");
+  if (missing) return t(`newJob.next.${missing}`);
+  return outcome?.kind === "open_job" ? t("newJob.createAnyway") : who.label;
+}
+
 export function NewJobFooter({ form }: { form: NewJobForm }) {
   if (form.jobExists) return <MadeJobButtons form={form} />;
   return (
@@ -76,10 +89,14 @@ export function NewJobFooter({ form }: { form: NewJobForm }) {
       </Button>
       <Button
         size="sm"
-        disabled={form.sending || !form.jobTypes.isSuccess || form.who.isMissing}
+        // Something is missing: the press goes there, so it does not look like the send.
+        variant={form.missing ? "soft" : "primary"}
+        disabled={!form.jobTypes.isSuccess}
+        loading={form.sending}
+        loadingLabel={t("working.creating")}
         onClick={form.submit}
       >
-        {form.outcome?.kind === "open_job" ? t("newJob.createAnyway") : form.who.label}
+        {mainLabel(form)}
       </Button>
     </>
   );

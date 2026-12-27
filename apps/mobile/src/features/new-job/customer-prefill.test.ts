@@ -3,7 +3,7 @@
 import type { ApiResult, CustomerLookup, JobType } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createAssignFlow, customerFromParams, draftFromCustomer, draftOnOpen } from "./assign";
-import { customerChipText } from "./customer-chip";
+import { customerNote } from "./customer-chip";
 import { createDraftStore, type DraftStorage } from "./draft-store";
 import { emptyDraft, fillFromCustomer, lookupPhone, type NewJobDraft } from "./form";
 
@@ -139,7 +139,7 @@ describe("New job filled from the customer", () => {
 
     expect(lookupPhone(opened.phone)).toBe(TOM_PHONE);
     expect([draft.customerName, draft.street]).toEqual(["Tom Becker", TOM_ADDRESS]);
-    expect(customerChipText(answer)).toBe("Thomas Becker · 3 past jobs, last $180");
+    expect(customerNote(answer)).toBe("3 past jobs, last $180");
   });
 
   it("Given Tom already has an open job, when the owner taps Create job, then the open job warning shows and the owner can still continue (unchanged, B12)", async () => {

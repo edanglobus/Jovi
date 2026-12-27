@@ -113,6 +113,7 @@ function Body(props: PanelProps & { openId: string | undefined }) {
         title={t("customers.error")}
         body={t("customers.errorBody")}
         onRetry={props.onRetry}
+        retryVariant="secondary"
       />
     );
   }

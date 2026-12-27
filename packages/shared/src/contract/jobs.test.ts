@@ -368,7 +368,7 @@ describe("cancelJob contract", () => {
 });
 
 describe("editJob contract", () => {
-  it("given the route list, when it is read, then edit is a PATCH of the job for job.create with 400, 404, 409 and 409 tech_busy", () => {
+  it("given the route list, when it is read, then edit is a PATCH of the job for job.create with 400, 404, 409, 409 tech_busy and 409 passed_job", () => {
     expect(apiRoutes).toContain(editJob);
     expect([editJob.method, editJob.path, editJob.access]).toEqual([
       "patch",
@@ -380,11 +380,12 @@ describe("editJob contract", () => {
       "404 not_found",
       "409 illegal_status_change",
       "409 tech_busy",
+      "409 passed_job",
     ]);
   });
 
   // Spec: agent-os/specs/2026-12-19-0245-edit-time-reminder (B204)
-  it("given the editJob contract, when it is read, then it lists 400 validation_failed, 404 not_found, 409 illegal_status_change and 409 tech_busy, and allowOverlap defaults to false", () => {
+  it("given the editJob contract, when it is read, then it lists 400 validation_failed, 404 not_found, 409 illegal_status_change, 409 tech_busy and 409 passed_job, and allowOverlap defaults to false", () => {
     const parsed = editJob.body.parse({ businessId: BUSINESS, notes: "Gate 42" });
 
     expect(editJob.errors.map((e) => `${e.status} ${e.code}`)).toEqual([
@@ -392,6 +393,7 @@ describe("editJob contract", () => {
       "404 not_found",
       "409 illegal_status_change",
       "409 tech_busy",
+      "409 passed_job",
     ]);
     expect(parsed.allowOverlap).toBe(false);
   });

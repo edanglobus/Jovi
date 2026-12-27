@@ -1,10 +1,12 @@
 // The Money tab (design v4 phone-money): who owes you and Settle up first, then Look back. A tech
-// gets Look back, then their own balance. The order comes from moneyParts.
+// gets what they earned this week, their own balance, then Look back. The order comes from moneyParts.
 import type { BusinessActions } from "@jovi/shared";
 import { FormNote } from "@jovi/ui";
+import { Fragment } from "react";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { useSettleUpWeekday } from "../../business-settings";
+import { EarnedThisWeek } from "../../insights";
 import { TabScreen } from "../../shell";
 import { BalanceCard } from "../components/BalanceCard";
 import { LookBack } from "../components/LookBack";
@@ -35,13 +37,19 @@ export function MoneyScreen() {
             number={number}
           />
         ) : (
-          <BalanceCard
-            key={`${userId}/${businessId}`}
-            businessId={businessId}
-            userId={userId}
-            actions={actions}
-            number={number}
-          />
+          <Fragment key={`${userId}/${businessId}`}>
+            <EarnedThisWeek
+              userId={userId}
+              businessId={businessId}
+              business={number === null ? null : t("money.businessNumber", { number })}
+            />
+            <BalanceCard
+              businessId={businessId}
+              userId={userId}
+              actions={actions}
+              number={number}
+            />
+          </Fragment>
         );
       })}
     </TabScreen>

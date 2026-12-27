@@ -20,6 +20,15 @@ export const compareSearch = (
   ...(typeof search.with === "string" && { with: search.with }),
 });
 
-/** The route's search: only a number or a string; `archiveYear` checks it. */
-export const archiveSearch = (search: Record<string, unknown>): { year?: number | string } =>
-  typeof search.year === "number" || typeof search.year === "string" ? { year: search.year } : {};
+/**
+ * The route's search: a year (only a number or a string; `archiveYear` checks it), and where the page
+ * was opened from, for its breadcrumb and the side menu.
+ */
+export const archiveSearch = (
+  search: Record<string, unknown>,
+): { year?: number | string; from?: "money" } => ({
+  ...((typeof search.year === "number" || typeof search.year === "string") && {
+    year: search.year,
+  }),
+  ...(search.from === "money" && { from: "money" }),
+});

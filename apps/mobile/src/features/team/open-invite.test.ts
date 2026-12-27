@@ -44,6 +44,7 @@ vi.mock("../auth", async () => ({
   ...(await (await import("../../../test/screen.fake")).auth()),
   refreshSession: async () => undefined,
 }));
+vi.mock("../new-job", async () => (await import("../../../test/screen.fake")).newJob());
 vi.mock("../shell", async () => ({
   ...(await (await import("../../../test/screen.fake")).shell()),
   ...(await vi.importActual<object>("../shell/components/EditPage")),
@@ -135,6 +136,8 @@ describe("a tapped link", () => {
     await page.press("Join this business");
 
     expect(page.text()).toContain("You're already on this team");
+    // Reading the invite again would swap the sheet for its loading state, and the words with it.
+    expect(api.asked("previewInvite")).toHaveLength(1);
     expect(seen.router.replace).not.toHaveBeenCalled();
   });
 });

@@ -58,7 +58,7 @@ export function useOpenJob(
   const money = useQuery({
     queryKey: ["jobs", "money", businessId, selectedId],
     queryFn: () => readJobMoney(businessId as string, selectedId as string),
-    enabled: businessId !== null && row !== undefined && job?.status === "done",
+    enabled: businessId !== null && row !== undefined && job?.status === "done" && !job.imported,
     staleTime: 0,
     gcTime: 0,
   });

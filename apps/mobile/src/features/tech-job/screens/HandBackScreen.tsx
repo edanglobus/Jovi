@@ -92,7 +92,7 @@ function Actions({
   return (
     <>
       {again ? (
-        <Button loading={sending} onPress={onSend}>
+        <Button loading={sending} loadingLabel={t("working.sending")} onPress={onSend}>
           {again}
         </Button>
       ) : (

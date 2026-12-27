@@ -157,10 +157,10 @@ select pg_temp.done('b2', 'b0', 12345, 0, '2026-10-15 15:00Z');
 select pg_temp.done('b3', 'b0', 1000, 1000, '2026-08-15 15:00Z');
 select pg_temp.done('b4', 'b0', 1000, 1000, '2026-08-16 15:00Z');
 -- The correction updates the job in place (as jobs.correct_amount's owner, like a real correction).
-select set_config('jobs.correcting', 'on', true);
+select platform.open_mark('jobs.correcting', pg_temp.id('c2'));
 update jobs.jobs set amount_cents = 25000, tech_share_cents = 10000, business_share_cents = 15000
  where id = pg_temp.id('c2');
-select set_config('jobs.correcting', '', true);
+select platform.close_mark('jobs.correcting');
 update jobs.jobs set deleted_at = now() where id = pg_temp.id('c6');
 -- A done job with no tech: the column allows it, no app path makes it today (triggers off for this).
 set local session_replication_role = replica;

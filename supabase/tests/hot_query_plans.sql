@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(18);
+select plan(21);
 
 create schema hot_test;
 
@@ -171,6 +171,25 @@ insert into dispatch.job_links (business_id, job_id, offer_id, tech_id, tech_per
   select o.business_id, o.job_id, o.id, o.tech_id, 40, sha256(o.id::text::bytea), o.sent_by,
          now() + interval '1 day', o.answered_at, case when o.answer = 'taken' then 'stopped' end
     from dispatch.job_offers o;
+
+-- B663: every job had an open link, one in 25 still works; two people asked on each.
+do $$
+begin
+  if to_regclass('dispatch.link_asks') is not null then
+    execute $q$insert into dispatch.open_links (id, business_id, job_id, tech_percent, token_hash, made_by, ends_at,
+                                                ended_at, end_reason)
+      select md5('open link ' || j.id)::uuid, j.business_id, j.id, 40, sha256(j.id::text::bytea), j.created_by,
+             now() + interval '1 day', case when j.number % 25 > 0 then now() end,
+             case when j.number % 25 > 0 then 'stopped' end
+        from jobs.jobs j$q$;
+    execute $q$insert into dispatch.link_asks (business_id, open_link_id, name, phone, cookie_hash)
+      select l.business_id, l.id, 'Sam', '+1555663000' || n, sha256(convert_to(l.id || ' ' || n, 'UTF8'))
+        from dispatch.open_links l, generate_series(1, 2) n$q$;
+    execute 'analyze dispatch.open_links';
+    execute 'analyze dispatch.link_asks';
+  end if;
+end
+$$;
 
 set local session_replication_role = origin;
 do $$
@@ -443,6 +462,43 @@ select is(
   '{job_links_waiting_end}'::text[],
   'Given seeded links, when the read of `dispatch.end_old_links` is planned, then it reads `dispatch.job_links` only through `job_links_waiting_end`'
 );
+
+-- B663: the update of the trigger `jobs.end_open_links` and the timer's read of links past their end.
+create function hot_test.open_link_reads(query text) returns text language plpgsql as $$
+begin
+  return case when 'Seq Scan' = any (hot_test.reads(query, 'dispatch', 'open_links')) then 'Seq Scan'
+              when cardinality(hot_test.reads(query, 'dispatch', 'open_links')) > 0 then 'an index' else 'nothing' end;
+exception when undefined_table then
+  return 'no table';
+end
+$$;
+select is(
+  hot_test.open_link_reads($q$select l.id from dispatch.open_links l
+    where l.business_id = md5('business 7')::uuid and l.job_id = md5('job 7 1 3')::uuid
+      and l.ended_at is null$q$),
+  'an index',
+  'Given seeded open links, when the read of `dispatch.end_open_links` is planned, then it reads `dispatch.open_links` only through an index'
+);
+select is(
+  hot_test.open_link_reads($q$select l.id from dispatch.open_links l
+    where l.ended_at is null and l.ends_at <= now() order by l.ends_at limit 200$q$),
+  'an index',
+  'Given seeded open links, when the read of `dispatch.tidy_open_links` is planned, then it reads `dispatch.open_links` only through an index'
+);
+
+-- B866: read with each open of a job's page (`jobs.next_time_notes_for`).
+insert into jobs.next_time_notes (business_id, job_id, body, written_by)
+  select p.business_id, md5('job ' || p.b || ' ' || p.t || ' ' || n)::uuid, 'Note ' || n, p.tech_id
+    from seed_people p, generate_series(1, 100) n where n % 10 > 1;
+analyze jobs.next_time_notes;
+select is(
+  hot_test.reads(q, 'jobs', 'next_time_notes') || hot_test.reads(q, 'jobs', 'jobs'),
+  '{next_time_notes_business_id_job_id_key,jobs_business_customer}'::text[],
+  'Given seeded notes, when the read of a customer''s notes for the next visit is planned, then the jobs come by customer and each note by its job'
+) from (values ($q$select n.id from jobs.jobs seen
+    join jobs.next_time_notes n on n.business_id = seen.business_id and n.job_id = seen.id
+   where seen.business_id = md5('business 7')::uuid and seen.customer_id = md5('customer 7 12')::uuid
+     and seen.deleted_at is null and n.deleted_at is null$q$)) x(q);
 
 select * from finish();
 rollback;

@@ -52,7 +52,8 @@ One read per run, 5 s for the link and the file together. No extra try, no wait.
   the provider's answer to that counts as sent, so no invoice is marked failed. At worst the saved PDF
   and the emailed one differ by the logo
 - **Drawn wrong by pdfkit**: a see-through PNG with a palette of 16 colors or fewer (small files from logo
-  shrinking tools), and an interlaced gray or RGB one with one clear color. The usual PNG is fine
+  shrinking tools; drawn from an 8 bit copy since B784), and an interlaced gray or RGB one with one clear
+  color. The usual PNG is fine
 - **WebP**: the `logos` bucket takes only PNG and JPG, and pdfkit draws only those. Nothing to convert
 - **Size**: the 1 MB limit stays (B704). Too big with the logo: built again without it. Too big without it:
   fails at once, as today

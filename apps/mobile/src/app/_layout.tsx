@@ -70,6 +70,7 @@ export default function RootLayout() {
           <Stack.Screen name="estimate/[jobId]" />
           <Stack.Screen name="invoice/[jobId]" />
           <Stack.Screen name="past-job/[jobId]" />
+          <Stack.Screen name="past-job/fix/[jobId]" options={lockedSheetOptions(Platform.OS)} />
           <Stack.Screen name="calendar" />
           <Stack.Screen name="insights/index" />
           <Stack.Screen name="insights/techs/[techId]" />
@@ -143,7 +144,7 @@ const useStyles = themed((colors) => ({
     justifyContent: "center",
     paddingHorizontal: space.xxl,
     borderRadius: 12,
-    backgroundColor: colors.legacy.accentFill,
+    backgroundColor: colors.action.primary,
   },
-  buttonText: { fontSize: 16, color: colors.legacy.accentFillInk, fontWeight: "600" },
+  buttonText: { fontSize: 16, color: colors.text.onAction, fontWeight: "600" },
 }));

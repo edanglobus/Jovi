@@ -1,16 +1,17 @@
 // Close the job on one page (design/v4/ux-review/phone-close-job.png, B353), or why the customer
 // canceled (F4), in a sheet with its one button under it.
-import { type Cents, formatMoney } from "@jovi/shared";
+import { type Cents, formatMoney, MAX_NEXT_TIME_NOTE, missingForClose } from "@jovi/shared";
 import { Button, Dialog, FormNote, GroupCard, Input, SheetPage } from "@jovi/ui";
 import { errorMessage, t } from "../../../i18n";
 import { useLockedSheetInsets } from "../../shell";
-import { customerPays, emailProblem } from "../close-form";
+import { customerPays, emailProblem, isQuote } from "../close-form";
 import type { ClosePage } from "../hooks/use-close-page";
 import type { CloseMode } from "../routes";
 import { PhotoRow, photoWaitsNote } from "./ClosePhoto";
 import { PaidCard } from "./PaidCard";
 import { PartsRow } from "./PartsRow";
 import { SplitCard } from "./SplitCard";
+import { TaxRow } from "./TaxRow";
 
 export function CloseForm({
   page,
@@ -52,25 +53,45 @@ export function CloseForm({
 }
 
 function Done({ page }: { page: ClosePage }) {
-  const { form, setForm, sending, preview } = page;
+  const { filled, form, setForm, sending, preview, priceTold } = page;
   const waits = photoWaitsNote(page);
   return (
     <>
       <PaidCard
         form={form}
-        tax={page.tax}
+        amountText={filled.amountText}
+        isTold={isQuote(filled, priceTold)}
         techName={page.techName}
         disabled={sending}
         onChange={setForm}
       />
+      <SplitCard view={preview.view} techName={page.techName} onRetry={preview.retry} />
       <GroupCard>
+        <TaxRow page={page} />
         <PartsRow page={page} />
         <PhotoRow page={page} />
       </GroupCard>
       {waits ? <FormNote>{waits}</FormNote> : null}
-      <SplitCard view={preview.view} techName={page.techName} onRetry={preview.retry} />
+      <NextTime page={page} />
       {page.techName ? null : <Email page={page} />}
     </>
+  );
+}
+
+/** What the next visit needs to know (B866). */
+function NextTime({ page }: { page: ClosePage }) {
+  const { form, setForm, sending, customerName: name } = page;
+  return (
+    <Input
+      label={t("close.nextTime.label")}
+      hint={name ? t("close.nextTime.hint", { name }) : t("close.nextTime.hintNoName")}
+      value={form.nextTime}
+      onChangeText={(nextTime) => setForm({ ...form, nextTime })}
+      placeholder={t("close.nextTime.placeholder")}
+      maxLength={MAX_NEXT_TIME_NOTE}
+      multiline
+      disabled={sending}
+    />
   );
 }
 
@@ -124,19 +145,28 @@ function Footer({
   const { filled } = page;
   const amount = formatMoney(customerPays(filled) as Cents);
   const label = filled.amountText ? t("close.sendAmount", { amount }) : t("close.send");
+  const missing = isCanceled ? null : missingForClose({ ...filled, amount: filled.amountText });
   return (
     <>
       {problem ? (
         <FormNote tone="error" align="center">
           {problem}
         </FormNote>
+      ) : missing ? (
+        <FormNote align="center">{t(`close.missing.${missing}`)}</FormNote>
       ) : null}
       {page.outcome?.kind === "changed" ? (
         <Button variant="secondary" onPress={onBack}>
           {t("close.backToJob")}
         </Button>
       ) : (
-        <Button icon="check" loading={page.sending} disabled={!page.canSend} onPress={page.onClose}>
+        <Button
+          icon="check"
+          loading={page.sending}
+          loadingLabel={t(isCanceled ? "close.sendingCanceled" : "close.sending")}
+          disabled={!page.canSend}
+          onPress={page.onClose}
+        >
           {isCanceled ? t("close.sendCanceled") : label}
         </Button>
       )}

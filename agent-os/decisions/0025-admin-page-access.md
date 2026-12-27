@@ -29,3 +29,10 @@ around that wall, so a stolen admin login must not be enough, and the page must 
 - Losing both devices means a trip to the Supabase dashboard. That account is then the real master key: it needs its own 2-step code
 - A code is per session, so a new log in asks again
 - If the spike (B680) shows that a session the API made can't reach `aal2`, this ADR is written again before any admin route exists
+
+## Spike result (B680, 2026-12-26)
+
+It works on a local Supabase Auth, so the decision stands (`specs/2026-12-26-2140-admin-door`, also what is still to check on hosted). Two details:
+
+- The database does not trust the token's copy: it reads the code's time, the session and the device from Auth's own tables
+- Entering a code logs that person out everywhere they have no code, so an admin uses a login of their own, with no business

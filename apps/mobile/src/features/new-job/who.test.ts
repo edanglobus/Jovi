@@ -1,11 +1,11 @@
-// Spec: agent-os/specs/2026-12-15-0549-who-gets-it (Who gets it on the form, Permissions); choices and
-// button words of 2026-12-23-1435-phone-new-job-short (B379), names assumed in when-and-who.test.ts.
+// Specs: agent-os/specs/2026-12-15-0549-who-gets-it (Who gets it on the form, Permissions); choices and
+// words of 2026-12-27-1120-new-job-any-order (B858).
 // No component runner: these test the logic New job's Who gets it section calls.
 import { describe, expect, it } from "vitest";
 import { draftOnOpen } from "./assign";
 import { createDraftStore, type DraftStorage } from "./draft-store";
 import { emptyDraft } from "./form";
-import { mainButton, whoLinks, whoOf, whoOptions, withWho } from "./who";
+import { mainButton, whoCard, whoOf, withPicked, withWho } from "./who";
 
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
@@ -31,48 +31,51 @@ function memoryStorage(): DraftStorage & { values: Map<string, string> } {
 const slot = { businessId: BUSINESS, scheduledAt: FIVE_PM, techId: MIKE, techName: "Mike" };
 
 describe("Who gets it on the form", () => {
-  it('Given an owner with `job.assign` and `job.accept`, when New job opens with a new draft, then Who gets it shows All free techs (selected), One tech and Me, and the button reads "Send job to free techs"', () => {
+  it('Given an owner with `job.assign` and `job.accept`, when New job opens with a new draft, then Everyone free is picked over Me and Decide later, and the button reads "Send to free techs"', () => {
     const draft = draftOnOpen(emptyDraft(JOB), { canAssign: true });
 
-    const options = whoOptions({ draft, can, techs: null });
+    const card = whoCard({ draft, can, techs: null }, false);
 
-    expect(options).toEqual([
-      { id: "all", label: "All free techs", selected: true },
-      { id: "assign", label: "One tech", selected: false },
-      { id: "self", label: "Me", selected: false },
+    expect(card?.everyone).toMatchObject({ title: "Everyone free", picked: true });
+    expect(card?.others).toEqual([
+      { value: "self", label: "I'll do it", picked: false },
+      { value: "none", label: "Decide later", picked: false },
     ]);
-    expect(mainButton({ draft, can, techs: null }).label).toBe("Send job to free techs");
+    expect(mainButton({ draft, can, techs: null }).label).toBe("Send to free techs");
   });
 
-  it("Given a draft with a tech from a calendar slot, when New job opens, then One tech shows selected and the button has the tech's name; with nobody picked it stays One tech", () => {
+  it("Given a draft with a tech from a calendar slot, when New job opens, then their row is picked and the button has their name; with nobody picked it is Everyone free", () => {
     const draft = draftOnOpen(emptyDraft(JOB), { slot, canAssign: true });
 
-    const options = whoOptions({ draft, can, techs: null });
+    const card = whoCard({ draft, can, techs: null }, false);
     const nobody = { ...draft, assignTo: null };
 
-    expect(options.find((o) => o.id === "assign")).toEqual({
-      id: "assign",
-      label: "One tech",
-      selected: true,
-    });
+    expect(card?.rows).toEqual([
+      { tech: { id: MIKE, name: "Mike" }, line: null, state: "unknown", picked: true },
+    ]);
+    expect(card?.everyone?.picked).toBe(false);
     expect(mainButton({ draft, can, techs: null }).label).toBe("Assign to Mike");
-    expect(whoOf(nobody, can)).toBe("assign");
-    expect(whoOptions({ draft: nobody, can, techs: null })).toContainEqual(
-      expect.objectContaining({ id: "assign", selected: true }),
-    );
+    expect(whoOf(nobody, can)).toBe("all");
   });
 
-  it("Given Pick a few techs is chosen, when the app is closed and opened again, then the draft comes back with Pick a few techs chosen", async () => {
+  it("Given two techs are picked, when the app is closed and opened again, then both are still picked; a draft from before with Pick a few techs opens as Everyone free", async () => {
     const storage = memoryStorage();
-    const draft = { ...withWho(emptyDraft(JOB), "pick"), street: "1 Main St" };
-    await createDraftStore(storage, OWNER, BUSINESS).save(draft);
+    const two = [
+      { id: MIKE, name: "Mike" },
+      { id: OWNER, name: "Dani" },
+    ];
+    const store = createDraftStore(storage, OWNER, BUSINESS);
+    await store.save({ ...withPicked(emptyDraft(JOB), two), street: "1 Main St" });
 
-    const back = await createDraftStore(storage, OWNER, BUSINESS).load();
+    const back = await store.load();
+    await store.save({ ...withWho(emptyDraft(JOB), "pick"), street: "1 Main St" });
+    const old = await store.load();
 
-    expect(back && whoOf(back, can)).toBe("pick");
+    expect(back).toMatchObject({ who: "pick", offerTo: two });
+    expect(old && whoOf(old, can)).toBe("all");
   });
 
-  it("Given a draft saved before this change, when New job opens, then it loads with One tech if it has a tech, else All free techs", async () => {
+  it("Given a draft saved before this change, when New job opens, then it loads with its tech picked, else as Everyone free", async () => {
     const storage = memoryStorage();
     const store = createDraftStore(storage, OWNER, BUSINESS);
     const old = { ...emptyDraft(JOB), street: "1 Main St" } as Record<string, unknown>;
@@ -96,7 +99,7 @@ describe("Permissions", () => {
 
     const view = { draft, can: { ...can, canAssign: false }, techs: null };
 
-    expect(whoOptions(view)).toEqual([]);
+    expect(whoCard(view, false)).toBeNull();
     expect(mainButton(view).label).toBe("Create job");
   });
 
@@ -105,7 +108,6 @@ describe("Permissions", () => {
 
     const view = { draft, can: { ...can, canAccept: false }, techs: null };
 
-    expect(whoOptions(view).map((o) => o.id)).toEqual(["all", "assign"]);
-    expect(whoLinks(view).map((o) => o.id)).toEqual(["pick", "none"]);
+    expect(whoCard(view, false)?.others.map(({ value }) => value)).toEqual(["none"]);
   });
 });

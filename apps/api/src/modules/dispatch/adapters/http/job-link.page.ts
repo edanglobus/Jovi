@@ -1,11 +1,13 @@
 // The page behind a job's link: GET /j/{token}, POST its accept and decline (B654), its status, and
-// the give-back page with its POST (B655), and the close: form, check, POST (B656). HTML, no login, outside /v1. The token in the address and
-// a cookie of the browser are the only proof, so neither is ever logged: the access log keeps the
+// the give-back page with its POST (B655), and the close: form, check, POST (B656). The presses of a link
+// for anyone (B663) are in open-link.page.ts. HTML, no login, outside /v1. The token in the address and a
+// cookie of the browser are the only proof, so neither is ever logged: the access log keeps the
 // route pattern only. GET changes nothing in the database, as preview robots open links.
-// Spec: agent-os/specs/2026-12-25-2200-job-by-link (b654.md, b655.md, b656.md)
+// Spec: agent-os/specs/2026-12-25-2200-job-by-link (b654.md, b655.md, b656.md, b663.md)
 import { createHash } from "node:crypto";
 import {
   acceptJobLink,
+  askJobLink,
   checkCloseJobLink,
   closeJobLink,
   declineJobLink,
@@ -22,6 +24,7 @@ import {
   showCloseJobLink,
   showGiveBack,
   showJobLink,
+  withdrawJobLink,
 } from "@jovi/shared";
 import type { Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -37,6 +40,7 @@ import {
   toHonoPath,
 } from "../../../../platform/http";
 import type { ErrorReporter } from "../../../../platform/monitoring";
+import type { RateLimits } from "../../../../platform/rate-limit";
 import type { CloseAnswer, JobLinkPage } from "../../application/job-link-page";
 import type { LinkPageState, LinkPageView } from "../../application/ports";
 import { linkPageHtml, type PageForm, plain } from "./job-link.html";
@@ -49,6 +53,7 @@ import {
 } from "./job-link-close.html";
 import { giveBackHtml, type ShownJob, tooLateHtml } from "./job-link-details.html";
 import { messageHtml } from "./job-link-shell.html";
+import { mountOpenLinkPages } from "./open-link.page";
 
 export interface DispatchPagesDeps {
   jobLinkPage: JobLinkPage;
@@ -58,6 +63,8 @@ export interface DispatchPagesDeps {
   logoUrl: (businessId: string, logoId: string) => string | null;
   logoImageSources: () => string[];
   errorReporter: ErrorReporter;
+  rateLimits: RateLimits;
+  trustedProxyCount: number;
 }
 
 const cookiePlace = { path: "/j", httpOnly: true, secure: true, sameSite: "Lax" } as const;
@@ -70,7 +77,15 @@ const cookieName = (token: string) =>
 /** The states that wait for the 4 digits. */
 const isAsking = ({ state }: LinkPageView) => state === "waiting" || state === "new_browser";
 /** The link still opens something, or says nothing about itself: its cookie stays. */
-const keepsCookie: readonly LinkPageState[] = ["done", "other_browser", "not_found"];
+const keepsCookie: readonly LinkPageState[] = [
+  "done",
+  "other_browser",
+  "not_found",
+  "asked",
+  "withdrawn",
+];
+/** Who asked waits here for the business to pick. */
+const REFRESH_SECONDS = "60";
 
 const answer = (c: Context<AppEnv>, status: PageStatus, html: string, images: string[] = []) =>
   answerPage(c, status, html, { form: true, images });
@@ -103,7 +118,7 @@ export function mountDispatchPages(app: Hono<AppEnv>, deps: DispatchPagesDeps) {
   /** `isPress`: a press never sets a cookie, so a browser that drops them always hears about it. */
   const keepCookie = (c: Context<AppEnv>, token: string, view: LinkPageView, isPress: boolean) => {
     const name = cookieName(token);
-    if (isAsking(view) || view.state === "taken") {
+    if (isAsking(view) || view.state === "taken" || view.state === "open") {
       if (isPress) return;
       const value = cookieOf(c, token) ?? deps.newBrowserKey();
       setCookie(c, name, value, { ...cookiePlace, maxAge: COOKIE_SECONDS });
@@ -118,7 +133,10 @@ export function mountDispatchPages(app: Hono<AppEnv>, deps: DispatchPagesDeps) {
     view: LinkPageView,
     { status, ...form }: { status?: PageStatus } & Omit<PageForm, "path"> = {},
   ) => {
-    keepCookie(c, token, view, c.req.method === "POST");
+    const isPress = c.req.method === "POST";
+    keepCookie(c, token, view, isPress);
+    // Not on the answer of a press: the browser would ask for that address again.
+    if (view.state === "asked" && !isPress) c.header("Refresh", REFRESH_SECONDS);
     const logoUrl = logoOf(view);
     const shown = linkPageHtml({ ...view, logoUrl }, { path: `/j/${token}`, ...form }, new Date());
     return answer(c, status ?? shown.status, shown.html, logoUrl ? deps.logoImageSources() : []);
@@ -230,6 +248,8 @@ export function mountDispatchPages(app: Hono<AppEnv>, deps: DispatchPagesDeps) {
     giveBackJobLink,
     checkCloseJobLink,
     closeJobLink,
+    askJobLink,
+    withdrawJobLink,
   ]) {
     app.use(
       toHonoPath(path),
@@ -334,4 +354,12 @@ export function mountDispatchPages(app: Hono<AppEnv>, deps: DispatchPagesDeps) {
       return showCheck(c, token, closed, typed);
     }),
   );
+
+  mountOpenLinkPages(app, deps, {
+    withPress,
+    cookieOf,
+    show,
+    sayNoCookie,
+    sayTooMany: (c) => say(c, plain.tooManyAsks),
+  });
 }

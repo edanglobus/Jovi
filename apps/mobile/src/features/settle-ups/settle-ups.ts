@@ -283,7 +283,7 @@ export function settleUpHeader(detail: SettleUpDetail, now: Date, view = OWNER_V
   const day = closeDay(settleUp.closedAt, timeZone, now);
   const direction = directionFor(settleUp.amountCents, name, view);
   return {
-    eyebrow:
+    closedLine:
       settleUp.closedBy === null
         ? t("settleUps.closed", { day })
         : t("settleUps.closedBy", { day, name: personName(detail.closedByName) }),

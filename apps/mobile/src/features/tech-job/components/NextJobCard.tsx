@@ -92,6 +92,7 @@ function NextJobCard({ job, onDoNow }: { job: Job; onDoNow: OnDoNow }) {
                   icon={step.to === "on_the_way" ? "directions" : "check"}
                   aria-label={nameFor(step.label)}
                   loading={moving}
+                  loadingLabel={t("working.saving")}
                   onPress={() => onStep(step.to)}
                 >
                   {step.label}

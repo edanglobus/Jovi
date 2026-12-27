@@ -60,4 +60,33 @@ describe("@jovi/ui Dialog", () => {
     expect(drawn("Cash or card")).toBe(`${words}Cash or cardConfirmCancel`);
     expect(drawn()).toBe(`${words}ConfirmCancel`);
   });
+
+  // Spec: agent-os/specs/2026-12-27-1120-new-job-any-order (B858)
+  it("Given `last`, then it stands under the other two buttons and a press runs only it", () => {
+    const action = (label: string) => ({ label, onPress: vi.fn() });
+    const [main, second, last] = [action("Finish later"), action("Throw it away"), action("Stay")];
+    const view = mount(
+      <Dialog
+        inline
+        visible
+        title="Leave this job?"
+        body="Nothing was sent."
+        main={main}
+        second={second}
+        last={last}
+        onClose={vi.fn()}
+      />,
+    );
+    const buttons = view.all("button");
+
+    expect(buttons.map((one) => one.textContent)).toEqual([
+      "Finish later",
+      "Throw it away",
+      "Stay",
+    ]);
+    buttons[2]?.click();
+    expect(last?.onPress).toHaveBeenCalledOnce();
+    expect(main?.onPress).not.toHaveBeenCalled();
+    view.done();
+  });
 });

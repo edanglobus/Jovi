@@ -106,7 +106,12 @@ export function JobFooter({
     <>
       <JobNotes notes={notes} hint={hint} />
       {step ? (
-        <Button icon="check" loading={moving} onPress={() => onStep(step.to)}>
+        <Button
+          icon="check"
+          loading={moving}
+          loadingLabel={t("working.saving")}
+          onPress={() => onStep(step.to)}
+        >
           {t(step.label)}
         </Button>
       ) : null}

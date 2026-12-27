@@ -1,17 +1,9 @@
 import { tokens } from "@jovi/shared";
-import {
-  DisclosureRow,
-  FormNote,
-  GroupCard,
-  IconButton,
-  ListRow,
-  PageSection,
-  themed,
-} from "@jovi/ui";
-import { useRouter } from "expo-router";
-import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { DisclosureRow, FormNote, GroupCard, ListRow, PageSection } from "@jovi/ui";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
+import { BackPage } from "../../shell";
 import { ContactCard } from "../components/ContactCard";
 import type { HelpView } from "../help";
 import { useHelp } from "../hooks/use-help";
@@ -37,29 +29,18 @@ function About({
 
 /** Me > Help (B328, design v0-release/phone-help). */
 export function HelpScreen() {
-  const styles = useStyles();
-  const router = useRouter();
+  const { bottom } = useSafeAreaInsets();
   const { view, setText, send, emailUs, openLegal } = useHelp();
   return (
-    <SafeAreaView style={styles.screen}>
-      <KeyboardAvoidingView
-        style={styles.screen}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
-        <View style={styles.header}>
-          <View style={styles.side}>
-            <IconButton
-              icon="chevron-back"
-              accessibilityLabel={t("common.back")}
-              onPress={() => router.back()}
-            />
-          </View>
-          <Text accessibilityRole="header" style={styles.title}>
-            {t("me.help.title")}
-          </Text>
-          <View style={styles.side} />
-        </View>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <KeyboardAvoidingView
+      style={styles.fill}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    >
+      <BackPage title={t("me.help.title")} parent={{ label: t("tabs.me"), href: "/me" }}>
+        <ScrollView
+          contentContainerStyle={[styles.content, { paddingBottom: bottom + tokens.space[6] }]}
+          keyboardShouldPersistTaps="handled"
+        >
           <ContactCard
             email={view.email}
             feedback={view.feedback}
@@ -81,21 +62,12 @@ export function HelpScreen() {
             onLegal={(url) => void openLegal(url)}
           />
         </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+      </BackPage>
+    </KeyboardAvoidingView>
   );
 }
 
-const useStyles = themed((colors) => ({
-  screen: { flex: 1, backgroundColor: colors.bg.page },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: tokens.space[4],
-    paddingTop: tokens.space[3],
-  },
-  // The same on both sides, so the title sits in the middle.
-  side: { flex: 1, flexDirection: "row" },
-  title: { ...tokens.text.title, color: colors.text.primary },
-  content: { gap: tokens.space[5], padding: tokens.space[4] },
-}));
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  content: { gap: tokens.space[5] },
+});

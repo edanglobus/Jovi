@@ -72,7 +72,7 @@ export function useOwnJob({ userId, onAdded }: { userId: string; onAdded: () => 
     (next: (current: NewJobDraft) => NewJobDraft) => (isBusy.current ? null : changeRenewed(next)),
     [changeRenewed],
   );
-  const fields = useFormFields({ draft, change: changeTyped, jobTypes });
+  const fields = useFormFields({ draft, change: changeTyped, jobTypes, isOwn: true });
   const { edit, refuse, setBanner, setErrors } = fields;
   const [openJob, setOpenJob] = useState(false);
   /** The job of this draft is saved and can't be sent again: this says why, and only Done is left. */

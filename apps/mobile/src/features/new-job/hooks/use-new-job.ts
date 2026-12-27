@@ -3,9 +3,14 @@
 import {
   businessClock,
   type Calendar,
+  type CustomerListItem,
   type CustomerLookup,
+  foundAddress,
   getCalendar,
+  missingPart,
+  type PickedTech,
   propertyChoices,
+  typedPhone,
 } from "@jovi/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { getRandomBytes, randomUUID } from "expo-crypto";
@@ -19,22 +24,27 @@ import { createDispatchFlow, type DispatchCall, type DispatchOutcome } from "../
 import {
   fillFromCustomer,
   fillFromPick,
+  formProblems,
+  isBlankDraft,
   lookupPhone,
   markSent,
+  type NewJobDraft,
+  NOTHING_SAID,
+  type Said,
   startDraft,
   type Who,
+  withoutCustomer,
   withPhone,
   withSavedRate,
   withStreet,
 } from "../form";
-import { freeTechsKey } from "../free-techs-read";
 import { type OffersState, offersStateOf } from "../offers-state";
-import { type PickLoad, type PickRow, tapRow } from "../pick-techs";
 import { sentToast } from "../sent-toast";
 import { type LaterWhen, withPick } from "../when";
-import { dropMissingTech, mainButton, sendTo, withTech, withWho } from "../who";
+import { dropMissingTech, isWhoMissing, sendTo, settledDraft, tapped, withWho } from "../who";
 import { useAddressSuggestions } from "./use-address-suggestions";
 import { useCustomerLookup } from "./use-customer-lookup";
+import { useCustomerSearch } from "./use-customer-search";
 import { useDraft } from "./use-draft";
 import { useFormFields } from "./use-form-fields";
 import { useFreeAt } from "./use-free-at";
@@ -56,6 +66,8 @@ export interface NewJobOptions {
   slot?: SlotParams | undefined;
   /** Opened from a customer card (B84): its phone, name and address replace the draft's, once. */
   fromCustomer?: CustomerParams | undefined;
+  /** Opened from Not finished on Today (B858): the job put aside to go on with. */
+  resume?: string | undefined;
   /** Called after the job was created (and given to the tech, if any) and the draft cleared. */
   onCreated: () => void;
   /** Last used business (B80): saved once the job is created. */
@@ -71,13 +83,6 @@ export type AssignState =
   | { kind: "offline" }
   | { kind: "failed"; error: { code: string; message: string } };
 
-/** The Pick techs step, shown once the job exists. */
-export interface PickState {
-  ticked: readonly string[];
-  /** Under the button: the API's words (400) or no connection. */
-  message: string | null;
-}
-
 export function useNewJob({
   businessId,
   userId,
@@ -87,12 +92,14 @@ export function useNewJob({
   canList,
   slot,
   fromCustomer: customerCard,
+  resume,
   onCreated,
   lastBusiness,
 }: NewJobOptions) {
-  const { draft, latest, change, finish, saveFailed } = useDraft({
+  const { draft, latest, change, finish, finishLater, saveFailed } = useDraft({
     userId,
     businessId,
+    resume,
     open: (saved) =>
       draftOnOpen(startDraft(saved, getRandomBytes), {
         slot,
@@ -106,6 +113,8 @@ export function useNewJob({
   const [openJob, setOpenJob] = useState(false);
   /** Whose name and address were filled in last. */
   const filledFrom = useRef<CustomerLookup | null>(null);
+  /** The note and email typed before a number. A kept draft has none: its note may be about that customer. */
+  const saidBefore = useRef<Said>(NOTHING_SAID);
 
   const jobTypes = useJobTypes(businessId);
   const rate = useQuery(savedRateOptions(api.call, { userId, businessId }));
@@ -117,21 +126,26 @@ export function useNewJob({
   const typePhone = useCallback(
     (text: string) => {
       const known = filledFrom.current;
+      const number = lookupPhone(text);
+      const old = latest.current;
+      if (old && !known && number !== null && lookupPhone(old.phone) === null) {
+        saidBefore.current = { notes: old.notes, customerEmail: old.customerEmail };
+      }
       edit(
         (current) => withPhone(current, text, { known, randomBytes: getRandomBytes }),
         ["phone"],
       );
-      const number = lookupPhone(text);
       if (number !== null && number !== known?.phone) filledFrom.current = null;
       // The warning was for the old phone.
       setOpenJob(false);
     },
-    [edit],
+    [edit, latest],
   );
   const board = useZoneAndTechs({ businessId, userId, canList });
   const { techs, timeZone } = board;
   const can = { canAssign, canAccept, canList };
-  const freeAt = useFreeAt({ businessId, who: draft && { draft, can, techs }, jobType });
+  const viewOf = (current: NewJobDraft) => ({ draft: current, can, techs, timeZone });
+  const freeAt = useFreeAt({ businessId, who: draft && viewOf(draft), jobType });
   const isLoaded = draft !== null;
   // The board may answer without a tech kept from a slot or an old draft.
   useEffect(() => {
@@ -173,6 +187,39 @@ export function useNewJob({
     properties: propertyChoices(draft?.street ?? "", customer),
     onPick: pickAddress,
   });
+  const search = useCustomerSearch({
+    businessId,
+    canSeeCustomers,
+    // A known customer is found already.
+    typed: customer
+      ? null
+      : draft && {
+          phone: draft.phone,
+          name: draft.customerName,
+          address: draft.street,
+        },
+  });
+  const typeWhole = (street: string) => edit((current) => withStreet(current, street), ["address"]);
+  /** A chip or a match: their number does the rest, as if it was typed. */
+  const pickCustomer = (found: CustomerListItem) => {
+    const known = filledFrom.current;
+    if (known && known.phone !== found.phone) edit((now) => ({ ...now, ...saidBefore.current }));
+    if (search.matches.by === "address") typeWhole(foundAddress(draft?.street ?? "", found));
+    typePhone(typedPhone(found.phone));
+    // The name was only typed to find them; a customer with none must not keep the one of the last press.
+    edit((current) => ({ ...current, customerName: found.name ?? "" }), ["customerName"]);
+  };
+  /** Their number, name and address go; an address typed by hand stays. */
+  const clearCustomer = () => {
+    const known = filledFrom.current;
+    filledFrom.current = null;
+    edit((current) => ({
+      ...(known ? withoutCustomer({ ...current, ...saidBefore.current }, known) : current),
+      phone: "",
+      customerName: "",
+    }));
+    setOpenJob(false);
+  };
   const typeStreet = (text: string) => {
     edit((current) => withStreet(current, text), ["address"]);
     addresses.type(text);
@@ -180,14 +227,6 @@ export function useNewJob({
 
   const [assign, setAssign] = useState<AssignState | null>(null);
   const [offers, setOffers] = useState<OffersState | null>(null);
-  const [pick, setPick] = useState<PickState | null>(null);
-  // Read in land: an offers answer goes under the Pick techs button while that step shows.
-  const pickOpen = useRef(false);
-  pickOpen.current = pick !== null;
-  const pickMessage = useCallback(
-    (message: string) => setPick((current) => current && { ...current, message }),
-    [],
-  );
   // Kept for the form's life: after Create job it holds the job and tech, so "anyway" and Try
   // again send only the assign.
   const flow = useMemo(
@@ -224,19 +263,12 @@ export function useNewJob({
           sentToast.show(outcome.count, { jobId: outcome.jobId, businessId });
           onCreated();
           return;
-        case "pick_techs":
-          setPick({ ticked: [], message: null });
-          return;
         case "no_techs":
         case "offers_offline":
         case "offers_invalid":
-        case "offers_failed": {
-          const state = offersStateOf(outcome);
-          // On Pick techs the ticks stay and Send again sends only the offers.
-          if (!pickOpen.current || !state || state.kind === "no_techs") setOffers(state);
-          else pickMessage(state.kind === "failed" ? state.message : t("newJob.offline.short"));
+        case "offers_failed":
+          setOffers(offersStateOf(outcome));
           return;
-        }
         case "tech_busy":
           setAssign({ ...outcome, calendar: await busyCalendar().catch(() => undefined) });
           return;
@@ -260,9 +292,10 @@ export function useNewJob({
           return;
       }
     },
-    [busyCalendar, onCreated, pickMessage, refuse, setBanner, businessId],
+    [busyCalendar, onCreated, refuse, setBanner, businessId],
   );
 
+  const isSending = useRef(false);
   const send = useMutation({
     mutationFn: async (step: () => Promise<DispatchOutcome>) => land(await step()),
     // A throw outside the API call (storage, token): the draft stays, the owner can try again.
@@ -276,55 +309,41 @@ export function useNewJob({
   /** "Pick another tech": New job closes, the job still needs a tech (needs-edan #198). */
   const pickAnotherTech = useCallback(() => void land(flow.closePick()), [flow, land]);
 
-  // Pick techs: the created job's free techs (B145), loaded once the step shows.
-  const freeTechs = useQuery({
-    queryKey: freeTechsKey(businessId, draft?.id),
-    queryFn: async (): Promise<PickLoad> => {
-      const load = await flow.loadFreeTechs();
-      return load.kind === "loaded"
-        ? { status: "loaded", data: load.data, unavailableIds: load.unavailableIds }
-        : { status: load.kind };
-    },
-    enabled: pick !== null,
-    gcTime: 0,
-  });
-  const pickLoad: PickLoad =
-    freeTechs.isFetching || !freeTechs.data ? { status: "loading" } : freeTechs.data;
-  const reloadTechs = useCallback(() => void freeTechs.refetch(), [freeTechs]);
-  const tick = useCallback((row: PickRow) => {
-    setPick((current) => current && { message: null, ticked: tapRow(current.ticked, row) });
-  }, []);
-  const sendPicked = useCallback(() => {
-    const ticked = pick?.ticked ?? [];
-    if (ticked.length > 0) send.mutate(() => flow.sendPicked([...ticked]));
-  }, [flow, pick?.ticked, send]);
-  /** The X on Pick techs: no offer, the job stays new, the sheet closes to Today. */
-  const closePick = useCallback(() => void land(flow.closePick()), [flow, land]);
-
-  const choose = useCallback((who: Who) => edit((current) => withWho(current, who)), [edit]);
-  const pickTech = useCallback(
-    (tech: { id: string; name: string }) => edit((current) => withTech(current, tech)),
-    [edit],
-  );
+  const who = draft && freeAt.addTo(viewOf(draft));
+  /** The picked choice again goes back to Everyone free. */
+  const choose = (next: Who) =>
+    edit((current) => withWho(current, current.who === next ? "all" : next));
+  const tapTech = (tech: PickedTech) =>
+    edit((current) => tapped(freeAt.addTo(viewOf(current)), tech));
+  const missing =
+    draft && who ? missingPart(formProblems(draft, jobType), isWhoMissing(who)) : null;
 
   const submit = (allowOpenJob = false) => {
     const current = latest.current;
-    if (!current || send.isPending) return;
+    // The ref: a second press can come before React draws the first one.
+    if (!current || send.isPending || isSending.current) return;
     const type = fields.check(current);
     if (!type) return;
     // Only an answer for the time and length being sent: they may have changed since the last draw.
-    const view = freeAt.addTo({ draft: current, can, techs });
-    if (mainButton(view).disabled) return;
+    const view = freeAt.addTo(viewOf(current));
+    if (isWhoMissing(view)) return;
     setBanner(null);
+    // The only tech, picked by nobody, is kept too: what is said after the send names them.
+    const settled = settledDraft(view);
     // Saved with the draft: with no answer, the job may be made.
-    edit(markSent);
+    edit(() => markSent(settled));
+    isSending.current = true;
     send.mutate(() =>
-      flow.send(withSavedRate(current, savedRate), {
-        jobType: type,
-        can,
-        allowOpenJob,
-        ...sendTo(view),
-      }),
+      flow
+        .send(withSavedRate(settled, savedRate), {
+          jobType: type,
+          can,
+          allowOpenJob,
+          ...sendTo(view),
+        })
+        .finally(() => {
+          isSending.current = false;
+        }),
     );
   };
 
@@ -342,23 +361,29 @@ export function useNewJob({
     addresses,
     jobTypes,
     customer,
+    ...search,
+    pickCustomer,
+    clearCustomer,
+    canSeeCustomers,
+    /** A full number nobody has. */
+    isNewCustomer: canSeeCustomers && phone !== null && lookup.data === null,
     /** What the Who gets it rules take; null while the draft loads. */
-    who: draft && freeAt.addTo({ draft, can, techs }),
+    who,
+    /** The first part the job still needs. */
+    missing,
+    isBlank: draft === null || isBlankDraft(draft),
+    finishLater,
+    /** Throw it away: nothing of it stays on the phone. */
+    discard: finish,
     techsLoading: board.techsLoading,
     choose,
-    pickTech,
+    tapTech,
     submit,
     assign,
     assignAnyway,
     retryAssign,
     pickAnotherTech,
     offers,
-    pick,
-    pickLoad,
-    reloadTechs,
-    tick,
-    sendPicked,
-    closePick,
   };
 }
 

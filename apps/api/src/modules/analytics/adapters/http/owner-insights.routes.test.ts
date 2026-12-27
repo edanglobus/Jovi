@@ -344,6 +344,22 @@ describe("GET /v1/insights/owner: money", () => {
 });
 
 describe("GET /v1/insights/owner: the lists", () => {
+  // Spec: agent-os/specs/2026-12-27-0930-import-past-jobs (B855)
+  it("given 2 of 4 imported jobs whose file doesn't say what was kept, then kept per job is over the other 2, for the type and the area", async () => {
+    const [type] = december.job_types;
+    const body = await read({
+      ...december,
+      job_types: [{ ...type, jobs_done: 4, kept_cents: 20000, kept_unknown_jobs: 2 }],
+      areas: [
+        { area: null, jobs_done: 4, charged_cents: 90000, kept_cents: 20000, kept_unknown_jobs: 2 },
+      ],
+    });
+
+    const expected = { jobsDone: 4, keptPerJobCents: 10000, keptUnknownJobs: 2 };
+    expect(body.jobTypes.rows[0]).toMatchObject(expected);
+    expect(body.areas.rows[0]).toMatchObject(expected);
+  });
+
   it("given a safe opening at $276 per job and lockouts, the most kept, at $98, then the title says 2.8 times", async () => {
     const { jobTypes } = await read();
 

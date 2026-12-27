@@ -224,6 +224,12 @@ export function techToday(input: DayInput) {
     later: later.map((job) => laterRow(job, input)),
     comingUp: others.filter((job) => job.day > job.today).map((job) => comingRow(job, businesses)),
     empty: next ? null : t("techToday.empty"),
+    /**
+     * Nothing to do now or later today; a job of a later day may wait. One left open from before
+     * today, at midnight too, is still to do; until those are read, nobody knows.
+     */
+    isQuiet:
+      input.earlier !== undefined && !jobs.some((job) => isMoving(job) || job.day <= job.today),
   };
 }
 

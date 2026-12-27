@@ -134,7 +134,14 @@ function Body(props: PanelProps) {
   if (state === "loading") return <LoadingState label={t("team.loading")} />;
   if (!members || !invites) {
     if (state === "offline") return <OfflineBanner onRetry={onRetry} />;
-    return <ErrorState title={t("team.error")} body={t("team.errorBody")} onRetry={onRetry} />;
+    return (
+      <ErrorState
+        title={t("team.error")}
+        body={t("team.errorBody")}
+        onRetry={onRetry}
+        retryVariant="secondary"
+      />
+    );
   }
   return (
     <>

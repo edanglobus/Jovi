@@ -2,9 +2,16 @@
 // and Change (B786) buttons open. Plain .ts files use this door, so the screen is required on first render and
 // vitest never loads React Native here.
 import { type ComponentProps, createElement } from "react";
+import type * as Toast from "./components/AssignedToast";
 import type * as Screen from "./screens/WhoTakesItScreen";
 
 export { changeTechRoute, whoTakesItRoute } from "./routes";
+
+/** Over the tab bar: who a job was just sent to, with Change. */
+export function AssignedToast() {
+  const { AssignedToast: toast } = require("./components/AssignedToast") as typeof Toast;
+  return createElement(toast);
+}
 
 export function WhoTakesItScreen(props: ComponentProps<typeof Screen.WhoTakesItScreen>) {
   const { WhoTakesItScreen: screen } = require("./screens/WhoTakesItScreen") as typeof Screen;

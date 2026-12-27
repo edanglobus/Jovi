@@ -39,7 +39,16 @@ function FeedbackForm({
           {feedback.needAnswer ? <FormNote>{feedback.needAnswer}</FormNote> : null}
         </View>
       ) : null}
-      <Button size="md" disabled={!feedback.canSend} loading={feedback.busy} onPress={onSend}>
+      {feedback.text.trim() === "" && !feedback.sent ? (
+        <FormNote>{t("me.help.writeFirst")}</FormNote>
+      ) : null}
+      <Button
+        size="md"
+        disabled={!feedback.canSend}
+        loading={feedback.busy}
+        loadingLabel={t("working.sending")}
+        onPress={onSend}
+      >
         {t("me.help.send")}
       </Button>
     </View>

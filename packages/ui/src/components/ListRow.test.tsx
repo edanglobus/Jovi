@@ -139,6 +139,21 @@ describe("@jovi/ui ListRow", () => {
     view.done();
   });
 
+  it("Given `checked`, then the row is a checkbox that says if it is on, has no chevron, and a press runs onPress", () => {
+    const onPress = vi.fn();
+    const view = mount(<ListRow title="Mike" line="Free" checked onPress={onPress} />);
+
+    press(view.one("checkbox"));
+
+    expect(view.one("checkbox").getAttribute("aria-checked")).toBe("true");
+    expect(readAloud(view.one("checkbox"))).toBe("Mike, Free");
+    expect(view.host.querySelector(CHEVRON)).toBeNull();
+    expect(onPress).toHaveBeenCalledTimes(1);
+    view.show(<ListRow title="Mike" line="Free" checked={false} onPress={onPress} />);
+    expect(view.one("checkbox").getAttribute("aria-checked")).toBe("false");
+    view.done();
+  });
+
   it("Given avatar, then the name is read once", () => {
     const view = mount(<ListRow avatar="Dana Rosen" title="Dana Rosen" line="On the way" />);
 

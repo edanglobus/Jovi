@@ -30,6 +30,16 @@ export const ledgerEntrySchema = z.object({
 });
 export type LedgerEntry = z.infer<typeof ledgerEntrySchema>;
 
+// Spec: agent-os/specs/2026-12-27-0140-eighteen-design-changes (3)
+/** The money behind a job line: what the customer paid, to whom, and what the tech keeps of it. */
+export const linePaySchema = z.object({
+  paidTo: z.enum(moneyParties),
+  paymentMethod: z.enum(paymentMethods).nullable(),
+  paidCents: z.int().describe("With the tax"),
+  techShareCents: z.int(),
+});
+export type LinePay = z.infer<typeof linePaySchema>;
+
 // Spec: agent-os/specs/2026-12-15-0142-ledger-line-labels
 /** A ledger entry as the tech's lines list it: with the words its row shows (B142). */
 export const listedLedgerEntrySchema = ledgerEntrySchema.extend({
@@ -37,6 +47,10 @@ export const listedLedgerEntrySchema = ledgerEntrySchema.extend({
     .string()
     .nullable()
     .describe("The job's type name, e.g. Repair; null when the entry has no job"),
+  jobNumber: z.int().nullable().describe("Shown as #1042; null when the entry has no job"),
+  pay: linePaySchema
+    .nullable()
+    .describe("Why the line is this much; null on a correction and on a job corrected since"),
 });
 export type ListedLedgerEntry = z.infer<typeof listedLedgerEntrySchema>;
 
@@ -407,6 +421,9 @@ export const jobToSettleSchema = z.object({
       id: z.uuid(),
       number: z.int(),
       days: z.int().min(0).describe("Business days since it was sent; 0 today"),
+      taxCents: listedTax.describe(
+        "The invoice's own tax; its rate can differ from the job's. 0 without a rate, null without job.view_all",
+      ),
     })
     .nullable()
     .describe("The unpaid invoice, in the customers group only"),

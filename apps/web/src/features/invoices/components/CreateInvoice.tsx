@@ -1,10 +1,9 @@
 import { type JobDetail, whyNoInvoice } from "@jovi/shared";
 import { Button, PageHeader } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import { Banner, EmptyState } from "../../ui";
+import { Banner, EmptyState, JobBreadcrumb } from "../../ui";
 import { useCreateInvoice } from "../hooks/use-create-invoice";
 import type { Arrived } from "../invoices";
-import { JobCrumb } from "./JobCrumb";
 import { NoticeLine } from "./NoticeLine";
 
 /** The page of a job with no invoice yet (B562). Looking makes nothing: its number is used at once. */
@@ -35,7 +34,7 @@ export function CreateInvoice({
   return (
     <div ref={root}>
       <PageHeader
-        eyebrow={<JobCrumb number={job.number} />}
+        eyebrow={<JobBreadcrumb job={job} here={t("invoices.card")} />}
         title={t("invoices.card")}
         subtitle={[job.customer?.name, job.jobType.name].filter(Boolean).join(" · ")}
       />
@@ -55,7 +54,12 @@ export function CreateInvoice({
       />
       {reason === null ? (
         <div style={{ display: "flex", justifyContent: "center" }}>
-          <Button disabled={!canPress} onClick={onCreate}>
+          <Button
+            disabled={!canPress}
+            loading={busy}
+            loadingLabel={t("working.creating")}
+            onClick={onCreate}
+          >
             {t("invoices.create")}
           </Button>
         </div>

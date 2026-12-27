@@ -26,6 +26,7 @@ vi.mock("../calendar", () => ({ CalendarButton: () => null, calendarRoute: "/cal
 vi.mock("../business-settings", () => ({ BusinessRows: () => null }));
 vi.mock("../me", () => ({ MeLinks: () => null }));
 vi.mock("../tech-job", () => ({ LocationRows: () => null }));
+vi.mock("../team", () => ({ JoinTeamCard: () => null }));
 
 const { readFileSync } = (
   globalThis as unknown as {

@@ -2,15 +2,16 @@
 // answers messaging.unsubscribe_target and messaging.unsubscribe_email.
 // Spec: agent-os/specs/2026-12-15-1950-email-unsubscribe
 import { type ApiError, MAX_PAGE_BODY_BYTES } from "@jovi/shared";
+import postgres from "postgres";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
 import { createFakeEmailSender } from "../../../../integrations/email";
 import { createFakePushSender } from "../../../../integrations/push";
 import { createFakeDb, type Db } from "../../../../platform/db";
 import { rejectAllTokens } from "../../../../platform/http";
-import type { LogFields, Logger } from "../../../../platform/logger";
+import type { LogFields, Logger, LogLevel } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
-import { createTestEmailCap } from "../../../../platform/testing";
+import { createTestEmailCap, createTestUses } from "../../../../platform/testing";
 import { createMessagingModule, makeUnsubscribeToken } from "../../index";
 
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
@@ -22,25 +23,44 @@ const EMAIL = "dana@example.com";
 const goodToken = () => makeUnsubscribeToken(SECRET, BUSINESS, EMAIL);
 const pathOf = (token: string) => `/email/unsubscribe/${token}`;
 
+/** What the driver throws when the connection is lost (B844). */
+const connectionLost = () =>
+  Object.assign(new Error("write CONNECTION_CLOSED db.internal:5432"), {
+    code: "CONNECTION_CLOSED",
+  });
+
 /** A logger that keeps every line with its fields (child fields too). */
 function recordingLogger() {
-  const lines: { message: string; fields: LogFields }[] = [];
+  const lines: { level: LogLevel; message: string; fields: LogFields }[] = [];
   const make = (base: LogFields): Logger => {
-    const keep = (message: string, fields: LogFields = {}) =>
-      lines.push({ message, fields: { ...base, ...fields } });
+    const keep =
+      (level: LogLevel) =>
+      (message: string, fields: LogFields = {}) =>
+        lines.push({ level, message, fields: { ...base, ...fields } });
     return {
-      debug: keep,
-      info: keep,
-      warn: keep,
-      error: keep,
-      fatal: keep,
+      debug: keep("debug"),
+      info: keep("info"),
+      warn: keep("warn"),
+      error: keep("error"),
+      fatal: keep("fatal"),
       child: (fields) => make({ ...base, ...fields }),
     };
   };
   return { logger: make({}), lines };
 }
 
-function setup({ name = "Key Pro", dbDown = false, isUnreadable = false } = {}) {
+function setup({
+  name = "Key Pro",
+  dbDown = false,
+  isUnreadable = false,
+  lost,
+}: {
+  name?: string;
+  dbDown?: boolean;
+  isUnreadable?: boolean;
+  /** The database throws this at every query (B844). */
+  lost?: Error;
+} = {}) {
   // The list, as the table keeps it: one row per business and address (the key).
   const list: { businessId: string; email: string }[] = [];
   const fake = createFakeDb((text, params) => {
@@ -61,13 +81,16 @@ function setup({ name = "Key Pro", dbDown = false, isUnreadable = false } = {}) 
     }
     return [];
   });
+  const lostDb = createFakeDb(() => {
+    throw lost;
+  });
   const { logger, lines } = recordingLogger();
   const errorReporter = createFakeErrorReporter();
   const app = createApp({
     logger,
     errorReporter,
     verifyToken: rejectAllTokens,
-    ...(dbDown ? {} : { db: fake as Db }),
+    ...(dbDown ? {} : { db: (lost ? lostDb : fake) as Db }),
     emailLinks: { secret: SECRET, publicApiUrl: "https://api.example.com" },
   });
   const saves = () => fake.calls.filter((call) => call.text.includes("unsubscribe_email")).length;
@@ -198,6 +221,54 @@ describe("unsubscribe pages", () => {
     expect(response.status).toBe(503);
     expect(response.headers.get("content-type")).toMatch(/^text\/html/);
     expect(await response.text()).toContain("Try again in a minute");
+  });
+
+  // B844. Spec: agent-os/specs/2026-12-27-0230-lost-database
+  it("Given a lost connection, when the unsubscribe page is opened, then it answers its 503 page, and the error is logged and reported once, without the token", async () => {
+    const lost = connectionLost();
+    const { app, lines, captured } = setup({ lost });
+    const token = goodToken();
+
+    const response = await show(app, token);
+
+    expect(response.status).toBe(503);
+    expect(response.headers.get("content-type")).toMatch(/^text\/html/);
+    expect(await response.text()).toContain("Try again in a minute");
+    const requestId = response.headers.get("x-request-id");
+    expect(requestId).toBeTruthy();
+    expect(captured).toEqual([
+      { error: lost, context: { requestId, route: "/email/unsubscribe/:token" } },
+    ]);
+    const errors = lines.filter((line) => line.level === "error");
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.fields).toMatchObject({
+      requestId,
+      route: "/email/unsubscribe/:token",
+      error: lost,
+    });
+    expect(JSON.stringify([lines, captured])).not.toContain(token);
+  });
+
+  it('Given a lost connection, when Unsubscribe is pressed, then the page says "We can\'t tell if this was saved. Open the link and try again."', async () => {
+    const { app } = setup({ lost: connectionLost() });
+
+    const response = await press(app, goodToken());
+
+    const shown = (await response.text()).replaceAll("&#39;", "'");
+    expect(response.status).toBe(503);
+    expect(response.headers.get("content-type")).toMatch(/^text\/html/);
+    expect(shown).toContain("We can't tell if this was saved. Open the link and try again.");
+    expect(shown).not.toContain("Nothing changed");
+  });
+
+  it("Given a database that is too busy, when Unsubscribe is pressed, then the page still says nothing changed", async () => {
+    const lost = new postgres.PostgresError({ code: "57014", message: "timeout" });
+    const { app } = setup({ lost });
+
+    const response = await press(app, goodToken());
+
+    expect(response.status).toBe(503);
+    expect(await response.text()).toContain("Nothing changed.");
   });
 
   // B742. Spec: agent-os/specs/2026-12-26-1810-unreadable-answers
@@ -336,6 +407,7 @@ describe("prepared email and the fake sender", () => {
     );
     const messaging = createMessagingModule({
       emailCap: createTestEmailCap(),
+      uses: createTestUses(),
       db,
       push: createFakePushSender(),
       pushReceipts: { read: async () => new Map() },
@@ -349,6 +421,7 @@ describe("prepared email and the fake sender", () => {
       businessId: BUSINESS,
       to: EMAIL,
       kind: "receipt",
+      idempotencyKey: "receipt-test",
       subject: "Your receipt from Key Pro",
       text: "Thanks for choosing Key Pro.",
     });

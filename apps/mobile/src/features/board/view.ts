@@ -1,7 +1,7 @@
 // What every card of the board needs to word itself, and whether a tap on a job leads anywhere.
 import type { BoardJob, BusinessActions, PermissionKey } from "@jovi/shared";
 import type { Me } from "../job-words";
-import { jobActions } from "./cancel";
+import { jobActions } from "./job-actions";
 
 export interface BoardView {
   /** When the board was read: minutes count from then. */

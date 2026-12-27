@@ -10,6 +10,7 @@ export { CardPart, type CardPartProps } from "./components/CardPart";
 export { ChartCard, type ChartCardProps } from "./components/ChartCard";
 export { Checkbox, type CheckboxProps } from "./components/Checkbox";
 export { type Choice, ChoiceChips } from "./components/ChoiceChips";
+export { ChoicePair, type ChoicePairProps } from "./components/ChoicePair";
 export { CodeBoxes, type CodeBoxesProps } from "./components/CodeBoxes";
 export {
   ColumnChart,
@@ -23,6 +24,7 @@ export {
   type CompareTableProps,
 } from "./components/CompareTable";
 export { CopyRow, type CopyRowProps } from "./components/CopyRow";
+export { CountBadge } from "./components/CountBadge";
 export { CountRow, type CountRowProps } from "./components/CountRow";
 export { type DateStep, DateStepper, type DateStepperProps } from "./components/DateStepper";
 export { DetailPage, type DetailPageProps } from "./components/DetailPage";
@@ -58,6 +60,7 @@ export {
 } from "./components/IconButton";
 export { InfoRow, type InfoRowProps } from "./components/InfoRow";
 export { Input, type InputProps } from "./components/Input";
+export { InputRow, type InputRowProps } from "./components/InputRow";
 export {
   LegacyButton,
   type LegacyButtonProps,
@@ -65,6 +68,7 @@ export {
   type LegacyButtonVariant,
 } from "./components/LegacyButton";
 export { ListRow, type ListRowProps, type ListRowTone } from "./components/ListRow";
+export { LoadingRows, type LoadingRowsProps } from "./components/LoadingRows";
 export { Logo, type LogoProps } from "./components/Logo";
 export { type MoneyLine, MoneyLines, type MoneyLinesProps } from "./components/MoneyLines";
 export { MonthGrid, type MonthGridDay, type MonthGridProps } from "./components/MonthGrid";

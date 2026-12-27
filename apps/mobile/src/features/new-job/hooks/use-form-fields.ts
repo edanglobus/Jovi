@@ -27,8 +27,10 @@ export function useFormFields(input: {
   /** From `useDraft`: answers the draft before; null when nothing changed. */
   change: (edit: (current: NewJobDraft) => NewJobDraft) => NewJobDraft | null;
   jobTypes: ReturnType<typeof useJobTypes>;
+  /** Add a job: Price is in the part under one link. */
+  isOwn?: boolean;
 }) {
-  const { draft, change, jobTypes } = input;
+  const { draft, change, jobTypes, isOwn = false } = input;
   const [errors, setErrors] = useState<FieldErrors>({});
   const [banner, setBanner] = useState<string | null>(null);
   /** null: not pressed yet, so the open part is open only with something typed in it. */
@@ -41,12 +43,12 @@ export function useFormFields(input: {
     (next: (current: NewJobDraft) => NewJobDraft, clears: readonly string[] = []) => {
       const before = change(next);
       if (!before) return;
-      setMorePressed((pressed) => moreAfterEdit(pressed, before));
+      setMorePressed((pressed) => moreAfterEdit(pressed, before, isOwn));
       setErrors((current) =>
         Object.fromEntries(Object.entries(current).filter(([path]) => !clears.includes(path))),
       );
     },
-    [change],
+    [change, isOwn],
   );
 
   const update = useCallback(
@@ -65,18 +67,22 @@ export function useFormFields(input: {
   );
   /** Another job type: its fields and its length start again (design N.1). */
   const pickJobType = useCallback(
-    (id: string) => edit((current) => withJobType(current, id), ["jobTypeId", "durationMinutes"]),
+    (id: string | null) =>
+      edit((current) => withJobType(current, id), ["jobTypeId", "durationMinutes"]),
     [edit],
   );
   /** "Now": the picked time is dropped and never sent. */
   const pickNow = useCallback(() => edit(chooseNow, ["scheduledAt"]), [edit]);
 
   /** Nothing was sent: the problems show, also those in the closed part. */
-  const refuse = useCallback((problems: FieldErrors) => {
-    setErrors(problems);
-    setMorePressed((pressed) => moreAfterProblems(pressed, problems));
-    setBanner(t("newJob.check"));
-  }, []);
+  const refuse = useCallback(
+    (problems: FieldErrors) => {
+      setErrors(problems);
+      setMorePressed((pressed) => moreAfterProblems(pressed, problems, isOwn));
+      setBanner(t("newJob.check"));
+    },
+    [isOwn],
+  );
   /** The job type of a draft that may be sent; null: its problems show. */
   const check = (current: NewJobDraft): JobType | null => {
     const problems = Object.entries(formProblems(current, jobType));
@@ -87,6 +93,10 @@ export function useFormFields(input: {
 
   return {
     jobType,
+    /** The problems so far, beside their fields. */
+    showProblems: () => {
+      if (draft) check(draft);
+    },
     errors,
     setErrors,
     banner,
@@ -99,7 +109,7 @@ export function useFormFields(input: {
     refuse,
     check,
     more: {
-      isOpen: draft !== null && isMoreOpen(morePressed, draft),
+      isOpen: draft !== null && isMoreOpen(morePressed, draft, isOwn),
       setOpen: setMorePressed,
     },
   };

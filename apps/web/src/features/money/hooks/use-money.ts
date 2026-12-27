@@ -22,7 +22,7 @@ import { opensTech } from "../url";
 import { readEnded } from "./read-ended";
 import { useAccept } from "./use-accept";
 import { useQuestions } from "./use-questions";
-import { useSettle } from "./use-settle";
+import { dropOldSquare, useSettle } from "./use-settle";
 import { type MoneyUrl, useUrlDrawer } from "./use-url-drawer";
 
 export type Selected =
@@ -165,6 +165,8 @@ export function useMoney(url?: MoneyUrl) {
   );
   // After a 403 or 404 held balances must not show, nor anything read with them.
   const shown = state === "error" || state === "no_access" ? undefined : balances;
+
+  dropOldSquare(settle, (id) => shown?.find((one) => one.techId === id)?.balanceCents === 0);
 
   // Settled after all: cleared, not hidden, so new money owed doesn't bring the old failure back.
   if (shown?.some((one) => one.techId === settle.missed?.techId && one.balanceCents === 0)) {

@@ -138,12 +138,14 @@ export function moneyWent(insights: OwnerInsights) {
     ...(name !== null && {
       head: head(
         t("insights.whereWentTech", { name }),
-        title.kind === "nothing_kept"
-          ? t("insights.nothingKept")
-          : t("insights.keepOfHundredTech", {
-              name,
-              amount: money(Math.round(title.keptBasisPoints / 100) * 100),
-            }),
+        insights.keptUnknownJobs
+          ? null
+          : title.kind === "nothing_kept"
+            ? t("insights.nothingKept")
+            : t("insights.keepOfHundredTech", {
+                name,
+                amount: money(Math.round(title.keptBasisPoints / 100) * 100),
+              }),
       ),
     }),
     scale: moneyScale(highest).map((cents) => ({
@@ -273,7 +275,7 @@ export function techsCard(insights: OwnerInsights) {
           { text: showNumber("count", row.jobsDone), ...best("jobs") },
           { text: showNumber("money", row.averageCents), ...best("average") },
           { text: showNumber("count", row.jobsCanceled), ...best("canceled") },
-          { text: money(row.keptCents), ...best("kept") },
+          { text: card.rows[index]?.kept ?? "", ...best("kept") },
         ],
       };
     }),

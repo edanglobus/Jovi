@@ -292,11 +292,11 @@ select is(
   'Given a person who sees all jobs but has no money rights, when they read their center, then the `job_closed` row has the job''s number and no amount'
 );
 
--- As a correction would (jobs.correct_amount's flag; the test runs as that function's owner).
-select set_config('jobs.correcting', 'on', true);
+-- As a correction would (jobs.correct_amount's mark; the test runs as that function's owner).
+select platform.open_mark('jobs.correcting', pg_temp.job(1));
 update jobs.jobs set amount_cents = 25000, tech_share_cents = 10000, business_share_cents = 15000
  where id = pg_temp.job(1);
-select set_config('jobs.correcting', '', true);
+select platform.close_mark('jobs.correcting');
 select is(
   (pg_temp.center_row(pg_temp.olive(), 1) ->> 'amount_cents')::bigint,
   25000::bigint,

@@ -18,7 +18,7 @@ import {
   type WebAddress,
 } from "./customer-email";
 import { saveWait } from "./email-wait";
-import type { EmailPort, ReceiptPageFacts, ReceiptRepo } from "./ports";
+import type { CountedEmailPort, ReceiptPageFacts, ReceiptRepo } from "./ports";
 import { sendKey } from "./send-key";
 
 /** Written by messaging.ask_receipt (migration 20261227080000): ids only. */
@@ -38,7 +38,7 @@ const payloadSchema = z.object({
 
 interface Deps {
   receipts: ReceiptRepo;
-  email: EmailPort;
+  email: CountedEmailPort;
   emailCap: EmailCap;
   /** Stable links: a retried send carries the same key, so it must carry the same body. */
   unsubscribeUrl: (businessId: string, email: string) => string;
@@ -119,7 +119,7 @@ export const sendReceipt =
     }
     try {
       await emailCap.takeOrWait({ kind: "receipt", businessId: event.businessId, key });
-      await email.send(prepared.message);
+      await email.send({ businessId: event.businessId, message: prepared.message });
     } catch (error) {
       const hold = (until: Date) => receipts.hold(event.businessId, jobId, until);
       await saveWait(error, { hold, log, what: "receipt email" });

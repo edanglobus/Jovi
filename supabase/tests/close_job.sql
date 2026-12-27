@@ -198,7 +198,9 @@ select is(
                            'amount_cents', 20000, 'payment_method', 'cash', 'paid_to', 'tech',
                            'tech_percent', 30, 'tech_share_cents', 7800, 'business_share_cents', 12200,
                            'closed_by', '00000000-0000-0000-0000-0000000040a1', 'cancel_reason', null,
-                           'tax_basis_points', null, 'tax_cents', null, 'tech_shares_tax', false),
+                           'tax_basis_points', null, 'tax_cents', null, 'tech_shares_tax', false,
+                           'is_copy', false, 'import_id', null, 'import_sheet', null, 'import_row', null,
+                           'imported_customer_name', null, 'imported_tech_name', null),
         '["Cylinder x1 3000 tech", "Screws x2 1000 business"]'::jsonb, '[-12200]'::jsonb, 'true'::jsonb],
   'Given the tech''s arrived job, when they close it as done with money, then the job keeps its money, closer and time, its part lines are saved and one ledger move for the tech has the balance change'
 );
@@ -328,7 +330,8 @@ select is(
      from audit.columns c
     where c.personal
       and c.table_name in ('jobs.jobs', 'jobs.job_parts', 'ledger.entries', 'platform.idempotency_keys')),
-  array['jobs.jobs.address', 'jobs.jobs.cancel_reason', 'jobs.jobs.custom_fields', 'jobs.jobs.notes',
+  array['jobs.jobs.address', 'jobs.jobs.cancel_reason', 'jobs.jobs.custom_fields',
+        'jobs.jobs.imported_customer_name', 'jobs.jobs.imported_tech_name', 'jobs.jobs.notes',
         'ledger.entries.reason', 'platform.idempotency_keys.answer'],
   'Given the new tables and columns, when their audit is checked, then amounts are not personal; the cancel reason and the stored answer are'
 );

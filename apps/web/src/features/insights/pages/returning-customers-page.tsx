@@ -2,8 +2,8 @@
 import { Navigate } from "@tanstack/react-router";
 import { t } from "../../../i18n";
 import { PageHeader } from "../../ui";
-import { BackLink } from "../components/BackLink";
 import { InsightStates } from "../components/InsightStates";
+import { InsightsCrumb } from "../components/InsightsCrumb";
 import { MonthPicker } from "../components/MonthPicker";
 import { ReturningCards } from "../components/ReturningCards";
 import { useReturningCustomers } from "../hooks/use-returning-customers";
@@ -18,7 +18,7 @@ export function ReturningCustomersPage() {
   return (
     <>
       <PageHeader
-        eyebrow={<BackLink month={month.shown} />}
+        eyebrow={<InsightsCrumb month={month.shown} here={t("insights.comeBack")} />}
         title={t("insights.comeBack")}
         subtitle={t("insights.comeBackSubtitle")}
         actions={state === "no_access" ? undefined : <MonthPicker month={month} />}

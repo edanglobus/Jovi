@@ -2,8 +2,10 @@
 // splits the money; this only collects what the tech typed. Spec: 2026-12-14-1620-close-job-screens
 // The parts, method, body and key rules moved down to @jovi/shared, for the web too (B321).
 import {
+  typedCents as amountCents,
   type Cents,
   type CloseBody,
+  centsAsTyped,
   cleanLines,
   customerEmailSchema,
   doneCloseBody,
@@ -19,6 +21,7 @@ import {
 } from "@jovi/shared";
 
 export {
+  type AmountKey,
   addPart,
   type CloseBody,
   changeCount,
@@ -30,43 +33,16 @@ export {
   pickPaidTo,
   removePart,
   type SentClose,
+  typeAmount,
+  typedAmount,
+  typedCents as amountCents,
 } from "@jovi/shared";
-
-export type AmountKey = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "." | "delete";
-
-/** Cents from typed text, by string math: floats never touch money. */
-export function amountCents(text: string): number {
-  if (text === "") return 0;
-  const [whole = "", fraction = ""] = text.split(".");
-  return Number(whole || "0") * 100 + Number(fraction.padEnd(2, "0"));
-}
-
-/** The amount in the field as text without its sign: "$1,850.5" is "1850.5". What breaks it is dropped. */
-export function typedAmount(typed: string): string {
-  // Some phones have a comma on the number keys: with no point yet, the last one is the point.
-  const text = typed.includes(".") ? typed : typed.replace(/,(\d{0,2})$/, ".$1");
-  return [...text.replace(/[^\d.]/g, "")].reduce(
-    (kept, key) => typeAmount(kept, key as AmountKey),
-    "",
-  );
-}
-
-/** One key of the amount. A key that would break the amount is ignored. */
-export function typeAmount(text: string, key: AmountKey): string {
-  if (key === "delete") return text.slice(0, -1);
-  if (key === ".") {
-    if (text.includes(".")) return text;
-    return text === "" ? "0." : `${text}.`;
-  }
-  const [, fraction] = text.split(".");
-  if (fraction !== undefined && fraction.length >= 2) return text;
-  const next = text === "0" ? key : `${text}${key}`;
-  return amountCents(next) > MAX_CLOSE_CENTS ? text : next;
-}
 
 export interface CloseForm extends MethodPick {
   /** The price, before tax. */
   amountText: string;
+  /** Until it is typed, the price told on the phone shows, also when that is read late. */
+  amountTyped: boolean;
   /** Tax in percent as typed (B720); null: not touched, the job's or the business's rate shows. */
   taxText: string | null;
   /** Other is open and shows Check and Venmo. */
@@ -74,10 +50,13 @@ export interface CloseForm extends MethodPick {
   parts: PartDraft[];
   /** Customer email as typed (B133); prefilled only on a job the tech created. */
   email: string;
+  /** For whoever goes there next, as typed (B866). The customer never sees it. */
+  nextTime: string;
 }
 
 export const emptyCloseForm = (): CloseForm => ({
   amountText: "",
+  amountTyped: false,
   taxText: null,
   paymentMethod: null,
   paidTo: "tech",
@@ -85,7 +64,17 @@ export const emptyCloseForm = (): CloseForm => ({
   other: false,
   parts: [],
   email: "",
+  nextTime: "",
 });
+
+/** The form with the price told on the phone, until one is typed (as the web, B321). */
+export const withQuote = (form: CloseForm, quotedPriceCents: number | null): CloseForm =>
+  form.amountTyped || quotedPriceCents === null
+    ? form
+    : { ...form, amountText: centsAsTyped(quotedPriceCents) };
+
+export const isQuote = ({ amountText }: CloseForm, quotedPriceCents: number | null): boolean =>
+  amountText !== "" && amountCents(amountText) === quotedPriceCents;
 
 /** The saved email the work view gives (null unless the tech created the job), as field text. */
 export const emailFrom = (work: { customer: { email: string | null } }): string =>
@@ -186,7 +175,13 @@ export function closeBody(
   if (!form.paymentMethod || taxInvalid(form) || emailProblem(form.email)) return null;
   const email = customerEmailSchema.safeParse(form.email);
   const { paymentMethod } = form;
-  const done = { businessId, paymentMethod, ...doneParts(form), ...ownId(userId) };
+  const done = {
+    businessId,
+    paymentMethod,
+    ...doneParts(form),
+    ...ownId(userId),
+    nextTimeNote: form.nextTime,
+  };
   return {
     ...doneCloseBody(done, confirmPartsAboveAmount),
     ...(email.success ? { customerEmail: email.data } : {}),

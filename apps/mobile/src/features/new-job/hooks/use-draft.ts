@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { deviceStorage } from "../../auth";
 import { createDraftSaver } from "../draft-saver";
-import { createDraftStore } from "../draft-store";
+import { createDraftStore, createUnfinishedJobs } from "../draft-store";
 import type { NewJobDraft } from "../form";
 import { isSignedIn } from "./app-drafts";
 
@@ -16,12 +16,18 @@ export function useDraft(input: {
   businessId: string;
   /** The draft the form starts from, given the saved one. Read once, when the form opens. */
   open: (saved: NewJobDraft | null) => NewJobDraft;
+  /** The id of a job put aside with Finish later, to go on with. */
+  resume?: string | undefined;
 }) {
   const { userId, businessId } = input;
   // The screen keys this hook's component by person and business, so these never change in place.
   const store = useMemo(
     () => createDraftStore(deviceStorage, userId, businessId, Date.now, () => isSignedIn(userId)),
     [userId, businessId],
+  );
+  const unfinished = useMemo(
+    () => createUnfinishedJobs(deviceStorage, userId, Date.now, () => isSignedIn(userId)),
+    [userId],
   );
   const saver = useMemo(() => createDraftSaver(store), [store]);
   const [draft, setDraft] = useState<NewJobDraft | null>(null);
@@ -31,11 +37,14 @@ export function useDraft(input: {
   const latest = useRef<NewJobDraft | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const open = useRef(input.open);
+  const resume = useRef(input.resume);
 
   useEffect(() => {
     let live = true;
     // Storage that can't be read starts an empty draft: the form must still open.
-    const saved = store.load().catch(() => null);
+    const jobId = resume.current;
+    const ready = jobId ? unfinished.resume(businessId, jobId) : Promise.resolve();
+    const saved = ready.then(store.load).catch(() => null);
     void saved.then((found) => {
       if (!live) return;
       latest.current = open.current(found);
@@ -44,7 +53,7 @@ export function useDraft(input: {
     return () => {
       live = false;
     };
-  }, [store]);
+  }, [store, unfinished, businessId]);
 
   // Saves run one at a time and stop once the job is created (draft-saver.ts).
   const saveNow = useCallback(
@@ -94,5 +103,22 @@ export function useDraft(input: {
     if (!(await saver.finish())) setSaveFailed(true);
   }, [saver]);
 
-  return { draft, latest, change, flush, finish, isFinished, saveFailed };
+  /** Saves what is typed and puts it aside, so the next job starts empty. False: it could not be saved. */
+  const finishLater = useCallback(async (): Promise<boolean> => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    const isSaved = latest.current ? await saver.save(latest.current) : true;
+    if (!isSaved) {
+      setSaveFailed(true);
+      return false;
+    }
+    const isKept = await unfinished.finishLater(businessId).then(
+      () => true,
+      () => false,
+    );
+    // Closing saves the draft again: it is aside now.
+    if (isKept) latest.current = null;
+    return isKept;
+  }, [businessId, saver, unfinished]);
+
+  return { finishLater, draft, latest, change, flush, finish, isFinished, saveFailed };
 }

@@ -15,6 +15,7 @@ import {
 } from "./estimates";
 import { businessAddressSchema } from "./identity";
 import { paymentMethods } from "./jobs";
+import { passedJobRefusal } from "./passed-job-refusal";
 import { defineRoute } from "./route";
 
 /**
@@ -194,6 +195,7 @@ export const createInvoice = defineRoute({
       when: "The job already has an invoice that is not canceled",
     },
     totalTooLarge,
+    passedJobRefusal,
   ],
 });
 

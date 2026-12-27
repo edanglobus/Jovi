@@ -85,7 +85,11 @@ export function compareCards(a: CompareSide, b: CompareSide): CompareCards {
     rows: numberRows().map(({ key, label, kind }) => ({
       key,
       label,
-      value: showNumber(kind, side.numbers[key]),
+      // The owner's profit is only missing when an imported job's file doesn't say it (B856).
+      value:
+        key === "businessProfitCents" && side.numbers[key] === null
+          ? t("insights.notKnown")
+          : showNumber(kind, side.numbers[key]),
     })),
   });
   return {

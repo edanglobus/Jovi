@@ -153,6 +153,10 @@ const namesOf = (tech: FormTech | null, business: { name: string } | undefined) 
   businessName: business?.name ?? t("jobs.close.theBusiness"),
 });
 
+/** Null: no name, or not theirs to see. */
+const customerNameOf = (detail: JobDetailView) =>
+  detail.state === "ready" ? (detail.job.customer?.name ?? null) : null;
+
 export function useCloseJob(
   businessId: string | null,
   job: JobListItem | null,
@@ -316,6 +320,7 @@ export function useCloseJob(
     rateUnread,
     ...looksOf(draft, quote),
     ...namesOf(techToName(detail, formTech), business),
+    customerName: customerNameOf(detail),
     preview,
     splitShows,
     photo,

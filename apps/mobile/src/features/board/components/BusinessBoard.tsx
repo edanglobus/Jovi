@@ -16,6 +16,7 @@ import { jobsBehind } from "../open-jobs";
 import { closedCard, comingUpCard, laterCard, techsCard } from "../techs";
 import { ClosedToday, ComingUp, NeedsYou, RestOfToday, Techs } from "./BoardCards";
 import { BoardJobActions } from "./BoardJobActions";
+import { BoardLoading } from "./BoardLoading";
 
 interface Props {
   read: BoardRead;
@@ -45,17 +46,17 @@ function Cards({ read, jobRoute, onDoNow }: Omit<Props, "name">) {
   const [picked, setPicked] = useState<BoardJob[]>([]);
   const [callFailed, setCallFailed] = useState(false);
 
-  if (state !== "ready" || !board) {
-    const title = state === "ready" ? "loading" : state;
+  if (state === "failed" || state === "offline") {
     return (
       <StateCard
         inline
         tone="neutral"
-        title={t(`board.${title}`)}
-        action={title === "loading" ? null : { label: t("board.retry"), onPress: refetch }}
+        title={t(`board.${state}`)}
+        action={{ label: t("board.retry"), onPress: refetch }}
       />
     );
   }
+  if (!board) return <BoardLoading />;
 
   const me = { userId: signedIn?.userId ?? "", jobRoute };
   const view = { now: readAt, businessId, businesses: signedIn?.businesses ?? {}, me };

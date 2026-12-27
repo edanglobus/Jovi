@@ -33,19 +33,18 @@ const fills = (list: string[]) =>
   list.filter((name) => name.startsWith("bg-") && name !== "bg-transparent");
 
 describe("@jovi/ui/web Button", () => {
-  it("Given <Button>Save</Button>, then it is primary and md: bg-bg-surface, border-text-primary, a text-text-primary 600 label, a shadow, and no bg-action-primary", () => {
+  it("Given <Button>Save</Button>, then it is primary and md: blue bg-action-primary with a white 600 label and a shadow", () => {
     const out = html(<Button>Save</Button>);
     const list = classes({});
 
     expect(out).toMatch(/^<button[^>]*type="button"/);
     expect(out).toContain(">Save<");
     expect(list).toEqual(classes({ variant: "primary", size: "md" }));
-    expect(fills(list)).toEqual(["bg-bg-surface"]);
-    expect(list).toEqual(expect.arrayContaining(["border", "border-text-primary", "h-10"]));
-    expect(list).toContain("text-text-primary");
+    expect(fills(list)).toEqual(["bg-action-primary"]);
+    expect(list).toEqual(expect.arrayContaining(["border", "border-transparent", "h-10"]));
+    expect(list).toContain("text-text-on-action");
     expect(labelWeight(list)).toBe(600);
     expect(shadows(list)).toHaveLength(1);
-    expect(out).not.toContain("bg-action-primary");
   });
 
   it('Given variant="secondary", then it is bg-bg-surface with border-border-strong, a text-text-secondary 500 label and a shadow', () => {
@@ -95,9 +94,9 @@ describe("@jovi/ui/web Button", () => {
     }
   });
 
-  it("Given hover or press, then primary and secondary fill with bg-bg-selected and keep their border, and tertiary fills with bg-bg-brand-subtle", () => {
+  it("Given hover or press, then primary fills with the darker blue, secondary with bg-bg-selected, both keep their border, and tertiary fills with bg-bg-brand-subtle", () => {
     const fill = {
-      primary: "bg-bg-selected",
+      primary: "bg-action-primary-hover",
       secondary: "bg-bg-selected",
       tertiary: "bg-bg-brand-subtle",
     };
@@ -153,7 +152,7 @@ describe("@jovi/ui/web Button", () => {
     }
   });
 
-  it("Given disabled, then primary, secondary and tertiary are at 45% and destructive at 50%, and a click does not call onClick", () => {
+  it("Given disabled, then primary is gray and not faded, secondary and tertiary are at 45% and destructive at 50%, and a click does not call onClick", () => {
     const host = document.createElement("div");
     document.body.append(host);
     const onClick = vi.fn();
@@ -186,10 +185,59 @@ describe("@jovi/ui/web Button", () => {
     expect(callsWhenOff).toBe(0);
     expect(onClick).toHaveBeenCalledTimes(1);
     expect(opacity).toEqual([
-      ["disabled:opacity-45"],
+      ["disabled:opacity-100"],
       ["disabled:opacity-45"],
       ["disabled:opacity-45"],
       ["disabled:opacity-50"],
     ]);
+  });
+
+  // Spec: agent-os/specs/2026-12-27-0140-eighteen-design-changes, 12 and 14
+  it("Given the main button is off, then it is gray and not faded", () => {
+    const list = classes({ disabled: true });
+
+    expect(list).toEqual(
+      expect.arrayContaining(["disabled:bg-border-default", "disabled:text-text-tertiary"]),
+    );
+  });
+
+  it("Given a working button, then a spinner takes the icon's place, the word changes and a press does nothing", () => {
+    const host = document.createElement("div");
+    const onClick = vi.fn();
+    const root = createRoot(host);
+    act(() =>
+      root.render(
+        <Button icon="check" loading loadingLabel="Closing" onClick={onClick}>
+          Close job
+        </Button>,
+      ),
+    );
+    const button = host.querySelector("button");
+    act(() => button?.click());
+    const seen = [button?.textContent, button?.getAttribute("aria-busy"), button?.disabled];
+    act(() => root.unmount());
+
+    expect(seen).toEqual(["Closing", "true", false]);
+    expect(button?.getAttribute("aria-disabled")).toBe("true");
+    expect(
+      html(
+        <Button icon="check" loading>
+          {"Save"}
+        </Button>,
+      ),
+    ).not.toContain("lucide-check");
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it("Given disabled and loading together, then it is a working button, not an off one", () => {
+    const out = html(
+      <Button disabled loading loadingLabel="Saving" aria-label="Save the notes">
+        Save
+      </Button>,
+    );
+
+    expect(out).not.toMatch(/ disabled=/);
+    expect(out).not.toContain("Save the notes");
+    expect(out).toContain('aria-busy="true"');
   });
 });

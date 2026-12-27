@@ -109,7 +109,6 @@ export const askMySettleUpDay = <T>(
 
 export function mySettleUpsHeader(businessName: string | null) {
   return {
-    eyebrow: t("mySettleUps.eyebrow"),
     title: t("mySettleUps.title"),
     subtitle: t("mySettleUps.subtitle", {
       business: businessName ?? t("mySettleUps.theBusiness"),

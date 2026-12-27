@@ -28,6 +28,11 @@ export type FinishAnswer =
   | { outcome: "finished"; attachment: Attachment }
   | { outcome: "missing" | "not_found" };
 
+/** Counts a saved photo for its business; the billing module does it (B684). */
+export interface PhotoUses {
+  take(use: { businessId: string; feature: "photos"; key: string; as: "system" }): Promise<unknown>;
+}
+
 export interface JobFilesRequest {
   businessId: string;
   jobId: string;

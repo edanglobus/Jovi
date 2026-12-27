@@ -99,6 +99,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   - Step 5, `/setup/invite` (B290): the shared invite form of `features/ui` (`useInvite`, `InviteBody`, B479) by a
     picture of the message, which never holds the real link. After a send only Continue. A create's 403 or 404
     keeps the form here (no `onLost`). Setup never imports team or settings
+  - Step 6, `/setup/import` (B857): the way to `/jobs/import?from=setup`, or Skip for now; passed over without `import.run`
   - `/setup/ready` (B472): what was set up, all read from the API; `worksAlone` hides the tech share and invites (B537). No
     Edit when Settings shows another business. No Trade row when the API has none. New job opens over it
   - `kept.ts`: what was typed before Back and step 2's notes wait in the `QueryClient` (B390)
@@ -205,7 +206,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   and Send to N free techs (`hooks/use-send-free.ts`, `sendOffers`; a 400 takes the refused tech out).
   A job a tech holds (`isHeld`, `job.assign`) shows `JobTech` instead: Change tech opens the same list, Move or Take back
   (`moveJob`, B789). The job is read again just before a move; on the way or arrived asks first (`MoveCheck`).
-  Close the job (B321, `job.close`: on `arrived` the main button; on accepted and on the way a second one,
+  Close the job (B321, `job.close`: the main button from accepted on; before `arrived`
   only with `job.view_all`, B521; `closeShown` in `close.ts` is the one place, also for the open form) opens
   the form in the same panel: rules shared with the phone in `@jovi/shared` `close-job`, words in
   `close.ts`, typed values per job in `hooks/use-close-job.ts`, the API's split in `use-close-preview.ts`,
@@ -293,6 +294,10 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   A job's notes stand under its line as the API sends them (B650, they can hold a gate code): a refused jobs read drops every
   page, a refused `getCustomer` hides the notes until it answers again (`withoutNotes`)
   Nobody yet (B560): heads, `FirstCustomer` and outline rows, no search box; no match keeps both and adds Clear search.
+- `src/features/imports/` (B856, design/v4/import-jobs): `/jobs/import`, past jobs from Excel or CSV. The API reads the
+  file again on every change and decides; the page holds no rule. An old answer is dropped (`turn`), one yes has one id.
+  `left-out-file.ts` guards cells a sheet would run. Template: `pnpm --filter @jovi/api import-template`. A job with
+  `imported` has no time, split, invoice or correction: check it before a new card or button on a job
 - `src/features/insights/`: `/insights` (B460) and one tech's page `/insights/techs/$techId`, both
   from `/v1/insights/owner` (first business with `analytics.view_all`; `techId` for a tech). The
   API picks what each card says (`title.kind`) and every number; `ownerInsightWords` in `@jovi/shared`
@@ -366,9 +371,15 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `?tech=<techId>` opens that tech's balance, read only (B670);
   `&business=<id>` of another business, or not an id, opens nothing;
   closing drops them
-- `src/features/new-job/`: New job (B380, `design/v4/side-panel/web-new-job.png`), the short form in the
-  shared side panel, opened by the toolbar's button or `useOpenNewJob()`. Rows: Phone and Name, Address,
-  Job type (4 chips, then More) with all its questions and the description (B750), When, Who gets it; the rest is `MorePart`
+- `src/features/new-job/`: New job (B380, B859, `design/v4/new-job-any-order/web.png`), the form in the
+  shared side panel, opened by the toolbar's button or `useOpenNewJob()`; any order works. Rows: the latest customers
+  (`customer.view`), Phone and Name, Address, Job type (4 chips, then More) with its questions, When, Who gets it, Price,
+  the note; the rest is `MorePart`. The rules are shared with the phone: `new-job.ts`, `new-job-customer.ts` and
+  `new-job-who.ts` in `@jovi/shared`
+  - The main button is never off: with something missing it is "Next: …" (`missing`), and a press marks and goes to it
+  - `customer-search.ts` and `use-customer-search.ts`: who fits the typed digits, name or address. A picked customer goes
+    through the same lookup as a typed number. `withoutCustomer` takes their note and email with them
+  - Who gets it: `whoCard` draws `PickCard`; `settledPick` is what the picks mean now (a tech who left, nobody free)
   - `NewJobForm.tsx` is a file of its own: the shell asks for it 1.5 s after it shows
     (`components/NewJobLoader.tsx`). A test that opens New job needs `beforeAll(loadNewJob)`
   - Who is free (B501): one `sendOffers`, the API skips who can't get it. Now: the ids on screen with

@@ -20,9 +20,15 @@ export type ArchiveRow = {
   jobs: string;
   average: string;
   settlement: HistoryMonth["settlement"];
+  /** Has jobs that came from an owner's file (B856). */
+  isImported: boolean;
   vsPrev: string;
   href: string;
 };
+
+/** null: imported jobs whose file doesn't say it. A part of it would look like the whole month (B856). */
+const profitText = (cents: number | null) =>
+  cents === null ? t("insights.notKnown") : showNumber("money", cents);
 
 const YEAR = /^\d{4}$/;
 
@@ -72,10 +78,11 @@ export const archiveRows = (months: HistoryMonth[], year: ArchiveYear): ArchiveR
       month: one.month,
       name: monthName(one.month),
       revenue: showNumber("money", one.revenueCents),
-      profit: showNumber("money", one.businessProfitCents),
+      profit: profitText(one.businessProfitCents),
       jobs: showNumber("count", one.jobsDone),
       average: showNumber("money", one.averageCents),
       settlement: one.settlement,
+      isImported: (one.importedJobs ?? 0) > 0,
       vsPrev: vsPrev(one, months[at + 1]),
       href: insightsHref(one.month),
     }))

@@ -25,13 +25,21 @@
   `messaging.push_tokens` (B73: a phone is the person's, for all their businesses; same rules), and
   `platform.acting_person` (B662: the person a core acts for, one row while a transaction writes, never
   committed; RLS on, no policy, no grant to any role, only functions granted to no one touch it), and
+  `platform.admins` (B680: who may open the admin page, ids only; same rules, not even `jovi_api` reads it, rows only
+  by hand), and `platform.admin_old_emails` (B853: the login email an admin had before, 30 days; the same, rows only by a trigger), and
+  `jobs.copying` (B661: which copy a function has open; the same), and
+  `platform.open_marks` (B843: which guard a function has open; the same), and
   `billing.features`, `billing.plans`, `billing.plan_features`, `billing.usage_days` (B677: the same for every
   business). No table of `billing` has a policy or a grant to any role
 - Business tables no one reads, not even `service_role`: `platform.erased_customers` (B230, ids
   of erased customers), `identity.erased_members` (B232, techs an owner erased) and
   `identity.closed_businesses` (B386): RLS on, no policy, no table grant to any role; only the database owner
   (restore runbook) and definer functions granted to no one touch it
-- `identity.outside_techs` (B652, people with no login), `dispatch.job_links` (B653) and `identity.invites`: RLS on,
+- `dispatch.passes` (B661, one job and its copy in another business): RLS on, no policy, no table grant to any role,
+  `service_role` too. Read only in functions that check the caller in their own business and answer nothing of the other
+  one that is not in the table of `agent-os/specs/2026-12-26-1000-pass-to-business/b661.md`
+- `identity.outside_techs` (B652, people with no login), `dispatch.job_links` (B653),
+  `dispatch.open_links` and `dispatch.link_asks` (B663) and `identity.invites`: RLS on,
   no policy, no grant to `authenticated`; `jovi_api` uses only definer functions
 - `messaging.push_tickets` (B360, kept Expo tickets of a business): RLS on, no policy, no table
   grant to any role, `jovi_api` too; only the no-caller functions below and the cron planner
@@ -84,10 +92,13 @@
   listener and its failed queue item; B333 `messaging.estimate_email`, from that listener, and
   `messaging.estimate_page`, from the estimate page after the link token checked out; B526
   `platform.email_cap_owner`, from the email cap; B722 `messaging.reply_address`, from the five customer
-  emails right before each send; B454 `files.logo_for_invoice`, from the invoice email queue item). `billing.take` and `billing.give_back` (B677) work both ways:
+  emails right before each send; B454 `files.logo_for_invoice`, from the invoice email queue item; B681
+  `billing.admin_change_email`, from the `AdminChangeSaved` listener; B848 `billing.admin_emails`, from the
+  `PaidFeatureDayFull` listener). `billing.take` and `billing.give_back` (B677) work both ways:
   with a caller only for a live member's business, with none for any
 - `jobs.tech_adds` (B435) has RLS on and no policy or grant: only definer functions read it. What it
-  holds tells whether the business knew a customer, which the tech must never learn
+  holds tells whether the business knew a customer, which the tech must never learn. The same for
+  `jobs.imports` (B855), read with `import.run`
 - A no-caller function that reads or deletes a person's data refuses (42501) when
   `auth.uid()` is not null, so a caller's claims can't reach it (B73), with a pgTAP case as
   `jovi_api` with claims. `platform.email_cap_owner` has no such refusal: it answers only an id, no
