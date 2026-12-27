@@ -40,6 +40,8 @@
   does not clear it (the person may work for another business); it goes within 10 minutes after midnight UTC
 - `billing.admin_changes` (B679, B681: who changed a switch, a plan or a feature of a business, before, after and why) is a log itself: no audit trigger, excluded
   by name, append-only for every role (triggers refuse update, delete and truncate). `business_id` is null for everyone
+- `platform.admin_old_emails` (B853, the login email an admin had before) has no business, no audit trigger and no soft delete: personal data that
+  is hard deleted after 30 days, and at once with the admin row or the login's row (an erase deletes only `identity.user_logins`, so a trigger there does it)
 - `messaging.push_tokens` (B73, a person's phones, no business) has no audit trigger and no soft
   delete: a phone sends its token again on start. Hard deleted on remove, on Expo's
   `DeviceNotRegistered`, and by a trigger when the account is deleted
