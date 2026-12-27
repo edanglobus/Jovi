@@ -47,6 +47,7 @@ import { PhotoOverlay } from "./PhotoOverlay";
 import { ReceiptPart } from "./ReceiptPart";
 import { ResendFooter, ResendForm } from "./ResendTechs";
 import { ShareFooter } from "./ShareCards";
+import { ThanksPart } from "./ThanksPart";
 import { TechBusyCheck } from "./WhoCanTakeIt";
 
 /** Draws the Estimate and Invoice cards; passed in, as they read by themselves and this drawer has no hooks for it. */
@@ -383,6 +384,12 @@ function Body({
         />
       ) : null}
       <JobTech job={detail.job} {...{ choose, techs, sending }} />
+      <ThanksPart
+        key={`thanks ${job.id}`}
+        businessId={receiptOf?.businessId}
+        job={detail.job}
+        timeZone={timeZone}
+      />
       {isDone ? null : details}
       <JobMoney job={job} detail={detail.job} {...{ correction, share, timeZone }} />
       <ClosePhotoCard closePhoto={closePhoto} />

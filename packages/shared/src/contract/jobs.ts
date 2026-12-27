@@ -518,6 +518,94 @@ export const removeNextTimeNote = defineRoute({
   ],
 });
 
+// Spec: agent-os/specs/2026-12-27-1520-nice-work (B867)
+export const MAX_THANKS = 300;
+const thanksText = z.string().nullable().describe('null: one press, "Nice work"');
+const jobsDone = z
+  .int()
+  .nullable()
+  .describe("100, 200 and so on when it was that done job of the tech in the business; else null");
+export const jobThanksSchema = z.object({
+  jobsDone,
+  sent: z
+    .object({
+      text: thanksText,
+      at: z.iso.datetime(),
+      seenAt: z.iso.datetime().nullable().describe("When the tech said they got it"),
+      byName: z.string().nullable().describe("null: their details were erased"),
+      isMine: z.boolean().describe("The caller sent it"),
+    })
+    .nullable()
+    .describe("null: nothing sent yet, and the caller can send one"),
+});
+export type JobThanks = z.infer<typeof jobThanksSchema>;
+/** One the tech has not said "Got it" to. It never names the customer, hidden from them since the close. */
+export const myThanksSchema = z.object({
+  id: z.uuid(),
+  text: thanksText,
+  at: z.iso.datetime(),
+  jobsDone,
+  byName: z.string().nullable(),
+  jobNumber: jobNumberSchema,
+  jobTypeName: z.string().nullable(),
+});
+export type MyThanks = z.infer<typeof myThanksSchema>;
+
+export const giveThanks = defineRoute({
+  id: "giveThanks",
+  method: "post",
+  path: "/v1/jobs/{jobId}/thanks",
+  tag: "jobs",
+  summary:
+    'Thank the tech of a done job, in one press ("Nice work") or in own words. One per job, not changed after; the same one sent again is the same thanks',
+  access: "job.view_all",
+  params: z.object({ jobId: z.uuid() }),
+  body: z.object({
+    businessId: z.uuid(),
+    text: linesInput(MAX_THANKS).min(1).optional().describe('Leave out for a plain "Nice work"'),
+  }),
+  response: { status: 204 },
+  errors: [
+    { status: 404, code: "not_found", when: "No such job in this business" },
+    {
+      status: 409,
+      code: "not_thankable",
+      when: "The job is not done, is the caller's own, came from another business or an import, or its tech left",
+    },
+    {
+      status: 409,
+      code: "already_thanked",
+      when: "Another one was sent for this job. Read the job again",
+    },
+  ],
+});
+
+export const listMyThanks = defineRoute({
+  id: "listMyThanks",
+  method: "get",
+  path: "/v1/my-thanks",
+  tag: "jobs",
+  summary: 'What was said about your done jobs and you have not said "Got it" to, newest first',
+  access: "signed_in",
+  noBusinessCheck:
+    "Reads across the caller's businesses; the database keeps only businesses where they still work, checked live, and only thanks sent to them",
+  response: { status: 200, schema: z.object({ thanks: z.array(myThanksSchema) }) },
+  errors: [],
+});
+
+export const markThanksSeen = defineRoute({
+  id: "markThanksSeen",
+  method: "post",
+  path: "/v1/my-thanks/{thanksId}/seen",
+  tag: "jobs",
+  summary: '"Got it": takes the thanks off your Today and tells who sent it. Again: also 204',
+  access: "signed_in",
+  noBusinessCheck: "The database takes only a thanks sent to the caller, where they still work",
+  params: z.object({ thanksId: z.uuid() }),
+  response: { status: 204 },
+  errors: [{ status: 404, code: "not_found", when: "No such thanks, or it is somebody else's" }],
+});
+
 // Spec: agent-os/specs/2026-12-14-0400-close-job, before arrived: 2026-12-23-0951-owner-close-early
 export const closeJob = defineRoute({
   id: "closeJob",
@@ -1390,6 +1478,10 @@ export const jobDetailSchema = z.object({
     .optional()
     .describe("A job of an import: it can't be changed, corrected or invoiced. Else null"),
   nextTimeNote,
+  thanks: jobThanksSchema
+    .nullable()
+    .optional()
+    .describe("A done job's thanks to its tech; null: none was sent and the caller can't send one"),
   customFieldList: customFieldListSchema.describe(
     "Only the filled fields, in the job type's order; labels of the job's own type row. [] when customer is null",
   ),
@@ -2493,6 +2585,9 @@ export const jobRoutes = [
   editJob,
   getJobWork,
   removeNextTimeNote,
+  giveThanks,
+  listMyThanks,
+  markThanksSeen,
   getCanceledJob,
   getJobDetail,
   getJobMoney,

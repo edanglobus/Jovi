@@ -29,6 +29,7 @@ import {
   useTechDay,
   useTodayOffers,
 } from "../../tech-job";
+import { MyThanks } from "../../thanks";
 import { RestOfDay } from "../components/RestOfDay";
 import { TechNow } from "../components/TechNow";
 import {
@@ -82,6 +83,8 @@ export function TodayScreen() {
     switch (part.kind) {
       case "offers":
         return <OfferCards key="offers" offers={shown.offers} />;
+      case "thanks":
+        return <MyThanks key="thanks" timeZone={timeZone} />;
       case "getStarted":
         return <GetStartedCard key={`started-${part.businessId}`} businessId={part.businessId} />;
       case "nextJob":

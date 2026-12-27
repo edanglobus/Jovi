@@ -5,7 +5,7 @@
 -- business_id (a person can be in many businesses); identity_rls.sql covers it.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(39);
+select plan(40);
 
 -- Helpers, gone at rollback. Security invoker: they run as the role that calls them.
 create schema isolation_test;
@@ -596,6 +596,13 @@ insert into jobs.next_time_notes (business_id, job_id, body, written_by)
 select j.business_id, j.id, 'Side gate sticks', j.created_by from jobs.jobs j
  where j.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
 
+-- jobs.thanks (B867): one row per job; no role reads it, only definer functions.
+insert into jobs.thanks (business_id, job_id, from_user, to_user, body)
+select j.business_id, j.id, j.created_by,
+       (select u.id from identity.users u where u.id <> j.created_by order by u.id limit 1), 'Nice one'
+  from jobs.jobs j
+ where j.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
+
 -- jobs.imports (B855): one import per business; no role reads it, only definer functions.
 insert into jobs.imports (business_id, file_name, created_by, jobs, charged_cents, left_out_rows,
                           new_customers, first_day, last_day)
@@ -975,16 +982,16 @@ select is(
         'jobs.edit_estimate(uuid,uuid,jsonb,timestamp with time zone)',
         'jobs.edit_job(uuid,uuid,jsonb,boolean)', 'jobs.edit_job_type(uuid,uuid,jsonb)',
         'jobs.estimate(uuid,uuid)', 'jobs.estimate_inbox(uuid,uuid)', -- B333
-        'jobs.free_techs(uuid,uuid)', 'jobs.import_facts(uuid,text[],date,date)', 'jobs.job_detail(uuid,uuid)', 'jobs.job_estimate(uuid,uuid)', 'jobs.job_id_state(uuid,uuid)',
+        'jobs.free_techs(uuid,uuid)', 'jobs.give_thanks(uuid,uuid,text)', 'jobs.import_facts(uuid,text[],date,date)', 'jobs.job_detail(uuid,uuid)', 'jobs.job_estimate(uuid,uuid)', 'jobs.job_id_state(uuid,uuid)',
         'jobs.job_money(uuid,uuid)',
         'jobs.job_percent_peek(uuid,uuid)',
-        'jobs.job_type_for_edit(uuid,uuid,uuid)',
+        'jobs.job_thanks(uuid,uuid)', 'jobs.job_type_for_edit(uuid,uuid,uuid)',
         'jobs.job_type_for_job(uuid,uuid)', 'jobs.job_type_percents(uuid)',
         'jobs.jobs_table(uuid,text,text[],uuid[],uuid[],uuid,text[],integer,integer,timestamp with time zone,timestamp with time zone,text[],integer[],integer[],timestamp with time zone,timestamp with time zone,boolean,timestamp with time zone,integer,integer,timestamp with time zone,uuid,integer,text[],timestamp with time zone,timestamp with time zone,boolean,boolean,integer,integer)', -- B594, B745
         'jobs.leave_next_time_note(uuid,uuid,text)', 'jobs.list_imports(uuid)', 'jobs.list_job_types(uuid)',
         'jobs.list_saved_filters(uuid)', 'jobs.load_trade_pack(uuid,text,jsonb)',
         'jobs.move_status(uuid,uuid,text,double precision,double precision,double precision)',
-        'jobs.my_schedule(date,integer)', 'jobs.next_time_note(uuid,uuid)', 'jobs.picked_place(uuid,text)',
+        'jobs.my_schedule(date,integer)', 'jobs.my_thanks()', 'jobs.next_time_note(uuid,uuid)', 'jobs.picked_place(uuid,text)',
         'jobs.remember_pick(uuid,text,jsonb)', 'jobs.remove_next_time_note(uuid,uuid)', 'jobs.resend_estimate(uuid,uuid)', -- B532
         'jobs.revise_estimate(uuid,uuid)',
         'jobs.save_customer_email(uuid,uuid,text)',
@@ -992,7 +999,7 @@ select is(
         'jobs.search_jobs(uuid,text,text[],uuid[],uuid[],uuid,text[],integer,integer,timestamp with time zone,timestamp with time zone,timestamp with time zone,uuid,integer,text[],integer[],integer[],timestamp with time zone,timestamp with time zone,text[],timestamp with time zone,timestamp with time zone,boolean)',
         'jobs.send_estimate(uuid,uuid,timestamp with time zone)',
         'jobs.set_job_percent(uuid,uuid,smallint)', 'jobs.set_job_type_percent(uuid,uuid,smallint)',
-        'jobs.undo_import(uuid,uuid)', 'jobs.undo_own_job(uuid,uuid)',
+        'jobs.thanks_seen(uuid)', 'jobs.undo_import(uuid,uuid)', 'jobs.undo_own_job(uuid,uuid)',
         'jobs.usual_area(uuid)',
         'jobs.work_view(uuid,uuid)',
         'ledger.ask_fix(uuid,uuid,text,text)',
@@ -1160,6 +1167,11 @@ select is(
   (select array_agg(s.n is null) from isolation_test.rows_seen() s where s.tbl = 'jobs.next_time_notes'),
   array[true],
   'Given `jobs.next_time_notes` rows of business A and B, when an owner of A reads `jobs.next_time_notes`, then they see none'
+);
+select is(
+  (select array_agg(s.n is null) from isolation_test.rows_seen() s where s.tbl = 'jobs.thanks'),
+  array[true],
+  'Given `jobs.thanks` rows of business A and B, when an owner of A reads `jobs.thanks`, then they see none'
 );
 -- B335: invoices are checked by name too (one null row each: refused).
 select is(

@@ -54,6 +54,7 @@ vi.mock("../team", () => ({
   PendingJoin: () => null,
   usePendingJoin: () => ({ isOpen: false }),
 }));
+vi.mock("../thanks", () => ({ MyThanks: () => null }));
 vi.mock("../set-up", () => ({ StartBusinessCard: () => null }));
 vi.mock("../tech-job", () => ({
   acceptsJobs: () => false,

@@ -32,6 +32,7 @@ import type {
   MoneyParty,
   MovableStatus,
   MySchedule,
+  MyThanks,
   PartLine,
   PaymentMethod,
   PhoneE164,
@@ -187,6 +188,20 @@ export interface JobWorkRepo {
 export interface NextTimeNoteRepo {
   /** False: no such note, or not the caller's to remove (B866). */
   remove(userId: string, businessId: string, noteId: string): Promise<boolean>;
+}
+
+export type ThanksRefusal = "not_found" | "not_thankable" | "already_thanked";
+
+/** "Nice work" (B867). The owner's side of one job comes with `JobDetailRepo`. */
+export interface ThanksRepo {
+  /** Without a text: a plain "Nice work". */
+  give(
+    userId: string,
+    thanks: { businessId: string; jobId: string; text?: string | undefined },
+  ): Promise<"sent" | ThanksRefusal>;
+  mine(userId: string): Promise<MyThanks[]>;
+  /** False: no such thanks, or not theirs. */
+  seen(userId: string, thanksId: string): Promise<boolean>;
 }
 
 export type CanceledJobOutcome =

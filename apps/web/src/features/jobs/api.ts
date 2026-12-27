@@ -11,6 +11,7 @@ import {
   getJobClosePhoto,
   getJobDetail,
   getJobMoney,
+  giveThanks,
   HELD_READ_MS,
   type JobsTablePage,
   type JobsTableSearch,
@@ -187,6 +188,16 @@ export const sendTheReceipt = async (
       idempotencyKey,
     }),
   ).receipt;
+
+/** "Nice work" to the tech of a done job (B867); null: without own words. */
+export async function thankTech(businessId: string, jobId: string, text: string | null) {
+  valueOrThrow(
+    await getApi().call(giveThanks, {
+      params: { jobId },
+      body: { businessId, ...(text !== null && { text }) },
+    }),
+  );
+}
 
 /** Takes a note for next time away (B866). Gone already counts as removed. */
 export async function removeNote(businessId: string, noteId: string): Promise<void> {

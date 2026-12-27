@@ -74,8 +74,16 @@ describe("the parts of Today", () => {
 
     expect(owner).toEqual(["getStarted", "board"]);
     // A tech's next job card stays with no job: it says where the next one will show.
-    expect(tech).toEqual(["offers", "nextJob", "laterOwn", "waiting", "schedule"]);
-    expect(ownerWorks).toEqual(["offers", "getStarted", "nextJob", "board", "waiting", "schedule"]);
+    expect(tech).toEqual(["offers", "thanks", "nextJob", "laterOwn", "waiting", "schedule"]);
+    expect(ownerWorks).toEqual([
+      "offers",
+      "thanks",
+      "getStarted",
+      "nextJob",
+      "board",
+      "waiting",
+      "schedule",
+    ]);
     // Given no job, an owner with a board sees no "Your next job shows here" card.
     expect(ownerWithNoNextJob).not.toContain("nextJob");
   });

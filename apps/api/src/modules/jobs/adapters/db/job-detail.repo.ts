@@ -12,6 +12,7 @@ import { z } from "zod";
 import { type Db, utcTime as utc } from "../../../../platform/db";
 import type { JobDetailRepo } from "../../application/ports";
 import { nextTimeNoteRow } from "./next-time-notes.repo";
+import { jobThanksRow } from "./thanks.repo";
 
 /** messaging.receipt_facts (B717). messaging's receipt-asks.repo.ts reads it too: change both. */
 const receiptRow = z
@@ -176,15 +177,19 @@ export function createJobDetailRepo(db: Db): JobDetailRepo {
   return {
     view: (userId, businessId, jobId) =>
       db.asCaller(userId, async (query) => {
-        const [row] = await query<{ answer: unknown; note: unknown }>(
-          "select jobs.job_detail($1, $2) as answer, jobs.next_time_note($1, $2) as note",
+        const [row] = await query<{ answer: unknown; note: unknown; thanks: unknown }>(
+          "select jobs.job_detail($1, $2) as answer, jobs.next_time_note($1, $2) as note, jobs.job_thanks($1, $2) as thanks",
           [businessId, jobId],
         );
         const answer = detailAnswer.parse(row?.answer);
         if (answer.outcome === "not_found") return answer;
         return {
           outcome: "found",
-          job: { ...answer.job, nextTimeNote: nextTimeNoteRow.parse(row?.note ?? null) },
+          job: {
+            ...answer.job,
+            nextTimeNote: nextTimeNoteRow.parse(row?.note ?? null),
+            thanks: jobThanksRow.parse(row?.thanks ?? null),
+          },
         };
       }),
   };
