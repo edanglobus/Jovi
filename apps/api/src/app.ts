@@ -437,6 +437,7 @@ export function createApp(deps: AppDeps) {
   // A paid feature used up its day (B679), a change on the admin page (B681): emails to us, not to
   // a business.
   const opsEmails = {
+    db,
     email: patientEmail,
     emailCap,
     supportEmail: deps.supportEmail,
@@ -444,7 +445,7 @@ export function createApp(deps: AppDeps) {
     errorReporter: deps.errorReporter,
   };
   subscribeBilling(events, opsEmails);
-  subscribeAdminChanges(events, { ...opsEmails, db, rateLimits });
+  subscribeAdminChanges(events, { ...opsEmails, rateLimits });
   const documents = createDocumentsModule({ db, outbox, rateLimits });
   mountInvoiceRoutes(app, documents, { storage });
   // Last, so every API route above matches first (ADR 0021).

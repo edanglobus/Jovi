@@ -43,7 +43,7 @@ agent-os/              Product, standards, specs, decisions, learnings
 | files     | job files (photos, receipts): rows, signed links | nothing yet                                                                                      |
 | support   | feedback from the help screen (B327)             | FeedbackSent (outbox; its own listener emails SUPPORT_EMAIL)                                     |
 | documents | invoices: lines, versions, paid mark, undo, PDF  | InvoiceSent (outbox, no listener); queue items email_invoice (B410), invoice_email_failed (B451) |
-| billing   | plans, paid features, use; admin page (B681)     | PaidFeatureDayFull (B679), AdminChangeSaved (B681): outbox; its own listeners email us           |
+| billing   | plans, paid features, use; admin (B681, B848)    | PaidFeatureDayFull (B679), AdminChangeSaved (B681): outbox; its own listeners email us           |
 
 Estimates (V0 light F16, B332) live in `jobs`: they price the job, and approval writes its
 quoted price. The customer decides by email link, or the owner marks it by hand (B385), even a

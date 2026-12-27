@@ -7,9 +7,10 @@ import type {
   AdminBusinessRow,
   AdminChange,
   AdminPlan,
+  AdminSwitch,
   ApiError,
 } from "@jovi/shared";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { AppDeps } from "../../../../app";
 import { createFakeEmailSender } from "../../../../integrations/email";
 import { createLogger } from "../../../../platform/logger";
@@ -743,5 +744,352 @@ describe("the email of a change (B681)", () => {
     expect([...events]).toEqual([{ state: "waiting", attempts: 1, later: true }]);
     expect(business.plan.key).toBe("solo");
     expect(business.changes.items.map(({ reason }) => reason)).toEqual(["AB: provider down"]);
+  });
+});
+
+describe("plans and switches (B848)", () => {
+  /** The seeded plans and switches: these tests change what is for everyone. */
+  const restore = async () => {
+    await db.admin`delete from billing.usage_days`;
+    await db.admin`delete from billing.plan_features`;
+    await db.admin`delete from billing.features where key = 'hologram'`;
+    await db.admin`
+      insert into billing.plan_features (plan, feature, kind, is_on, month_limit) values
+        ('early_access', 'address_search', 'stops', true, 500),
+        ('early_access', 'texts', 'stops', false, null),
+        ('early_access', 'emails', 'counts', true, null),
+        ('early_access', 'photos', 'counts', true, null)`;
+    await db.admin`update billing.plans set visible = false, price_cents = null`;
+    await db.admin`
+      update billing.features set paused_since = null,
+             day_limit = case key when 'address_search' then 2000 when 'texts' then 1000 end`;
+  };
+  beforeEach(restore);
+  afterEach(restore);
+
+  const PLANS = "/v1/admin/plans";
+  const FEATURES = "/v1/admin/features";
+  type Plans = { plans: AdminPlan[] };
+  type Switches = { newDayAt: string; features: AdminSwitch[] };
+  type Read = ReturnType<typeof setup>["read"];
+
+  /** A plan as the admin sees it now, in the shape of the body and of `seen`. */
+  const seenPlan = async (read: Read, admin: Admin, key: string) => {
+    const { plans } = await read<Plans>(admin, "GET", PLANS);
+    const plan = plans.find((one) => one.key === key);
+    if (!plan) throw new Error(`no plan ${key}`);
+    const { name, visible, priceCents } = plan;
+    const features = plan.features.map(({ key, on, monthLimit }) => ({ key, on, monthLimit }));
+    return { name, visible, priceCents, features };
+  };
+  type Seen = Awaited<ReturnType<typeof seenPlan>>;
+  const planBody = (seen: Seen, wish: Partial<Seen>, reason: string) => ({
+    ...seen,
+    ...wish,
+    reason,
+    seen,
+  });
+  const withLine = (seen: Seen, key: string, on: boolean, monthLimit: number | null = null) =>
+    seen.features.map((line) => (line.key === key ? { key: line.key, on, monthLimit } : line));
+  const switchBody = (
+    seen: { paused: boolean; dayLimit: number | null },
+    wish: { paused?: boolean; dayLimit?: number | null },
+    reason: string,
+  ) => ({ ...seen, ...wish, reason, seen });
+  const texts = { paused: false, dayLimit: 1000 };
+  const saved = async () => {
+    const [row] = await db.admin`
+      select (select count(*)::int from billing.admin_changes) as changes,
+             (select jsonb_agg(to_jsonb(p) order by p.key) from billing.plans p) as plans,
+             (select jsonb_agg(to_jsonb(l) order by l.plan, l.feature)
+                from billing.plan_features l) as lines,
+             (select jsonb_agg(to_jsonb(f) order by f.key) from billing.features f) as features`;
+    return row;
+  };
+
+  it("Given a plan is saved, when it answers, then it holds every plan as `listAdminPlans` would; an unknown plan is 404", async () => {
+    const admin = await newAdmin();
+    await newBusiness();
+    const { read, refusal } = setup();
+    const seen = await seenPlan(read, admin, "solo");
+    const wish = {
+      name: "Solo plus",
+      visible: true,
+      priceCents: 4900,
+      features: withLine(seen, "texts", true, 50),
+    };
+    const body = planBody(seen, wish, "AB: new solo");
+
+    const answer = await read<Plans>(admin, "PUT", `${PLANS}/solo`, body);
+    const unknown = await refusal(admin, "PUT", `${PLANS}/no_such_plan`, body);
+
+    expect(answer).toEqual(await read<Plans>(admin, "GET", PLANS));
+    expect(answer.plans).toHaveLength(4);
+    expect(await seenPlan(read, admin, "solo")).toEqual(wish);
+    expect(unknown.answer).toBe("404 not_found");
+  });
+
+  it('Given each wrong input of "Contract" above, when it is sent, then 400 `validation_failed` names the field and nothing is saved', async () => {
+    const admin = await newAdmin();
+    const { read, refusal } = setup();
+    const seen = await seenPlan(read, admin, "solo");
+    const before = await saved();
+    const plan = (wish: object) =>
+      refusal(admin, "PUT", `${PLANS}/solo`, { ...planBody(seen, {}, "zebra"), ...wish });
+    const flip = (key: string, seenSwitch: typeof texts | object, wish: object) =>
+      refusal(admin, "PUT", `${FEATURES}/${key}`, {
+        ...seenSwitch,
+        ...wish,
+        reason: "zebra",
+        seen: seenSwitch,
+      });
+    const counted = { paused: false, dayLimit: null };
+    const [first, ...rest] = seen.features;
+    const photosAt = seen.features.findIndex(({ key }) => key === "photos");
+    const photosLimit = new RegExp(`^features\\.${photosAt}\\.monthLimit$`);
+
+    const answers = [
+      [await plan({ features: rest }), /features/],
+      [await plan({ features: [first, first, ...rest.slice(1)] }), /features/],
+      [await plan({ features: withLine(seen, "texts", false, 5) }), /monthLimit/],
+      [await plan({ features: withLine(seen, "texts", true, 0) }), /monthLimit/],
+      [await plan({ features: withLine(seen, "texts", true, 1_000_001) }), /monthLimit/],
+      [await plan({ features: withLine(seen, "photos", true, 10) }), photosLimit],
+      [await plan({ name: "   " }), /name/],
+      [await plan({ name: "x".repeat(41) }), /name/],
+      [await plan({ priceCents: 1_000_001 }), /priceCents/],
+      [await flip("photos", counted, { dayLimit: 5 }), /dayLimit/],
+      [await flip("texts", texts, { dayLimit: null }), /dayLimit/],
+      [await flip("texts", texts, { dayLimit: 20_001 }), /dayLimit/],
+    ] as const;
+
+    for (const [{ answer, text }, field] of answers) {
+      expect(answer, text).toBe("400 validation_failed");
+      const paths = (JSON.parse(text) as ApiError).error.details?.map(({ path }) => path);
+      expect(paths?.join(" "), text).toMatch(field);
+      expect(text).not.toContain("zebra");
+    }
+    expect(await saved()).toEqual(before);
+  });
+
+  it("Given a feature that stops is turned on with no limit, when the plan is saved, then 409 `limit_needed` and nothing is saved", async () => {
+    const admin = await newAdmin();
+    const { read, refusal } = setup();
+    const seen = await seenPlan(read, admin, "solo");
+    const before = await saved();
+    const features = withLine(seen, "texts", true, null);
+
+    const { answer } = await refusal(
+      admin,
+      "PUT",
+      `${PLANS}/solo`,
+      planBody(seen, { features }, "AB: no limit"),
+    );
+
+    expect(answer).toBe("409 limit_needed");
+    expect(await saved()).toEqual(before);
+  });
+
+  it("Given a number over 20,000 set by hand, when the feature is paused with that number unchanged, then it is paused", async () => {
+    const admin = await newAdmin();
+    const { read } = setup();
+    await db.admin`update billing.features set day_limit = 25000 where key = 'texts'`;
+    const seen = { paused: false, dayLimit: 25_000 };
+
+    const { features } = await read<Switches>(
+      admin,
+      "PUT",
+      `${FEATURES}/texts`,
+      switchBody(seen, { paused: true }, "AB: pause a high one"),
+    );
+
+    expect(featureOf({ features }, "texts")).toMatchObject({
+      dayLimit: 25_000,
+      pausedSince: expect.stringMatching(/Z$/),
+    });
+  });
+
+  it("Given features with a pause, a full day, use today and no use, when the switches are read, then each says so, and `newDayAt` is the next midnight UTC", async () => {
+    const admin = await newAdmin();
+    const { id } = await newBusiness();
+    const { read } = setup();
+    await db.admin`update billing.features set day_limit = 1 where key = 'address_search'`;
+    await db.admin`select billing.take(${id}, 'address_search', 'b848-1', 1)`;
+    await db.admin`select billing.take(${id}, 'address_search', 'b848-2', 1)`;
+    await db.admin`select billing.take(${id}, 'emails', 'b848-3', 1)`;
+    const startedAt = Date.now();
+    await read(admin, "PUT", `${FEATURES}/texts`, switchBody(texts, { paused: true }, "AB: pause"));
+
+    const { newDayAt, features } = await read<Switches>(admin, "GET", FEATURES);
+
+    const midnight = new Date();
+    midnight.setUTCHours(24, 0, 0, 0);
+    expect(newDayAt).toBe(midnight.toISOString());
+    const none = { pausedSince: null, fullSince: null, usedToday: 0 };
+    const at = expect.stringMatching(/Z$/);
+    expect(features).toEqual([
+      {
+        ...{ key: "address_search", kind: "stops", costMicrosEach: 40_000, dayLimit: 1 },
+        ...{ pausedSince: null, usedToday: 1, fullSince: at },
+      },
+      {
+        ...{ key: "emails", kind: "counts", costMicrosEach: 400, dayLimit: null },
+        ...{ ...none, usedToday: 1 },
+      },
+      { key: "photos", kind: "counts", costMicrosEach: 0, dayLimit: null, ...none },
+      {
+        ...{ key: "texts", kind: "stops", costMicrosEach: 13_000, dayLimit: 1000 },
+        ...{ ...none, pausedSince: at },
+      },
+    ]);
+    const paused = new Date(featureOf({ features }, "texts")?.pausedSince ?? 0).getTime();
+    expect(paused).toBeGreaterThan(startedAt - 1000);
+  });
+
+  it("Given two admins, when both save the same plan or switch at once, then one is saved and the other gets 409 `changed_since`", async () => {
+    const [ada, bea] = [await newAdmin(), await newAdmin()];
+    const { read, send } = setup();
+    const seen = await seenPlan(read, ada, "solo");
+    const price = (priceCents: number) => planBody(seen, { priceCents }, "AB: at once plan");
+    const number = (dayLimit: number) => switchBody(texts, { dayLimit }, "AB: at once switch");
+
+    const plan = await inOrderAtRow(
+      db.admin,
+      (tx) => tx`select 1 from billing.plans where key = 'solo' for update`,
+      [
+        () => send(ada, "PUT", `${PLANS}/solo`, price(100)),
+        () => send(bea, "PUT", `${PLANS}/solo`, price(200)),
+      ],
+    );
+    const flip = await inOrderAtRow(
+      db.admin,
+      (tx) => tx`select 1 from billing.features where key = 'texts' for update`,
+      [
+        () => send(ada, "PUT", `${FEATURES}/texts`, number(1100)),
+        () => send(bea, "PUT", `${FEATURES}/texts`, number(1200)),
+      ],
+    );
+
+    expect(plan.map(({ status }) => status)).toEqual([200, 409]);
+    expect(flip.map(({ status }) => status)).toEqual([200, 409]);
+    for (const response of [...plan.slice(1), ...flip.slice(1)])
+      expect(((await response.json()) as ApiError).error.code).toBe("changed_since");
+    expect((await seenPlan(read, ada, "solo")).priceCents).toBe(100);
+    const { features } = await read<Switches>(ada, "GET", FEATURES);
+    expect(featureOf({ features }, "texts")?.dayLimit).toBe(1100);
+  });
+
+  it("Given a plan and a switch were changed, when History is read, then each has `change` with before and after, `business` null, also when the plan has a line this API doesn't know", async () => {
+    const admin = await newAdmin();
+    await newBusiness();
+    const { read } = setup();
+    await db.admin`
+      insert into billing.features (key, kind, cost_micros) values ('hologram', 'counts', 0)`;
+    await db.admin`
+      insert into billing.plan_features (plan, feature, kind, is_on)
+      values ('early_access', 'hologram', 'counts', true)`;
+    const seen = await seenPlan(read, admin, "early_access");
+    const features = withLine(seen, "address_search", true, 800);
+    await read(
+      admin,
+      "PUT",
+      `${PLANS}/early_access`,
+      planBody(seen, { features }, "AB: history plan"),
+    );
+    await read(
+      admin,
+      "PUT",
+      `${FEATURES}/texts`,
+      switchBody(texts, { paused: true }, "AB: history switch"),
+    );
+
+    const { items } = await read<Page>(admin, "GET", `${CHANGES}?limit=2`);
+
+    const by = { id: admin.id, email: admin.email };
+    const { name, visible, priceCents } = seen;
+    const value = { name, visible, priceCents };
+    expect(items).toMatchObject([
+      {
+        by,
+        business: null,
+        reason: "AB: history switch",
+        change: {
+          kind: "switch",
+          feature: "texts",
+          before: texts,
+          after: { paused: true, dayLimit: 1000 },
+        },
+      },
+      {
+        by,
+        business: null,
+        reason: "AB: history plan",
+        change: {
+          kind: "plan",
+          plan: "early_access",
+          before: { ...value, features: seen.features },
+          after: { ...value, features },
+        },
+      },
+    ]);
+  });
+
+  it("Given a write of part 2, when it is saved or fails, then the reason is in no log line, and no answer holds a person or a business", async () => {
+    const admin = await newAdmin();
+    const { id, owner } = await newBusiness("Hidden Keys");
+    const { read, send, deliver, lines } = setup();
+    const secret = "zebra-reason";
+    const seen = await seenPlan(read, admin, "early_access");
+    const plan = planBody(seen, { priceCents: 100 }, secret);
+    const flip = switchBody(texts, { paused: true }, secret);
+
+    const responses = [
+      await send(admin, "PUT", `${PLANS}/early_access`, plan),
+      await send(admin, "PUT", `${PLANS}/early_access`, { ...plan, priceCents: 200 }),
+      await send(admin, "PUT", `${PLANS}/early_access`, { ...plan, reason: secret.repeat(50) }),
+      await send(admin, "PUT", `${FEATURES}/texts`, flip),
+      await send(admin, "PUT", `${FEATURES}/texts`, { ...flip, paused: false, dayLimit: 5 }),
+      await send(admin, "GET", FEATURES),
+    ];
+    const answers = await Promise.all(responses.map((response) => response.text()));
+    await deliver();
+
+    expect(responses.map(({ status }) => status)).toEqual([200, 409, 400, 200, 409, 200]);
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.filter((line) => line.includes("zebra"))).toEqual([]);
+    const hidden = [id, owner.id, owner.email, owner.phone, "Olive", "Hidden Keys", "zebra"];
+    for (const answer of answers)
+      expect(hidden.filter((text) => answer.includes(text))).toEqual([]);
+  });
+
+  it("Given a plan was changed and a feature's day got full, when the real outbox delivers both, then each admin gets each email, and none names the business that carried it", async () => {
+    const [ada, bea] = [await newAdmin(), await newAdmin()];
+    const { id } = await newBusiness("Hidden Keys");
+    await db.admin`delete from platform.outbox where name = 'PaidFeatureDayFull'`;
+    const { read, app, deliver, sent } = setup();
+    const seen = await seenPlan(read, ada, "solo");
+    await read(ada, "PUT", `${PLANS}/solo`, planBody(seen, { priceCents: 4900 }, "AB: wiring"));
+    await db.admin`update billing.features set day_limit = 1 where key = 'address_search'`;
+    await db.admin`select billing.take(${id}, 'address_search', 'b848-w1', 1)`;
+    await db.admin`select billing.take(${id}, 'address_search', 'b848-w2', 1)`;
+
+    await deliver();
+    await expect
+      .poll(async () => {
+        await app.outbox.deliverDue();
+        return sent.length;
+      })
+      .toBe(4);
+
+    const about = (words: string) => sent.filter(({ subject }) => subject.includes(words));
+    const both = [ada.email, bea.email].sort();
+    for (const words of ["every business, the plan solo changed", "Address search is paused"])
+      expect(
+        about(words)
+          .map(({ to }) => to)
+          .sort(),
+      ).toEqual(both);
+    expect(about("the plan solo")[0]?.text).toContain("it costs $49.00 a month");
+    expect(JSON.stringify(sent)).not.toMatch(/Hidden Keys|AB: wiring/);
   });
 });

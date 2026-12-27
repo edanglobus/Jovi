@@ -1,5 +1,5 @@
-// The admin page (B681): businesses, one business, its plan and features, the plans, the history.
-// Spec: agent-os/specs/2026-12-25-2350-paid-features/b681.md
+// The admin page: businesses, one business, its plan and features, the history (B681), the plans and
+// the switches (B848). Spec: agent-os/specs/2026-12-25-2350-paid-features, b681.md and b848.md
 import {
   type AdminBusiness,
   type AdminChange,
@@ -22,7 +22,12 @@ import type {
   BusinessesAnswer,
   BusinessRead,
   FeatureWrite,
+  PlanAnswer,
+  PlanEdit,
   PlanWrite,
+  SwitchEdit,
+  Switches,
+  SwitchRefusal,
   WriteAnswer,
   WriteRefusal,
 } from "./ports";
@@ -54,13 +59,15 @@ export function adminPage({
   admin: AdminRepo;
   outbox: Pick<OutboxDeliverer, "deliverDue">;
 }) {
+  // The database wrote the emails' events with the change. Deliver them in the request, while there is
+  // a CPU for it; deliverDue never throws, the timer retries.
+  const sendEmails = () => outbox.deliverDue(REQUEST_DELIVER_MAX);
+
   const saved = async <Refusal extends string>(
     answer: WriteAnswer,
   ): Promise<Result<AdminBusiness, WriteRefusal | Refusal>> => {
     if (answer.outcome !== "saved") return err(answer.outcome);
-    // The database wrote the emails' events with the change. Deliver them in the request, while
-    // there is a CPU for it; deliverDue never throws, the timer retries.
-    await outbox.deliverDue(REQUEST_DELIVER_MAX);
+    await sendEmails();
     return ok(withChanges(answer.read));
   };
 
@@ -104,6 +111,24 @@ export function adminPage({
     },
 
     listPlans: (caller: Caller): Promise<AdminPlan[]> => admin.plans(caller),
+
+    editPlan: async (caller: Caller, edit: PlanEdit): Promise<PlanAnswer> => {
+      const answer = await admin.editPlan(caller, edit);
+      if (answer.outcome === "saved") await sendEmails();
+      return answer;
+    },
+
+    listSwitches: (caller: Caller): Promise<Switches> => admin.switches(caller),
+
+    editSwitch: async (
+      caller: Caller,
+      edit: SwitchEdit,
+    ): Promise<Result<Switches, SwitchRefusal>> => {
+      const answer = await admin.editSwitch(caller, edit);
+      if (answer.outcome !== "saved") return err(answer.outcome);
+      await sendEmails();
+      return ok(answer.switches);
+    },
 
     listChanges: async (
       caller: Caller,

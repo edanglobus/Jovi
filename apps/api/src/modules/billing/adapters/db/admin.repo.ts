@@ -1,4 +1,5 @@
-// Postgres side of the admin page (B681): the billing.admin_* functions (migration 20261230130000).
+// Postgres side of the admin page: the billing.admin_* functions (B681 migration 20261230130000,
+// B848 migration 20261230150000).
 import {
   businessFeatureChoiceSchema,
   featureKindSchema,
@@ -9,12 +10,18 @@ import { z } from "zod";
 import { type Db, type Query, utcTime } from "../../../../platform/db";
 import { asAdmin } from "../../../../platform/http";
 import type {
+  AdminEmails,
   AdminRepo,
   BusinessesAnswer,
   BusinessRead,
   ChangeEmails,
   ChangeRow,
   OwnFeature,
+  PlanAnswer,
+  PlanValue,
+  SwitchAnswer,
+  Switches,
+  SwitchValue,
   WriteAnswer,
 } from "../../application/ports";
 import { readChange } from "../../domain/admin-change";
@@ -192,6 +199,52 @@ const writeAnswer = z.object({
   ]),
 });
 
+const planAnswer = z.union([
+  z.object({ outcome: z.literal("saved") }),
+  z.object({ outcome: z.enum(["not_found", "changed_since", "limit_needed"]) }),
+  z.object({ outcome: z.literal("no_limit_here"), feature: z.string() }),
+]);
+
+const switchesAnswer = z
+  .object({
+    new_day_at: utcTime,
+    features: z.array(
+      z.object({
+        key: z.string(),
+        kind: featureKindSchema,
+        cost_micros_each: z.number(),
+        paused_since: utcTime.nullable(),
+        day_limit: limit,
+        used_today: z.number(),
+        full_since: utcTime.nullable(),
+      }),
+    ),
+  })
+  .transform(
+    ({ new_day_at, features }): Switches => ({
+      newDayAt: new_day_at,
+      features: known(features).map((feature) => ({
+        key: feature.key,
+        kind: feature.kind,
+        costMicrosEach: feature.cost_micros_each,
+        pausedSince: feature.paused_since,
+        dayLimit: feature.day_limit,
+        usedToday: feature.used_today,
+        fullSince: feature.full_since,
+      })),
+    }),
+  );
+const switchAnswer = z.object({
+  outcome: z.enum([
+    "saved",
+    "not_found",
+    "changed_since",
+    "no_limit_here",
+    "day_limit_needed",
+    "day_limit_too_high",
+  ]),
+});
+
 const answerOf = async (query: Query, call: string, params: unknown[]): Promise<unknown> => {
   const [row] = await query<{ answer: unknown }>(`select billing.${call} as answer`, params);
   return row?.answer ?? null;
@@ -233,6 +286,21 @@ async function readBusiness(
 
 const seenJson = ({ choice, monthLimit, endsAt }: OwnFeature) =>
   JSON.stringify({ choice, month_limit: monthLimit, ends_at: endsAt });
+
+const planJson = ({ name, visible, priceCents, features }: PlanValue) =>
+  JSON.stringify({
+    name,
+    visible,
+    price_cents: priceCents,
+    features: features.map(({ key, on, monthLimit }) => ({ key, on, month_limit: monthLimit })),
+  });
+const switchJson = ({ paused, dayLimit }: SwitchValue) =>
+  JSON.stringify({ paused, day_limit: dayLimit });
+
+const readPlans = async (query: Query, sessionId: string | null) =>
+  plansAnswer.parse(await answerOf(query, "admin_plans($1::uuid)", [sessionId]));
+const readSwitches = async (query: Query, sessionId: string | null) =>
+  switchesAnswer.parse(await answerOf(query, "admin_switches($1::uuid)", [sessionId]));
 
 export function createAdminRepo(db: Db): AdminRepo {
   /** The write, then the business as it is now, in one transaction. */
@@ -286,10 +354,32 @@ export function createAdminRepo(db: Db): AdminRepo {
                                     $7, $8::text::jsonb)`,
         [feature, wish.choice, wish.monthLimit, wish.endsAt, reason, seenJson(seen)],
       ),
-    plans: (caller) =>
-      asAdmin(db, caller, async (query, sessionId) =>
-        plansAnswer.parse(await answerOf(query, "admin_plans($1::uuid)", [sessionId])),
-      ),
+    plans: (caller) => asAdmin(db, caller, readPlans),
+    editPlan: (caller, { plan, wish, reason, seen }) =>
+      asAdmin(db, caller, async (query, sessionId): Promise<PlanAnswer> => {
+        const answer = planAnswer.parse(
+          await answerOf(
+            query,
+            "admin_set_plan($1::uuid, $2, $3::text::jsonb, $4, $5::text::jsonb)",
+            [sessionId, plan, planJson(wish), reason, planJson(seen)],
+          ),
+        );
+        if (answer.outcome !== "saved") return answer;
+        return { outcome: "saved", plans: await readPlans(query, sessionId) };
+      }),
+    switches: (caller) => asAdmin(db, caller, readSwitches),
+    editSwitch: (caller, { feature, wish, reason, seen }) =>
+      asAdmin(db, caller, async (query, sessionId): Promise<SwitchAnswer> => {
+        const { outcome } = switchAnswer.parse(
+          await answerOf(
+            query,
+            "admin_set_switch($1::uuid, $2, $3::boolean, $4::integer, $5, $6::text::jsonb)",
+            [sessionId, feature, wish.paused, wish.dayLimit, reason, switchJson(seen)],
+          ),
+        );
+        if (outcome !== "saved") return { outcome };
+        return { outcome, switches: await readSwitches(query, sessionId) };
+      }),
     changes: (caller, ask) =>
       asAdmin(db, caller, (query, sessionId) => readChanges(query, sessionId, ask)),
   };
@@ -311,5 +401,14 @@ export const createChangeEmails = (db: Db): ChangeEmails => ({
       emailFacts.parse(
         await answerOf(query, "admin_change_email($1::uuid, $2::uuid)", [changeId, adminId]),
       ),
+    ),
+});
+
+const adminEmailsAnswer = z.array(z.object({ id: z.string(), email: z.string().nullable() }));
+
+export const createAdminEmails = (db: Db): AdminEmails => ({
+  all: () =>
+    db.asSystem(async (query) =>
+      adminEmailsAnswer.parse(await answerOf(query, "admin_emails()", [])),
     ),
 });

@@ -9,7 +9,7 @@ Spec approved by: Edan, 2026-12-25 (screens, rules and ADR 0025)
 4. **B680** The 2-step code: a spike on a hosted project first (does a session made by the API, ADR 0015, reach `aal2` and keep it on refresh?),
    then the admin door in the API and the database. Security review. Spike done locally, it works: `2026-12-26-2140-admin-door`
 5. **B681** Admin API: businesses, plans, switches, changes (after 3, 4), see `b681.md`. Two parts: 1 businesses, history and the change emails
-   (PR #1070, enough for 6), 2 changing plans and the switches (needed by 7). db-reviewer, security review
+   (PR #1070, enough for 6), 2 changing plans and the switches (B848, needed by 7, see `b848.md`). db-reviewer, security review
 6. **B682** Admin web: 2-step code, Businesses, one business, edit a feature, History (after part 1 of 5)
 7. **B683** Admin web: Plans, and Switches also on a phone (after part 2 of 5)
 8. **B684** Emails to customers and photos on jobs counted, never stopped (after 1), see `b684.md`. db-reviewer

@@ -4,10 +4,13 @@ import {
   getAdminBusiness,
   getAdminDoor,
   listAdminChanges,
+  listAdminFeatures,
   listAdminPlans,
   searchAdminBusinesses,
   setBusinessFeature,
   setBusinessPlan,
+  setFeatureSwitch,
+  setPlan,
 } from "./admin";
 import { analyticsRoutes } from "./analytics";
 import { customerRoutes } from "./customers";
@@ -66,6 +69,9 @@ export const apiRoutes = [
   setBusinessFeature,
   listAdminPlans,
   listAdminChanges,
+  setPlan,
+  listAdminFeatures,
+  setFeatureSwitch,
 ] as const;
 
 // Pages answer HTML, so they are not in apiRoutes or openapi.yaml (contract/page.ts, B125).

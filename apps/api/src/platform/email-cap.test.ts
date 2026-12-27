@@ -393,6 +393,20 @@ describe("the change notice", () => {
     expect(named(alerts(), "email_daily_cap_reached")).toHaveLength(1);
   });
 
+  // B848. Spec: agent-os/specs/2026-12-25-2350-paid-features/b848.md
+  it("Given a notice with its email's key, when it is counted again after a retry, then it is one email of the day", async () => {
+    const { cap, fill, alerts } = setup();
+    await fill(40);
+    for (let n = 0; n < 11; n++) await cap.countNotice("paid_feature_full", "key-1");
+    for (let n = 2; n <= 10; n++) await cap.countNotice("paid_feature_full", `key-${n}`);
+    const atFifty = named(alerts(), "email_daily_cap_reached");
+
+    await cap.countNotice("paid_feature_full", "key-11");
+
+    expect(atFifty).toEqual([]);
+    expect(named(alerts(), "email_daily_cap_reached")).toHaveLength(1);
+  });
+
   // B679. Spec: agent-os/specs/2026-12-25-2350-paid-features/b679.md
   it.each(["email_changed", "paid_feature_full"] as const)(
     "Given a %s notice, when the day is full or it can't be counted, then the alert and the log line name that kind",
