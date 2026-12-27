@@ -34,8 +34,11 @@ export type SettleView = {
   confirming: { techId: string; words: SettleDialog } | null;
   failed: string | null;
   sending: boolean;
-  /** "Already settled" or "The balance changed" after a 409, for that tech. */
-  note: { techId: string; text: string } | null;
+  /**
+   * For that tech: "You and Dani are square" (`isSquare`), or "Already settled" or "The balance
+   * changed" after a 409.
+   */
+  note: { techId: string; text: string; isSquare: boolean } | null;
   open: (tech: Pick<Balance, "techId" | "techName" | "balanceCents">) => void;
   cancel: () => void;
   confirm: () => void;
@@ -55,8 +58,18 @@ function afterAnswer(now: State, sent: Step, outcome: SettleOutcome): State {
     // The owner left thinking it was settled, so a refusal is told like a failure.
     return outcome.kind === "balance_changed" ? { ...now, missed } : now;
   }
-  const note = outcome.kind === "settled" ? null : { techId: sent.techId, text: outcome.text };
+  const isSquare = outcome.kind === "settled";
+  const text = isSquare ? sent.flow.words.square : outcome.text;
+  const note = { techId: sent.techId, text, isSquare };
   return { ...now, step: null, note };
+}
+
+/** Owing again since, or refused: "square" goes, not hidden, so it can't come back. */
+export function dropOldSquare(
+  { note, reset }: Pick<SettleView, "note" | "reset">,
+  isEven: (techId: string) => boolean,
+): void {
+  if (note?.isSquare && !isEven(note.techId)) reset();
 }
 
 export function useSettle(businessId: string | null): SettleView & {
