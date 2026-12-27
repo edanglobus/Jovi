@@ -381,6 +381,7 @@ export function createApp(deps: AppDeps) {
   const analytics = createAnalyticsModule({
     db,
     searchJobs: jobs.searchJobs,
+    businessNames: async (userId) => (await identity.listMyBusinesses(userId)).businesses,
     spreadsheet: deps.spreadsheet ?? createFakeSpreadsheetWriter(),
     storage,
   });

@@ -73,13 +73,16 @@ const rowOf = (line: TechLine, tax: ReturnType<typeof taxColumns>): SheetCell[] 
 export function techSheet(
   items: JobListItem[],
   totals: JobSearchPage["totals"],
-  manyBusinesses: boolean,
+  names: ReadonlyMap<string, string> | null,
 ) {
   const tax = taxColumns(hasTax(items));
   const rows = totals.flatMap(({ businessId }) =>
     linesOf(items.filter((job) => job.businessId === businessId))
       .sort(byNameThenId)
-      .map((line) => [...rowOf(line, tax), ...(manyBusinesses ? [businessId] : [])]),
+      .map((line) => [
+        ...rowOf(line, tax),
+        ...(names ? [names.get(businessId) ?? businessId] : []),
+      ]),
   );
   return {
     name: "Per tech",
@@ -91,7 +94,7 @@ export function techSheet(
       "Amount",
       ...tax.columns,
       "Average",
-      ...(manyBusinesses ? ["Business"] : []),
+      ...(names ? ["Business"] : []),
     ],
     rows,
     formats: { Amount: MONEY_FORMAT, ...tax.formats, Average: MONEY_FORMAT },

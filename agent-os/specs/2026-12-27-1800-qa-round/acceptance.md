@@ -26,3 +26,7 @@
 - [x] Given an amount of six figures, then the numbers over a table are not cut
 - [x] Given Appearance on a phone, then it says "device", not "computer"
 - [x] Given Customers, then the ones served last come first
+
+## Excel (B887)
+
+- [x] Given an export of the job list, then the file says the business's name, not its id; the audit row keeps the id

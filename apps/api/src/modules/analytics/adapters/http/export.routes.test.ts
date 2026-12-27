@@ -15,7 +15,7 @@
 //   business time zone, Status and Payment are words ("Done", "Cash"), Amount is dollars as a number
 // - sheets in this order: Jobs, Summary, Per tech
 // - Summary columns: Business, Jobs, Amount. One row per business (all jobs, total done amount),
-//   no tech rows
+//   no tech rows. Business is its name (B887)
 // - Per tech columns: Technician, Jobs, Done, Canceled, Amount, Average, then Business only when
 //   the list spans more than one business. One row per (business, tech id): Jobs = all listed
 //   jobs, Done and Canceled = those statuses, Amount = done amount in dollars, Average = Amount /
@@ -123,6 +123,17 @@ function setup(rows: Row[] = [row(1)], options: Options = {}) {
         throw dbRefused("only someone who may export these jobs records the export");
       }
       return [{ record_jobs_export: "0193b6a0-7c00-7000-8000-0000000000f1" }];
+    }
+    if (text.includes("my_businesses")) {
+      const mine = { owner: true, features: [] };
+      return [
+        {
+          answer: [
+            { id: BUSINESS, name: "Key Pro", ...mine },
+            { id: SECOND_BUSINESS, name: "Bright Locks", ...mine },
+          ],
+        },
+      ];
     }
     if (text.includes("business_time_zone")) {
       return [{ time_zone: options.zone ?? "America/Chicago" }];
@@ -240,7 +251,7 @@ describe("POST /v1/exports/jobs", () => {
     const answer = (await response.json()) as JobsExport;
     expect(answer.jobs).toBe(3);
     expect(answer.totals).toEqual([{ businessId: BUSINESS, jobs: 3, amountCents: 35025 }]);
-    expect(sheet("Summary").rows[0]).toEqual([BUSINESS, 3, 350.25]);
+    expect(sheet("Summary").rows[0]).toEqual(["Key Pro", 3, 350.25]);
   });
 
   it("given a done job, when exported, then its row shows date in the business time zone, job type, customer, address, technician, status, payment method and the amount in dollars with 2 decimals", async () => {
@@ -477,7 +488,7 @@ describe("POST /v1/exports/jobs Per tech sheet", () => {
     await exportJobs({});
 
     expect(sheet("Summary").columns).toEqual(["Business", "Jobs", "Amount"]);
-    expect(sheet("Summary").rows).toEqual([[BUSINESS, 2, 75]]);
+    expect(sheet("Summary").rows).toEqual([["Key Pro", 2, 75]]);
     expect(JSON.stringify(sheet("Summary").rows)).not.toMatch(/Mike|Ann/);
   });
 
@@ -540,8 +551,8 @@ describe("POST /v1/exports/jobs Per tech permissions", () => {
     expect(lines).toHaveLength(2);
     expect(lines).toEqual(
       expect.arrayContaining([
-        ["Mike", 1, 1, 0, 50, 50, BUSINESS],
-        ["Mike", 1, 1, 0, 70, 70, SECOND_BUSINESS],
+        ["Mike", 1, 1, 0, 50, 50, "Key Pro"],
+        ["Mike", 1, 1, 0, 70, 70, "Bright Locks"],
       ]),
     );
   });
@@ -649,8 +660,8 @@ describe("POST /v1/exports/jobs permissions", () => {
     expect(sheet("Summary").rows).toHaveLength(2);
     expect(sheet("Summary").rows).toEqual(
       expect.arrayContaining([
-        [BUSINESS, 1, 50],
-        [SECOND_BUSINESS, 1, 70],
+        ["Key Pro", 1, 50],
+        ["Bright Locks", 1, 70],
       ]),
     );
   });
@@ -803,7 +814,7 @@ describe("POST /v1/exports/jobs audit door (B268)", () => {
       "Summary",
       "Per tech",
     ]);
-    expect(sheet("Summary").rows).toEqual([[BUSINESS, 2, 350.25]]);
+    expect(sheet("Summary").rows).toEqual([["Key Pro", 2, 350.25]]);
   });
 });
 
@@ -1035,7 +1046,7 @@ describe("POST /v1/exports/jobs with tax", () => {
     const [jobs, summary, perTech] = [sheet("Jobs"), sheet("Summary"), sheet("Per tech")];
     expect(jobs.columns).toEqual([...jobsColumns, "Tax", "Total"]);
     expect(summary.columns).toEqual(["Business", "Jobs", "Amount", "Tax", "Total"]);
-    expect(summary.rows).toEqual([[BUSINESS, 3, 180, 10.48, 190.48]]);
+    expect(summary.rows).toEqual([["Key Pro", 3, 180, 10.48, 190.48]]);
     expect(perTech.columns).toEqual([
       "Technician",
       "Jobs",
@@ -1068,16 +1079,16 @@ describe("POST /v1/exports/jobs with tax", () => {
 
     expect(sheet("Jobs").columns.slice(-4)).toEqual(["Amount", "Tax", "Total", "Business"]);
     expect(sheet("Jobs").rows.map((line) => line.slice(-4))).toEqual([
-      [100, 8, 108, BUSINESS],
-      [50, 0, 50, SECOND_BUSINESS],
+      [100, 8, 108, "Key Pro"],
+      [50, 0, 50, "Bright Locks"],
     ]);
     expect(sheet("Summary").rows).toEqual([
-      [BUSINESS, 1, 100, 8, 108],
-      [SECOND_BUSINESS, 1, 50, 0, 50],
+      ["Key Pro", 1, 100, 8, 108],
+      ["Bright Locks", 1, 50, 0, 50],
     ]);
     expect(sheet("Per tech").rows.map((line) => line.slice(-5))).toEqual([
-      [100, 8, 108, 100, BUSINESS],
-      [50, 0, 50, 50, SECOND_BUSINESS],
+      [100, 8, 108, 100, "Key Pro"],
+      [50, 0, 50, 50, "Bright Locks"],
     ]);
   });
 
