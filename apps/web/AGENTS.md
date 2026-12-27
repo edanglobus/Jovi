@@ -205,7 +205,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   and Send to N free techs (`hooks/use-send-free.ts`, `sendOffers`; a 400 takes the refused tech out).
   A job a tech holds (`isHeld`, `job.assign`) shows `JobTech` instead: Change tech opens the same list, Move or Take back
   (`moveJob`, B789). The job is read again just before a move; on the way or arrived asks first (`MoveCheck`).
-  Close the job (B321, `job.close`: on `arrived` the main button; on accepted and on the way a second one,
+  Close the job (B321, `job.close`: the main button from accepted on; before `arrived`
   only with `job.view_all`, B521; `closeShown` in `close.ts` is the one place, also for the open form) opens
   the form in the same panel: rules shared with the phone in `@jovi/shared` `close-job`, words in
   `close.ts`, typed values per job in `hooks/use-close-job.ts`, the API's split in `use-close-preview.ts`,

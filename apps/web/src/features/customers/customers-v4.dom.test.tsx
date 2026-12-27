@@ -98,6 +98,22 @@ describe("web Customers v4 rows", () => {
     expect(lines(host)).toContain("Everyone you have worked for.");
   });
 
+  // Spec: agent-os/specs/2026-12-27-0140-web-getting-around.
+  it("Given a customer open beside the table, then Jobs and Spent leave a narrow table; with none open every column stays", async () => {
+    answerWith(maria());
+    await openPage("/customers");
+    const leaving = () =>
+      [...(tableOf("Customer")?.querySelectorAll("th") ?? [])]
+        .filter((one) => /@max-\S*:hidden/.test(one.className))
+        .map(words);
+    const alone = leaving();
+
+    await pressRow("Maria");
+
+    expect(alone).toEqual([]);
+    expect(leaving()).toEqual(["Jobs", "Spent"]);
+  });
+
   it('Given Maria Gonzalez-Whitfield (412 7th Ave, last job Dec 11 Lockout, 6 jobs, 124000 cents), then her row reads the name over the address, "Dec 11" over "Lockout", "6" and "$1,240.00"', async () => {
     answerWith(maria());
 

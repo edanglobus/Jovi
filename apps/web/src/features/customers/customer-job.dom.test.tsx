@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeButton, field, fill, isOff, pick, startClose } from "../../../test/close-job.fake";
 import {
   assignTo,
+  badgeIn,
+  dialog,
   failed,
   footerButtons,
   inDialog,
@@ -71,7 +73,7 @@ describe("a customer's job in the same panel", () => {
 
     expect(panels()).toHaveLength(1);
     expect(back("Sarah Miller")).toBeDefined();
-    expect(panelText()).toContain(`Done · ${numbered(1042)}`);
+    expect(panelText()).toContain(`Job ${numbered(1042)}Done`);
     expect(sections()).toContain("Money");
     expect(panelText()).not.toContain("Spent with you");
   });
@@ -135,7 +137,7 @@ describe("a customer's job in the same panel", () => {
     await closeIt();
 
     expect(sentTo("closeJob")).toHaveLength(1);
-    expect(panelText()).toContain(`Done · ${numbered(1044)}`);
+    expect(panelText()).toContain(`Job ${numbered(1044)}Done`);
     expect(panelText()).not.toContain("Arrived");
     expect(section("Money")?.textContent).toContain("$130.00");
     expect(footerButtons()).toEqual(["Correct the amount"]);
@@ -282,8 +284,23 @@ describe("a customer's job in the same panel", () => {
     world.jobs = world.jobs.map((row) => ({ ...row, status: "canceled", quotedPriceCents: null }));
     await pressJob("Jobs", numbered(1044));
 
-    expect(panelText()).toContain(`Canceled · ${numbered(1044)}`);
+    expect(badgeIn(dialog()).words).toBe("Canceled");
     expect(panelText()).not.toContain("Arrived");
+  });
+
+  // Spec: agent-os/specs/2026-12-27-0140-web-getting-around.
+  it("Given a job from a customer, then a trail says whose job it is and its number, once; on Jobs the number is by the status", async () => {
+    world.jobs = [openSarahJob()];
+    await openSarahsJob(1044);
+    const fromCustomer = panelText();
+    await openPage("/jobs");
+    await press(openButton(rowOf("Sarah Miller")));
+
+    expect(fromCustomer).toContain(`Sarah Miller / Job ${numbered(1044)}`);
+    expect(fromCustomer).toMatch(/\bArrived\b/);
+    expect(fromCustomer).not.toContain(`Arrived · ${numbered(1044)}`);
+    expect(panelText()).toContain(`Arrived · ${numbered(1044)}`);
+    expect(panelText()).not.toContain(`Job ${numbered(1044)}`);
   });
 
   it('Given a job from a customer, then its Details have no "Open Sarah Miller"', async () => {
@@ -357,6 +374,7 @@ describe("a customer's job in the same panel", () => {
     expect(refused.text).not.toContain("Lockout");
     expect(refused.text).not.toContain("201-4410");
     expect(refused.text).not.toContain("Oak St");
+    expect(refused.text).not.toContain("Job #");
     expect(refused.details).toBeUndefined();
     expect(title()).toBe("Sarah Miller");
     expect(panelText()).toContain("Spent with you");

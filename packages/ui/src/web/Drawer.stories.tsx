@@ -228,7 +228,8 @@ export const JobDone: StoryObj = {
         defaultOpen
         modal={false}
         title="Sarah Miller"
-        eyebrow={<Badge tone="success">Done · 1036</Badge>}
+        back={{ label: "Omar Haddad", here: "Job #1036", onBack: nothing }}
+        eyebrow={<Badge tone="success">Done</Badge>}
         facts="Lockout · Today, 10:30 AM · Dani Reyes"
         closeLabel="Close"
         actions={[{ label: "Correct the amount", onSelect: nothing }]}

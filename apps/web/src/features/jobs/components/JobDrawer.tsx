@@ -205,12 +205,13 @@ function openForm(props: OpenJob, now: Date): FormView | null {
 }
 
 /** What the panel says above the job; nothing of a refused one. */
-function jobHead({ job, detail, timeZone, otherBusiness }: OpenJob, now: Date) {
-  if (isRefused(detail)) return { title: t("jobs.linked.failed") };
+function jobHead({ job, detail, timeZone, otherBusiness, back }: OpenJob, now: Date) {
+  if (isRefused(detail)) return { title: t("jobs.linked.failed"), back };
   const ready = detail.state === "ready" ? detail.job : null;
   return {
     title: panelTitle(job, ready),
-    eyebrow: <Status job={job} />,
+    back: back && { ...back, here: t("jobs.panel.here", { number: job.number }) },
+    eyebrow: <Status job={job} hasNumber={!back} />,
     facts: panelFacts(job, ready, timeZone, now, otherBusiness?.name),
     links: ready?.customer ? <ContactLinks {...ready.customer} /> : null,
   };
@@ -242,7 +243,6 @@ function OpenJobPanel(props: OpenJob) {
           {...shared}
           modal={false}
           subject={job.id}
-          back={props.back}
           {...jobHead(props, now)}
           {...footerProps(props, toSend, sending)}
         >
@@ -292,12 +292,14 @@ function JobChecks(props: OpenJob) {
   );
 }
 
-/** "Needs a tech · 1039" with its dot, and the urgent mark. */
-function Status({ job }: { job: JobListItem }) {
+/** "Needs a tech · 1039" with its dot, and the urgent mark. The trail back has the number instead. */
+function Status({ job, hasNumber }: { job: JobListItem; hasNumber: boolean }) {
   const { words, ...dot } = headStatus(job);
   return (
     <span style={{ display: "flex", flexWrap: "wrap", columnGap: "var(--space-md)" }}>
-      <Badge {...dot}>{t("jobs.rowTitle", { type: words, number: job.number })}</Badge>{" "}
+      <Badge {...dot}>
+        {hasNumber ? t("jobs.rowTitle", { type: words, number: job.number }) : words}
+      </Badge>{" "}
       {job.urgent ? (
         <span style={{ color: "var(--color-status-danger)", fontWeight: 500 }}>
           {t("jobs.urgent")}
