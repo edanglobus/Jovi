@@ -1,6 +1,7 @@
 // Web CalendarDay (design v4 web-calendar-day): the hours at the start and a column per tech, each
-// job placed by its time. Scrolls sideways when the columns have no room; the hours stay.
-import { useEffect, useRef } from "react";
+// job placed by its time. It scrolls in its own box, under the names and beside the hours, and opens
+// at the current time.
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { Avatar } from "./Avatar";
 import {
   BLOCK_GAP,
@@ -48,8 +49,11 @@ const FIRST_LABEL_TOP = 12;
 const FOOT = 20;
 /** An hour this close to the now line would touch its words. */
 const NOW_ROOM_MINUTES = 18;
-/** Room for a status and Assign tech side by side. */
-const LANE_WIDTH = 240;
+/** Room for a status and Assign tech side by side. "Needs a tech" and three techs fit a 1280 px window. */
+const LANE_WIDTH = 216;
+const HOURS_WIDTH = 64;
+/** Today opens this many hours before the current one. */
+const HOURS_BEFORE_NOW = 2;
 
 export function CalendarDay({ label, fromHour, hours, now, columns }: CalendarDayProps) {
   const topOf = (minute: number) => ((minute - fromHour * 60) / 60) * HOUR_HEIGHT;
@@ -61,12 +65,32 @@ export function CalendarDay({ label, fromHour, hours, now, columns }: CalendarDa
   );
   const shownNow =
     now && topOf(now.minute) >= 0 && now.minute <= (fromHour + hours.length - 1) * 60 ? now : null;
+  // Once per day shown: a new read of the same day, or the clock, leaves the page where the person put
+  // it. A read with an earlier job adds hours over it: the same hours stay in view.
+  const scroller = useRef<HTMLDivElement>(null);
+  const placed = useRef<{ label: string; fromHour: number } | null>(null);
+  useLayoutEffect(() => {
+    if (!scroller.current) return;
+    const before = placed.current;
+    placed.current = { label, fromHour };
+    if (before?.label === label) {
+      scroller.current.scrollTop += (before.fromHour - fromHour) * HOUR_HEIGHT;
+      return;
+    }
+    const hour = shownNow ? Math.floor(shownNow.minute / 60) - HOURS_BEFORE_NOW : fromHour;
+    // The hour's words are half over its line.
+    scroller.current.scrollTop = hour > fromHour ? topOf(hour * 60) - FIRST_LABEL_TOP : 0;
+  });
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset is for form fields
     <div
+      ref={scroller}
       role="group"
       aria-label={label}
-      className="overflow-x-auto rounded-card border border-solid border-border-default bg-bg-surface font-sans"
+      // What takes the focus stops beside the hours and under the names, never behind them.
+      style={{ scrollPaddingBlockStart: HEAD_HEIGHT, scrollPaddingInlineStart: HOURS_WIDTH }}
+      // The page's title and toolbar are over it.
+      className="max-h-[max(400px,calc(100dvh-200px))] overflow-auto rounded-card border border-solid border-border-default bg-bg-surface font-sans"
     >
       <div className="relative flex min-w-fit">
         {shownNow ? (
@@ -78,10 +102,13 @@ export function CalendarDay({ label, fromHour, hours, now, columns }: CalendarDa
             className="absolute inset-x-0 h-px bg-text-primary"
           />
         ) : null}
-        <div className="sticky start-0 z-[2] w-16 shrink-0 bg-bg-surface">
+        <div
+          style={{ inlineSize: HOURS_WIDTH }}
+          className="sticky start-0 z-[3] shrink-0 bg-bg-surface"
+        >
           <div
             style={{ blockSize: HEAD_HEIGHT }}
-            className="box-border border-0 border-b border-solid border-border-default"
+            className="sticky top-0 z-[1] box-border bg-bg-surface border-0 border-b border-solid border-border-default"
           />
           {hours.map((hour, index) =>
             shownNow &&
@@ -137,7 +164,7 @@ function Column({
       <div
         data-head=""
         style={{ blockSize: HEAD_HEIGHT }}
-        className="box-border flex items-center gap-3 border-0 border-b border-solid border-border-default px-4"
+        className="sticky top-0 z-[2] box-border flex items-center gap-3 border-0 border-b bg-bg-surface border-solid border-border-default px-4"
       >
         <CalendarHead name={column.name} line={column.line} isPerson={column.isPerson} />
       </div>

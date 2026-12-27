@@ -46,12 +46,14 @@ export const isUnderway = (status: JobStatus): boolean =>
 /** Who has the job, for who may move it (B789). */
 export type Holder = { status: JobStatus; techId: string | null };
 
+/** For display only, the API decides. */
+export const mayMove = (actions: readonly string[]): boolean =>
+  actions.includes("job.assign") && actions.includes("job.view_all");
+
 /** Null: no tech holds it, or the person may not move it. As on the phone: a tech who only sees their own jobs
  * may not, even with `job.assign` (display only). */
 export const holderOf = (job: Holder | null, actions: readonly string[]): Holder | null =>
-  job && isHeld(job.status) && actions.includes("job.assign") && actions.includes("job.view_all")
-    ? { status: job.status, techId: job.techId }
-    : null;
+  job && isHeld(job.status) && mayMove(actions) ? { status: job.status, techId: job.techId } : null;
 
 /** "Pick a tech" (off) until a tech is picked, then "Assign to Dani". */
 export const mainButton = (pickedName: string | null): { label: string; disabled: boolean } =>

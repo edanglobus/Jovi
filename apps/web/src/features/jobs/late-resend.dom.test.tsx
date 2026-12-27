@@ -111,7 +111,8 @@ it("Given Resend to is open again on that job when the old refusal comes, then t
   await resend.leave();
   await press(inDialog("Resend"));
   await pickTech("Mike");
-  const fresh = words(dialog());
+  // The old send ends, and with it the word on the button.
+  const fresh = words(dialog()).replace("Sending", "Resend to 1");
 
   await answer(refusalOf(resend));
   const after = { words: words(dialog()), dani: isPicked("Dani"), mike: isPicked("Mike") };

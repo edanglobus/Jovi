@@ -317,7 +317,7 @@ const openJob = (jobId: string) => press(starter(jobId));
 /** The drawer's main button: "Pick a tech", "Assign to …" or "Move to …". */
 const mainButton = () =>
   [...(drawer()?.querySelectorAll("button") ?? [])].find((one) =>
-    /^(Pick a tech|Assign to .+|Move to .+)$/.test(clean(one)),
+    /^(Pick a tech|Assign to .+|Move to .+|Sending)$/.test(clean(one)),
   );
 
 beforeEach(() => {
@@ -697,7 +697,7 @@ describe("calendar assign assign and move", () => {
     await press(row(DANI));
 
     await press(mainButton());
-    const off = mainButton()?.hasAttribute("disabled");
+    const off = mainButton()?.getAttribute("aria-disabled") === "true";
     act(() => mainButton()?.click());
     await settle();
 

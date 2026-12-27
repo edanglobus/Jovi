@@ -1,10 +1,11 @@
 // Spec: agent-os/specs/2026-12-14-1620-close-job-screens (F4 close form)
-import { closeJob, MAX_CLOSE_CENTS } from "@jovi/shared";
+import { closeJob, MAX_CLOSE_CENTS, missingForClose } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { t } from "../../i18n";
 import {
   addPart,
   amountCents,
+  type CloseForm,
   canGoOn,
   changeCount,
   closeBody,
@@ -410,5 +411,21 @@ describe("the text of a part being typed", () => {
     expect(blank.map((part) => isPartTyped(part))).toEqual([false, false, false]);
     expect(blank.map((part) => nextAction(form, part))).toEqual(["send", "send", "send"]);
     expect(isPartTyped({ ...noPart(), name: "Key" })).toBe(true);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-27-0140-eighteen-design-changes, 14
+describe("what the close still needs", () => {
+  const missing = (form: CloseForm) => missingForClose({ ...form, amount: form.amountText });
+  it("Given a close form, then it names what is still to fill in, and nothing once all is there", () => {
+    const empty = emptyCloseForm();
+    const priced = { ...empty, amountText: "130" };
+    const cash = { paymentMethod: "cash" } as const;
+
+    expect(missing(empty)).toBe("priceAndHow");
+    expect(missing({ ...empty, ...cash })).toBe("price");
+    expect(missing(priced)).toBe("how");
+    expect(missing(pickHow(priced, "other"))).toBe("which");
+    expect(missing({ ...priced, ...cash })).toBeNull();
   });
 });

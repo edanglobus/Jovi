@@ -220,6 +220,22 @@ export function correctionToSave(
   return isSame && taxBasisPoints === null ? null : { cents, techPercent, taxBasisPoints };
 }
 
+/** What Save still waits for; a wrong value says so under its own field. */
+export function missingForCorrection(
+  text: string,
+  percent: number | null,
+  preview: CorrectionPreview | undefined,
+  reason: string,
+  tax: string | null = null,
+): "change" | "reason" | null {
+  if (preview === undefined) return null;
+  const isWrong = text.trim() !== "" && correctionCents(text) === null;
+  if (isWrong || changedRate(tax, preview) === undefined) return null;
+  // With some reason: does what is typed change anything?
+  if (correctionToSave(text, percent, preview, "-", tax) === null) return "change";
+  return cleanLines(reason) === "" ? "reason" : null;
+}
+
 /** Save is on for a valid amount or percent that differs from the saved one, with a reason. */
 export const canSaveCorrection = (
   text: string,

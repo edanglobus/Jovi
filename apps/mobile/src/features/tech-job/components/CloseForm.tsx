@@ -1,6 +1,6 @@
 // Close the job on one page (design/v4/ux-review/phone-close-job.png, B353), or why the customer
 // canceled (F4), in a sheet with its one button under it.
-import { type Cents, formatMoney } from "@jovi/shared";
+import { type Cents, formatMoney, missingForClose } from "@jovi/shared";
 import { Button, Dialog, FormNote, GroupCard, Input, SheetPage } from "@jovi/ui";
 import { errorMessage, t } from "../../../i18n";
 import { useLockedSheetInsets } from "../../shell";
@@ -127,19 +127,28 @@ function Footer({
   const { filled } = page;
   const amount = formatMoney(customerPays(filled) as Cents);
   const label = filled.amountText ? t("close.sendAmount", { amount }) : t("close.send");
+  const missing = isCanceled ? null : missingForClose({ ...filled, amount: filled.amountText });
   return (
     <>
       {problem ? (
         <FormNote tone="error" align="center">
           {problem}
         </FormNote>
+      ) : missing ? (
+        <FormNote align="center">{t(`close.missing.${missing}`)}</FormNote>
       ) : null}
       {page.outcome?.kind === "changed" ? (
         <Button variant="secondary" onPress={onBack}>
           {t("close.backToJob")}
         </Button>
       ) : (
-        <Button icon="check" loading={page.sending} disabled={!page.canSend} onPress={page.onClose}>
+        <Button
+          icon="check"
+          loading={page.sending}
+          loadingLabel={t(isCanceled ? "close.sendingCanceled" : "close.sending")}
+          disabled={!page.canSend}
+          onPress={page.onClose}
+        >
           {isCanceled ? t("close.sendCanceled") : label}
         </Button>
       )}

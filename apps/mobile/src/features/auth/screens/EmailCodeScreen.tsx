@@ -45,7 +45,12 @@ function EmailCode({
         onResend={() => void code.resend()}
       />
       {code.error && !code.isCodeWrong ? <FormNote tone="error">{code.error}</FormNote> : null}
-      <Button loading={code.busy} disabled={!code.complete} onPress={() => void code.submit()}>
+      <Button
+        loading={code.busy}
+        loadingLabel={t("working.checking")}
+        disabled={!code.complete}
+        onPress={() => void code.submit()}
+      >
         {t("auth.emailCode.create")}
       </Button>
     </AuthScreen>

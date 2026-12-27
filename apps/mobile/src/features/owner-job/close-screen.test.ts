@@ -656,6 +656,16 @@ describe("the price told on the phone", () => {
     expect(page.field("Tax")).toMatchObject({ value: "", hint: "Added on top of the price" });
   });
 
+  // 14: the off button says what is missing
+  it('Given nobody picked how they paid, then "Add how they paid" stands over Close job, and goes once picked', async () => {
+    told(9_500);
+    const page = await openAsTech();
+    const before = page.words().includes("Add how they paid");
+    await fill(page, "cash");
+
+    expect([before, page.words().includes("Add how they paid")]).toEqual([true, false]);
+  });
+
   it("Given a rate, then the Tax row says it with Edit; given a wrong or unread one, then the field is open", async () => {
     told(9_500, 825);
     const page = await openAsTech();

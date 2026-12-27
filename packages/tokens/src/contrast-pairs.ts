@@ -25,6 +25,10 @@ export const contrastPairs: readonly ContrastPair[] = [
     "action/destructive",
     "action/destructive-pressed",
   ]),
+  // The main button while it is off (spec 2026-12-27-0140).
+  ...text("text/tertiary", ["border/default"]),
+  // A chosen chip.
+  ...text("text/link", ["status/info-bg"]),
   ...["success", "warning", "danger", "info", "neutral"].flatMap((status) =>
     nonText(`status/${status}`, ["bg/surface", "bg/page"]),
   ),

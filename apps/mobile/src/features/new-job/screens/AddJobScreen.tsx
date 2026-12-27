@@ -82,6 +82,7 @@ function Footer({ form }: { form: OwnJobForm }) {
       {problem ? <FormNote tone="error">{problem}</FormNote> : null}
       <Button
         loading={form.sending}
+        loadingLabel={t("working.saving")}
         // Job types first: without them the job type can't be checked or marked.
         disabled={!form.business || !form.jobTypes.isSuccess}
         onPress={form.submit}

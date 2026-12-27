@@ -244,7 +244,7 @@ export function dayView(
   slots: SlotActions,
 ): CalendarDayColumn[] {
   const { calendar, now, preview, techsNow } = seen;
-  const ahead = slots ? halfHoursAhead(calendar, gridHours(calendar), now) : [];
+  const ahead = slots ? halfHoursAhead(calendar, gridHours(calendar, now), now) : [];
   return dayColumns(calendar).map((column) => {
     const blocks = blocksOf(column.jobs, seen, actions);
     return {
