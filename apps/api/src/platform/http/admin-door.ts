@@ -2,7 +2,7 @@
 // The API asks here, the database asks again in platform.check_admin.
 import type { MiddlewareHandler } from "hono";
 import { z } from "zod";
-import { type Db, isConnectionLost, type Query } from "../db";
+import type { Db, Query } from "../db";
 import { AppError, forbidden, notFound } from "../errors";
 import { notSignedIn } from "./auth";
 import type { AppEnv } from "./context";
@@ -19,21 +19,10 @@ const hasFreshCode = ({ codeAt }: Caller) =>
   codeAt !== undefined && Date.now() - codeAt.getTime() <= CODE_GOOD_MS;
 
 async function isAdmin(db: Db, { userId }: Caller): Promise<boolean> {
-  try {
-    const [row] = await db.asCaller(userId, (query) =>
-      query<{ is_admin: boolean }>("select platform.is_admin() as is_admin"),
-    );
-    return row?.is_admin === true;
-  } catch (error) {
-    if (!isConnectionLost(error)) throw error;
-    // A read, so it is safe to try again.
-    throw new AppError({
-      kind: "unavailable",
-      code: "database_unavailable",
-      message: "Try again in a moment",
-      cause: error,
-    });
-  }
+  const [row] = await db.asCaller(userId, (query) =>
+    query<{ is_admin: boolean }>("select platform.is_admin() as is_admin"),
+  );
+  return row?.is_admin === true;
 }
 
 /** Stands before every path under /v1/admin, so a new admin route can't forget it. */

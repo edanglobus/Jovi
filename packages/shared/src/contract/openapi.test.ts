@@ -195,3 +195,32 @@ describe("OpenAPI notice categories (B511)", () => {
     expect(settings.items.properties.category.enum).toEqual(notificationSwitches);
   });
 });
+
+// B844. Spec: agent-os/specs/2026-12-27-0230-lost-database
+describe("a lost database in the contract (B844)", () => {
+  it("Given the document, then every `/v1` and `/auth` route lists 503 `internal_error`, whose words say a write may be saved and to send the same `Idempotency-Key`; `/health` does not", () => {
+    const doc: Json = buildOpenApi([...apiRoutes, closeJob]);
+    const linesOf = (operation: Json) =>
+      String(operation.responses["503"]?.description ?? "")
+        .split("\n\n")
+        .filter((line) => line.startsWith("internal_error:"));
+    const tellsIt = ([line = "", ...more]: string[]) =>
+      more.length === 0 &&
+      /\bmay (be|have been) saved\b/i.test(line) &&
+      /\bsame `?Idempotency-Key\b/.test(line);
+
+    const operations = Object.entries(doc.paths as Record<string, Record<string, Json>>)
+      .filter(([path]) => path.startsWith("/v1/") || path.startsWith("/auth/"))
+      .flatMap(([path, methods]) =>
+        Object.entries(methods).map(([method, operation]) => ({
+          name: `${method} ${path}`,
+          lines: linesOf(operation),
+        })),
+      );
+    const wrong = operations.filter(({ lines }) => !tellsIt(lines)).map(({ name }) => name);
+
+    expect(operations.length).toBeGreaterThan(0);
+    expect(wrong).toEqual([]);
+    expect(linesOf(op(doc, "/health", "get"))).toEqual([]);
+  });
+});
