@@ -12,7 +12,7 @@ import { createInMemoryEventBus } from "../../../platform/events";
 import { createLogger } from "../../../platform/logger";
 import { createFakeErrorReporter } from "../../../platform/monitoring";
 import { outsideTransaction } from "../../../platform/outside-transaction";
-import { createTestEmailCap } from "../../../platform/testing";
+import { createTestEmailCap, createTestUses } from "../../../platform/testing";
 import { TryLater } from "../../../platform/try-later";
 import { createMessagingModule, readEstimateToken, subscribeMessaging } from "../index";
 
@@ -128,6 +128,7 @@ function setup({
   const reporter = createFakeErrorReporter();
   const messaging = createMessagingModule({
     emailCap: createTestEmailCap(),
+    uses: createTestUses(),
     db,
     push: { send: async () => undefined },
     logger,

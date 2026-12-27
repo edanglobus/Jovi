@@ -10,7 +10,7 @@ import { createFakeDb, type Db } from "../../../../platform/db";
 import { rejectAllTokens } from "../../../../platform/http";
 import type { LogFields, Logger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
-import { createTestEmailCap } from "../../../../platform/testing";
+import { createTestEmailCap, createTestUses } from "../../../../platform/testing";
 import { createMessagingModule, makeUnsubscribeToken } from "../../index";
 
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
@@ -336,6 +336,7 @@ describe("prepared email and the fake sender", () => {
     );
     const messaging = createMessagingModule({
       emailCap: createTestEmailCap(),
+      uses: createTestUses(),
       db,
       push: createFakePushSender(),
       pushReceipts: { read: async () => new Map() },
@@ -349,6 +350,7 @@ describe("prepared email and the fake sender", () => {
       businessId: BUSINESS,
       to: EMAIL,
       kind: "receipt",
+      idempotencyKey: "receipt-test",
       subject: "Your receipt from Key Pro",
       text: "Thanks for choosing Key Pro.",
     });

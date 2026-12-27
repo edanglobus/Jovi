@@ -11,7 +11,7 @@ Spec approved by: Edan, 2026-12-25 (screens, rules and ADR 0025)
 5. **B681** Admin API: businesses, plans, switches, changes (after 3, 4). Security review
 6. **B682** Admin web: 2-step code, Businesses, one business, edit a feature, History (after 5)
 7. **B683** Admin web: Plans, and Switches also on a phone (after 5)
-8. **B684** Emails and photos counted (after 1)
+8. **B684** Emails to customers and photos on jobs counted, never stopped (after 1), see `b684.md`. db-reviewer
 9. **B685** Owner: Plan on the web and the phone, locked and limit states, the 80% and 100% notices (after 2, 8)
 10. **B686** "Tell Kevin you're on the way" when nothing was sent, phone and web. Useful before texts too: today a customer with no email gets nothing and nobody says so
 11. **B687** Texts to customers ask the check, email when they can't (with B30, V1)

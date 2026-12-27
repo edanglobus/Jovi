@@ -24,4 +24,6 @@ regexes = [
   # Fake passwords and HMAC secrets in the password login tests (B37).
   '''not-the-password-0|set-by-the-client|a-direct-password|short-reserved-hunter2''',
   '''(db-)?test-(limits-hmac|rotated-limits|reserved-names(-hmac)?)-secret-0123456789[a-f]*''',
+  # Made-up idempotency key in the counted email test (B684).
+  '''receipt-0193b6a0-0123456789abcdef''',
 ]
