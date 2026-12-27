@@ -51,6 +51,7 @@ import {
   mountFreeAtRoutes,
   mountHandBackRoutes,
   mountJobLinkRoutes,
+  mountPassedJobRoutes,
   mountPullBackRoutes,
   mountTakeBackRoutes,
   mountUnavailableRoutes,
@@ -352,6 +353,7 @@ export function createApp(deps: AppDeps) {
   mountTakeBackRoutes(app, dispatch);
   mountPullBackRoutes(app, dispatch);
   mountJobLinkRoutes(app, dispatch);
+  mountPassedJobRoutes(app, dispatch);
   mountLedgerRoutes(app, createLedgerModule({ db, outbox }));
   const analytics = createAnalyticsModule({
     db,

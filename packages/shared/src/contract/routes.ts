@@ -14,6 +14,7 @@ import { ledgerRoutes } from "./ledger";
 import { messagingRoutes } from "./messaging";
 import { messagingPages } from "./messaging-pages";
 import { outsideTechRoutes } from "./outside-techs";
+import { passedJobRoutes } from "./passed-jobs";
 import { receiptRoutes } from "./receipts";
 import { defineRoute } from "./route";
 import { supportRoutes } from "./support";
@@ -44,6 +45,7 @@ export const apiRoutes = [
   ...teamRoutes,
   ...outsideTechRoutes,
   ...jobLinkRoutes,
+  ...passedJobRoutes,
   ...supportRoutes,
   ...invoiceRoutes,
 ] as const;

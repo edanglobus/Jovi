@@ -8818,6 +8818,10 @@ paths:
 
             parts_above_amount_not_confirmed: The parts cost more than the new amount and
             confirmPartsAboveAmount is not true
+
+
+            passed_job: This job is a copy of another business's job: that business decides this.
+            Nothing is saved
           content:
             application/json:
               schema:
@@ -9767,6 +9771,10 @@ paths:
 
             job_tech_changed: techId is not the job's tech now. Nothing was saved: read the job
             again
+
+
+            passed_job: This job is a copy of another business's job: that business decides this.
+            Nothing is saved
           content:
             application/json:
               schema:
@@ -10095,6 +10103,10 @@ paths:
             tech_busy: The job is taken, its time, length or job type changes, its tech has another
             taken job whose time overlaps the new one, and allowOverlap is not true. details lists
             each (path busyJobIds, message = job id)
+
+
+            passed_job: This job is a copy of another business's job: that business decides this.
+            Nothing is saved
           content:
             application/json:
               schema:
@@ -14976,6 +14988,10 @@ paths:
 
 
             estimate_exists: The job already has an estimate
+
+
+            passed_job: This job is a copy of another business's job: that business decides this.
+            Nothing is saved
           content:
             application/json:
               schema:
@@ -22701,6 +22717,10 @@ paths:
 
 
             job_invoiced: An invoice was emailed for this job: it is the job's document
+
+
+            passed_job: This job is a copy of another business's job: that business decides this.
+            Nothing is saved
           content:
             application/json:
               schema:
@@ -31777,6 +31797,307 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/passed-jobs/look:
+    post:
+      operationId: lookAtPassedJob
+      summary: "What the code of a job accepted by link opens: the job in short, never the customer,
+        street, notes or price, and the caller's businesses it can go to. Changes nothing and does
+        not use the code up. POST keeps the code out of URLs and logs"
+      tags:
+        - dispatch
+      security:
+        - bearer: []
+      x-permission: signed_in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code:
+                  type: string
+                  pattern: ^[A-Za-z0-9_-]{43}$
+              required:
+                - code
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  from:
+                    type: object
+                    properties:
+                      name:
+                        type: string
+                    required:
+                      - name
+                    additionalProperties: false
+                    description: The business that sent the job
+                  jobType:
+                    type: string
+                  city:
+                    description: null when the address was typed by hand
+                    type:
+                      - string
+                      - "null"
+                  startsAt:
+                    anyOf:
+                      - type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      - type: "null"
+                    description: "null: now"
+                  timeZone:
+                    type: string
+                    description: IANA name, of the business that sent the job
+                  sharePercent:
+                    type: integer
+                    minimum: 0
+                    maximum: 100
+                    description: What the business that takes the job keeps
+                  businesses:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        name:
+                          type: string
+                      required:
+                        - id
+                        - name
+                      additionalProperties: false
+                    description:
+                      "Where the caller can put it: they hold job.assign and team.manage there. Never the
+                      business that sent it. Empty: make a business first, the code still works"
+                required:
+                  - from
+                  - jobType
+                  - city
+                  - startsAt
+                  - timeZone
+                  - sharePercent
+                  - businesses
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: >-
+            code_ended: The code is unknown, used, replaced or older than 30 minutes, or the job
+            left this person. One answer for all. The job is still on the link page unless it left
+            them
+
+
+            job_started: I'm on my way was pressed on the link page: the job stays there. Nothing is
+            saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/passed-jobs/take:
+    post:
+      operationId: takePassedJob
+      summary:
+        "Put the job in the caller's business: makes that business's own copy, with no tech yet,
+        and links the two businesses. The business that sent it still has its job, accepted. Uses
+        the code up. Needs job.assign too"
+      tags:
+        - dispatch
+      security:
+        - bearer: []
+      x-permission: team.manage
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code:
+                  type: string
+                  pattern: ^[A-Za-z0-9_-]{43}$
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+              required:
+                - code
+                - businessId
+      responses:
+        "201":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  job:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      number:
+                        type: integer
+                        minimum: 1001
+                        maximum: 9007199254740991
+                        description: "Running number per business, shown as #1042; not the job id"
+                      businessId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                    required:
+                      - id
+                      - number
+                      - businessId
+                    additionalProperties: false
+                    description: The copy, with this business's own number. Open it with getJob
+                required:
+                  - job
+                additionalProperties: false
+        "400":
+          description: |-
+            validation_failed: A field is missing or wrong; details names each one
+
+            idempotency_key_required: The Idempotency-Key header is missing or not a UUID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks team.manage
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business, or it is closed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: >-
+            idempotency_key_reused: This Idempotency-Key was sent before with another request. Make
+            a new key per action
+
+
+            code_ended: The code is unknown, used, replaced or older than 30 minutes, or the job
+            left this person. One answer for all. The job is still on the link page unless it left
+            them
+
+
+            job_started: I'm on my way was pressed on the link page: the job stays there. Nothing is
+            saved
+
+
+            own_business: This business sent the job. The code still works for another one
+
+
+            linked_elsewhere: Jobs sent to this person already go to another business. The code
+            still works for that one
+
+
+            already_linked: This business already gets jobs from the sender under another phone
+            number. The job stays on the link page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/businesses/{businessId}/feedback:
     post:
       operationId: sendFeedback
@@ -32330,6 +32651,10 @@ paths:
 
 
             invoice_exists: The job already has an invoice that is not canceled
+
+
+            passed_job: This job is a copy of another business's job: that business decides this.
+            Nothing is saved
           content:
             application/json:
               schema:

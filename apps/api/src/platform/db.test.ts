@@ -192,3 +192,23 @@ describe("platform audit port (B269)", () => {
     expect(found).toEqual([]);
   });
 });
+
+// B661: the wall around a copy raises JV409 with the code of the answer as its detail.
+describe("mapDbError and the wall around a copy", () => {
+  const walled = (detail: string) =>
+    new postgres.PostgresError({ code: "JV409", message: "x", detail } as never);
+
+  it("Given a copy, when a door writes it and Postgres raises JV409 with `passed_job`, then the mapper gives 409 passed_job", () => {
+    const cause = walled("passed_job");
+
+    const mapped = mapDbError(cause);
+
+    expect(mapped).toMatchObject({ status: 409, code: "passed_job", cause });
+  });
+
+  it("Given JV409 with a detail the mapper does not know, when the mapper sees it, then it gives the same error back", () => {
+    const unknown = walled("secret_table_name");
+
+    expect(mapDbError(unknown)).toBe(unknown);
+  });
+});

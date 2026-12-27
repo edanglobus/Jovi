@@ -7,7 +7,6 @@ import {
   EXPORT_MAX_JOBS,
   err,
   type JobFilters,
-  type JobListItem,
   type JobSearchPage,
   type JobsExport,
   ok,
@@ -18,7 +17,14 @@ import {
   XLSX_MIME_TYPE,
 } from "@jovi/shared";
 import { AppError } from "../../../platform/errors";
-import type { ExportAuditRepo, JobListPort, SheetCell, SheetPort, TimeZoneRepo } from "./ports";
+import type {
+  ExportAuditRepo,
+  ExportedJob,
+  JobListPort,
+  SheetCell,
+  SheetPort,
+  TimeZoneRepo,
+} from "./ports";
 import {
   dollars,
   hasTax,
@@ -42,7 +48,7 @@ const methodWords: Record<PaymentMethod, string> = {
 
 /** `withTax`: show the Tax and Total columns; a compare decides once for its two months (B721). */
 export function jobsSheet(
-  items: JobListItem[],
+  items: ExportedJob[],
   zones: Map<string, string>,
   manyBusinesses: boolean,
   withTax = hasTax(items),
@@ -63,8 +69,8 @@ export function jobsSheet(
   const rows = items.map((job): SheetCell[] => [
     localTime(job.start, zones.get(job.businessId) ?? "UTC"),
     job.jobType.name,
-    job.customerName,
-    job.address,
+    job.isCopy ? null : job.customerName,
+    job.isCopy ? null : job.address,
     job.techId === null ? null : (job.techName ?? REMOVED_PERSON),
     statusTexts[`status.${statusWord(job.status)}`],
     job.paymentMethod === null ? null : methodWords[job.paymentMethod],
@@ -105,7 +111,7 @@ export async function readList(
   filters: JobFilters,
   max = EXPORT_MAX_JOBS,
 ) {
-  const items: JobListItem[] = [];
+  const items: ExportedJob[] = [];
   let totals: JobSearchPage["totals"] = [];
   let cursor: string | undefined;
   do {

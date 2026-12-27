@@ -1142,6 +1142,7 @@ export const en = {
   "estimates.refused.notNewest": "There is already a newer version. This is it.",
   "estimates.refused.draft": "A new version is already started. This is it.",
   "estimates.refused.noLines": "Add an item first",
+  "estimates.refused.passedJob": "Only the business that sent this job can do this.",
 
   // A job's invoice page and drawer card (B336, design web-invoice).
   "invoices.card": "Invoice",
@@ -1170,6 +1171,7 @@ export const en = {
   "invoices.create.erased":
     "The customer's details were erased, so there is no one to send an invoice to.",
   "invoices.create.exists": "This job already had an invoice. This is it.",
+  "invoices.create.passedJob": "Only the business that sent this job can do this.",
   "invoices.create.canceledNow": "No invoice was made: this job was canceled meanwhile",
   "invoices.create.gone": "An invoice can't be created for this job any more",
   "invoices.notSent": "Not sent yet",
