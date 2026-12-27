@@ -1,4 +1,5 @@
-// "Lucy Hart sent to Chris" over the tab bar after Assign or Move, with Change on the right.
+// "Lucy Hart sent to Chris" over the tab bar after Assign or Move, with Change on the right. The sheet
+// reads it aloud as it closes.
 import { onPersonLeaves, tokens } from "@jovi/shared";
 import { PressArea, themed } from "@jovi/ui";
 import { router } from "expo-router";
@@ -19,7 +20,7 @@ export function AssignedToast() {
     router.push(view.route);
   };
   return (
-    <View style={styles.toast} accessibilityLiveRegion="polite" accessibilityRole="alert">
+    <View style={styles.toast}>
       <Text style={styles.text}>{view.text}</Text>
       <PressArea accessibilityRole="button" onPress={change} style={styles.change}>
         <Text style={styles.changeText}>{t("whoTakesIt.change")}</Text>

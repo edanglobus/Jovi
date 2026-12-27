@@ -22,7 +22,8 @@ const jobTitle = (data: WhoRead | undefined) =>
 function done(text: string) {
   haptic("success");
   closeSheet();
-  AccessibilityInfo.announceForAccessibility(text);
+  // The message over the tabs says more, and is read once.
+  AccessibilityInfo.announceForAccessibility(assignedToast.read()?.text ?? text);
 }
 
 export function useWhoTakesIt(businessId: string, jobId: string, isChange: boolean) {
@@ -50,7 +51,9 @@ export function useWhoTakesIt(businessId: string, jobId: string, isChange: boole
       readHolder: async () => (await client.fetchQuery(reading).catch(() => null))?.job ?? null,
       jobTitle: () => title.current,
       done,
-      sentTo: ({ id, name }) => {
+      sentTo: (tech) => {
+        if (!tech) return assignedToast.clear();
+        const { id, name } = tech;
         const who = customer.current ?? title.current;
         const text =
           id === selfId ? t("whoTakesIt.yours", { who }) : t("whoTakesIt.sentTo", { who, name });

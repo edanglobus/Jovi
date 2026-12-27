@@ -33,9 +33,10 @@ export default function TabsLayout() {
         ))}
       </Tabs>
       <AboveTabBar>
+        {/* First, so a message with Undo stays on top of it. */}
+        <AssignedToast />
         <JobSentToast shownIn={SENT_JOB_READS} />
         <HandBackToast />
-        <AssignedToast />
       </AboveTabBar>
     </>
   );

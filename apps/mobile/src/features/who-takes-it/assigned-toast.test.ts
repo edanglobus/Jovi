@@ -69,7 +69,6 @@ describe("the message after Assign", () => {
 
     expect(before).toEqual([]);
     expect(toast.words()).toEqual([SENT, "Change"]);
-    expect(toast.alerts()).toBe(1);
   });
 
   it("Given a job is moved to another tech, then the same message names the new tech", async () => {
@@ -132,6 +131,18 @@ describe("the message after Assign", () => {
     await settle();
 
     expect(toast.words()).toEqual([]);
+  });
+
+  it("Given a job just sent is taken back, then the message goes at once", async () => {
+    const sheet = await openSheet();
+    await sheet.pressIn("Carlos Mendez", "Assign");
+    const sent = toast.words()[0];
+    job = jobDetail({ customer: CUSTOMER as never, status: "accepted", techId: carlos.id });
+    const change = await openSheet(true);
+    await change.press("Take back, no tech yet");
+    await change.press("Take back");
+
+    expect([sent, toast.words()]).toEqual([SENT, []]);
   });
 
   it("Given an offer or a job taken back, then there is no message with Change", async () => {
