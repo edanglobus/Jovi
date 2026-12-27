@@ -19,7 +19,7 @@ import {
   type WebAddress,
 } from "./customer-email";
 import { saveWait } from "./email-wait";
-import type { EmailPort, EstimateEmailFacts, EstimateRepo } from "./ports";
+import type { CountedEmailPort, EstimateEmailFacts, EstimateRepo } from "./ports";
 import { receiptDate } from "./receipt";
 import { sendKey } from "./send-key";
 
@@ -36,7 +36,7 @@ const payloadSchema = z.object({ estimateId: z.uuid(), emailId: z.uuid().optiona
 
 interface Deps {
   estimates: EstimateRepo;
-  email: EmailPort;
+  email: CountedEmailPort;
   emailCap: EmailCap;
   /** Stable links: a retried send carries the same key, so it must carry the same body. */
   unsubscribeUrl: (businessId: string, email: string) => string;
@@ -163,7 +163,7 @@ export const sendEstimateEmail =
     }
     try {
       await emailCap.takeOrWait({ kind: "estimate", businessId, key });
-      await email.send(prepared.message);
+      await email.send({ businessId, message: prepared.message });
     } catch (error) {
       const hold = (until: Date) => estimates.holdEmail({ businessId, estimateId, emailId, until });
       await saveWait(error, { hold, log, what: "estimate email" });

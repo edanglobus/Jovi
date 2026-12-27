@@ -6,9 +6,12 @@
 //                               34; a pressed tab opens. Behind the bar a pressable page fills the
 //                               screen and says "Page pressed 0", then 1, 2...
 // phone-tabbar--no-action       the same tabs, no action, `bottomInset` 0
+// phone-tabbar--with-count      as with-action, "2 need you" on Jobs; --with-long-count: "9+"
 // phone-tabbar--right-to-left   as with-action, laid out right to left
 // phone-tabpage--full           title "Today", subtitle "4 jobs · $895 booked", `start` the collapsed
 //                               Logo "Servlex", `end` a Button "Saved sets", `topInset` 59
+// phone-tabpage--with-picture   title "Today", `end` a Button "Bell", `backdrop` a box "picture" from
+//                               `wordsEnd` to the screen's end
 import { tokens } from "@jovi/tokens";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { box, open, rgb } from "./phone-page";
@@ -286,5 +289,20 @@ test.describe("TabPage", () => {
       expect(side.y).toBeLessThan(words.bottom);
       expect(side.bottom).toBeGreaterThan(words.y);
     }
+  });
+
+  // B823: a bell on the picture hid the mascot's face.
+  test("Given a picture, then the end stands beside the title and the picture starts after it", async ({
+    page,
+  }) => {
+    await open(page, "phone-tabpage--with-picture");
+
+    const words = await box(title(page));
+    const bell = await box(page.getByRole("button", { name: "Bell", exact: true }));
+    const picture = await box(page.getByTestId("picture"));
+
+    expect(bell.x - words.endX).toBeGreaterThanOrEqual(0);
+    expect(bell.x - words.endX).toBeLessThan(20);
+    expect(picture.x).toBeGreaterThanOrEqual(bell.endX - 1);
   });
 });

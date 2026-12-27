@@ -97,6 +97,8 @@
   reads the 2-step code from Auth's own `mfa_amr_claims` (`updated_at`, not `created_at`), `mfa_factors` (only the
   device of this session's code, `sessions.factor_id`) and `sessions.aal`, and raises 42501 `not_admin` (a banned login too) or
   `second_step_needed`. Rows of `platform.admins` only by hand
+- A feature of kind `counts` (emails, photos) goes over its month number and is still counted (B684): `take` never
+  answers `limit_reached` for it
 - One person's number a day (B734): `billing.features.person_day_limit`, counted in `platform.rate_limit_counters`
   under `billing.person_day_key`. `platform.give_back_rate_limit` takes one hit back. Both granted to no one
 - `dispatch.send_offers(business, job, techs, only_who)` (B501, `jovi_api`): `free` or `taking_offers`

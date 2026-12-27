@@ -5,7 +5,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createFakePushSender } from "../../../../integrations/push";
 import { createLogger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
-import { createTestEmailCap, startTestDb, type TestDb } from "../../../../platform/testing";
+import {
+  createTestEmailCap,
+  createTestUses,
+  startTestDb,
+  type TestDb,
+} from "../../../../platform/testing";
 import { createMessagingModule, makeUnsubscribeToken } from "../../index";
 
 const SECRET = "test-email-link-secret-0123456789abcdef";
@@ -63,6 +68,7 @@ const rowsOf = (businessId: string) =>
 const messagingOn = () =>
   createMessagingModule({
     emailCap: createTestEmailCap(),
+    uses: createTestUses(),
     db: db.openDb(),
     push: createFakePushSender(),
     pushReceipts: { read: async () => new Map() },
@@ -78,6 +84,7 @@ const reviewRequest = (businessId: string, to: string) => ({
   kind: "review_request" as const,
   subject: "How did we do?",
   text: "Tell us how the job went.",
+  idempotencyKey: "review-request-test",
 });
 
 describe("unsubscribe against the real database", () => {

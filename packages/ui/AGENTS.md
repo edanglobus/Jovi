@@ -73,10 +73,10 @@ Form pages (B450, `design/v4/login/phone-*.png`):
 
 The app's shell (B351, `design/v4/ux-review/phone-*.png`):
 
-| Name      | Props                                                                                                                                                                                                                                                                                                                              |
-| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TabBar`  | `items` `{id, label, icon}[]`, `active`, `onSelect(id)` (the open tab too), `action?` `{label, icon, onPress}` (round button), `bottomInset`                                                                                                                                                                                       |
-| `TabPage` | `backdrop?` `(wordsEnd) => picture` (behind the title, takes no room, B676), `title`, `subtitle?`, `back?` `{label, onPress}` (above the title), `steps?` `{label, value, max}` (a flow's bar), `start?` (logo), `end?` (a button), `topInset`, `children`; `back` with `start` (an avatar): a person's page, `subtitle` beside it |
+| Name      | Props                                                                                                                                                                                                                                                                                                                                                                           |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TabBar`  | `items` `{id, label, icon, count?: {value, words}}[]` (a `CountBadge` on the icon, `words` read aloud, B823), `active`, `onSelect(id)` (the open tab too), `action?` `{label, icon, onPress}` (round button), `bottomInset`                                                                                                                                                     |
+| `TabPage` | `backdrop?` `(wordsEnd) => picture` (behind the title, takes no room, B676), `title`, `subtitle?`, `back?` `{label, onPress}` (above the title), `steps?` `{label, value, max}` (a flow's bar), `start?` (logo), `end?` (a button; beside the title when there is a `backdrop`), `topInset`, `children`; `back` with `start` (an avatar): a person's page, `subtitle` beside it |
 
 `PictureChoices` (B675, `design/v4/backgrounds/phone-appearance.png`), the web's twin: `label`, `choices` `{value, label, picture}[]`,
 `picked`, `onPick`. `PagePicture` `look` (`device`: half and half), `background`, `scene?`: a small page in those colors. `TopFade`
@@ -96,11 +96,11 @@ its parent needs 16 of side padding and must not clip.
 
 A page about one thing (B378, `phone-tech-job.png`):
 
-| Name         | Props                                                                                                                                              |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DetailPage` | `title`, `onBack`, `backLabel`, `children` (scrolls, over the keyboard), `footer?` (fixed; none, no bar), `insets`                                 |
-| `HeadCard`   | `steps?` `{label, names, current}` (from 1; `label` is read aloud), `title`, `line?`, `end?` (e.g. a badge), `actions?` `{label, icon, onPress}[]` |
-| `InfoRow`    | `icon`, `label`, `value`: a `GroupCard` row to read; `CopyRow` (`spoken`, `onPress`, `done`) copies it                                             |
+| Name         | Props                                                                                                                                                                          |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `DetailPage` | `title`, `onBack`, `backLabel`, `children` (scrolls, over the keyboard), `footer?` (fixed; none, no bar), `insets`                                                             |
+| `HeadCard`   | `steps?` `{label, names, current}` (from 1; `label` is read aloud), `title`, `line?`, `place?` `{street, city?}`, `end?` (e.g. a badge), `actions?` `{label, icon, onPress}[]` |
+| `InfoRow`    | `icon`, `label`, `value`: a `GroupCard` row to read; `CopyRow` (`spoken`, `onPress`, `done`) copies it                                                                         |
 
 `PressArea` (`Pressable` props, `style` for the look): what is tapped but is no Button or ListRow. It dims while pressed. A plain
 `Pressable` that draws something and shows no press fails `scripts/press-look.test.mjs`; a shade behind a sheet may stay one.

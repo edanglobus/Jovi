@@ -22,6 +22,7 @@ vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui()
 vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
 vi.mock("expo-crypto", async () => (await import("../../../test/screen.fake")).expoCrypto());
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
+vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shell());
 vi.mock("../brand", () => ({ AppLogo: "AppLogo", Mascot: "Mascot" }));
 // Native parts: node has none.
 vi.mock("./app-version", () => ({
@@ -56,6 +57,7 @@ describe("Help", () => {
     const page = await open(HelpRoute);
 
     expect(page.words()).toEqual([
+      "Me",
       "Help",
       "Stuck? Ask me.",
       "Write to us, or look at the questions below.",

@@ -3,7 +3,7 @@ import { getJobWork, type Job, type JobWork, statusTexts } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { pendingMove, type SavedAction } from "./close-outbox";
 import { jobDetailRows } from "./job-details";
-import { headLine, jobSteps } from "./job-page";
+import { headLine, jobSteps, placeOf } from "./job-page";
 import { jobButtons } from "./work";
 
 const zone = { locale: "en-US", timeZone: "America/New_York" };
@@ -117,5 +117,23 @@ describe("the line under the job type", () => {
     expect(headLine(readBack, zone, now)).toBe("Sarah Miller · Today 10:30 AM, about 1 hour");
     expect(jobDetailRows(readBack, zone)).toEqual(jobDetailRows(work, zone));
     expect(readBack.job.address).toBe("12 Oak St, Austin, TX 78701");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-27-0140-eighteen-design-changes, 1
+describe("where to go", () => {
+  it("Given an address, then the street stands apart from the city", () => {
+    expect(placeOf("230 Highland Avenue, Springfield, NJ 07081")).toEqual({
+      street: "230 Highland Avenue",
+      city: "Springfield, NJ 07081",
+    });
+  });
+
+  it("Given an address with no comma, then the head shows it whole on one line", () => {
+    expect([placeOf("Back lot"), placeOf("Back lot, "), placeOf(", Austin")]).toEqual([
+      { street: "Back lot" },
+      { street: "Back lot" },
+      { street: "Austin" },
+    ]);
   });
 });

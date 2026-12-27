@@ -49,8 +49,10 @@ describe("way in", () => {
   });
 
   it('Given the calendar, when "‹ Jobs" is pressed, then Jobs shows again', () => {
-    expect(screen()).toMatch(/back=\{\{\s*label: t\("tabs\.jobs"\),\s*onPress: /);
-    expect(screen()).toMatch(/\.back\(\)/);
+    // The press itself: features/shell/way-back.test.ts.
+    expect(screen()).toMatch(
+      /<BackPage[^>]*parent=\{\{ label: t\("tabs\.jobs"\), href: "\/jobs" \}\}/,
+    );
     expect(en["tabs.jobs"]).toBe("Jobs");
   });
 });

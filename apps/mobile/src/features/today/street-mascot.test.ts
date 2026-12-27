@@ -40,7 +40,10 @@ vi.mock("../board", () => {
     GetStartedCard: () => null,
   };
 });
-vi.mock("../notifications", () => ({ useAskAfterJoining: () => undefined }));
+vi.mock("../notifications", () => ({
+  NotificationsBell: () => null,
+  useAskAfterJoining: () => undefined,
+}));
 vi.mock("../my-schedule", () => ({ hasScheduleRow: () => false, MyScheduleLink: () => null }));
 vi.mock("../team", () => ({
   JoinTeamCard: () => null,

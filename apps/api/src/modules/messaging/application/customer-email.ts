@@ -18,7 +18,7 @@ export interface CustomerEmail {
   html?: string | undefined;
   /** From `ReplyAddress`. Required, so a new kind of email can't forget it. */
   replyTo: string | null;
-  idempotencyKey?: string | undefined;
+  idempotencyKey: string;
   attachments?: CustomerEmailMessage["attachments"];
 }
 
@@ -94,7 +94,7 @@ export function composeCustomerEmail(
       senderName: sender.name,
       unsubscribeUrl: url,
       ...(email.replyTo === null ? {} : { replyTo: email.replyTo }),
-      ...(email.idempotencyKey === undefined ? {} : { idempotencyKey: email.idempotencyKey }),
+      idempotencyKey: email.idempotencyKey,
       ...(email.attachments === undefined ? {} : { attachments: email.attachments }),
     },
   };

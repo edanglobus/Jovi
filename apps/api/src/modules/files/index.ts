@@ -28,6 +28,7 @@ import { cleanStorage } from "./application/clean-storage";
 import { closePhoto } from "./application/close-photo";
 import { finishUpload } from "./application/finish-upload";
 import { listJobFiles } from "./application/list-job-files";
+import type { PhotoUses } from "./application/ports";
 import { readLink } from "./application/read-link";
 import { startUpload } from "./application/start-upload";
 
@@ -65,6 +66,9 @@ export function createFilesModule(deps: {
   logoReader: LogoReader;
   /** Key and public https base of the links in customer emails (platform/config emailLinks). */
   emailLinks: { secret: string; publicApiUrl: string };
+  /** The billing module: every finished job photo is counted (B684). */
+  uses: PhotoUses;
+  logger: Logger;
 }) {
   const files = createFilesRepo(deps.db);
   const logos = createLogosRepo(deps.db);
@@ -73,7 +77,7 @@ export function createFilesModule(deps: {
   const { secret, publicApiUrl } = deps.emailLinks;
   return {
     startUpload: startUpload({ files, signer }),
-    finishUpload: finishUpload({ files }),
+    finishUpload: finishUpload({ files, uses: deps.uses, logger: deps.logger }),
     readLink: readLink({ files, signer }),
     listJobFiles: listJobFiles({ files }),
     closePhoto: closePhoto({ files, signer }),

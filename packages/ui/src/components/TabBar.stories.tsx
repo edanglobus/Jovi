@@ -41,12 +41,18 @@ function Screen({ children }: { children: ReactNode }) {
   );
 }
 
-function Bar({ action, bottomInset }: { action?: typeof newJob; bottomInset: number }) {
+type BarProps = { action?: typeof newJob; bottomInset: number; needsYou?: number };
+
+function Bar({ action, bottomInset, needsYou }: BarProps) {
   const [active, setActive] = useState("today");
   return (
     <Screen>
       <TabBar
-        items={items}
+        items={items.map((item) =>
+          needsYou && item.id === "jobs"
+            ? { ...item, count: { value: needsYou, words: `Jobs, ${needsYou} need you` } }
+            : item,
+        )}
         active={active}
         onSelect={setActive}
         action={action ?? null}
@@ -62,6 +68,14 @@ export const WithAction: StoryObj = {
 
 export const NoAction: StoryObj = {
   render: () => <Bar bottomInset={0} />,
+};
+
+export const WithCount: StoryObj = {
+  render: () => <Bar action={newJob} bottomInset={34} needsYou={2} />,
+};
+
+export const WithLongCount: StoryObj = {
+  render: () => <Bar action={newJob} bottomInset={34} needsYou={12} />,
 };
 
 export const RightToLeft: StoryObj = {

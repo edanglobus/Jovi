@@ -12,7 +12,7 @@ import {
 } from "../../board";
 import { DoNowDialog, type NowJob } from "../../do-now";
 import { hasScheduleRow, MyScheduleLink } from "../../my-schedule";
-import { useAskAfterJoining } from "../../notifications";
+import { NotificationsBell, useAskAfterJoining } from "../../notifications";
 import { StartBusinessCard } from "../../set-up";
 import { BusinessesLeftOutNotice, ReadNote, TabScreen, useBusinessNames } from "../../shell";
 import { JoinTeamCard, PendingJoin, usePendingJoin } from "../../team";
@@ -102,6 +102,7 @@ export function TodayScreen() {
     <>
       <TabScreen
         tab="today"
+        titleAction={<NotificationsBell />}
         subtitle={todayLine({
           now,
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
