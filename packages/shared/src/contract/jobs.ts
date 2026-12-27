@@ -613,7 +613,7 @@ export const closeJob = defineRoute({
   path: "/v1/jobs/{jobId}/close",
   tag: "jobs",
   summary:
-    "Close an arrived job with the money and parts (with job.view_all also an accepted or on the way job: no skipped time is made up and the customer gets no review request), or close a taken job as customer canceled. Splits the money and writes the tech's ledger move. For a tech the answer hides the customer: address is empty, notes null, customFields {}",
+    "Close an accepted, on the way or arrived job with the money and parts (no skipped time is made up; closed early by someone with job.view_all, the customer gets no review request), or close a taken job as customer canceled. Splits the money and writes the tech's ledger move. For a tech the answer hides the customer: address is empty, notes null, customFields {}",
   access: "job.close",
   idempotent: true,
   params: z.object({ jobId: z.uuid() }),
@@ -668,7 +668,7 @@ export const closeJob = defineRoute({
     {
       status: 409,
       code: "illegal_status_change",
-      when: "Done needs an arrived job, or with job.view_all an accepted, on the way or arrived one; customer canceled needs an accepted, on the way or arrived job",
+      when: "The job is not accepted, on the way or arrived",
     },
     jobTechChanged,
     {
@@ -1330,6 +1330,13 @@ export const getJobWork = defineRoute({
         .optional()
         .describe(
           "The job is on the way and no message about it went out to the customer. Always false on a job the caller added as a tech (B435). Missing in a copy saved by an older app",
+        ),
+      // Spec: agent-os/specs/2026-12-26-2300-location-per-tech (B804)
+      willTellCustomer: z
+        .boolean()
+        .optional()
+        .describe(
+          "The job is accepted and On my way will email the customer: they have an email and did not unsubscribe. Missing from an older API or in an old saved copy",
         ),
       nextTimeNote,
     }),

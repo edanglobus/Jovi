@@ -38,7 +38,8 @@ optional `location` (`statusPointSchema`: lat, lng, accuracyMeters) that the API
   nothing, so the tech taps "On the way" again after
 - **Both views** show inside the job screen in place of the job (no new route), so the move,
   its job and business stay in one hook (`use-job-work.ts`)
-- **The point**: one reading at the move (no tracking), balanced accuracy, at most 5 s; a slow
+- **The point** (On the way may use a place from the last 15 s since
+  `../2026-12-26-2200-faster-on-my-way`): one reading at the move (no tracking), balanced accuracy, at most 5 s; a slow
   or failed reading sends no point. Out of range values are dropped, never sent
 - **Offline**: status moves are not saved today (B94). The point is read before the move, so when
   B94 saves moves the saved body already holds it

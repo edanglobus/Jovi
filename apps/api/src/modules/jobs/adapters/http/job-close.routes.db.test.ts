@@ -785,15 +785,21 @@ describe("an owner closes a job before Arrived", () => {
     expect((await saved(jobId)).messages).toEqual([]);
   });
 
-  it("Given Ann's accepted job, when Ann posts a done close, then the answer is 409 `illegal_status_change`", async () => {
+  // Spec: agent-os/specs/2026-12-26-2300-location-per-tech (B803)
+  it("Given Ann's accepted job, when Ann posts a done close, then it is done with the split and one move, and no step is made up", async () => {
     const s = await earlyShop();
     const jobId = await annsJob(s);
 
     const response = await closeEarly(s, s.ann, jobId);
 
-    expect(response.status).toBe(409);
-    expect(await codeOf(response)).toBe("illegal_status_change");
-    expect(await saved(jobId)).toMatchObject({ status: "accepted", ...nothingSaved });
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await saved(jobId)).toMatchObject({
+      status: "done",
+      techShare: 9_600,
+      businessShare: 10_400,
+      moves: [{ techId: s.ann.userId }],
+    });
+    expect((await saved(jobId)).steps.at(-1)).toBe("accepted > done");
   });
 });
 

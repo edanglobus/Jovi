@@ -1,4 +1,4 @@
-// A tech's page (B624): the share and notes with one Save, and the days off, saved one by one. Rules in ../tech.ts.
+// A tech's page (B624): the share, location switch and notes with one Save, and the days off, saved one by one. Rules in ../tech.ts.
 import type { TeamMember, TimeOff } from "@jovi/shared";
 import { haptic } from "@jovi/ui";
 import { useQueryClient } from "@tanstack/react-query";
@@ -73,6 +73,7 @@ export function useTech(input: Input & { defaultPercent: number | null; onSaved:
     isSending,
     isChanged: isChanged(member, form),
     onNotes: (notes: string) => change((now) => ({ ...now, notes })),
+    onLocation: (locationOn: boolean) => change((now) => ({ ...now, locationOn })),
     onPick: (share: "follow" | "custom") => change((now) => pickShare(now, share, defaultPercent)),
     onStep: (by: 1 | -1) => change((now) => stepTechShare(now, by, defaultPercent)),
     save: () =>

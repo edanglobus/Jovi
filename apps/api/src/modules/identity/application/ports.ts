@@ -236,6 +236,13 @@ export interface TeamCareRepo {
     memberId: string,
     notes: string,
   ): Promise<{ userId: string; notes: string | null } | null>;
+  /** Null: the person is not on the team. */
+  setLocation(
+    userId: string,
+    businessId: string,
+    memberId: string,
+    locationOn: boolean,
+  ): Promise<{ userId: string; locationOn: boolean } | null>;
   /** Days off that end on `from` or later. */
   listTimeOff(userId: string, businessId: string, from: string): Promise<TimeOff[]>;
   /** The same id with the same days again answers the saved one. */

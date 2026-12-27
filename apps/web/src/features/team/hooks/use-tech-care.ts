@@ -1,4 +1,4 @@
-// The open tech's private notes and days off (B624). Mounted anew for each tech, so nothing typed for
+// The open tech's private notes, days off (B624) and location switch (B802). Mounted anew for each tech, so nothing typed for
 // one shows on another. A 403 or 404 hides the team, as in use-member.
 // Spec: agent-os/specs/2026-12-26-0100-team-notes-days-off
 import { codeOf, isGoneCode, type TeamMember, type TimeOff } from "@jovi/shared";
@@ -9,6 +9,7 @@ import {
   type readMembers,
   removeDaysOff,
   saveDaysOff,
+  saveLocation,
   saveNotes,
   teamKey,
 } from "../api";
@@ -84,6 +85,29 @@ export function useNotes({ businessId, member, drafts, onRefused }: Input) {
   };
 }
 export type NotesView = ReturnType<typeof useNotes>;
+
+/** Saved at the press: the button says what it does next. */
+export function useLocationSwitch({ businessId, member, onRefused }: Omit<Input, "drafts">) {
+  const client = useQueryClient();
+  const isOn = member.locationOn === true;
+  const mutation = useMutation({
+    mutationFn: (locationOn: boolean) => saveLocation(businessId, member.userId, locationOn),
+    // Awaited, so the button stays busy until the row says it.
+    onSuccess: () => client.invalidateQueries({ queryKey: teamKey(businessId) }),
+    onError: (error) => {
+      if (isGoneCode(codeText(error))) onRefused(businessId);
+    },
+  });
+  const failed = codeText(mutation.error);
+  return {
+    isOn,
+    isBusy: mutation.isPending,
+    error: failed ? memberErrorText(failed) : null,
+    onPress: () => {
+      if (!mutation.isPending) mutation.mutate(!isOn);
+    },
+  };
+}
 
 const doneWord = (added: boolean, removed: boolean) =>
   added ? ("saved" as const) : removed ? ("removed" as const) : null;

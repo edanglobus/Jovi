@@ -97,7 +97,13 @@ import type {
 } from "./application/ports";
 import { sendSmsCode, verifySmsCode } from "./application/sms-codes";
 import { getBusinessSplit, setBusinessSplit, setMemberPercent } from "./application/split-percents";
-import { addTimeOff, listTimeOff, removeTimeOff, setMemberNotes } from "./application/team-care";
+import {
+  addTimeOff,
+  listTimeOff,
+  removeTimeOff,
+  setMemberLocation,
+  setMemberNotes,
+} from "./application/team-care";
 import { createWebSessions } from "./application/web-sessions";
 
 export type {
@@ -231,6 +237,7 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
     listMembers: listMembers({ members: createMembersRepo(deps.db) }),
     listPastMembers: listPastMembers({ members: createMembersRepo(deps.db) }),
     setMemberNotes: setMemberNotes(care),
+    setMemberLocation: setMemberLocation(care),
     listTimeOff: listTimeOff(care),
     addTimeOff: addTimeOff(care),
     removeTimeOff: removeTimeOff(care),

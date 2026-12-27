@@ -762,6 +762,13 @@ export const teamMemberSchema = z.object({
     .describe(
       "The team's private notes about them (B624); a tech never reads them, who manages the team does",
     ),
+  // Spec: agent-os/specs/2026-12-26-2300-location-per-tech (B802)
+  locationOn: z
+    .boolean()
+    .optional()
+    .describe(
+      "The owner turned location on for them: their phone may ask to share it at On my way and Arrived. Missing from an older API: off",
+    ),
 });
 
 export type TeamMember = z.infer<typeof teamMemberSchema>;
@@ -1322,6 +1329,12 @@ export const myBusinessSchema = z.object({
   name: z.string(),
   owner: z.boolean().describe("True when the caller's role here is owner (You own it)"),
   features: z.array(paidFeatureSchema).describe("The paid features that are on in this business"),
+  locationOn: z
+    .boolean()
+    .optional()
+    .describe(
+      "The owner turned location on for the caller here (B802); they still choose if it is shared. Missing from an older API: off",
+    ),
 });
 
 export type MyBusiness = z.infer<typeof myBusinessSchema>;

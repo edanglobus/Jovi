@@ -298,7 +298,8 @@ Goal: a new owner sends the first job within 5 minutes. Email + password, the em
 code sent to it (ADR 0020; a username can be added later in Me); business name, time zone,
 trade (Trade Pack) loads job types and fields; default tech split (35%); invite techs by a link
 the owner sends from their phone (skippable); empty home offers one action, "Create your first job". An invited tech only does
-login, notification and location consent, and a 3-slide intro.
+login and notification consent, and a 3-slide intro. Location is off until the owner turns it on for a tech; the
+app then asks at the first On my way, and the tech can say no (B802).
 
 ## 6. Flows
 
@@ -306,9 +307,9 @@ login, notification and location consent, and a 3-slide intro.
   types) · new job (customer calls, create, send, notified on accept) · follow (board; alert if no
   accept in X minutes or on the way > 60 minutes) · close (notified with amount, can edit or
   approve) · end of week (Balances, mark paid, close period).
-- **Tech**: join (invite link the owner sends from their phone, email login, allow notifications and location) · offer (push, Accept,
+- **Tech**: join (invite link the owner sends from their phone, email login, allow notifications) · offer (push, Accept,
   sees address, phone, navigate) · On the way (navigation opens, customer gets an email) · Arrived
-  (quotes face to face as today) · Close (amount, parts, payment, photo; sees earnings at once) ·
+  (both help and can be skipped, B803; quotes face to face as today) · Close (amount, parts, payment, photo; sees earnings at once) ·
   My money tab (jobs and balance).
 - **Customer**: calls the business · email "on the way" · pays the tech · receipt link · review
   request next day.

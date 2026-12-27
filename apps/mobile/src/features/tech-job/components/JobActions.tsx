@@ -8,15 +8,18 @@ import type { jobButtons, NextStep } from "../work";
 
 type Buttons = ReturnType<typeof jobButtons>;
 
-/** Change tech (an owner on their own job, B786), Customer canceled and Give job back. */
+/** Close job before Arrived (B803), Change tech (an owner on their own job, B786), Customer canceled and Give job back. */
 export function JobActions({
+  closeEarly,
+  onClose,
   customerCanceled,
   handBack,
   isOffice,
   onChangeTech,
   onCanceled,
   onHandBack,
-}: Pick<Buttons, "customerCanceled" | "handBack"> & {
+}: Pick<Buttons, "closeEarly" | "customerCanceled" | "handBack"> & {
+  onClose: () => void;
   /** They may give the job to anyone, so there is nobody to give it back to. */
   isOffice: boolean;
   /** Null: they may not, or a move still waits on the phone. */
@@ -26,6 +29,11 @@ export function JobActions({
 }) {
   return (
     <View>
+      {closeEarly ? (
+        <Button variant="tertiary" onPress={onClose}>
+          {t("techJob.closeJob")}
+        </Button>
+      ) : null}
       {onChangeTech ? (
         <Button variant="tertiary" onPress={onChangeTech}>
           {t("whoTakesIt.changeTech")}
@@ -65,31 +73,41 @@ export function jobNotes(
   return notes;
 }
 
+/** What the last press answered, then what the main button does for the customer (B804). */
+export const JobNotes = ({ notes, hint }: { notes: JobNote[]; hint: string | null }) => (
+  <>
+    {notes.map(({ text, isError }) =>
+      isError ? (
+        <FormNote key={text} tone="error">
+          {text}
+        </FormNote>
+      ) : (
+        <FormNote key={text} announce>
+          {text}
+        </FormNote>
+      ),
+    )}
+    {hint ? <FormNote>{hint}</FormNote> : null}
+  </>
+);
+
 /** The inside of the page's fixed bar. */
 export function JobFooter({
   notes,
+  hint,
   step,
   moving,
   onStep,
 }: {
   notes: JobNote[];
+  hint: string | null;
   step: NextStep | null;
   moving: boolean;
   onStep: (to: NextStep["to"]) => void;
 }) {
   return (
     <>
-      {notes.map(({ text, isError }) =>
-        isError ? (
-          <FormNote key={text} tone="error">
-            {text}
-          </FormNote>
-        ) : (
-          <FormNote key={text} announce>
-            {text}
-          </FormNote>
-        ),
-      )}
+      <JobNotes notes={notes} hint={hint} />
       {step ? (
         <Button
           icon="check"

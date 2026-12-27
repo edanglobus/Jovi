@@ -1,9 +1,11 @@
-// HTTP side of notes and days off (spec 2026-12-26-0100-team-notes-days-off). The definers check the
+// HTTP side of notes and days off (spec 2026-12-26-0100-team-notes-days-off) and the location switch
+// (spec 2026-12-26-2300-location-per-tech). The definers check the
 // action again, live.
 import {
   addTimeOff as addTimeOffRoute,
   listTimeOff as listTimeOffRoute,
   removeTimeOff as removeTimeOffRoute,
+  setMemberLocation as setMemberLocationRoute,
   setMemberNotes as setMemberNotesRoute,
 } from "@jovi/shared";
 import type { Hono } from "hono";
@@ -13,11 +15,13 @@ import type {
   addTimeOff,
   listTimeOff,
   removeTimeOff,
+  setMemberLocation,
   setMemberNotes,
 } from "../../application/team-care";
 
 export interface TeamCareRouteDeps {
   setMemberNotes: ReturnType<typeof setMemberNotes>;
+  setMemberLocation: ReturnType<typeof setMemberLocation>;
   listTimeOff: ReturnType<typeof listTimeOff>;
   addTimeOff: ReturnType<typeof addTimeOff>;
   removeTimeOff: ReturnType<typeof removeTimeOff>;
@@ -33,6 +37,18 @@ export function mountTeamCareRoutes(app: Hono<AppEnv>, deps: TeamCareRouteDeps) 
       body.businessId,
       body.userId,
       body.notes,
+    );
+    if (result.ok) return result.value;
+    throw notOnTeam();
+  });
+
+  mountRoute(app, setMemberLocationRoute, async ({ caller, body }) => {
+    assertCan(caller, body.businessId, "team.manage");
+    const result = await deps.setMemberLocation(
+      caller.userId,
+      body.businessId,
+      body.userId,
+      body.locationOn,
     );
     if (result.ok) return result.value;
     throw notOnTeam();

@@ -38,6 +38,7 @@ describe("job work repo", () => {
           custom_field_list: [{ key: "car_make", label: "Car make", value: "Honda" }],
           is_own_note: true,
           customer_not_told: true,
+          will_tell_customer: true,
           customer: { name: "Carla", phone: "+15551112222", email: "carla@example.com" },
         },
         note: {
@@ -64,6 +65,7 @@ describe("job work repo", () => {
         customFieldList: [{ key: "car_make", label: "Car make", value: "Honda" }],
         isOwnNote: true,
         customerNotTold: true,
+        willTellCustomer: true,
         customer: { name: "Carla", phone: "+15551112222", email: "carla@example.com" },
         nextTimeNote: {
           id: JOB,

@@ -220,6 +220,7 @@ function phoneWith(status: PermissionStatus, reading: () => Promise<typeof NEAR 
       asked.push("ask");
       return status;
     },
+    recent: async () => null,
     current: async () => {
       asked.push("current");
       return reading();

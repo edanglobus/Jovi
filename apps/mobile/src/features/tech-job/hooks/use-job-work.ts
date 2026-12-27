@@ -15,6 +15,7 @@ import { answerDenied, answerExplainer, type MovePlan, moveBody, planMove } from
 import { afterMove } from "../work";
 import { phoneLocation } from "./phone-location";
 import { sendRound, useCloseOutbox } from "./use-close-outbox";
+import { useLocation } from "./use-location";
 
 /** A location view shown in place of the job, and the move it waits for. */
 export type LocationView = { kind: "explainer" | "denied"; to: MovableStatus } | null;
@@ -28,6 +29,7 @@ export function useJobWork(businessId: string, jobId: string, reads = true) {
   const userId = useSignedIn()?.userId;
   const queue = useCloseOutbox();
   const isActive = useAppActive();
+  const shared = useLocation();
   const [moved, setMoved] = useState<MoveOrSave | null>(null);
   const [locationView, setLocationView] = useState<LocationView>(null);
   const [reading, setReading] = useState(false);
@@ -105,14 +107,20 @@ export function useJobWork(businessId: string, jobId: string, reads = true) {
   };
   const location = {
     view: locationView,
+    /** Who would see it, for the page's words. */
+    business: shared.nameOf(businessId),
     /** The phone's back button: nothing is asked and nothing moves. */
     cancel: () => setLocationView(null),
     explainer: (answer: "continue" | "not_now") => {
-      if (locationView)
-        void withReading(locationView.to, () => answerExplainer(answer, phoneLocation));
+      if (!locationView) return;
+      void withReading(locationView.to, async () => {
+        await shared.saveAnswer(businessId, answer === "continue");
+        return answerExplainer(answer, phoneLocation);
+      });
     },
     denied: (answer: "continue_without" | "open_settings") => {
       if (!locationView) return;
+      if (answer === "continue_without") void shared.saveAnswer(businessId, false);
       follow(
         locationView.to,
         answerDenied(answer, () => void Linking.openSettings()),
@@ -127,7 +135,8 @@ export function useJobWork(businessId: string, jobId: string, reads = true) {
     /** The Job status Offline card while a move of this job waits; its status sets the next step. */
     pending,
     errorCode,
-    moveTo: (to: MovableStatus) => void withReading(to, () => planMove(to, phoneLocation)),
+    moveTo: (to: MovableStatus) =>
+      void withReading(to, () => planMove(to, shared.phoneFor(businessId))),
     moving: reading || move.isPending,
     moved,
     location,

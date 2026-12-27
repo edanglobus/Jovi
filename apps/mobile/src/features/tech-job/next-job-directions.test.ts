@@ -3,7 +3,7 @@ import { jsx } from "react/jsx-runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeRoutes, good, leave, open, seen, settle, start } from "../../../test/screen.fake";
 import { NextJob } from "./components/NextJobCard";
-import { A, schedule, scheduled, TECH } from "./fake-today";
+import { A, schedule, scheduled, TECH, workOf } from "./fake-today";
 import { techToday } from "./tech-today";
 
 const phone = vi.hoisted(() => ({ location: "undetermined" }));
@@ -46,14 +46,14 @@ vi.mock("./close-outbox", async (original) => ({
 const sent = scheduled("c1", "10:30");
 const NOW = new Date("2026-12-22T15:41:00.000Z");
 
-async function openNext() {
+async function openNext(works = new Map()) {
   fakeRoutes({ moveJobStatus: () => good({ job: { ...sent, status: "on_the_way" } }) });
   const day = techToday({
     now: NOW,
     schedule: schedule([sent]),
     earlier: [],
     saved: [],
-    works: new Map(),
+    works,
     businesses: { [A]: TECH } as never,
   });
   const props = { day, problem: null, refetch: () => undefined };
@@ -64,6 +64,7 @@ beforeEach(async () => {
   await start(NOW.toISOString());
   phone.location = "undetermined";
   seen.businesses = { [A]: TECH };
+  seen.names = [{ id: A, name: "Key Pro", locationOn: true }];
 });
 afterEach(async () => {
   await leave();
@@ -76,7 +77,7 @@ describe("On my way on Today", () => {
     await page.press("On my way");
     const cover = page.parts("Modal")[0] as { onDismiss(): void };
 
-    await page.press("Not now");
+    await page.press("Don't share");
     const whileClosing = seen.actionSheet.mock.calls.length;
     cover.onDismiss();
     await settle();
@@ -85,6 +86,18 @@ describe("On my way on Today", () => {
     expect(seen.actionSheet.mock.calls.map(([ask]) => ask)).toEqual([
       expect.objectContaining({ title: sent.address }),
     ]);
+  });
+
+  // Spec: agent-os/specs/2026-12-26-2300-location-per-tech (B804)
+  it("Given a customer who gets an email, then the card says so over On my way; else nothing", async () => {
+    const HINT = "On my way emails the customer that you're coming.";
+    const work = workOf(sent, "Kevin Brooks");
+    const told = await openNext(new Map([[sent.id, { ...work, willTellCustomer: true }]]));
+    const said = told.words().includes(HINT);
+    await leave();
+    const untold = await openNext(new Map([[sent.id, work]]));
+
+    expect([said, untold.words().includes(HINT)]).toEqual([true, false]);
   });
 
   it("Given no location question, then the map question shows at once", async () => {

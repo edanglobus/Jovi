@@ -197,9 +197,10 @@
   is the owner whoever set it, so a granted door walks through. Use a mark (B843): `platform.open_mark(name, id)` right before the one write, `platform.close_mark(name)`
   right after, no exception handler between, and the guard asks `platform.mark_is_open(name, id)`. All granted to no one, so the guard is a
   definer when a role may do the write. Null id only for a write of many rows
-- Who may close as done from where (B508) is only `jobs.can_close_done` (arrived; accepted or on the
-  way with `job.view_all`). Whether a done close plans the review request is only
-  `jobs.close_tells_customer` (from arrived). Both granted to no one
+- Who may close as done from where (B508) is only `jobs.can_close_done` (accepted, on the way or arrived,
+  B803; a job link only from arrived, `dispatch.close_job_link`). Whether a done close plans the review request is only
+  `jobs.close_asks_review` (from arrived, or closed by the job's own tech). Both granted to no one
+- A tech's place is saved with a step only while `memberships.location_on` is true (B802, `identity.location_on`)
 - Sweeps (B22, B23): a function with no caller check. `messaging.alert_unanswered_offers` alerts
   owners of an offered job nobody took in `OFFER_ALERT_MINUTES`; `messaging.remind_scheduled_jobs`
   reminds a tech `JOB_REMINDER_MINUTES` before a scheduled job. pg_cron runs them every minute

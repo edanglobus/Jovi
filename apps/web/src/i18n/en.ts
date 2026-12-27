@@ -2415,6 +2415,16 @@ When you're done, tell me: how many jobs my file has, how many rows you wrote, t
   "team.daysOff.removeSpoken": "Remove days off {days}",
   "team.daysOff.saved": "Days off saved",
   "team.daysOff.removed": "Days off removed",
+  // Location switch of one tech (B802).
+  "team.location": "Location",
+  "team.location.on": "Asked to share",
+  "team.location.off": "Off",
+  "team.location.line":
+    "On saves where {name} taps On my way and Arrived, and shows them how far an offer is. They can say no.",
+  "team.location.turnOn": "Turn on",
+  "team.location.turnOff": "Turn off",
+  "team.location.turnOnFor": "Turn on location for {name}",
+  "team.location.turnOffFor": "Turn off location for {name}",
   "team.notes": "Private notes",
   "team.notes.hint": "Only people who manage the team see this",
   "team.notes.placeholder": "Skills, van, keys, hours",

@@ -97,6 +97,8 @@ vi.mock("../shell", () => ({
   },
   setWaitingCount: () => undefined,
   useAppActive: () => true,
+  // Location is on, and the person said yes (B802).
+  useBusinessNames: () => [{ id: BUSINESS, name: "Key Pro", locationOn: true }],
   setUnsentSource: (source: unknown) => {
     seen.unsent = source;
   },
@@ -104,6 +106,7 @@ vi.mock("../shell", () => ({
 vi.mock("./hooks/phone-location", () => ({
   phoneLocation: {
     status: async () => (seen.location ? "granted" : "unavailable"),
+    recent: async () => null,
     current: async () => seen.location,
   },
 }));
@@ -179,6 +182,7 @@ describe("the job screen sends the id of the person signed in", () => {
     "Given Olive's own job, when she taps the next step, then the body has her id as `techId`, %s",
     async (_, point) => {
       seen.location = point;
+      seen.storage.set(`jovi.location.${OLIVE}.${BUSINESS}`, "yes.0");
       seen.next = 0;
 
       useJobWork(BUSINESS, JOB).moveTo("on_the_way");

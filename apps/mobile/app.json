@@ -72,7 +72,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Servlex adds your location to a job when you tap “On the way” or “Arrived”, so your business sees where you were at that step. Never in the background.",
+          "locationWhenInUsePermission": "Servlex saves your location with a job when you tap “On my way” or “I've arrived”, and uses it to show how far a job offer is. Never in the background.",
           "locationAlwaysAndWhenInUsePermission": false,
           "locationAlwaysPermission": false,
           "motionUsagePermission": false,

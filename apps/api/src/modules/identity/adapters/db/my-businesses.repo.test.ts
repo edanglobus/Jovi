@@ -4,7 +4,12 @@ import { createFakeDb } from "../../../../platform/db";
 import { createMyBusinessesRepo } from "./my-businesses.repo";
 
 const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
-const keyPro = { id: "0193b6a0-7c00-7000-8000-00000000000a", name: "Key Pro", owner: true };
+const keyPro = {
+  id: "0193b6a0-7c00-7000-8000-00000000000a",
+  name: "Key Pro",
+  owner: true,
+  locationOn: true,
+};
 const listWith = (features: unknown) =>
   createMyBusinessesRepo(createFakeDb(() => [{ answer: [{ ...keyPro, features }] }])).list(OLIVE);
 

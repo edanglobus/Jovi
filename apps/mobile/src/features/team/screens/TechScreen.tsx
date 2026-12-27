@@ -1,9 +1,10 @@
-// One tech, opened from Team (B624): their share and private notes with one Save, and their days off.
+// One tech, opened from Team (B624): their share, location switch and private notes with one Save, and their days off.
 // ../tech.ts says what is sent; this draws it.
 import { MAX_MEMBER_NOTES, type TeamMember } from "@jovi/shared";
-import { Input, ShareChoices } from "@jovi/ui";
+import { GroupCard, Input, ListRow, ShareChoices, useColors } from "@jovi/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useRef, useState } from "react";
+import { Switch } from "react-native";
 import { t } from "../../../i18n";
 import { api } from "../../auth";
 import { backOr, EditPage, ReadNote } from "../../shell";
@@ -11,7 +12,7 @@ import { DaysOff } from "../components/DaysOff";
 import { useDaysOffNow, useMinute, useTeamRead } from "../hooks/use-team";
 import { useDaysOff, useTech } from "../hooks/use-tech";
 import { inviteFactsOptions, memberName, openedMember, phoneText, teamKey } from "../team";
-import { shareView } from "../tech";
+import { locationView, shareView } from "../tech";
 
 type Ids = { businessId: string; userId: string };
 
@@ -89,6 +90,7 @@ function Opened(props: {
         onPick={tech.onPick}
         onStep={tech.onStep}
       />
+      <LocationSwitch view={locationView(member, tech.form)} onChange={tech.onLocation} />
       <DaysOff member={member} read={daysOff} edit={edit} />
       <Input
         label={t("team.notes")}
@@ -100,5 +102,33 @@ function Opened(props: {
         onChangeText={tech.onNotes}
       />
     </EditPage>
+  );
+}
+
+/** Off for everyone at first; on, the tech still chooses on their phone (B802). */
+function LocationSwitch({
+  view,
+  onChange,
+}: {
+  view: ReturnType<typeof locationView>;
+  onChange: (isOn: boolean) => void;
+}) {
+  const colors = useColors();
+  if (!view) return null;
+  return (
+    <GroupCard>
+      <ListRow
+        title={view.title}
+        line={view.line}
+        end={
+          <Switch
+            accessibilityLabel={view.title}
+            value={view.isOn}
+            onValueChange={onChange}
+            trackColor={{ true: colors.status.success, false: colors.border.strong }}
+          />
+        }
+      />
+    </GroupCard>
   );
 }

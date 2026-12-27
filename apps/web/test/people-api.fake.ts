@@ -416,6 +416,10 @@ const teamCare = {
     world.timeOff = world.timeOff.filter((one) => one.id !== params?.timeOffId);
     return ok({ timeOffId: params?.timeOffId });
   },
+  setMemberLocation: (input: Input) => {
+    const locationOn = input.body?.locationOn === true;
+    return ok({ member: { ...setMember(input, { locationOn }), locationOn } });
+  },
   setMemberNotes: (input: Input) => {
     const notes = String(input.body?.notes).trim() || null;
     return ok({ member: { ...setMember(input, { notes }), notes } });

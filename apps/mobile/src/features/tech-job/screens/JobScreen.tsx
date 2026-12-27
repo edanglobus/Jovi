@@ -31,7 +31,7 @@ import { useJobWork } from "../hooks/use-job-work";
 import { closeRoute, handBackRoute } from "../routes";
 import { screenState } from "../screen-state";
 import { phoneZone } from "../when";
-import { jobButtons, mayClose, type NextStep } from "../work";
+import { jobButtons, mayClose, moveHint, type NextStep } from "../work";
 
 export function JobScreen({ businessId, jobId }: { businessId: string; jobId: string }) {
   const { work, pending, errorCode, moveTo, moving, moved, location } = useJobWork(
@@ -65,7 +65,9 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
   // Asked on "On the way" (B87): the views stand in place of the job until answered, and only
   // while the job is ready (a 404 or 403 above wins).
   if (location.view?.kind === "explainer") {
-    return <LocationExplainer busy={moving} onAnswer={location.explainer} />;
+    return (
+      <LocationExplainer business={location.business} busy={moving} onAnswer={location.explainer} />
+    );
   }
   if (location.view?.kind === "denied") return <LocationDenied onAnswer={location.denied} />;
 
@@ -83,7 +85,7 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
   const status = pending?.status ?? job.status;
   // Close needs job.close; without it the arrived job shows no button (the API decides).
   // Give job back needs the server, so it hides while a move of this job waits (B115).
-  const { step, customerCanceled, handBack } = jobButtons(
+  const { step, closeEarly, customerCanceled, handBack } = jobButtons(
     status,
     closer,
     saved.hideClose,
@@ -93,8 +95,10 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
   const changeTech = changeTechRoute(job, businessId, businesses);
   const onChangeTech = changeTechPress([pending !== null, saved.hideClose], changeTech);
   const notes = jobNotes(moved, saved.showSaved, linkFailed);
+  const hint = moveHint(work.data, status, step !== null);
+  const onClose = () => router.push(closeRoute(businessId, jobId, "done"));
   const onStep = (to: NextStep["to"]) => {
-    if (to === "close") router.push(closeRoute(businessId, jobId, "done"));
+    if (to === "close") onClose();
     else moveTo(to);
   };
   return (
@@ -105,7 +109,7 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
       insets={insets}
       footer={
         step || notes.length > 0 ? (
-          <JobFooter notes={notes} step={step} moving={moving} onStep={onStep} />
+          <JobFooter notes={notes} hint={hint} step={step} moving={moving} onStep={onStep} />
         ) : undefined
       }
     >
@@ -132,6 +136,8 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
       <EstimateCard businessId={businessId} jobId={jobId} status={status} />
       <JobWhere work={work.data} />
       <JobActions
+        closeEarly={closeEarly}
+        onClose={onClose}
         customerCanceled={customerCanceled}
         handBack={handBack}
         isOffice={changeTech !== null}

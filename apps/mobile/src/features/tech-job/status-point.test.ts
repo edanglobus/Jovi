@@ -9,6 +9,8 @@ import {
   pickPhoneLocation,
   planMove,
   type RawPoint,
+  RECENT_PLACE,
+  sinceConsent,
   toStatusPoint,
 } from "./status-point";
 import { afterMove } from "./work";
@@ -20,15 +22,21 @@ const POINT: RawPoint = { lat: 40.7, lng: -74, accuracyMeters: 12 };
 interface Fake extends PhoneLocation {
   asked: number;
   readings: number;
+  recentReads: number;
 }
 
 function fake(
   status: PermissionStatus,
-  opts: { askResult?: PermissionStatus; reading?: () => Promise<RawPoint | null> } = {},
+  opts: {
+    askResult?: PermissionStatus;
+    reading?: () => Promise<RawPoint | null>;
+    recent?: () => Promise<RawPoint | null>;
+  } = {},
 ): Fake {
   const phone: Fake = {
     asked: 0,
     readings: 0,
+    recentReads: 0,
     status: async () => status,
     ask: async () => {
       phone.asked += 1;
@@ -37,6 +45,10 @@ function fake(
     current: async () => {
       phone.readings += 1;
       return opts.reading ? opts.reading() : POINT;
+    },
+    recent: async () => {
+      phone.recentReads += 1;
+      return opts.recent ? opts.recent() : null;
     },
   };
   return phone;
@@ -261,5 +273,76 @@ describe("pickPhoneLocation: an app built before the location module", () => {
   it("Given a phone with the location module, when the app starts, then the real adapter is used", () => {
     const real = fake("granted");
     expect(pickPhoneLocation(true, () => real)).toBe(real);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-2200-faster-on-my-way
+describe("a place the phone already has", () => {
+  const RECENT: RawPoint = { lat: 40.71, lng: -74.01, accuracyMeters: 20 };
+  const recent = async () => RECENT;
+
+  it("Given the phone has a place from the last 15 seconds, when the person taps On the way, then it is sent and no new reading is waited for", async () => {
+    const phone = fake("granted", { recent });
+
+    expect(await planMove("on_the_way", phone)).toEqual({ kind: "send", location: RECENT });
+    expect(phone.readings).toBe(0);
+  });
+
+  it("Given the phone has a place from the last 15 seconds, when the person taps Arrived, then a new reading is sent and the old one is never asked for", async () => {
+    const phone = fake("granted", { recent });
+
+    expect(await planMove("arrived", phone)).toEqual({ kind: "send", location: POINT });
+    expect(phone.recentReads).toBe(0);
+  });
+
+  it("Given the person allowed location just now, when the move is sent, then its place is a new reading, never one from before they said yes", async () => {
+    const phone = fake("undetermined", { recent, askResult: "granted" });
+
+    expect(await answerExplainer("continue", phone)).toEqual({ kind: "send", location: POINT });
+    expect(phone.recentReads).toBe(0);
+  });
+
+  it("Given the phone has no such place, or fails to give it, when the person taps On the way, then a new reading is sent", async () => {
+    const failing = () => Promise.reject(new Error("no last place"));
+    for (const none of [async () => null, failing]) {
+      const phone = fake("granted", { recent: none });
+
+      expect(await planMove("on_the_way", phone)).toEqual({ kind: "send", location: POINT });
+    }
+  });
+
+  it("Given the phone doesn't answer with its place in half a second, when the person taps On the way, then a new reading is sent", async () => {
+    vi.useFakeTimers();
+    const phone = fake("granted", { recent: () => new Promise(() => undefined) });
+
+    const plan = planMove("on_the_way", phone);
+    await vi.advanceTimersByTimeAsync(500);
+
+    expect(await plan).toEqual({ kind: "send", location: POINT });
+  });
+
+  it("Given location was off and the person allowed it in the phone's settings, when they tap On the way in the next 15 seconds, then a new reading is sent; later a recent place may be", async () => {
+    let now = 1_000_000;
+    let status: PermissionStatus = "denied";
+    const real = fake("denied", { recent });
+    const phone = sinceConsent({ ...real, status: async () => status }, () => now);
+    expect(await planMove("on_the_way", phone)).toEqual({ kind: "denied" });
+
+    status = "granted";
+    expect(await planMove("on_the_way", phone)).toEqual({ kind: "send", location: POINT });
+    now += 15_000;
+    expect(await planMove("on_the_way", phone)).toEqual({ kind: "send", location: POINT });
+    now += 1;
+    expect(await planMove("on_the_way", phone)).toEqual({ kind: "send", location: RECENT });
+  });
+
+  it("Given location was allowed before the app opened, when the person taps On the way first, then a recent place may be sent", async () => {
+    const phone = sinceConsent(fake("granted", { recent }));
+
+    expect(await planMove("on_the_way", phone)).toEqual({ kind: "send", location: RECENT });
+  });
+
+  it("Given a place from the phone, when it is asked for, then at most 15 seconds old and good to 100 meters is asked", () => {
+    expect(RECENT_PLACE).toEqual({ maxAge: 15_000, requiredAccuracy: 100 });
   });
 });

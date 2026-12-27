@@ -947,6 +947,7 @@ select is(
         'identity.resend_invite(uuid,uuid,text,text,text,bytea)', -- B477
         'identity.save_login_email(uuid,text)', 'identity.save_username(uuid,text,text,uuid)',
         'identity.set_business_split(uuid,smallint)',
+        'identity.set_member_location(uuid,uuid,boolean)', -- B802
         'identity.set_member_notes(uuid,uuid,text)',
         'identity.set_member_percent(uuid,uuid,smallint,boolean)',
         'identity.sign_up_account(uuid,text,text,text,text)',

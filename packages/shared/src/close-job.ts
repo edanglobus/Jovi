@@ -259,8 +259,8 @@ export interface CloseRights {
   canSeeAll: boolean;
 }
 
-/** The one place that says from which status a job closes: before Arrived only for who sees all
- * jobs (B521), as `jobs.can_close_done` says in the database. */
+/** From which status the owner's pages show Close: before Arrived only for who sees all jobs (B521).
+ * The database lets a job's own tech close early too (B803); the phone's job page has its own rule. */
 export const closeShown = (status: JobStatus, { canClose, canSeeAll }: CloseRights): boolean =>
   canClose &&
   (status === "arrived" || (canSeeAll && (status === "accepted" || status === "on_the_way")));
