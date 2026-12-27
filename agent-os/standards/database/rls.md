@@ -28,6 +28,7 @@
   `platform.admins` (B680: who may open the admin page, ids only; same rules, not even `jovi_api` reads it, rows only
   by hand), and
   `jobs.copying` (B661: which copy a function has open; the same), and
+  `platform.open_marks` (B843: which guard a function has open; the same), and
   `billing.features`, `billing.plans`, `billing.plan_features`, `billing.usage_days` (B677: the same for every
   business). No table of `billing` has a policy or a grant to any role
 - Business tables no one reads, not even `service_role`: `platform.erased_customers` (B230, ids

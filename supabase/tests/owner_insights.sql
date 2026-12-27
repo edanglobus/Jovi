@@ -147,10 +147,10 @@ select pg_temp.part('d01', 1, 2000, 'tech');
 select pg_temp.part('d01', 2, 3000, 'business');
 select pg_temp.part('d04', 1, 5000, 'business');
 -- The correction updates the job in place (like jobs.correct_amount). d05 is deleted.
-select set_config('jobs.correcting', 'on', true);
+select platform.open_mark('jobs.correcting', pg_temp.id('d02'));
 update jobs.jobs set amount_cents = 10000, tech_share_cents = 5000, business_share_cents = 5000
  where id = pg_temp.id('d02');
-select set_config('jobs.correcting', '', true);
+select platform.close_mark('jobs.correcting');
 update jobs.jobs set deleted_at = now() where id = pg_temp.id('d05');
 insert into jobs.job_places (job_id, business_id, city, postal_code, lat, lng) values
   (pg_temp.id('d01'), pg_temp.id('a0a'), 'Austin', '78701', 30.2672, -97.7431),
