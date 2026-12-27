@@ -3,9 +3,14 @@ import { activeJobStatuses, type BusinessActions, type JobListItem } from "@jovi
 import { ownerJobRoute } from "../owner-job";
 import { pastJobRoute } from "../past-job";
 
-/** The business shown until a business picker exists (B41): the first by id, as history. */
-export const jobsBusiness = (businesses: BusinessActions): string | null =>
-  Object.keys(businesses).sort()[0] ?? null;
+/**
+ * The business Jobs and History show until a business picker exists (B41): the first by id that the
+ * person runs, else the first they work for. Their work elsewhere is on Today and My schedule.
+ */
+export function jobsBusiness(businesses: BusinessActions): string | null {
+  const ids = Object.keys(businesses).sort();
+  return ids.find((id) => seesAll(businesses[id] ?? [])) ?? ids[0] ?? null;
+}
 
 /** Opens Jobs with its Unpaid chip on: Jobs reads `view` once and takes it away. */
 export const UNPAID_VIEW = "unpaid";

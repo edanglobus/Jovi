@@ -25,7 +25,7 @@ import {
   monthBounds,
 } from "@jovi/shared";
 import { personName, t } from "../../i18n";
-import { originalText } from "../job-words";
+import { jobsBusiness, originalText } from "../job-words";
 import { pastJobRoute } from "../past-job";
 import type { ShareDevice } from "../shell";
 
@@ -294,9 +294,8 @@ export function historyTiles(month: MonthInsights): HistoryTile[] {
   ];
 }
 
-/** The business shown until a business picker exists (B41): the first by id, as insights. */
-export const historyBusiness = (businesses: BusinessActions): string | null =>
-  Object.keys(businesses).sort()[0] ?? null;
+/** The same business as the Jobs tab. */
+export const historyBusiness = jobsBusiness;
 
 /** The route param: a yyyy-mm month, or null for the business's current month. */
 export const monthParam = (value: string | string[] | undefined): string | null =>
