@@ -128,6 +128,7 @@ export function historyRow(item: JobListItem, timeZone: string): HistoryRow {
       item.techId ? personName(item.techName) : item.techName,
       day,
       originalText(item, timeZone),
+      item.status === "canceled" ? t("status.canceled") : null,
     ]
       .filter((part) => part !== null)
       .join(" · "),

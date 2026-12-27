@@ -1400,8 +1400,8 @@ export const en = {
   "archive.subtitle":
     "Every month since you started. Tap a month to see its numbers and closed jobs.",
   "archive.year": {
-    one: "{revenue} revenue · 1 job so far",
-    other: "{revenue} revenue · {count} jobs so far",
+    one: "{revenue} revenue · 1 job",
+    other: "{revenue} revenue · {count} jobs",
   },
   "archive.profitNotKnown": "not known",
   "archive.ownerLine": {
