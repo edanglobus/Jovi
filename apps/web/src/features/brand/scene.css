@@ -18,6 +18,8 @@
   inset-block: 0;
   inset-inline-end: 0;
   overflow-y: clip;
+  /* Under the words it is smaller, and still stands on the first card. */
+  transform-origin: 0 100%;
 }
 
 .scene-place img {

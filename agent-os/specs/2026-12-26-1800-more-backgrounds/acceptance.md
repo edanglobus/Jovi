@@ -2,7 +2,7 @@
 
 - [x] Given a new background is picked, when any page opens, then its colors follow and text, buttons and status colors don't change
 - [x] Given any new background in Light or Dark, when the contrast check runs, then every pair passes
-- [x] Given a new background, when Today opens, then the first card starts at the same place as on Clean, on the web and the phone
+- [x] Given a new background, when Today opens, then the first card starts at the same place as on Clean, on the web and the phone (where it fits beside the words; else see `2026-12-27-1700-after-release-fixes`)
 - [x] Given large text, a narrow screen or a long line, when Today opens, then no word is over a drawing, and New job never hides its main part: the mascot, or what the first closed job changes (it may stand over the rest)
 - [x] Given a very wide web page, when Today opens, then the drawing stands before New job and its end fades out
 - [x] Given another page than Today, when it opens, then it has the colors and no drawing
