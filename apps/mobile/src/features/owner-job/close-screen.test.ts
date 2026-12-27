@@ -376,7 +376,10 @@ describe("tax on the close form", () => {
     );
 
     const answered = (rate: number | null) =>
-      good({ job: { ...arrived, techId: DANI, taxBasisPoints: rate }, customer: null });
+      good({
+        job: { ...arrived, techId: DANI, taxBasisPoints: rate },
+        customer: { name: null, phone: null, email: null },
+      });
 
     it.each([
       ["8.25%", 825, "8.25%", 825],

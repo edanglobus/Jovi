@@ -429,3 +429,21 @@ describe("what the close still needs", () => {
     expect(missing({ ...priced, ...cash })).toBeNull();
   });
 });
+
+// Spec: agent-os/specs/2026-12-27-1425-note-for-next-time (B866)
+describe("good to know next time", () => {
+  const done = (nextTime: string) => ({
+    kind: "done" as const,
+    form: { ...pickMethod(emptyCloseForm(), "cash"), amountText: "185", nextTime },
+  });
+
+  it("Given a done close with a note, then the body has it clean; given none or a blank one, then it has none", () => {
+    const body = (text: string) => closeBody(businessId, done(text), false, null);
+
+    expect(body("  Side gate sticks, lift it. ")).toMatchObject({
+      nextTimeNote: "Side gate sticks, lift it.",
+    });
+    expect(body("")).not.toHaveProperty("nextTimeNote");
+    expect(body(" \n ")).not.toHaveProperty("nextTimeNote");
+  });
+});

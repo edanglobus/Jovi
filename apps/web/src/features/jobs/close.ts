@@ -51,6 +51,8 @@ export interface CloseDraft extends MethodPick {
   parts: PartDraft[];
   partsOpen: boolean;
   part: TypedPart | null;
+  /** For whoever goes there next (B866). The customer never sees it. */
+  nextTime: string;
 }
 
 /** How they paid is never guessed. */
@@ -66,6 +68,7 @@ export const START_CLOSE: CloseDraft = {
   parts: [],
   partsOpen: false,
   part: null,
+  nextTime: "",
 };
 
 export const withQuote = (draft: CloseDraft, quotedPriceCents: number | null): CloseDraft => {
@@ -132,7 +135,7 @@ export function closeOf(
 ): DoneClose | null {
   const amountCents = correctionCents(draft.amount);
   const taxBasisPoints = taxRateOfText(draft.tax);
-  const { parts, paymentMethod, paidTo } = draft;
+  const { parts, paymentMethod, paidTo, nextTime: nextTimeNote } = draft;
   if (amountCents === null || taxBasisPoints === undefined || paymentMethod === null) return null;
   return {
     businessId,
@@ -142,6 +145,7 @@ export function closeOf(
     paidTo,
     taxBasisPoints,
     ...(tech?.techId && { techId: tech.techId }),
+    nextTimeNote,
   };
 }
 

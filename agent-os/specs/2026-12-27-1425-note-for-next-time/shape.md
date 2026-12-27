@@ -9,7 +9,7 @@ he's friendly." Today that knowledge is lost.
 ## What
 
 - **Closing a job** (done, phone and web) has one optional text, "Good to know next time", at most 300
-  characters, with "Whoever goes to Lucy's next sees this. Lucy doesn't."
+  characters, with "Whoever goes to Lucy Hale next sees this. The customer doesn't."
 - **The next job** of the same customer at the same address shows the newest note before the visit,
   in "You know this one" when the reader wrote it, else "Good to know", with who wrote it and when
 
@@ -20,6 +20,10 @@ he's friendly." Today that knowledge is lost.
 - Only who may see the open job's address sees the note: the tech on the job and who has `job.view_all`.
   An offer, before it is accepted, does not show it. A tech whose job is closed no longer sees it
 - The customer never gets it: not in emails, invoices, estimates, links or exports sent to them
+- On a job a tech added themself, only their own notes show: another's would tell that the business
+  already knew the customer (B435)
+- An owner needs `customer.view` too, as for the customer's name
+- Remove asks first. A note already gone counts as removed
 - Owner and author can remove a note; a wrong or unkind one must not stay
 - Erasing the customer erases the notes; erasing a tech keeps the note and removes the name
 - Personal data: never in the audit log, only `"changed"`
@@ -27,4 +31,5 @@ he's friendly." Today that knowledge is lost.
 
 ## Not here
 
+- "Your last job here" from the picture: past jobs are on the customer's page
 - Editing a note, photos on a note, notes without a job

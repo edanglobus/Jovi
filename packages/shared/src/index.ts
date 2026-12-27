@@ -1259,6 +1259,7 @@ export {
   techsAt,
   techsOnPage,
 } from "./new-job-who";
+export { canRemoveNote, type NoteBy, noteBy } from "./next-time-note";
 export { onTheWayText } from "./on-the-way-text";
 export {
   addressSearchOffError,

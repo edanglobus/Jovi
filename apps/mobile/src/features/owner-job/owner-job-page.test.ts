@@ -35,6 +35,7 @@ vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth(
 vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shell());
 vi.mock("../estimates", () => ({ EstimateCard: "EstimateCard" }));
 vi.mock("../invoices", () => ({ InvoiceCard: "InvoiceCard" }));
+vi.mock("../next-time-note", () => ({ NextTimeCard: "NextTimeCard" }));
 
 const SHEET = "Tech share for this job";
 
@@ -74,6 +75,26 @@ describe("Owner job", () => {
       true,
     ]);
     expect(page.oldKit()).toEqual([]);
+  });
+
+  // Spec: agent-os/specs/2026-12-27-1425-note-for-next-time (B866)
+  it("Given a note from the last visit, then its card is on the page, on the business's days", async () => {
+    const nextTimeNote = {
+      id: "0193b6a0-7c00-7000-8000-0000000000d1",
+      text: "Side gate sticks, lift it.",
+      at: "2026-12-14T03:00:00.000Z",
+      byName: "Mike",
+      isMine: false,
+    };
+    const { page } = await openJob({ nextTimeNote });
+
+    expect(page.parts("NextTimeCard")).toEqual([
+      expect.objectContaining({
+        businessId: A,
+        note: nextTimeNote,
+        timeZone: "America/Chicago",
+      }),
+    ]);
   });
 
   it('Given a price, then its row has "Quoted on the phone" under Price and the money at the end; given a tax rate, then its row has the rate\'s words', async () => {

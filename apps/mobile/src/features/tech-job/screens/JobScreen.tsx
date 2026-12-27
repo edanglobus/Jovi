@@ -10,6 +10,7 @@ import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { EstimateCard } from "../../estimates";
 import { openDirections } from "../../map-apps";
+import { NextTimeCard } from "../../next-time-note";
 import { AlertRow, usePageBack } from "../../shell";
 import { changeTechRoute } from "../../who-takes-it";
 import { askCanceled } from "../canceled";
@@ -29,6 +30,7 @@ import { useCloseOutbox } from "../hooks/use-close-outbox";
 import { useJobWork } from "../hooks/use-job-work";
 import { closeRoute, handBackRoute } from "../routes";
 import { screenState } from "../screen-state";
+import { phoneZone } from "../when";
 import { jobButtons, mayClose, type NextStep } from "../work";
 
 export function JobScreen({ businessId, jobId }: { businessId: string; jobId: string }) {
@@ -117,6 +119,12 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
       {customerNotTold && status === "on_the_way" && !saved.hideClose ? (
         <NotToldCard customer={customer} businessName={businessName} onOpen={open} />
       ) : null}
+      <NextTimeCard
+        businessId={businessId}
+        note={work.data.nextTimeNote}
+        timeZone={phoneZone().timeZone}
+        onRemoved={() => void work.refetch()}
+      />
       <JobDetails work={work.data} />
       {businessName ? (
         <GroupCard>

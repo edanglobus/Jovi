@@ -82,6 +82,8 @@ export function useClosePage(
   return {
     number: work?.job.number ?? null,
     techName: seen?.name ?? null,
+    /** Null: no name, or closed from a page that does not hold the job. */
+    customerName: work?.customer.name ?? null,
     /** As typed; `filled` has the price and the tax rate it starts with. */
     form,
     filled,

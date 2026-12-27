@@ -14,6 +14,7 @@ import { useSignedIn } from "../../auth";
 import { CancelJobSheet, useCancelJob } from "../../cancel-job";
 import { EstimateCard } from "../../estimates";
 import { InvoiceCard } from "../../invoices";
+import { NextTimeCard } from "../../next-time-note";
 import { pastJobRoute } from "../../past-job";
 import { BackPage, ReadNote } from "../../shell";
 import { changeTechRoute, whoTakesItRoute } from "../../who-takes-it";
@@ -83,6 +84,7 @@ function OwnerJob({
       sheet={sheet}
       onSheet={setSheet}
       onCancel={() => cancel.open(job)}
+      onNoteRemoved={owner.refetch}
     />
   );
 }
@@ -114,6 +116,7 @@ function OpenJob({
   sheet,
   onSheet,
   onCancel,
+  onNoteRemoved,
 }: {
   job: JobDetail;
   share: JobPercentPreview;
@@ -122,6 +125,7 @@ function OpenJob({
   sheet: Sheet;
   onSheet: (sheet: Sheet) => void;
   onCancel: () => void;
+  onNoteRemoved: () => void;
 }) {
   const colors = useColors();
   const styles = useStyles();
@@ -153,6 +157,12 @@ function OpenJob({
           </Card>
         ) : null}
         {view.contact ? <JobContact contact={view.contact} /> : null}
+        <NextTimeCard
+          businessId={businessId}
+          note={job.nextTimeNote}
+          timeZone={timeZone}
+          onRemoved={onNoteRemoved}
+        />
         <GroupCard>
           {view.rows.map(({ key, label, value, hint, opens }) => (
             // One stop for a screen reader, also when it can't be pressed; not around a button.

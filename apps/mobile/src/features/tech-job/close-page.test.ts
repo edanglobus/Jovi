@@ -12,7 +12,7 @@ const fs = (
 const read = (path: string) => fs.readFileSync(new URL(path, import.meta.url), "utf8");
 
 describe("Close the job on one page", () => {
-  it("Given a done close, then amount, split, tax, parts, photo and email are on one page over one button", () => {
+  it("Given a done close, then amount, split, tax, parts, photo, the note for next time and email are on one page over one button", () => {
     const form = read("./components/CloseForm.tsx");
     const places = [
       "<PaidCard",
@@ -20,6 +20,7 @@ describe("Close the job on one page", () => {
       "<TaxRow",
       "<PartsRow",
       "<PhotoRow",
+      "<NextTime",
       "close.email.label",
     ].map((part) => form.indexOf(part));
 
