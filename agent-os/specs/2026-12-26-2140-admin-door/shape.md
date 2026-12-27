@@ -24,6 +24,7 @@ smoke check covers the second one, and Edan's first try on dev ("By hand") the o
 - which Auth version hosted runs, and that TOTP is on there
 - that the owner of our functions may read `auth.mfa_factors`, `auth.mfa_amr_claims`, `auth.sessions` and `auth.users.banned_until`. They are
   Supabase's own tables, not a documented API. If not, the door stays shut for everyone
+- that hosted Auth fills `auth.sessions.factor_id` when a code is entered. If it stays null, the door stays shut for everyone
 - the same with the real `sb_secret_` key, and hosted's limits per address
 
 ## The door

@@ -34,6 +34,13 @@ $$;
 create trigger admin_has_code before insert or update on platform.admins
   for each row execute function platform.admin_has_code();
 
+-- False for a login with no identity.users row. Granted to no one.
+create function identity.is_deleted_account(person uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from identity.users u
+                  where u.id = is_deleted_account.person and u.deleted_at is not null)
+$$;
+
 -- Banning the login in the Supabase dashboard shuts the door too.
 create function platform.is_admin() returns boolean
 language plpgsql stable security definer set search_path = '' as $$
@@ -41,8 +48,7 @@ begin
   return exists (select 1 from platform.admins a join auth.users l on l.id = a.user_id
                   where a.user_id = auth.uid()
                     and (l.banned_until is null or l.banned_until <= now()))
-     and not exists (select 1 from identity.users u
-                      where u.id = auth.uid() and u.deleted_at is not null);
+     and not identity.is_deleted_account(auth.uid());
 end
 $$;
 
@@ -76,6 +82,6 @@ end
 $$;
 
 revoke execute on function platform.has_code_device(uuid), platform.admin_has_code(),
-  platform.is_admin(), platform.check_admin(uuid)
+  identity.is_deleted_account(uuid), platform.is_admin(), platform.check_admin(uuid)
   from public, anon, authenticated, service_role;
 grant execute on function platform.is_admin(), platform.check_admin(uuid) to jovi_api;
