@@ -99,6 +99,20 @@ describe("createApiClient", () => {
     expect(keys).toEqual([KEY, KEY]);
   });
 
+  it("Given a route whose key is optional (B698), when it is called with no key and with one, then a new key goes, then the caller's", async () => {
+    const { client, fetch } = setup();
+    fetch.mockImplementation(async () => json(201, { id: "x" }));
+    const optional = defineRoute({ ...payThing, idempotent: "optional" });
+
+    await client.call(optional, { body: { amountCents: 100 } });
+    await client.call(optional, { body: { amountCents: 100 }, idempotencyKey: KEY });
+
+    const keys = fetch.mock.calls.map(([, init]) =>
+      new Headers(init?.headers).get("idempotency-key"),
+    );
+    expect(keys).toEqual(["0193b0a0-0000-7000-8000-0000000000c3", KEY]);
+  });
+
   it("Given a route that is not idempotent, when it is called, then it sends no Idempotency-Key", async () => {
     const { client, sent } = setup();
     await client.call(getThing, { params: { thingId: JOB_ID } });

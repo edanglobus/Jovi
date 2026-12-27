@@ -169,6 +169,21 @@ describe("offer", () => {
     ]);
   });
 
+  it("Given an offer that worked (B698), when the sheet opens again and the same techs are offered, then a new key goes", async () => {
+    const { flow, sent } = await setUp({
+      sendOffers: [ok({ offers: [{}] }), ok({ offers: [{}] })],
+    });
+    await flow.offer([CARLOS]);
+    flow.open();
+
+    await flow.offer([CARLOS]);
+
+    expect(sent.map((one) => (one.input as { idempotencyKey?: string }).idempotencyKey)).toEqual([
+      "key-1",
+      "key-2",
+    ]);
+  });
+
   it("Given a 400 for one tech, then that tech is kept as refused and the list reads again; nobody else is", async () => {
     const refused = fail("validation_failed", [{ path: "techIds.1", message: "Unavailable" }]);
     const { flow, readAgain, done } = await setUp({ sendOffers: [refused] });
