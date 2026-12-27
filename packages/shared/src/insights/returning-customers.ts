@@ -10,6 +10,7 @@ import {
   commonInsightWords,
   insightHead,
   insightSizes,
+  keptMoneyWords,
   type OwnerInsightTools,
   wholePercent,
 } from "./owner-insights";
@@ -44,6 +45,7 @@ type Customer = CallAgain["customers"][number];
 export function returningCustomerWords(tools: ReturningCustomerTools) {
   const { t, money, personName, customerName } = tools;
   const { nothingToName, dayName } = commonInsightWords(t);
+  const { keptText, unknownLine } = keptMoneyWords(tools);
   const rateText = (basisPoints: number) =>
     t("insights.percent", { percent: wholePercent(basisPoints) });
   const jobsDone = ({ numbers }: ReturningCustomers) =>
@@ -108,8 +110,13 @@ export function returningCustomerWords(tools: ReturningCustomerTools) {
   /** The first card: the money kept from past customers, and its line by day. */
   const keptFromPastCard = (returning: ReturningCustomers) => ({
     topic: t("insights.keptFromPast"),
-    title: money(returning.numbers.cameBack.keptCents),
-    line: jobsLine(returning),
+    title: keptText(
+      returning.numbers.cameBack.keptCents,
+      returning.numbers.cameBack.keptUnknownJobs,
+    ),
+    line: [jobsLine(returning), unknownLine(returning.numbers.cameBack.keptUnknownJobs)]
+      .filter((one) => one !== null)
+      .join(". "),
     chart: runningChart({
       month: returning.month,
       monthBefore: returning.before?.month ?? null,

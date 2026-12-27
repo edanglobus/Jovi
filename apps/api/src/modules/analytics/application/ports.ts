@@ -64,6 +64,7 @@ export interface OwnerSums {
     jobsDone: number;
     chargedCents: number;
     keptCents: number;
+    keptUnknownJobs?: number | undefined;
     /** The other techs' jobs of this type; 0 for the whole business. */
     othersJobsDone: number;
     othersChargedCents: number;
@@ -78,7 +79,13 @@ export interface OwnerSums {
     quotedCents: number;
     jobsWithoutPrice: number;
   }[];
-  areas: { area: string | null; jobsDone: number; chargedCents: number; keptCents: number }[];
+  areas: {
+    area: string | null;
+    jobsDone: number;
+    chargedCents: number;
+    keptCents: number;
+    keptUnknownJobs?: number | undefined;
+  }[];
   leadSources: OwnerInsights["leadSources"]["rows"];
   payments: (OwnerInsights["payments"]["rows"][number] & {
     paidTo: "tech" | "business" | null;
@@ -141,6 +148,7 @@ interface CustomerDay {
   jobsDone: number;
   chargedCents: number;
   keptCents: number;
+  keptUnknownJobs?: number | undefined;
 }
 
 export interface ReturningCustomersRepo {

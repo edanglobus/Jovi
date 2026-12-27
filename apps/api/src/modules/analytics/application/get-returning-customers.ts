@@ -27,6 +27,7 @@ function numbersOf(days: CustomerDays): CustomerNumbers {
     jobsDone,
     chargedCents,
     keptCents: total(days, (day) => day.keptCents),
+    keptUnknownJobs: total(days, (day) => day.keptUnknownJobs ?? 0),
     averageCents: share(chargedCents, jobsDone),
   };
 }

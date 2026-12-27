@@ -125,7 +125,7 @@ export function historyRow(item: JobListItem, timeZone: string): HistoryRow {
     title: t("history.rowTitle", { type: item.jobType.name, number: item.number }),
     subtitle: [
       item.customerName,
-      item.techId ? personName(item.techName) : null,
+      item.techId ? personName(item.techName) : item.techName,
       day,
       originalText(item, timeZone),
     ]

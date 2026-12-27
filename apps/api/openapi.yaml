@@ -24400,7 +24400,7 @@ paths:
                         maximum: 9007199254740991
                       - type: "null"
                   keptUnknownJobs:
-                    description: "Imported jobs whose file doesn't say what was kept: numbers.keptCents leaves them out"
+                    description: "Imported jobs whose file doesn't say what was kept: keptCents leaves them out"
                     type: integer
                     minimum: 0
                     maximum: 9007199254740991
@@ -24732,6 +24732,11 @@ paths:
                             keptPerJobCents:
                               type: integer
                               minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            keptUnknownJobs:
+                              description: "Imported jobs whose file doesn't say what was kept: keptCents leaves them out"
+                              type: integer
+                              minimum: 0
                               maximum: 9007199254740991
                             isBestPerJob:
                               type: boolean
@@ -25223,6 +25228,11 @@ paths:
                               type: integer
                               minimum: -9007199254740991
                               maximum: 9007199254740991
+                            keptUnknownJobs:
+                              description: "Imported jobs whose file doesn't say what was kept: keptCents leaves them out"
+                              type: integer
+                              minimum: 0
+                              maximum: 9007199254740991
                           required:
                             - area
                             - jobsDone
@@ -25583,6 +25593,11 @@ paths:
                             type: integer
                             minimum: -9007199254740991
                             maximum: 9007199254740991
+                          keptUnknownJobs:
+                            description: "Imported jobs whose file doesn't say what was kept: keptCents leaves them out"
+                            type: integer
+                            minimum: 0
+                            maximum: 9007199254740991
                           averageCents:
                             anyOf:
                               - type: integer
@@ -25609,6 +25624,11 @@ paths:
                           keptCents:
                             type: integer
                             minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          keptUnknownJobs:
+                            description: "Imported jobs whose file doesn't say what was kept: keptCents leaves them out"
+                            type: integer
+                            minimum: 0
                             maximum: 9007199254740991
                           averageCents:
                             anyOf:
@@ -25652,6 +25672,11 @@ paths:
                                 type: integer
                                 minimum: -9007199254740991
                                 maximum: 9007199254740991
+                              keptUnknownJobs:
+                                description: "Imported jobs whose file doesn't say what was kept: keptCents leaves them out"
+                                type: integer
+                                minimum: 0
+                                maximum: 9007199254740991
                               averageCents:
                                 anyOf:
                                   - type: integer
@@ -25678,6 +25703,11 @@ paths:
                               keptCents:
                                 type: integer
                                 minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              keptUnknownJobs:
+                                description: "Imported jobs whose file doesn't say what was kept: keptCents leaves them out"
+                                type: integer
+                                minimum: 0
                                 maximum: 9007199254740991
                               averageCents:
                                 anyOf:

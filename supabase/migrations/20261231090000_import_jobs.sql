@@ -925,6 +925,7 @@ begin
              'jobs_done', count(*) filter (where t.is_mine),
              'charged_cents', sum(t.charged_cents) filter (where t.is_mine),
              'kept_cents', sum(t.kept_cents) filter (where t.is_mine),
+             'kept_unknown_jobs', count(*) filter (where t.is_mine and t.share_unknown),
              'others_jobs_done', count(*) filter (where not t.is_mine and t.tech_id is not null),
              'others_charged_cents',
                coalesce(sum(t.charged_cents) filter (where not t.is_mine and t.tech_id is not null), 0)) as item
@@ -963,7 +964,8 @@ begin
      group by cancel_kind
   ), areas as (
     select jsonb_build_object('area', area, 'jobs_done', count(*), 'charged_cents', sum(charged_cents),
-                              'kept_cents', sum(kept_cents)) as item
+                              'kept_cents', sum(kept_cents),
+                              'kept_unknown_jobs', count(*) filter (where share_unknown)) as item
       from my_month where is_done group by area
   ), sources as (
     select jsonb_build_object('lead_source', lead_source, 'jobs_done', count(*),
@@ -972,7 +974,8 @@ begin
   ), payments as (
     select jsonb_build_object('method', payment_method, 'paid_to', paid_to, 'jobs_done', count(*),
                               'charged_cents', sum(charged_cents)) as item
-      from my_month where is_done group by payment_method, paid_to
+      -- An imported job has no start, and its file doesn't say who took the money.
+      from my_month where is_done and start_at is not null group by payment_method, paid_to
   )
   select jsonb_build_object(
       'kept_unknown_jobs', (select count(*) from my_month where share_unknown),
@@ -1153,6 +1156,132 @@ as $$
     'business_profit_cents', case when stats_numbers.tech is null and unknown = 0 then profit end,
     'earnings_cents', case when stats_numbers.tech is not null then earnings end)
   from sums
+$$;
+
+-- As 20261227170000, plus how many jobs "kept" leaves out.
+create or replace function analytics.returning_customers_on(business uuid, month text, sees_customers boolean, today date)
+returns jsonb
+language plpgsql stable set search_path = '' as $$
+declare
+  zone text := identity.business_time_zone(returning_customers_on.business);
+  first_day date := to_date(returning_customers_on.month, 'YYYY-MM');
+  next_month date := (first_day + interval '1 month')::date;
+  month_end timestamptz := next_month::timestamp at time zone zone;
+  is_running boolean := date_trunc('month', returning_customers_on.today)::date = first_day;
+  sums jsonb;
+begin
+  with done as materialized (
+    -- nth 1 is the customer's first finished job; every later one came back.
+    select d.*, row_number() over jobs_of_customer as nth,
+           lead(d.closed_at) over jobs_of_customer as next_closed_at
+      from jobs.done_by_customer(returning_customers_on.business, month_end) d
+    window jobs_of_customer as (partition by d.customer_id order by d.closed_at, d.id)
+  ), day_sums as (
+    -- The money comes from the same rows as analytics.owner_insights_on, so the two always match.
+    select (c.closed_at at time zone zone)::date as closed_day, d.nth > 1 as came_back,
+           count(*) as jobs_done, sum(c.amount_cents) as charged_cents,
+           sum(c.business_share_cents - c.parts_business_cents) as kept_cents,
+           count(*) filter (where c.share_unknown) as kept_unknown_jobs
+      from jobs.closed_rows_in(returning_customers_on.business,
+             (first_day - interval '1 month')::timestamp at time zone zone, month_end) c
+      join done d on d.id = c.id
+     group by 1, 2
+  ), day_items as (
+    select s.closed_day, s.came_back, jsonb_build_object(
+             'day', extract(day from s.closed_day)::int, 'came_back', s.came_back, 'jobs_done', s.jobs_done,
+             'charged_cents', s.charged_cents, 'kept_cents', s.kept_cents,
+             'kept_unknown_jobs', s.kept_unknown_jobs) as item
+      from day_sums s
+  ), month_counts as (
+    select date_trunc('month', d.closed_at at time zone zone)::date as first,
+           count(*) filter (where d.nth > 1) as came_back, count(*) filter (where d.nth = 1) as new
+      from done d
+     where d.closed_at >= (first_day - interval '5 months')::timestamp at time zone zone
+     group by 1
+  ), first_jobs as (
+    -- 3 months of first jobs that end 3 months before the asked one, so each had its 2 months to
+    -- come back (the contract's COME_BACK_RATE_MONTHS and COME_BACK_MONTHS). Whole days count.
+    select f.tech_id, f.job_type_id,
+           coalesce((f.next_closed_at at time zone zone)::date
+                      <= ((f.closed_at at time zone zone)::date + interval '2 months')::date, false) as came_back
+      from done f
+     where f.nth = 1
+       and f.closed_at >= (first_day - interval '5 months')::timestamp at time zone zone
+       and f.closed_at < (first_day - interval '2 months')::timestamp at time zone zone
+  ), type_counts as (
+    -- B238: every version of a renamed type is one row, under its newest id and name.
+    select l.latest_id, l.latest_name, count(*) as first_jobs, count(*) filter (where f.came_back) as came_back
+      from first_jobs f
+      join jobs.latest_job_types(returning_customers_on.business) l on l.id = f.job_type_id
+     group by l.latest_id, l.latest_name
+  ), tech_counts as (
+    select f.tech_id, count(*) as first_jobs, count(*) filter (where f.came_back) as came_back
+      from first_jobs f
+     group by f.tech_id
+  ), good_customers as materialized (
+    select d.customer_id, count(*) as jobs_done, sum(d.charged_cents) as charged_cents,
+           max(d.closed_at) as last_job_at
+      from done d
+     where returning_customers_on.sees_customers
+     group by d.customer_id
+    having count(*) >= 2
+  ), best as (
+    select c.name, g.*
+      from good_customers g
+      join customers.contacts_of(returning_customers_on.business,
+             (select array_agg(good_customers.customer_id) from good_customers)) c on c.id = g.customer_id
+     order by g.jobs_done desc, g.charged_cents desc, g.customer_id
+     limit 5
+  )
+  select jsonb_build_object(
+      'days', (select coalesce(jsonb_agg(item order by closed_day, came_back), '[]')
+                 from day_items where closed_day >= first_day),
+      'before_days', (select coalesce(jsonb_agg(item order by closed_day, came_back), '[]')
+                        from day_items where closed_day < first_day),
+      'months', (select jsonb_agg(jsonb_build_object(
+                          'month', to_char(m.first, 'YYYY-MM'), 'came_back', coalesce(c.came_back, 0),
+                          'new', coalesce(c.new, 0)) order by m.first)
+                   from (select (first_day - make_interval(months => n))::date as first
+                           from generate_series(0, 5) n) m
+                   left join month_counts c on c.first = m.first),
+      'job_types', (select coalesce(jsonb_agg(jsonb_build_object(
+                             'job_type_id', latest_id, 'name', latest_name, 'first_jobs', first_jobs,
+                             'came_back', came_back)), '[]') from type_counts),
+      'techs', (select coalesce(jsonb_agg(jsonb_build_object(
+                         'tech_id', tech_id,
+                         'name', identity.member_name(returning_customers_on.business, tech_id),
+                         'first_jobs', first_jobs, 'came_back', came_back)), '[]') from tech_counts),
+      -- A booked job is a past customer's when they have a finished job by now.
+      'booked', case when is_running then
+                  (select coalesce(jsonb_agg(jsonb_build_object(
+                            'day', extract(day from b.start_at at time zone zone)::int,
+                            'quoted_price_cents', b.quoted_price_cents, 'job_percent', b.job_percent,
+                            'job_type_percent', b.job_type_percent, 'tech_percent', b.tech_percent,
+                            'tax_basis_points', b.tax_basis_points, 'tech_shares_tax', b.tech_shares_tax)
+                            order by b.start_at), '[]')
+                     from jobs.booked_in(returning_customers_on.business,
+                            first_day::timestamp at time zone zone, month_end) b
+                    where b.customer_id in (select d.customer_id from done d where d.nth = 1))
+                else '[]' end,
+      'best_customers', case when returning_customers_on.sees_customers then
+                          (select coalesce(jsonb_agg(jsonb_build_object(
+                                    'customer_id', customer_id, 'name', name, 'jobs_done', jobs_done,
+                                    'charged_cents', charged_cents, 'last_job_at', last_job_at)
+                                    order by jobs_done desc, charged_cents desc, customer_id), '[]')
+                             from best) end)
+    into sums;
+
+  return jsonb_build_object(
+    'time_zone', zone,
+    'month', to_char(first_day, 'YYYY-MM'),
+    'is_running', is_running,
+    'through_day', extract(day from case when is_running then returning_customers_on.today else next_month - 1 end)::int,
+    'business_percent', identity.split_percents(returning_customers_on.business, null) -> 'business_percent',
+    'jobs_ever', (select coalesce(sum(s.jobs_done), 0) from analytics.monthly_stats s
+                   where s.business_id = returning_customers_on.business),
+    'call_again', (select count(*) from analytics.customers_to_call(returning_customers_on.business,
+                                                                    returning_customers_on.today))) || sums;
+end
 $$;
 
 -- Starts at the oldest imported job when that is before the business joined.

@@ -172,6 +172,25 @@ describe("the shared words and rules of Insights", () => {
     expect(text(words.areasCard(insights))).toMatch(/What you kept, by area.*No area/s);
   });
 
+  it("Given a month of only imported jobs, then who took the money is Not known, and a type with no known money too (B856)", () => {
+    const words = wordsOf();
+    const { payments, jobTypes } = answer();
+    const row = jobTypes.rows[0] as (typeof jobTypes.rows)[number];
+    const insights = answer({
+      payments: { ...payments, paidToTechsCents: 0, paidToBusinessCents: 0, rows: [] },
+      jobTypes: {
+        ...jobTypes,
+        rows: [{ ...row, keptCents: 0, keptPerJobCents: 0, keptUnknownJobs: row.jobsDone }],
+      },
+    });
+
+    expect(text(words.paymentsCard(insights).head)).toBe("How they paid\nNot known");
+    expect(words.jobTypesCard(insights).rows[0]).toMatchObject({
+      value: "Not known",
+      perJob: "Not known",
+    });
+  });
+
   it("Given imported jobs whose file doesn't say what was kept, then the page says so, and shows no share and no $0 (B856)", () => {
     const words = wordsOf();
     const some = answer({ keptUnknownJobs: 3 });

@@ -214,6 +214,24 @@ describe("the shared words and rules of customers who come back", () => {
     ]);
   });
 
+  // Spec: agent-os/specs/2026-12-27-0930-import-past-jobs (B856)
+  it("Given imported jobs whose file doesn't say what was kept, then the card says so and never shows $0", () => {
+    const { numbers } = answer();
+    const cardOf = (cameBack: Partial<typeof numbers.cameBack>) =>
+      wordsOf().keptFromPastCard(
+        answer({
+          expected: null,
+          numbers: { ...numbers, cameBack: { ...numbers.cameBack, ...cameBack } },
+        }),
+      );
+
+    expect(cardOf({ keptUnknownJobs: 1 })).toMatchObject({
+      title: "$2393",
+      line: "20 of 87 jobs. Without 1 imported job: your file doesn't say what you kept.",
+    });
+    expect(cardOf({ keptUnknownJobs: 20, keptCents: 0 }).title).toBe("Not known");
+  });
+
   it("Given the share's title, then it names the month before by `against`, and none for null or no month before", () => {
     const { shareTitle } = wordsOf();
     const { newAndReturning } = answer();

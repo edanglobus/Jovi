@@ -48,6 +48,17 @@ const values = (card: { rows: { value: string }[] }) => card.rows.map((row) => r
 const news = (card: { rows: { news?: string }[] }) => card.rows.map((row) => row.news);
 
 describe("compare months", () => {
+  // Spec: agent-os/specs/2026-12-27-0930-import-past-jobs (B856)
+  it("Given a month whose imported jobs don't say the profit, then its profit is Not known, and nothing is compared", () => {
+    const cards = compareCards(
+      side("2026-11", numbers({ businessProfitCents: null })),
+      side("2025-11", lastYear()),
+    );
+
+    expect(values(cards.a)[1]).toBe("Not known");
+    expect(values(cards.difference)[1]).toBe("—");
+  });
+
   it("Given `/insights/compare` with no search, when the business's current month is 2026-12, then it compares December 2026 with December 2025", () => {
     const search = {};
 

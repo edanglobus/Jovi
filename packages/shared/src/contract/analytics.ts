@@ -354,6 +354,13 @@ const nothingToName = [
   z.object({ kind: z.literal("no_jobs") }),
 ] as const;
 
+// Spec: agent-os/specs/2026-12-27-0930-import-past-jobs (B855)
+const keptUnknownJobs = z
+  .int()
+  .min(0)
+  .optional()
+  .describe("Imported jobs whose file doesn't say what was kept: keptCents leaves them out");
+
 export const ownerInsightsSchema = z.object({
   /** IANA zone of the business; days, hours and months follow it. */
   timeZone: z.string(),
@@ -382,14 +389,7 @@ export const ownerInsightsSchema = z.object({
     .describe(
       "The tax on top of the month's done jobs, not in chargedCents: the business pays it to the state. Null for one tech",
     ),
-  // Spec: agent-os/specs/2026-12-27-0930-import-past-jobs (B855)
-  keptUnknownJobs: z
-    .int()
-    .min(0)
-    .optional()
-    .describe(
-      "Imported jobs whose file doesn't say what was kept: numbers.keptCents leaves them out",
-    ),
+  keptUnknownJobs,
   /**
    * The month before, day 1 to throughDay (its last day when it is shorter); a finished month
    * gets the whole month before. null: no job was done or canceled in the whole month before.
@@ -456,8 +456,9 @@ export const ownerInsightsSchema = z.object({
         name: z.string(),
         jobsDone: z.int().min(1),
         keptCents: z.int(),
-        /** Half up. */
+        /** Half up, over the jobs whose money kept is known. */
         keptPerJobCents: z.int(),
+        keptUnknownJobs,
         isBestPerJob: z.boolean(),
       }),
     ),
@@ -613,8 +614,9 @@ export const ownerInsightsSchema = z.object({
         jobsDone: z.int().min(1),
         chargedCents: z.int(),
         keptCents: z.int(),
-        /** Half up. */
+        /** Half up, over the jobs whose money kept is known. */
         keptPerJobCents: z.int(),
+        keptUnknownJobs,
       }),
     ),
   }),
@@ -743,6 +745,7 @@ export const customerNumbersSchema = z.object({
   chargedCents: z.int(),
   /** Business share less the parts the business paid; below 0 when parts cost more. */
   keptCents: z.int(),
+  keptUnknownJobs,
   /** chargedCents / jobsDone, half up; null with no job. */
   averageCents: z.int().nullable(),
 });

@@ -81,6 +81,15 @@ describe("jobTypesTitle", () => {
     });
   });
 
+  // Spec: agent-os/specs/2026-12-27-0930-import-past-jobs (B855)
+  it("given imported jobs whose file doesn't say what was kept, then the best per job counts only the known ones", () => {
+    const safe = { jobTypeId: SAFE, jobsDone: 9, keptCents: 138000, keptUnknownJobs: 4 };
+    const mostlyUnknown = { jobTypeId: REKEY, jobsDone: 9, keptCents: 138000, keptUnknownJobs: 7 };
+
+    expect(jobTypesTitle([lockouts, safe])).toMatchObject({ bestPerJobId: SAFE, timesTenths: 28 });
+    expect(jobTypesTitle([lockouts, mostlyUnknown])).toMatchObject({ kind: "most_kept" });
+  });
+
   it("given a job type with 2 jobs, then it is never named as the best per job", () => {
     const safe = { jobTypeId: SAFE, jobsDone: 2, keptCents: 138000 };
 
