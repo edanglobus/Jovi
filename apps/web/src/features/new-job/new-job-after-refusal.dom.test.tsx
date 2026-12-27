@@ -213,7 +213,6 @@ describe("New job after the lookup is refused", () => {
     api.answers.listMembers = () => failed("permission_denied");
     await open({ [A]: [...OWNER, "team.manage"] });
     await type("phone", PHONE);
-    await pick("who", "One tech");
     const held = onForm();
     const before = asked("lookupCustomer").length;
     api.answers.lookupCustomer = () => failed("permission_denied");

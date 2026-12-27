@@ -61,9 +61,17 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const SHORT = ["phone", "customerName", "address", "jobTypeId", "notes", "when", "who"];
-const MORE = [
+const SHORT = [
+  "phone",
+  "customerName",
+  "address",
+  "jobTypeId",
+  "when",
+  "who",
   "quotedPriceCents",
+  "notes",
+];
+const MORE = [
   "taxBasisPoints",
   "durationMinutes",
   "aptNote",
@@ -71,42 +79,42 @@ const MORE = [
   "leadSource",
   "urgent",
 ];
-const isOpen = () => fields().includes("quotedPriceCents");
+const isOpen = () => fields().includes("taxBasisPoints");
 const pause = () => settle(100);
 const urgent = () =>
   field("urgent")?.querySelector<HTMLElement>('[role="checkbox"], input[type="checkbox"]');
 
 describe("The short form", () => {
-  it('Given a new job, when the panel opens, then Phone, Name, Address, Job type, Description, When and Who gets it show in that order, and the rest is under "Add price, email or source"', async () => {
+  it('Given a new job, when the panel opens, then Phone, Name, Address, Job type, When, Who gets it, Price and the note show in that order, and the rest is under "Add email, source or tax"', async () => {
     await open();
 
     const shown = fields();
 
     expect(shown).toEqual(SHORT);
-    expect(button("Add price, email or source")).toBeDefined();
+    expect(button("Add email, source or tax")).toBeDefined();
   });
 
-  it('Given the link, when it is pressed, then "Price, email and source" shows Price, Length, Apt or gate, Email, "Where did they find you?" and Urgent in that order, with the focus in the first field', async () => {
+  it('Given the link, when it is pressed, then "Email, source and tax" shows Tax, Length, Apt or gate, Email, "Where did they find you?" and Urgent in that order, with the focus in the first field', async () => {
     await open();
     await pick("jobTypeId", "Drain cleaning");
 
-    await pressButton("Add price, email or source");
+    await pressButton("Add email, source or tax");
 
-    expect(text()).toContain("Price, email and source");
+    expect(text()).toContain("Email, source and tax");
     expect(fields().slice(SHORT.length)).toEqual(MORE);
-    for (const word of ["Price", "Length", "Apt or gate", "Email"]) {
+    for (const word of ["Tax", "Length", "Apt or gate", "Email"]) {
       expect(text()).toContain(word);
     }
     expect(text()).toContain("Where did they find you?");
     expect(text()).toContain("Urgent");
-    expect(document.activeElement).toBe(input("price"));
+    expect(document.activeElement).toBe(input("tax"));
   });
 
-  it('Given Hide is pressed after a price was typed, then the part closes, the focus is on "Show price, email and source", and the price is still sent', async () => {
+  it('Given Hide is pressed after a tax was typed, then the part closes, the focus is on "Show email, source and tax", and the tax is still sent', async () => {
     await open();
     await fillJob();
     await openMore();
-    await type("price", "150");
+    await type("tax", "8.25");
 
     await pressButton("Hide");
     const closed = !isOpen();
@@ -114,8 +122,8 @@ describe("The short form", () => {
     await pressMain();
 
     expect(closed).toBe(true);
-    expect(focused).toBe("Show price, email and source");
-    expect(bodyOf("createJob")).toMatchObject({ quotedPriceCents: 15000 });
+    expect(focused).toBe("Show email, source and tax");
+    expect(bodyOf("createJob")).toMatchObject({ taxBasisPoints: 825 });
   });
 
   it("Given a draft with a value in a hidden field, then that part opens by itself; given only the job type's own length, then it stays closed", async () => {
@@ -129,25 +137,25 @@ describe("The short form", () => {
 
     expect(withApt).toBe(true);
     expect(isOpen()).toBe(false);
-    expect(button("Add price, email or source")).toBeDefined();
+    expect(button("Add email, source or tax")).toBeDefined();
   });
 
   it("Given a problem on a hidden field, from the form or the API, then that part opens and shows it", async () => {
     await open();
     await fillJob();
     await openMore();
-    await type("price", "abc");
+    await type("tax", "abc");
     await pressButton("Hide");
     await pressMain();
-    const fromForm = errorOf("quotedPriceCents");
-    await type("price", "");
+    const fromForm = errorOf("taxBasisPoints");
+    await type("tax", "");
     await pressButton("Hide");
     api.answers.createJob = () =>
       failed("validation_failed", [{ path: "customerEmail", message: "Not an email" }]);
 
     await pressMain();
 
-    expect(fromForm).toBe("Enter an amount like 150 or 150.50.");
+    expect(fromForm).toBe("Use 0 to 100, like 8.25");
     expect(isOpen()).toBe(true);
     expect(errorOf("customerEmail")).toBe("Not an email");
   });
@@ -191,7 +199,7 @@ describe("The short form", () => {
 
     expect(modal).toBe("true");
     expect(seen).toEqual([null, "412 7th Ave", null, "412 7th Ave", null, "412 7th Ave"]);
-    expect(button("Add price, email or source")).toBeDefined();
+    expect(button("Add email, source or tax")).toBeDefined();
   });
 
   it('Given a saved draft, then the footer reads "Draft saved"; given the tab refused it, then "We couldn\'t save the draft in this tab."', async () => {
@@ -227,7 +235,7 @@ describe("The short form", () => {
       <Drawer open modal={false} title="Kevin Brooks" closeLabel="Close" {...{ onOpenChange }} />,
     );
     await openNewJob();
-    const link = button("Add price, email or source");
+    const link = button("Add email, source or tax");
 
     await act(async () => {
       panel()?.dispatchEvent(
@@ -500,7 +508,7 @@ describe("Job type, fields, price and length", () => {
     expect(broken[0]).toContain("We couldn't load your job types.");
     expect(clean(field("jobTypeId"))).toContain("No job types yet.");
     expect(fields()).toEqual(SHORT);
-    expect(button("Add price, email or source")).toBeDefined();
+    expect(button("Add email, source or tax")).toBeDefined();
   });
 
   it.each([

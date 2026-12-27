@@ -205,6 +205,9 @@ Same names on the phone (B350, above). Each takes its native element's props too
 - `Select` (B380): `label`, `options` `{value, label, group?}[]` (`group`: options under one heading), `hint?`, `error?`, native `select` props; the Input's look
 - `ChoiceChips` (B380): the phone's props (`label`, `choices`, `picked`, `onPick`: `null` when the picked one is
   pressed again, `error?`, `disabled?`) and `more?` `{label, onMore}`, a last chip that brings the rest
+- `PickCard` (B859): `title`, `aside?` (what the choice does), `isAsideWarning?`, `choices` (stand alone, under the rows), `onChoose`,
+  `children`: `PickRows` (`rows` `{id, title, line?, tone?, icon?, checked}[]`, several at once; `checked` null: words only),
+  `PickScroll` (a long list), `PickPart` (anything else). `MatchList` (`label`, `items`, `onPick`, `more?`): what fits a typed text
 - `errorPath` on a field puts the request's field name on its error line (`data-error`)
 
 ## Web form page (B449, `design/v4/login`)
