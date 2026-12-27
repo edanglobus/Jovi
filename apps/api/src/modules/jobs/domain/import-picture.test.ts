@@ -478,6 +478,17 @@ describe("nothing is lost in silence", () => {
     expect(picture.leftOut.map((one) => [one.row, one.cells[0]])).toEqual([[3, "3/14/2025"]]);
   });
 
+  it("Given prices with a decimal comma, as Excel writes them in some countries, then they are read, and 1.250,50 is not guessed", () => {
+    const { jobs, picture } = run([
+      ["Date", "Job", "Closing price"],
+      ["3/14/2025", "Rekey", "$100,50"],
+      ["3/15/2025", "Rekey", "1.250,50"],
+      ["3/16/2025", "Rekey", "1,250"],
+    ]);
+    expect(jobs.map((job) => job.amountCents)).toEqual([10_050, 125_000]);
+    expect(picture.leftOut.map((one) => one.reason)).toEqual(["bad_amount"]);
+  });
+
   it("Given a first job with only a phone, then the check shows it the way people write it", () => {
     const { picture } = run([HEAD, row({ Client: null, Tel: "3055550154" })]);
     expect(picture.check?.firstJobs[0]?.customer).toBe("305-555-0154");

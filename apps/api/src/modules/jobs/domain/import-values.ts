@@ -32,7 +32,7 @@ export const isBlank = (cell: FileCell | undefined): boolean =>
 /** $1,000,000: more on one job is a phone number or a date in the wrong column. */
 const MAX_CENTS = 100_000_000;
 const PRICE =
-  /^(-)?\$?\s*(-)?((?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,4})?|\.\d{1,2})\s*(?:\$|usd|dollars?)?$/i;
+  /^(-)?\$?\s*(-)?((?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,4})?|\.\d{1,2}|\d+,\d{2})\s*(?:\$|usd|dollars?)?$/i;
 
 /** "$1,250.50", 1250.5, "(40)" (below zero, as Excel shows it) -> cents. */
 export function centsOf(cell: FileCell | undefined): Read<number> {
@@ -44,7 +44,9 @@ export function centsOf(cell: FileCell | undefined): Read<number> {
     const match = PRICE.exec((inBrackets ?? cell.text).replace(/^usd\s*/i, "").trim());
     if (!match?.[3]) return null;
     const below = inBrackets !== undefined || match[1] !== undefined || match[2] !== undefined;
-    dollars = Number(match[3].replaceAll(",", "")) * (below ? -1 : 1);
+    // Two digits after a comma can't be thousands: some countries write "100,50".
+    const digits = match[3].replace(/,(\d{2})$/, ".$1").replaceAll(",", "");
+    dollars = Number(digits) * (below ? -1 : 1);
   }
   const cents = Math.round(dollars * 100);
   return Math.abs(cents) <= MAX_CENTS ? cents + 0 : null;
