@@ -14,31 +14,21 @@ export function ToSettleRow({ list }: { list: JobsToSettle | undefined }) {
         flexDirection: "row",
         alignItems: "center",
         gap: "var(--space-md)",
-        borderRadius: "var(--radius-lg)",
+        borderRadius: 20,
         color: "var(--color-ink)",
         textDecoration: "none",
       }}
     >
-      <span
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          borderRadius: "var(--radius-full)",
-          background: "var(--color-accent-soft)",
-          color: "var(--color-accent)",
-          inlineSize: 40,
-          blockSize: 40,
-          flexShrink: 0,
-        }}
-      >
+      <span style={{ display: "flex", color: "var(--color-fg-icon)" }}>
         <Icon name="list-checks" />
       </span>
       <span style={{ display: "flex", flexDirection: "column", flex: 1, minInlineSize: 0 }}>
         <span style={{ ...text("body"), fontWeight: 500 }}>{title}</span>
         {line ? <span style={muted}>{line}</span> : null}
       </span>
-      <Icon name="chevron-forward" />
+      <span style={{ display: "flex", color: "var(--color-fg-icon)" }}>
+        <Icon name="chevron-forward" />
+      </span>
     </AppLink>
   );
 }

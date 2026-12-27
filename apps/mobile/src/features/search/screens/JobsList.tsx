@@ -1,8 +1,10 @@
 // Jobs tab (design/v4/calendar-customers/phone-jobs.png, B505): the search box, the chips, then the
 // groups of the owner's jobs or a tech's own list. What it says and asks is in jobs-tab.ts and search.ts.
 // Rendered as TabScreen children, so the tab title stays the shell's.
+
 import type { BusinessActions } from "@jovi/shared";
-import { FilterChips, FormNote, space, textStyles, themed } from "@jovi/ui";
+import { tokens } from "@jovi/shared";
+import { FilterChips, FormNote, space, themed } from "@jovi/ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Linking, Platform, Text, View } from "react-native";
@@ -258,7 +260,7 @@ function Jobs({
         <>
           <SavedSetsSheet
             open={setsOpen}
-            view={savedSetsView(sets.savedSets, filters.picks, sets.techs, saving)}
+            view={savedSetsView(sets.readSets, filters.picks, sets.techs, saving)}
             message={setsMessage}
             onPick={pick}
             onSave={() => void saveCurrent()}
@@ -362,6 +364,6 @@ const useStyles = themed((colors) => ({
     justifyContent: "space-between",
     alignItems: "baseline",
   },
-  headline: { ...textStyles.headline, color: colors.legacy.ink },
-  muted: { ...textStyles.callout, color: colors.legacy.inkMuted },
+  headline: { ...tokens.text.body, fontWeight: "600", color: colors.text.primary },
+  muted: { ...tokens.text.bodySmall, color: colors.text.tertiary },
 }));

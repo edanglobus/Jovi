@@ -1,6 +1,6 @@
 // "Nice work" on the tech's Today (B867, human-touches 3-nice-work): one at a time, until "Got it".
-import { DEFAULT_LOCALE, formatDate } from "@jovi/shared";
-import { Avatar, Button, Card, FormNote, space, textStyles, themed } from "@jovi/ui";
+import { DEFAULT_LOCALE, formatDate, tokens } from "@jovi/shared";
+import { Avatar, Button, Card, FormNote, space, themed } from "@jovi/ui";
 import { Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { useMyThanks } from "../hooks/use-my-thanks";
@@ -45,7 +45,7 @@ const useStyles = themed((colors) => ({
   card: { gap: space.lg },
   top: { flexDirection: "row", gap: space.md },
   words: { flex: 1, minWidth: 0, gap: space.xs },
-  quiet: { ...textStyles.footnote, color: colors.legacy.inkMuted },
-  said: { ...textStyles.title2, color: colors.legacy.ink },
-  count: { ...textStyles.callout, color: colors.legacy.ink },
+  quiet: { ...tokens.text.bodySmall, color: colors.text.tertiary },
+  said: { ...tokens.text.heading2, color: colors.text.primary },
+  count: { ...tokens.text.bodySmall, color: colors.text.primary },
 }));

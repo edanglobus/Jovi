@@ -144,6 +144,7 @@ export const shell = {
     return () => undefined;
   },
   sheetHandoff: (next: () => void) => next(),
+  BottomSheet: "BottomSheet",
 };
 export const mySchedule = {
   scheduleKey: ["mySchedule"],

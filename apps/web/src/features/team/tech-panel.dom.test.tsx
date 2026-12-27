@@ -87,7 +87,7 @@ describe("the tech panel", () => {
   it('Given a tech row, when it is pressed, then the panel shows "Technician · active", the name, the phone, Call and Text; no phone, then no links', async () => {
     await openDani();
     const head = panelText();
-    const hrefs = ["Call", "Text", "Map"].map((name) => link(name)?.getAttribute("href"));
+    const hrefs = ["Call", "Text", "Directions"].map((name) => link(name)?.getAttribute("href"));
     setDani({ phone: null });
 
     await openDani();
@@ -95,7 +95,7 @@ describe("the tech panel", () => {
     expect(head).toMatch(/^Technician · active ?Dani Reyes ?512-555-0142/);
     expect(hrefs).toEqual([`tel:${DANI_PHONE}`, `sms:${DANI_PHONE}`, undefined]);
     expect(panelText()).toMatch(/^Technician · active ?Dani Reyes/);
-    expect(["Call", "Text", "Map"].filter((name) => link(name))).toEqual([]);
+    expect(["Call", "Text", "Directions"].filter((name) => link(name))).toEqual([]);
   });
 
   it('Given a balance of -41245, then it reads $412.45 and "Dani owes you"; given 5000, then $50.00 and "You owe Dani"', async () => {

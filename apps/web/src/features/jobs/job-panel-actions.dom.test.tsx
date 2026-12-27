@@ -254,11 +254,11 @@ describe("change the tech", () => {
   });
 });
 
-describe("Map", () => {
+describe("Directions", () => {
   it("Given an address, when Map is pressed, then each map app is a link that opens in a new tab", async () => {
     await openHeld();
 
-    await press(inDialog("Map"));
+    await press(inDialog("Directions"));
 
     const links = [...document.querySelectorAll<HTMLAnchorElement>('[role="menuitem"]')];
     expect(links.map(words)).toEqual(["Google Maps", "Apple Maps", "Waze"]);

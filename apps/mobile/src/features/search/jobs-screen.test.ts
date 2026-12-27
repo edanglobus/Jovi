@@ -54,8 +54,10 @@ describe("the screen's parts", () => {
   it("Given an iPhone, when Saved sets is pressed in the filter sheet, then it opens only after that sheet is gone", () => {
     const sheet = read("features/search/components/FilterSheet.tsx");
 
-    expect(sheet).toMatch(/<Modal\b[^>]*\bonDismiss=/);
-    expect(sheet).toMatch(/onPress=\{onSavedSets\}/);
+    expect(sheet).toMatch(/<BottomSheet\b[\s\S]*?\bonDismiss=\{onDismiss\}/);
+    expect(sheet).toMatch(/onPress: onSavedSets\b/);
+    const frame = read("features/shell/components/BottomSheet.tsx");
+    expect(frame).toMatch(/<Modal\b[\s\S]*?onDismiss && \{ onDismiss \}/);
     expect(screen()).toMatch(/sheetHandoff[<(]/);
     expect(screen()).toMatch(
       /onSavedSets=\{\(\) => \{\s*setSheetOpen\(false\);\s*handoff\.hand\("sets", openSets\);\s*\}\}/,

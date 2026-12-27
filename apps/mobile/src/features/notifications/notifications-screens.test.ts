@@ -148,7 +148,7 @@ describe("the list", () => {
     const inbox = await open(InboxRoute);
 
     await inbox.press("You have a new job offer");
-    await inbox.press("Your export is ready");
+    await inbox.press("Your Excel file is ready");
 
     expect(api.asked("readNotification").map(({ params }) => params?.notificationId)).toEqual([
       idOf(1),

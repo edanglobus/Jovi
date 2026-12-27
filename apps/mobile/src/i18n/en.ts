@@ -1134,7 +1134,6 @@ export const en = {
   "board.offline": "No connection. We'll show today's jobs when you're back online.",
   "board.retry": "Try again",
   // Owner cancels a job from Today (B220)
-  "board.actions.title": "{jobType} · {tech}",
   "board.actions.close": "Close job actions",
   "board.actions.open": "Open the job",
   "board.actions.others": "Other open jobs",
@@ -1520,7 +1519,7 @@ export const en = {
   // B511: a kind newer than this app.
   "notifications.category.unknown": "Notification",
   // B302: the export_ready row, and opening its file from a tap.
-  "notifications.exportReady": "Your export is ready",
+  "notifications.exportReady": "Your Excel file is ready",
   "notifications.exportJobs": {
     one: "1 job · tap to open",
     other: "{jobs} jobs · tap to open",
@@ -1696,6 +1695,7 @@ export const en = {
   "search.saveFailed": "The filters couldn't be saved. They still apply.",
   "search.savedSets.title": "Saved sets",
   "search.savedSets.subtitle": "Filters you use often, one tap away.",
+  "search.savedSets.none": "None yet. Pick some filters, then save them here.",
   "search.savedSets.close": "Close saved sets",
   "search.savedSets.save": "Save current filters",
   "search.savedSets.saveFailed": "The filters couldn't be saved.",

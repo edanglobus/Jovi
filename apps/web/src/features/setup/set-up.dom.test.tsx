@@ -174,7 +174,7 @@ describe("step 2, business", () => {
     expect(receipt).toContain(NAME);
     expect(receipt).toContain(PHONE);
     expect(receipt).toContain("BH");
-    expect(receipt).toContain("Thanks, Sarah.");
+    expect(receipt).toContain("Receipt R-1001");
     expect(receipt).toContain("Drain cleaning");
     expect(receipt).toContain("$300");
     expect(shown()).toContain("Step 2 of 6");

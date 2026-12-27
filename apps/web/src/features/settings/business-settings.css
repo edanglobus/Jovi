@@ -37,13 +37,15 @@
   background: var(--color-bg-surface);
 }
 
+/* The gray band of every list card (GroupCard). */
 .settings-card-head {
-  padding: 19px 24px 14px;
+  padding: 14px 24px;
+  background: var(--color-bg-selected);
 }
 
 .settings-card-head h2 {
-  font-size: 18px;
-  line-height: 28px;
+  font-size: 16px;
+  line-height: 24px;
   font-weight: 600;
 }
 

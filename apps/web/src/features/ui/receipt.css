@@ -62,33 +62,51 @@ span.logo-tile {
   color: var(--color-text-tertiary);
 }
 
-.receipt-lines {
+.receipt-sum {
   display: grid;
-  gap: 12px;
-  padding-block: 15px 12px;
-  border-block: 1px solid var(--color-border-default);
+  padding-block: 14px;
+  border-block-start: 1px solid var(--color-border-default);
+  color: var(--color-text-secondary);
 }
 
-.receipt-lines > div,
-.receipt-total {
+.receipt-sum strong {
+  font-size: 28px;
+  line-height: 38px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.receipt-sum .receipt-paid {
+  font-weight: 600;
+  color: var(--color-status-success);
+}
+
+.receipt-line {
   display: flex;
   justify-content: space-between;
   gap: 12px;
+  padding-block: 12px;
+  border-block-start: 1px solid var(--color-border-default);
 }
 
-.receipt-lines span:first-child {
+.receipt-line small {
+  display: block;
   color: var(--color-text-tertiary);
 }
 
-.receipt-lines span:last-child {
-  font-weight: 500;
+.receipt-total {
+  font-weight: 600;
 }
 
-.receipt-total {
-  padding-block: 12px 6px;
-  font-size: 16px;
-  line-height: 24px;
-  font-weight: 600;
+.receipt-note {
+  margin: 0;
+  padding-block-start: 6px;
+  color: var(--color-text-tertiary);
+}
+
+.receipt-total + .receipt-note {
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--color-border-default);
 }
 
 /* The whole receipt, as setup draws it. */
@@ -107,7 +125,6 @@ span.logo-tile {
 .receipt[data-whole] .receipt-head {
   gap: 14px;
   padding-block-end: 24px;
-  border-block-end: 1px solid var(--color-border-default);
 }
 
 .receipt[data-whole] .logo-tile {
@@ -127,38 +144,15 @@ span.logo-tile {
   line-height: 20px;
 }
 
-.receipt-thanks {
-  display: grid;
-  gap: 2px;
-  padding-block: 24px 6px;
-  color: var(--color-text-tertiary);
+.receipt[data-whole] .receipt-sum {
+  padding-block: 24px;
 }
 
-.receipt-thanks strong {
-  font-size: 22px;
-  line-height: 32px;
-  font-weight: 600;
-  color: var(--color-text-primary);
+.receipt[data-whole] .receipt-sum strong {
+  font-size: 40px;
+  line-height: 54px;
 }
 
-.receipt[data-whole] .receipt-lines {
-  gap: 18px;
-  padding-block: 18px 20px;
-  border-block-start: none;
-}
-
-.receipt[data-whole] .receipt-total {
-  padding-block: 14px 30px;
-  border-block-end: 1px solid var(--color-border-default);
-  font-size: 20px;
-  line-height: 30px;
-}
-
-.receipt-questions {
-  margin: 0;
-  padding-block-start: 18px;
-  font-size: 14px;
-  line-height: 21px;
-  color: var(--color-text-tertiary);
-  overflow-wrap: anywhere;
+.receipt[data-whole] .receipt-line {
+  padding-block: 18px;
 }

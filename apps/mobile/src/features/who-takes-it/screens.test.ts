@@ -57,7 +57,7 @@ describe("opening it", () => {
     const list = code("search");
     const pressables = list.match(/<Pressable\b[\s\S]*?<\/Pressable>/g) ?? [];
     // ListRow keeps its words and its `end` side by side (ListRow.test.tsx), B505.
-    const row = list.split("<ListRow")[1] ?? "";
+    const row = read("features/search/components/JobGroup.tsx").split("<ListRow")[1] ?? "";
 
     const nested = pressables.filter((part) => part.includes("whoTakesIt.assign"));
 

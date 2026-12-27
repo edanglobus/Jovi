@@ -126,17 +126,13 @@ export const en = {
   "logo.loadFailed": "The logo couldn't load.",
   "logo.kb": "{amount} KB",
   "logo.mb": "{amount} MB",
-  "receipt.thanks": "Thanks, Sarah.",
-  "receipt.thanksNote": "Here is your receipt for today's visit.",
-  "receipt.job": "Job",
+  "receipt.number": "Receipt R-1001",
+  "receipt.paid": "✓ Paid · {day}",
   "receipt.jobExample": "Leak repair",
-  "receipt.date": "Date",
-  "receipt.tech": "Tech",
-  "receipt.techExample": "Dani",
-  "receipt.total": "Total",
-  "receipt.paidWith": "Paid with",
-  "receipt.paidWithExample": "Card",
-  "receipt.questions": "Questions about this job? Call {name} at {phone}.",
+  "receipt.customer": "Kim R. · 12 Oak Street",
+  "receipt.total": "Total paid",
+  "receipt.method": "Paid by card",
+  "receipt.tech": "Technician: Dani",
 
   // Business setup step 4 (B472): techs or alone, and the tech share. The share's own words are
   // Settings' (settings.share.*).
@@ -1019,7 +1015,7 @@ When you're done, tell me: how many jobs my file has, how many rows you wrote, t
   "jobs.panel.hours": "{hours} hr",
   "jobs.panel.call": "Call",
   "jobs.panel.text": "Text",
-  "jobs.panel.map": "Map",
+  "jobs.panel.map": "Directions",
   "jobs.panel.more": "More",
   "jobs.panel.details": "Details",
   "jobs.panel.addedBy": "Added by",
@@ -1768,7 +1764,7 @@ When you're done, tell me: how many jobs my file has, how many rows you wrote, t
   "notifications.hours": "{count} h",
   "notifications.addedBy": "{name} added a job",
   "notifications.hasOpenJob": "This customer already has an open job",
-  "notifications.exportReady": "Your export is ready",
+  "notifications.exportReady": "Your Excel file is ready",
   "notifications.exportReadyLine": {
     one: "{jobs} job · ready until {date}",
     other: "{jobs} jobs · ready until {date}",
@@ -1809,7 +1805,7 @@ When you're done, tell me: how many jobs my file has, how many rows you wrote, t
   "notifications.says.unknown": "Something new",
   // B511: a kind newer than this app.
   // Compare periods (B190, design reports-and-payroll Compare periods; chips on This month).
-  "insights.compareTitle": "Compare periods",
+  "insights.compareTitle": "Compare months",
   "insights.compareSubtitle": "Two months side by side, and what changed",
   "insights.compareNotOver": "{month} isn't over yet.",
   "insights.compareNoJobs": "No jobs in {month}.",

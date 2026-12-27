@@ -31,7 +31,7 @@ const numbers = (parts: Partial<MonthNumbers> = {}): MonthNumbers => ({
   ...parts,
 });
 
-// Design Compare periods, column B (November 2025).
+// Design Compare months, column B (November 2025).
 const lastYear = (parts: Partial<MonthNumbers> = {}) =>
   numbers({
     revenueCents: 1295000,

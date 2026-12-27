@@ -12,6 +12,7 @@ export { AboveTabBar } from "./components/AboveTabBar";
 export { AlertRow } from "./components/AlertRow";
 export { AppTabBar } from "./components/AppTabBar";
 export { BackPage } from "./components/BackPage";
+export { BottomSheet } from "./components/BottomSheet";
 export { BusinessesLeftOutNotice } from "./components/BusinessesLeftOutNotice";
 export { CheckRow } from "./components/CheckRow";
 export { EditPage } from "./components/EditPage";

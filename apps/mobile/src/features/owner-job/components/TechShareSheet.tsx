@@ -4,9 +4,9 @@
 import type { JobPercentPreview } from "@jovi/shared";
 import { Button, Card, FormNote, MoneyLines, ShareChoices } from "@jovi/ui";
 import { t } from "../../../i18n";
+import { BottomSheet } from "../../shell";
 import { useTechShare } from "../hooks/use-tech-share";
 import { techShareSheet } from "../tech-share";
-import { BottomSheet } from "./BottomSheet";
 
 export function TechShareSheet({
   businessId,

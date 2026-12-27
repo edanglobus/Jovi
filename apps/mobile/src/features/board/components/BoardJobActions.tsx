@@ -1,7 +1,9 @@
 // What opens from a board row (B220): Job actions, then the job's page or the cancel reason sheet, and
 // the "Job canceled." line under the board after a cancel.
+
 import type { BoardJob } from "@jovi/shared";
-import { textStyles, themed } from "@jovi/ui";
+import { tokens } from "@jovi/shared";
+import { themed } from "@jovi/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useRef } from "react";
@@ -68,5 +70,5 @@ export function BoardJobActions({
 }
 
 const useStyles = themed((colors) => ({
-  line: { ...textStyles.callout, color: colors.legacy.inkMuted },
+  line: { ...tokens.text.bodySmall, color: colors.text.tertiary },
 }));

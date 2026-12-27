@@ -34,6 +34,7 @@ vi.mock("../shell", async () => ({
   useLockedSheetInsets: () => ({}),
   BackPage: "TabPage",
   ReadNote: "ReadNote",
+  BottomSheet: "BottomSheet",
   onAccountWipe: () => undefined,
   setWaitingCount: () => undefined,
   setUnsentSource: () => undefined,

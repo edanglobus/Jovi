@@ -369,15 +369,20 @@ export interface SavedSetsView {
 }
 
 export function savedSetsView(
-  sets: readonly SavedFilter[],
+  /** null: not read yet, or the read failed. Then it never says there are none. */
+  sets: readonly SavedFilter[] | null,
   picks: SearchPicks,
   techs: readonly TechPick[] | null,
   saving = false,
 ): SavedSetsView {
   return {
     title: t("search.savedSets.title"),
-    subtitle: t("search.savedSets.subtitle"),
-    rows: sets.map((set) => ({ id: set.id, name: set.name, summary: savedSetSummary(set, techs) })),
+    subtitle: t(sets?.length === 0 ? "search.savedSets.none" : "search.savedSets.subtitle"),
+    rows: (sets ?? []).map((set) => ({
+      id: set.id,
+      name: set.name,
+      summary: savedSetSummary(set, techs),
+    })),
     save: pickedCount(picks) === 0 ? null : t("search.savedSets.save"),
     saving,
   };

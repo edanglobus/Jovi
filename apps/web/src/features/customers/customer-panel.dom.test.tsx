@@ -121,7 +121,7 @@ describe("the customer panel", () => {
     expect(panelText()).toMatch(/^Customer ?Sarah Miller ?Call/);
     expect(panelText().split("512-201-4410")).toHaveLength(2);
     expect([href("Call"), href("Text")]).toEqual([`tel:${SARAH_PHONE}`, `sms:${SARAH_PHONE}`]);
-    expect(inDialog("Map")?.getAttribute("aria-haspopup")).toBe("menu");
+    expect(inDialog("Directions")?.getAttribute("aria-haspopup")).toBe("menu");
     expect(words(section("Details"))).toContain(`Address ${SARAH_ADDRESS}`);
     expect(link("512-201-4410")?.getAttribute("href")).toBe(`tel:${SARAH_PHONE}`);
   });
@@ -132,7 +132,7 @@ describe("the customer panel", () => {
     await openSarah();
 
     expect(link("Call")).toBeDefined();
-    expect(inDialog("Map")).toBeUndefined();
+    expect(inDialog("Directions")).toBeUndefined();
     expect(words(section("Details"))).toContain("Phone");
     expect(words(section("Details"))).not.toContain("Address");
   });
