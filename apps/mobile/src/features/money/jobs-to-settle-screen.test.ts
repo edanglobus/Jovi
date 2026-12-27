@@ -330,6 +330,17 @@ describe("the list", () => {
     expect(page.text()).not.toContain("Zed");
   });
 
+  it("Given a customer who was saved with no name, then the job is named by its number, not as a removed customer", async () => {
+    now = answerOf({
+      groups: [techGroup(DANI, "Dani", [job("x", -500, { customerName: null })])],
+    });
+
+    const page = await openList();
+
+    expect(page.text()).toMatch(/Job \d+/);
+    expect(page.text()).not.toContain("Removed customer");
+  });
+
   it('Given no open money, when the list opens, then it says "All settled"', async () => {
     now = settledAll();
 
