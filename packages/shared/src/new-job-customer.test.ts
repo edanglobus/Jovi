@@ -6,6 +6,7 @@ import {
   customerAsk,
   customerMatches,
   fillFromCustomer,
+  foundAddress,
 } from "./index";
 
 const typed = { phone: "", name: "", address: "" };
@@ -76,5 +77,19 @@ describe("Customer", () => {
       { label: "Building A", address: "410 Lake Ave", isLast: false },
     ]);
     expect(customerAddresses(null)).toEqual([]);
+  });
+});
+
+describe("A customer found by an address", () => {
+  const lastAddress = "412 7th Ave, Brooklyn 11215";
+
+  it("Given what was typed is in their last address, then that one is filled in whole", () => {
+    expect(foundAddress("412 7th", { lastAddress })).toBe(lastAddress);
+    expect(foundAddress("412 7TH ave, New York", { lastAddress })).toBe(lastAddress);
+  });
+
+  it("Given it is another of theirs, or none is saved, then nothing is, so they pick", () => {
+    expect(foundAddress("9 Lake Rd", { lastAddress })).toBe("");
+    expect(foundAddress("9 Lake Rd", { lastAddress: null })).toBe("");
   });
 });

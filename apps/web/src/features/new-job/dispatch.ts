@@ -52,7 +52,7 @@ export interface SendOptions {
   allowOpenJob?: boolean;
   /** The business's saved tax rate; null: none, or not known. */
   savedRate?: number | null;
-  /** All free techs: the ones the owner saw. */
+  /** Everyone free: the ones the owner saw. */
   freeTechIds?: readonly string[] | undefined;
   /** A chosen time: the API checks who is free then. With neither, there is no board. */
   isLater?: boolean;
@@ -64,6 +64,8 @@ function nextStep(draft: NewJobDraft, options: SendOptions): NextStep | null {
   const assign = (techId: string | null | undefined): NextStep | null =>
     techId ? { kind: "assign", techId, allowOverlap: false } : null;
   if (draft.who === "one") return assign(draft.techId);
+  // They were picked by name: the API is not to choose among them.
+  if (draft.who === "few") return { kind: "offer", techIds: [...draft.techIds] };
   if (draft.who === "me") return assign(options.me);
   if (draft.who === "none") return null;
   const offer = offerTo(options);
@@ -129,7 +131,7 @@ export function createDispatch(options: {
       if (created.ok) madeNumber = (created.value as { job?: Job }).job?.number ?? null;
       const step = nextStep(draft, send);
       if (!step) {
-        // Me or One tech with nobody to name: the job has no tech, so never say it was given out.
+        // Me or one tech with nobody to name: the job has no tech, so never say it was given out.
         const isAssign = draft.who === "me" || draft.who === "one";
         return isAssign
           ? { kind: "dispatch_failed", message: t("newJob.assign.nobody") }

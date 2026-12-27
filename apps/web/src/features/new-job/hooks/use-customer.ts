@@ -44,11 +44,12 @@ export function useCustomer({
     enabled: canLookup && phone !== null,
   });
   const customer = phone !== null && canLookup ? (lookup.data ?? null) : null;
-  // Fill once per looked-up customer, so clearing a filled field is not undone.
+  // Fill once per looked-up customer, so clearing a filled field is not undone. With them gone, again.
   const filledFor = useRef<string | null>(null);
   useEffect(() => {
-    if (!customer || filledFor.current === customer.id) return;
-    filledFor.current = customer.id;
+    if (filledFor.current === (customer?.id ?? null)) return;
+    filledFor.current = customer?.id ?? null;
+    if (!customer) return;
     setDraft((current) => {
       const next = fillFromCustomer(current, customer);
       if (!isSlotOnly.current) {

@@ -1238,6 +1238,7 @@ export {
   customerAddresses,
   customerAsk,
   customerMatches,
+  foundAddress,
   type KnownAddress,
   LATEST_CUSTOMERS,
   type TypedCustomer,

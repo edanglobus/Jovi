@@ -64,6 +64,18 @@ export function customerMatches(
   return { shown, more: Math.max(0, total - shown.length) };
 }
 
+/**
+ * The address for a customer found by it: their last one when that is what was typed, whole. Else "", so theirs
+ * show to pick from: the search looks at every address they have.
+ */
+export function foundAddress(
+  typed: string,
+  { lastAddress }: Pick<CustomerListItem, "lastAddress">,
+) {
+  const street = lower(typed.split(",")[0] ?? "");
+  return lastAddress && lower(lastAddress).includes(street) ? lastAddress : "";
+}
+
 export interface KnownAddress {
   label: string | null;
   address: string;

@@ -6,12 +6,14 @@ import {
   addressWithNote,
   type CallInput,
   type Cents,
+  type CustomerListItem,
   type CustomerLookup,
   cleanLines,
   type createJob,
   type FieldProblem,
   fillFromCustomer as fillNameAndAddress,
   formatMoney,
+  foundAddress,
   isLastAddress as isLastAddressOf,
   type JobType,
   jobLengthMinutesSchema,
@@ -34,7 +36,7 @@ import {
   phoneText,
   priceRangeText,
 } from "../ui";
-import { type Who, whoChoices } from "./who";
+import { type Who, whoChoices, withTechs, withWho } from "./who";
 
 /** The fields the API can fill from a customer. */
 const fillable = ["phone", "customerName", "address"] as const;
@@ -72,8 +74,10 @@ export interface NewJobDraft {
   /** The suggestion the address came from (B207); sent only while the address is unchanged. */
   picked: { placeId: string; address: string } | null;
   who: Who;
-  /** The tech picked under One tech. */
+  /** The tech who gets it, for `one`. */
   techId: string | null;
+  /** The techs who get the offer, for `few` (B859). */
+  techIds: readonly string[];
   /** Which fields hold what the API gave: they go when it refuses the customer (B700). Never a copy of the text. */
   filled: readonly Fillable[];
 }
@@ -83,7 +87,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isText = (value: unknown): value is string => typeof value === "string";
 const isTextOrNull = (value: unknown) => value === null || isText(value);
 
-/** Fields added after the first drafts (B272, B366, B380, B700): a draft saved before them reads as these. */
+/** Fields added after the first drafts (B272, B366, B380, B700, B859): a draft saved before them reads as these. */
 const laterFields = {
   durationMinutes: null,
   tax: null,
@@ -92,6 +96,7 @@ const laterFields = {
   leadSource: null,
   notes: "",
   techId: null,
+  techIds: [],
   filled: [],
 } satisfies Partial<NewJobDraft>;
 
@@ -99,7 +104,7 @@ const laterFields = {
 export function asDraft(value: unknown): NewJobDraft | null {
   if (!isRecord(value)) return null;
   const draft: Record<string, unknown> = { ...laterFields, ...value };
-  const { customFields, picked, durationMinutes, leadSource, filled } = draft;
+  const { customFields, picked, durationMinutes, leadSource, filled, techIds } = draft;
   const ok =
     [
       draft.id,
@@ -120,6 +125,8 @@ export function asDraft(value: unknown): NewJobDraft | null {
     (durationMinutes === null || typeof durationMinutes === "number") &&
     whenChoices.includes(draft.when as When) &&
     whoChoices.includes(draft.who as Who) &&
+    Array.isArray(techIds) &&
+    techIds.every(isText) &&
     Array.isArray(filled) &&
     filled.every((one) => fillable.includes(one)) &&
     isRecord(customFields) &&
@@ -314,6 +321,51 @@ export function withoutFilled(draft: NewJobDraft): NewJobDraft {
   return withAddress(next, next.address);
 }
 
+/** What is said about one customer: a gate code must never reach another customer's job. */
+export type Said = Pick<NewJobDraft, "notes" | "email">;
+export const NOTHING_SAID: Said = { notes: "", email: "" };
+
+/** The customer goes: what the API gave of them, the apt note of their address, and what was said since. */
+export const withoutCustomer = (draft: NewJobDraft, before: Said): NewJobDraft => ({
+  ...withoutFilled(draft),
+  ...(draft.filled.includes("address") && { aptNote: "" }),
+  ...before,
+  phone: "",
+  customerName: "",
+});
+
+/**
+ * The last whole number typed or picked: with half of it deleted, the note and the filled address are still that
+ * customer's. "": a kept draft with only half; null: nobody yet.
+ */
+export const aboutPhone = ({ phone, filled }: NewJobDraft): string | null =>
+  lookupPhone(phone) ?? (filled.length > 0 ? "" : null);
+
+/**
+ * A customer pressed on the form (B859): their number brings the rest. An address typed by hand stays, unless
+ * they were found by it. After another customer (`about`, the last whole number) it is another job: a new id.
+ */
+export function withFound(
+  draft: NewJobDraft,
+  found: Pick<CustomerListItem, "phone" | "name" | "lastAddress">,
+  options: { about: string | null; before: Said; isByAddress: boolean },
+): NewJobDraft {
+  const { about, before, isByAddress } = options;
+  const isOther = about !== null && about !== found.phone;
+  const own = isOther ? withoutCustomer(draft, before) : draft;
+  const address = isByAddress ? foundAddress(draft.address, found) : null;
+  return {
+    ...(address === null ? own : withAddress(own, address)),
+    id: isOther ? uuidv7() : own.id,
+    phone: phoneText(found.phone),
+    // What was typed there was only to find them.
+    customerName: found.name ?? "",
+    filled: fillable.filter(
+      (key) => key !== "address" || address || own.filled.includes("address"),
+    ),
+  };
+}
+
 /**
  * New job for a customer (B469): theirs replace the draft's. What was typed for the earlier customer
  * goes, since a gate code must never reach another customer's job, and it is another job: a new id.
@@ -336,7 +388,7 @@ export const withCustomer = (draft: NewJobDraft, customer: NewJobCustomer): NewJ
 
 /**
  * New job from a calendar slot (B536): its time and tech replace the draft's, all else stays. The
- * caller's own column is Me, since One tech never lists them.
+ * caller's own column is Me, since the techs never list them.
  */
 export function withSlot(
   draft: NewJobDraft,
@@ -345,10 +397,10 @@ export function withSlot(
 ): NewJobDraft {
   const next = { ...draft, when: "scheduled", scheduledAt: slot.scheduledAt } as const;
   const isOwn = slot.techId === caller.userId;
-  if (slot.techId !== null && !isOwn) return { ...next, who: "one", techId: slot.techId };
-  if (isOwn && caller.canAccept) return { ...next, who: "me", techId: null };
+  if (slot.techId !== null && !isOwn) return { ...next, ...withTechs([slot.techId]) };
+  if (isOwn && caller.canAccept) return { ...next, ...withWho("me") };
   // No tech: a kept one goes, a kept Decide later stays.
-  return { ...next, who: draft.who === "none" ? "none" : "free", techId: null };
+  return { ...next, ...withWho(draft.who === "none" ? "none" : "free") };
 }
 
 /** True while the address is the customer's last one (the "Same as last time" line). */

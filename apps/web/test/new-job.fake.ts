@@ -112,7 +112,7 @@ export const buttonIn = (scope: ParentNode | null, name: string) =>
     .filter(visible)
     .find((one) => clean(one) === name || one.getAttribute("aria-label") === name);
 export const button = (name: string) => buttonIn(panel(), name);
-const MAIN = /^(Send to (\d+ )?free techs?|Assign to .+|Pick a tech|Create job|Create anyway)$/;
+const MAIN = /^(Next: .+|Send to .+|Assign to .+|Take it myself|Create job|Create anyway)$/;
 export const mainButton = () =>
   [...(panel()?.querySelectorAll<HTMLButtonElement>("button") ?? [])].find((one) =>
     MAIN.test(clean(one)),
@@ -131,14 +131,17 @@ export const field = (name: string) =>
   panel()?.querySelector<HTMLElement>(`[data-field="${name}"]`) ?? null;
 /** The chips or segments of a field. */
 export const choices = (name: string) => [
-  ...(field(name)?.querySelectorAll<HTMLElement>('[role="radio"]') ?? []),
+  ...(field(name)?.querySelectorAll<HTMLElement>('[role="radio"], [role="checkbox"]') ?? []),
 ];
+/** Its name, without the line by it (a tech's status). */
+const nameOf = (one: HTMLElement) =>
+  clean(one.querySelector("[data-pick]") ?? one.closest("label") ?? one);
 export const choice = (name: string, label: string) =>
-  choices(name).find((one) => clean(one.closest("label") ?? one).startsWith(label));
+  choices(name).find((one) => nameOf(one).startsWith(label));
 export const picked = (name: string) =>
   choices(name)
     .filter((one) => one.getAttribute("aria-checked") === "true")
-    .map((one) => clean(one.closest("label") ?? one));
+    .map(nameOf);
 
 export async function press(target: HTMLElement | null | undefined) {
   if (!target) throw new Error("nothing to press");
@@ -156,7 +159,7 @@ export async function open(businesses?: Record<string, readonly string[]>) {
   await openNewJob();
 }
 export const openMore = () =>
-  press(button("Add price, email or source") ?? button("Show price, email and source"));
+  press(button("Add email, source or tax") ?? button("Show email, source and tax"));
 
 export async function type(name: string, value: string) {
   const target = input(name);

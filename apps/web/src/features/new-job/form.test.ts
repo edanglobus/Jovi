@@ -23,7 +23,7 @@ import {
   withJobType,
   withSlot,
 } from "./form";
-import { whoOf, whoOptions } from "./who";
+import { settledPick, whoCard } from "./who";
 
 const A = "0193b6a0-7c00-7000-8000-00000000000a";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000f1";
@@ -212,25 +212,46 @@ describe("New job form (F1)", () => {
   });
 });
 
-describe("Who gets it (B79)", () => {
-  it("Given job.assign, when the drawer opens, then All free techs (chosen), One tech, Me and Decide later show", () => {
-    const fresh = whoOptions({ canAssign: true, canAccept: true, who: emptyDraft(JOB).who });
-    const none = whoOptions({ canAssign: true, canAccept: true, who: "none" });
+describe("Who gets it", () => {
+  const view = {
+    pick: emptyDraft(JOB),
+    can: { canAssign: true, canAccept: true, canList: true },
+    isNow: true,
+    techs: null,
+    freeAt: null,
+    isAsking: false,
+    isLoading: false,
+    timeZone: "UTC",
+  };
 
-    expect(fresh).toEqual([
-      { id: "free", selected: true },
-      { id: "one", selected: false },
-      { id: "me", selected: false },
-      { id: "none", selected: false },
+  it("Given `job.assign` and a new draft, then Everyone free is picked, over I'll do it and Decide later", () => {
+    const card = whoCard(view);
+
+    expect(card?.everyone).toMatchObject({ title: "Everyone free", picked: true });
+    expect(card?.others).toEqual([
+      { value: "me", label: "I'll do it", picked: false },
+      { value: "none", label: "Decide later", picked: false },
     ]);
-    expect(none.filter((one) => one.selected).map((one) => one.id)).toEqual(["none"]);
-    expect(emptyDraft(JOB)).toMatchObject({ when: "now", who: "free", techId: null });
   });
 
-  it("Given no job.assign, when the drawer opens, then Who gets it is hidden and only Create job is sent", () => {
-    expect(whoOptions({ canAssign: false, canAccept: true, who: "free" })).toEqual([]);
-    expect(whoOf(filled({ who: "free" }), { canAssign: false })).toBe("none");
-    expect(whoOf(filled({ who: "free" }), { canAssign: true })).toBe("free");
+  it("Given no `job.assign`, then there is no card and only the job is made", () => {
+    const office = { ...view, can: { ...view.can, canAssign: false } };
+
+    expect(whoCard(office)).toBeNull();
+    expect(settledPick(office).who).toBe("none");
+  });
+
+  it("Given a kept draft with one tech and nobody named, then it reads Everyone free", () => {
+    expect(settledPick({ ...view, pick: { who: "one", techId: null, techIds: [] } }).who).toBe(
+      "free",
+    );
+  });
+
+  it("Given a draft from before `techIds`, then it opens; given techs that are no texts, then it does not", () => {
+    const { techIds: _techIds, ...old } = emptyDraft(JOB);
+
+    expect(asDraft(old)?.techIds).toEqual([]);
+    expect(asDraft({ ...old, techIds: [1] })).toBeNull();
   });
 });
 
@@ -244,7 +265,7 @@ describe("New job from a calendar slot (B536)", () => {
     ["a tech's slot", MIKE, true, "none", { who: "one", techId: MIKE }],
     ["the caller's own", ME, true, "free", { who: "me", techId: null }],
     ["the caller's own without `job.accept`", ME, false, "one", { who: "free", techId: null }],
-    ["no tech, One tech kept", null, true, "one", { who: "free", techId: null }],
+    ["no tech, a tech kept", null, true, "one", { who: "free", techId: null }],
     ["no tech, Me kept", null, true, "me", { who: "free", techId: null }],
     ["no tech, Decide later kept", null, true, "none", { who: "none", techId: null }],
   ] as const)(
