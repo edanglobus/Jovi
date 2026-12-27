@@ -154,7 +154,7 @@ export function CancelJobSheet({
                   onPress={() => onSend(form.choice, form.note)}
                 />
                 <Button
-                  variant="accent"
+                  variant="outline"
                   label={t("board.cancel.keep")}
                   disabled={sending}
                   onPress={onKeep}

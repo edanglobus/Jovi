@@ -73,9 +73,9 @@ const buttonsOf = (check: string) =>
   [...(checkOf(check)?.querySelectorAll("button") ?? [])].filter(
     (one) => one.getAttribute("role") !== "radio",
   );
-/** The shared `Button`'s look: the white pill with the ink border, or the red one. */
+/** The shared `Button`'s look: the blue main one, or the red one. */
 const kindOf = (button: Element) => {
-  if (button.classList.contains("border-text-primary")) return "main";
+  if (button.classList.contains("bg-action-primary")) return "main";
   return button.classList.contains("bg-action-destructive") ? "destructive" : "other";
 };
 const lookOf = (check: string) => ({

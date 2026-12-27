@@ -32,7 +32,7 @@ layout only, no `className` (`src/native-props.ts`).
 
 | Name          | Props                                                                                                                                                                                                                            |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Button`      | `variant`, `size` sm 36 \| md 40 \| xl 48 (default xl), `icon?`, `loading?`, `children` (a string)                                                                                                                               |
+| `Button`      | `variant`, `size` sm 36 \| md 40 \| xl 48 (default xl), `icon?`, `loading?`, `loadingLabel?`, `children` (a string)                                                                                                              |
 | `Badge`       | `tone`, `hollow?` (a ring: On the way), `children` (a string)                                                                                                                                                                    |
 | `Input`       | `label`, `hideLabel?`, `icon?`, `hint?`, `hintEnd?`, `error?`, `labelEnd?`, `end?`, `ltr?`, `disabled?`, `TextInput`                                                                                                             |
 | `Checkbox`    | `label`, `hideLabel?`, `checked?`, `defaultChecked?`, `onCheckedChange?`, `disabled?`, `indeterminate?`                                                                                                                          |
@@ -177,7 +177,7 @@ Same names on the phone (B350, above). Each takes its native element's props too
 
 | Name        | Props                                                                                                                                                                                        |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Button`    | `variant` primary \| secondary \| tertiary \| destructive, `size` sm 36 \| md 40 \| xl 48, `icon?`                                                                                           |
+| `Button`    | `variant` primary \| secondary \| tertiary \| destructive \| quietDestructive, `size` sm 36 \| md 40 \| xl 48, `icon?`, `loading?`, `loadingLabel?`                                          |
 | `Badge`     | `tone` success \| warning \| error \| info \| neutral, `children` (dot + gray text, no fill)                                                                                                 |
 | `Input`     | `label` (required), `hideLabel?`, `icon?`, `size` md 40 \| lg 48, `hint?`, `error?`, `labelEnd?`, `start?` ("$"), `end?`, `align?` end (money), `errorPath?`                                 |
 | `Checkbox`  | `label` (required), `hideLabel?`, `checked?`, `defaultChecked?`, `onCheckedChange?`, `disabled?`, `indeterminate?`, `hint?`                                                                  |
@@ -185,9 +185,10 @@ Same names on the phone (B350, above). Each takes its native element's props too
 | `Segmented` | `label` (required, names the group), `options` `{value, label}[]`, `value?` (`null`: none), `defaultValue?`, `onValueChange?`, `field?` (in a form: label shown, full width on a gray track) |
 | `Card`      | `div` props; white, 1 px line, radius 12, padding 16                                                                                                                                         |
 
-- `Button` looks (B364): primary is white with an ink border, secondary white with a gray line
-  (label 500), tertiary blue with no fill, destructive red. Hover and press fill with
-  `bg/selected` (tertiary `bg/brand-subtle`); press scales to 97% on `PRESS_SPRING` (`layer.ts`)
+- `Button` looks (blue since 2026-12-27, phone and web): primary is blue, one per page plus one per
+  open panel, gray while off; secondary white with a gray line (label 500), tertiary blue words with
+  no fill, destructive red, `quietDestructive` red words with no fill. `loading` + `loadingLabel`
+  ("Closing") while it works. Hover and press fill with `bg/selected` (primary darker blue); press scales to 97% on `PRESS_SPRING` (`layer.ts`)
 - No preflight: each primitive sets its own `m-0`, `box-border`, `font-sans`, border reset
 - The theme starts from `--*: initial`, so stock Tailwind scales are gone: `font-semibold`,
   `shadow-sm` make no CSS. Use `font-[600]` or a token, and look at the screenshot

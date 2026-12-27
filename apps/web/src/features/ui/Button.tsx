@@ -1,15 +1,15 @@
 import type { CSSProperties, ReactNode } from "react";
 import { text } from "./styles";
 
-// design/components/07-buttons.png: Accent (soft blue) and Ghost (outlined). Danger (soft red) is
+// design/components/07-buttons.png: Accent (the blue main button) and Ghost (outlined). Danger (soft red) is
 // the design's turn off button (Team member drawer, B245).
 export type ButtonVariant = "accent" | "ghost" | "danger";
 
 const LOOK: Record<ButtonVariant, { border: string; background: string; color: string }> = {
   accent: {
-    border: "var(--color-accent-fill)",
-    background: "var(--color-accent-fill)",
-    color: "var(--color-accent-fill-ink)",
+    border: "var(--color-action-primary)",
+    background: "var(--color-action-primary)",
+    color: "var(--color-text-on-action)",
   },
   ghost: {
     border: "var(--color-separator)",
@@ -38,8 +38,13 @@ export const buttonStyle = (variant: ButtonVariant): CSSProperties => ({
   whiteSpace: "nowrap",
 });
 
-/** Off (`disabled`) looks faded and ignores presses, e.g. a send while offline. */
-export const offStyle: CSSProperties = { opacity: 0.5, cursor: "default" };
+/** Off (`disabled`) is gray, as the v4 main button, and ignores presses. */
+export const offStyle: CSSProperties = {
+  background: "var(--color-border-default)",
+  borderColor: "var(--color-border-default)",
+  color: "var(--color-text-tertiary)",
+  cursor: "default",
+};
 
 export function Button({
   children,

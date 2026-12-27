@@ -10,15 +10,22 @@ const meta: Meta = {
 };
 export default meta;
 
-const VARIANTS: ButtonVariant[] = ["primary", "secondary", "tertiary", "destructive"];
+const VARIANTS: ButtonVariant[] = [
+  "primary",
+  "secondary",
+  "tertiary",
+  "destructive",
+  "quietDestructive",
+];
 const SIZES: ButtonSize[] = ["sm", "md", "xl"];
 
 // Hover and pressed drawn with their classes, so the screenshot shows them without a mouse.
 const HOVER: Record<ButtonVariant, string> = {
-  primary: "bg-bg-selected",
+  primary: "bg-action-primary-hover",
   secondary: "bg-bg-selected",
   tertiary: "bg-bg-brand-subtle",
   destructive: "bg-action-destructive-pressed",
+  quietDestructive: "bg-status-danger-bg",
 };
 const STATES = ["Default", "Hover", "Pressed", "Focus", "Disabled"] as const;
 
@@ -55,6 +62,9 @@ export const Variants: StoryObj = {
       ))}
       <div className="flex items-center gap-3">
         <Button>No icon</Button>
+        <Button icon="check" loading loadingLabel="Closing">
+          Close job
+        </Button>
         <Button variant="secondary" size="sm">
           Previous
         </Button>

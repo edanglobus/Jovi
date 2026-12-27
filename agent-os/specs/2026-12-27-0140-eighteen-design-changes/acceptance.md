@@ -35,6 +35,14 @@ Each line becomes one test with the same words.
 - [x] Given the person logs out, then the message goes
 - [x] Given an offer or a job taken back, then there is no message with Change
 
+## 12, 14, 15. Buttons and chips
+
+- [x] Given the main button, then it is blue with white words, and darker while pressed (phone and web)
+- [x] Given the main button is off, then it is gray and not faded (phone and web)
+- [x] Given a working button, then a spinner takes the icon's place, the word changes and a press does nothing (phone and web)
+- [x] Given a chosen filter chip, then it has the blue line, fill and words of a chosen choice chip (phone and web)
+- [x] Given a web page with its own main button, then New job is a second button there
+
 ## Out of scope
 
 - The API and the contract: nothing here needs a new field or table

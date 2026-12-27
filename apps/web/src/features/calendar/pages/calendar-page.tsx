@@ -88,7 +88,12 @@ export function CalendarPage() {
     if (state === "loading") return <LoadingState />;
     if (state === "error") {
       return (
-        <ErrorState title={t("calendar.error")} body={t("calendar.errorBody")} onRetry={retry} />
+        <ErrorState
+          title={t("calendar.error")}
+          body={t("calendar.errorBody")}
+          onRetry={retry}
+          retryVariant="secondary"
+        />
       );
     }
     if (!calendar) return null;

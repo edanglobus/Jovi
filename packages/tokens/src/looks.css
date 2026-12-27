@@ -19,8 +19,8 @@
   --color-border-default: #E6E3DC;
   --color-border-strong: #D6D2C9;
   --color-border-brand: #84ADFF;
-  --color-action-primary: #0E1B2B;
-  --color-action-primary-hover: #1B2B40;
+  --color-action-primary: #155EEF;
+  --color-action-primary-hover: #0040C1;
   --color-action-destructive: #D92D20;
   --color-action-destructive-pressed: #B42318;
   --color-focus-ring: #155EEF3D;
@@ -69,8 +69,8 @@
   --color-border-default: #2A3A4F;
   --color-border-strong: #45566D;
   --color-border-brand: #4F7BD9;
-  --color-action-primary: #F3F5F8;
-  --color-action-primary-hover: #D9E0EA;
+  --color-action-primary: #8DB3FF;
+  --color-action-primary-hover: #A9C6FF;
   --color-action-destructive: #FF9A90;
   --color-action-destructive-pressed: #FFB4AC;
   --color-focus-ring: #8DB3FF52;

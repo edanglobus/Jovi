@@ -84,8 +84,8 @@ export const tokens = {
         "brand": "#84ADFF"
       },
       "action": {
-        "primary": "#0E1B2B",
-        "primaryHover": "#1B2B40",
+        "primary": "#155EEF",
+        "primaryHover": "#0040C1",
         "destructive": "#D92D20",
         "destructivePressed": "#B42318"
       },
