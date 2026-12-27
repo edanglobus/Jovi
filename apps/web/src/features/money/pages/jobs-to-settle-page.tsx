@@ -35,7 +35,13 @@ function Banners({ view }: { view: JobsToSettleView }) {
           action={{ label: t("ui.error.retry"), onPress: view.onRetry }}
         />
       ) : null}
-      {settle.note ? <Banner type="warning" title={settle.note.text} body="" /> : null}
+      {settle.note ? (
+        <Banner
+          type={settle.note.isSquare ? "success" : "warning"}
+          title={settle.note.text}
+          body=""
+        />
+      ) : null}
       {missed ? (
         <Banner
           type="error"

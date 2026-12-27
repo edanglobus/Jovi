@@ -62,29 +62,37 @@ function setup(answers: Answer[], tech = daniRow) {
 }
 
 describe("settleDialog", () => {
-  it('Given Dani owes $416.50, when the owner opens Close week, then the dialog reads "Mark $416.50 as received?" and "Confirm that Dani paid you. This closes Dani\'s week and starts a new balance at $0."', () => {
+  it('Given Dani owes $416.50, when the owner opens Close week, then the dialog reads "Dani gives you $416.50" and "Confirm when the money is in your hand. This closes Dani\'s week and starts a new balance at $0."', () => {
     const tech = { techName: "Dani", balanceCents: -41650 };
 
     const dialog = settleDialog(tech);
 
     expect(dialog).toEqual({
-      title: "Mark $416.50 as received?",
-      body: "Confirm that Dani paid you. This closes Dani's week and starts a new balance at $0.",
-      confirm: "Mark as received",
+      title: "Dani gives you $416.50",
+      body: "Confirm when the money is in your hand. This closes Dani's week and starts a new balance at $0.",
+      confirm: "Dani paid me $416.50",
       cancel: "Cancel",
+      square: "You and Dani are square",
+      lead: "Dani gives you",
+      amount: "$416.50",
+      name: "Dani",
     });
   });
 
-  it('Given the business owes Carlos $63.00, when the owner opens Close week, then the dialog reads "Mark $63.00 as paid?" and "Confirm that you paid Carlos. This closes Carlos\'s week and starts a new balance at $0."', () => {
+  it('Given the business owes Carlos $63.00, when the owner opens Close week, then the dialog reads "You give Carlos $63.00" and "Confirm when Carlos has the money. This closes Carlos\'s week and starts a new balance at $0."', () => {
     const tech = { techName: "Carlos", balanceCents: 6300 };
 
     const dialog = settleDialog(tech);
 
     expect(dialog).toEqual({
-      title: "Mark $63.00 as paid?",
-      body: "Confirm that you paid Carlos. This closes Carlos's week and starts a new balance at $0.",
-      confirm: "Mark as paid",
+      title: "You give Carlos $63.00",
+      body: "Confirm when Carlos has the money. This closes Carlos's week and starts a new balance at $0.",
+      confirm: "I paid Carlos $63.00",
       cancel: "Cancel",
+      square: "You and Carlos are square",
+      lead: "You give Carlos",
+      amount: "$63.00",
+      name: "Carlos",
     });
   });
 });
@@ -176,8 +184,8 @@ describe("settle dialog uses the shared side (B102)", () => {
     const owed = settleDialog({ techName: "Carlos", balanceCents: 6300 });
 
     expect([settleSide(-41650), settleSide(6300)]).toEqual(["received", "paid"]);
-    expect(owes.title).toBe("Mark $416.50 as received?");
-    expect(owed.title).toBe("Mark $63.00 as paid?");
+    expect(owes.title).toBe("Dani gives you $416.50");
+    expect(owed.title).toBe("You give Carlos $63.00");
   });
 });
 
@@ -263,7 +271,7 @@ describe("settleFlow sends the amount seen", () => {
     const again = open();
     await again.confirm();
 
-    expect(again.words.title).toBe("Mark $470.00 as received?");
+    expect(again.words.title).toBe("Dani gives you $470.00");
     expect(sent.map((one) => [one.idempotencyKey, one.body.seenBalanceCents])).toEqual([
       ["key-1", -41650],
       ["key-2", -47000],
@@ -325,7 +333,7 @@ describe("settling from the Money page", () => {
     return { page, sent, reloaded, haptics, confirmWith };
   }
 
-  it('Given Dani\'s Settle up, then the dialog asks "Mark $310.00 as received?" and nothing is sent; given Carlos\'s, "Mark $63.00 as paid?"', () => {
+  it('Given Dani\'s Settle up, then the dialog asks "Dani gives you $310.00" and nothing is sent; given Carlos\'s, "You give Carlos $63.00"', () => {
     const { page, sent } = desk();
 
     page.open(daniOwes);
@@ -334,12 +342,12 @@ describe("settling from the Money page", () => {
     page.open({ techId: carlos, techName: "Carlos", balanceCents: 6300 });
     const carlosTitle = page.state().dialog?.words.title;
 
-    expect(danis).toBe("Mark $310.00 as received?");
-    expect(carlosTitle).toBe("Mark $63.00 as paid?");
+    expect(danis).toBe("Dani gives you $310.00");
+    expect(carlosTitle).toBe("You give Carlos $63.00");
     expect(sent).toEqual([]);
   });
 
-  it("Given Mark as received, then `closeSettlement` is sent with that business, that tech and the balance seen, and balances and that tech's lines are read again", async () => {
+  it("Given the main button, then `closeSettlement` is sent with that business, that tech and the balance seen, and balances and that tech's lines are read again", async () => {
     const { page, sent, reloaded, confirmWith } = desk();
     page.open(daniOwes);
 
@@ -351,15 +359,32 @@ describe("settling from the Money page", () => {
     expect(reloaded).toEqual([dani]);
   });
 
-  it("Given the answer is settled, then the dialog closes and the success haptic plays", async () => {
+  it("Given the answer is settled, then the dialog closes, it says you are square and the success haptic plays", async () => {
     const { page, haptics, confirmWith } = desk();
     page.open(daniOwes);
 
     await confirmWith(settled);
 
-    expect(page.state()).toEqual({ dialog: null, note: null });
+    expect(page.state()).toMatchObject({
+      dialog: null,
+      square: { square: "You and Dani are square" },
+      note: null,
+    });
     expect(haptics).toEqual(["success"]);
   });
+
+  it.each(["cancel", "drop", "close"] as const)(
+    "Given it says you are square, when %s, then it goes",
+    async (leave) => {
+      const { page, confirmWith } = desk();
+      page.open(daniOwes);
+      await confirmWith(settled);
+
+      page[leave]();
+
+      expect(page.state().square).toBeNull();
+    },
+  );
 
   it("Given a failure and Try again, then the same Idempotency-Key is sent", async () => {
     const { page, sent, haptics, confirmWith } = desk();
@@ -393,7 +418,7 @@ describe("settling from the Money page", () => {
 
       await confirmWith(failure(code, 409));
 
-      expect(page.state()).toEqual({ dialog: null, note: why });
+      expect(page.state()).toEqual({ dialog: null, square: null, note: why });
       expect(reloaded).toEqual([dani]);
       expect(haptics).toEqual([]);
     },
@@ -438,7 +463,11 @@ describe("settling from the Money page", () => {
     const failed = page.state();
     page.open(mikeOwes);
 
-    expect(failed).toEqual({ dialog: null, note: "Couldn't complete settlement with Dani" });
+    expect(failed).toEqual({
+      dialog: null,
+      square: null,
+      note: "Couldn't complete settlement with Dani",
+    });
     expect(page.state().note).toBeNull();
   });
 
@@ -460,6 +489,7 @@ describe("settling from the Money page", () => {
     });
     expect(page.state()).toEqual({
       dialog: null,
+      square: null,
       note: "We can't tell if the settlement with Dani went through",
     });
     expect(reloaded).toEqual([dani, dani]);
@@ -476,6 +506,7 @@ describe("settling from the Money page", () => {
 
     expect(page.state()).toEqual({
       dialog: null,
+      square: null,
       note: "Couldn't complete settlement with Dani",
     });
     expect(reloaded).toEqual([dani]);
@@ -496,7 +527,7 @@ describe("settling from the Money page", () => {
       sent[0]?.answer(answer);
       await danis;
 
-      expect(page.state()).toEqual({ dialog: null, note: null });
+      expect(page.state()).toEqual({ dialog: null, square: null, note: null });
       expect(reloaded).toEqual([dani]);
     },
   );
@@ -518,7 +549,7 @@ describe("settling from the Money page", () => {
     expect(page.state().dialog).toBeNull();
   });
 
-  it("Given a dialog that is sending, when Mark as received is tapped again, then nothing more is sent", async () => {
+  it("Given a dialog that is sending, when the main button is tapped again, then nothing more is sent", async () => {
     const { page, sent } = desk();
     page.open(daniOwes);
 
@@ -705,7 +736,7 @@ describe("settling from the Money page", () => {
         sent[0]?.answer(settled);
         await danis;
 
-        expect(screen(nextUser).state()).toEqual({ dialog: null, note: null });
+        expect(screen(nextUser).state()).toEqual({ dialog: null, square: null, note: null });
         expect(haptics).toEqual([]);
         expect(reloaded).toEqual([]);
       },
