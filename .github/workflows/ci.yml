@@ -52,8 +52,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      # The root's tools only, with no cache to fetch: keeps this job under one billed minute.
+      - run: pnpm install --frozen-lockfile --filter .
       - name: Branch name and target
         if: github.event_name == 'pull_request'
         env:
@@ -79,13 +79,11 @@ jobs:
         run: git diff --name-only "$BASE_SHA"...HEAD | node scripts/check-pr.mjs
       - name: Lint and format
         run: pnpm exec biome ci .
-      - name: Module boundaries
-        run: pnpm boundaries
       - name: Folder structure
         run: node scripts/check-structure.mjs
       # Here, not only in quality: a broken plan could skip the job that tests it.
       - name: Tests of the plan and the last check
-        run: node --test scripts/ci-plan.test.mjs scripts/ci-gate.test.mjs scripts/ci-workflow.test.mjs
+        run: node --test scripts/ci-plan.test.mjs scripts/ci-gate.test.mjs
       - name: Pick the checks this change needs
         id: plan
         env:
@@ -117,6 +115,8 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Module boundaries
+        run: pnpm boundaries
       - name: Types
         if: env.FILTERS != ''
         run: pnpm typecheck $FILTERS

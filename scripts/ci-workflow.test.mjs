@@ -22,17 +22,17 @@ describe("ci.yml", () => {
     assert.ok(ci.on.pull_request.types.includes("synchronize"));
   });
 
-  it("Given ci.yml, when it is read, then the light checks always run and hold secrets, lint, boundaries, structure and the plan", () => {
+  it("Given ci.yml, when it is read, then the light checks always run and hold secrets, lint, structure and the plan", () => {
     assert.equal(light.if, undefined);
     for (const part of [
       "gitleaks",
       "biome ci .",
-      "pnpm boundaries",
       "check-structure.mjs",
       "scripts/ci-gate.test.mjs",
     ]) {
       assert.ok(runs(light).includes(part), part);
     }
+    assert.match(runs(ci.jobs.quality), /pnpm boundaries/);
     assert.match(runs(light), /--no-renames[^\n]*\n[\s\S]*ci-plan\.mjs/);
     assert.doesNotMatch(JSON.stringify(light.steps), /continue-on-error/);
   });

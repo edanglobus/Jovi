@@ -11,7 +11,7 @@ cut the minutes without lowering what the tests catch, and said yes to five chan
 3. A draft PR runs only the light checks. Marking it ready runs all its checks
 4. API database tests copy a ready database instead of running every migration again (measured: 14 files
    in 69 s, before 81 s; turning off `fsync` gave nothing more)
-5. The tiny checks (secrets, branch, title, spec, lint, boundaries, structure) are one job
+5. The tiny checks (secrets, branch, title, spec, lint, structure) are one job
 
 ## How it stays safe
 
