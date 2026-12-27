@@ -5,14 +5,15 @@ Edan approved the pictures in `visuals/` on 2026-12-27 for that day's release ("
 
 ## One way back (B820)
 
-- `usePageBack(fallback)` in `features/shell` gives `TabPage`'s `back`: the page really behind this one and its name. Owner job
+- `BackPage` in `features/shell` is `TabPage` with `usePageBack(parent)` for its `back`: the page really behind this one and its name. Owner job
   opened from Today says "Today", from the calendar "Calendar"
-- `page-names.ts` has a name for each route a page can be opened from. A page named by its content (a tech, a job) says "Back"
+- `pageNames` in `page-back.ts` has a name for each route a page can be opened from. A page named by its content (a tech, a job) says "Back"
 - Nothing behind (a link or a push): the page's own parent, by name, and it opens that
 - History, a month, Settle-ups, One settle-up, My settle-ups, a tech's balance, Question a line, Past job, Job types and Help get
   the frame of the new pages: `TabPage` with the way back, a title, one line. The small gray word over the title goes: Back
   says it. What is under the header stays as it is (B644, B645)
-- A tech's balance: the title is the tech, the card says "Owes you"
+- A month: Export to Excel moves beside Filters and Closed, as next to the title it cut the title from its line
+- A tech's balance: the title is the tech, the line under it the settle-up day, the card says "Owes you"
 - Notifications, a customer, a business and Owner job had the frame already but a fixed word: they use the hook too
 
 ## Today while it loads, and one Try again (B821)

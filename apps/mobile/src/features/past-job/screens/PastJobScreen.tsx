@@ -1,12 +1,12 @@
 // Past job (B314, design 73:4165): a done job's header and read-only note, and its close photo
 // card with full size; B316 adds the Money and Timeline cards under it.
-import { IconButton, radius, StateCard, space, textStyles, themed } from "@jovi/ui";
-import { useRouter } from "expo-router";
+import { radius, StateCard, space, textStyles, themed } from "@jovi/ui";
 import { useState } from "react";
 import { ScrollView, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { InvoiceCard } from "../../invoices";
+import { BackPage } from "../../shell";
 import { ClosePhotoCard } from "../components/ClosePhotoCard";
 import { MoneyCard } from "../components/MoneyCard";
 import { PhotoFullScreen } from "../components/PhotoFullScreen";
@@ -26,7 +26,7 @@ import {
 
 export function PastJobScreen({ businessId, jobId }: { businessId: string; jobId: string }) {
   const styles = useStyles();
-  const router = useRouter();
+  const { bottom } = useSafeAreaInsets();
   const past = usePastJob(businessId, jobId);
   const link = useClosePhotoLink(businessId, jobId);
   const money = useJobMoney(businessId, jobId, past.job?.quotedPriceCents ?? null);
@@ -41,45 +41,28 @@ export function PastJobScreen({ businessId, jobId }: { businessId: string; jobId
     link.retry();
   };
 
-  const back = (
-    <View style={styles.backRow}>
-      <IconButton
-        icon="chevron-back"
-        accessibilityLabel={t("pastJob.back")}
-        onPress={() => router.back()}
-      />
-      <Text style={styles.muted}>{t("pastJob.back")}</Text>
-    </View>
-  );
-
+  const parent = { label: t("tabs.jobs"), href: "/jobs" } as const;
   const { job, timeZone } = past;
   if (past.state !== "ready" || !job || !timeZone) {
     const card = pastJobStateCard(past.state === "ready" ? "loading" : past.state);
     return (
-      <SafeAreaView style={styles.screen}>
-        {back}
+      <BackPage title={t("pastJob.name")} parent={parent}>
         <StateCard
+          inline
           tone={card.tone}
           title={card.title}
           body={card.body}
           action={card.action ? { label: card.action.label, onPress: tryAgain } : null}
         />
-      </SafeAreaView>
+      </BackPage>
     );
   }
 
   const header = pastJobHeader(job, timeZone);
   const card = closePhotoCard(link.read, timeZone);
   return (
-    <SafeAreaView style={styles.screen}>
-      {back}
-      <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.head}>
-          <Text style={styles.muted}>{header.closedLine}</Text>
-          <Text accessibilityRole="header" style={styles.title}>
-            {header.title}
-          </Text>
-        </View>
+    <BackPage title={header.title} subtitle={header.closedLine} parent={parent}>
+      <ScrollView contentContainerStyle={{ gap: space.lg, paddingBottom: bottom + space.xxl }}>
         <View style={styles.note}>
           <Text style={styles.muted}>{header.note}</Text>
         </View>
@@ -102,16 +85,11 @@ export function PastJobScreen({ businessId, jobId }: { businessId: string; jobId
           onClose={() => setViewer((now) => photoViewer(now, { type: "close" }))}
         />
       ) : null}
-    </SafeAreaView>
+    </BackPage>
   );
 }
 
 const useStyles = themed((colors) => ({
-  screen: { flex: 1, backgroundColor: colors.legacy.background },
-  backRow: { flexDirection: "row", alignItems: "center", gap: space.sm, padding: space.lg },
-  content: { gap: space.lg, padding: space.lg },
-  head: { gap: space.xs },
-  title: { ...textStyles.largeTitle, color: colors.legacy.ink },
   muted: { ...textStyles.callout, color: colors.legacy.inkMuted },
   note: { padding: space.lg, borderRadius: radius.lg, backgroundColor: colors.legacy.warm },
 }));

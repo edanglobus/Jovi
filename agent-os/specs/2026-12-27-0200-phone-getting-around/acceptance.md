@@ -16,13 +16,14 @@
 
 ## One way back (B820)
 
-- [ ] Given a page opened from a tab, then Back has that tab's name and goes back
-- [ ] Given a page opened from another page, then Back has that page's name
-- [ ] Given a page opened from one with no fixed name, then Back says "Back"
-- [ ] Given a page inside its own stack (Notifications), then Back has the name of the page the stack was opened from
-- [ ] Given a page with nothing behind it, then Back has its parent's name and opens it
-- [ ] Given History, a month, Settle-ups, One settle-up, My settle-ups, a tech's balance, Question a line, Past job, Job types or Help, in every state, then it has the shared header with a title and no boxed back button
-- [ ] Given a tech's balance, then the title is the tech's name and the card says "Owes you", "You owe" or "All settled"; a removed person is "Removed person"
+- [x] Given a page opened from a tab, then Back has that tab's name and goes back
+- [x] Given a page opened from another page, then Back has that page's name
+- [x] Given a page opened from one with no fixed name, then Back says "Back"
+- [x] Given a page inside its own stack (Notifications), then Back has the name of the page the stack was opened from
+- [x] Given a page with nothing behind it, then Back has its parent's name and opens it
+- [x] Given History, a month, Settle-ups, One settle-up, My settle-ups, a tech's balance, Question a line, Past job, Job types or Help, in every state, then it has the shared header with a title and no boxed back button
+- [x] Given a tech's balance, then the title is the tech's name and the card says "Owes you", "You owe" or "All settled"; a removed person is "Removed person"
+- [x] Given an owner who may read the settle-up day, then a tech's balance has "Settle-up day is Friday" under the name
 
 ## A bell and a count (B823)
 

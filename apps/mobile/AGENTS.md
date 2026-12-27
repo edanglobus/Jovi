@@ -49,6 +49,8 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - Owner job shows an open job only (B584): a done one becomes Past job, a canceled one says so. A link may open it for any job
 - Shared by the pages (B354): `EditPage` (back, title, fields, Save over the keyboard), `ReadNote` (loading, failed, offline, with a
   button that asks again) and `backOr(href)` (back, or `href` when a link or push opened the page)
+- A page under a tab is `BackPage` (B820): `title` and `parent` `{label, href}`. Its Back names the page it was opened from, and the
+  parent when nothing is behind it. A new page with a fixed title goes in `pageNames` (`shell/page-back.ts`), else pages opened from it say "Back"
 - `api` answers `session_ended`, with no `status`, once the person who called has left (B697). It is not a refusal: a write may have
   landed, so code that keeps work on the phone treats it like no network
 - The same sheet moves a job a tech holds (B786): push `changeTechRoute`, null when there is no Change

@@ -4,13 +4,14 @@ import { type Cents, formatMoney } from "@jovi/shared";
 import { Button, Dialog, FormNote, GroupCard, Input, SheetPage } from "@jovi/ui";
 import { errorMessage, t } from "../../../i18n";
 import { useLockedSheetInsets } from "../../shell";
-import { customerPays, emailProblem } from "../close-form";
+import { customerPays, emailProblem, isQuote } from "../close-form";
 import type { ClosePage } from "../hooks/use-close-page";
 import type { CloseMode } from "../routes";
 import { PhotoRow, photoWaitsNote } from "./ClosePhoto";
 import { PaidCard } from "./PaidCard";
 import { PartsRow } from "./PartsRow";
 import { SplitCard } from "./SplitCard";
+import { TaxRow } from "./TaxRow";
 
 export function CloseForm({
   page,
@@ -52,23 +53,25 @@ export function CloseForm({
 }
 
 function Done({ page }: { page: ClosePage }) {
-  const { form, setForm, sending, preview } = page;
+  const { filled, form, setForm, sending, preview, priceTold } = page;
   const waits = photoWaitsNote(page);
   return (
     <>
       <PaidCard
         form={form}
-        tax={page.tax}
+        amountText={filled.amountText}
+        isTold={isQuote(filled, priceTold)}
         techName={page.techName}
         disabled={sending}
         onChange={setForm}
       />
+      <SplitCard view={preview.view} techName={page.techName} onRetry={preview.retry} />
       <GroupCard>
+        <TaxRow page={page} />
         <PartsRow page={page} />
         <PhotoRow page={page} />
       </GroupCard>
       {waits ? <FormNote>{waits}</FormNote> : null}
-      <SplitCard view={preview.view} techName={page.techName} onRetry={preview.retry} />
       {page.techName ? null : <Email page={page} />}
     </>
   );

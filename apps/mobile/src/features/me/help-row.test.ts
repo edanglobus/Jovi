@@ -28,7 +28,7 @@ describe("Getting there (B328)", () => {
     expect(link?.href).toBe("/help");
     expect(route).toMatch(/features\/help/);
     expect(signedIn).toContain('name="help"');
-    expect(screen).toContain("router.back()");
-    expect(screen).toContain('t("common.back")');
+    // What the way back says and does: features/shell/way-back.test.ts.
+    expect(screen).toContain('parent={{ label: t("tabs.me"), href: "/me" }}');
   });
 });

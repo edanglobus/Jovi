@@ -1,21 +1,12 @@
 // My settle-ups (design earnings 73:4251, states-earnings): the tech's balance right now with the
 // day it settles, and their past settle-ups, newest first. A past row opens One settle-up.
-import {
-  Icon,
-  IconButton,
-  PressArea,
-  radius,
-  StateCard,
-  space,
-  textStyles,
-  themed,
-  useColors,
-} from "@jovi/ui";
+import { Icon, PressArea, radius, StateCard, space, textStyles, themed, useColors } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { ScrollView, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
+import { BackPage } from "../../shell";
 import { useMySettleUps } from "../hooks/use-my-settle-ups";
 import {
   canOpenMySettleUps,
@@ -39,6 +30,7 @@ function MySettleUps({ businessId, userId }: { businessId: string; userId: strin
   const colors = useColors();
   const styles = useStyles();
   const router = useRouter();
+  const { bottom } = useSafeAreaInsets();
   const mine = useMySettleUps(businessId, userId);
   const header = mySettleUpsHeader(mine.businessName);
 
@@ -118,17 +110,9 @@ function MySettleUps({ businessId, userId }: { businessId: string; userId: strin
   };
 
   return (
-    <SafeAreaView style={styles.screen}>
-      <View style={styles.backRow}>
-        <IconButton
-          icon="chevron-back"
-          accessibilityLabel={t("mySettleUps.back")}
-          onPress={() => router.back()}
-        />
-        <Text style={styles.muted}>{t("mySettleUps.back")}</Text>
-      </View>
+    <BackPage {...header} parent={{ label: t("tabs.money"), href: "/money" }}>
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: bottom + space.xxl }]}
         onScroll={({ nativeEvent: e }) => {
           // Near the end: the next page loads under the same Past card.
           if (e.layoutMeasurement.height + e.contentOffset.y >= e.contentSize.height - 200) {
@@ -137,14 +121,9 @@ function MySettleUps({ businessId, userId }: { businessId: string; userId: strin
         }}
         scrollEventThrottle={200}
       >
-        <Text style={styles.muted}>{header.eyebrow}</Text>
-        <Text accessibilityRole="header" style={styles.title}>
-          {header.title}
-        </Text>
-        <Text style={styles.muted}>{header.subtitle}</Text>
         {body()}
       </ScrollView>
-    </SafeAreaView>
+    </BackPage>
   );
 }
 
@@ -164,15 +143,7 @@ function NotReady({ state, retry }: { state: MySettleUpsState; retry: () => void
 }
 
 const useStyles = themed((colors) => ({
-  screen: { flex: 1, backgroundColor: colors.legacy.background },
-  backRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.sm,
-    paddingHorizontal: space.lg,
-  },
-  content: { gap: space.md, padding: space.lg },
-  title: { ...textStyles.largeTitle, color: colors.legacy.ink },
+  content: { gap: space.md },
   card: {
     paddingHorizontal: space.lg,
     paddingTop: space.lg,

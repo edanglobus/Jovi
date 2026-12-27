@@ -1,12 +1,13 @@
 // Settle-ups (design new-settle-ups-job-share-and-give-backs S.1, S.3): every closed settle-up,
 // newest first, grouped by month, with a chip per tech. A row opens One settle-up.
-import { IconButton, PressArea, radius, StateCard, space, textStyles, themed } from "@jovi/ui";
+import { PressArea, radius, StateCard, space, textStyles, themed } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { ScrollView, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
+import { BackPage } from "../../shell";
 import { useSettleUps } from "../hooks/use-settle-ups";
 import {
   canOpenSettleUps,
@@ -26,6 +27,7 @@ export function SettleUpsScreen() {
 function SettleUps({ businessId }: { businessId: string }) {
   const styles = useStyles();
   const router = useRouter();
+  const { bottom } = useSafeAreaInsets();
   const [techId, setTechId] = useState<string | null>(null);
   const list = useSettleUps(businessId, techId);
   const timeZone = list.first?.timeZone;
@@ -102,17 +104,13 @@ function SettleUps({ businessId }: { businessId: string }) {
   };
 
   return (
-    <SafeAreaView style={styles.screen}>
-      <View style={styles.backRow}>
-        <IconButton
-          icon="chevron-back"
-          accessibilityLabel={t("settleUps.back")}
-          onPress={() => router.back()}
-        />
-        <Text style={styles.muted}>{t("settleUps.back")}</Text>
-      </View>
+    <BackPage
+      title={t("settleUps.title")}
+      subtitle={t("settleUps.subtitle")}
+      parent={{ label: t("tabs.money"), href: "/money" }}
+    >
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: bottom + space.xxl }]}
         onScroll={({ nativeEvent: e }) => {
           // Near the end: the next page loads under the same month groups.
           if (e.layoutMeasurement.height + e.contentOffset.y >= e.contentSize.height - 200) {
@@ -121,11 +119,6 @@ function SettleUps({ businessId }: { businessId: string }) {
         }}
         scrollEventThrottle={200}
       >
-        <Text style={styles.muted}>{t("settleUps.eyebrow")}</Text>
-        <Text accessibilityRole="header" style={styles.title}>
-          {t("settleUps.title")}
-        </Text>
-        <Text style={styles.muted}>{t("settleUps.subtitle")}</Text>
         {list.first && list.first.techs.length > 0 ? (
           <ScrollView horizontal contentContainerStyle={styles.chips}>
             {settleUpChips(list.first.techs, techId).map((chip) => (
@@ -146,20 +139,12 @@ function SettleUps({ businessId }: { businessId: string }) {
         {body()}
         {list.loadingMore ? <Text style={styles.muted}>{t("settleUps.loadMore")}</Text> : null}
       </ScrollView>
-    </SafeAreaView>
+    </BackPage>
   );
 }
 
 const useStyles = themed((colors) => ({
-  screen: { flex: 1, backgroundColor: colors.legacy.background },
-  backRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.sm,
-    paddingHorizontal: space.lg,
-  },
-  content: { gap: space.md, padding: space.lg },
-  title: { ...textStyles.largeTitle, color: colors.legacy.ink },
+  content: { gap: space.md },
   chips: { gap: space.sm },
   chip: {
     paddingHorizontal: space.md,

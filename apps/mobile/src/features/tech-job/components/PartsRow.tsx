@@ -14,7 +14,7 @@ export function PartsRow({ page }: { page: ClosePage }) {
   const techsParts = techName
     ? t("close.owner.partsTheyPaid", { name: techName })
     : t("close.partsMine");
-  const word = isOpen ? "close.partsDone" : lines === 0 ? "close.partsAdd" : "close.partsEdit";
+  const word = isOpen ? "close.rowDone" : lines === 0 ? "close.rowAdd" : "close.rowEdit";
   return (
     <View>
       <ListRow
