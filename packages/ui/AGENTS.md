@@ -384,5 +384,7 @@ Text props only, as the composites. The app can't style with classes (`styles.cs
   baseline made locally can fail CI on text anti-aliasing (run it with the Chromium of this Playwright version:
   `PLAYWRIGHT_BROWSERS_PATH=/tmp/pw pnpm exec playwright install chromium-headless-shell`), else take `*-actual.png` from the failed
   run's `visual-report` artifact (`gh api .../actions/artifacts/<id>/zip`) as the baseline
+  In a cloud session with no browser download: `PLAYWRIGHT_CHROMIUM_PATH` to the headless shell in `/opt/pw-browsers`; `*-small-screen`
+  stories differ there by 2% with no change, so leave their baselines
 - One component per file, exported through `src/index.ts`
 - Standards: `@agent-os/standards/mobile/components.md`, `@agent-os/standards/mobile/ui-and-design.md`
