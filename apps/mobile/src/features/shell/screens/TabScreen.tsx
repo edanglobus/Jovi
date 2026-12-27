@@ -20,6 +20,7 @@ import type { AppTab } from "../tabs";
  */
 export function TabScreen({
   tab,
+  title,
   subtitle,
   titleAction,
   notice,
@@ -28,6 +29,8 @@ export function TabScreen({
   children,
 }: {
   tab: AppTab;
+  /** In place of the tab's own name. */
+  title?: string;
   subtitle?: string;
   titleAction?: ReactNode;
   notice?: ReactNode;
@@ -39,7 +42,7 @@ export function TabScreen({
   const room = useTabBarRoom();
   return (
     <TabPage
-      title={t(`tabs.${tab}`)}
+      title={title ?? t(`tabs.${tab}`)}
       subtitle={subtitle}
       start={tab === "today" ? <AppLogo collapsed /> : null}
       end={titleAction}

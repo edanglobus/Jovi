@@ -222,3 +222,80 @@ describe("the line under the title", () => {
     expect(lines).toEqual(["Tue, Dec 22", "Tue, Dec 22", "Tue, Dec 22"]);
   });
 });
+
+// Spec: agent-os/specs/2026-12-27-1335-today-talks (B864).
+describe("the title says hello", () => {
+  it('Given Sam by the phone\'s clock, then "Morning" from 5, "Afternoon" from 12, "Evening" from 17 and "Hi" from 22 until 5', async () => {
+    const { todayTitle } = await load();
+    const at = (hour: number) => todayTitle({ hour, name: "Sam Carter" });
+
+    expect([4, 5, 11, 12, 16, 17, 21, 22, 0].map(at)).toEqual([
+      "Hi, Sam",
+      "Morning, Sam",
+      "Morning, Sam",
+      "Afternoon, Sam",
+      "Afternoon, Sam",
+      "Evening, Sam",
+      "Evening, Sam",
+      "Hi, Sam",
+      "Hi, Sam",
+    ]);
+  });
+
+  it("Given no name, or one not read yet, then only the first word", async () => {
+    const { todayTitle } = await load();
+
+    expect([null, undefined, "  "].map((name) => todayTitle({ hour: 8, name }))).toEqual([
+      "Morning",
+      "Morning",
+      "Morning",
+    ]);
+  });
+});
+
+describe("what an owner's line says first", () => {
+  type Waiting = Extract<Board["needsYou"][number], { reason: "no_tech" }>["job"];
+  const waiting = (parts: Partial<Waiting> = {}) => ({
+    reason: "no_tech" as const,
+    job: {
+      customerName: "Lucy Hart",
+      jobType: { name: "Rekey", icon: "key" },
+      scheduledAt: "2026-12-22T15:02:00.000Z",
+      ...parts,
+    } as Waiting,
+  });
+  const lineWith = (needsYou: Board["needsYou"]) =>
+    lineOf({ boards: [{ ...board(9, 174000), needsYou }] });
+
+  it("Given jobs with no tech, then it says how many and the first; other rows of Needs you don't count", async () => {
+    const late = { reason: "late", job: waiting().job } as Board["needsYou"][number];
+
+    expect(await lineWith([late, waiting(), waiting({ customerName: "Ben Ortiz" })])).toBe(
+      "9 jobs, $1,740 booked. 2 still need a tech. First: Lucy Hart, 9:02 AM.",
+    );
+    expect(await lineWith([waiting()])).toBe(
+      "9 jobs, $1,740 booked. 1 still needs a tech: Lucy Hart, 9:02 AM.",
+    );
+    expect(await lineWith([late])).toBe("9 jobs, $1,740 booked");
+  });
+
+  it("Given more rows than the board lists, then no count that could be too low", async () => {
+    const line = await lineOf({
+      boards: [{ ...board(9, 174000), needsYou: [waiting()], needsYouCount: 51 }],
+    });
+
+    expect(line).toBe("9 jobs, $1,740 booked");
+  });
+
+  it("Given no customer name, no set time or another day, then the job type, no time, or its day", async () => {
+    const [nameless, now, later] = await Promise.all([
+      lineWith([waiting({ customerName: null })]),
+      lineWith([waiting({ scheduledAt: null })]),
+      lineWith([waiting({ scheduledAt: "2026-12-24T15:02:00.000Z" })]),
+    ]);
+
+    expect(nameless).toMatch(/: Rekey, 9:02 AM\.$/);
+    expect(now).toMatch(/: Lucy Hart\.$/);
+    expect(later).toMatch(/: Lucy Hart, .*Dec 24, 9:02 AM\.$/);
+  });
+});

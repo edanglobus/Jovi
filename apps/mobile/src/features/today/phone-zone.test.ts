@@ -26,6 +26,8 @@ vi.mock("../notifications", () => ({
   useAskAfterJoining: () => undefined,
 }));
 vi.mock("../my-schedule", () => ({ hasScheduleRow: () => false }));
+vi.mock("../me", () => ({ useMyName: () => undefined }));
+vi.mock("../insights", () => ({ useEarnedToday: () => null }));
 vi.mock("../team", () => ({
   JoinTeamCard: () => null,
   PendingJoin: () => null,

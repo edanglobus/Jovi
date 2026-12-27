@@ -969,6 +969,27 @@ export const en = {
     one: "{count} job, {amount} booked",
     other: "{count} jobs, {amount} booked",
   },
+  // The title says hello by the phone's clock (B864). "Hi" at night: some work then.
+  "today.hello.morning": "Morning",
+  "today.hello.afternoon": "Afternoon",
+  "today.hello.evening": "Evening",
+  "today.hello.night": "Hi",
+  "today.helloName": "{hello}, {name}",
+  "today.needTech": {
+    one: "{line}. {count} still needs a tech: {first}.",
+    other: "{line}. {count} still need a tech. First: {first}.",
+  },
+  // A tech with nothing left today. It never says the day is over: many work around the clock.
+  "today.nothingWaiting": "Nothing waiting right now",
+  "today.earned": "You earned today",
+  // The jobs a tech closed today, each with its pay.
+  "today.done": "Done today",
+  "today.closedAt": "Closed {time}",
+  "today.noneClosed": "No jobs closed yet today",
+  "today.closedSoFar": {
+    one: "{count} job closed so far",
+    other: "{count} jobs closed so far",
+  },
   // Two parts or more; one says it in its own place (B821).
   "today.partsFailed": "Some of today didn't load.",
   "today.openDay": "{day}, an open day",
