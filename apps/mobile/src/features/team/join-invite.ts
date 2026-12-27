@@ -152,7 +152,7 @@ export function joinSheetView(read: { businessName: string; otherBusinesses: str
     eyebrow: t("team.join.sheet.eyebrow"),
     initials: initials(read.businessName),
     title: t("team.join.sheet.title", { business: read.businessName }),
-    body: t("team.join.sheet.body"),
+    body: t(read.otherBusinesses.length > 0 ? "team.join.sheet.body" : "team.join.sheet.bodyFirst"),
     rows,
     join: t("team.join.sheet.join"),
     notNow: t("team.join.sheet.notNow"),

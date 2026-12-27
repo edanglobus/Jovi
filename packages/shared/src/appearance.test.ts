@@ -61,7 +61,7 @@ describe("the look (B672)", () => {
     },
   );
 
-  it("Given Same as phone or Same as computer, when the device turns dark or light, then the look follows; Light and Dark never do", () => {
+  it("Given Same as phone or Same as device, when the device turns dark or light, then the look follows; Light and Dark never do", () => {
     const shown = LOOK_CHOICES.map((choice) => [
       choice,
       shownLook(choice, false),

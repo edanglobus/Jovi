@@ -128,8 +128,8 @@ const SCREENS = [
   {
     screen: "a tech's balance",
     openIt: openTech,
-    button: "Close week",
-    holds: ["Dani", "$310.00", ...LINES, "Close week"],
+    button: "Settle up",
+    holds: ["Dani", "$310.00", ...LINES, "Settle up"],
   },
 ];
 const NAMES = ["Dani", "$310.00"];

@@ -11,6 +11,8 @@ export function newJobAction(businesses: BusinessActions | undefined, router: Ro
   const creates = jobBusinessId(businesses) !== null;
   if (!creates && !addsJobs(businesses)) return null;
   return {
+    /** False: only Add a job, for a business they work for. */
+    creates,
     label: t(creates ? "newJob.open" : "addJob.title"),
     icon: "plus",
     // Not `push`: a second quick tap would open a second sheet.

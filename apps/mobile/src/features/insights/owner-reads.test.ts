@@ -139,6 +139,20 @@ describe("month and states", () => {
 describe("Call", () => {
   const member = (userId: string, phone: string | null) => ({ userId, name: "Dani", phone });
 
+  it("Given the owner's own page, then there is no Call: nobody calls themselves (B882)", async () => {
+    const { call } = fakeCall(() => ok({ members: [member(ME, "+15125550101")] }));
+    const page = new QueryObserver(
+      new QueryClient(),
+      techPhoneOptions({ ...base, call, techId: ME }),
+    );
+    const close = page.subscribe(() => undefined);
+    await settle();
+    close();
+
+    expect(page.getCurrentResult().status).toBe("success");
+    expect(page.getCurrentResult().data).toBeNull();
+  });
+
   it("Given `team.manage` and a phone, then Call has it; else there is no Call, and the page still shows when that read fails", async () => {
     const members = [member(MIKE, "+15125550100"), member(DANI, "+15125550163")];
     const phoneOf = (answer: ReturnType<typeof ok>, techId = DANI) =>

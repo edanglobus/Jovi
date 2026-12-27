@@ -132,7 +132,8 @@ export type SettleJobView = {
 
 function jobName(job: JobToSettle, actions: readonly string[]): string {
   if (job.customerName) return job.customerName;
-  return actions.includes("customer.view")
+  // Only an erased customer's job has no address; one saved with no name keeps it.
+  return job.address === null && actions.includes("customer.view")
     ? t("money.toSettle.removedCustomer")
     : t("money.toSettle.jobNumber", { number: job.jobNumber });
 }

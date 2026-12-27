@@ -79,9 +79,9 @@ export function archiveMonthRow(m: HistoryMonth, scope: HistoryMonths["scope"]):
 
 export interface ArchiveSection {
   year: string;
-  /** "$94,920 revenue · 747 jobs so far". */
+  /** "$94,920 revenue · 747 jobs". */
   line: string;
-  /** "2026 · $94,920 revenue · 747 jobs so far", for screen readers. */
+  /** "2026 · $94,920 revenue · 747 jobs", for screen readers. */
   title: string;
   months: ArchiveMonthRow[];
 }

@@ -1,15 +1,21 @@
-// Room for a picture beside Today's title (B676, B782), in px from the screen's start.
+// Room for a picture by Today's title (B676, B782), in px from the screen's start.
 
 /** Between the longest line of words and the picture. */
 const GAP = 12;
+/** Between the line under the title and a picture under it. */
+const GAP_UNDER = 8;
+
+/** Where a picture stands: beside the words, or under them at `scale` of its full size. */
+export type PicturePlace = { isUnder: false; start: number } | { isUnder: true; scale: number };
 
 /**
- * Where the picture starts, or null: its main part would not fit beside the words (large text, a narrow
- * phone, a long line) or they are not measured, so only the sky shows.
+ * The picture's place, or null while the words are not measured: only the sky shows. With no room for its
+ * main part beside the words (the greeting, large text, a narrow phone) it stands under them.
  */
 export function pictureRoom({
   width,
   needs,
+  under,
   pageWidth,
   wordsEnd,
 }: {
@@ -17,10 +23,17 @@ export function pictureRoom({
   width: number;
   /** From its start to the far side of its main part. */
   needs: number;
+  /** The width that must show when it stands under the words. */
+  under: number;
   pageWidth: number;
   wordsEnd: number | null;
-}): number | null {
+}): PicturePlace | null {
   if (wordsEnd === null) return null;
   const start = Math.max(wordsEnd + GAP, pageWidth - width);
-  return start + needs <= pageWidth ? start : null;
+  if (start + needs <= pageWidth) return { isUnder: false, start };
+  return { isUnder: true, scale: Math.min(1, pageWidth / under) };
 }
+
+/** The px a picture `height` high at its full size adds under the words. */
+export const roomUnder = (place: PicturePlace | null, height: number): number =>
+  place?.isUnder ? Math.ceil(height * place.scale) + GAP_UNDER : 0;

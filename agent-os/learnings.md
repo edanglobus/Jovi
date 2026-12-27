@@ -1604,3 +1604,9 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-27 [mobile] (B858) state is too late for the second of two quick presses on Create job, which made two jobs -> a ref, as the web has
 - 2026-12-27 [mobile] (B866) a feature's door that draws nothing for some data must say so before its `require`: a page tested in node can't load the part -> check the data in `index.ts`
 - 2026-12-27 [db] words written about a customer or person after their erase stay for ever: `customers.erase` returns early the second time -> a function that saves free text refuses a job whose address is `erased`, and takes the lock the erase takes (`identity.lock_members`, then the job)
+- 2026-12-27 [ci] (#1060) the auth stand-in runs inside the E2E runner, so a `spawnSync` there blocks it and log in answers `auth_unavailable` -> start commands with the async `spawn`
+- 2026-12-27 [ci] (#1060) a new `.gitignore` rule must go in `.easignore` too, or `phone-app-variant.test.mjs` fails
+- 2026-12-27 [ci] (#1060) editing a PR's body or labels restarts the browser and phone tests and cancels the running ones -> edit after they end; to fix it, put `concurrency` on the job in both files, with an `if` on the event
+- 2026-12-27 [ui] (B881) a drawing beside a title was hidden when there was no room, and nobody saw it: the checks looked for "no word over a drawing", never for "the drawing shows" -> for a thing a person picks, test that it is seen at 390 px
+- 2026-12-27 [db] (B883) a date filter on `jobs.shown_start` needs the same range on `job_start` or, for done jobs, `closed_at`, or it reads every job of the business
+- 2026-12-27 [api] (B884) a business's saved `address_country` is always `US` (the apps write it) -> the country comes from its time zone, `countriesOf` in `integrations/maps/countries.ts`

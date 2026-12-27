@@ -1,12 +1,14 @@
 // What one tech's page shows beside the numbers (B460): the business's name, the tech's phone, if they
 // are the owner, and the balance. Each is its own ask; one that fails or isn't theirs to see just doesn't show.
 import { type BusinessActions, isUuid } from "@jovi/shared";
+import { useUserId } from "../../auth";
 import { readBalances, readBusinessName, readMembers } from "../api";
 import { showsInMoney } from "../insights";
 import { useRead } from "./use-read";
 
 export type TechFacts = {
   businessName: string | null;
+  /** To call them; null on one's own page (B882). */
   phone: string | null;
   /** undefined: the team is still being read or can't be. Not theirs to see: false, as any tech. */
   isOwner: boolean | undefined;
@@ -19,6 +21,7 @@ export function useTechFacts(
   shownBusinessId: string | null,
   techId: string,
 ): TechFacts {
+  const userId = useUserId();
   // An id that is no id is not found: nothing to ask.
   const businessId = isUuid(techId) ? shownBusinessId : null;
   const actions = businessId ? (businesses[businessId] ?? []) : [];
@@ -48,7 +51,7 @@ export function useTechFacts(
       : balances.data?.find((one) => one.techId === techId)?.balanceCents;
   return {
     businessName: name.data?.name ?? null,
-    phone: member?.phone ?? null,
+    phone: techId === userId ? null : (member?.phone ?? null),
     isOwner,
     balanceCents: balance || null,
   };

@@ -1669,7 +1669,10 @@ export const todayItemSchema = z.discriminatedUnion("reason", [
       reason: z.literal("late"),
       job: boardJobSchema,
       lateSince: z.iso.datetime().describe("UTC. Count the minutes late from here"),
-      techPhone: z.string().nullable().describe("Null without team.manage, or when none is saved"),
+      techPhone: z
+        .string()
+        .nullable()
+        .describe("Null without team.manage, when none is saved, or when the tech is the caller"),
     })
     .describe("Call the tech; no button without a phone"),
   z.object({ reason: z.literal("no_tech"), job: boardJobSchema }).describe("Assign"),
@@ -1720,7 +1723,10 @@ export const offUntilSchema = z.iso
 export const todayTechSchema = z.object({
   id: z.uuid(),
   name: z.string().nullable(),
-  phone: z.string().nullable().describe("Null without team.manage, or when none is saved"),
+  phone: z
+    .string()
+    .nullable()
+    .describe("Null without team.manage, when none is saved, or when the tech is the caller"),
   available: z
     .boolean()
     .describe("False when the tech takes no offers now (B75), or is off today (B624)"),
@@ -1847,17 +1853,20 @@ export const jobLateSchema = z.object({
 const shownStartSchema = z.iso
   .datetime()
   .describe(
-    "UTC. The scheduled time, or when the job was made for a now job. A job done on an earlier business day than planned: when it was closed",
+    "UTC. The scheduled time, or when the job was made for a now job. A done job: when it was closed",
   );
 const plannedStartSchema = z.iso
   .datetime()
   .optional()
   .describe(
-    "UTC. Only on a job that was done on an earlier business day: the time it was planned for",
+    "UTC. Only on a job that was done on another business day than planned: the time it was planned for",
   );
 
 export const calendarJobSchema = z.object({
   id: z.uuid(),
+  number: jobNumberSchema
+    .optional()
+    .describe("Always sent; left out only by an API from before it"),
   status: z.enum(jobStatuses),
   urgent: z.boolean(),
   /** The tech's column; null = the Unassigned column (not taken yet). */

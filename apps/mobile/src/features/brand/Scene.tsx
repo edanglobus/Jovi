@@ -4,6 +4,7 @@ import {
   drawScene,
   type Look,
   type Scene as SceneName,
+  type SceneSize,
   sceneBox,
   sceneMascots,
   sceneNeeds,
@@ -11,13 +12,13 @@ import {
 } from "@jovi/shared";
 import { TopFade, useColors } from "@jovi/ui";
 import { useMemo } from "react";
-import { useWindowDimensions, View } from "react-native";
+import { View } from "react-native";
 import { SvgXml } from "react-native-svg";
 import { Mascot } from "./Mascot";
-import { pictureRoom } from "./picture-room";
+import { type PicturePlace, pictureRoom, roomUnder } from "./picture-room";
 import { FILL } from "./Street";
 
-const { width: WIDTH, height: HEIGHT, lead: LEAD } = sceneBox("narrow");
+const { width: WIDTH, lead: LEAD } = sceneBox("narrow");
 /** Of the size on Today, in the small page of Appearance. */
 const SMALL = 0.25;
 
@@ -30,22 +31,27 @@ interface SceneToShow {
   hasMascot: boolean;
 }
 
-export function Scene({
-  wordsEnd,
-  ...scene
-}: SceneToShow & {
-  /** Where the title's words end; null: not measured yet. */
-  wordsEnd: number | null;
-}) {
-  const { bg } = useColors();
-  const { width } = useWindowDimensions();
-  const [top, bottom] = sceneSkies[scene.scene][scene.look];
-  const start = pictureRoom({
+/** Beside the title's words the phone's drawing; under them the web's, which is as wide as the screen. */
+export const scenePlace = (scene: SceneName, pageWidth: number, wordsEnd: number | null) =>
+  pictureRoom({
     width: WIDTH - LEAD,
-    needs: sceneNeeds[scene.scene].narrow,
-    pageWidth: width,
+    needs: sceneNeeds[scene].narrow,
+    under: sceneNeeds[scene].wide,
+    pageWidth,
     wordsEnd,
   });
+
+export const sceneRoom = (place: PicturePlace | null) => roomUnder(place, sceneBox("wide").height);
+
+export function Scene({
+  place,
+  ...scene
+}: SceneToShow & {
+  /** From `scenePlace`; null: the words are not measured yet. */
+  place: PicturePlace | null;
+}) {
+  const { bg } = useColors();
+  const [top, bottom] = sceneSkies[scene.scene][scene.look];
   return (
     <>
       <View style={{ position: "absolute", top: "100%", start: 0, end: 0, height: 150 }}>
@@ -53,11 +59,22 @@ export function Scene({
       </View>
       <View style={{ ...FILL, overflow: "hidden" }}>
         <TopFade from={top} to={bottom} height="100%" />
-        {start === null ? null : (
-          <View style={{ position: "absolute", bottom: 0, start: start - LEAD }}>
+        {place?.isUnder ? (
+          <View
+            style={{
+              position: "absolute",
+              bottom: 0,
+              start: -sceneBox("wide").lead * place.scale,
+            }}
+          >
+            <Drawing {...scene} size="wide" scale={place.scale} />
+          </View>
+        ) : null}
+        {place?.isUnder === false ? (
+          <View style={{ position: "absolute", bottom: 0, start: place.start - LEAD }}>
             <Drawing {...scene} />
           </View>
-        )}
+        ) : null}
       </View>
     </>
   );
@@ -81,28 +98,31 @@ function Drawing({
   look,
   share,
   hasMascot,
+  size = "narrow",
   scale = 1,
 }: SceneToShow & {
+  size?: SceneSize;
   /** 1 is the size on Today. */
   scale?: number;
 }) {
+  const { width, height, lead } = sceneBox(size);
   const xml = useMemo(
-    () => drawScene({ scene, look, share, hasMascot, size: "narrow" }),
-    [scene, look, share, hasMascot],
+    () => drawScene({ scene, look, share, hasMascot, size }),
+    [scene, look, share, hasMascot, size],
   );
   const mascot = hasMascot && (scene === "workshop" || scene === "close") && sceneMascots[scene];
   return (
-    <View style={{ width: WIDTH * scale, height: HEIGHT * scale, overflow: "hidden" }}>
-      <SvgXml xml={xml} width={WIDTH * scale} height={HEIGHT * scale} />
+    <View style={{ width: width * scale, height: height * scale, overflow: "hidden" }}>
+      <SvgXml xml={xml} width={width * scale} height={height * scale} />
       {mascot ? (
         <View
           style={{
             position: "absolute",
-            start: (LEAD + mascot.narrow.start) * scale,
-            bottom: (mascot.ground - 1) * mascot.narrow.size * scale,
+            start: (lead + mascot[size].start) * scale,
+            bottom: (mascot.ground - 1) * mascot[size].size * scale,
           }}
         >
-          <Mascot pose={mascot.pose} size={mascot.narrow.size * scale} />
+          <Mascot pose={mascot.pose} size={mascot[size].size * scale} />
         </View>
       ) : null}
     </View>

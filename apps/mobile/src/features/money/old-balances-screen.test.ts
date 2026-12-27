@@ -84,7 +84,7 @@ const SCREENS = [
   {
     screen: "a tech's balance",
     openIt: () => open(TechBalanceRoute, { businessId: A, techId: DANI }),
-    button: "Close week",
+    button: "Settle up",
   },
 ];
 const FAILS = {

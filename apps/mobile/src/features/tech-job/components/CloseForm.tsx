@@ -62,6 +62,7 @@ function Done({ page }: { page: ClosePage }) {
         amountText={filled.amountText}
         isTold={isQuote(filled, priceTold)}
         techName={page.techName}
+        asksWho={page.asksWhoPaid}
         disabled={sending}
         onChange={setForm}
       />

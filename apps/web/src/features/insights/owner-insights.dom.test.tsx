@@ -458,7 +458,9 @@ describe("insights: the cards", () => {
     await open();
     const two = says("Your techs");
     const most = { kind: "most_charged", techId: DANI, biggestAverageTechId: DANI } as const;
-    answer({ techs: { ...techs, title: most } });
+    // The rows agree with the title: nobody's average is above Dani's.
+    const averageOfAll = techRows.map((row) => ({ ...row, averageCents: 15000 }));
+    answer({ techs: { rows: averageOfAll, title: most } });
     await reload();
     const same = says("Your techs");
     const [dani] = techRows;

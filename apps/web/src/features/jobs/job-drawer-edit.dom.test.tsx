@@ -448,13 +448,14 @@ describe("Web Edit job drawer (B273)", () => {
     expect(seen).toEqual([false, false]);
   });
 
-  it(`Given accepted job ${NO} held by Dani, type AC service call, at 4:30 PM today with length 90, when the owner clicks Edit job, then the drawer shows "Edit job · ${NO}", the Job card "${NO} · Dani · offered jobs get the changes", Job type AC service call, Date "Today, Dec 20", Start time "4:30 PM", Length 1 h 30 min picked, the push line, and Cancel and Save changes`, async () => {
+  it(`Given accepted job ${NO} held by Dani, type AC service call, at 4:30 PM today with length 90, when the owner clicks Edit job, then the drawer shows "Edit job · ${NO}", the Job card "${NO} · Dani", Job type AC service call, Date "Today, Dec 20", Start time "4:30 PM", Length 1 h 30 min picked, the push line, and Cancel and Save changes`, async () => {
     await openJob();
 
     await press(inDrawer("Edit job"));
 
     expect(drawerText()).toContain(`Edit job · ${NO}`);
-    expect(drawerText()).toContain(`${NO} · Dani · offered jobs get the changes`);
+    expect(drawerText()).toContain(`${NO} · Dani`);
+    expect(drawerText()).not.toContain("offer");
     expect([
       picked("jobTypeId"),
       words(drawer()?.querySelector('[name="date"]')),
@@ -479,6 +480,17 @@ describe("Web Edit job drawer (B273)", () => {
 
     expect(text).toContain(`Edit job · ${NO}`);
     expect(text).not.toContain("gets a push with the changes");
+    expect(text).toContain("The techs you sent it to see the changes");
+  });
+
+  it("Given a new job sent to no one, when Edit job opens, then the Job card says no tech yet and names no offer", async () => {
+    await openEdit(
+      row({ status: "new", techId: null, techName: null }),
+      detail({ status: "new", techId: null, techName: null }),
+    );
+
+    expect(drawerText()).toContain(`${NO} · No tech yet`);
+    expect(drawerText()).not.toContain("see the changes");
   });
 
   it("Given the owner picks job type Lockout (30 min), when the Job card shows, then Length goes to that type's length (Other · 30 min)", async () => {

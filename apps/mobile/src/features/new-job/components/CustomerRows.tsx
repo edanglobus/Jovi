@@ -7,7 +7,6 @@ import {
   isOddPhone,
   type KnownAddress,
   lacksStreetNumber,
-  typedPhone,
 } from "@jovi/shared";
 import { FormNote, GroupCard, InputRow, ListRow, space, TextLink } from "@jovi/ui";
 import {
@@ -22,7 +21,7 @@ import { StyleSheet, type TextInput, View } from "react-native";
 import { t } from "../../../i18n";
 import { type AddressRow, suggestionText } from "../address-suggest";
 import { customerNote } from "../customer-chip";
-import { customerTitle, matchLine } from "../customer-search";
+import { customerTitle, matchLine, phoneFieldText } from "../customer-search";
 import type { NewJobDraft } from "../form";
 import type { NewJobForm } from "../hooks/use-new-job";
 
@@ -80,7 +79,7 @@ export function CustomerRows({
         label={t("newJob.phone")}
         placeholder={t(canFind ? "newJob.phone.placeholder" : "newJob.phone.placeholderFull")}
         value={draft.phone}
-        onChangeText={(text) => form.typePhone(typedPhone(text))}
+        onChangeText={(text) => form.typePhone(phoneFieldText(text))}
         hint={isOddPhone(draft.phone) ? t("newJob.phone.odd") : hints.phone}
         error={errors.phone}
         end={

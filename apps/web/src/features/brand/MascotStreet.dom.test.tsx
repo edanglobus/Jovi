@@ -65,6 +65,8 @@ const styleOf = (one: HTMLElement, name: string) => [
   ...(one.style.getPropertyValue(name) ? [one.style.getPropertyValue(name)] : []),
 ];
 const drawn = () => [...streetIn(host), ...mascotsIn(host)];
+/** What the picture adds between the header and the first card. */
+const spaceUnder = () => Number.parseFloat(header().parentElement?.style.paddingBlockEnd || "0");
 const ALL = ["houses-morning", "sky-morning", "wave"];
 
 beforeEach(() => {
@@ -139,26 +141,28 @@ describe("MascotStreet (B673)", () => {
     expect(picture().outerHTML).toMatch(/\b524px/);
   });
 
-  it("Given words that grow into his place and shrink again, then houses and mascot go at once and come back, and the sky stays", async () => {
+  it("Given words that grow into his place and shrink again, then he goes under them at once and comes back", async () => {
     const { change } = await open();
     const before = drawn();
 
     await change({ titleEnd: 900 });
-    const large = drawn();
+    const large = spaceUnder();
     await change({ titleEnd: 300 });
 
     expect(before).toEqual(ALL);
-    expect(large).toEqual(["sky-morning"]);
+    expect(large).toBeGreaterThan(0);
+    expect(spaceUnder()).toBe(0);
     expect(drawn()).toEqual(ALL);
   });
 
-  it("Given New job stands in his place, or a narrow screen, then only the sky shows", async () => {
+  it("Given New job stands in his place, or a phone's screen, then the street shows whole under the words and the first card moves down for it", async () => {
     const { change } = await open({ page: 800, titleEnd: 300, buttonsStart: 610 });
-    const onNewJob = drawn();
+    const onNewJob = [drawn(), spaceUnder()];
 
     await change({ page: 390, titleEnd: 200, buttonsStart: 380 });
 
-    expect(onNewJob).toEqual(["sky-morning"]);
-    expect(drawn()).toEqual(["sky-morning"]);
+    // 134 px of street and 8 px of air.
+    expect(onNewJob).toEqual([ALL, 142]);
+    expect([drawn(), spaceUnder()]).toEqual([ALL, 142]);
   });
 });

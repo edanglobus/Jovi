@@ -388,7 +388,7 @@ describe("My settle-ups states (design states-earnings)", () => {
     expect(state).toBe("offline");
     expect(card).toEqual({
       title: "You're offline",
-      body: "This view can't verify the latest record while offline. Reconnect before relying on the details or taking action.",
+      body: "This page shows when you're back online.",
       action: "Check connection",
     });
   });

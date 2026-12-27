@@ -84,6 +84,7 @@ import {
   setUsername,
 } from "./application/password-logins";
 import type {
+  BusinessTimeZoneRepo,
   CodeEmailSender,
   EmailCodeStore,
   JobTypesLoader,
@@ -121,6 +122,10 @@ export {
   createPasswordHasher,
   mountIdentityRoutes,
 };
+
+/** The time zone of the member's live business, else null. For what is made before the module (B884). */
+export const createBusinessTimeZones = (db: Db): BusinessTimeZoneRepo =>
+  createBusinessDetailsRepo(db);
 
 export interface IdentityModuleDeps {
   db: Db;

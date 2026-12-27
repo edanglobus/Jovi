@@ -319,6 +319,12 @@ export function ownerInsightWords(tools: OwnerInsightTools) {
     if (title.kind === "one_tech") return t("insights.oneTech", { name: nameOf(title.techId) });
     if (title.kind !== "most_charged") return nothingToName(title);
     const name = nameOf(title.techId);
+    // A tech with too few jobs is never named, but their bigger average is in the table right below.
+    const averageOf = (row?: (typeof rows)[number]) => row?.averageCents ?? 0;
+    const named = averageOf(rows.find((row) => row.techId === title.biggestAverageTechId));
+    if (rows.some((row) => row.techId !== null && averageOf(row) > named)) {
+      return t("insights.techMostOnly", { name });
+    }
     return title.techId === title.biggestAverageTechId
       ? t("insights.techMostBoth", { name })
       : t("insights.techMost", { name, other: nameOf(title.biggestAverageTechId) });

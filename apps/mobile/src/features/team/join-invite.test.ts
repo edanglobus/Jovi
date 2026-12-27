@@ -148,6 +148,8 @@ describe("Join sheet", () => {
       { label: "Already in", value: "Lock Co" },
     ]);
     expect(first.rows).toEqual([{ label: "Role", value: "Tech" }]);
+    expect(withOthers.body).toContain("You keep your other businesses");
+    expect(first.body).toBe("The jobs they send you show on Today.");
     expect(words(withOthers)).not.toMatch(/%|added you|your share/i);
   });
 

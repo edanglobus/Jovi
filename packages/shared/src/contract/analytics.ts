@@ -790,7 +790,7 @@ export const returningCustomersSchema = z.object({
   keptByDay: ownerInsightsSchema.shape.keptByDay,
   newAndReturning: z.object({
     title: z.discriminatedUnion("kind", [
-      /** "23 of 100 jobs are from past customers, same as November". */
+      /** "23 of every 100 jobs are from past customers, same as November". */
       z.object({
         kind: z.literal("share"),
         /** Jobs from past customers of all done jobs, half up. */

@@ -422,7 +422,7 @@ describe("Insights", () => {
     expect(titles.slice(-4)).toEqual(page.parts.map(({ title }) => title));
     // Under Unpaid and Estimates; the techs stand between the card and the parts.
     expect(titles.slice(0, 3)).toEqual([
-      "Nobody owes you money",
+      "No customer owes you money",
       "No estimates sent yet",
       "6 customers to call again",
     ]);

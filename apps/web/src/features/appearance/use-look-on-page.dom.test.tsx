@@ -64,7 +64,7 @@ describe("The look on the page (B672)", () => {
     expect(look()).toBe("light");
   });
 
-  it("Given Same as computer, when the computer turns dark or light, then the app follows without a reload", async () => {
+  it("Given Same as device, when the computer turns dark or light, then the app follows without a reload", async () => {
     const { computer } = await openSignedIn("/settings/account", ownerWith("device"));
     await shows("/settings/account", LOGIN.email);
     const before = look();

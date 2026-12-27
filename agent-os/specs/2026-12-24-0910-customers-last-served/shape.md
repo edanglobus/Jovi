@@ -56,7 +56,8 @@ API that answers it: alone it would not typecheck.
 
 - **Last served = the job the row shows** (`lastJob`: newest live job by start, any status), so the days on the page
   always go down. A job booked for next week puts its customer first; a canceled one counts too, as `lastJob` does today
-- `order` is an input, not a new order for everyone: the web and older phones keep theirs, and a cursor may cross a deploy
+- `order` is an input, not a new order for everyone: older phones keep theirs, and a cursor may cross a deploy. The web
+  asks for `last_job` too: after an import its first rows were customers of years ago
 - The quote needs `job.view_all`, as the Jobs table and the last amount of `lookupCustomer` do. B507 also wished
   it on a tech's Jobs tab: not done, a tech gets nothing new
 - Notes only with `customerId`: they can hold a gate code, so no other list carries them

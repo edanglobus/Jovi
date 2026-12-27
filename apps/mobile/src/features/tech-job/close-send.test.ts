@@ -1,7 +1,7 @@
 // Spec: agent-os/specs/2026-12-14-1620-close-job-screens (close answers, the API's split)
 import type { JobClose } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { closedSummary, closeOutcome } from "./close-send";
+import { closedSummary, closeOutcome, savedLines } from "./close-send";
 
 const money = {
   amountCents: 18500,
@@ -84,5 +84,31 @@ describe("closedSummary", () => {
     expect(
       closedSummary({ ...close, result: "customer_canceled", cancelReason: "Left", money: null }),
     ).toEqual({ kind: "canceled" });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-27-1800-qa-round
+describe("a close saved with no signal", () => {
+  const body = { result: "done", amountCents: 16000, paymentMethod: "cash", paidTo: "tech" };
+  const preview = {
+    amountCents: 16000,
+    partsCents: 0,
+    techPartsCents: 0,
+    paymentMethod: "cash",
+    paidTo: "business",
+    techPercent: 0,
+    techShareCents: 0,
+    businessShareCents: 16000,
+    balanceChangeCents: 0,
+  };
+  const linesOf = (parts: object) =>
+    savedLines(body as never, { kind: "ready", preview: { ...preview, ...parts } } as never);
+
+  it("Given an owner's own job, then its lines show, whoever the form names as the payer", () => {
+    expect(linesOf({}).hasSplit).toBe(true);
+  });
+
+  it("Given a tech's job whose split was for another payer, then only what was paid shows", () => {
+    expect(linesOf({ techPercent: 35, techShareCents: 5600 }).hasSplit).toBe(false);
   });
 });

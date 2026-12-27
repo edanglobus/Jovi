@@ -97,13 +97,13 @@ const ready = (data: ClosePhoto | null, imageFailedFor: string | null = null) =>
 });
 
 describe("Past job header", () => {
-  it('Given a done job closed Nov 30 by Dani, when Past job shows, then the header reads "Nov 30 · closed by Dani", the title "AC service call #1042" and the read-only note shows', () => {
+  it('Given a done job closed Nov 30 by Dani, when Past job shows, then the header reads "Nov 30, 3:25 PM · closed by Dani", the title "AC service call #1042" and the read-only note shows', () => {
     const detail = job();
 
     const header = pastJobHeader(detail, ZONE);
 
     expect(header).toEqual({
-      closedLine: "Nov 30 · closed by Dani",
+      closedLine: "Nov 30, 3:25 PM · closed by Dani",
       title: "AC service call #1042",
       note: "Closed jobs can't be edited. Tell the owner if something is wrong.",
     });
@@ -112,7 +112,9 @@ describe("Past job header", () => {
   it("Given a job done before its planned day, then the header says both days (B627)", () => {
     const header = pastJobHeader({ ...job(), scheduledAt: "2026-12-03T18:00:00.000Z" }, ZONE);
 
-    expect(header.closedLine).toBe("Nov 30 · closed by Dani · Originally scheduled for Dec 3");
+    expect(header.closedLine).toBe(
+      "Nov 30, 3:25 PM · closed by Dani · Originally scheduled for Dec 3",
+    );
   });
 
   it("Given the job detail is loading or fails, when Past job shows, then the loading or error card shows with Try again", () => {

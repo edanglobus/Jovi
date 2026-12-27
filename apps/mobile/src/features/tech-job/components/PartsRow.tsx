@@ -40,6 +40,7 @@ export function PartsRow({ page }: { page: ClosePage }) {
           parts={form.parts}
           part={part}
           techName={techName}
+          asksWho={page.asksWhoPaid}
           disabled={sending}
           onChange={(parts) => page.setForm({ ...form, parts })}
           onPart={page.setPart}

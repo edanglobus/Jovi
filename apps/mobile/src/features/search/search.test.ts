@@ -124,6 +124,17 @@ describe("Jobs tab list", () => {
     expect(line).toEqual({ jobs: "23 jobs", total: "$2,980 total" });
   });
 
+  it("Given a person who works for one business and runs another, then Jobs shows the one they run, whichever id is first", () => {
+    const runsSecond = { [BUSINESS]: ["job.accept"], [SECOND_BUSINESS]: ["job.view_all"] } as const;
+    const runsFirst = { [BUSINESS]: ["job.view_all"], [SECOND_BUSINESS]: ["job.accept"] } as const;
+
+    expect([jobsBusiness(runsSecond), jobsBusiness(runsFirst), jobsBusiness({})]).toEqual([
+      SECOND_BUSINESS,
+      BUSINESS,
+      null,
+    ]);
+  });
+
   // Spec: agent-os/specs/2026-12-26-0900-tax-on-top/b721.md (B721).
   it("R24. Given a tech's own list with a taxed job, when its totals show, then they have the tax, as its rows do", () => {
     const line = page().totals.find((one) => one.businessId === BUSINESS);

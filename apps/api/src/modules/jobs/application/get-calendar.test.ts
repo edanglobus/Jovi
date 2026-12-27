@@ -30,4 +30,18 @@ describe("getCalendar", () => {
     expect(answer).toEqual(calendar);
     expect(asked).toEqual([[OLIVE, BUSINESS, "2026-12-14", 7, true]]);
   });
+
+  it("given the owner's own job and a tech's, when the calendar is read, then only the tech has a phone to call (B882)", async () => {
+    const jobs = [OLIVE, "0193b6a0-7c00-7000-8000-0000000000d1"].map((techId) => ({
+      techId,
+      techPhone: "+15125550100",
+    }));
+    const read = getCalendar({
+      calendars: { read: async () => ({ ...calendar, jobs }) as unknown as Calendar },
+    });
+
+    const answer = await read(OLIVE, BUSINESS, "2026-12-14", 7, false);
+
+    expect(answer.jobs.map(({ techPhone }) => techPhone)).toEqual([null, "+15125550100"]);
+  });
 });

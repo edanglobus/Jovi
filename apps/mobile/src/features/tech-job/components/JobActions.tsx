@@ -14,11 +14,14 @@ export function JobActions({
   onClose,
   customerCanceled,
   handBack,
+  isOffice,
   onChangeTech,
   onCanceled,
   onHandBack,
 }: Pick<Buttons, "closeEarly" | "customerCanceled" | "handBack"> & {
   onClose: () => void;
+  /** They may give the job to anyone, so there is nobody to give it back to. */
+  isOffice: boolean;
   /** Null: they may not, or a move still waits on the phone. */
   onChangeTech: (() => void) | null;
   onCanceled: () => void;
@@ -41,7 +44,7 @@ export function JobActions({
           {t("techJob.customerCanceled")}
         </Button>
       ) : null}
-      {handBack ? (
+      {handBack && !isOffice ? (
         <Button variant="tertiary" onPress={onHandBack}>
           {t("techJob.handBack.open")}
         </Button>

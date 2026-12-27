@@ -97,7 +97,11 @@ describe("@jovi/ui TabPage", () => {
   // B676, spec 2026-12-25-2235-backgrounds-dark-mode.
   it("Given a picture behind the title, then it is silent, takes no touches and comes before the words; the content is after both", () => {
     const view = mount(
-      <TabPage title="Today" topInset={59} backdrop={() => <Badge>Street</Badge>}>
+      <TabPage
+        title="Today"
+        topInset={59}
+        backdrop={() => ({ picture: <Badge>Street</Badge>, room: 0 })}
+      >
         <Badge>{ROWS}</Badge>
       </TabPage>,
     );
@@ -112,7 +116,7 @@ describe("@jovi/ui TabPage", () => {
   });
 
   it("Given words not measured yet, then the picture is told so", () => {
-    const backdrop = vi.fn(() => null);
+    const backdrop = vi.fn(() => ({ picture: null, room: 0 }));
 
     const view = mount(
       <TabPage title="Today" subtitle="4 jobs" topInset={59} backdrop={backdrop}>
@@ -122,6 +126,27 @@ describe("@jovi/ui TabPage", () => {
 
     expect(backdrop).toHaveBeenCalledWith(null);
     view.done();
+  });
+
+  // Spec 2026-12-27-1700-after-release-fixes.
+  it("Given a picture that stands under the words, then the content starts under it", () => {
+    const start = (room: number) => {
+      const view = mount(
+        <TabPage
+          title="Today"
+          topInset={59}
+          backdrop={() => ({ picture: <Badge>Street</Badge>, room })}
+        >
+          <Badge>{ROWS}</Badge>
+        </TabPage>,
+      );
+      const titlePart = view.one("heading").parentElement?.parentElement as HTMLElement;
+      const { paddingBottom } = getComputedStyle(titlePart);
+      view.done();
+      return paddingBottom;
+    };
+
+    expect([start(0), start(118)]).toEqual(["14px", "118px"]);
   });
 
   it("Given Clean, then no color is drawn at the top; given Sky, then there is one, but not on a page with a way back", () => {

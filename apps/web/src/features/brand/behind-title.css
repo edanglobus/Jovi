@@ -1,5 +1,4 @@
-/* A picture behind a page's title (B673, B781). Out of the flow and behind the words:
-   the page is the same with and without it. */
+/* A picture behind a page's title (B673, B781). Out of the flow and behind the words. */
 .behind-title {
   position: absolute;
   inset-block-start: 0;

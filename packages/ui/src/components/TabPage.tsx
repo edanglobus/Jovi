@@ -24,19 +24,23 @@ export type TabPageProps = {
   /** Room the phone's status bar takes, from the app's safe area. */
   topInset: number;
   /**
-   * A picture behind the title, from the screen's top to where the content starts. It takes no room.
-   * `wordsEnd`: how far the title's words, and `end`, go from the screen's start; null until they are measured.
+   * A picture behind the title, from the screen's top to where the content starts. `room`: the px it needs
+   * under the words, 0 when it stands beside them. `wordsEnd`: how far the title's words, and `end`, go from the screen's start; null until they are measured.
    */
-  backdrop?: (wordsEnd: number | null) => ReactNode;
+  backdrop?: ((wordsEnd: number | null) => { picture: ReactNode; room: number }) | undefined;
   children: ReactNode;
 };
 
 /** The class `px-5` of the title's part. */
 const SIDE = 20;
+/** Under the title's part, before the content. */
+const UNDER_TITLE = 14;
 /** The class `pt-1`. */
 const OVER_TITLE = 4;
 /** Where the background's top color has run into the page's. */
 const FADE = 300;
+
+const bottomOf = (behind: { room: number } | undefined) => Math.max(UNDER_TITLE, behind?.room ?? 0);
 
 export function TabPage({
   title,
@@ -51,6 +55,7 @@ export function TabPage({
 }: TabPageProps) {
   const { bg } = useColors();
   const { wordsEnd, measure } = useWordsEnd({ line: Boolean(subtitle), end: Boolean(end) });
+  const behind = backdrop?.(wordsEnd);
   const line = subtitle ? (
     // As wide as its words, so they can be measured.
     <View className="max-w-full self-start" onLayout={measure("line", 0)}>
@@ -61,13 +66,16 @@ export function TabPage({
   return (
     <View className="flex-1 bg-bg-page">
       {/* A page under a tab has a blue way back, too light to read on a color. */}
-      {back ? null : <TopFade from={bg.top} to={bg.page} height={FADE} />}
-      <View className="px-5 pb-3.5" style={{ paddingTop: topInset + OVER_TITLE }}>
-        {backdrop ? (
-          <View aria-hidden className="absolute inset-0" style={{ pointerEvents: "none" }}>
-            {backdrop(wordsEnd)}
-          </View>
-        ) : null}
+      {/* A picture has its own sky, which ends sooner: with both, the end of one shows. */}
+      {back || behind ? null : <TopFade from={bg.top} to={bg.page} height={FADE} />}
+      <View
+        className="px-5"
+        style={{
+          paddingTop: topInset + OVER_TITLE,
+          paddingBottom: bottomOf(behind),
+        }}
+      >
+        <Behind>{behind?.picture}</Behind>
         {back ? <Back {...back} /> : null}
         {steps ? (
           <View className="py-3">
@@ -100,7 +108,7 @@ export function TabPage({
           )}
           {end ? (
             // Beside the title, not on top of the picture, and near it: the picture needs the room.
-            <View className={backdrop ? "-ms-1.5" : "ms-auto"} onLayout={measure("end", SIDE)}>
+            <View className={behind ? "-ms-1.5" : "ms-auto"} onLayout={measure("end", SIDE)}>
               {end}
             </View>
           ) : null}
@@ -111,6 +119,14 @@ export function TabPage({
     </View>
   );
 }
+
+/** Out of the flow, silent and not pressed. */
+const Behind = ({ children }: { children?: ReactNode }) =>
+  children ? (
+    <View aria-hidden className="absolute inset-0" style={{ pointerEvents: "none" }}>
+      {children}
+    </View>
+  ) : null;
 
 /** Where the longest of the title, its line and what is after it ends; null until all are measured. */
 function useWordsEnd(has: { line: boolean; end: boolean }) {

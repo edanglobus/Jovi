@@ -152,11 +152,12 @@ const techMemberOptions = (ask: OwnAsk & { techId: string }) => {
   });
 };
 
-/** The tech's phone for Call; null when they have none or it may not be seen. */
+/** The tech's phone for Call; null when they have none, it may not be seen or it is one's own (B882). */
 export const techPhoneOptions = (ask: OwnAsk & { techId: string }) => ({
   ...techMemberOptions(ask),
   // A closed query still holds its last answer
-  select: ({ phone }: { phone: string | null }) => (ask.canOpen ? phone : null),
+  select: ({ phone }: { phone: string | null }) =>
+    ask.canOpen && ask.techId !== ask.userId ? phone : null,
 });
 
 /** Is this tech an owner of the business (B690)? Their jobs have no split. */

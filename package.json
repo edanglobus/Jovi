@@ -28,6 +28,8 @@
     "local:seed": "pnpm --filter @jovi/api seed:local",
     "local:token": "pnpm --silent --filter @jovi/api token:local",
     "e2e:web": "node scripts/e2e/run.mjs",
+    "e2e:phone:build": "node scripts/e2e/phone-build.mjs",
+    "e2e:phone": "node scripts/e2e/phone.mjs",
     "perf:web": "node scripts/perf/run.mjs",
     "perf:compare": "node scripts/perf/compare.mjs"
   },

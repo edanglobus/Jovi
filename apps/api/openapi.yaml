@@ -12556,7 +12556,7 @@ paths:
                               pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                               description: UTC. Count the minutes late from here
                             techPhone:
-                              description: Null without team.manage, or when none is saved
+                              description: Null without team.manage, when none is saved, or when the tech is the caller
                               type:
                                 - string
                                 - "null"
@@ -13088,7 +13088,7 @@ paths:
                             - string
                             - "null"
                         phone:
-                          description: Null without team.manage, or when none is saved
+                          description: Null without team.manage, when none is saved, or when the tech is the caller
                           type:
                             - string
                             - "null"
@@ -13419,6 +13419,11 @@ paths:
                           type: string
                           format: uuid
                           pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        number:
+                          description: Always sent; left out only by an API from before it
+                          type: integer
+                          minimum: 1001
+                          maximum: 9007199254740991
                         status:
                           type: string
                           enum:
@@ -13458,12 +13463,12 @@ paths:
                           format: date-time
                           pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           description:
-                            "UTC. The scheduled time, or when the job was made for a now job. A job done on an
-                            earlier business day than planned: when it was closed"
+                            "UTC. The scheduled time, or when the job was made for a now job. A done job: when it
+                            was closed"
                         plannedStart:
                           description:
-                            "UTC. Only on a job that was done on an earlier business day: the time it was planned
-                            for"
+                            "UTC. Only on a job that was done on another business day than planned: the time it was
+                            planned for"
                           type: string
                           format: date-time
                           pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
@@ -14218,12 +14223,12 @@ paths:
                           format: date-time
                           pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           description:
-                            "UTC. The scheduled time, or when the job was made for a now job. A job done on an
-                            earlier business day than planned: when it was closed"
+                            "UTC. The scheduled time, or when the job was made for a now job. A done job: when it
+                            was closed"
                         plannedStart:
                           description:
-                            "UTC. Only on a job that was done on an earlier business day: the time it was planned
-                            for"
+                            "UTC. Only on a job that was done on another business day than planned: the time it was
+                            planned for"
                           type: string
                           format: date-time
                           pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
@@ -14702,12 +14707,12 @@ paths:
                           format: date-time
                           pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           description:
-                            "UTC. The scheduled time, or when the job was made for a now job. A job done on an
-                            earlier business day than planned: when it was closed"
+                            "UTC. The scheduled time, or when the job was made for a now job. A done job: when it
+                            was closed"
                         plannedStart:
                           description:
-                            "UTC. Only on a job that was done on an earlier business day: the time it was planned
-                            for"
+                            "UTC. Only on a job that was done on another business day than planned: the time it was
+                            planned for"
                           type: string
                           format: date-time
                           pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$

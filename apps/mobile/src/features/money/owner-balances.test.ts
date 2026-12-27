@@ -195,6 +195,13 @@ describe("balanceRows", () => {
     ]);
   });
 
+  it("Given an owner who does jobs, then their own row shows only while money is open: nobody settles with themselves", () => {
+    const own = (cents: number) => balanceRows([row(zed, "Olivia", cents)], { ...look, me: zed });
+
+    expect(own(0)).toEqual([]);
+    expect(own(-500).map((one) => one.title)).toEqual(["Olivia owes $5.00"]);
+  });
+
   it('Given a balance not 0 and `settlement.manage`, then the row\'s button is read aloud as "Settle up with Dani"', () => {
     const rows = balanceRows([row(dani, "Dani", -31000)], look);
 

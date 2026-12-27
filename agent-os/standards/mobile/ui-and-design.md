@@ -1,5 +1,6 @@
 # UI and Design
 
+- Web and phone: load the `impeccable` skill before design work. The approved look wins over it
 - Build screens from `@jovi/ui` components. A new look = a new component or token, not inline style
 - Classes (Uniwind, B349) work only inside `packages/ui`: `className` in `apps/mobile/src` is a lint
   error, inline `style={{ }}` warns until B355, also inside a list or a style function

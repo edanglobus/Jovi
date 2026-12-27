@@ -1,9 +1,9 @@
--- B627 acceptance in the database: a job done before its planned day stands on the day it was closed,
--- in the lists, the calendar, Today's totals and the customer's last job.
--- Spec: agent-os/specs/2026-12-25-2100-closed-early-near-addresses
+-- B627 and B883 acceptance in the database: a done job stands at the time it was closed, in the lists,
+-- the calendar, Today's totals and the customer's last job.
+-- Spec: agent-os/specs/2026-12-27-1700-after-release-fixes (before: 2026-12-25-2100-closed-early-near-addresses)
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(11);
+select plan(14);
 
 create function pg_temp.id(tag text) returns uuid language sql immutable as $$
   select ('00000000-0000-0000-0000-000000627' || tag)::uuid
@@ -51,13 +51,16 @@ select is(
   (select string_agg(number::text || ' ' || to_char(jobs.shown_start(status, scheduled_at, created_at,
             closed_at, 'America/Chicago') at time zone 'America/Chicago', 'DD HH24'), ', ' order by number)
      from jobs.jobs where business_id = pg_temp.id('00a')),
-  '1001 24 16, 1002 24 18, 1003 23 10, 1004 27 12, 1005 20 09',
-  'Only a job done on an earlier day than planned stands at its close'
+  '1001 24 16, 1002 24 09, 1003 24 11, 1004 27 12, 1005 24 12',
+  'Every done job stands at its close, a canceled one at its planned time'
 );
 select is(
-  jobs.shown_start('done', '2026-12-25 04:00+00', now(), '2026-12-25 07:00+00', 'America/Chicago'),
-  '2026-12-25 04:00+00'::timestamptz,
-  'Days are the business''s own, not UTC: closed after the plan is never early'
+  jobs.planned_other_day('2026-12-25 04:00+00', '2026-12-25 05:30+00', 'America/Chicago'), null,
+  'Days are the business''s own, not UTC: the same evening is the same day'
+);
+select is(
+  jobs.planned_other_day('2026-12-25 04:00+00', '2026-12-25 07:00+00', 'America/Chicago'),
+  '2026-12-25 04:00+00'::timestamptz, 'After midnight there is another day'
 );
 
 create function pg_temp.as_owner() returns void language sql as $$
@@ -73,7 +76,8 @@ create function pg_temp.found_on(day integer) returns text language sql as $$
   select pg_temp.numbers(jobs.search_jobs(pg_temp.id('00a'), null, null, null, null, null, null, null, null,
     pg_temp.dec(day, 0), pg_temp.dec(day + 1, 0), null, null, 50))
 $$;
-select is(pg_temp.found_on(24), '1001,1002', 'The list of Dec 24 has the job that was closed that day');
+select is(pg_temp.found_on(24), '1001,1002,1003,1005', 'The list of Dec 24 has the jobs that were closed that day');
+select is(pg_temp.found_on(23), '', 'A job closed a day late is not on its planned day');
 select is(pg_temp.found_on(27), '1004', 'The list of its planned day does not');
 select is(
   (select i ->> 'planned_start' is not null and (i ->> 'planned_start')::timestamptz = pg_temp.dec(27, 10)
@@ -85,7 +89,7 @@ select is(
   (select count(i ->> 'planned_start')::integer
      from jsonb_array_elements(jobs.search_jobs(pg_temp.id('00a'), null, null, null, null, null, null,
        null, null, null, null, null, null, 50) -> 'items') i),
-  1, 'No other row does'
+  2, 'So does the one closed a day late; no other row does'
 );
 select is(
   (select string_agg(i ->> 'number', ',' order by i ->> 'number')
@@ -93,19 +97,20 @@ select is(
        null, null, null, null, null, null, null, null, false, pg_temp.dec(24, 20), null, null, null, null,
        50) -> 'items') i
     where i ->> 'day' = '2026-12-24'),
-  '1001,1002', 'The Jobs table groups it under the day it was closed'
+  '1001,1002,1003,1005', 'The Jobs table groups them under the day they were closed'
 );
 
 create function pg_temp.on_calendar(day integer) returns text language sql as $$
   select coalesce(string_agg(j ->> 'id', ',' order by j ->> 'start'), '')
     from jsonb_array_elements(jobs.calendar(pg_temp.id('00a'), make_date(2026, 12, day), 1) -> 'jobs') j
 $$;
-select is(pg_temp.on_calendar(24), pg_temp.id('c01') || ',' || pg_temp.id('c02'),
-          'The calendar draws it on the day it was closed');
+select is(pg_temp.on_calendar(24), concat_ws(',', pg_temp.id('c02'), pg_temp.id('c03'), pg_temp.id('c05'), pg_temp.id('c01')),
+          'The calendar draws them at the time they were closed');
 select is(pg_temp.on_calendar(27), '', 'And not on its planned day');
+select is(pg_temp.on_calendar(23), '', 'Nor a job closed a day late');
 
 select is(
-  (jobs.today_at(pg_temp.id('00a'), pg_temp.dec(24, 20)) -> 'totals' ->> 'jobs')::integer, 2,
+  (jobs.today_at(pg_temp.id('00a'), pg_temp.dec(24, 20)) -> 'totals' ->> 'jobs')::integer, 4,
   'Today counts the jobs its schedule lists'
 );
 select is(

@@ -25,7 +25,7 @@ it("Given another `MASCOT_NAME`, when Appearance opens, then the street has the 
     browser: newBrowser(),
   });
 
-  await vi.waitFor(() => expect(words()).toContain("Same as computer"), PAGE_MS);
+  await vi.waitFor(() => expect(words()).toContain("Same as device"), PAGE_MS);
 
   expect(words()).toContain("Rex's street");
   expect(words()).not.toContain("Bax");

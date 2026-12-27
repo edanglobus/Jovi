@@ -204,11 +204,13 @@ export function movedTime(
   ).toISOString();
 }
 
-/** The Job card's line: who holds it, and that offered jobs get the changes. */
-export const jobLine = (job: JobDetail): string =>
-  job.techName
-    ? t("jobs.edit.jobLine", { number: job.number, name: job.techName })
-    : t("jobs.edit.jobLineNoTech", { number: job.number });
+/** The Job card's line: who holds it, or that the techs it was sent to see the changes. */
+export function jobLine({ number, status, techName }: JobDetail): string {
+  if (techName) return t("jobs.edit.jobLine", { number, name: techName });
+  return t(status === "offered" ? "jobs.edit.jobLineOffered" : "jobs.edit.jobLineNoTech", {
+    number,
+  });
+}
 
 /** The push line, when someone other than the signed-in person holds the job. */
 export const pushLine = (job: JobDetail, userId: string | null): string | null =>

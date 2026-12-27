@@ -8,7 +8,7 @@
 | HTTP   | Route through `createApp().request()`                                  | module folder                               | ms    |
 | DB     | Migrations, RLS policies, triggers on local Supabase                   | `supabase/tests` (pgTAP)                    | s     |
 | DB API | Route on a real Postgres as a login copy of `jovi_api` (`startTestDb`) | next to code, `*.db.test.ts`                | s     |
-| E2E    | Main flows on the app (later, Maestro)                                 | `apps/mobile/e2e`                           | min   |
+| E2E    | Android app: a tech closes a job (PRs into `develop`, B392)            | `apps/mobile/e2e`, `pnpm e2e:phone`         | min   |
 | Web    | Real browser: log in, create a job (PRs into `develop`, B384)          | `scripts/e2e`, `pnpm e2e:web`               | min   |
 
 - Test behavior through the public door, not internals

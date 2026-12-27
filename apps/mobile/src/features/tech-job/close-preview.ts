@@ -43,6 +43,16 @@ export function previewBody(
   });
 }
 
+/**
+ * Who has the money, and who paid for a part, is between a tech and the business. An owner on his own
+ * job is the business (B641), and the API keeps it all as the business's: then nobody asks.
+ */
+export const asksWhoPaid = (
+  view: PreviewView,
+  person: { isForTech: boolean; hasShare: boolean },
+): boolean =>
+  person.isForTech || person.hasShare || (view.kind === "ready" && !hasNoSplit(view.preview));
+
 export type SplitCard =
   | { kind: "split"; lines: MoneyLine[]; note: string }
   | { kind: "loading" }

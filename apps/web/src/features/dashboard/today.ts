@@ -27,12 +27,10 @@ import {
 import type { StatStripItem } from "@jovi/ui/web";
 import { personName, t } from "../../i18n";
 import type { SideJobs } from "../calendar";
-import { type CloseRights, closeShown, originalText } from "../jobs";
+import { type CloseRights, closeShown, originalText, spanSince } from "../jobs";
 import { offThroughText } from "../ui";
-import { elapsedText } from "./dashboard";
 
 const DOT = " · ";
-const MINUTE_MS = 60_000;
 const NOON = 12 * 60;
 const EVENING = 17 * 60;
 
@@ -142,8 +140,7 @@ function lateLine({ job, lateSince }: LateItem, now: Date): string {
   const start = job.scheduledAt ?? lateSince;
   const note = lateNote({ status: job.status, start, lateSince }, now);
   const since = note?.since ?? lateSince;
-  // From 1 min, as the Jobs table: the minute the start passes already says "1 min late".
-  const time = elapsedText(since, new Date(Math.max(now.getTime(), Date.parse(since) + MINUTE_MS)));
+  const time = spanSince(since, now);
   return note?.kind === "on_the_way"
     ? joined([name, t("status.on_the_way_for", { time })])
     : t("dashboard.needsYou.late", { name, time });
@@ -152,7 +149,7 @@ function lateLine({ job, lateSince }: LateItem, now: Date): string {
 /** Its time, with its day when that is not today; with no set time, how long it waits. */
 function whenText(job: BoardJob, board: Board, now: Date): string {
   if (!job.scheduledAt) {
-    return t("dashboard.needsYou.waiting", { time: elapsedText(job.since, now) });
+    return t("dashboard.needsYou.waiting", { time: spanSince(job.since, now) });
   }
   const day = dayOf(job.scheduledAt, board.timeZone);
   const time = timeOf(job.scheduledAt, board.timeZone);
@@ -320,8 +317,8 @@ export function openableJobs(board: Board, calendar: Calendar | null): SideJobs 
 }
 
 /** A job that waits to be closed: the tech is there, or its time came and it still is not closed. */
-const waitsForClose = ({ status, start }: CalendarJob, can: CloseRights, now: Date): boolean =>
-  closeShown(status, can) && (status === "arrived" || Date.parse(start) <= now.getTime());
+const waitsForClose = (status: CalendarJob["status"], hasStarted: boolean, can: CloseRights) =>
+  closeShown(status, can) && (status === "arrived" || hasStarted);
 
 export interface ScheduleRow {
   id: string;
@@ -352,14 +349,15 @@ export function scheduleRows(
   return calendar.jobs.map((job) => {
     const held = onBoard.get(job.id);
     const row = scheduleRow(job, held, calendar);
-    const isLater = Date.parse(job.start) > now.getTime();
+    // A job for "now" starts when it is made, which the page's minute clock may not have reached.
+    const hasStarted = held?.scheduledAt === null || Date.parse(job.start) <= now.getTime();
     const techName = nameIn(calendar, job) ?? held?.techName ?? null;
     const named = { ...job, techName };
     const words = { title: row.title, timeZone: calendar.timeZone, rights };
     return {
       ...row,
-      canClose: waitsForClose(job, can, now),
-      now: isLater ? nowJob(named, job.start, words) : null,
+      canClose: waitsForClose(job.status, hasStarted, can),
+      now: hasStarted ? null : nowJob(named, job.start, words),
     };
   });
 }
