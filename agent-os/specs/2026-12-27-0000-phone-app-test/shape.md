@@ -17,8 +17,8 @@ API. Same local stack as the browser test (B384).
   new words need no change, and a key that goes away fails `pnpm test:scripts` on that PR
 - **Before the app opens** the API makes the owner, the tech (40%), and a job the tech has arrived at,
   so a change of the steps before the close doesn't break this test
-- **The money**: $245.57 in cash the tech holds. 40% is 9822.8 cents, so the tech keeps $98.23 and
-  gives the business $147.34. Written by hand in the test, never worked out with the app's code
+- **The money**: $245.57 in cash the tech holds. 40% is 9822.8 cents and the leftover
+  cent goes to the business (`v0-acceptance.md`): the tech keeps $98.22 and gives $147.35. Written by hand in the test, never worked out with the app's code
 - **After the close** the owner's API must say the same: the job, its money and the tech's balance
 - **No secret, no real person**: keys and passwords are random per run. A failed run keeps the
   screenshots, Maestro's log, the phone's log and the API log for 7 days

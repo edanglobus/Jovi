@@ -2,8 +2,8 @@
 
 ## On the phone (`scripts/e2e/phone.mjs`, `apps/mobile/e2e/close-job.yaml`)
 
-- [ ] Given a tech with a job they arrived at, when they log in and close it for $245.57 in cash, then the app shows $98.23 to keep and $147.34 to give, before and after the close
-- [ ] Given the closed job, when the owner's API is asked, then the job is done, its money is split the same and the tech owes the business $147.34
+- [ ] Given a tech with a job they arrived at, when they log in and close it for $245.57 in cash, then the app shows $98.22 to keep and $147.35 to give, before and after the close
+- [ ] Given the closed job, when the owner's API is asked, then the job is done, its money is split the same and the tech owes the business $147.35
 - [ ] Given a wrong amount in the test, when it runs in CI, then the run is red (one push, then taken back)
 
 ## Parts of the runner (`scripts/phone-test.test.mjs`)

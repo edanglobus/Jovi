@@ -4,7 +4,10 @@
 /** Typed on the phone. */
 export const price = "245.57";
 
-/** 40% of $245.57 is 9822.8 cents: the tech keeps $98.23 and hands over the rest of the cash. */
+/**
+ * 40% of $245.57 is 9822.8 cents. The leftover cent goes to the business (v0-acceptance.md), so the
+ * tech keeps $98.22 and hands over the rest of the cash.
+ */
 export const expected = {
   status: "done",
   money: {
@@ -12,14 +15,14 @@ export const expected = {
     paymentMethod: "cash",
     paidTo: "tech",
     techPercent: 40,
-    techCutCents: 9823,
-    businessCutCents: 14734,
+    techCutCents: 9822,
+    businessCutCents: 14735,
   },
-  balanceCents: -14734,
+  balanceCents: -14735,
 };
 
 /** The same money as the phone shows it. */
-export const shown = { pays: "$245.57", keeps: "$98.23", gives: "$147.34" };
+export const shown = { pays: "$245.57", keeps: "$98.22", gives: "$147.35" };
 
 /** Each thing the API answers that is not as expected; empty when all is right. */
 export function closeProblems(answered, wanted = expected, path = "") {

@@ -35,22 +35,22 @@ describe("phone test runner", () => {
         paymentMethod: "cash",
         paidTo: "tech",
         techPercent: 40,
-        techCutCents: 9823,
-        businessCutCents: 14734,
+        techCutCents: 9822,
+        businessCutCents: 14735,
       },
-      balanceCents: -14734,
+      balanceCents: -14735,
     };
 
     assert.deepEqual(expected, right);
     assert.deepEqual(closeProblems(right), []);
     assert.deepEqual(closeProblems({ ...right, status: "arrived", balanceCents: 0 }), [
       "status is arrived, not done",
-      "balanceCents is 0, not -14734",
+      "balanceCents is 0, not -14735",
     ]);
-    assert.deepEqual(closeProblems({ ...right, money: { ...right.money, techCutCents: 9822 } }), [
-      "money.techCutCents is 9822, not 9823",
+    assert.deepEqual(closeProblems({ ...right, money: { ...right.money, techCutCents: 9823 } }), [
+      "money.techCutCents is 9823, not 9822",
     ]);
-    assert.deepEqual(closeProblems({ status: "done", money: {}, balanceCents: -14734 }).length, 6);
+    assert.deepEqual(closeProblems({ status: "done", money: {}, balanceCents: -14735 }).length, 6);
   });
 });
 
