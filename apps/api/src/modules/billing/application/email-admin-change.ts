@@ -84,12 +84,14 @@ export const emailAdminChange = ({
     });
     const once = check("admin_change_once", `${day}:${key}`, 1);
     // The day of the change: one that waited since yesterday doesn't use up today's first.
-    const who = `${at.slice(0, 10)}:${ids.adminId}:${by ?? "no_email"}`;
+    const changeDay = new Date(at).toISOString().slice(0, 10);
+    const who = `${changeDay}:${ids.adminId}:${by ?? "no_email"}`;
     const notFirst = await rateLimits.take([
       once,
       check("admin_change_first", who, 1),
       check("admin_change_firsts", day, FIRST_EMAILS_PER_DAY),
     ]);
+    // Null: a first one. `once`: a retry, counted already.
     if (notFirst === null || notFirst.name === once.name) return;
 
     const all = check("admin_change_emails", day, OTHER_EMAILS_PER_DAY);

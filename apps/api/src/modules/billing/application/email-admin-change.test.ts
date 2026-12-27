@@ -280,6 +280,19 @@ describe("AdminChangeSaved listener (B681)", () => {
     expect(sent.at(-1)?.idempotencyKey).toBe(`admin-change-${change(50)}-${ADA}`);
   });
 
+  it("Given the database answers the time with an offset, when the day of a change is read, then it is the UTC day", async () => {
+    // Both on 2026-12-28 in UTC; the first reads as the 27th.
+    const times = ["2026-12-27T22:00:00-05:00", "2026-12-28T14:30:00+00:00"];
+    const { deliver, sent, marks } = setup({
+      factsFor: (_admin, id) => ({ ...facts, at: (id === change(1) ? times[0] : times[1]) ?? "" }),
+    });
+
+    await deliver(...busyDay, [change(7), ADA]);
+
+    expect(sent).toHaveLength(6);
+    expect(marks("event_later")).toHaveLength(1);
+  });
+
   it("Given 5 first emails went out on a UTC day, when one more admin saves their first change, then it needs room in the other 5", async () => {
     // Every change is by another login email, as of a login that keeps changing its own.
     const { deliver, sent, marks } = setup({
