@@ -198,7 +198,8 @@ select is(
                            'amount_cents', 20000, 'payment_method', 'cash', 'paid_to', 'tech',
                            'tech_percent', 30, 'tech_share_cents', 7800, 'business_share_cents', 12200,
                            'closed_by', '00000000-0000-0000-0000-0000000040a1', 'cancel_reason', null,
-                           'tax_basis_points', null, 'tax_cents', null, 'tech_shares_tax', false),
+                           'tax_basis_points', null, 'tax_cents', null, 'tech_shares_tax', false,
+                           'is_copy', false),
         '["Cylinder x1 3000 tech", "Screws x2 1000 business"]'::jsonb, '[-12200]'::jsonb, 'true'::jsonb],
   'Given the tech''s arrived job, when they close it as done with money, then the job keeps its money, closer and time, its part lines are saved and one ledger move for the tech has the balance change'
 );

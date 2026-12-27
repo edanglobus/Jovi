@@ -11,6 +11,7 @@ import type {
   OfferFilter,
   OfferState,
   OfferView,
+  PassedJobPreview,
   PaymentMethod,
   Result,
   SkippedTech,
@@ -235,6 +236,8 @@ export const linkPageStates = [
   "new_browser",
   /** Taken, and this is the browser. */
   "taken",
+  /** Was `taken` or `done`; they put the job in a business in the app (B661). */
+  "in_business",
   "done",
   "other_browser",
   "said_no",
@@ -298,6 +301,8 @@ export interface LinkPageView {
   job: HeldJob | null;
   /** Only in the state `done`; null there for a job closed with no split. */
   money: ClosedMoney | null;
+  /** The business the job is in, only in the state `in_business`; null once that one is closed. */
+  inBusiness: string | null;
   wasTaken: boolean;
   /** Only right after wrong digits. */
   triesLeft: number | null;
@@ -319,4 +324,34 @@ export interface JobLinkPageRepo {
     cookieHash: string | null,
     decide: (job: HeldJob, view: CloseView) => CloseMoney | null,
   ): Promise<LinkPageView>;
+}
+
+/** Why a code opens nothing now (B661). One answer for unknown, used, old and gone. */
+export const passCodeRefusals = ["code_ended", "job_started"] as const;
+export type PassCodeRefusal = (typeof passCodeRefusals)[number];
+/** Why a job was not put in a business. */
+export const takePassRefusals = [
+  ...passCodeRefusals,
+  "not_found",
+  "own_business",
+  "linked_elsewhere",
+  "already_linked",
+] as const;
+export type TakePassRefusal = (typeof takePassRefusals)[number] | "idempotency_key_reused";
+
+/** The business's own copy of a job another business sent. */
+export interface TakenPass {
+  id: string;
+  number: number;
+  businessId: string;
+}
+
+/** Only the hash of a code comes here. */
+export interface PassedJobsRepo {
+  look(userId: string, codeHash: string): Promise<Result<PassedJobPreview, PassCodeRefusal>>;
+  take(
+    userId: string,
+    to: { businessId: string; codeHash: string },
+    once: LinkOnce,
+  ): Promise<Result<TakenPass, TakePassRefusal>>;
 }

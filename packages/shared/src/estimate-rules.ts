@@ -64,6 +64,7 @@ const REFUSALS = {
   not_newest: "notNewest",
   estimate_draft: "draft",
   no_lines: "noLines",
+  passed_job: "passedJob",
 } as const;
 export type EstimateRefusal = (typeof REFUSALS)[keyof typeof REFUSALS];
 

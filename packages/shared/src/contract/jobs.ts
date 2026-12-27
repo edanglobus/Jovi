@@ -13,6 +13,7 @@ import { phoneSchema } from "../phone";
 import { fieldDefinitionSchema, fieldTypes, jobTypeIcons, keySchema } from "../trade-packs";
 import { customerEmailSchema, customerSchema, workContactSchema } from "./customers";
 import { estimateLimits, taxBasisPoints } from "./estimates";
+import { passedJobRefusal } from "./passed-job-refusal";
 import { receiptSchema } from "./receipts";
 import { defineRoute, pageOf, pageQuerySchema } from "./route";
 import { cleanLine, linesInput, searchInput } from "./text-inputs";
@@ -425,6 +426,7 @@ export const doJobNow = defineRoute({
       when: "The tech has another taken job at this time and allowOverlap is not true. details lists each (path busyJobIds, message = job id)",
     },
     jobTechChanged,
+    passedJobRefusal,
   ],
 });
 
@@ -626,6 +628,7 @@ export const correctJobAmount = defineRoute({
       code: "parts_above_amount_not_confirmed",
       when: "The parts cost more than the new amount and confirmPartsAboveAmount is not true",
     },
+    passedJobRefusal,
   ],
 });
 
@@ -836,6 +839,7 @@ export const editJob = defineRoute({
       code: "tech_busy",
       when: "The job is taken, its time, length or job type changes, its tech has another taken job whose time overlaps the new one, and allowOverlap is not true. details lists each (path busyJobIds, message = job id)",
     },
+    passedJobRefusal,
   ],
 });
 

@@ -864,6 +864,17 @@ export {
   type PageRoute,
   pageTokenSchema,
 } from "./contract/page";
+export { passedJobRefusal } from "./contract/passed-job-refusal";
+export {
+  lookAtPassedJob,
+  PASS_CODE_MINUTES,
+  type PassedJobPreview,
+  passCodeSchema,
+  passedJobPreviewSchema,
+  passedJobRoutes,
+  type TakePassedJob,
+  takePassedJob,
+} from "./contract/passed-jobs";
 export { type Receipt, receiptSchema, sendReceipt } from "./contract/receipts";
 export {
   contractProblems,

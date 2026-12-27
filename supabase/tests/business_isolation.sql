@@ -380,6 +380,23 @@ begin
   end if;
 end
 $$;
+-- dispatch.passes (B661): a job passed from one business to another; no role reads it, only
+-- definer functions. One each way. Dynamic so a missing table fails the function list below.
+do $$
+begin
+  if to_regclass('dispatch.passes') is not null then
+    execute $q$insert into dispatch.passes (business_id, job_id, to_business_id, to_job_id, tech_id, link_id, state)
+                 select l.business_id, l.job_id, j.business_id, j.id, l.tech_id, l.id, 'live'
+                   from dispatch.job_links l
+                   join jobs.jobs j on j.business_id <> l.business_id
+                  where l.business_id in ('00000000-0000-0000-0000-00000000000a',
+                                          '00000000-0000-0000-0000-00000000000b')
+                    and j.business_id in ('00000000-0000-0000-0000-00000000000a',
+                                          '00000000-0000-0000-0000-00000000000b')
+                 on conflict do nothing$q$;
+  end if;
+end
+$$;
 -- identity.closed_businesses (B386): one close per business (an id and a time only); no role
 -- reads it, only the database owner. Dynamic so a missing table fails its named check below.
 do $$
@@ -620,6 +637,7 @@ select is(
         'platform.rate_limit_counters', -- shared rate limit counters, keys as HMAC (B178): rate_limits.sql
         'platform.queue_kinds',  -- global catalog of queue kinds and their action (B224): queue.sql
         'platform.acting_person', -- who a core acts for, never seen committed (B662): job_doors.sql
+        'jobs.copying', -- which copy a function has open, never seen committed (B661): passed_jobs.sql
         'platform.backup_storage_key', -- hash of the file backup's key, no business (B419): backup_reads_files.sql
         'platform.admins',       -- who may open the admin page, ids only, no business (B680): admin_door.sql
         'billing.features',      -- global catalog of paid features (B677): billing_plans.sql
@@ -788,6 +806,8 @@ select is(
         'dispatch.hand_back(uuid,uuid,text)',
         'dispatch.job_link_page(bytea,bytea)', -- B654
         'dispatch.job_links_of(uuid,uuid)', -- B653
+        'dispatch.look_at_pass(bytea)', -- B661
+        'dispatch.make_pass_code(bytea,bytea,bytea)', -- B661
         'dispatch.move_job_link(bytea,bytea,text)', -- B655
         'dispatch.my_open_offers()',
         'dispatch.offer_point(uuid,uuid)', 'dispatch.offer_view(uuid,uuid)',
@@ -801,6 +821,8 @@ select is(
         'dispatch.set_availability(uuid,boolean)',
         'dispatch.stop_link(uuid,uuid,uuid)', -- B653
         'dispatch.take_back_job(uuid,uuid,uuid,boolean)',
+        'dispatch.take_pass(uuid,bytea)', -- B661
+        'dispatch.taken_pass(uuid,uuid)', -- B661
         'dispatch.techs_free_at(uuid,timestamp with time zone,integer)', -- B499
         'dispatch.unavailable_techs(uuid)',
         'documents.cancel_invoice(uuid,uuid,timestamp with time zone)', -- B591
