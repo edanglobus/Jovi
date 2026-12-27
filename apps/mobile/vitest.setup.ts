@@ -17,3 +17,6 @@ Reflect.deleteProperty(Array.prototype, "toSorted");
 
 // Node has no native modules: the phone's clipboard, location and push are the ones of an old build.
 vi.mock("expo", () => ({ requireOptionalNativeModule: () => null }));
+
+// Sentry loads React Native, which Node can't. Its own test looks at what it is told.
+vi.mock("@sentry/react-native", () => ({ init: vi.fn(), captureException: vi.fn() }));

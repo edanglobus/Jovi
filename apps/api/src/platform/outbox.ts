@@ -106,12 +106,12 @@ export function createOutboxDeliverer(deps: {
         // One row's failure never stops the next; a lost mark comes back after the lease.
         await deliverOne(row).catch((error: unknown) => {
           logger.error("event mark failed", { error });
-          errorReporter.capture(error, { step: "outbox mark" });
+          errorReporter.capture(error, { step: "outbox_mark" });
         });
       }
     } catch (error) {
       logger.error("outbox claim failed", { error });
-      errorReporter.capture(error, { step: "outbox claim" });
+      errorReporter.capture(error, { step: "outbox_claim" });
     }
   };
 

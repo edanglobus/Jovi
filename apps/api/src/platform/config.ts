@@ -1,5 +1,12 @@
 import { randomBytes } from "node:crypto";
-import { appEnvSchema, baseUrlSchema, optionalEnv, parseEnv, storeUrlSchema } from "@jovi/shared";
+import {
+  appEnvSchema,
+  baseUrlSchema,
+  optionalEnv,
+  parseEnv,
+  sentryDsnSchema,
+  storeUrlSchema,
+} from "@jovi/shared";
 import { z } from "zod";
 import type { Logger } from "./logger";
 
@@ -16,7 +23,8 @@ const configFields = z.object({
   PORT: z.coerce.number().int().default(8080),
   LOG_LEVEL: z.enum(["debug", "info", "warn", "error", "fatal"]).default("info"),
   GCP_PROJECT_ID: optionalEnv(z.string()),
-  SENTRY_DSN: optionalEnv(z.url()),
+  // Where unexpected errors go (B860). Not set: only to the log. The hosted web gets it in /config.json.
+  SENTRY_DSN: optionalEnv(sentryDsnSchema),
   SMS_PROVIDER: z.enum(["fake", "twilio"]).default("fake"),
   // Leaked-password check for new passwords (B132): the Pwned Passwords range API (no key, only
   // 5 SHA-1 characters leave). Every cloud env sets pwnedpasswords (Terraform); the fake knows a few.
@@ -170,6 +178,8 @@ export function webPublicConfig(config: Config): Record<string, string> {
     EXPO_PUBLIC_PLAY_STORE_URL: config.PLAY_STORE_URL,
     // Help shows the address that feedback goes to (B328).
     EXPO_PUBLIC_SUPPORT_EMAIL: config.SUPPORT_EMAIL,
+    // Public by design: it can only send errors in (B860).
+    EXPO_PUBLIC_SENTRY_DSN: config.SENTRY_DSN,
   };
   return Object.fromEntries(
     Object.entries(values).filter((entry): entry is [string, string] => Boolean(entry[1])),
@@ -191,6 +201,7 @@ export const configSummary = (config: Config) => ({
   supportEmail: Boolean(config.SUPPORT_EMAIL),
   maps: Boolean(config.GOOGLE_MAPS_API_KEY),
   web: Boolean(config.WEB_DIR),
+  errorTracking: Boolean(config.SENTRY_DSN),
   pooler: poolerMode(config.DATABASE_URL),
   poolSize: config.DB_MAX_CONNECTIONS,
   // server.ts uses the shared Postgres store whenever there is a database.

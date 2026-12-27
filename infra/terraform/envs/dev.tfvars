@@ -41,7 +41,7 @@ api = {
     GOOGLE_MAPS_API_KEY        = "google-maps-api-key"
     EMAIL_API_KEY              = "email-api-key"
     EXPO_ACCESS_TOKEN          = "expo-access-token"
-    # SENTRY_DSN = "sentry-dsn" (no value yet)
+    # SENTRY_DSN = "sentry-dsn" (B860: uncomment once the secret has a value, not before)
   }
 }
 

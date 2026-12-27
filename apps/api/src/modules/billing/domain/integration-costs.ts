@@ -5,6 +5,7 @@ import type { PaidFeature } from "@jovi/shared";
 export const integrationCosts: Record<string, "free" | PaidFeature> = {
   "auth-session": "free",
   email: "emails",
+  "error-tracking": "free",
   "leaked-passwords": "free",
   maps: "address_search",
   pdf: "free",

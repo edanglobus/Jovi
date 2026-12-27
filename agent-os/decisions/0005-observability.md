@@ -22,3 +22,9 @@ external monitoring tool. The DevOps plan already uses Cloud Run and Sentry free
 
 Any user report with a request id maps to logs, trace and Sentry event. Swapping Sentry for
 another tool is one adapter.
+
+## Update 2026-12-27 (B860)
+
+Sentry is in, for the web too. The API uses `@sentry/core`, not `@sentry/node`: the latter hooks into http, the database and
+the console, where customers' data is. One project for the three apps, free plan. The phone's JS grows by 1.3 MB for iOS crashes and readable
+stacks. Spec: `agent-os/specs/2026-12-27-1430-error-tracking`.

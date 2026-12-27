@@ -29,7 +29,7 @@ const NO_BUSINESS = {};
 const PATHS = ["/terms", "/privacy"] as const;
 type Path = (typeof PATHS)[number];
 const TITLE = { "/terms": "Terms of Service", "/privacy": "Privacy Policy" };
-const UPDATED = { "/terms": "December 23, 2026", "/privacy": "December 26, 2026" };
+const UPDATED = { "/terms": "December 23, 2026", "/privacy": "December 27, 2026" };
 const OTHER = { "/terms": "/privacy", "/privacy": "/terms" } as const;
 /** Every section of text.md, without the ones that wait for a setting. */
 const SECTIONS = {
@@ -297,6 +297,7 @@ describe("the facts (B325)", () => {
   const COMPANY_OF: Record<string, string | null> = {
     "auth-session/supabase": "Supabase",
     "email/resend": "Resend",
+    "error-tracking/sentry": "Sentry",
     "leaked-passwords/pwned-passwords": "Have I Been Pwned",
     "maps/counted": null,
     "maps/google": "Google Maps",

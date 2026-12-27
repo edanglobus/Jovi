@@ -9,6 +9,7 @@ import "../config";
 import { isAlwaysLight, useLookOnPhone } from "../features/appearance";
 import { useShellScreen } from "../features/auth";
 import { AppLogo, Mascot } from "../features/brand";
+import { startErrorTracking, useCrashReport } from "../features/error-tracking";
 // Its wipes of saved drafts must be there at app start, before New job is opened.
 import "../features/new-job";
 import { useOfferPresses, usePushTaps } from "../features/notifications";
@@ -20,6 +21,9 @@ import {
 } from "../features/shell";
 import { useOpenOffer } from "../features/tech-job";
 import { t } from "../i18n";
+
+// Before the first screen, so an error in it is reported too (B860).
+startErrorTracking();
 
 // Signed out: only the sign-in screens exist. Signed in: only the tabs. A guard that turns off
 // sends the person to `index`, which picks the right side.
@@ -112,8 +116,8 @@ export default function RootLayout() {
 }
 
 // Expo Router shows this when a screen crashes, instead of a white screen.
-// Sentry (@sentry/react-native) will report the error here once it is set up (ADR 0005).
-export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  useCrashReport(error);
   const styles = useStyles();
   return (
     <View style={styles.screen}>

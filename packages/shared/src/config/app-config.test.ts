@@ -23,6 +23,19 @@ describe("parseAppConfig", () => {
     ).toBe("https://api.example.com");
   });
 
+  it.each([
+    "http://key@o1.ingest.us.sentry.io/1",
+    "https://o1.ingest.us.sentry.io/1",
+    "https://key:secret@o1.ingest.us.sentry.io/1",
+  ])(
+    "Given EXPO_PUBLIC_SENTRY_DSN `%s`, when the app config loads, then it fails naming the variable (B860)",
+    (dsn) => {
+      expect(() => parseAppConfig({ EXPO_PUBLIC_SENTRY_DSN: dsn })).toThrow(
+        /EXPO_PUBLIC_SENTRY_DSN$/,
+      );
+    },
+  );
+
   it("Given empty values from .env.example, when the app config loads, then they count as not set", () => {
     const config = parseAppConfig({
       EXPO_PUBLIC_API_URL: "",

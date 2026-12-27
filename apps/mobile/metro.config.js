@@ -2,11 +2,18 @@
 import { realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import { getDefaultConfig } from "expo/metro-config";
+import sentryMetro from "@sentry/react-native/metro.js";
 import { withUniwindConfig } from "uniwind/metro";
 
 // Both paths are read from this folder, where Metro runs.
-const config = withUniwindConfig(getDefaultConfig(import.meta.dirname), {
+// Sentry's (B860) is Expo's own config plus an id in each bundle, so Sentry finds its source map. It
+// also leaves out the parts of Sentry that only a browser or a server uses.
+const expoConfig = sentryMetro.getSentryExpoConfig(import.meta.dirname, {
+  enableSourceContextInDevelopment: false,
+  includeWebViewTracing: false,
+  optionsFile: false,
+});
+const config = withUniwindConfig(expoConfig, {
   cssEntryFile: "../../packages/ui/src/styles.css",
   dtsFile: "../../packages/ui/src/uniwind-types.d.ts",
 });

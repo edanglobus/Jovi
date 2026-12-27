@@ -18,6 +18,12 @@ export const baseUrlSchema = z.url().transform((url) => url.replace(/\/+$/, ""))
 /** The app's page in a store. */
 export const storeUrlSchema = z.url({ protocol: /^https$/ });
 
+/** A Sentry project's address for sending errors: https, with its public key as the user name. */
+export const sentryDsnSchema = z.url({ protocol: /^https$/ }).refine((dsn) => {
+  const { username, password } = new URL(dsn);
+  return username !== "" && password === "";
+}, "Must be https://<public key>@<host>/<project>");
+
 /** Parses env with a schema; on failure throws one message with each bad name, never a value. */
 export function parseEnv<T extends z.ZodType>(
   schema: T,
@@ -65,6 +71,8 @@ const appConfigSchema = z
     // The join page's store buttons (B478). Not set: no button.
     EXPO_PUBLIC_APP_STORE_URL: optionalEnv(storeUrlSchema),
     EXPO_PUBLIC_PLAY_STORE_URL: optionalEnv(storeUrlSchema),
+    // Where errors are sent (Sentry, B860). Public by design: it can only send. Not set: none are.
+    EXPO_PUBLIC_SENTRY_DSN: optionalEnv(sentryDsnSchema),
   })
   // Sign-in codes and tokens go to these urls: only a local build may use plain http.
   .superRefine((config, ctx) => {

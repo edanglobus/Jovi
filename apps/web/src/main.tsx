@@ -3,6 +3,7 @@ import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { loadConfig } from "./config";
+import { reportError, startErrorTracking } from "./features/error-tracking";
 import { StartErrorPage } from "./features/start";
 import { router } from "./router";
 import { followSessionRun, SessionPage } from "./session-end";
@@ -14,10 +15,20 @@ import "./styles/tokens.css";
 import "./styles/dark.css";
 import { start } from "./start";
 
-const root = createRoot(document.getElementById("root") as HTMLElement);
+const root = createRoot(document.getElementById("root") as HTMLElement, {
+  // A page that could not be drawn: the router shows its error view, so it is no uncaught error.
+  onCaughtError: (error) => {
+    console.error(error);
+    reportError(error);
+  },
+});
 
 void start({
-  load: () => loadConfig(),
+  load: async () => {
+    const config = await loadConfig();
+    void startErrorTracking(config);
+    return config;
+  },
   renderApp: () => {
     const page = followSessionRun();
     root.render(

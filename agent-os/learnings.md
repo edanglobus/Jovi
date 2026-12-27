@@ -1600,6 +1600,10 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-27 [db] (B855) right after a big write, or in a new database, Postgres has no statistics and guesses one row, so a join or a correlated `exists` over thousands of rows compared all with all (undo: 4 s or 15 s, by luck) -> collect the ids in an array first and use `= any (ids)`; time it on a fresh database more than once
 - 2026-12-27 [mobile] (B858) a refusal drawn above a long form is out of sight when the button under it was pressed -> move the page to the warning; only a run in a browser against the real API showed it
 - 2026-12-27 [mobile] (B858) state is too late for the second of two quick presses on Create job, which made two jobs -> a ref, as the web has
+- 2026-12-27 [api] (B860) an error's stack repeats its message, and a stack parser takes a line of the message for a step, so a cleaned message still leaked through the steps -> drop steps whose words are in the message
+- 2026-12-27 [api] (B860) Sentry's client never throws or rejects when a send fails, `flush` only says false -> log in the transport, a try/catch around it sees nothing
+- 2026-12-27 [mobile] (B860) Sentry's own handlers on the phone skip our `reportError`, so a guard there is not enough -> put it in `beforeSend`
+- 2026-12-27 [mobile] (B860) `SENTRY_ALLOW_FAILURE` is known to Sentry's iOS build step only; an Android build without a token fails -> `SENTRY_DISABLE_AUTO_UPLOAD` there
 - 2026-12-27 [mobile] (B866) a feature's door that draws nothing for some data must say so before its `require`: a page tested in node can't load the part -> check the data in `index.ts`
 - 2026-12-27 [db] words written about a customer or person after their erase stay for ever: `customers.erase` returns early the second time -> a function that saves free text refuses a job whose address is `erased`, and takes the lock the erase takes (`identity.lock_members`, then the job)
 - 2026-12-27 [ci] (#1060) the auth stand-in runs inside the E2E runner, so a `spawnSync` there blocks it and log in answers `auth_unavailable` -> start commands with the async `spawn`

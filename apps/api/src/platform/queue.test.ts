@@ -248,8 +248,8 @@ describe("queue worker", () => {
     await expect(worker.runDue()).resolves.toBeUndefined();
 
     expect(reporter.captured.map((report) => report.context)).toEqual([
-      { step: "queue mark", queueItemId: row(1).id, kind: "exports.build" },
-      { step: "queue mark", queueItemId: row(2).id, kind: "exports.build" },
+      { step: "queue_mark", queueItemId: row(1).id, kind: "exports.build" },
+      { step: "queue_mark", queueItemId: row(2).id, kind: "exports.build" },
     ]);
     expect(String(reporter.captured[0]?.error)).toContain("db gone");
   });
@@ -262,7 +262,7 @@ describe("queue worker", () => {
     await worker.runDue();
 
     expect(reporter.captured.map((report) => report.context)).toEqual([
-      { step: "queue mark", queueItemId: row(1).id, kind: "exports.build" },
+      { step: "queue_mark", queueItemId: row(1).id, kind: "exports.build" },
     ]);
   });
 

@@ -1,5 +1,5 @@
-// Port for an error tracker (Sentry first). The Sentry adapter will live in
-// integrations/error-tracking; platform code only knows this interface.
+// Port for an error tracker (Sentry). The adapter is in integrations/error-tracking; platform code only
+// knows this interface.
 
 import { safeError } from "./safe-error";
 
@@ -23,7 +23,7 @@ export function safeReporter(reporter: ErrorReporter): ErrorReporter {
   return { capture: (error, context) => reporter.capture(safeError(error), context) };
 }
 
-/** Default until Sentry is set up: logs already hold the error, so do nothing more. */
+/** Without a tracker: logs already hold the error, so do nothing more. */
 export function createNoopErrorReporter(): ErrorReporter {
   return { capture: () => undefined };
 }

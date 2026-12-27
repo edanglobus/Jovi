@@ -84,6 +84,7 @@
         }
       ],
       "expo-notifications",
+      ["@sentry/react-native/expo", { "project": "servlex" }],
       [
         "expo-splash-screen",
         {

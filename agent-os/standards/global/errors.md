@@ -66,7 +66,7 @@ Code: `apps/api/src/platform/errors.ts`, `platform/http/errors.ts`, `@jovi/share
 ## App (mobile)
 
 - The root `ErrorBoundary` in `src/app/_layout.tsx` catches render crashes: friendly screen,
-  "Try again", report to Sentry
+  "Try again", and `useCrashReport` sends it to Sentry
 - API calls parse failures with `parseApiError`. For 4xx the app shows the i18n text for the
   `code` (`constants-and-text.md`), falling back to `message` for an unknown code. For 5xx it
   shows a generic message and the `requestId`

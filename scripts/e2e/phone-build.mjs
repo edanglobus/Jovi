@@ -44,6 +44,8 @@ function run(command, args, cwd) {
       EXPO_NO_TELEMETRY: "1",
       NODE_ENV: "production",
       APP_VARIANT: "dev",
+      // Sentry's Android step (B860) fails a release build with no token.
+      SENTRY_DISABLE_AUTO_UPLOAD: "true",
       EXPO_PUBLIC_APP_ENV: "local",
       EXPO_PUBLIC_API_URL: apiUrl,
       EXPO_PUBLIC_SUPABASE_URL: authUrl,

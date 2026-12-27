@@ -21,6 +21,9 @@ export default defineConfig({
     devConfigFromRootEnv(fileURLToPath(new URL("../..", import.meta.url))),
   ],
   envPrefix: BUILD_ONLY,
+  // Sentry reads them to show our own file names and lines (B860). The repo is public, and a browser loads
+  // them only with its developer tools open.
+  build: { sourcemap: true },
   // The commit this was built from (B328, src/build-info.ts): a fact of the build, never a setting.
   define: { __BUILD_COMMIT__: JSON.stringify(commit) },
   // B118: the remembered session cookie is first-party only on the web's own origin, so the dev

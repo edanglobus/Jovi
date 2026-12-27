@@ -1,11 +1,14 @@
 // Server data for every screen goes through TanStack Query (standards/mobile/features.md).
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef } from "react";
 import { useSignedIn } from "../../auth";
+import { reportError } from "../../error-tracking";
 import { FRESH_READ_MS } from "../refused-lists";
 
 // One try more on failure; the API answers fast or not at all. Data is fresh for 30 s.
 const queryClient = new QueryClient({
+  queryCache: new QueryCache({ onError: reportError }),
+  mutationCache: new MutationCache({ onError: reportError }),
   defaultOptions: { queries: { retry: 1, staleTime: FRESH_READ_MS } },
 });
 

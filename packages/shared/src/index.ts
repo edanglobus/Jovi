@@ -171,6 +171,7 @@ export {
   parseAppConfig,
   parseEnv,
   passwordLogin,
+  sentryDsnSchema,
   storeUrlSchema,
   webStayLoggedIn,
 } from "./config/app-config";
@@ -1019,6 +1020,15 @@ export {
 } from "./customer-edit";
 // Do it now on Today, the same in both apps (B764).
 export { type DoNowProblem, doNowProblem, mayDoNow } from "./do-now";
+// What may leave in an error report, the same in all three apps (B860).
+export {
+  cleanReport,
+  createReportLimit,
+  type ErrorReport,
+  errorToReport,
+  hideThrownValue,
+  isReportNoise,
+} from "./error-report";
 export {
   type ApiError,
   apiErrorSchema,

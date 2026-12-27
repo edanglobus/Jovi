@@ -6,6 +6,7 @@ import {
   getBusinessLogo,
   mayHaveWorked,
   removeBusinessLogo,
+  valueOrThrow,
 } from "@jovi/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -21,11 +22,7 @@ export function useBusinessLogo(businessId: string) {
   const client = useQueryClient();
   const logo = useQuery({
     queryKey: logoKey(businessId),
-    queryFn: async () => {
-      const result = await readLogo(businessId);
-      if (!result.ok) throw new Error(result.error.code);
-      return result.value.logo;
-    },
+    queryFn: async () => valueOrThrow(await readLogo(businessId)).logo,
     staleTime: 0,
     // The read link is short-lived: read again on each opening.
     gcTime: 0,

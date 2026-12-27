@@ -159,6 +159,7 @@ prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
    Then list it under `api.secret_env` in that env's tfvars, so Cloud Run mounts it.
    After `supabase-secret-key` has its value, set `backup.image` too: without backups prod can't
    release.
+   `sentry-dsn` (B860) turns on error tracking for the API and the web: see "Error tracking (Sentry)".
    `limits-hmac-secret` (32+ random characters, e.g. `openssl rand -hex 32`) is required: the API
    does not start without it, and in staging and prod so is `google-maps-api-key` (B82).
    Staging and prod also refuse a fake email or push, so they need `email-api-key`,
@@ -173,6 +174,22 @@ prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
    rotate off-hours.
    Never put a secret value (for example the Twilio auth token) in `supabase_settings` or any
    tfvars: those go to git. Set it in the Supabase dashboard or Secret Manager.
+
+## Error tracking (Sentry, B860)
+
+One Sentry project, `servlex` (platform React Native, US region, free Developer plan), for the API, the web and the
+phone app. The tag `app` tells them apart, `environment` tells dev from prod. What may leave: `packages/shared/src/error-report.ts`.
+
+1. sentry.io: sign up, data region **United States**, make the project `servlex`. Stay on the free plan. Under Settings > Security & Privacy turn
+   on "Prevent Storing of IP Addresses"
+2. API and web: copy the DSN (project settings > Client Keys) into a new version of the secret `sentry-dsn`, without a line break at its end,
+   then uncomment `SENTRY_DSN` in that env's tfvars. Before the secret has a value Cloud Run can't start with that line
+3. Phone, in Expo > project `jovi-app` > Environment variables, environment `preview`: `EXPO_PUBLIC_SENTRY_DSN` (the same DSN, plain text) and
+   `SENTRY_AUTH_TOKEN` (secret; Sentry > Settings > Organization Tokens), which uploads the source maps.
+   Both are read at the next iPhone build. Without the token the build passes and only the phone's stacks are hard to read
+
+The DSN can only send errors in, but the repo is public and a stranger could use up the free plan with it: never commit it.
+To turn it off, comment the line in tfvars out again; the phone needs a new build.
 
 ## Owner web (B107, ADR 0021)
 
@@ -654,7 +671,7 @@ After a provider upgrade run, in both folders,
 ## Not yet in code (next steps)
 
 - Alert when a backup is missed (B403: the apply identity may not manage alerts yet)
-- Custom domain and Cloudflare DNS, Sentry project, Twilio number (A2P 10DLC)
+- Custom domain and Cloudflare DNS, Twilio number (A2P 10DLC)
 - Migrations CI for staging and prod (dev is done: `db-migrate.yml`)
 - Backups in a separate GCP project, so losing a project can't take its backups with it
 - Helm chart: only when we move to GKE (stage 3). Cloud Run does not use Helm
