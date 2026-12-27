@@ -32828,10 +32828,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -32972,10 +32977,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -33159,10 +33169,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
@@ -33246,10 +33261,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
+
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
           content:
             application/json:
               schema:
