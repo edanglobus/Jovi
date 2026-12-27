@@ -271,6 +271,12 @@ describe("tax on the close form", () => {
   };
   let jobRate: number | null;
   const tax = (page: Page) => page.field("Tax");
+  /** The Tax row, opened: the field is behind Add or Edit (spec 2026-12-27-0140, 2). */
+  const openTax = async (page: Page) => {
+    const word = page.rows().find(({ title }) => title === "Tax")?.end;
+    if (word === "Add" || word === "Edit") await page.pressIn("Tax", word);
+    return page;
+  };
   /** The main button, whatever sum it says; a disabled one does nothing. */
   const pressClose = async (page: Page) => {
     const label = page.words().find((word) => word.startsWith("Close job"));
@@ -296,14 +302,14 @@ describe("tax on the close form", () => {
 
   it("Given the job has a rate, then Tax starts with it and the saved one is not asked; else it starts with the saved one", async () => {
     jobRate = 825;
-    const page = await openPage();
+    const page = await openTax(await openPage());
     const own = tax(page)?.value;
     const asked = api.asked("getBusinessTaxRate").length;
     await leave();
     jobRate = null;
     await start("2026-12-25T16:00:00.000Z");
 
-    const other = await openPage();
+    const other = await openTax(await openPage());
 
     expect([own, asked]).toEqual(["8.25%", 0]);
     expect(tax(other)?.value).toBe("7%");
@@ -311,7 +317,7 @@ describe("tax on the close form", () => {
 
   it("Given the owner said no tax on this job, then Tax is 0%, the saved rate is not asked and none is sent", async () => {
     jobRate = 0;
-    const page = await openPage();
+    const page = await openTax(await openPage());
     const start = tax(page)?.value;
     await fill(page, "cash");
     await page.press("Close job · $100.00");
@@ -331,7 +337,7 @@ describe("tax on the close form", () => {
       tech = { techId: OWNER, techName: "Olive" };
       jobRate = rate;
 
-      const page = await openPage();
+      const page = await openTax(await openPage());
       expect(tax(page)?.value).toBe(shown);
     },
   );
@@ -359,7 +365,7 @@ describe("tax on the close form", () => {
       "Given the job's rate is %s, then Tax starts right and the close sends that",
       async (_, rate, shown, sent) => {
         work(rate);
-        const page = await openClose();
+        const page = await openTax(await openClose());
         const start = tax(page)?.value;
         await fill(page, "cash");
         await pressClose(page);
@@ -380,12 +386,13 @@ describe("tax on the close form", () => {
       async (_, rate, shown, sent) => {
         const read = held();
         api.routes.getJobWork = read.route;
-        const page = await openClose();
+        const page = await openTax(await openClose());
         await fill(page, "cash");
         await pressClose(page);
         const early = sentRates("closeJob");
         read.answer(answered(rate));
         await settle(1_000);
+        await openTax(page);
         const start = tax(page)?.value;
         await pressClose(page);
 
@@ -397,7 +404,7 @@ describe("tax on the close form", () => {
 
     it("Given the job can't be read, then the saved rate does not take its place and the field says so", async () => {
       api.routes.getJobWork = () => bad("service_unavailable", 503);
-      const page = await openClose();
+      const page = await openTax(await openClose());
 
       expect(tax(page)?.value).toBe("");
       expect(tax(page)?.hint).toContain("Couldn't read the saved tax rate");
@@ -407,7 +414,7 @@ describe("tax on the close form", () => {
 
   it("Given an amount and a rate, then the form says the tax and what the customer pays, the button has the total, and the close says price, tax and total", async () => {
     jobRate = 825;
-    const page = await openPage();
+    const page = await openTax(await openPage());
     await fill(page, "cash");
     const form = page.text();
     await page.press("Close job · $108.25");
@@ -420,7 +427,7 @@ describe("tax on the close form", () => {
 
   it("Given another rate is typed, then the split is asked again with it and the close sends it; emptied, then there is no tax", async () => {
     jobRate = 825;
-    const page = await openPage();
+    const page = await openTax(await openPage());
     await fill(page, "cash");
     await page.type("Tax", "5");
     await settle(1_000);
@@ -439,7 +446,7 @@ describe("tax on the close form", () => {
   it.each(["101", "abc"])(
     'Given "%s" in Tax, then the field says what to type, no split is asked and nothing closes',
     async (typed) => {
-      const page = await openPage();
+      const page = await openTax(await openPage());
       await page.type("Tax", typed);
       await fill(page, "cash");
       await pressClose(page);
@@ -453,7 +460,7 @@ describe("tax on the close form", () => {
   it("Given the saved rate is still on its way, then the job can't close without its tax yet; once it came, it can", async () => {
     const rate = held();
     api.routes.getBusinessTaxRate = rate.route;
-    const page = await openPage();
+    const page = await openTax(await openPage());
     await fill(page, "cash");
     await pressClose(page);
     const early = sentRates("closeJob");
@@ -467,7 +474,7 @@ describe("tax on the close form", () => {
 
   it("Given the saved rate can't be read, then the field says so and the job can still close, with what is typed", async () => {
     api.routes.getBusinessTaxRate = () => bad("service_unavailable", 503);
-    const page = await openPage();
+    const page = await openTax(await openPage());
     const hint = tax(page)?.hint;
     await fill(page, "cash");
     await page.type("Tax", "6");
@@ -522,5 +529,204 @@ describe("Close job on the owner job page", () => {
     ];
 
     expect(shown).toEqual(shown.map(() => null));
+  });
+});
+
+// Spec: agent-os/specs/2026-12-27-0140-eighteen-design-changes, 2
+describe("the price told on the phone", () => {
+  const told = (quotedPriceCents: number | null, taxBasisPoints: number | null = null) => {
+    api.routes.getJobDetail = () =>
+      good({ job: { ...arrived, ...tech, quotedPriceCents, taxBasisPoints } });
+    api.routes.getJobWork = () =>
+      good({
+        job: { ...arrived, techId: DANI, quotedPriceCents, taxBasisPoints },
+        customer: { name: "Sarah", phone: null, email: null },
+      });
+  };
+  const price = (page: Page) => page.parts("AmountInput")[0];
+  const typePrice = async (page: Page, text: string) => {
+    (price(page)?.onChangeText as ((text: string) => void) | undefined)?.(text);
+    await settle(1_000);
+  };
+  const payCash = async (page: Page) => {
+    const [method] = page.parts("Segmented");
+    (method?.onValueChange as ((how: string) => void) | undefined)?.("cash");
+    // The split is asked a moment after the last change.
+    await settle();
+    await settle(1_000);
+  };
+  const openAsTech = (mode: "done" | "canceled" = "done") => {
+    signInAs(DANI);
+    return open(() => CloseJobScreen({ businessId: BUSINESS, jobId: JOB, mode }));
+  };
+  const sent = () => api.asked("closeJob").map(({ body }) => body);
+
+  it("Given a job with a told price, when a tech opens Close the job, then the price is filled in and says it was told on the phone", async () => {
+    told(9_500);
+    const page = await openAsTech();
+    const whole = price(page);
+    await leave();
+    await start("2026-12-25T16:00:00.000Z");
+    told(9_550);
+    const cents = price(await openAsTech());
+
+    expect(whole).toMatchObject({ label: "Price told on the phone", value: "$95" });
+    expect(cents?.value).toBe("$95.50");
+  });
+
+  it('Given the told price, when they type another one, then the label is "Price" and the close sends what they typed', async () => {
+    told(9_500);
+    const page = await openAsTech();
+    await typePrice(page, "$120");
+    const label = price(page)?.label;
+    await payCash(page);
+    await page.press("Close job · $120.00");
+
+    expect(label).toBe("Price");
+    expect(sent()).toMatchObject([{ amountCents: 12_000 }]);
+  });
+
+  it("Given the told price, when they clear it, then it stays empty and Close job is off", async () => {
+    told(9_500);
+    const page = await openAsTech();
+    await typePrice(page, "");
+    await payCash(page);
+    await page.press("Close job");
+
+    expect(price(page)?.value).toBe("");
+    expect(sent()).toEqual([]);
+  });
+
+  it("Given a job with no told price, then the price starts empty", async () => {
+    told(null);
+    const page = await openAsTech();
+
+    expect(price(page)).toMatchObject({ label: "Price", value: "" });
+  });
+
+  it("Given an owner closes a tech's job, then the price starts with the told one", async () => {
+    told(9_500);
+    const page = await openPage();
+
+    expect(price(page)).toMatchObject({ label: "Price told on the phone", value: "$95" });
+  });
+
+  it("Given the told price and Cash, then the split shows and the close sends that price", async () => {
+    told(10_000);
+    const page = await openAsTech();
+    await payCash(page);
+    const words = page.text();
+    await page.press("Close job · $100.00");
+
+    expect(words).toContain("You keep | $35.00");
+    expect(sent()).toMatchObject([{ amountCents: 10_000, paymentMethod: "cash" }]);
+  });
+
+  it("Given a customer who canceled, then no price shows and none is sent", async () => {
+    told(9_500);
+    const page = await openAsTech("canceled");
+    await page.type("Why did the customer cancel?", "Found the key");
+    await page.press("Close as canceled");
+
+    expect(page.has("AmountInput")).toBe(false);
+    expect(sent()).toMatchObject([{ result: "customer_canceled" }]);
+    expect(sent()[0]).not.toHaveProperty("amountCents");
+  });
+
+  it("Given the page, then the split comes right after how they paid, then Tax, Parts and Photo", async () => {
+    told(10_000);
+    const page = await openAsTech();
+    await payCash(page);
+    const words = page.text();
+    const places = ["You keep", "Tax", "Parts", "Photo of the finished work"].map((word) =>
+      words.indexOf(word),
+    );
+
+    expect(places).not.toContain(-1);
+    expect(places).toEqual([...places].sort((a, b) => a - b));
+  });
+
+  it('Given no tax, then the Tax row says "No tax" with Add, and Add opens the field', async () => {
+    told(9_500);
+    const page = await openAsTech();
+    const before = [page.text().includes("No tax"), page.field("Tax")];
+    await page.pressIn("Tax", "Add");
+
+    expect(before).toEqual([true, undefined]);
+    expect(page.field("Tax")).toMatchObject({ value: "", hint: "Added on top of the price" });
+  });
+
+  it("Given a rate, then the Tax row says it with Edit; given a wrong or unread one, then the field is open", async () => {
+    told(9_500, 825);
+    const page = await openAsTech();
+    const closed = page.field("Tax");
+    const says = page.text().includes("8.25%");
+    await page.pressIn("Tax", "Edit");
+    await page.type("Tax", "101");
+    const wrong = page.field("Tax")?.error;
+    const canHide = page.words().includes("Done");
+    await leave();
+    await start("2026-12-25T16:00:00.000Z");
+    told(9_500);
+    api.routes.getBusinessTaxRate = () => bad("service_unavailable", 503);
+    const other = await openAsTech();
+    const unread = other.field("Tax")?.hint;
+    await other.type("Tax", "6");
+    const line = other.row("Tax")?.line;
+
+    expect([closed, says]).toEqual([undefined, true]);
+    expect([wrong, canHide]).toEqual(["Use 0 to 100, like 8.25", false]);
+    expect(unread).toContain("Couldn't read the saved tax rate");
+    expect([other.field("Tax")?.value, line]).toEqual(["6", "6%"]);
+  });
+
+  it("Given the told price is read late, then it fills in, and one typed before stays", async () => {
+    told(9_500);
+    const answer = api.routes.getJobWork as () => unknown;
+    const first = held();
+    api.routes.getJobWork = first.route;
+    const page = await openAsTech();
+    const early = [price(page)?.value, page.row("Tax")?.line];
+    first.answer(answer());
+    await settle();
+    const late = price(page)?.value;
+    await leave();
+    await start("2026-12-25T16:00:00.000Z");
+    const second = held();
+    api.routes.getJobWork = second.route;
+    const typed = await openAsTech();
+    await typePrice(typed, "$120");
+    second.answer(answer());
+    await settle();
+
+    expect([early, late]).toEqual([["", undefined], "$95"]);
+    expect(price(typed)?.value).toBe("$120");
+  });
+
+  it("Given the office changes the price while an owner closes, then the new one shows and is sent", async () => {
+    told(9_500);
+    const page = await openPage();
+    told(12_000);
+    await (seen.client as { invalidateQueries: () => Promise<void> }).invalidateQueries();
+    await settle();
+    await payCash(page);
+    await page.press("Close job · $120.00");
+
+    expect(sent()).toMatchObject([{ amountCents: 12_000, techId: DANI }]);
+  });
+
+  it("Given the parts question is open, when the told price changes, then the question goes and nothing is sent", async () => {
+    told(9_500);
+    api.routes.closeJob = () => bad("parts_above_amount_not_confirmed", 409);
+    const page = await openPage();
+    await payCash(page);
+    await page.press("Close job · $95.00");
+    const asks = page.parts("Dialog")[0]?.visible;
+    told(5_000);
+    await (seen.client as { invalidateQueries: () => Promise<void> }).invalidateQueries();
+    await settle();
+
+    expect([asks, Boolean(page.parts("Dialog")[0]?.visible)]).toEqual([true, false]);
+    expect(sent()).toHaveLength(1);
   });
 });

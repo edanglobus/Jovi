@@ -1,9 +1,9 @@
-// The head card of the job page (B378): the steps, the job type, who and when, and the links out of
+// The head card of the job page (B378): the steps, the job type, who, when and where, and the links out of
 // the app. The words come from ../job-page.ts.
 import { callUrl, type JobStatus, type JobWork, smsUrl } from "@jovi/shared";
 import { HeadCard } from "@jovi/ui";
 import { t } from "../../../i18n";
-import { headLine, jobSteps } from "../job-page";
+import { headLine, jobSteps, placeOf } from "../job-page";
 import { phoneZone } from "../when";
 
 interface Props {
@@ -23,6 +23,7 @@ export function JobHead({ work, status, onOpen, onDirections }: Props) {
       steps={jobSteps(status) ?? undefined}
       title={jobType.name}
       line={headLine(work, phoneZone(), new Date())}
+      place={placeOf(work.job.address)}
       actions={[
         {
           label: t("techJob.directions"),
