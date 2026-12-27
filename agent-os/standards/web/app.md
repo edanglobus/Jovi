@@ -111,7 +111,8 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   A test that opens the real router imports `router` at the top of the file too: its first load
   is slow and must not count in the first test's 5 s (B362)
   A test opens its page once: a loop over codes, statuses or ways that opens it again is `it.each`, one test per
-  case. A slow first test on the Jobs page takes `beforeAll(() => openOnce(<JobsPage />))` (B516)
+  case. A slow first test on the Jobs page takes `beforeAll(() => openOnce(<JobsPage />))` (B516).
+  A file that calls `loadPage` in many tests calls `shareSharedCode()` once at its top (B845)
   The router's memory history asks a leave check (`useBlocker`) only for push and replace, not for back:
   use `browserLikeHistory` of `test/estimate-page.fake.tsx`, and try Back in a real browser (B334)
   A timed-out test runs on, and two tests inside React's `act` at once break every later one:
