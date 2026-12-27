@@ -259,7 +259,7 @@ describe("Money and a tech's balance", () => {
   it.each(SCREENS)(
     "Given a settle note that names a tech on $screen, when the balances are refused, then the note is gone",
     async ({ openIt, button: name }) => {
-      const NOTE = "Couldn't complete settlement with Dani";
+      const NOTE = "The settle-up with Dani didn't go through";
       const sent = held();
       api.routes.closeSettlement = sent.route;
       const page = await openIt();

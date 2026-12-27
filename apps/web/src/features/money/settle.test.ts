@@ -113,7 +113,7 @@ describe("settle flow", () => {
 
     const outcome = await flow.confirm();
 
-    expect(outcome).toEqual({ kind: "failed", text: "Couldn't complete settlement" });
+    expect(outcome).toEqual({ kind: "failed", text: "The settle-up didn't go through" });
     expect(reloads()).toBe(1);
   });
 

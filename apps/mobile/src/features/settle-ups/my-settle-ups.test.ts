@@ -316,15 +316,15 @@ describe("Past", () => {
 });
 
 describe("My settle-ups states (design states-earnings)", () => {
-  it('Given no settle-up and a balance of 0, when the screen shows, then only "No settlements in this period" and "You have no settlements in this period." show (no Right now card, no button)', () => {
+  it('Given no settle-up and a balance of 0, when the screen shows, then only "No settle-ups in these dates" and "Pick other dates to see older ones." show (no Right now card, no button)', () => {
     const state = mySettleUpsState({ ...ready, balanceCents: 0, settleUpCount: 0 });
 
     const card = mySettleUpsStateCard(state);
 
     expect(state).toBe("empty");
     expect(card).toEqual({
-      title: "No settlements in this period",
-      body: "You have no settlements in this period.",
+      title: "No settle-ups in these dates",
+      body: "Pick other dates to see older ones.",
       action: null,
     });
   });
@@ -337,12 +337,12 @@ describe("My settle-ups states (design states-earnings)", () => {
     expect(state).toBe("ready");
     expect(section.rows).toEqual([]);
     expect(section.empty).toEqual({
-      title: "No settlements in this period",
-      body: "You have no settlements in this period.",
+      title: "No settle-ups in these dates",
+      body: "Pick other dates to see older ones.",
     });
   });
 
-  it('Given the reads are loading, when the screen shows, then "Loading settlements…" shows', () => {
+  it('Given the reads are loading, when the screen shows, then "Loading settle-ups…" shows', () => {
     const state = mySettleUpsState({
       ...ready,
       isPending: true,
@@ -353,10 +353,10 @@ describe("My settle-ups states (design states-earnings)", () => {
     const card = mySettleUpsStateCard(state);
 
     expect(state).toBe("loading");
-    expect(card?.title).toBe("Loading settlements…");
+    expect(card?.title).toBe("Loading settle-ups…");
   });
 
-  it('Given a read fails (5xx), when the screen shows, then "Settlements couldn\'t load", "No change was confirmed. Try again before continuing." and a "Try again" button that asks again show', () => {
+  it('Given a read fails (5xx), when the screen shows, then "Settlements couldn\'t load", "Check your connection and try again." and a "Try again" button that asks again show', () => {
     const state = mySettleUpsState({
       ...ready,
       errorCode: "internal_error",
@@ -368,8 +368,8 @@ describe("My settle-ups states (design states-earnings)", () => {
 
     expect(state).toBe("failed");
     expect(card).toEqual({
-      title: "Settlements couldn't load",
-      body: "No change was confirmed. Try again before continuing.",
+      title: "Your settle-ups didn't load",
+      body: "Check your connection and try again.",
       action: "Try again",
     });
   });

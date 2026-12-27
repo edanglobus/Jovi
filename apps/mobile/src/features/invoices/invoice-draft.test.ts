@@ -109,7 +109,7 @@ describe("create", () => {
     await page.press("Try again");
 
     const [first, again] = api.keysOf("createInvoice");
-    expect(failed).toContain("No internet. No change was confirmed");
+    expect(failed).toContain("No internet. Try again when you're back online");
     expect(first).toBeTruthy();
     expect(again).toBe(first);
     expect(page.words()).toContain("Draft");

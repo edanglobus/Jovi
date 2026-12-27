@@ -332,7 +332,20 @@ const PART_TITLES: Record<TodayPart, TextKey> = {
   done: "search.group.doneToday",
 };
 
-function groupTitle({ day, part }: JobsGroupView, today: string, hasNeedsYou: boolean): string {
+/** "Done today", or what it is when a canceled one is in it. */
+const doneTitle = (jobs: readonly { status: JobStatus }[]): string =>
+  t(
+    jobs.some(({ status }) => status === "canceled")
+      ? "search.group.doneOrCanceled"
+      : "search.group.doneToday",
+  );
+
+function groupTitle(
+  { day, part, rows }: JobsGroupView,
+  today: string,
+  hasNeedsYou: boolean,
+): string {
+  if (part === "done") return doneTitle(rows);
   if (part) return t(PART_TITLES[part]);
   const kind = jobsGroupKind(day, today, hasNeedsYou);
   return kind === "other_day" ? jobsDayText(day ?? today, today) : t(GROUP_TITLES[kind]);
@@ -430,7 +443,7 @@ export function ownGroups(
   return [
     groupOf("now", t("search.group.now"), now),
     ...byDay(ahead),
-    groupOf("done", t("search.group.doneToday"), done),
+    groupOf("done", doneTitle(done.map(({ job }) => job)), done),
     ...byDay(rest.filter(({ day }) => day < today)),
   ].filter(({ rows }) => rows.length > 0);
 }

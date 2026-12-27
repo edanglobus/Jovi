@@ -187,7 +187,7 @@ describe("the list", () => {
   });
 
   // Spec: agent-os/specs/2026-12-27-1930-calendar-and-jobs
-  it("Given today under way, then Now, Still to do today and Done today are groups with their own count, in this order", () => {
+  it("Given today under way, then Now, Still to do today and Done or canceled today are groups with their own count, in this order", () => {
     const items = [
       job({ id: "first", status: "done", amountCents: 9500 }),
       job({ id: "off", status: "canceled" }),
@@ -202,9 +202,15 @@ describe("the list", () => {
     expect(groups.map((group) => [group.title, group.count, group.isFinished])).toEqual([
       ["Now", "2", false],
       ["Still to do today", "1", false],
-      ["Done today", "2", true],
+      ["Done or canceled today", "2", true],
       ["Tomorrow", "1", false],
     ]);
+  });
+
+  it('Given only done jobs in it, then the group is "Done today"', () => {
+    const [group] = jobGroups(page([job({ status: "done" })]), view());
+
+    expect(group?.title).toBe("Done today");
   });
 
   it("Given Done today, then it starts closed, but not when it is all there is or the list is narrowed", () => {

@@ -72,11 +72,14 @@ describe("a helpful empty notifications panel on the web", () => {
     expect(words(dialog())).not.toMatch(/week/i);
   });
 
-  it("Given the empty panel, when it shows, then it has no button and no link", async () => {
+  it("Given the empty panel, when it shows, then it has no link and no button but its own close", async () => {
     await openPanel();
 
     expect(panel()).toContain(HEAR);
-    expect(dialog()?.querySelectorAll('button, a, [role="button"], [role="link"]')).toHaveLength(0);
+    const actions = dialog()?.querySelectorAll('button, a, [role="button"], [role="link"]') ?? [];
+    expect([...actions].map((one) => one.getAttribute("aria-label"))).toEqual([
+      "Close notifications",
+    ]);
   });
 
   it('Given one notification, or a list that is loading or failed, when the panel shows, then "You hear from us when" is not there', async () => {

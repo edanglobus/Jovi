@@ -267,7 +267,7 @@ describe("agendaGroups with earlier jobs", () => {
     expect(groups.flatMap((g) => short(g.jobs))).toEqual(["g2"]);
   });
 
-  it('given a business with only earlier jobs, when its chip is picked, then "No jobs scheduled" does not show', () => {
+  it('given a business with only earlier jobs, when its chip is picked, then "Nothing booked for these days" does not show', () => {
     const earlier = [
       job("h1", { businessId: BOB_LOCKS, day: "2026-12-14", start: "2026-12-14T16:00:00.000Z" }),
     ];

@@ -131,7 +131,7 @@ describe("settleFlow", () => {
     const first = await flow.confirm();
     const again = await flow.confirm();
 
-    expect(first).toEqual({ kind: "failed", text: "Couldn't complete settlement" });
+    expect(first).toEqual({ kind: "failed", text: "The settle-up didn't go through" });
     expect(again).toEqual({ kind: "settled" });
     expect(sent.map((one) => (one.input as { idempotencyKey: string }).idempotencyKey)).toEqual([
       "key-1",
@@ -397,7 +397,7 @@ describe("settling from the Money page", () => {
     expect(failed.dialog).toMatchObject({
       techId: dani,
       sending: false,
-      failed: "Couldn't complete settlement",
+      failed: "The settle-up didn't go through",
     });
     expect(failed.note).toBeNull();
     expect(sent.map((one) => one.idempotencyKey)).toEqual(["key-1", "key-1"]);
@@ -452,7 +452,7 @@ describe("settling from the Money page", () => {
     },
   );
 
-  it("Given Dani's dialog was closed while it sent, when it fails, then the line over the rows reads \"Couldn't complete settlement with Dani\"; the next Settle up clears it", async () => {
+  it("Given Dani's dialog was closed while it sent, when it fails, then the line over the rows reads \"The settle-up with Dani didn't go through\"; the next Settle up clears it", async () => {
     const { page, sent } = desk();
     page.open(daniOwes);
     const danis = page.confirm();
@@ -466,7 +466,7 @@ describe("settling from the Money page", () => {
     expect(failed).toEqual({
       dialog: null,
       square: null,
-      note: "Couldn't complete settlement with Dani",
+      note: "The settle-up with Dani didn't go through",
     });
     expect(page.state().note).toBeNull();
   });
@@ -490,12 +490,12 @@ describe("settling from the Money page", () => {
     expect(page.state()).toEqual({
       dialog: null,
       square: null,
-      note: "We can't tell if the settlement with Dani went through",
+      note: "We can't tell if the settle-up with Dani went through",
     });
     expect(reloaded).toEqual([dani, dani]);
   });
 
-  it("Given Dani's dialog was closed while it sent, when `balance_changed` comes, then the line over the rows reads \"Couldn't complete settlement with Dani\", balances are read again and no dialog opens", async () => {
+  it("Given Dani's dialog was closed while it sent, when `balance_changed` comes, then the line over the rows reads \"The settle-up with Dani didn't go through\", balances are read again and no dialog opens", async () => {
     const { page, sent, reloaded, haptics } = desk();
     page.open(daniOwes);
     const danis = page.confirm();
@@ -507,7 +507,7 @@ describe("settling from the Money page", () => {
     expect(page.state()).toEqual({
       dialog: null,
       square: null,
-      note: "Couldn't complete settlement with Dani",
+      note: "The settle-up with Dani didn't go through",
     });
     expect(reloaded).toEqual([dani]);
     expect(haptics).toEqual([]);
@@ -567,7 +567,7 @@ describe("settling from the Money page", () => {
     [
       "fails",
       (one: Sent) => one.answer(failure("internal_error", 500)),
-      "Couldn't complete settlement",
+      "The settle-up didn't go through",
     ],
     [
       "is lost",
@@ -682,7 +682,7 @@ describe("settling from the Money page", () => {
       expect(sent).toHaveLength(1);
     });
 
-    it("Given Dani's balance screen was left while it sent, when it fails, then Money's line reads \"Couldn't complete settlement with Dani\"", async () => {
+    it("Given Dani's balance screen was left while it sent, when it fails, then Money's line reads \"The settle-up with Dani didn't go through\"", async () => {
       const { screen, sent } = app();
       const money = screen();
       let changes = 0;
@@ -698,7 +698,7 @@ describe("settling from the Money page", () => {
       sent[0]?.answer(failure("internal_error", 500));
       await danis;
 
-      expect(money.state().note).toBe("Couldn't complete settlement with Dani");
+      expect(money.state().note).toBe("The settle-up with Dani didn't go through");
       expect(changes).toBeGreaterThan(before);
       // React reads the state again and again: the same object until it changes.
       expect(money.state()).toBe(money.state());

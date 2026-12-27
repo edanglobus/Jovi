@@ -97,14 +97,16 @@ describe("Notifications after a refusal", () => {
     "Given the notifications are refused (%s), when the next read gets a 500, then no notification shows",
     async (code) => {
       await openPanel();
-      const held = ["Job taken", "Lockout", READY].filter((one) => words(dialog()).includes(one));
+      const held = ["A tech took the job", "Lockout", READY].filter((one) =>
+        words(dialog()).includes(one),
+      );
 
       const refused = await refuse(set("listNotifications"), code);
       await askInto500(set("listNotifications"));
 
       expect(held).toHaveLength(3);
       expect(refused.panel).toContain("We couldn't load your notifications.");
-      expect(seenSince(["Job taken", "Lockout", READY])).toEqual([]);
+      expect(seenSince(["A tech took the job", "Lockout", READY])).toEqual([]);
     },
   );
 

@@ -733,7 +733,7 @@ describe("insights: first jobs", () => {
 
     // The jobs are from all months, so an empty month shows them too.
     expect(shown()).toContain("Rekey");
-    expect(shown()).not.toContain("No collected revenue in this period");
+    expect(shown()).not.toContain("Nothing collected in this period");
     const coming = ["Job types", "Your techs", HOURS];
     for (const name of TOPICS.filter((one) => !coming.includes(one))) {
       expect(topic(name), name).toBeUndefined();

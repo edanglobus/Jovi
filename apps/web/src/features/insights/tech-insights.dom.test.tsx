@@ -336,10 +336,10 @@ describe("one tech", () => {
 
     await reload();
 
-    expect(owed).toContain("No collected revenue in this period");
+    expect(owed).toContain("Nothing collected in this period");
     expect(owed).toContain("Dani owes you $310.00 now");
     expect(href).toBe(`/money?settle=${DANI}&business=${A}`);
-    expect(shown()).toContain("No collected revenue in this period");
+    expect(shown()).toContain("Nothing collected in this period");
     expect(shown()).not.toMatch(/\bowes?\b/i);
     expect(linkNamed("Settle up")).toBeUndefined();
   });

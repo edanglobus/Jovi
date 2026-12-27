@@ -105,7 +105,7 @@ describe("mark as paid", () => {
     await page.press("Confirm");
 
     const [first, again, ...more] = api.keysOf("payInvoice");
-    expect(failed).toBe("No internet. No change was confirmed");
+    expect(failed).toBe("No internet. Try again when you're back online");
     expect(first).toBeTruthy();
     expect([again, more]).toEqual([first, []]);
     expect(page.words()).toContain("Paid");

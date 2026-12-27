@@ -153,7 +153,7 @@ describe("history filter sheet", () => {
 });
 
 describe("historyState", () => {
-  it('given no job in the month with the filters, when the screen loads, then it shows the Empty state "No records for this month" with Back to history', () => {
+  it('given no job in the month with the filters, when the screen loads, then it shows the Empty state "Nothing in this month" with Back to history', () => {
     const empty = page({ items: [], totals: [] });
 
     const state = historyState({ isPending: false, data: empty, errorCode: null, offline: false });

@@ -64,21 +64,21 @@ async function readOne(over: Record<string, unknown> = {}) {
 }
 
 describe("Phone inbox (B511)", () => {
-  it('Given a notice of an unknown kind with a job title, when its row is made, then the title is "Notification · Rekey" and the subtitle is the business', async () => {
+  it('Given a notice of an unknown kind with a job title, when its row is made, then the title is "Something new" and the line under it the job', async () => {
     const list = await read(sentRow());
 
     const { rows } = inboxRows(list, NOW, ZONE);
 
-    expect(rows[0]?.title).toBe("Notification · Rekey");
-    expect(rows[0]?.subtitle).toBe("Key Pro");
+    expect(rows[0]?.title).toBe("Something new");
+    expect(rows[0]?.subtitle).toBe("Rekey");
   });
 
-  it('Given a notice of an unknown kind with no job title, when its row is made, then the title is "Notification"', async () => {
+  it('Given a notice of an unknown kind with no job title, when its row is made, then the title is "Something new"', async () => {
     const list = await read(sentRow({ jobTitle: null }));
 
     const { rows } = inboxRows(list, NOW, ZONE);
 
-    expect(rows[0]?.title).toBe("Notification");
+    expect(rows[0]?.title).toBe("Something new");
   });
 
   it("Given an unread notice of an unknown kind among others, when the inbox shows, then it is marked unread and counted", async () => {
@@ -173,9 +173,9 @@ describe("Permissions (B511)", () => {
   it("Given a caller who may not see the job of an unknown kind (`jobTitle` null), when the row shows on phone and web, then it names the business only, never the raw kind or the job's id", async () => {
     const list = await read(sentRow({ jobTitle: null }));
 
-    const [row] = inboxRows(list, NOW, ZONE).rows;
+    const [row] = inboxRows(list, NOW, ZONE, new Map(), true).rows;
 
-    expect([row?.title, row?.subtitle]).toEqual(["Notification", "Key Pro"]);
+    expect([row?.title, row?.subtitle]).toEqual(["Something new", "Key Pro"]);
     expect(`${row?.title} ${row?.subtitle}`).not.toMatch(new RegExp(`brand_new|unknown|${JOB}`));
   });
 });

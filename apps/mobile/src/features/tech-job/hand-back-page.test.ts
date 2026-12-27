@@ -167,7 +167,7 @@ describe("Hand back", () => {
     [
       "it failed, then its words show in red with Try again",
       bad("internal_error", 500),
-      "Couldn't give the job back. No change was confirmed.",
+      "That didn't go through",
       "Try again",
       true,
     ],
@@ -214,7 +214,7 @@ describe("Hand back", () => {
       "it failed",
       LATE,
       () => bad("internal_error", 500),
-      "Couldn't give the job back. No change was confirmed.",
+      "That didn't go through",
       "techJob.handBack.error.body",
     ],
     [

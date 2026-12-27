@@ -168,7 +168,7 @@ describe("My schedule", () => {
     ]);
   });
 
-  it('Given two businesses, then the chips filter the days; given one with no jobs is picked, then "No jobs scheduled" shows and the chips stay', async () => {
+  it('Given two businesses, then the chips filter the days; given one with no jobs is picked, then "Nothing booked for these days" shows and the chips stay', async () => {
     schedule([job(11), job(12, TOMORROW)], [HOME, FAST]);
     const page = await open(ScheduleRoute);
     const chips = page.chips();
@@ -179,7 +179,7 @@ describe("My schedule", () => {
 
     expect(chips).toEqual(["All businesses · 2", "Bright Home", "Fast Fix"]);
     expect(picked).toContain("Tomorrow · Wed, Dec 16");
-    expect(page.words()).toContain("No jobs scheduled");
+    expect(page.words()).toContain("Nothing booked for these days");
     expect(page.words()).not.toContain("Car lockout");
     expect(page.chips()).toEqual(chips);
     expect(page.has("EmptyRow")).toBe(true);
@@ -207,7 +207,7 @@ describe("My schedule", () => {
 
     expect(loadingWords).toContain("Loading your schedule…");
     expect(canRetry).toBe(false);
-    expect(failed).toContain("Agenda couldn't load");
+    expect(failed).toContain("Your schedule didn't load");
     expect(offline).toContain("You're offline");
     expect(api.asked("getMySchedule")).toHaveLength(before + 1);
     expect(page.words()).toContain("Car lockout");

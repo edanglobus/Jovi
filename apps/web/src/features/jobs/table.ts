@@ -55,7 +55,14 @@ const PART_TITLES = {
   done: "jobs.band.doneToday",
 } as const;
 
-function bandTitle({ day, part }: JobsGroupView, today: string, afterNeedsYou: boolean): string {
+function bandTitle(
+  { day, part, rows }: JobsGroupView,
+  today: string,
+  afterNeedsYou: boolean,
+): string {
+  if (part === "done" && rows.some(({ status }) => status === "canceled")) {
+    return t("jobs.band.doneOrCanceled");
+  }
   if (part) return t(PART_TITLES[part]);
   const kind = jobsGroupKind(day, today, afterNeedsYou);
   if (kind !== "other_day") return t(BAND_TITLES[kind]);

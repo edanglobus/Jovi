@@ -37,7 +37,7 @@ export function EmptyRow({ title, body, icon = "plus", tone = "next", children }
             <p className="m-0 text-body-small text-pretty text-text-tertiary">{body}</p>
           ) : null}
         </div>
-        {children ? <div className="flex shrink-0">{children}</div> : null}
+        {children ? <div className="flex shrink-0 flex-wrap gap-2">{children}</div> : null}
       </div>
     </div>
   );

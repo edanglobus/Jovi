@@ -7,6 +7,7 @@ import { ButtonLink } from "./ButtonLink";
 import { cn } from "./cn";
 import { Icon } from "./Icon";
 import { ICON_BUTTON } from "./layer";
+import { Tooltip } from "./Tooltip";
 
 export type CalendarStatus = { words: string; tone: BadgeTone; hollow?: boolean | undefined };
 
@@ -95,15 +96,16 @@ export const OPEN_BUTTON =
 
 export function MoveButton({ move, className }: { move: CalendarMove; className?: string }) {
   return (
-    <button
-      type="button"
-      aria-label={move.name}
-      title={move.name}
-      onClick={move.onSelect}
-      className={cn(ICON_BUTTON, "relative z-[1]", className)}
-    >
-      <Icon name="user" size={16} />
-    </button>
+    <Tooltip words={move.name}>
+      <button
+        type="button"
+        aria-label={move.name}
+        onClick={move.onSelect}
+        className={cn(ICON_BUTTON, "relative z-[1]", className)}
+      >
+        <Icon name="user" size={16} />
+      </button>
+    </Tooltip>
   );
 }
 
@@ -126,9 +128,7 @@ function Status({
         className,
       )}
     >
-      <span title={status.words} className={isDot ? "sr-only" : "truncate"}>
-        {status.words}
-      </span>
+      <span className={isDot ? "sr-only" : "truncate"}>{status.words}</span>
     </Badge>
   );
 }
@@ -173,9 +173,7 @@ function Lines({ block, id, isNarrow }: { block: CalendarBlock; id: string; isNa
   return (
     <div id={id}>
       <div className="flex h-[18px] items-center gap-2">
-        <p title={line} className={cn(LINE, "min-w-0 flex-1 text-text-tertiary")}>
-          {line}
-        </p>{" "}
+        <p className={cn(LINE, "min-w-0 flex-1 text-text-tertiary")}>{line}</p>{" "}
         {short ? moveButton : null}
       </div>
       {note ? <p className={cn(LINE, "mt-0.5 font-[500] text-status-warning")}>{note}</p> : null}{" "}
@@ -195,6 +193,10 @@ function Lines({ block, id, isNarrow }: { block: CalendarBlock; id: string; isNa
     </div>
   );
 }
+
+/** What a narrow or short block cuts, whole. */
+const blockTip = ({ line, note, status, late }: CalendarBlock) =>
+  [line, note, status?.words, late].filter((words) => words).join(" · ");
 
 export function CalendarBlockView({
   block,
@@ -228,19 +230,20 @@ export function CalendarBlockView({
       )}
     >
       <div data-first-line="" className="flex h-5 items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={block.onOpen}
-          aria-describedby={details}
-          title={block.title}
-          className={cn(
-            OPEN_BUTTON,
-            "text-label",
-            look === "closed" ? "text-text-secondary" : "text-text-primary",
-          )}
-        >
-          {block.title}
-        </button>{" "}
+        <Tooltip words={block.title} more={blockTip(block)}>
+          <button
+            type="button"
+            onClick={block.onOpen}
+            aria-describedby={details}
+            className={cn(
+              OPEN_BUTTON,
+              "text-label",
+              look === "closed" ? "text-text-secondary" : "text-text-primary",
+            )}
+          >
+            {block.title}
+          </button>
+        </Tooltip>{" "}
         {isShortCalendarBlock(block) && block.status ? (
           <Status status={block.status} isDot={isNarrow} className="max-w-[60%] shrink-0" />
         ) : null}

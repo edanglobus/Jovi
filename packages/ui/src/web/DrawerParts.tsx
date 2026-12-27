@@ -6,6 +6,7 @@ import { Badge, type BadgeTone } from "./Badge";
 import { cn } from "./cn";
 import { Icon, type IconName } from "./Icon";
 import { ICON_BUTTON } from "./layer";
+import { Tooltip } from "./Tooltip";
 
 export type DrawerSectionProps = Omit<HTMLAttributes<HTMLElement>, "title"> & {
   /** Leave it out for a part with its own heading (a card); with nothing in it, it is not drawn. */
@@ -56,15 +57,16 @@ export function DrawerFacts({ items }: { items: DrawerFact[] }) {
           <dd className="m-0 whitespace-pre-line text-body-small text-text-primary">
             {value}
             {copy ? (
-              <button
-                type="button"
-                aria-label={copy.label}
-                title={copy.label}
-                onClick={copy.onCopy}
-                className={cn(ICON_BUTTON, "-my-1.5 ms-1 align-middle text-text-link")}
-              >
-                <Icon name={copy.isDone ? "check" : "copy"} size={16} />
-              </button>
+              <Tooltip words={copy.label}>
+                <button
+                  type="button"
+                  aria-label={copy.label}
+                  onClick={copy.onCopy}
+                  className={cn(ICON_BUTTON, "-my-1.5 ms-1 align-middle text-text-link")}
+                >
+                  <Icon name={copy.isDone ? "check" : "copy"} size={16} />
+                </button>
+              </Tooltip>
             ) : null}
           </dd>
         </div>

@@ -10,7 +10,7 @@ import {
   PushSendFailed,
   type PushTicket,
 } from "./port";
-import { categoryWords } from "./words";
+import { pushWords } from "./words";
 
 const url = "https://exp.host/--/api/v2/push/send";
 const timeoutMs = 10_000;
@@ -46,11 +46,12 @@ function messagesFor(message: PushMessage, tokens: string[], webAddress: string 
   const offer = message.category === offerPushCategory;
   const face = faceOf[message.category];
   // Android shows it; an iPhone needs an extension in the app first (B551).
+  const { title, body } = { ...pushWords[message.category], ...message.text };
   const image = face ? mascotUrl(webAddress, face) : null;
   return tokens.map((to) => ({
     to,
-    title: message.text?.title ?? categoryWords[message.category],
-    body: message.text?.body ?? "",
+    title,
+    body,
     data: {
       notificationId: message.notificationId,
       category: message.category,

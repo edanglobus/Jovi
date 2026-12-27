@@ -194,15 +194,17 @@ describe("export ready in Notifications", () => {
     },
   );
 
-  it('PQ19. Given the row\'s export read has not answered or failed, when the inbox shows, then the row reads "Your export is ready" and the business name, and a tap still tries to open the file', () => {
+  it('PQ19. Given the row\'s export read has not answered or failed, when the inbox shows, then the row reads "Your export is ready" and, for a person in several, the business name, and a tap still tries to open the file', () => {
     const failedRead = exportReadOf(new ApiFailure("internal_error"));
 
-    const { rows } = inboxRows([note()], NOW, ZONE, new Map());
+    const { rows } = inboxRows([note()], NOW, ZONE, new Map(), true);
+    const inOne = inboxRows([note()], NOW, ZONE, new Map()).rows;
     const tap = exportTapAction(note(), undefined);
 
     expect(failedRead).toBeNull();
     expect(rows[0]?.title).toBe("Your export is ready");
     expect(rows[0]?.subtitle).toBe("Key Pro");
+    expect(inOne[0]?.subtitle).toBe("");
     expect(tap).toEqual({ markRead: true, openExport: note() });
   });
 

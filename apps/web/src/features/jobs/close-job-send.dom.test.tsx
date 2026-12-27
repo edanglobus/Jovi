@@ -82,10 +82,10 @@ const typed = () => ({
   method: picked().includes("Cash"),
   parts: panel().includes("1 part · $12.00"),
 });
-const QUESTION = "The parts cost more than the job.";
+const QUESTION = "Check the numbers first.";
 const question = () =>
   [...document.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"]')].find((one) =>
-    words(one).includes("Are you sure?"),
+    words(one).includes("Parts cost more than the job"),
   );
 
 describe("closing", () => {
@@ -289,7 +289,7 @@ describe("closing", () => {
     expect(banner).toContain("Something went wrong. Open the job to see if it closed.");
   });
 
-  it('Given parts above the amount, then "Are you sure? The parts cost more than the job." shows and nothing is sent; Close anyway sends the confirm flag, Cancel or Escape keeps the form', async () => {
+  it('Given parts above the amount, then "Parts cost more than the job" shows and nothing is sent; Close anyway sends the confirm flag, Cancel or Escape keeps the form', async () => {
     await filled();
     await addPart("Safe", "200.00", 1, "tech");
 

@@ -217,6 +217,14 @@ describe("web Jobs, today in its parts", () => {
     expect(rows()).toHaveLength(6);
   });
 
+  it("Given a canceled job among today's done ones, then the band says so", async () => {
+    api.table = () => page([doneJob(), job({ status: "canceled" })]);
+
+    await open(<JobsPage />);
+
+    expect(titles()).toEqual(["Done or canceled today"]);
+  });
+
   it("Given only jobs done today, then they show and nothing hides them", async () => {
     api.table = () => page([doneJob()]);
 

@@ -414,7 +414,7 @@ describe("compare page states", () => {
     await open();
 
     expect(cardValues("November 2025")).toEqual(["$0", "$0", "0", "—", "—"]);
-    expect(shown()).not.toContain("No collected revenue in this period");
+    expect(shown()).not.toContain("Nothing collected in this period");
   });
 
   it('Given a very large amount, when a card shows, then the value stays on one line cut with "…"', async () => {
