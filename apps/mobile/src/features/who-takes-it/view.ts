@@ -5,13 +5,14 @@ import {
   DEFAULT_LOCALE,
   dateTimeFormat,
   type FreeTech,
+  firstNameOf,
   formatTime,
   freeFirst,
   freeToOffer,
   isFreeTech,
   waitsForTech,
 } from "@jovi/shared";
-import { t } from "../../i18n";
+import { personName, t } from "../../i18n";
 import { lengthText, overlapDialog, shortTime, timeSpan } from "../job-time";
 import { offThroughText } from "../time-off";
 import { failureText } from "./failure";
@@ -189,10 +190,12 @@ function rowsOf(data: WhoRead, send: SendState, now: Date): TechRow[] {
   }));
 }
 
-function offerLabel(count: number): string {
-  if (count === 1) return t("whoTakesIt.offerOne");
-  if (count === 2) return t("whoTakesIt.offerBoth");
-  return t("whoTakesIt.offerAll", { count });
+/** Up to two by name: then the owner sees who gets it without reading the rows again. */
+function offerLabel(names: string[]): string {
+  const [first = "", second] = names;
+  if (names.length === 1) return t("whoTakesIt.offerOne", { name: first });
+  if (second && names.length === 2) return t("whoTakesIt.offerBoth", { first, second });
+  return t("whoTakesIt.offerAll", { count: names.length });
 }
 
 function offerOf({ free, job, unavailableIds }: WhoRead, send: SendState, selfId: string | null) {
@@ -205,7 +208,12 @@ function offerOf({ free, job, unavailableIds }: WhoRead, send: SendState, selfId
   if (techIds.length === 0) return null;
   const loading = send.sending?.kind === "offer";
   return {
-    label: offerLabel(techIds.length),
+    label: offerLabel(
+      techIds.map((id) => {
+        const name = free.techs.find((tech) => tech.id === id)?.name;
+        return firstNameOf(name) || personName(name ?? null);
+      }),
+    ),
     techIds,
     loading,
     disabled: send.isDone || (send.sending !== null && !loading),

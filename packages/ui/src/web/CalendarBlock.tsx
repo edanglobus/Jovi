@@ -133,8 +133,16 @@ function Status({
   );
 }
 
-export function BlockButton({ button }: { button: CalendarBlockButton }) {
-  const look = "relative z-[1] h-8 px-3 text-[13px]";
+export function BlockButton({
+  button,
+  isNarrow = false,
+}: {
+  button: CalendarBlockButton;
+  /** Beside another job: no icon, and a long name is cut, so it stays inside its block. */
+  isNarrow?: boolean;
+}) {
+  const look = cn("relative z-[1] h-8 max-w-full text-[13px]", isNarrow ? "px-2" : "px-3");
+  const words = <span className="min-w-0 truncate">{button.label}</span>;
   if ("href" in button) {
     return (
       <ButtonLink
@@ -142,10 +150,10 @@ export function BlockButton({ button }: { button: CalendarBlockButton }) {
         aria-label={button.name}
         variant="secondary"
         size="sm"
-        icon="phone"
+        {...(!isNarrow && { icon: "phone" as const })}
         className={look}
       >
-        {button.label}
+        {words}
       </ButtonLink>
     );
   }
@@ -157,7 +165,7 @@ export function BlockButton({ button }: { button: CalendarBlockButton }) {
       onClick={button.onSelect}
       className={look}
     >
-      {button.label}
+      {words}
     </Button>
   );
 }
@@ -185,7 +193,7 @@ function Lines({ block, id, isNarrow }: { block: CalendarBlock; id: string; isNa
           )}
         >
           {status ? <Status status={status} /> : <span />}{" "}
-          {beside ? <BlockButton button={beside} /> : null}
+          {beside ? <BlockButton button={beside} isNarrow={isNarrow} /> : null}
           {moveButton}
         </div>
       )}
@@ -251,7 +259,7 @@ export function CalendarBlockView({
       <Lines block={block} id={details} isNarrow={isNarrow} />{" "}
       {button && !isBesideStatus(block) ? (
         <div className="mt-2">
-          <BlockButton button={button} />
+          <BlockButton button={button} isNarrow={isNarrow} />
         </div>
       ) : null}
     </div>

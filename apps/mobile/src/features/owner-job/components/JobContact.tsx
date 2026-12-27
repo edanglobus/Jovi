@@ -1,6 +1,6 @@
-// The customer of an open job (B788): directions, call and text, then what can be copied.
+// The customer of an open job (B788): what can be copied, and directions, call and text under it.
 import { callUrl, smsUrl } from "@jovi/shared";
-import { FormNote, HeadCard, type HeadCardAction } from "@jovi/ui";
+import { FormNote, type HeadCardAction } from "@jovi/ui";
 import { useState } from "react";
 import { Linking } from "react-native";
 import { t } from "../../../i18n";
@@ -9,7 +9,7 @@ import { openDirections } from "../../map-apps";
 import type { OwnerJobContact } from "../owner-job";
 
 export function JobContact({ contact }: { contact: OwnerJobContact }) {
-  const { title, phone, address, all } = contact;
+  const { phone, address, all } = contact;
   const [hasFailed, setHasFailed] = useState(false);
   // No app for the link: say so instead of failing quietly (errors.md).
   const onFail = () => setHasFailed(true);
@@ -47,9 +47,8 @@ export function JobContact({ contact }: { contact: OwnerJobContact }) {
   ];
   return (
     <>
-      <HeadCard title={title} actions={actions} />
+      <CopyCard phone={phone} address={address} all={all} actions={actions} />
       {hasFailed ? <FormNote tone="error">{t("techJob.linkFailed")}</FormNote> : null}
-      <CopyCard phone={phone} address={address} all={all} />
     </>
   );
 }

@@ -43,6 +43,7 @@ export {
   type HeadCardAction,
   type HeadCardProps,
   type HeadCardSteps,
+  QuickActions,
 } from "./components/HeadCard";
 export {
   HeatGrid,
@@ -82,6 +83,7 @@ export {
 } from "./components/NumberColumns";
 export { OutlineChart, type OutlineChartProps } from "./components/OutlineChart";
 export { OutlineRows, type OutlineRowsProps } from "./components/OutlineRows";
+export { PageFooter } from "./components/PageFooter";
 export { PagePicture, type PagePictureProps } from "./components/PagePicture";
 export { PageSection, type PageSectionProps } from "./components/PageSection";
 export { PasswordInput, type PasswordInputProps } from "./components/PasswordInput";

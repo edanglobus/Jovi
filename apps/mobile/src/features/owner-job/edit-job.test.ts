@@ -154,9 +154,7 @@ describe("Phone Edit job (design E.1)", () => {
     expect(view.length.chips.filter((chip) => chip.selected).map((chip) => chip.label)).toEqual([
       "1 h 30 min",
     ]);
-    expect(view.length.helper).toBe(
-      "Starts from the job type. The calendar, overlap check and reminder use it.",
-    );
+    expect(view.length.helper).toBe("Used for the calendar and the reminder.");
   });
 
   it('Given a job no one holds, when the edit screen opens, then the header shows only "#1047"', () => {
@@ -253,7 +251,11 @@ describe("Phone Edit job (design E.1)", () => {
     const reread = ownerJobView(job({ scheduledAt: FIVE_PM }), 40, { timeZone: CHICAGO, now });
 
     expect(outcome).toEqual({ kind: "edited" });
-    expect(reread.header).toBe("#1047 · Today 5:00 PM");
+    // No customer here: the type is the title already.
+    expect(reread).toMatchObject({
+      title: "AC service call",
+      header: "#1047 · Today 5:00 PM",
+    });
   });
 
   it('Given the save answers 409 `tech_busy` with Outlet repair 4:30–5:30 PM in `busyJobIds`, when it comes back, then the New job overlap words show ("Dani Levi is busy then", the busy job, this job\'s length and the overlap) with "Change time" and "Save anyway"', async () => {

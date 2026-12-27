@@ -30,9 +30,11 @@ const customer = (parts: {
   address?: string | null;
 }) => ({ customer: { ...job.customer, ...parts } }) as unknown as Partial<typeof job>;
 
-/** The round links of the head card, by their words. */
+/** The links under the address and the phone, by their words. */
 const links = (page: Page) =>
-  page.parts("HeadCard").flatMap(({ actions }) => actions as { label: string; onPress(): void }[]);
+  page
+    .parts("QuickActions")
+    .flatMap(({ actions }) => actions as { label: string; onPress(): void }[]);
 const pressLink = async (page: Page, label: string) => {
   links(page)
     .find((link) => link.label === label)
@@ -47,15 +49,19 @@ afterEach(async () => {
 });
 
 describe("the tech", () => {
-  it.each(["accepted", "on_the_way", "arrived"])(
-    "Given a job a tech holds (%s), then Owner job has a Tech row with the tech's name and Change, which opens the sheet to change it",
-    async (status) => {
+  it.each([
+    ["accepted", "Dani has this job"],
+    ["on_the_way", "Dani is on the way"],
+    ["arrived", "Dani is there"],
+  ])(
+    "Given a job a tech holds (%s, '%s'), then Owner job says the tech has it, with Change, which opens the sheet to change it",
+    async (status, words) => {
       ownerApi({ status });
       const page = await openPage();
 
       await page.press("Change");
 
-      expect(page.row("Tech")?.line).toBe("Dani");
+      expect(page.parts("HeadCard")[0]?.title).toBe(words);
       expect(seen.router.push.mock.calls).toEqual([
         [
           {
@@ -67,11 +73,14 @@ describe("the tech", () => {
     },
   );
 
-  it('Given a job with no tech, then the Tech row says "No tech yet" and has no Change; Assign stays the main button', async () => {
+  it('Given a job with no tech, then it says "Needs a tech" and has no Change; Assign stays the main button', async () => {
     ownerApi(waiting);
     const page = await openPage();
 
-    expect(page.row("Tech")?.line).toBe("No tech yet");
+    expect(page.parts("HeadCard")[0]).toMatchObject({
+      title: "Needs a tech",
+      line: "Not sent to anyone yet",
+    });
     expect(page.canPress("Change")).toBe(false);
     expect(lookOf(page, "Assign")).toBe("primary");
   });
@@ -81,7 +90,7 @@ describe("the tech", () => {
     seen.businesses = { [A]: OWNER.filter((action) => action !== "job.assign") };
     const page = await openPage();
 
-    expect(page.row("Tech")?.line).toBe("Dani");
+    expect(page.parts("HeadCard")[0]?.title).toBe("Dani has this job");
     expect(page.canPress("Change")).toBe(false);
   });
 });
@@ -134,7 +143,8 @@ describe("the customer", () => {
     ownerApi({ customer: null } as unknown as Partial<typeof job>);
     const page = await openPage();
 
-    expect(page.has("HeadCard")).toBe(false);
+    expect(page.has("QuickActions")).toBe(false);
+    expect(page.parts("TabPage")[0]?.title).toBe("Lockout");
     expect(page.words()).not.toContain("Contact details");
     expect(page.words()).not.toContain("Copy all");
   });

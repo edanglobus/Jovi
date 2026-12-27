@@ -14,6 +14,7 @@
 //     person with `job.create` in the job's business; else null (display only, the API checks)
 import type { BusinessActions, JobDetail, JobStatus } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
+import { jobNow } from "./job-now";
 import {
   editJobButton,
   ownerJobState,
@@ -83,7 +84,7 @@ describe("Owner job", () => {
       ctx,
     );
 
-    expect(rowOf(view, "status")?.value).toBe("Accepted, urgent");
+    expect(view.header).toBe("AC service call #1042 · Today 2:00 PM · Urgent");
     expect(view.know).toEqual([
       { key: "note", icon: "message", label: "Note for the tech", value: "Gate code 4455" },
       { key: "field.make", icon: "briefcase", label: "Vehicle make", value: "Honda" },
@@ -100,15 +101,15 @@ describe("Owner job", () => {
     });
   });
 
-  it('Given an open job, when Owner job shows, then it has `#number · time`, the job type, the customer, and the Status, Tech, Price ("Quoted on the phone") and Tech share rows', () => {
+  it("Given an open job, when Owner job shows, then its title is the customer, over the job type, `#number` and time, with the Price and Tech share rows", () => {
     const view = ownerJobView(job(), 35, ctx);
 
-    expect(view.header).toBe("#1042 · Today 2:00 PM");
-    expect(view.jobType).toBe("AC service call");
+    expect(view.title).toBe("Maria Lopez");
+    expect(view.header).toBe("AC service call #1042 · Today 2:00 PM");
     expect(view.contact).toMatchObject({ title: "Maria Lopez", address: "412 Elm St, Dallas" });
-    expect(view.rows.map((row) => row.key)).toEqual(["status", "tech", "price", "techShare"]);
-    expect(view.rows.map((row) => row.label)).toEqual(["Status", "Tech", "Price", "Tech share"]);
-    expect(rowOf(view, "price")).toMatchObject({ value: "$180.00", hint: "Quoted on the phone" });
+    expect(view.rows.map((row) => row.key)).toEqual(["price", "techShare"]);
+    expect(view.rows.map((row) => row.label)).toEqual(["Price told on the phone", "Tech share"]);
+    expect(rowOf(view, "price")).toMatchObject({ value: "$180.00" });
   });
 
   // Spec: agent-os/specs/2026-12-26-0900-tax-on-top, "Phone" (B720)
@@ -124,10 +125,10 @@ describe("Owner job", () => {
     expect(shown).toEqual([value, value]);
   });
 
-  it("Given a job on another day, when Owner job shows, then the header reads `#number · Mon D time`", () => {
+  it("Given a job on another day, when Owner job shows, then the header reads `job type #number · Mon D time`", () => {
     const view = ownerJobView(job({ scheduledAt: "2026-12-19T20:00:00.000Z" }), 35, ctx);
 
-    expect(view.header).toBe("#1042 · Dec 19 2:00 PM");
+    expect(view.header).toBe("AC service call #1042 · Dec 19 2:00 PM");
   });
 
   it("Given a job at 40%, when Owner job shows, then the Tech share row reads `40% · this job only`", () => {
@@ -147,18 +148,16 @@ describe("Owner job", () => {
   it("Given a job with no quoted price, when Owner job shows, then the Price row is not shown", () => {
     const view = ownerJobView(job({ quotedPriceCents: null }), 35, ctx);
 
-    expect(view.rows.map((row) => row.key)).toEqual(["status", "tech", "techShare"]);
+    expect(view.rows.map((row) => row.key)).toEqual(["techShare"]);
   });
 
   // Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481).
-  it("Given a new, an offered and an arrived job, when the owner's job opens, then it says Needs a tech, Needs a tech and Arrived", () => {
+  it("Given a new, an offered and an arrived job, when the owner's job opens, then it says Needs a tech, Needs a tech and who is there", () => {
     const statuses = ["new", "offered", "arrived"] as const;
 
-    const words = statuses.map(
-      (status) => rowOf(ownerJobView(job({ status }), 35, ctx), "status")?.value,
-    );
+    const words = statuses.map((status) => jobNow(job({ status }), ctx, false).title);
 
-    expect(words).toEqual(["Needs a tech", "Needs a tech", "Arrived"]);
+    expect(words).toEqual(["Needs a tech", "Needs a tech", "Dani is there"]);
   });
 
   it("Given Owner job is loading, fails or is offline, when it shows, then it shows the loading, error with retry, or offline state card", () => {
@@ -205,7 +204,7 @@ describe("Owner job, given back", () => {
   it("Given a job a tech gave back, when the owner's job opens, then the status says Needs a tech and the banner says who gave it back", () => {
     const view = ownerJobView(givenBack(), 35, noon);
 
-    expect(rowOf(view, "status")?.value).toBe("Needs a tech");
+    expect(jobNow(givenBack(), noon, false)).toEqual({ title: "Needs a tech" });
     expect(view.givenBack?.title).toBe("Dani gave this job back");
   });
 
@@ -223,11 +222,14 @@ describe("Owner job, given back", () => {
     expect(view.givenBack?.title).toBe("A tech gave this job back");
   });
 
-  it("Given a job with no `givenBack`, when Owner job shows, then there is no banner and the Status row reads as before", () => {
-    const view = ownerJobView(job({ status: "new", techId: null, techName: null }), 35, noon);
+  it("Given a job with no `givenBack`, when Owner job shows, then there is no banner and it says who has seen it", () => {
+    const waiting = job({ status: "new", techId: null, techName: null });
 
-    expect(view).toHaveProperty("givenBack", null);
-    expect(rowOf(view, "status")?.value).toBe("Needs a tech");
+    expect(ownerJobView(waiting, 35, noon)).toHaveProperty("givenBack", null);
+    expect(jobNow(waiting, noon, false)).toEqual({
+      title: "Needs a tech",
+      line: "Not sent to anyone yet",
+    });
   });
 
   it("Given a 300-character reason, when Owner job shows, then the banner shows it in full (it wraps)", () => {

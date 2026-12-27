@@ -9,6 +9,7 @@ import {
   type Cents,
   callUrl,
   DEFAULT_LOCALE,
+  firstNameOf,
   formatDay,
   formatMoney,
   type TodayItem,
@@ -45,6 +46,8 @@ export type NeedButton = { label: string; name: string } & (
 export interface NeedRow {
   id: string;
   title: string;
+  /** The customer, the strong part of `title`. */
+  lead?: string | undefined;
   line: string;
   tone: ListRowTone;
   button: NeedButton | null;
@@ -59,12 +62,13 @@ const nameFor = (button: string, title: string) => t("today.buttonFor", { button
 
 function lateRow({ job, lateSince, techPhone }: Item<"late">, view: BoardView) {
   const title = jobTitle(job);
-  const tech = personName(job.techName);
+  const tech = firstNameOf(job.techName) || personName(job.techName);
   // With no set time there is no start to wait for.
   const start = job.scheduledAt ?? lateSince;
   const label = t("board.callTech", { name: tech });
   return {
     title,
+    lead: job.customerName ?? undefined,
     ...lateLine({ tech, status: job.status, start, lateSince }, view.now),
     button: techPhone ? { label, name: nameFor(label, title), url: callUrl(techPhone) } : null,
     job: tapJob(job, view),
@@ -86,6 +90,7 @@ function noTechRow({ job }: Item<"no_tech">, board: Board, view: BoardView) {
   const when = whenText(job, board, view.now);
   return {
     title,
+    lead: job.customerName ?? undefined,
     line: commas([
       job.status === "new" ? t("board.notSent", { when }) : noTechLine(when),
       job.offeredTo > 0 ? t("board.offeredTo", { count: job.offeredTo }) : null,

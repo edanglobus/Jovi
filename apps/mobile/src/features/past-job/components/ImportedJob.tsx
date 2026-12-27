@@ -1,58 +1,38 @@
 // The cards of an imported job (B856). Words in ../imported-job.ts.
-import { radius, space, textStyles, themed } from "@jovi/ui";
-import { StyleSheet, Text, View } from "react-native";
+import { GroupCard, MoneyLines, space } from "@jovi/ui";
+import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
 import type { importedJobView } from "../imported-job";
 import type { MoneyRow } from "../past-job";
 
+const linesOf = (rows: readonly MoneyRow[]) =>
+  rows.map(({ label, value }) => ({
+    key: label,
+    label,
+    amount: value,
+    look: "quiet" as const,
+  }));
+
 function Card({ title, rows }: { title: string; rows: readonly MoneyRow[] }) {
-  const styles = useStyles();
   return (
-    <View style={styles.card}>
-      <Text style={styles.headline}>{title}</Text>
-      {rows.map(({ label, value }) => (
-        <View key={label} style={styles.row}>
-          <Text style={styles.muted}>{label}</Text>
-          <Text style={styles.value}>{value}</Text>
-        </View>
-      ))}
-    </View>
+    <GroupCard title={title}>
+      <View style={styles.room}>
+        <MoneyLines lines={linesOf(rows)} />
+      </View>
+    </GroupCard>
   );
 }
 
 export function ImportedJob({ view }: { view: ReturnType<typeof importedJobView> }) {
-  const styles = useStyles();
   return (
     <>
       {view.details.length > 0 ? (
         <Card title={t("pastJob.imported.details")} rows={view.details} />
       ) : null}
       <Card title={t("pastJob.money.title")} rows={view.money} />
-      <View style={styles.card}>
-        <Text style={styles.headline}>{t("pastJob.imported.from")}</Text>
-        <Text style={styles.muted}>{view.cameFrom}</Text>
-      </View>
+      <GroupCard title={t("pastJob.imported.from")} note={view.cameFrom} />
     </>
   );
 }
 
-const useStyles = themed((colors) => ({
-  card: {
-    gap: space.sm,
-    padding: space.lg,
-    borderRadius: radius.xl,
-    backgroundColor: colors.legacy.surface,
-  },
-  row: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    gap: space.lg,
-    paddingTop: space.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.legacy.separator,
-  },
-  headline: { ...textStyles.headline, color: colors.legacy.ink },
-  muted: { ...textStyles.callout, color: colors.legacy.inkMuted },
-  // A long note takes more lines and pushes nothing off the card.
-  value: { ...textStyles.body, color: colors.legacy.ink, flexShrink: 1 },
-}));
+const styles = StyleSheet.create({ room: { padding: space.lg } });

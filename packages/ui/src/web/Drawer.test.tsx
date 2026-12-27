@@ -7,7 +7,16 @@
 import { act, type ComponentProps, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Button, DRAWER_ROOM, Drawer, DrawerActions, DrawerOpenRow, DrawerStats } from "./index";
+import {
+  Button,
+  DRAWER_ROOM,
+  Drawer,
+  DrawerActions,
+  DrawerOpenRow,
+  DrawerPaper,
+  DrawerPapers,
+  DrawerStats,
+} from "./index";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -431,5 +440,28 @@ describe("@jovi/ui/web Drawer: ways to go on (B479)", () => {
     expect(rows[0]?.getAttribute("rel")).toContain("noopener");
     expect(onSelect).toHaveBeenCalledTimes(1);
     view.done();
+  });
+});
+
+// Spec: agent-os/specs/2026-12-27-2100-job-pages (E1)
+describe("DrawerPapers", () => {
+  it("Given papers, then each is a region with its own name", () => {
+    mount(
+      <DrawerPapers>
+        <DrawerPaper title="Estimate" isNew>
+          Create estimate
+        </DrawerPaper>
+        <DrawerPaper title="Invoice">Invoice 1031</DrawerPaper>
+      </DrawerPapers>,
+    );
+
+    const names = [...document.querySelectorAll("section")].map((one) => [
+      one.getAttribute("aria-label"),
+      one.textContent,
+    ]);
+    expect(names).toEqual([
+      ["Estimate", "Create estimate"],
+      ["Invoice", "Invoice 1031"],
+    ]);
   });
 });

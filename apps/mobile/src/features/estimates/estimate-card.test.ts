@@ -54,7 +54,8 @@ describe("the Estimate card on a job", () => {
 
     await card.press("Create estimate");
 
-    expect(card.words()).toContain("Estimate");
+    // "Create estimate" says it all: no title over it.
+    expect(card.words()).toEqual(["Create estimate"]);
     expect(seen.router.push.mock.calls).toEqual([[ROUTE]]);
     expect(api.writes()).toEqual([]);
   });

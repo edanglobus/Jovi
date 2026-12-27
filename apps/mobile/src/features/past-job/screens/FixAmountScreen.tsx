@@ -10,14 +10,13 @@ import {
   Input,
   MoneyLines,
   SheetPage,
-  StateCard,
 } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { t } from "../../../i18n";
-import { useLockedSheetInsets } from "../../shell";
+import { ReadNote, useLockedSheetInsets } from "../../shell";
 import { useFixAmount } from "../hooks/use-fix-amount";
 import { usePastJob } from "../hooks/use-past-job";
-import { pastJobHeader, pastJobStateCard } from "../past-job";
+import { pastJobName, pastJobStateCard } from "../past-job";
 
 type Ids = { businessId: string; jobId: string };
 
@@ -28,7 +27,7 @@ export function FixAmountScreen(ids: Ids) {
     const state = past.state === "ready" ? "loading" : past.state;
     return <Waiting state={state} onRetry={past.refetch} />;
   }
-  return <Fix {...ids} job={job} title={pastJobHeader(job, timeZone).title} />;
+  return <Fix {...ids} job={job} title={pastJobName(job, timeZone)} />;
 }
 
 function Waiting({
@@ -46,10 +45,11 @@ function Waiting({
       action={{ label: t("close.cancel"), onPress: () => router.back() }}
       {...useLockedSheetInsets()}
     >
-      <StateCard
-        inline
-        {...card}
-        action={action ? { label: action.label, onPress: onRetry } : null}
+      <ReadNote
+        text={card.title}
+        line={card.body ?? undefined}
+        isError={card.tone === "danger"}
+        retry={action ? { label: action.label, onPress: onRetry } : undefined}
       />
     </SheetPage>
   );

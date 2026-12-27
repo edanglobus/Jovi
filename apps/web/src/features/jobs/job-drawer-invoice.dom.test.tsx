@@ -1,5 +1,5 @@
 // Spec: agent-os/specs/2026-12-23-1930-web-invoice-screens (B336 part 1), "Card in the job drawer".
-// The jobs page with its hooks in happy-dom. The card is a <section> headed "Invoice".
+// The jobs page with its hooks in happy-dom. The card is a <section> named "Invoice".
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { draftOver, FAILED_AT, invoice, TOTAL } from "../../../test/invoice-page.fake";
 import {
@@ -35,7 +35,7 @@ vi.mock("../auth", async () => (await import("../../../test/jobs-page.fake")).fa
 
 const card = () =>
   [...(dialog()?.querySelectorAll("section") ?? [])].find(
-    (one) => words(one.querySelector("h2, h3")) === "Invoice",
+    (one) => one.getAttribute("aria-label") === "Invoice",
   );
 const linkIn = (name: string) =>
   [...(card()?.querySelectorAll("a") ?? [])].find((one) => words(one) === name);

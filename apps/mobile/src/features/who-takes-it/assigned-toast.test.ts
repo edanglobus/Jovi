@@ -147,7 +147,7 @@ describe("the message after Assign", () => {
 
   it("Given an offer or a job taken back, then there is no message with Change", async () => {
     const offer = await openSheet();
-    await offer.press("Offer to both free techs");
+    await offer.press("Offer to Carlos and Mike");
     const afterOffer = toast.words();
     job = jobDetail({ customer: CUSTOMER as never, status: "accepted", techId: mike.id });
     const sheet = await openSheet(true);

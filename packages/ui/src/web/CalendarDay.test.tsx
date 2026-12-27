@@ -2,7 +2,7 @@
 // Spec: agent-os/specs/2026-12-27-0140-web-getting-around (Calendar).
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CalendarDay, type CalendarDayProps } from ".";
 
 const HOUR = 64;
@@ -85,5 +85,35 @@ describe("CalendarDay opens at the current time", () => {
     show(TODAY);
 
     expect(host.querySelector("[data-head]")?.className).toMatch(/sticky top-0/);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-27-2100-job-pages
+describe("CalendarDay's button on a block", () => {
+  const callIn = (of: number) => {
+    const button = { label: "Call Alexandria", name: "Call Alexandria", href: "tel:+13125550142" };
+    const job = {
+      id: "a",
+      startMinute: 15 * 60,
+      minutes: 90,
+      title: "Grace Kim",
+      line: "Rekey",
+      look: "open" as const,
+      onOpen: vi.fn(),
+      button,
+      lane: { lane: 0, of },
+    };
+    show({ ...TODAY, columns: TODAY.columns.map((column) => ({ ...column, blocks: [job] })) });
+    return host.querySelector('[href="tel:+13125550142"]');
+  };
+
+  it("Given a job beside another one, then its button has no icon and cuts a long name; alone it has its icon", () => {
+    const alone = callIn(1)?.querySelector("svg");
+    const beside = callIn(2);
+
+    expect(alone).not.toBeNull();
+    expect(beside?.querySelector("svg")).toBeNull();
+    expect(beside?.textContent).toBe("Call Alexandria");
+    expect(beside?.className).toContain("max-w-full");
   });
 });

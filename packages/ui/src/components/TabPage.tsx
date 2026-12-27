@@ -29,6 +29,8 @@ export type TabPageProps = {
    */
   backdrop?: ((wordsEnd: number | null) => { picture: ReactNode; room: number }) | undefined;
   children: ReactNode;
+  /** Stays in place under the content (a PageFooter). */
+  footer?: ReactNode;
 };
 
 /** The class `px-5` of the title's part. */
@@ -37,6 +39,10 @@ const SIDE = 20;
 const UNDER_TITLE = 14;
 /** The class `pt-1`. */
 const OVER_TITLE = 4;
+/** Beside the logo and a button, a longer title ("Afternoon, Sam") stays on one line by being smaller. */
+const LONG_TITLE = 12;
+const titleSize = (title: string, start: ReactNode) =>
+  start && title.length > LONG_TITLE ? "text-heading-1" : "text-large-title";
 /** Where the background's top color has run into the page's. */
 const FADE = 300;
 
@@ -52,6 +58,7 @@ export function TabPage({
   topInset,
   backdrop,
   children,
+  footer,
 }: TabPageProps) {
   const { bg } = useColors();
   const { wordsEnd, measure } = useWordsEnd({ line: Boolean(subtitle), end: Boolean(end) });
@@ -101,7 +108,7 @@ export function TabPage({
               onLayout={measure("title", SIDE)}
               // On a tab, as wide as its words, so `backdrop` starts after them. On a page under a tab,
               // with large text the button goes under the title, not into it.
-              className={`font-sans text-large-title text-text-primary ${back ? "shrink grow basis-auto" : "min-w-0 shrink"}`}
+              className={`font-sans ${titleSize(title, start)} text-text-primary ${back ? "shrink grow basis-auto" : "min-w-0 shrink"}`}
             >
               {title}
             </Text>
@@ -116,6 +123,7 @@ export function TabPage({
         {isPerson ? null : line}
       </View>
       <View className="min-h-0 flex-1 gap-4 px-4">{children}</View>
+      {footer}
     </View>
   );
 }

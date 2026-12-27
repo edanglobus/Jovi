@@ -212,17 +212,17 @@ describe("offer to all free techs", () => {
       { refused: [refused as string] },
     );
 
-    expect(offer).toMatchObject({ techIds: [CARLOS], label: "Offer to the free tech" });
+    expect(offer).toMatchObject({ techIds: [CARLOS], label: "Offer to Carlos" });
   });
 
-  it('Given one, two or three techs to ask, then the button says "Offer to the free tech", "Offer to both free techs" or "Offer to all 3 free techs"', () => {
+  it('Given one, two or three techs to ask, then the button says "Offer to Carlos", "Offer to Carlos and Mike" or "Offer to all 3 free techs"', () => {
     const techs = [carlos, mike, tech(DANI, "Dani")];
 
     const labels = [1, 2, 3].map((count) => list(free(...techs.slice(0, count))).offer?.label);
 
     expect(labels).toEqual([
-      "Offer to the free tech",
-      "Offer to both free techs",
+      "Offer to Carlos",
+      "Offer to Carlos and Mike",
       "Offer to all 3 free techs",
     ]);
   });

@@ -21,19 +21,21 @@ export function CloseForm({
 }: {
   page: ClosePage;
   mode: CloseMode;
-  /** For a business the person works for (B436); null: only the number shows. */
+  /** For a person in several businesses (B436); null: they know which. */
   businessName: string | null;
   onBack: () => void;
 }) {
   const insets = useLockedSheetInsets();
   const isCanceled = mode === "canceled";
-  const { number } = page;
-  const which = [`#${number}`, businessName].filter(Boolean).join(", ");
+  const { number, customerName } = page;
+  const which = [customerName, number === null ? null : `#${number}`, businessName]
+    .filter(Boolean)
+    .join(", ");
   return (
     <>
       <SheetPage
         title={t(isCanceled ? "close.canceledTitle" : "close.title")}
-        {...(number !== null && { subtitle: which })}
+        {...(which && { subtitle: which })}
         action={{ label: t("close.cancel"), onPress: onBack, disabled: page.sending }}
         footer={<Footer page={page} isCanceled={isCanceled} onBack={onBack} />}
         {...insets}

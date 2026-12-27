@@ -24,6 +24,8 @@ function Card({ ids, canCreate }: { ids: InvoiceIds; canCreate: boolean }) {
   const { data, isError, isFetching, refetch } = useQuery(invoiceOptions(api.call, ids));
   const open = () => router.push(invoiceRoute(ids.businessId, ids.jobId));
   let row: ListRowProps;
+  // "Create invoice" says it all: a band over it would say it twice.
+  const isNew = data !== undefined && !data?.current;
   if (data?.current) row = { ...cardRow(data, data.current), onPress: open };
   else if (data && canCreate) row = { title: t("invoices.create"), icon: "plus", onPress: open };
   // Refused, none to make, or still loading: most jobs have no invoice.
@@ -37,7 +39,7 @@ function Card({ ids, canCreate }: { ids: InvoiceIds; canCreate: boolean }) {
     };
   }
   return (
-    <GroupCard title={t("invoices.title")}>
+    <GroupCard {...(!isNew && { title: t("invoices.title") })}>
       <ListRow {...row} />
     </GroupCard>
   );

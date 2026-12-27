@@ -81,6 +81,8 @@ export {
   DrawerLines,
   DrawerOpenRow,
   type DrawerOpenRowProps,
+  DrawerPaper,
+  DrawerPapers,
   DrawerPeople,
   DrawerPerson,
   type DrawerPersonProps,

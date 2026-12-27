@@ -61,7 +61,7 @@ it("Given the tech's job page, then the Estimate card is after what to know, for
     .map((one) => one.type)
     .filter((type) => ["JobDetails", "EstimateCard", "JobWhere"].includes(type));
 
-  expect(order).toEqual(["JobDetails", "EstimateCard", "JobWhere"]);
+  expect(order).toEqual(["JobWhere", "JobDetails", "EstimateCard"]);
   expect(page.all().find((one) => one.type === "EstimateCard")?.props).toMatchObject({
     ...ids,
     status: "accepted",

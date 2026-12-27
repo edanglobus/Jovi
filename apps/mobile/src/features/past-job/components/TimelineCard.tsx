@@ -1,42 +1,15 @@
-// Timeline card (design 73:4165): status changes oldest first, blue dot, time on the right.
-import { radius, space, textStyles, themed } from "@jovi/ui";
-import { Text, View } from "react-native";
+// History card: status changes oldest first, each with its time. Words in ../past-job.ts.
+import { GroupCard, ListRow } from "@jovi/ui";
 import type { TimelineLine } from "../past-job";
 
-export function TimelineCard({
-  card,
-}: {
-  card: { title: string; subtitle: string; lines: TimelineLine[] };
-}) {
-  const styles = useStyles();
+export function TimelineCard({ card }: { card: { title: string; lines: TimelineLine[] } }) {
   return (
-    <View style={styles.card}>
-      <Text style={styles.headline}>{card.title}</Text>
-      <Text style={styles.muted}>{card.subtitle}</Text>
-      {card.lines.map((line, index) => (
+    <GroupCard title={card.title}>
+      {card.lines.map((line, at) => (
         // Two lines may read the same, so the place keeps keys apart.
         // biome-ignore lint/suspicious/noArrayIndexKey: the list never reorders
-        <View key={index} style={styles.row}>
-          <View style={styles.dot} />
-          <Text style={styles.label}>{line.label}</Text>
-          <Text style={styles.time}>{line.time}</Text>
-        </View>
+        <ListRow key={at} accessible title={line.label} value={line.time} />
       ))}
-    </View>
+    </GroupCard>
   );
 }
-
-const useStyles = themed((colors) => ({
-  card: {
-    gap: space.sm,
-    padding: space.lg,
-    borderRadius: radius.xl,
-    backgroundColor: colors.legacy.surface,
-  },
-  row: { flexDirection: "row", alignItems: "center", gap: space.sm },
-  dot: { width: 8, height: 8, borderRadius: radius.full, backgroundColor: colors.legacy.accent },
-  headline: { ...textStyles.headline, color: colors.legacy.ink },
-  muted: { ...textStyles.callout, color: colors.legacy.inkMuted },
-  label: { ...textStyles.body, color: colors.legacy.ink, flex: 1 },
-  time: { ...textStyles.footnote, color: colors.legacy.inkMuted },
-}));

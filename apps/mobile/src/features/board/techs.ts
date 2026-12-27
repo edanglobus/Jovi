@@ -64,22 +64,31 @@ const nowOf = (job: BoardJob, { timeZone }: Board, { businessId, businesses, me 
 const dueWord = ({ status }: BoardJob) =>
   status === "accepted" ? t("board.dueNow") : t(`status.${statusWord(status)}`);
 
-/** What is due with no row of its own, then what starts later today. */
+/**
+ * What is due with no row of its own, then what starts later today. A job that needs a tech has its row under
+ * Needs you; no rows and no `empty` when only those are left.
+ */
 export function laterCard(board: Board, view: BoardView) {
+  const needsTech = new Set(
+    board.needsYou.flatMap((item) => (item.reason === "no_tech" ? [item.job.id] : [])),
+  );
+  const later = board.today.filter(({ id }) => !needsTech.has(id));
   const rowOf = (job: BoardJob, when: string | null) => ({
     id: job.id,
     title: jobTitle(job),
+    lead: job.customerName ?? undefined,
     line: commas([when, techOf(job)]),
     job: tapJob(job, view),
   });
   const rows = [
     ...dueJobs(board).map((job) => ({ ...rowOf(job, dueWord(job)), now: null })),
-    ...board.today.map((job) => ({
+    ...later.map((job) => ({
       ...rowOf(job, job.scheduledAt ? timeText(job.scheduledAt, board.timeZone) : null),
       now: nowOf(job, board, view),
     })),
   ];
-  return { rows, empty: rows.length === 0 ? emptyLater(board, view) : null };
+  const isEmpty = rows.length === 0 && board.today.length === 0;
+  return { rows, empty: isEmpty ? emptyLater(board, view) : null };
 }
 
 /** Taken jobs of later days, or null with none. */
@@ -96,6 +105,7 @@ export function comingUpCard(board: Board, view: BoardView) {
     rows: comingUp.jobs.map((job) => ({
       id: job.id,
       title: jobTitle(job),
+      lead: job.customerName ?? undefined,
       line: commas([...(job.scheduledAt ? whenOf(job.scheduledAt) : []), techOf(job)]),
       job: tapJob(job, view),
       now: nowOf(job, board, view),
@@ -115,6 +125,7 @@ export function closedCard(board: Board, { businessId, businesses, me }: BoardVi
       return {
         id: job.id,
         title: jobTitle(job),
+        lead: job.customerName ?? undefined,
         line: commas([techOf(job), isDone ? null : t("board.canceled")]),
         amount: isDone && job.amountCents !== null ? moneyText(job.amountCents) : null,
         href: jobRowRoute(job, businesses[businessId] ?? [], businessId, me),

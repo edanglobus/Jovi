@@ -64,7 +64,7 @@ const team = () =>
 
 const olive = { techId: OLIVE, techName: "Olive" };
 const dani = { techId: DANI, techName: "Dani" };
-const nobody = { techId: null, techName: null };
+const nobody = { techId: null, techName: null, openOffers: [] };
 
 let api: ReturnType<typeof fakeRoutes>;
 
