@@ -50,6 +50,8 @@ export const searchBody = (ask: {
 }): CustomerSearch => ({
   businessId: ask.businessId,
   limit: CUSTOMERS_PAGE_SIZE,
+  // As the phone: an import saves customers of years ago last.
+  order: "last_job",
   ...(ask.q && { q: ask.q }),
   ...(ask.cursor && { cursor: ask.cursor }),
 });
