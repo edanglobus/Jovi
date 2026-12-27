@@ -907,6 +907,8 @@ export const en = {
     one: "{count} job, {amount} booked",
     other: "{count} jobs, {amount} booked",
   },
+  // Two parts or more; one says it in its own place (B821).
+  "today.partsFailed": "Some of today didn't load.",
   "today.openDay": "{day}, an open day",
   "today.jobs": { one: "{day}, {count} job", other: "{day}, {count} jobs" },
   // Also after the last one closed, so not "no jobs yet".

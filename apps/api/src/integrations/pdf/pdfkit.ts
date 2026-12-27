@@ -4,7 +4,7 @@ import { setImmediate as letOthersRun } from "node:timers/promises";
 import PDFDocument from "pdfkit";
 import { createAnyScript, isInvisible, type Line } from "./any-script";
 import { createFonts, type Fonts } from "./fonts";
-import { isDrawable } from "./picture";
+import { drawable } from "./picture";
 import { type BuiltPdf, PDF_MAX_BYTES, type PdfDocument, PdfTooBig, type PdfWriter } from "./port";
 
 const MARGIN = 54;
@@ -291,9 +291,10 @@ export function createPdfKitWriter(): PdfWriter {
     async write(document, logo = null) {
       if (!logo) return build(document, null);
       let why: Pick<BuiltPdf, "logoLeftOut" | "logoError"> = { logoLeftOut: "logo_not_drawn" };
-      if (await isDrawable(logo)) {
+      const picture = await drawable(logo);
+      if (picture) {
         try {
-          return await build(document, logo);
+          return await build(document, picture);
         } catch (error) {
           // Not the logo's fault? Then the build without it throws the same.
           if (error instanceof PdfTooBig) why = { logoLeftOut: "logo_too_big" };

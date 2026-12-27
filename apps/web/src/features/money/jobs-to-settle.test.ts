@@ -122,3 +122,48 @@ describe("jobs to settle with tax", () => {
     expect(without.bottom).toBe("Owes you");
   });
 });
+
+// B783: agent-os/specs/2026-12-26-2240-unpaid-invoice-tax
+describe("jobs to settle: an unpaid invoice's own tax", () => {
+  const rowOf = (taxCents: number | null | undefined, jobTaxCents = 800) =>
+    settleRow(
+      "customers",
+      job({
+        cents: 10_500,
+        taxCents: jobTaxCents,
+        invoice: {
+          id: TECH,
+          number: 1042,
+          days: 3,
+          ...(taxCents === undefined ? {} : { taxCents }),
+        },
+      }),
+      words,
+    );
+  const said = ({ amount, saysTax }: ReturnType<typeof rowOf>) => [amount.bottom, saysTax];
+
+  it('W1. Given an unpaid invoice with $5.00 tax on a job with $8.00, then its row says "Invoice 1042 · includes $5.00 tax", asks for the wide column, and the amount is as before', () => {
+    const row = rowOf(500);
+
+    expect(row.amount).toEqual({ top: "$105.00", bottom: "Invoice 1042 · includes $5.00 tax" });
+    expect(row.saysTax).toBe(true);
+  });
+
+  it('W2. Given an unpaid invoice whose `taxCents` is 0 or left out, also on a taxed job, then its row says only "Invoice 1042"', () => {
+    const rows = [rowOf(0), rowOf(undefined), rowOf(0, 0), rowOf(undefined, 0)];
+    // Beside them, so the test can't pass while no invoice tax is ever named.
+    const taxed = rowOf(500);
+
+    expect(rows.map(said)).toEqual(Array(4).fill(["Invoice 1042", false]));
+    expect(said(taxed)).toEqual(["Invoice 1042 · includes $5.00 tax", true]);
+  });
+
+  it('P4. Given an invoice whose `taxCents` is null, then its row says only "Invoice 1042"', () => {
+    const hidden = rowOf(null);
+    // Beside it, so the test can't pass while no invoice tax is ever named.
+    const seen = rowOf(500);
+
+    expect(said(hidden)).toEqual(["Invoice 1042", false]);
+    expect(said(seen)).toEqual(["Invoice 1042 · includes $5.00 tax", true]);
+  });
+});

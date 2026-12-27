@@ -2,7 +2,7 @@
 // the parts the person has. Which ones, in what order, is in ../today.ts.
 import { useState } from "react";
 import { useTodayPicture } from "../../appearance";
-import { useSignedIn } from "../../auth";
+import { useOffline, useSignedIn } from "../../auth";
 import {
   BusinessBoard,
   boardBusinesses,
@@ -14,20 +14,20 @@ import { DoNowDialog, type NowJob } from "../../do-now";
 import { hasScheduleRow, MyScheduleLink } from "../../my-schedule";
 import { useAskAfterJoining } from "../../notifications";
 import { StartBusinessCard } from "../../set-up";
-import { BusinessesLeftOutNotice, TabScreen, useBusinessNames } from "../../shell";
+import { BusinessesLeftOutNotice, ReadNote, TabScreen, useBusinessNames } from "../../shell";
 import { JoinTeamCard, PendingJoin, usePendingJoin } from "../../team";
 import {
   acceptsJobs,
   jobRoute,
   LaterJobs,
-  NextJob,
   OfferCards,
   OutboxBar,
   TakingJobs,
   useTechDay,
   useTodayOffers,
 } from "../../tech-job";
-import { streetJobs, type TodayPart, todayLine, todayParts } from "../today";
+import { TodayNextJob } from "../components/TodayNextJob";
+import { shownParts, streetJobs, type TodayPart, todayLine, todayParts } from "../today";
 
 export function TodayScreen() {
   const signedIn = useSignedIn();
@@ -48,26 +48,31 @@ export function TodayScreen() {
   // Read at each draw, as the phone may travel; `useBoards` draws again at the front.
   const now = new Date();
   const boardsRead = boards.map(({ board }) => board);
-  const hasProblem =
-    problem !== null ||
-    offers.problem !== null ||
-    boards.some(({ state }) => state === "failed" || state === "offline");
+  const shown = shownParts({ offers, tech, boards, isOffline: useOffline() });
   const backdrop = useTodayPicture({
     hour: now.getHours(),
-    jobs: streetJobs({ now, businesses, boards: boardsRead, schedule, hasProblem }),
+    jobs: streetJobs({
+      now,
+      businesses,
+      boards: boardsRead,
+      schedule,
+      hasProblem: shown.hasProblem,
+    }),
     hasMascot: useMayShowGetStarted(boards.map(({ businessId }) => businessId)),
   });
 
   const partOf = (part: TodayPart) => {
     switch (part.kind) {
       case "offers":
-        return <OfferCards key="offers" offers={offers} />;
+        return <OfferCards key="offers" offers={shown.offers} />;
       case "getStarted":
         return <GetStartedCard key={`started-${part.businessId}`} businessId={part.businessId} />;
       case "nextJob":
-        return <NextJob key="next" {...tech} onDoNow={setDoingNow} />;
+        return shown.hasNextJobRead ? (
+          <TodayNextJob key="next" tech={tech} onDoNow={setDoingNow} />
+        ) : null;
       case "board": {
-        const read = boards.find(({ businessId }) => businessId === part.businessId);
+        const read = shown.boards.find(({ businessId }) => businessId === part.businessId);
         // Two boards need their names; one is the person's only one.
         const name =
           boards.length > 1 ? names?.find(({ id }) => id === part.businessId)?.name : undefined;
@@ -111,6 +116,7 @@ export function TodayScreen() {
           <>
             {/* Saved moves and closes the API refused (B28, B94) come before every part. */}
             <OutboxBar />
+            {shown.note ? <ReadNote {...shown.note} /> : null}
             {parts.map(partOf)}
           </>
         ) : isInNone ? (
