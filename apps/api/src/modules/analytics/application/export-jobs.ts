@@ -10,7 +10,7 @@ import {
   type JobSearchPage,
   type JobsExport,
   ok,
-  type PaymentMethod,
+  paymentMethodWords,
   type Result,
   statusTexts,
   statusWord,
@@ -37,14 +37,6 @@ import { techSheet } from "./tech-summary";
 
 /** Rows per read of the list. */
 export const EXPORT_PAGE_SIZE = 1000;
-
-const methodWords: Record<PaymentMethod, string> = {
-  cash: "Cash",
-  card: "Card",
-  check: "Check",
-  zelle: "Zelle",
-  venmo: "Venmo",
-};
 
 /** `withTax`: show the Tax and Total columns; a compare decides once for its two months (B721). */
 export function jobsSheet(
@@ -73,7 +65,7 @@ export function jobsSheet(
     job.isCopy ? null : job.address,
     job.techId === null ? null : (job.techName ?? REMOVED_PERSON),
     statusTexts[`status.${statusWord(job.status)}`],
-    job.paymentMethod === null ? null : methodWords[job.paymentMethod],
+    job.paymentMethod === null ? null : paymentMethodWords[job.paymentMethod],
     job.amountCents === null ? null : dollars(job.amountCents),
     ...tax.cells(job),
     ...(manyBusinesses ? [job.businessId] : []),
