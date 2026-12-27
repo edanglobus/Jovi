@@ -8,6 +8,8 @@ export interface FileCell {
   text: string;
   number?: number;
   day?: string;
+  /** The value of a merged cell, copied to this row. */
+  copied?: boolean;
 }
 
 export interface FileRow {
@@ -31,12 +33,14 @@ export const isBlank = (cell: FileCell | undefined): boolean =>
 
 /** $1,000,000: more on one job is a phone number or a date in the wrong column. */
 const MAX_CENTS = 100_000_000;
+/** Never three digits after the dot: "1.250" is 1,250 in some countries. */
 const PRICE =
-  /^(-)?\$?\s*(-)?((?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,4})?|\.\d{1,2}|\d+,\d{2})\s*(?:\$|usd|dollars?)?$/i;
+  /^(-)?\$?\s*(-)?((?:\d+|\d{1,3}(?:,\d{3})+)(?:\.(?:\d{1,2}|\d{4}))?|\.\d{1,2}|\d+,\d{2})\s*(?:\$|usd|dollars?)?$/i;
 
 /** "$1,250.50", 1250.5, "(40)" (below zero, as Excel shows it) -> cents. */
 export function centsOf(cell: FileCell | undefined): Read<number> {
-  if (cell === undefined || isBlank(cell)) return undefined;
+  // One price over merged rows was paid once, not once for each row.
+  if (cell === undefined || isBlank(cell) || cell.copied) return undefined;
   if (cell.day !== undefined) return null;
   let dollars = cell.number;
   if (dollars === undefined) {
@@ -80,6 +84,12 @@ export function twoWayDay(cell: FileCell | undefined): TwoWayDay | null {
   if (!match) return null;
   const [a, b, year] = [Number(match[1]), Number(match[2]), Number(match[3])];
   return { text: cell.text, monthFirst: dayText(year, a, b), dayFirst: dayText(year, b, a) };
+}
+
+/** "2025-03-04" -> "2025-04-03"; null when the day can't be a month. */
+export function swappedDay(day: string): string | null {
+  const [year = 0, month = 0, date = 0] = day.split("-").map(Number);
+  return dayText(year, date, month);
 }
 
 /** 1 to 12; 0 when it is no month. */

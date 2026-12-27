@@ -8,7 +8,7 @@ import {
   type ImportRowReason,
   importFixReasons,
 } from "@jovi/shared";
-import { SAYS_WHAT } from "./import-columns";
+import { MONEY_KINDS, SAYS_WHAT } from "./import-columns";
 import {
   centsOf,
   dayOf,
@@ -17,6 +17,7 @@ import {
   isBlank,
   phoneOf,
   sameWord,
+  swappedDay,
 } from "./import-values";
 
 export interface PastJob {
@@ -27,7 +28,8 @@ export interface PastJob {
   quotedCents: number | null;
   /** The tech's side: their pay, with their own parts in it. Null: the file doesn't say. */
   techShareCents: number | null;
-  partsCents: number;
+  /** Null: the file doesn't say. */
+  partsCents: number | null;
   partsBy: "business" | "tech";
   /** What the business kept after parts and the tech's pay. Null: the file doesn't say. */
   keptCents: number | null;
@@ -144,7 +146,7 @@ const near = (a: number, b: number) => Math.abs(a - b) <= ROUNDING_CENTS;
 
 type Split = Pick<PastJob, "techShareCents" | "partsCents" | "partsBy" | "keptCents">;
 
-/** Null: the four amounts don't add up. */
+/** Null: the four amounts don't add up, or the costs are more than the price and nothing in the file says so. */
 export function splitOf(m: {
   amount: number;
   parts: number | undefined;
@@ -152,33 +154,35 @@ export function splitOf(m: {
   kept: number | undefined;
 }): Split | null {
   const parts = m.parts ?? 0;
+  const partsCents = m.parts ?? null;
   if (m.techPay === undefined) {
     if (m.kept === undefined) {
-      return { techShareCents: null, partsCents: 0, partsBy: "business", keptCents: null };
+      return { techShareCents: null, partsCents, partsBy: "business", keptCents: null };
     }
     const rest = m.amount - parts - m.kept;
     if (rest < -ROUNDING_CENTS) return null;
     const techShareCents = Math.max(rest, 0);
     return {
       techShareCents,
-      partsCents: parts,
+      partsCents,
       partsBy: "business",
       keptCents: m.amount - techShareCents - parts,
     };
   }
   const afterAll = m.amount - m.techPay - parts;
   const afterPay = m.amount - m.techPay;
+  if (m.kept === undefined && afterAll < 0) return null;
   if (m.kept === undefined || near(m.kept, afterAll)) {
     return {
       techShareCents: m.techPay,
-      partsCents: parts,
+      partsCents,
       partsBy: "business",
       keptCents: afterAll,
     };
   }
   // The tech bought the parts, and their pay has that money in it.
   if (near(m.kept, afterPay) && parts <= m.techPay) {
-    return { techShareCents: m.techPay, partsCents: parts, partsBy: "tech", keptCents: afterPay };
+    return { techShareCents: m.techPay, partsCents, partsBy: "tech", keptCents: afterPay };
   }
   return null;
 }
@@ -187,7 +191,16 @@ const dollars = (cents: number) =>
   `${cents < 0 ? "-" : ""}$${(Math.abs(cents) / 100).toFixed(cents % 100 === 0 ? 0 : 2)}`;
 
 const TOTAL = /^(grand |sub ?|monthly |month |year |yearly )?totals?\b|^sum\b|\btotals?:?$/i;
-const CANCELED = /^(job )?cancel+ed( by customer)?$/i;
+/** Words of a total that stands beside a date: "Total", "Monthly total", "Total for March 2025". */
+const TOTAL_WORDS =
+  /^(grand|sub|day|daily|week|weekly|month|monthly|year|yearly|for|of|the|jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december|\d+)$/;
+function isOnlyTotal(text: string): boolean {
+  const words = text.toLowerCase().match(/[a-z]+|\d+/g) ?? [];
+  const rest = words.filter((word) => !/^(sub)?totals?$|^sum$/.test(word));
+  return rest.length < words.length && rest.every((word) => TOTAL_WORDS.test(word));
+}
+/** "Canceled", "Cancelled by client", "Job canceled - no show": short, so no long note is one. */
+const CANCELED = /^(job |was |customer |client )?cancel+ed\b.{0,40}$/i;
 
 export interface ReadRows {
   jobs: PastJob[];
@@ -208,12 +221,19 @@ const isStop = (one: object): one is Stop => "reason" in one;
 interface Places {
   at: Partial<Record<ImportKind, number>>;
   notes: readonly { index: number; label: string }[];
+  datesTurned?: boolean;
 }
 
-const reader = (row: FileRow, { at, notes }: Places) => {
+const turned = (cell: FileCell): FileCell => {
+  const day = cell.day && swappedDay(cell.day);
+  return day ? { ...cell, text: day, day } : cell;
+};
+
+const reader = (row: FileRow, { at, notes, datesTurned }: Places) => {
   const cell = (kind: ImportKind) => {
     const index = at[kind];
-    return index === undefined ? undefined : row.cells[index];
+    const found = index === undefined ? undefined : row.cells[index];
+    return found && datesTurned && kind === "date" ? turned(found) : found;
   };
   const text = (kind: ImportKind) => {
     const found = cell(kind);
@@ -239,6 +259,7 @@ function notAJob(row: FileRow, { cell, text }: RowReader, order: ImportDateOrder
   ) {
     return stop(row.cells.some((one) => centsOf(one) != null) ? "total" : "not_a_job");
   }
+  if (!noDay && row.cells.some((one) => isOnlyTotal(one.text))) return stop("total");
   return row.cells.some((one) => CANCELED.test(one.text)) ? stop("canceled") : null;
 }
 
@@ -276,6 +297,10 @@ function readMoney({
     centsOf(cell("kept")) ?? undefined,
   ];
   const split = splitOf({ amount, parts, techPay, kept });
+  if (!split && kept === undefined) {
+    const costs = [parts, techPay].flatMap((cents) => (cents ? [dollars(cents)] : []));
+    return stop("does_not_add_up", `${costs.join(" + ")} is more than ${dollars(amount)}`);
+  }
   if (!split) {
     const taken = [parts, techPay].flatMap((cents) => (cents ? [` − ${dollars(cents)}`] : []));
     return stop(
@@ -329,9 +354,13 @@ function readJob(
   };
 }
 
-/** A row handed back stands alone, so it takes along the date it had from above. */
-function cellsBack(row: FileRow, above: FileCell | undefined, dateAt: number | undefined) {
-  const cells = row.cells.map((one) => one.text);
+/** A row handed back stands alone: with the date it had from above, and no price copied from a merged cell. */
+function cellsBack(row: FileRow, { at }: Places, above: FileCell | undefined) {
+  const money = MONEY_KINDS.flatMap((kind) => at[kind] ?? []);
+  const cells = row.cells.map((one, index) =>
+    one.copied && money.includes(index) ? "" : one.text,
+  );
+  const dateAt = at.date;
   const date = dateAt === undefined ? undefined : row.cells[dateAt];
   if (dateAt === undefined || !above || (date && !isBlank(date))) return cells;
   while (cells.length < dateAt) cells.push("");
@@ -345,7 +374,8 @@ const leftOutOf = (
   row: FileRow & { sheet: string },
   { text }: RowReader,
   out: Stop,
-  date: { at: number | undefined; above: FileCell | undefined },
+  places: Places,
+  above: FileCell | undefined,
 ): ImportLeftOut => ({
   sheet: row.sheet,
   row: row.row,
@@ -355,7 +385,7 @@ const leftOutOf = (
   needsFix: (importFixReasons as readonly string[]).includes(out.reason),
   customer: text("customer") || text("phone") || null,
   about: [text("job_type"), text("address")].filter(Boolean).join(", ") || null,
-  cells: cellsBack(row, NO_JOB.includes(out.reason) ? undefined : date.above, date.at),
+  cells: cellsBack(row, places, NO_JOB.includes(out.reason) ? undefined : above),
 });
 
 /** The last date seen in the sheet, for files that write it once a day. */
@@ -395,7 +425,7 @@ export function readRows(input: {
       jobs.push(job as PastJob);
       continue;
     }
-    leftOut.push(leftOutOf(row, read, out, { at: input.places.at.date, above: dayAbove }));
+    leftOut.push(leftOutOf(row, read, out, input.places, dayAbove));
   }
   const notAddingUp = leftOut.filter((one) => one.reason === "does_not_add_up").length;
   return { jobs, leftOut, notAddingUp, rowsWithDateAbove: dates.count() };

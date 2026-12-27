@@ -1,12 +1,11 @@
-// An .xlsx is a zip. A small one can unpack to gigabytes, so it is unpacked here first with a
-// hard stop, before ExcelJS puts it all in memory.
+// An .xlsx is a zip. We unpack only the parts we read, by the zip's own list, with a hard stop: a small
+// file can unpack to gigabytes. Nothing else ever opens a stranger's zip.
 import { inflateRawSync } from "node:zlib";
+import { Refused } from "./refused";
 
 const END = 0x06054b50;
 const ENTRY = 0x02014b50;
 const MAX_ENTRIES = 2_000;
-
-export type ZipAnswer = "ok" | "too_big" | "broken";
 
 interface Entry {
   name: string;
@@ -40,31 +39,51 @@ function entryAt(zip: Buffer, at: number): Entry | null {
   };
 }
 
-/** Bytes it unpacks to. Throws ERR_BUFFER_TOO_LARGE past `most`. */
-const unpackedSize = ({ method, packed }: Entry, most: number) =>
-  method === 8 && packed.length > 0
-    ? inflateRawSync(packed, { maxOutputLength: Math.max(most, 1) }).length
-    : packed.length;
+export interface Zip {
+  has(name: string): boolean;
+  /** The bytes of one part; undefined when it isn't there. Throws `Refused` past the limit of the whole file. */
+  part(name: string): Buffer | undefined;
+}
 
-/** Checks every file in the zip. `names` collects them, to tell an .xlsx from another zip. */
-export function checkZip(bytes: Uint8Array, maxBytes: number, names: Set<string>): ZipAnswer {
+/** Null: not a zip we can read. */
+export function openZip(bytes: Uint8Array, maxBytes: number): Zip | null {
   const zip = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const entries = new Map<string, Entry>();
   try {
     const list = listOf(zip);
-    if (!list) return "broken";
-    if (list.entries > MAX_ENTRIES) return "too_big";
+    if (!list) return null;
+    if (list.entries > MAX_ENTRIES) throw new Refused("too_big");
     let { at } = list;
-    let left = maxBytes;
     for (let n = 0; n < list.entries; n++) {
       const entry = entryAt(zip, at);
-      if (!entry) return "broken";
-      names.add(entry.name);
-      left -= unpackedSize(entry, left);
-      if (left < 0) return "too_big";
+      if (!entry) return null;
+      entries.set(entry.name, entry);
       at = entry.next;
     }
-    return "ok";
   } catch (error) {
-    return (error as { code?: string }).code === "ERR_BUFFER_TOO_LARGE" ? "too_big" : "broken";
+    if (error instanceof Refused) throw error;
+    return null;
   }
+  let left = maxBytes;
+  const unpack = ({ method, packed }: Entry) => {
+    if (method !== 8 || packed.length === 0) return packed;
+    try {
+      return inflateRawSync(packed, { maxOutputLength: Math.max(left, 1) });
+    } catch (error) {
+      if ((error as { code?: string }).code === "ERR_BUFFER_TOO_LARGE")
+        throw new Refused("too_big");
+      throw error;
+    }
+  };
+  return {
+    has: (name) => entries.has(name),
+    part(name) {
+      const entry = entries.get(name);
+      if (!entry) return undefined;
+      const bytesOfIt = unpack(entry);
+      left -= bytesOfIt.length;
+      if (left < 0) throw new Refused("too_big");
+      return bytesOfIt;
+    },
+  };
 }

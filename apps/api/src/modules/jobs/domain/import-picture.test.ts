@@ -230,6 +230,30 @@ describe("dates", () => {
     expect(dated(["03/04/2026"], { dateOrder: "month_first" }).jobs[0]?.day).toBe("2026-03-04");
   });
 
+  it("Given dates written both ways, then the most of them prove nothing: it asks, and the answer wins", () => {
+    const days = ["13/02/2025", "02/15/2025", "02/16/2025", "03/04/2025"];
+    expect(dated(days).picture.problem?.code).toBe("date_order");
+    const answered = dated(days, { dateOrder: "day_first" });
+    expect(answered.jobs.map((j) => j.day)).toEqual(["2025-02-13", "2025-04-03"]);
+    expect(answered.picture.leftOut.map((one) => one.reason)).toEqual(["bad_date", "bad_date"]);
+  });
+
+  it("Given an Excel that turned some dates around and left the rest as text, then it asks, and the answer sets them right", () => {
+    // 03/04/2025 (April 3) became March 4; 13/04/2025 stayed text.
+    const days = [{ day: "2025-03-04" }, "13/04/2025"];
+    expect(dated(days).picture.dateQuestion).toEqual({
+      text: "3/4/2025",
+      monthFirst: "2025-03-04",
+      dayFirst: "2025-04-03",
+    });
+    expect(dated(days, { dateOrder: "day_first" }).jobs.map((j) => j.day)).toEqual([
+      "2025-04-03",
+      "2025-04-13",
+    ]);
+    // A real date with a day after the 12th: nothing was turned.
+    expect(dated([...days, { day: "2025-03-20" }]).picture.dateQuestion).toBeNull();
+  });
+
   it("Given a date with a day after the 12th, then nothing is asked", () => {
     const month = dated(["03/04/2026", "03/14/2026"]);
     expect([month.picture.dateQuestion, month.jobs.map((j) => j.day)]).toEqual([
@@ -543,6 +567,29 @@ describe("nothing is lost in silence", () => {
   });
 });
 
+describe("rows that are no job", () => {
+  it.each(["Total", "Monthly total", "TOTAL March 2025", "Grand total:"])(
+    "Given %s beside a date, then it is a total",
+    (name) => {
+      expect(reasons([row({ Client: name })])).toEqual([[2, "total", null]]);
+    },
+  );
+
+  it.each(["Total Car Care", "Totally Rad Motors"])(
+    "Given a customer called %s, then it is a job",
+    (name) => {
+      expect(reasons([row({ Client: name })])).toEqual([]);
+    },
+  );
+
+  it.each(["Canceled", "Cancelled by client", "canceled - no show", "Job cancelled"])(
+    "Given %s, then the row stays out as canceled",
+    (word) => {
+      expect(reasons([row({ "Net income": word })])).toEqual([[2, "canceled", null]]);
+    },
+  );
+});
+
 describe("money", () => {
   const split = (over: Parameters<typeof row>[0]) => {
     const { jobs, picture } = run([HEAD, row(over)]);
@@ -558,6 +605,55 @@ describe("money", () => {
     expect(split({ "Net income": 130.4 })).toEqual([7_000, 4_000, "business", 13_000]);
   });
 
+  it("Given no parts in the row, then the parts are unknown, not $0", () => {
+    expect(split({ Parts: null, "Net income": null })).toEqual([7_000, null, "business", 17_000]);
+    expect(split({ Parts: "$0", "Net income": null })).toEqual([7_000, 0, "business", 17_000]);
+  });
+
+  it("Given parts and tech's pay above the price and no kept, then the row stays out", () => {
+    expect(split({ "Technician payment": "$2,400", "Net income": null })).toBe(
+      "$40 + $2400 is more than $240",
+    );
+  });
+
+  it("Given three digits after a dot, then it may be thousands, so the row stays out", () => {
+    expect(reasons([row(), row({ "Closing price": "1.250" })])).toEqual([
+      [3, "bad_amount", "1.250"],
+    ]);
+  });
+
+  it("Given a percent column, then it is never read as dollars", () => {
+    const { columns } = run([
+      ["Date", "Client", "Price", "Commission %", "Tech % share"],
+      ["03/14/2025", "Ana", "$200", 35, 35],
+    ]).picture;
+    const money = ["tech_pay", "kept", "parts", "price_told", "price_charged"];
+    expect(columns.slice(3).filter((one) => money.includes(one.kind))).toEqual([]);
+  });
+
+  it("Given one price over merged rows, then only the first row has it and the other says it has no price", () => {
+    const copy: FileCell = { text: "200", number: 200, copied: true };
+    const { picture } = importPicture({
+      fileName: "x",
+      sheets: [
+        {
+          name: "Jobs",
+          rows: [
+            { row: 1, cells: ["Date", "Client", "Price"].map(cell) },
+            { row: 2, cells: ["03/14/2025", "Ana", 200].map(cell) },
+            { row: 3, cells: [cell("03/15/2025"), cell("Ben"), copy] },
+          ],
+        },
+      ],
+      choices: {},
+      facts: facts(),
+    });
+    expect(picture.check?.jobs).toBe(1);
+    expect(picture.leftOut.map((one) => [one.row, one.reason, one.cells[2]])).toEqual([
+      [3, "no_amount", ""],
+    ]);
+  });
+
   it("Given kept equals charged less tech's pay, then the parts are the tech's", () => {
     expect(split({ "Net income": "$170" })).toEqual([7_000, 4_000, "tech", 17_000]);
   });
@@ -566,7 +662,7 @@ describe("money", () => {
     expect(split({ "Technician payment": null })).toEqual([7_000, 4_000, "business", 13_000]);
     expect(split({ "Technician payment": null, "Net income": null })).toEqual([
       null,
-      0,
+      4_000,
       "business",
       null,
     ]);
@@ -705,5 +801,22 @@ describe("check", () => {
       firstDay: "2025-03-14",
       lastDay: "2025-05-02",
     });
+  });
+});
+
+describe("a big file", () => {
+  it("Given 5,000 rows with 5,000 names, then it is read in a moment", () => {
+    const rows = Array.from({ length: 5_000 }, (_, i) => [
+      "03/14/2025",
+      `C ${i}`,
+      100,
+      `Tech ${i}`,
+    ]);
+    const started = performance.now();
+    const { picture } = run([["Date", "Client", "Price", "Technician"], ...rows], {
+      columns: [{ index: 3, kind: "tech" }],
+    });
+    expect(performance.now() - started).toBeLessThan(3_000);
+    expect(picture.columns[3]?.finding.code).toBe("too_many_kinds");
   });
 });

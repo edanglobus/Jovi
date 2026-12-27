@@ -17,6 +17,7 @@ import {
   isWords,
   phoneOf,
   sameWord,
+  swappedDay,
   twoWayDay,
 } from "./import-values";
 
@@ -26,6 +27,7 @@ const words = (header: string) =>
   header
     .toLowerCase()
     .replace(/['’]/g, "")
+    .replaceAll("%", " percent ")
     .replace(/[^\p{L}\p{N}#]+/gu, " ")
     .trim();
 
@@ -166,8 +168,8 @@ export const pickedRows = (file: PickedFile) =>
 const FITS_FROM = 0.5;
 /** With no header to go by, the values must be much surer. */
 const SURE_FROM = 0.8;
-/** More different job types than a business has: every row says something else. */
-const MAX_KINDS_OF_JOB = 60;
+/** More different job types, or techs over all the years, than a business has: every row says something else. */
+const MOST_KINDS: Partial<Record<ImportKind, number>> = { job_type: 60, tech: 100 };
 
 const fitsKind = (kind: ImportKind, cell: FileCell): boolean => {
   if (kind === "date")
@@ -253,21 +255,58 @@ function suggest(headers: readonly string[], columns: readonly Filled[]): Import
   return kinds;
 }
 
+/**
+ * Excel of one country with dates of another: what could be a date became one the wrong way around, and
+ * the rest ("13/04/2025") stayed text. Then no real date has a day after the 12th, and no text can be
+ * read two ways. Answers a real date to ask about, as that Excel shows it.
+ */
+function turnedByExcel(cells: readonly FileCell[], written: ImportDateOrder) {
+  const days = cells.flatMap((cell) => cell.day ?? []);
+  if (days.length === 0 || days.some((day) => swappedDay(day) === null)) return null;
+  const day = days.find((one) => swappedDay(one) !== one);
+  const other = day && swappedDay(day);
+  if (!day || !other) return null;
+  const [year, month, date] = day.split("-").map(Number);
+  return written === "day_first"
+    ? { text: `${month}/${date}/${year}`, monthFirst: day, dayFirst: other }
+    : { text: `${date}/${month}/${year}`, monthFirst: other, dayFirst: day };
+}
+
+interface DateOrder {
+  order: ImportDateOrder | null;
+  question: ReadColumns["dateQuestion"];
+  /** The real dates of the file have day and month the wrong way around. */
+  turned: boolean;
+}
+
 /** Which way the dates of the file are written, or the question when no date tells. */
-function readDateOrder(rows: readonly FileRow[], index: number, answer?: ImportDateOrder) {
-  const twoWays = rows.flatMap((row) => twoWayDay(row.cells[index]) ?? []);
+function readDateOrder(
+  rows: readonly FileRow[],
+  index: number,
+  answer?: ImportDateOrder,
+): DateOrder {
+  const cells = rows.flatMap((row) => row.cells[index] ?? []);
+  const twoWays = cells.flatMap((cell) => twoWayDay(cell) ?? []);
   const monthOnly = twoWays.filter((day) => day.monthFirst && !day.dayFirst).length;
   const dayOnly = twoWays.filter((day) => day.dayFirst && !day.monthFirst).length;
-  const unsure = twoWays.find((day) => day.monthFirst !== day.dayFirst);
-  if (monthOnly !== dayOnly) {
-    const order: ImportDateOrder = monthOnly > dayOnly ? "month_first" : "day_first";
-    return { order, question: null };
+  const unsure = twoWays.find(
+    (day) => day.monthFirst && day.dayFirst && day.monthFirst !== day.dayFirst,
+  );
+  const written: ImportDateOrder = monthOnly > dayOnly ? "month_first" : "day_first";
+  if (monthOnly !== dayOnly && !unsure) {
+    const question = turnedByExcel(cells, written);
+    if (question) return { order: answer ?? null, question, turned: answer === written };
   }
-  if (!unsure) return { order: null, question: null };
+  // Dates of both kinds: the file was written both ways, so the most of them prove nothing.
+  if (monthOnly !== dayOnly && (!unsure || Math.min(monthOnly, dayOnly) === 0)) {
+    return { order: written, question: null, turned: false };
+  }
+  if (!unsure) return { order: null, question: null, turned: false };
   const { text, monthFirst, dayFirst } = unsure;
   return {
     order: answer ?? null,
     question: monthFirst && dayFirst ? { text, monthFirst, dayFirst } : null,
+    turned: false,
   };
 }
 
@@ -289,6 +328,8 @@ export interface ReadColumns {
   notes: { index: number; label: string }[];
   findings: ImportFinding[];
   dateOrder: ImportDateOrder | null;
+  /** The real dates of the file have day and month the wrong way around. */
+  datesTurned: boolean;
   dateQuestion: { text: string; monthFirst: string; dayFirst: string } | null;
   problem: ImportProblem | null;
 }
@@ -347,7 +388,7 @@ export function readColumns(
   const findingOf = (kind: ImportKind, index: number): ImportFinding => {
     if (kind === "skip") return unusedFinding(index);
     if (wrong(index, kind)) return finding("error", notCode(kind));
-    if (kind === "job_type" && kindsIn(index) > MAX_KINDS_OF_JOB) {
+    if (kindsIn(index) > (MOST_KINDS[kind] ?? Number.POSITIVE_INFINITY)) {
       return finding("error", "too_many_kinds", kindsIn(index));
     }
     if (kind === "kept" && at.amount === undefined) return finding("warning", "cannot_check");
@@ -357,7 +398,7 @@ export function readColumns(
 
   const dates =
     at.date === undefined
-      ? { order: null, question: null }
+      ? { order: null, question: null, turned: false }
       : readDateOrder(rows, at.date, choices.dateOrder);
   const twice = kinds.find(
     (kind, index) => kind !== "skip" && kind !== "notes" && kinds.indexOf(kind) !== index,
@@ -385,6 +426,7 @@ export function readColumns(
     notes,
     findings,
     dateOrder: dates.order,
+    datesTurned: dates.turned,
     dateQuestion: dates.question,
     problem,
   };

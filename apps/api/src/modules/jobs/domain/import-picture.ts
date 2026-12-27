@@ -23,6 +23,7 @@ function checkOf(
   jobs: readonly PastJob[],
   facts: ImportFacts,
   names: Pick<ImportPicture, "techs" | "jobTypes">,
+  found: NamesOfJobs,
 ): ImportCheck {
   const byDay = [...jobs].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
   const phones = new Set(jobs.flatMap((job) => job.phone ?? []));
@@ -51,28 +52,36 @@ function checkOf(
     firstJobs: jobs.slice(0, 3).map((job) => ({
       day: job.day,
       customer: job.customer ?? (job.phone && typedPhone(job.phone)),
-      jobType: typeNameOf(job, names, facts),
+      jobType: found.typeName(job),
       address: job.address,
-      tech: techNameOf(job, names, facts),
+      tech: found.techName(job),
       amountCents: job.amountCents,
     })),
   };
 }
 
-const typeOf = (job: PastJob, names: Pick<ImportPicture, "jobTypes">) =>
-  names.jobTypes.find((one) => sameWord(one.name) === sameWord(job.jobType));
-
-const typeNameOf = (job: PastJob, names: Pick<ImportPicture, "jobTypes">, facts: ImportFacts) => {
-  const type = typeOf(job, names);
-  return facts.jobTypes.find((one) => one.id === type?.jobTypeId)?.name ?? type?.newName ?? "";
-};
-
-/** The team member's name when it was matched, else the name of the file. */
-const techNameOf = (job: PastJob, names: Pick<ImportPicture, "techs">, facts: ImportFacts) => {
-  if (job.tech === "") return null;
-  const matched = names.techs.find((one) => sameWord(one.name) === sameWord(job.tech));
-  return facts.team.find((one) => one.id === matched?.techId)?.name ?? job.tech;
-};
+/** What each job is saved with, looked up once per name: a big file asks thousands of times. */
+function namesOfJobs(
+  { techs, jobTypes }: Pick<ImportPicture, "techs" | "jobTypes">,
+  facts: ImportFacts,
+) {
+  const types = new Map(jobTypes.map((one) => [sameWord(one.name), one]));
+  const techIds = new Map(techs.map((one) => [sameWord(one.name), one.techId]));
+  const team = new Map(facts.team.map((one) => [one.id, one.name]));
+  const typeNames = new Map(facts.jobTypes.map((one) => [one.id, one.name]));
+  const type = (job: PastJob) => types.get(sameWord(job.jobType));
+  return {
+    type,
+    typeName(job: PastJob) {
+      const found = type(job);
+      return typeNames.get(found?.jobTypeId ?? "") ?? found?.newName ?? "";
+    },
+    /** The team member's name when it was matched, else the name of the file. */
+    techName: (job: PastJob) =>
+      job.tech === "" ? null : (team.get(techIds.get(sameWord(job.tech)) ?? "") ?? job.tech),
+  };
+}
+type NamesOfJobs = ReturnType<typeof namesOfJobs>;
 
 /** A past job with the names it is saved with. */
 export interface JobToSave extends PastJob {
@@ -104,6 +113,7 @@ export function importPicture(input: {
       })
     : { jobs: [], leftOut: [], notAddingUp: 0, rowsWithDateAbove: 0 };
   const names = matchNames(jobs, facts, choices);
+  const found = namesOfJobs(names, facts);
   const problem =
     read.problem ?? (jobs.length === 0 ? { code: "no_jobs" as const, kind: null } : null);
 
@@ -115,23 +125,23 @@ export function importPicture(input: {
     // Nothing in it and no name: Excel only thinks there is a column.
     if (header === "" && samples.length === 0) return [];
     const kind = read.kinds[index] ?? "skip";
-    const found = read.findings[index] ?? {
+    const seen = read.findings[index] ?? {
       level: "none",
       code: "not_imported",
       count: null,
       kind: null,
     };
     const adds =
-      kind === "kept" && ready && found.level === "ok"
+      kind === "kept" && ready && seen.level === "ok"
         ? notAddingUp > 0
           ? {
-              ...found,
+              ...seen,
               level: "warning" as const,
               code: "rows_do_not_add_up" as const,
               count: notAddingUp,
             }
-          : { ...found, code: "adds_up" as const }
-        : found;
+          : { ...seen, code: "adds_up" as const }
+        : seen;
     return [{ index, header, samples: samples.slice(0, 3), kind, finding: adds }];
   });
 
@@ -154,16 +164,16 @@ export function importPicture(input: {
       ...names,
       team: [...facts.team],
       businessJobTypes: [...facts.jobTypes],
-      check: problem === null ? checkOf(jobs, facts, names) : null,
+      check: problem === null ? checkOf(jobs, facts, names, found) : null,
       leftOut,
     },
     jobs: jobs.map((job) => {
-      const type = typeOf(job, names);
+      const type = found.type(job);
       return {
         ...job,
         jobTypeId: type?.jobTypeId ?? null,
         newTypeName: type?.jobTypeId ? null : (type?.newName ?? null),
-        techName: techNameOf(job, names, facts),
+        techName: found.techName(job),
       };
     }),
   };

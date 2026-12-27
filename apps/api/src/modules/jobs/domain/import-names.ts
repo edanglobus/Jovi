@@ -38,7 +38,7 @@ const typeFor = (name: string, types: readonly Named[]) => {
 };
 
 const newTypeName = (name: string) => {
-  const clean = (name || NO_TYPE_NAME).slice(0, MAX_TYPE_NAME).trim();
+  const clean = [...(name || NO_TYPE_NAME)].slice(0, MAX_TYPE_NAME).join("").trim();
   return clean.charAt(0).toUpperCase() + clean.slice(1);
 };
 
@@ -58,18 +58,24 @@ export function matchNames(
   business: { team: readonly Named[]; jobTypes: readonly Named[] },
   choices: ImportChoices,
 ): Pick<ImportPicture, "techs" | "jobTypes"> {
+  const chosenOf = <T extends { name: string }>(all: readonly T[] = []) => {
+    const byName = new Map(all.map((one) => [sameWord(one.name), one]));
+    return (name: string) => byName.get(sameWord(name));
+  };
+  const chosenTech = chosenOf(choices.techs);
+  const chosenType = chosenOf(choices.jobTypes);
   const live = <T extends string | null>(id: T, of: readonly Named[]) =>
     of.some((one) => one.id === id) ? id : null;
   return {
     techs: counted(jobs.flatMap((job) => (job.tech === "" ? [] : [job.tech]))).map((one) => {
-      const chosen = choices.techs?.find((c) => sameWord(c.name) === sameWord(one.name));
+      const chosen = chosenTech(one.name);
       const techId = chosen
         ? live(chosen.techId, business.team)
         : (memberFor(one.name, business.team)?.id ?? null);
       return { ...one, techId };
     }),
     jobTypes: counted(jobs.map((job) => job.jobType)).map((one) => {
-      const chosen = choices.jobTypes?.find((c) => sameWord(c.name) === sameWord(one.name));
+      const chosen = chosenType(one.name);
       const jobTypeId = chosen
         ? live(chosen.jobTypeId, business.jobTypes)
         : (typeFor(one.name, business.jobTypes)?.id ?? null);

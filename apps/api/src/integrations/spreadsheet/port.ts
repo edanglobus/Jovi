@@ -27,6 +27,8 @@ export interface ReadCell {
   number?: number;
   /** A real date cell, as YYYY-MM-DD. */
   day?: string;
+  /** The value of a merged cell, copied to the rows and columns under it. */
+  copied?: boolean;
 }
 
 export interface ReadRow {
