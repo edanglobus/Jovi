@@ -67,6 +67,22 @@ Each line becomes one test with the same words.
 - [x] Given the split was read before the signal went, then the done page shows it with one line that it sends by itself
 - [x] Given no signal from the start, then it shows what was paid, says when the split comes, and makes up no split
 
+## 6. An owner fixes a closed job from the phone
+
+- [x] Given a person who may change a closed amount, then Fix the amount opens the sheet; given another, then the page says
+      to tell the owner
+- [x] Given the sheet opens, then the price is the closed one, and the line over Save says what is missing
+- [x] Given a new price, then the API's split shows before and after, never an older price's
+- [x] Given Save, then the price and the reason are sent once, also after a lost answer, and the page behind reads again
+- [x] Given parts above the new price, then it asks first
+- [x] Given a job with tax, then the price says it is before tax and what the customer pays shows
+- [x] Given an owner did the job, then no tech is named
+- [x] Given the API refuses, then what is typed stays and the page says why
+
+## 18. Large text on the job page
+
+- [ ] Given large text, then only the step they are on is written, with its place among the steps
+
 ## Out of scope
 
 - New tables. Only the money lines (3) get new fields

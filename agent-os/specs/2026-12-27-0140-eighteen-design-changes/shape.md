@@ -68,3 +68,16 @@ This changes Edan's choice of 2026-12-22 (white buttons, B364), as Edan approved
 - The split is the API's: the preview it answered for this same close before the signal went. With none, the page shows what
   the customer paid and "What you keep shows in Money once it's sent."; the app never works out a split
 - A canceled job, and an owner who closes a tech's job, keep the short page
+
+## 6. An owner fixes a closed job from the phone
+
+The closed job's page told everyone, the owner too, to "ask the owner to reopen", which doesn't exist. Who may change a
+closed amount now gets **Fix the amount** in the Money card. It opens a sheet: the new price (it starts at the closed one),
+the API's split before and after, and a reason the tech sees. Same routes and rules as the web's correction: the old lines
+stay, a new line adds the difference, and parts above the price are asked about first. The tech's share and the tax rate
+stay on the web. Others read "Closed jobs can't be edited. Tell the owner if something is wrong."
+
+## 18. Large text on the job page
+
+The buttons already stack when large text leaves no room. The four step names then wrapped away from their bars, so only
+the step they are on is written: "Step 2 of 4, On the way".
