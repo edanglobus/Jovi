@@ -28,16 +28,21 @@ Build order with dependencies: `backlog.md` (used by the `autopilot` skill).
 
 Production does not open to a real business until every row here is `done` in `backlog.md`:
 
+- **Company accounts**: B881 to B883, every account under a company email first (`company-accounts.md`)
 - **Production environment**: B880, start Edan's steps below early
 - **Data**: B868 to B873 (review, JSON, how long we keep it, health check, clean start, move the pilot)
 - **Speed**: B874 to B876, and the load test B205, never on dev while the pilot runs there
 - **UI**: B877 to B879, after the new look is finished (B355)
 - **Safety**: backups B182, B231, B403, B404, and the phone app test B392
 
+The first version sends no texts (Edan, 2026-12-27): email and app notices only, texts stay in V1.
+
 A review writes a report first. Each fix it finds becomes a row with `Prod` in Feature, and
 that row is part of this gate. Small things that can wait get a normal row, with the reason.
 
 ### Only Edan can do (for B880)
+
+The company accounts have their own list in `company-accounts.md`. Do that one first.
 
 Slowest first. Secrets go straight into the secret store, never in a chat, the repo or an issue.
 
