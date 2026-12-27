@@ -9,4 +9,4 @@ Spec approved by: Edan on 2026-12-27 ("try to do all 18 for near release", proje
 - [x] 4. The tech's Money and closing with no signal (3, 4)
 - [x] 5. Button order on the phone's job pages (13)
 - [x] 6. Pictures for 6 and 18 first, then build 6
-- [ ] 7. One step written with large text (18), in the next PR
+- [x] 7. One step written with large text (18)

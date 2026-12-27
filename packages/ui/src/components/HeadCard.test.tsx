@@ -1,9 +1,15 @@
 // @vitest-environment happy-dom
 // Spec: agent-os/specs/2026-12-23-1645-phone-tech-job-page (B378), "Components". Heights: visual/phone-detail.spec.ts.
 import { describe, expect, it, vi } from "vitest";
-import { mount, press, readAloud } from "../../testing/phone";
+import { keepPhoneProps, mount, press, readAloud } from "../../testing/phone";
 import { Badge, HeadCard } from "../index";
 
+/** The person's text size; react-native-web always says 1. */
+const text = vi.hoisted(() => ({ fontScale: 1 }));
+vi.mock("react-native", async (original) => ({
+  ...keepPhoneProps(await original<object>()),
+  useWindowDimensions: () => ({ width: 393, height: 852, scale: 3, ...text }),
+}));
 vi.mock("../haptic", () => ({ haptic: vi.fn() }));
 
 const STEPS = ["Accepted", "On the way", "Arrived", "Done"];
@@ -43,6 +49,22 @@ describe("@jovi/ui HeadCard", () => {
 
     expect(heard).toBe("Step 2 of 4, On the way Lockout Sarah Miller");
     for (const name of STEPS) expect(view.host.textContent).toContain(name);
+    view.done();
+  });
+
+  // Spec: agent-os/specs/2026-12-27-0140-eighteen-design-changes, 18
+  it("Given large text, then only the step they are on is written, with its place among the steps", () => {
+    text.fontScale = 1.5;
+    const view = mount(
+      <HeadCard
+        steps={{ label: "Step 2 of 4, On the way", names: STEPS, current: 2 }}
+        title="Lockout"
+      />,
+    );
+    text.fontScale = 1;
+
+    expect(view.host.textContent).toBe("Step 2 of 4, On the wayLockout");
+    expect(readAloud(view.host)).toBe("Step 2 of 4, On the way Lockout");
     view.done();
   });
 

@@ -149,6 +149,26 @@ describe("Send to all", () => {
       .map((one) => (one.input as { idempotencyKey?: string }).idempotencyKey);
     expect(keys).toEqual(["key-1", "key-1", "key-1", "key-2"]);
   });
+
+  it("Given an offer that worked (B698), when the same techs are sent again, then a new key goes", async () => {
+    const fake = fakeCall({ createJob: [created], sendOffers: [offers(1), offers(1)] });
+    let made = 0;
+    const flow = createDispatchFlow({
+      call: fake.call as never,
+      newKey: () => `key-${++made}`,
+      businessId: BUSINESS,
+      selfId: OWNER,
+    });
+    await flow.send(filled("pick"), JOB_TYPE);
+    await flow.sendPicked(["dani"]);
+
+    await flow.sendPicked(["dani"]);
+
+    const keys = fake.sent
+      .filter((one) => one.route === "sendOffers")
+      .map((one) => (one.input as { idempotencyKey?: string }).idempotencyKey);
+    expect(keys).toEqual(["key-1", "key-2"]);
+  });
 });
 
 describe("I'll take it", () => {
