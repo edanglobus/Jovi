@@ -140,6 +140,9 @@ A list that never had any (B561, `design/v4/empty-states`), inside its `GroupCar
 `tone?` next or done (a green check's look), one `Button`), then `OutlineRows` (`rows?` 3, `avatar?`, `picture?` with `words?` over the faded rows). `EmptyState` is for a page
 with no frame to keep (no internet).
 
+`LoadingRows` (B821: `rows?` 2, `shape?` button or avatar): the same card while its first read is on its way. Silent, so the
+page wraps its cards in one `accessible` View with the loading words.
+
 - `useAnnounce(line)` (`src/use-announce.ts`): `aria-live` is silent on an iPhone, so an error calls it too
 - `LegacyButton` is the v3 button of today's screens. B351-B354 move them, B355 deletes it
 - The target is a real 44 pt box (`min-h-11`) around the look, not `hitSlop`. Heights are `min-h-*`

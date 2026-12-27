@@ -73,6 +73,8 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 
 - `today.ts` says which parts show and in which order. The owner's cards are in `features/board`, the tech's in `features/tech-job`
 - `features/job-words` has what Jobs and Today both say about a job (title, late line, money, which page a row opens): plain `.ts`
+- Two parts or more that can't load give one note with one Try again (`shownParts` in `today.ts`, B821): a new part
+  that reads goes in there
 - A 403 or 404 to a read that has names is data, not an error: `orRefused` and `isRefused` from `@jovi/shared`
 - Today reads My schedule from memory. A job that closed, moved or left goes through `dropEarlierRow` or `showMovedRow`
   (`features/my-schedule`), or its card stays until the next read
