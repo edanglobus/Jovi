@@ -216,8 +216,8 @@ test("web-button keys: given reduced motion, then a pressed button does not scal
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page, "web-button--variants");
   const fills = {
-    primary: "rgb(241, 239, 234)", // bg/selected
-    secondary: "rgb(241, 239, 234)",
+    primary: "rgb(0, 64, 193)", // action/primary-hover
+    secondary: "rgb(241, 239, 234)", // bg/selected
     tertiary: "rgb(245, 248, 255)", // bg/brand-subtle
   };
 
@@ -239,7 +239,7 @@ test("web-button keys: given reduced motion, then a pressed button does not scal
   }
 });
 
-test("web-button keys: given Tab to a primary button, then it has the 4 px focus/ring around its ink border; given a mouse click, then no ring", async ({
+test("web-button keys: given Tab to a primary button, then it has the 4 px focus/ring around it; given a mouse click, then no ring", async ({
   page,
 }) => {
   const ring = /rgba\(21, 94, 239, 0\.2\d*\) 0px 0px 0px 4px/;
@@ -255,7 +255,6 @@ test("web-button keys: given Tab to a primary button, then it has the 4 px focus
   await page.keyboard.press("Tab");
   await expect(button).toBeFocused();
   await expect(button).toHaveCSS("box-shadow", ring);
-  await expect(button).toHaveCSS("border-top-color", "rgb(14, 27, 43)"); // text/primary
 });
 
 // The Groups story keeps `openId` in state and names each open button "Open job for <customer>".

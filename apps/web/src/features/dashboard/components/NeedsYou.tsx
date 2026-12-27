@@ -64,13 +64,18 @@ function NeedButton({
   switch (item.reason) {
     case "late":
       return item.techPhone ? (
-        <ButtonLink href={callUrl(item.techPhone)} size="sm">
+        <ButtonLink variant="secondary" size="sm" href={callUrl(item.techPhone)}>
           {t("dashboard.needsYou.call", { name: personName(item.job.techName) })}
         </ButtonLink>
       ) : null;
     case "no_tech":
       return can.assign ? (
-        <Button size="sm" aria-label={assign.name} onClick={() => onAssign(item)}>
+        <Button
+          variant="secondary"
+          size="sm"
+          aria-label={assign.name}
+          onClick={() => onAssign(item)}
+        >
           {assign.label}
         </Button>
       ) : null;

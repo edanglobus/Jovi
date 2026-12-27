@@ -54,7 +54,7 @@ function DaysOffFields({ view, timeZone }: { view: DaysOffView; timeZone: string
       />
       <DrawerNote
         action={
-          <Button size="sm" disabled={view.isBusy} onClick={view.onSave}>
+          <Button size="sm" variant="secondary" disabled={view.isBusy} onClick={view.onSave}>
             {t("team.daysOff.save")}
           </Button>
         }
@@ -171,7 +171,7 @@ function NotesSection(props: Omit<CareProps, "read">) {
           role="status"
           action={
             view.isChanged ? (
-              <Button size="sm" disabled={view.isBusy} onClick={view.onSave}>
+              <Button size="sm" variant="secondary" disabled={view.isBusy} onClick={view.onSave}>
                 {t("team.notes.save")}
               </Button>
             ) : null

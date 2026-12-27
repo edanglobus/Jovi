@@ -16,7 +16,7 @@ import { tokens } from "@jovi/tokens";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { box, open, rgb } from "./phone-page";
 
-const { text, bg } = tokens.color.semantic;
+const { text, bg, action: brandAction } = tokens.color.semantic;
 /** `bg/brand-selected`. */
 const PILL = "#EFF4FF";
 const INSET = 34;
@@ -30,8 +30,8 @@ const screen = (page: Page) => {
 };
 const middle = ({ x, width }: { x: number; width: number }) => x + width / 2;
 
-/** The nearest white round box: around a tab it is the bar, in the action its circle. */
-async function whiteBox(from: Locator, where: "in" | "around") {
+/** The nearest round box of a color: around a tab it is the white bar, in the action its blue circle. */
+async function roundBox(from: Locator, where: "in" | "around", fill: string = bg.surface) {
   const found = await from.evaluateHandle(
     (node, args) => {
       const list: Element[] = [node];
@@ -39,15 +39,15 @@ async function whiteBox(from: Locator, where: "in" | "around") {
       else for (let up = node.parentElement; up; up = up.parentElement) list.push(up);
       return list.find((item) => {
         const { backgroundColor, borderTopLeftRadius } = getComputedStyle(item);
-        return backgroundColor === args.white && Number.parseFloat(borderTopLeftRadius) > 0;
+        return backgroundColor === args.color && Number.parseFloat(borderTopLeftRadius) > 0;
       });
     },
-    { where, white: rgb(bg.surface) },
+    { where, color: rgb(fill) },
   );
   const element = found.asElement();
-  if (!element) throw new Error(`No white round box ${where} it`);
+  if (!element) throw new Error(`No round box ${where} it`);
   const drawn = await element.boundingBox();
-  if (!drawn) throw new Error("The white round box is not drawn");
+  if (!drawn) throw new Error("The round box is not drawn");
   const look = await element.evaluate((node) => {
     const { borderTopLeftRadius, borderTopColor, borderTopWidth } = getComputedStyle(node);
     return {
@@ -58,7 +58,7 @@ async function whiteBox(from: Locator, where: "in" | "around") {
   });
   return { ...drawn, ...look, endX: drawn.x + drawn.width, bottom: drawn.y + drawn.height };
 }
-const bar = (page: Page) => whiteBox(tab(page, "Jobs"), "around");
+const bar = (page: Page) => roundBox(tab(page, "Jobs"), "around");
 
 /** Where every pill on the page is now. */
 const pills = (page: Page) =>
@@ -134,16 +134,18 @@ test.describe("TabBar", () => {
     }
   });
 
-  test("Given an action, then a round white button 64 wide with an ink border stands after the bar", async ({
+  test("Given an action, then a round blue button 64 wide stands after the bar", async ({
     page,
   }) => {
     await open(page, "phone-tabbar--with-action");
 
-    const [circle, tabs] = [await whiteBox(action(page), "in"), await bar(page)];
+    const [circle, tabs] = [
+      await roundBox(action(page), "in", brandAction.primary),
+      await bar(page),
+    ];
 
     expect([circle.width, circle.height]).toEqual([64, 64]);
     expect(circle.radius).toBeGreaterThanOrEqual(32);
-    expect([circle.line, circle.lineWidth]).toEqual([rgb(text.primary), "1px"]);
     expect(circle.x - tabs.endX).toBeCloseTo(12, 0);
     expect(screen(page).width - circle.endX).toBeCloseTo(8, 0);
     expect(circle.y).toBeCloseTo(tabs.y, 0);

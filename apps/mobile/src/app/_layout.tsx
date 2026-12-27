@@ -142,7 +142,7 @@ const useStyles = themed((colors) => ({
     justifyContent: "center",
     paddingHorizontal: space.xxl,
     borderRadius: 12,
-    backgroundColor: colors.legacy.accentFill,
+    backgroundColor: colors.action.primary,
   },
-  buttonText: { fontSize: 16, color: colors.legacy.accentFillInk, fontWeight: "600" },
+  buttonText: { fontSize: 16, color: colors.text.onAction, fontWeight: "600" },
 }));

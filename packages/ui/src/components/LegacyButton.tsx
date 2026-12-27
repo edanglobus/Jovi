@@ -1,11 +1,11 @@
 // The v3 button of today's screens: B351-B354 move them to Button, B355 deletes it.
-// Figma "Components · Buttons" (node 42:270): Variant x Size x State. Primary (black) is the one
-// main action per screen, Accent (soft blue) for positive confirms, Tinted (white, hairline) for
+// Figma "Components · Buttons" (node 42:270): Variant x Size x State. Primary and Accent (blue, spec
+// 2026-12-27-0140) are the one main action per screen, Tinted (white, hairline) for
 // second actions, Ghost for links, Destructive for cancel and delete. Outline (surface, hairline
 // border, ink text) opens a second screen, as Owner job's Edit job (B311, design 252:8929). Large
 // buttons fill the width.
 import { ActivityIndicator, Pressable, StyleSheet, Text, type TextStyle } from "react-native";
-import { themed } from "../look";
+import { themed, useColors } from "../look";
 import { radius, space, textStyles } from "../tokens";
 
 export type LegacyButtonVariant =
@@ -31,15 +31,15 @@ export interface LegacyButtonProps {
 
 const useFills = themed(
   (colors): Record<LegacyButtonVariant, { background: string; text: string; border?: string }> => ({
-    primary: { background: colors.legacy.ink, text: colors.legacy.surface },
-    accent: { background: colors.legacy.accentFill, text: colors.legacy.accentFillInk },
+    primary: { background: colors.action.primary, text: colors.text.onAction },
+    accent: { background: colors.action.primary, text: colors.text.onAction },
     tinted: {
       background: colors.legacy.surface,
       text: colors.legacy.accent,
       border: colors.legacy.separator,
     },
     ghost: { background: "transparent", text: colors.legacy.accent },
-    destructive: { background: colors.legacy.dangerSoft, text: colors.legacy.danger },
+    destructive: { background: colors.action.destructive, text: colors.text.onAction },
     outline: {
       background: colors.legacy.surface,
       text: colors.legacy.ink,
@@ -69,7 +69,12 @@ export function LegacyButton({
   loading = false,
   accessibilityLabel,
 }: LegacyButtonProps) {
-  const look = useFills()[variant];
+  const fills = useFills();
+  const { border, text } = useColors();
+  // The main button while it is off is gray, as Button's.
+  const isOff = disabled && !loading;
+  const isGray = isOff && (variant === "primary" || variant === "accent");
+  const look = isGray ? { background: border.default, text: text.tertiary } : fills[variant];
   const shape = sizes[size];
   const blocked = disabled || loading;
   return (
@@ -90,7 +95,7 @@ export function LegacyButton({
           alignSelf: size === "large" ? "stretch" : "flex-start",
         },
         pressed && styles.pressed,
-        disabled && styles.disabled,
+        isOff && !isGray && styles.disabled,
       ]}
     >
       {loading ? (
