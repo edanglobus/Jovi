@@ -1,12 +1,14 @@
-// The page a job's link opens (B654 to B656), for a person with no app and no login. The token in the link and
+// The page a job's link opens (B654 to B656, a link for anyone: B663), for a person with no app and no login. The token in the link and
 // a cookie of the browser are the only proof. Apart from job-links.ts, the owner's JSON routes.
-// Spec: agent-os/specs/2026-12-25-2200-job-by-link (b654.md, b655.md, b656.md)
+// Spec: agent-os/specs/2026-12-25-2200-job-by-link (b654.md, b655.md, b656.md, b663.md)
 import { z } from "zod";
 import { MAX_CLOSE_CENTS } from "../constants/limits";
 import { centsOfText } from "../money";
+import { phoneSchema } from "../phone";
 import { taxRateOfText } from "../tax";
 import { moneyParties, movableStatuses, paymentMethods } from "./jobs";
 import { definePage } from "./page";
+import { cleanLine } from "./text-inputs";
 
 /** 32 random bytes as base64url. Not the sealed "v1." token of emailed links: only its hash is saved. */
 export const jobLinkTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
@@ -61,6 +63,16 @@ export const jobLinkSeenFormSchema = z.object({
   seen_total: hiddenNumber,
   seen_keep: hiddenNumber,
   seen_move: hiddenNumber,
+});
+
+/** "J. St. John" is a name. "www.x", "a/b" and "key.com" would become a link in the owner's messages. */
+const webAddress =
+  /\/|www\.|[\p{L}\p{N}]{2,}\.\p{L}{2,}|\.(?:app|co|com|io|ly|me|net|org)(?![\p{L}\p{N}])/iu;
+
+/** The form of I want this job. Anyone can send it, so the name is a stranger's text. */
+export const jobLinkAskFormSchema = z.object({
+  name: cleanLine(z.string().trim().min(1).max(60)).refine((name) => !webAddress.test(name)),
+  phone: phoneSchema,
 });
 
 export const showJobLink = definePage({
@@ -161,6 +173,26 @@ export const closeJobLink = definePage({
   params: jobLinkPageParams,
 });
 
+export const askJobLink = definePage({
+  id: "askJobLink",
+  method: "post",
+  path: "/j/{token}/ask",
+  tag: "dispatch",
+  summary:
+    "I want this job, on a link for anyone: a name and a phone for the business to pick from. Never takes the job. The answer is the same whoever's number it is. One ask per browser; the same press again changes nothing",
+  params: jobLinkPageParams,
+});
+
+export const withdrawJobLink = definePage({
+  id: "withdrawJobLink",
+  method: "post",
+  path: "/j/{token}/withdraw",
+  tag: "dispatch",
+  summary:
+    "I don't want it any more, from the browser that asked: the business no longer sees this ask. The same press again changes nothing",
+  params: jobLinkPageParams,
+});
+
 export const dispatchPages = [
   showJobLink,
   acceptJobLink,
@@ -172,4 +204,6 @@ export const dispatchPages = [
   reopenCheckJobLink,
   checkCloseJobLink,
   closeJobLink,
+  askJobLink,
+  withdrawJobLink,
 ] as const;

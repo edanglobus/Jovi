@@ -380,6 +380,24 @@ begin
   end if;
 end
 $$;
+-- dispatch.open_links and link_asks (B663): a link for anyone and who asked on it; no role reads them,
+-- only definer functions. Dynamic so a missing table fails the function list below.
+do $$
+begin
+  if to_regclass('dispatch.link_asks') is not null then
+    execute $q$insert into dispatch.open_links (business_id, job_id, tech_percent, token_hash, made_by, ends_at)
+                 select distinct on (o.business_id) o.business_id, o.job_id, 40, sha256(o.id::text::bytea),
+                        o.sent_by, now()
+                   from dispatch.job_offers o
+                  where o.business_id in ('00000000-0000-0000-0000-00000000000a',
+                                          '00000000-0000-0000-0000-00000000000b')
+                  order by o.business_id, o.id$q$;
+    execute $q$insert into dispatch.link_asks (business_id, open_link_id, name, phone, cookie_hash)
+                 select l.business_id, l.id, 'Sam', '+15550000071', sha256('isolation')
+                   from dispatch.open_links l$q$;
+  end if;
+end
+$$;
 -- dispatch.passes (B661): a job passed from one business to another; no role reads it, only
 -- definer functions. One each way. Dynamic so a missing table fails the function list below.
 do $$
@@ -808,7 +826,9 @@ select is(
         'customers.find_by_phone(uuid,text)',
         'customers.search(uuid,text,text,timestamp with time zone,uuid,integer,boolean)',
         'dispatch.accept_job_link(bytea,bytea,text)', -- B654
-        'dispatch.accept_offer(uuid,uuid)', 'dispatch.assign_job(uuid,uuid,uuid,boolean)',
+        'dispatch.accept_offer(uuid,uuid)',
+        'dispatch.ask_for_job(bytea,bytea,text,text)', -- B663
+        'dispatch.assign_job(uuid,uuid,uuid,boolean)',
         'dispatch.availability_of(uuid)',
         'dispatch.close_job_link(bytea,bytea,jsonb)', -- B656
         'dispatch.close_view_job_link(bytea,bytea)', -- B656
@@ -816,14 +836,18 @@ select is(
         'dispatch.decline_offer(uuid,uuid)',
         'dispatch.give_back_job_link(bytea,bytea,text)', -- B655
         'dispatch.hand_back(uuid,uuid,text)',
+        'dispatch.job_asks(uuid,uuid)', -- B663
         'dispatch.job_link_page(bytea,bytea)', -- B654
         'dispatch.job_links_of(uuid,uuid)', -- B653
         'dispatch.look_at_pass(bytea)', -- B661
+        'dispatch.make_open_link(uuid,uuid,smallint,bytea)', -- B663
+        'dispatch.make_open_link_again(uuid,uuid,uuid,bytea)', -- B663
         'dispatch.make_pass_code(bytea,bytea,bytea)', -- B661
         'dispatch.move_job_link(bytea,bytea,text)', -- B655
         'dispatch.my_open_offers()',
         'dispatch.offer_point(uuid,uuid)', 'dispatch.offer_view(uuid,uuid)',
         'dispatch.pull_back_job(uuid,uuid)',
+        'dispatch.remove_ask(uuid,uuid,uuid)', -- B663
         'dispatch.renew_link(uuid,uuid,uuid,bytea)', -- B653
         'dispatch.renew_link_again(uuid,uuid,uuid,bytea)', -- B653
         'dispatch.send_link(uuid,uuid,uuid,text,text,smallint,bytea)', -- B653
@@ -832,11 +856,13 @@ select is(
         'dispatch.send_offers_again(uuid,uuid,uuid[],uuid[],jsonb)', -- B698
         'dispatch.set_availability(uuid,boolean)',
         'dispatch.stop_link(uuid,uuid,uuid)', -- B653
+        'dispatch.stop_open_link(uuid,uuid)', -- B663
         'dispatch.take_back_job(uuid,uuid,uuid,boolean)',
         'dispatch.take_pass(uuid,bytea)', -- B661
         'dispatch.taken_pass(uuid,uuid)', -- B661
         'dispatch.techs_free_at(uuid,timestamp with time zone,integer)', -- B499
         'dispatch.unavailable_techs(uuid)',
+        'dispatch.withdraw_ask(bytea,bytea)', -- B663
         'documents.cancel_invoice(uuid,uuid,timestamp with time zone)', -- B591
         'documents.canceled_invoice(uuid,uuid)', -- B591
         'documents.create_invoice(uuid,uuid,jsonb)',

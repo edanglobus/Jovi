@@ -10,6 +10,7 @@ import {
   invitationKey,
   invitationView,
   inviteTokens,
+  isInvitationKey,
   type JoinOutcome,
   joinBusiness,
   joinSheetView,
@@ -77,7 +78,12 @@ export function useJoinSheet(token: string, businessName: string) {
     try {
       const done = await joinBusiness({ call, refreshSession, token, phone, mine });
       setOutcome(done);
-      if (done.kind === "joined" || done.kind === "already") await queryClient.invalidateQueries();
+      // Not the invite itself: reading it again swaps the sheet, and its answer, for "loading".
+      if (done.kind === "joined" || done.kind === "already") {
+        await queryClient.invalidateQueries({
+          predicate: (query) => !isInvitationKey(query.queryKey),
+        });
+      }
       return done;
     } finally {
       joiningRef.current = false;

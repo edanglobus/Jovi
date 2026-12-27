@@ -1,8 +1,9 @@
-// B654 to B656: the contract of the pages behind a job's link.
-// Spec: agent-os/specs/2026-12-25-2200-job-by-link (b654.md, b655.md and b656.md, "Pages")
+// B654 to B656, B663: the contract of the pages behind a job's link.
+// Spec: agent-os/specs/2026-12-25-2200-job-by-link (b654.md, b655.md, b656.md and b663.md)
 import { describe, expect, it } from "vitest";
 import {
   dispatchPages,
+  jobLinkAskFormSchema,
   jobLinkCloseFormSchema,
   jobLinkDigitsFormSchema,
   jobLinkSeenFormSchema,
@@ -13,7 +14,7 @@ import { pageRoutes } from "./routes";
 const TOKEN = `${"aB3_-".repeat(8)}xyz`;
 
 describe("the pages behind a job's link", () => {
-  it("Given the ten pages, when the pages the API serves are read, then each is in them", () => {
+  it("Given the twelve pages, when the pages the API serves are read, then each is in them", () => {
     const served = pageRoutes as readonly unknown[];
 
     expect(dispatchPages.map((page) => `${page.method} ${page.path}`)).toEqual([
@@ -27,6 +28,8 @@ describe("the pages behind a job's link", () => {
       "get /j/{token}/close/check",
       "post /j/{token}/close/check",
       "post /j/{token}/close",
+      "post /j/{token}/ask",
+      "post /j/{token}/withdraw",
     ]);
     expect(dispatchPages.filter((page) => !served.includes(page))).toEqual([]);
   });
@@ -93,6 +96,23 @@ describe("the pages behind a job's link", () => {
       expect(paths).toEqual(values.map(() => [field]));
     },
   );
+
+  it("Given no name, over 60 characters, a web address in it, or a bad phone, when the ask form is read, then the error is at its field", () => {
+    const good = { name: "Sam O. St. John", phone: "512-555-0134" };
+    const wrongAt = (change: object) =>
+      jobLinkAskFormSchema
+        .safeParse({ ...good, ...change })
+        .error?.issues.map(({ path }) => path.join("."));
+
+    const names = ["  ", "a".repeat(61), "www.keys", "a/b", "key.com", "tab\there"];
+    const phones = ["", "555-0134", "words"];
+
+    expect(jobLinkAskFormSchema.parse(good)).toEqual({ ...good, phone: "+15125550134" });
+    expect(names.map((name) => [name, wrongAt({ name })?.[0]])).toEqual(
+      names.map((name) => [name, "name"]),
+    );
+    expect(phones.map((phone) => wrongAt({ phone }))).toEqual(phones.map(() => ["phone"]));
+  });
 
   it("Given hidden numbers that are missing or made up, when they are read, then they are refused; below zero is a number", () => {
     const good = { seen_percent: "50", seen_total: "15000", seen_keep: "8100", seen_move: "-6900" };
