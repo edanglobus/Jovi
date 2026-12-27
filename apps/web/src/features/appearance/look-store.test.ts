@@ -62,7 +62,7 @@ describe("the look store (B672)", () => {
     expect(again).toEqual(["dark", "dark"]);
   });
 
-  it("Given Same as computer, when the computer turns dark or light, then the look follows without a reload", () => {
+  it("Given Same as device, when the computer turns dark or light, then the look follows without a reload", () => {
     const { computer, store } = open({});
     store.pick("device");
     const heard: string[] = [];

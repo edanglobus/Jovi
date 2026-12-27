@@ -142,7 +142,7 @@ export const insightTexts = {
   },
   "insights.moreBooked": "{jobs}, and {more} more booked by {day}",
   "insights.newAndReturning": "New and returning",
-  "insights.shareFromPast": "{share} of 100 jobs are from past customers",
+  "insights.shareFromPast": "{share} of every 100 jobs are from past customers",
   "insights.shareAgainst.same": "{share}, same as {month}",
   "insights.shareAgainst.more": "{share}, more than {month}",
   "insights.shareAgainst.fewer": "{share}, fewer than {month}",

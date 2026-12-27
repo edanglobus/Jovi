@@ -14,7 +14,7 @@ const page = (look: "light" | "dark") => (
 const choices = [
   { value: "light", label: "Light", picture: page("light") },
   { value: "dark", label: "Dark", picture: page("dark") },
-  { value: "device", label: "Same as computer", picture: page("light") },
+  { value: "device", label: "Same as device", picture: page("light") },
 ] as const;
 
 function Looks({ width }: { width: string }) {

@@ -413,7 +413,7 @@ export const en = {
   "dashboard.getStarted.title.close_job": "Close a job",
   "dashboard.getStarted.title.settle_up": "Settle up",
   "dashboard.getStarted.about.job_types_and_split": "Check prices and each tech's share",
-  "dashboard.getStarted.about.invite_tech": "Send a join link from your phone",
+  "dashboard.getStarted.about.invite_tech": "Send them a join link",
   "dashboard.getStarted.about.create_job": "Add the next customer call",
   "dashboard.getStarted.about.close_job": "Amount, parts and who was paid",
   "dashboard.getStarted.about.settle_up": "Pay out or collect each week",
@@ -2496,7 +2496,7 @@ When you're done, tell me: how many jobs my file has, how many rows you wrote, t
     "Light is easiest to read in daylight. Dark is easier on your eyes at night.",
   "settings.appearance.look.light": "Light",
   "settings.appearance.look.dark": "Dark",
-  "settings.appearance.look.device": "Same as computer",
+  "settings.appearance.look.device": "Same as device",
   "settings.appearance.background": "Background",
   "settings.appearance.backgroundLine":
     "The pictures show on Today. The colors show on every page.",
@@ -2512,7 +2512,7 @@ When you're done, tell me: how many jobs my file has, how many rows you wrote, t
   "settings.appearance.background.sand": "Sand",
   "settings.appearance.background.sage": "Sage",
   "settings.appearance.onlyYou":
-    "Only you see this, on this computer. Your customers and your team don't.",
+    "Only you see this, on this device. Your customers and your team don't.",
   // Help (B328, design v0-release/web-help). Never a promise of how soon we answer
   "settings.help.questions": "Common questions",
   "settings.help.q.invite": "How do I invite a tech?",

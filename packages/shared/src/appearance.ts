@@ -3,7 +3,7 @@ import { type Look, SCENES, type Scene } from "@jovi/tokens";
 
 export type { Look };
 
-/** `device`: "Same as computer" on the web, "Same as phone" on the phone. */
+/** `device`: "Same as device" on the web, "Same as phone" on the phone. */
 export const LOOK_CHOICES = ["light", "dark", "device"] as const;
 export type LookChoice = (typeof LOOK_CHOICES)[number];
 

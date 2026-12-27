@@ -10,7 +10,7 @@ import { PictureChoices } from "./index";
 const choices = [
   { value: "light", label: "Light", picture: <span data-picture="light">Aa</span> },
   { value: "dark", label: "Dark", picture: <span data-picture="dark">Aa</span> },
-  { value: "device", label: "Same as computer", picture: <span data-picture="device">Aa</span> },
+  { value: "device", label: "Same as device", picture: <span data-picture="device">Aa</span> },
 ] as const;
 
 let done: (() => void) | undefined;
@@ -56,7 +56,7 @@ describe("@jovi/ui/web PictureChoices", () => {
     const groups = [...view.host.querySelectorAll('[role="radiogroup"]')];
 
     expect(groups.map(nameOf)).toEqual(["Look"]);
-    expect(view.radios().map(nameOf)).toEqual(["Light", "Dark", "Same as computer"]);
+    expect(view.radios().map(nameOf)).toEqual(["Light", "Dark", "Same as device"]);
     expect(view.radios().map((one) => one.getAttribute("aria-checked"))).toEqual([
       "false",
       "true",
