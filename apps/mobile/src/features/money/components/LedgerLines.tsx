@@ -7,17 +7,22 @@ import { t } from "../../../i18n";
 import { useAppActive } from "../../shell";
 import { useLedgerLines } from "../hooks/use-ledger-lines";
 import { lineTap } from "../ledger-lines";
-import { ledgerLine } from "../lines";
+import { ledgerLine, type OwnLook } from "../lines";
 
-/** onAskFix: the tech's own card passes it, so a line with a job opens "Question a line" (B69). */
+/**
+ * onAskFix: the tech's own card passes it, so a line with a job opens "Question a line" (B69).
+ * own: the reader is the tech, and who owes whom; without it the owner reads.
+ */
 export function LedgerLines({
   businessId,
   techId,
   onAskFix,
+  own,
 }: {
   businessId: string;
   techId: string;
   onAskFix?: (jobId: string) => void;
+  own?: OwnLook;
 }) {
   const styles = useStyles();
   // Draws again when the app comes to the front: after a trip the phone may be in another zone.
@@ -38,7 +43,7 @@ export function LedgerLines({
   return (
     <View style={styles.list}>
       {view.lines.map((entry) => {
-        const line = ledgerLine(entry, { locale: DEFAULT_LOCALE, timeZone });
+        const line = ledgerLine(entry, { locale: DEFAULT_LOCALE, timeZone }, own);
         const tap = lineTap(entry, onAskFix);
         const words = (
           <>

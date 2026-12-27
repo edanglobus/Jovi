@@ -54,6 +54,14 @@ Each line becomes one test with the same words.
 - [x] Given Cancel job is pressed, then it asks why, and the cancel goes with the reason
 - [x] Given a person without `job.cancel`, then there is no Cancel job
 
+## 3. A tech's Money
+
+- [x] Given a tech, then Money shows what they earned this week, then the balance with a reason per job, then Look back
+- [x] Given a job line, then the API answers its job number and what was paid, to whom, and what the tech keeps
+- [x] Given a job corrected since, then its lines show dates, not a reason that doesn't add up
+- [x] Given the tech owes the business, then a line that adds to it has no minus
+- [x] Given the week is refused or fails, then its card is not there and the balance still is
+
 ## Out of scope
 
-- The API and the contract: nothing here needs a new field or table
+- New tables. Only the money lines (3) get new fields
