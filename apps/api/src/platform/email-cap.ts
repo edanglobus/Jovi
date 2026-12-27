@@ -84,6 +84,9 @@ function today() {
 }
 type Today = ReturnType<typeof today>;
 
+/** When a held back email tries again: just after the next midnight UTC. */
+export const nextEmailDay = (): Date => today().tomorrow;
+
 export function createEmailCap(deps: {
   rateLimits: RateLimits;
   logger: Logger;

@@ -166,6 +166,7 @@ describe("content and the bar", () => {
     const above = tabsLayout().split("<AboveTabBar")[1]?.split("</AboveTabBar>")[0] ?? "";
 
     expect(above).toContain("<HandBackToast");
+    expect(above).toContain("<AssignedToast");
     expect(tabRoute("today")).not.toContain("HandBackToast");
   });
 });

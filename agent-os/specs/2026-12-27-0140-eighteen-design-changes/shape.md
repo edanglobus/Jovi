@@ -1,0 +1,27 @@
+# Shape: the 18 design changes, phone and shared parts
+
+Edan, 2026-12-27: "try to do all 18 for near release", then "Test everything you do". A designer's review of the pilot build
+with before and after pictures: `/mnt/project-files/jovi/design-opinion-1227/`. Figma frames follow after the code.
+
+The numbers are the ones Edan saw. This spec holds 1, 2, 3, 4, 6, 7 (phone), 12, 13 (phone), 14, 15 and 18. The web pages
+(7, 8, 11, 16) and the phone's ways around (5, 9, 10, 17) have their own specs.
+
+## 1. The address comes first (phone, the tech's job page)
+
+The head card shows the address over Directions: the street strong, the city under it. "Know before you go" comes before the
+business's name. Contact details stays where it is, as it copies the address and the phone.
+
+## 2. Closing starts with the price told (phone, tech and owner)
+
+- As on the web (B321): until the person types, the price is the job's `quotedPriceCents`, also when that read lands after the
+  page opened. The label says "Price told on the phone" while it is that price, else "Price"
+- How they paid is never guessed, so Close job still needs a press on it
+- The split card comes right after. Tax is a row over Parts and Photo: its rate or "No tax", and Add or Edit opens the field.
+  A wrong rate, or a saved rate that couldn't be read, opens it by itself: nobody closes without seeing it
+- A job with no told price starts empty, as today
+
+## 7. A message after Assign (phone)
+
+Assigning or moving a job closes the sheet and shows "Lucy Hart sent to Chris" with Change over the tab bar, for 6 seconds.
+Change opens "Change the tech". With no customer name it names the job. It goes when the person logs out, as it holds a name,
+and when the job is taken back. It is for the tabs only: a job page under the sheet shows the new tech itself.

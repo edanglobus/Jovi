@@ -72,6 +72,21 @@ describe("@jovi/ui HeadCard", () => {
     view.done();
   });
 
+  // Spec: agent-os/specs/2026-12-27-0140-eighteen-design-changes, 1
+  it("Given a `place`, then its street and its city are read after the line, before the actions", () => {
+    const view = mount(
+      <HeadCard
+        title="Lockout"
+        line="Sarah Miller"
+        place={{ street: "12 Oak St", city: "Austin, TX 78701" }}
+        actions={[{ label: "Directions", icon: "directions", onPress: vi.fn() }]}
+      />,
+    );
+
+    expect(readAloud(view.host)).toBe("Lockout Sarah Miller 12 Oak St Austin, TX 78701 Directions");
+    view.done();
+  });
+
   it("Given no steps, line or actions, then only the title shows", () => {
     const view = mount(<HeadCard title="Lockout" />);
 

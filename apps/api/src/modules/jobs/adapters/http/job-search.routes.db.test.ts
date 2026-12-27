@@ -79,7 +79,7 @@ async function seedJob(
   const [customer] = await db.admin<{ id: string }[]>`
     insert into customers.customers (business_id, phone, name, last_address, job_count)
     values (${businessId}, ${fields.phone}, ${fields.name}, ${fields.address}, 1)
-    on conflict (business_id, phone) where deleted_at is null do update set name = excluded.name
+    on conflict (business_id, phone) where deleted_at is null and not passed do update set name = excluded.name
     returning id`;
   const [type] = await db.admin<{ id: string }[]>`
     select id from jobs.job_types where business_id = ${businessId} limit 1`;
@@ -292,7 +292,7 @@ async function addJob(shop: Shop, seed: Seed = {}): Promise<string> {
     const [customer] = await tx<{ id: string }[]>`
       insert into customers.customers (business_id, phone, name, job_count)
       values (${shop.businessId}, '+15558880000', 'Carla Reed', 1)
-      on conflict (business_id, phone) where deleted_at is null do update set name = excluded.name
+      on conflict (business_id, phone) where deleted_at is null and not passed do update set name = excluded.name
       returning id`;
     const [type] = await tx<{ id: string }[]>`
       select id from jobs.job_types where business_id = ${shop.businessId} order by id limit 1`;

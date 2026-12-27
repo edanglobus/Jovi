@@ -51,6 +51,7 @@ import {
   mountFreeAtRoutes,
   mountHandBackRoutes,
   mountJobLinkRoutes,
+  mountPassedJobRoutes,
   mountPullBackRoutes,
   mountTakeBackRoutes,
   mountUnavailableRoutes,
@@ -191,14 +192,14 @@ export interface AppDeps {
  * while waiting on the network. Not set: the fakes. Spreadsheet and PDF writing are local,
  * not wrapped.
  */
-function vendorPorts(deps: AppDeps, db: Db) {
+function vendorPorts(deps: AppDeps, db: Db, billing: ReturnType<typeof createBillingModule>) {
   return {
     // Modules get only the counted maps, so no address search is paid without the check (B678).
     maps: outsideTransaction(
       "maps",
       createCountedMaps({
         maps: deps.maps ?? createFakeMapsProvider(),
-        uses: createBillingModule({ db }),
+        uses: billing,
         logger: deps.logger,
       }),
     ),
@@ -270,6 +271,8 @@ export function createApp(deps: AppDeps) {
   app.use("/v1/*", cap);
   // Module routes go below auth: Hono runs middleware only for routes added after it.
   const db = deps.db ?? unavailableDb;
+  // The one check and count of paid features: address search, customer emails, photos.
+  const billing = createBillingModule({ db });
   const {
     maps,
     sms,
@@ -281,7 +284,7 @@ export function createApp(deps: AppDeps) {
     logoReader,
     sessions,
     leakedPasswords,
-  } = vendorPorts(deps, db);
+  } = vendorPorts(deps, db, billing);
   // The listeners. Events reach them only through the outbox, after the change commits (B76).
   const events = createInMemoryEventBus();
   const outbox = createOutboxDeliverer({
@@ -350,6 +353,7 @@ export function createApp(deps: AppDeps) {
   mountTakeBackRoutes(app, dispatch);
   mountPullBackRoutes(app, dispatch);
   mountJobLinkRoutes(app, dispatch);
+  mountPassedJobRoutes(app, dispatch);
   mountLedgerRoutes(app, createLedgerModule({ db, outbox }));
   const analytics = createAnalyticsModule({
     db,
@@ -369,13 +373,15 @@ export function createApp(deps: AppDeps) {
   mountExportCompareRoutes(app, analytics);
   mountSettleUpRoutes(app, analytics);
   mountGetStartedRoutes(app, analytics);
-  const files = createFilesModule({ db, storage, rateLimits, logoReader, emailLinks: links });
+  const counting = { rateLimits, uses: billing, logger: deps.logger };
+  const files = createFilesModule({ db, storage, logoReader, emailLinks: links, ...counting });
   const messaging = createMessagingModule({
     db,
     push,
     pushReceipts: outsideTransaction("pushReceipts", deps.pushReceipts ?? createFakePushReceipts()),
     email: patientEmail,
     emailCap,
+    uses: billing,
     logger: deps.logger,
     errorReporter: deps.errorReporter,
     emailLinks: links,

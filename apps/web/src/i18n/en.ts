@@ -256,6 +256,8 @@ export const en = {
   "notFound.title": "We can't find that page",
   "notFound.body": "The link may be old, or the page was moved.",
   "notFound.action": "Go to Dashboard",
+  "ui.breadcrumb": "Breadcrumb",
+  "ui.jobCrumb": "#{number}",
   "ui.close": "Close",
   "ui.maps.google": "Google Maps",
   "ui.maps.apple": "Apple Maps",
@@ -700,6 +702,7 @@ export const en = {
   "jobs.resend.lateMaybe": "Something went wrong. Open the job to see if it was sent.",
   "jobs.resend.lateOther": "Something went wrong. Open the job to resend it.",
   // The job panel (B374, design v4 side-panel).
+  "jobs.panel.here": "Job #{number}",
   "jobs.panel.closedEarly": "Closed on {closed} · Originally scheduled for {planned}",
   "jobs.panel.about": "about {length}",
   "jobs.panel.hours": "{hours} hr",
@@ -1064,7 +1067,6 @@ export const en = {
   "estimates.cardFailed": "Couldn't load the estimate",
   "estimates.title": "Estimate {number}",
   "estimates.new": "New estimate",
-  "estimates.crumb": " / #{number}",
   "estimates.job": "Job #{number}",
   "estimates.version": "Version {version}",
   "estimates.status.draft": "Draft",
@@ -1142,6 +1144,7 @@ export const en = {
   "estimates.refused.notNewest": "There is already a newer version. This is it.",
   "estimates.refused.draft": "A new version is already started. This is it.",
   "estimates.refused.noLines": "Add an item first",
+  "estimates.refused.passedJob": "Only the business that sent this job can do this.",
 
   // A job's invoice page and drawer card (B336, design web-invoice).
   "invoices.card": "Invoice",
@@ -1149,7 +1152,6 @@ export const en = {
   "invoices.create": "Create invoice",
   "invoices.number": "No. {number}",
   "invoices.title": "Invoice {number}",
-  "invoices.crumb": " / #{number}",
   "invoices.version": "Version {version}",
   "invoices.status.draft": "Draft",
   "invoices.status.sent": "Unpaid",
@@ -1170,6 +1172,7 @@ export const en = {
   "invoices.create.erased":
     "The customer's details were erased, so there is no one to send an invoice to.",
   "invoices.create.exists": "This job already had an invoice. This is it.",
+  "invoices.create.passedJob": "Only the business that sent this job can do this.",
   "invoices.create.canceledNow": "No invoice was made: this job was canceled meanwhile",
   "invoices.create.gone": "An invoice can't be created for this job any more",
   "invoices.notSent": "Not sent yet",

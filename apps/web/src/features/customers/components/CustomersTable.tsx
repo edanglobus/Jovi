@@ -5,7 +5,7 @@ import { t } from "../../../i18n";
 import { useNow } from "../../ui";
 import { cardLine, customerText, heldText, lastJobText, moneyText } from "../customers";
 
-// Widths of the design (387:6005), where all four stand beside an open panel.
+// Widths of the design (387:6005). Beside an open panel a narrow table keeps who and when.
 const columns = (timeZone: string, now: Date): DataTableColumn<CustomerListItem>[] => [
   {
     id: "customer",
@@ -26,6 +26,7 @@ const columns = (timeZone: string, now: Date): DataTableColumn<CustomerListItem>
     id: "jobs",
     header: t("customers.column.jobs"),
     width: 90,
+    besideNeeds: "medium",
     outline: "line",
     cell: (customer) => customer.pastJobCount,
   },
@@ -34,6 +35,7 @@ const columns = (timeZone: string, now: Date): DataTableColumn<CustomerListItem>
     header: t("customers.column.spent"),
     align: "end",
     width: 110,
+    besideNeeds: "medium",
     outline: "line",
     cell: (customer) => <DataTableText top={moneyText(customer.spentCents)} />,
   },

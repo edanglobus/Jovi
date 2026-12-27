@@ -1,7 +1,7 @@
 // One customer (B507, design/v4/calendar-customers/phone-customer.png): reach them, a new job for
 // them, what they spent, and their jobs. Words in ../customers.ts, reads in ../customers-read.ts.
 import { type CustomerCard, tokens } from "@jovi/shared";
-import { Button, CardPart, FormNote, GroupCard, ListRow, TabPage, TextLink } from "@jovi/ui";
+import { Button, CardPart, FormNote, GroupCard, ListRow, TextLink } from "@jovi/ui";
 import { router } from "expo-router";
 import type { ReactNode } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { newJobRoute } from "../../new-job";
-import { backOr } from "../../shell";
+import { BackPage } from "../../shell";
 import { CustomerContact } from "../components/CustomerContact";
 import { CustomersNote } from "../components/CustomersNote";
 import { Fact, FactNumbers } from "../components/Facts";
@@ -44,17 +44,15 @@ export function CustomerScreen({ businessId, customerId }: Ids) {
 type PageProps = { title: string; subtitle?: string; onEdit?: (() => void) | null };
 
 function Page({ title, subtitle, onEdit, children }: PageProps & { children: ReactNode }) {
-  const { top } = useSafeAreaInsets();
   return (
-    <TabPage
+    <BackPage
       title={title}
       {...(subtitle && { subtitle })}
-      back={{ label: t("customers.title"), onPress: () => backOr(customersRoute) }}
+      parent={{ label: t("customers.title"), href: customersRoute }}
       end={onEdit ? <TextLink onPress={onEdit}>{t("customers.edit")}</TextLink> : null}
-      topInset={top}
     >
       {children}
-    </TabPage>
+    </BackPage>
   );
 }
 

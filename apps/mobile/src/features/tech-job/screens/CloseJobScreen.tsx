@@ -8,7 +8,7 @@ import { closedSummary } from "../close-send";
 import { Closed, OwnerClosed, Saved } from "../components/CloseEnd";
 import { CloseForm } from "../components/CloseForm";
 import { useBusinessName } from "../hooks/use-business-name";
-import { useClosePage } from "../hooks/use-close-page";
+import { type PageJob, useClosePage } from "../hooks/use-close-page";
 import { ownerClosedLines, type SeenTech } from "../owner-split";
 import type { CloseMode } from "../routes";
 
@@ -17,7 +17,7 @@ export function CloseJobScreen({
   jobId,
   mode,
   number = null,
-  jobRate,
+  job,
   owner = null,
 }: {
   businessId: string;
@@ -25,12 +25,12 @@ export function CloseJobScreen({
   mode: CloseMode;
   /** The job's number, when opened from another page than the job page, which holds it. */
   number?: number | null;
-  /** Its tax rate, the same way (B720); null: it has none. */
-  jobRate?: number | null;
+  /** Its tax rate and told price, the same way (B720); not given: read here. */
+  job?: PageJob;
   owner?: { tech: SeenTech; onLeave: () => void } | null;
 }) {
   const router = useRouter();
-  const open = useClosePage(businessId, jobId, mode, owner?.tech ?? null, jobRate);
+  const open = useClosePage(businessId, jobId, mode, owner?.tech ?? null, job);
   const page = { ...open, number: number ?? open.number };
   const businessName = useBusinessName(businessId);
   const leave = owner?.onLeave ?? (() => router.dismissTo("/today"));

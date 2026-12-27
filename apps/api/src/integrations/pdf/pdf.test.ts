@@ -1089,10 +1089,7 @@ describe("PDF writer: the business logo", () => {
     expect(picturesOf(built.bytes)).toEqual([]);
   });
 
-  it.each([
-    ["palette of 4 bits", 4, 3, 0],
-    ["interlaced gray", 8, 0, 1],
-  ])(
+  it.each([["interlaced gray", 8, 0, 1]])(
     "Given a PNG with a see-through color that pdfkit draws wrong, when the PDF is written, then it has the business name only and says `logo_not_drawn` (%s)",
     async (_kind, depth, colorType, interlace) => {
       const header = Buffer.from([0, 0, 0, 1, 0, 0, 0, 1, depth, colorType, 0, 0, interlace]);
@@ -1131,5 +1128,291 @@ describe("PDF writer: the business logo", () => {
     await expect(writer.write(document(), png(40, 20))).rejects.toMatchObject({
       reason: "pdf_too_big",
     });
+  });
+});
+
+// B784. Spec: agent-os/specs/2026-12-26-2241-small-color-logos
+type Depth = 1 | 2 | 4;
+
+interface Palette {
+  depth: Depth;
+  /** One color number per pixel, row by row. */
+  pixels: number[][];
+  colors: number[][];
+  /** See-through values of the first colors. */
+  clear: number[];
+  interlace?: 0 | 1;
+}
+
+/** 16, 4 or 2 colors, each its own, and a pattern that differs from row to row. */
+function paletteLogo(depth: Depth, width: number, height: number): Palette {
+  const count = 2 ** depth;
+  return {
+    depth,
+    pixels: Array.from({ length: height }, (_, y) =>
+      Array.from({ length: width }, (_, x) => (x + y * 3 + (x >> 2)) % count),
+    ),
+    colors: Array.from({ length: count }, (_, n) => [n * 15, 255 - n * 7, (n * 53) % 256]),
+    clear: Array.from({ length: count }, (_, n) => (n * 101) % 256),
+  };
+}
+
+/** The pixels of one row, packed from the high bits of each byte. */
+function packedRow(row: number[], depth: Depth) {
+  const bytes = Buffer.alloc(Math.ceil((row.length * depth) / 8));
+  row.forEach((pixel, x) => {
+    const at = Math.floor((x * depth) / 8);
+    bytes[at] = (bytes[at] ?? 0) | (pixel << (8 - depth - ((x * depth) % 8)));
+  });
+  return bytes;
+}
+
+/** What a PNG filter takes away from a byte, one byte per step to the left. */
+function predicted(filter: number, left: number, up: number, corner: number) {
+  if (filter === 1) return left;
+  if (filter === 2) return up;
+  if (filter === 3) return (left + up) >> 1;
+  if (filter !== 4) return 0;
+  const guess = left + up - corner;
+  const [a, b, c] = [left, up, corner].map((value) => Math.abs(guess - value)) as number[];
+  if ((a as number) <= (b as number) && (a as number) <= (c as number)) return left;
+  return (b as number) <= (c as number) ? up : corner;
+}
+
+/** The unpacked data of a PNG: each row is its filter byte and the filtered bytes. */
+function filteredRows({ pixels, depth }: Palette, filterOf: (row: number) => number) {
+  const rows = pixels.map((row) => packedRow(row, depth));
+  return Buffer.concat(
+    rows.map((row, y) => {
+      const filter = filterOf(y);
+      const out = row.map(
+        (byte, x) =>
+          (byte -
+            predicted(filter, row[x - 1] ?? 0, rows[y - 1]?.[x] ?? 0, rows[y - 1]?.[x - 1] ?? 0)) &
+          0xff,
+      );
+      return Buffer.concat([Buffer.from([filter]), out]);
+    }),
+  );
+}
+
+function palettePng(logo: Palette, rows = filteredRows(logo, () => 0)) {
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(logo.pixels[0]?.length ?? 0, 0);
+  header.writeUInt32BE(logo.pixels.length, 4);
+  header.set([logo.depth, 3, 0, 0, logo.interlace ?? 0], 8);
+  return pngOf(
+    [
+      chunk("IHDR", header),
+      chunk("PLTE", Buffer.from(logo.colors.flat())),
+      chunk("tRNS", Buffer.from(logo.clear)),
+    ],
+    rows,
+  );
+}
+
+/** Red, green, blue and see-through value of each pixel a reader of the PNG should see. */
+const colorsOf = ({ pixels, colors, clear }: Palette) =>
+  pixels.map((row) => row.map((pixel) => [...(colors[pixel] ?? []), clear[pixel] ?? 255]));
+
+/** The same, read back from the one picture in the PDF. */
+function drawnColors(bytes: Uint8Array) {
+  const objects = objectsOf(bytes);
+  const [picture = "", ...more] = [...objects.values()].filter((body) =>
+    /\/SMask \d+ 0 R/.test(body),
+  );
+  expect(more).toEqual([]);
+  const numberOf = (key: string) => Number(picture.match(new RegExp(`/${key} (\\d+)`))?.[1]);
+  const [width, height, depth] = [
+    numberOf("Width"),
+    numberOf("Height"),
+    numberOf("BitsPerComponent") as Depth | 8,
+  ];
+  const space = picture.match(/\/ColorSpace \[\/Indexed \/DeviceRGB \d+ (\d+) 0 R/)?.[1] ?? "";
+  const palette = Buffer.from(stream(objects.get(space)), "latin1");
+  const alpha = Buffer.from(stream(objects.get(String(numberOf("SMask")))), "latin1");
+  const data = Buffer.from(stream(picture), "latin1");
+  const size = Math.ceil((width * depth) / 8);
+  let above = Buffer.alloc(size);
+  return Array.from({ length: height }, (_, y) => {
+    const at = y * (size + 1);
+    const row = Buffer.alloc(size);
+    for (let x = 0; x < size; x++) {
+      const taken = predicted(data[at] ?? 0, row[x - 1] ?? 0, above[x] ?? 0, above[x - 1] ?? 0);
+      row[x] = ((data[at + 1 + x] ?? 0) + taken) & 0xff;
+    }
+    above = row;
+    return Array.from({ length: width }, (_, x) => {
+      const byte = row[Math.floor((x * depth) / 8)] ?? 0;
+      const pixel = (byte >> (8 - depth - ((x * depth) % 8))) & (2 ** depth - 1);
+      return [...palette.subarray(pixel * 3, pixel * 3 + 3), alpha[y * width + x]];
+    });
+  });
+}
+
+describe("PDF writer: logos with few colors", () => {
+  const write = (logo: Uint8Array) => createPdfWriter().write(document(), logo);
+
+  it.each([1, 2, 4] as const)(
+    "Given a see-through PNG with a palette of 1, 2 or 4 bits, when the PDF is written, then the logo is drawn with each pixel's own color and see-through value, and `logoLeftOut` is not set (%i)",
+    async (depth) => {
+      const logo = paletteLogo(depth, 16, 6);
+
+      const built = await write(palettePng(logo));
+
+      expect(built.logoLeftOut).toBeUndefined();
+      expect(drawnColors(built.bytes)).toEqual(colorsOf(logo));
+    },
+  );
+
+  it.each([
+    [1, 11],
+    [2, 7],
+    [4, 5],
+  ] as const)(
+    "Given such a PNG whose width does not fill its last byte, when the PDF is written, then each row still starts at its own first pixel (%i bits, %i wide)",
+    async (depth, width) => {
+      const logo = paletteLogo(depth, width, 5);
+
+      const built = await write(palettePng(logo));
+
+      expect(built.logoLeftOut).toBeUndefined();
+      expect(drawnColors(built.bytes)).toEqual(colorsOf(logo));
+    },
+  );
+
+  it.each([
+    ["none, sub, up, average, Paeth", (row: number) => row % 5],
+    ["sub", () => 1],
+    ["up", () => 2],
+    ["average", () => 3],
+    ["Paeth", () => 4],
+  ])(
+    "Given such a PNG with each of the five row filters, when the PDF is written, then its pixels are the same as with no filter (%s)",
+    async (_kind, filterOf) => {
+      const logo = paletteLogo(4, 23, 10);
+      const filtered = palettePng(logo, filteredRows(logo, filterOf));
+
+      const plain = await write(palettePng(logo));
+      const built = await write(filtered);
+
+      expect(built.logoLeftOut).toBeUndefined();
+      expect(drawnColors(built.bytes)).toEqual(drawnColors(plain.bytes));
+      expect(drawnColors(built.bytes)).toEqual(colorsOf(logo));
+    },
+  );
+
+  it("Given such a PNG with fewer see-through values than colors, when the PDF is written, then the other colors are solid", async () => {
+    const logo = { ...paletteLogo(2, 8, 3), clear: [0, 128] };
+
+    const built = await write(palettePng(logo));
+
+    expect(built.logoLeftOut).toBeUndefined();
+    expect(drawnColors(built.bytes)).toEqual(colorsOf(logo));
+  });
+
+  it("Given one document and such a logo, when the PDF is written twice, then the bytes are the same", async () => {
+    const writer = createPdfWriter();
+    const logo = palettePng(paletteLogo(4, 40, 20));
+
+    const first = await writer.write(document(), logo);
+    const second = await writer.write(document(), logo);
+
+    expect(picturesOf(first.bytes)).toHaveLength(1);
+    expect(sameBytes(first.bytes, second.bytes)).toBe(true);
+  });
+
+  it("Given such a PNG of 2000 x 2000, when the PDF is written, then the logo is drawn", async () => {
+    const logo = palettePng(paletteLogo(4, 2000, 2000));
+
+    const built = await write(logo);
+
+    expect(built.logoLeftOut).toBeUndefined();
+    expect(picturesOf(built.bytes)).toHaveLength(1);
+  }, 30_000);
+});
+
+describe("PDF writer: a hostile logo with few colors", () => {
+  /** 2 colors at 4 bits, so there are color numbers with no color. */
+  const sound: Palette = {
+    depth: 4,
+    pixels: [
+      [0, 1, 0, 1],
+      [1, 0, 1, 0],
+    ],
+    colors: [
+      [0, 0, 0],
+      [255, 255, 255],
+    ],
+    clear: [0, 255],
+  };
+
+  /** The sound twin is drawn, so the faulty one is refused for its own fault. */
+  async function refused(faulty: Uint8Array, twin = sound) {
+    const writer = createPdfWriter();
+    const plain = await writer.write(document(), null);
+    const drawn = await writer.write(document(), palettePng(twin));
+    expect(drawn.logoLeftOut).toBeUndefined();
+    const given = vi.spyOn(
+      PDFDocument.prototype as unknown as { openImage(bytes: Uint8Array): unknown },
+      "openImage",
+    );
+
+    const built = await writer.write(document(), faulty);
+
+    expect(built).toMatchObject({ logoLeftOut: "logo_not_drawn" });
+    expect(built.logoError).toBeUndefined();
+    expect(sameBytes(built.bytes, plain.bytes)).toBe(true);
+    return given;
+  }
+
+  it.each([
+    [
+      "an unknown row filter",
+      palettePng(
+        sound,
+        filteredRows(sound, () => 5),
+      ),
+    ],
+    [
+      "a pixel with no color",
+      palettePng({
+        ...sound,
+        pixels: [
+          [0, 1, 2, 1],
+          [1, 0, 1, 0],
+        ],
+      }),
+    ],
+    ["more see-through values than colors", palettePng({ ...sound, clear: [0, 255, 9] })],
+  ])(
+    "Given such a PNG with an unknown row filter, a pixel with no color in the palette, or more see-through values than colors, when the PDF is written, then it does not throw, has the business name only and says `logo_not_drawn` (%s)",
+    async (_kind, logo) => {
+      await refused(logo);
+    },
+  );
+
+  it.each([
+    ["cut off", () => palettePng(sound).slice(0, -20)],
+    [
+      "unpacks to more",
+      () => palettePng(sound, Buffer.concat([filteredRows(sound, () => 0), Buffer.alloc(1)])),
+    ],
+    ["unpacks to less", () => palettePng(sound, filteredRows(sound, () => 0).subarray(0, -1))],
+    ["over 4 million pixels", () => palettePng(paletteLogo(4, 2001, 2000))],
+  ])(
+    "Given such a PNG that is cut off, unpacks to more or less than its size says, or has over 4 million pixels, when the PDF is written, then it does not throw, has the business name only, says `logo_not_drawn`, and pdfkit never gets the picture (%s)",
+    async (_kind, logo) => {
+      const given = await refused(logo());
+
+      expect(given).not.toHaveBeenCalled();
+    },
+  );
+
+  it("Given an interlaced see-through PNG with a palette, when the PDF is written, then it has the business name only and says `logo_not_drawn`", async () => {
+    // One pixel is in the first pass only, so both kinds have the same data.
+    const one: Palette = { ...sound, pixels: [[1]] };
+
+    await refused(palettePng({ ...one, interlace: 1 }), one);
   });
 });

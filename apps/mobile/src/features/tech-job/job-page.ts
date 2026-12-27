@@ -4,6 +4,15 @@ import { t } from "../../i18n";
 import { lengthText } from "../job-time";
 import { whenText } from "./when";
 
+/** Where the job is: what the tech looks for at the door, then the rest. */
+export function placeOf(address: string): { street: string; city?: string } {
+  const [street = address, ...rest] = address
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  return rest.length === 0 ? { street } : { street, city: rest.join(", ") };
+}
+
 const STEPS = ["accepted", "on_the_way", "arrived", "done"] as const;
 
 export interface JobSteps {

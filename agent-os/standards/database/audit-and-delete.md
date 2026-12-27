@@ -56,6 +56,8 @@
   saves the change (`identity.audit_login_change`), never through a client
 - `jobs.tech_adds` (B435, what a tech typed on a job they added) has the audit trigger but
   `undone_at` instead of `deleted_at`: an undone add keeps its row, its personal values wiped
+- `dispatch.passes` (B661) has the audit trigger but `state`, `ended_at` and `end_reason` instead of `deleted_at`. The row is
+  the sender's: the ids of the receiver are personal, so its log says "changed"
 - `messaging.receipt_sends` (B319, B692) and `messaging.untold_moves` (B686) have the audit
   trigger but no `updated_at` or `deleted_at`
 - Audit log and ledger are append-only, enforced in the DB (grants + trigger), not only in code

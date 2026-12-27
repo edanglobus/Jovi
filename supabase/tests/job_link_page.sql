@@ -3,7 +3,7 @@
 -- job-link.page.test.ts. Two calls at once: job-link-page.repo.db.test.ts.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(28);
+select plan(29);
 
 create function pg_temp.id(name text) returns uuid language sql immutable as
   $$ select md5('b654 page ' || name)::uuid $$;
@@ -531,6 +531,40 @@ select results_eq(
            ('jovi_api', 'link_view', '42501'), ('jovi_api', 'swap_job_percent', '42501'),
            ('jovi_api', 'percent_now', '42501')$$,
   'Given `authenticated`, or `jovi_api` on a core, when they call it, then 42501'
+);
+
+-- B661: the job was put in another business from this page.
+insert into auth.users (id, phone, phone_confirmed_at) values (pg_temp.id('bea'), '+15556540199', now());
+insert into identity.users (id, phone, name) values (pg_temp.id('bea'), '+15556540199', 'Bea');
+insert into identity.businesses (id, name, phone, time_zone, default_tech_percent) values
+  (pg_temp.id('b'), 'North Key', '+15125550200', 'America/Chicago', 45);
+insert into identity.roles (id, business_id, key, name) values (pg_temp.id('b owner'), pg_temp.id('b'), 'owner', 'Owner');
+insert into identity.role_permissions (business_id, role_id, permission_key)
+  select pg_temp.id('b'), pg_temp.id('b owner'), key from identity.permissions;
+insert into identity.memberships (business_id, user_id, role_id) values
+  (pg_temp.id('b'), pg_temp.id('bea'), pg_temp.id('b owner'));
+select pg_temp.jobs(array['passed']);
+select pg_temp.send('passed', 'passed-1');
+select pg_temp.accept('passed-1');
+select pg_temp.call(null, 'select dispatch.make_pass_code(sha256(''passed-1''), sha256(''phone''), sha256(''passed-code''))');
+select pg_temp.call(pg_temp.id('bea'), format('select dispatch.take_pass(%L, sha256(''passed-code''))', pg_temp.id('b')));
+create temp table passed_before as select pg_temp.rows_of('passed') as before;
+create temp table passed_said as
+  select 1 as n, pg_temp.page('passed-1', 'phone') as answer
+  union all select 2, pg_temp.accept('passed-1')
+  union all select 3, pg_temp.call(null, 'select dispatch.move_job_link(sha256(''passed-1''), sha256(''phone''), ''on_the_way'')')
+  union all select 4, pg_temp.call(null, 'select dispatch.give_back_job_link(sha256(''passed-1''), sha256(''phone''), ''Car'')')
+  union all select 5, pg_temp.page('passed-1', 'laptop');
+select results_eq(
+  $$select (select array_agg(pg_temp.short(answer) order by n) from passed_said),
+           (select bool_and(answer::text ~ 'North Key') from passed_said where n < 5),
+           (select bool_or(answer::text ~ 'North Key') from passed_said where n = 5),
+           (select bool_or(pg_temp.has_facts(answer) or coalesce(jsonb_typeof(answer -> 'job'), 'null') <> 'null'
+                     or coalesce(jsonb_typeof(answer -> 'money'), 'null') <> 'null'
+                     or answer::text ~ 'Grace|Cedar|4417|1654101|Rekey|Austin') from passed_said),
+           before = pg_temp.rows_of('passed') from passed_before$$,
+  $$values (array['in_business', 'in_business', 'in_business', 'in_business', 'other_browser'], true, false, false, true)$$,
+  'Given that, when the link page opens again, then it says where the job is and shows no customer detail'
 );
 
 select * from finish();

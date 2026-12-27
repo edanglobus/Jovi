@@ -4,6 +4,7 @@ import { jsx } from "react/jsx-runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeRoutes, good, leave, open, seen, settle, start } from "../../../test/screen.fake";
 import { A, scheduled, TECH, workOf } from "./fake-today";
+import { placeOf } from "./job-page";
 import { JobScreen } from "./screens/JobScreen";
 
 const closes = vi.hoisted(() => ({ waits: false }));
@@ -37,7 +38,7 @@ vi.mock("../my-schedule", () => ({
 vi.mock("./hooks/phone-location", () => ({
   phoneLocation: { status: async () => "unavailable" },
 }));
-vi.mock("./hooks/use-business-name", () => ({ useBusinessName: () => null }));
+vi.mock("./hooks/use-business-name", () => ({ useBusinessName: () => "Bright Home Services" }));
 vi.mock("./hooks/use-close-outbox", () => ({
   sendRound: () => undefined,
   useCloseOutbox: () => ({ items: [], outbox: {} }),
@@ -129,5 +130,27 @@ describe("the tech's job page", () => {
     expect(lines).toHaveLength(5);
     expect(lines?.[0]).toBe(`${JOB_WORK.jobType.name} #${job.number}`);
     expect(lines?.slice(2)).toEqual(["Kevin Brooks", expect.any(String), job.address]);
+  });
+
+  // Spec: agent-os/specs/2026-12-27-0140-eighteen-design-changes, 1
+  it("Given a job page, then its head has the street and, under it, the city, over Directions", async () => {
+    const page = await openJob();
+
+    expect(page.parts("HeadCard")[0]?.place).toEqual(placeOf(job.address));
+    expect(page.parts("HeadCard")[0]?.actions).toMatchObject([{ label: "Directions" }, {}, {}]);
+  });
+
+  it('Given a job page, then "Know before you go" comes before the business\'s name', async () => {
+    fakeRoutes({
+      getJobWork: () => good({ ...JOB_WORK, job: { ...job, notes: "Dog in the yard" } }),
+    });
+    const page = await open(() => jsx(JobScreen, { businessId: A, jobId: job.id }));
+
+    const titles = page
+      .parts("GroupCard")
+      .map(({ title }) => title)
+      .slice(0, 2);
+    expect(titles).toEqual(["Know before you go", undefined]);
+    expect(page.parts("ListRow")[0]?.title).toBe("Bright Home Services");
   });
 });

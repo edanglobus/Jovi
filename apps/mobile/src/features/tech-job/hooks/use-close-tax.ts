@@ -11,6 +11,10 @@ export interface CloseTax {
   value: string;
   hint: string;
   error: string | undefined;
+  /** The saved rate could not be read: the person has to look at it. */
+  isUnread: boolean;
+  /** Still on its way: closing waits for it. */
+  isReading: boolean;
 }
 
 export function useCloseTax(input: {
@@ -40,6 +44,8 @@ export function useCloseTax(input: {
     value: filled.taxText ?? "",
     hint: t(isUnread ? "close.taxUnread" : "newJob.tax.hint"),
     error: taxInvalid(filled) ? t("newJob.problem.taxInvalid") : undefined,
+    isUnread,
+    isReading: waits,
   };
   return { filled, tax, waits };
 }

@@ -13,6 +13,7 @@ import {
   createOffersRepo,
   createUnavailableRepo,
 } from "./adapters/db/offers.repo";
+import { createPassedJobsRepo } from "./adapters/db/passed-jobs.repo";
 import { createPullBackRepo } from "./adapters/db/pull-back.repo";
 import { createTakeBackRepo } from "./adapters/db/take-back.repo";
 import { mountDispatchRoutes } from "./adapters/http/dispatch.routes";
@@ -20,6 +21,7 @@ import { mountFreeAtRoutes } from "./adapters/http/free-at.routes";
 import { mountHandBackRoutes } from "./adapters/http/hand-back.routes";
 import { mountDispatchPages } from "./adapters/http/job-link.page";
 import { mountJobLinkRoutes } from "./adapters/http/job-links.routes";
+import { mountPassedJobRoutes } from "./adapters/http/passed-jobs.routes";
 import { mountPullBackRoutes } from "./adapters/http/pull-back.routes";
 import { mountTakeBackRoutes } from "./adapters/http/take-back.routes";
 import { mountUnavailableRoutes } from "./adapters/http/unavailable.routes";
@@ -37,6 +39,7 @@ import {
   listMyOffers,
   sendOffers,
 } from "./application/offers";
+import { passedJobs } from "./application/passed-jobs";
 import { pullBackJob } from "./application/pull-back";
 import { takeBackJob } from "./application/take-back";
 
@@ -47,6 +50,7 @@ export {
   mountFreeAtRoutes,
   mountHandBackRoutes,
   mountJobLinkRoutes,
+  mountPassedJobRoutes,
   mountPullBackRoutes,
   mountTakeBackRoutes,
   mountUnavailableRoutes,
@@ -89,6 +93,7 @@ export function createDispatchModule(deps: {
       outbox: deps.outbox,
       hashToken: hashLinkToken,
     }),
+    passedJobs: passedJobs({ passes: createPassedJobsRepo(deps.db), hashToken: hashLinkToken }),
     newBrowserKey: newLinkToken,
     rateLimits: deps.rateLimits,
   };

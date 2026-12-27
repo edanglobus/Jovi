@@ -2,7 +2,7 @@ import type { HeldEstimate } from "@jovi/shared";
 import { type Estimate, estimateNumberText, isJobOpen, type JobDetail } from "@jovi/shared";
 import { Badge, Button, PageHeader } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import { Banner, ConflictBanner, JobsLink, LeaveCheck, useLeaveCheck } from "../../ui";
+import { Banner, ConflictBanner, JobBreadcrumb, LeaveCheck, useLeaveCheck } from "../../ui";
 import { STATUS_TONES } from "../estimates";
 import { type EstimateEditor, useEstimateEditor } from "../hooks/use-estimate-editor";
 import { EmailBanner } from "./EmailBanner";
@@ -40,12 +40,7 @@ export function EstimateScreen({
   return (
     <div ref={editor.root}>
       <PageHeader
-        eyebrow={
-          <>
-            <JobsLink />
-            {t("estimates.crumb", { number: job.number })}
-          </>
-        }
+        eyebrow={<JobBreadcrumb job={job} here={t("estimates.card")} />}
         title={
           shown ? t("estimates.title", { number: estimateNumberText(shown) }) : t("estimates.new")
         }

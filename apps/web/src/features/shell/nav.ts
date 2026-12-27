@@ -99,6 +99,10 @@ export function activeSection(
   return match?.key ?? null;
 }
 
+/** The path a page belongs under in the menu: History opened from Money stays there. */
+export const menuPath = (pathname: string, search: Record<string, unknown>): string =>
+  pathname === "/insights/history" && search.from === "money" ? "/money" : pathname;
+
 /** Sections whose action any of the person's businesses gives. */
 export function visibleSections(
   businesses: BusinessActions,

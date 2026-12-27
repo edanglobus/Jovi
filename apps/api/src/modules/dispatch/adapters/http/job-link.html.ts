@@ -52,7 +52,10 @@ const linkEnded = (line?: string): Message => ({
   ...(line ? { line } : {}),
 });
 
-type Over = Exclude<LinkPageState, "waiting" | "new_browser" | "taken" | "ended" | "not_found">;
+type Over = Exclude<
+  LinkPageState,
+  "waiting" | "new_browser" | "taken" | "in_business" | "ended" | "not_found"
+>;
 const over: Record<Over, (b: Business, wasTaken: boolean) => Message> = {
   done: () => ({ status: 200, icon: icons.check, title: "This job is closed" }),
   other_browser: (b) => ({
@@ -102,6 +105,13 @@ const over: Record<Over, (b: Business, wasTaken: boolean) => Message> = {
     isSigned: true,
   }),
 };
+
+const inBusiness = (name: string | null): Message => ({
+  status: 200,
+  icon: icons.check,
+  title: `This job is in ${name ?? "your business"} now`,
+  line: "Open it in the app.",
+});
 
 /** Pages that are about the press or the link, not about the job. */
 export const plain = {
@@ -238,6 +248,9 @@ export function linkPageHtml(
   if (state === "ended" || !business) return message(linkEnded());
   if (state === "done" && view.money) {
     return { status: 200, html: closedHtml({ business, logoUrl }, view.money, now) };
+  }
+  if (state === "in_business") {
+    return message(inBusiness(view.inBusiness), { business, logoUrl });
   }
   if (state !== "waiting" && state !== "new_browser" && state !== "taken") {
     return message(over[state](business, view.wasTaken), { business, logoUrl });

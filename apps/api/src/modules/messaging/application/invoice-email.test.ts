@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { createFakeDb } from "../../../platform/db";
 import { createLogger } from "../../../platform/logger";
 import { createFakeErrorReporter } from "../../../platform/monitoring";
-import { createTestEmailCap } from "../../../platform/testing";
+import { createTestEmailCap, createTestUses } from "../../../platform/testing";
 import { createMessagingModule } from "../index";
 
 /** The text and html of the one email that goes out for an invoice of $97.43. */
@@ -13,6 +13,7 @@ async function bodiesOf(paid: boolean) {
   const sent: { text: string; html?: string | undefined }[] = [];
   const messaging = createMessagingModule({
     emailCap: createTestEmailCap(),
+    uses: createTestUses(),
     db: createFakeDb(() => []),
     push: { send: async () => undefined },
     pushReceipts: { read: async () => new Map() },

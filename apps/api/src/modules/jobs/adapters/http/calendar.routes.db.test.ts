@@ -88,7 +88,7 @@ async function addJob(shop: Shop, status: JobStatus, minutesAgo: number, tech?: 
       with customer as (
         insert into customers.customers (business_id, phone, name, job_count)
         values (${shop.businessId}, '+15558880502', 'James Carter', 1)
-        on conflict (business_id, phone) where deleted_at is null do update set name = excluded.name
+        on conflict (business_id, phone) where deleted_at is null and not passed do update set name = excluded.name
         returning id)
       insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by,
                              scheduled_at, status, tech_id, number, duration_minutes, closed_at)

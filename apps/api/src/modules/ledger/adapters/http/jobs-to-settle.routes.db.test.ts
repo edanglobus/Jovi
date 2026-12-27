@@ -140,7 +140,7 @@ async function doneJob(
   return jobId;
 }
 
-async function sentInvoice(s: Shop, jobId: string, unitCents = 9_500) {
+async function sentInvoice(s: Shop, jobId: string, unitCents = 9_500, taxBasisPoints = 0) {
   const { businessId } = s;
   const lines = [{ text: "Rekey cylinder", quantity: 1, unitCents }];
   const made = await ok<{ invoice: { id: string } }>(
@@ -148,7 +148,7 @@ async function sentInvoice(s: Shop, jobId: string, unitCents = 9_500) {
       s.owner,
       "POST",
       `/v1/jobs/${jobId}/invoices`,
-      { businessId, lines, taxBasisPoints: 0 },
+      { businessId, lines, taxBasisPoints },
       randomUUID(),
     ),
     201,
@@ -526,5 +526,24 @@ describe("GET /v1/jobs-to-settle: tax", () => {
     // The tech holds the customer's $8 of tax too.
     expect(cents(asOwner, taxed)).toBe(await openCents(s, taxed));
     expect(cents(asOwner, taxed)).toBe((cents(asOwner, plain) ?? 0) - 800);
+  });
+
+  it("A2. Given a $100 job closed with 8% tax and its invoice sent with 5%, when the owner opens the list, then the customer's line has `cents` 10500 and `invoice.taxCents` 500, and the tech's line has `taxCents` 800", async () => {
+    const s = await shop();
+    const jobId = await doneJob(s, "cash", 10_000, s.ann, { taxBasisPoints: 800 });
+    await sentInvoice(s, jobId, 10_000, 500);
+
+    const answer = await list(s);
+
+    expect(customersOf(answer)?.jobs).toEqual([
+      expect.objectContaining({
+        jobId,
+        cents: 10_500,
+        invoice: expect.objectContaining({ taxCents: 500 }),
+      }),
+    ]);
+    expect(techOf(answer, s.ann)?.jobs).toEqual([
+      expect.objectContaining({ jobId, taxCents: 800 }),
+    ]);
   });
 });

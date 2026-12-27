@@ -1,11 +1,14 @@
 import { Outlet, useRouterState } from "@tanstack/react-router";
 import { useBusinesses, useLogOut } from "../../auth";
 import { LinkProvider, RouterLink } from "../../ui";
+import { menuPath } from "../nav";
 import { AppShell } from "./AppShell";
 
-/** The shell layout route's page: reads the path and businesses, renders the child page. */
+/** The shell layout route's page: reads the menu path and businesses, renders the child page. */
 export function ShellLayout() {
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const pathname = useRouterState({
+    select: (state) => menuPath(state.location.pathname, state.location.search),
+  });
   const businesses = useBusinesses();
   const account = useLogOut();
   return (

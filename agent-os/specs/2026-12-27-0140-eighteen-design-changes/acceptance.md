@@ -1,0 +1,40 @@
+# Acceptance: the 18 design changes, phone and shared parts
+
+Each line becomes one test with the same words.
+
+## 1. The address comes first
+
+- [x] Given a job page, then its head has the street and, under it, the city, over Directions
+- [x] Given an address with no comma, then the head shows it whole on one line
+- [x] Given a job page, then "Know before you go" comes before the business's name
+
+## 2. Closing starts with the price told
+
+- [x] Given a job with a told price, when a tech opens Close the job, then the price is filled in and says it was told on the phone
+- [x] Given the told price, when they type another one, then the label is "Price" and the close sends what they typed
+- [x] Given the told price, when they clear it, then it stays empty and Close job is off
+- [x] Given a job with no told price, then the price starts empty
+- [x] Given an owner closes a tech's job, then the price starts with the told one
+- [x] Given the told price and Cash, then the split shows and the close sends that price
+- [x] Given the told price is read late, then it fills in, and one typed before stays
+- [x] Given the office changes the price while an owner closes, then the new one shows and is sent
+- [x] Given the parts question is open, when the told price changes, then the question goes and nothing is sent
+- [x] Given a customer who canceled, then no price shows and none is sent
+- [x] Given the page, then the split comes right after how they paid, then Tax, Parts and Photo
+- [x] Given no tax, then the Tax row says "No tax" with Add, and Add opens the field
+- [x] Given a rate, then the Tax row says it with Edit; given a wrong or unread one, then the field is open
+
+## 7. A message after Assign
+
+- [x] Given a job is assigned, then "Lucy Hart sent to Chris" shows over the tab bar with Change
+- [x] Given a job is moved to another tech, then the same message names the new tech
+- [x] Given Change is pressed, then "Change the tech" opens for that job and the message goes
+- [x] Given the owner takes it themselves, then it says it is their job now
+- [x] Given a job whose customer has no name, then the message names the job
+- [x] Given 6 seconds, then the message goes; given a new one, then it starts again
+- [x] Given the person logs out, then the message goes
+- [x] Given an offer or a job taken back, then there is no message with Change
+
+## Out of scope
+
+- The API and the contract: nothing here needs a new field or table

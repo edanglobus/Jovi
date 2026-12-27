@@ -34,6 +34,7 @@ vi.mock("./expo-push-device", async () => {
 });
 // Its parts need native code; the hook and the page are the real ones.
 vi.mock("../notifications", async () => ({
+  NotificationsBell: () => null,
   ...(await vi.importActual<object>("./hooks/use-ask-after-joining")),
   ...(await vi.importActual<object>("./screens/PermissionExplainerScreen")),
 }));
