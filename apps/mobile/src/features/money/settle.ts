@@ -6,13 +6,29 @@ import {
   type ApiResult,
   type Cents,
   closeSettlement,
+  firstNameOf,
   formatMoney,
   type Settlement,
   settleSide,
 } from "@jovi/shared";
 import { personName, t } from "../../i18n";
 
-export type SettleDialog = { title: string; body: string; confirm: string; cancel: string };
+export type SettleDialog = {
+  title: string;
+  body: string;
+  confirm: string;
+  cancel: string;
+  /** Once it is settled: "You and Dani are square". */
+  square: string;
+  /** The title in two parts, for the sheet: who gives whom, and the amount. */
+  lead: string;
+  amount: string;
+  /** In full, as two techs may share a first name. */
+  name: string;
+};
+
+/** "Dani", or the whole "Removed person". */
+const firstOf = (techName: string | null) => firstNameOf(techName) || personName(techName);
 
 /** Below 0 the tech owes and the owner receives; above 0 the business pays the tech. */
 export function settleDialog(tech: {
@@ -23,11 +39,16 @@ export function settleDialog(tech: {
   const name = personName(tech.techName);
   // The dialog only opens for a balance not 0 (canCloseWeek); 0 reads as "paid".
   const side = settleSide(tech.balanceCents) ?? "paid";
+  const first = firstOf(tech.techName);
   return {
-    title: t(`money.settle.${side}.title`, { amount }),
+    title: t(`money.settle.${side}.title`, { first, amount }),
     body: t(`money.settle.${side}.body`, { name }),
-    confirm: t(`money.settle.${side}.confirm`),
+    confirm: t(`money.settle.${side}.confirm`, { first, amount }),
     cancel: t("money.settle.cancel"),
+    square: t("money.settle.square", { first }),
+    lead: t(`money.settle.${side}Lead`, { first }),
+    amount,
+    name,
   };
 }
 
@@ -113,7 +134,15 @@ type Settling = {
 };
 
 export type SettleDeskState = {
-  dialog: { techId: string; words: SettleDialog; sending: boolean; failed: string | null } | null;
+  dialog: {
+    techId: string;
+    balanceCents: number;
+    words: SettleDialog;
+    sending: boolean;
+    failed: string | null;
+  } | null;
+  /** Just settled: the check turns into "You and Dani are square" until it is closed. */
+  square: SettleDialog | null;
   /** The line over the rows: why the last Settle up didn't go through. */
   note: string | null;
 };
@@ -142,6 +171,7 @@ export function settleDesk(options: {
 }) {
   const { businessId, call, newKey, reload, haptic, onChange } = options;
   let open: Settling | null = null;
+  let square: SettleDialog | null = null;
   let note: { techId: string; text: string } | null = null;
   let closed = false;
   /** Dialogs waiting for an answer, by tech. */
@@ -174,18 +204,22 @@ export function settleDesk(options: {
       return;
     }
     open = null;
-    if (outcome.kind === "settled") haptic("success");
-    else note = { techId, text: outcome.text };
+    if (outcome.kind === "settled") {
+      square = settling.flow.words;
+      haptic("success");
+    } else note = { techId, text: outcome.text };
   }
 
   return {
     state: (): SettleDeskState => ({
       dialog: open && {
         techId: open.tech.techId,
+        balanceCents: open.tech.balanceCents,
         words: open.flow.words,
         sending: open.sending,
         failed: open.failed,
       },
+      square,
       note: note?.text ?? null,
     }),
     /** The same line, only when it is about this tech. */
@@ -194,17 +228,20 @@ export function settleDesk(options: {
       // Still sending for this tech: show that dialog again, so one settle-up is never sent twice.
       open = waiting.get(tech.techId) ?? start(tech);
       open.isDropped = false;
+      square = null;
       note = null;
       onChange();
     },
     cancel(): void {
       open = null;
+      square = null;
       onChange();
     },
     /** The balances were refused: nothing that names a tech stays, or comes back with them. */
     drop(): void {
       for (const settling of waiting.values()) settling.isDropped = true;
       open = null;
+      square = null;
       note = null;
       onChange();
     },
@@ -212,6 +249,7 @@ export function settleDesk(options: {
     close(): void {
       closed = true;
       open = null;
+      square = null;
       onChange();
     },
     async confirm(): Promise<void> {
