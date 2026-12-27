@@ -1575,3 +1575,13 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-27 [web-tests] (#1079) (B845) `vi.resetModules` before each page load reads every schema of `@jovi/shared` again, and each load is slower than the one before (0.2 s to 1.3 s over 100 tests) -> call `shareSharedCode()` once in a file with many `loadPage` calls
 - 2026-12-27 [ui] large text looked broken in a browser only because the fonts grew and `fontScale` stayed 1, so parts that stack with `useRoomy` never did -> to see a page with large text, grow the fonts and answer the same `fontScale` in the built file
 - 2026-12-27 [mobile] a save whose answer is lost may have landed: a page that reads again only after a good answer keeps the old money -> read again also after `service_unavailable`, `internal_error` and a changed job, and close when the new amount is there
+- 2026-12-27 [api] (#1071) an error mapped to `AppError` hides the driver's code from `failureReason` and `last_error` -> when `mapDbError` gets a new case, check what the workers log, not only what the route answers
+- 2026-12-27 [testing] (#1071) every 5xx writes two ERROR lines, "unexpected error" and the access line "request failed" -> count the lines with the reason, not all error lines
+- 2026-12-27 [testing] (#1071) checks after the first failing `expect` of a red test never run -> run them with care in the green step, they may be wrong
+- 2026-12-27 [db] (#1069) a function that locks rows and is called in the middle of a longer erase can break the lock order: the caller locked jobs after it -> look at what the caller locks next, not only at the function
+- 2026-12-27 [db] (#1069) `on_the_way_email.sql` lists every trigger on `jobs.job_events` by name, so a new trigger there fails a test of another feature -> run the whole pgTAP suite when you add a trigger
+- 2026-12-27 [api] (#1069) a `Refresh` header on the answer of a POST makes the browser load the press's own address with GET -> set it only on GET answers
+- 2026-12-27 [db] (#1070) `identity.user_login_of` joins `identity.users`, so it finds no email for an admin with no business -> use `identity.admin_login_email` for admins
+- 2026-12-27 [ci] (#1071) a general error added to the contract changes every route in `openapi.yaml`, so open PRs with new routes went red after it merged -> merge pre-develop in and run `pnpm contract` in each before merging it
+- 2026-12-27 [agents] two items built side by side picked the same migration version -> the run hands out the versions, not the builders
+- 2026-12-27 [testing] (#1086) a stand-in for the email count recorded calls, so it could not see that the real count skips a retry -> for "counted once" read the counter itself, not how often it was asked
