@@ -65,6 +65,21 @@ describe("changeWords (B681)", () => {
     ]);
   });
 
+  it("Given a pause, when it is put in words, then the number a day is there only when it changed too (B848)", () => {
+    const pause = (before: number | null, after: number | null) =>
+      changeWords({
+        what: "feature.address_search",
+        before: { paused: false, day_limit: before },
+        after: { paused: true, day_limit: after },
+      });
+
+    expect([pause(2000, 3000), pause(2000, 2000), pause(null, null)]).toEqual([
+      "Address search is paused; its number is 3000 a day",
+      "Address search is paused",
+      "Address search is paused",
+    ]);
+  });
+
   it("given a change this version can't read, when it is put in words, then only its name is there", () => {
     expect(changeWords({ what: "plan.solo", before: {}, after: { name: "x" } })).toBe(
       "plan.solo changed",

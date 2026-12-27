@@ -113,8 +113,14 @@ function planWords({ before, after }: Extract<Change, { kind: "plan" }>) {
   return words.length > 0 ? words.join("; ") : "it gives the same as before";
 }
 
-function switchWords({ feature, after }: Extract<Change, { kind: "switch" }>) {
-  if (after.paused) return `${featureName(feature)} is paused`;
+function switchWords({ feature, before, after }: Extract<Change, { kind: "switch" }>) {
+  if (after.paused) {
+    const paused = `${featureName(feature)} is paused`;
+    // A new number saved with the pause must not go unseen.
+    return after.dayLimit === null || after.dayLimit === before.dayLimit
+      ? paused
+      : `${paused}; its number is ${after.dayLimit} a day`;
+  }
   return `${featureName(feature)} is on${after.dayLimit === null ? "" : `, ${after.dayLimit} a day`}`;
 }
 

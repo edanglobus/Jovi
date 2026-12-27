@@ -845,6 +845,8 @@ describe("plans and switches (B848)", () => {
       });
     const counted = { paused: false, dayLimit: null };
     const [first, ...rest] = seen.features;
+    const photosAt = seen.features.findIndex(({ key }) => key === "photos");
+    const photosLimit = new RegExp(`^features\\.${photosAt}\\.monthLimit$`);
 
     const answers = [
       [await plan({ features: rest }), /features/],
@@ -852,7 +854,7 @@ describe("plans and switches (B848)", () => {
       [await plan({ features: withLine(seen, "texts", false, 5) }), /monthLimit/],
       [await plan({ features: withLine(seen, "texts", true, 0) }), /monthLimit/],
       [await plan({ features: withLine(seen, "texts", true, 1_000_001) }), /monthLimit/],
-      [await plan({ features: withLine(seen, "photos", true, 10) }), /features|monthLimit/],
+      [await plan({ features: withLine(seen, "photos", true, 10) }), photosLimit],
       [await plan({ name: "   " }), /name/],
       [await plan({ name: "x".repeat(41) }), /name/],
       [await plan({ priceCents: 1_000_001 }), /priceCents/],
@@ -868,6 +870,43 @@ describe("plans and switches (B848)", () => {
       expect(text).not.toContain("zebra");
     }
     expect(await saved()).toEqual(before);
+  });
+
+  it("Given a feature that stops is turned on with no limit, when the plan is saved, then 409 `limit_needed` and nothing is saved", async () => {
+    const admin = await newAdmin();
+    const { read, refusal } = setup();
+    const seen = await seenPlan(read, admin, "solo");
+    const before = await saved();
+    const features = withLine(seen, "texts", true, null);
+
+    const { answer } = await refusal(
+      admin,
+      "PUT",
+      `${PLANS}/solo`,
+      planBody(seen, { features }, "AB: no limit"),
+    );
+
+    expect(answer).toBe("409 limit_needed");
+    expect(await saved()).toEqual(before);
+  });
+
+  it("Given a number over 20,000 set by hand, when the feature is paused with that number unchanged, then it is paused", async () => {
+    const admin = await newAdmin();
+    const { read } = setup();
+    await db.admin`update billing.features set day_limit = 25000 where key = 'texts'`;
+    const seen = { paused: false, dayLimit: 25_000 };
+
+    const { features } = await read<Switches>(
+      admin,
+      "PUT",
+      `${FEATURES}/texts`,
+      switchBody(seen, { paused: true }, "AB: pause a high one"),
+    );
+
+    expect(featureOf({ features }, "texts")).toMatchObject({
+      dayLimit: 25_000,
+      pausedSince: expect.stringMatching(/Z$/),
+    });
   });
 
   it("Given features with a pause, a full day, use today and no use, when the switches are read, then each says so, and `newDayAt` is the next midnight UTC", async () => {

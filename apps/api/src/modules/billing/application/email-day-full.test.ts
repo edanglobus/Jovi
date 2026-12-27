@@ -263,6 +263,24 @@ describe("PaidFeatureDayFull listener: to the admins (B848)", () => {
     ]);
   });
 
+  it("Given emails that were sent or refused, when the log is read, then each line has the admin's id, `SUPPORT_EMAIL`'s has none, and no line has an address", async () => {
+    const refused = failingFor(ADA.email, "rejected");
+    const { deliver, lines } = setup({ admins: [ADA, BEA, CY], email: refused.email });
+
+    await deliver();
+
+    const each = lines
+      .map((line) => JSON.parse(line) as { message: string; adminId?: string })
+      .filter(({ message }) => message.startsWith("paid feature email"))
+      .map(({ message, adminId }) => [message, adminId]);
+    expect(each).toEqual([
+      ["paid feature email failed", ADA.id],
+      ["paid feature email sent", BEA.id],
+      ["paid feature email sent", undefined],
+    ]);
+    expect(lines.join("\n")).not.toMatch(/@(admins|jovi)\.test/);
+  });
+
   it("Given the emails were sent after a try that failed, when the daily count is read, then each is counted once", async () => {
     const down = failingFor(BEA.email, "unavailable", 1);
     const { deliver, counted } = setup({ admins: [ADA, BEA], email: down.email });

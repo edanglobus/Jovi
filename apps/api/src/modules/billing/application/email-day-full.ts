@@ -35,11 +35,17 @@ const dayFullText = (name: string, limit: number, day: string) =>
     'To raise the number or keep it paused: "Paid features: pause, raise, look" in infra/README.md.',
   ].join("\n");
 
-/** Who gets it, and the end of their key. An admin with no login email: SUPPORT_EMAIL, once. */
-function receivers(admins: AdminAddress[], supportEmail: string | undefined) {
-  const own = admins.flatMap(({ id, email }) => (email ? [{ to: email, key: `-${id}` }] : []));
+/** `adminId` not there: SUPPORT_EMAIL. */
+interface Receiver {
+  to: string;
+  adminId?: string;
+}
+
+/** Who gets it. An admin with no login email: SUPPORT_EMAIL, once. */
+function receivers(admins: AdminAddress[], supportEmail: string | undefined): Receiver[] {
+  const own = admins.flatMap(({ id, email }) => (email ? [{ to: email, adminId: id }] : []));
   const support = own.length < admins.length || admins.length === 0;
-  return support && supportEmail ? [...own, { to: supportEmail, key: "" }] : own;
+  return support && supportEmail ? [...own, { to: supportEmail }] : own;
 }
 
 /**
@@ -78,20 +84,22 @@ export const emailDayFull =
       text: dayFullText(name, limit, day),
     };
     /** Answers the failure when it is worth a retry, so the others still get theirs. */
-    const sendOne = async ({ to, key }: (typeof all)[number]): Promise<{ again?: unknown }> => {
-      const idempotencyKey = `paid-feature-full-${feature}-${day}${key}`;
+    const sendOne = async ({ to, adminId }: Receiver): Promise<{ again?: unknown }> => {
+      const key = `paid-feature-full-${feature}-${day}`;
+      const idempotencyKey = adminId ? `${key}-${adminId}` : key;
+      const sendLog = adminId ? log.child({ adminId }) : log;
       try {
         await email.send({ to, ...message, idempotencyKey });
       } catch (error) {
         const reason = notRetriedReason(error);
         if (reason === undefined) return { again: error };
-        log.error("paid feature email failed", { error, reason });
+        sendLog.error("paid feature email failed", { error, reason });
         errorReporter.capture(error, { eventName: event.name, feature, reason });
         return {};
       }
       // After the send, so tries that failed don't use up the spare emails of the day.
       await emailCap.countNotice("paid_feature_full", idempotencyKey);
-      log.info("paid feature email sent", { reason: "sent" });
+      sendLog.info("paid feature email sent", { reason: "sent" });
       return {};
     };
     const failed: unknown[] = [];
