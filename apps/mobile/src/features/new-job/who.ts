@@ -102,11 +102,18 @@ const pickOf = (tech: TodayTech): PickedTech => ({ id: tech.id, name: personName
 
 /**
  * The draft with the choice that needs no press: the only tech when they may be free, or the caller when
- * there is no tech. Read by the card, the button and the send, so they always say the same.
+ * there is no tech; and without the techs an offer can't go to. Read by the card, the button and the send, so they always say the same.
  */
 export function settledDraft(view: WhoView): NewJobDraft {
   const { draft, can, techs } = view;
   const who = whoOf(draft, can);
+  // An offer with a tech who is off is refused whole, so they are out for as long as they are off.
+  if (who === "pick") {
+    return withPicked(
+      draft,
+      draft.offerTo.filter(({ id }) => stateOf(view, id) !== "off"),
+    );
+  }
   if (who !== "all") return draft;
   if (techs?.others.length === 0) return withWho(draft, can.canAccept ? "self" : "none");
   const [only, ...others] = techs?.others ?? [];
@@ -226,18 +233,19 @@ function everyoneRow(view: WhoView, isLoading: boolean): EveryoneRow | null {
 /** The end of the card's band: what the choice does. */
 function bandOf(view: WhoView): { text: string; isWarning: boolean } | null {
   const draft = settledDraft(view);
-  const [first, second] = pickedTechs(draft);
+  const [first] = pickedTechs(draft);
   const calm = (text: string) => ({ text, isWarning: false });
+  const busy = pickedTechs(draft).find(({ id }) => stateOf(view, id) === "busy");
+  // Two picked for now: the first to accept takes it, busy or not.
+  if (busy && (!isNow(draft) || draft.who === "assign")) {
+    const key = isNow(draft) ? "newJob.band.busyNow" : "newJob.band.busyThen";
+    return { text: t(key, { name: shortOf(view, busy) }), isWarning: true };
+  }
   switch (whoOf(draft, view.can)) {
-    case "assign": {
-      if (!first) return null;
-      const name = shortOf(view, first);
-      if (stateOf(view, first.id) !== "busy") return calm(t("newJob.band.assign", { name }));
-      const key = isNow(draft) ? "newJob.band.busyNow" : "newJob.band.busyThen";
-      return { text: t(key, { name }), isWarning: true };
-    }
+    case "assign":
+      return first ? calm(t("newJob.band.assign", { name: shortOf(view, first) })) : null;
     case "pick":
-      return second ? calm(t("newJob.band.first")) : null;
+      return calm(t("newJob.band.first"));
     case "all":
       return (freeOf(view)?.length ?? 0) > 1 ? calm(t("newJob.band.first")) : null;
     case "self":

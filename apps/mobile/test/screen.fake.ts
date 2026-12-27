@@ -551,6 +551,7 @@ export async function newJob() {
   return {
     ...(await vi.importActual<object>("../src/features/new-job/routes")),
     ...(await vi.importActual<object>("../src/features/new-job/hooks/use-new-job-action")),
+    UnfinishedJobs: () => null,
   };
 }
 

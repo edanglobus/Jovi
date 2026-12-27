@@ -270,7 +270,7 @@ interface Named {
   disabled?: boolean;
 }
 const namedParts = (props: Record<string, unknown>) =>
-  [props.action, props.main, props.second, props.more].filter(Boolean) as Named[];
+  [props.action, props.main, props.second, props.last, props.more].filter(Boolean) as Named[];
 const choicesOf = (props: Record<string, unknown>) =>
   (props.choices ?? props.options ?? []) as { value: string; label: string }[];
 

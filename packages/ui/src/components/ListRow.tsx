@@ -130,7 +130,7 @@ function Circle({ on }: { on: boolean }) {
   return (
     <View
       aria-hidden
-      className={`size-6 items-center justify-center rounded-full border ${on ? "border-border-brand bg-bg-brand" : "border-border-strong bg-transparent"}`}
+      className={`size-6 items-center justify-center rounded-full border ${on ? "border-fg-brand bg-fg-brand" : "border-border-strong bg-transparent"}`}
     >
       {on ? <Icon name="check" size={16} color={colors.text.onAction} /> : null}
     </View>

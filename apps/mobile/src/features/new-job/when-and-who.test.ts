@@ -10,7 +10,7 @@
 //     mainButton(view) -> { label, disabled }, sendTo(view) -> { freeTechIds?, isLater } for dispatch
 //   dispatch-flow.ts: send(draft, { jobType, can, allowOpenJob?, freeTechIds?, isLater? })
 //   assign.ts: draftOnOpen(draft, { slot, customer, canAssign, canAccept, selfId, randomBytes })
-import type { ApiResult, BusinessActions, TodayTech } from "@jovi/shared";
+import type { ApiResult, BusinessActions, TechFreeAt, TodayTech } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { t } from "../../i18n";
 import { draftOnOpen } from "./assign";
@@ -301,6 +301,29 @@ describe("Who gets it", () => {
     expect(isWhoMissing(shown)).toBe(true);
     expect(bandOf(anyway)).toEqual({ text: "Bo is busy now", isWarning: true });
     expect(isWhoMissing(anyway)).toBe(false);
+  });
+
+  it("Given two picked techs, when one is busy at the new time, then the band says so; when one is off then, then only the other gets it", () => {
+    const free = { isFree: true, freeUntil: null, takesOffers: true };
+    const two = tapAll(view(), mike, dani);
+    const then = (parts: Partial<TechFreeAt>) => ({
+      ...two,
+      draft: { ...two.draft, when: "today" as const },
+      later: {
+        isAsking: false,
+        techs: [
+          { ...free, techId: MIKE },
+          { ...free, techId: DANI, ...parts },
+        ],
+      },
+    });
+    const busy = then({ isFree: false });
+    const off = then({ takesOffers: false });
+
+    expect(bandOf(busy)).toEqual({ text: "Dani is busy then", isWarning: true });
+    expect(mainButton(busy).label).toBe("Send to Mike and Dani");
+    expect(mainButton(off).label).toBe("Assign to Mike");
+    expect(settledDraft(off)).toMatchObject({ who: "assign", assignTo: mike });
   });
 
   it('Given two techs called Chris, then the button says "Chris W." and "Chris B."', () => {

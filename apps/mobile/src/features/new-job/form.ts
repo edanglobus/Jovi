@@ -250,6 +250,10 @@ export const withoutCustomer = (draft: NewJobDraft, customer: Customer): NewJobD
   customerName: draft.customerName === customer.name ? "" : draft.customerName,
 });
 
+/** What is said about one customer: a gate code must never reach another customer's job. */
+export type Said = Pick<NewJobDraft, "notes" | "customerEmail">;
+export const NOTHING_SAID: Said = { notes: "", customerEmail: "" };
+
 /** Remembers whom the job is being sent for; see `withPhone`. */
 export const markSent = (draft: NewJobDraft): NewJobDraft => ({
   ...draft,

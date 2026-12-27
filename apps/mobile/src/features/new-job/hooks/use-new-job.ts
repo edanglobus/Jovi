@@ -28,6 +28,8 @@ import {
   lookupPhone,
   markSent,
   type NewJobDraft,
+  NOTHING_SAID,
+  type Said,
   startDraft,
   type Who,
   withoutCustomer,
@@ -110,6 +112,8 @@ export function useNewJob({
   const [openJob, setOpenJob] = useState(false);
   /** Whose name and address were filled in last. */
   const filledFrom = useRef<CustomerLookup | null>(null);
+  /** The note and email typed before a number. A kept draft has none: its note may be about that customer. */
+  const saidBefore = useRef<Said>(NOTHING_SAID);
 
   const jobTypes = useJobTypes(businessId);
   const rate = useQuery(savedRateOptions(api.call, { userId, businessId }));
@@ -121,16 +125,20 @@ export function useNewJob({
   const typePhone = useCallback(
     (text: string) => {
       const known = filledFrom.current;
+      const number = lookupPhone(text);
+      const old = latest.current;
+      if (old && !known && number !== null && lookupPhone(old.phone) === null) {
+        saidBefore.current = { notes: old.notes, customerEmail: old.customerEmail };
+      }
       edit(
         (current) => withPhone(current, text, { known, randomBytes: getRandomBytes }),
         ["phone"],
       );
-      const number = lookupPhone(text);
       if (number !== null && number !== known?.phone) filledFrom.current = null;
       // The warning was for the old phone.
       setOpenJob(false);
     },
-    [edit],
+    [edit, latest],
   );
   const board = useZoneAndTechs({ businessId, userId, canList });
   const { techs, timeZone } = board;
@@ -193,20 +201,21 @@ export function useNewJob({
   const typeWhole = (street: string) => edit((current) => withStreet(current, street), ["address"]);
   /** A chip or a match: their number does the rest, as if it was typed. */
   const pickCustomer = (found: CustomerListItem) => {
+    const known = filledFrom.current;
+    if (known && known.phone !== found.phone) edit((now) => ({ ...now, ...saidBefore.current }));
     // Found by the address: theirs is the whole of it.
     const { lastAddress } = found;
     if (search.matches.by === "address" && lastAddress) typeWhole(lastAddress);
     typePhone(typedPhone(found.phone));
-    // The name was only typed to find them.
-    if (found.name)
-      edit((current) => ({ ...current, customerName: found.name ?? "" }), ["customerName"]);
+    // The name was only typed to find them; a customer with none must not keep the one of the last press.
+    edit((current) => ({ ...current, customerName: found.name ?? "" }), ["customerName"]);
   };
   /** Their number, name and address go; an address typed by hand stays. */
   const clearCustomer = () => {
     const known = filledFrom.current;
     filledFrom.current = null;
     edit((current) => ({
-      ...(known ? withoutCustomer(current, known) : current),
+      ...(known ? withoutCustomer({ ...current, ...saidBefore.current }, known) : current),
       phone: "",
       customerName: "",
     }));

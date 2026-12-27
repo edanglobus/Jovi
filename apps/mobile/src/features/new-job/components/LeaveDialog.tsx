@@ -1,5 +1,5 @@
 // Close with something typed (B858): keep the job for later, throw it away, or stay.
-import { Button, Dialog } from "@jovi/ui";
+import { Dialog } from "@jovi/ui";
 import { t } from "../../../i18n";
 
 export function LeaveDialog({
@@ -20,11 +20,8 @@ export function LeaveDialog({
       body={t("newJob.leave.body")}
       main={{ label: t("newJob.finishLater"), onPress: onFinishLater }}
       second={{ label: t("newJob.leave.throwAway"), onPress: onThrowAway, danger: true }}
+      last={{ label: t("newJob.leave.stay"), onPress: onStay }}
       onClose={onStay}
-    >
-      <Button variant="tertiary" onPress={onStay}>
-        {t("newJob.leave.stay")}
-      </Button>
-    </Dialog>
+    />
   );
 }

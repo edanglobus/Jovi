@@ -164,6 +164,20 @@ describe("customer", () => {
     expect(fields(screen).slice(1)).toEqual(["Tom Becker", "5 New St"]);
   });
 
+  it("Given a note typed for one customer, when another is picked, then it goes; a note typed before either stays", async () => {
+    const screen = await open();
+
+    await screen.type("Note for the tech", "Dog in the yard");
+    await screen.press("Tom Becker");
+    await screen.type("Note for the tech", "Gate code 4411");
+    await screen.press("Sarah Miller");
+    const second = screen.value("Note for the tech");
+    await screen.press("Sarah Miller");
+
+    expect(second).toBe("Dog in the yard");
+    expect(screen.value("Note for the tech")).toBe("Dog in the yard");
+  });
+
   it("Given 1 letter, then nothing is asked; given 2, then who fits shows, and a press picks them", async () => {
     const screen = await open();
     const before = asked().length;

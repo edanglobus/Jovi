@@ -44,6 +44,7 @@ vi.mock("../auth", async () => ({
   ...(await (await import("../../../test/screen.fake")).auth()),
   refreshSession: async () => undefined,
 }));
+vi.mock("../new-job", async () => (await import("../../../test/screen.fake")).newJob());
 vi.mock("../shell", async () => ({
   ...(await (await import("../../../test/screen.fake")).shell()),
   ...(await vi.importActual<object>("../shell/components/EditPage")),

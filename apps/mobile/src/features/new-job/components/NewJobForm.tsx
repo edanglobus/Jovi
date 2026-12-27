@@ -3,7 +3,7 @@
 // Spec: agent-os/specs/2026-12-27-1120-new-job-any-order. Logic: ../hooks/use-new-job.ts
 import type { MissingPart } from "@jovi/shared";
 import { SheetPage, space } from "@jovi/ui";
-import { type ComponentRef, type ReactNode, useRef, useState } from "react";
+import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from "react";
 import { type ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
@@ -61,6 +61,12 @@ export function NewJobForm({
   const phone = useRef<FieldRef>(null);
   const address = useRef<FieldRef>(null);
   const types = jobTypes.data ?? [];
+
+  const hasOpenJob = form.openJob;
+  useEffect(() => {
+    // The warning stands under the customer, and the pressed button is far below it.
+    if (hasOpenJob) scroll.current?.scrollTo({ y: 0, animated: true });
+  }, [hasOpenJob, scroll]);
 
   const goOn = (part: MissingPart) => {
     switch (part) {

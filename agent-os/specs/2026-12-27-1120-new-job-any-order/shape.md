@@ -40,5 +40,6 @@ Close asks when something is typed: Finish later or Throw it away.
 ## Not in this one
 
 "On a job until 4:00 PM" (`listTechsFreeAt` has no busy-until), the caller's last job type as a fifth chip, "Another job for
-Maria" on the job page, Not finished on the web's Today (the web keeps one draft per business). A tech's Add a job (B436)
+Maria" on the job page, Not finished on the web's Today (the web keeps one draft per business).
+After the send the phone goes back to Today with the "Job sent" toast and Undo, as before, not to the job page. A tech's Add a job (B436)
 gets the card for phone, name and address, and nothing about customers the business knows.
