@@ -50,6 +50,7 @@ first. Source of truth for behavior: `reference/product-spec.md`.
 | Not closed        | On the way or arrived, from an earlier day. An accepted job is never this: it turns late                                                    | `not_closed`                                   |
 | Close             | Finish a job with amount, parts, payment method, photo (or canceled with reason)                                                            | `closeJob`                                     |
 | Next time note    | For whoever goes to that customer at that address next, left at the close. Not the job's or customer's notes; the customer never sees it    | `nextTimeNote`                                 |
+| Thanks            | What who sees every job says to the tech of a done one: "Nice work" or own words, once per job, on the tech's Today until "Got it"          | `thanks`                                       |
 | Part line         | One part used on a job: name or catalog item, quantity, cost, who paid                                                                      | `jobPart`                                      |
 | Parts cost        | Paid back to whoever paid for the parts, before the split                                                                                   | `partsCents`                                   |
 | Split             | The rest between business and tech. Job percent beats tech percent beats business default; leftover cent: business. None if an owner did it | `split`, `SplitRule`                           |

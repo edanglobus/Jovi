@@ -13,7 +13,7 @@ import { t } from "../../i18n";
 import { commas, dayText as dayOfJob, moneyText, seesAll, timeText } from "../job-words";
 
 export type TodayPart =
-  | { kind: "offers" | "nextJob" | "laterOwn" | "waiting" | "schedule" }
+  | { kind: "offers" | "thanks" | "nextJob" | "laterOwn" | "waiting" | "schedule" }
   | { kind: "getStarted" | "board"; businessId: string };
 
 /** `hasNextJob`: someone with a board sees the next job only when there is one. */
@@ -32,10 +32,12 @@ export function todayParts(
     boards.map((businessId) => ({ kind, businessId }));
   const only = (
     shows: boolean,
-    kind: "offers" | "nextJob" | "laterOwn" | "waiting" | "schedule",
+    kind: "offers" | "thanks" | "nextJob" | "laterOwn" | "waiting" | "schedule",
   ) => (shows ? [{ kind }] : []);
   return [
     ...only(accepts, "offers"),
+    // Under the offers: those can't wait.
+    ...only(works.length > 0, "thanks"),
     ...perBoard("getStarted"),
     ...only(works.length > 0 && (boards.length === 0 || hasNextJob), "nextJob"),
     ...perBoard("board"),
