@@ -51,6 +51,7 @@ import {
   mountFreeAtRoutes,
   mountHandBackRoutes,
   mountJobLinkRoutes,
+  mountOpenLinkRoutes,
   mountPassedJobRoutes,
   mountPullBackRoutes,
   mountTakeBackRoutes,
@@ -353,6 +354,7 @@ export function createApp(deps: AppDeps) {
   mountTakeBackRoutes(app, dispatch);
   mountPullBackRoutes(app, dispatch);
   mountJobLinkRoutes(app, dispatch);
+  mountOpenLinkRoutes(app, dispatch);
   mountPassedJobRoutes(app, dispatch);
   mountLedgerRoutes(app, createLedgerModule({ db, outbox }));
   const analytics = createAnalyticsModule({
@@ -403,6 +405,7 @@ export function createApp(deps: AppDeps) {
     logoUrl: files.logoUrl,
     logoImageSources: files.logoImageSources,
     errorReporter: deps.errorReporter,
+    trustedProxyCount,
   });
   mountFileRoutes(app, files);
   // The logo link in customer emails and the receipt page (B148), no login.

@@ -30,7 +30,7 @@ const headers = ({ images = [], form = false }: HeaderNeeds) => ({
   ].join("; "),
 });
 
-export type PageStatus = 200 | 400 | 403 | 404 | 409 | 410 | 413 | 422 | 503;
+export type PageStatus = 200 | 400 | 403 | 404 | 409 | 410 | 413 | 422 | 429 | 503;
 
 export const answerPage = (
   c: Context<AppEnv>,

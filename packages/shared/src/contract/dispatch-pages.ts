@@ -173,7 +173,6 @@ export const closeJobLink = definePage({
   params: jobLinkPageParams,
 });
 
-// The two of an open link (B663) are not in the list below yet: they come with their red tests.
 export const askJobLink = definePage({
   id: "askJobLink",
   method: "post",
@@ -205,4 +204,6 @@ export const dispatchPages = [
   reopenCheckJobLink,
   checkCloseJobLink,
   closeJobLink,
+  askJobLink,
+  withdrawJobLink,
 ] as const;

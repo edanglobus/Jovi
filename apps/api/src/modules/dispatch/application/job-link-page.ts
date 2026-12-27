@@ -1,7 +1,7 @@
 // The page behind a job's link: open it, accept, say no (B654), move it, give it back (B655),
-// close it (B656). The
-// database decides what shows; the token and the cookie stay here, only their hashes go on.
-// Spec: agent-os/specs/2026-12-25-2200-job-by-link (b654.md, b655.md, b656.md)
+// close it (B656), ask for it on a link for anyone (B663). The database decides what shows; the token
+// and the cookie stay here, only their hashes go on.
+// Spec: agent-os/specs/2026-12-25-2200-job-by-link (b654.md, b655.md, b656.md, b663.md)
 import type { GiveBackReason, MovableStatus } from "@jovi/shared";
 import { type OutboxDeliverer, REQUEST_DELIVER_MAX } from "../../../platform/outbox";
 import {
@@ -57,6 +57,14 @@ export function jobLinkPage({ page, outbox, hashToken }: JobLinkPageDeps) {
       // A no asks for no cookie, so of a taken job it can't tell whose browser this is.
       return cookie && view.state === "other_browser" ? show(token, cookie) : view;
     },
+    /** I want this job, on a link for anyone (B663). Takes nothing: the owner picks. */
+    ask: (
+      token: string,
+      cookie: string,
+      who: { name: string; phone: string },
+    ): Promise<LinkPageView> => page.ask(hashToken(token), hashToken(cookie), who),
+    withdraw: (token: string, cookie: string): Promise<LinkPageView> =>
+      page.withdraw(hashToken(token), hashToken(cookie)),
     /** The timer sends the customer's email, as after a status in the app. */
     move: (token: string, cookie: string | null, status: MovableStatus): Promise<LinkPageView> =>
       page.move(hashToken(token), cookie && hashToken(cookie), status),

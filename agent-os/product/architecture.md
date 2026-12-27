@@ -127,6 +127,7 @@ holders and the tech in its own transaction, through the door `messaging.notify_
 A job's link (B654, ADR 0024): `/j/{token}` for a person with no login. GET shows `dispatch.job_link_page`; the POSTs
 `accept` and `decline` run `accept_job_link` and `decline_job_link`, and the first right 4 digits tie one browser by cookie.
 In that browser the job shows until it is closed (B655): `status` runs `move_job_link`, `give-back` runs `give_back_job_link`.
+A link for anyone (B663) opens the same `/j/{token}`: `ask` runs `ask_for_job`, `withdraw` runs `withdraw_ask`, and nobody takes the job there.
 Someone can put that job in their own business (B661, ADR 0026), with a one-time code: POST `/v1/passed-jobs/look` and `/take`.
 `dispatch.passes` ties the two jobs. The copy is the receiver's own job behind a wall: what the sender decides is refused there with
 409 `passed_job`.

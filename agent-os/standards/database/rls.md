@@ -35,7 +35,8 @@
 - `dispatch.passes` (B661, one job and its copy in another business): RLS on, no policy, no table grant to any role,
   `service_role` too. Read only in functions that check the caller in their own business and answer nothing of the other
   one that is not in the table of `agent-os/specs/2026-12-26-1000-pass-to-business/b661.md`
-- `identity.outside_techs` (B652, people with no login), `dispatch.job_links` (B653) and `identity.invites`: RLS on,
+- `identity.outside_techs` (B652, people with no login), `dispatch.job_links` (B653),
+  `dispatch.open_links` and `dispatch.link_asks` (B663) and `identity.invites`: RLS on,
   no policy, no grant to `authenticated`; `jovi_api` uses only definer functions
 - `messaging.push_tickets` (B360, kept Expo tickets of a business): RLS on, no policy, no table
   grant to any role, `jovi_api` too; only the no-caller functions below and the cron planner
