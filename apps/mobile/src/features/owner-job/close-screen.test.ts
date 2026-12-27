@@ -662,8 +662,8 @@ describe("the price told on the phone", () => {
     const says = page.text().includes("8.25%");
     await page.pressIn("Tax", "Edit");
     await page.type("Tax", "101");
-    await page.pressIn("Tax", "Done");
     const wrong = page.field("Tax")?.error;
+    const canHide = page.words().includes("Done");
     await leave();
     await start("2026-12-25T16:00:00.000Z");
     told(9_500);
@@ -674,7 +674,7 @@ describe("the price told on the phone", () => {
     const line = other.row("Tax")?.line;
 
     expect([closed, says]).toEqual([undefined, true]);
-    expect(wrong).toBe("Use 0 to 100, like 8.25");
+    expect([wrong, canHide]).toEqual(["Use 0 to 100, like 8.25", false]);
     expect(unread).toContain("Couldn't read the saved tax rate");
     expect([other.field("Tax")?.value, line]).toEqual(["6", "6%"]);
   });
