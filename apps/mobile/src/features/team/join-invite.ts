@@ -38,6 +38,8 @@ export function invitationKey(token: string | null): readonly ["invitation", num
   return ["invitation", nth];
 }
 
+export const isInvitationKey = (key: readonly unknown[]): boolean => key[0] === "invitation";
+
 /** Two letters for the business tile: "Bright Home" -> "BH", "Keys" -> "KE". */
 export function initials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);

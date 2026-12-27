@@ -38,7 +38,13 @@ import {
   mountSettleUpRoutes,
   mountTechPayRoutes,
 } from "./modules/analytics";
-import { createBillingModule, subscribeBilling } from "./modules/billing";
+import {
+  createAdminPage,
+  createBillingModule,
+  mountAdminRoutes,
+  subscribeAdminChanges,
+  subscribeBilling,
+} from "./modules/billing";
 import {
   createCustomersModule,
   mountCustomerEditRoutes,
@@ -426,14 +432,19 @@ export function createApp(deps: AppDeps) {
   });
   mountSupportRoutes(app, support);
   subscribeSupport(events, support);
-  // A paid feature used up its day (B679): an email to us, not to a business.
-  subscribeBilling(events, {
+  // The admin page (B681), behind adminDoor above.
+  mountAdminRoutes(app, createAdminPage({ db, outbox }));
+  // A paid feature used up its day (B679), a change on the admin page (B681): emails to us, not to
+  // a business.
+  const opsEmails = {
     email: patientEmail,
     emailCap,
     supportEmail: deps.supportEmail,
     logger: deps.logger,
     errorReporter: deps.errorReporter,
-  });
+  };
+  subscribeBilling(events, opsEmails);
+  subscribeAdminChanges(events, { ...opsEmails, db, rateLimits });
   const documents = createDocumentsModule({ db, outbox, rateLimits });
   mountInvoiceRoutes(app, documents, { storage });
   // Last, so every API route above matches first (ADR 0021).

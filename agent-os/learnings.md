@@ -6,6 +6,8 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-27 [mobile] `invalidateQueries()` with no filter also reads the open page's own query again. If
+  that page shows "loading" on `isFetching`, it swaps out and loses its answer -> leave its key out
 - 2026-12-25 [mobile] An iPhone's `formSheet` gives its page no height and stretches the ScrollView over the
   whole sheet, footer included -> a full sheet uses `fullSheetOptions`; `sheetOptions` heights have no footer
 - 2026-12-23 [mobile] `gestureEnabled: false` on a `formSheet` does nothing on Android: a drag or a tap

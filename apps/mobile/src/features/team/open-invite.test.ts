@@ -135,6 +135,8 @@ describe("a tapped link", () => {
     await page.press("Join this business");
 
     expect(page.text()).toContain("You're already on this team");
+    // Reading the invite again would swap the sheet for its loading state, and the words with it.
+    expect(api.asked("previewInvite")).toHaveLength(1);
     expect(seen.router.replace).not.toHaveBeenCalled();
   });
 });

@@ -148,7 +148,7 @@ describe("the routes of the API", () => {
     expect(unmounted).toEqual([]);
   });
 
-  it("given the contract, when noBusinessCheck is read, then only changePassword, confirmEmailChange, confirmPasswordReset, createBusiness, deleteMyAccount, endWebSession, exportJobs, getAccountDeletion, getAdminDoor, getMyLogin, getMySchedule, joinInvite, listMyBusinesses, listMyOffers, listNotifications, logInWithPassword, lookAtPassedJob, previewInvite, readNotification, refreshWebSession, registerPushToken, removePushToken, requestAccountDeletionCode, requestEmailChange, requestPasswordReset, searchCustomers, searchJobs, sendSignUpCode, sendSmsCode, setUsername, signUp, startWebSession and verifySmsCode have it, each with a reason", () => {
+  it("given the contract, when noBusinessCheck is read, then only changePassword, confirmEmailChange, confirmPasswordReset, createBusiness, deleteMyAccount, endWebSession, exportJobs, getAccountDeletion, getAdminBusiness, getAdminDoor, getMyLogin, getMySchedule, joinInvite, listAdminChanges, listAdminPlans, listMyBusinesses, listMyOffers, listNotifications, logInWithPassword, lookAtPassedJob, previewInvite, readNotification, refreshWebSession, registerPushToken, removePushToken, requestAccountDeletionCode, requestEmailChange, requestPasswordReset, searchAdminBusinesses, searchCustomers, searchJobs, sendSignUpCode, sendSmsCode, setBusinessFeature, setBusinessPlan, setUsername, signUp, startWebSession and verifySmsCode have it, each with a reason", () => {
     const exempted = apiRoutes.filter((route) => "noBusinessCheck" in route);
     expect(exempted.map((route) => route.id).sort()).toEqual([
       // Me > Login & security (B37): the caller's own login, not tied to a business.
@@ -164,12 +164,16 @@ describe("the routes of the API", () => {
       // Reads through searchJobs (B27), with the same checks.
       "exportJobs",
       "getAccountDeletion",
+      // The admin page (B681): behind the same door as getAdminDoor.
+      "getAdminBusiness",
       // The admin door (B680): an admin is in no business, the door checks the caller.
       "getAdminDoor",
       // The tech's own jobs across businesses (B138): jobs.my_schedule keeps only theirs.
       "getMyLogin",
       "getMySchedule",
       "joinInvite",
+      "listAdminChanges",
+      "listAdminPlans",
       // The caller's own businesses for the New job picker (B80): live memberships only.
       "listMyBusinesses",
       // The tech's own open offers (B376): dispatch.my_open_offers keeps only theirs.
@@ -191,6 +195,7 @@ describe("the routes of the API", () => {
       "requestAccountDeletionCode",
       "requestEmailChange",
       "requestPasswordReset",
+      "searchAdminBusinesses",
       // The customers list across businesses (B25): customers.search keeps only those with
       // customer.view, live; a named businessId is checked with assertCan (customer.view).
       "searchCustomers",
@@ -198,6 +203,8 @@ describe("the routes of the API", () => {
       "sendSignUpCode",
       // Pre-login routes (B42): no caller and no business yet, so nothing to check against.
       "sendSmsCode",
+      "setBusinessFeature",
+      "setBusinessPlan",
       "setUsername",
       "signUp",
       // Log in step (B118): the bearer and its refresh token prove the person.
