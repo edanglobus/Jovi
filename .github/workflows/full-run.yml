@@ -1,0 +1,40 @@
+# After a merge into pre-develop: starts one full CI run a day instead of one per merge.
+# It catches PRs that pass alone but clash together; the promotion PR runs everything again.
+# Spec: agent-os/specs/2026-12-28-0040-fewer-test-minutes.
+name: Full run
+
+on:
+  push:
+    branches: [pre-develop]
+
+# Two merges at once must not start two runs.
+concurrency:
+  group: full-run
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  start:
+    name: start
+    # One small CPU, a third of the price.
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/full-run-due.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Is it time?
+        id: check
+        run: |
+          gh api "repos/$GH_REPO/actions/workflows/ci.yml/runs?branch=pre-develop&event=workflow_dispatch&per_page=10" > runs.json
+          node scripts/full-run-due.mjs < runs.json >> "$GITHUB_OUTPUT"
+      - name: Start it
+        if: steps.check.outputs.due == 'true'
+        run: gh workflow run ci.yml --ref pre-develop

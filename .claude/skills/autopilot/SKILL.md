@@ -90,7 +90,8 @@ All runs commit as the same account, so ownership is a label, not a guess:
   (`merge_method=merge`), never squash, so the merge base moves and the check passes next run.
   The merges API is refused by the proxy (403).
   No file changes (only merge commits): skip
-- `pre-develop` is ahead of `develop` and no promotion PR is open: open one, head `pre-develop`,
+- `pre-develop` is ahead of `develop` and no promotion PR is open: open one **as a draft** (a ready one
+  runs every check again after each merge; it turns ready when the release starts), head `pre-develop`,
   base `develop`, title `chore(release): promote pre-develop <yyyy-mm-dd>`, label `autopilot`,
   body = list of merged items and their PRs. Assign and request review from `edanglobus`.
   If one is open, update its body. **Never merge it**
@@ -112,7 +113,7 @@ Claim each before you touch it. Do this before every new item, not only at the s
 3. Reviewers (step 4.6) not yet run on the head, or found blockers since: run them, then
    `item-builder` (phase `fix`) for blockers. Wait for CI again (next loop if still running).
    Each `gap:` becomes a new backlog row (step 4.8) or a `needs-edan` issue if it is a product call
-4. All green, no blockers, "Matches spec: yes": squash merge:
+4. `all-checks` green, no blockers, "Matches spec: yes": squash merge:
    `gh api -X PUT repos/edanglobus/jovi/pulls/<n>/merge -f merge_method=squash`, then note the
    row and the PR's `## Learnings` for the bookkeeping PR (step 4.8).
    Sync PRs from step 2 are the exception: `merge_method=merge`
