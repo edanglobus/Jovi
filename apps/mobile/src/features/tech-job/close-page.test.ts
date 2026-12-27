@@ -12,11 +12,16 @@ const fs = (
 const read = (path: string) => fs.readFileSync(new URL(path, import.meta.url), "utf8");
 
 describe("Close the job on one page", () => {
-  it("Given a done close, then amount, parts, photo, split and email are on one page over one button", () => {
+  it("Given a done close, then amount, split, tax, parts, photo and email are on one page over one button", () => {
     const form = read("./components/CloseForm.tsx");
-    const places = ["<PaidCard", "<PartsRow", "<PhotoRow", "<SplitCard", "close.email.label"].map(
-      (part) => form.indexOf(part),
-    );
+    const places = [
+      "<PaidCard",
+      "<SplitCard",
+      "<TaxRow",
+      "<PartsRow",
+      "<PhotoRow",
+      "close.email.label",
+    ].map((part) => form.indexOf(part));
 
     expect(places).not.toContain(-1);
     expect(places).toEqual([...places].sort((a, b) => a - b));

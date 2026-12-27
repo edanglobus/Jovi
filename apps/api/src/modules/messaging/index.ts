@@ -37,7 +37,6 @@ import { mountPushTokenRoutes } from "./adapters/http/push-tokens.routes";
 import { mountReceiptPage, type ReceiptPageDeps } from "./adapters/http/receipt.page";
 import { mountSendReceiptRoute } from "./adapters/http/send-receipt.routes";
 import { mountUnsubscribePages, type UnsubscribePageDeps } from "./adapters/http/unsubscribe.page";
-import { countAlreadySent } from "./application/already-sent";
 import { askReceipt } from "./application/ask-receipt";
 import {
   listNotifications,
@@ -47,6 +46,7 @@ import {
   setNotificationSetting,
   setQuietHours,
 } from "./application/center";
+import { createCountedEmail, type EmailUses } from "./application/counted-email";
 import { type LogoUrl, prepareCustomerEmail } from "./application/customer-email";
 import { type EstimateSent, sendEstimateEmail } from "./application/estimate-email";
 import { answerEstimate, estimatePage } from "./application/estimate-page";
@@ -136,6 +136,8 @@ export function createMessagingModule(deps: {
   email: EmailPort;
   /** Every customer email is counted by it before the send (B467). */
   emailCap: EmailCap;
+  /** The billing module: every customer email is counted for its business (B684). */
+  uses: EmailUses;
   logger: Logger;
   errorReporter: ErrorReporter;
   /** Built once at startup by platform/config emailLinks (its random-key fallback lives there). */
@@ -163,7 +165,7 @@ export function createMessagingModule(deps: {
   /** What every customer email needs. */
   const customerEmails = {
     ...deps,
-    email: countAlreadySent(deps.email, deps.logger),
+    email: createCountedEmail(deps),
     replyAddress: createReplyAddress(deps.db, deps.logger),
     webAddress,
   };

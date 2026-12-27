@@ -117,12 +117,12 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
       {customerNotTold && status === "on_the_way" && !saved.hideClose ? (
         <NotToldCard customer={customer} businessName={businessName} onOpen={open} />
       ) : null}
+      <JobDetails work={work.data} />
       {businessName ? (
         <GroupCard>
           <ListRow title={businessName} avatar={businessName} />
         </GroupCard>
       ) : null}
-      <JobDetails work={work.data} />
       <EstimateCard businessId={businessId} jobId={jobId} status={status} />
       <JobWhere work={work.data} />
       <JobActions

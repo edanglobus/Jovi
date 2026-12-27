@@ -69,6 +69,21 @@ describe("@jovi/ui TabBar", () => {
     view.done();
   });
 
+  it("Given a count on a tab, then its number shows, the tab is read by the count's words, and from ten it is 9+", () => {
+    const withCount = (value: number) =>
+      items.map((item) =>
+        item.id === "jobs" ? { ...item, count: { value, words: `Jobs, ${value} need you` } } : item,
+      );
+    const two = open({ items: withCount(2) });
+    const twelve = open({ items: withCount(12) });
+
+    expect(two.tabs().map((tab) => tab.textContent)).toEqual(["Today", "2Jobs", "Money", "Me"]);
+    expect(two.tabs().map(readAloud)).toEqual(["Today", "Jobs, 2 need you", "Money", "Me"]);
+    expect(twelve.tabs()[1]?.textContent).toBe("9+Jobs");
+    two.view.done();
+    twelve.view.done();
+  });
+
   it("Given no action, then no button is drawn", () => {
     const { view, tabs } = open();
 

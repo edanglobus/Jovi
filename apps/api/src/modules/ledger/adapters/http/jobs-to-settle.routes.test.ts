@@ -139,6 +139,22 @@ describe("GET /v1/jobs-to-settle", () => {
     ]);
   });
 
+  it("A1. Given the database answers an invoice with a tax, 0, null or without the field, when the list opens, then `invoice.taxCents` is the same, and left out when it was", async () => {
+    const bare = invoiceJob.invoice;
+    const taxes = [{ tax_cents: 500 }, { tax_cents: 0 }, { tax_cents: null }, {}];
+    const jobs = taxes.map((tax) => ({ ...invoiceJob, invoice: { ...bare, ...tax } }));
+    const { get } = setup({ ...full, groups: [{ ...customers, jobs }] });
+
+    const body = (await (await get()).json()) as JobsToSettle;
+
+    expect(body.groups[0]?.jobs.map((job) => job.invoice)).toStrictEqual([
+      { ...bare, taxCents: 500 },
+      { ...bare, taxCents: 0 },
+      { ...bare, taxCents: null },
+      bare,
+    ]);
+  });
+
   it("Given a job whose open entries sum to 0, then nobody owes; above 0 the business does", async () => {
     const line = (cents: number) => ({ ...row, cents, invoice: null });
     const { get } = setup({ ...full, groups: [{ ...tech, jobs: [line(0), line(5)] }] });

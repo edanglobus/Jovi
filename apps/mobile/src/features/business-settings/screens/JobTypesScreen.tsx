@@ -4,7 +4,6 @@
 import {
   LegacyButton as Button,
   Icon,
-  IconButton,
   PressArea,
   radius,
   StateCard,
@@ -13,11 +12,12 @@ import {
   themed,
   useColors,
 } from "@jovi/ui";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { ScrollView, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
+import { BackPage } from "../../shell";
 import { JobTypeSheet } from "../components/JobTypeSheet";
 import type { OpenedJobType } from "../hooks/use-job-type-sheet";
 import { useJobTypes } from "../hooks/use-job-types";
@@ -25,7 +25,7 @@ import type { JobTypeRow, JobTypesView } from "../job-types";
 
 export function JobTypesScreen() {
   const styles = useStyles();
-  const router = useRouter();
+  const { bottom } = useSafeAreaInsets();
   const params = useLocalSearchParams<{ businessId?: string }>();
   const businessId = params.businessId ?? "";
   const list = useJobTypes(businessId);
@@ -41,19 +41,13 @@ export function JobTypesScreen() {
     else list.retry();
   };
   const isShown = view.kind === "list" || view.kind === "empty";
-  const back = () => {
-    router.back();
-  };
 
   return (
-    <SafeAreaView style={styles.screen}>
-      <View style={styles.header}>
-        <IconButton icon="chevron-back" accessibilityLabel={t("common.back")} onPress={back} />
-      </View>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text accessibilityRole="header" style={styles.title}>
-          {t("businessSettings.jobTypes.title")}
-        </Text>
+    <BackPage
+      title={t("businessSettings.jobTypes.title")}
+      parent={{ label: t("businessSettings.back"), href: `/business/${businessId}` }}
+    >
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottom + space.xxl }]}>
         <Body view={view} onRetry={list.retry} onOpen={openRow} />
         {isShown && list.canEdit ? (
           <Button
@@ -72,7 +66,7 @@ export function JobTypesScreen() {
           onClose={close}
         />
       ) : null}
-    </SafeAreaView>
+    </BackPage>
   );
 }
 
@@ -124,10 +118,7 @@ function Body({
 }
 
 const useStyles = themed((colors) => ({
-  screen: { flex: 1, backgroundColor: colors.legacy.background },
-  header: { paddingHorizontal: space.lg, paddingTop: space.md },
-  content: { gap: space.xl, padding: space.lg },
-  title: { ...textStyles.largeTitle, color: colors.legacy.ink },
+  content: { gap: space.xl },
   card: {
     borderRadius: radius.lg,
     borderWidth: 1,

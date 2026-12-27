@@ -10,7 +10,7 @@ import {
   type ReplyAddress,
   type WebAddress,
 } from "./customer-email";
-import type { EmailPort, PostalAddress } from "./ports";
+import type { CountedEmailPort, PostalAddress } from "./ports";
 
 export interface InvoiceEmail {
   businessId: string;
@@ -26,7 +26,7 @@ export interface InvoiceEmail {
 }
 
 interface Deps {
-  email: EmailPort;
+  email: CountedEmailPort;
   emailCap: EmailCap;
   unsubscribeUrl: (businessId: string, email: string) => string;
   logoUrl?: LogoUrl | undefined;
@@ -69,5 +69,5 @@ export const sendInvoiceEmail =
     // Can't happen: a sent invoice always has its address, and an invoice is never suppressed.
     if (prepared.outcome === "skipped") throw new Error(`invoice email: ${prepared.reason}`);
     await emailCap.takeOrWait({ kind: "invoice", businessId: invoice.businessId, key });
-    await email.send(prepared.message);
+    await email.send({ businessId: invoice.businessId, message: prepared.message });
   };

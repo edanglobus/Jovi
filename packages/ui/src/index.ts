@@ -23,6 +23,7 @@ export {
   type CompareTableProps,
 } from "./components/CompareTable";
 export { CopyRow, type CopyRowProps } from "./components/CopyRow";
+export { CountBadge } from "./components/CountBadge";
 export { CountRow, type CountRowProps } from "./components/CountRow";
 export { type DateStep, DateStepper, type DateStepperProps } from "./components/DateStepper";
 export { DetailPage, type DetailPageProps } from "./components/DetailPage";
@@ -65,6 +66,7 @@ export {
   type LegacyButtonVariant,
 } from "./components/LegacyButton";
 export { ListRow, type ListRowProps, type ListRowTone } from "./components/ListRow";
+export { LoadingRows, type LoadingRowsProps } from "./components/LoadingRows";
 export { Logo, type LogoProps } from "./components/Logo";
 export { type MoneyLine, MoneyLines, type MoneyLinesProps } from "./components/MoneyLines";
 export { MonthGrid, type MonthGridDay, type MonthGridProps } from "./components/MonthGrid";

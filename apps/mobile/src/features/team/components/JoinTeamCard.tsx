@@ -1,4 +1,4 @@
-// Today for a person in no business: how to get into one.
+// Today and Jobs (B822) for a person in no business: how to get into one.
 import { Button, EmptyRow, GroupCard } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { t } from "../../../i18n";

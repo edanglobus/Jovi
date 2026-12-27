@@ -301,6 +301,7 @@ describe("the facts (B325)", () => {
     "maps/counted": null,
     "maps/google": "Google Maps",
     "pdf/any-script": null,
+    "pdf/few-colors": null,
     "pdf/fonts": null,
     "pdf/pdfkit": null,
     "pdf/picture": null,

@@ -437,13 +437,19 @@ export interface CustomerEmailMessage {
   senderName?: string;
   replyTo?: string;
   unsubscribeUrl?: string;
-  idempotencyKey?: string;
+  /** The same for a retry, and counted once by it (B684). Never an address in it. */
+  idempotencyKey: string;
   attachments?: { fileName: string; bytes: Uint8Array; mimeType: string }[];
 }
 
 /** Sends one email. Same shape as the email integration's EmailSender (boundaries, as above). */
 export interface EmailPort {
   send(message: CustomerEmailMessage): Promise<unknown>;
+}
+
+/** Counts a customer email for its business and sends it (B684). The customer emails get only this one. */
+export interface CountedEmailPort {
+  send(request: { businessId: string; message: CustomerEmailMessage }): Promise<void>;
 }
 
 /** A person's push tokens (B73). Tokens are never logged. */

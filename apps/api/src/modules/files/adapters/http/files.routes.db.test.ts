@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { type ApiError, storageBuckets } from "@jovi/shared";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import * as storageIntegration from "../../../../integrations/storage";
 import {
   createFakeFileStorage,
@@ -1887,5 +1887,170 @@ describe("a photo is for the tech the person saw (B577)", () => {
       expect(response.status, await response.clone().text()).toBe(404);
       expect(await codeOf(response)).toBe("not_found");
     }
+  });
+});
+
+// B684. Spec: agent-os/specs/2026-12-25-2350-paid-features/b684.md (Photos, Permissions)
+/** Photos counted this month for the business. */
+async function photosCounted(businessId: string) {
+  const [row] = await db.admin<{ n: number }[]>`
+    select coalesce(sum(used), 0)::int as n from billing.usage
+     where feature = 'photos' and business_id = ${businessId}`;
+  return row?.n ?? 0;
+}
+
+describe("photos are counted (B684)", () => {
+  afterEach(async () => {
+    await db.admin`
+      update billing.plan_features set is_on = true, month_limit = null
+       where plan = 'early_access' and feature = 'photos'`;
+    await db.admin`update billing.features set paused_since = null where key = 'photos'`;
+  });
+
+  it("Given a photo and a receipt photo, when each is finished, then the business's month has 2 photos", async () => {
+    const s = await shop();
+    const jobId = await job(s, s.ann);
+    await finishedPhoto(s, s.ann, jobId);
+    const receipt = photo(s, jobId, { kind: "receipt" });
+    await start(s, s.ann, receipt);
+    await putInStorage("receipts", `${s.businessId}/${jobId}/${receipt.id}`);
+
+    const response = await finish(s, s.ann, receipt.id);
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await photosCounted(s.businessId)).toBe(2);
+  });
+
+  it("Given a finished photo, when it is finished again, also at once, then one is counted", async () => {
+    const s = await shop();
+    const jobId = await job(s, s.ann);
+    const body = photo(s, jobId);
+    await start(s, s.ann, body);
+    await putInStorage("job-media", `${s.businessId}/${jobId}/${body.id}`);
+
+    const atOnce = await Promise.all([finish(s, s.ann, body.id), finish(s, s.ann, body.id)]);
+    const again = await finish(s, s.ann, body.id);
+
+    expect([...atOnce, again].map((r) => r.status)).toEqual([200, 200, 200]);
+    expect(await photosCounted(s.businessId)).toBe(1);
+  });
+
+  it("Given a photo that was started but whose file is not there, when it is finished, then nothing is counted", async () => {
+    const s = await shop();
+    const jobId = await job(s, s.ann);
+    const body = photo(s, jobId);
+    await start(s, s.ann, body);
+
+    const missing = await finish(s, s.ann, body.id);
+    const whileMissing = await photosCounted(s.businessId);
+    await putInStorage("job-media", `${s.businessId}/${jobId}/${body.id}`);
+    await finish(s, s.ann, body.id);
+
+    expect(missing.status).toBe(409);
+    expect([whileMissing, await photosCounted(s.businessId)]).toEqual([0, 1]);
+  });
+
+  it("Given photos over any number, when one is added, then it is saved, and it is counted", async () => {
+    const s = await shop();
+    const jobId = await job(s, s.ann);
+    await db.admin`
+      update billing.plan_features set month_limit = 1
+       where plan = 'early_access' and feature = 'photos'`;
+    await finishedPhoto(s, s.ann, jobId);
+
+    const over = await finishedPhoto(s, s.ann, jobId);
+
+    expect((await rowsOf(over))[0]?.state).toBe("ready");
+    expect(await photosCounted(s.businessId)).toBe(2);
+  });
+
+  it("Given photos are off in the plan or paused, when one is added, then it is saved", async () => {
+    const s = await shop();
+    const jobId = await job(s, s.ann);
+    await db.admin`
+      update billing.plan_features set is_on = false
+       where plan = 'early_access' and feature = 'photos'`;
+    const off = await finishedPhoto(s, s.ann, jobId);
+    await db.admin`
+      update billing.plan_features set is_on = true
+       where plan = 'early_access' and feature = 'photos'`;
+    await db.admin`update billing.features set paused_since = now() where key = 'photos'`;
+    const paused = await finishedPhoto(s, s.ann, jobId);
+    await db.admin`update billing.features set paused_since = null where key = 'photos'`;
+
+    await finishedPhoto(s, s.ann, jobId);
+
+    expect([(await rowsOf(off))[0]?.state, (await rowsOf(paused))[0]?.state]).toEqual([
+      "ready",
+      "ready",
+    ]);
+    // Only the one added with photos on.
+    expect(await photosCounted(s.businessId)).toBe(1);
+  });
+
+  it("Given a photo that is deleted, when the month is read, then the count stays", async () => {
+    const s = await shop();
+    const jobId = await job(s, s.ann);
+    const id = await finishedPhoto(s, s.ann, jobId);
+
+    await db.admin`update files.attachments set deleted_at = now() where id = ${id}`;
+
+    expect(await photosCounted(s.businessId)).toBe(1);
+  });
+
+  it("Given a logo, when it is finished, then no photo is counted", async () => {
+    const s = await logoShop();
+
+    await finishedLogo(s);
+    const afterLogo = await photosCounted(s.businessId);
+    await finishedPhoto(s, s.ann, await job(s, s.ann));
+
+    expect([afterLogo, await photosCounted(s.businessId)]).toEqual([0, 1]);
+  });
+
+  it("Given a tech with no `business.manage`, when they finish a photo on their job, then it counts for the job's business and the answer names no plan, count or limit", async () => {
+    const s = await shop();
+    const jobId = await job(s, s.ann);
+    const body = photo(s, jobId);
+    await start(s, s.ann, body);
+    await putInStorage("job-media", `${s.businessId}/${jobId}/${body.id}`);
+
+    const response = await finish(s, s.ann, body.id);
+
+    const answer = (await response.json()) as { attachment: Record<string, unknown> };
+    expect(response.status).toBe(200);
+    expect(Object.keys(answer)).toEqual(["attachment"]);
+    expect(Object.keys(answer.attachment).sort()).toEqual(
+      [
+        "businessId",
+        "createdAt",
+        "id",
+        "jobId",
+        "kind",
+        "mimeType",
+        "sha256",
+        "sizeBytes",
+        "uploadedBy",
+      ].sort(),
+    );
+    expect(await photosCounted(s.businessId)).toBe(1);
+  });
+
+  it("Given a member of business B, when they finish a photo of business A, then the answer is 404 and neither business is counted", async () => {
+    const a = await shop();
+    const b = await shop();
+    const jobId = await job(a, a.ann);
+    const body = photo(a, jobId);
+    await start(a, a.ann, body);
+    await putInStorage("job-media", `${a.businessId}/${jobId}/${body.id}`);
+
+    const named = await finish(b, b.olive, body.id, a.businessId);
+    const own = await finish(b, b.olive, body.id);
+    const refused = [await photosCounted(a.businessId), await photosCounted(b.businessId)];
+    await finish(a, a.ann, body.id);
+
+    expect([named.status, own.status]).toEqual([404, 404]);
+    expect(refused).toEqual([0, 0]);
+    expect([await photosCounted(a.businessId), await photosCounted(b.businessId)]).toEqual([1, 0]);
   });
 });

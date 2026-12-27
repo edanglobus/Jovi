@@ -19,12 +19,12 @@ import {
   type WebAddress,
 } from "./customer-email";
 import { saveWait } from "./email-wait";
-import type { EmailPort, ReviewRequestRepo } from "./ports";
+import type { CountedEmailPort, ReviewRequestRepo } from "./ports";
 import { sendKey } from "./send-key";
 
 interface Deps {
   reviewRequests: ReviewRequestRepo;
-  email: EmailPort;
+  email: CountedEmailPort;
   emailCap: EmailCap;
   /** Stable link: a retried send carries the same key, so it must carry the same body. */
   unsubscribeUrl: (businessId: string, email: string) => string;
@@ -91,7 +91,7 @@ export const sendReviewRequest =
     }
     try {
       await emailCap.takeOrWait({ kind: "review_request", businessId, key });
-      await email.send(prepared.message);
+      await email.send({ businessId, message: prepared.message });
     } catch (error) {
       const hold = (until: Date) => reviewRequests.hold(businessId, jobId, until);
       await saveWait(error, { hold, log, what: "review request email" });

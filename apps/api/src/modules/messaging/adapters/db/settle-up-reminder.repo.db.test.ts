@@ -7,7 +7,12 @@ import { createLogger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
 import { outsideTransaction } from "../../../../platform/outside-transaction";
 import { createQueueWorker } from "../../../../platform/queue";
-import { createTestEmailCap, startTestDb, type TestDb } from "../../../../platform/testing";
+import {
+  createTestEmailCap,
+  createTestUses,
+  startTestDb,
+  type TestDb,
+} from "../../../../platform/testing";
 import { createMessagingModule, messagingQueueHandlers } from "../../index";
 
 let testDb: TestDb;
@@ -58,6 +63,7 @@ describe("settle-up reminder item on Postgres", () => {
     const reporter = createFakeErrorReporter();
     const messaging = createMessagingModule({
       emailCap: createTestEmailCap(),
+      uses: createTestUses(),
       db,
       push,
       logger: silent,

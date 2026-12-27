@@ -38,7 +38,8 @@ vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shel
 vi.mock("../invoices", async () => (await import("../../../test/screen.fake")).invoices());
 // Money's other parts are their own features and have their own tests.
 vi.mock("./components/LookBack", () => ({ LookBack: () => null }));
-vi.mock("../business-settings", () => ({ useSettleUpWeekday: () => undefined }));
+const settleUp = vi.hoisted(() => ({ weekday: undefined as number | undefined }));
+vi.mock("../business-settings", () => ({ useSettleUpWeekday: () => settleUp.weekday }));
 
 const NOW = "2026-12-22T20:10:00.000Z";
 const A = "0193b6a0-7c00-7000-8000-00000000000a";
@@ -169,6 +170,25 @@ async function press(page: Page, name: string) {
 }
 
 describe("Money and a tech's balance", () => {
+  // Spec: agent-os/specs/2026-12-27-0200-phone-getting-around (B820)
+  it("Given an owner who may read the settle-up day, then a tech's balance has it under the name, and nobody else does", async () => {
+    settleUp.weekday = 5;
+    seen.businesses = { [A]: [...OWNER, "business.manage"] };
+    const page = await openTech();
+    const [header] = page.parts("TabPage");
+    const words = page.words();
+    seen.businesses = { [A]: OWNER };
+    const other = await openTech();
+    settleUp.weekday = undefined;
+
+    expect(header).toMatchObject({
+      title: "Dani",
+      subtitle: "Settle-up day is Friday",
+    });
+    expect(words).toContain("Owes you");
+    expect(other.text()).not.toContain("Settle-up day");
+  });
+
   it.each(SCREENS.flatMap((one) => REFUSALS.map(([code, status]) => ({ ...one, code, status }))))(
     "Given balances on $screen, when the next read is refused ($code), then the names and amounts are gone, and the refused line and Try again show",
     async ({ openIt, holds, code, status }) => {

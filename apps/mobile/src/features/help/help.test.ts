@@ -27,6 +27,7 @@ vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui()
 vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
 vi.mock("expo-crypto", async () => (await import("../../../test/screen.fake")).expoCrypto());
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
+vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shell());
 vi.mock("../brand", () => ({ AppLogo: "AppLogo", Mascot: "Mascot" }));
 // Native parts: node has none.
 vi.mock("./app-version", () => ({
@@ -539,7 +540,7 @@ describe("The Help page (B493)", () => {
   it("Given the phone's Help, when Back is pressed, then it goes back once", async () => {
     const page = await open(HelpRoute);
 
-    await page.press("Back");
+    await page.press("Me");
 
     expect(seen.router.back).toHaveBeenCalledOnce();
   });

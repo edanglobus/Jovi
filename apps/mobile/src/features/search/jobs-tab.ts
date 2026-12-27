@@ -125,6 +125,12 @@ export function jobsChips(
   ];
 }
 
+/** What every ask of the table has: with it, unpaid jobs need you too. */
+const IN_TABLE = { withUnpaid: true } as const;
+
+/** The number of the Needs you chip alone, for the Jobs tab (B823): the least the table answers with it. */
+export const needsYouAsk = (businessId: string) => ({ ...IN_TABLE, businessId, limit: 1 });
+
 const IN_PROGRESS: JobStatus[] = ["on_the_way", "arrived"];
 
 /** What to ask: the table with its groups needs `job.view_all`; anyone else asks for their own jobs. */
@@ -144,7 +150,7 @@ export function jobsAsk(
     kind: "table",
     body: {
       ...body,
-      withUnpaid: true as const,
+      ...IN_TABLE,
       ...(quick === "needs_you" && { needsYou: true as const }),
       ...(quick === "unpaid" && { unpaid: true as const }),
     },

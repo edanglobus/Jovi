@@ -8,6 +8,7 @@ import { GroupCard } from "./GroupCard";
 import { ListRow } from "./ListRow";
 import { Logo } from "./Logo";
 import { TabPage } from "./TabPage";
+import { TopFade } from "./TopFade";
 
 const meta: Meta = {
   title: "Phone/TabPage",
@@ -36,6 +37,38 @@ export const Full: StoryObj = {
       >
         <GroupCard title="Later today">
           <ListRow title="Linda Park · Smart lock install" line="1:30 PM · Carlos" />
+          <ListRow title="Grace Kim · Lock change" line="3:00 PM · Mike" />
+        </GroupCard>
+      </TabPage>
+    </View>
+  ),
+};
+
+const PICTURE = { position: "absolute", top: 0, bottom: 0, end: 0 } as const;
+
+/** Something at the end stands beside the title, and the picture starts after it. */
+export const WithPicture: StoryObj = {
+  render: () => (
+    <View style={FULL}>
+      <TabPage
+        title="Today"
+        subtitle="4 jobs"
+        topInset={59}
+        start={<Logo label="Servlex" mark={mark} collapsed />}
+        end={
+          <Button variant="secondary" size="sm">
+            Bell
+          </Button>
+        }
+        backdrop={(wordsEnd) =>
+          wordsEnd === null ? null : (
+            <View testID="picture" style={{ ...PICTURE, start: wordsEnd }}>
+              <TopFade from="#9CC3FF" to="#DCE9FF" height={140} />
+            </View>
+          )
+        }
+      >
+        <GroupCard title="Later today">
           <ListRow title="Grace Kim · Lock change" line="3:00 PM · Mike" />
         </GroupCard>
       </TabPage>

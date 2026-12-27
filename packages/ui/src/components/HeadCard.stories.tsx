@@ -23,6 +23,7 @@ export const TechJob: StoryObj = {
       }}
       title="Lockout"
       line="Sarah Miller · Today 10:30 AM, about 1 hour"
+      place={{ street: "230 Highland Avenue", city: "Springfield, NJ 07081" }}
       actions={[
         { label: "Directions", icon: "directions", onPress: nothing },
         { label: "Call", icon: "phone", onPress: nothing },

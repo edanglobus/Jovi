@@ -24,7 +24,10 @@ vi.mock("../board", () => ({
   useBoards: () => [],
   useMayShowGetStarted: () => false,
 }));
-vi.mock("../notifications", () => ({ useAskAfterJoining: () => undefined }));
+vi.mock("../notifications", () => ({
+  NotificationsBell: () => null,
+  useAskAfterJoining: () => undefined,
+}));
 vi.mock("../my-schedule", () => ({ hasScheduleRow: () => false }));
 // The door needs native parts; the card and the kept invite are the real ones.
 vi.mock("../team", async () => ({

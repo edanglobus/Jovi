@@ -67,6 +67,8 @@ export function typeAmount(text: string, key: AmountKey): string {
 export interface CloseForm extends MethodPick {
   /** The price, before tax. */
   amountText: string;
+  /** Until it is typed, the price told on the phone shows, also when that is read late. */
+  amountTyped: boolean;
   /** Tax in percent as typed (B720); null: not touched, the job's or the business's rate shows. */
   taxText: string | null;
   /** Other is open and shows Check and Venmo. */
@@ -78,6 +80,7 @@ export interface CloseForm extends MethodPick {
 
 export const emptyCloseForm = (): CloseForm => ({
   amountText: "",
+  amountTyped: false,
   taxText: null,
   paymentMethod: null,
   paidTo: "tech",
@@ -86,6 +89,19 @@ export const emptyCloseForm = (): CloseForm => ({
   parts: [],
   email: "",
 });
+
+/** Cents as they are typed: "95", or "95.50". */
+const amountOf = (cents: number): string =>
+  cents % 100 === 0 ? String(cents / 100) : (cents / 100).toFixed(2);
+
+/** The form with the price told on the phone, until one is typed (as the web, B321). */
+export const withQuote = (form: CloseForm, quotedPriceCents: number | null): CloseForm =>
+  form.amountTyped || quotedPriceCents === null
+    ? form
+    : { ...form, amountText: amountOf(quotedPriceCents) };
+
+export const isQuote = ({ amountText }: CloseForm, quotedPriceCents: number | null): boolean =>
+  amountText !== "" && amountCents(amountText) === quotedPriceCents;
 
 /** The saved email the work view gives (null unless the tech created the job), as field text. */
 export const emailFrom = (work: { customer: { email: string | null } }): string =>

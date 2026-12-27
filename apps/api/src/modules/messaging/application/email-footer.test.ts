@@ -7,7 +7,7 @@ import { emailLinks } from "../../../platform/config";
 import { createFakeDb } from "../../../platform/db";
 import { createLogger } from "../../../platform/logger";
 import { createFakeErrorReporter } from "../../../platform/monitoring";
-import { createTestEmailCap } from "../../../platform/testing";
+import { createTestEmailCap, createTestUses } from "../../../platform/testing";
 import { createMessagingModule } from "../index";
 
 const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
@@ -42,6 +42,7 @@ function setup(links = { secret: SECRET, publicApiUrl: PUBLIC_API_URL }) {
   const sent: Message[] = [];
   const messaging = createMessagingModule({
     emailCap: createTestEmailCap(),
+    uses: createTestUses(),
     db: createFakeDb((text) =>
       text.includes("email_context")
         ? [{ answer: { outcome: "found", name: "Bright Home", address, suppressed: false } }]
@@ -80,6 +81,7 @@ function setup(links = { secret: SECRET, publicApiUrl: PUBLIC_API_URL }) {
       businessId: BUSINESS,
       to: "dana@example.com",
       kind,
+      idempotencyKey: `${kind}-test`,
       subject: "Hello",
       text: "Hello Dana.",
       html: "<p>Hello Dana.</p>",
