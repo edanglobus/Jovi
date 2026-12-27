@@ -29,13 +29,17 @@ export const releaseManifest = `<?xml version="1.0" encoding="utf-8"?>
 </manifest>
 `;
 
+/** Expo builds every EXPO_PUBLIC_ value into the app. */
+export const withoutPublic = (env) =>
+  Object.fromEntries(Object.entries(env).filter(([name]) => !name.startsWith("EXPO_PUBLIC_")));
+
 function run(command, args, cwd) {
   const { status } = spawnSync(command, args, {
     cwd,
     stdio: "inherit",
     env: {
-      ...process.env,
-      // Only what is set here: never a developer's own .env.
+      // Only what is set here: never a developer's own .env or shell.
+      ...withoutPublic(process.env),
       EXPO_NO_DOTENV: "1",
       EXPO_NO_TELEMETRY: "1",
       NODE_ENV: "production",

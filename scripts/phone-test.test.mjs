@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { networkConfig, releaseManifest } from "./e2e/phone-build.mjs";
+import { networkConfig, releaseManifest, withoutPublic } from "./e2e/phone-build.mjs";
 import { closeProblems, expected } from "./e2e/phone-money.mjs";
 import { exactly, phoneWords, wordOf } from "./e2e/phone-words.mjs";
 
@@ -62,6 +62,12 @@ describe("phone test build", () => {
       '<domain includeSubdomains="false">127.0.0.1</domain>',
     ]);
     assert.doesNotMatch(releaseManifest, /usesCleartextTraffic|debuggable/);
+  });
+
+  it("Given a shell with an EXPO_PUBLIC_ value of its own, when the app is built, then the build does not get it", () => {
+    const env = withoutPublic({ PATH: "/bin", EXPO_PUBLIC_SENTRY_DSN: "https://mine.example" });
+
+    assert.deepEqual(env, { PATH: "/bin" });
   });
 
   it("Given `app.json`, `app.config.ts` and `eas.json`, when they are read, then nothing allows plain http", () => {
