@@ -213,6 +213,10 @@ describe("the shared words and rules of Insights", () => {
 
     expect(words.jobTypesCard(insights).rows[0]?.jobs).toBe("6 jobs, 2 not known");
     expect(words.areasCard(insights).rows[0]?.line).toMatch(/, 2 not known$/);
+    const none = answer({
+      areas: { ...areas, rows: [{ ...area, jobsDone: 6, keptCents: 0, keptUnknownJobs: 6 }] },
+    });
+    expect(words.areasCard(none).rows[0]).toMatchObject({ line: "6 jobs", value: "Not known" });
     expect(words.techsCard(insights)?.rows.map((one) => one.kept)).toEqual(["$0", "Not known"]);
   });
 

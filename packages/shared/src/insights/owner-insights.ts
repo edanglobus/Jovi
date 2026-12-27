@@ -91,9 +91,11 @@ export const keptMoneyWords = ({ t, money }: Pick<OwnerInsightTools, "t" | "mone
   /** "Not known" where all of it is of such jobs: never a $0. */
   keptText: (cents: number, unknownJobs: number | undefined) =>
     unknownJobs && cents === 0 ? t("insights.notKnown") : money(cents),
-  /** "6 jobs, 2 not known": the row's money is of the other 4. */
-  rowJobs: (jobs: string, unknownJobs = 0) =>
-    unknownJobs > 0 ? t("insights.jobsNotKnown", { jobs, count: unknownJobs }) : jobs,
+  /** "6 jobs, 2 not known": the row's money is of the other 4. With none known its money says so. */
+  rowJobs: (jobs: string, jobsDone: number, unknownJobs = 0) =>
+    unknownJobs > 0 && unknownJobs < jobsDone
+      ? t("insights.jobsNotKnown", { jobs, count: unknownJobs })
+      : jobs,
   /** Says what is left out, so a part never looks like all of it. */
   unknownLine: (unknownJobs = 0) =>
     unknownJobs > 0 ? t("insights.keptUnknown", { count: unknownJobs }) : null,
@@ -303,7 +305,7 @@ export function ownerInsightWords(tools: OwnerInsightTools) {
         id: row.jobTypeId,
         label: row.name,
         count: row.jobsDone,
-        jobs: rowJobs(jobsWords(row.jobsDone), row.keptUnknownJobs),
+        jobs: rowJobs(jobsWords(row.jobsDone), row.jobsDone, row.keptUnknownJobs),
         value: keptText(row.keptCents, row.keptUnknownJobs),
         size: size(row.keptCents),
         perJob: keptText(row.keptPerJobCents, row.keptUnknownJobs),
@@ -422,10 +424,13 @@ export function ownerInsightWords(tools: OwnerInsightTools) {
         id: areaId(row.area),
         label: row.area ?? t("insights.noArea"),
         line: rowJobs(
-          t("insights.jobsEach", {
-            count: row.jobsDone,
-            amount: keptText(row.keptPerJobCents, row.keptUnknownJobs),
-          }),
+          row.keptUnknownJobs === row.jobsDone
+            ? jobsWords(row.jobsDone)
+            : t("insights.jobsEach", {
+                count: row.jobsDone,
+                amount: keptText(row.keptPerJobCents, row.keptUnknownJobs),
+              }),
+          row.jobsDone,
           row.keptUnknownJobs,
         ),
         value: keptText(row.keptCents, row.keptUnknownJobs),
