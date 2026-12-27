@@ -51,6 +51,7 @@ export const insightTexts = {
   "insights.jobsEach": { one: "{count} job", other: "{count} jobs, {amount} each" },
   "insights.yourTechs": "Your techs",
   "insights.techMost": "{name} brought in the most. {other} has the biggest average job.",
+  "insights.techMostOnly": "{name} brought in the most",
   "insights.techMostBoth": "{name} brought in the most, with the biggest average job",
   "insights.oneTech": "{name} is the only tech with jobs done",
   "insights.whenNeeded": "When customers need you",
