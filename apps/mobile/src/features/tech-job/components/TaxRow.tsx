@@ -11,8 +11,9 @@ export function TaxRow({ page }: { page: ClosePage }) {
   const { form, setForm, tax, sending } = page;
   const [opened, setOpened] = useState(false);
   // Nobody closes with a rate they have to look at hidden behind a word.
-  const isOpen = opened || tax.isUnread || tax.error !== undefined;
-  const word = isOpen ? "close.partsDone" : tax.value === "" ? "close.partsAdd" : "close.partsEdit";
+  const mustShow = tax.isUnread || tax.error !== undefined;
+  const isOpen = opened || mustShow;
+  const word = isOpen ? "close.rowDone" : tax.value === "" ? "close.rowAdd" : "close.rowEdit";
   return (
     <View>
       <ListRow
@@ -21,13 +22,15 @@ export function TaxRow({ page }: { page: ClosePage }) {
         // "No tax" is said only when that is known.
         {...(!tax.isUnread && !tax.isReading && { line: rateLine(tax.value) })}
         end={
-          <TextLink
-            aria-label={`${t(word)}: ${t("priced.tax")}`}
-            disabled={sending}
-            onPress={() => setOpened(!isOpen)}
-          >
-            {t(word)}
-          </TextLink>
+          mustShow ? null : (
+            <TextLink
+              aria-label={`${t(word)}: ${t("priced.tax")}`}
+              disabled={sending}
+              onPress={() => setOpened(!isOpen)}
+            >
+              {t(word)}
+            </TextLink>
+          )
         }
       />
       {isOpen ? (
