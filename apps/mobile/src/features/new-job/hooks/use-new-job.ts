@@ -5,6 +5,7 @@ import {
   type Calendar,
   type CustomerListItem,
   type CustomerLookup,
+  foundAddress,
   getCalendar,
   missingPart,
   type PickedTech,
@@ -203,9 +204,7 @@ export function useNewJob({
   const pickCustomer = (found: CustomerListItem) => {
     const known = filledFrom.current;
     if (known && known.phone !== found.phone) edit((now) => ({ ...now, ...saidBefore.current }));
-    // Found by the address: theirs is the whole of it.
-    const { lastAddress } = found;
-    if (search.matches.by === "address" && lastAddress) typeWhole(lastAddress);
+    if (search.matches.by === "address") typeWhole(foundAddress(draft?.street ?? "", found));
     typePhone(typedPhone(found.phone));
     // The name was only typed to find them; a customer with none must not keep the one of the last press.
     edit((current) => ({ ...current, customerName: found.name ?? "" }), ["customerName"]);

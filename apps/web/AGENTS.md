@@ -371,9 +371,15 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `?tech=<techId>` opens that tech's balance, read only (B670);
   `&business=<id>` of another business, or not an id, opens nothing;
   closing drops them
-- `src/features/new-job/`: New job (B380, `design/v4/side-panel/web-new-job.png`), the short form in the
-  shared side panel, opened by the toolbar's button or `useOpenNewJob()`. Rows: Phone and Name, Address,
-  Job type (4 chips, then More) with all its questions and the description (B750), When, Who gets it; the rest is `MorePart`
+- `src/features/new-job/`: New job (B380, B859, `design/v4/new-job-any-order/web.png`), the form in the
+  shared side panel, opened by the toolbar's button or `useOpenNewJob()`; any order works. Rows: the latest customers
+  (`customer.view`), Phone and Name, Address, Job type (4 chips, then More) with its questions, When, Who gets it, Price,
+  the note; the rest is `MorePart`. The rules are shared with the phone: `new-job.ts`, `new-job-customer.ts` and
+  `new-job-who.ts` in `@jovi/shared`
+  - The main button is never off: with something missing it is "Next: …" (`missing`), and a press marks and goes to it
+  - `customer-search.ts` and `use-customer-search.ts`: who fits the typed digits, name or address. A picked customer goes
+    through the same lookup as a typed number. `withoutCustomer` takes their note and email with them
+  - Who gets it: `whoCard` draws `PickCard`; `settledPick` is what the picks mean now (a tech who left, nobody free)
   - `NewJobForm.tsx` is a file of its own: the shell asks for it 1.5 s after it shows
     (`components/NewJobLoader.tsx`). A test that opens New job needs `beforeAll(loadNewJob)`
   - Who is free (B501): one `sendOffers`, the API skips who can't get it. Now: the ids on screen with

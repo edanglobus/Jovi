@@ -1,6 +1,6 @@
-// Job type as chips: the first few, More for the rest, then the picked type's questions and the job's description.
+// Job type as chips: the first few, More for the rest, then the picked type's questions.
 import { shownJobTypes } from "@jovi/shared";
-import { Button, ChoiceChips, DrawerField, DrawerNote, Textarea } from "@jovi/ui/web";
+import { Button, ChoiceChips, DrawerField, DrawerNote } from "@jovi/ui/web";
 import { type ReactElement, useState } from "react";
 import { t } from "../../../i18n";
 import type { NewJobForm } from "../hooks/use-new-job";
@@ -44,8 +44,7 @@ export function JobTypeField({ form }: { form: NewJobForm }) {
             label={t("newJob.jobType")}
             choices={shown.map((type) => ({ value: type.id, label: type.name }))}
             picked={draft.jobTypeId}
-            // A job needs a type, so pressing the picked one keeps it.
-            onPick={(id) => id && form.setJobType(id)}
+            onPick={form.setJobType}
             error={errors.jobTypeId}
             errorPath="jobTypeId"
             more={
@@ -62,17 +61,6 @@ export function JobTypeField({ form }: { form: NewJobForm }) {
         errors={errors}
         onChange={form.setCustomField}
       />
-      <div data-field="notes">
-        <Textarea
-          name="notes"
-          label={t("newJob.notes")}
-          placeholder={t("newJob.notes.placeholder")}
-          value={draft.notes}
-          onChange={(event) => form.setField("notes", event.target.value)}
-          error={errors.notes}
-          errorPath="notes"
-        />
-      </div>
     </>
   );
 }
