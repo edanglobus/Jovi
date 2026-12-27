@@ -266,7 +266,7 @@ select business_id, feature, used from billing.usage
 select changed_at, changed_by, what, before, after, reason from billing.admin_changes order by changed_at desc limit 20;
 ```
 
-- The email "is paused until midnight UTC" came: run "Now" and "Who used the most". Normal use: raise the number. One business far above the others: leave it full and look why
+- The email "is paused until midnight UTC" came (to every admin, B848; to `SUPPORT_EMAIL` while there is none): run "Now" and "Who used the most". Normal use: raise the number. One business far above the others: leave it full and look why
 - One person far above the others meets their own number first: 100 new address searches a UTC day, in all their businesses (B734). No email comes
 - Turning the switch on does not lift a full day; only a higher number does
 - 1,000 more address searches cost at most about $40 a day
@@ -318,7 +318,7 @@ there. On dev first, then prod. Never write an admin's email or id in the repo o
   2. Change the password ("Forgot password" in the app). Whoever has the old one could log in and set up a code
   3. Only then, for a lost device, do 4 to 6 again. In 4 there must be only the devices you just made
 - **In a hurry**: ban the login (its page under Authentication > Users). The door shuts on the next call. Then do the steps above
-- **An email "admin: ..., the plan is ..." came** (B681): every change of a plan or a feature for a business emails every admin, at most 10 emails a UTC
+- **An email "admin: ..., the plan is ..." came** (B681; "admin: every business, ..." for a plan or a switch, B848): every change made on the admin page emails every admin, at most 10 emails a UTC
   day for all of you together, the rest the next day (the log then says `admin_change_emails_full`, once a day). None of you did it? Ban the login it names first, then look at the history (SQL above): there may be more
   changes than emails. An admin with no login email gets it at `SUPPORT_EMAIL`
 

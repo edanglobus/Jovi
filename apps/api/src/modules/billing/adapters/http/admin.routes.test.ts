@@ -52,6 +52,31 @@ const routes: { name: string; method: string; path: string; body?: unknown }[] =
   { name: "listAdminChanges", method: "GET", path: CHANGES },
 ];
 
+const planLines = ["address_search", "emails", "photos", "texts"].map((key) => ({
+  key,
+  on: false,
+  monthLimit: null,
+}));
+const solo = { name: "Solo", visible: false, priceCents: null, features: planLines };
+const running = { paused: false, dayLimit: 1000 };
+
+/** Every route of part 2 (B848), each with an input that is right. */
+const part2Routes: typeof routes = [
+  {
+    name: "setPlan",
+    method: "PUT",
+    path: "/v1/admin/plans/solo",
+    body: { ...solo, reason: "AB: trial", seen: solo },
+  },
+  { name: "listAdminFeatures", method: "GET", path: "/v1/admin/features" },
+  {
+    name: "setFeatureSwitch",
+    method: "PUT",
+    path: "/v1/admin/features/texts",
+    body: { ...running, paused: true, reason: "AB: trial", seen: running },
+  },
+];
+
 let tokens: SignedTokens;
 beforeAll(async () => {
   tokens = await createSignedTokens();
@@ -97,20 +122,24 @@ function setup() {
   return { call, reads };
 }
 
-const callAll = (call: ReturnType<typeof setup>["call"], userId: string | null, claims = {}) =>
-  Promise.all(routes.map(async (route) => `${route.name} ${await call(userId, claims, route)}`));
-const allAnswer = (answer: string) => routes.map(({ name }) => `${name} ${answer}`);
+const callAll = (
+  call: ReturnType<typeof setup>["call"],
+  userId: string | null,
+  claims = {},
+  asked = routes,
+) => Promise.all(asked.map(async (route) => `${route.name} ${await call(userId, claims, route)}`));
+const allAnswer = (answer: string, asked = routes) => asked.map(({ name }) => `${name} ${answer}`);
 
 /** Proves each route is there: with no route every path is refused too, and that proves nothing. */
-async function expectAdminReachesEach() {
+async function expectAdminReachesEach(asked = routes) {
   const reached = await Promise.all(
-    routes.map(async (route) => {
+    asked.map(async (route) => {
       const { call, reads } = setup();
       await call(ADMIN, codeClaims(NOW), route);
       return `${route.name} ${reads() > 0 ? "reads" : "not there"}`;
     }),
   );
-  expect(reached, "an admin with a code reaches the database").toEqual(allAnswer("reads"));
+  expect(reached, "an admin with a code reaches the database").toEqual(allAnswer("reads", asked));
 }
 
 describe("the admin routes of billing: permissions (B681)", () => {
@@ -137,6 +166,27 @@ describe("the admin routes of billing: permissions (B681)", () => {
 
     expect(none).toEqual(allAnswer("403 second_step_needed"));
     expect(old).toEqual(allAnswer("403 second_step_needed"));
+    expect(reads()).toBe(0);
+  });
+});
+
+describe("the admin routes of billing: permissions (B848)", () => {
+  it("Given an owner, a tech, or no log in, when a route of part 2 is called, then the answer is 404 (401 with no log in); an admin with no fresh code gets 403 `second_step_needed`", async () => {
+    await expectAdminReachesEach(part2Routes);
+    const { call, reads } = setup();
+    const old = codeClaims(new Date(NOW.getTime() - 12 * HOUR - 1000));
+
+    const owner = await callAll(call, PERSON, ownerClaims, part2Routes);
+    const tech = await callAll(call, PERSON, techClaims, part2Routes);
+    const nobody = await callAll(call, null, {}, part2Routes);
+    const noCode = await callAll(call, ADMIN, noCodeClaims(), part2Routes);
+    const oldCode = await callAll(call, ADMIN, old, part2Routes);
+
+    expect(owner).toEqual(allAnswer("404 not_found", part2Routes));
+    expect(tech).toEqual(allAnswer("404 not_found", part2Routes));
+    expect(nobody.every((answer) => answer.includes(" 401 "))).toBe(true);
+    expect(noCode).toEqual(allAnswer("403 second_step_needed", part2Routes));
+    expect(oldCode).toEqual(allAnswer("403 second_step_needed", part2Routes));
     expect(reads()).toBe(0);
   });
 });

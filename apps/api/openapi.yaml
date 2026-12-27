@@ -40151,6 +40151,606 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/admin/plans/{key}:
+    put:
+      operationId: setPlan
+      summary: Change what a plan gives. It works at once for every business on it
+      tags:
+        - billing
+      security:
+        - bearer: []
+      x-permission: signed_in
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-z][a-z_]{0,39}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 40
+                visible:
+                  type: boolean
+                  description: Owners see the plan and its name
+                priceCents:
+                  anyOf:
+                    - type: integer
+                      minimum: 0
+                      maximum: 1000000
+                    - type: "null"
+                  description: "A month; null: not set. Nobody is charged by it"
+                features:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      key:
+                        type: string
+                        enum:
+                          - address_search
+                          - texts
+                          - emails
+                          - photos
+                      on:
+                        type: boolean
+                      monthLimit:
+                        anyOf:
+                          - type: integer
+                            minimum: 1
+                            maximum: 1000000
+                          - type: "null"
+                    required:
+                      - key
+                      - on
+                      - monthLimit
+                reason:
+                  type: string
+                  maxLength: 500
+                  description: Why. Kept in the history for good; never a customer
+                seen:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                    visible:
+                      type: boolean
+                    priceCents:
+                      anyOf:
+                        - type: integer
+                          minimum: 0
+                          maximum: 9007199254740991
+                        - type: "null"
+                      description: "A month; null: not set"
+                    features:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          key:
+                            type: string
+                            enum:
+                              - address_search
+                              - texts
+                              - emails
+                              - photos
+                          on:
+                            type: boolean
+                          monthLimit:
+                            anyOf:
+                              - type: integer
+                                minimum: 0
+                                maximum: 9007199254740991
+                              - type: "null"
+                            description: Uses a month; null when it has none
+                        required:
+                          - key
+                          - on
+                          - monthLimit
+                  required:
+                    - name
+                    - visible
+                    - priceCents
+                    - features
+                  description: What the caller saw
+              required:
+                - name
+                - visible
+                - priceCents
+                - features
+                - reason
+                - seen
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  plans:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        key:
+                          type: string
+                          pattern: ^[a-z][a-z_]{0,39}$
+                        name:
+                          type: string
+                        visible:
+                          type: boolean
+                        priceCents:
+                          anyOf:
+                            - type: integer
+                              minimum: 0
+                              maximum: 9007199254740991
+                            - type: "null"
+                          description: "A month; null: not set"
+                        businesses:
+                          type: integer
+                          minimum: 0
+                          maximum: 9007199254740991
+                          description: How many open businesses are on it
+                        features:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              on:
+                                type: boolean
+                              monthLimit:
+                                anyOf:
+                                  - type: integer
+                                    minimum: 0
+                                    maximum: 9007199254740991
+                                  - type: "null"
+                                description: Uses a month; null when it has none
+                              isSet:
+                                type: boolean
+                                description: "False: the plan says nothing about it, so it is off"
+                              key:
+                                type: string
+                                enum:
+                                  - address_search
+                                  - texts
+                                  - emails
+                                  - photos
+                              kind:
+                                type: string
+                                enum:
+                                  - stops
+                                  - counts
+                            required:
+                              - on
+                              - monthLimit
+                              - isSet
+                              - key
+                              - kind
+                            additionalProperties: false
+                      required:
+                        - key
+                        - name
+                        - visible
+                        - priceCents
+                        - businesses
+                        - features
+                      additionalProperties: false
+                required:
+                  - plans
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description:
+            "second_step_needed: The caller is an admin with no 2-step code in this session, or one
+            over 12 hours old"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not an admin, or no such plan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: |-
+            changed_since: It is not as the caller saw it any more. Nothing was saved; read it again
+
+            limit_needed: A feature that stops is on with no limit a month
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: >-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/admin/features:
+    get:
+      operationId: listAdminFeatures
+      summary: The switch of each paid feature, its number a day and what was used today
+      tags:
+        - billing
+      security:
+        - bearer: []
+      x-permission: signed_in
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  newDayAt:
+                    type: string
+                    format: date-time
+                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                    description: The next midnight UTC
+                  features:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        key:
+                          type: string
+                          enum:
+                            - address_search
+                            - texts
+                            - emails
+                            - photos
+                        kind:
+                          type: string
+                          enum:
+                            - stops
+                            - counts
+                        costMicrosEach:
+                          type: integer
+                          minimum: 0
+                          maximum: 9007199254740991
+                          description: Estimate, in millionths of a dollar
+                        pausedSince:
+                          anyOf:
+                            - type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            - type: "null"
+                          description: Paused by an admin for every business
+                        dayLimit:
+                          anyOf:
+                            - type: integer
+                              minimum: 1
+                              maximum: 9007199254740991
+                            - type: "null"
+                          description: All businesses together, a UTC day; null when it is only counted
+                        usedToday:
+                          type: integer
+                          minimum: 0
+                          maximum: 9007199254740991
+                          description: All businesses together, this UTC day
+                        fullSince:
+                          anyOf:
+                            - type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            - type: "null"
+                          description: Today's number is used up, so it is paused until newDayAt
+                      required:
+                        - key
+                        - kind
+                        - costMicrosEach
+                        - pausedSince
+                        - dayLimit
+                        - usedToday
+                        - fullSince
+                      additionalProperties: false
+                required:
+                  - newDayAt
+                  - features
+                additionalProperties: false
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description:
+            "second_step_needed: The caller is an admin with no 2-step code in this session, or one
+            over 12 hours old"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not an admin"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: >-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/admin/features/{key}:
+    put:
+      operationId: setFeatureSwitch
+      summary: Pause a feature for every business or turn it back on, and set its number a day
+      tags:
+        - billing
+      security:
+        - bearer: []
+      x-permission: signed_in
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema:
+            type: string
+            enum:
+              - address_search
+              - texts
+              - emails
+              - photos
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                paused:
+                  type: boolean
+                dayLimit:
+                  anyOf:
+                    - type: integer
+                      minimum: 1
+                      maximum: 2147483647
+                    - type: "null"
+                reason:
+                  type: string
+                  maxLength: 500
+                  description: Why. Kept in the history for good; never a customer
+                seen:
+                  type: object
+                  properties:
+                    paused:
+                      type: boolean
+                    dayLimit:
+                      anyOf:
+                        - type: integer
+                          minimum: 1
+                          maximum: 2147483647
+                        - type: "null"
+                  required:
+                    - paused
+                    - dayLimit
+                  description: What the caller saw
+              required:
+                - paused
+                - dayLimit
+                - reason
+                - seen
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  newDayAt:
+                    type: string
+                    format: date-time
+                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                    description: The next midnight UTC
+                  features:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        key:
+                          type: string
+                          enum:
+                            - address_search
+                            - texts
+                            - emails
+                            - photos
+                        kind:
+                          type: string
+                          enum:
+                            - stops
+                            - counts
+                        costMicrosEach:
+                          type: integer
+                          minimum: 0
+                          maximum: 9007199254740991
+                          description: Estimate, in millionths of a dollar
+                        pausedSince:
+                          anyOf:
+                            - type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            - type: "null"
+                          description: Paused by an admin for every business
+                        dayLimit:
+                          anyOf:
+                            - type: integer
+                              minimum: 1
+                              maximum: 9007199254740991
+                            - type: "null"
+                          description: All businesses together, a UTC day; null when it is only counted
+                        usedToday:
+                          type: integer
+                          minimum: 0
+                          maximum: 9007199254740991
+                          description: All businesses together, this UTC day
+                        fullSince:
+                          anyOf:
+                            - type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            - type: "null"
+                          description: Today's number is used up, so it is paused until newDayAt
+                      required:
+                        - key
+                        - kind
+                        - costMicrosEach
+                        - pausedSince
+                        - dayLimit
+                        - usedToday
+                        - fullSince
+                      additionalProperties: false
+                required:
+                  - newDayAt
+                  - features
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description:
+            "second_step_needed: The caller is an admin with no 2-step code in this session, or one
+            over 12 hours old"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not an admin"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description:
+            "changed_since: It is not as the caller saw it any more. Nothing was saved; read it
+            again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: >-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
 components:
   schemas:
     ApiError:

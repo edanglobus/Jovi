@@ -99,7 +99,8 @@
   `second_step_needed`. Rows of `platform.admins` only by hand
 - The admin page's functions `billing.admin_*` (B681, `jovi_api`): a write locks only the business's row in `business_plans`, answers outcomes (an error
   would print the reason), and writes its history row and one `AdminChangeSaved` per admin through `billing.save_admin_change`.
-  `billing.admin_change_email` is for no caller. Login emails of admins come from `identity.admin_login_email`:
+  A change for everyone (B848: `admin_set_plan`, `admin_set_switch`) locks only its row in `plans` or `features`, and its events go on the
+  oldest business (`billing.tell_admins`): never name that one. `billing.admin_change_email` and `billing.admin_emails` are for no caller. Login emails of admins come from `identity.admin_login_email`:
   `identity.user_login_of` needs an `identity.users` row, which an admin may not have
 - A feature of kind `counts` (emails, photos) goes over its month number and is still counted (B684): `take` never
   answers `limit_reached` for it

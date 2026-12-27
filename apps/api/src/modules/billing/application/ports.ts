@@ -4,6 +4,7 @@ import type {
   AdminBusinessRow,
   AdminChange,
   AdminPlan,
+  AdminSwitch,
   PaidFeature,
 } from "@jovi/shared";
 import type { Caller } from "../../../platform/http";
@@ -78,6 +79,45 @@ export type WriteRefusal =
 /** `saved` comes with the business as it is after it, read in the same transaction. */
 export type WriteAnswer = { outcome: "saved"; read: BusinessRead } | { outcome: WriteRefusal };
 
+/** What a plan gives, as the admin sees and saves it (B848). */
+export interface PlanValue extends Pick<AdminPlan, "name" | "visible" | "priceCents"> {
+  features: Pick<AdminPlan["features"][number], "key" | "on" | "monthLimit">[];
+}
+export interface PlanEdit {
+  plan: string;
+  wish: PlanValue;
+  reason: string;
+  seen: PlanValue;
+}
+export type PlanRefusal =
+  | { outcome: "not_found" | "changed_since" | "limit_needed" }
+  /** A month's limit on a feature that is only counted. */
+  | { outcome: "no_limit_here"; feature: string };
+export type PlanAnswer = { outcome: "saved"; plans: AdminPlan[] } | PlanRefusal;
+
+export interface SwitchValue {
+  paused: boolean;
+  dayLimit: number | null;
+}
+export interface SwitchEdit {
+  feature: PaidFeature;
+  wish: SwitchValue;
+  reason: string;
+  seen: SwitchValue;
+}
+/** Every switch. `newDayAt`: when today's counts start again at 0. */
+export interface Switches {
+  newDayAt: string;
+  features: AdminSwitch[];
+}
+export type SwitchRefusal =
+  | "not_found"
+  | "changed_since"
+  | "no_limit_here"
+  | "day_limit_needed"
+  | "day_limit_too_high";
+export type SwitchAnswer = { outcome: "saved"; switches: Switches } | { outcome: SwitchRefusal };
+
 /** The admin page's side of the database. Each call checks the admin and their code by itself. */
 export interface AdminRepo {
   businesses(caller: Caller, ask: BusinessesAsk): Promise<BusinessesAnswer>;
@@ -86,6 +126,11 @@ export interface AdminRepo {
   setPlan(caller: Caller, write: PlanWrite, changeRows: number): Promise<WriteAnswer>;
   setFeature(caller: Caller, write: FeatureWrite, changeRows: number): Promise<WriteAnswer>;
   plans(caller: Caller): Promise<AdminPlan[]>;
+  /** For every business on the plan. */
+  editPlan(caller: Caller, edit: PlanEdit): Promise<PlanAnswer>;
+  switches(caller: Caller): Promise<Switches>;
+  /** For every business. */
+  editSwitch(caller: Caller, edit: SwitchEdit): Promise<SwitchAnswer>;
   changes(
     caller: Caller,
     ask: { businessId: string | null; before: { at: string; id: string } | null; rows: number },
@@ -104,4 +149,14 @@ export interface ChangeEmailFacts extends SavedChange {
 export interface ChangeEmails {
   /** Null: no such change, or this person may not open the admin page any more. */
   facts(changeId: string, adminId: string): Promise<ChangeEmailFacts | null>;
+}
+
+/** Null: no login email. */
+export interface AdminAddress {
+  id: string;
+  email: string | null;
+}
+export interface AdminEmails {
+  /** Everyone who may open the admin page now. */
+  all(): Promise<AdminAddress[]>;
 }

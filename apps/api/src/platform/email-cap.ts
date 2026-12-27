@@ -193,13 +193,17 @@ export function createEmailCap(deps: {
      * Counts a notice that can't wait, up to the total and the spare. Never throws and never holds
      * it back: "your email was changed" warns a person whose account may be stolen, and "paid
      * feature paused today" (B679) is no use tomorrow. A change on the admin page (B681) has its
-     * own number a day, checked before the send.
+     * own number a day, checked before the send. With `key`, the email's idempotency key, a retry
+     * counts once a day.
      */
-    countNotice: async (kind: NoticeKind): Promise<void> => {
+    countNotice: async (kind: NoticeKind, key?: string): Promise<void> => {
       const now = today();
       const limit = COUNTED_EMAILS_PER_DAY + EMAIL_SPARE_PER_DAY;
       try {
-        const full = await rateLimits.take([now.check("email_total", limit)]);
+        const total = now.check("email_total", limit);
+        const once = key === undefined ? [] : [now.check("email_once", 1, key)];
+        const full = await rateLimits.take([...once, total]);
+        if (full?.name === "email_once") return;
         await safely(() => (full ? tellTotal(now, kind) : tellCounted(now)));
       } catch (error) {
         logger.warn("email notice not counted", { kind, error });

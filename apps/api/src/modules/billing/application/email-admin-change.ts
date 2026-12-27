@@ -1,5 +1,5 @@
 // AdminChangeSaved listener (B681): one plain text email to one admin about a change on the admin
-// page, so nobody can change a business unseen. The database writes one event per admin.
+// page, so nobody can change a business, a plan or a switch unseen. The database writes one event per admin.
 // Spec: agent-os/specs/2026-12-25-2350-paid-features/b681.md
 import { oneLine, PRODUCT_NAME } from "@jovi/shared";
 import { z } from "zod";
@@ -9,12 +9,13 @@ import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
 import type { RateLimits } from "../../../platform/rate-limit";
 import { TryLater } from "../../../platform/try-later";
-import { changeTime, changeWords } from "../domain/admin-change";
+import { changeSubject, changeTime, changeWords } from "../domain/admin-change";
 import type { ChangeEmailFacts, ChangeEmails, EmailPort } from "./ports";
 
-/** Written by billing.save_admin_change (migration 20261230130000): ids only. */
+/** Written by billing.tell_admins (migration 20261230150000): ids only. */
 export interface AdminChangeSaved {
   name: "AdminChangeSaved";
+  /** Of a change for everyone only the oldest one, which carries the event: never name it. */
   businessId: string;
   occurredAt: string;
   payload: { changeId: string; adminId: string };
@@ -32,12 +33,11 @@ const DAY_MS = 24 * 60 * 60_000;
 /** The reason stays out: it is typed text, and the provider keeps the email. */
 function changeEmail(facts: ChangeEmailFacts) {
   const business = oneLine(facts.business ?? "every business");
-  const now = changeWords(facts);
   return {
-    subject: `${PRODUCT_NAME} admin: ${business}, ${now}`,
+    subject: `${PRODUCT_NAME} admin: ${business}, ${changeSubject(facts)}`,
     text: [
       `Business: ${business}`,
-      `Now: ${now}`,
+      `Now: ${changeWords(facts)}`,
       `Changed by: ${facts.by ?? "an admin with no login email"}`,
       `When: ${changeTime(facts.at)}`,
       "",

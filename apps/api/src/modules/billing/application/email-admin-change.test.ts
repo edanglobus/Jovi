@@ -24,9 +24,9 @@ const facts = {
   email: "ada@admins.test" as string | null,
   by: "bea@admins.test",
   at: "2026-12-28T14:30:00.000Z",
-  business: "Key Pro",
+  business: "Key Pro" as string | null,
   what: "business.plan",
-  before: { plan: "early_access" },
+  before: { plan: "early_access" } as unknown,
   after: { plan: "solo" } as unknown,
 };
 type Facts = typeof facts;
@@ -38,8 +38,8 @@ const answerOf = (text: string, name: string, value: unknown) => [
 
 function setup(
   options: {
-    /** By admin. Null: this person may not open the door any more. */
-    factsFor?: (admin: string) => Facts | null;
+    /** By admin and change. Null: this person may not open the door any more. */
+    factsFor?: (admin: string, changeId: string) => Facts | null;
     send?: EmailPort["send"];
     supportEmail?: string | undefined;
   } = {},
@@ -51,7 +51,8 @@ function setup(
     if (text.includes("claim_events")) return waiting.splice(0);
     if (text.includes("admin_change_email")) {
       const factsFor = options.factsFor ?? (() => facts);
-      return answerOf(text, "admin_change_email", factsFor(params.includes(BEA) ? BEA : ADA));
+      const admin = params.includes(BEA) ? BEA : ADA;
+      return answerOf(text, "admin_change_email", factsFor(admin, String(params[0])));
     }
     return text.includes("event_failed") ? [{ state: "waiting" }] : [];
   });
@@ -227,6 +228,65 @@ describe("AdminChangeSaved listener (B681)", () => {
       expect(log).toContain(change(1));
       expect(log).toContain(ADA);
       expect(log).not.toMatch(/@admins\.test|Key Pro/);
+    }
+  });
+});
+
+describe("AdminChangeSaved listener: a change for everyone (B848)", () => {
+  it('Given a plan or a switch was changed, when the outbox delivers it, then each admin\'s email says "every business" and what it is now, without the reason, and never the business that carried the event', async () => {
+    const solo = (monthLimit: number) => ({
+      name: "Solo",
+      visible: false,
+      price_cents: null,
+      features: [{ key: "address_search", on: true, month_limit: monthLimit }],
+    });
+    const running = { paused: false, day_limit: 2000 };
+    const what: Record<string, Pick<Facts, "what" | "before" | "after">> = {
+      [change(1)]: { what: "plan.solo", before: solo(500), after: solo(800) },
+      [change(2)]: {
+        what: "feature.address_search",
+        before: running,
+        after: { paused: true, day_limit: 2000 },
+      },
+      [change(3)]: {
+        what: "feature.address_search",
+        before: running,
+        after: { paused: false, day_limit: 3000 },
+      },
+    };
+    const { deliver, sent } = setup({
+      factsFor: (admin, changeId) => ({
+        ...facts,
+        ...what[changeId],
+        business: null,
+        email: admin === BEA ? "bea@admins.test" : "ada@admins.test",
+      }),
+    });
+
+    await deliver(
+      ...[1, 2, 3].flatMap((n): [string, string][] => [
+        [change(n), ADA],
+        [change(n), BEA],
+      ]),
+    );
+
+    const both = ["ada@admins.test", "bea@admins.test"];
+    expect(sent.map(({ to }) => to)).toEqual([...both, ...both, ...both]);
+    for (const { subject, text } of sent) {
+      expect(text).toMatch(/every business/i);
+      expect(`${subject}\n${text}`).not.toMatch(/reason: |Key Pro/i);
+      expect(`${subject}\n${text}`).not.toContain(BUSINESS);
+    }
+    const [plan, , paused, , on] = sent;
+    expect(plan?.text).toMatch(/the plan solo/i);
+    expect(plan?.text).toContain("800");
+    expect(plan?.subject).toMatch(/solo/i);
+    expect(plan?.subject).not.toContain("800");
+    expect(paused?.text).toContain("Address search is paused");
+    expect(on?.text).toContain("Address search is on, 3000 a day");
+    for (const { subject } of [paused, on].flatMap((message) => message ?? [])) {
+      expect(subject).toContain("Address search");
+      expect(subject).not.toMatch(/paused|3000/);
     }
   });
 });

@@ -1,5 +1,12 @@
-// One row of billing.admin_changes as the contract names it, and in words for the email (B681).
-import { type AdminChange, adminChangeSchema } from "@jovi/shared";
+// One row of billing.admin_changes as the contract names it, and in words for the email (B681, B848).
+import {
+  type AdminChange,
+  adminChangeSchema,
+  type Cents,
+  formatMoney,
+  oneLine,
+  paidFeatureSchema,
+} from "@jovi/shared";
 import { featureName } from "./feature-names";
 
 /** As the database keeps it: `what` says the kind, `before` and `after` are its values then. */
@@ -30,13 +37,34 @@ const switchOf = (saved: unknown) => ({
   dayLimit: field(saved, "day_limit"),
 });
 
+const planOf = (saved: unknown) => {
+  const lines = field(saved, "features");
+  return {
+    name: field(saved, "name"),
+    visible: field(saved, "visible"),
+    priceCents: field(saved, "price_cents"),
+    // Without the features only the database knows, or a deploy would hide the whole change.
+    features: Array.isArray(lines)
+      ? lines
+          .filter((line) => paidFeatureSchema.safeParse(field(line, "key")).success)
+          .map((line) => ({
+            key: field(line, "key"),
+            on: field(line, "on"),
+            monthLimit: field(line, "month_limit"),
+          }))
+      : undefined,
+  };
+};
+
 function named({ what, before, after }: SavedChange): unknown {
-  const [kind, feature] = what.split(".");
+  const [kind, key] = what.split(".");
   if (what === "business.plan") return { kind: "business_plan", before, after };
   if (kind === "business_feature")
-    return { kind, feature, before: ownFeature(before), after: ownFeature(after) };
+    return { kind, feature: key, before: ownFeature(before), after: ownFeature(after) };
   if (kind === "feature")
-    return { kind: "switch", feature, before: switchOf(before), after: switchOf(after) };
+    return { kind: "switch", feature: key, before: switchOf(before), after: switchOf(after) };
+  if (kind === "plan")
+    return { kind: "plan", plan: key, before: planOf(before), after: planOf(after) };
   return null;
 }
 
@@ -46,15 +74,48 @@ export const readChange = (saved: SavedChange): Change | null =>
 
 const minutes = (iso: string) => `${iso.slice(0, 16).replace("T", " ")} UTC`;
 
+/** "Texting is on, 50 a month". */
+function featureWords(
+  feature: string,
+  { on, monthLimit }: { on: boolean; monthLimit: number | null },
+) {
+  const now = `${featureName(feature)} is ${on ? "on" : "off"}`;
+  return on && monthLimit !== null ? `${now}, ${monthLimit} a month` : now;
+}
+
 function ownFeatureWords(
   feature: string,
   now: Extract<Change, { kind: "business_feature" }>["after"],
 ) {
-  const words = [`${featureName(feature)} is ${now.on ? "on" : "off"}`];
-  if (now.on && now.monthLimit !== null) words.push(`${now.monthLimit} a month`);
+  const words = [featureWords(feature, now)];
   if (now.choice === "plan") words.push("as its plan says");
   if (now.endsAt !== null) words.push(`until ${minutes(now.endsAt)}`);
   return words.join(", ");
+}
+
+/** What differs, as it is now. A feature the plan had no line for was off. */
+function planWords({ before, after }: Extract<Change, { kind: "plan" }>) {
+  const words: string[] = [];
+  if (after.name !== before.name) words.push(`its name is ${oneLine(after.name)}`);
+  if (after.visible !== before.visible)
+    words.push(after.visible ? "owners see it" : "it is hidden from owners");
+  if (after.priceCents !== before.priceCents)
+    words.push(
+      after.priceCents === null
+        ? "it has no price"
+        : `it costs ${formatMoney(after.priceCents as Cents)} a month`,
+    );
+  for (const line of after.features) {
+    const old = before.features.find(({ key }) => key === line.key);
+    if (line.on !== (old?.on ?? false) || line.monthLimit !== (old?.monthLimit ?? null))
+      words.push(featureWords(line.key, line));
+  }
+  return words.length > 0 ? words.join("; ") : "it gives the same as before";
+}
+
+function switchWords({ feature, after }: Extract<Change, { kind: "switch" }>) {
+  if (after.paused) return `${featureName(feature)} is paused`;
+  return `${featureName(feature)} is on${after.dayLimit === null ? "" : `, ${after.dayLimit} a day`}`;
 }
 
 /** What it is now, in one line. */
@@ -65,9 +126,21 @@ export function changeWords(saved: SavedChange): string {
       return `the plan is ${change.after.plan}`;
     case "business_feature":
       return ownFeatureWords(change.feature, change.after);
+    case "plan":
+      return `the plan ${change.plan}: ${planWords(change)}`;
+    case "switch":
+      return switchWords(change);
     default:
       return `${saved.what} changed`;
   }
+}
+
+/** For the subject. A change for everyone only says what changed: its email has the rest. */
+export function changeSubject(saved: SavedChange): string {
+  const change = readChange(saved);
+  if (change?.kind === "plan") return `the plan ${change.plan} changed`;
+  if (change?.kind === "switch") return `${featureName(change.feature)} changed`;
+  return changeWords(saved);
 }
 
 /** A time from the database, for the email: "2026-12-28 14:30 UTC". */
