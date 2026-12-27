@@ -30,9 +30,11 @@ import { createJobWorkRepo } from "./adapters/db/job-work.repo";
 import { createJobsRepo, jobRow } from "./adapters/db/jobs.repo";
 import { createJobsTableRepo } from "./adapters/db/jobs-table.repo";
 import { createMyScheduleRepo } from "./adapters/db/my-schedule.repo";
+import { createNextTimeNoteRepo } from "./adapters/db/next-time-notes.repo";
 import { createOwnJobsRepo } from "./adapters/db/own-jobs.repo";
 import { createPickedPlaces } from "./adapters/db/picked-places.repo";
 import { createSavedFiltersRepo } from "./adapters/db/saved-filters.repo";
+import { createThanksRepo } from "./adapters/db/thanks.repo";
 import { createUsualAreas } from "./adapters/db/usual-area.repo";
 import { mountJobRoutes } from "./adapters/http/jobs.routes";
 import { createAddressFinder } from "./adapters/maps/address-finder";
@@ -76,6 +78,7 @@ import { moveStatus } from "./application/move-status";
 import { createNearPoint } from "./application/near-point";
 import { placeLookup } from "./application/place-lookup";
 import { previewJobPercent } from "./application/preview-job-percent";
+import { removeNextTimeNote } from "./application/remove-next-time-note";
 import { resolveAddress } from "./application/resolve-address";
 import { listSavedFilters, saveFilters } from "./application/saved-filters";
 import { searchJobs } from "./application/search-jobs";
@@ -83,6 +86,7 @@ import { searchJobsTable } from "./application/search-jobs-table";
 import { setJobPercent } from "./application/set-job-percent";
 import { setJobTypePercent } from "./application/set-job-type-percent";
 import { suggestAddresses } from "./application/suggest-addresses";
+import { giveThanks, listMyThanks, markThanksSeen } from "./application/thanks";
 import { undoOwnJob } from "./application/undo-own-job";
 import { partsAboveAmount } from "./domain/close-rules";
 
@@ -115,6 +119,7 @@ export function createJobsModule(deps: {
   const ownJobs = createOwnJobsRepo(deps.db);
   const jobTypes = createJobTypesRepo(deps.db);
   const imports = createJobImportsRepo(deps.db);
+  const thanks = createThanksRepo(deps.db);
   const estimates = createEstimatesRepo(deps.db, deps.rateLimits);
   return {
     jobTypes,
@@ -139,6 +144,10 @@ export function createJobsModule(deps: {
     cancelJob: cancelJob({ cancels: createJobCancelRepo(deps.db), outbox: deps.outbox }),
     setJobPercent: setJobPercent({ percents: createJobPercentRepo(deps.db) }),
     previewJobPercent: previewJobPercent({ previews: createJobPercentPreviewRepo(deps.db) }),
+    removeNextTimeNote: removeNextTimeNote({ notes: createNextTimeNoteRepo(deps.db) }),
+    giveThanks: giveThanks({ thanks }),
+    listMyThanks: listMyThanks({ thanks }),
+    markThanksSeen: markThanksSeen({ thanks }),
     getWork: getWork({ works: createJobWorkRepo(deps.db) }),
     getCanceledJob: getCanceledJob({ canceled: createCanceledJobRepo(deps.db) }),
     getJobDetail: getJobDetail({ details: createJobDetailRepo(deps.db) }),

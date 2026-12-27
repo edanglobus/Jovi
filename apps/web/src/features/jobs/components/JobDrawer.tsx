@@ -39,6 +39,7 @@ import { JobDetails } from "./JobDetails";
 import { JobHistory } from "./JobHistory";
 import { JobMoney } from "./JobMoney";
 import { JobTech, MoveCheck } from "./JobTech";
+import { NextTimePart } from "./NextTimePart";
 import { NotToldPart } from "./NotToldPart";
 import { PanelBanners } from "./PanelBanners";
 import { PartsConfirmDialog } from "./PartsConfirmDialog";
@@ -46,12 +47,13 @@ import { PhotoOverlay } from "./PhotoOverlay";
 import { ReceiptPart } from "./ReceiptPart";
 import { ResendFooter, ResendForm } from "./ResendTechs";
 import { ShareFooter } from "./ShareCards";
+import { ThanksPart } from "./ThanksPart";
 import { TechBusyCheck } from "./WhoCanTakeIt";
 
 /** Draws the Estimate and Invoice cards; passed in, as they read by themselves and this drawer has no hooks for it. */
 export type DocumentCardsOf = (job: JobDetail) => ReactNode;
 
-/** Whose receipt it is to send, and what the person may do there. */
+/** Whose job it is, and what the person may do there: for its receipt and its note for next time. */
 export type ReceiptOf = { businessId: string; actions: readonly string[] };
 
 export type JobDrawerProps = {
@@ -372,7 +374,22 @@ function Body({
         {...{ cancel, share, choose, sendFree, resend, timeZone, now }}
       />
       <NotToldPart job={detail.job} userId={userId} businessName={businessName} />
+      {detail.job.nextTimeNote && receiptOf ? (
+        <NextTimePart
+          key={detail.job.nextTimeNote.id}
+          {...receiptOf}
+          jobId={job.id}
+          note={detail.job.nextTimeNote}
+          timeZone={timeZone}
+        />
+      ) : null}
       <JobTech job={detail.job} {...{ choose, techs, sending }} />
+      <ThanksPart
+        key={`thanks ${job.id}`}
+        businessId={receiptOf?.businessId}
+        job={detail.job}
+        timeZone={timeZone}
+      />
       {isDone ? null : details}
       <JobMoney job={job} detail={detail.job} {...{ correction, share, timeZone }} />
       <ClosePhotoCard closePhoto={closePhoto} />

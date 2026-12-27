@@ -28,7 +28,10 @@ import { useClosePreview } from "./use-close-preview";
 import { useCloseTax } from "./use-close-tax";
 
 /** What the page needs of the job; no rate is null, or missing in an older saved copy. */
-export type PageJob = Pick<JobWork["job"], "quotedPriceCents" | "taxBasisPoints">;
+export type PageJob = Pick<JobWork["job"], "quotedPriceCents" | "taxBasisPoints"> & {
+  /** Null: not theirs to see. */
+  customer?: { name: string | null } | null;
+};
 
 export function useClosePage(
   businessId: string,
@@ -82,6 +85,8 @@ export function useClosePage(
   return {
     number: work?.job.number ?? null,
     techName: seen?.name ?? null,
+    /** Null: no name, or not known here. */
+    customerName: pageJob?.customer?.name ?? work?.customer.name ?? null,
     /** As typed; `filled` has the price and the tax rate it starts with. */
     form,
     filled,
