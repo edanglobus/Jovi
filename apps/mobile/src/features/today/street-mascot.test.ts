@@ -30,6 +30,7 @@ vi.mock("../board", () => {
     openNow: [],
     today: [{}],
     closed: [{}, {}],
+    needsYou: [],
     totals: { jobs: 3, bookedCents: 0 },
   } as unknown as Board;
   return {
@@ -46,6 +47,8 @@ vi.mock("../notifications", () => ({
   useAskAfterJoining: () => undefined,
 }));
 vi.mock("../my-schedule", () => ({ hasScheduleRow: () => false, MyScheduleLink: () => null }));
+vi.mock("../me", () => ({ useMyName: () => undefined }));
+vi.mock("../insights", () => ({ useEarnedToday: () => null }));
 vi.mock("../team", () => ({
   JoinTeamCard: () => null,
   PendingJoin: () => null,

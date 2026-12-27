@@ -40,6 +40,8 @@ vi.mock("../notifications", async () => ({
   ...(await vi.importActual<object>("./screens/PermissionExplainerScreen")),
 }));
 vi.mock("../appearance", () => ({ useTodayPicture: () => undefined }));
+vi.mock("../me", () => ({ useMyName: () => undefined }));
+vi.mock("../insights", () => ({ useEarnedToday: () => null }));
 vi.mock("../board", () => ({
   boardBusinesses: () => [],
   useBoards: () => [],
