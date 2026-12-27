@@ -2,6 +2,7 @@ import { serve } from "@hono/node-server";
 import { createApp } from "./app";
 import { createSessionMinter } from "./integrations/auth-session";
 import { createEmailSender } from "./integrations/email";
+import { createErrorTracker } from "./integrations/error-tracking";
 import { createLeakedPasswords } from "./integrations/leaked-passwords";
 import { createMapsProvider } from "./integrations/maps";
 import { createPdfWriter } from "./integrations/pdf";
@@ -26,21 +27,22 @@ import {
 import { createPostgresDb, unavailableDb } from "./platform/db";
 import { createSupabaseTokenVerifier, createWebHost, rejectAllTokens } from "./platform/http";
 import { createLogger } from "./platform/logger";
-import { createNoopErrorReporter, safeReporter } from "./platform/monitoring";
+import { safeReporter } from "./platform/monitoring";
 import { createPostgresRateLimits } from "./platform/rate-limit";
 
 const config = loadConfig();
 const logger = createLogger(config.LOG_LEVEL, { service: "api", env: config.APP_ENV });
 logger.info("config loaded", configSummary(config));
 warnPooler(config, logger);
-// The Sentry adapter replaces the noop, inside safeReporter (see ADR 0005).
-const errorReporter = safeReporter(createNoopErrorReporter());
+// Sentry with a SENTRY_DSN, else nothing (ADR 0005).
+const errorTracker = createErrorTracker(config, { logger });
+const errorReporter = safeReporter(errorTracker);
 
 // Last line of defense: log, report, and exit so Cloud Run starts a clean instance.
 const crash = (kind: string) => (error: unknown) => {
   logger.fatal(kind, { error });
-  errorReporter.capture(error, { kind });
-  process.exit(1);
+  errorReporter.capture(error, { kind: kind.replaceAll(" ", "_") });
+  void errorTracker.flush().finally(() => process.exit(1));
 };
 process.on("uncaughtException", crash("uncaught exception"));
 process.on("unhandledRejection", crash("unhandled rejection"));
@@ -116,6 +118,6 @@ process.on("SIGTERM", () => {
   logger.info("api stopping");
   stopTimers();
   server.close(() => {
-    void db.close().finally(() => process.exit(0));
+    void Promise.allSettled([db.close(), errorTracker.flush()]).then(() => process.exit(0));
   });
 });

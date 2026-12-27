@@ -21,8 +21,7 @@ function readClaims(accessToken: string): Record<string, unknown> | null {
       ? (claims as Record<string, unknown>)
       : null;
   } catch {
-    // Not a JWT we can read: show nothing that needs a business. The API decides anyway, and
-    // the app has no error reporter yet (Sentry, ADR 0005).
+    // Not a JWT we can read: show nothing that needs a business. The API decides anyway.
     return null;
   }
 }

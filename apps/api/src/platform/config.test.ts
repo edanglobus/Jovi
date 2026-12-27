@@ -200,6 +200,7 @@ describe("APP_ENV and clear errors", () => {
       supportEmail: false,
       maps: true,
       web: false,
+      errorTracking: true,
       pooler: "transaction",
       poolSize: 5,
       rateLimits: "postgres",

@@ -6,7 +6,8 @@
   "build": {
     "base": {
       "pnpm": "10.28.0",
-      "env": { "APP_VARIANT": "dev" }
+      "env": { "APP_VARIANT": "dev", "SENTRY_ALLOW_FAILURE": "true" },
+      "android": { "env": { "SENTRY_DISABLE_AUTO_UPLOAD": "true" } }
     },
     "development": {
       "extends": "base",
@@ -30,7 +31,8 @@
     },
     "production": {
       "extends": "base",
-      "env": { "APP_VARIANT": "store" },
+      "env": { "APP_VARIANT": "store", "SENTRY_ALLOW_FAILURE": "true" },
+      "android": { "env": { "SENTRY_DISABLE_AUTO_UPLOAD": "true" } },
       "environment": "production",
       "distribution": "store",
       "autoIncrement": true

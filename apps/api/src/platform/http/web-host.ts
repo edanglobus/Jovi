@@ -54,7 +54,8 @@ const TYPES: Record<string, string> = {
   ".txt": "text/plain; charset=utf-8",
   ".webmanifest": "application/manifest+json",
 };
-const COMPRESSIBLE = new Set([".js", ".mjs", ".css", ".html", ".json", ".map", ".svg", ".txt"]);
+// Not `.map`: 11 MB that only Sentry and developers ask for (B860), and zipping them would slow each start.
+const COMPRESSIBLE = new Set([".js", ".mjs", ".css", ".html", ".json", ".svg", ".txt"]);
 const GZIP_FROM_BYTES = 1024;
 
 // Vite names files under assets/ by content hash, so a browser may keep them for good.
@@ -76,9 +77,11 @@ interface FileBody {
   gzip?: Uint8Array;
 }
 
-/** Scripts and styles only from this origin; data only to it and to Supabase (auth, live jobs). */
-function securityPolicy(supabaseUrl: string | undefined): string {
+/** Scripts and styles only from this origin; data only to it, to Supabase (auth, live jobs) and to Sentry (errors). */
+function securityPolicy(supabaseUrl: string | undefined, sentryDsn: string | undefined): string {
   const supabase = supabaseUrl ? [supabaseUrl, supabaseUrl.replace(/^http/, "ws")] : [];
+  // Its origin only: the DSN holds a key as the user name.
+  const sentry = sentryDsn ? [new URL(sentryDsn).origin] : [];
   return [
     "default-src 'self'",
     "script-src 'self'",
@@ -86,7 +89,7 @@ function securityPolicy(supabaseUrl: string | undefined): string {
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob:${supabaseUrl ? ` ${supabaseUrl}` : ""}`,
     "font-src 'self' data:",
-    `connect-src 'self' ${supabase.join(" ")}`.trim(),
+    ["connect-src 'self'", ...supabase, ...sentry].join(" "),
     "object-src 'none'",
     "frame-ancestors 'none'",
     "base-uri 'self'",
@@ -160,7 +163,10 @@ export function createWebHost(options: WebHostOptions): WebHost {
   if (!existsSync(indexPath)) {
     throw new Error("WEB_DIR has no index.html. Check the web build is in the image");
   }
-  const policy = securityPolicy(options.publicConfig.EXPO_PUBLIC_SUPABASE_URL);
+  const policy = securityPolicy(
+    options.publicConfig.EXPO_PUBLIC_SUPABASE_URL,
+    options.publicConfig.EXPO_PUBLIC_SENTRY_DSN,
+  );
   // The build never changes while the image runs: read and zip every file once, so a request
   // never touches the disk and an unknown path adds nothing to memory.
   const files = new Map<string, FileBody>();

@@ -23,7 +23,7 @@ Logs answer "what happened to this request, for this business?" in seconds. Code
   known keys, not permission to pass personal data
 - Log errors as a field: `logger.error("sms send failed", { error })`. The logger keeps name,
   message, stack, code and cause. A `ZodError` in it says only where and what kind (`platform/safe-error.ts`).
-  A new error tracker goes inside `safeReporter` in `server.ts`, so it never gets the raw one either
+  The error tracker is inside `safeReporter` in `server.ts`, so it never gets the raw one either
 - Every request gets `requestId` (from `x-request-id`, else the Cloud Run trace id). It is sent
   back in the `x-request-id` header and in every error body, so a support case maps to logs
 - Logs link to Cloud Run traces via `logging.googleapis.com/trace` (set `GCP_PROJECT_ID`)
@@ -33,9 +33,10 @@ Logs answer "what happened to this request, for this business?" in seconds. Code
 
 ## Monitoring
 
-- Errors: Sentry (free tier) for API and app. API reports through the `ErrorReporter` port,
-  app through `@sentry/react-native` in the root `ErrorBoundary`. Same `requestId` as a tag.
-  Give it route patterns only (`/e/:token`), never the URL
+- Errors: Sentry (free plan, B860), on only with a DSN. API: the `ErrorReporter` port. Web and phone: `reportError` of
+  `features/error-tracking`, for an error nobody expected, never for an API answer. Every report passes `cleanReport`
+  (`@jovi/shared`), which keeps only the fields and tags it names: a new tag goes in its list, with ids and codes only.
+  Give it route patterns (`/e/:token`), never the URL. The same error leaves once in 5 minutes, so count in the log
 - Logs and metrics: Cloud Logging + Cloud Monitoring (built into Cloud Run). Planned alerts: 5xx
   rate, p95 latency, and any `CRITICAL` line
 - **Emails stopped**: Google emails a person (`infra/terraform/bootstrap/alerts.tf`, on after a person's

@@ -362,6 +362,23 @@ describe("config for the web", () => {
     expect(connect).toContain(SUPABASE);
     expect(connect).toContain("wss://abc123.supabase.co");
   });
+
+  // Spec: agent-os/specs/2026-12-27-1430-error-tracking
+  it.each([
+    ["https://publickey@o1.ingest.us.sentry.io/42", true],
+    ["", false],
+  ])(
+    "A7. Given the `SENTRY_DSN` `%s`, when the web is opened, then /config.json has it and `connect-src` allows its origin: %s",
+    async (dsn, isOn) => {
+      const app = appWith({ ...devEnv, SENTRY_DSN: dsn });
+      const policy = (await app.request("/")).headers.get("content-security-policy") ?? "";
+      const body = (await (await app.request("/config.json")).json()) as Record<string, string>;
+
+      expect(body.EXPO_PUBLIC_SENTRY_DSN).toBe(isOn ? dsn : undefined);
+      expect(policy.includes(" https://o1.ingest.us.sentry.io;")).toBe(isOn);
+      expect(policy).not.toContain("publickey");
+    },
+  );
 });
 
 describe("fail fast", () => {

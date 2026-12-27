@@ -17,6 +17,7 @@ describe("integration costs", () => {
     expect(integrationCosts).toEqual({
       "auth-session": "free",
       email: "emails",
+      "error-tracking": "free",
       "leaked-passwords": "free",
       maps: "address_search",
       pdf: "free",
