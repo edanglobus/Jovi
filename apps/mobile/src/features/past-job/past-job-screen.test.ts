@@ -19,6 +19,7 @@ vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth(
 vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shell());
 vi.mock("expo-crypto", async () => (await import("../../../test/screen.fake")).expoCrypto());
 vi.mock("../invoices", () => ({ InvoiceCard: "InvoiceCard" }));
+vi.mock("../thanks", () => ({ ThanksCard: "ThanksCard" }));
 
 const A = "0193b6a0-7c00-7000-8000-00000000000a";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
@@ -130,4 +131,12 @@ it("Given a job told $150 and closed at $220, then Money shows both, before tax 
   expect(none).toContain("How the $220 was split");
   expect(none).not.toContain("Told");
   expect(same).not.toContain("Told");
+});
+
+it("Given a done job, when Past job opens, then the card for its tech comes before everything else", async () => {
+  const page = await open(() => jsx(PastJobScreen, { businessId: A, jobId: JOB }));
+
+  expect(page.parts("ThanksCard")).toEqual([
+    { businessId: A, job: expect.objectContaining({ id: JOB }), timeZone: "America/Chicago" },
+  ]);
 });

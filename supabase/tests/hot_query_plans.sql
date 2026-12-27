@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(20);
+select plan(21);
 
 create schema hot_test;
 
@@ -485,6 +485,20 @@ select is(
   'an index',
   'Given seeded open links, when the read of `dispatch.tidy_open_links` is planned, then it reads `dispatch.open_links` only through an index'
 );
+
+-- B866: read with each open of a job's page (`jobs.next_time_notes_for`).
+insert into jobs.next_time_notes (business_id, job_id, body, written_by)
+  select p.business_id, md5('job ' || p.b || ' ' || p.t || ' ' || n)::uuid, 'Note ' || n, p.tech_id
+    from seed_people p, generate_series(1, 100) n where n % 10 > 1;
+analyze jobs.next_time_notes;
+select is(
+  hot_test.reads(q, 'jobs', 'next_time_notes') || hot_test.reads(q, 'jobs', 'jobs'),
+  '{next_time_notes_business_id_job_id_key,jobs_business_customer}'::text[],
+  'Given seeded notes, when the read of a customer''s notes for the next visit is planned, then the jobs come by customer and each note by its job'
+) from (values ($q$select n.id from jobs.jobs seen
+    join jobs.next_time_notes n on n.business_id = seen.business_id and n.job_id = seen.id
+   where seen.business_id = md5('business 7')::uuid and seen.customer_id = md5('customer 7 12')::uuid
+     and seen.deleted_at is null and n.deleted_at is null$q$)) x(q);
 
 select * from finish();
 rollback;

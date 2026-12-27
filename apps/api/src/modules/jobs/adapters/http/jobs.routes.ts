@@ -34,8 +34,10 @@ import { type JobWorkRouteDeps, mountJobWorkRoutes } from "./job-work.routes";
 import { type JobsTableRouteDeps, mountJobsTableRoutes } from "./jobs-table.routes";
 import { type MyScheduleRouteDeps, mountMyScheduleRoutes } from "./my-schedule.routes";
 import { newJobRefused } from "./new-job-refused";
+import { mountNextTimeNoteRoutes, type NextTimeNoteRouteDeps } from "./next-time-notes.routes";
 import { mountOwnJobRoutes, type OwnJobRouteDeps } from "./own-jobs.routes";
 import { mountSavedFiltersRoutes, type SavedFiltersRouteDeps } from "./saved-filters.routes";
+import { mountThanksRoutes, type ThanksRouteDeps } from "./thanks.routes";
 
 export interface JobRouteDeps
   extends JobStatusRouteDeps,
@@ -50,6 +52,8 @@ export interface JobRouteDeps
     JobPercentPreviewRouteDeps,
     JobTypesRouteDeps,
     JobWorkRouteDeps,
+    NextTimeNoteRouteDeps,
+    ThanksRouteDeps,
     CanceledJobRouteDeps,
     JobDetailRouteDeps,
     JobMoneyRouteDeps,
@@ -83,6 +87,8 @@ export function mountJobRoutes(app: Hono<AppEnv>, deps: JobRouteDeps) {
   mountJobPercentRoutes(app, deps);
   mountJobPercentPreviewRoutes(app, deps);
   mountJobWorkRoutes(app, deps);
+  mountNextTimeNoteRoutes(app, deps);
+  mountThanksRoutes(app, deps);
   mountCanceledJobRoutes(app, deps);
   mountJobDetailRoutes(app, deps);
   mountJobMoneyRoutes(app, deps);

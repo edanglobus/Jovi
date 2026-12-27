@@ -13,7 +13,7 @@ import {
   type PaymentMethod,
 } from "./contract/jobs";
 import type { ClosePreview, previewJobClose } from "./contract/ledger";
-import { oneLine } from "./control-characters";
+import { cleanLines, oneLine } from "./control-characters";
 
 /** The contract's part line limit and count range. */
 const MAX_PARTS = 50;
@@ -109,6 +109,8 @@ export interface DoneClose {
   taxBasisPoints?: number | null;
   /** The tech the form was opened for (B535): the API refuses the close when it is another one's. */
   techId?: string;
+  /** For whoever goes there next, as typed (B866). */
+  nextTimeNote?: string;
 }
 
 /** Left out when there is none, so an older body and its key stay the same. */
@@ -116,6 +118,12 @@ const seenTech = ({ techId }: DoneClose) => (techId === undefined ? {} : { techI
 
 const typedTax = ({ taxBasisPoints }: DoneClose) =>
   taxBasisPoints === undefined ? {} : { taxBasisPoints };
+
+/** Left out when blank, so a close without one has the same body and key as before. */
+const typedNote = ({ nextTimeNote }: DoneClose) => {
+  const text = cleanLines(nextTimeNote ?? "");
+  return text === "" ? {} : { nextTimeNote: text };
+};
 
 const partLines = (parts: PartDraft[]) =>
   parts.map((part) => ({
@@ -147,6 +155,7 @@ export const doneCloseBody = (close: DoneClose, confirmPartsAboveAmount: boolean
   confirmPartsAboveAmount,
   ...typedTax(close),
   ...seenTech(close),
+  ...typedNote(close),
 });
 
 export interface SentClose {

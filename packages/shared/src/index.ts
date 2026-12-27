@@ -724,6 +724,7 @@ export {
   getJobMoney,
   getJobWork,
   getMySchedule,
+  giveThanks,
   JOB_NUMBER_START,
   JOB_TYPE_NAME_MAX,
   type Job,
@@ -744,6 +745,7 @@ export {
   type JobsTablePage,
   type JobsTableRow,
   type JobsTableSearch,
+  type JobThanks,
   type JobTimelineEntry,
   type JobType,
   type JobTypePercent,
@@ -763,29 +765,38 @@ export {
   jobSearchRowSchema,
   jobStatuses,
   jobsTableRowSchema,
+  jobThanksSchema,
   jobTypePercentSchema,
   jobTypeSchema,
   type LeadSource,
   leadSources,
   listJobTypePercents,
   listJobTypes,
+  listMyThanks,
   listSavedFilters,
   MAX_COMING_UP,
   MAX_CORRECTION_REASON,
   MAX_JOB_TYPE_FIELDS,
   MAX_JOB_TYPES,
   MAX_NEEDS_YOU,
+  MAX_NEXT_TIME_NOTE,
   MAX_QUOTED_PRICE_CENTS,
   MAX_SAVED_FILTERS,
   MAX_SEARCH_IDS,
+  MAX_THANKS,
   type MoneyParty,
   type MovableStatus,
   type MySchedule,
+  type MyThanks,
+  markThanksSeen,
   moneyParties,
   movableStatuses,
   moveJobStatus,
+  myThanksSchema,
   type NeedsYouReason,
+  type NextTimeNote,
   needsYouReasons,
+  nextTimeNoteSchema,
   type OwnJob,
   ownJobSchema,
   type PartLine,
@@ -795,6 +806,7 @@ export {
   previewJobCorrection,
   previewJobPercent,
   type ResolvedAddress,
+  removeNextTimeNote,
   resolveAddress,
   resolvedAddressSchema,
   type SavedDateRange,
@@ -1255,6 +1267,7 @@ export {
   techsAt,
   techsOnPage,
 } from "./new-job-who";
+export { canRemoveNote, type NoteBy, noteBy } from "./next-time-note";
 export { onTheWayText } from "./on-the-way-text";
 export {
   addressSearchOffError,
@@ -1350,6 +1363,7 @@ export {
 } from "./status-words";
 export { isAlreadyStored } from "./storage-answer";
 export { paidCents, taxOf, taxRateOfText, taxRateText } from "./tax";
+export { thanksChanged } from "./thanks";
 export { offDayText, offOn, offWithin } from "./time-off";
 export {
   colors,

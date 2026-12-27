@@ -9,6 +9,7 @@ import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { InvoiceCard } from "../../invoices";
 import { BackPage } from "../../shell";
+import { ThanksCard } from "../../thanks";
 import { ClosePhotoCard } from "../components/ClosePhotoCard";
 import { ImportedJob } from "../components/ImportedJob";
 import { MoneyCard } from "../components/MoneyCard";
@@ -87,6 +88,7 @@ export function PastJobScreen({ businessId, jobId }: { businessId: string; jobId
             <Text style={styles.muted}>{header.note}</Text>
           </View>
         )}
+        <ThanksCard businessId={businessId} job={job} timeZone={timeZone} />
         <ClosePhotoCard
           card={card}
           onOpen={() => setViewer((now) => photoViewer(now, { type: "open" }))}
