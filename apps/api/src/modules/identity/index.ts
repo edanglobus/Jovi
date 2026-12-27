@@ -13,6 +13,7 @@ import { newEmailCode } from "./adapters/crypto/email-code";
 import { createLimitsHmac, newSmsCode } from "./adapters/crypto/limits-hmac";
 import { createPasswordHasher } from "./adapters/crypto/password-hasher";
 import { createAccountRepo } from "./adapters/db/account.repo";
+import { createAdminDoorRepo } from "./adapters/db/admin-door.repo";
 import {
   createBusinessDetailsRepo,
   createBusinessManageCheck,
@@ -232,6 +233,7 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
     editOutsideTech: editOutsideTech(outside),
     removeOutsideTech: removeOutsideTech(outside),
     listMyBusinesses: listMyBusinesses({ businesses: createMyBusinessesRepo(deps.db) }),
+    adminCodeUntil: createAdminDoorRepo(deps.db).codeUntil,
     getAccountDeletion: getAccountDeletion(account),
     requestAccountDeletionCode: requestAccountDeletionCode(emailCodes),
     deleteMyAccount: deleteMyAccount({ ...emailCodes, ...account }),

@@ -1,0 +1,24 @@
+[0] Auth v2.180.0
+[1] minted: aal=aal1 amr=otp@+0s iat=+0s session=70bb; hook claim: 1 business, 21 keys
+[1] enroll TOTP -> 200, secret given: true
+[1] wrong code -> 422 mfa_verification_failed
+[1] right code -> 200 aal=aal2 amr=totp@+3s,otp@+0s iat=+3s session=70bb; hook claim: 1 business, 21 keys
+[1] database row: aal2 otp@1,totp@4
+[1] same session as before the code: true
+[2] refresh -> 200 aal=aal2 amr=totp@+3s,otp@+0s iat=+6s session=70bb; hook claim: 1 business, 21 keys
+[2] time of the code changed by the refresh: false
+[2] second refresh, time of the code changed: false; row: aal2 otp@1,totp@4
+[3] the person's other session (phone app, no code) after the code: gone; its refresh -> 400 refresh_token_not_found
+[3] a new log in after that: aal=aal1 amr=otp@+9s iat=+9s session=56eb
+[3] new log in without a code tries to add a second factor -> 403 insufficient_aal
+[3] new log in without a code tries to remove the factor -> 422 insufficient_aal
+[4] code entered on a new session -> 200
+[4] refresh with the token from before the code, at once -> 200 aal=aal2 amr=otp@+9s,totp@+9s iat=+9s session=1a41
+[4] the first web session after that code (it had a code): aal2 otp@1,totp@4
+[4] code entered -> 200; the token from before the code, 31 s later -> 200 aal=aal2 amr=otp@+9s,totp@+9s iat=+40s session=2b80
+[5] a new code on the same session -> 200 aal=aal2 amr=totp@+40s,otp@+0s iat=+40s session=70bb; time moved: true
+[5] 25 wrong codes in a row -> {"422":25}; then the right one -> 200
+[6] second device: enroll -> 200, code -> 200
+[6] both factors deleted by an admin (as the dashboard does); session row: aal2 otp@1,totp@41
+[6] refresh after that -> 200 aal=aal2 amr=totp@+40s,otp@+0s iat=+40s session=70bb
+[7] amr rows left for the session: 2

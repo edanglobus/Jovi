@@ -94,6 +94,7 @@ import { createEmailCap, emailCapOwner } from "./platform/email-cap";
 import { createInMemoryEventBus } from "./platform/events";
 import {
   type AppEnv,
+  adminDoor,
   auth,
   createErrorHandler,
   gzipJson,
@@ -271,6 +272,8 @@ export function createApp(deps: AppDeps) {
   app.use("/v1/*", cap);
   // Module routes go below auth: Hono runs middleware only for routes added after it.
   const db = deps.db ?? unavailableDb;
+  // By path, so no admin route can forget it (B680).
+  app.use("/v1/admin/*", adminDoor(db));
   // The one check and count of paid features: address search, customer emails, photos.
   const billing = createBillingModule({ db });
   const {

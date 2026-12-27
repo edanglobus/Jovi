@@ -15,6 +15,7 @@ first. Source of truth for behavior: `reference/product-spec.md`.
 | Removed person    | A tech with no name any more (erased or deleted). Money rows keep the tech id; apps show "Removed person"                                   | `techName: null`                               |
 | Username          | Optional login name a person picks, saved lowercase, never reused. Lives on the person, not a business                                      | `username`                                     |
 | Owner             | Runs the business. Full access                                                                                                              | role `owner`                                   |
+| Admin             | A person of ours who may open the Servlex admin page, for all businesses. Not a business owner, not a role. Added only by hand (ADR 0025)   | `platform.admins`, `is_admin`                  |
 | Partner           | Second owner-like role (V1), no tech or settings management. Not a linked business                                                          | role `partner`                                 |
 | Dispatcher        | Office role (V2): creates and assigns jobs, no money                                                                                        | role `dispatcher`                              |
 | Technician (tech) | Does the jobs. Usually a subcontractor                                                                                                      | role `technician` (never "worker", "employee") |
