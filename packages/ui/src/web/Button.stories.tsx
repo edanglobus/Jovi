@@ -14,6 +14,7 @@ const VARIANTS: ButtonVariant[] = [
   "primary",
   "secondary",
   "tertiary",
+  "soft",
   "destructive",
   "quietDestructive",
 ];
@@ -24,6 +25,7 @@ const HOVER: Record<ButtonVariant, string> = {
   primary: "bg-action-primary-hover",
   secondary: "bg-bg-selected",
   tertiary: "bg-bg-brand-subtle",
+  soft: "bg-bg-brand-subtle",
   destructive: "bg-action-destructive-pressed",
   quietDestructive: "bg-status-danger-bg",
 };

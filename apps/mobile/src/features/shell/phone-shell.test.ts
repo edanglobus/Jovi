@@ -209,8 +209,10 @@ describe("sheet and links", () => {
       "phone",
       "name",
       "address",
+      // An unfinished job from Today (B858).
+      "draftId",
     ]);
-    expect(route).toContain("<NewJobScreen slot={slot} customer={customer} />");
+    expect(route).toContain("<NewJobScreen slot={slot} customer={customer} resume={draftId} />");
   });
 
   it("Given New job is a sheet on Android, then its form scrolls inside the sheet", () => {

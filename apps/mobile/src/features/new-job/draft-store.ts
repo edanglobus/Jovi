@@ -64,6 +64,22 @@ async function changeIndex(storage: DraftStorage, next: (keys: string[]) => stri
   else await storage.setItem(INDEX_KEY, JSON.stringify(after));
 }
 
+const watchers = new Set<() => void>();
+
+/** Runs after any draft was saved, put aside or removed, so Today's list of them stays true. Answers how to stop. */
+export function watchDrafts(watcher: () => void): () => void {
+  watchers.add(watcher);
+  return () => {
+    watchers.delete(watcher);
+  };
+}
+
+const told = async <T>(work: Promise<T>): Promise<T> => {
+  const result = await work;
+  for (const watcher of watchers) watcher();
+  return result;
+};
+
 /** The draft first: one that can't be removed keeps its name, so the next wipe tries again. */
 async function removeDraft(storage: DraftStorage, key: string): Promise<void> {
   await storage.removeItem(key);
@@ -73,13 +89,21 @@ async function removeDraft(storage: DraftStorage, key: string): Promise<void> {
 const nameDraft = (storage: DraftStorage, key: string) =>
   changeIndex(storage, (keys) => (keys.includes(key) ? keys : [...keys, key]));
 
+type SavedDraft = z.infer<typeof savedSchema>;
+
 /** The saved draft, or null when it is missing, broken or too old. */
-function goodDraft(text: string | null, now: number): NewJobDraft | null {
+function goodDraft(text: string | null, now: number): SavedDraft | null {
   const saved = parsed(savedSchema, text);
   if (saved === null) return null;
   // A time ahead of now means the clock was turned back: its age is unknown, so it is too old.
   const age = now - saved.savedAt;
-  return age >= 0 && age <= DRAFT_MAX_AGE_MS ? saved.draft : null;
+  return age >= 0 && age <= DRAFT_MAX_AGE_MS ? saved : null;
+}
+
+/** Named first: a draft the index doesn't name would stay after sign out. */
+async function writeDraft(storage: DraftStorage, key: string, saved: SavedDraft): Promise<void> {
+  await nameDraft(storage, key);
+  await storage.setItem(key, JSON.stringify(saved));
 }
 
 /** Removes the drafts that `goes` picks. Tries them all, then throws the first failure. */
@@ -160,6 +184,74 @@ export function followDrafts(
   };
 }
 
+const draftKey = (userId: string, businessId: string) =>
+  `${personKeys(userId)}${keyPart(businessId)}`;
+/** A job put aside stands beside the business's own draft, so every wipe finds it too. */
+const asideKey = (userId: string, businessId: string, jobId: string) =>
+  `${draftKey(userId, businessId)}.${keyPart(jobId)}`;
+
+export interface UnfinishedJob {
+  businessId: string;
+  draft: NewJobDraft;
+  /** Put aside with Finish later; else it is the business's own draft, back when New job opens. */
+  isAside: boolean;
+}
+
+/** Jobs not finished (B858): several can wait on Today while New job takes the next call. */
+export function createUnfinishedJobs(
+  storage: DraftStorage,
+  userId: string,
+  now: () => number = Date.now,
+  stillSignedIn: () => boolean = () => true,
+) {
+  const read = async (key: string) => goodDraft(await storage.getItem(key), now());
+  /** The business's own draft moves aside, so nothing typed is written over. */
+  const putAside = async (businessId: string) => {
+    const key = draftKey(userId, businessId);
+    const own = await read(key);
+    if (own) await writeDraft(storage, asideKey(userId, businessId, own.draft.id), own);
+    await removeDraft(storage, key);
+  };
+  return {
+    /** Of these businesses, the one typed last first. */
+    list: (businessIds: readonly string[]): Promise<UnfinishedJob[]> =>
+      inLine(storage, async () => {
+        const found: (UnfinishedJob & { savedAt: number })[] = [];
+        const keys = await readIndex(storage);
+        for (const businessId of businessIds) {
+          const own = draftKey(userId, businessId);
+          for (const key of keys.filter((one) => one === own || one.startsWith(`${own}.`))) {
+            const saved = await read(key);
+            if (saved) found.push({ businessId, isAside: key !== own, ...saved });
+          }
+        }
+        return found
+          .sort((a, b) => b.savedAt - a.savedAt)
+          .map(({ businessId, draft, isAside }) => ({ businessId, draft, isAside }));
+      }),
+    /** Finish later: New job then opens empty. */
+    finishLater: (businessId: string): Promise<void> =>
+      told(
+        inLine(storage, async () => {
+          if (stillSignedIn()) await putAside(businessId);
+        }),
+      ),
+    /** The job is the business's own draft again, and what was there waits in its place. */
+    resume: (businessId: string, jobId: string): Promise<void> =>
+      told(
+        inLine(storage, async () => {
+          const from = asideKey(userId, businessId, jobId);
+          const saved = await read(from);
+          // Opened twice: it is the own draft already.
+          if (!saved || !stillSignedIn()) return;
+          await putAside(businessId);
+          await writeDraft(storage, draftKey(userId, businessId), saved);
+          await removeDraft(storage, from);
+        }),
+      ),
+  };
+}
+
 /**
  * One draft per person and business: someone else on the same phone never sees it, and a draft
  * never moves to another business. `stillSignedIn` is false once the person left: New job saves
@@ -172,7 +264,7 @@ export function createDraftStore(
   now: () => number = Date.now,
   stillSignedIn: () => boolean = () => true,
 ) {
-  const key = `${personKeys(userId)}${keyPart(businessId)}`;
+  const key = draftKey(userId, businessId);
   return {
     key,
     /** The saved draft, or null when there is none, it is broken, or it is too old. */
@@ -180,25 +272,25 @@ export function createDraftStore(
       inLine(storage, async () => {
         const text = await storage.getItem(key);
         if (text === null) return null;
-        const draft = goodDraft(text, now());
-        if (draft === null) {
+        const saved = goodDraft(text, now());
+        if (saved === null) {
           await removeDraft(storage, key);
           return null;
         }
         // An older build named no drafts. A failure here must not hide the draft: a save names it too.
         await nameDraft(storage, key).catch(() => undefined);
-        return draft;
+        return saved.draft;
       }),
     /** A blank draft removes the saved one. */
     save: (draft: NewJobDraft): Promise<void> =>
-      inLine(storage, async () => {
-        if (isBlankDraft(draft)) return removeDraft(storage, key);
-        if (!stillSignedIn()) return;
-        // Named first: a draft the index doesn't name would stay after sign out.
-        await nameDraft(storage, key);
-        await storage.setItem(key, JSON.stringify({ savedAt: now(), draft }));
-      }),
-    clear: () => inLine(storage, () => removeDraft(storage, key)),
+      told(
+        inLine(storage, async () => {
+          if (isBlankDraft(draft)) return removeDraft(storage, key);
+          if (!stillSignedIn()) return;
+          await writeDraft(storage, key, { savedAt: now(), draft });
+        }),
+      ),
+    clear: () => told(inLine(storage, () => removeDraft(storage, key))),
   };
 }
 

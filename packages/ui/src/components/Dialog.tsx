@@ -26,6 +26,8 @@ export interface DialogProps {
   main: DialogAction;
   /** None when there is nothing to choose. Ghost button, or red text when `danger` (sign out "drop them"). */
   second?: (DialogAction & { danger?: boolean }) | undefined;
+  /** Under them, when a third way out is needed ("Stay"): does nothing but close. */
+  last?: DialogAction | undefined;
   /** Android back button: the screen's safe choice. */
   onClose: () => void;
   /** Story only: the card without the Modal. */
@@ -52,6 +54,7 @@ function Card({
   failed,
   main,
   second,
+  last,
 }: Omit<DialogProps, "visible" | "onClose">) {
   const styles = useStyles();
   const blocked = second?.disabled === true || second?.loading === true;
@@ -97,6 +100,7 @@ function Card({
             onPress={second.onPress}
           />
         ) : null}
+        {last ? <Button variant="ghost" label={last.label} onPress={last.onPress} /> : null}
       </View>
     </View>
   );

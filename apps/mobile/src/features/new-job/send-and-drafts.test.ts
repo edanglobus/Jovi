@@ -39,7 +39,7 @@ import {
   withPhone,
 } from "./form";
 import { offersNote, offersStateOf } from "./offers-state";
-import { mainButton, sendTo, whoLinks, whoOptions } from "./who";
+import { mainButton, sendTo, whoOf } from "./who";
 
 const can = { canAssign: true, canAccept: true, canList: true };
 const view = (draft: NewJobDraft) => ({ draft, can, techs: board });
@@ -70,7 +70,7 @@ const full: NewJobDraft = {
 };
 
 describe("Sending and drafts", () => {
-  it("Given drafts saved before this change with Send to all, Pick techs, a kept tech, I'll take it and a picked time, then each opens with everything typed, as All free techs, Pick a few techs, One tech, Me and Pick a day", async () => {
+  it("Given drafts saved before this change with Send to all, Pick techs, a kept tech, I'll take it and a picked time, then each opens with everything typed, as Everyone free (Pick techs kept no names), that tech, Me and Pick a day", async () => {
     const storage = memoryStorage();
     const store = createDraftStore(storage, OWNER, A);
     const olds = [
@@ -87,14 +87,10 @@ describe("Sending and drafts", () => {
 
     const opened: NewJobDraft[] = [];
     for (const old of olds) opened.push(await reopen(old));
-    const names = opened.flatMap((draft) =>
-      [...whoOptions(view(draft)), ...whoLinks(view(draft))]
-        .filter((one) => one.selected)
-        .map((one) => one.label),
-    );
+    const choices = opened.map((draft) => whoOf(draft, view(draft).can));
 
-    expect(opened).toEqual(olds);
-    expect(names).toEqual(["All free techs", "Pick a few techs", "One tech", "Me"]);
+    expect(opened).toEqual(olds.map((old) => ({ ...old, offerTo: [] })));
+    expect(choices).toEqual(["all", "all", "assign", "self"]);
     expect(opened.map((draft) => [draft.when, draft.scheduledAt])).toEqual(
       olds.map(() => ["scheduled", TWO_PM]),
     );
@@ -204,7 +200,7 @@ describe("Sending and drafts", () => {
     expect(assignApi.bodies("assignJob")).toEqual([mikes, mikes]);
   });
 
-  it("Given the job was made and the offers were refused (400) with Pick techs closed, then the form says so with Try again, and it sends only the offers", async () => {
+  it("Given the job was made and the offers were refused (400), then the form says so with Try again, and it sends only the offers", async () => {
     const refused: ApiResult<unknown> = {
       ok: false,
       status: 400,

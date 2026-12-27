@@ -18,6 +18,7 @@ vi.mock("../shell", async () => ({
   BusinessesLeftOutNotice: () => null,
   useBusinessNames: () => undefined,
 }));
+vi.mock("../new-job", () => ({ UnfinishedJobs: () => null }));
 vi.mock("../appearance", () => ({ useTodayPicture: () => undefined }));
 vi.mock("../board", () => ({
   boardBusinesses: () => [],

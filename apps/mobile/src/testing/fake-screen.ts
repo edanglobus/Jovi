@@ -175,6 +175,7 @@ export const ui = (() => {
     "Button",
     "Checkbox",
     "ChoiceChips",
+    "ChoicePair",
     "DetailPage",
     "Dialog",
     "FormNote",
@@ -182,6 +183,7 @@ export const ui = (() => {
     "HeadCard",
     "Icon",
     "Input",
+    "InputRow",
     "PhoneInput",
     "LegacyButton",
     "ListRow",
@@ -268,7 +270,7 @@ interface Named {
   disabled?: boolean;
 }
 const namedParts = (props: Record<string, unknown>) =>
-  [props.action, props.main, props.second, props.more].filter(Boolean) as Named[];
+  [props.action, props.main, props.second, props.last, props.more].filter(Boolean) as Named[];
 const choicesOf = (props: Record<string, unknown>) =>
   (props.choices ?? props.options ?? []) as { value: string; label: string }[];
 
@@ -297,8 +299,10 @@ function pressOf(node: Node, label: string): Press | null {
   const { type, props } = node;
   const choice = choicesOf(props).find((one) => one.label === label);
   if (choice) {
-    const pick = (props.onValueChange ?? props.onPick) as (value: string) => void;
-    return { run: () => pick(choice.value), off: false };
+    const pick = (props.onValueChange ?? props.onPick) as (value: string | null) => void;
+    // The picked chip, pressed again, is off.
+    const isUndo = type === "ChoiceChips" && props.picked === choice.value;
+    return { run: () => pick(isUndo ? null : choice.value), off: false };
   }
   const named = namedParts(props).find((one) => one.label === label && one.onPress);
   if (named) return { run: named.onPress, off: Boolean(named.disabled) };
@@ -388,7 +392,9 @@ export function mount(screen: () => unknown, wait: () => Promise<unknown>) {
   };
   const input = (label: string) =>
     nodes().find(
-      (node) => ["Input", "PhoneInput"].includes(node.type as string) && node.props.label === label,
+      (node) =>
+        ["Input", "InputRow", "PhoneInput"].includes(node.type as string) &&
+        node.props.label === label,
     );
 
   /** Presses without waiting, as a second finger would. A button that is off does nothing. */

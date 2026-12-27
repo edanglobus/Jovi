@@ -8,6 +8,8 @@ export { AddressSuggestions } from "./components/AddressSuggestions";
 export { CustomFieldInput } from "./components/CustomFieldInput";
 export { JobSentToast } from "./components/JobSentToast";
 export { LengthChips } from "./components/LengthChips";
+// Jobs not finished (B858), on Today.
+export { UnfinishedJobs } from "./components/UnfinishedJobs";
 export { useAddressSuggestions } from "./hooks/use-address-suggestions";
 // Edit job's job type sheet (B311) reads the same job types, one cache.
 export { useJobTypes } from "./hooks/use-job-types";

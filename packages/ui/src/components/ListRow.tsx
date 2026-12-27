@@ -34,6 +34,8 @@ export type ListRowProps = Omit<NativeProps<ViewProps>, "children"> & {
   disabled?: boolean;
   /** One choice of a list: the row is a radio, with a check when it is picked. No `end` then. */
   picked?: boolean;
+  /** One of several that may be on together: the row is a checkbox, with a circle at the end. No `end` then. */
+  checked?: boolean;
 };
 
 const LINE_TONES: Record<ListRowTone, string> = {
@@ -51,23 +53,31 @@ type PartProps = ViewProps & {
   onPress: (() => void) | undefined;
   disabled: boolean;
   picked?: boolean | undefined;
+  checked?: boolean | undefined;
 };
 
-/** A button (a radio with `picked`) when it has an `onPress`, else a plain view. */
-function Part({ onPress, picked, className, disabled, ...props }: PartProps) {
+/** What a screen reader calls the row. */
+function roleOf(picked: boolean | undefined, checked: boolean | undefined) {
+  if (checked !== undefined) return "checkbox";
+  return picked === undefined ? "button" : "radio";
+}
+
+/** A button (a radio with `picked`, a checkbox with `checked`) when it has an `onPress`, else a plain view. */
+function Part({ onPress, picked, checked, className, disabled, ...props }: PartProps) {
   const [pressed, setPressed] = useState(false);
   if (!onPress) return <View {...props} className={className} />;
+  const rest = checked ? "bg-status-info-bg" : "bg-transparent";
   return (
     <Pressable
       {...props}
-      role={picked === undefined ? "button" : "radio"}
-      aria-checked={picked}
+      role={roleOf(picked, checked)}
+      aria-checked={checked ?? picked}
       disabled={disabled}
       aria-disabled={disabled}
       onPress={onPress}
       onPressIn={() => setPressed(true)}
       onPressOut={() => setPressed(false)}
-      className={`${className} ${pressed ? "bg-bg-selected" : "bg-transparent"} ${disabled ? "opacity-50" : "opacity-100"}`}
+      className={`${className} ${pressed ? "bg-bg-selected" : rest} ${disabled ? "opacity-50" : "opacity-100"}`}
     />
   );
 }
@@ -112,11 +122,24 @@ type EndProps = {
   end: ReactNode;
   opens: boolean;
   picked: boolean;
+  checked: boolean | undefined;
 };
 
-function End({ amount, value, end, opens, picked }: EndProps) {
+function Circle({ on }: { on: boolean }) {
   const colors = useColors();
-  if (!amount && !value && !end && !opens && !picked) return null;
+  return (
+    <View
+      aria-hidden
+      className={`size-6 items-center justify-center rounded-full border ${on ? "border-fg-brand bg-fg-brand" : "border-border-strong bg-transparent"}`}
+    >
+      {on ? <Icon name="check" size={16} color={colors.text.onAction} /> : null}
+    </View>
+  );
+}
+
+function End({ amount, value, end, opens, picked, checked }: EndProps) {
+  const colors = useColors();
+  if (!amount && !value && !end && !opens && !picked && checked === undefined) return null;
   return (
     <View className="ms-auto shrink flex-row items-center gap-3 py-1 pe-4">
       {end}
@@ -138,6 +161,7 @@ function End({ amount, value, end, opens, picked }: EndProps) {
           <Icon name="check" color={colors.text.link} />
         </View>
       ) : null}
+      {checked === undefined ? null : <Circle on={checked} />}
     </View>
   );
 }
@@ -155,6 +179,7 @@ export function ListRow({
   onPress,
   disabled = false,
   picked,
+  checked,
   ...props
 }: ListRowProps) {
   // A button inside a button can't be reached by VoiceOver, so with `end` they sit side by side.
@@ -175,6 +200,7 @@ export function ListRow({
       onPress={wholeRow}
       disabled={disabled}
       picked={picked}
+      checked={checked}
       aria-label={wholeRow ? spoken([title, line, date?.title, amount, value]) : undefined}
       className="min-h-11 flex-row flex-wrap items-stretch"
     >
@@ -197,8 +223,9 @@ export function ListRow({
         amount={amount}
         value={value}
         end={end}
-        opens={Boolean(wholeRow) && picked === undefined}
+        opens={Boolean(wholeRow) && picked === undefined && checked === undefined}
         picked={Boolean(picked)}
+        checked={checked}
       />
     </Part>
   );

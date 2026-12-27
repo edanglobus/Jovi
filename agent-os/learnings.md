@@ -1598,3 +1598,5 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-27 [api] (B855) ExcelJS can be hung, or have its prototype changed, by a small harmful .xlsx (merges, columns, defined names, hidden zip entries) -> read a stranger's file with our own reader in `integrations/spreadsheet`, ExcelJS only writes
 - 2026-12-27 [db] (B855) "nobody changed it" by `updated_at = created_at` broke when a second import changed only a count -> ask `audit.log` which columns changed
 - 2026-12-27 [db] (B855) right after a big write, or in a new database, Postgres has no statistics and guesses one row, so a join or a correlated `exists` over thousands of rows compared all with all (undo: 4 s or 15 s, by luck) -> collect the ids in an array first and use `= any (ids)`; time it on a fresh database more than once
+- 2026-12-27 [mobile] (B858) a refusal drawn above a long form is out of sight when the button under it was pressed -> move the page to the warning; only a run in a browser against the real API showed it
+- 2026-12-27 [mobile] (B858) state is too late for the second of two quick presses on Create job, which made two jobs -> a ref, as the web has

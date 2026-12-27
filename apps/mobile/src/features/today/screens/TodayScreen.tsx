@@ -12,6 +12,7 @@ import {
 } from "../../board";
 import { DoNowDialog, type NowJob } from "../../do-now";
 import { hasScheduleRow, MyScheduleLink } from "../../my-schedule";
+import { UnfinishedJobs } from "../../new-job";
 import { NotificationsBell, useAskAfterJoining } from "../../notifications";
 import { StartBusinessCard } from "../../set-up";
 import { BusinessesLeftOutNotice, ReadNote, TabScreen, useBusinessNames } from "../../shell";
@@ -118,6 +119,7 @@ export function TodayScreen() {
             {/* Saved moves and closes the API refused (B28, B94) come before every part. */}
             <OutboxBar />
             {shown.note ? <ReadNote {...shown.note} /> : null}
+            <UnfinishedJobs />
             {parts.map(partOf)}
           </>
         ) : isInNone ? (
