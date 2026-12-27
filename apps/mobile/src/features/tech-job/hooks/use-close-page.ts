@@ -1,7 +1,7 @@
 // Close the job on one page (B353): the form, the split the API works out, the photo, and what Close
 // job does. The rules are in ../close-form.ts and ../close-preview.ts; the send is use-close-job.ts.
 // Spec: agent-os/specs/2026-12-22-0900-ux-review
-import { cleanLines, type JobWork } from "@jovi/shared";
+import { cleanLines, type JobWork, seesOwnOnly } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useSignedIn } from "../../auth";
@@ -18,6 +18,7 @@ import {
   withQuote,
 } from "../close-form";
 import { hasPhotoRow } from "../close-photo";
+import { asksWhoPaid } from "../close-preview";
 import { jobWorkReadOptions } from "../job-details";
 import { workKeyFor } from "../moved-job";
 import type { SeenTech } from "../owner-split";
@@ -43,6 +44,7 @@ export function useClosePage(
   pageJob?: PageJob,
 ) {
   const userId = useSignedIn()?.userId ?? null;
+  const hasShare = useHasShare(businessId);
   const techId = seen?.techId ?? userId;
   const { work, isReading } = useOpenJob({
     businessId,
@@ -85,6 +87,7 @@ export function useClosePage(
   return {
     number: work?.job.number ?? null,
     techName: seen?.name ?? null,
+    asksWhoPaid: asksWhoPaid(preview.view, { isForTech: seen !== null, hasShare }),
     /** Null: no name, or not known here. */
     customerName: pageJob?.customer?.name ?? work?.customer.name ?? null,
     /** As typed; `filled` has the price and the tax rate it starts with. */
@@ -132,6 +135,10 @@ export function useClosePage(
     },
   };
 }
+
+/** A tech, who shares the price with the business. */
+const useHasShare = (businessId: string) =>
+  seesOwnOnly(useSignedIn()?.businesses[businessId] ?? []);
 
 export type ClosePage = ReturnType<typeof useClosePage>;
 

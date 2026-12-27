@@ -289,6 +289,12 @@ describe("history tiles", () => {
 const jobNumber = (n: number) => `#${n}`;
 
 describe("history job number", () => {
+  it("Given a canceled job in the month, then its row says Canceled, as it is no closed job", () => {
+    const row = historyRow(item({ status: "canceled", amountCents: null }), ctx.timeZone);
+
+    expect(row.subtitle).toBe("Maria Lopez · Mike · Nov 14 · Canceled");
+  });
+
   it('Given a closed job 1042 of type "AC service call", when the month detail lists it, then the row title is "AC service call · #1042"', () => {
     const closed = item({ number: 1042, jobType: { name: "AC service call", icon: "wrench" } });
 

@@ -71,6 +71,26 @@ const rowOf = (view: ReturnType<typeof ownerJobView>, key: string) =>
   view.rows.find((row) => row.key === key);
 
 describe("Owner job", () => {
+  it("Given a note, answers and Urgent, then the owner reads them without opening Edit job; with none of them there is no such card", () => {
+    const { customer } = job();
+    const view = ownerJobView(
+      job({
+        urgent: true,
+        customer: customer && { ...customer, notes: "Gate code 4455" },
+        customFieldList: [{ key: "make", label: "Vehicle make", value: "Honda" }],
+      }),
+      35,
+      ctx,
+    );
+
+    expect(rowOf(view, "status")?.value).toBe("Accepted, urgent");
+    expect(view.know).toEqual([
+      { key: "note", icon: "message", label: "Note for the tech", value: "Gate code 4455" },
+      { key: "field.make", icon: "briefcase", label: "Vehicle make", value: "Honda" },
+    ]);
+    expect(ownerJobView(job(), 35, ctx).know).toEqual([]);
+  });
+
   it("Given the owner's Jobs list, when they tap an open job, then the Owner job screen opens for that job", () => {
     const route = ownerJobRoute(JOB, BUSINESS);
 

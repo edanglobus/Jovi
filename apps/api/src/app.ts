@@ -79,6 +79,7 @@ import {
   mountLogoPage,
 } from "./modules/files";
 import {
+  createBusinessTimeZones,
   createIdentityModule,
   type EmailCodeStore,
   type LoginAttemptStore,
@@ -205,6 +206,7 @@ export interface AppDeps {
  * not wrapped.
  */
 function vendorPorts(deps: AppDeps, db: Db, billing: ReturnType<typeof createBillingModule>) {
+  const businesses = createBusinessTimeZones(db);
   return {
     // Modules get only the counted maps, so no address search is paid without the check (B678).
     maps: outsideTransaction(
@@ -212,6 +214,7 @@ function vendorPorts(deps: AppDeps, db: Db, billing: ReturnType<typeof createBil
       createCountedMaps({
         maps: deps.maps ?? createFakeMapsProvider(),
         uses: billing,
+        timeZoneOf: ({ userId, businessId }) => businesses.timeZone(userId, businessId),
         logger: deps.logger,
       }),
     ),

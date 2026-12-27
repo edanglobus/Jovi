@@ -45,7 +45,7 @@ export function StatStrip({ items, divided = false }: StatStripProps) {
           drawn
             ? // The gaps show the gray behind them: the lines between the numbers.
               "m-0 grid gap-px bg-border-default @min-[440px]:grid-cols-2 @min-[880px]:grid-cols-4"
-            : "m-0 grid gap-x-6 gap-y-4 px-4 py-4 @min-[280px]:grid-cols-2 @min-[400px]:px-6 @min-[640px]:auto-cols-fr @min-[640px]:grid-flow-col @min-[640px]:grid-cols-none"
+            : "m-0 grid gap-x-6 gap-y-4 px-4 py-4 @min-[300px]:grid-cols-2 @min-[400px]:px-6 @min-[640px]:auto-cols-fr @min-[640px]:grid-flow-col @min-[640px]:grid-cols-none"
         }
       >
         {items.map((item) => (
@@ -63,7 +63,11 @@ export function StatStrip({ items, divided = false }: StatStripProps) {
             <dt className="m-0 text-body-small text-text-tertiary">{item.label}</dt>
             <dd
               title={item.value}
-              className="m-0 mt-0.5 truncate text-heading-2 text-text-primary tabular-nums"
+              // Two by two on a phone, half of an amount would be missing; the drawn ones have a full line.
+              className={cn(
+                "m-0 mt-0.5 text-heading-2 text-text-primary tabular-nums",
+                drawn ? "truncate" : "[overflow-wrap:anywhere]",
+              )}
             >
               {item.value}
             </dd>

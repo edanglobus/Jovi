@@ -32,10 +32,12 @@ const liveAllows = () => checkedDb(() => "taken");
 function checkedDb(
   take: (businessId: unknown, key: unknown) => string,
   area?: { lat: number | null; lng: number | null; text: string | null },
+  timeZone = "America/Chicago",
 ) {
   return createFakeDb((text, [businessId, , key]) => {
     if (text.includes("billing.take")) return [{ answer: { outcome: take(businessId, key) } }];
     if (text.includes("billing.give_back")) return [{ answer: { outcome: "given_back" } }];
+    if (text.includes("member_time_zone")) return [{ time_zone: timeZone }];
     if (area && text.includes("usual_area")) return [{ area }];
     return [{ check_job_create: null }];
   });
@@ -89,6 +91,19 @@ describe("address routes", () => {
     const found = (await (await suggest("ave")).json()) as { suggestions: { placeId: string }[] };
 
     expect(found.suggestions[0]?.placeId).toBe("fake-9-oak-ave");
+  });
+
+  // Spec: agent-os/specs/2026-12-27-1830-addresses-by-country (B884)
+  it("Given a business in Israel's time zone, when 'kfar tavor' is typed, then the address in Israel comes, and no US one for 'ave'", async () => {
+    const db = checkedDb(() => "taken", undefined, "Asia/Jerusalem");
+    const { suggest } = setup(createFakeMapsProvider(), db);
+    const placesOf = async (text: string) =>
+      ((await (await suggest(text)).json()) as { suggestions: { placeId: string }[] }).suggestions;
+
+    expect((await placesOf("kfar tavor")).map(({ placeId }) => placeId)).toEqual([
+      "fake-kfar-tavor",
+    ]);
+    expect(await placesOf("ave")).toEqual([]);
   });
 
   it('Given an owner of business A, when they POST /v1/addresses/suggest with "412 7th", then they get 200 with the provider\'s suggestions (at most 5)', async () => {

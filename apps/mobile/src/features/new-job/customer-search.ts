@@ -63,6 +63,10 @@ export const customerMatchesOptions = (ask: {
 export const customerTitle = (customer: Pick<CustomerListItem, "name" | "company" | "phone">) =>
   customerListName(customer) ?? typedPhone(customer.phone);
 
+/** The Phone field's text: the last 4 digits find a customer too, so four stay together, never "020-1". */
+export const phoneFieldText = (text: string): string =>
+  /^\d{3}-?\d$/.test(text) ? text.replace("-", "") : typedPhone(text);
+
 /** "202-555-0140 · 64 Elm Street · Rekey": tells two of one name apart. */
 export const matchLine = ({ phone, lastAddress, lastJob }: CustomerListItem): string =>
   [typedPhone(phone), lastAddress?.split(",")[0], lastJob?.jobType]

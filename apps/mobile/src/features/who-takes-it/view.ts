@@ -257,8 +257,9 @@ function moveOf({ job }: WhoRead, send: SendState, selfId: string | null): MoveV
   };
 }
 
-function noteOf({ job }: WhoRead, selfId: string | null, isMove: boolean): string {
+function noteOf({ job, free }: WhoRead, selfId: string | null, isMove: boolean): string {
   if (!isMove) return t("whoTakesIt.note");
+  if (free.techs.every(({ current }) => current)) return t("whoTakesIt.moveNoteNobody");
   return t(job.techId === selfId ? "whoTakesIt.moveNoteSelf" : "whoTakesIt.moveNote");
 }
 

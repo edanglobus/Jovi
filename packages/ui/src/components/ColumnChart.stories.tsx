@@ -87,7 +87,7 @@ export const StackedNumbers: StoryObj = {
   render: () => (
     <ChartCard
       topic="New and returning"
-      title="23 of 100 jobs are from past customers, same as November"
+      title="23 of every 100 jobs are from past customers, same as November"
     >
       <ColumnChart
         isStacked

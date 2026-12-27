@@ -74,7 +74,7 @@
   position: relative;
 }
 
-/* Same as computer: the dark page shows on the second half only. */
+/* Same as device: the dark page shows on the second half only. */
 .look-page + .look-page {
   clip-path: inset(0 0 0 50%);
 }

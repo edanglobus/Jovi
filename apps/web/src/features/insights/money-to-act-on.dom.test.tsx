@@ -129,12 +129,12 @@ describe("insights: unpaid card", () => {
     expect(says("Unpaid")).toBe("$820 is waiting");
   });
 
-  it('Given nothing unpaid, then the card says "Nobody owes you money", with no bar, rows or button', async () => {
+  it('Given nothing unpaid, then the card says "No customer owes you money", with no bar, rows or button', async () => {
     answer({ unpaid: unpaidOf(0) });
 
     await open();
 
-    expect(says("Unpaid")).toBe("Nobody owes you money");
+    expect(says("Unpaid")).toBe("No customer owes you money");
     expect(rowsOf("Unpaid")).toEqual([]);
     expect(drawn(unpaidCard())).toEqual([]);
     expect(controls(unpaidCard())).toEqual([]);

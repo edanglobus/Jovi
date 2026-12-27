@@ -7,6 +7,7 @@ import {
   createJob,
   type JobType,
   type RandomBytes,
+  typedPhone,
   uuidv7,
 } from "@jovi/shared";
 import { t } from "../../i18n";
@@ -76,7 +77,7 @@ export function draftFromCustomer(
   return {
     ...withStreet(draft, customer.address ?? ""),
     id: isAnotherJob ? uuidv7(randomBytes ? { randomBytes } : {}) : draft.id,
-    phone: customer.phone,
+    phone: typedPhone(customer.phone),
     customerName: customer.name ?? "",
     aptNote: "",
     customerEmail: "",

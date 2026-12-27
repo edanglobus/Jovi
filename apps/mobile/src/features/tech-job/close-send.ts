@@ -64,12 +64,16 @@ export function savedLines(
   const sumOf = (parts: { costCents: number }[]) =>
     parts.reduce((sum, { costCents }) => sum + costCents, 0);
   const parts = body.parts ?? [];
+  // An owner's own job is all the business's, whoever the body names as the payer (B641).
+  const isSamePayer = (one: ClosePreview) =>
+    hasNoSplit(one) ||
+    (one.techPartsCents === sumOf(parts.filter(({ paidBy }) => paidBy === "tech")) &&
+      one.paidTo === body.paidTo);
   const isOfThis =
     preview?.amountCents === body.amountCents &&
     preview.partsCents === sumOf(parts) &&
-    preview.techPartsCents === sumOf(parts.filter(({ paidBy }) => paidBy === "tech")) &&
     (preview.taxBasisPoints ?? null) === (body.taxBasisPoints ?? null) &&
-    preview.paidTo === body.paidTo;
+    isSamePayer(preview);
   if (preview && isOfThis) return { lines: closedLines(moneySummary(preview)), hasSplit: true };
   const paid = withTax(body.amountCents, body.taxBasisPoints);
   return {

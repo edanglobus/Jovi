@@ -91,6 +91,16 @@ describe("the tech's job page", () => {
     ]);
   });
 
+  it("Given a person who may assign has the job, then there is no Give job back: they are the office", async () => {
+    const owner = await openJob();
+    const ownerCan = owner.canPress("Give job back");
+    await leave();
+    seen.businesses = { [A]: TECH };
+    const tech = await openJob();
+
+    expect([ownerCan, tech.canPress("Give job back")]).toEqual([false, true]);
+  });
+
   it("Given a tech who may not, or a move that waits, then there is no Change tech", async () => {
     closes.waits = true;
     const waits = await openJob();

@@ -17,7 +17,7 @@ for (const name of Object.getOwnPropertyNames(Intl)) {
 Reflect.deleteProperty(Intl.NumberFormat.prototype, "formatToParts");
 
 const id = (end: string) => `0193b6a0-7c00-7000-8000-0000000000${end}`;
-const [DANI, LOCKOUT, SAFE] = [id("a3"), id("e2"), id("e5")];
+const [DANI, CARLOS, LOCKOUT, SAFE] = [id("a3"), id("a4"), id("e2"), id("e5")];
 
 const numbers = (chargedCents: number, keptCents: number, techPayCents: number) => ({
   chargedCents,
@@ -219,6 +219,28 @@ describe("the shared words and rules of Insights", () => {
     expect(words.areasCard(none).rows[0]).toMatchObject({ line: "6 jobs", value: "Not known" });
     expect(words.techsCard(insights)?.rows.map((one) => one.kept)).toEqual(["$0", "Not known"]);
   });
+
+  it.each([
+    [DANI, "Dani brought in the most"],
+    [CARLOS, "Dani brought in the most"],
+  ])(
+    "Given a tech with too few jobs to be named and the biggest average in the table (named: %s), then the title says nothing of averages",
+    (biggestAverageTechId, title) => {
+      const words = wordsOf();
+      const row = (techId: string, name: string, averageCents: number) => ({
+        ...{ ...NOW, techId, name, averageCents },
+        best: [],
+      });
+      const insights = answer({
+        techs: {
+          title: { kind: "most_charged", techId: DANI, biggestAverageTechId },
+          rows: [row(DANI, "Dani", 10000), row(CARLOS, "Carlos", 12000), row(SAFE, "Ann", 31000)],
+        },
+      });
+
+      expect(words.techsCard(insights)?.head).toMatchObject({ title });
+    },
+  );
 
   it("Given imported jobs whose file doesn't say what was kept, then the page says so, and shows no share and no $0 (B856)", () => {
     const words = wordsOf();
