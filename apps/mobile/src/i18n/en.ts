@@ -1393,7 +1393,7 @@ export const en = {
   "notifications.jobClosedAmount": "Job #{number} closed · {amount}",
   "notifications.category.job_offer": "Job offer",
   "notifications.category.job_reminder": "Job reminder",
-  "notifications.category.job_changed": "Job changed or canceled",
+  "notifications.category.job_changed": "New, changed or canceled job",
   "notifications.category.week_closed": "Week closed",
   "notifications.category.fix_answered": "Fix answered",
   "notifications.category.offer_canceled": "Job no longer available",
