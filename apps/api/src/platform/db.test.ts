@@ -194,6 +194,18 @@ describe("platform audit port (B269)", () => {
   });
 });
 
+// B892: the driver writes a string bound to `$n::jsonb` as JSON once more, so Postgres gets one JSON
+// string and refuses it. Fakes can't see that.
+describe("JSON params", () => {
+  it("Given the SQL of the API, when it binds JSON text, then it is cast as $n::text::jsonb", () => {
+    const wrong = sourceFiles().filter((path) =>
+      /\$\d+::jsonb?\b/.test(readFileSync(join(apiSource, path), "utf8")),
+    );
+
+    expect(wrong).toEqual([]);
+  });
+});
+
 // B661: the wall around a copy raises JV409 with the code of the answer as its detail.
 describe("mapDbError and the wall around a copy", () => {
   const walled = (detail: string) =>

@@ -50,7 +50,7 @@ export function createSavedFiltersRepo(db: Db): SavedFiltersRepo {
     save: (userId, businessId, name, filters) =>
       db.asCaller(userId, async (query) => {
         const [row] = await query<{ answer: unknown }>(
-          "select jobs.save_filters($1, $2, $3::jsonb) as answer",
+          "select jobs.save_filters($1, $2, $3::text::jsonb) as answer",
           [businessId, name, JSON.stringify(filters)],
         );
         return saveAnswer.parse(row?.answer);
