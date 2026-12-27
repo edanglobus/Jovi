@@ -189,6 +189,10 @@ pnpm --filter @jovi/mobile test   # vitest, pure TS only: put screen logic in pl
 npx expo-doctor              # diagnose dependency and config issues
 ```
 
+The phone test (B392, `e2e/close-job.yaml`): a tech logs in and closes a job on an emulator, on PRs into `develop`.
+Changed log in, Today's next job or Close? Add the label `phone-test` to your PR. Words come from `en.ts` by key
+(`scripts/e2e/phone-words.mjs`); the plain http it needs is only in `scripts/e2e/phone-build.mjs`, never in `app.json`
+
 ## Rules
 
 - `ios/` and `android/` are generated. Never edit them. Configure in `app.json` or config plugins

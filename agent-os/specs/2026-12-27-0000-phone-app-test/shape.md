@@ -23,3 +23,5 @@ API. Same local stack as the browser test (B384).
 - **No secret, no real person**: keys and passwords are random per run. A failed run keeps the
   screenshots, Maestro's log, the phone's log and the API log for 7 days
 - **Pinned**: Maestro by version and SHA-256, the emulator action by commit, the Android image by level
+- **About 14 minutes**, 10 of them the app's build. No Gradle cache: GitHub keeps a PR's cache for that PR
+  alone, so a new promotion would start without one and only push out the caches every PR uses

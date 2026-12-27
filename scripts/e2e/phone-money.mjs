@@ -22,7 +22,7 @@ export const expected = {
 };
 
 /** The same money as the phone shows it. */
-export const shown = { pays: "$245.57", keeps: "$98.23", gives: "$147.35" };
+export const shown = { pays: "$245.57", keeps: "$98.22", gives: "$147.35" };
 
 /** Each thing the API answers that is not as expected; empty when all is right. */
 export function closeProblems(answered, wanted = expected, path = "") {
