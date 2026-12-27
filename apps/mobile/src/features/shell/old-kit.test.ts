@@ -114,7 +114,8 @@ describe("The old kit and size", () => {
     // 150 KB more since B782: six drawn backgrounds take 80, the rest is room.
     // 50 KB more since past jobs from a file: shown on the phone, and the shared contract grew.
     // 50 KB more since B866 and B867: the note for next time and "Nice work".
-    expect(bundleLimit.maxBytes).toBeLessThanOrEqual(6_300_000);
+    // 100 KB more since the design pass of Dec 27: every page again, on parts of @jovi/ui.
+    expect(bundleLimit.maxBytes).toBeLessThanOrEqual(6_400_000);
   });
 
   it("Given Customers and Business settings, then they look and work as before on `CardPart`, `PageSection` and the shared `EditPage` (one copy of each part)", () => {
