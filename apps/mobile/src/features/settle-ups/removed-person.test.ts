@@ -72,7 +72,6 @@ describe("Removed person on phone settle-ups", () => {
 
     expect(row.name).toBe("Removed person");
     expect(row.direction).toBe("Removed person paid you");
-    expect(row.initial).toBe("?");
     expect(row.amount).toBe("$416.50");
     expect(grouped?.name).toBe("Removed person");
     expect(chips[1]).toEqual({ techId: DANI, label: "Removed person", selected: false });

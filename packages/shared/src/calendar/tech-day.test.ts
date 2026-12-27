@@ -120,6 +120,18 @@ describe("shortNames", () => {
   });
 });
 
+describe("shortNames of two who look the same", () => {
+  it("Given one first name and one letter too, then the whole names: money must not go to the wrong one", () => {
+    const people = [
+      { id: "1", name: "Dani Lopez" },
+      { id: "2", name: "Dani Levi" },
+      { id: "3", name: "Dani Cohen" },
+    ];
+
+    expect([...shortNames(people).values()]).toEqual(["Dani Lopez", "Dani Levi", "Dani C."]);
+  });
+});
+
 describe("freeHourFrom", () => {
   it("Given jobs in the way, then it is the first whole hour with none; finished ones are not in the way", () => {
     const jobs = [job("a", { start: at(14), minutes: 90 }), job("b", { start: at(16, 30) })];

@@ -1,5 +1,7 @@
 // Public API of @jovi/ui. Components get added here as they are built from Figma.
 /// <reference path="./uniwind-types.d.ts" />
+
+export { AmountCard, type AmountCardProps } from "./components/AmountCard";
 export { AmountInput, type AmountInputProps } from "./components/AmountInput";
 export { Avatar, type AvatarProps, type AvatarSize } from "./components/Avatar";
 export { Badge, type BadgeProps, type BadgeTone } from "./components/Badge";

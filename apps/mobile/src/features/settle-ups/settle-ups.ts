@@ -121,25 +121,27 @@ export function settleDirection(amountCents: number, name: string): string {
 export interface SettleUpRow {
   id: string;
   name: string;
-  initial: string;
   /** "Dec 7–13 · 9 jobs". */
   period: string;
   amount: string;
   direction: string;
+  /** The direction, with the name too when no money moved. */
+  title: string;
 }
 
 export function settleUpRow(item: SettleUp, timeZone: string, now: Date): SettleUpRow {
   const name = personName(item.techName);
+  const direction = settleDirection(item.amountCents, name);
   return {
     id: item.id,
     name,
-    initial: item.techName?.[0]?.toUpperCase() ?? "?",
     period: t("settleUps.rowPeriod", {
       period: settleUpPeriod(item.firstMoveAt, item.closedAt, timeZone, now),
       jobs: t("settleUps.jobs", { count: item.jobs }),
     }),
     amount: money(Math.abs(item.amountCents)),
-    direction: settleDirection(item.amountCents, name),
+    direction,
+    title: item.amountCents === 0 ? `${name}, ${direction}` : direction,
   };
 }
 

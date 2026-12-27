@@ -20,6 +20,7 @@ import {
 } from "@jovi/shared";
 import { personName, t } from "../../i18n";
 import { balanceState } from "./balance";
+import { firstNames } from "./owner-balances";
 import { type SavedView, savedView } from "./saved";
 
 export const jobsToSettleKey = (businessId: string) => ["jobsToSettle", businessId] as const;
@@ -85,20 +86,26 @@ function jobsLine({ jobCount: count, settledAt }: SettleGroup, timeZone: string 
     : t("money.owner.jobsSince", { count, day: dayText(settledAt, timeZone) });
 }
 
-export function settleGroupView(group: SettleGroup, look: SettleLook): SettleGroupView {
+/** `groups`: every group on the page, so two techs with one first name are told apart. */
+export function settleGroupView(
+  group: SettleGroup,
+  look: SettleLook,
+  groups: readonly SettleGroup[] = [group],
+): SettleGroupView {
   const { techId, techName, totalCents: cents } = group;
   if (techId === null) {
     const title = t("money.toSettle.customersOwe");
     return { id: group.kind, title, line: undefined, amount: money(cents), settle: null };
   }
   const name = personName(techName);
-  const words = { name, amount: money(cents) };
+  const first = firstNames(groups.filter((one) => one.techId !== null))(group);
+  const words = { name: first, amount: money(cents) };
   const title =
     cents < 0
       ? t("money.owner.techOwesAmount", words)
       : cents > 0
         ? t("money.owner.youOweOne", words)
-        : t("money.toSettle.even", { name });
+        : t("money.toSettle.even", { name: first });
   const canSettle = cents !== 0 && look.actions.includes("settlement.manage");
   return {
     id: techId,

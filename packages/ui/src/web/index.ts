@@ -79,6 +79,8 @@ export {
   DrawerFields,
   type DrawerLine,
   DrawerLines,
+  type DrawerMoneyRow,
+  DrawerMoneyRows,
   DrawerOpenRow,
   type DrawerOpenRowProps,
   DrawerPaper,

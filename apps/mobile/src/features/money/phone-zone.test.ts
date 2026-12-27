@@ -26,7 +26,7 @@ vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shel
 
 const A = "0193b6a0-7c00-7000-8000-00000000000a";
 const DANI = "0193b6a0-7c00-7000-8000-0000000000a1";
-const Lines = () => jsx(LedgerLines, { businessId: A, techId: DANI });
+const Lines = () => jsx(LedgerLines, { businessId: A, techId: DANI, look: {} });
 
 beforeEach(async () => {
   await start("2026-12-22T20:10:00.000Z");

@@ -135,13 +135,13 @@ describe("money in the shared panel", () => {
   it("Given more than one question, when they are opened, then the list is in the shared panel beside the page; answering one dims the page, and going back shows the list", async () => {
     await open(<MoneyPage />);
 
-    await press(named(host, "2 questions from technicians"));
+    await press(named(host, "2 questions from techs"));
     const list = look();
     await press(inDialog("Accept and pay"));
     const answer = look();
     await press(inDialog("Cancel"));
 
-    const beside = { title: "Questions from technicians", shared: true, dimmed: false, room: true };
+    const beside = { title: "Questions from techs", shared: true, dimmed: false, room: true };
     expect(list).toEqual(beside);
     expect(answer).toMatchObject({ shared: true, dimmed: true });
     expect(answer.title).toMatch(/^Question from (Dani|Mike)$/);
@@ -151,7 +151,7 @@ describe("money in the shared panel", () => {
   it("Given the only question is open, when Cancel is pressed, then the panel closes and the focus is back on the line that opened it", async () => {
     api.answers.listFixRequests = () => items(ask(1, DANI, "Dani"));
     await open(<MoneyPage />);
-    const line = named(host, "1 question from a technician");
+    const line = named(host, "1 question from a tech");
     line?.focus();
     await press(line);
     const answer = look();
@@ -165,10 +165,10 @@ describe("money in the shared panel", () => {
   });
 
   it.each([
-    ["the questions", () => named(host, "2 questions from technicians")],
+    ["the questions", () => named(host, "2 questions from techs")],
     ["an old settlement", () => openOf("Mike")[1]],
   ])(
-    "Given %s beside the table, then Last settled and Settle up may leave the table, and a press on a tech opens their balance with Close week",
+    "Given %s beside the table, then Last settled and Settle up may leave the table, and a press on a tech opens their balance with Settle up",
     async (_case, opener) => {
       await open(<MoneyPage />);
       const leaves = (one: Element | null | undefined) =>
@@ -188,7 +188,7 @@ describe("money in the shared panel", () => {
       expect(alone).toEqual({ lastSettled: false, settleUp: false });
       expect(beside).toEqual({ lastSettled: true, settleUp: true });
       expect(look()).toMatchObject({ title: "Dani", dimmed: false, room: true });
-      expect(inDialog("Close week")).toBeDefined();
+      expect(inDialog("Settle up")).toBeDefined();
     },
   );
 

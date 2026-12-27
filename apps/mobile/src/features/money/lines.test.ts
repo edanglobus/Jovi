@@ -26,8 +26,8 @@ describe("ledgerLine", () => {
     const owedToTech = entry({ kind: "job", cents: 1250 });
     const owedToBusiness = entry({ kind: "job", cents: -43000 });
 
-    const plus = ledgerLine(owedToTech, utc);
-    const minus = ledgerLine(owedToBusiness, utc);
+    const plus = ledgerLine(owedToTech, utc, { isOwner: true });
+    const minus = ledgerLine(owedToBusiness, utc, { isOwner: true });
 
     expect(plus).toEqual({ title: "Job", detail: "Dec 14, 2026", amount: "+$12.50" });
     expect(minus).toEqual({ title: "Job", detail: "Dec 14, 2026", amount: "−$430.00" });
@@ -37,8 +37,8 @@ describe("ledgerLine", () => {
     const up = entry({ kind: "correction", cents: 500, createdAt: "2026-12-10T09:30:00.000Z" });
     const down = entry({ kind: "correction", cents: -2599, createdAt: "2026-12-10T09:30:00.000Z" });
 
-    const upLine = ledgerLine(up, utc);
-    const downLine = ledgerLine(down, utc);
+    const upLine = ledgerLine(up, utc, { isOwner: true });
+    const downLine = ledgerLine(down, utc, { isOwner: true });
 
     expect(upLine).toEqual({ title: "Amount corrected", detail: "Dec 10, 2026", amount: "+$5.00" });
     expect(downLine).toEqual({
@@ -53,13 +53,15 @@ describe("ledgerLine", () => {
     const whole = entry({ cents: 4000 });
     const odd = entry({ cents: -1 });
 
-    const amounts = [zero, whole, odd].map((one) => ledgerLine(one, utc).amount);
+    const amounts = [zero, whole, odd].map((one) => ledgerLine(one, utc, { isOwner: true }).amount);
 
     expect(amounts).toEqual(["$0.00", "+$40.00", "−$0.01"]);
   });
 
   it('Given a job entry with type "Repair", when it shows, then it reads "Repair", its date and its signed amount', () => {
-    const line = ledgerLine(entry({ kind: "job", cents: -4300, jobTypeName: "Repair" }), utc);
+    const line = ledgerLine(entry({ kind: "job", cents: -4300, jobTypeName: "Repair" }), utc, {
+      isOwner: true,
+    });
 
     expect(line).toEqual({ title: "Repair", detail: "Dec 14, 2026", amount: "−$43.00" });
   });
@@ -72,7 +74,7 @@ describe("ledgerLine", () => {
       createdAt: "2026-12-10T09:30:00.000Z",
     });
 
-    const line = ledgerLine(one, utc);
+    const line = ledgerLine(one, utc, { isOwner: true });
 
     expect(line).toEqual({
       title: "Amount corrected",
@@ -82,8 +84,10 @@ describe("ledgerLine", () => {
   });
 
   it('Given an entry with no type name, when it shows, then it reads "Job" or "Amount corrected" with its date, as before', () => {
-    const job = ledgerLine(entry({ kind: "job", jobTypeName: null }), utc);
-    const correction = ledgerLine(entry({ kind: "correction", jobTypeName: null }), utc);
+    const job = ledgerLine(entry({ kind: "job", jobTypeName: null }), utc, { isOwner: true });
+    const correction = ledgerLine(entry({ kind: "correction", jobTypeName: null }), utc, {
+      isOwner: true,
+    });
 
     expect(job).toMatchObject({ title: "Job", detail: "Dec 14, 2026" });
     expect(correction).toMatchObject({ title: "Amount corrected", detail: "Dec 14, 2026" });
@@ -109,16 +113,18 @@ describe("why a line is this much", () => {
     const lines = [cashToTech, cardToBusiness].map((one) => ledgerLine(one, utc, {}));
 
     expect(lines.map(({ title, detail }) => [title, detail])).toEqual([
-      ["House lockout · #1007", "You took $140 cash, you keep $49"],
+      ["House lockout · #1007", "You took $140 cash, keep $49"],
       ["Rekey · #1002", "The business was paid $150, you keep $52.50"],
     ]);
   });
 
   it("Given the owner reads a tech's lines, then the words are about the tech", () => {
-    const lines = [cashToTech, cardToBusiness].map((one) => ledgerLine(one, utc));
+    const lines = [cashToTech, cardToBusiness].map((one) =>
+      ledgerLine(one, utc, { isOwner: true }),
+    );
 
     expect(lines.map(({ detail }) => detail)).toEqual([
-      "They took $140 cash, they keep $49",
+      "They took $140 cash, keep $49",
       "You were paid $150, they keep $52.50",
     ]);
   });
@@ -129,7 +135,7 @@ describe("why a line is this much", () => {
       pay: { paidTo: "tech", paymentMethod: "zelle", paidCents: 14000, techShareCents: 4900 },
     });
 
-    expect(ledgerLine(byZelle, utc, {}).detail).toBe("You took $140, you keep $49");
+    expect(ledgerLine(byZelle, utc, {}).detail).toBe("You took $140, keep $49");
   });
 
   it.each([

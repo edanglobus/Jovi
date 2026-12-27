@@ -205,6 +205,30 @@ export function DrawerLines({
   );
 }
 
+export type DrawerMoneyRow = { key: string; title: string; line: string; amount: string };
+
+/** Jobs or amounts, one under the other: what it is over a line about it, and the money at the end. */
+export function DrawerMoneyRows({ rows }: { rows: DrawerMoneyRow[] }) {
+  return (
+    <ul className="m-0 list-none p-0">
+      {rows.map(({ key, title, line, amount }) => (
+        <li
+          key={key}
+          className="m-0 flex items-center gap-4 border-0 border-solid border-border-default py-2.5 not-last:border-b"
+        >
+          <div className="min-w-0 flex-1 wrap-anywhere">
+            <p className="m-0 text-body-small font-[500] text-text-primary">{title}</p>{" "}
+            <p className="m-0 text-body-small text-text-tertiary">{line}</p>
+          </div>{" "}
+          <span className="text-body-small font-[500] whitespace-nowrap text-text-primary tabular-nums">
+            {amount}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export type DrawerStat = {
   label: string;
   value: string;

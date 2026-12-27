@@ -198,7 +198,7 @@ describe("money opens by URL", () => {
     root = createRoot(host);
     await open(`/money?tech=${SARA}`);
 
-    expect(dani).toContain("Dani owes you$310.00");
+    expect(dani).toContain("Dani owes you $310.00");
     expect(asksToConfirm).toBe(false);
     expect(words(dialog()?.querySelector("h2"))).toBe("Sara");
     expect(api.calls).not.toContain("closeSettlement");
@@ -435,7 +435,7 @@ describe("money opens by URL", () => {
   it.each([
     ["Settle up with Mike", ["Mike", true]],
     ["Open balance of Mike", ["Mike", false]],
-    ["1 question from a technician", ["Question from Dani", false]],
+    ["1 question from a tech", ["Question from Dani", false]],
   ])(
     "Given held balances and the fresh read still out, when the person presses %s first, then the URL's drawer never takes its place",
     async (name, opened) => {

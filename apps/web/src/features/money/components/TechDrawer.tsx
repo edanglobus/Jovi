@@ -1,7 +1,7 @@
 import type { Balance } from "@jovi/shared";
-import { Button, Drawer, DrawerAmount } from "@jovi/ui/web";
+import { Button, Drawer, DrawerAmount, DrawerNote, DrawerSection } from "@jovi/ui/web";
 import { personName, t } from "../../../i18n";
-import { ErrorState, LoadingState, muted, text } from "../../ui";
+import { ErrorState, LoadingState } from "../../ui";
 import type { LinesView } from "../hooks/use-money";
 import type { SettleView } from "../hooks/use-settle";
 import { amountText, techLabel } from "../money";
@@ -11,11 +11,13 @@ import { SettleConfirm } from "./SettleConfirm";
 function Lines({
   lines,
   timeZone,
+  balanceCents,
   hasPrimary,
 }: {
   lines: LinesView;
   timeZone: string;
-  /** Close week or the confirm step shows its primary button. */
+  balanceCents: number;
+  /** Settle up or the confirm step shows its primary button. */
   hasPrimary: boolean;
 }) {
   if (lines.state === "loading") return <LoadingState label={t("money.lines.loading")} />;
@@ -28,35 +30,31 @@ function Lines({
       />
     );
   }
+  if (lines.entries.length === 0) return null;
   return (
-    <section style={{ display: "flex", flexDirection: "column", gap: "var(--space-md)" }}>
-      {lines.entries.length > 0 ? (
-        <>
-          <h3 style={{ ...muted, ...text("caption") }}>{t("money.lines.title")}</h3>
-          <LineList entries={lines.entries} timeZone={timeZone} />
-        </>
-      ) : null}
+    <DrawerSection title={t("money.lines.title")}>
+      <LineList entries={lines.entries} timeZone={timeZone} balanceCents={balanceCents} />
       {lines.state === "more_failed" ? (
-        <div style={{ display: "flex", alignItems: "center", gap: "var(--space-md)" }}>
-          <span role="alert" style={muted}>
-            {t("money.lines.moreError")}
-          </span>
-          <Button variant="secondary" size="sm" onClick={() => lines.onMore()}>
-            {t("ui.error.retry")}
-          </Button>
-        </div>
+        <DrawerNote
+          role="alert"
+          action={
+            <Button variant="secondary" size="sm" onClick={() => lines.onMore()}>
+              {t("ui.error.retry")}
+            </Button>
+          }
+        >
+          {t("money.lines.moreError")}
+        </DrawerNote>
       ) : lines.hasMore ? (
-        <div>
-          <Button variant="tertiary" size="sm" onClick={() => lines.onMore()}>
-            {t("money.lines.more")}
-          </Button>
-        </div>
+        <Button variant="tertiary" size="sm" onClick={() => lines.onMore()}>
+          {t("money.lines.more")}
+        </Button>
       ) : null}
-    </section>
+    </DrawerSection>
   );
 }
 
-/** One tech beside the table: who owes whom, the open lines, and Close week with its confirm step. */
+/** One tech beside the table: who owes whom, the jobs behind it, and Settle up with its confirm step. */
 export function TechDrawer({
   tech,
   lines,
@@ -95,32 +93,26 @@ export function TechDrawer({
       footer={
         showClose ? (
           <Button size="sm" onClick={() => settle.open(tech)}>
-            {t("money.closeWeek")}
+            {t("money.settleUp")}
           </Button>
         ) : undefined
       }
     >
-      <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-lg)" }}>
-        <div>
-          <p style={{ ...text("subhead"), margin: 0, color: "var(--color-ink-muted)" }}>
-            {techLabel(tech.balanceCents, name)}
-          </p>
+      <DrawerSection title={techLabel(tech.balanceCents, name)}>
+        {tech.balanceCents === 0 ? null : (
           <DrawerAmount>{amountText(tech.balanceCents)}</DrawerAmount>
-        </div>
-        {note ? (
-          <p role="status" style={muted}>
-            {note}
-          </p>
-        ) : null}
+        )}
+        {note ? <DrawerNote role="status">{note}</DrawerNote> : null}
         {words && canSettle ? (
           <SettleConfirm words={words} settle={settle} canSend={canSend} />
         ) : null}
-        <Lines
-          lines={lines}
-          timeZone={timeZone}
-          hasPrimary={showClose || (canSettle && words !== null)}
-        />
-      </div>
+      </DrawerSection>
+      <Lines
+        lines={lines}
+        timeZone={timeZone}
+        balanceCents={tech.balanceCents}
+        hasPrimary={showClose || (canSettle && words !== null)}
+      />
     </Drawer>
   );
 }

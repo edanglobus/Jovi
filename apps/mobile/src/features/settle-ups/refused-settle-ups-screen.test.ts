@@ -202,17 +202,20 @@ async function loseAll({ isOffline, answer }: { isOffline: boolean; answer: () =
 }
 const noNetwork = () => loseAll({ isOffline: true, answer: offline });
 
+/** What the page says, with the techs to pick from. */
+const textOf = (page: Page) => [page.text(), ...page.chips()].join(" | ");
+
 /** Which of these texts are on the page: all of them before, none after a refusal. */
 const shown = (page: Page, texts: readonly string[]) =>
-  texts.filter((text) => page.text().includes(text));
+  texts.filter((text) => textOf(page).includes(text));
 
 /** Refuses one read, then takes the network away: what each step shows. */
 async function refuseThenLose(page: Page, id: string, code: string, status: number) {
   await answerWith(id, () => bad(code, status));
-  const refused = page.text();
+  const refused = textOf(page);
   const canRetry = page.canPress("Try again");
   await noNetwork();
-  return { refused, canRetry, later: page.text() };
+  return { refused, canRetry, later: textOf(page) };
 }
 const heldIn = (text: string, texts: readonly string[]) =>
   texts.filter((one) => text.includes(one));
@@ -258,7 +261,7 @@ describe("the settle-ups list", () => {
     const page = await openList();
     const before = shown(page, LIST);
     api.routes.listSettleUps = refuse;
-    await page.press("Dani");
+    await page.pick("Dani");
     const refused = shown(page, LIST);
     await leave();
 
@@ -336,18 +339,18 @@ describe("a list left before its refusal lands", () => {
           : settleUp(1),
       ]);
     const other = await openList();
-    await other.press("Dani");
+    await other.pick("Dani");
     const before = shown(other, LIST);
     const first = await openList();
-    await first.press("Carlos");
+    await first.pick("Carlos");
     const read = shown(first, ["$99.00"]);
     // Past the 30 seconds a list is not asked again.
     await settle(31_000);
     const late = held();
     api.routes.listSettleUps = late.route;
     const asked = api.asked("listSettleUps").length;
-    await first.press("All techs");
-    await first.press("Carlos");
+    await first.pick("All techs");
+    await first.pick("Carlos");
     const askedAgain = api.asked("listSettleUps").slice(asked);
     await first.close();
 
@@ -517,4 +520,17 @@ describe("unchanged", () => {
       expect(shown(page, holds)).toEqual(holds);
     },
   );
+});
+
+// Spec: agent-os/specs/2026-12-27-2200-money-pages
+describe("one settle-up", () => {
+  it("Given it is read, then it opens with who paid whom and the amount, then its jobs, how it adds up, and Export", async () => {
+    const page = await openOne();
+
+    expect(page.parts("AmountCard")).toEqual([
+      expect.objectContaining({ label: "Dani paid you", amount: "$416.50" }),
+    ]);
+    expect(page.words()).toEqual(expect.arrayContaining(["Rekey · #1043", "How it adds up"]));
+    expect(page.canPress("Export this settle-up")).toBe(true);
+  });
 });

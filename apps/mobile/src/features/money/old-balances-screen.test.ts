@@ -343,3 +343,27 @@ describe("permissions", () => {
     expect(page.text().match(/Saved \d/g)).toHaveLength(1);
   });
 });
+
+// Spec: agent-os/specs/2026-12-27-2200-money-pages
+describe("one tech's balance", () => {
+  const openTech = () => open(TechBalanceRoute, { businessId: A, techId: DANI });
+
+  it("Given a tech who owes, then the page has who owes, the amount, how many jobs, and Settle up", async () => {
+    const page = await openTech();
+
+    expect(page.parts("AmountCard")).toEqual([
+      expect.objectContaining({ amount: "$310.00", line: expect.stringContaining("6 jobs") }),
+    ]);
+    expect(page.canPress("Settle up")).toBe(true);
+  });
+
+  it("Given a balance of $0, or a person who may not settle up, then no Settle up", async () => {
+    api.routes.listBalances = () => daniOwes(0);
+    const even = (await openTech()).canPress("Settle up");
+    api.routes.listBalances = () => daniOwes();
+    seen.businesses = { [A]: ["balance.view_own", "balance.view_all"] };
+    const viewer = (await openTech()).canPress("Settle up");
+
+    expect([even, viewer]).toEqual([false, false]);
+  });
+});

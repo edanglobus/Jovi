@@ -67,7 +67,7 @@ describe("the page", () => {
 
 describe("who owes you", () => {
   it("Given balances, then the total card comes before the Settle up rows", () => {
-    inOrder(places(owner(), ["<Card", "<GroupCard", "<ListRow"]));
+    inOrder(places(owner(), ["<AmountCard", "<GroupCard", "<ListRow"]));
   });
 
   it("Given a tap on the row beside the button, then that tech's balance and lines open, as today", () => {
@@ -86,7 +86,8 @@ describe("who owes you", () => {
 
   it("Given loading, offline or a failed read with no list, then Try again shows when it failed, and Look back still shows", () => {
     // Look back is its own part of the page, so no state of the balances can hide it.
-    expect(owner()).toContain('t("money.retry")');
+    expect(owner()).toContain("<NotRead");
+    expect(read("features/money/components/NotRead.tsx")).toContain('t("money.retry")');
     expect(owner()).toContain("refetch()");
     expect(owner()).not.toContain("LookBack");
     expect(screen()).toContain("<LookBack");
@@ -108,13 +109,13 @@ describe("no balances yet (B561)", () => {
 });
 
 describe("settling", () => {
-  it("Given the tech's balance screen, then Close week works as before with the same check", () => {
+  it("Given the tech's balance screen, then Settle up opens the same check", () => {
     const dialog = read("features/money/components/SettleConfirm.tsx");
     const tech = read("features/money/screens/TechBalanceScreen.tsx");
 
     expect(dialog).toMatch(/<SheetPage\b/);
     expect(tech).toContain("<SettleConfirm");
-    expect(tech).toContain('t("money.owner.closeWeek")');
+    expect(tech).toContain('t("money.owner.settleUp")');
     expect(owner() + screen()).toContain("<SettleConfirm");
   });
 
@@ -148,23 +149,22 @@ describe("one desk above the screens", () => {
 
 describe("large text", () => {
   it("Given large text, then a big amount shrinks to one line and never breaks in the middle", () => {
+    // AmountCard keeps its amount on one line, and ListRow moves an amount under its words.
     for (const path of [
       "components/OwnerBalances.tsx",
       "components/BalanceCard.tsx",
       "screens/TechBalanceScreen.tsx",
     ]) {
-      const amounts = read(`features/money/${path}`).match(/<Text\b[^>]*styles\.amount\}[^>]*>/g);
-
-      expect(amounts, path).toHaveLength(1);
-      expect(amounts?.[0]).toMatch(/numberOfLines=\{1\} adjustsFontSizeToFit/);
+      expect(read(`features/money/${path}`), path).toMatch(/<AmountCard\b/);
     }
-  });
-
-  it("Given large text, then a ledger line's amount moves under its words", () => {
-    const lines = read("features/money/components/LedgerLines.tsx");
-
-    expect(lines).toMatch(/row: \{[^}]*flexWrap: "wrap"/);
-    expect(lines).toMatch(/words: \{[^}]*flexBasis: \d+/);
+    const card = fs.readFileSync(
+      new URL("../../../packages/ui/src/components/AmountCard.tsx", src),
+      "utf8",
+    );
+    expect(card).toMatch(/numberOfLines=\{1\}\s+adjustsFontSizeToFit/);
+    expect(read("features/money/components/LedgerLines.tsx")).toMatch(
+      /<ListRow\b[\s\S]*amount=\{line\.amount\}/,
+    );
   });
 });
 
@@ -204,8 +204,7 @@ describe("the tech's view keeps working", () => {
     const card = files("features/money/components").map(read).join("\n");
 
     for (const part of [
-      't("money.yourBalance")',
-      "t(`money.$" + "{shown.kind}`)",
+      "t(`money.$" + "{kind}`)",
       't("money.lines.showMore")',
       "onAskFix={openQuestionLine(",
     ]) {

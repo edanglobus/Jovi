@@ -1,107 +1,82 @@
-// The lines behind a balance, inside its card (F5, B91): kind, date, signed amount, newest
-// first. Takes any techId so the owner's by-tech screen (B89) can reuse it.
-import { DEFAULT_LOCALE } from "@jovi/shared";
-import { LegacyButton as Button, PressArea, space, textStyles, themed } from "@jovi/ui";
-import { Text, View } from "react-native";
+// The jobs behind a balance (F5, B91), newest first: what was paid, what the tech keeps, and the amount.
+import { DEFAULT_LOCALE, tokens } from "@jovi/shared";
+import { GroupCard, ListRow, LoadingRows, TextLink } from "@jovi/ui";
+import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
-import { useAppActive } from "../../shell";
+import { ReadNote, useAppActive } from "../../shell";
 import { useLedgerLines } from "../hooks/use-ledger-lines";
 import { lineTap } from "../ledger-lines";
-import { ledgerLine, type OwnLook } from "../lines";
+import { type LineLook, ledgerLine } from "../lines";
 
-/**
- * onAskFix: the tech's own card passes it, so a line with a job opens "Question a line" (B69).
- * own: the reader is the tech, and who owes whom; without it the owner reads.
- */
+/** onAskFix: the tech's own page passes it, so a line with a job opens "Question a line" (B69). */
 export function LedgerLines({
   businessId,
   techId,
   onAskFix,
-  own,
+  look,
 }: {
   businessId: string;
   techId: string;
   onAskFix?: (jobId: string) => void;
-  own?: OwnLook;
+  look: LineLook;
 }) {
-  const styles = useStyles();
   // Draws again when the app comes to the front: after a trip the phone may be in another zone.
   useAppActive();
   const { query, view } = useLedgerLines(businessId, techId);
+  const title = t("money.lines.title");
   if (view.state === "settled") return null;
-  if (view.state === "loading") return <Text style={styles.muted}>{t("money.lines.loading")}</Text>;
+  if (view.state === "loading") {
+    return (
+      <GroupCard title={t("money.lines.loading")}>
+        <LoadingRows />
+      </GroupCard>
+    );
+  }
   if (view.state !== "ready") {
     return (
-      <>
-        <Text style={styles.muted}>{t(`money.lines.${view.state}`)}</Text>
-        <Button variant="tinted" label={t("money.retry")} onPress={() => void query.refetch()} />
-      </>
+      <ReadNote
+        text={t(`money.lines.${view.state}`)}
+        isError={view.state === "failed"}
+        retry={{ label: t("money.retry"), onPress: () => void query.refetch() }}
+      />
     );
   }
   // The device zone until the business zone is on the device (as on the offer screens).
   const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
+  const canAsk = view.lines.some((entry) => lineTap(entry, onAskFix) !== undefined);
+  const more = view.moreFailed ? t("money.retry") : t("money.lines.showMore");
   return (
-    <View style={styles.list}>
-      {view.lines.map((entry) => {
-        const line = ledgerLine(entry, { locale: DEFAULT_LOCALE, timeZone }, own);
-        const tap = lineTap(entry, onAskFix);
-        const words = (
-          <>
-            <View style={styles.words}>
-              <Text style={styles.title}>{line.title}</Text>
-              <Text style={styles.muted}>{line.detail}</Text>
-            </View>
-            <Text style={styles.amount}>{line.amount}</Text>
-          </>
-        );
-        return tap ? (
-          <PressArea
-            key={entry.id}
-            accessibilityRole="button"
-            accessibilityHint={t("money.question.title")}
-            onPress={tap}
-            style={styles.row}
-          >
-            {words}
-          </PressArea>
-        ) : (
-          <View key={entry.id} style={styles.row}>
-            {words}
+    <>
+      <GroupCard title={title} {...(canAsk && { note: t("money.lines.askHint") })}>
+        {view.lines.map((entry) => {
+          const line = ledgerLine(entry, { locale: DEFAULT_LOCALE, timeZone }, look);
+          const tap = lineTap(entry, onAskFix);
+          return (
+            <ListRow
+              key={entry.id}
+              title={line.title}
+              line={line.detail}
+              amount={line.amount}
+              {...(tap && { onPress: tap, accessibilityHint: t("money.question.title") })}
+            />
+          );
+        })}
+        {view.moreFailed || view.showMore ? (
+          <View style={styles.more}>
+            <TextLink
+              disabled={query.isFetchingNextPage}
+              onPress={() => void query.fetchNextPage()}
+            >
+              {more}
+            </TextLink>
           </View>
-        );
-      })}
-      {view.moreFailed ? (
-        <>
-          <Text style={styles.muted}>{t("money.lines.moreFailed")}</Text>
-          <Button
-            variant="tinted"
-            label={t("money.retry")}
-            onPress={() => void query.fetchNextPage()}
-          />
-        </>
-      ) : view.showMore ? (
-        <Button
-          variant="tinted"
-          label={t("money.lines.showMore")}
-          disabled={query.isFetchingNextPage}
-          onPress={() => void query.fetchNextPage()}
-        />
-      ) : null}
-    </View>
+        ) : null}
+      </GroupCard>
+      {view.moreFailed ? <ReadNote text={t("money.lines.moreFailed")} isError /> : null}
+    </>
   );
 }
 
-const useStyles = themed((colors) => ({
-  list: {
-    gap: space.md,
-    paddingTop: space.md,
-    borderTopWidth: 1,
-    borderColor: colors.legacy.separator,
-  },
-  // With large text the amount moves under the words, which would else break in the middle.
-  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.md },
-  words: { flexGrow: 1, flexShrink: 1, flexBasis: 160, gap: space.xs },
-  title: { ...textStyles.body, color: colors.legacy.ink },
-  amount: { ...textStyles.headline, marginStart: "auto", color: colors.legacy.ink },
-  muted: { ...textStyles.callout, color: colors.legacy.inkMuted },
-}));
+const styles = StyleSheet.create({
+  more: { alignItems: "center", paddingVertical: tokens.space[3] },
+});
