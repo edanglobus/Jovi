@@ -41,3 +41,10 @@ This changes Edan's choice of 2026-12-22 (white buttons, B364), as Edan approved
 - Not counted as the page's main button: the round New job in the phone's tab bar, and Accept, which each offer card has
 - `quietDestructive`, red words with no fill, is new for Cancel job (13)
 - The old phone pages (`LegacyButton`) get the same blue main button and the solid red one until they move
+
+## 13. The same button order on every job (phone)
+
+- The main button first (Assign, or Close job once the tech arrived), then the white ones, and Cancel job last, in red words
+- The owner's job page gets Cancel job, for an open job and who may (`job.cancel`): the reason sheet of Today opens. The sheet
+  and its call move from `board` to a feature of their own, `cancel-job`
+- The web's side of this is the thread that works on the web pages

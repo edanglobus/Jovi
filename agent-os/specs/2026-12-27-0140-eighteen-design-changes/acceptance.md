@@ -48,6 +48,12 @@ Each line becomes one test with the same words.
       price or an empty message to us, then a line over the off button says so
 - [x] Given a call on its way, then its button says "Closing", "Saving", "Sending", "Creating" or "Checking"
 
+## 13. Button order on the phone's job page
+
+- [x] Given an open job, then its buttons stand main first and Cancel job last, in red words
+- [x] Given Cancel job is pressed, then it asks why, and the cancel goes with the reason
+- [x] Given a person without `job.cancel`, then there is no Cancel job
+
 ## Out of scope
 
 - The API and the contract: nothing here needs a new field or table

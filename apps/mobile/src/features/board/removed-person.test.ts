@@ -1,8 +1,8 @@
 // Spec: agent-os/specs/2026-12-19-1100-removed-person-label (B283, Phone job rows): a board job
 // keeps the tech id of a person erased in Key Pro; the API answers the name as null.
 import { describe, expect, it } from "vitest";
-import { jobActions } from "./cancel";
 import { A, at, board, DANI, james, kevins, lindas, me, roles, viewOf } from "./fake-board";
+import { jobActions } from "./job-actions";
 
 const erased = { techId: DANI, techName: null };
 
