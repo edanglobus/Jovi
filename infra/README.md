@@ -275,6 +275,50 @@ select changed_at, changed_by, what, before, after, reason from billing.admin_ch
   Only "on the way" is skipped. Login codes, invites and our own notices still go: to stop those too, use Resend
 - Pausing `photos` only stops the count. A photo is always saved
 
+## The admin page: who may open it (B680)
+
+An admin is a row in `platform.admins`, added only here, by hand (ADR 0025). **Nothing to do until the admin page is live (B682)**: the code is set up
+there. On dev first, then prod. Never write an admin's email or id in the repo or an issue.
+
+1. Your **Supabase account** has its own 2-step code (supabase.com > Account > Security). It can add admins, so it is the real master key
+2. Supabase dashboard > Authentication > Multi-Factor: **TOTP on** ("Verify" and "Enroll")
+3. In the app, sign up with an email **only for admin**, a long password used nowhere else, and make no business. Each time you enter a code, Supabase logs that person out
+   everywhere they are logged in without one. With your owner login that would be your phone app
+4. Set up the code on **two devices**, then look in the SQL editor. Two rows `verified`, made by you just now, or stop here:
+
+   ```sql
+   select f.id, f.friendly_name, f.status, f.created_at
+     from auth.mfa_factors f join identity.user_logins l on l.user_id = f.user_id
+    where l.email = '<admin email>';
+   ```
+
+5. Add the row. It is refused while there is no confirmed device:
+
+   ```sql
+   insert into platform.admins (user_id)
+   select user_id from identity.user_logins where email = '<admin email>' returning user_id;
+   ```
+
+6. Open the admin page: it asks for a code, then opens. Your owner login must get "not found"
+
+- **Take an admin away, or a device is lost**: all of it, in this order. A session that already had a code lives on without its device in some
+  Auth versions and may add a device of its own, so the devices alone are not enough
+  1. Run this in the SQL editor. It takes the row, the devices and every session at once and works on the next call:
+
+     ```sql
+     with gone as materialized (select user_id from identity.user_logins where email = '<admin email>'),
+       admin_row as (delete from platform.admins where user_id in (select user_id from gone) returning 1),
+       devices as (delete from auth.mfa_factors where user_id in (select user_id from gone) returning 1),
+       sessions as (delete from auth.sessions where user_id in (select user_id from gone) returning 1)
+     select (select count(*) from gone) as logins, (select count(*) from admin_row) as admin_rows,
+            (select count(*) from devices) as devices, (select count(*) from sessions) as sessions;
+     ```
+
+     `logins` 0: the email is wrong and nothing was done. Else run it again until all but `logins` are 0
+  2. Change the password ("Forgot password" in the app). Whoever has the old one could log in and set up a code
+  3. Only then, for a lost device, do 4 to 6 again. In 4 there must be only the devices you just made
+- **In a hurry**: ban the login (its page under Authentication > Users). The door shuts on the next call. Then do the steps above
+
 ## Link tokens stay out of Google's request log (B534)
 
 Links in customer emails (estimate, receipt, logo, unsubscribe) and the link of a job (`/j/`, B654) need no login, and Cloud Run logs every full
@@ -483,6 +527,8 @@ sole owner's account (B386) after it was taken; the lists inside the backup
    the manifest: only those may fail
 5. Run the job `backup-login` (B405, B419): the restored database has no backup login and may hold the hash of an
    older storage key
+   Then `delete from platform.admins;` in it and add the admins again ("The admin page: who may open it"): the
+   backup has admins you took away since, and no 2-step devices, so a password alone could set up a new code (B680)
 6. Only then switch over the API and app to the restored database
 
 Once after B386 is deployed, run `select identity.backfill_closed_businesses()` as the database
@@ -494,7 +540,8 @@ If price or limits force a move to plain Postgres (`scale-1000.md`, B181), these
 Supabase-only parts our migrations use (`scripts/db/supabase-only.json`) and what each needs.
 Options only: which replacement to use is decided when a move is on the table.
 
-- `auth`: phone code login and the `users`, `identities`, `sessions`, `refresh_tokens` tables;
+- `auth`: phone code login and the `users`, `identities`, `sessions`, `refresh_tokens` tables, and the admin's
+  2-step code with its `mfa_factors` and `mfa_amr_claims` (B680);
   `auth.uid()` and `auth.jwt()` must read our own token (the API's Supabase Auth port has a fake)
 - `storage`: the buckets, their files and the `storage.objects` access checks (API Storage port).
   The file backup's read rule needs the setting `storage.operation` and the request headers (B419)
