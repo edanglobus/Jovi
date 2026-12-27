@@ -20,6 +20,7 @@ import {
   typedPhone,
   waitsForTech,
 } from "@jovi/shared";
+import type { IconName } from "@jovi/ui";
 import { t } from "../../i18n";
 import { ownerJobCloseRoute, ownerJobEditRoute } from "./routes";
 
@@ -49,6 +50,13 @@ export interface OwnerJobRow {
   opens?: boolean;
 }
 
+export interface OwnerJobKnow {
+  key: string;
+  icon: IconName;
+  label: string;
+  value: string;
+}
+
 /** The person to go to and to call (B788); null without `customer.view`. */
 export interface OwnerJobContact {
   /** Their name, else the phone number. */
@@ -66,6 +74,8 @@ export interface OwnerJobView {
   /** "Added by Dani Reyes · Today 2:10 PM" on a job a tech added (B438); else null. */
   addedLine: string | null;
   rows: OwnerJobRow[];
+  /** The note and the answers of What to ask, as the tech has them on his page; [] when none. */
+  know: OwnerJobKnow[];
   /** The latest hand-back's words while the job waits for a tech again; else null. */
   givenBack: { title: string; line: string } | null;
 }
@@ -127,6 +137,22 @@ function contactOf(job: JobDetail, { timeZone }: OwnerJobContext): OwnerJobConta
   };
 }
 
+/** Plain digits for a number: a car year is 2008, never 2,008. */
+const answerText = (value: JobDetail["customFieldList"][number]["value"]): string =>
+  typeof value === "boolean" ? t(value ? "newJob.yes" : "newJob.no") : String(value);
+
+function knowOf({ customer, customFieldList }: JobDetail): OwnerJobKnow[] {
+  const answers = customFieldList.map(({ key, label, value }) => ({
+    key: `field.${key}`,
+    icon: "briefcase" as const,
+    label,
+    value: answerText(value),
+  }));
+  const note = customer?.notes;
+  if (!note) return answers;
+  return [{ key: "note", icon: "message", label: t("newJob.note"), value: note }, ...answers];
+}
+
 /** Who has the job (B786). A tech who was removed has no name any more. */
 const techLine = ({ status, techName }: JobDetail): string =>
   techName ?? t(waitsForTech(status) ? "ownerJob.noTech" : "person.removed");
@@ -138,7 +164,8 @@ export function ownerJobView(
   holder: JobHolder = "tech",
 ): OwnerJobView {
   const given = job.givenBack;
-  const status = t(`status.${statusWord(job.status)}`);
+  const word = t(`status.${statusWord(job.status)}`);
+  const status = job.urgent ? `${word}, ${t("board.urgent")}` : word;
   const rows: OwnerJobRow[] = [
     { key: "status", label: t("ownerJob.status"), value: status },
     { key: "tech", label: t("ownerJob.tech"), value: techLine(job) },
@@ -174,6 +201,7 @@ export function ownerJobView(
     contact: contactOf(job, ctx),
     addedLine: addedLine(job, ctx),
     rows,
+    know: knowOf(job),
     givenBack: given && {
       title:
         given.techName === null

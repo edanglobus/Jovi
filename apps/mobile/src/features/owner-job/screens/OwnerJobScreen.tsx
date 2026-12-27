@@ -3,7 +3,17 @@
 // ../owner-job.ts. B198 adds the given-back banner; B311 the Edit job button (design 252:8929), B522 Close job,
 // B584 Assign; a job that is done by now is Past job. The other dispatch buttons are another item.
 import { type JobDetail, type JobPercentPreview, tokens } from "@jovi/shared";
-import { Button, Card, FormNote, GroupCard, Icon, ListRow, themed, useColors } from "@jovi/ui";
+import {
+  Button,
+  Card,
+  FormNote,
+  GroupCard,
+  Icon,
+  InfoRow,
+  ListRow,
+  themed,
+  useColors,
+} from "@jovi/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Redirect, useRouter } from "expo-router";
 import { type ReactNode, useState } from "react";
@@ -163,6 +173,13 @@ function OpenJob({
           timeZone={timeZone}
           onRemoved={onNoteRemoved}
         />
+        {view.know.length > 0 ? (
+          <GroupCard title={t("techJob.know")}>
+            {view.know.map(({ key, ...row }) => (
+              <InfoRow key={key} {...row} />
+            ))}
+          </GroupCard>
+        ) : null}
         <GroupCard>
           {view.rows.map(({ key, label, value, hint, opens }) => (
             // One stop for a screen reader, also when it can't be pressed; not around a button.
