@@ -70,6 +70,7 @@ function OnToday({ jobId }: { jobId: string }) {
       now={new Date(NOW)}
       onClose={() => setIsOpen(false)}
       onChanged={() => undefined}
+      onSent={() => undefined}
       onLate={() => undefined}
       returnTo={() => null}
     />

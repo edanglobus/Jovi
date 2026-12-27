@@ -3,7 +3,15 @@ import { DRAWER_ROOM, EmptyNote } from "@jovi/ui/web";
 import { useState } from "react";
 import { t } from "../../../i18n";
 import { LateAssigns, lateOnce } from "../../jobs";
-import { EmptyState, ErrorState, LoadingState, PageHeader, useNow, useTimeOff } from "../../ui";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  PageHeader,
+  useNow,
+  useSentMessage,
+  useTimeOff,
+} from "../../ui";
 import { countLine } from "../blocks";
 import {
   browserDay,
@@ -20,7 +28,7 @@ import { JobSide } from "../components/JobSide";
 import { StateBanner } from "../components/StateBanner";
 import { TechBusyDialog } from "../components/TechBusyDialog";
 import { Toolbar } from "../components/Toolbar";
-import { useAssign } from "../hooks/use-assign";
+import { type OnSent, useAssign } from "../hooks/use-assign";
 import { useCalendar } from "../hooks/use-calendar";
 import { useCalendarJob } from "../hooks/use-calendar-job";
 import { useSlots } from "../hooks/use-slots";
@@ -31,8 +39,13 @@ import { hasTimeAhead } from "../slot";
 const NO_LINE = "\u00a0";
 
 /** Assign holds the job it was opened on, so a refused calendar closes it. */
-function useAssignOnPage(calendar: Calendar | undefined, now: Date, wasRefused: boolean) {
-  const assign = useAssign(calendar, now);
+function useAssignOnPage(
+  calendar: Calendar | undefined,
+  now: Date,
+  wasRefused: boolean,
+  onSent: OnSent,
+) {
+  const assign = useAssign(calendar, now, onSent);
   if (wasRefused && assign.drawer) assign.onReplace();
   return assign;
 }
@@ -52,12 +65,33 @@ export function CalendarPage() {
   const isNow = shown === (view === "week" ? weekStart(today) : today);
   const techsNow = useTechsNow(businessId, calendar !== undefined && view === "day" && isNow);
   const { timeOff } = useTimeOff({ businessId, from: calendar?.from ?? null });
-  const assign = useAssignOnPage(calendar, now, wasRefused);
+  // What names a job may not show then: it waits for a good read.
+  const isHidden = wasRefused || state === "error";
+  const { say } = useSentMessage(isHidden ? null : businessId);
+  const assign = useAssignOnPage(calendar, now, wasRefused, ({ businessId: of, job, tech }) =>
+    say({
+      businessId: of,
+      what: job.customerName ?? job.jobType.name,
+      tech,
+      onChange: opener(job) ?? undefined,
+    }),
+  );
   const side = useCalendarJob(businessId, calendar, state === "error");
 
   const allLate = lateOnce(assign.late, side.panel.late);
-  // The others name a job, which may not show until a good read.
-  const late = wasRefused || state === "error" ? allLate.filter((one) => one.isDone) : allLate;
+  const late = isHidden ? allLate.filter((one) => one.isDone) : allLate;
+
+  // One panel at a time: a job's, or Assign and Move.
+  function opener(job: CalendarJob) {
+    const start = assign.opener(job);
+    return (
+      start &&
+      (() => {
+        side.onReplace();
+        start();
+      })
+    );
+  }
 
   if (state === "no_access") {
     return (
@@ -68,17 +102,6 @@ export function CalendarPage() {
     );
   }
 
-  // One panel at a time: a job's, or Assign and Move.
-  const opener = (job: CalendarJob) => {
-    const start = assign.opener(job);
-    return (
-      start &&
-      (() => {
-        side.onReplace();
-        start();
-      })
-    );
-  };
   const onOpen = (job: CalendarJob) => {
     assign.onReplace();
     side.onOpen(job);

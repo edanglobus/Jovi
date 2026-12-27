@@ -6,6 +6,7 @@
 import { ApiFailure, codeOf, type FreeTech, type FreeTechs, type JobListItem } from "@jovi/shared";
 import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { useSentMessage } from "../../ui";
 import { assignTech, moveJob, readFreeTechs, readJobDetail } from "../api";
 import { failureView, type Holder, isHeld, isUnderway } from "../assign";
 import { jobTitle } from "../jobs";
@@ -55,6 +56,8 @@ type Send = {
   jobId: string;
   /** Kept with the call: the job may leave the table before its answer. */
   jobTitle: string;
+  /** What the page says once it went through; null when nobody got the job. */
+  names: { what: string; tech: string } | null;
   allowOverlap: boolean;
 } & (
   | { isMove: false; techId: string }
@@ -89,9 +92,11 @@ const ASSIGN_KEY = ["jobs", "assign"];
  * a tech has it and the person may move it. */
 export function useChooseTech(
   businessId: string | null,
-  job: Pick<JobListItem, "id" | "number" | "jobType"> | null,
+  job: Pick<JobListItem, "id" | "number" | "jobType" | "customerName"> | null,
   waits: boolean,
   holder: Holder | null = null,
+  /** The person may move a job a tech holds. */
+  canMove = false,
 ): ChooseTechView {
   const client = useQueryClient();
   const jobId = job?.id ?? null;
@@ -99,6 +104,7 @@ export function useChooseTech(
   const [busy, setBusy] = useState<Send | null>(null);
   const [failure, setFailure] = useState<{ code: string | null; send: Send } | null>(null);
   const { late, add: addLate } = useLateAssigns(businessId, jobId);
+  const sent = useSentMessage(businessId, jobId);
   const [isChanging, setIsChanging] = useState(false);
   const [asking, setAsking] = useState<AskMove | null>(null);
   const isMove = holder !== null;
@@ -118,6 +124,11 @@ export function useChooseTech(
     setFailure(null);
     setIsChanging(false);
     setAsking(null);
+  };
+
+  const openMoveList = () => {
+    reset();
+    setIsChanging(true);
   };
 
   // Another job in the panel, or none, starts clean, set during render so B never shows A's check.
@@ -143,10 +154,17 @@ export function useChooseTech(
       inFlight.current.delete(send.jobId);
     },
     onSuccess: (ask, send) => {
-      if (send.jobId === openJob.current) {
+      const isOpen = send.jobId === openJob.current;
+      if (isOpen) {
         if (ask) setAsking(ask);
         else reset();
       } else if (ask) addLate({ code: CHANGED, send });
+      if (!ask && !send.names) sent.clear();
+      else if (!ask && send.names) {
+        // No Change when its panel closed since, or for who may only assign: there is no list to open.
+        const onChange = isOpen && canMove ? openMoveList : undefined;
+        sent.say({ businessId: send.businessId, ...send.names, onChange });
+      }
       void client.invalidateQueries({ queryKey: ["jobs"] });
     },
     onError: (error, send) => {
@@ -181,7 +199,9 @@ export function useChooseTech(
   };
   const sendTo = (what: { techId: string } | { techId: string | null; from: Holder }) => {
     if (businessId === null || job === null) return;
-    const base = { businessId, jobId: job.id, jobTitle: jobTitle(job), allowOverlap: false };
+    const tech = free.data?.techs.find((one) => one.id === what.techId);
+    const names = tech ? { what: job.customerName ?? job.jobType.name, tech: tech.name } : null;
+    const base = { businessId, jobId: job.id, jobTitle: jobTitle(job), names, allowOverlap: false };
     fire("from" in what ? { ...base, ...what, isMove: true } : { ...base, ...what, isMove: false });
   };
 
@@ -211,10 +231,7 @@ export function useChooseTech(
       isOpen: isChanging,
       // A question about a tech who no longer has the job is over.
       asking: asking?.holder.techId === holder.techId ? asking : null,
-      onChange: () => {
-        reset();
-        setIsChanging(true);
-      },
+      onChange: openMoveList,
       onKeep: reset,
       onTakeBack: () => setAsking({ techId: null, holder }),
       onYes: () => {

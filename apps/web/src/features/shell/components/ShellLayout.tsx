@@ -1,6 +1,6 @@
 import { Outlet, useRouterState } from "@tanstack/react-router";
 import { useBusinesses, useLogOut } from "../../auth";
-import { LinkProvider, RouterLink } from "../../ui";
+import { LinkProvider, Messages, RouterLink } from "../../ui";
 import { menuPath } from "../nav";
 import { AppShell } from "./AppShell";
 
@@ -13,9 +13,11 @@ export function ShellLayout() {
   const account = useLogOut();
   return (
     <LinkProvider value={RouterLink}>
-      <AppShell pathname={pathname} businesses={businesses} account={account}>
-        <Outlet />
-      </AppShell>
+      <Messages>
+        <AppShell pathname={pathname} businesses={businesses} account={account}>
+          <Outlet />
+        </AppShell>
+      </Messages>
     </LinkProvider>
   );
 }
