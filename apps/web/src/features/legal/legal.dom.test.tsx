@@ -299,6 +299,7 @@ describe("the facts (B325)", () => {
     "email/resend": "Resend",
     "leaked-passwords/pwned-passwords": "Have I Been Pwned",
     "maps/counted": null,
+    "maps/countries": null,
     "maps/google": "Google Maps",
     "pdf/any-script": null,
     "pdf/few-colors": null,
