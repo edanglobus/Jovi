@@ -103,7 +103,8 @@ describe.each(bothCalls)("a %s refused late", (_name, call) => {
 
     await call.send();
 
-    expect(call.sendButton()?.hasAttribute("disabled")).toBe(true);
+    const left = call.sendButton();
+    expect(left?.hasAttribute("disabled") || left?.getAttribute("aria-disabled")).toBeTruthy();
     expect(sentTo(call.route)).toHaveLength(1);
   });
 

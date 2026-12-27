@@ -159,6 +159,7 @@ export function InvoiceFooter({ view, flow, hasNoEmail }: Props & { hasNoEmail: 
         conflict={t("invoices.conflict")}
         onShowSaved={flow.showSaved}
       />
+      {isEditing && !hasItems ? <FormNote>{t("priced.noItems")}</FormNote> : null}
       {isEditing ? (
         <DraftButtons
           isSaving={busy === "save"}

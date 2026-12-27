@@ -125,14 +125,14 @@ const resend: LateCall = {
   row: () => kevin({ status: "offered" }),
   other: () => job({ status: "offered" }),
   works: () => ok({ job: {}, offers: [] }),
-  sendButton: () => inDialog("Resend to 1"),
+  sendButton: () => inDialog("Resend to 1") ?? inDialog("Sending"),
   failed: "Couldn't resend",
   line: (row) => `Couldn't resend ${nameOf(row)}`,
   refusal: { code: "job_not_open", reason: "This job was already taken" },
   send: async () => {
     await press(inDialog("Resend"));
     await pickTech("Dani");
-    await press(inDialog("Resend to 1"));
+    await press(inDialog("Resend to 1") ?? inDialog("Sending"));
   },
   leave: () => press(inDialog("Cancel")),
 };

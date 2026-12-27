@@ -3,7 +3,16 @@
 import { type JobListItem, MAX_CORRECTION_REASON } from "@jovi/shared";
 import { Button, TextLink } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import { ErrorState, Icon, LoadingState, muted, PercentStepper, TextField, text } from "../../ui";
+import {
+  ErrorState,
+  Icon,
+  LoadingState,
+  muted,
+  OffReason,
+  PercentStepper,
+  TextField,
+  text,
+} from "../../ui";
 import { changeLines, correctionInfo, type MoneyLine, moneyCard, reasonHint } from "../correction";
 import type { CorrectionView } from "../hooks/use-correction";
 import { card, cardTitle, line, pairLine } from "./cards";
@@ -160,6 +169,9 @@ function ShareLine({ line: one, correction }: { line: MoneyLine; correction: Sho
 export function CorrectionFooter({ correction }: { correction: Shown }) {
   return (
     <>
+      {correction.missing ? (
+        <OffReason>{t(`jobs.correct.missing.${correction.missing}`)}</OffReason>
+      ) : null}
       <Button
         variant="secondary"
         size="sm"
@@ -168,7 +180,13 @@ export function CorrectionFooter({ correction }: { correction: Shown }) {
       >
         {t("jobs.correct.cancel")}
       </Button>
-      <Button size="sm" onClick={correction.onSave} disabled={!correction.canSave}>
+      <Button
+        size="sm"
+        onClick={correction.onSave}
+        disabled={!correction.canSave}
+        loading={correction.saving}
+        loadingLabel={t("working.saving")}
+      >
         {t("jobs.correct.save")}
       </Button>
     </>

@@ -39,7 +39,12 @@ function NewPassword({ name, sentAt }: { name: string; sentAt: Date }) {
         onSubmitEditing={() => void reset.submit()}
       />
       {reset.error ? <FormNote tone="error">{reset.error}</FormNote> : null}
-      <Button loading={reset.busy} disabled={!reset.complete} onPress={() => void reset.submit()}>
+      <Button
+        loading={reset.busy}
+        loadingLabel={t("working.saving")}
+        disabled={!reset.complete}
+        onPress={() => void reset.submit()}
+      >
         {t("auth.newPassword.save")}
       </Button>
     </AuthScreen>

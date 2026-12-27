@@ -43,6 +43,11 @@ Each line becomes one test with the same words.
 - [x] Given a chosen filter chip, then it has the blue line, fill and words of a chosen choice chip (phone and web)
 - [x] Given a web page with its own main button, then New job is a second button there
 
+- [x] Given the close form with no price or no way of paying, then the footer says which is missing (phone and web)
+- [x] Given a correction with nothing changed or no reason, a share not changed, a resend with nobody picked, an answer with no
+      price or an empty message to us, then a line over the off button says so
+- [x] Given a call on its way, then its button says "Closing", "Saving", "Sending", "Creating" or "Checking"
+
 ## Out of scope
 
 - The API and the contract: nothing here needs a new field or table

@@ -5,6 +5,7 @@ import { Button, FormNote, TabPage } from "@jovi/ui";
 import type { ReactNode } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { t } from "../../../i18n";
 
 type Props = {
   back: { label: string; onPress: () => void };
@@ -46,7 +47,12 @@ export function EditPage({ back, title, why, steps, problem, save, children }: P
         {save ? (
           <View style={[styles.save, { paddingBottom: bottom + tokens.space[4] }]}>
             {problem ? <FormNote tone="error">{problem}</FormNote> : null}
-            <Button loading={save.isSaving} disabled={save.disabled} onPress={save.onPress}>
+            <Button
+              loading={save.isSaving}
+              loadingLabel={t("working.saving")}
+              disabled={save.disabled}
+              onPress={save.onPress}
+            >
               {save.label}
             </Button>
           </View>

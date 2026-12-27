@@ -9,6 +9,7 @@ import {
   changeLines,
   correctionCents,
   correctionErrorText,
+  missingForCorrection,
   moneyCard,
   showsCorrection,
 } from "./correction";
@@ -149,5 +150,25 @@ describe("job drawer correction pieces moved down", () => {
       expect(ours[name], name).toBe(theirs[name]);
     }
     expect(shared.changeText(12600, 11200)).toBe(changeLines(job(), preview(AFTER))[0]?.change);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-27-0140-eighteen-design-changes, 14
+describe("missingForCorrection", () => {
+  it("Given nothing changed, then it asks for a change; given one with no reason, for the reason; then for nothing", () => {
+    const missing = (text: string, reason: string) =>
+      missingForCorrection(text, null, preview(), reason);
+
+    expect([
+      missing("", ""),
+      missing("420", "x"),
+      missing("380", " "),
+      missing("380", "x"),
+    ]).toEqual(["change", "change", "reason", null]);
+  });
+
+  it("Given a wrong amount or no split yet, then it says nothing: the field and the card do", () => {
+    expect(missingForCorrection("3x", null, preview(), "")).toBeNull();
+    expect(missingForCorrection("", null, undefined, "")).toBeNull();
   });
 });

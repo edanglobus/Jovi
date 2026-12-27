@@ -260,7 +260,7 @@ describe("an answer of one job while another is open", () => {
     const kevins = await sendKevinsThenOmar();
     await press(assignKevin());
     await press(techButton(DANI));
-    const isOff = inDialog("Assign to Dani")?.hasAttribute("disabled");
+    const isOff = inDialog("Sending")?.getAttribute("aria-disabled") === "true";
 
     kevins.answer(failed("tech_busy"));
     await settle();
