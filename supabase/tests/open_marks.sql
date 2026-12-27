@@ -1,10 +1,10 @@
 -- B843 acceptance: marks no one can forge. A setting opens no guard, only a row in platform.open_marks does.
--- Spec: agent-os/specs/2026-12-27-0730-marks-no-one-forges
+-- Spec: agent-os/specs/2026-12-27-0730-marks-no-one-forges (invoices, B854: b854.md there)
 -- "The owner" is the role that owns the functions: what a write inside any definer function runs as.
 -- Calls go through pg_temp helpers that catch errors, so each test fails on its own.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(25);
 
 create function pg_temp.id(s text) returns uuid language sql immutable as $$
   select ('00000000-0000-0000-0000-0000008430' || s)::uuid
@@ -35,12 +35,13 @@ insert into identity.memberships (business_id, user_id, role_id) values
   (pg_temp.id('0a'), pg_temp.id('a2'), pg_temp.id('ae'));
 insert into jobs.job_types (id, business_id, key, name, icon, duration_minutes) values
   (pg_temp.id('e1'), pg_temp.id('0a'), 'car_lockout', 'Car lockout', 'car', 30);
--- Eve (f2) is the one who gets erased: she has no open job.
+-- Eve (f2) and Ivy (f3, with a sent invoice) are the ones who get erased: they have no open job.
 insert into customers.customers (id, business_id, phone, name, last_address, job_count) values
   (pg_temp.id('f1'), pg_temp.id('0a'), '+15558430001', 'Carla', '1 Main St', 1),
-  (pg_temp.id('f2'), pg_temp.id('0a'), '+15558430002', 'Eve', '9 Elm St', 1);
+  (pg_temp.id('f2'), pg_temp.id('0a'), '+15558430002', 'Eve', '9 Elm St', 1),
+  (pg_temp.id('f3'), pg_temp.id('0a'), '+15558430003', 'Ivy', '5 Oak St', 1);
 
--- 1x accepted by Ann, 2x accepted by Dan, 3x done, 40 canceled (Eve's).
+-- 1x accepted by Ann, 2x accepted by Dan, 3x done, 40 canceled (Eve's), 41 canceled (Ivy's).
 insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by, status, tech_id, accepted_at)
 select pg_temp.id(n), pg_temp.id('0a'), pg_temp.id('f1'), pg_temp.id('e1'), '1 Main St', pg_temp.id('a0'),
        'accepted', pg_temp.id(tech), now()
@@ -55,7 +56,9 @@ select pg_temp.id(n), pg_temp.id('0a'), pg_temp.id('f1'), pg_temp.id('e1'), '1 M
 insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by, status, closed_at, closed_by,
                        cancel_reason) values
   (pg_temp.id('40'), pg_temp.id('0a'), pg_temp.id('f2'), pg_temp.id('e1'), '9 Elm St', pg_temp.id('a0'),
-   'canceled', now(), pg_temp.id('a0'), 'Eve was away');
+   'canceled', now(), pg_temp.id('a0'), 'Eve was away'),
+  (pg_temp.id('41'), pg_temp.id('0a'), pg_temp.id('f3'), pg_temp.id('e1'), '5 Oak St', pg_temp.id('a0'),
+   'canceled', now(), pg_temp.id('a0'), 'Ivy was away');
 insert into jobs.estimates (id, business_id, job_id, number, version, status, tax_basis_points, valid_days, note,
                             subtotal_cents, tax_cents, total_cents, created_by) values
   (pg_temp.id('50'), pg_temp.id('0a'), pg_temp.id('40'), 1001, 1, 'draft', 0, 30, 'For Eve', 9000, 0, 9000,
@@ -64,6 +67,17 @@ insert into jobs.estimate_lines (business_id, estimate_id, position, text, quant
   (pg_temp.id('0a'), pg_temp.id('50'), 1, 'Rekey Eve''s door', 1, 9000, 9000);
 update jobs.estimates set status = 'sent', sent_at = now(), valid_until = now() + interval '30 days'
  where id = pg_temp.id('50');
+insert into documents.invoices (id, business_id, job_id, number, version, status, tax_basis_points, note,
+                                subtotal_cents, tax_cents, total_cents, created_by) values
+  (pg_temp.id('60'), pg_temp.id('0a'), pg_temp.id('41'), 1001, 1, 'draft', 0, 'For Ivy', 9000, 0, 9000,
+   pg_temp.id('a0'));
+insert into documents.invoice_lines (business_id, invoice_id, position, text, quantity, unit_cents, total_cents) values
+  (pg_temp.id('0a'), pg_temp.id('60'), 1, 'Rekey Ivy''s door', 1, 4500, 4500),
+  (pg_temp.id('0a'), pg_temp.id('60'), 2, 'Key for Ivy', 1, 4500, 4500);
+update documents.invoices
+   set status = 'sent', sent_at = now(), business_name = 'Key Pro', customer_name = 'Ivy', job_address = '5 Oak St',
+       sent_to = 'ivy@example.com'
+ where id = pg_temp.id('60');
 
 grant usage on schema extensions to jovi_api;
 
@@ -200,20 +214,62 @@ select is(
   'Given `jobs.closing_early` set as a setting to an accepted job, when the owner moves it to done, then the database refuses (23514)'
 );
 
+-- What an erase clears on Ivy's invoice: the details, then the text of each line.
+create function pg_temp.ivys_invoice() returns text[] language sql as $$
+  select array[concat_ws(' | ', coalesce(i.customer_name, 'null'), coalesce(i.job_address, 'null'),
+                         coalesce(i.sent_to, 'null'), coalesce(i.note, 'null'))]
+         || array(select l.text from documents.invoice_lines l where l.invoice_id = i.id order by l.position)
+    from documents.invoices i where i.id = pg_temp.id('60')
+$$;
+-- The forger: a definer function any role may call. Answers the write, then the invoice after it, and undoes both.
+create function pg_temp.forge_invoice_erase(write text) returns jsonb
+language plpgsql security definer as $$
+declare
+  answer text[];
+begin
+  begin
+    perform set_config('documents.erasing', 'on', true);
+    begin
+      execute write;
+      answer := array['saved'];
+    exception when others then
+      answer := array[sqlstate::text];
+    end;
+    answer := answer || pg_temp.ivys_invoice();
+    raise exception 'undo' using errcode = 'UN000';
+  exception when sqlstate 'UN000' then null;
+  end;
+  return to_jsonb(answer);
+end
+$$;
+select is(
+  pg_temp.olive(format('select pg_temp.forge_invoice_erase(%L)', format(
+    'update documents.invoices set customer_name = null, job_address = null, sent_to = null, note = null where id = %L',
+    pg_temp.id('60')))),
+  '["23514", "Ivy | 5 Oak St | ivy@example.com | For Ivy", "Rekey Ivy''s door", "Key for Ivy"]'::jsonb,
+  'Given a sent invoice, when a definer function sets `documents.erasing` by hand and clears the customer''s details, then it is refused (23514) and the details stay'
+);
+select is(
+  pg_temp.olive(format('select pg_temp.forge_invoice_erase(%L)', format(
+    'update documents.invoice_lines set text = ''erased'' where invoice_id = %L and position = 1', pg_temp.id('60')))),
+  '["23514", "Ivy | 5 Oak St | ivy@example.com | For Ivy", "Rekey Ivy''s door", "Key for Ivy"]'::jsonb,
+  'Given a line of a sent invoice, when a definer function sets `documents.erasing` by hand and writes ''erased'', then it is refused (23514) and the text stays'
+);
+
 -- The marks keep the names of the settings, so only a name next to a read or a set of a setting counts.
 select is(
   (select jsonb_build_object(
      'settings', coalesce(jsonb_agg(name order by name) filter (where uses_setting), '[]'),
      'owner_checks', coalesce(jsonb_agg(name order by name) filter (where checks_owner), '[]'))
      from (select format('%s.%s', n.nspname, p.proname) as name,
-                  p.prosrc ~* '(current_setting|set_config)\s*\(\s*''jobs\.(correcting|taking_back|closing_early|erasing)'''
-                    or p.prosrc ~* '\mset\s+(local\s+|session\s+)?jobs\.(correcting|taking_back|closing_early|erasing)\M' as uses_setting,
+                  p.prosrc ~* '(current_setting|set_config)\s*\(\s*''(jobs\.(correcting|taking_back|closing_early|erasing)|documents\.erasing)'''
+                    or p.prosrc ~* '\mset\s+(local\s+|session\s+)?(jobs\.(correcting|taking_back|closing_early|erasing)|documents\.erasing)\M' as uses_setting,
                   p.prosrc ~* '\mcurrent_user\M' and p.prosrc ~* '\mproowner\M' as checks_owner
              from pg_proc p
              join pg_namespace n on n.oid = p.pronamespace
             where n.nspname !~ '^pg_' and n.nspname not in ('information_schema', 'extensions')) f),
-  '{"settings": [], "owner_checks": ["documents.erasing"]}'::jsonb,
-  'Given every function in the app schemas, then none reads or sets one of the four settings, and only `documents.erasing` compares `current_user` with a function''s owner'
+  '{"settings": [], "owner_checks": []}'::jsonb,
+  'Given every function in the app schemas, then none reads or sets one of the five settings, and none compares `current_user` with a function''s owner'
 );
 
 -- A mark opens one thing ------------------------------------------------------------------------
@@ -326,6 +382,14 @@ select is(
   array['corrected', 'pulled_back', 'closed', 'erased',
         '20000', 'new no tech', 'done 20000', 'erased no reason no note erased', '0'],
   'Given a correction, a take back, an early close and a customer erase in one transaction, when they are done, then all four are saved and `platform.open_marks` is empty'
+);
+
+create temp table ivy_erased as
+  select pg_temp.word(pg_temp.olive(format('select customers.erase(%L, %L)', pg_temp.id('0a'), pg_temp.id('f3')))) as word;
+select is(
+  array[(select word from ivy_erased)] || pg_temp.ivys_invoice() || pg_temp.marks_left(),
+  array['erased', 'null | null | null | null', 'erased', 'erased', '0'],
+  'Given a customer with a sent invoice, when they are erased, then the invoice has no details, its lines say ''erased'' and no mark is left open'
 );
 
 create temp table twice as
