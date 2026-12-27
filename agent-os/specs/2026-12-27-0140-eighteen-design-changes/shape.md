@@ -23,4 +23,5 @@ business's name. Contact details stays where it is, as it copies the address and
 ## 7. A message after Assign (phone)
 
 Assigning or moving a job closes the sheet and shows "Lucy Hart sent to Chris" with Change over the tab bar, for 6 seconds.
-Change opens "Move this job". With no customer name it names the job. It goes when the person logs out, as it holds a name.
+Change opens "Change the tech". With no customer name it names the job. It goes when the person logs out, as it holds a name,
+and when the job is taken back. It is for the tabs only: a job page under the sheet shows the new tech itself.

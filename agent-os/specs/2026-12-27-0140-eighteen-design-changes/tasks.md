@@ -4,7 +4,7 @@ Status: in progress
 Spec approved by: Edan on 2026-12-27 ("try to do all 18 for near release", project thread "Improve the app's UX and UI")
 
 - [x] 1. The address first and the told price (1, 2)
-- [ ] 2. The message after Assign (7, phone)
+- [x] 2. The message after Assign (7, phone)
 - [ ] 3. Buttons and chips, phone and web (12, 14, 15)
 - [ ] 4. The tech's Money and closing with no signal (3, 4)
 - [ ] 5. Button order on the phone's job pages (13)
