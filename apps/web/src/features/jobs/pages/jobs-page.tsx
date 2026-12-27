@@ -3,6 +3,7 @@ import { DRAWER_ROOM, FilterChips } from "@jovi/ui/web";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
 import { t } from "../../../i18n";
+import { ImportLink } from "../../imports";
 import { type MarkPaid, MarkPaidCheck, NoticeLine, useMarkPaid } from "../../invoices";
 import { EmptyState, ErrorState, LoadingState, PageHeader } from "../../ui";
 import { FilterDrawer } from "../components/FilterDrawer";
@@ -34,6 +35,8 @@ type PanelProps = JobPanelView & {
   /** The business has no job at all: the page is only the way to the first one (B545). */
   noJobsYet: boolean;
   canCreate: boolean;
+  /** B856: the page that imports past jobs; null without `import.run`. */
+  importHref: string | null;
   timeZone: string;
   techs: { id: string; name: string }[];
   filters: JobFilters;
@@ -69,7 +72,12 @@ function Body(props: PanelProps) {
   if (state === "loading") return <LoadingState label={t("jobs.loading")} />;
   if (state === "error" || (state !== "offline" && !page)) {
     return (
-      <ErrorState title={t("jobs.error")} body={t("jobs.errorBody")} onRetry={props.onRetry} />
+      <ErrorState
+        title={t("jobs.error")}
+        body={t("jobs.errorBody")}
+        onRetry={props.onRetry}
+        retryVariant="secondary"
+      />
     );
   }
   const canClear = filtersOn(props.filters, props.search) || props.drillChip !== null;
@@ -129,7 +137,13 @@ export function JobsPanel(props: PanelProps) {
 }
 
 function JobsList(props: PanelProps) {
-  const header = <PageHeader title={t("jobs.title")} subtitle={t("jobs.subtitle")} />;
+  const header = (
+    <PageHeader
+      title={t("jobs.title")}
+      subtitle={t("jobs.subtitle")}
+      actions={props.importHref === null ? undefined : <ImportLink href={props.importHref} />}
+    />
+  );
   if (props.state === "no_access") {
     return (
       <>
@@ -148,7 +162,7 @@ function JobsList(props: PanelProps) {
         {header}
         <LinkedJobBanner onRetry={props.onRetryLinked} />
         <StateBanner state={props.state} onRetry={props.onRetry} />
-        <NoJobsYet canCreate={props.canCreate} />
+        <NoJobsYet canCreate={props.canCreate} importHref={props.importHref} />
       </div>
     );
   }

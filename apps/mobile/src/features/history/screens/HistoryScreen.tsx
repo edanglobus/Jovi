@@ -2,8 +2,8 @@
 // per year, then its months newest first with the settlement pill; a month opens Month detail.
 import {
   LegacyButton as Button,
-  IconButton,
   Notice,
+  PressArea,
   radius,
   space,
   textStyles,
@@ -11,10 +11,11 @@ import {
 } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { Fragment } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { ScrollView, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { type TextKey, t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
+import { BackPage } from "../../shell";
 import { type ArchiveState, monthRoute } from "../archive";
 import { SettlementPill } from "../components/SettlementPill";
 import { historyBusiness } from "../history";
@@ -57,7 +58,8 @@ function History({ businessId, canChangeDay }: { businessId: string; canChangeDa
   const styles = useStyles();
   const router = useRouter();
   const archive = useHistoryMonths(businessId, canChangeDay);
-  const back = () => router.back();
+  const { bottom } = useSafeAreaInsets();
+  const parent = { label: t("tabs.money"), href: "/money" } as const;
 
   if (archive.state !== "ready") {
     const look = looks[archive.state];
@@ -68,40 +70,25 @@ function History({ businessId, canChangeDay }: { businessId: string; canChangeDa
           ? styles.warning
           : styles.surface;
     return (
-      <SafeAreaView style={styles.screen}>
-        <View style={styles.backRow}>
-          <IconButton icon="chevron-back" accessibilityLabel={t("archive.back")} onPress={back} />
-          <Text style={styles.muted}>{t("archive.back")}</Text>
-        </View>
+      <BackPage title={t("archive.title")} parent={parent}>
         <View style={styles.stateBody}>
-          <Text accessibilityRole="header" style={styles.title}>
-            {t("archive.title")}
-          </Text>
           <View style={[styles.card, tone]}>
             <Text style={look.body ? styles.headline : styles.muted}>{t(look.title)}</Text>
             {look.body ? <Text style={styles.muted}>{t(look.body)}</Text> : null}
           </View>
         </View>
         {look.action ? (
-          <View style={styles.bottom}>
+          <View style={{ paddingBottom: bottom + space.lg }}>
             <Button variant="accent" label={t(look.action)} onPress={archive.retry} />
           </View>
         ) : null}
-      </SafeAreaView>
+      </BackPage>
     );
   }
 
   return (
-    <SafeAreaView style={styles.screen}>
-      <View style={styles.backRow}>
-        <IconButton icon="chevron-back" accessibilityLabel={t("archive.back")} onPress={back} />
-      </View>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.muted}>{t("archive.eyebrow")}</Text>
-        <Text accessibilityRole="header" style={styles.title}>
-          {t("archive.title")}
-        </Text>
-        <Text style={styles.muted}>{t("archive.subtitle")}</Text>
+    <BackPage title={t("archive.title")} subtitle={t("archive.subtitle")} parent={parent}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottom + space.xxl }]}>
         {archive.settleUp ? <Notice body={archive.settleUp} /> : null}
         {archive.sections.map((section) => (
           <View key={section.year} style={[styles.card, styles.surface]}>
@@ -112,7 +99,7 @@ function History({ businessId, canChangeDay }: { businessId: string; canChangeDa
             {section.months.map((row, index) => (
               <Fragment key={row.month}>
                 {index > 0 ? <View style={styles.separator} /> : null}
-                <Pressable
+                <PressArea
                   accessibilityRole="button"
                   accessibilityLabel={`${row.title}, ${row.line}, ${row.pillLabel}`}
                   onPress={() => router.push(monthRoute(row.month))}
@@ -124,28 +111,19 @@ function History({ businessId, canChangeDay }: { businessId: string; canChangeDa
                   </View>
                   <SettlementPill settlement={row.pill} label={row.pillLabel} />
                   <Text style={styles.chevron}>›</Text>
-                </Pressable>
+                </PressArea>
               </Fragment>
             ))}
           </View>
         ))}
       </ScrollView>
-    </SafeAreaView>
+    </BackPage>
   );
 }
 
 const useStyles = themed((colors) => ({
-  screen: { flex: 1, backgroundColor: colors.legacy.background },
-  backRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.sm,
-    paddingHorizontal: space.lg,
-  },
-  content: { gap: space.md, padding: space.lg },
-  stateBody: { flex: 1, gap: space.xl, padding: space.lg },
-  bottom: { padding: space.lg },
-  title: { ...textStyles.largeTitle, color: colors.legacy.ink },
+  content: { gap: space.md },
+  stateBody: { flex: 1 },
   year: { ...textStyles.title2, color: colors.legacy.ink },
   card: {
     gap: space.md,

@@ -1,5 +1,5 @@
 // B653: the text the owner sends from their own phone. The API writes it, so phone and web say the same.
-// Spec: agent-os/specs/2026-12-25-2200-job-by-link/b653.md ("The link and the message")
+// Spec: agent-os/specs/2026-12-25-2200-job-by-link (b653.md, "The link and the message"; b663.md, "Contract")
 import { describe, expect, it } from "vitest";
 import { linkMessage } from "./link-message";
 
@@ -26,6 +26,12 @@ describe("the message of a link", () => {
   it("Given a taken job, when its new link's message is read, then it says to open it", () => {
     expect(linkMessage({ ...facts, taken: true }, now)).toBe(
       `Hi, here is your new link for the job: car key, Austin 78702, today at 3:00 PM.\n\nOpen it here:\n${url}`,
+    );
+  });
+
+  it("Given an open link, when its message is read, then it names no person and asks who wants the job", () => {
+    expect(linkMessage({ ...facts, isOpen: true }, now)).toBe(
+      `Hi, I have an open job: car key, Austin 78702, today at 3:00 PM.\n\nWant it? Ask here:\n${url}`,
     );
   });
 

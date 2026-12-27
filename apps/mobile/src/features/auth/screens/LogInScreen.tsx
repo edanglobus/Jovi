@@ -53,7 +53,11 @@ export function LogInScreen() {
         }
       />
       {view.message && !wrong ? <FormNote tone="error">{view.message}</FormNote> : null}
-      <Button loading={view.button.sending} onPress={() => void submit()}>
+      <Button
+        loading={view.button.sending}
+        loadingLabel={t("working.checking")}
+        onPress={() => void submit()}
+      >
         {view.button.label}
       </Button>
       <View style={styles.newHere}>

@@ -19,6 +19,7 @@ export interface SupabaseSessionMinterDeps {
   errorReporter: ErrorReporter;
 }
 
+const timeoutMs = 10_000;
 const PLACEHOLDER_DOMAIN = "@login.invalid";
 const placeholderEmail = () => `${randomUUID()}${PLACEHOLDER_DOMAIN}`;
 
@@ -64,6 +65,7 @@ export function createSupabaseSessionMinter(deps: SupabaseSessionMinterDeps): Se
       method,
       headers: { "content-type": "application/json", apikey: deps.secretKey, ...headers },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     const json: unknown = await response.json().catch(() => null);
     return { step, status: response.status, ok: response.ok, json };

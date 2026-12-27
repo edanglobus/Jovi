@@ -22,6 +22,8 @@ const monthRow = z
     average_cents: z.int().nullable(),
     business_profit_cents: z.int().nullable(),
     earnings_cents: z.int().nullable(),
+    // Left out by a database from before B855.
+    imported_jobs: z.int().nullish(),
     settlement: z.enum(monthSettlementStates),
   })
   .transform(
@@ -32,6 +34,7 @@ const monthRow = z
       averageCents: m.average_cents,
       businessProfitCents: m.business_profit_cents,
       earningsCents: m.earnings_cents,
+      importedJobs: m.imported_jobs ?? null,
       settlement: m.settlement,
     }),
   );

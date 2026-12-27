@@ -160,10 +160,13 @@ prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
    release.
    `limits-hmac-secret` (32+ random characters, e.g. `openssl rand -hex 32`) is required: the API
    does not start without it, and in staging and prod so is `google-maps-api-key` (B82).
+   Staging and prod also refuse a fake email or push, so they need `email-api-key`,
+   `email-link-secret` and `expo-access-token` too.
    `reserved-names-hmac-secret` (32+ random characters) is required too (B37): it keys the
    HMAC of every username ever saved. Never rotate it: a new key frees every old username.
    `supabase-secret-key` is the project's `sb_secret_...` key; without
-   it SMS code login answers 503, and business logos show as initials (the logo reader, B318).
+   it SMS code login answers 503, business logos show as initials and invoice PDFs have no logo
+   (the logo reader, B318, B454).
    Rotating either: add a new version, then redeploy. Rotating `limits-hmac-secret` resets the
    live SMS limits (at most one day of counters) and voids codes sent in the last 10 minutes, so
    rotate off-hours.
@@ -241,7 +244,7 @@ change). For a few hours only: Monitoring > Alerting > Snooze. Another address: 
 
 ## Paid features: pause, raise, look (B679)
 
-Until the admin page is there (B683), by hand in the Supabase SQL editor of the right project. Always through the function: a plain `update` leaves no
+Until the admin page can do it (B683), by hand in the Supabase SQL editor of the right project. Always through the function: a plain `update` leaves no
 history. The reason is kept forever: start it with your initials, never write a customer in it. It works on the next call, no deploy.
 
 ```sql
@@ -263,11 +266,76 @@ select business_id, feature, used from billing.usage
 select changed_at, changed_by, what, before, after, reason from billing.admin_changes order by changed_at desc limit 20;
 ```
 
-- The email "is paused until midnight UTC" came: run "Now" and "Who used the most". Normal use: raise the number. One business far above the others: leave it full and look why
+- The email "is paused until midnight UTC" came (to every admin, B848; to `SUPPORT_EMAIL` while there is none): run "Now" and "Who used the most". Normal use: raise the number. One business far above the others: leave it full and look why
 - One person far above the others meets their own number first: 100 new address searches a UTC day, in all their businesses (B734). No email comes
 - Turning the switch on does not lift a full day; only a higher number does
 - 1,000 more address searches cost at most about $40 a day
-- **Today only `address_search` asks the switch.** Pausing `texts`, `emails` or `photos` is saved but stops nothing until B687 and B684. To stop our emails now, use Resend
+- **`address_search` and `emails` ask the switch.** Pausing `texts` is saved but stops nothing until B687
+- Pausing `emails` holds customer emails, it does not drop them (B684): each waits for the next UTC day, also when you turn it back on before.
+  Only "on the way" is skipped. Login codes, invites and our own notices still go: to stop those too, use Resend
+- Pausing `photos` only stops the count. A photo is always saved
+
+## The admin page: who may open it (B680)
+
+An admin is a row in `platform.admins`, added only here, by hand (ADR 0025). **Nothing to do until the admin page is live (B682)**: the code is set up
+there. On dev first, then prod. Never write an admin's email or id in the repo or an issue.
+
+1. Your **Supabase account** has its own 2-step code (supabase.com > Account > Security). It can add admins, so it is the real master key
+2. Supabase dashboard > Authentication > Multi-Factor: **TOTP on** ("Verify" and "Enroll")
+3. In the app, sign up with an email **only for admin**, a long password used nowhere else, and make no business. Each time you enter a code, Supabase logs that person out
+   everywhere they are logged in without one. With your owner login that would be your phone app
+4. Set up the code on **two devices**, then look in the SQL editor. Two rows `verified`, made by you just now, or stop here:
+
+   ```sql
+   select f.id, f.friendly_name, f.status, f.created_at
+     from auth.mfa_factors f join identity.user_logins l on l.user_id = f.user_id
+    where l.email = '<admin email>';
+   ```
+
+5. Add the row. It is refused while there is no confirmed device:
+
+   ```sql
+   insert into platform.admins (user_id)
+   select user_id from identity.user_logins where email = '<admin email>' returning user_id;
+   ```
+
+6. Open the admin page: it asks for a code, then opens. Your owner login must get "not found"
+
+- **Take an admin away, or a device is lost**: all of it, in this order. A session that already had a code lives on without its device in some
+  Auth versions and may add a device of its own, so the devices alone are not enough
+  1. Did someone else change the login's email? Note the old one down now: step 2 deletes it. Ask the person if it is right, also when there is no row
+     `select email, changed_at from platform.admin_old_emails where user_id = '<admin id>';`
+  2. Run this in the SQL editor. It takes the row, the devices and every session at once and works on the next call:
+
+     ```sql
+     with gone as materialized (select user_id from identity.user_logins where email = '<admin email>'),
+       admin_row as (delete from platform.admins where user_id in (select user_id from gone) returning 1),
+       devices as (delete from auth.mfa_factors where user_id in (select user_id from gone) returning 1),
+       sessions as (delete from auth.sessions where user_id in (select user_id from gone) returning 1)
+     select (select count(*) from gone) as logins, (select count(*) from admin_row) as admin_rows,
+            (select count(*) from devices) as devices, (select count(*) from sessions) as sessions;
+     ```
+
+     Someone else changed the login's email? Use `where user_id = '<admin id>'` in the first line, with the id from the email about the change.
+     `logins` 0: the email or id is wrong and nothing was done. Else run it again until all but `logins` are 0
+  3. Someone else changed the login's email? Set it back first, or the code of "Forgot password" goes to them. This also ends their password and
+     the codes they asked for. It must say `UPDATE 1`, then `DELETE` with any number:
+
+     ```sql
+     update identity.user_logins set email = '<right email, lower case>', password_hash = null, updated_at = now()
+      where user_id = '<admin id>';
+     delete from identity.email_codes where user_id = '<admin id>';
+     ```
+
+  4. Change the password ("Forgot password" in the app). Whoever has the old one could log in and set up a code
+  5. Only then, for a lost device, do 4 to 6 of the first list again. In its 4 there must be only the devices you just made
+- **In a hurry**: ban the login (its page under Authentication > Users). The door shuts on the next call. Then do the steps above
+- **An email "admin: ..., the plan is ..." came** (B681; "admin: every business, ..." for a plan or a switch, B848): every change made on the admin page emails every admin, at most 10 emails a UTC
+  day for all of you together, the rest the next day (the log then says `admin_change_emails_full`, once a day). The first one a day about each admin comes at once, 5 of the 10 are kept for these (B852). None of you did it? Ban the login with the email's
+  `Admin id` first (search it under Authentication > Users; a thief may have changed the address, and the list there does not show login emails), then look at the history (SQL above): there may be more
+  changes than emails. An admin with no login email gets it at `SUPPORT_EMAIL`
+- **An email "admin: a login that used this address made a change" came** (B853): for 30 days after an admin's login email changed, the address before it hears of each change that
+  login makes, from the same 10 a day. You did not change your login email? Someone has your login: ban it by the `Admin id` in the email, then do the steps above
 
 ## Link tokens stay out of Google's request log (B534)
 
@@ -425,7 +493,8 @@ branch `develop`. If dev moves to a new Postgres major, change `PG_MAJOR` and th
 together. Locally: `pnpm test:restore` (seeded data, needs Postgres 16 + pgTAP like `test:db`).
 `restore.sh` ends with
 `erased.sh apply`, so every restore test erases listed customers again (`re-erase: <n> erased
-again`) and the check's `erased` line proves they hold no personal data.
+again`) and the check's `erased` line proves they hold no personal data and no
+open job (B742).
 
 ## Restore runbook
 
@@ -476,6 +545,8 @@ sole owner's account (B386) after it was taken; the lists inside the backup
    the manifest: only those may fail
 5. Run the job `backup-login` (B405, B419): the restored database has no backup login and may hold the hash of an
    older storage key
+   Then `delete from platform.admins;` in it and add the admins again ("The admin page: who may open it"): the
+   backup has admins you took away since, and no 2-step devices, so a password alone could set up a new code (B680)
 6. Only then switch over the API and app to the restored database
 
 Once after B386 is deployed, run `select identity.backfill_closed_businesses()` as the database
@@ -487,7 +558,8 @@ If price or limits force a move to plain Postgres (`scale-1000.md`, B181), these
 Supabase-only parts our migrations use (`scripts/db/supabase-only.json`) and what each needs.
 Options only: which replacement to use is decided when a move is on the table.
 
-- `auth`: phone code login and the `users`, `identities`, `sessions`, `refresh_tokens` tables;
+- `auth`: phone code login and the `users`, `identities`, `sessions`, `refresh_tokens` tables, and the admin's
+  2-step code with its `mfa_factors` and `mfa_amr_claims` (B680);
   `auth.uid()` and `auth.jwt()` must read our own token (the API's Supabase Auth port has a fake)
 - `storage`: the buckets, their files and the `storage.objects` access checks (API Storage port).
   The file backup's read rule needs the setting `storage.operation` and the request headers (B419)

@@ -1,33 +1,115 @@
-// Confirm settlement (design owner-companion-balances), on the Money tab and on a tech's balance.
-// After a failure the main button is Try again.
-import { Dialog } from "@jovi/ui";
+// Settle up with one person (B865), on the Money tab, a tech's balance and the jobs to settle: who
+// gives whom, why, and after it "You and Mike are square". After a failure the main button is Try again.
+import { tokens } from "@jovi/shared";
+import { Avatar, Button, DonePage, FormNote, SheetPage, themed } from "@jovi/ui";
+import { useEffect } from "react";
+import { AccessibilityInfo, Modal, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import type { useSettle } from "../hooks/use-settle";
+import type { SettleDialog } from "../settle";
+import { SettleWhyCard } from "./SettleWhyCard";
+
+type Settle = ReturnType<typeof useSettle>;
 
 export function SettleConfirm({
   settle,
   canSend,
 }: {
-  settle: ReturnType<typeof useSettle>;
+  settle: Settle;
   /** False on a saved list: the balance may have changed since. */
   canSend: boolean;
 }) {
-  const { dialog, cancel, confirm } = settle;
-  const failed = dialog?.failed ?? null;
+  const { businessId, dialog, square, cancel, confirm } = settle;
+  if (!dialog && !square) return null;
   return (
-    <Dialog
-      visible={dialog !== null}
-      title={dialog?.words.title ?? ""}
-      body={dialog?.words.body ?? ""}
-      failed={failed}
-      main={{
-        label: failed ? t("money.retry") : (dialog?.words.confirm ?? ""),
-        disabled: !canSend,
-        loading: dialog?.sending ?? false,
-        onPress: () => void confirm(),
-      }}
-      second={{ label: dialog?.words.cancel ?? "", onPress: cancel }}
-      onClose={cancel}
-    />
+    <Modal animationType="slide" presentationStyle="pageSheet" onRequestClose={cancel}>
+      {square ? <Square words={square} onDone={cancel} /> : null}
+      {dialog ? (
+        <Check
+          dialog={dialog}
+          businessId={businessId}
+          canSend={canSend}
+          onCancel={cancel}
+          onConfirm={() => void confirm()}
+        />
+      ) : null}
+    </Modal>
   );
 }
+
+function Check({
+  dialog: { techId, balanceCents, words, sending, failed },
+  businessId,
+  canSend,
+  onCancel,
+  onConfirm,
+}: {
+  dialog: NonNullable<Settle["dialog"]>;
+  businessId: string;
+  canSend: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const styles = useStyles();
+  const { bottom } = useSafeAreaInsets();
+  return (
+    <SheetPage
+      title={t("money.owner.settleUpWith", { name: words.name })}
+      action={{ label: words.cancel, onPress: onCancel }}
+      bottomInset={bottom}
+      footer={
+        <>
+          {failed ? <FormNote tone="error">{failed}</FormNote> : null}
+          <Button
+            disabled={!canSend}
+            loading={sending}
+            loadingLabel={t("working.saving")}
+            onPress={onConfirm}
+          >
+            {failed ? t("money.retry") : words.confirm}
+          </Button>
+        </>
+      }
+    >
+      <View style={styles.head}>
+        <Avatar name={words.name} size="lg" />
+        <View accessible aria-label={words.title} style={styles.who}>
+          <Text style={styles.lead}>{words.lead}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit style={styles.amount}>
+            {words.amount}
+          </Text>
+        </View>
+        <Text style={styles.body}>{words.body}</Text>
+      </View>
+      <SettleWhyCard businessId={businessId} techId={techId} balanceCents={balanceCents} />
+    </SheetPage>
+  );
+}
+
+function Square({ words, onDone }: { words: SettleDialog; onDone: () => void }) {
+  const { bottom } = useSafeAreaInsets();
+  // The page changes inside the open sheet, which a screen reader does not say by itself.
+  useEffect(() => {
+    AccessibilityInfo.announceForAccessibility(words.square);
+  }, [words.square]);
+  return (
+    <DonePage
+      picture={<Avatar name={words.name} size="lg" />}
+      title={words.square}
+      subtitle={t("money.settle.squareBody", { amount: words.amount })}
+      bottomInset={bottom}
+      footer={<Button onPress={onDone}>{t("money.settle.done")}</Button>}
+    >
+      {null}
+    </DonePage>
+  );
+}
+
+const useStyles = themed((colors) => ({
+  head: { alignItems: "center", gap: tokens.space[2], paddingVertical: tokens.space[4] },
+  who: { alignItems: "center" },
+  lead: { ...tokens.text.body, color: colors.text.secondary },
+  amount: { ...tokens.text.display, fontVariant: ["tabular-nums"], color: colors.text.primary },
+  body: { ...tokens.text.bodySmall, color: colors.text.tertiary, textAlign: "center" },
+}));

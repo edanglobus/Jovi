@@ -17,6 +17,7 @@ import type {
 import {
   ApiFailure,
   DEFAULT_LOCALE,
+  dateTimeFormat,
   EXPORT_INSTANT_MAX_JOBS,
   EXPORT_MAX_BUILDING,
   isGoneCode,
@@ -114,7 +115,7 @@ export interface HistoryRow {
 
 /** "Car lockout" / "Maria Lopez · Mike · Nov 14" / "$180". Hidden names are left out. */
 export function historyRow(item: JobListItem, timeZone: string): HistoryRow {
-  const day = new Intl.DateTimeFormat(DEFAULT_LOCALE, {
+  const day = dateTimeFormat(DEFAULT_LOCALE, {
     month: "short",
     day: "numeric",
     timeZone,
@@ -124,7 +125,7 @@ export function historyRow(item: JobListItem, timeZone: string): HistoryRow {
     title: t("history.rowTitle", { type: item.jobType.name, number: item.number }),
     subtitle: [
       item.customerName,
-      item.techId ? personName(item.techName) : null,
+      item.techId ? personName(item.techName) : item.techName,
       day,
       originalText(item, timeZone),
     ]
@@ -170,7 +171,7 @@ export function exportState(run: {
 
 /** "Servlex · Nov 2026 · 142 jobs.xlsx"; months are labels, so no time zone shift. */
 export function exportFileName(month: string, jobs: number): string {
-  const label = new Intl.DateTimeFormat(DEFAULT_LOCALE, {
+  const label = dateTimeFormat(DEFAULT_LOCALE, {
     month: "short",
     year: "numeric",
     timeZone: "UTC",
@@ -286,7 +287,9 @@ export function historyTiles(month: MonthInsights): HistoryTile[] {
     {
       key: own ? "earnings" : "profit",
       label: t(own ? "history.myEarnings" : "history.profit"),
-      value: second === null ? t("history.noValue") : wholeDollars(second),
+      // Null in an owner's month: imported jobs whose file doesn't say it (B856).
+      value:
+        second === null ? t(own ? "history.noValue" : "insights.notKnown") : wholeDollars(second),
     },
   ];
 }

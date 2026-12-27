@@ -110,8 +110,11 @@ describe("The old kit and size", () => {
     // 80 KB more since B563: invoices on the phone.
     // 30 KB less since B715: small doors, no JSON Schema writer, no SVG text reader.
     // 70 KB more since phones of any country: the list, and room for the pilot screens.
-    // 50 KB more since B770 to B772: change the tech, pick a map app, copy a job.
-    expect(bundleLimit.maxBytes).toBeLessThanOrEqual(6_050_000);
+    // 50 KB more since B786 to B788: change the tech, pick a map app, copy a job.
+    // 150 KB more since B782: six drawn backgrounds take 80, the rest is room.
+    // 50 KB more since past jobs from a file: shown on the phone, and the shared contract grew.
+    // 50 KB more since B866 and B867: the note for next time and "Nice work".
+    expect(bundleLimit.maxBytes).toBeLessThanOrEqual(6_300_000);
   });
 
   it("Given Customers and Business settings, then they look and work as before on `CardPart`, `PageSection` and the shared `EditPage` (one copy of each part)", () => {

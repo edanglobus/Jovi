@@ -53,17 +53,18 @@ export interface OwnerSums {
   /** null: the whole business. */
   tech: OwnerInsights["tech"];
   /** Only days with a closed job. */
-  days: (Sums & { day: number })[];
+  days: (Sums & { day: number; keptUnknownJobs?: number | undefined })[];
   /** The whole month before. */
-  beforeDays: (Sums & { day: number })[];
+  beforeDays: (Sums & { day: number; keptUnknownJobs?: number | undefined })[];
   /** The month and the 5 before, zeros for an empty one. */
-  months: (Sums & { month: string })[];
+  months: (Sums & { month: string; keptUnknownJobs?: number | undefined })[];
   jobTypes: {
     jobTypeId: string;
     name: string;
     jobsDone: number;
     chargedCents: number;
     keptCents: number;
+    keptUnknownJobs?: number | undefined;
     /** The other techs' jobs of this type; 0 for the whole business. */
     othersJobsDone: number;
     othersChargedCents: number;
@@ -78,7 +79,13 @@ export interface OwnerSums {
     quotedCents: number;
     jobsWithoutPrice: number;
   }[];
-  areas: { area: string | null; jobsDone: number; chargedCents: number; keptCents: number }[];
+  areas: {
+    area: string | null;
+    jobsDone: number;
+    chargedCents: number;
+    keptCents: number;
+    keptUnknownJobs?: number | undefined;
+  }[];
   leadSources: OwnerInsights["leadSources"]["rows"];
   payments: (OwnerInsights["payments"]["rows"][number] & {
     paidTo: "tech" | "business" | null;
@@ -96,6 +103,8 @@ export interface OwnerSums {
   }[];
   /** The tax of the month's done jobs (B721); null for one tech. */
   taxToHandOverCents?: number | null | undefined;
+  /** Imported jobs of the month whose kept money is not known (B855). */
+  keptUnknownJobs?: number | undefined;
   /** Jobs done ever by the business. */
   jobsEver: number;
   /** All of them while there are few; empty after that. closedAt is an ISO time in UTC. */
@@ -139,6 +148,7 @@ interface CustomerDay {
   jobsDone: number;
   chargedCents: number;
   keptCents: number;
+  keptUnknownJobs?: number | undefined;
 }
 
 export interface ReturningCustomersRepo {
@@ -284,8 +294,11 @@ export interface ExportAuditRepo {
   recordCompareExport(userId: string, businessId: string, jobs: number): Promise<void>;
 }
 
+/** `isCopy`: another business sent the job, and its customer stays theirs (B661). */
+export type ExportedJob = JobListItem & { isCopy?: true };
+
 /** What the exports read of a page: the job list row, not the quote and notes the API adds (B580). */
-export type JobListPage = Omit<JobSearchPage, "items"> & { items: JobListItem[] };
+export type JobListPage = Omit<JobSearchPage, "items"> & { items: ExportedJob[] };
 
 /** The job list as the jobs module answers it (its door's searchJobs), for the export. */
 export type JobListPort = (

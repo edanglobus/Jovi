@@ -30,7 +30,7 @@ describe("directionsUrl", () => {
   });
 });
 
-// B771. Spec: agent-os/specs/2026-12-26-1930-job-page-actions
+// B787. Spec: agent-os/specs/2026-12-26-1930-job-page-actions
 describe("mapAppUrl", () => {
   it("Given a pick, then that app opens with the address", () => {
     const address = "412 7th Ave #2, Brooklyn";

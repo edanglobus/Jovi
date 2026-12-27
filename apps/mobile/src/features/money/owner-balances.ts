@@ -168,12 +168,12 @@ const numbered = <K extends "owner" | "own">(kind: K, ids: string[]) =>
     number: ids.length > 1 ? index + 1 : null,
   }));
 
-/** The page, top to bottom. A tech's own lines can be long, so Look back comes before them. */
+/** The page, top to bottom: what is owed now, then Look back. */
 export function moneyParts(businesses: BusinessActions): MoneyPart[] {
   const owner = numbered("owner", ownerBalanceBusinesses(businesses));
   const own = numbered("own", balanceBusinesses(businesses));
   const hasNone = owner.length + own.length === 0;
-  return [...owner, { kind: "look_back" }, ...own, ...(hasNone ? [{ kind: "none" } as const] : [])];
+  return [...owner, ...own, { kind: "look_back" }, ...(hasNone ? [{ kind: "none" } as const] : [])];
 }
 
 /** Whose settle-up day shows under the title: the one owner business, if they may read its day. */
@@ -192,23 +192,25 @@ export const settleDayLine = (
     ? null
     : t("money.owner.settleUpDay", { day: weekdayName(weekday, DEFAULT_LOCALE) });
 
-/** The tech screen's line over the amount: who owes whom, or all settled. */
-export const techBalanceLabel = (cents: number, name: string): string =>
-  cents < 0
-    ? t("money.owner.techOwes", { name })
-    : cents > 0
-      ? t("money.owner.youOweTech", { name })
-      : t("money.owner.techSettled", { name });
+/** The line over the amount on a tech's page, which has their name as its title (B820). */
+export const techBalanceLabel = (cents: number): string =>
+  t(cents < 0 ? "money.owner.owesYou" : cents > 0 ? "money.owner.youOwe" : "money.settled");
 
 /** Settle up and Close week show for someone who settles, and only when there is money to settle. */
 export const canCloseWeek = (actions: readonly string[], cents: number): boolean =>
   actions.includes("settlement.manage") && cents !== 0;
 
-export type TechBalanceHead = { title: string; cents: number; row: Balance | null };
+export type TechBalanceHead = {
+  /** Null: no row names the tech. */
+  name: string | null;
+  label: string;
+  cents: number;
+  row: Balance | null;
+};
 
 /**
  * The tech screen's head (B289). Null while nothing is read, so the state card shows and no
- * name is built. Only a loaded row names the tech; no row means settled, with no title.
+ * name is built. Only a loaded row names the tech; no row means settled, with no name.
  */
 export function techBalanceHead(
   balances: readonly Balance[] | undefined,
@@ -216,7 +218,7 @@ export function techBalanceHead(
 ): TechBalanceHead | null {
   if (balances === undefined) return null;
   const row = balances.find((one) => one.techId === techId) ?? null;
-  if (row === null) return { title: "", cents: 0, row };
-  const title = techBalanceLabel(row.balanceCents, personName(row.techName));
-  return { title, cents: row.balanceCents, row };
+  const cents = row?.balanceCents ?? 0;
+  const name = row === null ? null : personName(row.techName);
+  return { name, label: techBalanceLabel(cents), cents, row };
 }

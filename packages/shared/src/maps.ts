@@ -1,4 +1,4 @@
-/** The map apps a person can pick (B771), in the order they are asked. */
+/** The map apps a person can pick (B787), in the order they are asked. */
 export const mapApps = ["apple", "google", "waze"] as const;
 export type MapApp = (typeof mapApps)[number];
 

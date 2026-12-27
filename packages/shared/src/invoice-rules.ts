@@ -176,6 +176,7 @@ const CREATE_REFUSALS = {
   permission_denied: "noAccess",
   no_business: "noAccess",
   total_too_large: "totalTooHigh",
+  passed_job: "passedJob",
 } as const;
 
 const nameIn =

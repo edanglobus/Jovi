@@ -2,7 +2,7 @@
 // the business change. The whole page with its hooks in happy-dom; the API and the signed in person
 // are fakes (test/jobs-page.fake.tsx, with the assumed markup). Now is 2:10 PM, Tuesday Dec 22
 // 2026, Chicago. The 390, 900 and 1440 px line needs a real browser (tasks.md, 8).
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   A,
   api,
@@ -25,6 +25,7 @@ import {
   OWNER,
   open,
   openFresh,
+  openOnce,
   page,
   press,
   readAgain,
@@ -50,6 +51,7 @@ const TODAY_END = "2026-12-23T06:00:00.000Z";
 const older = () => button("Show older jobs");
 const cursorAsks = () => api.asked.filter((body) => "cursor" in body);
 
+beforeAll(() => openOnce(<JobsPage />));
 beforeEach(setUp);
 afterEach(tearDown);
 
@@ -73,39 +75,43 @@ describe("web Jobs v4 Show older jobs", () => {
     expect(shown()).toContain("40 of 40 jobs");
   });
 
-  it('Given a date filter, then the note reads "8 of 8 jobs from the last 7 days" (this week, this month, last month)', async () => {
+  it.each([
+    ["Last 7 days", "8 of 8 jobs from the last 7 days"],
+    ["This week", "8 of 8 jobs from this week"],
+    ["This month", "8 of 8 jobs from this month"],
+    ["Last month", "8 of 8 jobs from last month"],
+  ])('Given a date filter (%s), then the note reads "%s"', async (choice, note) => {
     api.table = () => page(manyJobs(8));
     await open(<JobsPage />);
 
-    for (const [choice, words] of [
-      ["Last 7 days", "8 of 8 jobs from the last 7 days"],
-      ["This week", "8 of 8 jobs from this week"],
-      ["This month", "8 of 8 jobs from this month"],
-      ["Last month", "8 of 8 jobs from last month"],
-    ] as const) {
-      await filterBy(choice);
-      expect(shown()).toContain(words);
-    }
+    await filterBy(choice);
+
+    expect(shown()).toContain(note);
   });
 
-  it('Given Last 7 days with no `nextCursor`, when Show older jobs is pressed, then the date chip reads "Up to today", the other filters stay, and it asks page one from no start to the same end, with a `limit` of the rows held plus 25, 100 at most', async () => {
-    const pressWith = async (held: number) => {
-      const jobs = manyJobs(held);
-      // Rows only in the answer Show older jobs counts: 80 rows drawn on every press are slow (B446).
-      api.table = (body) => page(body.from && body.techIds ? jobs : []);
-      await openFresh(<JobsPage />);
-      await filterBy("Last 7 days", "Dani");
-      await press(older());
-      return lastAsk();
-    };
+  /** Last 7 days of Dani with this many rows held, then Show older jobs. */
+  const pressWith = async (held: number) => {
+    const jobs = manyJobs(held);
+    // Rows only in the answer Show older jobs counts: 80 rows drawn on every press are slow (B446).
+    api.table = (body) => page(body.from && body.techIds ? jobs : []);
+    await open(<JobsPage />);
+    await filterBy("Last 7 days", "Dani");
+    await press(older());
+    return lastAsk();
+  };
 
+  it('Given Last 7 days with no `nextCursor`, when Show older jobs is pressed, then the date chip reads "Up to today", the other filters stay, and it asks page one from no start to the same end, with a `limit` of the rows held plus 25', async () => {
     const eight = await pressWith(8);
+
     const names = ["Last 7 days", "Up to today", "Dani"];
     const chips = names.map((name) => button(`Remove ${name}`) !== undefined);
-    const eighty = await pressWith(80);
-
     expect(eight).toEqual({ ...PLAIN, techIds: [DANI], to: TODAY_END, limit: 33 });
     expect(chips).toEqual([false, true, true]);
+  });
+
+  it("Given 80 rows held there, when Show older jobs is pressed, then the `limit` is 100 at most", async () => {
+    const eighty = await pressWith(80);
+
     expect(eighty).toEqual({ ...PLAIN, techIds: [DANI], to: TODAY_END, limit: 100 });
   });
 
@@ -189,33 +195,39 @@ describe("web Jobs v4 Show older jobs", () => {
     expect(api.asked).toEqual([{ ...PLAIN, techIds: [DANI] }]);
   });
 
-  it("Given older jobs fail to load, then the held rows stay under a banner, and Try again asks for the same page; given 403 or 404, then no held job shows", async () => {
+  /** The rows held before and after older jobs fail. */
+  const failWith = async (code: string) => {
     const forty = fortyJobs();
-    const failWith = async (code: string) => {
-      api.table = (body) => (body.cursor ? failed(code) : forty(body));
-      await openFresh(<JobsPage />);
-      const first = rows().length;
-      await press(older());
-      return [first, rows().length];
-    };
+    api.table = (body) => (body.cursor ? failed(code) : forty(body));
+    await open(<JobsPage />);
+    const first = rows().length;
+    await press(older());
+    return { forty, held: [first, rows().length] };
+  };
 
-    const internal = await failWith("internal");
+  it("Given older jobs fail to load, then the held rows stay under a banner, and Try again asks for the same page", async () => {
+    const { forty, held } = await failWith("internal");
     const text = shown();
     api.asked.length = 0;
     api.table = forty;
     await press(button("Try again"));
     const again = { asks: cursorAsks(), rows: rows().length };
-    const refused = await failWith("permission_denied");
-    const gone = await failWith("not_found");
 
-    expect(internal).toEqual([25, 25]);
+    expect(held).toEqual([25, 25]);
     expect(text.indexOf("Couldn't refresh")).toBeGreaterThan(-1);
     expect(text.indexOf("Couldn't refresh")).toBeLessThan(text.indexOf("Customer 1"));
     expect(again).toEqual({ asks: [{ ...PLAIN, cursor: "c2" }], rows: 40 });
-    expect(refused).toEqual([25, 0]);
-    expect(gone).toEqual([25, 0]);
-    expect(shown()).toContain("Jobs couldn't load");
   });
+
+  it.each(["permission_denied", "not_found"])(
+    "Given older jobs answer 403 or 404, then no held job shows (%s)",
+    async (code) => {
+      const { held } = await failWith(code);
+
+      expect(held).toEqual([25, 0]);
+      expect(shown()).toContain("Jobs couldn't load");
+    },
+  );
 
   it("Given Last 7 days with no `nextCursor`, when the longer list fails to load, then the held rows stay under a banner, and Try again asks for the same page", async () => {
     const jobs = manyJobs(8);

@@ -10,13 +10,16 @@ import {
 } from "@jovi/shared";
 import type { Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { isConnectionLost } from "../../../../platform/db";
 import { escapeHtml } from "../../../../platform/html";
-import { type AppEnv, toAppError, toHonoPath } from "../../../../platform/http";
+import { type AppEnv, orDownPage, toHonoPath } from "../../../../platform/http";
+import type { ErrorReporter } from "../../../../platform/monitoring";
 import type { UnsubscribeOutcome } from "../../application/ports";
 
 export interface UnsubscribePageDeps {
   unsubscribeTarget: (token: string) => Promise<UnsubscribeOutcome>;
   unsubscribe: (token: string) => Promise<UnsubscribeOutcome>;
+  errorReporter: ErrorReporter;
 }
 
 // Every word the pages show (English, US pilot).
@@ -30,6 +33,7 @@ const text = {
   bad: "Open the link from the latest email, or ask the business to stop emails.",
   downTitle: "Try again in a minute",
   down: "We could not save this right now. Nothing changed.",
+  lostOnPress: "We can't tell if this was saved. Open the link and try again.",
   tooBigTitle: "This request is too large",
   tooBig: "Open the link from the email again.",
 };
@@ -67,17 +71,20 @@ const tokenOf = (c: Context<AppEnv>) => {
   return parsed.success ? parsed.data : null;
 };
 
-/** A database that is down answers a page, not JSON; anything else goes to the error handler. */
-async function orDown(c: Context<AppEnv>, work: () => Promise<Response>) {
-  try {
-    return await work();
-  } catch (error) {
-    if (toAppError(error).kind === "unavailable") return page(c, 503, text.downTitle, text.down);
-    throw error;
-  }
-}
-
 export function mountUnsubscribePages(app: Hono<AppEnv>, deps: UnsubscribePageDeps) {
+  /** A database that is down answers a page, not JSON; anything else goes to the error handler. */
+  const orDown = (c: Context<AppEnv>, work: () => Promise<Response>) =>
+    orDownPage(
+      c,
+      { name: "unsubscribe page", errorReporter: deps.errorReporter },
+      work,
+      ({ cause }) => {
+        // Lost at the commit, the press may be saved (B844). A busy database saved nothing.
+        const mayBeSaved = c.req.method === "POST" && isConnectionLost(cause);
+        return page(c, 503, text.downTitle, mayBeSaved ? text.lostOnPress : text.down);
+      },
+    );
+
   const path = toHonoPath(showUnsubscribe.path);
   // A one-click POST sends "List-Unsubscribe=One-Click"; the body is never read beyond this.
   app.use(

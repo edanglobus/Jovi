@@ -156,7 +156,7 @@ async function addJob(shop: Shop, seed: JobSeed = {}): Promise<string> {
     const [customer] = await tx<{ id: string }[]>`
       insert into customers.customers (business_id, phone, name, email, job_count)
       values (${shop.businessId}, '+15558880000', 'Grace Kim', 'grace@example.com', 1)
-      on conflict (business_id, phone) where deleted_at is null do update set name = excluded.name
+      on conflict (business_id, phone) where deleted_at is null and not passed do update set name = excluded.name
       returning id`;
     const [type] = await tx<{ id: string }[]>`
       select id from jobs.job_types where business_id = ${shop.businessId} order by id limit 1`;

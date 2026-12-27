@@ -1,4 +1,5 @@
 // HTTP plumbing shared by all modules: request ids, access logs, error responses, auth.
+export { adminDoor, asAdmin } from "./admin-door";
 export { assertCan, assertMember, auth, requirePermission } from "./auth";
 export { limitBody } from "./body-limit";
 export { gzipJson, noStore } from "./cheap-reads";
@@ -9,6 +10,7 @@ export { createErrorHandler, notFoundHandler, toAppError } from "./errors";
 export {
   answerPage,
   businessHeader,
+  formFields,
   formValue,
   htmlPage,
   messageBody,

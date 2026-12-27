@@ -307,6 +307,16 @@ export function tearDown() {
   vi.useRealTimers();
 }
 
+/**
+ * Call in `beforeAll` with the page: its first opening runs cold code, about twice as slow as the next
+ * ones. Here, not in the first test's time (B362, B516). It checks nothing: every test opens its own.
+ */
+export async function openOnce(node: ReactElement) {
+  setUp();
+  await open(node);
+  tearDown();
+}
+
 export async function open(node: ReactElement) {
   shownPage = node;
   await renderAgain();

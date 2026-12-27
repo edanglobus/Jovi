@@ -2,8 +2,8 @@
 // in node: head, footer, who can take it, money and history. The page tests show them together.
 import type { CorrectionPreview, FreeTech, JobDetail, JobListItem } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { contactLinks } from "../ui";
-import { freeToSend, panelTechs } from "./assign";
+import { contactLinks, mapItems } from "../ui";
+import { freeToSend, holderOf, panelTechs } from "./assign";
 import { doneMoney } from "./correction";
 import { historyLines } from "./detail";
 import { panelFooter } from "./footer";
@@ -97,16 +97,21 @@ describe("panel head", () => {
 
   it("Given a customer with no phone or no address, then only the links that work are there", () => {
     const links = (parts: object) =>
-      contactLinks({ phone: "", address: "", ...parts }).map(({ label, href }) => [label, href]);
+      contactLinks({ phone: "", ...parts }).map(({ label, href }) => [label, href]);
 
     expect(links({ phone: "+13475550190" })).toEqual([
       ["Call", "tel:+13475550190"],
       ["Text", "sms:+13475550190"],
     ]);
-    expect(links({ address: "1 Main St & 2nd" })).toEqual([
-      ["Map", "https://www.google.com/maps/search/?api=1&query=1%20Main%20St%20%26%202nd"],
-    ]);
     expect(links({})).toEqual([]);
+  });
+
+  // Spec: agent-os/specs/2026-12-26-1930-job-page-actions (B789).
+  it("Given Map, then a menu has Google Maps, Apple Maps and Waze, each a link with the address", () => {
+    const items = mapItems("1 Main St & 2nd");
+
+    expect(items.map(({ label }) => label)).toEqual(["Google Maps", "Apple Maps", "Waze"]);
+    expect(items.every(({ href }) => href?.endsWith("1%20Main%20St%20%26%202nd"))).toBe(true);
   });
 });
 
@@ -141,12 +146,12 @@ describe("panel footer", () => {
     expect(footer("done", { canEdit: false })).toEqual({ main: null, others: ["correct"] });
   });
 
-  // Spec: agent-os/specs/2026-12-23-0951-owner-close-early (B521).
-  it("Given an accepted or on the way job, then Close the job is the last button but not the main one", () => {
+  // Spec: agent-os/specs/2026-12-27-0140-web-getting-around (was not the main one, B521).
+  it("Given an accepted or on the way job, then Close the job is the main button, as after Arrived", () => {
     for (const status of ["accepted", "on_the_way"] as const) {
       const footer = panelFooter({ status, ...all });
 
-      expect(footer, status).toEqual({ main: null, others: ["cancel", "edit", "close"] });
+      expect(footer, status).toEqual({ main: "close", others: ["cancel", "edit"] });
     }
   });
 
@@ -335,5 +340,17 @@ describe("history and banners", () => {
     expect(sendOutcome("job_not_open").readAgain).toBe(true);
     expect(sendOutcome(null)).toMatchObject({ tryAgain: true, readAgain: false });
     expect(sendOutcome("internal_error")).toMatchObject({ tryAgain: false, readAgain: true });
+  });
+});
+
+describe("who may change the tech (B789)", () => {
+  const held = { status: "accepted", techId: "dani" } as const;
+
+  it("Given both `job.assign` and `job.view_all`, then a job a tech holds can be moved; without one of them, or not held, it can't", () => {
+    expect(holderOf(held, ["job.assign", "job.view_all"])).toEqual(held);
+    expect(holderOf(held, ["job.assign"])).toBeNull();
+    expect(holderOf(held, ["job.view_all"])).toBeNull();
+    expect(holderOf({ ...held, status: "done" }, ["job.assign", "job.view_all"])).toBeNull();
+    expect(holderOf(null, ["job.assign", "job.view_all"])).toBeNull();
   });
 });

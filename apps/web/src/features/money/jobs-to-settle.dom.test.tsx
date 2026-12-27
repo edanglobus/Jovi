@@ -478,9 +478,9 @@ describe("Settle up and Mark paid", () => {
     await press(button("Settle up with Dani"));
     const asked = shown();
     const sentBefore = sentTo("closeSettlement").length;
-    await press(button("Mark as received"));
+    await press(button("Dani paid me $310.00"));
 
-    expect(asked).toContain("Mark $310.00 as received?");
+    expect(asked).toContain("Dani gives you $310.00");
     expect(sentBefore).toBe(0);
     expect(sentTo("closeSettlement").map((one) => one.input)).toEqual([
       {
@@ -490,6 +490,30 @@ describe("Settle up and Mark paid", () => {
     ]);
     expect(shown()).not.toContain("Dani owes");
     expect(shown()).toContain("Oak Cafe");
+    expect(shown()).toContain("You and Dani are square");
+  });
+
+  // Spec: agent-os/specs/2026-12-27-1346-settle-like-people (B865)
+  it('Given "square" shows, when Dani owes again, then it goes and does not come back', async () => {
+    api.answers.closeSettlement = () => {
+      now = answerOf({ groups: [customers([oak()])] });
+      return ok({ settlement: {} });
+    };
+    await openList();
+    await press(button("Settle up with Dani"));
+    await press(button("Dani paid me $310.00"));
+    const before = shown();
+
+    now = answerOf({ groups: [techGroup(DANI, "Dani", [job("James Carter", -500)])] });
+    await askAgain();
+    const after = shown();
+    now = answerOf({ groups: [customers([oak()])] });
+    await askAgain();
+
+    expect(before).toContain("are square");
+    expect(after).toContain("Dani owes $5.00");
+    expect(after).not.toContain("are square");
+    expect(shown()).not.toContain("are square");
   });
 
   it("Given the balance changed since it was seen, when Settle up is confirmed, then it says so and shows the new one", async () => {
@@ -500,9 +524,10 @@ describe("Settle up and Mark paid", () => {
     await openList();
 
     await press(button("Settle up with Dani"));
-    await press(button("Mark as received"));
+    await press(button("Dani paid me $310.00"));
 
     expect(shown()).toContain("The balance changed");
+    expect(shown()).not.toContain("are square");
     expect(shown()).toContain("Dani owes $5.00");
   });
 
@@ -559,10 +584,10 @@ describe("another business", () => {
     const asked = shown();
 
     await switchToB();
-    const left = button("Mark as received");
+    const left = button("Dani paid me $310.00");
     if (left) await press(left);
 
-    expect(asked).toContain("Mark $310.00 as received?");
+    expect(asked).toContain("Dani gives you $310.00");
     expect(left).toBeUndefined();
     expect(sentTo("closeSettlement")).toEqual([]);
     expectOnlyB();
@@ -588,7 +613,7 @@ describe("another business", () => {
     api.answers.closeSettlement = () => failed("balance_changed");
     await openList();
     await press(button("Settle up with Dani"));
-    await press(button("Mark as received"));
+    await press(button("Dani paid me $310.00"));
     const noted = shown();
 
     await switchToB();
@@ -602,16 +627,16 @@ describe("another business", () => {
     api.answers.closeSettlement = () => sent.promise;
     await openList();
     await press(button("Settle up with Dani"));
-    await press(button("Mark as received"));
+    await press(button("Dani paid me $310.00"));
 
     await switchToB();
     await press(button("Settle up with Zoe"));
-    const canConfirm = button("Mark as received")?.disabled === false;
+    const canConfirm = button("Zoe paid me $7.00")?.disabled === false;
     sent.answer(failed("balance_changed"));
     await wait(100);
 
     expect(canConfirm).toBe(true);
-    expect(shown()).toContain("Mark $7.00 as received?");
+    expect(shown()).toContain("Zoe gives you $7.00");
     expectOnlyB();
   });
 });
@@ -682,7 +707,7 @@ describe("a refusal (B566)", () => {
         api.answers.getJobsToSettle = answer;
       });
 
-      expect(held).toContain("Mark $310.00 as received?");
+      expect(held).toContain("Dani gives you $310.00");
       expect(held).toContain("Dani");
       expect(left).toBeNull();
       expect(seenSince(["Dani", "$310.00"])).toEqual([]);
@@ -766,5 +791,29 @@ describe("a row to settle with tax", () => {
     expect(amountOf("Ana Lopez")).toEqual(["$40.00", "You owe"]);
     expect(amountOf("Paul Reed")).toEqual(["$10.00", "Owes you"]);
     expect(amountOf("Nina Shah")).toEqual(["$68.00", "Owes you · includes $8.00 tax"]);
+  });
+
+  it("W3. Given a taxed job open with the tech and with the customer, when the list opens, then the tech's row names the job's tax and the customer's row the invoice's", async () => {
+    const tech = job("James Carter", -10_800, { taxCents: 800, bothOpen: true });
+    const customer: JobToSettle = {
+      ...tech,
+      cents: 10_500,
+      owes: "customer",
+      invoice: { id: INVOICE, number: 1042, days: 3, taxCents: 500 },
+    };
+    now = answerOf({ groups: [customers([customer]), techGroup(DANI, "Dani", [tech])] });
+
+    await openList();
+
+    const amounts = [...host.querySelectorAll("tbody tr")]
+      .filter((row) => words(row).includes("James Carter"))
+      .map((row) => {
+        const cell = row.querySelectorAll("td")[3];
+        return cell ? lines(cell) : [];
+      });
+    expect(amounts).toEqual([
+      ["$105.00", "Invoice 1042 · includes $5.00 tax"],
+      ["$108.00", "Owes you · includes $8.00 tax"],
+    ]);
   });
 });

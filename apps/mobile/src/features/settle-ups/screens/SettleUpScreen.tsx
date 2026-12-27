@@ -3,7 +3,7 @@
 // opens their own one from My settle-ups (B317), with the words from their side.
 import {
   LegacyButton as Button,
-  IconButton,
+  PressArea,
   radius,
   StateCard,
   space,
@@ -12,11 +12,11 @@ import {
 } from "@jovi/ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { ScrollView, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
-import { useBusinessName } from "../../shell";
+import { BackPage, useBusinessName } from "../../shell";
 import { useSettleUp } from "../hooks/use-settle-up";
 import { openSettleUpAs } from "../my-settle-ups";
 import {
@@ -60,33 +60,23 @@ function SettleUp({
 }) {
   const styles = useStyles();
   const router = useRouter();
+  const { bottom } = useSafeAreaInsets();
   const one = useSettleUp(businessId, settlementId);
   const businessName = useBusinessName(techUserId ?? "", businessId, techUserId !== null);
   const view: SettleUpView =
     techUserId === null ? { side: "owner" } : { side: "tech", businessName };
-  const backLabel = techUserId === null ? t("settleUps.title") : t("mySettleUps.title");
+  const parent =
+    techUserId === null
+      ? ({ label: t("settleUps.title"), href: "/settle-ups" } as const)
+      : ({ label: t("mySettleUps.title"), href: "/settle-ups/mine" } as const);
   const [expanded, setExpanded] = useState(false);
   const detail = one.detail;
 
-  const back = (
-    <View style={styles.backRow}>
-      <IconButton
-        icon="chevron-back"
-        accessibilityLabel={backLabel}
-        onPress={() => router.back()}
-      />
-      <Text style={styles.muted}>{backLabel}</Text>
-    </View>
-  );
-
   if (!detail) {
     return (
-      <SafeAreaView style={styles.screen}>
-        {back}
-        <View style={styles.content}>
-          <NotLoaded state={one.state} retry={one.retry} />
-        </View>
-      </SafeAreaView>
+      <BackPage title={t("settleUps.one")} parent={parent}>
+        <NotLoaded state={one.state} retry={one.retry} />
+      </BackPage>
     );
   }
 
@@ -94,14 +84,9 @@ function SettleUp({
   const jobs = jobsShown(detail.jobs, expanded, detail.timeZone);
 
   return (
-    <SafeAreaView style={styles.screen}>
-      {back}
+    <BackPage title={header.title} subtitle={header.subtitle} parent={parent}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.muted}>{header.eyebrow}</Text>
-        <Text accessibilityRole="header" style={styles.title}>
-          {header.title}
-        </Text>
-        <Text style={styles.muted}>{header.subtitle}</Text>
+        <Text style={styles.muted}>{header.closedLine}</Text>
         <View style={styles.card}>
           {settleUpTotalRows(detail, view).map((row) => (
             <View key={row.key} style={[styles.totalRow, row.key === "paid" && styles.separated]}>
@@ -116,7 +101,7 @@ function SettleUp({
         </View>
         <View style={styles.card}>
           {jobs.rows.map((row, index) => (
-            <Pressable
+            <PressArea
               key={row.jobId}
               accessibilityRole="button"
               accessibilityLabel={`${row.title}, ${row.subtitle}, ${row.amount}`}
@@ -129,21 +114,21 @@ function SettleUp({
               </View>
               <Text style={styles.headline}>{row.amount}</Text>
               <Text style={styles.chevron}>›</Text>
-            </Pressable>
+            </PressArea>
           ))}
           {jobs.moreLabel ? (
-            <Pressable
+            <PressArea
               accessibilityRole="button"
               onPress={() => setExpanded(true)}
               style={[styles.jobRow, styles.separated]}
             >
               <Text style={styles.link}>{jobs.moreLabel}</Text>
-            </Pressable>
+            </PressArea>
           ) : null}
         </View>
         <ExportError state={one.exportState} />
       </ScrollView>
-      <View style={styles.bottom}>
+      <View style={{ paddingBottom: bottom + space.lg }}>
         <Button
           variant="accent"
           label={one.exportState === "exporting" ? t("history.exporting") : t("settleUps.export")}
@@ -151,12 +136,13 @@ function SettleUp({
           onPress={one.runExport}
         />
       </View>
-    </SafeAreaView>
+    </BackPage>
   );
 }
 
 function NotLoaded({ state, retry }: { state: SettleUpsState; retry: () => void }) {
-  if (state === "loading") return <StateCard tone="neutral" title={t("settleUps.oneLoading")} />;
+  if (state === "loading")
+    return <StateCard tone="neutral" title={t("settleUps.oneLoading")} inline />;
   if (state === "offline") {
     return (
       <StateCard
@@ -164,6 +150,7 @@ function NotLoaded({ state, retry }: { state: SettleUpsState; retry: () => void 
         title={t("history.offline")}
         body={t("history.offlineBody")}
         action={{ label: t("history.checkConnection"), onPress: retry }}
+        inline
       />
     );
   }
@@ -173,6 +160,7 @@ function NotLoaded({ state, retry }: { state: SettleUpsState; retry: () => void 
         tone="neutral"
         title={t("settleUps.refused")}
         action={{ label: t("history.retry"), onPress: retry }}
+        inline
       />
     );
   }
@@ -182,6 +170,7 @@ function NotLoaded({ state, retry }: { state: SettleUpsState; retry: () => void 
       title={t("settleUps.oneFailed")}
       body={t("history.failedBody")}
       action={{ label: t("history.retry"), onPress: retry }}
+      inline
     />
   );
 }
@@ -210,16 +199,7 @@ function ExportError({ state }: { state: SettleUpExportState }) {
 }
 
 const useStyles = themed((colors) => ({
-  screen: { flex: 1, backgroundColor: colors.legacy.background },
-  backRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.sm,
-    paddingHorizontal: space.lg,
-  },
-  content: { gap: space.md, padding: space.lg },
-  bottom: { padding: space.lg },
-  title: { ...textStyles.largeTitle, color: colors.legacy.ink },
+  content: { gap: space.md, paddingBottom: space.lg },
   card: {
     paddingHorizontal: space.lg,
     borderRadius: radius.lg,

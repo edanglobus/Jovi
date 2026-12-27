@@ -2,7 +2,15 @@
 // "This week closes / Then every", and Save. Words and rules come from ../settle-up-day.ts; the
 // pick and the save from ../hooks/use-settle-up-day.ts.
 import type { BusinessDetails } from "@jovi/shared";
-import { LegacyButton as Button, radius, StateCard, space, textStyles, themed } from "@jovi/ui";
+import {
+  LegacyButton as Button,
+  PressArea,
+  radius,
+  StateCard,
+  space,
+  textStyles,
+  themed,
+} from "@jovi/ui";
 import { Fragment } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { t } from "../../../i18n";
@@ -50,7 +58,7 @@ export function SettleUpDaySheet({
             {sheet.days.map((one, index) => (
               <Fragment key={one.weekday}>
                 {index > 0 ? <View style={styles.separator} /> : null}
-                <Pressable
+                <PressArea
                   accessibilityRole="radio"
                   accessibilityState={{ checked: one.checked }}
                   onPress={() => day.pick(one.weekday)}
@@ -61,7 +69,7 @@ export function SettleUpDaySheet({
                     {one.hint ? <Text style={styles.hint}>{one.hint}</Text> : null}
                   </View>
                   {one.checked ? <Text style={styles.check}>✓</Text> : null}
-                </Pressable>
+                </PressArea>
               </Fragment>
             ))}
           </View>

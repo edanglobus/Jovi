@@ -4,6 +4,7 @@
 // tall a drawing is. Each app maps the rows to its own parts and adds its links. What only the web says
 // stays there: the phone ships all of this package.
 // Spec: agent-os/specs/2026-12-24-0143-phone-insights/shape.md
+
 import { DEFAULT_LOCALE } from "../constants/locales";
 import {
   BUSY_BLOCK_HOURS,
@@ -11,6 +12,7 @@ import {
   MIN_JOBS_FOR_CHARTS,
   type OwnerInsights,
 } from "../contract/analytics";
+import { dateTimeFormat } from "../format/kept-formats";
 import type { TextParams } from "../i18n/translator";
 import { lastDayOf, monthWord, runningChart } from "./running-chart";
 import type { InsightTextKey } from "./texts";
@@ -70,7 +72,7 @@ const WEEKDAY_DAYS = 6;
 function closedDay(closedAt: string, timeZone: string, now: Date) {
   const at = new Date(closedAt);
   const isNear = now.getTime() - at.getTime() < WEEKDAY_DAYS * DAY_MS;
-  return new Intl.DateTimeFormat(DEFAULT_LOCALE, {
+  return dateTimeFormat(DEFAULT_LOCALE, {
     timeZone,
     ...(isNear ? { weekday: "long" } : { month: "short", day: "numeric" }),
   }).format(at);
@@ -84,9 +86,25 @@ export const commonInsightWords = (t: OwnerInsightTools["t"]) => ({
     t("insights.dayOfMonth", { month: monthWord(month, form), day }),
 });
 
+/** Money kept, where imported jobs whose file doesn't say it (`unknownJobs`) are left out. */
+export const keptMoneyWords = ({ t, money }: Pick<OwnerInsightTools, "t" | "money">) => ({
+  /** "Not known" where all of it is of such jobs: never a $0. */
+  keptText: (cents: number, unknownJobs: number | undefined) =>
+    unknownJobs && cents === 0 ? t("insights.notKnown") : money(cents),
+  /** "6 jobs, 2 not known": the row's money is of the other 4. With none known its money says so. */
+  rowJobs: (jobs: string, jobsDone: number, unknownJobs = 0) =>
+    unknownJobs > 0 && unknownJobs < jobsDone
+      ? t("insights.jobsNotKnown", { jobs, count: unknownJobs })
+      : jobs,
+  /** Says what is left out, so a part never looks like all of it. */
+  unknownLine: (unknownJobs = 0) =>
+    unknownJobs > 0 ? t("insights.keptUnknown", { count: unknownJobs }) : null,
+});
+
 export function ownerInsightWords(tools: OwnerInsightTools) {
   const { t, money, personName, sourceName, methodName, reasonName } = tools;
   const { nothingToName, dayName } = commonInsightWords(t);
+  const { keptText, rowJobs, unknownLine } = keptMoneyWords(tools);
 
   const jobsWords = (count: number) => t("insights.jobsCount", { count });
   const orNone = (cents: number | null) => (cents === null ? t("insights.noValue") : money(cents));
@@ -135,8 +153,11 @@ export function ownerInsightWords(tools: OwnerInsightTools) {
   /** The first card: the money kept, what it should be by the month's end, and its line by day. */
   const keptCard = (insights: OwnerInsights) => ({
     topic: keptTopic(insights),
-    title: money(insights.numbers.keptCents),
-    line: expectedLine(insights),
+    title: keptText(insights.numbers.keptCents, insights.keptUnknownJobs),
+    line:
+      [unknownLine(insights.keptUnknownJobs), expectedLine(insights)]
+        .filter((one) => one !== null)
+        .join(" ") || null,
     chart: runningChart({
       month: insights.month,
       monthBefore: insights.before?.month ?? null,
@@ -154,7 +175,7 @@ export function ownerInsightWords(tools: OwnerInsightTools) {
    * techs' part; `topOf` gives the amount at the top of the drawing from the highest column.
    */
   function moneyWent(
-    { whereMoneyWent: { title, months }, month: shown }: OwnerInsights,
+    { whereMoneyWent: { title, months }, month: shown, keptUnknownJobs }: OwnerInsights,
     pay = t("insights.techsPay"),
     topOf = (highest: number) => highest,
   ) {
@@ -171,11 +192,14 @@ export function ownerInsightWords(tools: OwnerInsightTools) {
     return {
       head: insightHead(
         t("insights.whereWent"),
-        title.kind === "nothing_kept"
-          ? t("insights.nothingKept")
-          : t("insights.keepOfHundred", {
-              amount: money(wholePercent(title.keptBasisPoints) * 100),
-            }),
+        // A share of only some jobs would be a wrong one.
+        keptUnknownJobs
+          ? null
+          : title.kind === "nothing_kept"
+            ? t("insights.nothingKept")
+            : t("insights.keepOfHundred", {
+                amount: money(wholePercent(title.keptBasisPoints) * 100),
+              }),
       ),
       highest,
       legend: [
@@ -185,11 +209,14 @@ export function ownerInsightWords(tools: OwnerInsightTools) {
       ],
       columns: months.map((one) => {
         const name = monthWord(one.month);
+        // The parts always add up to the charge, but for imported jobs whose file doesn't say them.
+        const unknown = one.chargedCents - one.keptCents - one.techPayCents - one.partsCents;
         const rows = [
           { label: t("insights.charged"), value: money(one.chargedCents) },
-          { label: t("insights.youKept"), value: money(one.keptCents) },
-          { label: pay, value: money(one.techPayCents) },
+          { label: t("insights.youKept"), value: keptText(one.keptCents, unknown) },
+          { label: pay, value: keptText(one.techPayCents, unknown) },
           { label: t("insights.parts"), value: money(one.partsCents) },
+          ...(unknown === 0 ? [] : [{ label: t("insights.notKnown"), value: money(unknown) }]),
         ];
         return {
           id: one.month,
@@ -278,10 +305,10 @@ export function ownerInsightWords(tools: OwnerInsightTools) {
         id: row.jobTypeId,
         label: row.name,
         count: row.jobsDone,
-        jobs: jobsWords(row.jobsDone),
-        value: money(row.keptCents),
+        jobs: rowJobs(jobsWords(row.jobsDone), row.jobsDone, row.keptUnknownJobs),
+        value: keptText(row.keptCents, row.keptUnknownJobs),
         size: size(row.keptCents),
-        perJob: money(row.keptPerJobCents),
+        perJob: keptText(row.keptPerJobCents, row.keptUnknownJobs),
         isBest: row.isBestPerJob,
       })),
     };
@@ -298,7 +325,7 @@ export function ownerInsightWords(tools: OwnerInsightTools) {
   }
 
   /** Your techs; `techId` null: the jobs closed with no tech. */
-  function techsCard({ techs }: OwnerInsights) {
+  function techsCard({ techs, keptUnknownJobs }: OwnerInsights) {
     if (!techs) return null;
     return {
       head: insightHead(t("insights.yourTechs"), techsTitle(techs)),
@@ -307,7 +334,8 @@ export function ownerInsightWords(tools: OwnerInsightTools) {
         name: row.techId === null ? t("insights.unassigned") : personName(row.name),
         jobsDone: row.jobsDone,
         average: row.averageCents === null ? null : money(row.averageCents),
-        kept: money(row.keptCents),
+        // Imported jobs have no tech here, so a tech's own $0 is known.
+        kept: keptText(row.keptCents, row.techId === null ? keptUnknownJobs : 0),
       })),
     };
   }
@@ -395,8 +423,17 @@ export function ownerInsightWords(tools: OwnerInsightTools) {
       rows: rows.map((row) => ({
         id: areaId(row.area),
         label: row.area ?? t("insights.noArea"),
-        line: t("insights.jobsEach", { count: row.jobsDone, amount: money(row.keptPerJobCents) }),
-        value: money(row.keptCents),
+        line: rowJobs(
+          row.keptUnknownJobs === row.jobsDone
+            ? jobsWords(row.jobsDone)
+            : t("insights.jobsEach", {
+                count: row.jobsDone,
+                amount: keptText(row.keptPerJobCents, row.keptUnknownJobs),
+              }),
+          row.jobsDone,
+          row.keptUnknownJobs,
+        ),
+        value: keptText(row.keptCents, row.keptUnknownJobs),
         size: size(row.keptCents),
       })),
     };
@@ -426,24 +463,31 @@ export function ownerInsightWords(tools: OwnerInsightTools) {
   }
 
   /** How they paid: who holds the money, and a row per method; null: not set. */
-  function paymentsCard({ payments }: OwnerInsights) {
+  function paymentsCard({ payments, numbers }: OwnerInsights) {
     const { paidToTechsCents, paidToBusinessCents, rows } = payments;
-    const amount = money(paidToTechsCents);
+    // Only imported jobs: their file doesn't say who took the money.
+    const isUnknown = rows.length === 0 && numbers.jobsDone > 0;
+    const amount = (cents: number) => (isUnknown ? t("insights.noValue") : money(cents));
     const size = insightSizes([paidToTechsCents, paidToBusinessCents]);
     return {
-      head: insightHead(t("insights.howPaid"), t("insights.techsCollected", { amount })),
+      head: insightHead(
+        t("insights.howPaid"),
+        isUnknown
+          ? t("insights.notKnown")
+          : t("insights.techsCollected", { amount: amount(paidToTechsCents) }),
+      ),
       parts: [
         {
           id: "you",
           label: t("insights.paidToYou"),
-          value: money(paidToBusinessCents),
+          value: amount(paidToBusinessCents),
           size: size(paidToBusinessCents),
           tone: "solid" as const,
         },
         {
           id: "techs",
           label: t("insights.paidToTechs"),
-          value: amount,
+          value: amount(paidToTechsCents),
           size: size(paidToTechsCents),
           tone: "striped" as const,
         },
@@ -466,12 +510,17 @@ export function ownerInsightWords(tools: OwnerInsightTools) {
   /** Fewer than 10 jobs ever: the jobs themselves (null before the first) and how many to go, no charts. */
   function firstJobsCards(first: FirstJobs, timeZone: string, now: Date) {
     const isNew = first.jobsDone === 0;
+    const unknownJobs = first.jobs.filter((job) => job.keptUnknown).length;
     const most = first.jobs.find((job) => job.jobId === first.mostKeptJobId);
     return {
       kept: {
         topic: t("insights.keptSoFar"),
-        title: money(first.keptCents),
-        line: isNew ? t("insights.lineToCome") : jobsCharged(first),
+        title: keptText(first.keptCents, unknownJobs),
+        line: isNew
+          ? t("insights.lineToCome")
+          : unknownJobs > 0
+            ? t("insights.keptUnknown", { count: unknownJobs })
+            : jobsCharged(first),
       },
       jobs: isNew
         ? null
@@ -488,7 +537,7 @@ export function ownerInsightWords(tools: OwnerInsightTools) {
                 line: job.techId
                   ? t("insights.techAndDay", { name: personName(job.techName), day })
                   : day,
-                value: money(job.keptCents),
+                value: job.keptUnknown ? t("insights.notKnown") : money(job.keptCents),
               };
             }),
           },

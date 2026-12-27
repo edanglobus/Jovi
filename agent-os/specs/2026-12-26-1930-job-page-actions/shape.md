@@ -1,10 +1,10 @@
-# Shape: change the tech, pick a map app, copy the details (B770 to B773)
+# Shape: change the tech, pick a map app, copy the details (B786 to B789)
 
 Edan, 2026-12-26: "make an option to change assignee on a job after an assign", "the navigate button ... will suggest couple of
 apps", "make the details of a job a fast and easy way to copy info: location, phone". No API, contract, table or permission
 change: `takeBackJob` (B109, B234) already moves an open job, or puts it back with no tech, and tells the techs.
 
-## Change the tech, phone (B770)
+## Change the tech, phone (B786)
 
 - Owner job gets a Tech row under Status: who has it, and a small Change button. Waiting jobs say "No tech yet" and keep Assign
 - The tech's job page gets "Change tech" at its end for a person who may assign (an owner doing their own job)
@@ -15,7 +15,7 @@ change: `takeBackJob` (B109, B234) already moves an open job, or puts it back wi
 - A job that lost its tech while the sheet opened shows the assign list; one that was closed says so
 - The rules sit in `who-takes-it`: `changeTechRoute`, `view.ts` (mode), `send.ts` (two more calls)
 
-## Pick a map app, phone (B771)
+## Pick a map app, phone (B787)
 
 - `features/map-apps`, one door: `openDirections(address)`. The tech's job page, the next job on Today (after On my way), a customer's
   page and Owner job use it
@@ -25,7 +25,7 @@ change: `takeBackJob` (B109, B234) already moves an open job, or puts it back wi
 - Android: `geo:` as today, where the system asks which app
 - The links are `mapAppUrl(app, address)` in `@jovi/shared`, for the web too
 
-## Copy, phone (B772)
+## Copy, phone (B788)
 
 - `features/copy-details`: `CopyCard`, "Contact details": a row each for phone and address; a press on the row copies it, the icon
   turns to a check and "Copied" is read out. "Copy all" on the band copies the job as text to paste in a chat
@@ -36,7 +36,7 @@ change: `takeBackJob` (B109, B234) already moves an open job, or puts it back wi
 - `expo-clipboard` is native: an app built before it shows the rows with no copy
 - `InfoRow` in `@jovi/ui` gets `copy`; the `copy` icon joins the name map
 
-## Web (B773)
+## Web (B789)
 
 - The job panel gets a Tech section on a job a tech holds: who has it and Change, which opens the list in place with Move and Take back
 - Map in a panel's head becomes a menu: Google Maps, Apple Maps, Waze

@@ -22,8 +22,8 @@ optional description, and the owner decides per job type what is asked and what 
   Remove. Saved with the sheet's own Save
 - `editJobType` and `addJobType` take `fields`, the whole list in order. A saved question keeps its
   key; a new one comes with none and the API makes it from the words
-- Jobs keep what they had: a type that jobs use is replaced by a new version (B112), so an old job
-  shows its old questions and answers
+- Jobs keep what they had: changed questions always make a new version of the type (B112), used or
+  not, so an old job shows its old questions, and a job on its way checked against the old ones is refused
 - At most 10 questions, 60 characters each, no two with the same words
 - A question of kind "pick one" (a business may have one from data) is kept and can be renamed, made
   required or removed; making a new one is not in this slice

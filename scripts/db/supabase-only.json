@@ -5,7 +5,9 @@
     "auth.users",
     "auth.identities",
     "auth.sessions",
-    "auth.refresh_tokens"
+    "auth.refresh_tokens",
+    "auth.mfa_factors",
+    "auth.mfa_amr_claims"
   ],
   "storage": ["storage.buckets", "storage.objects", "setting storage.operation"],
   "pg_cron": ["extension pg_cron", "cron.schedule", "cron.unschedule", "cron.job"],

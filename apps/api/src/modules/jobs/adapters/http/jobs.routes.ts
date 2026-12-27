@@ -19,7 +19,9 @@ import {
 } from "./job-correction-preview.routes";
 import { type JobDetailRouteDeps, mountJobDetailRoutes } from "./job-detail.routes";
 import { type JobEditRouteDeps, mountJobEditRoutes } from "./job-edit.routes";
+import { type JobImportRouteDeps, mountJobImportRoutes } from "./job-imports.routes";
 import { type JobMoneyRouteDeps, mountJobMoneyRoutes } from "./job-money.routes";
+import { type JobNowRouteDeps, mountJobNowRoutes } from "./job-now.routes";
 import { type JobPercentRouteDeps, mountJobPercentRoutes } from "./job-percent.routes";
 import {
   type JobPercentPreviewRouteDeps,
@@ -32,8 +34,10 @@ import { type JobWorkRouteDeps, mountJobWorkRoutes } from "./job-work.routes";
 import { type JobsTableRouteDeps, mountJobsTableRoutes } from "./jobs-table.routes";
 import { type MyScheduleRouteDeps, mountMyScheduleRoutes } from "./my-schedule.routes";
 import { newJobRefused } from "./new-job-refused";
+import { mountNextTimeNoteRoutes, type NextTimeNoteRouteDeps } from "./next-time-notes.routes";
 import { mountOwnJobRoutes, type OwnJobRouteDeps } from "./own-jobs.routes";
 import { mountSavedFiltersRoutes, type SavedFiltersRouteDeps } from "./saved-filters.routes";
+import { mountThanksRoutes, type ThanksRouteDeps } from "./thanks.routes";
 
 export interface JobRouteDeps
   extends JobStatusRouteDeps,
@@ -42,10 +46,14 @@ export interface JobRouteDeps
     JobCorrectionPreviewRouteDeps,
     JobCancelRouteDeps,
     JobEditRouteDeps,
+    JobImportRouteDeps,
+    JobNowRouteDeps,
     JobPercentRouteDeps,
     JobPercentPreviewRouteDeps,
     JobTypesRouteDeps,
     JobWorkRouteDeps,
+    NextTimeNoteRouteDeps,
+    ThanksRouteDeps,
     CanceledJobRouteDeps,
     JobDetailRouteDeps,
     JobMoneyRouteDeps,
@@ -74,9 +82,13 @@ export function mountJobRoutes(app: Hono<AppEnv>, deps: JobRouteDeps) {
   mountJobCorrectionPreviewRoutes(app, deps);
   mountJobCancelRoutes(app, deps);
   mountJobEditRoutes(app, deps, addressLimit);
+  mountJobImportRoutes(app, deps);
+  mountJobNowRoutes(app, deps);
   mountJobPercentRoutes(app, deps);
   mountJobPercentPreviewRoutes(app, deps);
   mountJobWorkRoutes(app, deps);
+  mountNextTimeNoteRoutes(app, deps);
+  mountThanksRoutes(app, deps);
   mountCanceledJobRoutes(app, deps);
   mountJobDetailRoutes(app, deps);
   mountJobMoneyRoutes(app, deps);

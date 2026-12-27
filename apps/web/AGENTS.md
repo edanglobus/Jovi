@@ -73,14 +73,14 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/ui/`: the shared parts. `ErrorState`, `LoadingState`, `Banner`, `ShareChoices`, `PercentStepper` are v4,
   looks in `ui.css` (B565): flat rules, only v4 variables (`v4-look.test.ts`). `RouterLink` is `exact`: without it the router marks
   a link as the current page on every page under it too
-- `src/features/appearance/` (B672, B673): the look (Light, Dark, Same as computer) and the background (Clean, the street, Sky, Sand, Sage) this
+- `src/features/appearance/` (B672, B673): the look (Light, Dark, Same as computer) and the background (Clean, the street, six scenes, Sky, Sand, Sage) this
   browser keeps under `jovi.look` and `jovi.background`. `useLookOnPage` in the root route writes `data-look` and `data-background` on `<html>`;
   `public/look.js` does it before the first paint and repeats the keys, the words and the light pages (tests hold them equal; served `no-cache`). A page that must stay light goes in `auth-gate.ts` and in `look.js`. `styles/dark.css` gives the v3 names their dark values: a
-  `data-look="light"` box in a dark page uses v4 names only. `TodayStreet` goes around Today's header and asks `streetScene` (`@jovi/shared`)
+  `data-look="light"` box in a dark page uses v4 names only. `TodayPicture` goes around Today's header and asks `streetScene`, or `sceneOf` and `dayShare` (`@jovi/shared`)
 - `src/features/brand/`: `AppLogo`, `Mascot` (`pose`, `size`), `MascotWithApp` (log in) and `MascotPeek` (wraps the one card that needs a
   look). Only this folder names his pictures; one per page, never beside amounts, errors or a delete.
-  `MascotStreet` (B673) draws his street behind a page's `<header>`, from the top of `<main>`, and takes no room. It measures the words:
-  houses and he show only when they fit (`street-room.ts`). The page needs `isolation` around it; what stands before that layer needs a `z-index`
+  `MascotStreet` (B673) and `Scene` (B781, drawn by `drawScene`) stand behind a page's `<header>`, from the top of `<main>`, and take no
+  room. `BehindTitle` measures the words: only the sky shows when the main part has no room (`picture-room.ts`). The page needs `isolation` around it; what stands before that layer needs a `z-index`
   New pose: `scripts/brand-mascot.mjs`, then `pictures` in `Mascot.tsx`
 - `src/features/setup/` (B322, design/v4/onboarding/web-setup-\*): bare pages, each a `SetupPage` (`StepPage` with a
   live picture from 900 px). Step count: `SETUP_STEP_COUNT`. Only `setup-steps.ts` (paths, search) is in the
@@ -99,6 +99,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   - Step 5, `/setup/invite` (B290): the shared invite form of `features/ui` (`useInvite`, `InviteBody`, B479) by a
     picture of the message, which never holds the real link. After a send only Continue. A create's 403 or 404
     keeps the form here (no `onLost`). Setup never imports team or settings
+  - Step 6, `/setup/import` (B857): the way to `/jobs/import?from=setup`, or Skip for now; passed over without `import.run`
   - `/setup/ready` (B472): what was set up, all read from the API; `worksAlone` hides the tech share and invites (B537). No
     Edit when Settings shows another business. No Trade row when the API has none. New job opens over it
   - `kept.ts`: what was typed before Back and step 2's notes wait in the `QueryClient` (B390)
@@ -133,7 +134,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   and a modal `Drawer`, the one place to change job types after setup. Rows are keyed by the type's `key`: an
   edit can answer a new id, the `key` stays. `saveJobType` (`job-type-save.ts` of `@jovi/shared`, also setup and the phone; it answers codes) sends name and prices, then the
   share on the answered id; a 404 reads the list again and looks for the `key`. A share that wasn't read is
-  never "Business default" and never sent. After a lost answer or a 5xx what was sent is `unsure`: Save sends it again even when it looks unchanged. One Idempotency-Key per opened add panel. `/settings/account` (B324): login
+  never "Business default" and never sent. Its questions are `JobTypeQuestions` (B751): `fields` goes as the whole list, only when changed. After a lost answer or a 5xx what was sent is `unsure`: Save sends it again even when it looks unchanged. One Idempotency-Key per opened add panel. `/settings/account` (B324): login
   rows, "Your data" with Download my data and Delete my account. The steps are `createMyDataSteps`
   and `createDeleteAccountSteps` in `@jovi/shared`; `account.ts` holds the words.
   `/settings/help` (B328): questions (`helpQuestions`), Email us only with `EXPO_PUBLIC_SUPPORT_EMAIL`, Send
@@ -203,7 +204,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   answers only the row's head shows, with no footer. Who can take it (`new` / `offered`, `job.assign`):
   the free techs, Assign on each (`hooks/use-choose-tech.ts`, `assignJob`, the Tech busy check, B255),
   and Send to N free techs (`hooks/use-send-free.ts`, `sendOffers`; a 400 takes the refused tech out).
-  Close the job (B321, `job.close`: on `arrived` the main button; on accepted and on the way a second one,
+  A job a tech holds (`isHeld`, `job.assign`) shows `JobTech` instead: Change tech opens the same list, Move or Take back
+  (`moveJob`, B789). The job is read again just before a move; on the way or arrived asks first (`MoveCheck`).
+  Close the job (B321, `job.close`: the main button from accepted on; before `arrived`
   only with `job.view_all`, B521; `closeShown` in `close.ts` is the one place, also for the open form) opens
   the form in the same panel: rules shared with the phone in `@jovi/shared` `close-job`, words in
   `close.ts`, typed values per job in `hooks/use-close-job.ts`, the API's split in `use-close-preview.ts`,
@@ -216,7 +219,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   An assign, a send, a Resend, a cancel, a close, a correction or an edit that fails after the panel closed shows a banner on the page that names the job
   (`LateAssigns`, B443), on the calendar and Today too (`useLateAssigns`, B470). With its job open, the panel says it (`useLateSaves`: corrections, edits, cancels and Resends, B550, B587).
   A refusal acts only on the opening of the form it was sent from (`useVisit`): the job's id is not enough. A cancel or Resend that worked closes any check or list of its job; both go one per job (`useOnePerJob`). An offered job has Resend, the Resend to list (B297, `resend.ts`,
-  `hooks/use-resend.ts`; a 400 marks refused rows). A done job's Money is the API's saved split
+  `hooks/use-resend.ts`; a 400 marks refused rows). A done job's Money is the API's saved split, with the price told when it closed at another one (`toldLine`, B795)
   (`/v1/jobs/{id}/correction-preview`), and with `job.change_amount_after_close` Correct the amount
   opens the form in the same panel, dimmed (B240, `hooks/use-correction.ts`): the split for the typed
   amount (250 ms debounce), a Reason (B259), Save sends `correctJobAmount` with one Idempotency-Key
@@ -291,6 +294,10 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   A job's notes stand under its line as the API sends them (B650, they can hold a gate code): a refused jobs read drops every
   page, a refused `getCustomer` hides the notes until it answers again (`withoutNotes`)
   Nobody yet (B560): heads, `FirstCustomer` and outline rows, no search box; no match keeps both and adds Clear search.
+- `src/features/imports/` (B856, design/v4/import-jobs): `/jobs/import`, past jobs from Excel or CSV. The API reads the
+  file again on every change and decides; the page holds no rule. An old answer is dropped (`turn`), one yes has one id.
+  `left-out-file.ts` guards cells a sheet would run. Template: `pnpm --filter @jovi/api import-template`. A job with
+  `imported` has no time, split, invoice or correction: check it before a new card or button on a job
 - `src/features/insights/`: `/insights` (B460) and one tech's page `/insights/techs/$techId`, both
   from `/v1/insights/owner` (first business with `analytics.view_all`; `techId` for a tech). The
   API picks what each card says (`title.kind`) and every number; `ownerInsightWords` in `@jovi/shared`
@@ -364,9 +371,15 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `?tech=<techId>` opens that tech's balance, read only (B670);
   `&business=<id>` of another business, or not an id, opens nothing;
   closing drops them
-- `src/features/new-job/`: New job (B380, `design/v4/side-panel/web-new-job.png`), the short form in the
-  shared side panel, opened by the toolbar's button or `useOpenNewJob()`. Rows: Phone and Name, Address,
-  Job type (4 chips, then More) with all its questions and the description (B750), When, Who gets it; the rest is `MorePart`
+- `src/features/new-job/`: New job (B380, B859, `design/v4/new-job-any-order/web.png`), the form in the
+  shared side panel, opened by the toolbar's button or `useOpenNewJob()`; any order works. Rows: the latest customers
+  (`customer.view`), Phone and Name, Address, Job type (4 chips, then More) with its questions, When, Who gets it, Price,
+  the note; the rest is `MorePart`. The rules are shared with the phone: `new-job.ts`, `new-job-customer.ts` and
+  `new-job-who.ts` in `@jovi/shared`
+  - The main button is never off: with something missing it is "Next: …" (`missing`), and a press marks and goes to it
+  - `customer-search.ts` and `use-customer-search.ts`: who fits the typed digits, name or address. A picked customer goes
+    through the same lookup as a typed number. `withoutCustomer` takes their note and email with them
+  - Who gets it: `whoCard` draws `PickCard`; `settledPick` is what the picks mean now (a tech who left, nobody free)
   - `NewJobForm.tsx` is a file of its own: the shell asks for it 1.5 s after it shows
     (`components/NewJobLoader.tsx`). A test that opens New job needs `beforeAll(loadNewJob)`
   - Who is free (B501): one `sendOffers`, the API skips who can't get it. Now: the ids on screen with
@@ -414,7 +427,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/ui/`: web components (the old `Button`, which no feature imports now (B588; use the one of `@jovi/ui/web`), `PageHeader`, `PanelCheck` (a check over a side panel: the `@jovi/ui/web` `Dialog` with `stay`, the way back, `go`, the way on, and `main`, which of them is the main button, B549; its focus is `useOpenerFocus`: back to the opener, or the panel when that is off or gone), `TextField`, `Pill`, states, banners,
   `PageSearch` (a page's search box), `ShareChoices` (default or own percent)), the invite form
   (B479: `useInvite` holds the steps form, again, ready and ended, `InviteBody` draws them, `invite.ts` the words and calls; the rules (contact, ways, days left, expired, how a resend ends) are `@jovi/shared`'s `invite-rules.ts`, B554; the join link stays in the hook's state, never in a cache; its dates are in the business's zone, none until it is read, the browser's only when that read fails, B603), `pageState`, `phoneText`, `myLoginQuery` / `myBusinessesQuery` (one read each, shared by key), `useOnline`, `useVisible`, `useNow`,
-  `ShareChoice` / `percentBody` (B296; team uses it too, B308), `useDebouncedSearch`, `ContactLinks` (Call, Text and Map of a panel, B469), `useReturnFocus` (a panel a Cancel button takes away gives the focus back only through it), `NewJobOpener` / `useOpenNewJob` (the shell's New job drawer, null outside it, B286; with a `NewJobCustomer` it opens filled in for them, B380; with a `NewJobSlot` second, at its time and tech, B536), `centsOfText` (typed money to cents, from `@jovi/shared`), `drawerCard` / `drawerCardTitle` (a card in a drawer), `priceRangeText` ("$95 to $185", B310), `useBusinessDay` (time zone from one calendar day) and
+  `ShareChoice` / `percentBody` (B296; team uses it too, B308), `useDebouncedSearch`, `ContactLinks` (Call, Text and Map of a panel, B469; Map is a menu of map apps from `mapApps` in `@jovi/shared`, B789), `useCopy` (copy a text, says Copied for a moment, B789), `useReturnFocus` (a panel a Cancel button takes away gives the focus back only through it), `NewJobOpener` / `useOpenNewJob` (the shell's New job drawer, null outside it, B286; with a `NewJobCustomer` it opens filled in for them, B380; with a `NewJobSlot` second, at its time and tech, B536), `centsOfText` (typed money to cents, from `@jovi/shared`), `drawerCard` / `drawerCardTitle` (a card in a drawer), `priceRangeText` ("$95 to $185", B310), `useBusinessDay` (time zone from one calendar day) and
   `firstBusinessWith` / `viewAllBusiness` (the business an owner page shows; an optional action,
   default `job.view_all`), and the assign helpers the calendar and job drawer share (`assign.ts`:
   `rangeText`, `techRow(s)`, `mainButton`, `busyText`, `failureView`, B263), and the correction

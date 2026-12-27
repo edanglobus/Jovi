@@ -12,11 +12,14 @@ import {
   loadPage,
   OWNER,
   STAY_LOGGED_IN,
+  shareSharedCode,
   stubBrowser,
   tokenWith,
   type WebSessionAnswers,
   webTokenWith,
 } from "../../../test/auth.fake";
+
+shareSharedCode();
 
 const PHONE = "+15552140198" as PhoneE164;
 const NOW = Date.parse("2026-12-15T15:00:00Z");

@@ -4,6 +4,7 @@
 import {
   type ApiClient,
   type ClosePhoto,
+  dateTimeFormat,
   formatTime,
   getJobClosePhoto,
   type JobDetail,
@@ -19,9 +20,7 @@ export * from "./past-job-money";
 const LOCALE = "en-US";
 
 const dayOf = (at: string, timeZone: string) =>
-  new Intl.DateTimeFormat(LOCALE, { month: "short", day: "numeric", timeZone }).format(
-    new Date(at),
-  );
+  dateTimeFormat(LOCALE, { month: "short", day: "numeric", timeZone }).format(new Date(at));
 
 const titleOf = (job: Pick<JobDetail, "jobType" | "number">) =>
   t("pastJob.title", { jobType: job.jobType.name, number: job.number });
@@ -57,6 +56,10 @@ export function pastJobHeader(job: JobDetail, timeZone: string): PastJobHeader {
     note: t("pastJob.readOnly"),
   };
 }
+
+/** Display only: the API checks each correction. */
+export const canFixAmount = (actions: readonly string[] | undefined): boolean =>
+  actions?.includes("job.change_amount_after_close") ?? false;
 
 export type PastJobState = "loading" | "failed" | "offline" | "ready";
 

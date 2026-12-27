@@ -262,6 +262,7 @@ describe("GET /v1/history/months", () => {
       averageCents: null,
       businessProfitCents: 0,
       earningsCents: null,
+      importedJobs: null,
       settlement: "closed",
     });
     expect(body.timeZone).toBe("America/New_York");
@@ -283,6 +284,7 @@ describe("GET /v1/history/months", () => {
       averageCents: 17513,
       businessProfitCents: 21015,
       earningsCents: null,
+      importedJobs: null,
       settlement: "closed",
     });
   });

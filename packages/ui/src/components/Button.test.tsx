@@ -45,6 +45,17 @@ describe("@jovi/ui Button", () => {
     view.done();
   });
 
+  it("Given a working button with a word for it, then the word changes and is read aloud", () => {
+    const view = mount(
+      <Button loading loadingLabel="Closing">
+        {SAVE}
+      </Button>,
+    );
+
+    expect(readAloud(view.one("button"))).toBe("Closing");
+    view.done();
+  });
+
   it("Given loading, then a spinner takes the icon's place, the label stays, a press does nothing and the button is announced as busy", () => {
     const onPress = vi.fn();
     const view = mount(

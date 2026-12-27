@@ -284,6 +284,71 @@
   color: var(--color-text-tertiary);
 }
 
+/* Step 6, the old jobs */
+.setup-import :is(h2, p, ul) {
+  margin: 0;
+}
+
+.setup-import h2 {
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+}
+
+.setup-import > :is(p, ul) {
+  margin-block-start: 6px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-text-secondary);
+}
+
+.setup-import ul,
+.setup-months {
+  padding: 0;
+  list-style: none;
+}
+
+.setup-import li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 4px;
+}
+
+.setup-import svg {
+  flex: none;
+  color: var(--color-money-positive);
+}
+
+.setup-months {
+  inline-size: 100%;
+  margin: 0;
+  border: 1px solid var(--color-border-default);
+  border-radius: 12px;
+  background: var(--color-bg-surface);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.setup-months li {
+  display: flex;
+  gap: 16px;
+  padding: 14px 16px;
+}
+
+.setup-months li + li {
+  border-block-start: 1px solid var(--color-border-default);
+}
+
+.setup-months b {
+  font-weight: 600;
+}
+
+.setup-months span {
+  margin-inline-start: auto;
+  color: var(--color-text-tertiary);
+}
+
 /* The way on */
 .setup-on {
   display: flex;

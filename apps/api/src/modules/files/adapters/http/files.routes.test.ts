@@ -26,6 +26,8 @@ import {
 import { createLogger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
 import { createMemoryRateLimits, type RateLimits } from "../../../../platform/rate-limit";
+import { createTestUses } from "../../../../platform/testing";
+import { realVendors } from "../../../../platform/testing/cloud-env";
 import { createFilesModule, mountFileRoutes } from "../../index";
 
 const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
@@ -256,8 +258,8 @@ describe("when Storage does not sign", () => {
         TRUSTED_PROXY_COUNT: "1",
         LIMITS_HMAC_SECRET: "l".repeat(32),
         RESERVED_NAMES_HMAC_SECRET: "r".repeat(32),
+        ...realVendors,
         APP_ENV: "staging",
-        GOOGLE_MAPS_API_KEY: "maps-key",
       }),
     );
     const { send } = setup({ storage });
@@ -295,6 +297,8 @@ describe("a caller without an access token", () => {
           secret: "test-email-link-secret-0123456789abcdef",
           publicApiUrl: "https://api.example.com",
         },
+        uses: createTestUses(),
+        logger: createLogger("fatal"),
       }),
     );
 
@@ -882,5 +886,56 @@ describe("a photo is for the tech the person saw", () => {
 
     expect(response.status).toBe(201);
     expect(signed).toHaveLength(1);
+  });
+});
+
+// B684. Spec: agent-os/specs/2026-12-25-2350-paid-features/b684.md (Photos, the failing check)
+describe("counting a finished photo", () => {
+  it("Given the check fails, when a photo is finished, then the answer is the same as always and one warn line has only a code", async () => {
+    const lines: string[] = [];
+    const db = createFakeDb((text) => {
+      if (text.includes("billing.take"))
+        throw Object.assign(new Error(`secret ${PATH}`), { code: "57014" });
+      return [
+        {
+          answer: {
+            outcome: "finished",
+            id: PHOTO,
+            business_id: BUSINESS,
+            job_id: JOB,
+            kind: "photo",
+            mime_type: "image/jpeg",
+            size_bytes: 390_000,
+            sha256: "a".repeat(64),
+            uploaded_by: ANN,
+            created_at: "2026-11-30 21:18:00.123456+00",
+          },
+        },
+      ];
+    });
+    const app = createApp({
+      logger: createLogger("debug", {}, (line) => lines.push(line)),
+      errorReporter: createFakeErrorReporter(),
+      verifyToken: async () => ({
+        userId: ANN,
+        businesses: { [BUSINESS]: ["job.update_status"] },
+        accessToken: "ann-token",
+      }),
+      db,
+    });
+
+    const response = await app.request(`/v1/attachments/${PHOTO}/finish`, {
+      method: "POST",
+      headers: { authorization: "Bearer ann-token", "content-type": "application/json" },
+      body: JSON.stringify({ businessId: BUSINESS }),
+    });
+
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as { attachment: { id: string } }).attachment.id).toBe(PHOTO);
+    const warns = logged(lines).filter((line) => /warn/i.test(String(line.severity ?? line.level)));
+    expect(warns).toEqual([
+      expect.objectContaining({ message: "photo not counted", reason: "57014" }),
+    ]);
+    expect(JSON.stringify(warns)).not.toContain("secret");
   });
 });

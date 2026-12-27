@@ -1,4 +1,4 @@
-// The customer of an open job (B772): directions, call and text, then what can be copied.
+// The customer of an open job (B788): directions, call and text, then what can be copied.
 import { callUrl, smsUrl } from "@jovi/shared";
 import { FormNote, HeadCard, type HeadCardAction } from "@jovi/ui";
 import { useState } from "react";

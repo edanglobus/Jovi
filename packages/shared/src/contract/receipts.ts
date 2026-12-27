@@ -2,6 +2,7 @@
 // Spec: agent-os/specs/2026-12-26-0845-owner-sends-receipt
 import { z } from "zod";
 import { customerEmailSchema } from "./customers";
+import { passedJobRefusal } from "./passed-job-refusal";
 import { defineRoute } from "./route";
 
 /** Where a done job's receipt stands. A wait and a failure are on the job (`receiptWaitsUntil`, `receiptFailedAt`). */
@@ -57,6 +58,7 @@ export const sendReceipt = defineRoute({
       code: "rate_limited",
       when: "Too many receipt emails in an hour: for this job, to this address or by this caller. Nothing was sent. Retry-After says when to try again; a repeat of an Idempotency-Key does not count",
     },
+    passedJobRefusal,
   ],
 });
 

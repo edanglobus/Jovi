@@ -15,6 +15,7 @@ import {
   nextAction,
   noPart,
   type TypedPart,
+  withQuote,
 } from "../close-form";
 import { hasPhotoRow } from "../close-photo";
 import { jobWorkReadOptions } from "../job-details";
@@ -26,14 +27,20 @@ import { useClosePhoto } from "./use-close-photo";
 import { useClosePreview } from "./use-close-preview";
 import { useCloseTax } from "./use-close-tax";
 
+/** What the page needs of the job; no rate is null, or missing in an older saved copy. */
+export type PageJob = Pick<JobWork["job"], "quotedPriceCents" | "taxBasisPoints"> & {
+  /** Null: not theirs to see. */
+  customer?: { name: string | null } | null;
+};
+
 export function useClosePage(
   businessId: string,
   jobId: string,
   mode: CloseMode,
   /** Set when an owner closes a tech's job (B522); null: the person closes their own. */
   seen: SeenTech | null = null,
-  /** The job's tax rate from the page that opened this one (B720); undefined: read here. */
-  pageRate?: number | null,
+  /** The job's tax rate and told price, from the page that opened this one; undefined: read here. */
+  pageJob?: PageJob,
 ) {
   const userId = useSignedIn()?.userId ?? null;
   const techId = seen?.techId ?? userId;
@@ -41,9 +48,9 @@ export function useClosePage(
     businessId,
     jobId,
     userId,
-    needsJob: mode === "done" && pageRate === undefined,
+    needsJob: mode === "done" && pageJob === undefined,
   });
-  const { send, outcome, savedBody, clearOutcome } = useCloseJob(businessId, jobId);
+  const { send, outcome, savedBody, savedState, clearOutcome } = useCloseJob(businessId, jobId);
   const [form, setForm] = useState(() => ({
     ...emptyCloseForm(),
     email: work ? emailFrom(work) : "",
@@ -54,12 +61,15 @@ export function useClosePage(
   const [reason, setReason] = useState("");
   const [triedReason, setTriedReason] = useState(false);
   const [askConfirm, setAskConfirm] = useState(false);
+  /** The price the parts question was about: a yes is good for that one only. */
+  const [askedFor, setAskedFor] = useState("");
+  const priceTold = (pageJob ?? work?.job)?.quotedPriceCents ?? null;
   const { filled, tax, waits } = useCloseTax({
     businessId,
     userId,
-    jobRate: mode === "canceled" ? undefined : jobRateOf(pageRate, work),
+    jobRate: mode === "canceled" ? undefined : jobRateOf(pageJob ?? work?.job),
     isJobReading: isReading,
-    form,
+    form: withQuote(form, priceTold),
   });
   const preview = useClosePreview(businessId, jobId, filled, techId);
   const photo = useClosePhoto();
@@ -75,9 +85,12 @@ export function useClosePage(
   return {
     number: work?.job.number ?? null,
     techName: seen?.name ?? null,
-    /** As typed; `filled` has the tax rate it starts with. */
+    /** Null: no name, or not known here. */
+    customerName: pageJob?.customer?.name ?? work?.customer.name ?? null,
+    /** As typed; `filled` has the price and the tax rate it starts with. */
     form,
     filled,
+    priceTold,
     tax,
     setForm,
     part,
@@ -95,13 +108,16 @@ export function useClosePage(
     photo,
     outcome,
     savedBody,
+    savedState,
     sending: send.isPending,
     canSend: mode === "canceled" || (canGoOn(filled) && !waits && photo.state.kind !== "working"),
     /** The F4 question: asked before sending, or when the API says the parts cost more (409). */
-    asksConfirm: askConfirm || outcome?.kind === "confirm_parts",
+    asksConfirm:
+      askedFor === filled.amountText && (askConfirm || outcome?.kind === "confirm_parts"),
     onClose: () => {
       clearOutcome();
       setTriedReason(true);
+      setAskedFor(filled.amountText);
       const action = mode === "canceled" ? "send" : nextAction(filled, part);
       if (action === "part_waits") {
         setPartWaits(true);
@@ -120,8 +136,7 @@ export function useClosePage(
 export type ClosePage = ReturnType<typeof useClosePage>;
 
 /** null: nobody set one; undefined: not known here, so the saved rate must not take its place. */
-const jobRateOf = (pageRate: number | null | undefined, work: JobWork | null) =>
-  pageRate !== undefined || !work ? pageRate : (work.job.taxBasisPoints ?? null);
+const jobRateOf = (job: PageJob | undefined) => (job ? (job.taxBasisPoints ?? null) : undefined);
 
 /**
  * The job as the job page under this sheet holds it: its number, saved email and tax rate. Read here

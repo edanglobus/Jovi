@@ -66,7 +66,12 @@ export function TechShareSheet({
           {outcome.text}
         </FormNote>
       ) : null}
-      <Button disabled={!sheet.save.on} loading={share.saving} onPress={() => void save()}>
+      <Button
+        disabled={!sheet.save.on}
+        loading={share.saving}
+        loadingLabel={t("working.saving")}
+        onPress={() => void save()}
+      >
         {sheet.save.label}
       </Button>
     </BottomSheet>

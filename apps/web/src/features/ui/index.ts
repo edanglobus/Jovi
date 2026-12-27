@@ -24,13 +24,14 @@ export {
 } from "./assign";
 export { Banner, type BannerType, OfflineBanner } from "./Banner";
 export { type Action, Button, type ButtonVariant, buttonStyle, offStyle } from "./Button";
+export { Breadcrumb, JobBreadcrumb } from "./breadcrumb";
 export { firstBusinessWith, viewAllBusiness } from "./business";
 // Moved down from jobs for every owner table (B105 customers).
 export { browserTimeZone, readBusinessDay, useBusinessDay, type ZoneState } from "./business-day";
 // Setup and Settings (B322): the checks and the steps of a logo.
 export { fileProblem, fileSize, type LogoSent, sendBusinessLogo } from "./business-logo";
 // The job, customer and tech panels (B469): moved down from jobs.
-export { ContactLinks, contactLinks } from "./ContactLinks";
+export { ContactLinks, contactLinks, mapItems } from "./ContactLinks";
 // The form an estimate and an invoice share (B562): moved down from estimates.
 export { CustomerCard } from "./CustomerCard";
 // Correction pieces the job and questions drawers share (B241): moved down from jobs.
@@ -50,6 +51,7 @@ export { downloadFile, downloadLink } from "./download";
 export { EmptyState } from "./EmptyState";
 export { ErrorState } from "./ErrorState";
 export { waitTime } from "./email-wait";
+export { FooterLine, OffReason } from "./FooterLine";
 export { InviteBody } from "./InviteBody";
 // Team and setup's invite step (B290, B479): one form with its checks, words and calls.
 export {
@@ -126,6 +128,7 @@ export { ShareField, ShareStep } from "./ShareInput";
 // The estimate and the invoice page (B336): moved down from estimates.
 export { SideCard } from "./SideCard";
 export { SEARCH_DEBOUNCE_MS, SEARCH_MIN_LENGTH, searchText } from "./search";
+export { loadMessagePlace, Messages, type Sent, useSentMessage } from "./sent-message";
 // Job drawer tech share (B296): the choice and its save body.
 export { percentBody, type ShareChoice } from "./share-choice";
 export {
@@ -139,11 +142,12 @@ export {
 } from "./styles";
 // Team invite (B103): the web's first form field.
 export { TextField } from "./TextField";
-export { taxRateQuery } from "./tax-rate";
+export { taxRateQuery, taxRateReadQuery } from "./tax-rate";
 export { EXAMPLE_WORDS, exampleShares } from "./tech-share";
 export { daysOffText, offThroughText, useTimeOff } from "./time-off";
 export { ConflictBanner, LeaveCheck } from "./Unsaved";
 export { useActionKeys } from "./use-action-keys";
+export { useCopy } from "./use-copy";
 export { useDebouncedSearch } from "./use-debounced-search";
 // The correction preview's debounce, moved down from jobs (B241).
 export { useFieldFocus } from "./use-field-focus";
@@ -161,4 +165,3 @@ export { useVisible } from "./use-visible";
 // After a refused read (B566): what the query client can't drop.
 export { useUnlessRefused, useWasRefused, withDay } from "./use-was-refused";
 export { WaitingEmail } from "./WaitingEmail";
-export { BackLink, JobsLink } from "./way-back";

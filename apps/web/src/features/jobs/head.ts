@@ -1,5 +1,11 @@
 // The head of the job panel in words (B374): who it is, and the line under it. Spec: agent-os/specs/2026-12-23-0011-web-side-panel-job
-import { isJobOpen, type JobDetail, type JobListItem } from "@jovi/shared";
+import {
+  businessClock,
+  isJobOpen,
+  type JobDetail,
+  type JobListItem,
+  jobsDayText,
+} from "@jovi/shared";
 import { t } from "../../i18n";
 import { dayTime, jobTechName, monthDay } from "./jobs";
 
@@ -19,10 +25,10 @@ function aboutLength(minutes: number): string {
 }
 
 /** What the head needs of the details; null while they load or failed: the row's words show. */
-export type HeadDetail = Pick<JobDetail, "customer" | "durationMinutes"> | null;
+export type HeadDetail = Pick<JobDetail, "customer" | "durationMinutes" | "imported"> | null;
 
 const customerName = (job: Pick<JobListItem, "customerName">, detail: HeadDetail) =>
-  detail ? (detail.customer?.name ?? null) : job.customerName;
+  detail ? (detail.customer?.name ?? detail.imported?.customerName ?? null) : job.customerName;
 
 /** The customer, or the job type when there is no name (or no `customer.view`). */
 export const panelTitle = (
@@ -30,14 +36,20 @@ export const panelTitle = (
   detail: HeadDetail,
 ): string => customerName(job, detail) ?? job.jobType.name;
 
-/** "Closed on Dec 24 · Originally scheduled for Dec 27" when it was done early (B627), else its start. */
-const whenFact = ({ start, plannedStart }: JobListItem, timeZone: string, now: Date): string =>
-  plannedStart
-    ? t("jobs.panel.closedEarly", {
-        closed: monthDay(start, timeZone),
-        planned: monthDay(plannedStart, timeZone),
-      })
+/** The start; only the day of an imported job, whose file has no time (B856). */
+const startFact = ({ start, imported }: JobListItem, timeZone: string, now: Date): string =>
+  imported
+    ? jobsDayText(businessClock(new Date(start), timeZone).day, businessClock(now, timeZone).day)
     : dayTime(start, timeZone, now);
+
+/** "Closed on Dec 24 · Originally scheduled for Dec 27" when it was done early (B627), else its start. */
+const whenFact = (job: JobListItem, timeZone: string, now: Date): string =>
+  job.plannedStart
+    ? t("jobs.panel.closedEarly", {
+        closed: monthDay(job.start, timeZone),
+        planned: monthDay(job.plannedStart, timeZone),
+      })
+    : startFact(job, timeZone, now);
 
 /**
  * "Car key · Today, 3:00 PM · about 1 hr · Dani Reyes"; the length only while the job is open.

@@ -1,7 +1,8 @@
 // Browser tabs in one test (B394, B396, spec agent-os/specs/2026-12-22-2004-web-session-order).
-// Never shipped. Each tab is its own page load (fresh modules) with its own sessionStorage; the
-// cookie jar, localStorage and BroadcastChannel are shared, as in a browser. Page code reads
-// globals, so the tab it runs in is followed with AsyncLocalStorage. Needs vitest's fake timers.
+// Never shipped. Each tab is its own page load (fresh modules, but see `shareSharedCode`) with its
+// own sessionStorage; the cookie jar, localStorage and BroadcastChannel are shared, as in a browser.
+// Page code reads globals, so the tab it runs in is followed with AsyncLocalStorage. Needs vitest's
+// fake timers.
 import { AsyncLocalStorage } from "node:async_hooks";
 import { getHealth } from "@jovi/shared";
 import { expect, vi } from "vitest";

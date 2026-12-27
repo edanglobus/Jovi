@@ -10,7 +10,9 @@ export type GroupCardProps = Omit<NativeProps<ViewProps>, "children"> & {
   /** Under the title, on the band ("6 jobs since Fri, Dec 18"). */
   line?: string | undefined;
   /** How many, at the end of the band ("3"). */
-  count?: string;
+  count?: string | undefined;
+  /** `count` in orange: what it says needs a look ("Mike is busy then"). */
+  isCountWarning?: boolean;
   /** Money at the end of the band, strong: the rows' sum ("$161.00"). */
   amount?: string;
   /** At the end of the band (a tertiary sm Button). */
@@ -37,10 +39,21 @@ function Title({ title, line }: { title: string | undefined; line: string | unde
   );
 }
 
+function Count({ children, isWarning }: { children: string | undefined; isWarning: boolean }) {
+  if (!children) return null;
+  const color = isWarning ? "text-status-warning" : "text-text-tertiary";
+  return (
+    <Text className={`shrink text-right font-sans text-body-small tabular-nums ${color}`}>
+      {children}
+    </Text>
+  );
+}
+
 export function GroupCard({
   title,
   line,
   count,
+  isCountWarning = false,
   amount,
   action,
   hasBoxedAction = false,
@@ -61,11 +74,7 @@ export function GroupCard({
           className={`min-h-10 flex-row items-center justify-between gap-4 bg-bg-selected px-4 ${action && !hasBoxedAction ? "py-0" : "py-2"}`}
         >
           <Title title={title} line={line} />
-          {count ? (
-            <Text className="font-sans text-body-small tabular-nums text-text-tertiary">
-              {count}
-            </Text>
-          ) : null}
+          <Count isWarning={isCountWarning}>{count}</Count>
           {amount ? (
             <Text className="font-sans text-body font-[600] tabular-nums text-text-primary">
               {amount}

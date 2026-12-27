@@ -15,9 +15,11 @@ import type {
   FieldDefinition,
   FreeTechs,
   HandDecisionWay,
+  ImportFileProblem,
   Job,
   JobClose,
   JobDetail,
+  JobImport,
   JobPercent,
   JobSearchPage,
   JobSearchRow,
@@ -30,6 +32,7 @@ import type {
   MoneyParty,
   MovableStatus,
   MySchedule,
+  MyThanks,
   PartLine,
   PaymentMethod,
   PhoneE164,
@@ -39,6 +42,8 @@ import type {
   StatusPoint,
 } from "@jovi/shared";
 import type { SplitView } from "../../ledger";
+import type { ImportFacts, JobToSave } from "../domain/import-picture";
+import type { FileSheet } from "../domain/import-values";
 
 export interface NewJobRow {
   id: string;
@@ -157,11 +162,46 @@ export interface JobEditRepo {
   ): Promise<EditOutcome>;
 }
 
+export type JobNowOutcome =
+  | { outcome: "saved"; techNotified: boolean }
+  | { outcome: "illegal" | "job_tech_changed" | "not_found" }
+  | { outcome: "tech_busy"; busyJobIds: string[] };
+
+export interface JobNowRepo {
+  /**
+   * A taken job's planned time becomes now (B764). For its own tech, or someone with job.create and
+   * job.view_all. `techId`: the tech the person saw on it.
+   */
+  doNow(
+    userId: string,
+    job: { businessId: string; jobId: string; techId: string; allowOverlap: boolean },
+  ): Promise<JobNowOutcome>;
+}
+
 export type WorkOutcome = { outcome: "found"; work: JobWork } | { outcome: "not_found" };
 
 export interface JobWorkRepo {
   /** The caller's own active job with its job type and who to call. Needs job.update_status. */
   view(userId: string, businessId: string, jobId: string): Promise<WorkOutcome>;
+}
+
+export interface NextTimeNoteRepo {
+  /** False: no such note, or not the caller's to remove (B866). */
+  remove(userId: string, businessId: string, noteId: string): Promise<boolean>;
+}
+
+export type ThanksRefusal = "not_found" | "not_thankable" | "already_thanked";
+
+/** "Nice work" (B867). The owner's side of one job comes with `JobDetailRepo`. */
+export interface ThanksRepo {
+  /** Without a text: a plain "Nice work". */
+  give(
+    userId: string,
+    thanks: { businessId: string; jobId: string; text?: string | undefined },
+  ): Promise<"sent" | ThanksRefusal>;
+  mine(userId: string): Promise<MyThanks[]>;
+  /** False: no such thanks, or not theirs. */
+  seen(userId: string, thanksId: string): Promise<boolean>;
 }
 
 export type CanceledJobOutcome =
@@ -283,6 +323,8 @@ export interface CloseRequest {
   customerEmail?: string | undefined;
   /** The tech the caller saw on the job (B535); left out: not checked. */
   techId?: string | undefined;
+  /** A done close only: for the next visit, saved in the same transaction (B866). */
+  nextTimeNote?: string | undefined;
 }
 
 export interface CloseAnswer {
@@ -412,6 +454,7 @@ export interface NewJobType {
   durationMinutes: number;
   priceMinCents: number | null;
   priceMaxCents: number | null;
+  fields: FieldDefinition[];
 }
 
 /** The fields an edit changes; a key left out stays as it is, null clears a price. */
@@ -419,6 +462,8 @@ export interface JobTypeChanges {
   name?: string | undefined;
   priceMinCents?: number | null | undefined;
   priceMaxCents?: number | null | undefined;
+  /** The whole list, in order. */
+  fields?: FieldDefinition[] | undefined;
 }
 
 export type AddJobTypeOutcome =
@@ -502,9 +547,13 @@ export interface JobSearchRequest extends JobFilterValues {
   rows: number;
 }
 
+/** `isCopy`: another business sent it (B661). For the export only: the answer to the apps leaves it out. */
+export type FoundJob = JobSearchRow & { isCopy?: true };
+export type FoundJobsPage = Omit<JobSearchPage, "items"> & { items: FoundJob[] };
+
 export interface JobSearchRows {
   /** Each item with its start as the database wrote it, for the cursor. */
-  items: { at: string; item: JobSearchRow }[];
+  items: { at: string; item: FoundJob }[];
   totals: JobSearchPage["totals"];
 }
 
@@ -526,6 +575,8 @@ export interface JobsTablePlace {
 
 export interface JobsTableRequest extends JobFilterValues {
   businessId: string;
+  /** Only the job with this number, exactly (B745); null: any. */
+  number: number | null;
   needsYou: boolean;
   /** The app knows unpaid: its reason, its order and its money. */
   withUnpaid: boolean;
@@ -771,4 +822,44 @@ export interface EstimatesRepo {
     decision: EstimateDecision,
     inbox: string | null,
   ): Promise<DecideEstimateOutcome>;
+}
+
+/** Reads an .xlsx or CSV file of a stranger (integrations/spreadsheet). */
+export interface FileReader {
+  read(
+    bytes: Uint8Array,
+    limits: { rows: number },
+  ): Promise<{ ok: true; sheets: FileSheet[] } | { ok: false; problem: ImportFileProblem }>;
+}
+
+/** What a file is compared with. `version` changes with every import and undo. */
+export type VersionedImportFacts = ImportFacts & { version: number };
+
+export interface JobImportsRepo {
+  /** No import.run, live: 42501. */
+  facts(
+    userId: string,
+    ask: { businessId: string; phones: string[]; firstDay: string | null; lastDay: string | null },
+  ): Promise<VersionedImportFacts>;
+  /**
+   * All the jobs or none. saved: also when this id was saved before. changed: another import or an
+   * undo came in since the facts were read. No import.run, live: 42501.
+   */
+  save(
+    userId: string,
+    file: {
+      id: string;
+      businessId: string;
+      fileName: string;
+      leftOutRows: number;
+      version: number;
+      jobs: JobToSave[];
+    },
+  ): Promise<{ outcome: "saved"; import: JobImport } | { outcome: "id_taken" | "changed" }>;
+  list(userId: string, businessId: string): Promise<JobImport[]>;
+  undo(
+    userId: string,
+    businessId: string,
+    importId: string,
+  ): Promise<{ outcome: "undone"; jobs: number; customers: number } | { outcome: "not_found" }>;
 }

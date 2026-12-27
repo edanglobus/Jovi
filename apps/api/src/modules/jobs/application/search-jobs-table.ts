@@ -27,6 +27,7 @@ export const searchJobsTable =
     const { items, groups, moment, ...rest } = await tables.read(userId, {
       ...filterValues(input),
       businessId: input.businessId,
+      number: input.number ?? null,
       needsYou: input.needsYou ?? false,
       withUnpaid: input.withUnpaid ?? false,
       // As many as the Insights card counts, so both name the same jobs.

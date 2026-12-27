@@ -5,6 +5,7 @@ import { businessClock } from "./calendar/calendar";
 import type { CustomerLookup } from "./contract/customers";
 import type { CustomFieldList, CustomFields } from "./contract/jobs";
 import { oneLine } from "./control-characters";
+import { customerAddresses } from "./new-job-customer";
 import type { FieldDefinition } from "./trade-packs";
 
 /** `scheduled` is Pick a day; the name is older than Later today (B380) and saved in drafts. */
@@ -18,7 +19,8 @@ const isBlank = (value: string | boolean | null | undefined): boolean =>
   value == null || (typeof value === "string" && oneLine(value) === "");
 
 export interface MoreValues {
-  price: string;
+  /** Left out by a form that shows Price by itself. */
+  price?: string;
   /** null: the business's saved rate, not touched. Left out by a form with no Tax field. */
   tax?: string | null;
   aptNote: string;
@@ -64,7 +66,11 @@ export function shownJobTypes<T extends { id: string }>(
   return types.filter((type, index) => index < FIRST_TYPES || type.id === picked);
 }
 
-type KnownCustomer = Pick<CustomerLookup, "name" | "lastAddress">;
+type KnownCustomer = Pick<CustomerLookup, "name" | "lastAddress" | "properties">;
+
+/** The address to fill in by itself; "" with several to pick from: a guess sends the tech to the wrong door. */
+const onlyAddress = (customer: KnownCustomer): string =>
+  customerAddresses(customer).length > 1 ? "" : (customer.lastAddress ?? "");
 
 /** Name and address with the known customer's, only where nothing was typed. */
 export const fillFromCustomer = (
@@ -72,7 +78,7 @@ export const fillFromCustomer = (
   customer: KnownCustomer,
 ): { name: string; address: string } => ({
   name: isBlank(name) ? (customer.name ?? "") : name,
-  address: isBlank(address) ? (customer.lastAddress ?? "") : address,
+  address: isBlank(address) ? onlyAddress(customer) : address,
 });
 
 /** True while the address is the customer's last one (the "Same as last time" line). */

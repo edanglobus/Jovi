@@ -75,7 +75,7 @@ Each line becomes one test with the same words. Olive is the owner, Ann a tech w
 - [x] Given an accepted or on the way job and no `job.view_all`, then there is no Close the job
 - [x] Given a new or offered job, then there is no Close the job
 - [x] Given the form is open on an accepted job, when the tech moves it to on the way or arrived, then the form and what was typed stay and it can still be closed
-- [x] Given an accepted or on the way job, then Close the job is the last button but not the main one, after Cancel job and Edit job; on arrived it is the main one
+- [x] Given an accepted or on the way job, then Close the job is the last button but not the main one, after Cancel job and Edit job; on arrived it is the main one (since 2026-12-27-0140-web-getting-around: the main one on all three)
 - [x] Given the form is open on an accepted job, when the job is given back, canceled or done, then it says the job changed and the button is off
 - [x] Given the form is open on Dani's job, when it is read as Mike's, also after it was new in between, then it says the job changed, the button is off, and Mike's name is never beside Dani's split
 - [x] Given the form is open on Dani's job and it is read as Mike's, when the amount or the method is changed, then no split is asked and none shows

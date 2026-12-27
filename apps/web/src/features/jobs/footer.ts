@@ -11,7 +11,7 @@ export interface PanelFooter {
   /** The next step, the last button. */
   main: Extract<FooterButton, "send" | "resend" | "close"> | null;
   /** Before it, in this order. */
-  others: Exclude<FooterButton, "send" | "resend">[];
+  others: Exclude<FooterButton, "send" | "resend" | "close">[];
 }
 
 export function panelFooter({
@@ -35,15 +35,12 @@ export function panelFooter({
   const waits = chooseTechShown(status, canAssign);
   const send = status === "new" && freeTechs > 0 ? "send" : null;
   const closes = closeShown(status, { canClose, canSeeAll });
-  // Before Arrived the usual next step is the tech's: Close the job is there, but not the main one.
-  const closeIsMain = closes && status === "arrived";
   return {
-    main: waits ? (status === "offered" ? "resend" : send) : closeIsMain ? "close" : null,
+    main: waits ? (status === "offered" ? "resend" : send) : closes ? "close" : null,
     others: [
       ...(cancelShown(status, canCancel) ? (["cancel"] as const) : []),
       ...(canEdit ? (["edit"] as const) : []),
       ...(status === "done" && canCorrect ? (["correct"] as const) : []),
-      ...(closes && !closeIsMain ? (["close"] as const) : []),
     ],
   };
 }

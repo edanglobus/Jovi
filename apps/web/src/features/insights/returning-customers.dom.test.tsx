@@ -787,17 +787,24 @@ describe("customers who come back: permissions", () => {
     expect(sentTo("listCallAgain")).toEqual([]);
   });
 
-  it("Given a read answers 403, 404 or no business after its names showed, then those names leave the screen", async () => {
-    for (const code of ["permission_denied", "not_found", "no_business"]) {
-      freshPage();
-      answer({});
+  it.each(["permission_denied", "not_found", "no_business"])(
+    "Given the card's read answers 403, 404 or no business after its names showed, then those names leave the screen (%s)",
+    async (code) => {
       answerQuiet();
       await open("/insights");
       const card = shown();
       api.answers.listCallAgain = () => failed(code);
+
       await reload();
-      const cardAfter = shown();
-      freshPage();
+
+      expect(card).toContain("Nina Alvarez");
+      expect(shown()).not.toContain("Nina Alvarez");
+    },
+  );
+
+  it.each(["permission_denied", "not_found", "no_business"])(
+    "Given a read of the page answers 403, 404 or no business after its names showed, then those names leave the screen (%s)",
+    async (code) => {
       answerQuiet();
       await open(PAGE);
       const page = shown();
@@ -808,38 +815,37 @@ describe("customers who come back: permissions", () => {
 
       await reload();
 
-      expect(card, code).toContain("Nina Alvarez");
-      expect(cardAfter, code).not.toContain("Nina Alvarez");
-      expect(page, code).toContain("Nina Alvarez");
+      expect(page).toContain("Nina Alvarez");
       // Only the list was refused: the best customers are the other read's.
-      expect(listGone, code).not.toContain("Nina Alvarez");
-      expect(listGone, code).toContain("Hill Country Rentals");
-      expect(shown(), code).not.toContain("Hill Country Rentals");
-    }
-  });
+      expect(listGone).not.toContain("Nina Alvarez");
+      expect(listGone).toContain("Hill Country Rentals");
+      expect(shown()).not.toContain("Hill Country Rentals");
+    },
+  );
 
-  it("Given the refusal is followed by a 500, then the names and phones stay away", async () => {
-    for (const code of ["permission_denied", "not_found", "no_business"]) {
-      for (const at of ["/insights", PAGE]) {
-        freshPage();
-        answer({});
-        answerQuiet();
-        await open(at);
-        const held = shown();
-        api.answers.listCallAgain = () => failed(code);
-        api.answers.getReturningCustomers = () => failed(code);
-        await reload();
-        api.answers.listCallAgain = () => failed("internal");
-        api.answers.getReturningCustomers = () => failed("internal");
+  it.each(
+    ["permission_denied", "not_found", "no_business"].flatMap((code) =>
+      ["/insights", PAGE].map((at): [string, string] => [code, at]),
+    ),
+  )(
+    "Given the refusal is followed by a 500, then the names and phones stay away (%s, %s)",
+    async (code, at) => {
+      answerQuiet();
+      await open(at);
+      const held = shown();
+      api.answers.listCallAgain = () => failed(code);
+      api.answers.getReturningCustomers = () => failed(code);
+      await reload();
+      api.answers.listCallAgain = () => failed("internal");
+      api.answers.getReturningCustomers = () => failed("internal");
 
-        await reload();
+      await reload();
 
-        expect(held, `${code} ${at}`).toContain("Nina Alvarez");
-        expect(shown(), `${code} ${at}`).not.toMatch(/Nina Alvarez|Hill Country Rentals/);
-        expect(calls(), `${code} ${at}`).toEqual([]);
-      }
-    }
-  });
+      expect(held).toContain("Nina Alvarez");
+      expect(shown()).not.toMatch(/Nina Alvarez|Hill Country Rentals/);
+      expect(calls()).toEqual([]);
+    },
+  );
 
   it("Given one month is refused, then another month seen before does not show its held names", async () => {
     await open(`${PAGE}?month=2026-11`);

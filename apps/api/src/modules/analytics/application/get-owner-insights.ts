@@ -49,12 +49,13 @@ function jobTypesCard(sums: OwnerSums): OwnerInsights["jobTypes"] {
     )
       .slice(0, 2)
       .map((row) => row.jobTypeId),
-    rows: rows.map(({ jobTypeId, name, jobsDone, keptCents }) => ({
+    rows: rows.map(({ jobTypeId, name, jobsDone, keptCents, keptUnknownJobs = 0 }) => ({
       jobTypeId,
       name,
       jobsDone,
       keptCents,
-      keptPerJobCents: share(keptCents, jobsDone) ?? 0,
+      keptPerJobCents: share(keptCents, jobsDone - keptUnknownJobs) ?? 0,
+      keptUnknownJobs,
       isBestPerJob: jobTypeId === bestPerJobId,
     })),
   };
@@ -162,7 +163,10 @@ function areasCard(sums: OwnerSums): OwnerInsights["areas"] {
   );
   return {
     title: areasTitle(rows),
-    rows: rows.map((row) => ({ ...row, keptPerJobCents: share(row.keptCents, row.jobsDone) ?? 0 })),
+    rows: rows.map((row) => ({
+      ...row,
+      keptPerJobCents: share(row.keptCents, row.jobsDone - (row.keptUnknownJobs ?? 0)) ?? 0,
+    })),
   };
 }
 
@@ -238,6 +242,7 @@ function ownerInsightsOf(sums: OwnerSums): OwnerInsights {
     tech: sums.tech,
     numbers,
     taxToHandOverCents: sums.taxToHandOverCents,
+    keptUnknownJobs: sums.keptUnknownJobs,
     before: before && {
       ...before,
       numbers: numbersOf(sums.beforeDays.filter((one) => one.day <= before.throughDay)),

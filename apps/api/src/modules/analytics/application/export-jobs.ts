@@ -7,18 +7,24 @@ import {
   EXPORT_MAX_JOBS,
   err,
   type JobFilters,
-  type JobListItem,
   type JobSearchPage,
   type JobsExport,
   ok,
-  type PaymentMethod,
+  paymentMethodWords,
   type Result,
   statusTexts,
   statusWord,
   XLSX_MIME_TYPE,
 } from "@jovi/shared";
 import { AppError } from "../../../platform/errors";
-import type { ExportAuditRepo, JobListPort, SheetCell, SheetPort, TimeZoneRepo } from "./ports";
+import type {
+  ExportAuditRepo,
+  ExportedJob,
+  JobListPort,
+  SheetCell,
+  SheetPort,
+  TimeZoneRepo,
+} from "./ports";
 import {
   dollars,
   hasTax,
@@ -32,17 +38,13 @@ import { techSheet } from "./tech-summary";
 /** Rows per read of the list. */
 export const EXPORT_PAGE_SIZE = 1000;
 
-const methodWords: Record<PaymentMethod, string> = {
-  cash: "Cash",
-  card: "Card",
-  check: "Check",
-  zelle: "Zelle",
-  venmo: "Venmo",
-};
+/** An imported job has only its day: its file has no time (B855). */
+const startCell = (job: ExportedJob, zone: string) =>
+  localTime(job.start, zone).slice(0, job.imported ? "yyyy-mm-dd".length : undefined);
 
 /** `withTax`: show the Tax and Total columns; a compare decides once for its two months (B721). */
 export function jobsSheet(
-  items: JobListItem[],
+  items: ExportedJob[],
   zones: Map<string, string>,
   manyBusinesses: boolean,
   withTax = hasTax(items),
@@ -61,13 +63,13 @@ export function jobsSheet(
     ...(manyBusinesses ? ["Business"] : []),
   ];
   const rows = items.map((job): SheetCell[] => [
-    localTime(job.start, zones.get(job.businessId) ?? "UTC"),
+    startCell(job, zones.get(job.businessId) ?? "UTC"),
     job.jobType.name,
-    job.customerName,
-    job.address,
-    job.techId === null ? null : (job.techName ?? REMOVED_PERSON),
+    job.isCopy ? null : job.customerName,
+    job.isCopy ? null : job.address,
+    job.techId === null ? job.techName : (job.techName ?? REMOVED_PERSON),
     statusTexts[`status.${statusWord(job.status)}`],
-    job.paymentMethod === null ? null : methodWords[job.paymentMethod],
+    job.paymentMethod === null ? null : paymentMethodWords[job.paymentMethod],
     job.amountCents === null ? null : dollars(job.amountCents),
     ...tax.cells(job),
     ...(manyBusinesses ? [job.businessId] : []),
@@ -105,7 +107,7 @@ export async function readList(
   filters: JobFilters,
   max = EXPORT_MAX_JOBS,
 ) {
-  const items: JobListItem[] = [];
+  const items: ExportedJob[] = [];
   let totals: JobSearchPage["totals"] = [];
   let cursor: string | undefined;
   do {

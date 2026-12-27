@@ -5,6 +5,17 @@ import { t } from "../../i18n";
 
 export type PermissionStatus = "granted" | "denied" | "undetermined" | "unavailable";
 
+/**
+ * What the phone's answer means here. A new Android phone (13 and up) says "denied" before it was ever
+ * asked, so there the word counts only once the phone can't be asked any more (B790).
+ */
+export function statusOf(
+  { status, canAskAgain }: { status: PermissionStatus; canAskAgain: boolean },
+  os: string,
+): PermissionStatus {
+  return os === "android" && status === "denied" && canAskAgain ? "undetermined" : status;
+}
+
 export interface PhonePermission {
   status(): Promise<PermissionStatus>;
   /** Asks the phone. Only the explainer calls it (F17: explain first). */

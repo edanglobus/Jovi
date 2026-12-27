@@ -4,7 +4,7 @@
 import type { JobOpenOffer } from "@jovi/shared";
 import { Button } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import { Banner, muted, text } from "../../ui";
+import { Banner, muted, OffReason, text } from "../../ui";
 import type { ResendView } from "../hooks/use-resend";
 import { pickedInOrder, type ResendRow, resendButton, resendRows } from "../resend";
 
@@ -133,6 +133,7 @@ export function ResendFooter(props: ResendProps) {
   const button = resendButton(resend.picked.length, resend.sending);
   return (
     <>
+      {resend.picked.length === 0 ? <OffReason>{t("jobs.resend.missing")}</OffReason> : null}
       <Button variant="secondary" size="sm" onClick={resend.onCancel}>
         {t("jobs.resend.cancel")}
       </Button>
@@ -140,6 +141,8 @@ export function ResendFooter(props: ResendProps) {
         size="sm"
         onClick={() => resend.onSend(pickedInOrder(rowsOf(props), resend.picked))}
         disabled={button.disabled}
+        loading={resend.sending}
+        loadingLabel={t("working.sending")}
       >
         {button.label}
       </Button>

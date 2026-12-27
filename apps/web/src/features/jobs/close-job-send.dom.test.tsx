@@ -2,7 +2,7 @@
 // who may. Money: the exact body and its Idempotency-Key.
 import { closeJob } from "@jovi/shared";
 import { act } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addPart,
   backLink,
@@ -36,6 +36,7 @@ import {
   ok,
   open,
   openButton,
+  openOnce,
   page,
   press,
   readAgain,
@@ -53,6 +54,7 @@ import { JobsPage } from ".";
 vi.mock("../../api", async () => (await import("../../../test/jobs-page.fake")).fakeApi);
 vi.mock("../auth", async () => (await import("../../../test/jobs-page.fake")).fakeAuth);
 
+beforeAll(() => openOnce(<JobsPage />));
 beforeEach(async () => {
   setUp();
   auth.businesses = { [A]: CLOSER };
@@ -213,8 +215,9 @@ describe("closing", () => {
     },
   );
 
-  it("Given the tech closed it meanwhile, when the close answers 409 `illegal_status_change` or 404, then the panel says the job changed, offers Back to the job and reads it again", async () => {
-    for (const code of ["illegal_status_change", "not_found"]) {
+  it.each(["illegal_status_change", "not_found"])(
+    "Given the tech closed it meanwhile, when the close answers 409 `illegal_status_change` or 404, then the panel says the job changed, offers Back to the job and reads it again (%s)",
+    async (code) => {
       api.answers.closeJob = () => failed(code);
       await filled();
       const reads = sentTo("getJobDetail").length;
@@ -223,11 +226,11 @@ describe("closing", () => {
       const said = panel();
       await press(inPanel("Back to the job"));
 
-      expect(said, code).toContain("This job changed. Nothing was saved from here.");
-      expect(sentTo("getJobDetail").length, code).toBeGreaterThan(reads);
-      expect(field("Price"), code).toBeUndefined();
-    }
-  });
+      expect(said).toContain("This job changed. Nothing was saved from here.");
+      expect(sentTo("getJobDetail").length).toBeGreaterThan(reads);
+      expect(field("Price")).toBeUndefined();
+    },
+  );
 
   // Spec: agent-os/specs/2026-12-23-0951-owner-close-early (B521).
   it("Given the form is open on an accepted job, when the tech moves it to on the way or arrived, then the form and what was typed stay and it can still be closed", async () => {
@@ -248,17 +251,18 @@ describe("closing", () => {
     ]);
   });
 
-  it("Given the form is open on an accepted job, when the job is given back, canceled or done, then it says the job changed and the button is off", async () => {
-    for (const status of ["new", "canceled", "done"] as const) {
+  it.each(["new", "canceled", "done"] as const)(
+    "Given the form is open on an accepted job, when the job is given back, canceled or done, then it says the job changed and the button is off (%s)",
+    async (status) => {
       const row = await filled({ status: "accepted" });
       api.answers.getJobDetail = detailsOf([row], { status });
 
       await readAgain();
 
-      expect(panel(), status).toContain("This job changed. Nothing was saved from here.");
-      expect(isOff(closeButton()), status).toBe(true);
-    }
-  });
+      expect(panel()).toContain("This job changed. Nothing was saved from here.");
+      expect(isOff(closeButton())).toBe(true);
+    },
+  );
 
   it("Given a close in flight, then the fields, Back and Cancel are off; given the panel was closed and it fails, then the page names the job and why", async () => {
     let answer: (value: unknown) => void = () => undefined;

@@ -38,8 +38,10 @@
   `deleted_at`: a business always has a plan
 - A person's address searches of a day (B734) are a row of `platform.rate_limit_counters`: a hash, no user id. An erase
   does not clear it (the person may work for another business); it goes within 10 minutes after midnight UTC
-- `billing.admin_changes` (B679: who changed a switch, before, after and why) is a log itself: no audit trigger, excluded
+- `billing.admin_changes` (B679, B681: who changed a switch, a plan or a feature of a business, before, after and why) is a log itself: no audit trigger, excluded
   by name, append-only for every role (triggers refuse update, delete and truncate). `business_id` is null for everyone
+- `platform.admin_old_emails` (B853, the login email an admin had before) has no business, no audit trigger and no soft delete: personal data that
+  is hard deleted after 30 days, and at once with the admin row or the login's row (an erase deletes only `identity.user_logins`, so a trigger there does it)
 - `messaging.push_tokens` (B73, a person's phones, no business) has no audit trigger and no soft
   delete: a phone sends its token again on start. Hard deleted on remove, on Expo's
   `DeviceNotRegistered`, and by a trigger when the account is deleted
@@ -56,6 +58,8 @@
   saves the change (`identity.audit_login_change`), never through a client
 - `jobs.tech_adds` (B435, what a tech typed on a job they added) has the audit trigger but
   `undone_at` instead of `deleted_at`: an undone add keeps its row, its personal values wiped
+- `dispatch.passes` (B661) has the audit trigger but `state`, `ended_at` and `end_reason` instead of `deleted_at`. The row is
+  the sender's: the ids of the receiver are personal, so its log says "changed"
 - `messaging.receipt_sends` (B319, B692) and `messaging.untold_moves` (B686) have the audit
   trigger but no `updated_at` or `deleted_at`
 - Audit log and ledger are append-only, enforced in the DB (grants + trigger), not only in code

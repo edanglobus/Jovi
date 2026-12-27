@@ -1,15 +1,21 @@
 // The New job drawer's state: the draft (kept in the tab), job types, the customer lookup,
 // who is free, the business time zone and Create job. Logic lives in the plain .ts files.
-// Spec: agent-os/specs/2026-12-23-0017-web-new-job-short
+// Specs: agent-os/specs/2026-12-23-0017-web-new-job-short, 2026-12-27-1120-new-job-any-order
 import {
   type BusinessActions,
+  type CustomerListItem,
   codeOf,
+  customerAddresses,
   hasMoreProblem,
   hasMoreValue,
   isGoneCode,
   isOwners,
+  isRefused,
   type JobType,
+  type MissingPart,
+  missingPart,
   taxRateText,
+  unlessRefused,
   uuidv7,
 } from "@jovi/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -21,28 +27,36 @@ import {
   myBusinessesQuery,
   type NewJobCustomer,
   type NewJobSlot,
-  taxRateQuery,
+  taxRateReadQuery,
   useBusinessDay,
 } from "../../ui";
 import { dispatchCall, jobTypesQuery, splitQuery, teamQuery } from "../api";
 import { createDispatch, type SendOutcome } from "../dispatch";
 import { clearDraft, readDraft, saveDraft } from "../draft-store";
 import {
+  aboutPhone,
   changedPaths,
   emptyDraft,
   type FieldErrors,
   fillFromPick,
   formProblems,
+  lookupPhone,
   type NewJobDraft,
+  NOTHING_SAID,
   problemText,
+  type Said,
   withAddress,
   withCustomer,
   withFilled,
+  withFound,
   withJobType,
+  withoutCustomer,
   withSlot,
 } from "../form";
 import { isMade, type LateJob, lateJob } from "../outcome";
+import type { WhoPick } from "../who";
 import { useCustomer } from "./use-customer";
+import { useCustomerSearch } from "./use-customer-search";
 import { useWho } from "./use-who";
 
 /** Lists the drawer changes: asked again after a job is created. "jobs" holds the calendar too. */
@@ -111,7 +125,12 @@ export function useNewJob({
   const [saved, setSaved] = useState<Saved>(opened.saved);
   /** Only looked at so far: closing now must leave the kept draft without the slot. */
   const isSlotOnly = useRef(opening.slot !== null);
-  const [errors, setErrors] = useState<FieldErrors>({});
+  const [refused, setRefused] = useState<{ errors: FieldErrors; draft: NewJobDraft } | null>(null);
+  // A problem goes with the first change of its field, also when the lookup fills it.
+  const fixed = refused ? changedPaths(refused.draft, draft) : [];
+  const errors: FieldErrors = Object.fromEntries(
+    Object.entries(refused?.errors ?? {}).filter(([path]) => !fixed.includes(path)),
+  );
   /** Counts the refused sends, so the form can go to the first problem each time. */
   const [refusals, setRefusals] = useState(0);
   /** null: not pressed yet, so it is open only with something typed in it. */
@@ -136,27 +155,34 @@ export function useNewJob({
 
   const jobTypes = useQuery({ ...jobTypesQuery(businessId), enabled: businessId !== "" });
   const jobType: JobType | undefined = jobTypes.data?.find((one) => one.id === draft.jobTypeId);
-  const hasMore = hasMoreValue(draft);
+  // Price shows by itself.
+  const { price: _price, ...moreValues } = draft;
+  const hasMore = hasMoreValue(moreValues);
   const moreOpen = morePressed ?? hasMore;
 
   /** A made job's draft is gone for good: keeping it would offer to make that job again. */
   const keep = (next: NewJobDraft) => {
     if (!jobExists) setSaved(saveDraft(tab(), userId, businessId, next) ? "saved" : "refused");
   };
+  /** The note and email typed before a number. A kept draft has none: its note may be about that customer. */
+  const saidBefore = useRef<Said>(NOTHING_SAID);
+  const about = useRef(aboutPhone(draft));
+  const setAbout = (phone: string | null) => {
+    if (about.current === null) saidBefore.current = { notes: draft.notes, email: draft.email };
+    about.current = phone;
+  };
+  /** What the person changed. */
   const update = (changed: NewJobDraft) => {
-    const next = withFilled(draft, changed, customer);
+    const number = lookupPhone(changed.phone);
+    if (number !== null && number !== about.current) setAbout(number);
+    apply(withFilled(draft, changed, customer));
+  };
+  const apply = (next: NewJobDraft) => {
     // The open job warning was for the old phone.
     if (next.phone !== draft.phone && outcome?.kind === "open_job") setOutcome(null);
     // Emptying its last field must not close the part under the person's hands.
     if (moreOpen) setMorePressed(true);
     isSlotOnly.current = false;
-    // A problem goes with the first change of its field; the next send checks again.
-    const fixed = changedPaths(draft, next);
-    if (fixed.some((path) => path in errors)) {
-      setErrors(
-        Object.fromEntries(Object.entries(errors).filter(([path]) => !fixed.includes(path))),
-      );
-    }
     setDraft(next);
     keep(next);
   };
@@ -171,13 +197,22 @@ export function useNewJob({
     businessId,
   });
 
+  const search = useCustomerSearch({
+    businessId,
+    canLookup,
+    // A known customer is found already.
+    typed: customer
+      ? null
+      : { phone: draft.phone, name: draft.customerName, address: draft.address },
+  });
+
   const zone = useBusinessDay(businessId === "" ? null : businessId);
   const split = useQuery({ ...splitQuery(businessId), enabled: canSeeSplit && businessId !== "" });
   const rate = useQuery({
-    ...taxRateQuery(businessId),
+    ...taxRateReadQuery(businessId),
     enabled: businessId !== "" && held.includes("job.close"),
   });
-  const savedRate = rate.data ?? null;
+  const savedRate = unlessRefused(rate.data) ?? null;
   const who = useWho({ businessId, held, userId, draft, jobType });
   const { takerId } = who;
   const asksTeam = canSeeSplit && takerId !== null;
@@ -192,15 +227,21 @@ export function useNewJob({
   };
 
   // Only the lookup's own refusal says the customer may not be seen, so any other one asks it again.
-  const lookAgain = useCallback(
-    () => void client.invalidateQueries({ queryKey: ["newJob", "lookup", businessId] }),
-    [client, businessId],
-  );
-  const isRefusedElsewhere =
-    who.isRefused || [jobTypes, split, zone].some(({ error }) => isRefusal(error));
+  const lookAgain = useCallback(() => {
+    for (const read of ["lookup", "latestCustomers"])
+      void client.invalidateQueries({ queryKey: ["newJob", read, businessId] });
+  }, [client, businessId]);
+  // Which ones, not only whether: one more refusal asks it again too.
+  const refusedReads = [
+    who.isRefused,
+    isRefused(rate.data),
+    ...[jobTypes, split, team, zone, search].map(({ error }) => isRefusal(error)),
+  ]
+    .flatMap((refused, at) => (refused ? [at] : []))
+    .join();
   useEffect(() => {
-    if (isRefusedElsewhere) lookAgain();
-  }, [isRefusedElsewhere, lookAgain]);
+    if (refusedReads !== "") lookAgain();
+  }, [refusedReads, lookAgain]);
 
   const readListsAgain = () => {
     for (const key of CHANGED_LISTS) void client.invalidateQueries({ queryKey: [...key] });
@@ -212,9 +253,10 @@ export function useNewJob({
   };
 
   const refuse = (problems: FieldErrors) => {
-    setErrors(problems);
-    if (Object.keys(problems).length === 0) return;
-    if (hasMoreProblem(problems)) setMorePressed(true);
+    setRefused({ errors: problems, draft });
+    if (Object.keys(problems).length === 0 && !who.isMissing) return;
+    const { quotedPriceCents: _price, ...inMore } = problems;
+    if (hasMoreProblem(inMore)) setMorePressed(true);
     setRefusals((count) => count + 1);
   };
 
@@ -254,6 +296,12 @@ export function useNewJob({
     }
   }
 
+  /** What the main button asks for next; null: the job can be sent. */
+  const missing: MissingPart | null = missingPart(
+    formProblems(draft, jobType, new Date()),
+    who.isMissing,
+  );
+
   function submit() {
     const problems = formProblems(draft, jobType, new Date());
     refuse(
@@ -261,13 +309,10 @@ export function useNewJob({
         Object.entries(problems).map(([path, problem]) => [path, problemText(problem)]),
       ),
     );
-    if (Object.keys(problems).length > 0 || !jobType) return;
+    if (Object.keys(problems).length > 0 || !jobType || who.isMissing) return;
     const allowOpenJob = outcome?.kind === "open_job";
     void run(() =>
-      dispatch.send(
-        { ...draft, who: who.who },
-        { jobType, allowOpenJob, savedRate, ...who.sendTo },
-      ),
+      dispatch.send({ ...draft, ...who.pick }, { jobType, allowOpenJob, savedRate, ...who.sendTo }),
     );
   }
 
@@ -298,11 +343,27 @@ export function useNewJob({
     setField: <K extends keyof NewJobDraft>(key: K, value: NewJobDraft[K]) =>
       update({ ...draft, [key]: value }),
     /** Another job type starts again from its length (B272). */
-    setJobType: (id: string) => update(withJobType(draft, id)),
+    setJobType: (id: string | null) => update(withJobType(draft, id)),
     setAddress: (text: string) => update(withAddress(draft, text)),
     pick: (pick: { text: string; placeId: string }) => update(fillFromPick(draft, pick)),
     setCustomField: (key: string, value: string | boolean) =>
       update({ ...draft, customFields: { ...draft.customFields, [key]: value } }),
+    setWho: (pick: WhoPick) => update({ ...draft, ...pick }),
+    latest: search.latest,
+    matches: search.matches,
+    /** Several to pick from, so none was filled in. */
+    addresses: draft.address === "" ? customerAddresses(customer) : [],
+    pickCustomer: (found: CustomerListItem) => {
+      const last = about.current;
+      setAbout(found.phone);
+      const isByAddress = search.matches.by === "address";
+      apply(withFound(draft, found, { about: last, before: saidBefore.current, isByAddress }));
+    },
+    clearCustomer: () => {
+      about.current = null;
+      apply(withoutCustomer(draft, saidBefore.current));
+    },
+    missing,
     submit,
     tryAgain: () => void run(dispatch.tryAgain),
     assignAnyway: () => void run(dispatch.assignAnyway),

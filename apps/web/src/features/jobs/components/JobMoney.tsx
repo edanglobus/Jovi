@@ -9,10 +9,10 @@ import {
   DrawerNote,
   DrawerSection,
 } from "@jovi/ui/web";
-import { useEffect, useRef } from "react";
 import { t } from "../../../i18n";
 import { doneMoney, paidWithTax } from "../correction";
 import type { CorrectionPreviewView, CorrectionView } from "../hooks/use-correction";
+import { useFocusWhenShown } from "../hooks/use-focus-when-shown";
 import type { ShareRowView, ShareView } from "../hooks/use-job-share";
 import { shortDateTime } from "../jobs";
 import { priceText, rateText } from "../share";
@@ -28,13 +28,13 @@ function Payment({
   detail: JobDetail;
   timeZone: string;
 }) {
-  const paid = paidWithTax(job, detail.taxBasisPoints);
+  const paid = paidWithTax(job, detail.taxBasisPoints, detail.quotedPriceCents);
   return (
     <DrawerSection
       title={t("jobs.money.title")}
       aside={job.paymentMethod ? t(`jobs.payment.${job.paymentMethod}`) : undefined}
     >
-      <DrawerAmount>{paid.amount}</DrawerAmount>
+      <DrawerAmount note={paid.told}>{paid.amount}</DrawerAmount>
       {paid.lines.length > 0 ? <DrawerLines items={paid.lines} /> : null}
       {job.closedAt ? (
         <DrawerNote>
@@ -45,8 +45,16 @@ function Payment({
   );
 }
 
-function DoneMoney({ job, preview }: { job: JobListItem; preview: CorrectionPreviewView }) {
-  const money = preview.state === "ready" ? doneMoney(job, preview.preview) : null;
+function DoneMoney({
+  job,
+  toldCents,
+  preview,
+}: {
+  job: JobListItem;
+  toldCents: number | null;
+  preview: CorrectionPreviewView;
+}) {
+  const money = preview.state === "ready" ? doneMoney(job, preview.preview, toldCents) : null;
   return (
     <DrawerSection title={t("jobs.money.title")} aside={money?.who}>
       {preview.state === "loading" ? (
@@ -66,7 +74,7 @@ function DoneMoney({ job, preview }: { job: JobListItem; preview: CorrectionPrev
       ) : null}
       {money ? (
         <>
-          <DrawerAmount>{money.amount}</DrawerAmount>
+          <DrawerAmount note={money.told}>{money.amount}</DrawerAmount>
           <DrawerLines items={money.lines} />
         </>
       ) : null}
@@ -87,24 +95,10 @@ export function JobMoney({
   share: ShareView | undefined;
   timeZone: string;
 }) {
-  if (correction.shown) return <DoneMoney job={job} preview={correction.preview} />;
+  if (correction.shown)
+    return <DoneMoney job={job} toldCents={detail.quotedPriceCents} preview={correction.preview} />;
   if (job.status === "done") return <Payment job={job} detail={detail} timeZone={timeZone} />;
   return share?.row ? <OpenMoney detail={detail} share={share} row={share.row} /> : null;
-}
-
-/** The focus goes back to Change once its form closes, unless the owner has moved on by then. */
-function useBackToChange(isOpen: boolean) {
-  const change = useRef<HTMLSpanElement>(null);
-  const wasOpen = useRef(isOpen);
-  useEffect(() => {
-    const button = change.current?.querySelector("button");
-    // The focused button went with the form, so the focus is on what is around Change.
-    if (wasOpen.current && !isOpen && button && document.activeElement?.contains(button)) {
-      button.focus();
-    }
-    wasOpen.current = isOpen;
-  }, [isOpen]);
-  return change;
 }
 
 /** The price and the tech share of a job not closed yet (B296). */
@@ -117,7 +111,7 @@ function OpenMoney({
   share: ShareView;
   row: ShareRowView;
 }) {
-  const change = useBackToChange(share.change !== null);
+  const change = useFocusWhenShown(share.change === null);
   const price = priceText(detail.quotedPriceCents, detail.jobType);
   const rate = rateText(detail.taxBasisPoints);
   const label = detail.quotedPriceCents === null ? "jobs.share.priceRange" : "jobs.share.quote";

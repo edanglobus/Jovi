@@ -15,6 +15,7 @@ import {
   listMembers,
   listTechsFreeAt,
   lookupCustomer,
+  searchCustomers,
   sendOffers,
   suggestAddresses,
   type TechFreeAt,
@@ -180,6 +181,7 @@ type Handler = (input: Input) => Result | Promise<Result>;
 export const defaults = (): Record<string, Handler> => ({
   listJobTypes: () => ok({ jobTypes: [acType, drainType] }),
   lookupCustomer: () => ok({ customer: null }),
+  searchCustomers: () => ok({ items: [], nextCursor: null, total: 0 }),
   suggestAddresses: () =>
     ok({
       suggestions: [
@@ -207,6 +209,7 @@ const routes = Object.fromEntries(
     listMembers,
     listTechsFreeAt,
     lookupCustomer,
+    searchCustomers,
     suggestAddresses,
     createJob,
     sendOffers,

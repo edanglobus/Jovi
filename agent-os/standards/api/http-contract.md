@@ -64,8 +64,9 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
   learns nothing about input before access passes
 - Params, query and body are zod schemas in the contract; `mountRoute` parses them. Bad input is
   400 `validation_failed` with `details`
-- Handlers get input already parsed. A `ZodError` thrown inside a handler is a 500 (our data is
-  wrong); to refuse caller data there, throw `validationFailed(...)`
+- Handlers get input already parsed. A `ZodError` that reaches the error handler is a 500 on every
+  route, plain pages too (B742): our data is wrong. Only who reads the caller's input makes a 400:
+  `mountRoute`, or `safeParse` and `validationFailed(...)`
 - The answer is parsed by the response schema: fields not in it are dropped, a wrong shape is 500.
   Response schemas are plain `z.object`s: no `looseObject`, `catchall`, `record` or `any`, which
   would let every field through
@@ -87,7 +88,8 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
   failed, or config has no API URL (`isUnsent`)
 - Errors: the one body `{ error: { code, message, requestId, details? } }` (`standards/global/errors.md`).
   List each route-specific code in `errors: [{ status, code, when }]`. Common codes (400, 401,
-  403, 413 for a body over 256 KiB, 500) are added by `errorsOf` in `contract/openapi.ts`
+  403, 413 for a body over 256 KiB, 500, 503) are added by `errorsOf` in `contract/openapi.ts`. A lost database is
+  503 `internal_error` on every `/v1` and `/auth` route (B844): a write may be saved, so a retry sends the same `Idempotency-Key`
 
 ## Lists
 
@@ -106,6 +108,9 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
   `idempotency_key_required`. Keys are scoped by business and user (`platform.idempotency_keys`)
 - A route that got its key after apps were installed is `idempotent: "optional"` (B698): no key works
   as before, a key that is not a UUID is 400, and the apps' client always sends one
+- A page with no script has no key (B656, `/j/{token}/close`): the record's status, read under its lock,
+  lets the action through once, and the press sends back the numbers the person saw. Other numbers now: 409
+  and the page asks again
 - The repo claims the key in the action's own `asCaller` transaction (`platform/idempotency.ts`).
   A repeat never runs the action again; the same key with another request (`requestHash` of route,
   params and body) is 409 `idempotency_key_reused`. To refuse, throw inside the work: the rollback
@@ -143,7 +148,7 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
   Body at most `MAX_PAGE_BODY_BYTES`. A link token is opaque: encrypted, or random with only its hash saved
   (`/j/`). No personal data in the URL, and the access log keeps the route pattern only
 - Every answer is HTML with `no-store`, `no-referrer`, `noindex` and a `default-src 'none'`
-  CSP; text is escaped; a down database is a 503 page, not JSON.
+  CSP; text is escaped; a down database is a 503 page (`orDownPage`), not JSON.
   The shell, headers, form reader and 503 page are in `platform/http/public-page.ts`: reuse them
 - A page with more than one press (`/j/{token}`) posts each to its own path under the link, and a press that
   worked answers 303 back to the link (`seePage`), so loading again never repeats it

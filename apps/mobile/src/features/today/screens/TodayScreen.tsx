@@ -1,7 +1,9 @@
 // The Today tab (B352, design/v4/ux-review/phone-owner-today.png and phone-tech-today.png): one scroll of
 // the parts the person has. Which ones, in what order, is in ../today.ts.
-import { useStreet } from "../../appearance";
-import { useSignedIn } from "../../auth";
+import { businessClock } from "@jovi/shared";
+import { useState } from "react";
+import { useTodayPicture } from "../../appearance";
+import { useOffline, useSignedIn } from "../../auth";
 import {
   BusinessBoard,
   boardBusinesses,
@@ -9,22 +11,36 @@ import {
   useBoards,
   useMayShowGetStarted,
 } from "../../board";
+import { DoNowDialog, type NowJob } from "../../do-now";
+import { useEarnedToday } from "../../insights";
+import { useMyName } from "../../me";
 import { hasScheduleRow, MyScheduleLink } from "../../my-schedule";
+import { UnfinishedJobs } from "../../new-job";
+import { NotificationsBell, useAskAfterJoining } from "../../notifications";
 import { StartBusinessCard } from "../../set-up";
-import { BusinessesLeftOutNotice, TabScreen, useBusinessNames } from "../../shell";
+import { BusinessesLeftOutNotice, ReadNote, TabScreen, useBusinessNames } from "../../shell";
 import { JoinTeamCard, PendingJoin, usePendingJoin } from "../../team";
 import {
   acceptsJobs,
   jobRoute,
-  LaterJobs,
-  NextJob,
   OfferCards,
   OutboxBar,
   TakingJobs,
   useTechDay,
   useTodayOffers,
 } from "../../tech-job";
-import { streetJobs, type TodayPart, todayLine, todayParts } from "../today";
+import { MyThanks } from "../../thanks";
+import { RestOfDay } from "../components/RestOfDay";
+import { TechNow } from "../components/TechNow";
+import {
+  quietEarned,
+  shownParts,
+  streetJobs,
+  type TodayPart,
+  todayLine,
+  todayParts,
+  todayTitle,
+} from "../today";
 
 export function TodayScreen() {
   const signedIn = useSignedIn();
@@ -32,6 +48,8 @@ export function TodayScreen() {
   const boards = useBoards(boardBusinesses(businesses));
   const names = useBusinessNames(signedIn?.userId ?? "", boards.length > 1);
   const join = usePendingJoin();
+  useAskAfterJoining(join.isOpen);
+  const [doingNow, setDoingNow] = useState<NowJob | null>(null);
   const offers = useTodayOffers(acceptsJobs(businesses));
   const tech = useTechDay(hasScheduleRow(businesses));
   const { day, schedule, earlier, problem } = tech;
@@ -42,27 +60,39 @@ export function TodayScreen() {
 
   // Read at each draw, as the phone may travel; `useBoards` draws again at the front.
   const now = new Date();
+  const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
+  const name = useMyName();
+  // Someone with a board has their day there.
+  const earned = useEarnedToday(boards.length === 0 && hasScheduleRow(businesses), now);
+  const quiet = quietEarned({ earned, day, offers: offers.count });
   const boardsRead = boards.map(({ board }) => board);
-  const hasProblem =
-    problem !== null ||
-    offers.problem !== null ||
-    boards.some(({ state }) => state === "failed" || state === "offline");
-  const backdrop = useStreet({
+  const shown = shownParts({ offers, tech, boards, isOffline: useOffline() });
+  const backdrop = useTodayPicture({
     hour: now.getHours(),
-    jobs: streetJobs({ now, businesses, boards: boardsRead, schedule, hasProblem }),
+    jobs: streetJobs({
+      now,
+      businesses,
+      boards: boardsRead,
+      schedule,
+      hasProblem: shown.hasProblem,
+    }),
     hasMascot: useMayShowGetStarted(boards.map(({ businessId }) => businessId)),
   });
 
   const partOf = (part: TodayPart) => {
     switch (part.kind) {
       case "offers":
-        return <OfferCards key="offers" offers={offers} />;
+        return <OfferCards key="offers" offers={shown.offers} />;
+      case "thanks":
+        return <MyThanks key="thanks" timeZone={timeZone} />;
       case "getStarted":
         return <GetStartedCard key={`started-${part.businessId}`} businessId={part.businessId} />;
       case "nextJob":
-        return <NextJob key="next" {...tech} />;
+        return shown.hasNextJobRead ? (
+          <TechNow key="next" quiet={quiet} tech={tech} onDoNow={setDoingNow} />
+        ) : null;
       case "board": {
-        const read = boards.find(({ businessId }) => businessId === part.businessId);
+        const read = shown.boards.find(({ businessId }) => businessId === part.businessId);
         // Two boards need their names; one is the person's only one.
         const name =
           boards.length > 1 ? names?.find(({ id }) => id === part.businessId)?.name : undefined;
@@ -72,11 +102,20 @@ export function TodayScreen() {
             read={read}
             name={name ?? null}
             jobRoute={jobRoute}
+            onDoNow={setDoingNow}
           />
         ) : null;
       }
       case "laterOwn":
-        return <LaterJobs key="later" day={day} />;
+        return (
+          <RestOfDay
+            key="later"
+            day={day}
+            earned={earned}
+            isQuiet={Boolean(quiet)}
+            onDoNow={setDoingNow}
+          />
+        );
       case "waiting":
         // Not read yet counts as busy, so the row does not come and go.
         return (
@@ -91,9 +130,11 @@ export function TodayScreen() {
     <>
       <TabScreen
         tab="today"
+        title={todayTitle({ hour: Math.floor(businessClock(now, timeZone).minute / 60), name })}
+        titleAction={<NotificationsBell />}
         subtitle={todayLine({
           now,
-          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          timeZone,
           boards: boardsRead,
           schedule,
         })}
@@ -105,6 +146,8 @@ export function TodayScreen() {
           <>
             {/* Saved moves and closes the API refused (B28, B94) come before every part. */}
             <OutboxBar />
+            {shown.note ? <ReadNote {...shown.note} /> : null}
+            <UnfinishedJobs />
             {parts.map(partOf)}
           </>
         ) : isInNone ? (
@@ -115,6 +158,7 @@ export function TodayScreen() {
         ) : undefined}
       </TabScreen>
       <PendingJoin {...join} />
+      {doingNow ? <DoNowDialog job={doingNow} onClose={() => setDoingNow(null)} /> : null}
     </>
   );
 }

@@ -8,6 +8,7 @@ import { escapeHtml } from "../../../platform/html";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
 import { TryLater } from "../../../platform/try-later";
+import { EmailsPaused } from "./counted-email";
 import {
   composeCustomerEmail,
   type LogoUrl,
@@ -15,7 +16,7 @@ import {
   type ReplyAddress,
   type WebAddress,
 } from "./customer-email";
-import type { CustomerEmailMessage, EmailPort, EmailRepo, OnTheWayFacts } from "./ports";
+import type { CountedEmailPort, CustomerEmailMessage, EmailRepo, OnTheWayFacts } from "./ports";
 import { sendKey } from "./send-key";
 
 /** Written by the jobs trigger queue_on_the_way (migration 20261219091000): ids only. */
@@ -30,7 +31,7 @@ const payloadSchema = z.object({ jobId: z.uuid(), eventId: z.uuid() });
 
 interface Deps {
   emails: EmailRepo;
-  email: EmailPort;
+  email: CountedEmailPort;
   emailCap: EmailCap;
   unsubscribeUrl: (businessId: string, email: string) => string;
   /** B148: the logo link; not set, no logo. */
@@ -44,6 +45,8 @@ interface Deps {
 /** "<Tech> from <Business> is on the way", or "Your technician ..." when no name is saved. */
 export const onTheWayLine = (techName: string | null, businessName: string) =>
   `${techName ?? "Your technician"} from ${businessName} is on the way`;
+
+const heldReason = (error: TryLater) => (error instanceof EmailsPaused ? "paused" : "daily_cap");
 
 /**
  * JobMovedOnTheWay: one email when the job is still On the way and the customer gave an email.
@@ -72,12 +75,13 @@ export const sendOnTheWay =
     /** False when the provider will not take it, so another try is no use. */
     const deliver = async (message: CustomerEmailMessage): Promise<boolean> => {
       try {
-        await email.send(message);
+        await email.send({ businessId, message });
         return true;
       } catch (error) {
-        // The provider's own quota is used up (B526): as useless tomorrow as over our cap.
+        // Emails are paused (B684) or the provider's own quota is used up (B526): the next try
+        // is tomorrow, as useless as over our cap.
         if (error instanceof TryLater) {
-          log.info("on the way email skipped", { reason: "daily_cap" });
+          log.info("on the way email skipped", { reason: heldReason(error) });
           return false;
         }
         const reason = notRetriedReason(error);

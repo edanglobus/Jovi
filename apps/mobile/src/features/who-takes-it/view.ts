@@ -3,6 +3,7 @@
 import {
   businessClock,
   DEFAULT_LOCALE,
+  dateTimeFormat,
   type FreeTech,
   formatTime,
   freeFirst,
@@ -40,7 +41,7 @@ interface SheetButton {
   disabled: boolean;
 }
 
-/** What only a job that a tech holds has (B770). */
+/** What only a job that a tech holds has (B786). */
 export interface MoveView {
   /** The tech is on the way or there: a move asks first. */
   asks: boolean;
@@ -108,7 +109,7 @@ function whenText(data: WhoRead, now: Date): string {
   if (data.job.scheduledAt === null) return t("whoTakesIt.now");
   const time = formatTime(start, { locale: DEFAULT_LOCALE, timeZone });
   if (isToday(data, now)) return time;
-  const day = new Intl.DateTimeFormat(DEFAULT_LOCALE, { month: "short", day: "numeric", timeZone });
+  const day = dateTimeFormat(DEFAULT_LOCALE, { month: "short", day: "numeric", timeZone });
   return t("whoTakesIt.dayTime", { day: day.format(new Date(start)), time });
 }
 

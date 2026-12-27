@@ -1401,6 +1401,46 @@ describe("send offers once per key against the real database (B698)", () => {
     expect([stranger.status, await codeOf(stranger)]).toEqual([404, "not_found"]);
   }, 60_000);
 
+  it("Given a job of another business, when an owner sends it with a key under their own business, then 404 and nothing is written or kept", async () => {
+    const { jobId, send, pushes, events } = await sentWithKey();
+    await bodyOf(await send(randomUUID()));
+    const other = await shop(1);
+    const key = randomUUID();
+
+    const answer = await other.owner.app.request(`/v1/jobs/${jobId}/offers`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${other.owner.bearer}`,
+        "idempotency-key": key,
+      },
+      body: JSON.stringify({ businessId: other.businessId }),
+    });
+
+    expect([answer.status, await codeOf(answer)]).toEqual([404, "not_found"]);
+    expect(await db.admin`select 1 from platform.idempotency_keys where key = ${key}`).toHaveLength(
+      0,
+    );
+    expect(await events()).toBe(1);
+    expect(pushes()).toHaveLength(1);
+  }, 60_000);
+
+  it("Given a job of another business, when `send_offers_again` is asked for it, then `not_found` and nothing of the job", async () => {
+    const { jobId } = await sentWithKey();
+    const other = await shop(0);
+    const pool = db.openDb(1);
+    pools.push(pool);
+
+    const rows = await pool.asCaller(other.owner.userId, (query) =>
+      query<{ answer: unknown }>(
+        "select dispatch.send_offers_again($1, $2, null, '{}', '[]') as answer",
+        [other.businessId, jobId],
+      ),
+    );
+
+    expect(rows[0]?.answer).toEqual({ outcome: "not_found" });
+  }, 60_000);
+
   it("Given a send that skipped a tech who takes no offers, when the caller lost `job.view_all` and repeats it, then that tech is not named", async () => {
     const { s, dani, mike, key, send } = await sentWithKey();
     const off = { businessId: s.businessId, available: false };

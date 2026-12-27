@@ -335,6 +335,7 @@ describe("router web shell v4 (B344)", () => {
       "/",
       "/calendar",
       "/jobs",
+      "/jobs/import",
       "/jobs/$jobId/estimate",
       "/jobs/$jobId/invoice",
       "/customers",
@@ -355,6 +356,7 @@ describe("router web shell v4 (B344)", () => {
       "/setup/job-types",
       "/setup/techs",
       "/setup/invite",
+      "/setup/import",
       "/setup/ready",
     ];
     const memory = createRouter({
@@ -427,6 +429,7 @@ describe("router split by section (B484)", () => {
     ["/", "DashboardPage", () => import("./features/dashboard")],
     ["/calendar", "CalendarPage", () => import("./features/calendar")],
     ["/jobs", "JobsPage", () => import("./features/jobs")],
+    ["/jobs/import", "ImportPage", () => import("./features/imports")],
     ["/jobs/$jobId/estimate", "EstimatePage", () => import("./features/estimates")],
     ["/jobs/$jobId/invoice", "InvoicePage", () => import("./features/invoices")],
     ["/customers", "CustomersPage", () => import("./features/customers")],
@@ -445,6 +448,7 @@ describe("router split by section (B484)", () => {
     ["/setup/job-types", "SetupJobTypesPage", () => import("./features/setup")],
     ["/setup/techs", "SetupTechsPage", () => import("./features/setup")],
     ["/setup/invite", "SetupInvitePage", () => import("./features/setup")],
+    ["/setup/import", "SetupImportPage", () => import("./features/setup")],
     ["/setup/ready", "SetupReadyPage", () => import("./features/setup")],
     ["/join", "JoinPage", () => import("./features/join")],
     ["/terms", "TermsPage", () => import("./features/legal")],

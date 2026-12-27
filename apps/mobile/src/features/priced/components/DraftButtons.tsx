@@ -23,6 +23,7 @@ export function DraftButtons({
         variant="secondary"
         style={styles.button}
         loading={isSaving}
+        loadingLabel={t("working.saving")}
         disabled={!canSave}
         onPress={onSave}
       >

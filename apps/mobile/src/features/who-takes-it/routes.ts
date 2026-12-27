@@ -27,19 +27,23 @@ export const whoTakesItRoute = (
 export const isHeld = (status: JobStatus): boolean =>
   (activeJobStatuses as readonly JobStatus[]).includes(status);
 
-/** On the way or arrived: taking the job away is asked first (B770). */
+/** On the way or arrived: taking the job away is asked first (B786). */
 export const isUnderway = (status: JobStatus): boolean =>
   status === "on_the_way" || status === "arrived";
 
-/** The same sheet, to move the job to another tech or take it back (B770); null: no Change button. */
+/** The same sheet for a job a tech holds. */
+export const changeRoute = (jobId: string, businessId: string) =>
+  ({
+    pathname: "/who-takes-it/[jobId]",
+    params: { jobId, businessId, change: "yes" },
+  }) as const;
+
+/** The same sheet, to move the job to another tech or take it back (B786); null: no Change button. */
 export const changeTechRoute = (
   job: { id: string; status: JobStatus },
   businessId: string,
   businesses: BusinessActions,
 ) =>
   isHeld(job.status) && canOpenWhoTakesIt(businessId, businesses)
-    ? ({
-        pathname: "/who-takes-it/[jobId]",
-        params: { jobId: job.id, businessId, change: "yes" },
-      } as const)
+    ? changeRoute(job.id, businessId)
     : null;

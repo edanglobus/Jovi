@@ -27,6 +27,8 @@ const entry = (n: number, createdAt: string): ListedLedgerEntry => ({
   createdAt,
   reason: null,
   jobTypeName: null,
+  jobNumber: null,
+  pay: null,
 });
 
 type Page = { items: ListedLedgerEntry[]; nextCursor: string | null };

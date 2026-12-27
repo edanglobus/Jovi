@@ -2,7 +2,7 @@
 -- Spec: agent-os/specs/2026-12-26-0900-tax-on-top
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(20);
+select plan(21);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro (saved rate 10%); Ann (40%) is its tech.
 create function pg_temp.id(n text) returns uuid language sql immutable as $$
@@ -146,6 +146,13 @@ select is(
         pg_temp.saved(1)],
   array['closed 800 800', '10000 800 800 false -6800'],
   'Given a cash close with a rate, then the job keeps the rate and the tax, and the tech owes the business its share and the tax'
+);
+-- The apps show both prices (B795, agent-os/specs/2026-12-26-2030-told-and-closed-price).
+select is(
+  pg_temp.api('0a0', format('jobs.job_detail(%L, %L) -> ''job'' ->> ''quoted_price_cents''',
+                            pg_temp.id('00a'), pg_temp.job(1))),
+  '20000',
+  'Given a job told $200 and closed at $100, then its detail still has the price told'
 );
 select is(
   array[pg_temp.done(2, '{"tech_share_cents": 4320, "business_share_cents": 5680, "tech_shares_tax": true,

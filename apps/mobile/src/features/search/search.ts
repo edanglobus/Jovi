@@ -8,6 +8,7 @@ import {
   businessClock,
   businessTimeToUtc,
   type Calendar,
+  dateTimeFormat,
   isGoneCode,
   type JobFilters,
   type JobSearchPage,
@@ -148,7 +149,7 @@ export function techChoices(
 }
 
 const monthName = (today: string) =>
-  new Intl.DateTimeFormat(LOCALE, { month: "long", timeZone: "UTC" }).format(
+  dateTimeFormat(LOCALE, { month: "long", timeZone: "UTC" }).format(
     new Date(`${today.slice(0, 7)}-01T00:00:00Z`),
   );
 

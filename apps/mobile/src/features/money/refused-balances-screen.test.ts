@@ -1,5 +1,6 @@
 // Spec: agent-os/specs/2026-12-26-1510-phone-money-refused (B731): Money, a tech's balance and a person's own
 // balance drop what the API refuses. The real routes, screens and hooks run on a fake API.
+// Also agent-os/specs/2026-12-26-1915-phone-refusal-leftovers (B743): lines left before their refusal lands.
 // Now is 2:10 PM, Tuesday Dec 22 2026, Chicago.
 import { type ListedBalance, listBalances, listLedgerEntries } from "@jovi/shared";
 import type { QueryClient } from "@tanstack/react-query";
@@ -36,8 +37,10 @@ vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth(
 vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shell());
 vi.mock("../invoices", async () => (await import("../../../test/screen.fake")).invoices());
 // Money's other parts are their own features and have their own tests.
+vi.mock("../insights", () => ({ EarnedThisWeek: () => null }));
 vi.mock("./components/LookBack", () => ({ LookBack: () => null }));
-vi.mock("../business-settings", () => ({ useSettleUpWeekday: () => undefined }));
+const settleUp = vi.hoisted(() => ({ weekday: undefined as number | undefined }));
+vi.mock("../business-settings", () => ({ useSettleUpWeekday: () => settleUp.weekday }));
 
 const NOW = "2026-12-22T20:10:00.000Z";
 const A = "0193b6a0-7c00-7000-8000-00000000000a";
@@ -83,6 +86,8 @@ const line = (n: number, jobTypeName: string, cents: number) => ({
   createdAt: "2026-12-21T16:00:00.000Z",
   reason: null,
   jobTypeName,
+  jobNumber: null,
+  pay: null,
 });
 const linesPage = (items: ReturnType<typeof line>[], nextCursor: string | null = null) =>
   good(listLedgerEntries.response.schema.parse({ items, nextCursor }));
@@ -168,6 +173,25 @@ async function press(page: Page, name: string) {
 }
 
 describe("Money and a tech's balance", () => {
+  // Spec: agent-os/specs/2026-12-27-0200-phone-getting-around (B820)
+  it("Given an owner who may read the settle-up day, then a tech's balance has it under the name, and nobody else does", async () => {
+    settleUp.weekday = 5;
+    seen.businesses = { [A]: [...OWNER, "business.manage"] };
+    const page = await openTech();
+    const [header] = page.parts("TabPage");
+    const words = page.words();
+    seen.businesses = { [A]: OWNER };
+    const other = await openTech();
+    settleUp.weekday = undefined;
+
+    expect(header).toMatchObject({
+      title: "Dani",
+      subtitle: "Settle-up day is Friday",
+    });
+    expect(words).toContain("Owes you");
+    expect(other.text()).not.toContain("Settle-up day");
+  });
+
   it.each(SCREENS.flatMap((one) => REFUSALS.map(([code, status]) => ({ ...one, code, status }))))(
     "Given balances on $screen, when the next read is refused ($code), then the names and amounts are gone, and the refused line and Try again show",
     async ({ openIt, holds, code, status }) => {
@@ -218,15 +242,15 @@ describe("Money and a tech's balance", () => {
     async ({ openIt, button: name }) => {
       const page = await openIt();
       await press(page, name);
-      const wasOpen = page.has("Dialog");
+      const wasOpen = page.has("SheetPage");
 
       await answerWith("listBalances", refuse);
-      const isOpenRefused = page.has("Dialog");
+      const isOpenRefused = page.has("SheetPage");
       await answerWith("listBalances", () => daniOwes());
 
       expect(wasOpen).toBe(true);
       expect(isOpenRefused).toBe(false);
-      expect(page.has("Dialog")).toBe(false);
+      expect(page.has("SheetPage")).toBe(false);
       expect(button(page, name)).toBeDefined();
       expect(api.asked("closeSettlement")).toEqual([]);
     },
@@ -240,7 +264,7 @@ describe("Money and a tech's balance", () => {
       api.routes.closeSettlement = sent.route;
       const page = await openIt();
       await press(page, name);
-      await press(page, "Mark as received");
+      await press(page, "Dani paid me $310.00");
       await press(page, "Cancel");
       sent.answer(failed());
       await settle();
@@ -263,7 +287,7 @@ describe("Money and a tech's balance", () => {
       api.routes.closeSettlement = sent.route;
       const page = await openIt();
       await press(page, name);
-      await press(page, "Mark as received");
+      await press(page, "Dani paid me $310.00");
       await answerWith("listBalances", refuse);
       sent.answer(failed());
       await settle();
@@ -272,7 +296,7 @@ describe("Money and a tech's balance", () => {
 
       expect(shown(page, NAMES)).toEqual(NAMES);
       expect(page.text()).not.toContain("settlement with Dani");
-      expect(page.has("Dialog")).toBe(false);
+      expect(page.has("SheetPage")).toBe(false);
     },
   );
 
@@ -289,7 +313,7 @@ describe("Money and a tech's balance", () => {
       api.routes.closeSettlement = sent.route;
       const page = await openIt();
       await press(page, name);
-      await press(page, "Mark as received");
+      await press(page, "Dani paid me $310.00");
       const onItsWay = api.asked("closeSettlement").length;
       await answerWith("listBalances", refuse);
 
@@ -298,7 +322,7 @@ describe("Money and a tech's balance", () => {
 
       expect(onItsWay).toBe(1);
       expect(shown(page, NAMES)).toEqual([]);
-      expect(page.has("Dialog")).toBe(false);
+      expect(page.has("SheetPage")).toBe(false);
     },
   );
 });
@@ -368,6 +392,32 @@ describe("lines and a person's own balance", () => {
     expect(shown(other, LINES)).toEqual([]);
   });
 
+  it("Given two techs' lines read before, when one tech's are asked again, the screen is left and the refusal then lands, then the other tech's page shows no line with no network", async () => {
+    api.routes.listBalances = () =>
+      balances(balanceOf(DANI, "Dani", -31_000), balanceOf(CARLOS, "Carlos", -9_000));
+    const openCarlos = () => open(TechBalanceRoute, { businessId: A, techId: CARLOS });
+    const before = shown(await openCarlos(), LINES);
+    await leave();
+    await openTech();
+    await leave();
+    const late = held();
+    api.routes.listLedgerEntries = late.route;
+    await openTech();
+    const lastTech = api.asked("listLedgerEntries").at(-1)?.query?.techId;
+    await leave();
+
+    late.answer(refuse());
+    await settle();
+    seen.offline = true;
+    for (const id of Object.keys(api.routes)) api.routes[id] = offline;
+    const other = await openCarlos();
+
+    expect(before).toEqual(LINES);
+    expect(lastTech).toBe(DANI);
+    expect(other.text()).toContain("Carlos");
+    expect(shown(other, LINES)).toEqual([]);
+  });
+
   it.each(REFUSALS)(
     "Given a person's own balance card, when its balance is refused (%s), then the amount and the lines are gone, also after a next read with no network",
     async (code, status) => {
@@ -429,7 +479,7 @@ describe("permissions", () => {
     await readAgain();
     const after = shown(page, [...NAMES, "Carlos", "$9.00"]);
     await press(page, "Settle up with Carlos");
-    await press(page, "Mark as received");
+    await press(page, "Carlos paid me $9.00");
 
     expect(before).toEqual([...NAMES, "Carlos", "$9.00"]);
     expect(after).toEqual(["Carlos", "$9.00"]);

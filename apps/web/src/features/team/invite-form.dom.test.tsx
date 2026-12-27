@@ -621,29 +621,37 @@ describe("an invite that is ready", () => {
     expect(off()).toEqual([false, false]);
   });
 
-  it("Given Invite another tech, then an empty form shows; given Done, X or Escape, then the panel closes and the link is nowhere on the page or in the cache", async () => {
+  it("Given Invite another tech, then an empty form shows and the link is nowhere on the page or in the cache", async () => {
     await inviteLuis("Text");
     const shownFirst = linkIsNowhere();
 
     await pressMain("Invite another tech");
-    const empty = [panelTitle(), field("Name").value, field("Mobile phone").value, pickedWay()];
-    const afterAnother = linkIsNowhere();
-    const closings = [];
-    for (const close of [
-      () => pressMain("Done"),
-      () => pressMain("Close"),
-      () => pressEscape(panel()),
-    ]) {
-      await inviteLuis("Text");
-      await close();
-      closings.push({ closed: panel() === null, gone: linkIsNowhere() });
-    }
 
     expect(shownFirst).toBe(false);
-    expect(empty).toEqual(["Invite a tech", "", "", "Text"]);
-    expect(afterAnother).toBe(true);
-    expect(closings).toEqual(Array(3).fill({ closed: true, gone: true }));
+    expect([panelTitle(), field("Name").value, field("Mobile phone").value, pickedWay()]).toEqual([
+      "Invite a tech",
+      "",
+      "",
+      "Text",
+    ]);
+    expect(linkIsNowhere()).toBe(true);
   });
+
+  it.each<[string, () => Promise<unknown>]>([
+    ["Done", () => pressMain("Done")],
+    ["X", () => pressMain("Close")],
+    ["Escape", () => pressEscape(panel())],
+  ])(
+    "Given %s, then the panel closes and the link is nowhere on the page or in the cache",
+    async (_way, close) => {
+      await inviteLuis("Text");
+
+      await close();
+
+      expect(panel()).toBeNull();
+      expect(linkIsNowhere()).toBe(true);
+    },
+  );
 });
 
 describe("invites: permissions", () => {

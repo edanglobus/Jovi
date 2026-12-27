@@ -368,7 +368,7 @@ describe("cancelJob contract", () => {
 });
 
 describe("editJob contract", () => {
-  it("given the route list, when it is read, then edit is a PATCH of the job for job.create with 400, 404, 409 and 409 tech_busy", () => {
+  it("given the route list, when it is read, then edit is a PATCH of the job for job.create with 400, 404, 409, 409 tech_busy and 409 passed_job", () => {
     expect(apiRoutes).toContain(editJob);
     expect([editJob.method, editJob.path, editJob.access]).toEqual([
       "patch",
@@ -380,11 +380,12 @@ describe("editJob contract", () => {
       "404 not_found",
       "409 illegal_status_change",
       "409 tech_busy",
+      "409 passed_job",
     ]);
   });
 
   // Spec: agent-os/specs/2026-12-19-0245-edit-time-reminder (B204)
-  it("given the editJob contract, when it is read, then it lists 400 validation_failed, 404 not_found, 409 illegal_status_change and 409 tech_busy, and allowOverlap defaults to false", () => {
+  it("given the editJob contract, when it is read, then it lists 400 validation_failed, 404 not_found, 409 illegal_status_change, 409 tech_busy and 409 passed_job, and allowOverlap defaults to false", () => {
     const parsed = editJob.body.parse({ businessId: BUSINESS, notes: "Gate 42" });
 
     expect(editJob.errors.map((e) => `${e.status} ${e.code}`)).toEqual([
@@ -392,6 +393,7 @@ describe("editJob contract", () => {
       "404 not_found",
       "409 illegal_status_change",
       "409 tech_busy",
+      "409 passed_job",
     ]);
     expect(parsed.allowOverlap).toBe(false);
   });
@@ -924,6 +926,34 @@ describe("job type contracts", () => {
       expect(pathsOf(addJobType.body.safeParse({ ...added, ...change }))).toEqual([path]);
     }
     expect(addJobType.body.parse(added).name).toBe("Garage door");
+  });
+
+  // Spec: agent-os/specs/2026-12-26-2000-job-type-questions (B751)
+  it("given more than 10 questions, no words, more than 60 characters, the same words twice, a key used twice or a pick one with no options, when it is sent, then it is refused at that question", () => {
+    const ask = (label: string, more = {}) => ({ label, type: "text", required: false, ...more });
+    const eleven = Array.from({ length: 11 }, (_, at) => ask(`Question ${at}`));
+    const cases: [unknown[], string][] = [
+      [eleven, "fields"],
+      [[ask("  ")], "fields.0.label"],
+      [[ask("x".repeat(61))], "fields.0.label"],
+      [[ask("Make"), ask(" make ")], "fields.1.label"],
+      [[ask("Make", { key: "make" }), ask("Model", { key: "make" })], "fields.1.key"],
+      [[ask("Make", { key: "Not a key" })], "fields.0.key"],
+      [[ask("Lock", { type: "select" })], "fields.0.options"],
+      [[ask("Lock", { options: ["Knob"] })], "fields.0.options"],
+    ];
+
+    for (const [fields, path] of cases) {
+      expect(pathsOf(addJobType.body.safeParse({ ...added, fields }))).toContain(path);
+      expect(pathsOf(editJobType.body.safeParse({ businessId: BUSINESS, fields }))).toEqual([path]);
+    }
+    const saved = [ask("Make", { key: "make" })];
+    expect(pathsOf(addJobType.body.safeParse({ ...added, fields: saved }))).toEqual([
+      "fields.0.key",
+    ]);
+    const ten = editJobType.body.safeParse({ businessId: BUSINESS, fields: eleven.slice(1) });
+    expect(ten.success).toBe(true);
+    expect(editJobType.body.safeParse({ businessId: BUSINESS, fields: [] }).success).toBe(true);
   });
 
   it("given a PATCH with only businessId, when it is parsed, then it fails", () => {

@@ -9,6 +9,7 @@ import {
   businessClock,
   type Cents,
   closeShown,
+  dateTimeFormat,
   formatMoney,
   formatTime,
   type JobDetail,
@@ -48,7 +49,7 @@ export interface OwnerJobRow {
   opens?: boolean;
 }
 
-/** The person to go to and to call (B772); null without `customer.view`. */
+/** The person to go to and to call (B788); null without `customer.view`. */
 export interface OwnerJobContact {
   /** Their name, else the phone number. */
   title: string;
@@ -84,7 +85,7 @@ function whenOf(
   if (dayOf(at, ctx.timeZone) === dayOf(ctx.now, ctx.timeZone)) {
     return today(time);
   }
-  const day = new Intl.DateTimeFormat(LOCALE, {
+  const day = dateTimeFormat(LOCALE, {
     month: "short",
     day: "numeric",
     timeZone: ctx.timeZone,
@@ -126,7 +127,7 @@ function contactOf(job: JobDetail, { timeZone }: OwnerJobContext): OwnerJobConta
   };
 }
 
-/** Who has the job (B770). A tech who was removed has no name any more. */
+/** Who has the job (B786). A tech who was removed has no name any more. */
 const techLine = ({ status, techName }: JobDetail): string =>
   techName ?? t(waitsForTech(status) ? "ownerJob.noTech" : "person.removed");
 
@@ -246,6 +247,13 @@ export function editJobButton(
   if (!OPEN.includes(job.status) || !canCreate) return null;
   return { label: t("ownerJob.editJob"), route: ownerJobEditRoute(job.id, job.businessId) };
 }
+
+/** Cancel job, last on the page: an open job, for who may. Display only; the API checks. */
+export const canCancelJob = (
+  job: Pick<JobDetail, "businessId" | "status">,
+  businesses: BusinessActions,
+): boolean =>
+  OPEN.includes(job.status) && (businesses[job.businessId]?.includes("job.cancel") ?? false);
 
 /**
  * Close job (B522): a job a tech holds, by the web's rule (`closeShown`). The main button once the tech

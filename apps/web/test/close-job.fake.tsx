@@ -186,7 +186,7 @@ export const inPanel = (name: string) => {
 };
 export const startClose = () => press(inPanel("Close the job"));
 export const closeButton = () =>
-  all<HTMLButtonElement>("button").find((one) => /^Close job/.test(words(one)));
+  all<HTMLButtonElement>("button").find((one) => /^(Close job|Closing$)/.test(words(one)));
 export const backLink = () => all("button").find((one) => / · #\d+$/.test(words(one)));
 export const isOff = (one: Element | null | undefined) => {
   if (!one) throw new Error("Nothing there to be off");
@@ -210,7 +210,9 @@ export const field = (label: string) => {
 export function typeInto(label: string, text: string) {
   const input = field(label);
   if (!input) throw new Error(`No field "${label}"`);
-  const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+  // The note for next time is a textarea, which has a setter of its own.
+  const { prototype } = input.tagName === "TEXTAREA" ? HTMLTextAreaElement : HTMLInputElement;
+  const setValue = Object.getOwnPropertyDescriptor(prototype, "value")?.set;
   act(() => {
     setValue?.call(input, text);
     input.dispatchEvent(new Event("input", { bubbles: true }));

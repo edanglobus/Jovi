@@ -74,6 +74,7 @@ describe("refusals", () => {
       "canceledNow",
       "exists",
       "totalTooHigh",
+      "passedJob",
     ]);
     expect(["toString", "internal_error", null].map(invoiceRefusal)).toEqual([null, null, null]);
     expect(["toString", "internal_error", null].map(createInvoiceRefusal)).toEqual([

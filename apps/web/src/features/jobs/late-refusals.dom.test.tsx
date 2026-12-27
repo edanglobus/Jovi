@@ -1,7 +1,7 @@
 // Spec: agent-os/specs/2026-12-24-0733-web-late-refusals (B587), "Both" and "Permissions": what a late cancel
 // and a late Resend share on the Jobs page. The API and the signed in person are fakes
 // (test/late-refusals.fake.tsx). Other pages: late-refusals-people and late-refusals-calendar.
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   A,
   api,
@@ -11,6 +11,7 @@ import {
   host,
   inDialog,
   job,
+  openOnce,
   page,
   press,
   renderAgain,
@@ -39,6 +40,7 @@ import { JobsPage } from ".";
 vi.mock("../../api", async () => (await import("../../../test/jobs-page.fake")).fakeApi);
 vi.mock("../auth", async () => (await import("../../../test/jobs-page.fake")).fakeAuth);
 
+beforeAll(() => openOnce(<JobsPage />));
 beforeEach(() => {
   setUp();
   auth.businesses = { [A]: EDITOR };
@@ -101,7 +103,8 @@ describe.each(bothCalls)("a %s refused late", (_name, call) => {
 
     await call.send();
 
-    expect(call.sendButton()?.hasAttribute("disabled")).toBe(true);
+    const left = call.sendButton();
+    expect(left?.hasAttribute("disabled") || left?.getAttribute("aria-disabled")).toBeTruthy();
     expect(sentTo(call.route)).toHaveLength(1);
   });
 

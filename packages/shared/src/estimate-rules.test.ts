@@ -79,6 +79,7 @@ describe("why an estimate action was refused (B485)", () => {
     not_newest: "notNewest",
     estimate_draft: "draft",
     no_lines: "noLines",
+    passed_job: "passedJob",
   };
 
   it.each(Object.entries(names))(

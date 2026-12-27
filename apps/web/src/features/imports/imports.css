@@ -1,0 +1,401 @@
+/* Import past jobs (B856, design v4/import-jobs). Colors only from tokens that @jovi/ui/web uses. */
+.import-page {
+  outline: none;
+  font-family: var(--font-family);
+  color: var(--color-text-primary);
+}
+
+.import-body {
+  container-type: inline-size;
+  display: grid;
+  gap: 20px;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.import-body > * {
+  min-inline-size: 0;
+}
+
+.import-body :is(h2, p, ul, ol, dl, dd) {
+  margin: 0;
+}
+
+.import-body :is(ul, ol) {
+  padding: 0;
+  list-style: none;
+}
+
+.import-body b {
+  font-weight: 600;
+}
+
+.import-body small {
+  display: block;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-text-tertiary);
+}
+
+.import-quiet {
+  color: var(--color-text-tertiary);
+}
+
+.import-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+/* The steps */
+.import-steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.import-steps li {
+  padding-block-start: 8px;
+  border-block-start: 3px solid var(--color-border-default);
+  color: var(--color-text-tertiary);
+}
+
+.import-steps li[data-state="past"] {
+  border-color: var(--color-text-primary);
+}
+
+.import-steps li[data-state="now"] {
+  border-color: var(--color-fg-brand);
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.import-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  color: var(--color-text-secondary);
+}
+
+.import-foot > p {
+  flex: 1 1 240px;
+}
+
+/* The file */
+.import-drop {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 44px 24px;
+  border: 2px dashed var(--color-border-strong);
+  border-radius: 20px;
+  background: var(--color-bg-surface);
+  text-align: center;
+}
+
+.import-drop[data-over] {
+  border-color: var(--color-fg-brand);
+  background: var(--color-status-info-bg);
+}
+
+.import-drop > svg {
+  margin-block-end: 8px;
+  color: var(--color-fg-brand);
+}
+
+.import-drop > p {
+  margin-block-end: 14px;
+  color: var(--color-text-tertiary);
+}
+
+.import-body h2 {
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 600;
+}
+
+.import-two {
+  display: grid;
+  gap: 20px;
+  align-items: start;
+}
+
+.import-body .import-card {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  padding: 20px 24px;
+  border-radius: 20px;
+}
+
+.import-card > p {
+  color: var(--color-text-tertiary);
+}
+
+.import-card > :is(.import-checks, .import-actions, .import-sheets, .import-years),
+.import-card > [class*="container"] {
+  margin-block-start: 12px;
+}
+
+.import-checks {
+  display: grid;
+  gap: 8px;
+}
+
+.import-checks li {
+  display: flex;
+  gap: 10px;
+}
+
+.import-checks svg {
+  flex: none;
+  margin-block-start: 2px;
+  color: var(--color-status-success);
+}
+
+.import-body .import-promises {
+  padding: 16px 24px;
+  border-radius: 20px;
+}
+
+.import-promises .import-checks {
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+
+.import-text {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: 160px;
+  margin-block-start: 12px;
+  padding: 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 12px;
+  background: var(--color-bg-page);
+  color: var(--color-text-primary);
+  font: inherit;
+}
+
+.import-sheets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px 20px;
+}
+
+/* The columns */
+.import-table {
+  overflow: clip;
+  border: 1px solid var(--color-border-default);
+  border-radius: 20px;
+  background: var(--color-bg-surface);
+}
+
+.import-column {
+  display: grid;
+  gap: 6px 16px;
+  padding: 12px 20px;
+  overflow-wrap: anywhere;
+}
+
+.import-table li + li,
+.import-heads {
+  border-block-start: 1px solid var(--color-border-default);
+}
+
+.import-heads {
+  display: none;
+}
+
+.import-column[data-level="error"] {
+  background: var(--color-status-danger-bg);
+}
+
+.import-samples {
+  color: var(--color-text-secondary);
+}
+
+/* The row says what it is for; a screen reader still gets the words. */
+.import-select > label {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.import-finding {
+  display: flex;
+  gap: 8px;
+}
+
+.import-finding svg {
+  flex: none;
+  margin-block-start: 2px;
+  color: var(--color-status-success);
+}
+
+.import-finding[data-level="warning"] svg {
+  color: var(--color-status-warning);
+}
+
+.import-finding[data-level="error"],
+.import-finding[data-level="error"] svg {
+  color: var(--color-status-danger);
+}
+
+/* Rows of a card */
+.import-body :is(.import-line, .import-name) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 24px;
+  border-block-start: 1px solid var(--color-border-default);
+  overflow-wrap: anywhere;
+}
+
+.import-body :is(.import-line, .import-name) > span:first-child {
+  flex: 1 1 200px;
+  min-inline-size: 0;
+}
+
+.import-name .import-select {
+  flex: 0 1 220px;
+}
+
+.import-more {
+  display: flex;
+  justify-content: center;
+  padding: 12px;
+  border-block-start: 1px solid var(--color-border-default);
+}
+
+/* The check */
+.import-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  overflow: clip;
+  border: 1px solid var(--color-border-default);
+  border-radius: 20px;
+  background: var(--color-bg-surface);
+}
+
+.import-totals > div {
+  padding: 16px 20px;
+  border: solid var(--color-border-default);
+  border-width: 1px 0 0 1px;
+  margin: -1px 0 0 -1px;
+}
+
+.import-totals :is(dt, dd:last-child) {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-text-tertiary);
+}
+
+.import-totals dd:nth-of-type(1) {
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.import-years {
+  display: grid;
+  gap: 24px;
+}
+
+.import-year {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.import-year span {
+  color: var(--color-text-tertiary);
+}
+
+.import-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  min-block-size: 124px;
+}
+
+.import-bars li {
+  flex: 1 1 0;
+  max-inline-size: 56px;
+  display: grid;
+  gap: 4px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.import-bars i {
+  border-radius: 4px 4px 0 0;
+  background: var(--color-fg-brand);
+}
+
+/* Done */
+.import-body .import-done {
+  display: flex;
+  gap: 16px;
+  padding: 24px;
+  border-radius: 20px;
+}
+
+.import-done > span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: 50%;
+  background: var(--color-status-success-bg);
+  color: var(--color-status-success);
+}
+
+.import-done p {
+  margin-block: 2px 16px;
+  color: var(--color-text-tertiary);
+}
+
+@container (min-width: 760px) {
+  .import-two,
+  .import-years {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .import-two > :only-child,
+  .import-years > :only-child {
+    grid-column: 1 / -1;
+  }
+
+  .import-column {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 200px minmax(0, 1.2fr);
+    align-items: center;
+  }
+
+  .import-heads {
+    display: grid;
+    border: 0;
+    border-block-end: 1px solid var(--color-border-default);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--color-text-tertiary);
+  }
+
+  .import-body :is(.import-job, .import-out) {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+
+  .import-body .import-out {
+    grid-template-columns: 120px minmax(0, 1fr) minmax(0, 1.2fr);
+  }
+}

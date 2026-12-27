@@ -1,13 +1,16 @@
 // The New job drawer's API calls through the web's typed client. Reads throw their error code
 // (TanStack Query); Create job goes through `dispatchCall` and sorts the answers itself.
 import {
+  type CustomerAsk,
   getBoard,
   getBusinessSplit,
   HELD_READ_MS,
+  LATEST_CUSTOMERS,
   listJobTypes,
   listMembers,
   listTechsFreeAt,
   lookupCustomer,
+  searchCustomers,
   valueOrThrow,
 } from "@jovi/shared";
 import { queryOptions, skipToken } from "@tanstack/react-query";
@@ -72,5 +75,26 @@ export const freeAtQuery = (businessId: string, asked: { start: string; minutes:
 /** The customer with this E.164 phone, or null. The phone goes in the body, never the URL. */
 export const readCustomer = async (businessId: string, phone: string) =>
   valueOrThrow(await getApi().call(lookupCustomer, { body: { businessId, phone } })).customer;
+
+const search = async (body: { businessId: string; q?: string; limit: number }) =>
+  valueOrThrow(await getApi().call(searchCustomers, { body: { ...body, order: "last_job" } }));
+
+/** The chips over the form (B859). */
+export const latestCustomersQuery = (businessId: string) => ({
+  queryKey: ["newJob", "latestCustomers", businessId] as const,
+  queryFn: async () => (await search({ businessId, limit: LATEST_CUSTOMERS })).items,
+});
+
+/** Enough to say how many more fit both the digits and the name. */
+const MATCHES_ASKED = 20;
+
+/** Who fits what is typed; null: too little typed. The text goes in the body, never the URL. */
+export const customerMatchesQuery = (businessId: string, asked: CustomerAsk | null) =>
+  queryOptions({
+    queryKey: ["newJob", "customerMatches", businessId, asked?.q] as const,
+    queryFn: asked ? () => search({ businessId, q: asked.q, limit: MATCHES_ASKED }) : skipToken,
+    // What was typed is a person's name or number: not kept after the form closes.
+    gcTime: 0,
+  });
 
 export const dispatchCall: DispatchCall = (route, input) => getApi().call(route, input as never);

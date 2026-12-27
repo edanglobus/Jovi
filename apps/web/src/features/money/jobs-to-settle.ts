@@ -147,15 +147,16 @@ function closedOf(job: JobToSettle, { now, timeZone }: SettleWords): SettleCell 
 }
 
 /**
- * The job's tax when this amount has it in: what a tech owes for a close since their last
- * settle-up. After it only a correction is open, and what you owe a tech is their share. An invoice
- * can have another tax than its job, so its row names none. Null for no tax to name.
+ * The tax this amount has in it. An invoice names its own, which can be another than its job's. A
+ * tech's row names the job's, for a close since their last settle-up: after it only a correction is
+ * open, and what you owe a tech is their share. Null for no tax to name.
  */
 function taxInAmount(job: JobToSettle, techSettledAt: string | null): string | null {
-  if (!job.taxCents || job.owes !== "tech") return null;
   const isCloseOpen =
     techSettledAt === null || Date.parse(job.closedAt) > Date.parse(techSettledAt);
-  return isCloseOpen ? t("money.toSettle.includesTax", { amount: money(job.taxCents) }) : null;
+  const jobTax = job.owes === "tech" && isCloseOpen ? job.taxCents : null;
+  const tax = job.invoice ? job.invoice.taxCents : jobTax;
+  return tax ? t("money.toSettle.includesTax", { amount: money(tax) }) : null;
 }
 
 function amountLine(job: JobToSettle): string | null {

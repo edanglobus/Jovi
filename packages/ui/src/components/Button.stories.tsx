@@ -19,6 +19,7 @@ export const Variants: StoryObj = {
       <Button variant="secondary">Secondary</Button>
       <Button variant="tertiary">Tertiary</Button>
       <Button variant="destructive">Destructive</Button>
+      <Button variant="quietDestructive">Quiet destructive</Button>
     </View>
   ),
 };

@@ -403,7 +403,7 @@ describe("member drawer save", () => {
     await settle();
 
     expect(callsOf("setMemberPercent")).toHaveLength(1);
-    expect(inDrawer("Save share")?.disabled).toBe(true);
+    expect(inDrawer("Saving")?.getAttribute("aria-disabled")).toBe("true");
   });
 });
 

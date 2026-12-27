@@ -61,18 +61,17 @@ beforeEach(async () => {
 afterEach(tearDown);
 
 describe("the Invoice card in the job drawer", () => {
-  it("Given a job with a draft, sent, paid or replaced invoice, when its drawer opens, then the Invoice card shows its number, Draft, Unpaid, Paid or Replaced, the API's total, and View invoice linking to `/jobs/<id>/invoice`; also on a done and a canceled job", async () => {
-    const cases = [
-      ["draft", "Draft", job()],
-      ["sent", "Unpaid", job()],
-      ["paid", "Paid", doneJob()],
-      ["replaced", "Replaced", canceledJob()],
-    ] as const;
-
-    for (const [status, word, on] of cases) {
+  it.each([
+    ["draft", "Draft", job],
+    ["sent", "Unpaid", job],
+    ["paid", "Paid", doneJob],
+    ["replaced", "Replaced", canceledJob],
+  ] as const)(
+    "Given a job with a draft, sent, paid or replaced invoice, when its drawer opens, then the Invoice card shows its number, Draft, Unpaid, Paid or Replaced, the API's total, and View invoice linking to `/jobs/<id>/invoice`; also on a done and a canceled job (%s)",
+    async (status, word, on) => {
       answers(invoice({ status }));
 
-      const row = await openDrawer(on);
+      const row = await openDrawer(on());
 
       expect(words(card())).toContain("1031");
       expect(words(card())).toContain(word);
@@ -82,25 +81,33 @@ describe("the Invoice card in the job drawer", () => {
         params: { jobId: row.id },
         query: { businessId: A },
       });
-    }
-  });
+    },
+  );
 
   // Spec: agent-os/specs/2026-12-23-2230-web-create-invoice (B562), "Card in the job drawer".
-  it("Given an open or a done job with no invoice, when its drawer opens, then the Invoice card shows Create invoice linking to `/jobs/<id>/invoice`; while the read runs there is no card", async () => {
-    for (const on of [job(), doneJob()]) {
+  it.each([
+    ["open", job],
+    ["done", doneJob],
+  ])(
+    "Given an open or a done job with no invoice, when its drawer opens, then the Invoice card shows Create invoice linking to `/jobs/<id>/invoice` (%s)",
+    async (_status, on) => {
       api.answers.getJobInvoice = () => failed("not_found");
 
-      const row = await openDrawer(on);
+      const row = await openDrawer(on());
 
       expect(createLink()?.getAttribute("href")).toBe(`/jobs/${row.id}/invoice`);
       expect(viewLink()).toBeUndefined();
       expect(sentTo("createInvoice")).toEqual([]);
-    }
-    const before = sentTo("getJobInvoice").length;
+    },
+  );
+
+  it("Given the read of the invoice runs, when the drawer opens, then there is no card", async () => {
     api.answers.getJobInvoice = never;
+
     await openDrawer();
+
     expect(dialog()).not.toBeNull();
-    expect(sentTo("getJobInvoice").length).toBeGreaterThan(before);
+    expect(sentTo("getJobInvoice").length).toBeGreaterThan(0);
     expect(card()).toBeUndefined();
   });
 

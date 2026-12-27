@@ -159,8 +159,8 @@ describe("the busy check over Assign", () => {
     expect(check()?.getAttribute("role")).toBe("alertdialog");
     expect(isSharedCheck(check())).toBe(true);
     expect(buttons.map(words)).toEqual(["Assign to Mike anyway", "Pick another tech"]);
-    // The shared `Button`'s main look: the ink border.
-    expect(buttons.map((one) => one.classList.contains("border-text-primary"))).toEqual([
+    // The shared `Button`'s main look: blue.
+    expect(buttons.map((one) => one.classList.contains("bg-action-primary"))).toEqual([
       false,
       true,
     ]);
@@ -260,7 +260,7 @@ describe("an answer of one job while another is open", () => {
     const kevins = await sendKevinsThenOmar();
     await press(assignKevin());
     await press(techButton(DANI));
-    const isOff = inDialog("Assign to Dani")?.hasAttribute("disabled");
+    const isOff = inDialog("Sending")?.getAttribute("aria-disabled") === "true";
 
     kevins.answer(failed("tech_busy"));
     await settle();

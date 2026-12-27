@@ -14,7 +14,7 @@ export function WhoTakesItScreen({
 }: {
   businessId: string;
   jobId: string;
-  /** Opened with Change on a job a tech holds (B770). */
+  /** Opened with Change on a job a tech holds (B786). */
   isChange?: boolean;
 }) {
   const { view, flow, isReading, readAgain } = useWhoTakesIt(businessId, jobId, isChange);
@@ -85,6 +85,7 @@ function Techs({ view, flow }: { view: ListView; flow: SendFlow }) {
                   size="sm"
                   aria-label={assign.spoken}
                   loading={assign.loading}
+                  loadingLabel={t("working.sending")}
                   disabled={assign.disabled}
                   onPress={() =>
                     void (move ? flow.move({ id, name }, move.asks) : flow.assign({ id, name }))
@@ -106,6 +107,7 @@ function Techs({ view, flow }: { view: ListView; flow: SendFlow }) {
       {offer ? (
         <Button
           loading={offer.loading}
+          loadingLabel={t("working.sending")}
           disabled={offer.disabled}
           onPress={() => void flow.offer(offer.techIds)}
         >

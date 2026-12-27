@@ -6,6 +6,7 @@ import { t } from "../../../i18n";
 import { FAILURE_WORDS, lineText } from "../../ui";
 import type { JobTypePanelState } from "../hooks/use-job-type-panel";
 import type { JobTypesReads } from "../hooks/use-job-types";
+import { JobTypeQuestions } from "./JobTypeQuestions";
 
 type Panel = NonNullable<JobTypePanelState["panel"]>;
 type PartProps = { state: JobTypePanelState; panel: Panel };
@@ -179,7 +180,7 @@ function StopOffering({ state, panel }: PartProps) {
             <Button variant="secondary" disabled={busy} onClick={state.keep}>
               {t("settings.jobTypes.keep")}
             </Button>
-            <Button variant="destructive" aria-busy={busy} onClick={() => void state.stop()}>
+            <Button variant="destructive" loading={busy} onClick={() => void state.stop()}>
               {t("settings.jobTypes.stopConfirm")}
             </Button>
           </>
@@ -230,7 +231,13 @@ export function JobTypePanel({
           <Button variant="secondary" disabled={busy} onClick={state.close}>
             {t("settings.cancel")}
           </Button>
-          <Button type="submit" form={formId} aria-busy={busy} disabled={panel.isOver}>
+          <Button
+            type="submit"
+            form={formId}
+            loading={busy && state.stopCheck === null}
+            loadingLabel={t("working.saving")}
+            disabled={panel.isOver || busy}
+          >
             {t("settings.save")}
           </Button>
         </>
@@ -255,6 +262,13 @@ export function JobTypePanel({
           error={words(state.lines.name)}
         />
         <PriceFields state={state} panel={panel} id={`${formId}-price`} />
+        <JobTypeQuestions
+          key={panel.id}
+          questions={panel.typed.questions ?? []}
+          lines={state.lines.questions ?? {}}
+          busy={busy}
+          onChange={(questions) => state.change({ questions })}
+        />
         {seesShare ? <SharePart state={state} panel={panel} reads={reads} /> : null}
         {panel.failure ? (
           <p role="alert" className="job-type-line" data-wrong="">

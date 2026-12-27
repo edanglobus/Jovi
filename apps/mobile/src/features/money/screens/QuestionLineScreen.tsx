@@ -5,17 +5,17 @@ import { MAX_FIX_NOTE_CHARS } from "@jovi/shared";
 import {
   LegacyButton as Button,
   ChoiceChips,
-  IconButton,
   radius,
   space,
   TextField,
   textStyles,
   themed,
 } from "@jovi/ui";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { ScrollView, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
+import { BackPage } from "../../shell";
 import { useQuestionLine } from "../hooks/use-question-line";
 import { questionScreen } from "../question-line";
 
@@ -27,26 +27,19 @@ export function QuestionLineScreen() {
 
 function QuestionLine({ businessId, jobId }: { businessId: string; jobId: string }) {
   const styles = useStyles();
-  const router = useRouter();
+  const { bottom } = useSafeAreaInsets();
   const { query, load, line, form, sending, failed, change, send } = useQuestionLine(
     businessId,
     jobId,
   );
   const shown = line && form ? questionScreen({ line, form, sending }) : null;
   return (
-    <SafeAreaView style={styles.screen}>
-      <View style={styles.bar}>
-        <IconButton
-          icon="chevron-back"
-          accessibilityLabel={t("money.question.back")}
-          onPress={() => router.back()}
-        />
-      </View>
+    <BackPage
+      title={t("money.question.title")}
+      {...(shown && { subtitle: shown.header })}
+      parent={{ label: t("tabs.money"), href: "/money" }}
+    >
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        {shown ? <Text style={styles.muted}>{shown.header}</Text> : null}
-        <Text accessibilityRole="header" style={styles.title}>
-          {t("money.question.title")}
-        </Text>
         {shown && form ? (
           <>
             <View style={styles.card}>
@@ -82,7 +75,7 @@ function QuestionLine({ businessId, jobId }: { businessId: string; jobId: string
         )}
       </ScrollView>
       {shown ? (
-        <View style={styles.footer}>
+        <View style={{ paddingBottom: bottom + space.lg }}>
           <Button
             variant="accent"
             size="large"
@@ -93,15 +86,12 @@ function QuestionLine({ businessId, jobId }: { businessId: string; jobId: string
           />
         </View>
       ) : null}
-    </SafeAreaView>
+    </BackPage>
   );
 }
 
 const useStyles = themed((colors) => ({
-  screen: { flex: 1, backgroundColor: colors.legacy.background },
-  bar: { flexDirection: "row", alignItems: "center", paddingHorizontal: space.lg },
-  content: { padding: space.xl, gap: space.lg },
-  title: { ...textStyles.largeTitle, color: colors.legacy.ink },
+  content: { gap: space.lg, paddingBottom: space.lg },
   card: {
     flexDirection: "row",
     alignItems: "center",
@@ -116,5 +106,4 @@ const useStyles = themed((colors) => ({
   lineTitle: { ...textStyles.body, color: colors.legacy.ink },
   amount: { ...textStyles.headline, color: colors.legacy.ink },
   muted: { ...textStyles.callout, color: colors.legacy.inkMuted },
-  footer: { padding: space.xl },
 }));

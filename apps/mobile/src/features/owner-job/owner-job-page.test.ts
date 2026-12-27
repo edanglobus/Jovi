@@ -4,7 +4,7 @@
 import { tokens } from "@jovi/shared";
 import { jsx } from "react/jsx-runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { good, leave, open, seen, start } from "../../../test/screen.fake";
+import { good, leave, open, seen, settle, start } from "../../../test/screen.fake";
 import {
   A,
   DANI,
@@ -35,6 +35,7 @@ vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth(
 vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shell());
 vi.mock("../estimates", () => ({ EstimateCard: "EstimateCard" }));
 vi.mock("../invoices", () => ({ InvoiceCard: "InvoiceCard" }));
+vi.mock("../next-time-note", () => ({ NextTimeCard: "NextTimeCard" }));
 
 const SHEET = "Tech share for this job";
 
@@ -74,6 +75,26 @@ describe("Owner job", () => {
       true,
     ]);
     expect(page.oldKit()).toEqual([]);
+  });
+
+  // Spec: agent-os/specs/2026-12-27-1425-note-for-next-time (B866)
+  it("Given a note from the last visit, then its card is on the page, on the business's days", async () => {
+    const nextTimeNote = {
+      id: "0193b6a0-7c00-7000-8000-0000000000d1",
+      text: "Side gate sticks, lift it.",
+      at: "2026-12-14T03:00:00.000Z",
+      byName: "Mike",
+      isMine: false,
+    };
+    const { page } = await openJob({ nextTimeNote });
+
+    expect(page.parts("NextTimeCard")).toEqual([
+      expect.objectContaining({
+        businessId: A,
+        note: nextTimeNote,
+        timeZone: "America/Chicago",
+      }),
+    ]);
   });
 
   it('Given a price, then its row has "Quoted on the phone" under Price and the money at the end; given a tax rate, then its row has the rate\'s words', async () => {
@@ -200,5 +221,64 @@ describe("Owner job", () => {
     await page.press("Jobs");
 
     expect(seen.router.back).toHaveBeenCalledTimes(1);
+  });
+
+  // Spec: agent-os/specs/2026-12-27-0140-eighteen-design-changes, 13
+  it.each([
+    ["new", null, ["Assign", "Edit job", "Cancel job"]],
+    ["accepted", DANI, ["Close job", "Edit job", "Cancel job"]],
+    ["arrived", DANI, ["Close job", "Edit job", "Cancel job"]],
+  ])(
+    "Given a job that is %s, then its buttons stand main first and Cancel job last, in red words",
+    async (status, techId, labels) => {
+      const { page } = await openJob({ status, techId } as never);
+
+      const buttons = page.parts("Button").filter(({ size }) => size !== "sm");
+
+      expect(buttons.map(({ children }) => children)).toEqual(labels);
+      expect(buttons.at(-1)?.variant).toBe("quietDestructive");
+      expect(buttons.filter(({ variant }) => (variant ?? "primary") === "primary").length).toBe(
+        status === "accepted" ? 0 : 1,
+      );
+    },
+  );
+
+  it("Given Cancel job is pressed, then it asks why first, and the cancel goes to the API with the reason", async () => {
+    const { api, page } = await openJob(
+      {},
+      { cancelJob: () => good({ job: {}, techNotified: true }) },
+    );
+    await page.press("Cancel job");
+    const asked = page.words().includes("Why was the job canceled?");
+    const before = api.asked("cancelJob").length;
+    await page.press("Cancel this job");
+
+    expect([asked, before]).toEqual([true, 0]);
+    expect(api.asked("cancelJob").map(({ body }) => body)).toEqual([
+      { businessId: A, reason: "Customer canceled" },
+    ]);
+  });
+
+  it("Given the cancel went through, then the page says who was told, also when the job reads as canceled", async () => {
+    const { api, page } = await openJob(
+      {},
+      { cancelJob: () => good({ job: {}, techNotified: true }) },
+    );
+    await page.press("Cancel job");
+    api.routes.getJobDetail = () => good({ job: { ...job, status: "canceled" } });
+    await page.press("Cancel this job");
+    await settle();
+
+    expect(page.text()).toContain("This job was canceled");
+    expect(page.text()).toMatch(/Job canceled\. .*told/);
+  });
+
+  it("Given a person without `job.cancel`, then there is no Cancel job", async () => {
+    ownerApi();
+    const actions = seen.businesses[A] ?? [];
+    seen.businesses = { [A]: actions.filter((action) => action !== "job.cancel") };
+    const page = await open(() => jsx(OwnerJobScreen, { businessId: A, jobId: JOB }));
+
+    expect(page.words()).not.toContain("Cancel job");
   });
 });

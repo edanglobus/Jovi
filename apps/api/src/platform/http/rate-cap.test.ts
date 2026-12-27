@@ -212,6 +212,8 @@ describe("broad cap on the page of a job's link /j", () => {
     ["GET", "/j/not-a-real-token"],
     ["POST", "/j/not-a-real-token/accept"],
     ["POST", "/j/not-a-real-token/decline"],
+    ["POST", "/j/not-a-real-token/ask"],
+    ["POST", "/j/not-a-real-token/withdraw"],
   ])(
     "Given one address over the public page cap, when it opens or posts to `/j/` (%s %s), then 429",
     async (method, path) => {

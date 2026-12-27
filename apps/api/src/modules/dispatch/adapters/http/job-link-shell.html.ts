@@ -50,6 +50,11 @@ export const icons = {
   percent: icon(
     '<path d="M19 5 5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',
   ),
+  circleCheck: icon('<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>'),
+  arrowRight: icon('<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>'),
+  hand: icon(
+    '<path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>',
+  ),
   chevronLeft: icon('<path d="m15 18-6-6 6-6"/>'),
 };
 const productMark =
@@ -64,6 +69,8 @@ const text = {
   now: "Now",
   day: { today: "Today", tomorrow: "Tomorrow" },
   sentWith: "Sent with",
+  keep: (percent: number) => `You keep ${percent}%`,
+  plusParts: "Plus the parts you pay for",
 };
 
 export interface Message {
@@ -98,9 +105,11 @@ const style = [
   ".error{color:#B42318;margin-top:.625rem;font-size:.9375rem}",
   ".note{text-align:center;color:#5A6270;font-size:.875rem;padding:.25rem 0}.note span{display:inline-flex;align-items:center;gap:.375rem;margin:0 .5rem}.note svg{width:1rem;height:1rem}",
   ".bar{position:sticky;bottom:0;background:#fff;border-top:1px solid #E6E3DC;padding:.75rem 1rem max(.75rem,env(safe-area-inset-bottom))}",
-  "button{display:flex;align-items:center;justify-content:center;gap:.5rem;width:100%;min-height:3.25rem;font:inherit;font-size:1.0625rem;font-weight:600;color:#fff;background:#155EEF;border:0;border-radius:999px;cursor:pointer}",
+  "button,a.main{display:flex;align-items:center;justify-content:center;gap:.5rem;width:100%;min-height:3.25rem;font:inherit;font-size:1.0625rem;font-weight:600;color:#fff;background:#155EEF;border:0;border-radius:999px;text-decoration:none;cursor:pointer}",
   "button.quiet{min-height:2.75rem;margin-top:.25rem;font-size:1rem;font-weight:500;color:#3B4350;background:none}",
-  "button:focus-visible,.call:focus-visible{outline:3px solid #0E1B2B;outline-offset:2px}",
+  ".back{display:inline-flex;align-items:center;gap:.25rem;justify-self:start;min-height:2.75rem;margin:-.25rem 0;color:#155EEF;font-size:1.0625rem;text-decoration:none}",
+  ".why{padding:0 .25rem}.why h1{margin-bottom:.375rem}.why p{line-height:1.4}",
+  "button:focus-visible,a:focus-visible{outline:3px solid #0E1B2B;outline-offset:2px}",
   "footer{display:flex;align-items:center;justify-content:center;gap:.4rem;margin:0;font-size:.8125rem;color:#5A6270}footer b{color:#3B4350;font-weight:600}",
 ].join("");
 
@@ -118,7 +127,13 @@ const header = (business: Business, logoUrl: string | null) =>
 
 export const p = (words: string, kind: string) => `<p class="${kind}">${escapeHtml(words)}</p>`;
 
-interface Head {
+/** The line above a title that goes back. */
+export const backLink = (href: string, words: string) =>
+  `<a class="back" href="${href}">${icons.chevronLeft}${words}</a>`;
+
+export const signature = `<footer>${productMark}<span>${text.sentWith} <b>${PRODUCT_NAME}</b></span></footer>`;
+
+export interface Head {
   business: Business;
   logoUrl: string | null;
 }
@@ -148,9 +163,7 @@ export const messageHtml = ({ icon: mark, title, line, isSigned }: Message, show
       "<main>",
       shown ? header(shown.business, shown.logoUrl) : "",
       sayCard(mark, title, line),
-      isSigned
-        ? `<footer>${productMark}<span>${text.sentWith} <b>${PRODUCT_NAME}</b></span></footer>`
-        : "",
+      isSigned ? signature : "",
       "</main>",
     ].join(""),
   );
@@ -162,3 +175,31 @@ export function timeText(facts: Facts, now: Date) {
 }
 
 export const firstName = (name: string | null) => name?.trim().split(/\s+/)[0] || null;
+
+/** "about 1 hr 30 min". */
+function lengthText(minutes: number) {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return ["about", hours && `${hours} hr`, rest && `${rest} min`].filter(Boolean).join(" ");
+}
+
+const fact = (mark: string, title: string, line: string | null, kind = "") =>
+  `<div class="fact ${kind}"><div class="dot">${mark}</div><div><b>${escapeHtml(title)}</b>${line ? `<span class="muted">${escapeHtml(line)}</span>` : ""}</div></div>`;
+
+/** "Austin, 78702"; empty when the address was typed by hand. */
+export const areaText = ({ city, postalCode }: Facts) =>
+  [city, postalCode].filter(Boolean).join(", ");
+
+/** What the job is before anybody has it. `addressLater` says when the full address comes. */
+export function offerCard(facts: Facts, now: Date, ask: string, addressLater: string) {
+  const area = areaText(facts);
+  return [
+    `<div class="card offer"><div class="top">${p(ask, "small")}`,
+    `<h1>${escapeHtml(facts.jobType)}</h1>`,
+    `<p><b>${escapeHtml(timeText(facts, now))}</b> · ${lengthText(facts.durationMinutes)}</p></div>`,
+    '<div class="facts">',
+    area ? fact(icons.place, area, addressLater) : fact(icons.place, addressLater, null),
+    fact(icons.wallet, text.keep(facts.techPercent), text.plusParts, "keep"),
+    "</div></div>",
+  ].join("");
+}

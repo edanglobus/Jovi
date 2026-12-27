@@ -33,6 +33,7 @@ vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth(
 vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shell());
 vi.mock("../invoices", async () => (await import("../../../test/screen.fake")).invoices());
 // Money's other parts are their own features and have their own tests.
+vi.mock("../insights", () => ({ EarnedThisWeek: () => null }));
 vi.mock("./components/LookBack", () => ({ LookBack: () => null }));
 vi.mock("../business-settings", () => ({ useSettleUpWeekday: () => undefined }));
 
@@ -150,7 +151,11 @@ async function press(page: Page, name: string) {
 }
 /** The check's own main button: the page has a Try again too. */
 const main = (page: Page) =>
-  page.parts("Dialog").at(-1)?.main as { label: string; disabled: boolean };
+  page
+    .all()
+    .filter(({ type }) => type === "Button")
+    .map(({ props, kids }) => ({ label: String(kids[0]), disabled: props.disabled as boolean }))
+    .at(-1) as { label: string; disabled: boolean };
 
 describe("old balances", () => {
   it.each(EACH)(
@@ -181,7 +186,7 @@ describe("old balances", () => {
       await press(page, name);
 
       expect(wasOn).toBe(true);
-      expect(page.has("Dialog")).toBe(false);
+      expect(page.has("SheetPage")).toBe(false);
       expect(api.asked("closeSettlement")).toEqual([]);
     },
   );
@@ -210,13 +215,13 @@ describe("a check that is open when the balances get old", () => {
 
       await getOld(way);
       const asked = page.text();
-      await press(page, "Mark as received");
+      await press(page, "Dani paid me $310.00");
       const sent = api.asked("closeSettlement");
       await press(page, "Cancel");
 
-      expect(asked).toContain("Mark $310.00 as received?");
+      expect(asked).toContain("Dani gives you | $310.00");
       expect(sent).toEqual([]);
-      expect(page.has("Dialog")).toBe(false);
+      expect(page.has("SheetPage")).toBe(false);
     },
   );
 
@@ -228,7 +233,7 @@ describe("a check that is open when the balances get old", () => {
       api.routes.closeSettlement = FAILS.failed;
       api.routes.listBalances = FAILS.failed;
 
-      await press(page, "Mark as received");
+      await press(page, "Dani paid me $310.00");
 
       expect(api.asked("closeSettlement")).toHaveLength(1);
       expect(main(page)).toMatchObject({ label: "Try again", disabled: true });
@@ -245,11 +250,11 @@ describe("a check that is open when the balances get old", () => {
 
       await getFresh(-500);
       const line = page.text();
-      await press(page, "Mark as received");
+      await press(page, "Dani paid me $310.00");
 
       expect(wasOff).toBe(true);
       expect(line).not.toMatch(ANY_SAVED);
-      expect(line).toContain("Mark $310.00 as received?");
+      expect(line).toContain("Dani gives you | $310.00");
       expect(api.asked("closeSettlement")).toEqual([
         {
           body: { businessId: A, techId: DANI, seenBalanceCents: -31_000 },
@@ -268,11 +273,41 @@ describe("fresh balances", () => {
       const line = page.text();
 
       await press(page, name);
-      await press(page, "Mark as received");
+      await press(page, "Dani paid me $310.00");
 
       expect(line).not.toMatch(ANY_SAVED);
       expect(api.asked("closeSettlement")).toHaveLength(1);
-      expect(page.has("Dialog")).toBe(false);
+      expect(page.has("SheetPage")).toBe(false);
+    },
+  );
+
+  // Spec: agent-os/specs/2026-12-27-1346-settle-like-people (B865)
+  it.each(SCREENS)(
+    "Given $screen, when the settle-up is saved, then it says you are square until Done",
+    async ({ openIt, button: name }) => {
+      const page = await openIt();
+      await press(page, name);
+      await press(page, "Dani paid me $310.00");
+      const square = page.text();
+
+      await press(page, "Done");
+
+      expect(square).toContain("You and Dani are square");
+      expect(page.text()).not.toContain("are square");
+    },
+  );
+
+  it.each(SCREENS)(
+    "Given $screen, when the send fails, then nothing says square",
+    async ({ openIt, button: name }) => {
+      api.routes.closeSettlement = FAILS.failed;
+      const page = await openIt();
+      await press(page, name);
+
+      await press(page, "Dani paid me $310.00");
+
+      expect(page.has("SheetPage")).toBe(true);
+      expect(page.text()).not.toContain("are square");
     },
   );
 });

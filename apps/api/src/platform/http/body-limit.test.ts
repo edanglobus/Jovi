@@ -42,6 +42,24 @@ describe("body limit", () => {
     expect(doc).toContain(`body_too_large: The body is over ${MAX_BODY_BYTES / 1024} KiB`);
   });
 
+  it("Given a route that takes a file, then only that path has the bigger limit, and it holds without a Content-Length too (B855)", async () => {
+    const app = new Hono<AppEnv>();
+    app.use(requestContext(createLogger("fatal")));
+    app.onError(createErrorHandler(createFakeErrorReporter()));
+    app.use("/v1/*", limitBody({ except: ["/v1/file"] }));
+    app.use("/v1/file", limitBody({ maxSize: MAX_BODY_BYTES * 2 }));
+    app.post("/v1/*", async (c) => c.json({ bytes: (await c.req.text()).length }));
+    const send = async (path: string, bytes: number) => {
+      const init = { method: "POST", body: streamOf(bytes), duplex: "half" } as RequestInit;
+      return (await app.request(path, init)).status;
+    };
+
+    expect(await send("/v1/file", MAX_BODY_BYTES + 1)).toBe(200);
+    expect(await send("/v1/file", MAX_BODY_BYTES * 2 + 1)).toBe(413);
+    expect(await send("/v1/file/more", MAX_BODY_BYTES + 1)).toBe(413);
+    expect(await send("/v1/jobs", MAX_BODY_BYTES + 1)).toBe(413);
+  });
+
   it("Given a /v1 request whose Content-Length is over 256 KiB, when it arrives, then it gets 413 body_too_large with a requestId, and the route never runs", async () => {
     const { app, ran } = setup();
     const response = await app.request("/v1/echo", {

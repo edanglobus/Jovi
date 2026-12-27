@@ -7,6 +7,7 @@ import { CardsLoading, CardsRow } from "../components/CardsRow";
 import { CompareCard } from "../components/CompareCard";
 import { ExportButton } from "../components/ExportButton";
 import { ExportResult } from "../components/ExportResult";
+import { InsightsCrumb } from "../components/InsightsCrumb";
 import { CalculatingLine } from "../components/Loading";
 import { MonthMenu } from "../components/MonthMenu";
 import { PageLink } from "../components/PageLink";
@@ -93,6 +94,7 @@ export function ComparePanel({
 }) {
   const header = (
     <PageHeader
+      eyebrow={<InsightsCrumb month={months?.month ?? null} here={t("insights.compareTitle")} />}
       title={t("insights.compareTitle")}
       subtitle={t("insights.compareSubtitle")}
       actions={

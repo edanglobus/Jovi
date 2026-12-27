@@ -172,6 +172,89 @@ describe("the shared words and rules of Insights", () => {
     expect(text(words.areasCard(insights))).toMatch(/What you kept, by area.*No area/s);
   });
 
+  it("Given a month of only imported jobs, then who took the money is Not known, and a type with no known money too (B856)", () => {
+    const words = wordsOf();
+    const { payments, jobTypes } = answer();
+    const row = jobTypes.rows[0] as (typeof jobTypes.rows)[number];
+    const insights = answer({
+      payments: { ...payments, paidToTechsCents: 0, paidToBusinessCents: 0, rows: [] },
+      jobTypes: {
+        ...jobTypes,
+        rows: [{ ...row, keptCents: 0, keptPerJobCents: 0, keptUnknownJobs: row.jobsDone }],
+      },
+    });
+
+    expect(text(words.paymentsCard(insights).head)).toBe("How they paid\nNot known");
+    expect(words.paymentsCard(insights).parts.map((part) => part.value)).toEqual(["—", "—"]);
+    expect(words.jobTypesCard(insights).rows[0]).toMatchObject({
+      value: "Not known",
+      perJob: "Not known",
+    });
+  });
+
+  it("Given a type and an area where some jobs' money is not known, then the row says how many, and a tech's own $0 stays $0 (B856)", () => {
+    const words = wordsOf();
+    const { jobTypes, areas, techs } = answer();
+    const type = jobTypes.rows[0] as (typeof jobTypes.rows)[number];
+    const area = areas.rows[0] as (typeof areas.rows)[number];
+    const tech = techs?.rows[0] as NonNullable<typeof techs>["rows"][number];
+    const insights = answer({
+      keptUnknownJobs: 2,
+      jobTypes: { ...jobTypes, rows: [{ ...type, jobsDone: 6, keptUnknownJobs: 2 }] },
+      areas: { ...areas, rows: [{ ...area, jobsDone: 6, keptUnknownJobs: 2 }] },
+      techs: techs && {
+        ...techs,
+        rows: [
+          { ...tech, keptCents: 0 },
+          { ...tech, techId: null, name: null, keptCents: 0 },
+        ],
+      },
+    });
+
+    expect(words.jobTypesCard(insights).rows[0]?.jobs).toBe("6 jobs, 2 not known");
+    expect(words.areasCard(insights).rows[0]?.line).toMatch(/, 2 not known$/);
+    const none = answer({
+      areas: { ...areas, rows: [{ ...area, jobsDone: 6, keptCents: 0, keptUnknownJobs: 6 }] },
+    });
+    expect(words.areasCard(none).rows[0]).toMatchObject({ line: "6 jobs", value: "Not known" });
+    expect(words.techsCard(insights)?.rows.map((one) => one.kept)).toEqual(["$0", "Not known"]);
+  });
+
+  it("Given imported jobs whose file doesn't say what was kept, then the page says so, and shows no share and no $0 (B856)", () => {
+    const words = wordsOf();
+    const some = answer({ keptUnknownJobs: 3 });
+    const none = answer({
+      keptUnknownJobs: 10,
+      numbers: { ...some.numbers, keptCents: 0, techPayCents: 0, partsCents: 0 },
+      whereMoneyWent: {
+        ...some.whereMoneyWent,
+        title: { kind: "nothing_kept" },
+        months: some.whereMoneyWent.months.map((one) => ({
+          ...one,
+          keptCents: 0,
+          techPayCents: 0,
+          partsCents: 5000,
+        })),
+      },
+    });
+
+    expect(words.keptCard(some)).toMatchObject({
+      title: "$1100",
+      line: expect.stringMatching(
+        /^Without 3 imported jobs: your file doesn't say what you kept\. About/,
+      ),
+    });
+    expect(text(words.moneyWent(some).head)).toBe("Where the money went");
+    expect(words.keptCard(none).title).toBe("Not known");
+    expect(words.moneyWent(none).columns[0]?.tip.rows).toEqual([
+      { label: "Charged", value: "$2000" },
+      { label: "You kept", value: "Not known" },
+      { label: expect.any(String), value: "Not known" },
+      { label: "Parts", value: "$50" },
+      { label: "Not known", value: "$1950" },
+    ]);
+  });
+
   it("Given a loss, then the kept line goes below 0, on one scale with the lines beside it", () => {
     const keptByDay = {
       month: [

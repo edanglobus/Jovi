@@ -12,6 +12,7 @@ import {
   isConnectionLost,
   mapDbError,
   postgresOptions,
+  type Query,
   systemSetup,
   unavailableDb,
 } from "./db";
@@ -190,5 +191,90 @@ describe("platform audit port (B269)", () => {
 
     expect(files.length).toBeGreaterThan(0);
     expect(found).toEqual([]);
+  });
+});
+
+// B661: the wall around a copy raises JV409 with the code of the answer as its detail.
+describe("mapDbError and the wall around a copy", () => {
+  const walled = (detail: string) =>
+    new postgres.PostgresError({ code: "JV409", message: "x", detail } as never);
+
+  it("Given a copy, when a door writes it and Postgres raises JV409 with `passed_job`, then the mapper gives 409 passed_job", () => {
+    const cause = walled("passed_job");
+
+    const mapped = mapDbError(cause);
+
+    expect(mapped).toMatchObject({ status: 409, code: "passed_job", cause });
+  });
+
+  it("Given JV409 with a detail the mapper does not know, when the mapper sees it, then it gives the same error back", () => {
+    const unknown = walled("secret_table_name");
+
+    expect(mapDbError(unknown)).toBe(unknown);
+  });
+});
+
+// B844. Spec: agent-os/specs/2026-12-27-0230-lost-database
+describe("a lost connection (B844)", () => {
+  const driverError = (code: string) =>
+    Object.assign(new Error(`write ${code} db.internal:5432`), { code });
+  const serverError = (code: string) => new postgres.PostgresError({ code, message: "x" });
+
+  it.each([
+    ...[
+      "ECONNREFUSED",
+      "ECONNRESET",
+      "ETIMEDOUT",
+      "EPIPE",
+      "EHOSTUNREACH",
+      "ENETUNREACH",
+      "EAI_AGAIN",
+      "CONNECTION_CLOSED",
+      "CONNECTION_ENDED",
+      "CONNECTION_DESTROYED",
+      "CONNECT_TIMEOUT",
+    ].map((code) => [code, driverError(code)] as const),
+    ...["57P01", "57P02", "57P03", "53300"].map((code) => [code, serverError(code)] as const),
+  ])(
+    "Given the lost code %s, when the mapper sees it, then it gives 503 `internal_error` with the raw error as the cause",
+    (_code, raw) => {
+      const mapped = mapDbError(raw);
+
+      expect(mapped).toBeInstanceOf(AppError);
+      expect(mapped).toMatchObject({ status: 503, code: "internal_error" });
+      expect((mapped as AppError).cause).toBe(raw);
+    },
+  );
+
+  // Guard. 23505, 57014 and 55P03 are in "mapDbError" above.
+  it.each([
+    ["ENOTFOUND", driverError("ENOTFOUND")],
+    ["no code", new Error("a bug of ours")],
+  ])(
+    "Given an error with %s, when the mapper sees it, then the same error comes back",
+    (_code, raw) => {
+      expect(mapDbError(raw)).toBe(raw);
+    },
+  );
+
+  it.each(["asCaller", "asSystem"] as const)(
+    "Given the fake database loses the connection, in `%s`, then the caller gets the mapped 503, like the real one",
+    async (door) => {
+      const raw = driverError("CONNECTION_CLOSED");
+      const db = createFakeDb(() => {
+        throw raw;
+      });
+      const work = (query: Query) => query("select 1");
+
+      const run = door === "asCaller" ? db.asCaller("u1", work) : db.asSystem(work);
+
+      await expect(run).rejects.toMatchObject({ status: 503, code: "internal_error", cause: raw });
+    },
+  );
+
+  it("Given the pool's options, then a connection waits at most 10 seconds", () => {
+    const options = postgresOptions(8);
+
+    expect(options).toMatchObject({ connect_timeout: 10 });
   });
 });

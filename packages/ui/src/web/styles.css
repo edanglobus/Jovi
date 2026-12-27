@@ -26,3 +26,10 @@
    classes), and Vite skips node_modules, where the workspace link lives. */
 @source "./";
 @source not "./**/*.test.{ts,tsx}";
+
+/* A working Button's spinner. */
+@keyframes button-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

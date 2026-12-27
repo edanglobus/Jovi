@@ -10,9 +10,10 @@ import {
 } from "../constants/limits";
 import { addressSearchOffError, featureOffError } from "../paid-features";
 import { phoneSchema } from "../phone";
-import { fieldDefinitionSchema, jobTypeIcons } from "../trade-packs";
+import { fieldDefinitionSchema, fieldTypes, jobTypeIcons, keySchema } from "../trade-packs";
 import { customerEmailSchema, customerSchema, workContactSchema } from "./customers";
 import { estimateLimits, taxBasisPoints } from "./estimates";
+import { passedJobRefusal } from "./passed-job-refusal";
 import { receiptSchema } from "./receipts";
 import { defineRoute, pageOf, pageQuerySchema } from "./route";
 import { cleanLine, linesInput, searchInput } from "./text-inputs";
@@ -386,6 +387,49 @@ export const moveJobStatus = defineRoute({
   ],
 });
 
+// Spec: agent-os/specs/2026-12-26-1930-today-shows-waiting-jobs (B764)
+export const doJobNow = defineRoute({
+  id: "doJobNow",
+  method: "post",
+  path: "/v1/jobs/{jobId}/now",
+  tag: "jobs",
+  summary:
+    "Do a taken job now: its planned time becomes now. For the job's own tech, or someone with job.create and job.view_all. The status stays accepted, and the customer is told nothing. A job whose time already came changes nothing",
+  access: ["job.update_status", "job.create"],
+  params: z.object({ jobId: z.uuid() }),
+  body: z.object({
+    businessId: z.uuid(),
+    techId: z.uuid().describe("The tech the person saw on the job; another one now is a 409"),
+    allowOverlap: z
+      .boolean()
+      .default(false)
+      .describe("Send true after the person saw the overlap warning"),
+  }),
+  response: {
+    status: 200,
+    schema: z.object({
+      techNotified: z
+        .boolean()
+        .describe("true when the job's tech got a job_changed notification; never for the caller"),
+    }),
+  },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or no such job they can see",
+    },
+    { status: 409, code: "illegal_status_change", when: "The job is not accepted (any more)" },
+    {
+      status: 409,
+      code: "tech_busy",
+      when: "The tech has another taken job at this time and allowOverlap is not true. details lists each (path busyJobIds, message = job id)",
+    },
+    jobTechChanged,
+    passedJobRefusal,
+  ],
+});
+
 /** How the customer paid (F4). Card means the business's own terminal. */
 export const paymentMethods = ["cash", "card", "check", "zelle", "venmo"] as const;
 export type PaymentMethod = (typeof paymentMethods)[number];
@@ -440,6 +484,128 @@ export const closeSchema = z.object({
 });
 export type JobClose = z.infer<typeof closeSchema>;
 
+// Spec: agent-os/specs/2026-12-27-1425-note-for-next-time (B866)
+export const MAX_NEXT_TIME_NOTE = 300;
+/** What the last visit left for this one: same customer, same address. Never sent to the customer. */
+export const nextTimeNoteSchema = z.object({
+  id: z.uuid(),
+  text: z.string(),
+  at: z.iso.datetime().describe("When the job it was written on was closed"),
+  byName: z.string().nullable().describe("null: their details were erased"),
+  isMine: z.boolean().describe("The caller wrote it"),
+});
+export type NextTimeNote = z.infer<typeof nextTimeNoteSchema>;
+const nextTimeNote = nextTimeNoteSchema
+  .nullable()
+  .optional()
+  .describe(
+    "The newest note left on an earlier job of this customer at this address; null: none. On a job the caller added as a tech only their own. Missing in a copy saved by an older app",
+  );
+
+export const removeNextTimeNote = defineRoute({
+  id: "removeNextTimeNote",
+  method: "delete",
+  path: "/v1/next-time-notes/{noteId}",
+  tag: "jobs",
+  summary:
+    "Remove a note for next time and wipe its text: who wrote it, or who sees every job and the customers. Already removed: also 204",
+  access: "job.close",
+  params: z.object({ noteId: z.uuid() }),
+  query: z.object({ businessId: z.uuid() }),
+  response: { status: 204 },
+  errors: [
+    { status: 404, code: "not_found", when: "No such note, or it is not the caller's to remove" },
+  ],
+});
+
+// Spec: agent-os/specs/2026-12-27-1520-nice-work (B867)
+export const MAX_THANKS = 300;
+const thanksText = z.string().nullable().describe('null: one press, "Nice work"');
+const jobsDone = z
+  .int()
+  .nullable()
+  .describe("100, 200 and so on when it was that done job of the tech in the business; else null");
+export const jobThanksSchema = z.object({
+  jobsDone,
+  sent: z
+    .object({
+      text: thanksText,
+      at: z.iso.datetime(),
+      seenAt: z.iso.datetime().nullable().describe("When the tech said they got it"),
+      byName: z.string().nullable().describe("null: their details were erased"),
+      isMine: z.boolean().describe("The caller sent it"),
+    })
+    .nullable()
+    .describe("null: nothing sent yet, and the caller can send one"),
+});
+export type JobThanks = z.infer<typeof jobThanksSchema>;
+/** One the tech has not said "Got it" to. It never names the customer, hidden from them since the close. */
+export const myThanksSchema = z.object({
+  id: z.uuid(),
+  text: thanksText,
+  at: z.iso.datetime(),
+  jobsDone,
+  byName: z.string().nullable(),
+  jobNumber: jobNumberSchema,
+  jobTypeName: z.string().nullable(),
+});
+export type MyThanks = z.infer<typeof myThanksSchema>;
+
+export const giveThanks = defineRoute({
+  id: "giveThanks",
+  method: "post",
+  path: "/v1/jobs/{jobId}/thanks",
+  tag: "jobs",
+  summary:
+    'Thank the tech of a done job, in one press ("Nice work") or in own words. One per job, not changed after; the same one sent again is the same thanks',
+  access: "job.view_all",
+  params: z.object({ jobId: z.uuid() }),
+  body: z.object({
+    businessId: z.uuid(),
+    text: linesInput(MAX_THANKS).min(1).optional().describe('Leave out for a plain "Nice work"'),
+  }),
+  response: { status: 204 },
+  errors: [
+    { status: 404, code: "not_found", when: "No such job in this business" },
+    {
+      status: 409,
+      code: "not_thankable",
+      when: "The job is not done, is the caller's own, came from another business or an import, or its tech left",
+    },
+    {
+      status: 409,
+      code: "already_thanked",
+      when: "Another one was sent for this job. Read the job again",
+    },
+  ],
+});
+
+export const listMyThanks = defineRoute({
+  id: "listMyThanks",
+  method: "get",
+  path: "/v1/my-thanks",
+  tag: "jobs",
+  summary: 'What was said about your done jobs and you have not said "Got it" to, newest first',
+  access: "signed_in",
+  noBusinessCheck:
+    "Reads across the caller's businesses; the database keeps only businesses where they still work, checked live, and only thanks sent to them",
+  response: { status: 200, schema: z.object({ thanks: z.array(myThanksSchema) }) },
+  errors: [],
+});
+
+export const markThanksSeen = defineRoute({
+  id: "markThanksSeen",
+  method: "post",
+  path: "/v1/my-thanks/{thanksId}/seen",
+  tag: "jobs",
+  summary: '"Got it": takes the thanks off your Today and tells who sent it. Again: also 204',
+  access: "signed_in",
+  noBusinessCheck: "The database takes only a thanks sent to the caller, where they still work",
+  params: z.object({ thanksId: z.uuid() }),
+  response: { status: 204 },
+  errors: [{ status: 404, code: "not_found", when: "No such thanks, or it is somebody else's" }],
+});
+
 // Spec: agent-os/specs/2026-12-14-0400-close-job, before arrived: 2026-12-23-0951-owner-close-early
 export const closeJob = defineRoute({
   id: "closeJob",
@@ -476,6 +642,12 @@ export const closeJob = defineRoute({
         .optional()
         .describe(
           "Fills the job's customer only where it has no email; only someone who creates jobs replaces a saved one. Leave out to keep it",
+        ),
+      nextTimeNote: linesInput(MAX_NEXT_TIME_NOTE)
+        .min(1)
+        .optional()
+        .describe(
+          "What the next visit to this customer at this address needs to know. The customer never sees it",
         ),
       techId: seenTechId,
     }),
@@ -584,6 +756,7 @@ export const correctJobAmount = defineRoute({
       code: "parts_above_amount_not_confirmed",
       when: "The parts cost more than the new amount and confirmPartsAboveAmount is not true",
     },
+    passedJobRefusal,
   ],
 });
 
@@ -794,6 +967,7 @@ export const editJob = defineRoute({
       code: "tech_busy",
       when: "The job is taken, its time, length or job type changes, its tech has another taken job whose time overlaps the new one, and allowOverlap is not true. details lists each (path busyJobIds, message = job id)",
     },
+    passedJobRefusal,
   ],
 });
 
@@ -802,6 +976,58 @@ export const editJob = defineRoute({
 export const JOB_TYPE_NAME_MAX = 60;
 const jobTypeName = cleanLine(z.string().trim().min(1).max(JOB_TYPE_NAME_MAX));
 const jobTypePrice = quotedPriceCents.nullable();
+
+// Spec: agent-os/specs/2026-12-26-2000-job-type-questions (B751)
+/** Most questions (custom fields) one job type may ask. */
+export const MAX_JOB_TYPE_FIELDS = 10;
+/** Longest question, counted as zod does (`label.length`, after trim). */
+export const FIELD_LABEL_MAX = 60;
+const fieldInputSchema = z
+  .object({
+    key: keySchema
+      .max(FIELD_LABEL_MAX)
+      .optional()
+      .describe("A saved question's key; leave out for a new one, the API makes it from the label"),
+    label: cleanLine(z.string().trim().min(1).max(FIELD_LABEL_MAX)),
+    type: z.enum(fieldTypes),
+    required: z.boolean(),
+    options: z
+      .array(cleanLine(z.string().trim().min(1).max(200)))
+      .min(1)
+      .max(20)
+      .optional(),
+  })
+  .refine((field) => (field.type === "select") === (field.options !== undefined), {
+    message: "A select field has options; other fields have none",
+    path: ["options"],
+  });
+/** One question as the API takes it. */
+export type FieldInput = z.infer<typeof fieldInputSchema>;
+const fieldsInput = z
+  .array(fieldInputSchema)
+  .max(MAX_JOB_TYPE_FIELDS)
+  .superRefine((fields, context) => {
+    const labels = fields.map(({ label }) => label.toLowerCase());
+    const keys = fields.map(({ key }) => key);
+    fields.forEach(({ key }, at) => {
+      if (labels.indexOf(labels[at] ?? "") < at) {
+        context.addIssue({ code: "custom", message: "Asked twice", path: [at, "label"] });
+      }
+      if (key !== undefined && keys.indexOf(key) < at) {
+        context.addIssue({ code: "custom", message: "Key used twice", path: [at, "key"] });
+      }
+    });
+  });
+
+const newFieldsInput = fieldsInput.superRefine((fields, context) => {
+  fields.forEach(({ key }, at) => {
+    if (key !== undefined) {
+      const message = "A new job type has no saved question";
+      context.addIssue({ code: "custom", message, path: [at, "key"] });
+    }
+  });
+});
+
 const jobTypeNameTaken = {
   status: 409,
   code: "job_type_name_taken",
@@ -818,8 +1044,7 @@ export const addJobType = defineRoute({
   method: "post",
   path: "/v1/job-types",
   tag: "jobs",
-  summary:
-    "Add a job type to the business, with no custom fields, after the others. Its key is made from the name",
+  summary: "Add a job type to the business, after the others. Its key is made from the name",
   access: "business.manage",
   idempotent: true,
   body: z
@@ -830,6 +1055,9 @@ export const addJobType = defineRoute({
       durationMinutes: z.int().min(5).max(1440),
       priceMinCents: jobTypePrice,
       priceMaxCents: jobTypePrice,
+      fields: newFieldsInput
+        .optional()
+        .describe("The questions New job asks for it, in order; leave out for none"),
     })
     .refine(
       (body) =>
@@ -854,6 +1082,9 @@ const jobTypeEditFields = z.object({
   name: jobTypeName.optional(),
   priceMinCents: jobTypePrice.optional(),
   priceMaxCents: jobTypePrice.optional(),
+  fields: fieldsInput
+    .optional()
+    .describe("All its questions, in order: one left out is not asked any more"),
 });
 
 export const editJobType = defineRoute({
@@ -862,7 +1093,7 @@ export const editJobType = defineRoute({
   path: "/v1/job-types/{jobTypeId}",
   tag: "jobs",
   summary:
-    "Rename a job type or change its price range; only the fields sent change. Jobs keep the old name and price: when jobs use the type, the answer is a new job type (new id) and the old one is archived. An edit that changes nothing writes nothing",
+    "Rename a job type, or change its price range or the questions it asks; only the fields sent change. Jobs keep the old name, price and questions: when jobs use the type, the answer is a new job type (new id) and the old one is archived. An edit that changes nothing writes nothing",
   access: "business.manage",
   params: z.object({ jobTypeId: z.uuid() }),
   body: z
@@ -882,7 +1113,7 @@ export const editJobType = defineRoute({
     {
       status: 400,
       code: "validation_failed",
-      when: "No field to change, a field is wrong, or the new min price is above the max price (sent or stored; path priceMinCents)",
+      when: "No field to change, a field is wrong, a question's key is not one the job type has (path fields.N.key), or the new min price is above the max price (sent or stored; path priceMinCents)",
     },
     jobTypeNotFound,
     jobTypeNameTaken,
@@ -1100,6 +1331,7 @@ export const getJobWork = defineRoute({
         .describe(
           "The job is on the way and no message about it went out to the customer. Always false on a job the caller added as a tech (B435). Missing in a copy saved by an older app",
         ),
+      nextTimeNote,
     }),
   },
   errors: [
@@ -1185,6 +1417,23 @@ export const jobGivenBackSchema = z.object({
 export type JobGivenBack = z.infer<typeof jobGivenBackSchema>;
 
 /** The owner's view of one job: contact (with customer.view) and timeline. */
+/** Where an imported past job came from, and its money as the file has it (B855). */
+export const jobImportedSchema = z.object({
+  fileName: z.string(),
+  sheet: z.string(),
+  row: z.int().describe("The row number the person sees in Excel"),
+  importedAt: z.iso.datetime(),
+  day: z.iso.date().describe("The day the job was done; the file has no time"),
+  customerName: z.string().nullable().describe("The name of a row with no phone number"),
+  address: z.string().nullable(),
+  notes: z.string().nullable(),
+  amountCents: z.int(),
+  partsCents: z.int().nullable().describe("null: the file doesn't say"),
+  techPayCents: z.int().nullable().describe("null: the file doesn't say"),
+  keptCents: z.int().nullable().describe("null: the file doesn't say, never 0 or a guess"),
+});
+export type JobImported = z.infer<typeof jobImportedSchema>;
+
 export const jobDetailSchema = z.object({
   id: z.uuid(),
   number: jobNumberSchema,
@@ -1223,6 +1472,16 @@ export const jobDetailSchema = z.object({
     })
     .nullable()
     .describe("null without customer.view, or once the customer is erased"),
+  // Spec: agent-os/specs/2026-12-27-0930-import-past-jobs (B855)
+  imported: jobImportedSchema
+    .nullable()
+    .optional()
+    .describe("A job of an import: it can't be changed, corrected or invoiced. Else null"),
+  nextTimeNote,
+  thanks: jobThanksSchema
+    .nullable()
+    .optional()
+    .describe("A done job's thanks to its tech; null: none was sent and the caller can't send one"),
   customFieldList: customFieldListSchema.describe(
     "Only the filled fields, in the job type's order; labels of the job's own type row. [] when customer is null",
   ),
@@ -1515,7 +1774,9 @@ const boardSchema = z.object({
       inProgress: z.int().min(0).describe("On the way or arrived"),
       bookedCents: z
         .int()
-        .describe("Amounts of done jobs plus quoted prices of open ones, before tax"),
+        .describe(
+          "Amounts of done jobs with their tax, plus quoted prices of open ones before tax",
+        ),
       techsOweCents: z
         .int()
         .nullable()
@@ -1850,6 +2111,8 @@ export const jobListItemSchema = z.object({
   unpaidInvoice: unpaidInvoiceSchema
     .nullable()
     .describe("Null when nothing is owed, and without job.close in the business"),
+  // Spec: agent-os/specs/2026-12-27-0930-import-past-jobs (B855)
+  imported: z.boolean().optional().describe("true: from an owner's file; its time is not known"),
 });
 
 export type JobListItem = z.infer<typeof jobListItemSchema>;
@@ -2047,6 +2310,11 @@ export type JobsTableRow = z.infer<typeof jobsTableRowSchema>;
 const jobsTableSearchSchema = checkJobFilters(
   pageQuerySchema.extend(jobFiltersSchema.shape).extend({
     businessId: z.uuid(),
+    number: z
+      .int32()
+      .min(JOB_NUMBER_START)
+      .optional()
+      .describe("Only the job with this number, exactly; q also finds it in a phone"),
     needsYou: z.literal(true).optional().describe("Only jobs that need you"),
     estimateWaiting: z
       .literal(true)
@@ -2313,8 +2581,13 @@ export const jobRoutes = [
   setJobPercent,
   previewJobPercent,
   cancelJob,
+  doJobNow,
   editJob,
   getJobWork,
+  removeNextTimeNote,
+  giveThanks,
+  listMyThanks,
+  markThanksSeen,
   getCanceledJob,
   getJobDetail,
   getJobMoney,

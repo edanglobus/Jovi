@@ -4,6 +4,7 @@
 import {
   type CallInput,
   type Cents,
+  dateTimeFormat,
   exportSettlement,
   formatMoney,
   getSettleUp,
@@ -64,7 +65,7 @@ interface Day {
 }
 
 function dayOf(iso: string | Date, timeZone: string): Day {
-  const parts = new Intl.DateTimeFormat(LOCALE, {
+  const parts = dateTimeFormat(LOCALE, {
     year: "numeric",
     month: "short",
     day: "numeric",
@@ -152,7 +153,7 @@ export interface SettleUpGroup {
 /** Rows loaded so far, grouped by close month in the business time zone, newest first. */
 export function settleUpGroups(items: SettleUp[], timeZone: string, now: Date): SettleUpGroup[] {
   const thisYear = dayOf(now, timeZone).year;
-  const monthOf = new Intl.DateTimeFormat(LOCALE, { month: "long", year: "numeric", timeZone });
+  const monthOf = dateTimeFormat(LOCALE, { month: "long", year: "numeric", timeZone });
   const groups: { key: string; month: string; year: number; items: SettleUp[] }[] = [];
   for (const item of items) {
     const parts = monthOf.formatToParts(new Date(item.closedAt));
@@ -282,7 +283,7 @@ export function settleUpHeader(detail: SettleUpDetail, now: Date, view = OWNER_V
   const day = closeDay(settleUp.closedAt, timeZone, now);
   const direction = directionFor(settleUp.amountCents, name, view);
   return {
-    eyebrow:
+    closedLine:
       settleUp.closedBy === null
         ? t("settleUps.closed", { day })
         : t("settleUps.closedBy", { day, name: personName(detail.closedByName) }),

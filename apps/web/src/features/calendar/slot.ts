@@ -33,7 +33,7 @@ export function halfHoursAhead(
 export const hasTimeAhead = (calendar: Calendar, now: Date): boolean =>
   halfHoursAhead(
     { from: addDays(calendar.from, calendar.days - 1), timeZone: calendar.timeZone },
-    gridHours(calendar),
+    gridHours(calendar, now),
     now,
   ).length > 0;
 

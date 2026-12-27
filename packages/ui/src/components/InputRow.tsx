@@ -1,0 +1,109 @@
+// Phone InputRow (design/v4/new-job-any-order/phone.png): InfoRow's look for a value you type. An icon and a
+// small label over the field, as one row of a GroupCard.
+import { type ComponentProps, type ReactNode, useState } from "react";
+import { Text, TextInput, View } from "react-native";
+import type { IconName } from "../icons/names";
+import { useColors } from "../look";
+import type { NativeProps } from "../native-props";
+import { useAnnounce } from "../use-announce";
+import { Icon } from "./Icon";
+
+export type InputRowProps = Omit<
+  NativeProps<ComponentProps<typeof TextInput>>,
+  "style" | "editable" | "children" | "placeholderTextColor"
+> & {
+  icon: IconName;
+  label: string;
+  /** Said after the label: what is known about the value ("4 past jobs"). */
+  labelNote?: string | undefined;
+  /** A short line under the value; an error takes its place. */
+  hint?: string | undefined;
+  /** Error text under the value; the row turns red. */
+  error?: string | undefined;
+  /** At the end of the row, e.g. a "Change" link. */
+  end?: ReactNode;
+  /** Emails, phones and amounts read left to right in every language. */
+  ltr?: boolean;
+};
+
+const TOP = { textAlignVertical: "top" } as const;
+const LTR = { direction: "ltr" } as const;
+
+function lookOf(error: string | undefined, focused: boolean) {
+  if (error) return "bg-status-danger-bg";
+  return focused ? "bg-bg-brand-subtle" : "bg-transparent";
+}
+
+export function InputRow({
+  icon,
+  label,
+  labelNote,
+  hint,
+  error,
+  end,
+  ltr = false,
+  multiline = false,
+  accessibilityHint,
+  onFocus,
+  onBlur,
+  ...props
+}: InputRowProps) {
+  const colors = useColors();
+  const [focused, setFocused] = useState(false);
+  useAnnounce(error);
+  const words = labelNote ? `${label}, ${labelNote}` : label;
+  // React Native has no link from a field to its line, so the spoken hint says it.
+  const spoken = [accessibilityHint, error ?? hint].filter(Boolean).join(". ");
+  return (
+    <View
+      className={`min-h-11 flex-row items-center gap-3 px-4 py-[9px] ${lookOf(error, focused)}`}
+    >
+      <View aria-hidden>
+        <Icon name={icon} color={focused ? colors.text.link : colors.fg.icon} />
+      </View>
+      <View className="min-w-0 flex-1">
+        {/* The field says its label itself. */}
+        <Text
+          aria-hidden
+          className={`font-sans text-body-small ${focused ? "text-text-link" : "text-text-tertiary"}`}
+        >
+          {words}
+        </Text>
+        <View style={ltr ? LTR : undefined}>
+          {/* Size without line height: iOS draws a one-line field with a line height too low. */}
+          <TextInput
+            {...props}
+            multiline={multiline}
+            aria-label={words}
+            accessibilityHint={spoken || undefined}
+            placeholderTextColor={colors.text.tertiary}
+            onFocus={(event) => {
+              setFocused(true);
+              onFocus?.(event);
+            }}
+            onBlur={(event) => {
+              setFocused(false);
+              onBlur?.(event);
+            }}
+            className="min-h-7 min-w-0 p-0 font-sans text-[16px] font-[500] text-text-primary"
+            // Android centers more than one line; an iPhone starts at the top.
+            style={multiline ? TOP : undefined}
+          />
+        </View>
+        {error ? (
+          <Text
+            role="alert"
+            aria-live="polite"
+            className="font-sans text-caption text-status-danger"
+          >
+            {error}
+          </Text>
+        ) : null}
+        {hint && !error ? (
+          <Text className="font-sans text-caption font-[400] text-text-tertiary">{hint}</Text>
+        ) : null}
+      </View>
+      {end}
+    </View>
+  );
+}

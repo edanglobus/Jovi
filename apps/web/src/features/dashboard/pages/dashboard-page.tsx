@@ -1,8 +1,8 @@
-import type { Board, BoardJob } from "@jovi/shared";
+import type { Board, BoardJob, CalendarJob } from "@jovi/shared";
 import { DRAWER_ROOM, StatStrip } from "@jovi/ui/web";
 import { useQuery } from "@tanstack/react-query";
 import { t } from "../../../i18n";
-import { TodayStreet } from "../../appearance";
+import { TodayPicture } from "../../appearance";
 import { useBusinesses } from "../../auth";
 import { AssignJob, JobSide } from "../../calendar";
 import { LateAssigns, lateOnce } from "../../jobs";
@@ -16,8 +16,10 @@ import {
   PageHeader,
   useNow,
   useOpenNewJob,
+  useSentMessage,
 } from "../../ui";
 import { ComingUp } from "../components/ComingUp";
+import { DoNowCheck } from "../components/DoNow";
 import { GetStartedCard } from "../components/GetStartedCard";
 import { NeedsYou } from "../components/NeedsYou";
 import { Schedule } from "../components/Schedule";
@@ -26,9 +28,10 @@ import { bannerState, streetJobs } from "../dashboard";
 import { stepOpens } from "../get-started";
 import { useAssigning } from "../hooks/use-assigning";
 import { type DashboardData, useDashboard } from "../hooks/use-dashboard";
+import { useDoNow } from "../hooks/use-do-now";
 import { useGetStarted } from "../hooks/use-get-started";
 import { type OpenTodayJob, useTodayJob } from "../hooks/use-today-job";
-import { dayStats, greeting, jobDay, subtitle } from "../today";
+import { dayStats, greeting, jobDay, type NowJob, subtitle } from "../today";
 
 /** The day in one line, Needs you by Your techs, then the schedule and the days after it. */
 function TodayBody({
@@ -37,6 +40,7 @@ function TodayBody({
   now,
   onAssign,
   onOpenJob,
+  onDoNow,
   onFirstJob,
 }: {
   board: Board;
@@ -44,6 +48,7 @@ function TodayBody({
   now: Date;
   onAssign: (job: BoardJob) => void;
   onOpenJob: OpenTodayJob;
+  onDoNow: (job: NowJob) => void;
   /** The business has no job at all: opens New job. */
   onFirstJob: (() => void) | null;
 }) {
@@ -73,12 +78,14 @@ function TodayBody({
         schedule={data.schedule}
         now={now}
         canClose={data.can.close}
+        rights={data.can.now}
         onOpenJob={onOpenJob}
+        onDoNow={onDoNow}
         onRetry={data.retrySchedule}
         canAdd={data.can.create}
         onFirstJob={onFirstJob}
       />
-      <ComingUp board={board} onOpenJob={onOpenJob} />
+      <ComingUp board={board} rights={data.can.now} onOpenJob={onOpenJob} onDoNow={onDoNow} />
     </div>
   );
 }
@@ -92,7 +99,7 @@ function NoBoard({ data }: { data: DashboardData }) {
     );
   }
   if (data.state === "offline") return <OfflineBanner onRetry={data.retry} />;
-  return <ErrorState title={t("dashboard.error")} onRetry={data.retry} />;
+  return <ErrorState title={t("dashboard.error")} onRetry={data.retry} retryVariant="secondary" />;
 }
 
 /** The offline or "Couldn't refresh" banner above a held board; nothing otherwise. */
@@ -124,6 +131,8 @@ export function DashboardPage() {
   // Outside the shell there is no drawer, so nothing that opens it.
   const newOwner = data.newOwner && openNewJob !== null;
   const assigning = useAssigning(board ? data.businessId : null, data.can.assign);
+  const { say } = useSentMessage(board ? data.businessId : null);
+  const doNow = useDoNow(board ? data.businessId : null);
   const { side, onOpenJob } = useTodayJob(data.businessId, board, data.schedule);
   if (!board || data.businessId === null) {
     return (
@@ -131,9 +140,9 @@ export function DashboardPage() {
       <div style={{ isolation: "isolate" }}>
         {/* The other lines name a job, which may not show now. */}
         <LateAssigns late={side.panel.late.filter((one) => one.isDone)} />
-        <TodayStreet now={now} jobs={null} hasMascot={false}>
+        <TodayPicture now={now} jobs={null} hasMascot={false}>
           <PageHeader title={t("dashboard.title")} />
-        </TodayStreet>
+        </TodayPicture>
         <NoBoard data={data} />
       </div>
     );
@@ -141,9 +150,9 @@ export function DashboardPage() {
   const { businessId } = data;
   const { job } = assigning;
   // One panel at a time: the pressed job's, or Assign.
-  const onAssign = (next: BoardJob) => {
+  const onAssign = (next: BoardJob, sent?: CalendarJob) => {
     side.onReplace();
-    assigning.onOpen(next);
+    assigning.onOpen(next, sent);
   };
   const onOpen: OpenTodayJob = (jobId, to) => {
     assigning.onReplace();
@@ -167,7 +176,7 @@ export function DashboardPage() {
       {/* Its own layer, so nothing here is over an open panel, which keeps its room free. */}
       <div className={job || side.job ? DRAWER_ROOM : undefined} style={{ isolation: "isolate" }}>
         <LateAssigns late={lateOnce(assigning.late, side.panel.late)} />
-        <TodayStreet
+        <TodayPicture
           now={now}
           jobs={streetJobs(board, data.state, data.schedule)}
           hasMascot={isWaiting || card !== null}
@@ -176,7 +185,7 @@ export function DashboardPage() {
             title={greeting(now, board.timeZone, login?.name)}
             subtitle={subtitle(board, newOwner && card !== null)}
           />
-        </TodayStreet>
+        </TodayPicture>
         <StateBanner data={data} />
         <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-xxl)" }}>
           {card}
@@ -186,21 +195,32 @@ export function DashboardPage() {
             now={now}
             onAssign={onAssign}
             onOpenJob={onOpen}
+            onDoNow={doNow.onOpen}
             onFirstJob={newOwner ? newJob : null}
           />
         </div>
       </div>
+      <DoNowCheck {...doNow} />
       <JobSide view={side} />
       {job ? (
         <AssignJob
           key={job.id}
           jobId={job.id}
+          job={assigning.sent}
           day={jobDay(job, board.timeZone)}
           title={job.jobType.name}
           now={now}
           onClose={() => assigning.onClose(job.id)}
           onChanged={assigning.onChanged}
           onLate={assigning.onLate}
+          onSent={({ businessId: of, job: sent, tech }) =>
+            say({
+              businessId: of,
+              what: sent.customerName ?? sent.jobType.name,
+              tech,
+              onChange: () => onAssign(job, sent),
+            })
+          }
           returnTo={assigning.returnTo}
         />
       ) : null}

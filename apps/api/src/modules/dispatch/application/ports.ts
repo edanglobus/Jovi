@@ -4,16 +4,22 @@ import type {
   Cents,
   CustomFieldList,
   Job,
+  JobAsk,
   JobContact,
   JobLink,
+  MoneyParty,
   MovableStatus,
   OfferFilter,
   OfferState,
   OfferView,
+  OpenLink,
+  PassedJobPreview,
+  PaymentMethod,
   Result,
   SkippedTech,
   TechFreeAt,
 } from "@jovi/shared";
+import type { CloseMoney, CloseView } from "../../jobs";
 import type { LinkFacts } from "./link-message";
 
 export interface Offer {
@@ -225,13 +231,54 @@ export interface JobLinksRepo {
   stop(userId: string, link: LinkRef): Promise<Result<JobLink, LinkRefusal>>;
 }
 
-/** What a job's link shows now (B654). The database decides it, in dispatch.link_view. */
+export const openLinkRefusals = [
+  "not_found",
+  "job_not_open",
+  "open_link_exists",
+  "link_ended",
+] as const;
+export type OpenLinkRefusal = (typeof openLinkRefusals)[number] | "idempotency_key_reused";
+
+export interface JobRef {
+  businessId: string;
+  jobId: string;
+}
+
+export interface MadeOpen {
+  link: OpenLink;
+  facts: LinkFacts;
+}
+
+/** A link for anyone (B663). Every call runs as the caller; the database checks their rights live. */
+export interface OpenLinksRepo {
+  /** Counts to the same day's limit as a personal link. */
+  make(
+    userId: string,
+    to: JobRef & { techPercent: number; tokenHash: string },
+    once: LinkOnce,
+  ): Promise<Result<MadeOpen, OpenLinkRefusal>>;
+  stop(userId: string, job: JobRef): Promise<Result<StoppedOpenLink, OpenLinkRefusal>>;
+  asks(
+    userId: string,
+    job: JobRef,
+  ): Promise<Result<{ openLink: OpenLink | null; asks: JobAsk[] }, OpenLinkRefusal>>;
+  remove(userId: string, ask: JobRef & { askId: string }): Promise<Result<null, OpenLinkRefusal>>;
+}
+/** Without the share: who only assigns jobs may not read it. */
+export type StoppedOpenLink = Omit<OpenLink, "techPercent">;
+
+/**
+ * What a job's link shows now (B654). The database decides it, in dispatch.link_view and
+ * dispatch.open_link_view.
+ */
 export const linkPageStates = [
   "waiting",
   /** Taken, and a new link that no browser is tied to yet. */
   "new_browser",
   /** Taken, and this is the browser. */
   "taken",
+  /** Was `taken` or `done`; they put the job in a business in the app (B661). */
+  "in_business",
   "done",
   "other_browser",
   "said_no",
@@ -243,6 +290,14 @@ export const linkPageStates = [
   "given_back",
   "canceled",
   "replaced",
+  /** The four of a link for anyone (B663): the form, */
+  "open",
+  /** this browser is on the list, */
+  "asked",
+  /** it was and said no, */
+  "withdrawn",
+  /** 20 people asked. */
+  "full",
   /** The business is closed or the job is gone. */
   "ended",
   "not_found",
@@ -258,19 +313,45 @@ export interface HeldJob {
   /** Only the filled ones, in the job type's order. */
   fields: CustomFieldList;
   quotedPriceCents: Cents | null;
+  /** The job's own rate. */
   taxBasisPoints: number | null;
+  /** The job's own rate, else the business's saved one: what a close starts with. */
+  startTaxBasisPoints: number | null;
   /** The owner changed the share after Accept. */
   shareChanged: boolean;
+}
+
+/** What is left to read of a closed job, for the person who did it. Never a text somebody typed. */
+export interface ClosedMoney {
+  closedAt: string;
+  /** Before tax. */
+  amountCents: Cents;
+  taxBasisPoints: number | null;
+  taxCents: Cents;
+  paymentMethod: PaymentMethod;
+  paidTo: MoneyParty;
+  techPartsCents: Cents;
+  techPercent: number;
+  techShareCents: Cents;
+  /** With every correction. Negative: the tech owes the business. */
+  balanceChangeCents: Cents;
+  /** The tech's own; null once removed. */
+  name: string | null;
+  timeZone: string;
 }
 
 export interface LinkPageView {
   state: LinkPageState;
   /** Null when no name may show. */
   business: { id: string; name: string; phone: string | null; logoId: string | null } | null;
-  /** Only while waiting, or in the browser that has the job. */
+  /** Only while waiting, in the browser that has the job, or on a link for anyone that works. */
   facts: (LinkFacts & { durationMinutes: number; techPercent: number; name: string | null }) | null;
   /** Null in every state but `taken`. */
   job: HeldJob | null;
+  /** Only in the state `done`; null there for a job closed with no split. */
+  money: ClosedMoney | null;
+  /** The business the job is in, only in the state `in_business`; null once that one is closed. */
+  inBusiness: string | null;
   wasTaken: boolean;
   /** Only right after wrong digits. */
   triesLeft: number | null;
@@ -281,6 +362,52 @@ export interface JobLinkPageRepo {
   show(tokenHash: string, cookieHash: string | null): Promise<LinkPageView>;
   accept(tokenHash: string, cookieHash: string, digits: string): Promise<LinkPageView>;
   decline(tokenHash: string): Promise<LinkPageView>;
+  /** Never says anything about the number (B663). */
+  ask(
+    tokenHash: string,
+    cookieHash: string,
+    who: { name: string; phone: string },
+  ): Promise<LinkPageView>;
+  withdraw(tokenHash: string, cookieHash: string): Promise<LinkPageView>;
   move(tokenHash: string, cookieHash: string | null, status: MovableStatus): Promise<LinkPageView>;
   giveBack(tokenHash: string, cookieHash: string | null, reason: string): Promise<LinkPageView>;
+  /**
+   * Closes the job as done with the money `decide` answers; null saves nothing. The job stays locked
+   * from what `decide` sees to the save. Not asked when the job can't be closed: the view says why.
+   */
+  close(
+    tokenHash: string,
+    cookieHash: string | null,
+    decide: (job: HeldJob, view: CloseView) => CloseMoney | null,
+  ): Promise<LinkPageView>;
+}
+
+/** Why a code opens nothing now (B661). One answer for unknown, used, old and gone. */
+export const passCodeRefusals = ["code_ended", "job_started"] as const;
+export type PassCodeRefusal = (typeof passCodeRefusals)[number];
+/** Why a job was not put in a business. */
+export const takePassRefusals = [
+  ...passCodeRefusals,
+  "not_found",
+  "own_business",
+  "linked_elsewhere",
+  "already_linked",
+] as const;
+export type TakePassRefusal = (typeof takePassRefusals)[number] | "idempotency_key_reused";
+
+/** The business's own copy of a job another business sent. */
+export interface TakenPass {
+  id: string;
+  number: number;
+  businessId: string;
+}
+
+/** Only the hash of a code comes here. */
+export interface PassedJobsRepo {
+  look(userId: string, codeHash: string): Promise<Result<PassedJobPreview, PassCodeRefusal>>;
+  take(
+    userId: string,
+    to: { businessId: string; codeHash: string },
+    once: LinkOnce,
+  ): Promise<Result<TakenPass, TakePassRefusal>>;
 }

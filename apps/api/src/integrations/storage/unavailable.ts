@@ -41,13 +41,16 @@ export function createUnavailableStorageWriter(): StorageWriter {
 
 /**
  * The logo reader while it is off (B148, until issue #574 is answered): no logo links are made,
- * customers see the initials, and nothing is ever signed.
+ * customers see the initials, invoice PDFs the name only, and nothing is ever signed.
  */
 export function createOffLogoReader(): LogoReader {
   return {
     on: false,
     origin: null,
     signRead: async () => {
+      throw new StorageUnavailable("logo_reader_off");
+    },
+    read: async () => {
       throw new StorageUnavailable("logo_reader_off");
     },
   };

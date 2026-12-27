@@ -420,11 +420,11 @@ insert into answers select 'owner 2026-05', analytics.month_numbers(pg_temp.id('
 reset role;
 select ok((select count(*) from answers a, jsonb_array_elements(a.answer -> 'months') m
             where a.name = 'history'
-              and m - 'month' - 'settlement'
+              and m - 'month' - 'settlement' - 'imported_jobs'
                   is distinct from pg_temp.live(m ->> 'month') - 'jobs_canceled' - 'cancel_rate_basis_points') = 0
           and (select count(*) from answers a, jsonb_array_elements(a.answer -> 'months') m
                 where a.name = 'history' and (m ->> 'jobs_done')::int > 0) >= 3
-          and (select m - 'month' - 'settlement' from answers a, jsonb_array_elements(a.answer -> 'months') m
+          and (select m - 'month' - 'settlement' - 'imported_jobs' from answers a, jsonb_array_elements(a.answer -> 'months') m
                 where a.name = 'history' and m ->> 'month' = '2026-01')
               = '{"revenue_cents": 0, "jobs_done": 0, "average_cents": null, "business_profit_cents": 0, "earnings_cents": null}'::jsonb,
   'Given Key Pro jobs in three months, when the owner reads `analytics.history_months`, then each month''s `revenue_cents`, `jobs_done`, `average_cents`, `business_profit_cents` and `earnings_cents` equal the live sums of that month, and a month with no job answers 0 and null average');

@@ -29,9 +29,12 @@ const MAX_ROWS_ASKED = 100;
 /** Older jobs past Last 7 days: the rows held and one more page, so the list doesn't shrink. */
 export const olderLimit = (held: number): number => Math.min(held + JOBS_PAGE_SIZE, MAX_ROWS_ASKED);
 
-/** The job's tech words: the name, "Removed person" when the id stays without a name, else null. */
+/**
+ * The job's tech words: the name, "Removed person" when the id stays without a name, else null.
+ * An imported job has only the name its file has (B856).
+ */
 export const jobTechName = (job: Pick<JobListItem, "techId" | "techName">): string | null =>
-  job.techId ? personName(job.techName) : null;
+  job.techId ? personName(job.techName) : job.techName;
 
 /** "Dani" of "Dani Reyes", for a sentence about the tech; null when the job has none. */
 export const techFirstName = (job: Pick<JobListItem, "techId" | "techName">): string | null =>

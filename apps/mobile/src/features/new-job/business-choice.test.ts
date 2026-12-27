@@ -1,27 +1,16 @@
 // Spec: agent-os/specs/2026-12-19-1520-new-job-hook-tests (B293): the wiring useBusinessChoice and
 // useNewJob do, as plain functions: last used waited for, sheet pick beats it, row tap reads
-// names again, techs follow the business.
+// names again.
 import type { BusinessActions } from "@jovi/shared";
 import { describe, expect, it, vi } from "vitest";
 import { choiceBusinessId, loadLastUsed, pickAndSave, tapBusinessRow } from "./business-choice";
-import { freeTechsKey } from "./free-techs-read";
 
 const A = "0193b6a0-7c00-7000-8000-00000000000a";
 const B = "0193b6a0-7c00-7000-8000-00000000000b";
-const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
 
 const both: BusinessActions = { [A]: ["job.create"], [B]: ["job.create"] };
 
 describe("switching business", () => {
-  it("Given a draft typed in A, when the person picks B, then the free techs read is keyed by B (techs are B's), not A", () => {
-    const keyA = freeTechsKey(A, JOB);
-    const keyB = freeTechsKey(B, JOB);
-
-    expect(keyB).toContain(B);
-    expect(keyB).not.toContain(A);
-    expect(keyB).not.toEqual(keyA);
-  });
-
   it("Given the person picked B in the sheet, when last used is A, then B is chosen (a sheet pick beats last used)", () => {
     const chosen = choiceBusinessId(both, { fixed: null, lastUsed: A, picked: B });
 

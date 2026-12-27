@@ -3,6 +3,9 @@
 // hooks/phone-location.ts. Spec: agent-os/specs/2026-12-14-2355-status-gps
 import { type MovableStatus, type StatusPoint, statusPointSchema } from "@jovi/shared";
 
+/** Off for everyone: the app never asks for or reads the location (B801). The switch per tech is B802. */
+export const IS_LOCATION_ON: boolean = false;
+
 export type PermissionStatus = "granted" | "denied" | "undetermined" | "unavailable";
 
 /** A reading as the phone gives it, before the contract's ranges are checked. */

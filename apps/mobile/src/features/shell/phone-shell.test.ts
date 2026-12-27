@@ -166,6 +166,7 @@ describe("content and the bar", () => {
     const above = tabsLayout().split("<AboveTabBar")[1]?.split("</AboveTabBar>")[0] ?? "";
 
     expect(above).toContain("<HandBackToast");
+    expect(above).toContain("<AssignedToast");
     expect(tabRoute("today")).not.toContain("HandBackToast");
   });
 });
@@ -208,8 +209,10 @@ describe("sheet and links", () => {
       "phone",
       "name",
       "address",
+      // An unfinished job from Today (B858).
+      "draftId",
     ]);
-    expect(route).toContain("<NewJobScreen slot={slot} customer={customer} />");
+    expect(route).toContain("<NewJobScreen slot={slot} customer={customer} resume={draftId} />");
   });
 
   it("Given New job is a sheet on Android, then its form scrolls inside the sheet", () => {

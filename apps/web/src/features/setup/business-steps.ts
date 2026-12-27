@@ -103,7 +103,7 @@ export async function sendLogoInTime(businessId: string, file: File): Promise<Lo
   try {
     const end = await withinLimit(sent, LOGO_LIMIT_MS);
     if (end.kind === "saved") return "saved";
-    return end.kind === "failed" && end.isUnsure ? "unsure" : "missing";
+    return end.kind === "unsure" ? "unsure" : "missing";
   } catch {
     stop.abort();
     return isFinishing ? "unsure" : "missing";

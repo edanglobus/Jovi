@@ -4,6 +4,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import postgres from "postgres";
 import { z } from "zod";
 import { AppError, permissionDenied } from "./errors";
+import { createParamTypes } from "./param-types";
 
 /** Runs one SQL text with $1..$n params. Never build SQL from input; pass it as a param. */
 export type Query = <Row = Record<string, unknown>>(
@@ -58,24 +59,48 @@ const lostCodes = new Set([
   "ECONNRESET",
   "ETIMEDOUT",
   "EPIPE",
+  // Never connected. ENOTFOUND is not here: a wrong DATABASE_URL is our bug.
+  "EHOSTUNREACH",
+  "ENETUNREACH",
+  "EAI_AGAIN",
+  // The server has no connection left to give.
+  "53300",
   // The server stopped, crashed or is starting up.
   "57P01",
   "57P02",
   "57P03",
 ]);
-/** The connection failed. When it was lost at the commit, the write may have been saved. */
-export const isConnectionLost = (error: unknown) =>
+/** True for the raw driver error. When it was lost at the commit, the write may have been saved. */
+export const isConnectionLost = (error: unknown): error is Error & { code: string } =>
   error instanceof Error && lostCodes.has(String((error as { code?: unknown }).code));
 
+const refusedByWall = new Map([
+  [
+    "passed_job",
+    { code: "passed_job", message: "Only the business that sent this job can do this" },
+  ],
+]);
+
 /**
- * Postgres errors the caller caused. 57014 (statement timeout) and 55P03 (lock timeout) mean the
+ * Database errors we have an answer for. A lost connection is 503 (B844). 57014 (statement timeout) and 55P03 (lock timeout) mean the
  * database was too busy: answer 503, retry-safe. 42501 means the database's live rights said no while the
  * token still said yes (a stale token, B58): answer like the API's own check, never with the
- * database's message. Anything else goes on unchanged.
+ * database's message. JV409: a write the database refused for a reason of ours, with the code of the answer
+ * as its detail (the wall around a copy, B661); only codes named here. Anything else goes on unchanged.
  */
 export function mapDbError(error: unknown): unknown {
+  if (isConnectionLost(error)) return connectionLost(error);
   if (!(error instanceof postgres.PostgresError)) return error;
   if (isRefusedByDb(error)) return permissionDenied(error);
+  const refused = error.code === "JV409" && refusedByWall.get(error.detail ?? "");
+  if (refused) {
+    return new AppError({
+      kind: "conflict",
+      code: refused.code,
+      message: refused.message,
+      cause: error,
+    });
+  }
   if (error.code === "57014" || error.code === "55P03") return databaseBusy(error);
   return error;
 }
@@ -104,7 +129,15 @@ export const postgresOptions = (maxConnections: number) => ({
   prepare: false,
   max: maxConnections,
   onnotice: ignoreNotice,
+  // Seconds. The driver's own 30 is as long as Cloud Run lets a request live, so nobody would see the 503.
+  connect_timeout: 10,
 });
+
+/**
+ * Postgres's id of the type `text`. A named type saves a round trip: with `prepare: false` the driver
+ * first asks the database for the type of every text it sends.
+ */
+const TEXT_OID = 25;
 
 /** Connects as the limited role jovi_api (DATABASE_URL), at most `maxConnections` at a time (DB_MAX_CONNECTIONS). */
 export function createPostgresDb(
@@ -113,6 +146,7 @@ export function createPostgresDb(
   limits: DbLimits = defaultLimits,
 ): Db {
   const sql = postgres(url, postgresOptions(maxConnections));
+  const paramTypes = createParamTypes((value, type) => sql.typed(value, type));
   const run = async <T>(
     setup: { text: string; params: string[] },
     work: (query: Query) => Promise<T>,
@@ -121,11 +155,26 @@ export function createPostgresDb(
       .begin(async (tx) => {
         // As jovi_api even when the url names a bigger role (local postgres), so dev runs with
         // prod's grants. The legacy claim.sub would win in auth.uid(), so it is cleared.
-        await tx.unsafe("set local role jovi_api");
-        await tx.unsafe(setup.text, setup.params);
+        // Not awaited before the work: Postgres runs them in the order sent, so the first query of
+        // the work travels with them. If one fails, Postgres refuses all that follow it.
+        const ready = Promise.all([
+          tx.unsafe("set local role jovi_api"),
+          tx.unsafe(
+            setup.text,
+            setup.params.map((param) => sql.typed(param, TEXT_OID)),
+          ),
+        ]);
         const query: Query = async (text, params = []) =>
-          (await tx.unsafe(text, params as postgres.ParameterOrJSON<never>[])) as never;
-        return inTransaction(() => work(query));
+          (await paramTypes.run(
+            (sent, values) => tx.unsafe(sent, values as postgres.ParameterOrJSON<never>[]),
+            text,
+            params,
+          )) as never;
+        const worked = inTransaction(async () => work(query));
+        // Its failure is given below, after the setup's own, which would be the reason for it.
+        worked.catch(() => undefined);
+        await ready;
+        return worked;
       })
       .catch(rethrowMapped)) as T;
   return {
@@ -141,6 +190,18 @@ const databaseBusy = (cause: unknown) =>
     kind: "unavailable",
     code: "database_busy",
     message: "Try again in a moment",
+    cause,
+  });
+
+/**
+ * The apps know `internal_error` as "it may have worked", which is true for a write lost at the commit
+ * (B844). The message is for our logs and the queue's last error: a 5xx answer hides it.
+ */
+const connectionLost = (cause: Error & { code: string }) =>
+  new AppError({
+    kind: "unavailable",
+    code: "internal_error",
+    message: `The database connection was lost (${cause.code})`,
     cause,
   });
 

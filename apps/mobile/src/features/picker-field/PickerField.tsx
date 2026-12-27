@@ -1,9 +1,9 @@
 // A day or time field (Edit job, B273; a tech's days off, B624): a box that opens the phone's own picker.
 // Its Date carries the business's wall time (features/job-time), never the phone's zone.
-import { Button, radius, space, textStyles, themed, useLook } from "@jovi/ui";
+import { Button, PressArea, radius, space, textStyles, themed, useLook } from "@jovi/ui";
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { useState } from "react";
-import { Modal, Platform, Pressable, Text, View } from "react-native";
+import { Modal, Platform, Text, View } from "react-native";
 import { t } from "../../i18n";
 
 export function PickerField(props: {
@@ -38,14 +38,14 @@ export function PickerField(props: {
   return (
     <View style={styles.wrap}>
       <Text style={styles.label}>{label}</Text>
-      <Pressable
+      <PressArea
         accessibilityRole="button"
         accessibilityLabel={`${label}, ${text}`}
         onPress={open}
         style={[styles.box, error ? styles.boxError : null]}
       >
         <Text style={styles.value}>{text}</Text>
-      </Pressable>
+      </PressArea>
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {iosValue ? (
         <Modal

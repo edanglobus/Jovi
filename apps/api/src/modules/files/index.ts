@@ -1,5 +1,5 @@
 // Module: files. Job files (photos, receipts) and the business logo (B148) kept in Supabase
-// Storage: the row, live rights and short signed links; the bytes never pass through the API.
+// Storage: the row, live rights and short signed links; only a logo's bytes pass through the API.
 // Publishes no events yet. Runs the nightly files.clean_storage queue item (B174).
 // This file is the only public door into the module. Other modules import from here only.
 import { z } from "zod";
@@ -19,6 +19,7 @@ import { createLinkSigner, createLogoSigner } from "./adapters/storage/link-sign
 import {
   finishLogo,
   openLogoLink,
+  readInvoiceLogo,
   readLogo,
   removeLogo,
   startLogo,
@@ -27,6 +28,7 @@ import { cleanStorage } from "./application/clean-storage";
 import { closePhoto } from "./application/close-photo";
 import { finishUpload } from "./application/finish-upload";
 import { listJobFiles } from "./application/list-job-files";
+import type { PhotoUses } from "./application/ports";
 import { readLink } from "./application/read-link";
 import { startUpload } from "./application/start-upload";
 
@@ -60,10 +62,13 @@ export function createFilesModule(deps: {
   db: Db;
   storage: FileStorage;
   rateLimits: RateLimits;
-  /** Signs logo read links for the logo link only (B148, real since B318; `off` with no key). */
+  /** For the logo link (B148) and the invoice PDF (B454) only; `off` with no key. */
   logoReader: LogoReader;
   /** Key and public https base of the links in customer emails (platform/config emailLinks). */
   emailLinks: { secret: string; publicApiUrl: string };
+  /** The billing module: every finished job photo is counted (B684). */
+  uses: PhotoUses;
+  logger: Logger;
 }) {
   const files = createFilesRepo(deps.db);
   const logos = createLogosRepo(deps.db);
@@ -72,7 +77,7 @@ export function createFilesModule(deps: {
   const { secret, publicApiUrl } = deps.emailLinks;
   return {
     startUpload: startUpload({ files, signer }),
-    finishUpload: finishUpload({ files }),
+    finishUpload: finishUpload({ files, uses: deps.uses, logger: deps.logger }),
     readLink: readLink({ files, signer }),
     listJobFiles: listJobFiles({ files }),
     closePhoto: closePhoto({ files, signer }),
@@ -85,6 +90,8 @@ export function createFilesModule(deps: {
       reader,
       readToken: (token) => readLogoToken(secret, token),
     }),
+    /** Given only to the documents queue handler (B454, ADR 0015), never to a route. */
+    readInvoiceLogo: readInvoiceLogo({ logos, reader }),
     /**
      * The stable logo link for customer emails and the receipt page; null while the reader is
      * off (they show the initials). Never log it.

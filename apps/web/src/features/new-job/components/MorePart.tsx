@@ -1,44 +1,27 @@
-// The part under "Add price, email or source": what most calls don't need. Hide keeps what is typed.
+// The part under "Add email, source or tax": what most calls don't need. Hide keeps what is typed.
 import { type LeadSource, leadSources } from "@jovi/shared";
-import { Checkbox, ChoiceChips, DrawerMore, DrawerNote, DrawerPair, Input } from "@jovi/ui/web";
+import { Checkbox, ChoiceChips, DrawerMore, DrawerPair, Input } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import { draftLength, usualPrice } from "../form";
+import { draftLength } from "../form";
 import type { NewJobForm } from "../hooks/use-new-job";
 import { LengthField } from "./LengthField";
 
-function PriceAndTax({ form }: { form: NewJobForm }) {
-  const { draft, errors, jobType } = form;
-  const range = usualPrice(jobType);
+function Tax({ form }: { form: NewJobForm }) {
   return (
-    <DrawerPair>
-      <div data-field="quotedPriceCents">
-        <Input
-          name="price"
-          inputMode="decimal"
-          autoComplete="off"
-          label={t("newJob.price")}
-          value={draft.price}
-          onChange={(event) => form.setField("price", event.target.value)}
-          {...(range && { hint: t("newJob.price.usual", { range }) })}
-          error={errors.quotedPriceCents}
-          errorPath="quotedPriceCents"
-        />
-      </div>
-      <div data-field="taxBasisPoints">
-        <Input
-          name="tax"
-          inputMode="decimal"
-          autoComplete="off"
-          label={t("priced.tax")}
-          placeholder={t("priced.noTax")}
-          hint={t("newJob.tax.hint")}
-          value={form.tax}
-          onChange={(event) => form.setField("tax", event.target.value)}
-          error={errors.taxBasisPoints}
-          errorPath="taxBasisPoints"
-        />
-      </div>
-    </DrawerPair>
+    <div data-field="taxBasisPoints">
+      <Input
+        name="tax"
+        inputMode="decimal"
+        autoComplete="off"
+        label={t("priced.tax")}
+        placeholder={t("priced.noTax")}
+        hint={t("newJob.tax.hint")}
+        value={form.tax}
+        onChange={(event) => form.setField("tax", event.target.value)}
+        error={form.errors.taxBasisPoints}
+        errorPath="taxBasisPoints"
+      />
+    </div>
   );
 }
 
@@ -89,7 +72,7 @@ function AptAndEmail({ form }: { form: NewJobForm }) {
 }
 
 export function MorePart({ form }: { form: NewJobForm }) {
-  const { draft, errors, more, shareLine } = form;
+  const { draft, errors, more } = form;
   return (
     <DrawerMore
       open={more.open}
@@ -98,9 +81,10 @@ export function MorePart({ form }: { form: NewJobForm }) {
       title={t("newJob.more.title")}
       hideLabel={t("newJob.more.hide")}
     >
-      <PriceAndTax form={form} />
-      {shareLine === null ? null : <DrawerNote>{shareLine}</DrawerNote>}
-      <Length form={form} />
+      <DrawerPair>
+        <Tax form={form} />
+        <Length form={form} />
+      </DrawerPair>
       <AptAndEmail form={form} />
       <div data-field="leadSource">
         <ChoiceChips<LeadSource>

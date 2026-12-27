@@ -209,6 +209,61 @@ describe("New job after the lookup is refused", () => {
     },
   );
 
+  it("Given a filled name and one tech picked, when only the team read is refused, then the lookup is asked again, and its refusal empties the name", async () => {
+    api.answers.listMembers = () => failed("permission_denied");
+    await open({ [A]: [...OWNER, "team.manage"] });
+    await type("phone", PHONE);
+    const held = onForm();
+    const before = asked("lookupCustomer").length;
+    api.answers.lookupCustomer = () => failed("permission_denied");
+
+    await pick("who", "Mike Tan");
+
+    expect(held).toEqual(FILLED);
+    expect(asked("listMembers").length).toBeGreaterThan(0);
+    expect(asked("lookupCustomer").length).toBeGreaterThan(before);
+    expect(onForm()).toEqual(EMPTY);
+  });
+
+  it("Given a filled name, when only the tax rate read is refused, then the lookup is asked again, and its refusal empties the name", async () => {
+    api.answers.getBusinessTaxRate = () => ok({ taxBasisPoints: 825 });
+    await open({ [A]: [...OWNER, "job.close"] });
+    await type("phone", PHONE);
+    const held = onForm();
+    const before = asked("lookupCustomer").length;
+    for (const route of ["getBusinessTaxRate", "lookupCustomer"]) {
+      api.answers[route] = () => failed("permission_denied");
+    }
+
+    await act(async () => void client.invalidateQueries({ queryKey: ["tax-rate", A] }));
+    await settle();
+
+    expect(held).toEqual(FILLED);
+    expect(asked("lookupCustomer").length).toBeGreaterThan(before);
+    expect(onForm()).toEqual(EMPTY);
+  });
+
+  it("Given one read of the form is refused, when another one is refused later, then the lookup is asked again, and its refusal empties the name", async () => {
+    api.answers.getBusinessTaxRate = () => ok({ taxBasisPoints: 825 });
+    await open({ [A]: [...OWNER, "job.close"] });
+    await type("phone", PHONE);
+    const refuseRead = async (route: string, queryKey: string[]) => {
+      api.answers[route] = () => failed("permission_denied");
+      await act(async () => void client.invalidateQueries({ queryKey }));
+      await settle();
+    };
+    await refuseRead("getBusinessTaxRate", ["tax-rate", A]);
+    const held = onForm();
+    const before = asked("lookupCustomer").length;
+    api.answers.lookupCustomer = () => failed("permission_denied");
+
+    await refuseRead("listJobTypes", ["newJob", "jobTypes", A]);
+
+    expect(held).toEqual(FILLED);
+    expect(asked("lookupCustomer").length).toBeGreaterThan(before);
+    expect(onForm()).toEqual(EMPTY);
+  });
+
   it("Given a filled name and address, when the person may no longer look up customers, then both go from the form and the saved draft, and the typed phone stays", async () => {
     await open();
     await type("phone", PHONE);

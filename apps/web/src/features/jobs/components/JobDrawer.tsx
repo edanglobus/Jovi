@@ -1,6 +1,6 @@
 // The job beside the table in the shared side panel (B374, design/v4/side-panel): who it is, what
 // needs the owner now, details, money and history. Forms open in its place.
-import { type JobDetail, type JobListItem, receiptView } from "@jovi/shared";
+import { businessClock, type JobDetail, type JobListItem, receiptView } from "@jovi/shared";
 import {
   Badge,
   Button,
@@ -34,9 +34,12 @@ import { ClosePhotoCard } from "./ClosePhotoCard";
 import { CorrectionCards, CorrectionFooter } from "./CorrectionCards";
 import { EditBusyCheck, EditJobFooter, EditJobForm } from "./EditJob";
 import { EmailsPart } from "./EmailsPart";
+import { ImportedJob } from "./ImportedJob";
 import { JobDetails } from "./JobDetails";
 import { JobHistory } from "./JobHistory";
 import { JobMoney } from "./JobMoney";
+import { JobTech, MoveCheck } from "./JobTech";
+import { NextTimePart } from "./NextTimePart";
 import { NotToldPart } from "./NotToldPart";
 import { PanelBanners } from "./PanelBanners";
 import { PartsConfirmDialog } from "./PartsConfirmDialog";
@@ -44,12 +47,13 @@ import { PhotoOverlay } from "./PhotoOverlay";
 import { ReceiptPart } from "./ReceiptPart";
 import { ResendFooter, ResendForm } from "./ResendTechs";
 import { ShareFooter } from "./ShareCards";
-import { TechBusyCheck, WhoCanTakeIt } from "./WhoCanTakeIt";
+import { ThanksPart } from "./ThanksPart";
+import { TechBusyCheck } from "./WhoCanTakeIt";
 
 /** Draws the Estimate and Invoice cards; passed in, as they read by themselves and this drawer has no hooks for it. */
 export type DocumentCardsOf = (job: JobDetail) => ReactNode;
 
-/** Whose receipt it is to send, and what the person may do there. */
+/** Whose job it is, and what the person may do there: for its receipt and its note for next time. */
 export type ReceiptOf = { businessId: string; actions: readonly string[] };
 
 export type JobDrawerProps = {
@@ -116,7 +120,8 @@ function techsOf({ detail, choose, sendFree, userId = null }: OpenJob, now: Date
 /** The footer's buttons by the detail's status; none while the details load or failed. */
 function footerProps(props: OpenJob, toSend: string[], sending: boolean) {
   const { detail, correction, share, resend, sendFree, cancel, edit, close } = props;
-  if (detail.state !== "ready") return {};
+  // An imported job is what the file said: nothing on it can be changed.
+  if (detail.state !== "ready" || detail.job.imported) return {};
   if (share?.change) return { footer: <ShareFooter change={share.change} /> };
   const { status } = detail.job;
   const { main, others } = panelFooter({
@@ -204,12 +209,13 @@ function openForm(props: OpenJob, now: Date): FormView | null {
 }
 
 /** What the panel says above the job; nothing of a refused one. */
-function jobHead({ job, detail, timeZone, otherBusiness }: OpenJob, now: Date) {
-  if (isRefused(detail)) return { title: t("jobs.linked.failed") };
+function jobHead({ job, detail, timeZone, otherBusiness, back }: OpenJob, now: Date) {
+  if (isRefused(detail)) return { title: t("jobs.linked.failed"), back };
   const ready = detail.state === "ready" ? detail.job : null;
   return {
     title: panelTitle(job, ready),
-    eyebrow: <Status job={job} />,
+    back: back && { ...back, here: t("jobs.panel.here", { number: job.number }) },
+    eyebrow: <Status job={job} hasNumber={!back} />,
     facts: panelFacts(job, ready, timeZone, now, otherBusiness?.name),
     links: ready?.customer ? <ContactLinks {...ready.customer} /> : null,
   };
@@ -241,7 +247,6 @@ function OpenJobPanel(props: OpenJob) {
           {...shared}
           modal={false}
           subject={job.id}
-          back={props.back}
           {...jobHead(props, now)}
           {...footerProps(props, toSend, sending)}
         >
@@ -269,6 +274,7 @@ function JobChecks(props: OpenJob) {
   return (
     <>
       {choose ? <TechBusyCheck choose={choose} /> : null}
+      {choose ? <MoveCheck job={{ techName }} choose={choose} /> : null}
       {edit?.open ? <EditBusyCheck edit={edit} timeZone={timeZone} /> : null}
       <PhotoOverlay job={job} closePhoto={closePhoto} timeZone={timeZone} />
       {correction.shown && correction.partsConfirm !== null ? (
@@ -290,12 +296,15 @@ function JobChecks(props: OpenJob) {
   );
 }
 
-/** "Needs a tech · 1039" with its dot, and the urgent mark. */
-function Status({ job }: { job: JobListItem }) {
+/** "Needs a tech · 1039" with its dot, and the urgent mark. The trail back has the number instead. */
+function Status({ job, hasNumber }: { job: JobListItem; hasNumber: boolean }) {
   const { words, ...dot } = headStatus(job);
   return (
     <span style={{ display: "flex", flexWrap: "wrap", columnGap: "var(--space-md)" }}>
-      <Badge {...dot}>{t("jobs.rowTitle", { type: words, number: job.number })}</Badge>{" "}
+      <Badge {...dot}>
+        {hasNumber ? t("jobs.rowTitle", { type: words, number: job.number }) : words}
+      </Badge>{" "}
+      {job.imported ? <span>{t("jobs.imported.tag")}</span> : null}{" "}
       {job.urgent ? (
         <span style={{ color: "var(--color-status-danger)", fontWeight: 500 }}>
           {t("jobs.urgent")}
@@ -342,6 +351,16 @@ function Body({
       </EmptyState>
     );
   }
+  if (detail.job.imported) {
+    const today = businessClock(now, timeZone).day;
+    return (
+      <ImportedJob
+        job={detail.job}
+        imported={detail.job.imported}
+        {...{ timeZone, today, isFromCustomer }}
+      />
+    );
+  }
   const details = <JobDetails job={detail.job} {...{ isFromCustomer, timeZone, now }} />;
   const isDone = detail.job.status === "done";
   const receipt = receiptOf ? receiptView(detail.job, receiptOf.actions, now) : null;
@@ -355,7 +374,22 @@ function Body({
         {...{ cancel, share, choose, sendFree, resend, timeZone, now }}
       />
       <NotToldPart job={detail.job} userId={userId} businessName={businessName} />
-      {choose?.shown ? <WhoCanTakeIt choose={choose} techs={techs} sending={sending} /> : null}
+      {detail.job.nextTimeNote && receiptOf ? (
+        <NextTimePart
+          key={detail.job.nextTimeNote.id}
+          {...receiptOf}
+          jobId={job.id}
+          note={detail.job.nextTimeNote}
+          timeZone={timeZone}
+        />
+      ) : null}
+      <JobTech job={detail.job} {...{ choose, techs, sending }} />
+      <ThanksPart
+        key={`thanks ${job.id}`}
+        businessId={receiptOf?.businessId}
+        job={detail.job}
+        timeZone={timeZone}
+      />
       {isDone ? null : details}
       <JobMoney job={job} detail={detail.job} {...{ correction, share, timeZone }} />
       <ClosePhotoCard closePhoto={closePhoto} />

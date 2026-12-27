@@ -7,7 +7,7 @@ import { TodayScreen } from "./screens/TodayScreen";
 
 const A = "0193b6a0-7c00-7000-8000-00000000000a";
 const today = vi.hoisted(() => ({
-  useStreet: vi.fn(),
+  useTodayPicture: vi.fn(),
   mayShowGetStarted: false,
   boardState: "ready",
   offersProblem: null as string | null,
@@ -22,13 +22,15 @@ vi.mock("../shell", () => ({
   BusinessesLeftOutNotice: () => null,
   useBusinessNames: () => undefined,
 }));
-vi.mock("../appearance", () => ({ useStreet: today.useStreet }));
+vi.mock("../new-job", () => ({ UnfinishedJobs: () => null }));
+vi.mock("../appearance", () => ({ useTodayPicture: today.useTodayPicture }));
 vi.mock("../board", () => {
   const board = {
     day: "2026-12-22",
     openNow: [],
     today: [{}],
     closed: [{}, {}],
+    needsYou: [],
     totals: { jobs: 3, bookedCents: 0 },
   } as unknown as Board;
   return {
@@ -40,12 +42,19 @@ vi.mock("../board", () => {
     GetStartedCard: () => null,
   };
 });
+vi.mock("../notifications", () => ({
+  NotificationsBell: () => null,
+  useAskAfterJoining: () => undefined,
+}));
 vi.mock("../my-schedule", () => ({ hasScheduleRow: () => false, MyScheduleLink: () => null }));
+vi.mock("../me", () => ({ useMyName: () => undefined }));
+vi.mock("../insights", () => ({ useEarnedToday: () => null }));
 vi.mock("../team", () => ({
   JoinTeamCard: () => null,
   PendingJoin: () => null,
   usePendingJoin: () => ({ isOpen: false }),
 }));
+vi.mock("../thanks", () => ({ MyThanks: () => null }));
 vi.mock("../set-up", () => ({ StartBusinessCard: () => null }));
 vi.mock("../tech-job", () => ({
   acceptsJobs: () => false,
@@ -57,7 +66,7 @@ vi.mock("../tech-job", () => ({
 
 const told = async () => {
   await open(TodayScreen);
-  return today.useStreet.mock.lastCall?.[0];
+  return today.useTodayPicture.mock.lastCall?.[0];
 };
 
 beforeEach(async () => {

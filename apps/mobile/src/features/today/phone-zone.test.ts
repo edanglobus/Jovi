@@ -14,18 +14,26 @@ vi.mock("../shell", () => ({
   useBusinessNames: () => undefined,
 }));
 // The real `useBoards` hears when the app comes to the front, which draws Today again.
-vi.mock("../appearance", () => ({ useStreet: () => undefined }));
+vi.mock("../new-job", () => ({ UnfinishedJobs: () => null }));
+vi.mock("../appearance", () => ({ useTodayPicture: () => undefined }));
 vi.mock("../board", () => ({
   boardBusinesses: () => [],
   useBoards: () => [],
   useMayShowGetStarted: () => false,
 }));
+vi.mock("../notifications", () => ({
+  NotificationsBell: () => null,
+  useAskAfterJoining: () => undefined,
+}));
 vi.mock("../my-schedule", () => ({ hasScheduleRow: () => false }));
+vi.mock("../me", () => ({ useMyName: () => undefined }));
+vi.mock("../insights", () => ({ useEarnedToday: () => null }));
 vi.mock("../team", () => ({
   JoinTeamCard: () => null,
   PendingJoin: () => null,
   usePendingJoin: () => ({ isOpen: false }),
 }));
+vi.mock("../thanks", () => ({ MyThanks: () => null }));
 vi.mock("../set-up", () => ({ StartBusinessCard: () => null }));
 vi.mock("../tech-job", () => ({
   acceptsJobs: () => false,

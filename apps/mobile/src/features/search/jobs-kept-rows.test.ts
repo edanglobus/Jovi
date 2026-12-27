@@ -101,7 +101,7 @@ beforeEach(async () => {
   await start(NOW);
   seen.businesses = { [A]: OWNER };
   api = fakeRoutes({
-    getMonthInsights: () => good({ timeZone: "America/New_York" }),
+    getBusinessTimeZone: () => good({ timeZone: "America/New_York" }),
     searchJobsTable: () => table([row(11, "Linda Park")]),
     searchJobs: () => own([row(11, "Linda Park")]),
   });
@@ -327,9 +327,9 @@ describe("permissions", () => {
       [
         "time zone",
         () => {
-          api.routes.getMonthInsights = () => good({ timeZone: "America/Chicago" });
+          api.routes.getBusinessTimeZone = () => good({ timeZone: "America/Chicago" });
           void (seen.client as { refetchQueries(of: object): Promise<void> }).refetchQueries({
-            queryKey: ["monthInsights"],
+            queryKey: ["businessTimeZone"],
           });
         },
       ],
@@ -342,7 +342,7 @@ describe("permissions", () => {
     ];
 
     for (const [what, change] of changes) {
-      api.routes.getMonthInsights = () => good({ timeZone: "America/New_York" });
+      api.routes.getBusinessTimeZone = () => good({ timeZone: "America/New_York" });
       api.routes.searchJobsTable = () => table([row(11, "Linda Park")]);
       seen.businesses = { [A]: OWNER };
       const page = await open(JobsList);
@@ -372,4 +372,15 @@ describe("permissions", () => {
     expect(has(page, "Ben Ross")).toBe(true);
     expect(api.asked("searchJobsTable")).toEqual([]);
   });
+});
+
+// Spec: agent-os/specs/2026-12-26-1745-app-speed, "Jobs list and job pages"
+it("Given the Jobs list, when it opens, then it reads the business's time zone and never asks for the month's numbers", async () => {
+  const month = vi.fn(() => bad("not_found", 404));
+  api.routes.getMonthInsights = month;
+
+  const page = await open(JobsList);
+
+  expect(has(page, "Linda Park")).toBe(true);
+  expect(month).not.toHaveBeenCalled();
 });

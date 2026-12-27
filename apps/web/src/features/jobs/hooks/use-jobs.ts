@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 import { useBusinesses } from "../../auth";
+import { importJobsHref } from "../../imports";
 import { useBusinessDay, useDebouncedSearch, viewAllBusiness } from "../../ui";
 import { jobTypesQuery } from "../api";
 import { drillChip, type LinkedJob, type PageDrill, pageDrillHref } from "../drill";
@@ -189,6 +190,10 @@ export function useJobs(
     shownDate: list.shownDate,
     state: list.state,
     noJobsYet: list.noJobsYet,
+    importHref:
+      businessId !== null && (businesses[businessId] ?? []).includes("import.run")
+        ? importJobsHref(businessId)
+        : null,
     canCreate: businessId !== null && (businesses[businessId] ?? []).includes("job.create"),
     older: list.older,
     // Rows show only once the zone is known; the fallback is never used to show a date.

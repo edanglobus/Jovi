@@ -342,6 +342,18 @@ describe("next job", () => {
     expect(some.empty).toBeNull();
     expect(read("./components/NextJobCard.tsx")).toContain("<OutlineRows");
   });
+
+  // B864. Spec: agent-os/specs/2026-12-27-1335-today-talks
+  it("Given a job of a later day, then the day is quiet; with one today, one left open from before midnight, or those not read yet, it is not", async () => {
+    const tomorrow = { ...sarahs, day: "2099-01-01", start: "2099-01-01T16:00:00.000Z" };
+    const quiet = async (...args: Parameters<typeof dayOf>) => (await dayOf(...args)).isQuiet;
+
+    expect(await quiet([], { earlier: [] })).toBe(true);
+    expect(await quiet([tomorrow], { earlier: [] })).toBe(true);
+    expect(await quiet([sarahs], { earlier: [] })).toBe(false);
+    expect(await quiet([], { earlier: [{ ...sarahs, day: "2020-01-01" }] })).toBe(false);
+    expect(await quiet([], { earlier: undefined })).toBe(false);
+  });
 });
 
 describe("On my way", () => {
@@ -476,6 +488,37 @@ describe("coming up", () => {
     const day = await dayOf([sarahs, tomorrow, atB], { businesses });
 
     expect(day.comingUp.map((row) => row.id)).toEqual([atB.id]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-1930-today-shows-waiting-jobs (B764).
+describe("Do it now on a tech's Today", () => {
+  const tomorrow = scheduled("d1", "09:00", { day: "2026-12-23" });
+  const monday = scheduled("d2", "13:30", { day: "2026-12-28" });
+
+  it("Given a next job of another day, then it has Do it now, and so has one under Coming up", async () => {
+    const day = await dayOf([tomorrow, monday]);
+
+    expect(day.next?.step).toBeNull();
+    expect(day.next?.now).toMatchObject({
+      id: tomorrow.id,
+      tech: null,
+      planned: "Wed, Dec 23, 9:00 AM",
+    });
+    expect(day.comingUp[0]?.now).toMatchObject({ id: monday.id, planned: "Mon, Dec 28, 1:30 PM" });
+  });
+
+  it("Given another job later today, then its row has Do it now", async () => {
+    const day = await dayOf([sarahs, lindas]);
+
+    expect(day.later[0]?.now).toMatchObject({ id: lindas.id, planned: "Tue, Dec 22, 1:30 PM" });
+  });
+
+  it("Given a next job of today, then it has On my way and no Do it now", async () => {
+    const day = await dayOf([sarahs]);
+
+    expect(day.next?.step?.to).toBe("on_the_way");
+    expect(day.next?.now).toBeNull();
   });
 });
 

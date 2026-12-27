@@ -10,10 +10,14 @@ import {
   api,
   assignTo,
   auth,
+  checkOf,
+  DANI,
   dialog,
+  failed,
   freeTechs,
   host,
   inDialog,
+  named,
   ok,
   openFresh,
   PANEL,
@@ -279,5 +283,139 @@ describe("Coming up", () => {
     await press(card()?.querySelector("li button") as HTMLElement);
 
     expect(words(dialog())).toContain("Kevin Brooks");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-1930-today-shows-waiting-jobs (B764).
+describe("Do it now", () => {
+  const button = () => inRow("Kevin Brooks", "Do it now");
+  const inCheck = (title: string, name: string) => named(checkOf(title) as HTMLElement, name);
+
+  beforeEach(() => {
+    auth.userId = "0193b6a0-7c00-7000-8000-0000000000a0";
+    can([...CLOSER, "job.create", "job.view_all"]);
+    comingUp = {
+      jobs: [
+        {
+          ...boardJob(day.kevin),
+          status: "accepted",
+          scheduledAt: "2026-12-29T21:00:00.000Z",
+          techId: DANI,
+          techName: "Dani",
+        },
+      ],
+      count: 1,
+    };
+    // Only Coming up may hold Kevin's job here.
+    world.jobs = world.jobs.filter((one) => one.row.id !== day.kevin.row.id);
+    api.answers.doJobNow = () => ok({ techNotified: true });
+  });
+
+  it("Given Do it now is pressed, then the dialog names the planned time and that Dani will be told, and nothing is sent yet; Keep the time sends nothing", async () => {
+    await openFresh(<DashboardPage />);
+
+    await press(button());
+
+    expect(words(checkOf("Do this job now?"))).toContain(
+      "It is planned for Tue, Dec 29, 3:00 PM. Dani will be told.",
+    );
+    await press(inCheck("Do this job now?", "Keep the time"));
+    expect(checkOf("Do this job now?")).toBeUndefined();
+    expect(sentTo("doJobNow")).toHaveLength(0);
+  });
+
+  it("Given Do it now in the dialog, then one call goes out with the tech it saw, the dialog closes and Today is read again", async () => {
+    await openFresh(<DashboardPage />);
+    const before = sentTo("getBoard").length;
+    const daysBefore = sentTo("getCalendar").length;
+    await press(button());
+
+    await press(inCheck("Do this job now?", "Do it now"));
+
+    expect(sentTo("getCalendar").length).toBeGreaterThan(daysBefore);
+    expect(sentTo("doJobNow").map(({ input }) => input)).toEqual([
+      expect.objectContaining({
+        params: { jobId: day.kevin.row.id },
+        body: expect.objectContaining({ techId: DANI, allowOverlap: false }),
+      }),
+    ]);
+    expect(checkOf("Do this job now?")).toBeUndefined();
+    expect(sentTo("getBoard").length).toBeGreaterThan(before);
+  });
+
+  it("Given `tech_busy`, then the dialog says Dani has another job now, and Do it anyway sends it with `allowOverlap`", async () => {
+    api.answers.doJobNow = () => failed("tech_busy");
+    await openFresh(<DashboardPage />);
+    await press(button());
+    await press(inCheck("Do this job now?", "Do it now"));
+    expect(checkOf("Dani has another job now")).toBeDefined();
+    api.answers.doJobNow = () => ok({ techNotified: true });
+
+    await press(inCheck("Dani has another job now", "Do it anyway"));
+
+    expect(sentTo("doJobNow").at(-1)?.input).toEqual(
+      expect.objectContaining({ body: expect.objectContaining({ allowOverlap: true }) }),
+    );
+    expect(checkOf("Dani has another job now")).toBeUndefined();
+  });
+
+  it("Given no network, then the dialog stays with the words and can be sent again", async () => {
+    api.answers.doJobNow = () => failed("service_unavailable");
+    await openFresh(<DashboardPage />);
+    await press(button());
+
+    await press(inCheck("Do this job now?", "Do it now"));
+
+    expect(words(checkOf("Do this job now?"))).toContain("No connection. Try again.");
+    expect(inCheck("Do this job now?", "Do it now")).toBeDefined();
+  });
+
+  it("Given the job has another tech now, then the words say so and Today is read again", async () => {
+    api.answers.doJobNow = () => failed("job_tech_changed");
+    await openFresh(<DashboardPage />);
+    const before = sentTo("getBoard").length;
+    await press(button());
+
+    await press(inCheck("Do this job now?", "Do it now"));
+
+    expect(words(checkOf("This job changed"))).toContain("Someone changed it just now");
+    expect(sentTo("getBoard").length).toBeGreaterThan(before);
+  });
+
+  it("Given the person's own job and `tech_busy`, then the dialog says you have another job now and nobody else is told", async () => {
+    auth.userId = DANI;
+    api.answers.doJobNow = () => failed("tech_busy");
+    await openFresh(<DashboardPage />);
+    await press(button());
+    expect(words(checkOf("Do this job now?"))).not.toContain("will be told");
+
+    await press(inCheck("Do this job now?", "Do it now"));
+
+    expect(checkOf("You have another job now")).toBeDefined();
+  });
+
+  it("Given a job later today, then its row of the schedule has Do it now; one whose time came has none", async () => {
+    // Now is 2:10 PM.
+    const taken = { status: "accepted", techId: DANI, techName: "Dani" } as const;
+    world.jobs = [
+      { ...day.james, row: { ...day.james.row, ...taken, start: "2026-12-22T21:00:00.000Z" } },
+      { ...day.omar, row: { ...day.omar.row, ...taken, start: "2026-12-22T20:00:00.000Z" } },
+    ];
+    await openFresh(<DashboardPage />);
+
+    await press(inRow("James", "Do it now"));
+
+    expect(words(checkOf("Do this job now?"))).toContain(
+      "Tue, Dec 22, 3:00 PM. Dani Reyes will be told.",
+    );
+    expect(inRow("Omar Haddad", "Do it now")).toBeUndefined();
+  });
+
+  it("Given no right to edit jobs, then there is no button", async () => {
+    can(["job.view_all"]);
+    await openFresh(<DashboardPage />);
+
+    expect(rowOf("Kevin Brooks")).toBeDefined();
+    expect(button()).toBeUndefined();
   });
 });

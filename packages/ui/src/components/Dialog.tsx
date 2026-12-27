@@ -1,10 +1,11 @@
 // Figma "Components · Messages & Overlays" (node 62:842, Type=Confirm): the centered warning
 // dialog over a dimmed screen. The screen picks the words and handlers; this draws them.
 import type { ReactNode } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SHADE, themed } from "../look";
 import { radius, space, textStyles } from "../tokens";
 import { LegacyButton as Button } from "./LegacyButton";
+import { DimmingPressable } from "./PressArea";
 
 export interface DialogAction {
   label: string;
@@ -23,8 +24,10 @@ export interface DialogProps {
   failed?: string | null;
   /** The accent button. */
   main: DialogAction;
-  /** Ghost button, or red text when `danger` (sign out "drop them"). */
-  second: DialogAction & { danger?: boolean };
+  /** None when there is nothing to choose. Ghost button, or red text when `danger` (sign out "drop them"). */
+  second?: (DialogAction & { danger?: boolean }) | undefined;
+  /** Under them, when a third way out is needed ("Stay"): does nothing but close. */
+  last?: DialogAction | undefined;
   /** Android back button: the screen's safe choice. */
   onClose: () => void;
   /** Story only: the card without the Modal. */
@@ -51,9 +54,10 @@ function Card({
   failed,
   main,
   second,
+  last,
 }: Omit<DialogProps, "visible" | "onClose">) {
   const styles = useStyles();
-  const blocked = second.disabled === true || second.loading === true;
+  const blocked = second?.disabled === true || second?.loading === true;
   return (
     <View style={styles.card} accessibilityRole="alert">
       {/* Large text on a small phone: the words scroll, the failure and the buttons stay in sight. */}
@@ -77,8 +81,8 @@ function Card({
           disabled={main.disabled === true}
           onPress={main.onPress}
         />
-        {second.danger ? (
-          <Pressable
+        {second?.danger ? (
+          <DimmingPressable
             accessibilityRole="button"
             accessibilityState={{ disabled: blocked }}
             disabled={blocked}
@@ -86,8 +90,8 @@ function Card({
             style={[styles.danger, blocked && styles.off]}
           >
             <Text style={styles.dangerText}>{second.label}</Text>
-          </Pressable>
-        ) : (
+          </DimmingPressable>
+        ) : second ? (
           <Button
             variant="ghost"
             label={second.label}
@@ -95,7 +99,8 @@ function Card({
             disabled={second.disabled === true}
             onPress={second.onPress}
           />
-        )}
+        ) : null}
+        {last ? <Button variant="ghost" label={last.label} onPress={last.onPress} /> : null}
       </View>
     </View>
   );

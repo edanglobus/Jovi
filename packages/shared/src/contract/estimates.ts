@@ -5,6 +5,7 @@
 // Spec: agent-os/specs/2026-12-22-1400-estimates
 import { z } from "zod";
 import { MAX_CLOSE_CENTS } from "../constants/limits";
+import { passedJobRefusal } from "./passed-job-refusal";
 import { defineRoute } from "./route";
 import { cleanLine, linesInput } from "./text-inputs";
 
@@ -207,6 +208,7 @@ export const createEstimate = defineRoute({
     jobClosed,
     { status: 409, code: "estimate_exists", when: "The job already has an estimate" },
     totalTooLarge,
+    passedJobRefusal,
   ],
 });
 

@@ -4,13 +4,15 @@
 // Spec: agent-os/specs/2026-12-22-2004-web-session-order
 import type { PhoneE164 } from "@jovi/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CODE, CONFIGURED, memoryStorage, OWNER } from "../../../test/auth.fake";
+import { CODE, CONFIGURED, memoryStorage, OWNER, shareSharedCode } from "../../../test/auth.fake";
 import {
   createSessionServers,
   type Owner,
   type SessionServers,
 } from "../../../test/session-servers.fake";
 import { expectLogIn, expectStays, openBrowser, settle, type Tab } from "../../../test/tabs.fake";
+
+shareSharedCode();
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;

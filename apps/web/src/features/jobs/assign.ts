@@ -3,6 +3,7 @@
 // calendar's, shared from features/ui (B263). Plain, tested in node.
 // Spec: agent-os/specs/2026-12-18-1932-web-job-drawer-extras
 import {
+  activeJobStatuses,
   businessClock,
   type FreeTech,
   type FreeTechs,
@@ -34,6 +35,26 @@ export {
 export const chooseTechShown = (status: JobStatus, canAssign: boolean): boolean =>
   canAssign && waitsForTech(status);
 
+/** A tech holds it: the panel names them, with Change for who may assign (B789; display only). */
+export const isHeld = (status: JobStatus): boolean =>
+  (activeJobStatuses as readonly JobStatus[]).includes(status);
+
+/** On the way or there: taking the job away is asked first. */
+export const isUnderway = (status: JobStatus): boolean =>
+  status === "on_the_way" || status === "arrived";
+
+/** Who has the job, for who may move it (B789). */
+export type Holder = { status: JobStatus; techId: string | null };
+
+/** For display only, the API decides. */
+export const mayMove = (actions: readonly string[]): boolean =>
+  actions.includes("job.assign") && actions.includes("job.view_all");
+
+/** Null: no tech holds it, or the person may not move it. As on the phone: a tech who only sees their own jobs
+ * may not, even with `job.assign` (display only). */
+export const holderOf = (job: Holder | null, actions: readonly string[]): Holder | null =>
+  job && isHeld(job.status) && mayMove(actions) ? { status: job.status, techId: job.techId } : null;
+
 /** "Pick a tech" (off) until a tech is picked, then "Assign to Dani". */
 export const mainButton = (pickedName: string | null): { label: string; disabled: boolean } =>
   sharedButton("assign", pickedName);
@@ -42,8 +63,9 @@ export const mainButton = (pickedName: string | null): { label: string; disabled
 export const lateFailure = (
   job: string,
   code: string | null,
+  isMove = false,
 ): { title: string; reason: string } => ({
-  title: t("jobs.assign.lateFailed", { job }),
+  title: t(isMove ? "jobs.tech.lateFailed" : "jobs.assign.lateFailed", { job }),
   reason: code === "tech_busy" ? t("jobs.assign.lateBusy") : assignErrorReason(code),
 });
 

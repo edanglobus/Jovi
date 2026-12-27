@@ -15,7 +15,7 @@ import { createFakeDb } from "../../../../platform/db";
 import type { Caller } from "../../../../platform/http";
 import { createLogger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
-import { createTestEmailCap } from "../../../../platform/testing";
+import { createTestEmailCap, createTestUses } from "../../../../platform/testing";
 import { createMessagingModule, createPushDevices } from "../../index";
 
 const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
@@ -356,6 +356,7 @@ describe("a failed push during an offer", () => {
     const reporter = createFakeErrorReporter();
     const messaging = createMessagingModule({
       emailCap: createTestEmailCap(),
+      uses: createTestUses(),
       db,
       push: createPushSender(expoConfig(), {
         devices: createPushDevices(db),

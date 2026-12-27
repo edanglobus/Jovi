@@ -1,8 +1,8 @@
 import "@jovi/ui/styles.css";
-import { StartPage, space, themed, useColors, useLook } from "@jovi/ui";
+import { PressArea, StartPage, space, themed, useColors, useLook } from "@jovi/ui";
 import { type ErrorBoundaryProps, Stack, usePathname } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { Platform, Pressable, Text, View } from "react-native";
+import { Platform, Text, View } from "react-native";
 // Loads and checks the config at startup, so a bad build fails at once (config.md). On
 // purpose outside the ErrorBoundary: don't wrap it to "recover" from a wrong build.
 import "../config";
@@ -69,6 +69,7 @@ export default function RootLayout() {
           <Stack.Screen name="estimate/[jobId]" />
           <Stack.Screen name="invoice/[jobId]" />
           <Stack.Screen name="past-job/[jobId]" />
+          <Stack.Screen name="past-job/fix/[jobId]" options={lockedSheetOptions(Platform.OS)} />
           <Stack.Screen name="calendar" />
           <Stack.Screen name="insights/index" />
           <Stack.Screen name="insights/techs/[techId]" />
@@ -119,9 +120,9 @@ export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
       <AppLogo collapsed size={64} />
       <Text style={styles.title}>{t("app.crash.title")}</Text>
       <Text style={styles.body}>{t("app.crash.body")}</Text>
-      <Pressable accessibilityRole="button" onPress={retry} style={styles.button}>
+      <PressArea accessibilityRole="button" onPress={retry} style={styles.button}>
         <Text style={styles.buttonText}>{t("app.crash.retry")}</Text>
-      </Pressable>
+      </PressArea>
     </View>
   );
 }
@@ -142,7 +143,7 @@ const useStyles = themed((colors) => ({
     justifyContent: "center",
     paddingHorizontal: space.xxl,
     borderRadius: 12,
-    backgroundColor: colors.legacy.accentFill,
+    backgroundColor: colors.action.primary,
   },
-  buttonText: { fontSize: 16, color: colors.legacy.accentFillInk, fontWeight: "600" },
+  buttonText: { fontSize: 16, color: colors.text.onAction, fontWeight: "600" },
 }));

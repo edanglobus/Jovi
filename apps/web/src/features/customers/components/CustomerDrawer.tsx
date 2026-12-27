@@ -122,6 +122,7 @@ function Jobs({
   timeZone: string;
   onOpenJob: (jobId: string) => void;
 }) {
+  const now = useNow();
   if (jobs.state === "loading") {
     return <DrawerNote role="status">{t("customers.drawer.loading")}</DrawerNote>;
   }
@@ -148,7 +149,7 @@ function Jobs({
             <DrawerOpenRow
               key={job.id}
               title={job.jobType.name}
-              line={jobRowLine(job, timeZone)}
+              line={jobRowLine(job, timeZone, now)}
               amount={doneAmount(job)}
               badge={headStatus(job)}
               onOpen={() => onOpenJob(job.id)}

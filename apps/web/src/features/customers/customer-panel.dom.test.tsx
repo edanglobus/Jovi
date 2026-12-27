@@ -111,7 +111,7 @@ describe("who added the customer's email", () => {
 });
 
 describe("the customer panel", () => {
-  it('Given a customer row, when it is pressed, then the shared panel shows "Customer", the name, the phone, and Call, Text and Map with the right links', async () => {
+  it('Given a customer row, when it is pressed, then the shared panel shows "Customer", the name, the phone, and Call and Text with the right links, and Map', async () => {
     await openSarah();
 
     const href = (name: string) => link(name)?.getAttribute("href") ?? "";
@@ -120,8 +120,7 @@ describe("the customer panel", () => {
     expect(title()).toBe("Sarah Miller");
     expect(panelText()).toMatch(/^Customer ?Sarah Miller ?512-201-4410/);
     expect([href("Call"), href("Text")]).toEqual([`tel:${SARAH_PHONE}`, `sms:${SARAH_PHONE}`]);
-    expect(href("Map")).toMatch(/^https:.*maps/);
-    expect(decodeURIComponent(href("Map"))).toContain(SARAH_ADDRESS);
+    expect(inDialog("Map")?.getAttribute("aria-haspopup")).toBe("menu");
     expect(words(section("Details"))).toContain(`Address ${SARAH_ADDRESS}`);
     expect(link("512-201-4410")?.getAttribute("href")).toBe(`tel:${SARAH_PHONE}`);
   });
@@ -132,7 +131,7 @@ describe("the customer panel", () => {
     await openSarah();
 
     expect(link("Call")).toBeDefined();
-    expect(link("Map")).toBeUndefined();
+    expect(inDialog("Map")).toBeUndefined();
     expect(words(section("Details"))).toContain("Phone");
     expect(words(section("Details"))).not.toContain("Address");
   });
@@ -195,16 +194,15 @@ describe("the customer panel", () => {
   });
 
   // Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481).
-  it("Given a job in each status, when a customer's drawer shows it, then it has its shared word and dot", async () => {
-    const seen: Record<string, ReturnType<typeof badgeIn>> = {};
-    for (const status of STATUSES) {
+  it.each(STATUSES)(
+    "Given a job in each status, when a customer's drawer shows it, then it has its shared word and dot (%s)",
+    async (status) => {
       world.jobs = [openSarahJob({ status })];
       await openSarah();
-      seen[status] = badgeIn(section("Jobs")?.querySelector("li"));
-    }
 
-    expect(seen).toEqual(STATUS_BADGES);
-  });
+      expect(badgeIn(section("Jobs")?.querySelector("li"))).toEqual(STATUS_BADGES[status]);
+    },
+  );
 
   it("Given more jobs than one page, when Show more jobs is pressed, then the next page is added; if it fails, the rows stay with Try again", async () => {
     world.jobs = manySarahJobs(30);

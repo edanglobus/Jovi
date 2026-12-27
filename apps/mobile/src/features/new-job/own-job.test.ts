@@ -619,7 +619,7 @@ describe("a job type's questions", () => {
 });
 
 describe("new job stays", () => {
-  it("Given an owner, then New job has the same rows, words and request body as before", async () => {
+  it("Given an owner, then New job has its rows in order and the same request body as before", async () => {
     fake.signIn(DANI, { [A]: OWNS });
     fake.queue("getBoard", { ok: true, value: { timeZone: "America/Chicago", techs: [] } });
     fake.queue("createJob", { ok: true, value: { job: { id: "x" }, customer: null } });
@@ -649,14 +649,14 @@ describe("new job stays", () => {
       "Name",
       "Address",
       t("newJob.jobType"),
-      t("newJob.notes"),
       t("newJob.when"),
+      t("newJob.price"),
+      t("newJob.note"),
       en["newJob.more.add"],
     ]);
     expect(order).not.toContain(-1);
     expect(order).toEqual([...order].sort((a, b) => a - b));
     const more = places(opened, [
-      t("newJob.price"),
       t("newJob.aptNote"),
       t("newJob.email.label"),
       t("newJob.source"),

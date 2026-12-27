@@ -7,9 +7,16 @@ import { useColors } from "../look";
 import { springTo, useSpringValue } from "../motion/spring";
 import { usePressScale } from "../motion/use-press-scale";
 import { FLOAT_SHADOW } from "../shadows";
+import { CountBadge } from "./CountBadge";
 import { Icon } from "./Icon";
 
-export type TabBarItem = { id: string; label: string; icon: IconName };
+export type TabBarItem = {
+  id: string;
+  label: string;
+  icon: IconName;
+  /** A number on the icon. `words` is what a screen reader says for the tab: "Jobs, 2 need you". */
+  count?: { value: number; words: string };
+};
 
 export type TabBarProps = {
   items: readonly TabBarItem[];
@@ -101,6 +108,7 @@ function Tab({ item, isActive, onPress, onLayout }: TabProps) {
     <Pressable
       role="tab"
       aria-selected={isActive}
+      {...(item.count && { "aria-label": item.count.words })}
       onPress={onPress}
       onPressIn={press.onPressIn}
       onPressOut={press.onPressOut}
@@ -115,6 +123,11 @@ function Tab({ item, isActive, onPress, onLayout }: TabProps) {
               size={22}
               color={isActive ? colors.text.link : colors.text.secondary}
             />
+            {item.count ? (
+              <View className="absolute -top-1.5 start-3.5">
+                <CountBadge count={item.count.value} />
+              </View>
+            ) : null}
           </View>
           <Text
             numberOfLines={1}
@@ -144,10 +157,10 @@ function Action({ label, icon, onPress }: NonNullable<TabBarProps["action"]>) {
         <Animated.View style={press.style}>
           <View
             aria-hidden
-            className={`h-16 w-16 items-center justify-center rounded-full border border-text-primary ${pressed ? "bg-bg-selected" : "bg-bg-surface"}`}
+            className={`h-16 w-16 items-center justify-center rounded-full ${pressed ? "bg-action-primary-hover" : "bg-action-primary"}`}
             style={FLOAT_SHADOW}
           >
-            <Icon name={icon} size={24} color={colors.text.primary} />
+            <Icon name={icon} size={24} color={colors.text.onAction} />
           </View>
         </Animated.View>
       )}

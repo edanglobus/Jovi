@@ -1,10 +1,10 @@
 // Job actions after a tap on a job on the board (design owner-companion-today-and-dispatch, Job
 // actions / Menu): Open the job and Cancel job, then the other open jobs behind the same row. What
-// shows comes from ../cancel.ts and ../open-jobs.ts.
-import { Icon, radius, space, textStyles, themed, useColors } from "@jovi/ui";
+// shows comes from ../job-actions.ts and ../open-jobs.ts.
+import { Icon, PressArea, radius, space, textStyles, themed, useColors } from "@jovi/ui";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { t } from "../../../i18n";
-import type { jobActions } from "../cancel";
+import type { jobActions } from "../job-actions";
 
 export function JobActionsSheet({
   sheet,
@@ -51,15 +51,15 @@ export function JobActionsSheet({
             <Text style={styles.muted}>{sheet.status}</Text>
           </View>
           {sheet.open ? (
-            <Pressable accessibilityRole="button" style={styles.option} onPress={onOpenJob}>
+            <PressArea accessibilityRole="button" style={styles.option} onPress={onOpenJob}>
               <View style={[styles.icon, styles.openIcon]} aria-hidden>
                 <Icon name="briefcase" color={colors.legacy.ink} />
               </View>
               <Text style={[styles.optionText, styles.open]}>{sheet.open.title}</Text>
-            </Pressable>
+            </PressArea>
           ) : null}
           {sheet.cancel ? (
-            <Pressable
+            <PressArea
               accessibilityRole="button"
               accessibilityLabel={`${sheet.cancel.title}. ${sheet.cancel.subtitle}`}
               style={styles.option}
@@ -72,7 +72,7 @@ export function JobActionsSheet({
                 <Text style={styles.danger}>{sheet.cancel.title}</Text>
                 <Text style={styles.muted}>{sheet.cancel.subtitle}</Text>
               </View>
-            </Pressable>
+            </PressArea>
           ) : null}
           {others.length > 0 ? (
             <ScrollView style={styles.others}>
@@ -80,7 +80,7 @@ export function JobActionsSheet({
                 {t("board.actions.others")}
               </Text>
               {others.map(({ id, title }) => (
-                <Pressable
+                <PressArea
                   key={id}
                   accessibilityRole="button"
                   style={styles.option}
@@ -88,7 +88,7 @@ export function JobActionsSheet({
                 >
                   <Text style={[styles.optionText, styles.open]}>{title}</Text>
                   <Icon name="chevron-forward" color={colors.legacy.inkMuted} />
-                </Pressable>
+                </PressArea>
               ))}
             </ScrollView>
           ) : null}

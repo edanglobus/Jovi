@@ -11,6 +11,7 @@ import {
   getJobClosePhoto,
   getJobDetail,
   getJobMoney,
+  giveThanks,
   HELD_READ_MS,
   type JobsTablePage,
   type JobsTableSearch,
@@ -19,10 +20,12 @@ import {
   type PreviewBody,
   previewJobClose,
   previewJobPercent,
+  removeNextTimeNote,
   searchJobsTable,
   sendOffers,
   sendReceipt,
   setJobPercent,
+  takeBackJob,
   valueOrThrow,
 } from "@jovi/shared";
 import { getApi } from "../../api";
@@ -125,6 +128,20 @@ export const assignTech = async (
     }),
   );
 
+/** Moves a job a tech holds to another tech, or to nobody (`techId` null) (B789). */
+export const moveJob = async (
+  businessId: string,
+  jobId: string,
+  techId: string | null,
+  allowOverlap: boolean,
+) =>
+  valueOrThrow(
+    await getApi().call(takeBackJob, {
+      params: { jobId },
+      body: { businessId, allowOverlap, ...(techId !== null && { techId }) },
+    }),
+  );
+
 /** Cancels a job with its reason (B227); the API decides if it may and who is told. */
 export const cancelTheJob = async (businessId: string, jobId: string, reason: string) =>
   valueOrThrow(await getApi().call(cancelJob, cancelInput(businessId, jobId, reason)));
@@ -171,6 +188,25 @@ export const sendTheReceipt = async (
       idempotencyKey,
     }),
   ).receipt;
+
+/** "Nice work" to the tech of a done job (B867); null: without own words. */
+export async function thankTech(businessId: string, jobId: string, text: string | null) {
+  valueOrThrow(
+    await getApi().call(giveThanks, {
+      params: { jobId },
+      body: { businessId, ...(text !== null && { text }) },
+    }),
+  );
+}
+
+/** Takes a note for next time away (B866). Gone already counts as removed. */
+export async function removeNote(businessId: string, noteId: string): Promise<void> {
+  const answer = await getApi().call(removeNextTimeNote, {
+    params: { noteId },
+    query: { businessId },
+  });
+  if (!answer.ok && answer.error.code !== "not_found") valueOrThrow(answer);
+}
 
 /** One business day of the calendar: Tech busy names the busy job (B273). */
 export const readCalendarDay = async (businessId: string, day: string) =>

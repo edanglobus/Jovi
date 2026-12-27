@@ -1,4 +1,4 @@
-// Copies one text at a time and says which one for 2 seconds (B772).
+// Copies one text at a time and says which one for 2 seconds (B788).
 import { useEffect, useState } from "react";
 import { copyText } from "../clipboard";
 

@@ -7,6 +7,7 @@ import {
   businessClock,
   businessTimeToUtc,
   DEFAULT_LOCALE,
+  dateTimeFormat,
   JOB_REMINDER_MINUTES,
   type JobListItem,
   type JobSearch,
@@ -43,7 +44,7 @@ export const rowBusiness = (schedule: MySchedule, job: ScheduleJob) => {
 
 /** "Thu, Dec 11" for a `yyyy-mm-dd` day. */
 const dayName = (day: string): string =>
-  new Intl.DateTimeFormat(DEFAULT_LOCALE, {
+  dateTimeFormat(DEFAULT_LOCALE, {
     timeZone: "UTC",
     weekday: "short",
     month: "short",
@@ -156,7 +157,7 @@ export function earlierJobs(
 }
 
 const clock = (iso: string, timeZone: string): string =>
-  new Intl.DateTimeFormat(DEFAULT_LOCALE, { timeZone, hour: "numeric", minute: "2-digit" }).format(
+  dateTimeFormat(DEFAULT_LOCALE, { timeZone, hour: "numeric", minute: "2-digit" }).format(
     new Date(iso),
   );
 

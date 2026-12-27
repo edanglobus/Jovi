@@ -237,6 +237,12 @@ describe("page contract (B125)", () => {
       "moveJobLink",
       "showGiveBack",
       "giveBackJobLink",
+      "showCloseJobLink",
+      "reopenCheckJobLink",
+      "checkCloseJobLink",
+      "closeJobLink",
+      "askJobLink",
+      "withdrawJobLink",
     ]);
     expect(problems).toEqual([]);
   });

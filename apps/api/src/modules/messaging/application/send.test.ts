@@ -6,7 +6,7 @@ import { createInMemoryEventBus } from "../../../platform/events";
 import { createLogger, type Logger } from "../../../platform/logger";
 import { createFakeErrorReporter } from "../../../platform/monitoring";
 import { createOutboxDeliverer } from "../../../platform/outbox";
-import { createTestEmailCap } from "../../../platform/testing";
+import { createTestEmailCap, createTestUses } from "../../../platform/testing";
 import { createMessagingModule, subscribeMessaging } from "../index";
 import type { PushPort } from "./ports";
 
@@ -85,6 +85,7 @@ function setup({ saveFails = false, pushFails = false, claims = 1, quiet = [] as
   const reporter = createFakeErrorReporter();
   const messaging = createMessagingModule({
     emailCap: createTestEmailCap(),
+    uses: createTestUses(),
     db,
     pushReceipts: { read: async () => new Map() },
     email: { send: async () => ({}) },
@@ -239,6 +240,7 @@ function savedSetup({ pushFails = false } = {}) {
   const reporter = createFakeErrorReporter();
   const messaging = createMessagingModule({
     emailCap: createTestEmailCap(),
+    uses: createTestUses(),
     db,
     pushReceipts: { read: async () => new Map() },
     email: { send: async () => ({}) },

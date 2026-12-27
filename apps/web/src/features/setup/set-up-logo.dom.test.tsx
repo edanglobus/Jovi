@@ -102,7 +102,6 @@ describe("logo", () => {
   it.each([
     ["the start", "startBusinessLogo"],
     ["the PUT", "PUT"],
-    ["the finish", "finishBusinessLogo"],
   ])(
     "Given a logo that fails (%s), then step 3 opens and says it can be added in Settings",
     async (_case, route) => {
@@ -160,6 +159,19 @@ describe("logo", () => {
     await shows(UNSURE);
     expect(words(main())).not.toContain(NOT_SAVED);
     release();
+  });
+
+  it(`Given the logo's last call gets a 5xx, then step 3 says "${UNSURE}"`, async () => {
+    const page = await openStep2();
+    await fillBusiness();
+    await pickLogo(png());
+    fail("finishBusinessLogo", BUSY);
+
+    await pressContinue();
+
+    await atStep3(page);
+    await shows(UNSURE);
+    expect(words(main())).not.toContain(NOT_SAVED);
   });
 
   it("Given the answer of the logo's last call is lost, then step 3 says it may not be saved", async () => {

@@ -8,6 +8,7 @@ import { useState } from "react";
 import { Linking, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
+import type { NowJob } from "../../do-now";
 import type { Me } from "../../job-words";
 import type { BoardRead } from "../hooks/use-board";
 import { type NeedButton, needsYouCard } from "../needs-you";
@@ -15,15 +16,17 @@ import { jobsBehind } from "../open-jobs";
 import { closedCard, comingUpCard, laterCard, techsCard } from "../techs";
 import { ClosedToday, ComingUp, NeedsYou, RestOfToday, Techs } from "./BoardCards";
 import { BoardJobActions } from "./BoardJobActions";
+import { BoardLoading } from "./BoardLoading";
 
 interface Props {
   read: BoardRead;
   /** The business's name, over its cards when Today has two boards or more. */
   name: string | null;
   jobRoute: Me["jobRoute"];
+  onDoNow: (job: NowJob) => void;
 }
 
-export function BusinessBoard({ read, name, jobRoute }: Props) {
+export function BusinessBoard({ read, name, jobRoute, onDoNow }: Props) {
   const styles = useStyles();
   return (
     <View style={styles.box}>
@@ -32,28 +35,28 @@ export function BusinessBoard({ read, name, jobRoute }: Props) {
           {name}
         </Text>
       ) : null}
-      <Cards read={read} jobRoute={jobRoute} />
+      <Cards read={read} jobRoute={jobRoute} onDoNow={onDoNow} />
     </View>
   );
 }
 
-function Cards({ read, jobRoute }: Omit<Props, "name">) {
+function Cards({ read, jobRoute, onDoNow }: Omit<Props, "name">) {
   const { board, businessId, state, readAt, refetch } = read;
   const signedIn = useSignedIn();
   const [picked, setPicked] = useState<BoardJob[]>([]);
   const [callFailed, setCallFailed] = useState(false);
 
-  if (state !== "ready" || !board) {
-    const title = state === "ready" ? "loading" : state;
+  if (state === "failed" || state === "offline") {
     return (
       <StateCard
         inline
         tone="neutral"
-        title={t(`board.${title}`)}
-        action={title === "loading" ? null : { label: t("board.retry"), onPress: refetch }}
+        title={t(`board.${state}`)}
+        action={{ label: t("board.retry"), onPress: refetch }}
       />
     );
   }
+  if (!board) return <BoardLoading />;
 
   const me = { userId: signedIn?.userId ?? "", jobRoute };
   const view = { now: readAt, businessId, businesses: signedIn?.businesses ?? {}, me };
@@ -78,8 +81,8 @@ function Cards({ read, jobRoute }: Omit<Props, "name">) {
         onButton={pressButton}
       />
       <Techs card={techsCard(board, view)} onJob={pick} onOpen={open} />
-      <RestOfToday card={laterCard(board, view)} onJob={pick} />
-      {comingUp ? <ComingUp card={comingUp} onJob={pick} /> : null}
+      <RestOfToday card={laterCard(board, view)} onJob={pick} onDoNow={onDoNow} />
+      {comingUp ? <ComingUp card={comingUp} onJob={pick} onDoNow={onDoNow} /> : null}
       {closed ? <ClosedToday card={closed} onOpen={open} /> : null}
       <BoardJobActions
         businessId={businessId}

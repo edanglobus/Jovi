@@ -3,7 +3,7 @@
 import { PRODUCT_NAME, usPhoneText } from "@jovi/shared";
 import type { Context } from "hono";
 import { routePath } from "hono/route";
-import { isConnectionLost } from "../db";
+import type { AppError } from "../errors";
 import { escapeHtml } from "../html";
 import type { ErrorReporter } from "../monitoring";
 import type { AppEnv } from "./context";
@@ -30,7 +30,7 @@ const headers = ({ images = [], form = false }: HeaderNeeds) => ({
   ].join("; "),
 });
 
-export type PageStatus = 200 | 400 | 403 | 404 | 409 | 410 | 413 | 422 | 503;
+export type PageStatus = 200 | 400 | 403 | 404 | 409 | 410 | 413 | 422 | 429 | 503;
 
 export const answerPage = (
   c: Context<AppEnv>,
@@ -114,12 +114,33 @@ export const messageBody = (
 ) =>
   `${shown ? businessHeader(shown.business, shown.logoUrl) : ""}<h1>${escapeHtml(title)}</h1><p>${escapeHtml(line)}</p>${poweredBy}`;
 
+/** Empty when it is not a form post. */
+async function postedForm(c: Context<AppEnv>) {
+  const type = c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase();
+  const isForm = type === "application/x-www-form-urlencoded";
+  return new URLSearchParams(isForm ? await c.req.text() : "");
+}
+
 /** The one value of a field in a posted form. Null: none, given twice, or not a form post. */
 export async function formValue(c: Context<AppEnv>, field: string): Promise<string | null> {
-  const type = c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase();
-  if (type !== "application/x-www-form-urlencoded") return null;
-  const [value, ...more] = new URLSearchParams(await c.req.text()).getAll(field);
+  const [value, ...more] = (await postedForm(c)).getAll(field);
   return value !== undefined && more.length === 0 ? value : null;
+}
+
+/** Many fields of a posted form. Blank: not sent, as a radio nobody picked. Null: given twice. */
+export async function formFields<Field extends string>(
+  c: Context<AppEnv>,
+  fields: readonly Field[],
+): Promise<Record<Field, string | null>> {
+  const form = await postedForm(c);
+  const read = (field: Field) => {
+    const [value = "", ...more] = form.getAll(field);
+    return more.length === 0 ? value : null;
+  };
+  return Object.fromEntries(fields.map((field) => [field, read(field)])) as Record<
+    Field,
+    string | null
+  >;
 }
 
 /**
@@ -130,13 +151,13 @@ export async function orDownPage(
   c: Context<AppEnv>,
   { name, errorReporter }: { name: string; errorReporter: ErrorReporter },
   work: () => Promise<Response>,
-  down: () => Response,
+  down: (error: AppError) => Response,
 ): Promise<Response> {
   try {
     return await work();
   } catch (error) {
     const appError = toAppError(error);
-    if (!isConnectionLost(error) && appError.kind !== "unavailable") throw error;
+    if (appError.kind !== "unavailable") throw error;
     const original = appError.cause ?? appError;
     const context = { requestId: c.get("requestId"), route: routePath(c, -1) };
     c.get("logger").error(`${name} without the database`, {
@@ -146,6 +167,6 @@ export async function orDownPage(
     });
     errorReporter.capture(original, context);
     c.set("errorReported", true);
-    return down();
+    return down(appError);
   }
 }

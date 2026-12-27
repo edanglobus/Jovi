@@ -27,6 +27,7 @@ vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui()
 vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
 vi.mock("expo-crypto", async () => (await import("../../../test/screen.fake")).expoCrypto());
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
+vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shell());
 vi.mock("../brand", () => ({ AppLogo: "AppLogo", Mascot: "Mascot" }));
 // Native parts: node has none.
 vi.mock("./app-version", () => ({
@@ -391,9 +392,14 @@ describe("Send feedback (B328)", () => {
       "You've sent a lot of feedback. Try again later.",
     ],
     [
-      'Given any other failure, then "We couldn\'t send it. Try again." shows and the text stays',
-      fail(500, "internal_error"),
+      'Given a refusal (404), then "We couldn\'t send it. Try again." shows and the text stays',
+      fail(404, "not_found"),
       "We couldn't send it. Try again.",
+    ],
+    [
+      'Given a 5xx, when Send is pressed, then "We couldn\'t check that it was sent. Try again." shows and the text stays',
+      fail(500, "internal_error"),
+      "We couldn't check that it was sent. Try again.",
     ],
   ])("%s", async (_, answer, message) => {
     const phone = setUp({ answers: [answer] });
@@ -534,7 +540,7 @@ describe("The Help page (B493)", () => {
   it("Given the phone's Help, when Back is pressed, then it goes back once", async () => {
     const page = await open(HelpRoute);
 
-    await page.press("Back");
+    await page.press("Me");
 
     expect(seen.router.back).toHaveBeenCalledOnce();
   });

@@ -281,7 +281,7 @@ const atReady = (page: { pathname: () => string }) =>
   vi.waitFor(() => expect(page.pathname()).toBe("/setup/ready"));
 
 describe("page (B290)", () => {
-  it('Given an owner on `/setup/invite`, when the page shows, then it has "Invite your first tech", "Step 5 of 5", the shared form with "Business default" picked, "Open Messages", Back and "Skip for now", with no workspace sidebar (B472)', async () => {
+  it('Given an owner on `/setup/invite`, when the page shows, then it has "Invite your first tech", "Step 5 of 6", the shared form with "Business default" picked, "Open Messages", Back and "Skip for now", with no workspace sidebar (B472)', async () => {
     const page = await open();
 
     await vi.waitFor(() =>
@@ -289,7 +289,7 @@ describe("page (B290)", () => {
     );
 
     expect(page.pathname()).toBe(PATH);
-    expect(text()).toContain("Step 5 of 5");
+    expect(text()).toContain("Step 5 of 6");
     expect(text()).toContain("They get a link, make a login and see the jobs you send them.");
     expect(button("Back")).toBeDefined();
     expect(button("Finish later")).toBeUndefined();

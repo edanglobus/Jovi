@@ -2,10 +2,9 @@
 // what is sent, and what an answer means. Each app has its own words for the problems.
 // Spec: agent-os/specs/2026-12-25-2300-clients-companies-properties
 
-import { mayHaveWorked } from "./auth/delete-account-steps";
 import { usPhoneText } from "./auth/login";
 import { isGoneCode } from "./contract/api-failure";
-import type { ApiClient } from "./contract/client";
+import { type ApiClient, mayHaveWorked } from "./contract/client";
 import {
   type CustomerCard,
   type CustomerProperty,

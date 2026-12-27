@@ -8,14 +8,14 @@ Spec approved by: Edan, on 2026-12-25
 3. **B653** Links API: send, list, new link, stop (after 1, 2). db-migration skill, security review (details: `b653.md`)
 4. **B654** The page: offer, digits, accept, no, the four ended states (after 3). Security review (details: `b654.md`)
 5. **B655** The page: details, statuses, give back (after 4) (details: `b655.md`)
-6. **B656** The page: close, check, done, corrected amounts (after 5)
+6. **B656** The page: close, check, done, corrected amounts (after 5) (details: `b656.md`). Done, PR 1021
 7. **B657** Phone: Send by link, waiting, who has it, Money and Team rows (after 6)
 8. **B658** Web: the same in the job panel and Team (after 6)
 9. **B659** Fixed amount in the split, on the send form and the page (after 6). Until then the form has only a percent
 10. **B660** Ask for an invite, and jobs and balance move on joining (after 6)
 11. **B661** A business passes the job to its own tech with a commission. Its own spec, later
-12. **B663** Open link, API and page: ask, pick, own link to the typed number (after 5). Security review
-13. **B664** Open link, phone and web: Anyone with the link, who wants it, Give job (after 7, 8, 12)
+12. **B663** Open link, API and page: ask, pick, own link to the typed number (after 5). Security review (details: `b663.md`). Two PRs: a, the link, its page and the owner's list; b, Give job and the notices (after #1056)
+13. **B664** Open link, phone and web: Anyone with the link, who wants it, Give job (after 7, 8 and both parts of 12)
 14. **B665** Agree later, API and page: close with no split, set pay, Insights note (after 6). db-reviewer
 15. **B666** Agree later, phone and web: the choice, Pay to set, the Set pay panel (after 7, 8, 14 and B670)
 16. **B667** An SMS code to the phone instead of the 4 digits. With SMS in V1

@@ -10,6 +10,7 @@ import {
   type JobListItem,
   taxOf,
   taxRateOfText,
+  toldAndClosed,
 } from "@jovi/shared";
 import { t } from "../../i18n";
 import { changeText, correctionCents, correctionErrorText, priceAndTax, withTax } from "../ui";
@@ -75,9 +76,13 @@ export function moneyCard(
 }
 
 /** What the customer paid for a done job, with its price and tax lines when there is a tax. */
-export function paidWithTax(job: JobListItem, taxBasisPoints: number | null = null) {
+export function paidWithTax(
+  job: JobListItem,
+  taxBasisPoints: number | null = null,
+  toldCents: number | null = null,
+) {
   if (job.status !== "done" || job.amountCents === null) {
-    return { amount: totalText(job), lines: [] };
+    return { amount: totalText(job), told: null, lines: [] };
   }
   const { amountCents } = job;
   const now = {
@@ -85,18 +90,36 @@ export function paidWithTax(job: JobListItem, taxBasisPoints: number | null = nu
     taxBasisPoints,
     taxCents: taxOf(amountCents as Cents, taxBasisPoints),
   };
-  return { amount: money(withTax(amountCents, now)), lines: [...priceAndTax(now)] };
+  return {
+    amount: money(withTax(amountCents, now)),
+    told: toldLine(toldCents, now),
+    lines: [...priceAndTax(now)],
+  };
+}
+
+/** "Told $150, closed at $220" (B795): only when a price was told and the job closed at another one. */
+export function toldLine(
+  toldCents: number | null,
+  closed: { amountCents: number | null; taxCents?: number | null | undefined },
+): string | null {
+  const prices = toldAndClosed(toldCents, closed.amountCents);
+  return prices && t(closed.taxCents ? "jobs.money.toldBeforeTax" : "jobs.money.told", prices);
 }
 
 export interface DoneMoney {
   /** "Cash, Dani has it" */
   who: string;
   amount: string;
+  told: string | null;
   lines: { key: string; label: string; value: string; look?: "positive" }[];
 }
 
 /** The Money part of a done job (B374): every number as the API sent it, no sums here. */
-export function doneMoney(job: JobListItem, preview: CorrectionPreview): DoneMoney {
+export function doneMoney(
+  job: JobListItem,
+  preview: CorrectionPreview,
+  toldCents: number | null = null,
+): DoneMoney {
   const { now, partsCents, paidTo, techPercent } = preview;
   const name = techFirstName(job) ?? t("jobs.money.theTech");
   const method = job.paymentMethod ? t(`jobs.payment.${job.paymentMethod}`) : t("jobs.none");
@@ -110,6 +133,7 @@ export function doneMoney(job: JobListItem, preview: CorrectionPreview): DoneMon
   return {
     who: t(techHasIt ? "jobs.money.techHasIt" : "jobs.money.youHaveIt", { method, name }),
     amount: money(withTax(now.amountCents, now)),
+    told: toldLine(toldCents, now),
     lines: [
       ...priceAndTax(now),
       ...(partsCents === 0
@@ -194,6 +218,22 @@ export function correctionToSave(
   if (taxBasisPoints === undefined) return null;
   const isSame = cents === preview.now.amountCents && techPercent === null;
   return isSame && taxBasisPoints === null ? null : { cents, techPercent, taxBasisPoints };
+}
+
+/** What Save still waits for; a wrong value says so under its own field. */
+export function missingForCorrection(
+  text: string,
+  percent: number | null,
+  preview: CorrectionPreview | undefined,
+  reason: string,
+  tax: string | null = null,
+): "change" | "reason" | null {
+  if (preview === undefined) return null;
+  const isWrong = text.trim() !== "" && correctionCents(text) === null;
+  if (isWrong || changedRate(tax, preview) === undefined) return null;
+  // With some reason: does what is typed change anything?
+  if (correctionToSave(text, percent, preview, "-", tax) === null) return "change";
+  return cleanLines(reason) === "" ? "reason" : null;
 }
 
 /** Save is on for a valid amount or percent that differs from the saved one, with a reason. */

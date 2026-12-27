@@ -462,10 +462,10 @@ describe("fix request accept and pay", () => {
     await typeAmount("$380.00");
 
     await accept();
-    const off = isOff(inDialog("Accept and pay"));
-    await accept();
+    const off = inDialog("Saving")?.getAttribute("aria-disabled");
+    await press(inDialog("Saving"));
 
-    expect(off).toBe(true);
+    expect(off).toBe("true");
     expect(callsTo(correctJobAmount)).toHaveLength(1);
   });
 

@@ -12,6 +12,7 @@ import {
   warnPooler,
 } from "./config";
 import type { LogFields, Logger } from "./logger";
+import { realVendors } from "./testing/cloud-env";
 
 // Required since B42 (B37 adds the reserved-names secret): every other test starts from these.
 const required = {
@@ -119,7 +120,7 @@ describe("APP_ENV and clear errors", () => {
 
   it("Given APP_ENV set to dev, staging or prod, when the config loads, then it is kept", () => {
     for (const env of ["dev", "staging", "prod"]) {
-      expect(loadConfig({ ...required, APP_ENV: env, GOOGLE_MAPS_API_KEY: "k" }).APP_ENV).toBe(env);
+      expect(loadConfig({ ...required, ...realVendors, APP_ENV: env }).APP_ENV).toBe(env);
     }
   });
 
@@ -132,6 +133,34 @@ describe("APP_ENV and clear errors", () => {
   it("Given APP_ENV local, dev or not set and no GOOGLE_MAPS_API_KEY, when the config loads, then it starts (the fake answers)", () => {
     for (const env of ["local", "dev", undefined]) {
       expect(loadConfig({ ...required, APP_ENV: env }).GOOGLE_MAPS_API_KEY).toBeUndefined();
+    }
+  });
+
+  // Spec: agent-os/specs/2026-12-26-2030-integration-safety
+  it("Given APP_ENV staging or prod and EMAIL_PROVIDER, PUSH_PROVIDER or LEAKED_PASSWORDS_PROVIDER fake or not set, when the config loads, then it fails naming each one", () => {
+    const names = ["EMAIL_PROVIDER", "PUSH_PROVIDER", "LEAKED_PASSWORDS_PROVIDER"] as const;
+    for (const env of ["staging", "prod"]) {
+      for (const name of names) {
+        for (const value of ["fake", undefined]) {
+          const start = () =>
+            loadConfig({ ...required, ...realVendors, APP_ENV: env, [name]: value });
+          expect(start).toThrow(new RegExp(name));
+        }
+      }
+      const noVendors = Object.fromEntries(names.map((name) => [name, "fake"]));
+      expect(() => loadConfig({ ...required, ...realVendors, ...noVendors, APP_ENV: env })).toThrow(
+        new RegExp([...names].sort().join(".*")),
+      );
+    }
+  });
+
+  it("Given APP_ENV local or dev and only fakes, when the config loads, then it starts", () => {
+    for (const env of ["local", "dev"]) {
+      expect(loadConfig({ ...required, APP_ENV: env })).toMatchObject({
+        EMAIL_PROVIDER: "fake",
+        PUSH_PROVIDER: "fake",
+        LEAKED_PASSWORDS_PROVIDER: "fake",
+      });
     }
   });
 
@@ -432,9 +461,13 @@ describe("email link config (B125)", () => {
     expect(run).not.toThrow(/hunter2/);
   });
 
-  it("Given no EMAIL_LINK_SECRET, when emailLinks runs twice, then each key is a fresh random 64 hex key, never a fixed string in code", () => {
-    for (const APP_ENV of ["local", "dev", "staging", "prod"]) {
-      const config = loadConfig({ ...required, APP_ENV, GOOGLE_MAPS_API_KEY: "maps-key" });
+  it("Given no EMAIL_LINK_SECRET, when emailLinks runs twice, then local and dev get a fresh random 64 hex key each time, never a fixed string in code, and staging and prod don't start", () => {
+    for (const APP_ENV of ["staging", "prod"])
+      expect(() =>
+        loadConfig({ ...required, ...realVendors, APP_ENV, EMAIL_LINK_SECRET: "" }),
+      ).toThrow(/EMAIL_LINK_SECRET/);
+    for (const APP_ENV of ["local", "dev"]) {
+      const config = loadConfig({ ...required, APP_ENV });
       const first = emailLinks(config).secret;
       const second = emailLinks(config).secret;
 
@@ -496,6 +529,18 @@ describe("Maps key on hosted dev (B82)", () => {
 
     expect(names).toMatch(/^\s*"google-maps-api-key"/m);
     expect(block).toMatch(/^\s*GOOGLE_MAPS_API_KEY\s*=\s*"google-maps-api-key"/m);
+  });
+});
+
+// The pilot runs on dev, so its photos, logos and invoice PDFs need the real Storage.
+// Spec: agent-os/specs/2026-12-26-2030-integration-safety
+describe("File storage on hosted dev (B203)", () => {
+  it("Given Terraform, when the API env and dev's values are read, then STORAGE_PROVIDER comes from `storage_provider` and dev sets supabase", () => {
+    const stack = readFileSync(join(root, "infra/terraform/stack/main.tf"), "utf8");
+    const dev = readFileSync(join(root, "infra/terraform/envs/dev.tfvars"), "utf8");
+
+    expect(stack).toMatch(/^\s+STORAGE_PROVIDER\s*=\s*var\.api\.storage_provider$/m);
+    expect(dev).toMatch(/^\s+storage_provider\s*=\s*"supabase"/m);
   });
 });
 
@@ -652,7 +697,7 @@ describe("DB connections (B175)", () => {
     for (const env of ["dev", "staging", "prod"]) {
       for (const url of urls) {
         const { logger, lines } = captureLogger();
-        const config = withUrl(url, { APP_ENV: env, GOOGLE_MAPS_API_KEY: "k" });
+        const config = withUrl(url, { ...realVendors, APP_ENV: env });
 
         expect(() => warnPooler(config, logger)).not.toThrow();
 

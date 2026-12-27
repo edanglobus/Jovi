@@ -39,21 +39,17 @@ function AddJobSheet({ userId }: { userId: string }) {
       titleEnd={isKept ? draftWords(form.saveFailed).titleEnd : undefined}
       {...(business && { note: t("addJob.share") })}
       action={{ label: t("newJob.close"), onPress: closeSheet, disabled: form.sending }}
+      ground="page"
       footer={<Footer form={form} />}
       bottomInset={bottom}
     >
       {draft ? (
         <View style={[styles.fields, form.sending && styles.locked]}>
           <ForBusiness form={form} />
-          <CustomerRows
-            form={form}
-            draft={draft}
-            warning={
-              form.openJob ? (
-                <OpenJobWarning title={t("addJob.openJob.title")} body={t("addJob.openJob.body")} />
-              ) : null
-            }
-          />
+          <CustomerRows form={form} draft={draft} />
+          {form.openJob ? (
+            <OpenJobWarning title={t("addJob.openJob.title")} body={t("addJob.openJob.body")} />
+          ) : null}
           {business ? (
             <JobTypeRow key={business.id} form={form} draft={draft} emptyLine="addJob.typesEmpty" />
           ) : null}
@@ -82,6 +78,7 @@ function Footer({ form }: { form: OwnJobForm }) {
       {problem ? <FormNote tone="error">{problem}</FormNote> : null}
       <Button
         loading={form.sending}
+        loadingLabel={t("working.saving")}
         // Job types first: without them the job type can't be checked or marked.
         disabled={!form.business || !form.jobTypes.isSuccess}
         onPress={form.submit}

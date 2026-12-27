@@ -8,7 +8,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AccessibilityInfo, Alert } from "react-native";
 import { t } from "../../../i18n";
 import { api, useSignedIn } from "../../auth";
-import { moveCheck, type WhoRead, whoReadOptions } from "../read";
+import { assignedToast } from "../assigned-toast";
+import { type WhoRead, whoReadOptions } from "../read";
 import { canOpenWhoTakesIt } from "../routes";
 import { createSendFlow } from "../send";
 import { whoTakesItView } from "../view";
@@ -21,7 +22,8 @@ const jobTitle = (data: WhoRead | undefined) =>
 function done(text: string) {
   haptic("success");
   closeSheet();
-  AccessibilityInfo.announceForAccessibility(text);
+  // The message over the tabs says more, and is read once.
+  AccessibilityInfo.announceForAccessibility(assignedToast.read()?.text ?? text);
 }
 
 export function useWhoTakesIt(businessId: string, jobId: string, isChange: boolean) {
@@ -34,6 +36,10 @@ export function useWhoTakesIt(businessId: string, jobId: string, isChange: boole
   const title = useRef("");
   title.current = jobTitle(read.data) || title.current;
 
+  const customer = useRef<string | null>(null);
+  customer.current = read.data?.job.customer?.name ?? customer.current;
+  const selfId = signedIn?.userId ?? null;
+
   const [flow] = useState(() =>
     createSendFlow({
       call: api.call,
@@ -41,14 +47,18 @@ export function useWhoTakesIt(businessId: string, jobId: string, isChange: boole
       client,
       businessId,
       jobId,
-      checkMove: async () => {
-        const shown = client.getQueryData(reading.queryKey);
-        // No answer: the move itself says so, with Try again.
-        const fresh = await client.fetchQuery(reading).catch(() => null);
-        return fresh ? moveCheck(shown, fresh) : "go";
-      },
+      holder: () => client.getQueryData(reading.queryKey)?.job ?? null,
+      readHolder: async () => (await client.fetchQuery(reading).catch(() => null))?.job ?? null,
       jobTitle: () => title.current,
       done,
+      sentTo: (tech) => {
+        if (!tech) return assignedToast.clear();
+        const { id, name } = tech;
+        const who = customer.current ?? title.current;
+        const text =
+          id === selfId ? t("whoTakesIt.yours", { who }) : t("whoTakesIt.sentTo", { who, name });
+        assignedToast.show(text, jobId, businessId);
+      },
       alert: (heading, body) => Alert.alert(heading, body),
     }),
   );
@@ -61,7 +71,7 @@ export function useWhoTakesIt(businessId: string, jobId: string, isChange: boole
   const view = whoTakesItView({
     read: { isPending: read.isPending, data: read.data, errorCode: codeOf(read.error) },
     send,
-    selfId: signedIn?.userId ?? null,
+    selfId,
     now: new Date(read.dataUpdatedAt),
     canOpen,
     isChange,

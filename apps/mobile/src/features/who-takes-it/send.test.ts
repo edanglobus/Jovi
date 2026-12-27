@@ -9,6 +9,7 @@
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BUSINESS, CARLOS, DANI, fail, fakeCall, JOB, later, MIKE, noAnswer, ok } from "./fake-who";
+import type { Holder } from "./read";
 import { createSendFlow } from "./send";
 
 const carlos = { id: CARLOS, name: "Carlos" };
@@ -26,7 +27,11 @@ afterEach(() => {
 });
 
 /** The flow with a fake API, and two reads on screen under keys this feature doesn't know. */
-async function setUp(answers: Parameters<typeof fakeCall>[0]) {
+async function setUp(
+  answers: Parameters<typeof fakeCall>[0],
+  /** Who has the job now; the flow reads it at the press and right before a move. */
+  now: { job: Holder | null } = { job: null },
+) {
   const fake = fakeCall(answers);
   const client = new QueryClient();
   const reads = [vi.fn(async () => 1), vi.fn(async () => 1)];
@@ -45,7 +50,8 @@ async function setUp(answers: Parameters<typeof fakeCall>[0]) {
     client,
     businessId: BUSINESS,
     jobId: JOB,
-    checkMove: async () => "go",
+    holder: () => now.job,
+    readHolder: async () => now.job,
     jobTitle: () => JOB_TITLE,
     done,
     alert,
@@ -158,6 +164,21 @@ describe("offer", () => {
     expect(sent.map((one) => (one.input as { idempotencyKey?: string }).idempotencyKey)).toEqual([
       "key-1",
       "key-1",
+      "key-1",
+      "key-2",
+    ]);
+  });
+
+  it("Given an offer that worked (B698), when the sheet opens again and the same techs are offered, then a new key goes", async () => {
+    const { flow, sent } = await setUp({
+      sendOffers: [ok({ offers: [{}] }), ok({ offers: [{}] })],
+    });
+    await flow.offer([CARLOS]);
+    flow.open();
+
+    await flow.offer([CARLOS]);
+
+    expect(sent.map((one) => (one.input as { idempotencyKey?: string }).idempotencyKey)).toEqual([
       "key-1",
       "key-2",
     ]);
@@ -333,5 +354,42 @@ describe("states", () => {
 
     expect(seen[0]).toEqual({ kind: "assign", techId: CARLOS });
     expect(seen.at(-1)).toBeNull();
+  });
+});
+
+describe("a move after a question (B789)", () => {
+  const held = (status: Holder["status"]) => ({ status, techId: DANI });
+
+  it.each([
+    ["move", "on_the_way", "arrived"],
+    ["takeBack", "accepted", "on_the_way"],
+  ] as const)(
+    "Given %s is asked on a job that is %s, and it is %s by the yes, then it asks again and sends nothing; the next yes sends it",
+    async (kind, status, next) => {
+      const now: { job: Holder } = { job: held(status) };
+      const { flow, bodies } = await setUp({ takeBackJob: [ok()] }, now);
+      if (kind === "move") await flow.move(carlos, true);
+      else flow.takeBack();
+      now.job = held(next);
+
+      await flow.goOn();
+      const again = [flow.state().asking?.kind, bodies().length];
+      await flow.goOn();
+
+      expect(again).toEqual([kind, 0]);
+      expect(bodies()).toHaveLength(1);
+    },
+  );
+
+  it("Given the overlap question is open and the tech sets off, when Assign anyway is pressed, then it asks before the move", async () => {
+    const now: { job: Holder } = { job: held("accepted") };
+    const { flow, bodies } = await setUp({ takeBackJob: [fail("tech_busy")] }, now);
+    await flow.move(carlos, false);
+    now.job = held("on_the_way");
+
+    await flow.assignAnyway();
+
+    expect(flow.state().asking).toMatchObject({ kind: "move", tech: carlos });
+    expect(bodies()).toHaveLength(1);
   });
 });

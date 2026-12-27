@@ -263,14 +263,14 @@ describe("When it is asked", () => {
     expect(asked).toEqual([null, null, null]);
   });
 
-  it("Given Me, Pick a few techs or Decide later, then nothing is asked", () => {
+  it("Given Me, picked techs or Decide later, then it is asked too: every row says who is free (B858)", () => {
     const choices = ["self", "pick", "none"] as const;
 
     const asked = choices.map((who) =>
       timeToAsk({ draft: filled({ ...later, who }), can, techs: board }, lockout, now),
     );
 
-    expect(asked).toEqual([null, null, null]);
+    expect(asked).toEqual(choices.map(() => ({ start: TWO_PM, minutes: 45 })));
   });
 
   it("Given no `job.assign` or no board, then nothing is asked", () => {
