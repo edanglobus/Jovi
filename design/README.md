@@ -61,6 +61,8 @@ content.
 
 ## How agents use it
 
+Designing or judging a screen, in Figma or in code: load the `impeccable` skill first.
+
 1. Find the screens in `INDEX.md` (or search `manifest.json` by name or Figma id)
 2. Open the PNGs for layout, then read the node with the Figma MCP (`get_design_context`) for
    spacing, tokens and text
