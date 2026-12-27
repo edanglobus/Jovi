@@ -2062,6 +2062,7 @@ When you're done, tell me: how many jobs my file has, how many rows you wrote, t
   "money.toSettle.invoice": "Invoice {number}",
   "money.toSettle.includesTax": "includes {amount} tax",
   "money.settlement.title": "{name} · {date}",
+  "money.settlement.lines": "What it covered",
   "money.settlement.loading": "Loading the settle-up…",
   "money.settlement.error": "This settle-up didn't load",
   "money.loading": "Loading balances…",

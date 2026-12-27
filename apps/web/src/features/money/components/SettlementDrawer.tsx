@@ -45,7 +45,7 @@ export function SettlementDrawer({
         ) : null}
       </DrawerSection>
       {view.data ? (
-        <DrawerSection title={t("money.lines.title")}>
+        <DrawerSection title={t("money.settlement.lines")}>
           <LineList
             entries={view.data.entries}
             timeZone={timeZone}
