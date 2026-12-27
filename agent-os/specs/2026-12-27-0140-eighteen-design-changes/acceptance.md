@@ -62,6 +62,11 @@ Each line becomes one test with the same words.
 - [x] Given the tech owes the business, then a line that adds to it has no minus
 - [x] Given the week is refused or fails, then its card is not there and the balance still is
 
+## 4. Closing with no signal
+
+- [x] Given the split was read before the signal went, then the done page shows it with one line that it sends by itself
+- [x] Given no signal from the start, then it shows what was paid, says when the split comes, and makes up no split
+
 ## Out of scope
 
 - New tables. Only the money lines (3) get new fields
