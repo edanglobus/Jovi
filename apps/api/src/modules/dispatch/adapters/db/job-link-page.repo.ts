@@ -1,5 +1,5 @@
 // Postgres side of JobLinkPageRepo: job_link_page and the presses of the page, all in dispatch
-// (migrations 20261227120000, 20261227160000, 20261228150000 and 20261230130000). All run with no
+// (migrations 20261227120000, 20261227160000, 20261228150000 and 20261230140000). All run with no
 // caller.
 import {
   activeJobStatuses,
