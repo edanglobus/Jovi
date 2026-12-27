@@ -34,7 +34,7 @@ const from: JobImported = {
   address: null,
   notes: null,
   amountCents: 24_000,
-  partsCents: 0,
+  partsCents: null,
   techPayCents: null,
   keptCents: null,
 };
@@ -67,10 +67,11 @@ describe("what it says", () => {
     expect(view.details.map((row) => row.value)).toEqual(["Rosa Diaz", "Mike Old"]);
     expect(view.money.map((row) => row.value)).toEqual([
       "$240.00",
-      "$0.00",
+      "Not known",
       "Not known",
       "Not known",
     ]);
+    expect(viewOf({ partsCents: 0 }).money[1]?.value).toBe("$0.00");
   });
 
   it("Given a sheet's name, then where it came from has it", () => {

@@ -89,9 +89,14 @@ const rowOf = (job: JobToSave, n: number) => ({
   parts_by: job.partsBy,
 });
 
+/** Thousands of jobs in one save or undo; under the 30 seconds a request may take. */
+const LONG_MS = "25000";
+
 export function createJobImportsRepo(db: Db): JobImportsRepo {
-  const ask = (userId: string, sql: string, values: unknown[]) =>
+  const ask = (userId: string, sql: string, values: unknown[], isLong = false) =>
     db.asCaller(userId, async (query) => {
+      // Sent first, as a statement's own time is set before it starts.
+      if (isLong) await query("select set_config('statement_timeout', $1, true)", [LONG_MS]);
       const [row] = await query<{ answer: unknown }>(`select ${sql} as answer`, values);
       return row?.answer;
     });
@@ -107,16 +112,23 @@ export function createJobImportsRepo(db: Db): JobImportsRepo {
       ),
     save: async (userId, { id, businessId, fileName, leftOutRows, version, jobs }) =>
       savedAnswer.parse(
-        await ask(userId, "jobs.save_import($1, $2, $3::text::jsonb, $4::text::jsonb)", [
-          id,
-          businessId,
-          JSON.stringify({ file_name: fileName, left_out_rows: leftOutRows, version }),
-          JSON.stringify(jobs.map(rowOf)),
-        ]),
+        await ask(
+          userId,
+          "jobs.save_import($1, $2, $3::text::jsonb, $4::text::jsonb)",
+          [
+            id,
+            businessId,
+            JSON.stringify({ file_name: fileName, left_out_rows: leftOutRows, version }),
+            JSON.stringify(jobs.map(rowOf)),
+          ],
+          true,
+        ),
       ),
     list: async (userId, businessId) =>
       z.array(importRow).parse(await ask(userId, "jobs.list_imports($1)", [businessId])),
     undo: async (userId, businessId, importId) =>
-      undoneAnswer.parse(await ask(userId, "jobs.undo_import($1, $2)", [businessId, importId])),
+      undoneAnswer.parse(
+        await ask(userId, "jobs.undo_import($1, $2)", [businessId, importId], true),
+      ),
   };
 }

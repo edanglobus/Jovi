@@ -18,6 +18,7 @@ export const insightTexts = {
   },
   // B856: imported jobs whose file has only a price.
   "insights.notKnown": "Not known",
+  "insights.jobsNotKnown": "{jobs}, {count} not known",
   "insights.keptUnknown": {
     one: "Without {count} imported job: your file doesn't say what you kept.",
     other: "Without {count} imported jobs: your file doesn't say what you kept.",

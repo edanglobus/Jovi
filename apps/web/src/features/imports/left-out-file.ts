@@ -9,7 +9,10 @@ const RUNS = /^[=+\-@\t\r]/;
 const PLAIN_NUMBER = /^-?[\d.,]+$/;
 const cellText = (text: string) => {
   const safe = RUNS.test(text) && !PLAIN_NUMBER.test(text) ? `'${text}` : text;
-  return /[",\n\r]/.test(safe) || safe !== safe.trim() ? `"${safe.replaceAll('"', '""')}"` : safe;
+  // Also ; and tab: the Excel of some countries cuts a line there.
+  return /[",;\t\n\r]/.test(safe) || safe !== safe.trim()
+    ? `"${safe.replaceAll('"', '""')}"`
+    : safe;
 };
 
 export function leftOutCsv({ columns, leftOut }: ImportPicture): string {

@@ -49,6 +49,15 @@ describe("bestMonth", () => {
     expect(best).toBe("2026-11");
   });
 
+  it("given a month whose kept money is only partly known, then no month is named the best", () => {
+    const best = bestMonth([
+      { month: "2026-11", jobsDone: 5, keptCents: 9000 },
+      { month: "2026-12", jobsDone: 9, keptCents: 100, keptUnknownJobs: 1 },
+    ]);
+
+    expect(best).toBeNull();
+  });
+
   it("given no month with 3 jobs, then there is no best month", () => {
     const best = bestMonth([{ month: "2026-12", jobsDone: 2, keptCents: 9000 }]);
 

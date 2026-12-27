@@ -26,8 +26,9 @@
   `platform.acting_person` (B662: the person a core acts for, one row while a transaction writes, never
   committed; RLS on, no policy, no grant to any role, only functions granted to no one touch it), and
   `platform.admins` (B680: who may open the admin page, ids only; same rules, not even `jovi_api` reads it, rows only
-  by hand), and
+  by hand), and `platform.admin_old_emails` (B853: the login email an admin had before, 30 days; the same, rows only by a trigger), and
   `jobs.copying` (B661: which copy a function has open; the same), and
+  `platform.open_marks` (B843: which guard a function has open; the same), and
   `billing.features`, `billing.plans`, `billing.plan_features`, `billing.usage_days` (B677: the same for every
   business). No table of `billing` has a policy or a grant to any role
 - Business tables no one reads, not even `service_role`: `platform.erased_customers` (B230, ids
@@ -96,7 +97,8 @@
   `PaidFeatureDayFull` listener). `billing.take` and `billing.give_back` (B677) work both ways:
   with a caller only for a live member's business, with none for any
 - `jobs.tech_adds` (B435) has RLS on and no policy or grant: only definer functions read it. What it
-  holds tells whether the business knew a customer, which the tech must never learn
+  holds tells whether the business knew a customer, which the tech must never learn. The same for
+  `jobs.imports` (B855), read with `import.run`
 - A no-caller function that reads or deletes a person's data refuses (42501) when
   `auth.uid()` is not null, so a caller's claims can't reach it (B73), with a pgTAP case as
   `jovi_api` with claims. `platform.email_cap_owner` has no such refusal: it answers only an id, no

@@ -95,7 +95,7 @@ export function ImportedJob({
             ...(job.quotedPriceCents === null
               ? []
               : [{ label: t("jobs.imported.quoted"), value: money(job.quotedPriceCents) }]),
-            { label: t("jobs.imported.parts"), value: money(imported.partsCents) },
+            { label: t("jobs.imported.parts"), value: moneyOrNot(imported.partsCents) },
             { label: t("jobs.imported.techPay"), value: moneyOrNot(imported.techPayCents) },
             { label: t("jobs.imported.kept"), value: moneyOrNot(imported.keptCents) },
           ]}

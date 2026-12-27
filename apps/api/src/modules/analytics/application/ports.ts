@@ -53,11 +53,11 @@ export interface OwnerSums {
   /** null: the whole business. */
   tech: OwnerInsights["tech"];
   /** Only days with a closed job. */
-  days: (Sums & { day: number })[];
+  days: (Sums & { day: number; keptUnknownJobs?: number | undefined })[];
   /** The whole month before. */
-  beforeDays: (Sums & { day: number })[];
+  beforeDays: (Sums & { day: number; keptUnknownJobs?: number | undefined })[];
   /** The month and the 5 before, zeros for an empty one. */
-  months: (Sums & { month: string })[];
+  months: (Sums & { month: string; keptUnknownJobs?: number | undefined })[];
   jobTypes: {
     jobTypeId: string;
     name: string;

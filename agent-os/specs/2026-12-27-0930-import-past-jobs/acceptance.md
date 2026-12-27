@@ -6,7 +6,7 @@ Each line becomes one test with the same words. All names, phones and addresses 
 
 - [x] Given an .xlsx file, when it is read, then every sheet comes with its rows, and dates, numbers, formula results and rich text come as values
 - [x] Given a CSV with commas, semicolons or tabs, quotes, line breaks in quotes and a BOM, then the cells are right
-- [x] Given a file with a password, an .xls, a broken file, an empty one, over 5,000 rows, or one that unzips to over 12 MB, then it is refused with that reason
+- [x] Given a file with a password, an .xls, a broken file, an empty one, over 5,000 rows, or one that unzips to over 12 MB, then it is refused with that reason; a harmful one never hangs the API
 
 ## Columns
 
@@ -19,6 +19,9 @@ Each line becomes one test with the same words. All names, phones and addresses 
 - [x] Given two columns matched to the same thing, or no column for a needed thing, then the problem says so
 - [x] Given dates that can all be read two ways, then the question comes with both readings, and no check until answered
 - [x] Given a date with a day after the 12th, then nothing is asked
+- [x] Given dates written both ways ("13/02", "02/15"), or an Excel that turned some around and left the rest as text, then it asks, and the answer wins
+- [x] Given a percent column ("Commission %"), then it is never read as dollars
+- [x] Given over 60 job types or 100 techs in a column, then that column is an error
 - [x] Given sheets with the same columns, then all are read; one with other columns is left out until picked
 
 - [x] Given a column we don't know, then its text goes to the job's note with the column's name
@@ -32,9 +35,13 @@ Each line becomes one test with the same words. All names, phones and addresses 
 - [x] Given kept equals charged less tech's pay, then the parts are the tech's
 - [x] Given no tech's pay but a kept, then the tech's pay is worked out; given neither, then kept is unknown
 - [x] Given the same day, customer and price twice, then the second is the same as the first's row; given it is saved already, then it says so
-- [x] Given a canceled row, then it stays out
+- [x] Given a canceled row, also "Cancelled by client", then it stays out
+- [x] Given "Total" or "Monthly total" beside a date, then it is a total; "Total Car Care" is a customer
+- [x] Given parts and tech's pay above the price and no kept, then the row stays out
+- [x] Given one price over merged rows, then only the first row has it
+- [x] Given no parts in the row, then the parts are "Not known"; "$0" is $0
 - [x] Given rows with no date under one that has, then they stay out, or have the date above when the person says so
-- [x] Given "100,50" or "$1,250.00", then they are prices; given "1.250,50", then the row stays out
+- [x] Given "100,50" or "$1,250.00", then they are prices; given "1.250,50" or "1.250", then the row stays out
 - [x] Given any file, then jobs and rows that stay out add up to its rows
 - [x] Given a job saved already on that day with another price, then the check shows both prices
 
@@ -72,6 +79,8 @@ Each line becomes one test with the same words. All names, phones and addresses 
 ## Undo
 
 - [x] Given an import, when it is undone, then its jobs and untouched new customers are gone, and History is as before
+- [x] Given two files with the same new customer, when both are undone in any order, then the customer is gone
+- [x] Given an erased member, then their name goes from imported jobs
 - [x] Given a customer it added who got a new job or was edited, then they stay
 - [x] Given another import and jobs made by hand, then they stay
 - [x] Given it was undone already, then the answer is the same and nothing changes

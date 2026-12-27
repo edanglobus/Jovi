@@ -1,6 +1,6 @@
 // The admin page's routes on a real database: what they answer, two admins at once, and the email of
 // a change (B681). Who may and the raw writes: supabase/tests/billing_admin.sql.
-// Spec: agent-os/specs/2026-12-25-2350-paid-features/b681.md
+// Specs: agent-os/specs/2026-12-25-2350-paid-features/b681.md, b848.md, b853.md
 import { randomInt, randomUUID } from "node:crypto";
 import type {
   AdminBusiness,
@@ -744,6 +744,27 @@ describe("the email of a change (B681)", () => {
     expect([...events]).toEqual([{ state: "waiting", attempts: 1, later: true }]);
     expect(business.plan.key).toBe("solo");
     expect(business.changes.items.map(({ reason }) => reason)).toEqual(["AB: provider down"]);
+  });
+});
+
+describe("the old address of an admin (B853)", () => {
+  it("Given an admin who changed their login email, when they save a change, then each admin and the old address get one email", async () => {
+    const [ada, bea] = [await newAdmin(), await newAdmin()];
+    const { id } = await newBusiness("Key Pro Old");
+    const newEmail = `new-${randomUUID()}@admins.test`;
+    await db.admin`update identity.user_logins set email = ${newEmail} where user_id = ${ada.id}`;
+    const { read, deliver, sent } = setup();
+    await read(ada, "PUT", planPath(id), toPlan("solo", "AB: old address"));
+
+    await deliver();
+
+    const textTo = (address: string) => sent.find(({ to }) => to === address)?.text;
+    expect(sent.map(({ to }) => to).sort()).toEqual([newEmail, ada.email, bea.email].sort());
+    expect(textTo(bea.email)).toContain(`Changed by: ${newEmail} (was ${ada.email} until `);
+    expect(textTo(bea.email)).toContain(`Admin id: ${ada.id}`);
+    expect(textTo(ada.email)).toContain(ada.id);
+    expect(textTo(ada.email)).not.toContain(newEmail);
+    expect(textTo(ada.email)).not.toContain("Key Pro Old");
   });
 });
 

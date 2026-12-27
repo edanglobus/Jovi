@@ -91,6 +91,9 @@ export const keptMoneyWords = ({ t, money }: Pick<OwnerInsightTools, "t" | "mone
   /** "Not known" where all of it is of such jobs: never a $0. */
   keptText: (cents: number, unknownJobs: number | undefined) =>
     unknownJobs && cents === 0 ? t("insights.notKnown") : money(cents),
+  /** "6 jobs, 2 not known": the row's money is of the other 4. */
+  rowJobs: (jobs: string, unknownJobs = 0) =>
+    unknownJobs > 0 ? t("insights.jobsNotKnown", { jobs, count: unknownJobs }) : jobs,
   /** Says what is left out, so a part never looks like all of it. */
   unknownLine: (unknownJobs = 0) =>
     unknownJobs > 0 ? t("insights.keptUnknown", { count: unknownJobs }) : null,
@@ -99,7 +102,7 @@ export const keptMoneyWords = ({ t, money }: Pick<OwnerInsightTools, "t" | "mone
 export function ownerInsightWords(tools: OwnerInsightTools) {
   const { t, money, personName, sourceName, methodName, reasonName } = tools;
   const { nothingToName, dayName } = commonInsightWords(t);
-  const { keptText, unknownLine } = keptMoneyWords(tools);
+  const { keptText, rowJobs, unknownLine } = keptMoneyWords(tools);
 
   const jobsWords = (count: number) => t("insights.jobsCount", { count });
   const orNone = (cents: number | null) => (cents === null ? t("insights.noValue") : money(cents));
@@ -300,7 +303,7 @@ export function ownerInsightWords(tools: OwnerInsightTools) {
         id: row.jobTypeId,
         label: row.name,
         count: row.jobsDone,
-        jobs: jobsWords(row.jobsDone),
+        jobs: rowJobs(jobsWords(row.jobsDone), row.keptUnknownJobs),
         value: keptText(row.keptCents, row.keptUnknownJobs),
         size: size(row.keptCents),
         perJob: keptText(row.keptPerJobCents, row.keptUnknownJobs),
@@ -329,7 +332,8 @@ export function ownerInsightWords(tools: OwnerInsightTools) {
         name: row.techId === null ? t("insights.unassigned") : personName(row.name),
         jobsDone: row.jobsDone,
         average: row.averageCents === null ? null : money(row.averageCents),
-        kept: keptText(row.keptCents, keptUnknownJobs),
+        // Imported jobs have no tech here, so a tech's own $0 is known.
+        kept: keptText(row.keptCents, row.techId === null ? keptUnknownJobs : 0),
       })),
     };
   }
@@ -417,10 +421,13 @@ export function ownerInsightWords(tools: OwnerInsightTools) {
       rows: rows.map((row) => ({
         id: areaId(row.area),
         label: row.area ?? t("insights.noArea"),
-        line: t("insights.jobsEach", {
-          count: row.jobsDone,
-          amount: keptText(row.keptPerJobCents, row.keptUnknownJobs),
-        }),
+        line: rowJobs(
+          t("insights.jobsEach", {
+            count: row.jobsDone,
+            amount: keptText(row.keptPerJobCents, row.keptUnknownJobs),
+          }),
+          row.keptUnknownJobs,
+        ),
         value: keptText(row.keptCents, row.keptUnknownJobs),
         size: size(row.keptCents),
       })),

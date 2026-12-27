@@ -1,8 +1,8 @@
 import { Button, DataTable, EmptyRow } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { Mascot } from "../../brand";
+import { ImportLink } from "../../imports";
 import { useOpenNewJob } from "../../ui";
-import { ImportLink } from "./ImportLink";
 import { jobColumns } from "./JobsTable";
 
 const NO_ROWS: never[] = [];

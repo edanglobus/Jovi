@@ -90,6 +90,10 @@ describe("cardJobRow", () => {
     expect(done).toMatchObject({ title: "Car lockout · #1001", line: "Dec 14, Mike, Done" });
     expect(open.line).toBe("Dec 14, Needs a tech");
     expect(canceled.line).toBe("Dec 14, Mike, Canceled");
+    // An imported job: the file's tech, who is no member here.
+    expect(
+      cardJobRow(job({ techId: null, techName: "Old Sam" }), "America/Chicago", NOW).line,
+    ).toBe("Dec 14, Old Sam, Done");
   });
 
   it("Given a job done before its planned day, then its line says both days (B627)", () => {

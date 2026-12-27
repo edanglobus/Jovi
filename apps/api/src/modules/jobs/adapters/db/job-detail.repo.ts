@@ -38,7 +38,7 @@ const importedRow = z
     address: z.string().nullable(),
     notes: z.string().nullable(),
     amount_cents: z.int(),
-    parts_cents: z.int(),
+    parts_cents: z.int().nullable(),
     tech_pay_cents: z.int().nullable(),
     kept_cents: z.int().nullable(),
   })

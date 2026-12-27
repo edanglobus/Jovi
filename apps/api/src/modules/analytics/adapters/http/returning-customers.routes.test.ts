@@ -145,7 +145,6 @@ describe("GET /v1/insights/returning-customers: money", () => {
       jobsDone: 0,
       chargedCents: 0,
       keptCents: 0,
-      keptUnknownJobs: 0,
       averageCents: null,
     });
   });

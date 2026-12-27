@@ -133,9 +133,9 @@ begin
 end
 $$;
 
--- Takes back `people` ({id, jobs, has_other_jobs}) of an import made at `made_at`: who came with it, was
--- never changed and has no other job goes, with what we knew of them. Answers how many.
-create function customers.remove_imported(business uuid, people jsonb, made_at timestamptz)
+-- Takes back `people` ({id, jobs, has_other_jobs}) of an import. Who came with an import at one of
+-- `made_at`, was never changed by hand and has no other job goes, with what we knew of them. Answers how many.
+create function customers.remove_imported(business uuid, people jsonb, made_at timestamptz[])
 returns integer
 language plpgsql set search_path = '' as $$
 declare
@@ -145,8 +145,12 @@ begin
      set phone = null, name = null, last_address = null, job_count = 0, deleted_at = now()
     from jsonb_to_recordset(remove_imported.people) as p(id uuid, jobs integer, has_other_jobs boolean)
    where c.id = p.id and c.business_id = remove_imported.business and not p.has_other_jobs
-     and c.deleted_at is null and c.created_at = remove_imported.made_at
-     and c.updated_at = remove_imported.made_at;
+     and c.deleted_at is null and c.created_at = any (remove_imported.made_at)
+     -- Another import or undo changes only the count.
+     and not exists (select 1 from audit.log l
+                      where l.business_id = remove_imported.business and l.row_id = c.id
+                        and l.table_name = 'customers.customers' and l.action = 'customers.customers.update'
+                        and not l.changed_columns <@ array['job_count', 'updated_at']);
   get diagnostics removed = row_count;
   update customers.customers c
      set job_count = greatest(c.job_count - p.jobs, 0)
@@ -157,7 +161,7 @@ end
 $$;
 revoke all on function customers.known_phones(uuid, text[]) from public;
 revoke all on function customers.save_imported(uuid, jsonb) from public;
-revoke all on function customers.remove_imported(uuid, jsonb, timestamptz) from public;
+revoke all on function customers.remove_imported(uuid, jsonb, timestamptz[]) from public;
 
 -- 3. What the functions below need. Granted to no one.
 
@@ -202,7 +206,8 @@ language sql stable set search_path = '' as $$
     from jobs.imports i
     cross join lateral (select platform.can(saved.business_id, 'customer.view') as sees) s
     cross join lateral (
-      select coalesce(sum(x.cost_cents), 0)::bigint as cents,
+      -- Null: the file doesn't say.
+      select sum(x.cost_cents)::bigint as cents,
              coalesce(sum(x.cost_cents) filter (where x.paid_by = 'business'), 0)::bigint as by_business
         from jobs.job_parts x
        where x.business_id = saved.business_id and x.job_id = saved.id) p
@@ -769,7 +774,38 @@ end
 $$;
 
 
--- 5. Sums. Unknown shares count as 0 and are counted beside, so nobody adds up a guess.
+-- An imported job with no address says nothing about the area.
+create or replace function jobs.usual_area(business uuid)
+returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  middle jsonb;
+begin
+  if not jobs.can_make_jobs(usual_area.business) then
+    raise exception 'only someone who creates jobs can look up addresses'
+      using errcode = 'insufficient_privilege';
+  end if;
+  -- The median, not the mean: one job in another state must not move the middle.
+  select jsonb_build_object(
+           'lat', percentile_cont(0.5) within group (order by p.lat),
+           'lng', percentile_cont(0.5) within group (order by p.lng), 'text', null)
+    into middle
+    from (select l.lat, l.lng from jobs.job_places l
+            join jobs.jobs j on j.business_id = l.business_id and j.id = l.job_id
+           where l.business_id = usual_area.business and not j.is_copy
+           order by l.saved_at desc limit 100) p
+  having count(*) > 0;
+  return coalesce(middle, jsonb_build_object('lat', null, 'lng', null, 'text', coalesce(
+    identity.business_address_line(usual_area.business),
+    (select nullif(btrim(j.address), '') from jobs.jobs j
+      where j.business_id = usual_area.business and j.deleted_at is null and not j.is_copy
+        -- What an erased customer's job and an imported one with no address hold in its place.
+        and j.address not in ('erased', 'No address')
+      order by j.created_at desc limit 1))));
+end
+$$;
+
+-- 5. Sums. A job with unknown shares counts as 0, its parts too, and is counted beside: nobody adds up a guess.
 
 -- Dropped and made again: a function can't get one more answer column. Nobody is granted it.
 drop function jobs.closed_rows_in(uuid, timestamptz, timestamptz);
@@ -782,12 +818,14 @@ as $$
   select j.id, j.status, j.closed_at, j.tech_id, j.job_type_id, j.amount_cents,
          case when j.status = 'done' then coalesce(j.tech_share_cents, 0) end,
          case when j.status = 'done' then coalesce(j.business_share_cents, 0) end,
-         coalesce((select sum(p.cost_cents) from jobs.job_parts p
-                    where p.business_id = j.business_id and p.job_id = j.id and p.paid_by = 'business'), 0)::bigint,
-         coalesce((select sum(p.cost_cents) from jobs.job_parts p
-                    where p.business_id = j.business_id and p.job_id = j.id and p.paid_by = 'tech'), 0)::bigint,
+         coalesce(p.by_business, 0)::bigint, coalesce(p.by_tech, 0)::bigint,
          j.status = 'done' and j.business_share_cents is null
     from jobs.jobs j
+    left join lateral (
+      select sum(x.cost_cents) filter (where x.paid_by = 'business') as by_business,
+             sum(x.cost_cents) filter (where x.paid_by = 'tech') as by_tech
+        from jobs.job_parts x
+       where x.business_id = j.business_id and x.job_id = j.id and j.business_share_cents is not null) p on true
    where j.business_id = closed_rows_in.business and j.deleted_at is null
      and j.status in ('done', 'canceled')
      and j.closed_at >= closed_rows_in.from_at and j.closed_at < closed_rows_in.to_at
@@ -822,10 +860,11 @@ stable
 set search_path = ''
 as $$
   select j.id, j.closed_at, j.tech_id, j.job_type_id, t.name, j.amount_cents,
-         (coalesce(j.business_share_cents, 0)
-          - coalesce((select sum(p.cost_cents) from jobs.job_parts p
-                       where p.business_id = j.business_id and p.job_id = j.id
-                         and p.paid_by = 'business'), 0))::bigint,
+         -- 0 when the file doesn't say what was kept.
+         coalesce(j.business_share_cents
+                  - coalesce((select sum(p.cost_cents) from jobs.job_parts p
+                               where p.business_id = j.business_id and p.job_id = j.id
+                                 and p.paid_by = 'business'), 0), 0)::bigint,
          j.payment_method, j.paid_to, j.lead_source,
          case when j.import_id is null then coalesce(j.scheduled_at, j.created_at) end
     from jobs.jobs j
@@ -833,6 +872,14 @@ as $$
    where j.business_id = done_in.business and j.deleted_at is null and j.status = 'done'
      and j.closed_at >= done_in.from_at and j.closed_at < done_in.to_at
 $$;
+
+-- What a day or month says of jobs whose kept money is not known; nothing when there are none.
+create function analytics.unknown_jobs(jobs bigint) returns jsonb
+language sql immutable set search_path = '' as $$
+  select case when unknown_jobs.jobs > 0 then jsonb_build_object('kept_unknown_jobs', unknown_jobs.jobs)
+              else '{}' end
+$$;
+revoke all on function analytics.unknown_jobs(bigint) from public;
 
 -- Busy hours leave out jobs with no time; `kept_unknown_jobs` says how many jobs "kept" leaves out.
 create or replace function analytics.owner_insights_on(business uuid, month text, tech uuid, today date)
@@ -899,7 +946,8 @@ begin
              'tech_pay_cents', coalesce(sum(tech_pay_cents) filter (where is_done), 0),
              'parts_cents', coalesce(sum(parts_cents) filter (where is_done), 0),
              'jobs_done', count(*) filter (where is_done),
-             'jobs_canceled', count(*) filter (where not is_done)) as item
+             'jobs_canceled', count(*) filter (where not is_done))
+             || analytics.unknown_jobs(count(*) filter (where share_unknown)) as item
       from closed
      where is_mine and closed_day >= first_day - interval '1 month'
      group by closed_day
@@ -911,7 +959,8 @@ begin
              'tech_pay_cents', coalesce(sum(s.tech_share_cents - s.parts_tech_cents), 0),
              'parts_cents', coalesce(sum(s.parts_business_cents + s.parts_tech_cents), 0),
              'jobs_done', coalesce(sum(s.jobs_done), 0),
-             'jobs_canceled', coalesce(sum(s.jobs_canceled), 0)) as item
+             'jobs_canceled', coalesce(sum(s.jobs_canceled), 0))
+             || analytics.unknown_jobs(sum(s.jobs_share_unknown)) as item
       from (select (first_day - make_interval(months => n))::date as first from generate_series(0, 5) n) m
       left join analytics.monthly_stats s
         on s.business_id = owner_insights_on.business and s.month = m.first
@@ -1355,7 +1404,7 @@ declare
   months jsonb := '[]';
   key record;
 begin
-  if current_setting('jobs.importing', true) = 'on' then
+  if platform.mark_is_open('jobs.importing', null) then
     return null;
   end if;
   if tg_op in ('UPDATE', 'DELETE') and old.status in ('done', 'canceled') and old.closed_at is not null then
@@ -1387,7 +1436,7 @@ as $$
 declare
   key record;
 begin
-  if current_setting('jobs.importing', true) = 'on' then
+  if platform.mark_is_open('jobs.importing', null) then
     return null;
   end if;
   for key in
@@ -1464,6 +1513,12 @@ begin
 end
 $$;
 
+-- Rows of one phone are one customer; with no phone, of one name.
+create function jobs.import_who(phone text, customer text, n integer) returns text
+language sql immutable set search_path = '' as $$
+  select coalesce(import_who.phone, 'name:' || lower(btrim(import_who.customer)), 'row:' || import_who.n)
+$$;
+
 -- Saves the jobs of a file, all or none. `file` is {file_name, left_out_rows, version}; `rows` are
 -- {n, sheet, row, day, amount_cents, quoted_cents, job_type_id, new_type_name, phone, customer,
 --  address, notes, tech_name, tech_share_cents, parts_cents, parts_by}, checked by the API.
@@ -1473,6 +1528,8 @@ declare
   saved jobs.imports;
   zone text;
   type_ids uuid[];
+  people jsonb;
+  new_people integer;
   last_number integer;
   one_month date;
 begin
@@ -1506,8 +1563,8 @@ begin
     return jsonb_build_object('outcome', 'changed');
   end if;
 
-  -- Off again below. An error ends the transaction, and the flag with it.
-  perform pg_catalog.set_config('jobs.importing', 'on', true);
+  -- Closed again below. No exception handler between the two: an error must end the transaction.
+  perform platform.open_mark('jobs.importing', null);
   type_ids := jobs.add_imported_types(save_import.business, array(
     select distinct on (lower(btrim(r.new_type_name))) btrim(r.new_type_name)
       from jsonb_to_recordset(save_import.rows) as r(job_type_id uuid, new_type_name text)
@@ -1519,6 +1576,20 @@ begin
          sum(r.amount_cents), (save_import.file ->> 'left_out_rows')::integer, 0, min(r.day), max(r.day), type_ids
     from jsonb_to_recordset(save_import.rows) as r(day date, amount_cents bigint);
 
+  -- Customers before the number, as jobs.create_job takes them, so the two never wait for each other.
+  select jsonb_object_agg(k.key, k.id), count(*) filter (where k.added) into people, new_people
+    from customers.save_imported(save_import.business, (
+      -- The newest name and address the file has for them.
+      select jsonb_agg(jsonb_build_object('key', p.who, 'phone', p.phone, 'name', p.name,
+                                          'address', p.address, 'jobs', p.jobs))
+        from (select jobs.import_who(r.phone, r.customer, r.n) as who, min(r.phone) as phone, count(*) as jobs,
+                     (array_agg(r.customer order by r.day desc, r.n desc) filter (where r.customer is not null))[1] as name,
+                     (array_agg(r.address order by r.day desc, r.n desc) filter (where r.address is not null))[1] as address
+                from jsonb_to_recordset(save_import.rows)
+                       as r(n integer, day date, phone text, customer text, address text)
+               group by 1) p)) k;
+  update jobs.imports i set new_customers = new_people where i.id = new_id;
+
   -- As jobs.set_job_number does, once for all: the numbers go on, the oldest job first.
   perform pg_catalog.pg_advisory_xact_lock(
     pg_catalog.hashtextextended('job_number:' || save_import.business::text, 0));
@@ -1526,46 +1597,33 @@ begin
     from jobs.jobs j where j.business_id = save_import.business;
 
   with asked as materialized (
-    select r.*, platform.uuid_v7() as id, row_number() over (order by r.day, r.n) as place,
-           coalesce(r.phone, 'name:' || lower(btrim(r.customer)), 'row:' || r.n) as who
+    select r.*, platform.uuid_v7() as id, row_number() over (order by r.day, r.n) as place
       from jsonb_to_recordset(save_import.rows) as r(
         n integer, sheet text, "row" integer, day date, amount_cents bigint, quoted_cents integer,
         job_type_id uuid, new_type_name text, phone text, customer text, address text, notes text,
         tech_name text, tech_share_cents bigint, parts_cents bigint, parts_by text)
-  ), people as (
-    -- The newest name and address the file has for them.
-    select a.who, min(a.phone) as phone, count(*) as jobs,
-           (array_agg(a.customer order by a.day desc, a.n desc) filter (where a.customer is not null))[1] as name,
-           (array_agg(a.address order by a.day desc, a.n desc) filter (where a.address is not null))[1] as address
-      from asked a group by a.who
-  ), known as materialized (
-    select * from customers.save_imported(save_import.business, (
-      select jsonb_agg(jsonb_build_object('key', p.who, 'phone', p.phone, 'name', p.name,
-                                          'address', p.address, 'jobs', p.jobs)) from people p))
-  ), counted as (
-    update jobs.imports i set new_customers = (select count(*) from known k where k.added) where i.id = new_id
-    returning i.*
   ), made as (
     insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, notes, quoted_price_cents,
                            status, scheduled_at, closed_at, status_changed_at, created_by, closed_by, number,
                            duration_minutes, amount_cents, tech_share_cents, business_share_cents,
                            import_id, import_sheet, import_row, imported_customer_name, imported_tech_name)
-    select a.id, save_import.business, k.id, t.id, coalesce(a.address, 'No address'), a.notes, a.quoted_cents,
+    select a.id, save_import.business, (people ->> jobs.import_who(a.phone, a.customer, a.n))::uuid, t.id,
+           coalesce(a.address, 'No address'), a.notes, a.quoted_cents,
            -- Noon: the file has no time, and no time zone moves noon to another day.
            'done', x.noon, x.noon, x.noon, auth.uid(), auth.uid(), last_number + a.place,
            t.duration_minutes, a.amount_cents, a.tech_share_cents, a.amount_cents - a.tech_share_cents,
            new_id, a.sheet, a."row", case when a.phone is null then a.customer end, a.tech_name
       from asked a
-      join known k on k.key = a.who
       join jobs.job_types t on t.business_id = save_import.business and t.deleted_at is null
        and (t.id = a.job_type_id
             or (a.job_type_id is null and lower(btrim(t.name)) = lower(btrim(a.new_type_name))))
       cross join lateral (select (a.day + time '12:00') at time zone zone as noon) x
      order by a.place
   )
+  -- Also $0 of parts: the file says so. No line: it doesn't say.
   insert into jobs.job_parts (business_id, job_id, line, name, quantity, cost_cents, paid_by)
   select save_import.business, a.id, 1, 'Parts', 1, a.parts_cents, a.parts_by from asked a
-   where a.parts_cents > 0 and a.tech_share_cents is not null;
+   where a.parts_cents is not null;
   if (select count(*) from jobs.jobs j where j.business_id = save_import.business and j.import_id = new_id)
      <> jsonb_array_length(save_import.rows) then
     raise exception 'an import saves every row or none' using errcode = 'data_exception';
@@ -1576,7 +1634,7 @@ begin
   loop
     perform analytics.refresh_monthly_stats(save_import.business, one_month);
   end loop;
-  perform pg_catalog.set_config('jobs.importing', '', true);
+  perform platform.close_mark('jobs.importing');
   select * into saved from jobs.imports i where i.id = new_id;
   return jsonb_build_object('outcome', 'saved', 'import', jobs.import_answer(saved));
 end
@@ -1644,7 +1702,7 @@ begin
     return jsonb_build_object('outcome', 'undone', 'jobs', current.jobs, 'customers', current.undone_customers);
   end if;
 
-  perform pg_catalog.set_config('jobs.importing', 'on', true);
+  perform platform.open_mark('jobs.importing', null);
   with gone as (
     update jobs.jobs j
        set deleted_at = now(), address = 'erased', notes = null, imported_customer_name = null,
@@ -1658,7 +1716,9 @@ begin
               and o.deleted_at is null and o.import_id is distinct from current.id)))
     into people
     from (select x.customer_id, count(*) as jobs from gone x group by x.customer_id) g;
-  customers_removed := customers.remove_imported(undo_import.business, people, current.created_at);
+  customers_removed := customers.remove_imported(undo_import.business, people, array(
+    select i.created_at from jobs.imports i
+     where i.business_id = undo_import.business and (i.id = current.id or i.undone_at is not null)));
 
   -- Also a type of an import undone before, if this one was the last to use it.
   update jobs.job_types t set deleted_at = now()
@@ -1675,7 +1735,7 @@ begin
   loop
     perform analytics.refresh_monthly_stats(undo_import.business, one_month);
   end loop;
-  perform pg_catalog.set_config('jobs.importing', '', true);
+  perform platform.close_mark('jobs.importing');
   update jobs.imports i
      set undone_at = now(), undone_by = auth.uid(), undone_customers = customers_removed
    where i.id = current.id;
@@ -1685,6 +1745,7 @@ $$;
 
 revoke all on function jobs.import_answer(jobs.imports) from public;
 revoke all on function jobs.imports_version(uuid) from public;
+revoke all on function jobs.import_who(text, text, integer) from public;
 revoke all on function jobs.add_imported_types(uuid, text[]) from public;
 revoke all on function jobs.import_facts(uuid, text[], date, date) from public;
 revoke all on function jobs.save_import(uuid, uuid, jsonb, jsonb) from public;
@@ -1694,3 +1755,81 @@ grant execute on function jobs.import_facts(uuid, text[], date, date) to jovi_ap
 grant execute on function jobs.save_import(uuid, uuid, jsonb, jsonb) to jovi_api;
 grant execute on function jobs.list_imports(uuid) to jovi_api;
 grant execute on function jobs.undo_import(uuid, uuid) to jovi_api;
+
+-- 7. An erased member's name goes from imported jobs too: they hold it as text, not as a person.
+create function jobs.forget_imported_tech(business uuid, tech_name text) returns void
+language sql set search_path = '' as $$
+  update jobs.jobs j set imported_tech_name = null
+   where j.business_id = forget_imported_tech.business and j.import_id is not null
+     and lower(btrim(j.imported_tech_name)) = lower(btrim(forget_imported_tech.tech_name))
+$$;
+revoke all on function jobs.forget_imported_tech(uuid, text) from public;
+
+-- As it was, plus the name on imported jobs.
+create or replace function identity.erase_member_data(business uuid, person uuid, at timestamp with time zone, as_of timestamp with time zone DEFAULT 'infinity'::timestamp with time zone)
+returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  membership identity.memberships;
+  kept_phone text;
+  kept_email text;
+  wiped boolean;
+  kept_name text := identity.member_name(erase_member_data.business, erase_member_data.person);
+begin
+  -- The newest membership of the person here, live or ended.
+  select m.* into membership from identity.memberships m
+   where m.business_id = erase_member_data.business and m.user_id = erase_member_data.person
+   order by m.deleted_at is null desc, m.created_at desc, m.id desc
+   limit 1;
+
+  -- Read before the login may go below.
+  select u.phone, l.email into kept_phone, kept_email
+    from identity.users u left join identity.user_logins l on l.user_id = u.id
+   where u.id = erase_member_data.person;
+
+  -- The answer goes on the list, so a replay in an older or newer copy decides the same (B412).
+  wiped := identity.wipes_login(erase_member_data.business, erase_member_data.person,
+                                erase_member_data.at, erase_member_data.as_of);
+  if wiped then
+    perform identity.erase_login(erase_member_data.person, erase_member_data.at);
+  end if;
+
+  if membership.deleted_at is null then
+    update identity.memberships m set active = false, deleted_at = erase_member_data.at
+     where m.id = membership.id;
+  end if;
+  -- An open invite would let them join back on their own.
+  update identity.invites i set deleted_at = erase_member_data.at
+   where i.business_id = erase_member_data.business
+     and (i.phone = kept_phone or i.email = kept_email)
+     and i.created_at <= erase_member_data.as_of and i.deleted_at is null and i.used_at is null;
+  -- The B261 order: waiting offers close first, then accepted jobs go back.
+  perform dispatch.close_open_offers(erase_member_data.business, erase_member_data.person);
+  perform dispatch.unassign_not_started(erase_member_data.business, erase_member_data.person);
+  perform identity.end_sessions_if_no_business(erase_member_data.person);
+
+  perform jobs.erase_member_points(erase_member_data.business, erase_member_data.person);
+  perform jobs.forget_imported_tech(erase_member_data.business, kept_name);
+
+  -- The person's other personal values here (audit.columns personal, rows that may change).
+  update ledger.fix_requests f set note = null
+   where f.business_id = erase_member_data.business and f.tech_id = erase_member_data.person
+     and f.note is not null;
+  delete from jobs.picked_places p
+   where p.business_id = erase_member_data.business and p.user_id = erase_member_data.person;
+  delete from identity.member_notes n
+   where n.business_id = erase_member_data.business and n.user_id = erase_member_data.person;
+  delete from identity.time_off t
+   where t.business_id = erase_member_data.business and t.user_id = erase_member_data.person;
+  delete from messaging.quiet_hours q
+   where q.business_id = erase_member_data.business and q.user_id = erase_member_data.person;
+  -- B327: feedback text and device are personal. Kept rows stay findable by sender id.
+  update support.feedback f set text = 'Removed', device = 'Removed'
+   where f.business_id = erase_member_data.business and f.user_id = erase_member_data.person
+     and (f.text <> 'Removed' or f.device <> 'Removed');
+
+  insert into identity.erased_members (business_id, user_id, erased_at, login_wiped)
+  values (erase_member_data.business, erase_member_data.person, erase_member_data.at, wiped)
+  on conflict do nothing;
+end
+$$;

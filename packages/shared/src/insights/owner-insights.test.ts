@@ -192,6 +192,30 @@ describe("the shared words and rules of Insights", () => {
     });
   });
 
+  it("Given a type and an area where some jobs' money is not known, then the row says how many, and a tech's own $0 stays $0 (B856)", () => {
+    const words = wordsOf();
+    const { jobTypes, areas, techs } = answer();
+    const type = jobTypes.rows[0] as (typeof jobTypes.rows)[number];
+    const area = areas.rows[0] as (typeof areas.rows)[number];
+    const tech = techs?.rows[0] as NonNullable<typeof techs>["rows"][number];
+    const insights = answer({
+      keptUnknownJobs: 2,
+      jobTypes: { ...jobTypes, rows: [{ ...type, jobsDone: 6, keptUnknownJobs: 2 }] },
+      areas: { ...areas, rows: [{ ...area, jobsDone: 6, keptUnknownJobs: 2 }] },
+      techs: techs && {
+        ...techs,
+        rows: [
+          { ...tech, keptCents: 0 },
+          { ...tech, techId: null, name: null, keptCents: 0 },
+        ],
+      },
+    });
+
+    expect(words.jobTypesCard(insights).rows[0]?.jobs).toBe("6 jobs, 2 not known");
+    expect(words.areasCard(insights).rows[0]?.line).toMatch(/, 2 not known$/);
+    expect(words.techsCard(insights)?.rows.map((one) => one.kept)).toEqual(["$0", "Not known"]);
+  });
+
   it("Given imported jobs whose file doesn't say what was kept, then the page says so, and shows no share and no $0 (B856)", () => {
     const words = wordsOf();
     const some = answer({ keptUnknownJobs: 3 });

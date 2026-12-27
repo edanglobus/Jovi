@@ -102,6 +102,8 @@
   A change for everyone (B848: `admin_set_plan`, `admin_set_switch`) locks only its row in `plans` or `features`, and its events go on the
   oldest business (`billing.tell_admins`): never name that one. `billing.admin_change_email` and `billing.admin_emails` are for no caller. Login emails of admins come from `identity.admin_login_email`:
   `identity.user_login_of` needs an `identity.users` row, which an admin may not have
+- An admin's login email before it changed (B853): `platform.admin_old_emails`, admins only, written and dropped by triggers on `identity.user_logins`, read only
+  through `platform.admin_old_email` (30 days), deleted daily by `platform.delete_admin_old_emails`, which has the 30 days too: change both. `tell_admins` adds one event with `toOld` for it. All granted to no one
 - A feature of kind `counts` (emails, photos) goes over its month number and is still counted (B684): `take` never
   answers `limit_reached` for it
 - One person's number a day (B734): `billing.features.person_day_limit`, counted in `platform.rate_limit_counters`
@@ -161,7 +163,7 @@
 - Job statuses (B14): a trigger on `jobs.jobs` allows only the legal order (`jobs.is_legal_move`,
   23514 otherwise) and writes a `jobs.job_events` row per change (append-only). Test fixtures
   that need a done job walk it there (accepted, on_the_way, arrived, done), never jump. The one
-  jump is an early close (B508), only inside `jobs.close_job_as` through the guarded flag `jobs.closing_early`
+  jump is an early close (B508), only inside `jobs.close_job_as` through the mark `jobs.closing_early` (B843, below)
 - Close (B16): `jobs.close_view` locks the job and gives the percents (job, tech, business
   default; B65 `jobs.set_job_percent` also locks the job), the API splits, then
   `jobs.close_job` saves money, part lines (`jobs.job_parts`) and the tech's move through the
@@ -181,14 +183,16 @@
   holder of a job with no tech. The audit log, job events and ledger lines read `platform.acting_user_id()`. It is a table, not a setting: any
   role can set a setting. All granted to no one
 - A copy of another business's job (B661, ADR 0026): `jobs.jobs.is_copy`, its pair in `dispatch.passes`. Every write of a
-  copy or its place is refused (`JV409`, `passed_job`) but between `jobs.start_copying(id)` and `jobs.stop_copying()` (a table, granted to no one), or for the exact values of an erase;
+  copy or its place is refused (`JV409`, `passed_job`) but between `jobs.start_copying(id)` and `jobs.stop_copying()` (a table, granted to no one), or for the exact values of an erase, with its mark open;
   estimates, invoices and receipts of it always. Its customer has `customers.passed`: in no list, no search, not in the unique
   phone index (`on conflict (business_id, phone) where deleted_at is null and not passed`). `passed_customers.sql` sorts
   every function that reads `customers.customers`: a new one fails there. The sender's rows change as the outside person
   (`platform.act_as`), so its log never names the receiver. Doors for `jovi_api`: `dispatch.make_pass_code` (no caller, no route
   yet), `look_at_pass`, `take_pass`, `taken_pass`; `take_pass` locks the receiver's business, person, sender's job, then the copy
 - Never open a guard by a setting plus `current_user` (B661): any role can set a setting, and inside a definer function `current_user`
-  is the owner whoever set it, so a granted door walks through. Keep the mark in a table with no grants, by transaction id
+  is the owner whoever set it, so a granted door walks through. Use a mark (B843): `platform.open_mark(name, id)` right before the one write, `platform.close_mark(name)`
+  right after, no exception handler between, and the guard asks `platform.mark_is_open(name, id)`. All granted to no one, so the guard is a
+  definer when a role may do the write. Null id only for a write of many rows
 - Who may close as done from where (B508) is only `jobs.can_close_done` (arrived; accepted or on the
   way with `job.view_all`). Whether a done close plans the review request is only
   `jobs.close_tells_customer` (from arrived). Both granted to no one

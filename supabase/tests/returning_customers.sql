@@ -98,10 +98,10 @@ insert into jobs.job_parts (business_id, job_id, line, name, quantity, cost_cent
          (values (1, 3000, 'business'), (2, 2000, 'tech')) p(line, cost, payer);
 select pg_temp.done('a', 'cora', '2026-10-06 16:00Z');
 create temp table cora as select pg_temp.done('a', 'cora', '2026-12-08 16:00Z', 8000) as job;
-select set_config('jobs.correcting', 'on', true);
+select platform.open_mark('jobs.correcting', (select job from cora));
 update jobs.jobs set amount_cents = 10000, tech_share_cents = 4000, business_share_cents = 6000
  where id = (select job from cora);
-select set_config('jobs.correcting', '', true);
+select platform.close_mark('jobs.correcting');
 select pg_temp.done('a', 'twice', '2026-12-10 14:00Z');
 select pg_temp.done('a', 'twice', '2026-12-10 18:00Z');
 select pg_temp.cancel(pg_temp.open('a', 'cal', '2026-11-02 15:00Z'), '2026-11-02 16:00Z');

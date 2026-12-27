@@ -565,10 +565,10 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-15 [db] (#348) `pnpm test:db` failed 2 tests in `dispatch.routes.db.test.ts` once while other clones shared the same Postgres; alone and on rerun it passed -> rerun the file alone before chasing a red db test on a shared Postgres
 - 2026-12-18 [git] (#350) commitlint `header-max-length` is 72 and the `[bNNN]` tag counts -> count the whole header before committing
 - 2026-12-18 [db] (#361) a pgTAP helper that reads a table by name fails under `set local role jovi_api` (no table grant) -> resolve ids as the owner (`reset role`) before switching to the caller
-- 2026-12-18 [db] (#363) A job moves back to `new` only inside `jobs.take_back` (the `jobs.taking_back` flag in `jobs.check_status_move`); a new backwards move (offered -> new) widens that check and reuses the door, not `is_legal_move` -> keep every backwards move behind the one door
+- 2026-12-18 [db] (#363) A job moves back to `new` only inside `jobs.take_back` (the mark `jobs.taking_back`, asked in `jobs.check_status_move`, B843); a new backwards move (offered -> new) widens that check and reuses the door, not `is_legal_move` -> keep every backwards move behind the one door
 - 2026-12-18 [db] (#363) pgTAP ids built from `pg_temp.id(s)` must be hex; job names like `p1` fail as uuid -> name test jobs `c1`, `d1`
 - 2026-12-18 [db] (#363) a new security definer function granted to `jovi_api` must be added to the allowlist in `supabase/tests/business_isolation.sql`, which `pnpm verify` does not run -> run `scripts/db-test.sh` before pushing SQL
-- 2026-12-18 [db] (#364) a pgTAP test that changes a closed job's amount hits `jobs.lock_closed_money` -> set `jobs.correcting` to `on` locally (the test runs as `correct_amount`'s owner) instead of calling the full correction
+- 2026-12-18 [db] (#364) a pgTAP test that changes a closed job's amount hits `jobs.lock_closed_money` -> open the mark with `platform.open_mark('jobs.correcting', <job id>)` and close it with `platform.close_mark` (B843) instead of calling the full correction
 - 2026-12-18 [api] (#364) `REQUEST_DELIVER_MAX = 5` is now copied in seven use cases -> move it to `platform/outbox` as one constant in a small refactor
 - 2026-12-18 [db] a pgTAP check that reads a table not yet made aborts the whole file at parse time -> read it through a `pg_temp` helper with `execute` so a red run fails each test instead
 - 2026-12-18 [api] the minted `TokenPair` has no user id -> keep the user id from `ensurePhoneUser` next to the session when a later step needs it (login log)
@@ -1591,3 +1591,9 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-27 [mobile] (B856) the phone's screens can be seen without a phone: build `apps/mobile/src/app` with Vite on react-native-web (stubs for expo-router and expo modules) against a real local API; `process.env.EXPO_PUBLIC_*` must be replaced one by one at build
 - 2026-12-27 [web-tests] (B856) a job number like 1043 after `#` in a test reads as a raw hex color and fails `css-variables.test.ts` -> build it from the number
 - 2026-12-27 [web-tests] (B855) every file in `apps/api/src/integrations/*` must be in `COMPANY_OF` of `legal.dom.test.tsx`, null for a helper
+- 2026-12-27 [db] (#1091) a guard that reads a setting and compares `current_user` with a function's owner can be forged inside any definer function -> open it with `platform.open_mark` and ask `platform.mark_is_open`
+- 2026-12-27 [db] (#1091) an invoker trigger that asks a mark gives 42501 to a role that may write the table but not read the marks -> make such a guard `security definer`
+- 2026-12-27 [db] (#1090) erasing a person deletes only their row in `identity.user_logins`; the admin row and `auth.users` stay, so `on delete cascade` from those never runs -> personal data tied to a login needs a delete trigger on `identity.user_logins`, and a test that deletes only that row
+- 2026-12-27 [db] (#1090) a delete that waits for a row lock checks again only the columns of that row, not a function or subquery that reads the table -> a clean-up job compares the row's own time column
+- 2026-12-27 [api] (B855) ExcelJS can be hung, or have its prototype changed, by a small harmful .xlsx (merges, columns, defined names, hidden zip entries) -> read a stranger's file with our own reader in `integrations/spreadsheet`, ExcelJS only writes
+- 2026-12-27 [db] (B855) "nobody changed it" by `updated_at = created_at` broke when a second import changed only a count -> ask `audit.log` which columns changed

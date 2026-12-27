@@ -151,10 +151,10 @@ select pg_temp.place(pg_temp.id('b01'), 'Austin', '78701', pg_temp.id('b0b'));
 -- The edit moves d07 from Austin to Round Rock (save_place's upsert).
 update jobs.job_places set city = 'Round Rock', postal_code = '78664' where job_id = pg_temp.id('d07');
 -- The correction updates the job in place (as jobs.correct_amount's owner, like a real correction).
-select set_config('jobs.correcting', 'on', true);
+select platform.open_mark('jobs.correcting', pg_temp.id('d03'));
 update jobs.jobs set amount_cents = 25000, tech_share_cents = 10000, business_share_cents = 15000
  where id = pg_temp.id('d03');
-select set_config('jobs.correcting', '', true);
+select platform.close_mark('jobs.correcting');
 update jobs.jobs set deleted_at = now() where id = pg_temp.id('c02');
 
 grant usage on schema extensions to jovi_api;

@@ -1299,7 +1299,7 @@ export const jobImportedSchema = z.object({
   address: z.string().nullable(),
   notes: z.string().nullable(),
   amountCents: z.int(),
-  partsCents: z.int(),
+  partsCents: z.int().nullable().describe("null: the file doesn't say"),
   techPayCents: z.int().nullable().describe("null: the file doesn't say"),
   keptCents: z.int().nullable().describe("null: the file doesn't say, never 0 or a guess"),
 });

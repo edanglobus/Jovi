@@ -2,7 +2,7 @@
 -- Spec: agent-os/specs/2026-12-27-0930-import-past-jobs
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(38);
+select plan(46);
 
 create function pg_temp.u(short text) returns uuid language sql immutable as
   $$ select ('00000000-0000-0000-0000-000000855' || lpad(short, 3, '0'))::uuid $$;
@@ -55,9 +55,9 @@ $$;
 create temp table file_rows as select $j$[
   {"n":0,"sheet":"Jobs","row":2,"day":"2025-03-14","amount_cents":24000,"quoted_cents":15000,"job_type_id":"00000000-0000-0000-0000-0000008552a0","new_type_name":null,"phone":"+15551110855","customer":"Kev B","address":"88 Elm St","notes":"Payment: Zelle","tech_name":"Dani","tech_share_cents":7000,"parts_cents":4000,"parts_by":"business"},
   {"n":1,"sheet":"Jobs","row":3,"day":"2025-03-20","amount_cents":10000,"quoted_cents":null,"job_type_id":null,"new_type_name":"Mailbox","phone":"+15551110856","customer":"New Nina","address":"7 Cedar Ct","notes":null,"tech_name":"Dani","tech_share_cents":3000,"parts_cents":1000,"parts_by":"tech"},
-  {"n":2,"sheet":"Jobs","row":4,"day":"2025-04-02","amount_cents":30000,"quoted_cents":null,"job_type_id":null,"new_type_name":"mailbox","phone":"+15551110856","customer":"New Nina","address":"9 River Ln","notes":null,"tech_name":null,"tech_share_cents":null,"parts_cents":0,"parts_by":"business"},
+  {"n":2,"sheet":"Jobs","row":4,"day":"2025-04-02","amount_cents":30000,"quoted_cents":null,"job_type_id":null,"new_type_name":"mailbox","phone":"+15551110856","customer":"New Nina","address":"9 River Ln","notes":null,"tech_name":null,"tech_share_cents":null,"parts_cents":4500,"parts_by":"business"},
   {"n":3,"sheet":"Jobs","row":5,"day":"2025-04-02","amount_cents":5000,"quoted_cents":null,"job_type_id":"00000000-0000-0000-0000-0000008552a0","new_type_name":null,"phone":null,"customer":"No Phone Ned","address":null,"notes":null,"tech_name":null,"tech_share_cents":2000,"parts_cents":0,"parts_by":"business"},
-  {"n":4,"sheet":"Jobs","row":6,"day":"2025-03-14","amount_cents":1000,"quoted_cents":null,"job_type_id":"00000000-0000-0000-0000-0000008552a0","new_type_name":null,"phone":null,"customer":null,"address":null,"notes":null,"tech_name":null,"tech_share_cents":0,"parts_cents":0,"parts_by":"business"}
+  {"n":4,"sheet":"Jobs","row":6,"day":"2025-03-14","amount_cents":1000,"quoted_cents":null,"job_type_id":"00000000-0000-0000-0000-0000008552a0","new_type_name":null,"phone":null,"customer":null,"address":null,"notes":null,"tech_name":null,"tech_share_cents":0,"parts_cents":null,"parts_by":"business"}
 ]$j$::jsonb as rows;
 
 create function pg_temp.save(person text, id text, business text default '00a', version int default 0) returns jsonb
@@ -205,13 +205,22 @@ select is(
 select throws_ok(format('update jobs.jobs set tech_id = %L where id = %L', pg_temp.u('0a1'), pg_temp.job(2)), null, null,
   'Given an imported job, when a tech is put on it, then it is refused');
 
+select is(
+  (select string_agg(coalesce(jobs.imported_answer(j) ->> 'parts_cents', 'not said'), ' ' order by j.import_row)
+     from jobs.jobs j where j.business_id = pg_temp.u('00a')),
+  '4000 1000 4500 0 not said', 'Given parts, $0 of parts and no word of parts, then each is kept apart');
+do $$ begin perform jobs.forget_imported_tech(pg_temp.u('00a'), 'dani '); end $$;
+select is((select count(*)::int from jobs.jobs where imported_tech_name is not null and business_id = pg_temp.u('00a')), 0,
+  'Given a member who is erased, then their name goes from imported jobs');
+
+select isnt(pg_temp.as('0a0', format('select jobs.usual_area(%L)', pg_temp.u('00a'))) ->> 'text', 'No address',
+  'Given an imported job with no address, then it is not where the business works');
+
 -- Undo: Nina is edited later; a second import holds one more job of Kevin's.
 update file_rows set rows = jsonb_build_array(rows -> 0 || '{"day": "2025-05-05"}', rows -> 1 || '{"day": "2025-05-06", "phone": "+15551110857", "customer": "Late Lee"}');
 select is(pg_temp.save('0a0', 'f02', '00a', 1) ->> 'outcome', 'saved', 'Given a new check, then a second file comes in');
 select is((select jsonb_array_length(pg_temp.as('0a0', format('select jobs.list_imports(%L)', pg_temp.u('00a'))))), 2, 'and both are listed');
-set local session_replication_role = replica;
-update customers.customers set updated_at = now() + interval '1 minute' where name = 'New Nina';
-set local session_replication_role = origin;
+update customers.customers set company = 'Nina Co' where name = 'New Nina';
 select is(pg_temp.undo('0b0', 'f01', '00b') ->> 'outcome', 'not_found', 'Given another business''s import, when it is undone, then not_found');
 select is(pg_temp.undo('0a0', 'f01'), '{"outcome": "undone", "jobs": 5, "customers": 0}'::jsonb,
   'Given a customer it added who was edited, when it is undone, then they stay');
@@ -229,6 +238,15 @@ select is(pg_temp.undo('0a0', 'f02') ->> 'customers', '1', 'Given the last impor
 select is(pg_temp.months() || '[]', (select months from before), 'and History is as before');
 select is((select count(*)::int from jobs.job_types where business_id = pg_temp.u('00a') and deleted_at is null), 1,
   'and the job type it added goes once no job uses it');
+
+-- Two files with the same new customer, undone in the order they came in.
+update file_rows set rows = jsonb_build_array(rows -> 1);
+select is(pg_temp.save('0a0', 'f03', '00a', 4) ->> 'outcome', 'saved', 'Given a third file with a new customer');
+select is(pg_temp.save('0a0', 'f04', '00a', 5) ->> 'outcome', 'saved', 'and a fourth with one more job of theirs');
+select is(pg_temp.undo('0a0', 'f03') ->> 'customers', '0', 'when the third is undone, then they stay for the fourth');
+select is(pg_temp.undo('0a0', 'f04') ->> 'customers', '1', 'and go with it, though the third brought them');
+
+select is((select count(*)::int from platform.open_marks), 0, 'and no guard was left open');
 
 select * from finish();
 rollback;

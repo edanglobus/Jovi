@@ -23,11 +23,12 @@ type CustomerDays = ReturningSums["days"];
 function numbersOf(days: CustomerDays): CustomerNumbers {
   const jobsDone = total(days, (day) => day.jobsDone);
   const chargedCents = total(days, (day) => day.chargedCents);
+  const keptUnknownJobs = total(days, (day) => day.keptUnknownJobs ?? 0);
   return {
     jobsDone,
     chargedCents,
     keptCents: total(days, (day) => day.keptCents),
-    keptUnknownJobs: total(days, (day) => day.keptUnknownJobs ?? 0),
+    ...(keptUnknownJobs > 0 && { keptUnknownJobs }),
     averageCents: share(chargedCents, jobsDone),
   };
 }
@@ -44,7 +45,11 @@ const jobsOf = ({ cameBack, new: isNew }: ReturningCustomers["numbers"]) => ({
 
 /** Only past customers' money; a day with only new jobs stays, so its month still counts. */
 const keptFromPast = (days: CustomerDays) =>
-  days.map(({ day, cameBack, keptCents }) => ({ day, keptCents: cameBack ? keptCents : 0 }));
+  days.map(({ day, cameBack, keptCents, keptUnknownJobs }) => ({
+    day,
+    keptCents: cameBack ? keptCents : 0,
+    keptUnknownJobs: cameBack ? keptUnknownJobs : 0,
+  }));
 
 const countsOf = ({
   firstJobs,

@@ -44,7 +44,7 @@ export function importedJobView(job: JobDetail, from: JobImported, timeZone: str
         t("pastJob.imported.quoted"),
         job.quotedPriceCents === null ? null : money(job.quotedPriceCents),
       ),
-      { label: t("pastJob.imported.parts"), value: money(from.partsCents) },
+      { label: t("pastJob.imported.parts"), value: moneyOrNot(from.partsCents) },
       { label: t("pastJob.imported.techPay"), value: moneyOrNot(from.techPayCents) },
       { label: t("pastJob.imported.kept"), value: moneyOrNot(from.keptCents) },
     ],

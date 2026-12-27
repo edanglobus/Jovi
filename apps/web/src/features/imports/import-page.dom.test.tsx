@@ -357,6 +357,10 @@ describe("the rows that stay out, as a file", () => {
   const csvOf = (cells: string[]) =>
     leftOutCsv(pictureOf({ leftOut: [leftOut({ cells })] })).split("\r\n")[1];
 
+  it("Given a cell with ; or a tab, then it is quoted, as some Excels cut a line there", () => {
+    expect(csvOf(["a;=1+1", "b\tc", "d"])).toMatch(/^"a;=1\+1","b\tc",d,/);
+  });
+
   it("Given cells that a sheet would run as a formula, then they are kept as text, and amounts stay amounts", () => {
     expect(csvOf(["=1+1", "@home", "-40.50"])).toBe("'=1+1,'@home,-40.50,“ask Dani” isn't a price");
     expect(csvOf(["+15551110001", '5 "Oak", rear', "+cmd|x"])).toMatch(

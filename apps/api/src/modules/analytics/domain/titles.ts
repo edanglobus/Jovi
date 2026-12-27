@@ -44,8 +44,17 @@ export function bestTime<T extends { jobsDone: number }>(
 }
 
 export const bestMonth = (
-  months: readonly { month: string; jobsDone: number; keptCents: number }[],
-): string | null => bestTime(months, (row) => row.keptCents)?.month ?? null;
+  months: readonly {
+    month: string;
+    jobsDone: number;
+    keptCents: number;
+    keptUnknownJobs?: number | undefined;
+  }[],
+): string | null =>
+  // A month whose money is only partly known could be the best one.
+  months.some((row) => row.keptUnknownJobs)
+    ? null
+    : (bestTime(months, (row) => row.keptCents)?.month ?? null);
 
 interface KeptRow {
   jobsDone: number;

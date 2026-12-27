@@ -2,7 +2,7 @@
 -- agent-os/specs/2026-12-26-1000-pass-to-business/b661.md. Routes and races: passed-jobs.*.db.test.ts.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(28);
+select plan(29);
 
 create function pg_temp.id(name text) returns uuid language sql immutable as
   $$ select md5('b661 ' || name)::uuid $$;
@@ -447,20 +447,39 @@ select is(
   'edit JV409 passed_job, cancel JV409 passed_job, row JV409 passed_job, place JV409 passed_job, open done, other JV409 passed_job, never JV409 passed_job, left 0',
   'Given a setting named like the open mark, when `jovi_api` sets it and calls a door, then the copy stays shut: only the mark in `jobs.copying` opens it, for one copy, and no role may write that');
 
-create function pg_temp.erasing(changes text) returns text language sql as $$
-  select pg_temp.flag_wall('jobs.erasing', 'on', format('update jobs.jobs set %s where id = %L', changes, pg_temp.copy('full')))
+-- As `wall`, with the mark of an erase open (B843), or the SQLSTATE when it can't be opened.
+create function pg_temp.erase_wall(statement text, as_role text default null, person text default null) returns text
+language plpgsql as $$
+declare
+  answer text;
+begin
+  execute 'select platform.open_mark(''jobs.erasing'', null)';
+  answer := pg_temp.wall(statement, as_role, person);
+  execute 'select platform.close_mark(''jobs.erasing'')';
+  return answer;
+exception when others then
+  return sqlstate;
+end
+$$;
+create function pg_temp.copy_with(changes text) returns text language sql as $$
+  select format('update jobs.jobs set %s where id = %L', changes, pg_temp.copy('full'))
 $$;
 select is(
   concat_ws(', ',
-    'edit ' || pg_temp.flag_wall('jobs.erasing', 'on', (select statement from writers where door = 'edit'), 'jovi_api', 'bea'),
-    'half ' || pg_temp.erasing('notes = null'),
-    'words ' || pg_temp.erasing($q$address = 'erased', notes = 'x', custom_fields = '{}', cancel_reason = null$q$),
-    'more ' || pg_temp.erasing($q$address = 'erased', notes = null, custom_fields = '{}', cancel_reason = null, quoted_price_cents = 1$q$),
-    'erase ' || pg_temp.erasing($q$address = 'erased', notes = null, custom_fields = '{}', cancel_reason = null$q$),
+    'edit ' || pg_temp.erase_wall((select statement from writers where door = 'edit'), 'jovi_api', 'bea'),
+    'half ' || pg_temp.erase_wall(pg_temp.copy_with('notes = null')),
+    'words ' || pg_temp.erase_wall(pg_temp.copy_with($q$address = 'erased', notes = 'x', custom_fields = '{}', cancel_reason = null$q$)),
+    'more ' || pg_temp.erase_wall(pg_temp.copy_with($q$address = 'erased', notes = null, custom_fields = '{}', cancel_reason = null, quoted_price_cents = 1$q$)),
+    'erase ' || pg_temp.erase_wall(pg_temp.copy_with($q$address = 'erased', notes = null, custom_fields = '{}', cancel_reason = null$q$)),
     'door ' || pg_temp.wall(format('select jobs.erase_customer_details(%L, (select customer_id from jobs.jobs where id = %L))',
       pg_temp.id('b'), pg_temp.copy('full')))),
   'edit JV409 passed_job, half JV409 passed_job, words JV409 passed_job, more JV409 passed_job, erase done, door done',
-  'Given the setting of an erase, when a copy changes, then only to what an erase leaves: no address, notes, answers or reason, and nothing else');
+  'Given the mark of an erase, when a copy changes, then only to what an erase leaves: no address, notes, answers or reason, and nothing else');
+select is(
+  pg_temp.flag_wall('jobs.erasing', 'on',
+    pg_temp.copy_with($q$address = 'erased', notes = null, custom_fields = '{}', cancel_reason = null$q$)),
+  'JV409 passed_job',
+  'Given `jobs.erasing` set as a setting, when a copy changes to exactly what an erase leaves, then it is refused (JV409)');
 
 select is(
   concat_ws(' ',

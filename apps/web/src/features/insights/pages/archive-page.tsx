@@ -8,6 +8,7 @@ import {
   Segmented,
 } from "@jovi/ui/web";
 import { t } from "../../../i18n";
+import { ImportLink } from "../../imports";
 import {
   Banner,
   Breadcrumb,
@@ -114,6 +115,7 @@ export function ArchivePanel({
   empty,
   chips,
   rows,
+  importHref = null,
   showExport,
   exporting,
   building,
@@ -132,6 +134,8 @@ export function ArchivePanel({
   empty: boolean;
   chips: YearChip[];
   rows: ArchiveRow[];
+  /** The import of past jobs; null without `import.run`. */
+  importHref?: string | null;
   /** `export.run` and `job.view_all` in the business; else no button. */
   showExport: boolean;
   exporting: boolean;
@@ -146,6 +150,9 @@ export function ArchivePanel({
   onRetry: () => void;
 }) {
   const here = t("insights.historyTitle");
+  const exportButton = showExport ? (
+    <ExportButton on={canExport} exporting={exporting} building={building} onPress={onExport} />
+  ) : null;
   const header = (
     <PageHeader
       eyebrow={
@@ -158,13 +165,11 @@ export function ArchivePanel({
       title={here}
       subtitle={t("insights.historySubtitle")}
       actions={
-        state === "no_access" || !showExport ? undefined : (
-          <ExportButton
-            on={canExport}
-            exporting={exporting}
-            building={building}
-            onPress={onExport}
-          />
+        state === "no_access" ? undefined : (
+          <>
+            {importHref === null ? null : <ImportLink href={importHref} />}
+            {exportButton}
+          </>
         )
       }
     />
