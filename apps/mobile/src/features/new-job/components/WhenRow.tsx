@@ -35,43 +35,44 @@ export function WhenRow({
   const isLater = when !== "now" && scheduledAt !== null;
   const note = wasBlocked || isLater ? whenNote(zone) : null;
   return (
-    <View style={styles.row}>
-      <Segmented
-        field
-        label={t("newJob.when")}
-        options={whenChoices.map((value) => ({ value, label: t(`newJob.when.${value}`) }))}
-        value={when}
-        onValueChange={pick}
-      />
+    <GroupCard>
+      <View style={styles.row}>
+        <Segmented
+          field
+          label={t("newJob.when")}
+          options={whenChoices.map((value) => ({ value, label: t(`newJob.when.${value}`) }))}
+          value={when}
+          onValueChange={pick}
+        />
+        {note ? <FormNote announce>{note}</FormNote> : null}
+        {note && zone.failed ? (
+          <Button variant="secondary" size="sm" style={styles.start} onPress={zone.readAgain}>
+            {t("newJob.retry")}
+          </Button>
+        ) : null}
+        {errors.scheduledAt ? <FormNote tone="error">{errors.scheduledAt}</FormNote> : null}
+        {picker.element}
+      </View>
       {isLater ? (
-        <GroupCard>
-          <ListRow
-            title={whenRowText(scheduledAt, {
-              // Add a job with its pick gone: the time is still the one picked for that business.
-              businessTimeZone: zone.timeZone ?? draft.pickedZone ?? undefined,
-              deviceTimeZone: deviceTimeZone(),
-            })}
-            end={
-              <Button variant="tertiary" size="sm" onPress={() => open(when)}>
-                {t(changeLabel)}
-              </Button>
-            }
-          />
-        </GroupCard>
+        <ListRow
+          icon="clock"
+          title={whenRowText(scheduledAt, {
+            // Add a job with its pick gone: the time is still the one picked for that business.
+            businessTimeZone: zone.timeZone ?? draft.pickedZone ?? undefined,
+            deviceTimeZone: deviceTimeZone(),
+          })}
+          end={
+            <Button variant="tertiary" size="sm" onPress={() => open(when)}>
+              {t(changeLabel)}
+            </Button>
+          }
+        />
       ) : null}
-      {note ? <FormNote announce>{note}</FormNote> : null}
-      {note && zone.failed ? (
-        <Button variant="secondary" size="sm" style={styles.start} onPress={zone.readAgain}>
-          {t("newJob.retry")}
-        </Button>
-      ) : null}
-      {errors.scheduledAt ? <FormNote tone="error">{errors.scheduledAt}</FormNote> : null}
-      {picker.element}
-    </View>
+    </GroupCard>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { gap: space.sm },
+  row: { gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.md },
   start: { alignSelf: "flex-start" },
 });

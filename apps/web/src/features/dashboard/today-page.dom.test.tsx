@@ -18,12 +18,12 @@ import type {
 import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { board, boardJob } from "../../../test/board.fake";
 import { dimmed, isShared, PANEL, roomIn } from "../../../test/jobs-page.fake";
 import { createFakeLiveJobs } from "../../../test/live-jobs.fake";
 import { stubWindowWidth } from "../../../test/match-media.fake";
-import { NewJobOpener } from "../ui";
+import { loadMessagePlace, Messages, NewJobOpener } from "../ui";
 import { DashboardPage } from ".";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -306,9 +306,11 @@ async function open(businesses: Record<string, readonly string[]> = { [A]: OWNER
   act(() =>
     root.render(
       <QueryClientProvider client={client}>
-        <NewJobOpener value={() => undefined}>
-          <DashboardPage />
-        </NewJobOpener>
+        <Messages>
+          <NewJobOpener value={() => undefined}>
+            <DashboardPage />
+          </NewJobOpener>
+        </Messages>
       </QueryClientProvider>,
     ),
   );
@@ -359,7 +361,8 @@ const control = (scope: Element | null | undefined, name: string) =>
   controls(scope).find((one) => nameOf(one) === name || words(one) === name);
 const hrefOf = (one: Element | undefined) => one?.getAttribute("href");
 
-const drawer = () => document.querySelector<HTMLElement>('[role="dialog"]');
+// A message (Toast) is a `dialog` too, so by the panel's width.
+const drawer = () => document.querySelector<HTMLElement>('[role="dialog"][class*="w-[560px]"]');
 const busy = () => document.querySelector<HTMLElement>('[role="alertdialog"]');
 const techRow = (id: string) =>
   drawer()?.querySelector<HTMLElement>(`[data-tech="${id}"]`) ?? undefined;
@@ -388,6 +391,9 @@ function kevinWaits(parts: Parameters<typeof boardJob>[0] = {}, day = "2026-12-2
   world.free = [freeTech(CARLOS, "Carlos"), freeTech(DANI, "Dani")];
   return job;
 }
+
+// The place of the messages loads with the first one: ready before the clock is a fake.
+beforeAll(loadMessagePlace);
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -733,6 +739,26 @@ describe("today needs you", () => {
     // The live poll is 60 s away, so only the saved assign asked again.
     expect(callsOf("getBoard").length).toBeGreaterThan(before);
     expect(row(NEEDS, "Kevin Brooks")).toBeUndefined();
+  });
+
+  // Spec: agent-os/specs/2026-12-27-0140-web-getting-around (After Assign).
+  it("Given a tech was assigned, then a message says who got the job, and Change opens the list to move it", async () => {
+    const message = () => document.querySelector('[aria-label="Messages"]');
+    kevinWaits();
+    await open();
+    await pressAssign();
+    await press(techRow(CARLOS));
+    await press(control(drawer(), "Assign to Carlos"));
+    const said = words(message());
+
+    // The day still holds the job as before: Change must not offer Assign again.
+    await press(
+      [...(message()?.querySelectorAll("button") ?? [])].find((one) => words(one) === "Change"),
+    );
+    await press(techRow(DANI));
+
+    expect(said).toContain("sent to Carlos");
+    expect(control(drawer(), "Move to Dani")).toBeDefined();
   });
 
   it('Given the picked tech is busy, then the Tech busy check shows, and only "anyway" sends `allowOverlap`', async () => {

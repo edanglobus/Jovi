@@ -59,6 +59,7 @@ describe("the last old buttons of Assign", () => {
         now={new Date(NOW)}
         onClose={vi.fn()}
         onChanged={vi.fn()}
+        onSent={vi.fn()}
         onLate={vi.fn()}
         returnTo={() => null}
       />,

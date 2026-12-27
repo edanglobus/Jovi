@@ -5,6 +5,8 @@ import type { Cents, JobListItem, JobSearchPage } from "@jovi/shared";
 import type { SheetCell } from "./ports";
 import { dollars, hasTax, MONEY_FORMAT, REMOVED_PERSON, taxColumns } from "./sheet-cells";
 
+const UNASSIGNED = "Unassigned";
+
 interface TechLine {
   techId: string | null;
   name: string;
@@ -20,13 +22,18 @@ interface TechLine {
 const averageCents = (cents: Cents, done: number) =>
   Math.floor((2 * cents + done) / (2 * done)) as Cents;
 
-/** One line per tech id (two techs may share a name); jobs with no tech share one line. */
+/** The name of a job with no tech; an imported one may have a name from its file (B855). */
+const nameWithNoTech = ({ techName }: JobListItem) =>
+  techName === null ? UNASSIGNED : `${techName} (imported)`;
+
+/** One line per tech id (two techs may share a name); jobs with no tech have one per name. */
 function linesOf(jobs: JobListItem[]): TechLine[] {
-  const lines = new Map<string | null, TechLine>();
+  const lines = new Map<string, TechLine>();
   for (const job of jobs) {
-    const line = lines.get(job.techId) ?? {
+    const key = job.techId ?? nameWithNoTech(job);
+    const line = lines.get(key) ?? {
       techId: job.techId,
-      name: job.techId === null ? "Unassigned" : (job.techName ?? REMOVED_PERSON),
+      name: job.techId === null ? nameWithNoTech(job) : (job.techName ?? REMOVED_PERSON),
       jobs: 0,
       done: 0,
       canceled: 0,
@@ -40,14 +47,15 @@ function linesOf(jobs: JobListItem[]): TechLine[] {
       line.taxCents = (line.taxCents + (job.taxCents ?? 0)) as Cents;
     }
     if (job.status === "canceled") line.canceled += 1;
-    lines.set(job.techId, line);
+    lines.set(key, line);
   }
   return [...lines.values()];
 }
 
-/** By name, then tech id; Unassigned last. */
+/** By name, then tech id; the names of an imported file after them, Unassigned last. */
 const byNameThenId = (a: TechLine, b: TechLine) =>
   Number(a.techId === null) - Number(b.techId === null) ||
+  Number(a.name === UNASSIGNED) - Number(b.name === UNASSIGNED) ||
   a.name.localeCompare(b.name) ||
   (a.techId ?? "").localeCompare(b.techId ?? "");
 

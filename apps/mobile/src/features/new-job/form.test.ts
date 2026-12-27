@@ -400,7 +400,11 @@ describe("New job sends the picked place", () => {
 
   it("Given a known customer that fills an empty street, when it fills the form, then the pick is cleared", () => {
     const draft = { ...picked, street: "" };
-    const customer = { name: "Carla", lastAddress: "1 Old Rd, Queens" } as Customer;
+    const customer = {
+      name: "Carla",
+      lastAddress: "1 Old Rd, Queens",
+      properties: [],
+    } as unknown as Customer;
 
     const next = fillFromCustomer(draft, customer);
 
@@ -410,7 +414,11 @@ describe("New job sends the picked place", () => {
 
   it("Given a known customer that keeps the picked street, when it fills the form, then the pick stays (derived)", () => {
     const draft = picked;
-    const customer = { name: "Carla", lastAddress: "1 Old Rd, Queens" } as Customer;
+    const customer = {
+      name: "Carla",
+      lastAddress: "1 Old Rd, Queens",
+      properties: [],
+    } as unknown as Customer;
 
     const next = fillFromCustomer(draft, customer);
 

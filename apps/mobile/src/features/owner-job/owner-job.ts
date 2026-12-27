@@ -248,6 +248,13 @@ export function editJobButton(
   return { label: t("ownerJob.editJob"), route: ownerJobEditRoute(job.id, job.businessId) };
 }
 
+/** Cancel job, last on the page: an open job, for who may. Display only; the API checks. */
+export const canCancelJob = (
+  job: Pick<JobDetail, "businessId" | "status">,
+  businesses: BusinessActions,
+): boolean =>
+  OPEN.includes(job.status) && (businesses[job.businessId]?.includes("job.cancel") ?? false);
+
 /**
  * Close job (B522): a job a tech holds, by the web's rule (`closeShown`). The main button once the tech
  * arrived; before that the next step is usually the tech's. Display only; the API checks. Else null.

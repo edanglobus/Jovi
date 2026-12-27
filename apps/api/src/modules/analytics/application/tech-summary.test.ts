@@ -54,3 +54,25 @@ describe("techSheet with tax", () => {
     expect(sheet.columns).not.toContain("Tax");
   });
 });
+
+// Spec: agent-os/specs/2026-12-27-0930-import-past-jobs (B855)
+it("Given imported jobs, when built, then each name of the file has its own line, apart from the team's", () => {
+  const imported = (techName: string | null) => ({
+    ...job("done", 5000),
+    techId: null,
+    techName,
+    imported: true,
+  });
+
+  const sheet = techSheet(
+    [imported("Mike"), imported(null), job("done", 7000), imported("Mike")],
+    totals,
+    false,
+  );
+
+  expect(sheet.rows.map((row) => row.slice(0, 2))).toEqual([
+    ["Mike", 1],
+    ["Mike (imported)", 2],
+    ["Unassigned", 1],
+  ]);
+});

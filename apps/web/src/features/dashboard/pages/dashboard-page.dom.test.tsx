@@ -190,9 +190,10 @@ describe("New owner home", () => {
       "customerName",
       "address",
       "jobTypeId",
-      "notes",
       "when",
       "who",
+      "quotedPriceCents",
+      "notes",
     ]);
     expect(clean(drawer()?.querySelector("h2"))).toBe(fromCard);
     expect(rows()).toEqual(rowsFromCard);

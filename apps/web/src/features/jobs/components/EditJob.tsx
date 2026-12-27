@@ -110,8 +110,8 @@ function Extras({ edit, businessId }: { edit: EditJobView; businessId: string })
       {notes === null ? null : (
         <Textarea
           name="notes"
-          label={t("newJob.notes")}
-          placeholder={t("newJob.notes.placeholder")}
+          label={t("jobs.edit.notes")}
+          placeholder={t("jobs.edit.notes.placeholder")}
           value={notes}
           onChange={(event) => edit.onExtras({ notes: event.target.value }, "notes")}
           error={problems.notes}
@@ -209,7 +209,12 @@ export function EditJobFooter({ edit, timeZone }: { edit: EditJobView; timeZone:
       <Button variant="secondary" size="sm" onClick={edit.onCancel}>
         {t("jobs.edit.cancel")}
       </Button>
-      <Button size="sm" onClick={() => edit.onSave(timeZone)} disabled={edit.sending}>
+      <Button
+        size="sm"
+        onClick={() => edit.onSave(timeZone)}
+        loading={edit.sending}
+        loadingLabel={t("working.saving")}
+      >
         {t("jobs.edit.save")}
       </Button>
     </>

@@ -14,7 +14,7 @@ import {
 import { loadConfig } from "../../../../platform/config";
 import { createFakeDb, type Db } from "../../../../platform/db";
 import { rejectAllTokens } from "../../../../platform/http";
-import type { LogFields, Logger } from "../../../../platform/logger";
+import type { LogFields, Logger, LogLevel } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
 import { makeLogoToken } from "../../../files";
 import { makeReceiptToken, makeUnsubscribeToken } from "../../index";
@@ -52,18 +52,26 @@ const expired = {
   business: { name: "Lock Pros", phone: "+15125550100" },
 };
 
+/** What the driver throws when the connection is lost (B844). */
+const connectionLost = () =>
+  Object.assign(new Error("write CONNECTION_CLOSED db.internal:5432"), {
+    code: "CONNECTION_CLOSED",
+  });
+
 /** A logger that keeps every line with its fields (child fields too). */
 function recordingLogger() {
-  const lines: { message: string; fields: LogFields }[] = [];
+  const lines: { level: LogLevel; message: string; fields: LogFields }[] = [];
   const make = (base: LogFields): Logger => {
-    const keep = (message: string, fields: LogFields = {}) =>
-      lines.push({ message, fields: { ...base, ...fields } });
+    const keep =
+      (level: LogLevel) =>
+      (message: string, fields: LogFields = {}) =>
+        lines.push({ level, message, fields: { ...base, ...fields } });
     return {
-      debug: keep,
-      info: keep,
-      warn: keep,
-      error: keep,
-      fatal: keep,
+      debug: keep("debug"),
+      info: keep("info"),
+      warn: keep("warn"),
+      error: keep("error"),
+      fatal: keep("fatal"),
       child: (fields) => make({ ...base, ...fields }),
     };
   };
@@ -73,14 +81,18 @@ function recordingLogger() {
 function setup({
   answer = found() as Record<string, unknown>,
   dbDown = false,
+  lost,
   logoReader,
 }: {
   answer?: Record<string, unknown>;
   dbDown?: boolean;
+  /** The database throws this at every query (B844). */
+  lost?: Error;
   /** B148: the LogoReader (integrations/storage); not set: as app.ts wires it today. */
   logoReader?: LogoReader;
 } = {}) {
   const fake = createFakeDb((text, params) => {
+    if (lost) throw lost;
     if (text.includes("receipt_page")) {
       const [businessId, jobId] = params;
       return [
@@ -343,6 +355,26 @@ describe("receipt page", () => {
     expect(response.status).toBe(503);
     expect(response.headers.get("content-type")).toMatch(/^text\/html/);
     expect(html).toContain("Try again in a minute");
+  });
+
+  // B844. Spec: agent-os/specs/2026-12-27-0230-lost-database
+  it("Given a lost connection, when the receipt page is opened, then it answers its 503 page, and the error is logged and reported once, without the token", async () => {
+    const lost = connectionLost();
+    const { app, lines, captured } = setup({ lost });
+    const token = goodToken();
+
+    const { response, html } = await open(app, token);
+
+    expect(response.status).toBe(503);
+    expect(response.headers.get("content-type")).toMatch(/^text\/html/);
+    expect(html).toContain("Try again in a minute");
+    const requestId = response.headers.get("x-request-id");
+    expect(requestId).toBeTruthy();
+    expect(captured).toEqual([{ error: lost, context: { requestId, route: "/r/:token" } }]);
+    const errors = lines.filter((line) => line.level === "error");
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.fields).toMatchObject({ requestId, route: "/r/:token", error: lost });
+    expect(JSON.stringify([lines, captured])).not.toContain(token);
   });
 
   it("Given any answer of the page, when its headers are read, then they have Cache-Control no-store, X-Robots-Tag noindex, Referrer-Policy no-referrer and a Content-Security-Policy with default-src 'none' and no script", async () => {

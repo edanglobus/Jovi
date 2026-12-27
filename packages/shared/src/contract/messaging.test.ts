@@ -254,6 +254,8 @@ describe("page contract (B125)", () => {
       "reopenCheckJobLink",
       "checkCloseJobLink",
       "closeJobLink",
+      "askJobLink",
+      "withdrawJobLink",
     ]);
     expect(problems).toEqual([]);
   });

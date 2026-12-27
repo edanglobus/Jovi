@@ -28,7 +28,10 @@ import { useClosePreview } from "./use-close-preview";
 import { useCloseTax } from "./use-close-tax";
 
 /** What the page needs of the job; no rate is null, or missing in an older saved copy. */
-export type PageJob = Pick<JobWork["job"], "quotedPriceCents" | "taxBasisPoints">;
+export type PageJob = Pick<JobWork["job"], "quotedPriceCents" | "taxBasisPoints"> & {
+  /** Null: not theirs to see. */
+  customer?: { name: string | null } | null;
+};
 
 export function useClosePage(
   businessId: string,
@@ -47,7 +50,7 @@ export function useClosePage(
     userId,
     needsJob: mode === "done" && pageJob === undefined,
   });
-  const { send, outcome, savedBody, clearOutcome } = useCloseJob(businessId, jobId);
+  const { send, outcome, savedBody, savedState, clearOutcome } = useCloseJob(businessId, jobId);
   const [form, setForm] = useState(() => ({
     ...emptyCloseForm(),
     email: work ? emailFrom(work) : "",
@@ -82,6 +85,8 @@ export function useClosePage(
   return {
     number: work?.job.number ?? null,
     techName: seen?.name ?? null,
+    /** Null: no name, or not known here. */
+    customerName: pageJob?.customer?.name ?? work?.customer.name ?? null,
     /** As typed; `filled` has the price and the tax rate it starts with. */
     form,
     filled,
@@ -103,6 +108,7 @@ export function useClosePage(
     photo,
     outcome,
     savedBody,
+    savedState,
     sending: send.isPending,
     canSend: mode === "canceled" || (canGoOn(filled) && !waits && photo.state.kind !== "working"),
     /** The F4 question: asked before sending, or when the API says the parts cost more (409). */

@@ -2,8 +2,9 @@
 // there is no network (B28). With `owner` a business owner closes a tech's job (B522), in their words.
 // Specs: agent-os/specs/2026-12-22-0900-ux-review, 2026-12-14-1620-close-job-screens,
 // 2026-12-14-2020-tech-offline, 2026-12-21-0230-close-photo, 2026-12-26-0500-phone-owner-close
+import { seesOwnOnly } from "@jovi/shared";
 import { useRouter } from "expo-router";
-import { t } from "../../../i18n";
+import { useSignedIn } from "../../auth";
 import { closedSummary } from "../close-send";
 import { Closed, OwnerClosed, Saved } from "../components/CloseEnd";
 import { CloseForm } from "../components/CloseForm";
@@ -33,6 +34,7 @@ export function CloseJobScreen({
   const open = useClosePage(businessId, jobId, mode, owner?.tech ?? null, job);
   const page = { ...open, number: number ?? open.number };
   const businessName = useBusinessName(businessId);
+  const hasShare = seesOwnOnly(useSignedIn()?.businesses[businessId] ?? []);
   const leave = owner?.onLeave ?? (() => router.dismissTo("/today"));
 
   if (page.outcome?.kind === "closed") {
@@ -46,7 +48,15 @@ export function CloseJobScreen({
   // Saved with no network, or opened again while it waits: no second close can start (F15).
   if (page.savedBody) {
     return (
-      <Saved body={page.savedBody} {...(owner && { button: t("close.done") })} onDone={leave} />
+      <Saved
+        body={page.savedBody}
+        view={page.preview.view}
+        number={page.number}
+        isOwner={owner !== null}
+        hasShare={hasShare}
+        state={page.savedState}
+        onDone={leave}
+      />
     );
   }
   return (

@@ -1,4 +1,4 @@
-import type { Board, BoardJob } from "@jovi/shared";
+import type { Board, BoardJob, CalendarJob } from "@jovi/shared";
 import { DRAWER_ROOM, StatStrip } from "@jovi/ui/web";
 import { useQuery } from "@tanstack/react-query";
 import { t } from "../../../i18n";
@@ -16,6 +16,7 @@ import {
   PageHeader,
   useNow,
   useOpenNewJob,
+  useSentMessage,
 } from "../../ui";
 import { ComingUp } from "../components/ComingUp";
 import { DoNowCheck } from "../components/DoNow";
@@ -98,7 +99,7 @@ function NoBoard({ data }: { data: DashboardData }) {
     );
   }
   if (data.state === "offline") return <OfflineBanner onRetry={data.retry} />;
-  return <ErrorState title={t("dashboard.error")} onRetry={data.retry} />;
+  return <ErrorState title={t("dashboard.error")} onRetry={data.retry} retryVariant="secondary" />;
 }
 
 /** The offline or "Couldn't refresh" banner above a held board; nothing otherwise. */
@@ -130,6 +131,7 @@ export function DashboardPage() {
   // Outside the shell there is no drawer, so nothing that opens it.
   const newOwner = data.newOwner && openNewJob !== null;
   const assigning = useAssigning(board ? data.businessId : null, data.can.assign);
+  const { say } = useSentMessage(board ? data.businessId : null);
   const doNow = useDoNow(board ? data.businessId : null);
   const { side, onOpenJob } = useTodayJob(data.businessId, board, data.schedule);
   if (!board || data.businessId === null) {
@@ -148,9 +150,9 @@ export function DashboardPage() {
   const { businessId } = data;
   const { job } = assigning;
   // One panel at a time: the pressed job's, or Assign.
-  const onAssign = (next: BoardJob) => {
+  const onAssign = (next: BoardJob, sent?: CalendarJob) => {
     side.onReplace();
-    assigning.onOpen(next);
+    assigning.onOpen(next, sent);
   };
   const onOpen: OpenTodayJob = (jobId, to) => {
     assigning.onReplace();
@@ -204,12 +206,21 @@ export function DashboardPage() {
         <AssignJob
           key={job.id}
           jobId={job.id}
+          job={assigning.sent}
           day={jobDay(job, board.timeZone)}
           title={job.jobType.name}
           now={now}
           onClose={() => assigning.onClose(job.id)}
           onChanged={assigning.onChanged}
           onLate={assigning.onLate}
+          onSent={({ businessId: of, job: sent, tech }) =>
+            say({
+              businessId: of,
+              what: sent.customerName ?? sent.jobType.name,
+              tech,
+              onChange: () => onAssign(job, sent),
+            })
+          }
           returnTo={assigning.returnTo}
         />
       ) : null}

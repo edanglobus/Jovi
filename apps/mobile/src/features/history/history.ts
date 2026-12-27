@@ -125,7 +125,7 @@ export function historyRow(item: JobListItem, timeZone: string): HistoryRow {
     title: t("history.rowTitle", { type: item.jobType.name, number: item.number }),
     subtitle: [
       item.customerName,
-      item.techId ? personName(item.techName) : null,
+      item.techId ? personName(item.techName) : item.techName,
       day,
       originalText(item, timeZone),
     ]
@@ -287,7 +287,9 @@ export function historyTiles(month: MonthInsights): HistoryTile[] {
     {
       key: own ? "earnings" : "profit",
       label: t(own ? "history.myEarnings" : "history.profit"),
-      value: second === null ? t("history.noValue") : wholeDollars(second),
+      // Null in an owner's month: imported jobs whose file doesn't say it (B856).
+      value:
+        second === null ? t(own ? "history.noValue" : "insights.notKnown") : wholeDollars(second),
     },
   ];
 }

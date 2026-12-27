@@ -56,7 +56,12 @@ export function DoNowCheck({ job, problem, isSending, onClose, onSend }: DoNow) 
             {t(isGone ? "dashboard.doNow.close" : "dashboard.doNow.keep")}
           </Button>
           {isGone ? null : (
-            <Button variant="primary" disabled={isSending} onClick={onSend}>
+            <Button
+              variant="primary"
+              loading={isSending}
+              loadingLabel={t("working.sending")}
+              onClick={onSend}
+            >
               {t(problem === "busy" ? "dashboard.doNow.anyway" : "dashboard.doNow")}
             </Button>
           )}

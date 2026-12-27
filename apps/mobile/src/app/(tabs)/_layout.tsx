@@ -9,6 +9,7 @@ import { usePushSignUp } from "../../features/notifications";
 import { jobsSearchKey, useNeedsYouCount } from "../../features/search";
 import { AboveTabBar, APP_TABS, AppTabBar } from "../../features/shell";
 import { HandBackToast, useOutboxRounds } from "../../features/tech-job";
+import { AssignedToast } from "../../features/who-takes-it";
 import { t } from "../../i18n";
 
 // Where a job just sent shows: read again after Undo.
@@ -38,6 +39,8 @@ export default function TabsLayout() {
         ))}
       </Tabs>
       <AboveTabBar>
+        {/* First, so a message with Undo stays on top of it. */}
+        <AssignedToast />
         <JobSentToast shownIn={SENT_JOB_READS} />
         <HandBackToast />
       </AboveTabBar>

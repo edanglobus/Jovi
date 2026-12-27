@@ -14,8 +14,10 @@ import type { OwnerInsightsRepo } from "../../application/ports";
 import { camelKeys } from "./camel-keys";
 
 const sums = insightNumbersSchema.omit({ averageCents: true, cancelRateBasisPoints: true });
-const daySums = sums.extend({ day: z.int() });
+const daySums = sums.extend({ day: z.int(), keptUnknownJobs: z.int().optional() });
 const jobsAndMoney = { jobsDone: z.int(), chargedCents: z.int() };
+// keptUnknownJobs is left out by a database from before B855.
+const keptMoney = { keptCents: z.int(), keptUnknownJobs: z.int().optional() };
 
 /** A time as Postgres writes it in jsonb, as the contract sends it. */
 export const isoTime = z.string().transform((at) => new Date(at).toISOString());
@@ -45,13 +47,13 @@ const sumsAnswer = z.object({
   tech: ownerInsightsSchema.shape.tech,
   days: z.array(daySums),
   beforeDays: z.array(daySums),
-  months: z.array(sums.extend({ month: z.string() })),
+  months: z.array(sums.extend({ month: z.string(), keptUnknownJobs: z.int().optional() })),
   jobTypes: z.array(
     z.object({
       jobTypeId: z.uuid(),
       name: z.string(),
       ...jobsAndMoney,
-      keptCents: z.int(),
+      ...keptMoney,
       othersJobsDone: z.int(),
       othersChargedCents: z.int(),
     }),
@@ -68,7 +70,7 @@ const sumsAnswer = z.object({
       jobsWithoutPrice: z.int(),
     }),
   ),
-  areas: z.array(z.object({ area: z.string().nullable(), ...jobsAndMoney, keptCents: z.int() })),
+  areas: z.array(z.object({ area: z.string().nullable(), ...jobsAndMoney, ...keptMoney })),
   leadSources: z.array(z.object({ leadSource: z.enum(leadSources).nullable(), ...jobsAndMoney })),
   payments: z.array(
     z.object({
@@ -79,6 +81,8 @@ const sumsAnswer = z.object({
   ),
   booked: bookedRows,
   taxToHandOverCents: ownerInsightsSchema.shape.taxToHandOverCents,
+  // Left out by a database from before B855.
+  keptUnknownJobs: z.int().optional(),
   jobsEver: z.int(),
   firstJobs: z.array(
     z.object({
@@ -89,6 +93,7 @@ const sumsAnswer = z.object({
       closedAt: isoTime,
       chargedCents: z.int(),
       keptCents: z.int(),
+      keptUnknown: z.boolean().optional(),
     }),
   ),
 });

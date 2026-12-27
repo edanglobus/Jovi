@@ -4,8 +4,8 @@ import { ButtonLink } from "@jovi/ui/web";
 import { useParams } from "@tanstack/react-router";
 import { personName, t } from "../../../i18n";
 import { EmptyState, PageHeader } from "../../ui";
-import { BackLink } from "../components/BackLink";
 import { ExportButton } from "../components/ExportButton";
+import { InsightsCrumb } from "../components/InsightsCrumb";
 import { MonthCards } from "../components/MonthCards";
 import { MonthPicker } from "../components/MonthPicker";
 import { OwnerStates } from "../components/OwnerStates";
@@ -21,7 +21,7 @@ function Header({ page, facts }: { page: OwnerPage; facts: TechFacts }) {
   const line = insights && techLine(insights, facts.businessName, facts.isOwner);
   return (
     <PageHeader
-      eyebrow={<BackLink month={month.shown} />}
+      eyebrow={<InsightsCrumb month={month.shown} here={name ?? t("insights.tech")} />}
       title={name ?? t("insights.tech")}
       {...(name !== null && { avatar: name })}
       {...(line && { subtitle: line })}

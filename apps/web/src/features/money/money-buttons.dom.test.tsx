@@ -171,8 +171,8 @@ describe("the last old buttons of Money", () => {
   });
 
   it.each([
-    ["Dani", "Mark as received"],
-    ["Mike", "Mark as paid"],
+    ["Dani", "Dani paid me $416.50"],
+    ["Mike", "I paid Mike $63.00"],
   ])(
     "Given the confirm step over a tech's lines (%s), then Cancel is v4 secondary and %s is v4 primary, in that order, and it is the panel's only primary button",
     async (name, confirm) => {
@@ -206,7 +206,7 @@ describe("the last old buttons of Money", () => {
 
     expect(sentTo("listLedgerEntries")).toHaveLength(asked + 1);
     expect(beside).toEqual({ retry: "secondary", primaries: ["Close week"] });
-    expect(confirming).toEqual({ retry: "secondary", primaries: ["Mark as received"] });
+    expect(confirming).toEqual({ retry: "secondary", primaries: ["Dani paid me $416.50"] });
   });
 
   // Green before the change too: alone, it is the view's one primary.
@@ -235,7 +235,7 @@ describe("the last old buttons of Money", () => {
 
   it("Given the settle-up failed, then the v4 primary button reads Try again and a press sends it again", async () => {
     await openConfirm("Dani");
-    await press(inDialog("Mark as received"));
+    await press(inDialog("Dani paid me $416.50"));
     const look = variantOf(inDialog("Try again"));
 
     await press(inDialog("Try again"));
@@ -253,7 +253,7 @@ describe("the last old buttons of Money", () => {
       "the settle-up is on its way",
       async () => {
         api.answers.closeSettlement = () => later().promise;
-        await press(inDialog("Mark as received"));
+        await press(inDialog("Dani paid me $416.50"));
       },
       1,
     ],
@@ -262,7 +262,7 @@ describe("the last old buttons of Money", () => {
     async (_case, turnOff, sent) => {
       await openConfirm("Dani");
       await turnOff();
-      const confirm = inDialog("Mark as received");
+      const confirm = inDialog("Dani paid me $416.50");
       const seen = { off: confirm?.disabled, look: variantOf(confirm) };
 
       await press(confirm);
@@ -270,7 +270,7 @@ describe("the last old buttons of Money", () => {
       await press(inDialog("Cancel"));
 
       expect(afterPress).toBe(sent);
-      expect(inDialog("Mark as received")).toBeUndefined();
+      expect(inDialog("Dani paid me $416.50")).toBeUndefined();
       expect(title()).toBe("Dani");
       expect(seen).toEqual({ off: true, look: "primary" });
     },
@@ -291,7 +291,7 @@ describe("the last old buttons of Money, permissions", () => {
 
     expect(questions).toEqual({ asks: 2, accept: undefined });
     expect(title()).toBe("Dani");
-    for (const name of ["Close week", "Mark as received", "Cancel"]) {
+    for (const name of ["Close week", "Dani paid me $416.50", "Cancel"]) {
       expect(inDialog(name), name).toBeUndefined();
     }
   });

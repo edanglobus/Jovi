@@ -23,6 +23,8 @@
     "enable_signup": true,
     // Local only: so `pnpm local:seed` and quick log in retries are not slowed down
     "rate_limit": { "sms_sent": 1000, "token_verifications": 1000 },
+    // The 2-step code of the admin page (B680). Hosted: the dashboard, infra/README.md
+    "mfa": { "totp": { "enroll_enabled": true, "verify_enabled": true } },
     "sms": {
       // V0 has no real SMS (ADR 0020). Locally, phone log in works only for the test numbers
       // below, with a fixed code. Keys are the phone without "+". Same people as the seed

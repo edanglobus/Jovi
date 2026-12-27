@@ -6,13 +6,15 @@ import { useEffect, useState } from "react";
 import { t } from "../../../i18n";
 import { muted, text } from "../../ui";
 import { drawerKind } from "../assign";
-import { type AssignStart, useAssign } from "../hooks/use-assign";
+import { type AssignStart, type OnSent, useAssign } from "../hooks/use-assign";
 import { useCalendar } from "../hooks/use-calendar";
 import { AssignDrawer } from "./AssignDrawer";
 import { TechBusyDialog } from "./TechBusyDialog";
 
 export interface AssignJobProps {
   jobId: string;
+  /** The job itself, when the page has it: it was just given to a tech (`onSent`). */
+  job?: CalendarJob | undefined;
   /** The business day the job is on (`yyyy-mm-dd`). */
   day: string;
   /** The job type's name, for the title while its day loads or can't be read. */
@@ -23,14 +25,15 @@ export interface AssignJobProps {
   onChanged: () => void;
   /** An assign that failed after this closed: for the page's `LateAssigns`. */
   onLate: AssignStart["onLate"];
+  onSent: OnSent;
   /** Where the focus goes on closing: the button that opened it. */
   returnTo: () => HTMLElement | null;
 }
 
-export function AssignJob({ jobId, day, title, ...open }: AssignJobProps) {
+export function AssignJob({ jobId, job: known, day, title, ...open }: AssignJobProps) {
   const { calendar, state, wasRefused, retry } = useCalendar("day", day);
   // Kept once found: a tech may take the job, or its time may move, while the drawer is open.
-  const [job, setJob] = useState<CalendarJob | null>(null);
+  const [job, setJob] = useState<CalendarJob | null>(known ?? null);
   const found = calendar?.jobs.find((one) => one.id === jobId && drawerKind(one.status) !== null);
   if (!job && found) setJob(found);
   // The kept job has the customer's name and address, so a refused day closes the drawer.
@@ -80,12 +83,13 @@ function OpenJob({
   onClose,
   onChanged,
   onLate,
+  onSent,
   returnTo,
-}: Pick<AssignJobProps, "now" | "onClose" | "onChanged" | "onLate" | "returnTo"> & {
+}: Pick<AssignJobProps, "now" | "onClose" | "onChanged" | "onLate" | "onSent" | "returnTo"> & {
   job: CalendarJob;
   calendar: Calendar | undefined;
 }) {
-  const { drawer, busy } = useAssign(calendar, now, { job, onClose, onChanged, onLate });
+  const { drawer, busy } = useAssign(calendar, now, onSent, { job, onClose, onChanged, onLate });
   return (
     <>
       {drawer ? <AssignDrawer {...drawer} returnTo={returnTo} /> : null}

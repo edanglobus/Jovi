@@ -47,6 +47,7 @@ function SmsCode({
       />
       <Button
         loading={code.verifying}
+        loadingLabel={t("working.checking")}
         disabled={!codeDigits(code.digits).complete}
         onPress={() => void code.verify()}
       >

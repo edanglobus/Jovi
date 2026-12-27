@@ -133,3 +133,37 @@ describe("trips to the database (real db)", () => {
     await db.close();
   });
 });
+
+// B844. Spec: agent-os/specs/2026-12-27-0230-lost-database
+describe("a lost connection (real db, B844)", () => {
+  it("Given a real database that ends the connection in the middle of the work, then the call gives 503 `internal_error`, and the next call works", async () => {
+    const db = testDb.openDb(1);
+
+    const lost = db.asSystem(async (query) => {
+      const [row] = await query<{ pid: number }>("select pg_backend_pid() as pid");
+      await testDb.admin`select pg_terminate_backend(${row?.pid ?? 0})`;
+      await query("select 1");
+    });
+    await expect(lost).rejects.toMatchObject({ status: 503, code: "internal_error" });
+    const next = await db.asSystem((query) => query("select 1 as n"));
+
+    expect(next).toEqual([{ n: 1 }]);
+  });
+
+  it("Given a port where no database listens, when a call is made, then it gives 503 `internal_error`", async () => {
+    const closed = createServer();
+    await new Promise<void>((resolve) => closed.listen(0, "127.0.0.1", resolve));
+    const { port } = closed.address() as AddressInfo;
+    await new Promise((resolve) => closed.close(resolve));
+    const db = createPostgresDb(`postgres://nobody:none@127.0.0.1:${port}/none`, 1);
+
+    const call = db.asSystem((query) => query("select 1"));
+
+    await expect(call).rejects.toMatchObject({
+      status: 503,
+      code: "internal_error",
+      cause: { code: "ECONNREFUSED" },
+    });
+    await db.close();
+  });
+});

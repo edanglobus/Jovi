@@ -1,79 +1,161 @@
-// Who gets it: all free techs, one tech, the caller or nobody yet. Hidden without `job.assign`.
-
-import type { TodayTech } from "@jovi/shared";
-import { Button, DrawerNote, DrawerPicks, Segmented } from "@jovi/ui/web";
-import { personName, t } from "../../../i18n";
+// Who gets it (design/v4/new-job-any-order/web.png): everyone free, each tech, or nobody yet, and on the band
+// what the choice does. Hidden without `job.assign`. Rules: ../who.ts
+import { MAX_OFFERED_TECHS, type TechState, techsOnPage } from "@jovi/shared";
+import {
+  Button,
+  DrawerNote,
+  Input,
+  PickCard,
+  PickPart,
+  type PickRow,
+  PickRows,
+  PickScroll,
+  TextLink,
+} from "@jovi/ui/web";
+import { useState } from "react";
+import { t } from "../../../i18n";
 import type { NewJobForm } from "../hooks/use-new-job";
+import { type EveryoneRow, type TechRow, type Who, withWho } from "../who";
 
-type WhoView = NewJobForm["who"];
-
-const itemOf = (tech: TodayTech, who: WhoView) => ({
+const rowOf = ({ tech, line, state, picked }: TechRow): PickRow => ({
   id: tech.id,
-  name: personName(tech.name),
-  line: who.lineOf(tech),
+  title: tech.name,
+  line,
+  tone: state === "busy" ? "warning" : "neutral",
+  checked: picked,
 });
 
-/** All free techs: who gets the offer, or why nobody is named. */
-function FreeTechs({ who }: { who: WhoView }) {
-  // No board: the offer goes out without a check on who is free.
-  if (!who.others) return <DrawerNote>{t("newJob.who.everyone")}</DrawerNote>;
-  if (who.isAsking) return <DrawerNote role="status">{t("newJob.who.loading")}</DrawerNote>;
-  if (!who.free) return <DrawerNote>{t("newJob.who.checkLater")}</DrawerNote>;
-  if (who.free.length === 0) {
-    const none = who.isNow ? "newJob.who.noneFree" : "newJob.who.noneFreeThen";
-    return <DrawerNote>{t(none)}</DrawerNote>;
-  }
+type Rows = { rows: readonly TechRow[]; onPress: (id: string) => void };
+
+const GROUPS: readonly TechState[] = ["free", "unknown", "busy", "off"];
+
+/** Every tech of a long list: a search, then free, busy and off. */
+function AllTechs({ rows, onPress, onLess }: Rows & { onLess: () => void }) {
+  const [typed, setTyped] = useState("");
+  const wanted = typed.trim().toLowerCase();
+  const found = rows.filter(({ tech }) => tech.name.toLowerCase().includes(wanted));
+  const isFull = rows.filter(({ picked }) => picked).length >= MAX_OFFERED_TECHS;
   return (
-    <DrawerPicks label={t("newJob.who.free")} items={who.free.map((tech) => itemOf(tech, who))} />
+    <>
+      <PickPart>
+        <Input
+          type="search"
+          label={t("newJob.who.find")}
+          hideLabel
+          icon="search"
+          placeholder={t("newJob.who.find")}
+          autoComplete="off"
+          autoFocus
+          value={typed}
+          onChange={(event) => setTyped(event.target.value)}
+        />
+      </PickPart>
+      {found.length === 0 ? (
+        <PickPart>
+          <DrawerNote role="status">
+            {t("newJob.who.nobodyCalled", { name: typed.trim() })}
+          </DrawerNote>
+        </PickPart>
+      ) : (
+        <PickScroll>
+          {GROUPS.map((state) => {
+            const group = found.filter((row) => row.state === state);
+            return group.length === 0 ? null : (
+              <PickRows
+                key={state}
+                label={t(`newJob.who.group.${state}`)}
+                rows={group.map(rowOf)}
+                onPress={onPress}
+              />
+            );
+          })}
+        </PickScroll>
+      )}
+      <PickPart>
+        {isFull ? (
+          <DrawerNote role="status">
+            {t("newJob.who.most", { count: MAX_OFFERED_TECHS })}
+          </DrawerNote>
+        ) : null}
+        <TextLink onClick={onLess}>{t("newJob.who.less")}</TextLink>
+      </PickPart>
+    </>
   );
 }
 
-/** What is under the choice: the techs, or the line in their place. */
-function Techs({ form }: { form: NewJobForm }) {
-  const { who } = form;
-  if (who.who === "me" || who.who === "none") return null;
-  if (who.isLoading && (who.isNow || who.who === "one")) {
-    return <DrawerNote role="status">{t("newJob.who.loading")}</DrawerNote>;
-  }
-  if (who.who === "free") return <FreeTechs who={who} />;
-  if (!who.others) {
-    return (
-      <DrawerNote
-        role="alert"
-        action={
-          <Button size="sm" variant="secondary" onClick={who.retry}>
-            {t("newJob.retry")}
-          </Button>
-        }
-      >
-        {t("newJob.who.failed")}
-      </DrawerNote>
-    );
-  }
-  if (who.others.length === 0) return <DrawerNote>{t("newJob.who.empty")}</DrawerNote>;
+function Techs({ rows, onPress }: Rows) {
+  const [isAll, setAll] = useState(false);
+  const { shown, hasMore, pickedInList } = techsOnPage(
+    rows,
+    rows.filter(({ picked }) => picked).map(({ tech }) => tech.id),
+  );
+  if (hasMore && isAll)
+    return <AllTechs rows={rows} onPress={onPress} onLess={() => setAll(false)} />;
+  const free = t("newJob.who.freeCount", {
+    count: rows.filter(({ state }) => state === "free").length,
+  });
   return (
-    <DrawerPicks
-      label={t("newJob.pickTech")}
-      items={who.others.map((tech) => itemOf(tech, who))}
-      picked={who.tech?.id ?? null}
-      onPick={(id) => form.setField("techId", id)}
-    />
+    <>
+      <PickRows rows={shown.map(rowOf)} onPress={onPress} />
+      {hasMore ? (
+        <PickPart>
+          <TextLink onClick={() => setAll(true)}>
+            {t("newJob.who.allTechs", { count: rows.length })}
+          </TextLink>
+          <DrawerNote>
+            {pickedInList > 0 ? t("newJob.who.morePicked", { free, count: pickedInList }) : free}
+          </DrawerNote>
+        </PickPart>
+      ) : null}
+    </>
   );
 }
+
+const everyoneOf = ({ title, line, picked }: EveryoneRow): PickRow => ({
+  id: "free",
+  title,
+  line,
+  icon: "users",
+  checked: picked,
+});
 
 export function WhoGetsIt({ form }: { form: NewJobForm }) {
-  const { options, who } = form.who;
-  if (options.length === 0) return null;
+  const { who } = form;
+  if (!who.card) return null;
+  const { band, everyone, rows, isAlone, others } = who.card;
   return (
-    <div data-field="who" style={{ display: "grid", gap: "var(--space-lg)" }}>
-      <Segmented
-        field
-        label={t("newJob.whoGetsIt")}
-        options={options.map(({ id }) => ({ value: id, label: t(`newJob.who.${id}`) }))}
-        value={who}
-        onValueChange={(id) => form.setField("who", id)}
-      />
-      <Techs form={form} />
+    <div data-field="who">
+      <PickCard
+        title={t("newJob.whoGetsIt")}
+        aside={band?.text}
+        isAsideWarning={band?.isWarning}
+        choices={others}
+        onChoose={(value) => form.setWho(withWho(who.who === value ? "free" : (value as Who)))}
+      >
+        {everyone ? (
+          <PickRows rows={[everyoneOf(everyone)]} onPress={() => form.setWho(withWho("free"))} />
+        ) : null}
+        {who.isFailed ? (
+          <PickPart>
+            <DrawerNote
+              role="alert"
+              action={
+                <Button size="sm" variant="secondary" onClick={who.retry}>
+                  {t("newJob.retry")}
+                </Button>
+              }
+            >
+              {t("newJob.who.failed")}
+            </DrawerNote>
+          </PickPart>
+        ) : null}
+        {isAlone ? (
+          <PickPart>
+            <DrawerNote>{t("newJob.who.empty")}</DrawerNote>
+          </PickPart>
+        ) : null}
+        <Techs rows={rows} onPress={(id) => form.setWho(who.tapped(id))} />
+      </PickCard>
     </div>
   );
 }

@@ -81,7 +81,7 @@ beforeEach(setUp);
 afterEach(tearDown);
 
 describe("step 3, jobs and prices", () => {
-  it('Given a business, then its live job types show ticked, in order, with their prices, "Step 3 of 5", and no sidebar or tech share', async () => {
+  it('Given a business, then its live job types show ticked, in order, with their prices, "Step 3 of 6", and no sidebar or tech share', async () => {
     await openStep3();
 
     expect(rowNames()).toEqual(NAMES);
@@ -89,7 +89,7 @@ describe("step 3, jobs and prices", () => {
     expect(prices("Drain cleaning")).toEqual(["120", "250"]);
     expect(prices("Water heater")).toEqual(["900", "1800"]);
     expect(prices("Toilet repair")).toEqual(["", ""]);
-    expect(shown()).toContain("Step 3 of 5");
+    expect(shown()).toContain("Step 3 of 6");
     expect(main()?.querySelector("h1")?.textContent).toBe("Check your jobs and prices");
     expect(document.querySelector("nav")).toBeNull();
     expect(shown()).not.toMatch(/tech share/i);
@@ -598,7 +598,7 @@ describe("look and size", () => {
     expect(preview()?.querySelectorAll("a[href], button, input, [tabindex='0']")).toHaveLength(0);
     // The step is read, not only drawn as bars.
     const step = [...(main()?.querySelectorAll("*") ?? [])].find(
-      (one) => words(one) === "Step 3 of 5",
+      (one) => words(one) === "Step 3 of 6",
     );
     expect(step).toBeDefined();
     expect(step?.closest('[aria-hidden="true"]')).toBeNull();

@@ -37,6 +37,7 @@ vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth(
 vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shell());
 vi.mock("../invoices", async () => (await import("../../../test/screen.fake")).invoices());
 // Money's other parts are their own features and have their own tests.
+vi.mock("../insights", () => ({ EarnedThisWeek: () => null }));
 vi.mock("./components/LookBack", () => ({ LookBack: () => null }));
 const settleUp = vi.hoisted(() => ({ weekday: undefined as number | undefined }));
 vi.mock("../business-settings", () => ({ useSettleUpWeekday: () => settleUp.weekday }));
@@ -85,6 +86,8 @@ const line = (n: number, jobTypeName: string, cents: number) => ({
   createdAt: "2026-12-21T16:00:00.000Z",
   reason: null,
   jobTypeName,
+  jobNumber: null,
+  pay: null,
 });
 const linesPage = (items: ReturnType<typeof line>[], nextCursor: string | null = null) =>
   good(listLedgerEntries.response.schema.parse({ items, nextCursor }));
@@ -239,15 +242,15 @@ describe("Money and a tech's balance", () => {
     async ({ openIt, button: name }) => {
       const page = await openIt();
       await press(page, name);
-      const wasOpen = page.has("Dialog");
+      const wasOpen = page.has("SheetPage");
 
       await answerWith("listBalances", refuse);
-      const isOpenRefused = page.has("Dialog");
+      const isOpenRefused = page.has("SheetPage");
       await answerWith("listBalances", () => daniOwes());
 
       expect(wasOpen).toBe(true);
       expect(isOpenRefused).toBe(false);
-      expect(page.has("Dialog")).toBe(false);
+      expect(page.has("SheetPage")).toBe(false);
       expect(button(page, name)).toBeDefined();
       expect(api.asked("closeSettlement")).toEqual([]);
     },
@@ -261,7 +264,7 @@ describe("Money and a tech's balance", () => {
       api.routes.closeSettlement = sent.route;
       const page = await openIt();
       await press(page, name);
-      await press(page, "Mark as received");
+      await press(page, "Dani paid me $310.00");
       await press(page, "Cancel");
       sent.answer(failed());
       await settle();
@@ -284,7 +287,7 @@ describe("Money and a tech's balance", () => {
       api.routes.closeSettlement = sent.route;
       const page = await openIt();
       await press(page, name);
-      await press(page, "Mark as received");
+      await press(page, "Dani paid me $310.00");
       await answerWith("listBalances", refuse);
       sent.answer(failed());
       await settle();
@@ -293,7 +296,7 @@ describe("Money and a tech's balance", () => {
 
       expect(shown(page, NAMES)).toEqual(NAMES);
       expect(page.text()).not.toContain("settlement with Dani");
-      expect(page.has("Dialog")).toBe(false);
+      expect(page.has("SheetPage")).toBe(false);
     },
   );
 
@@ -310,7 +313,7 @@ describe("Money and a tech's balance", () => {
       api.routes.closeSettlement = sent.route;
       const page = await openIt();
       await press(page, name);
-      await press(page, "Mark as received");
+      await press(page, "Dani paid me $310.00");
       const onItsWay = api.asked("closeSettlement").length;
       await answerWith("listBalances", refuse);
 
@@ -319,7 +322,7 @@ describe("Money and a tech's balance", () => {
 
       expect(onItsWay).toBe(1);
       expect(shown(page, NAMES)).toEqual([]);
-      expect(page.has("Dialog")).toBe(false);
+      expect(page.has("SheetPage")).toBe(false);
     },
   );
 });
@@ -476,7 +479,7 @@ describe("permissions", () => {
     await readAgain();
     const after = shown(page, [...NAMES, "Carlos", "$9.00"]);
     await press(page, "Settle up with Carlos");
-    await press(page, "Mark as received");
+    await press(page, "Carlos paid me $9.00");
 
     expect(before).toEqual([...NAMES, "Carlos", "$9.00"]);
     expect(after).toEqual(["Carlos", "$9.00"]);

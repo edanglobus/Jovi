@@ -59,24 +59,48 @@ const lostCodes = new Set([
   "ECONNRESET",
   "ETIMEDOUT",
   "EPIPE",
+  // Never connected. ENOTFOUND is not here: a wrong DATABASE_URL is our bug.
+  "EHOSTUNREACH",
+  "ENETUNREACH",
+  "EAI_AGAIN",
+  // The server has no connection left to give.
+  "53300",
   // The server stopped, crashed or is starting up.
   "57P01",
   "57P02",
   "57P03",
 ]);
-/** The connection failed. When it was lost at the commit, the write may have been saved. */
-export const isConnectionLost = (error: unknown) =>
+/** True for the raw driver error. When it was lost at the commit, the write may have been saved. */
+export const isConnectionLost = (error: unknown): error is Error & { code: string } =>
   error instanceof Error && lostCodes.has(String((error as { code?: unknown }).code));
 
+const refusedByWall = new Map([
+  [
+    "passed_job",
+    { code: "passed_job", message: "Only the business that sent this job can do this" },
+  ],
+]);
+
 /**
- * Postgres errors the caller caused. 57014 (statement timeout) and 55P03 (lock timeout) mean the
+ * Database errors we have an answer for. A lost connection is 503 (B844). 57014 (statement timeout) and 55P03 (lock timeout) mean the
  * database was too busy: answer 503, retry-safe. 42501 means the database's live rights said no while the
  * token still said yes (a stale token, B58): answer like the API's own check, never with the
- * database's message. Anything else goes on unchanged.
+ * database's message. JV409: a write the database refused for a reason of ours, with the code of the answer
+ * as its detail (the wall around a copy, B661); only codes named here. Anything else goes on unchanged.
  */
 export function mapDbError(error: unknown): unknown {
+  if (isConnectionLost(error)) return connectionLost(error);
   if (!(error instanceof postgres.PostgresError)) return error;
   if (isRefusedByDb(error)) return permissionDenied(error);
+  const refused = error.code === "JV409" && refusedByWall.get(error.detail ?? "");
+  if (refused) {
+    return new AppError({
+      kind: "conflict",
+      code: refused.code,
+      message: refused.message,
+      cause: error,
+    });
+  }
   if (error.code === "57014" || error.code === "55P03") return databaseBusy(error);
   return error;
 }
@@ -105,6 +129,8 @@ export const postgresOptions = (maxConnections: number) => ({
   prepare: false,
   max: maxConnections,
   onnotice: ignoreNotice,
+  // Seconds. The driver's own 30 is as long as Cloud Run lets a request live, so nobody would see the 503.
+  connect_timeout: 10,
 });
 
 /**
@@ -164,6 +190,18 @@ const databaseBusy = (cause: unknown) =>
     kind: "unavailable",
     code: "database_busy",
     message: "Try again in a moment",
+    cause,
+  });
+
+/**
+ * The apps know `internal_error` as "it may have worked", which is true for a write lost at the commit
+ * (B844). The message is for our logs and the queue's last error: a 5xx answer hides it.
+ */
+const connectionLost = (cause: Error & { code: string }) =>
+  new AppError({
+    kind: "unavailable",
+    code: "internal_error",
+    message: `The database connection was lost (${cause.code})`,
     cause,
   });
 

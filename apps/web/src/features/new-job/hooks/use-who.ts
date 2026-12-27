@@ -1,20 +1,21 @@
 // Who gets it: the board's techs while the drawer is open, who of them is free at the chosen time, and
-// what the pick sends. Spec: agent-os/specs/2026-12-23-2115-who-is-free-later
-import {
-  codeOf,
-  freeThen,
-  isGoneCode,
-  type JobType,
-  type LaterTime,
-  laterTime,
-  type TodayTech,
-  techsOf,
-} from "@jovi/shared";
+// what the pick sends. Specs: agent-os/specs/2026-12-23-2115-who-is-free-later, 2026-12-27-1120-new-job-any-order
+import { codeOf, isGoneCode, type JobType, type LaterTime, laterTime, techsOf } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useSettled, useVisible } from "../../ui";
 import { freeAtQuery, techsQuery } from "../api";
 import { draftLength, type NewJobDraft } from "../form";
-import { mainLabel, takerOf, techLine, techThenLine, type WhoCan, whoOf, whoOptions } from "../who";
+import {
+  freeOf,
+  isWhoMissing,
+  mainLabel,
+  settledPick,
+  tapped,
+  techsOfPick,
+  type WhoCan,
+  type WhoView,
+  whoCard,
+} from "../who";
 import { useRenderAt } from "./use-render-at";
 
 /** Who is free then: null when not asked or it failed; `isAsking` from the first key press on. */
@@ -62,7 +63,7 @@ export function useWho({
   draft: NewJobDraft;
   jobType: JobType | undefined;
 }) {
-  const can: Required<WhoCan> = {
+  const can: WhoCan = {
     canAssign: held.includes("job.assign"),
     canAccept: held.includes("job.accept"),
     canList: held.includes("job.view_all"),
@@ -72,48 +73,45 @@ export function useWho({
     { businessId, userId, canRead: businessId !== "" && can.canAssign && can.canList },
     visible,
   );
-  const who = whoOf(draft, can);
   const isNow = draft.when === "now";
-  const isForTechs = techs !== null && (who === "free" || who === "one");
   const minutes = jobType && draftLength(draft, jobType);
   const { then, isAsking } = useFreeAt(
     businessId,
-    isForTechs ? laterTime({ ...draft, minutes }, new Date()) : null,
+    techs === null || techs.others.length === 0
+      ? null
+      : laterTime({ ...draft, minutes }, new Date()),
     visible,
   );
-  const timeZone = board.data?.timeZone ?? "UTC";
-  const freeLater = techs && then ? freeThen(techs.others, then) : null;
-  const free = isNow ? (techs?.freeNow ?? null) : freeLater;
-  const tech = techs?.others.find((one) => one.id === draft.techId);
-  return {
-    who,
-    options: whoOptions({ ...can, who: draft.who }),
+  const view: WhoView = {
+    pick: draft,
+    can,
     isNow,
-    others: techs?.others ?? null,
-    /** Now or at the chosen time; null: not known. */
-    free,
-    /** The chosen time is being asked about. */
+    techs,
+    freeAt: then,
     isAsking,
-    /** The word on one tech, now or then; none while it is not known. */
-    lineOf: (one: TodayTech) => {
-      if (isNow) return techLine(one, timeZone);
-      const at = then?.find(({ techId }) => techId === one.id);
-      return at && techThenLine(at, timeZone);
-    },
-    tech,
-    takerId: takerOf(who, { me: userId, one: tech?.id }),
     isLoading: board.isLoading,
+    timeZone: board.data?.timeZone ?? "UTC",
+  };
+  const pick = settledPick(view);
+  const [tech] = techsOfPick(view, pick);
+  return {
+    /** The choice as the card shows it: this is what is sent. */
+    pick,
+    who: pick.who,
+    card: whoCard(view),
+    /** The tech who gets the job, when it goes to one by name. */
+    tech: pick.who === "one" ? tech : undefined,
+    takerId: pick.who === "me" ? userId : pick.who === "one" ? pick.techId : null,
+    /** The pick after a press on this tech. */
+    tapped: (id: string) => tapped(view, id),
+    isFailed: techs === null && can.canList && !board.isLoading,
     isRefused: isGoneCode(codeOf(board.error)),
     retry: () => void board.refetch(),
-    label: mainLabel({
-      who,
-      free: free?.length ?? null,
-      techName: tech === undefined ? undefined : tech.name,
-    }),
-    /** One tech, and none picked: nothing to send yet. */
-    isMissing: who === "one" && tech === undefined,
+    label: mainLabel(view),
+    /** Nobody is free and nobody is picked: nothing to send yet. */
+    isMissing: isWhoMissing(view),
     sendTo: {
-      freeTechIds: free?.map((one) => one.id),
+      freeTechIds: freeOf(view)?.map((one) => one.id),
       isLater: !isNow && techs !== null,
       me: userId,
     },

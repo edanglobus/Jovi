@@ -153,7 +153,7 @@ field says so), and it never goes to a log. `platform.admins` holds ids only.
 | Route                                                     | Access            | Input                                               | Answer                                                         | Errors besides the usual            |
 | --------------------------------------------------------- | ----------------- | --------------------------------------------------- | -------------------------------------------------------------- | ----------------------------------- |
 | GET `/v1/businesses/{businessId}/plan`                    | `business.manage` |                                                     | plan, features: state, used, limit, starts again, available in |                                     |
-| GET `/v1/admin/businesses`                                | admin             | `q`, page                                           | name, owner, plan, usage, cost                                 | 403 `second_step_needed`            |
+| POST `/v1/admin/businesses/search`                        | admin             | `q`, page                                           | name, owner, plan, usage, cost                                 | 403 `second_step_needed`            |
 | GET `/v1/admin/businesses/{businessId}`                   | admin             |                                                     | the business, features, changes                                |                                     |
 | PUT `/v1/admin/businesses/{businessId}/plan`              | admin             | plan, reason, seen                                  | the business                                                   | 409 `changed_since`                 |
 | PUT `/v1/admin/businesses/{businessId}/features/{key}`    | admin             | `plan`, `on` or `off`; limit, ends at, reason, seen | the business                                                   | 409 `changed_since`                 |
@@ -161,6 +161,7 @@ field says so), and it never goes to a log. `platform.admins` holds ids only.
 | GET, PUT `/v1/admin/features`, `/v1/admin/features/{key}` | admin             | paused, number a day, reason, seen                  | the features                                                   | 409 `changed_since`                 |
 | GET `/v1/admin/changes`                                   | admin             | page                                                | the changes                                                    |                                     |
 
+Worked out in `b681.md`. The list is a POST because the search can be an owner's email (`http-contract.md`).
 `second_step_needed` is answered only to a person in `platform.admins`; everyone else gets 404. The two address routes and the Google
 business search answer 403 `feature_off` for not in the plan, and a new code, 503 `address_search_off`, for limit and pause alike (B678). Older apps already treat any
 failure there as "keep typing".

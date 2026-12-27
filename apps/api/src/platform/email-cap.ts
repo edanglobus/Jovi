@@ -64,7 +64,7 @@ export const emailCapOwner =
     });
 
 /** A notice that can't wait, as `countNotice` counts it and its alert names it. */
-export type NoticeKind = "email_changed" | "paid_feature_full";
+export type NoticeKind = "email_changed" | "paid_feature_full" | "admin_change";
 
 export type EmailCap = ReturnType<typeof createEmailCap>;
 
@@ -192,18 +192,28 @@ export function createEmailCap(deps: {
     /**
      * Counts a notice that can't wait, up to the total and the spare. Never throws and never holds
      * it back: "your email was changed" warns a person whose account may be stolen, and "paid
-     * feature paused today" (B679) is no use tomorrow.
+     * feature paused today" (B679) is no use tomorrow. A change on the admin page (B681) has its
+     * own number a day, checked before the send. With `key`, the email's idempotency key, a retry
+     * counts once a day.
      */
-    countNotice: async (kind: NoticeKind): Promise<void> => {
+    countNotice: async (kind: NoticeKind, key?: string): Promise<void> => {
       const now = today();
       const limit = COUNTED_EMAILS_PER_DAY + EMAIL_SPARE_PER_DAY;
       try {
-        const full = await rateLimits.take([now.check("email_total", limit)]);
+        const total = now.check("email_total", limit);
+        const once = key === undefined ? [] : [now.check("email_once", 1, key)];
+        const full = await rateLimits.take([...once, total]);
+        if (full?.name === "email_once") return;
         await safely(() => (full ? tellTotal(now, kind) : tellCounted(now)));
       } catch (error) {
         logger.warn("email notice not counted", { kind, error });
       }
     },
+    /** A caller's own number a day is full: one warning a UTC day. Never throws. Facts are ids only. */
+    tellFull: (name: string, facts: Record<string, string>): Promise<void> =>
+      safely(async () => {
+        if (await hasRoom(today().check(`${name}_told`, 1))) alert(name, "warn", facts);
+      }),
     /**
      * The email port for listeners and queue handlers: when the provider's own quota is used up,
      * the email waits for the next UTC day. Every other failure comes out as it is.

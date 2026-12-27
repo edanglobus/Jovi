@@ -133,6 +133,20 @@ describe("archive months", () => {
 });
 
 describe("archive rows", () => {
+  it("Given months with imported jobs, then they are marked, and a profit nobody knows is said so, never $0 (B856)", () => {
+    const rows = archiveRows(
+      [
+        month("2026-03", { importedJobs: 16, businessProfitCents: null }),
+        month("2026-02", { importedJobs: 0 }),
+        month("2026-01"),
+      ],
+      2026,
+    );
+
+    expect(rows.map((one) => one.isImported)).toEqual([true, false, false]);
+    expect(rows.map((one) => one.profit)).toEqual(["Not known", "$8,000", "$8,000"]);
+  });
+
   it('Given November 2026 with revenue 1842000, profit 987000 and 142 jobs, when its row shows, then it reads "November 2026", "$18,420", "$9,870", "142"', () => {
     const rows = archiveRows(MONTHS, 2026);
 

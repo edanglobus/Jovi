@@ -6,6 +6,8 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-27 [mobile] `invalidateQueries()` with no filter also reads the open page's own query again. If
+  that page shows "loading" on `isFetching`, it swaps out and loses its answer -> leave its key out
 - 2026-12-25 [mobile] An iPhone's `formSheet` gives its page no height and stretches the ScrollView over the
   whole sheet, footer included -> a full sheet uses `fullSheetOptions`; `sheetOptions` heights have no footer
 - 2026-12-23 [mobile] `gestureEnabled: false` on a `formSheet` does nothing on Android: a drag or a tap
@@ -563,10 +565,10 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-15 [db] (#348) `pnpm test:db` failed 2 tests in `dispatch.routes.db.test.ts` once while other clones shared the same Postgres; alone and on rerun it passed -> rerun the file alone before chasing a red db test on a shared Postgres
 - 2026-12-18 [git] (#350) commitlint `header-max-length` is 72 and the `[bNNN]` tag counts -> count the whole header before committing
 - 2026-12-18 [db] (#361) a pgTAP helper that reads a table by name fails under `set local role jovi_api` (no table grant) -> resolve ids as the owner (`reset role`) before switching to the caller
-- 2026-12-18 [db] (#363) A job moves back to `new` only inside `jobs.take_back` (the `jobs.taking_back` flag in `jobs.check_status_move`); a new backwards move (offered -> new) widens that check and reuses the door, not `is_legal_move` -> keep every backwards move behind the one door
+- 2026-12-18 [db] (#363) A job moves back to `new` only inside `jobs.take_back` (the mark `jobs.taking_back`, asked in `jobs.check_status_move`, B843); a new backwards move (offered -> new) widens that check and reuses the door, not `is_legal_move` -> keep every backwards move behind the one door
 - 2026-12-18 [db] (#363) pgTAP ids built from `pg_temp.id(s)` must be hex; job names like `p1` fail as uuid -> name test jobs `c1`, `d1`
 - 2026-12-18 [db] (#363) a new security definer function granted to `jovi_api` must be added to the allowlist in `supabase/tests/business_isolation.sql`, which `pnpm verify` does not run -> run `scripts/db-test.sh` before pushing SQL
-- 2026-12-18 [db] (#364) a pgTAP test that changes a closed job's amount hits `jobs.lock_closed_money` -> set `jobs.correcting` to `on` locally (the test runs as `correct_amount`'s owner) instead of calling the full correction
+- 2026-12-18 [db] (#364) a pgTAP test that changes a closed job's amount hits `jobs.lock_closed_money` -> open the mark with `platform.open_mark('jobs.correcting', <job id>)` and close it with `platform.close_mark` (B843) instead of calling the full correction
 - 2026-12-18 [api] (#364) `REQUEST_DELIVER_MAX = 5` is now copied in seven use cases -> move it to `platform/outbox` as one constant in a small refactor
 - 2026-12-18 [db] a pgTAP check that reads a table not yet made aborts the whole file at parse time -> read it through a `pg_temp` helper with `execute` so a red run fails each test instead
 - 2026-12-18 [api] the minted `TokenPair` has no user id -> keep the user id from `ensurePhoneUser` next to the session when a later step needs it (login log)
@@ -1532,7 +1534,7 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-26 [mobile] (#1001) a narrower Storybook (195 px for 200% text) hides what large text breaks at 320, as it shrinks nothing and `fontScale` stays 1 -> in the throwaway build replace `fontScale: 1` in react-native-web's `Dimensions`, then grow each text's size and line in the browser
 - 2026-12-26 [db] (#1008) two clones ran `pnpm test:db` on one Postgres: 100 connections ran out ("remaining connection slots are reserved") and both sat still with no error -> run one `test:db` at a time on a shared Postgres, look at `pg_stat_activity` when it is quiet
 - 2026-12-26 [db] (#1008) `pnpm test:db` takes about 9 minutes and prints nothing until the end, so a 10 minute limit looks like a hang -> run it in the background with `--reporter=verbose` to a file
-- 2026-12-26 [api] (#1009) pdfkit 0.21 reads a see-through PNG with a palette under 8 bits byte by byte, not pixel by pixel, and skips unpacking an interlaced one with a clear color -> leave such pictures out before drawing (`integrations/pdf/picture.ts`)
+- 2026-12-26 [api] (#1009) pdfkit 0.21 reads a see-through PNG with a palette under 8 bits byte by byte, not pixel by pixel, and skips unpacking an interlaced one with a clear color -> hand it an 8 bit copy (`few-colors.ts`, #1040) or leave the picture out (`picture.ts`)
 - 2026-12-26 [api] (#1009) a port wrapper that copies `reader.on` once misses a later change -> pass it on with a getter
 - 2026-12-26 [docs] (#1009) Biome formats tables in `.md` too, and the pre-commit hook did not catch it: only `pnpm verify` did -> run `biome check --write` on changed spec files before verify
 - 2026-12-26 [api] (#1009) a new file in `apps/api/src/integrations/*` fails the web test `legal.dom.test.tsx` until it is listed in `COMPANY_OF` -> add it there (null when no vendor) with the file
@@ -1549,3 +1551,54 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-27 [mobile] (B822) a route that takes a new feature door pulls in all that feature imports, so a far screen test fails to load ("Flow is not supported" from the date picker) -> mock the door in that test, as it does for the others
 - 2026-12-27 [mobile] (B820) Expo Router keeps every page inside a route of its own named `__root`, so code that reads `getParent()` finds one navigator more than the layouts show; unit tests with hand-made states passed and the app did not -> open the real app once for anything that reads navigation state
 - 2026-12-27 [mobile] (B823) TanStack Query never runs `refetchInterval` in a node test, as it takes node for a server, so "asked again each minute" fails and "not asked" passes for nothing -> `environmentManager.setIsServer(() => false)` before the first query
+- 2026-12-26 [auth] (#1029) Supabase Auth ends all of a person's sessions without a 2-step code when they enter one -> never ask an owner for a code without telling them the phone app logs out
+- 2026-12-26 [auth] (#1029) Auth 2.180 leaves a session at aal2 after its devices are deleted -> check auth.mfa_factors too, not only the token
+- 2026-12-26 [auth] (#1029) no Docker in the cloud: the Supabase Auth release binary runs against local Postgres with all our migrations -> `specs/2026-12-26-2140-admin-door/spike/run.sh`
+- 2026-12-26 [auth] (#1029) `auth.mfa_amr_claims.created_at` stays at the first code, `updated_at` moves with each new one -> read `updated_at` for the time of the code
+- 2026-12-26 [auth] (#1029) "has a confirmed device" is not "this session's code came from it" -> join `auth.mfa_factors` on `sessions.factor_id`
+- 2026-12-26 [db] (#1029) a lost connection (`ECONNREFUSED`, `CONNECTION_CLOSED`) goes through `mapDbError` unchanged, so routes answer 500, not 503; the admin door maps it itself -> decide once in `platform/db.ts` for reads
+- 2026-12-26 [infra] (#1029) a change of `scripts/db-smoke.mjs` or `scripts/db/supabase-stub.sql` changes the backup image -> run `node scripts/backup/image.mjs --write`
+- 2026-12-26 [testing] (#1030) with several clones testing at once, `pnpm verify` hit a 5 s timeout in an unrelated mobile test and took over 9 minutes -> rerun one package at a time (`turbo run test --concurrency=1`), and give web about 16 minutes in the background
+- 2026-12-26 [web-tests] (#1031) (B516) two runs one after the other on a shared machine differed by twice the time, so "new" looked slower than "old" -> put the old files beside the new ones under another name and time both in the same run
+- 2026-12-26 [web-tests] (#1031) (B516) a loop that opens a page per code or status takes 3 to 5 s under load -> `it.each`, one opening per test
+- 2026-12-26 [tooling] (#1039) with other builders on the same 4 cores, `pnpm verify` and the pre-push hook fail on 5 s test limits -> run them with `TURBO_CONCURRENCY=1 VITEST_MAX_WORKERS=2`; the hook then passed in 24 minutes
+- 2026-12-26 [db] (#1039) the migration version a spec named was taken by another PR before the build -> let the spec name the migration without its version, and pick the version at build time
+- 2026-12-26 [api] (#1049) a new `*.db.test.ts` was put in `adapters/db` with no code file there, and an application test imported `integrations/`: structure and boundaries refused both at the commit -> put a use case's db test next to it in `application/`, and make vendor errors and fakes by shape there
+- 2026-12-26 [api] (#1049) `app.test.ts` reads `app.ts` line by line and wants `logoReader` on the same line as `createFilesModule(` -> keep that call on one line when you add a dep to it
+- 2026-12-26 [db] (#1050) (B661) `on conflict (business_id, phone) where deleted_at is null` fails once the partial index gets a second condition, in test fixtures too -> when a partial unique index changes, change every `on conflict` that names it in the same PR
+- 2026-12-26 [db] (#1050) (B661) `jobs.board_changes` is bumped at the end in the order of the writes, so a transaction that moves two businesses' boards can deadlock with its mirror -> bump both rows in id order first
+- 2026-12-26 [api] (#1050) (B661) the approved shape put a one-time code in a GET query, which load balancer logs keep -> a code or token goes in a body, or after `#` in a web address
+- 2026-12-27 [db] (#1050) (B661) a guard opened by a setting plus `current_user` was forged: any role can set a setting, and inside a definer function `current_user` is the owner, so a granted door walked through -> keep the mark in a table with no grants, by transaction id (`platform.acting_person`, `jobs.copying`), and test the setting together with a granted door
+- 2026-12-27 [db] (#1050) (B661) `jobs.erasing` opened every column -> a flag that lets an exception through compares the whole row with what that exception leaves
+- 2026-12-27 [db] (#1050) (B661) an old copy of a function was found by its lower case `create function`; newer ones are written `CREATE OR REPLACE FUNCTION` -> before you replace a function, compare your start with `prosrc` of a migrated database
+- 2026-12-27 [test] (#1050) (B661) a call that already holds the key share of a business (its idempotency key's foreign key) skips the queue at that row, so a gate there gives no order -> hold a row the call reaches later, or let the rival's own transaction be the gate
+- 2026-12-27 [web-tests] (#1079) (B845) `vi.resetModules` before each page load reads every schema of `@jovi/shared` again, and each load is slower than the one before (0.2 s to 1.3 s over 100 tests) -> call `shareSharedCode()` once in a file with many `loadPage` calls
+- 2026-12-27 [ui] large text looked broken in a browser only because the fonts grew and `fontScale` stayed 1, so parts that stack with `useRoomy` never did -> to see a page with large text, grow the fonts and answer the same `fontScale` in the built file
+- 2026-12-27 [mobile] a save whose answer is lost may have landed: a page that reads again only after a good answer keeps the old money -> read again also after `service_unavailable`, `internal_error` and a changed job, and close when the new amount is there
+- 2026-12-27 [api] (#1071) an error mapped to `AppError` hides the driver's code from `failureReason` and `last_error` -> when `mapDbError` gets a new case, check what the workers log, not only what the route answers
+- 2026-12-27 [testing] (#1071) every 5xx writes two ERROR lines, "unexpected error" and the access line "request failed" -> count the lines with the reason, not all error lines
+- 2026-12-27 [testing] (#1071) checks after the first failing `expect` of a red test never run -> run them with care in the green step, they may be wrong
+- 2026-12-27 [db] (#1069) a function that locks rows and is called in the middle of a longer erase can break the lock order: the caller locked jobs after it -> look at what the caller locks next, not only at the function
+- 2026-12-27 [db] (#1069) `on_the_way_email.sql` lists every trigger on `jobs.job_events` by name, so a new trigger there fails a test of another feature -> run the whole pgTAP suite when you add a trigger
+- 2026-12-27 [api] (#1069) a `Refresh` header on the answer of a POST makes the browser load the press's own address with GET -> set it only on GET answers
+- 2026-12-27 [db] (#1070) `identity.user_login_of` joins `identity.users`, so it finds no email for an admin with no business -> use `identity.admin_login_email` for admins
+- 2026-12-27 [ci] (#1071) a general error added to the contract changes every route in `openapi.yaml`, so open PRs with new routes went red after it merged -> merge pre-develop in and run `pnpm contract` in each before merging it
+- 2026-12-27 [agents] two items built side by side picked the same migration version -> the run hands out the versions, not the builders
+- 2026-12-27 [testing] (#1086) a stand-in for the email count recorded calls, so it could not see that the real count skips a retry -> for "counted once" read the counter itself, not how often it was asked
+- 2026-12-27 [api] (#1088) (B852) emails held until tomorrow went out first and used up a new day's own number -> count by the day the thing happened, not the day it is sent
+- 2026-12-27 [api] (#1088) a new number of emails a day must fit Resend's 100 with codes, counted and spare -> add the sum to a test
+- 2026-12-27 [db] (B855) jobs from an owner's file have amounts nobody knows; each sum turned them into $0 in another place (types, areas, returning customers, exports) -> to test a hole, import a file with gaps into a business with normal jobs, save every GET answer before and after, and compare
+- 2026-12-27 [mobile] (B856) the phone's screens can be seen without a phone: build `apps/mobile/src/app` with Vite on react-native-web (stubs for expo-router and expo modules) against a real local API; `process.env.EXPO_PUBLIC_*` must be replaced one by one at build
+- 2026-12-27 [web-tests] (B856) a job number like 1043 after `#` in a test reads as a raw hex color and fails `css-variables.test.ts` -> build it from the number
+- 2026-12-27 [web-tests] (B855) every file in `apps/api/src/integrations/*` must be in `COMPANY_OF` of `legal.dom.test.tsx`, null for a helper
+- 2026-12-27 [db] (#1091) a guard that reads a setting and compares `current_user` with a function's owner can be forged inside any definer function -> open it with `platform.open_mark` and ask `platform.mark_is_open`
+- 2026-12-27 [db] (#1091) an invoker trigger that asks a mark gives 42501 to a role that may write the table but not read the marks -> make such a guard `security definer`
+- 2026-12-27 [db] (#1090) erasing a person deletes only their row in `identity.user_logins`; the admin row and `auth.users` stay, so `on delete cascade` from those never runs -> personal data tied to a login needs a delete trigger on `identity.user_logins`, and a test that deletes only that row
+- 2026-12-27 [db] (#1090) a delete that waits for a row lock checks again only the columns of that row, not a function or subquery that reads the table -> a clean-up job compares the row's own time column
+- 2026-12-27 [api] (B855) ExcelJS can be hung, or have its prototype changed, by a small harmful .xlsx (merges, columns, defined names, hidden zip entries) -> read a stranger's file with our own reader in `integrations/spreadsheet`, ExcelJS only writes
+- 2026-12-27 [db] (B855) "nobody changed it" by `updated_at = created_at` broke when a second import changed only a count -> ask `audit.log` which columns changed
+- 2026-12-27 [db] (B855) right after a big write, or in a new database, Postgres has no statistics and guesses one row, so a join or a correlated `exists` over thousands of rows compared all with all (undo: 4 s or 15 s, by luck) -> collect the ids in an array first and use `= any (ids)`; time it on a fresh database more than once
+- 2026-12-27 [mobile] (B858) a refusal drawn above a long form is out of sight when the button under it was pressed -> move the page to the warning; only a run in a browser against the real API showed it
+- 2026-12-27 [mobile] (B858) state is too late for the second of two quick presses on Create job, which made two jobs -> a ref, as the web has
+- 2026-12-27 [mobile] (B866) a feature's door that draws nothing for some data must say so before its `require`: a page tested in node can't load the part -> check the data in `index.ts`
+- 2026-12-27 [db] words written about a customer or person after their erase stay for ever: `customers.erase` returns early the second time -> a function that saves free text refuses a job whose address is `erased`, and takes the lock the erase takes (`identity.lock_members`, then the job)

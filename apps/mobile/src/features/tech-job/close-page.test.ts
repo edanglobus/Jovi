@@ -12,7 +12,7 @@ const fs = (
 const read = (path: string) => fs.readFileSync(new URL(path, import.meta.url), "utf8");
 
 describe("Close the job on one page", () => {
-  it("Given a done close, then amount, split, tax, parts, photo and email are on one page over one button", () => {
+  it("Given a done close, then amount, split, tax, parts, photo, the note for next time and email are on one page over one button", () => {
     const form = read("./components/CloseForm.tsx");
     const places = [
       "<PaidCard",
@@ -20,6 +20,7 @@ describe("Close the job on one page", () => {
       "<TaxRow",
       "<PartsRow",
       "<PhotoRow",
+      "<NextTime",
       "close.email.label",
     ].map((part) => form.indexOf(part));
 
@@ -90,16 +91,20 @@ describe("Close the job on one page", () => {
     );
   });
 
-  it("Given a closed job, then the split shows at once under the mascot and Next job works right away; a failed, saved or canceled close has no cheer (B543)", () => {
+  // A close saved with no signal cheers too since the design changes of Dec 27 (4): the tech's work is done.
+  it("Given a closed job, then the split shows at once under the mascot and Next job works right away; a failed or canceled close has no cheer (B543)", () => {
     const end = read("./components/CloseEnd.tsx");
-    const [closed = "", saved = ""] = end.split("export function Saved");
-    const done = closed.slice(closed.indexOf("<DonePage"));
+    const part = (name: string) => end.split(`function ${name}(`)[1]?.split("\n}\n")[0] ?? "";
 
-    expect(done).toMatch(/<MascotCheer[\s\S]*<MoneyLines lines=\{closedLines\(summary\)\}/);
-    expect(done).toMatch(/<Button onPress=\{onDone\}>\{t\("close\.nextJob"\)\}/);
+    expect(part("Closed")).toContain("lines={closedLines(summary)}");
+    expect(part("Closed").indexOf('summary.kind === "canceled"')).toBeLessThan(
+      part("Closed").indexOf("<Cheer"),
+    );
+    expect(part("Cheer")).toMatch(/<MascotCheer[\s\S]*<MoneyLines lines=\{lines\}/);
+    expect(part("Cheer")).toMatch(/<Button onPress=\{onDone\}>\{t\("close\.nextJob"\)\}/);
     expect(end.match(/<MascotCheer/g)).toHaveLength(1);
-    expect(closed.indexOf('summary.kind === "canceled"')).toBeLessThan(closed.indexOf("<DonePage"));
-    expect(saved).not.toContain("Mascot");
+    expect(part("Saved")).toMatch(/body\.result !== "done"[\s\S]*<SavedShort[\s\S]*<Cheer/);
+    expect(part("SavedShort") + part("End")).not.toMatch(/Mascot|Cheer/);
     expect(read("./components/CloseForm.tsx")).not.toContain("Mascot");
   });
 

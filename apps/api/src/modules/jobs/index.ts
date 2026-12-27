@@ -1,6 +1,7 @@
-// Module: jobs. Create jobs, a tech's own add and its undo, address search for a new job, the owner's board and calendar, who is free for a job, the tech's own schedule, the job list and search, the owner's Jobs table, saved filter sets, change status, the tech's work view and canceled job view, the owner's job detail and a done job's money, edit, close and cancel jobs, correct amounts (and preview a correction), the owner's percent on one job, job types (list, add, edit, archive, and their tech percent), estimates (build, send, resend, revise, and the customer's decision, by link or marked by hand). Publishes: JobCreated, JobStatusChanged, JobClosed, EstimateSent, EstimateDecided.
+// Module: jobs. Create jobs, a tech's own add and its undo, address search for a new job, the owner's board and calendar, who is free for a job, the tech's own schedule, the job list and search, the owner's Jobs table, saved filter sets, change status, the tech's work view and canceled job view, the owner's job detail and a done job's money, edit, close and cancel jobs, correct amounts (and preview a correction), the owner's percent on one job, job types (list, add, edit, archive, and their tech percent), estimates (build, send, resend, revise, and the customer's decision, by link or marked by hand), import past jobs from a file and undo it. Publishes: JobCreated, JobStatusChanged, JobClosed, EstimateSent, EstimateDecided.
 // This file is the only public door into the module. Other modules import from here only.
 import type { CountedMaps } from "../../integrations/maps";
+import type { SpreadsheetReader } from "../../integrations/spreadsheet";
 import type { Db } from "../../platform/db";
 import type { Logger } from "../../platform/logger";
 import type { OutboxDeliverer } from "../../platform/outbox";
@@ -17,6 +18,7 @@ import { createJobCorrectRepo } from "./adapters/db/job-correct.repo";
 import { createJobCreateCheck, createJobIdCheck } from "./adapters/db/job-create-check.repo";
 import { createJobDetailRepo } from "./adapters/db/job-detail.repo";
 import { createJobEditRepo } from "./adapters/db/job-edit.repo";
+import { createJobImportsRepo } from "./adapters/db/job-imports.repo";
 import { createJobMoneyRepo } from "./adapters/db/job-money.repo";
 import { createJobNowRepo } from "./adapters/db/job-now.repo";
 import { createJobPercentRepo } from "./adapters/db/job-percent.repo";
@@ -28,9 +30,11 @@ import { createJobWorkRepo } from "./adapters/db/job-work.repo";
 import { createJobsRepo, jobRow } from "./adapters/db/jobs.repo";
 import { createJobsTableRepo } from "./adapters/db/jobs-table.repo";
 import { createMyScheduleRepo } from "./adapters/db/my-schedule.repo";
+import { createNextTimeNoteRepo } from "./adapters/db/next-time-notes.repo";
 import { createOwnJobsRepo } from "./adapters/db/own-jobs.repo";
 import { createPickedPlaces } from "./adapters/db/picked-places.repo";
 import { createSavedFiltersRepo } from "./adapters/db/saved-filters.repo";
+import { createThanksRepo } from "./adapters/db/thanks.repo";
 import { createUsualAreas } from "./adapters/db/usual-area.repo";
 import { mountJobRoutes } from "./adapters/http/jobs.routes";
 import { createAddressFinder } from "./adapters/maps/address-finder";
@@ -63,11 +67,18 @@ import { getJobDetail } from "./application/get-job-detail";
 import { getJobMoney } from "./application/get-job-money";
 import { getMySchedule } from "./application/get-my-schedule";
 import { getWork } from "./application/get-work";
+import {
+  checkJobImport,
+  importJobs,
+  listJobImports,
+  undoJobImport,
+} from "./application/import-jobs";
 import { listJobTypePercents } from "./application/list-job-type-percents";
 import { moveStatus } from "./application/move-status";
 import { createNearPoint } from "./application/near-point";
 import { placeLookup } from "./application/place-lookup";
 import { previewJobPercent } from "./application/preview-job-percent";
+import { removeNextTimeNote } from "./application/remove-next-time-note";
 import { resolveAddress } from "./application/resolve-address";
 import { listSavedFilters, saveFilters } from "./application/saved-filters";
 import { searchJobs } from "./application/search-jobs";
@@ -75,6 +86,7 @@ import { searchJobsTable } from "./application/search-jobs-table";
 import { setJobPercent } from "./application/set-job-percent";
 import { setJobTypePercent } from "./application/set-job-type-percent";
 import { suggestAddresses } from "./application/suggest-addresses";
+import { giveThanks, listMyThanks, markThanksSeen } from "./application/thanks";
 import { undoOwnJob } from "./application/undo-own-job";
 import { partsAboveAmount } from "./domain/close-rules";
 
@@ -89,6 +101,8 @@ export function createJobsModule(deps: {
   logger: Pick<Logger, "warn" | "error">;
   /** The address lookup (B178) and estimate email (B517) limits, shared by every API instance. */
   rateLimits: RateLimits;
+  /** Reads the files of past jobs (B855). */
+  files: SpreadsheetReader;
 }) {
   const addresses = createAddressFinder(deps.maps);
   const rights = createJobCreateCheck(deps.db);
@@ -104,6 +118,8 @@ export function createJobsModule(deps: {
   });
   const ownJobs = createOwnJobsRepo(deps.db);
   const jobTypes = createJobTypesRepo(deps.db);
+  const imports = createJobImportsRepo(deps.db);
+  const thanks = createThanksRepo(deps.db);
   const estimates = createEstimatesRepo(deps.db, deps.rateLimits);
   return {
     jobTypes,
@@ -117,6 +133,10 @@ export function createJobsModule(deps: {
     undoOwnJob: undoOwnJob({ ownJobs }),
     editJob: editJob({ jobs, edits: createJobEditRepo(deps.db), outbox: deps.outbox, places }),
     doJobNow: doJobNow({ jobs: createJobNowRepo(deps.db), outbox: deps.outbox }),
+    checkJobImport: checkJobImport({ files: deps.files, imports }),
+    importJobs: importJobs({ files: deps.files, imports }),
+    listJobImports: listJobImports({ imports }),
+    undoJobImport: undoJobImport({ imports }),
     moveStatus: moveStatus({ statuses: createJobStatusRepo(deps.db) }),
     closeJob: closeJob({ closes: createJobCloseRepo(deps.db, deps.logger), outbox: deps.outbox }),
     correctJobAmount: correctJobAmount({ corrections: createJobCorrectRepo(deps.db) }),
@@ -124,6 +144,10 @@ export function createJobsModule(deps: {
     cancelJob: cancelJob({ cancels: createJobCancelRepo(deps.db), outbox: deps.outbox }),
     setJobPercent: setJobPercent({ percents: createJobPercentRepo(deps.db) }),
     previewJobPercent: previewJobPercent({ previews: createJobPercentPreviewRepo(deps.db) }),
+    removeNextTimeNote: removeNextTimeNote({ notes: createNextTimeNoteRepo(deps.db) }),
+    giveThanks: giveThanks({ thanks }),
+    listMyThanks: listMyThanks({ thanks }),
+    markThanksSeen: markThanksSeen({ thanks }),
     getWork: getWork({ works: createJobWorkRepo(deps.db) }),
     getCanceledJob: getCanceledJob({ canceled: createCanceledJobRepo(deps.db) }),
     getJobDetail: getJobDetail({ details: createJobDetailRepo(deps.db) }),

@@ -2,7 +2,7 @@
 import type { BusinessActions } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { t } from "../../i18n";
-import { activeSection, NAV_SECTIONS, toggleCollapsed, visibleSections } from ".";
+import { activeSection, menuPath, NAV_SECTIONS, toggleCollapsed, visibleSections } from ".";
 
 const A = "0193b6a0-7c00-7000-8000-00000000000a";
 const B = "0193b6a0-7c00-7000-8000-00000000000b";
@@ -125,5 +125,23 @@ describe("activeSection compare months", () => {
     const active = activeSection(pathname);
 
     expect(active).toBe("insights");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-27-0140-web-getting-around (Breadcrumbs).
+describe("menuPath", () => {
+  it("Given History opened from Money, then the menu is on Money; opened from Insights, on Insights", () => {
+    const section = (search: Record<string, unknown>) =>
+      activeSection(menuPath("/insights/history", search));
+
+    expect(section({ from: "money" })).toBe("money");
+    expect(section({ from: "money", year: 2025 })).toBe("money");
+    expect(section({})).toBe("insights");
+    expect(section({ from: "/log-in" })).toBe("insights");
+  });
+
+  it("Given another page, then `from` changes nothing", () => {
+    expect(menuPath("/insights", { from: "money" })).toBe("/insights");
+    expect(menuPath("/jobs", {})).toBe("/jobs");
   });
 });

@@ -34,6 +34,8 @@ export type CloseJobInput = {
       confirmPartsAboveAmount?: boolean | undefined;
       /** Saved on the job's customer (B124); left out: the saved one stays. */
       customerEmail?: string | undefined;
+      /** For the next visit to this customer at this address (B866). */
+      nextTimeNote?: string | undefined;
     }
   | { result: "customer_canceled"; cancelReason: string }
 );
@@ -88,6 +90,9 @@ export const closeJob =
         ...once,
         ...(input.result === "done" && input.customerEmail
           ? { customerEmail: input.customerEmail }
+          : {}),
+        ...(input.result === "done" && input.nextTimeNote
+          ? { nextTimeNote: input.nextTimeNote }
           : {}),
       },
       (view) => decide(input, view),

@@ -3,7 +3,7 @@
 -- The API calls these functions as the role jovi_api, with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(9);
+select plan(12);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro (default 40%); Ann (30%), Dan and
 -- Eve (disabled) are its techs, Hal only accepts offers. Bob owns Bob Locks and does his own jobs;
@@ -181,8 +181,28 @@ select is(
 );
 select is(
   (select array_agg(distinct k order by k) from ann_lines, jsonb_array_elements(page -> 'entries') e, jsonb_object_keys(e) k),
-  array['cents', 'created_at', 'created_by', 'id', 'job_id', 'job_type_name', 'kind', 'reason', 'tech_id'],
+  array['cents', 'created_at', 'created_by', 'id', 'job_id', 'job_number', 'job_type_name', 'kind', 'pay', 'reason', 'tech_id'],
   'Given a listed entry, when it answers, then it holds no customer name, phone or address'
+);
+
+-- Spec: agent-os/specs/2026-12-27-0140-eighteen-design-changes (3)
+select is(
+  (select count(*) from ann_lines, jsonb_array_elements(page -> 'entries') e
+     join jobs.jobs j on j.id = (e ->> 'job_id')::uuid where (e ->> 'job_number')::int = j.number),
+  3::bigint,
+  'Given a line with a job, when it is listed, then it answers the job''s number'
+);
+select is(
+  (select e -> 'pay' from ann_lines, jsonb_array_elements(page -> 'entries') e
+    where (e ->> 'job_id')::uuid = pg_temp.job('c2')),
+  '{"paid_to": "business", "payment_method": "card", "paid_cents": 10000, "tech_share_cents": 3000}'::jsonb,
+  'Given a job line, when it is listed, then it answers what was paid, to whom, how, and what the tech keeps'
+);
+select is(
+  (select jsonb_agg(e -> 'pay') from ann_lines, jsonb_array_elements(page -> 'entries') e
+    where (e ->> 'job_id')::uuid = pg_temp.job('c1')),
+  '[null, null]'::jsonb,
+  'Given a job whose amount was corrected, when its lines are listed, then neither answers a pay that does not add up to it'
 );
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000041a1');
@@ -205,12 +225,12 @@ select ok(
 select pg_temp.as_owner();
 select is(
   (select coalesce(array_agg(format('%s %s', f, r) order by 1), '{}')
-     from unnest(array['jobs.type_name(uuid,uuid)', 'ledger.entries_page(uuid,uuid,timestamptz,uuid,integer)']) f
+     from unnest(array['jobs.type_name(uuid,uuid)', 'jobs.line_job(uuid,uuid)', 'ledger.entries_page(uuid,uuid,timestamptz,uuid,integer)']) f
     cross join (values ('anon'), ('authenticated'), ('service_role'), ('public'), ('jovi_api')) roles(r)
     where has_function_privilege(r, f::regprocedure, 'EXECUTE')
           <> (r = 'jovi_api' and f like 'ledger.entries_page%')),
   '{}'::text[],
-  'Given the new and replaced functions, when their grants are checked, then only the API role runs entries_page and nobody runs jobs.type_name'
+  'Given the new and replaced functions, when their grants are checked, then only the API role runs entries_page and nobody runs jobs.type_name or jobs.line_job'
 );
 
 select * from finish();

@@ -69,19 +69,23 @@ export const jobsBody = (ask: {
 export const nameText = ({ name, company }: Pick<CustomerListItem, "name" | "company">): string =>
   name ?? company ?? t("customers.noName");
 
-/** "Dec 15" in the business time zone, whatever the browser's. */
-export const shortDate = (at: string, timeZone: string): string =>
-  new Intl.DateTimeFormat(DEFAULT_LOCALE, { timeZone, month: "short", day: "numeric" }).format(
-    new Date(at),
-  );
-
 const dayOf = (at: Date, timeZone: string) => businessClock(at, timeZone).day;
+const yearOf = (at: Date, timeZone: string) => dayOf(at, timeZone).slice(0, 4);
+
+/** "Dec 15" in the business time zone, whatever the browser's; with the year when it is not this one. */
+const shortDate = (at: string, timeZone: string, now: Date): string =>
+  new Intl.DateTimeFormat(DEFAULT_LOCALE, {
+    timeZone,
+    month: "short",
+    day: "numeric",
+    ...(yearOf(new Date(at), timeZone) !== yearOf(now, timeZone) && { year: "numeric" }),
+  }).format(new Date(at));
 
 /** "Today", or "Dec 15", in the business time zone. */
 const dayText = (at: string, timeZone: string, now: Date): string =>
   dayOf(new Date(at), timeZone) === dayOf(now, timeZone)
     ? t("customers.today")
-    : shortDate(at, timeZone);
+    : shortDate(at, timeZone, now);
 
 /** Name and company over address. Neither: the phone, as nothing else in the row has it. */
 export const customerText = (customer: CustomerListItem): DataTableTextProps => ({
@@ -180,18 +184,18 @@ export function statsOf(
 }
 
 /** "1042 · Dec 17 · Dani" with its number sign; a job with no tech says so. */
-export const jobLine = (job: JobListItem, timeZone: string): string =>
+export const jobLine = (job: JobListItem, timeZone: string, now: Date): string =>
   t("customers.drawer.jobLine", {
     number: job.number,
-    date: [shortDate(job.start, timeZone), originalText(job, timeZone)]
+    date: [shortDate(job.start, timeZone, now), originalText(job, timeZone)]
       .filter((part) => part !== null)
       .join(" · "),
-    tech: job.techId ? personName(job.techName) : t("customers.drawer.noTech"),
+    tech: job.techId ? personName(job.techName) : (job.techName ?? t("customers.drawer.noTech")),
   });
 
 /** `jobLine`, and the job's notes on a line of their own (B650). */
-export const jobRowLine = (job: JobSearchRow, timeZone: string): string =>
-  job.notes ? `${jobLine(job, timeZone)}\n${job.notes}` : jobLine(job, timeZone);
+export const jobRowLine = (job: JobSearchRow, timeZone: string, now: Date): string =>
+  job.notes ? `${jobLine(job, timeZone, now)}\n${job.notes}` : jobLine(job, timeZone, now);
 
 /** The same jobs with no notes: once the customer themselves is refused. */
 export const withoutNotes = (pages: JobSearchPage[]): JobSearchPage[] =>

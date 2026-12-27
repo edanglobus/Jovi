@@ -177,7 +177,7 @@ describe("job notes in the customer panel: the row", () => {
     expect(before).toContain(GATE);
     expect(sentTo("getJobDetail").at(-1)?.input.params).toMatchObject({ jobId: world.jobs[0]?.id });
     expect(back("Sarah Miller")).toBeDefined();
-    expect(panelText()).toContain(`Done · ${numbered(1042)}`);
+    expect(panelText()).toContain(`Job ${numbered(1042)}Done`);
   });
 });
 
@@ -301,7 +301,7 @@ describe("job notes in the customer panel: after a refusal", () => {
       await press(back("Sarah Miller"));
 
       expect(held).toContain(GATE);
-      expect(open).toContain(`Done · ${numbered(1042)}`);
+      expect(open).toContain(`Job ${numbered(1042)}Done`);
       expect(textOf(1042)).toBe(bare(1042));
       expect(seenSince([GATE])).toEqual([]);
     },

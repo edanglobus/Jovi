@@ -49,6 +49,15 @@ describe("bestMonth", () => {
     expect(best).toBe("2026-11");
   });
 
+  it("given a month whose kept money is only partly known, then no month is named the best", () => {
+    const best = bestMonth([
+      { month: "2026-11", jobsDone: 5, keptCents: 9000 },
+      { month: "2026-12", jobsDone: 9, keptCents: 100, keptUnknownJobs: 1 },
+    ]);
+
+    expect(best).toBeNull();
+  });
+
   it("given no month with 3 jobs, then there is no best month", () => {
     const best = bestMonth([{ month: "2026-12", jobsDone: 2, keptCents: 9000 }]);
 
@@ -79,6 +88,15 @@ describe("jobTypesTitle", () => {
       bestPerJobId: SAFE,
       timesTenths: 28,
     });
+  });
+
+  // Spec: agent-os/specs/2026-12-27-0930-import-past-jobs (B855)
+  it("given imported jobs whose file doesn't say what was kept, then the best per job counts only the known ones", () => {
+    const safe = { jobTypeId: SAFE, jobsDone: 9, keptCents: 138000, keptUnknownJobs: 4 };
+    const mostlyUnknown = { jobTypeId: REKEY, jobsDone: 9, keptCents: 138000, keptUnknownJobs: 7 };
+
+    expect(jobTypesTitle([lockouts, safe])).toMatchObject({ bestPerJobId: SAFE, timesTenths: 28 });
+    expect(jobTypesTitle([lockouts, mostlyUnknown])).toMatchObject({ kind: "most_kept" });
   });
 
   it("given a job type with 2 jobs, then it is never named as the best per job", () => {

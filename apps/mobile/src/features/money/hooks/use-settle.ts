@@ -45,13 +45,15 @@ export function useSettle(ask: {
       onChange,
     }),
   );
-  const { dialog, note } = useSyncExternalStore(desk.subscribe, desk.state);
+  const { dialog, square, note } = useSyncExternalStore(desk.subscribe, desk.state);
   useFocusEffect(useCallback(() => () => desk.cancel(), [desk]));
   useEffect(() => {
     if (isRefused) desk.drop();
   }, [desk, isRefused]);
   return {
+    businessId,
     dialog: focused && !isRefused ? dialog : null,
+    square: focused && !isRefused ? square : null,
     note: isRefused ? null : noteAbout === undefined ? note : desk.noteFor(noteAbout),
     open: desk.open,
     cancel: desk.cancel,

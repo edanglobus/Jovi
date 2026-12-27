@@ -3,6 +3,7 @@
 // the x's size classes (`size-6`, `h-6 w-6`, `min-h-6 min-w-6`, `size-[24px]`): happy-dom has no layout.
 import { act } from "react";
 import { createRoot } from "react-dom/client";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { FilterChips } from "./index";
 
@@ -69,5 +70,15 @@ describe("@jovi/ui/web FilterChips", () => {
 
     expect(host.childElementCount).toBe(0);
     act(() => root.unmount());
+  });
+
+  // Spec: agent-os/specs/2026-12-27-0140-eighteen-design-changes, 15
+  it("Given a chosen filter, then its chip has the blue line, fill and words", () => {
+    const chip = { id: "dani", label: "Dani", removeLabel: "Remove Dani", onRemove: vi.fn() };
+    const out = renderToStaticMarkup(<FilterChips note="2 jobs" chips={[chip]} />);
+
+    for (const name of ["border-border-brand", "bg-status-info-bg", "text-text-link"]) {
+      expect(out).toContain(name);
+    }
   });
 });

@@ -1,7 +1,10 @@
 // Phone ChoiceChips (design/v4/ux-review/phone-new-job.png): one pick from a few words (job type, lead
 // source, payment method). Tapping the picked one clears it.
-import { useState } from "react";
-import { Pressable, type PressableProps, Text, View } from "react-native";
+import { type ReactNode, useState } from "react";
+import { Pressable, type PressableProps, ScrollView, Text, View } from "react-native";
+
+/** The page's own side room, given back so the first and last chip stand on the page's edge. */
+const ONE_LINE = { paddingHorizontal: 16, gap: 8 } as const;
 
 export interface Choice<T extends string> {
   value: T;
@@ -16,6 +19,7 @@ export function ChoiceChips<T extends string>({
   error,
   disabled = false,
   more,
+  oneLine = false,
 }: {
   label: string;
   choices: readonly Choice<T>[];
@@ -26,12 +30,14 @@ export function ChoiceChips<T extends string>({
   disabled?: boolean;
   /** A last chip that brings the rest of the choices ("More"). */
   more?: { label: string; onMore: () => void } | undefined;
+  /** One line that moves sideways, out to the page's edges (names can be many and long). */
+  oneLine?: boolean;
 }) {
   return (
     <View role="radiogroup" aria-label={label} className="gap-1.5">
       <Text className="font-sans text-label font-[500] text-text-secondary">{label}</Text>
       {/* The chips are 40 high in a 44 target, so the rows keep 8 between them. */}
-      <View className="-my-0.5 flex-row flex-wrap gap-x-2 gap-y-1">
+      <Line isOne={oneLine}>
         {choices.map((choice) => {
           const on = choice.value === picked;
           return (
@@ -56,13 +62,28 @@ export function ChoiceChips<T extends string>({
             onPress={more.onMore}
           />
         ) : null}
-      </View>
+      </Line>
       {error ? (
         <Text role="alert" aria-live="polite" className="font-sans text-caption text-status-danger">
           {error}
         </Text>
       ) : null}
     </View>
+  );
+}
+
+function Line({ isOne, children }: { isOne: boolean; children: ReactNode }) {
+  if (!isOne) return <View className="-my-0.5 flex-row flex-wrap gap-x-2 gap-y-1">{children}</View>;
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      className="-mx-4 -my-0.5"
+      contentContainerStyle={ONE_LINE}
+    >
+      {children}
+    </ScrollView>
   );
 }
 

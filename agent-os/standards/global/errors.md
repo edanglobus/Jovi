@@ -5,10 +5,10 @@ Code: `apps/api/src/platform/errors.ts`, `platform/http/errors.ts`, `@jovi/share
 
 ## Two kinds of failure
 
-| Kind                                             | Example            | How                                                                             |
-| ------------------------------------------------ | ------------------ | ------------------------------------------------------------------------------- |
-| Expected (business rule, bad input, not allowed) | job already closed | Return `Result` in rules and services; throw `AppError` (4xx) at the route edge |
-| Unexpected (bug, DB down, vendor down)           | DB timeout         | Let it throw. The error handler logs it, reports it, returns a hidden 500       |
+| Kind                                             | Example            | How                                                                              |
+| ------------------------------------------------ | ------------------ | -------------------------------------------------------------------------------- |
+| Expected (business rule, bad input, not allowed) | job already closed | Return `Result` in rules and services; throw `AppError` (4xx) at the route edge  |
+| Unexpected (bug, DB down, vendor down)           | DB timeout         | Let it throw. The error handler logs it, reports it, returns a hidden 500 or 503 |
 
 - Pure rules return `Result`: `err("job_already_closed")`. They never throw for expected cases
 - Routes turn a failed `Result` into an `AppError`: `throw conflict("job_already_closed", "...")`
@@ -30,11 +30,16 @@ Code: `apps/api/src/platform/errors.ts`, `platform/http/errors.ts`, `@jovi/share
   conflict 409, too_large 413, rate_limited 429, unavailable 503, internal 500. `/v1` bodies
   over 256 KiB answer 413 `body_too_large` before auth (`platform/http/body-limit.ts`)
 - Database errors are mapped once, in `platform/db` (`mapDbError`), for the real and the fake
-  database: 42501 (live rights said no, token is stale) answers 403 `permission_denied`. Other
+  database: 42501 (live rights said no, token is stale) answers 403 `permission_denied`, 57014 and
+  55P03 (too slow) 503 `database_busy` (nothing was saved), a lost connection (`isConnectionLost`) 503
+  `internal_error` (B844: a write may be saved, so never try it again without its key or say "nothing changed"). Other
   codes stay unexpected until a spec maps them there. A business the caller is not in answers
   404 from `assertCan` before the database is called, so a definer function may raise
   `insufficient_privilege` for a missing action in a business; for a record the caller may not
   know exists it returns `not_found`
+- `JV409` (B661) is a refusal of our own, raised by a trigger, with the code of the 409 as its detail: for a wall no door
+  may forget. `mapDbError` knows each code by name; a new one is added there and in the contract. A door that can say no
+  itself answers an outcome instead
 - Turning a 42501 into a 404 (`notMemberIsNotFound`) keeps the database error as `cause`. The
   `expected error` log line then has its code as `causeCode`: a broken grant is 42501 too.
   Only a code-shaped value is logged (`42501`, `ECONNRESET`), so no phone, email or sentence

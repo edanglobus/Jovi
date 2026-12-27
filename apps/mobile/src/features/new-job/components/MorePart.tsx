@@ -1,4 +1,4 @@
-// The part under "Add price, email or source": what most calls don't need. Hide keeps what is typed.
+// The part under one link: what most calls don't need. Hide keeps what is typed.
 import { leadSources, taxRateText } from "@jovi/shared";
 import { Checkbox, ChoiceChips, FormNote, Input, MoreRow } from "@jovi/ui";
 import { View } from "react-native";
@@ -10,7 +10,7 @@ import { LengthChips } from "./LengthChips";
 type Fields = Pick<NewJobForm, "errors" | "jobType" | "more" | "update">;
 
 /**
- * `isOwn`: a tech's Add a job (B436), with no tax, length, source or urgent: those are the owner's to
+ * `isOwn`: a tech's Add a job (B436), with Price, and no tax, length, source or urgent: those are the owner's to
  * set. A tech sets the tax when they close it.
  */
 export function MorePart({
@@ -34,16 +34,17 @@ export function MorePart({
       title={t(isOwn ? "addJob.more.title" : "newJob.more.title")}
       hideLabel={t("newJob.more.hide")}
     >
-      <Input
-        label={t("newJob.price")}
-        value={draft.price}
-        onChangeText={(value) => form.update("price", value)}
-        hint={usualPrice(jobType)}
-        error={errors.quotedPriceCents}
-        keyboardType="decimal-pad"
-        ltr
-      />
-      {isOwn ? null : (
+      {isOwn ? (
+        <Input
+          label={t("newJob.price")}
+          value={draft.price}
+          onChangeText={(value) => form.update("price", value)}
+          hint={usualPrice(jobType)}
+          error={errors.quotedPriceCents}
+          keyboardType="decimal-pad"
+          ltr
+        />
+      ) : (
         <Input
           label={t("priced.tax")}
           placeholder={t("priced.noTax")}

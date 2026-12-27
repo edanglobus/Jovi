@@ -83,7 +83,6 @@ async function sendThenSwitch(route: string, who?: "Dani Reyes") {
   await open({ [A]: OWNER });
   await fillJob();
   if (who) {
-    await pick("who", "One tech");
     await pick("who", who);
   }
   await pressMain();

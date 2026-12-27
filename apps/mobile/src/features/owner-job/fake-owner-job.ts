@@ -1,5 +1,5 @@
 // Test support: one job as the API answers Owner job and Edit job, for the tests of the v4 look (B643).
-import type { PermissionKey } from "@jovi/shared";
+import type { NextTimeNote, PermissionKey } from "@jovi/shared";
 import {
   bad,
   fakeRoutes,
@@ -16,6 +16,7 @@ export const DANI = "0193b6a0-7c00-7000-8000-0000000000d1";
 export const LOCKOUT = "0193b6a0-7c00-7000-8000-0000000000e1";
 export const OWNER: PermissionKey[] = [
   "job.view_all",
+  "job.cancel",
   "job.assign",
   "job.create",
   "job.close",
@@ -59,6 +60,7 @@ export const job = {
   timeline: [],
   openOffers: [],
   givenBack: null as { techName: string | null; at: string; reason: string } | null,
+  nextTimeNote: null as NextTimeNote | null,
 };
 export const waiting = { status: "new", techId: null, techName: null };
 

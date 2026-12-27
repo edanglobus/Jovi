@@ -108,17 +108,17 @@ describe("no balances yet (B561)", () => {
 });
 
 describe("settling", () => {
-  it("Given the tech's balance screen, then Close week works as before with the same dialog", () => {
+  it("Given the tech's balance screen, then Close week works as before with the same check", () => {
     const dialog = read("features/money/components/SettleConfirm.tsx");
     const tech = read("features/money/screens/TechBalanceScreen.tsx");
 
-    expect(dialog).toMatch(/<Dialog\b/);
+    expect(dialog).toMatch(/<SheetPage\b/);
     expect(tech).toContain("<SettleConfirm");
     expect(tech).toContain('t("money.owner.closeWeek")');
     expect(owner() + screen()).toContain("<SettleConfirm");
   });
 
-  it("Given Mark as received, then balances and that tech's lines are the reads asked again, and the haptic is the shared one", () => {
+  it("Given the money is confirmed, then balances and that tech's lines are the reads asked again, and the haptic is the shared one", () => {
     const hook = read("features/money/hooks/use-settle.ts");
 
     expect(hook).toContain("settleDesk(");
@@ -205,7 +205,7 @@ describe("the tech's view keeps working", () => {
 
     for (const part of [
       't("money.yourBalance")',
-      "t(`money.$" + "{query.data.kind}`)",
+      "t(`money.$" + "{shown.kind}`)",
       't("money.lines.showMore")',
       "onAskFix={openQuestionLine(",
     ]) {

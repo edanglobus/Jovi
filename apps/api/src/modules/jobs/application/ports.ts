@@ -15,9 +15,11 @@ import type {
   FieldDefinition,
   FreeTechs,
   HandDecisionWay,
+  ImportFileProblem,
   Job,
   JobClose,
   JobDetail,
+  JobImport,
   JobPercent,
   JobSearchPage,
   JobSearchRow,
@@ -30,6 +32,7 @@ import type {
   MoneyParty,
   MovableStatus,
   MySchedule,
+  MyThanks,
   PartLine,
   PaymentMethod,
   PhoneE164,
@@ -39,6 +42,8 @@ import type {
   StatusPoint,
 } from "@jovi/shared";
 import type { SplitView } from "../../ledger";
+import type { ImportFacts, JobToSave } from "../domain/import-picture";
+import type { FileSheet } from "../domain/import-values";
 
 export interface NewJobRow {
   id: string;
@@ -180,6 +185,25 @@ export interface JobWorkRepo {
   view(userId: string, businessId: string, jobId: string): Promise<WorkOutcome>;
 }
 
+export interface NextTimeNoteRepo {
+  /** False: no such note, or not the caller's to remove (B866). */
+  remove(userId: string, businessId: string, noteId: string): Promise<boolean>;
+}
+
+export type ThanksRefusal = "not_found" | "not_thankable" | "already_thanked";
+
+/** "Nice work" (B867). The owner's side of one job comes with `JobDetailRepo`. */
+export interface ThanksRepo {
+  /** Without a text: a plain "Nice work". */
+  give(
+    userId: string,
+    thanks: { businessId: string; jobId: string; text?: string | undefined },
+  ): Promise<"sent" | ThanksRefusal>;
+  mine(userId: string): Promise<MyThanks[]>;
+  /** False: no such thanks, or not theirs. */
+  seen(userId: string, thanksId: string): Promise<boolean>;
+}
+
 export type CanceledJobOutcome =
   | { outcome: "found"; canceledJob: CanceledJob }
   | { outcome: "not_found" };
@@ -299,6 +323,8 @@ export interface CloseRequest {
   customerEmail?: string | undefined;
   /** The tech the caller saw on the job (B535); left out: not checked. */
   techId?: string | undefined;
+  /** A done close only: for the next visit, saved in the same transaction (B866). */
+  nextTimeNote?: string | undefined;
 }
 
 export interface CloseAnswer {
@@ -521,9 +547,13 @@ export interface JobSearchRequest extends JobFilterValues {
   rows: number;
 }
 
+/** `isCopy`: another business sent it (B661). For the export only: the answer to the apps leaves it out. */
+export type FoundJob = JobSearchRow & { isCopy?: true };
+export type FoundJobsPage = Omit<JobSearchPage, "items"> & { items: FoundJob[] };
+
 export interface JobSearchRows {
   /** Each item with its start as the database wrote it, for the cursor. */
-  items: { at: string; item: JobSearchRow }[];
+  items: { at: string; item: FoundJob }[];
   totals: JobSearchPage["totals"];
 }
 
@@ -792,4 +822,44 @@ export interface EstimatesRepo {
     decision: EstimateDecision,
     inbox: string | null,
   ): Promise<DecideEstimateOutcome>;
+}
+
+/** Reads an .xlsx or CSV file of a stranger (integrations/spreadsheet). */
+export interface FileReader {
+  read(
+    bytes: Uint8Array,
+    limits: { rows: number },
+  ): Promise<{ ok: true; sheets: FileSheet[] } | { ok: false; problem: ImportFileProblem }>;
+}
+
+/** What a file is compared with. `version` changes with every import and undo. */
+export type VersionedImportFacts = ImportFacts & { version: number };
+
+export interface JobImportsRepo {
+  /** No import.run, live: 42501. */
+  facts(
+    userId: string,
+    ask: { businessId: string; phones: string[]; firstDay: string | null; lastDay: string | null },
+  ): Promise<VersionedImportFacts>;
+  /**
+   * All the jobs or none. saved: also when this id was saved before. changed: another import or an
+   * undo came in since the facts were read. No import.run, live: 42501.
+   */
+  save(
+    userId: string,
+    file: {
+      id: string;
+      businessId: string;
+      fileName: string;
+      leftOutRows: number;
+      version: number;
+      jobs: JobToSave[];
+    },
+  ): Promise<{ outcome: "saved"; import: JobImport } | { outcome: "id_taken" | "changed" }>;
+  list(userId: string, businessId: string): Promise<JobImport[]>;
+  undo(
+    userId: string,
+    businessId: string,
+    importId: string,
+  ): Promise<{ outcome: "undone"; jobs: number; customers: number } | { outcome: "not_found" }>;
 }

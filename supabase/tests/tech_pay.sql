@@ -160,10 +160,10 @@ select pg_temp.part('c1', 1, 4000, 'tech');
 select pg_temp.part('c2', 1, 1000, 'business');
 select pg_temp.part('c6', 1, 5000, 'tech');
 -- The owner's correction rewrites the job's shares in place (as jobs.correct_amount does).
-select set_config('jobs.correcting', 'on', true);
+select platform.open_mark('jobs.correcting', pg_temp.id('c3'));
 update jobs.jobs set amount_cents = 25000, tech_share_cents = 8750, business_share_cents = 16250
  where id = pg_temp.id('c3');
-select set_config('jobs.correcting', '', true);
+select platform.close_mark('jobs.correcting');
 -- Zed and the tech with no name are turned off.
 update identity.memberships set active = false
  where business_id = '00000000-0000-0000-0000-00000000950a' and user_id in (pg_temp.id('a4'), pg_temp.id('a9'));

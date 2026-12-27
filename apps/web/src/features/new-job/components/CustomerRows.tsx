@@ -1,14 +1,40 @@
-// The first rows of New job: phone and name side by side, then the address with its suggestions.
+// Who it is for on New job: phone and name side by side, then the address, each with the customers who fit it.
 import { isOddPhone, lacksStreetNumber, propertyChoices } from "@jovi/shared";
-import { DrawerPair, Input, PhoneInput } from "@jovi/ui/web";
+import { DrawerPair, Input, MatchList, PhoneInput } from "@jovi/ui/web";
 import { useState } from "react";
 import { t } from "../../../i18n";
 import { AddressField } from "../../ui";
+import { customerTitle, matchLine } from "../customer-search";
 import { foundLine, isKnownAddress, isLastAddress } from "../form";
 import type { NewJobForm } from "../hooks/use-new-job";
 
+/** The customers who fit what is typed, under the field that was typed in. */
+export function Matches({ form, by }: { form: NewJobForm; by: "person" | "address" }) {
+  const { shown, more, ...matches } = form.matches;
+  const isHere = matches.by !== null && (matches.by === "address") === (by === "address");
+  if (!isHere || shown.length === 0) return null;
+  return (
+    <div data-field="matches">
+      <MatchList
+        label={t("newJob.matches")}
+        items={shown.map((one) => ({
+          id: one.id,
+          title: customerTitle(one),
+          line: matchLine(one),
+        }))}
+        onPick={(id) => {
+          const found = shown.find((one) => one.id === id);
+          if (found) form.pickCustomer(found);
+        }}
+        more={more > 0 ? t("newJob.match.more", { count: more }) : undefined}
+      />
+    </div>
+  );
+}
+
 export function PhoneAndName({ form }: { form: NewJobForm }) {
-  const { draft, errors, customer } = form;
+  const { draft, errors, customer, matches } = form;
+  const nobodyBy = matches.isNobody ? matches.by : null;
   return (
     <DrawerPair>
       <div data-field="phone">
@@ -18,6 +44,7 @@ export function PhoneAndName({ form }: { form: NewJobForm }) {
           label={t("newJob.phone")}
           value={draft.phone}
           onValueChange={(phone) => form.setField("phone", phone)}
+          {...(nobodyBy === "phone" && { hint: t("newJob.match.nobodyPhone") })}
           {...(isOddPhone(draft.phone) && { hint: t("newJob.phone.odd") })}
           {...(customer && { hint: foundLine(customer) })}
           error={errors.phone}
@@ -31,6 +58,7 @@ export function PhoneAndName({ form }: { form: NewJobForm }) {
           label={t("newJob.name")}
           value={draft.customerName}
           onChange={(event) => form.setField("customerName", event.target.value)}
+          {...(nobodyBy === "name" && { hint: t("newJob.match.nobodyName") })}
           error={errors.customerName}
           errorPath="customerName"
         />
@@ -51,7 +79,10 @@ export function Address({ form }: { form: NewJobForm }) {
         businessId={businessId}
         value={draft.address}
         isKnown={isKnownAddress(draft, customer)}
-        properties={propertyChoices(draft.address, customer)}
+        properties={
+          form.addresses.length > 1 ? form.addresses : propertyChoices(draft.address, customer)
+        }
+        {...(form.addresses.length > 1 && { placeholder: t("newJob.address.which") })}
         onType={form.setAddress}
         onPick={form.pick}
         onFocus={() => setLeft(false)}

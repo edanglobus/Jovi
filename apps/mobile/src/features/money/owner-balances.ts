@@ -168,12 +168,12 @@ const numbered = <K extends "owner" | "own">(kind: K, ids: string[]) =>
     number: ids.length > 1 ? index + 1 : null,
   }));
 
-/** The page, top to bottom. A tech's own lines can be long, so Look back comes before them. */
+/** The page, top to bottom: what is owed now, then Look back. */
 export function moneyParts(businesses: BusinessActions): MoneyPart[] {
   const owner = numbered("owner", ownerBalanceBusinesses(businesses));
   const own = numbered("own", balanceBusinesses(businesses));
   const hasNone = owner.length + own.length === 0;
-  return [...owner, { kind: "look_back" }, ...own, ...(hasNone ? [{ kind: "none" } as const] : [])];
+  return [...owner, ...own, { kind: "look_back" }, ...(hasNone ? [{ kind: "none" } as const] : [])];
 }
 
 /** Whose settle-up day shows under the title: the one owner business, if they may read its day. */

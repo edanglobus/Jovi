@@ -7,14 +7,13 @@ import {
 } from "@jovi/shared";
 import { Badge, Button, type IconName, PageHeader } from "@jovi/ui/web";
 import { type TextKey, t } from "../../../i18n";
-import { LeaveCheck, PricedItems, useLeaveCheck } from "../../ui";
+import { JobBreadcrumb, LeaveCheck, PricedItems, useLeaveCheck } from "../../ui";
 import { type InvoiceActions, useInvoiceActions } from "../hooks/use-invoice-actions";
 import { type Arrived, STATUS_TONES, subtitleText } from "../invoices";
 import { InvoiceCheckDialog } from "./InvoiceCheckDialog";
 import { InvoiceNotices } from "./InvoiceNotices";
 import { InvoicePaper } from "./InvoicePaper";
 import { type Email, HistoryCard, OptionsCard, PaymentCard, SendToCard } from "./InvoiceSide";
-import { JobCrumb } from "./JobCrumb";
 
 /**
  * The loaded page: the paper beside Payment and History (Figma 309:3183), or a draft's form beside who
@@ -65,7 +64,7 @@ export function InvoiceScreen({
     // An email address or an item can be one long word.
     <div ref={view.root} style={{ overflowWrap: "anywhere" }}>
       <PageHeader
-        eyebrow={<JobCrumb number={job.number} />}
+        eyebrow={<JobBreadcrumb job={job} here={t("invoices.card")} />}
         title={t("invoices.title", { number: shown.number })}
         badge={<Badge tone={STATUS_TONES[look]}>{t(`invoices.status.${look}`)}</Badge>}
         subtitle={subtitleText(shown, shown.version > 1 || newer !== null, timeZone)}

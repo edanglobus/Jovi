@@ -1,6 +1,12 @@
 // The invoice PDF in words (B410): only frozen values, so the same invoice and
 // paid mark always give the same document. No customer email or phone: a tech may open it (B124).
-import { formatDate, formatMoney, type PaymentMethod, usPhoneText } from "@jovi/shared";
+import {
+  formatDate,
+  formatMoney,
+  type PaymentMethod,
+  paymentMethodWords,
+  usPhoneText,
+} from "@jovi/shared";
 import type { InvoiceDocument, InvoiceToEmail } from "./ports";
 
 /** The day (`yyyy-mm-dd`, the business's own) and the method a PDF says it was paid. */
@@ -8,14 +14,6 @@ export interface PaidMark {
   on: string;
   with: PaymentMethod;
 }
-
-const methodWords: Record<PaymentMethod, string> = {
-  cash: "Cash",
-  card: "Card",
-  check: "Check",
-  zelle: "Zelle",
-  venmo: "Venmo",
-};
 
 /** "Dec 22, 2026": issuedOn is already the business's own day. */
 const dayText = (day: string) =>
@@ -60,7 +58,7 @@ export function invoiceDocument(invoice: InvoiceToEmail, paid: PaidMark | null):
       { label: paid ? "Total" : "Total due", value: formatMoney(invoice.totalCents) },
     ],
     note: invoice.note,
-    status: paid ? `Paid ${dayText(paid.on)} · ${methodWords[paid.with]}` : "Due on receipt",
+    status: paid ? `Paid ${dayText(paid.on)} · ${paymentMethodWords[paid.with]}` : "Due on receipt",
     questions: phone && `Questions? Call ${phone}.`,
     madeAt: invoice.sentAt,
   };

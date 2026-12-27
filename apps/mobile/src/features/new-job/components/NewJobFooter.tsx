@@ -1,5 +1,7 @@
-// The end of New job: what the draft or the last send said, and the button for it.
-import { Button, FormNote } from "@jovi/ui";
+// The end of New job: what the draft or the last send said, and the button: the part that is missing, or the send.
+import { customerAddresses, type MissingPart } from "@jovi/shared";
+import { Button, FormNote, space } from "@jovi/ui";
+import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
 import { assignFailedNote } from "../assign";
 import { draftWords } from "../draft-saver";
@@ -18,7 +20,23 @@ function madeJobNote({ assign, offers, draft }: NewJobForm) {
     : { text: assignFailedNote(name, assign.error), canRetry: false };
 }
 
-export function NewJobFooter({ form, onClose }: { form: NewJobForm; onClose: () => void }) {
+/** "Next: which job?". */
+function nextLabel(part: MissingPart, { draft, customer }: NewJobForm): string {
+  if (part === "phone" && draft?.customerName.trim()) return t("newJob.next.phoneOf");
+  if (part === "address" && customerAddresses(customer).length > 1) {
+    return t("newJob.next.whichAddress");
+  }
+  return t(`newJob.next.${part}`);
+}
+
+type Props = {
+  form: NewJobForm;
+  onNext: (part: MissingPart) => void;
+  onFinishLater: () => void;
+  onClose: () => void;
+};
+
+export function NewJobFooter({ form, onNext, onFinishLater, onClose }: Props) {
   const made = madeJobNote(form);
   if (made) {
     return (
@@ -26,7 +44,11 @@ export function NewJobFooter({ form, onClose }: { form: NewJobForm; onClose: () 
         <FormNote tone="error">{made.text}</FormNote>
         {/* Only the step that failed is sent again, never a second job. */}
         {made.canRetry ? (
-          <Button loading={form.sending} onPress={form.retryAssign}>
+          <Button
+            loading={form.sending}
+            loadingLabel={t("working.sending")}
+            onPress={form.retryAssign}
+          >
             {t("newJob.assign.retry")}
           </Button>
         ) : null}
@@ -36,20 +58,41 @@ export function NewJobFooter({ form, onClose }: { form: NewJobForm; onClose: () 
       </>
     );
   }
-  const main = form.who ? mainButton(form.who) : { label: t("newJob.create"), disabled: true };
   const { problem } = draftWords(form.saveFailed);
+  const { missing } = form;
   return (
     <>
       {form.banner ? <FormNote tone="error">{form.banner}</FormNote> : null}
       {problem ? <FormNote tone="error">{problem}</FormNote> : null}
-      <Button
-        loading={form.sending}
-        // Job types first: without them the job type can't be checked or marked.
-        disabled={main.disabled || !form.jobTypes.isSuccess}
-        onPress={() => form.submit(form.openJob)}
-      >
-        {form.openJob ? t("newJob.createAnyway") : main.label}
-      </Button>
+      {missing && !form.sending ? (
+        <View style={styles.row}>
+          {form.isBlank ? null : (
+            <Button variant="tertiary" onPress={onFinishLater}>
+              {t("newJob.finishLater")}
+            </Button>
+          )}
+          <Button variant="soft" style={styles.next} onPress={() => onNext(missing)}>
+            {nextLabel(missing, form)}
+          </Button>
+        </View>
+      ) : (
+        <Button
+          loading={form.sending}
+          loadingLabel={t("working.creating")}
+          disabled={!form.who}
+          onPress={() => form.submit(form.openJob)}
+        >
+          {form.openJob || !form.who
+            ? t(form.openJob ? "newJob.createAnyway" : "newJob.create")
+            : mainButton(form.who).label}
+        </Button>
+      )}
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  // Large text puts them under each other.
+  row: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+  next: { flexGrow: 1 },
+});

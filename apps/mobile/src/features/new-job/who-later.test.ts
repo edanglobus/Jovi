@@ -1,6 +1,5 @@
 // Spec: agent-os/specs/2026-12-23-2300-phone-who-is-free-later (B567): the view, rows, button and send.
-// Assumed who.ts: WhoView gets `later?: { techs: TechFreeAt[] | null; isAsking: boolean }`; left out
-//   means not known. The line under the choice is read through whoNote.
+// Words since 2026-12-27-1120-new-job-any-order (B858).
 import type { ApiResult, TechFreeAt, Techs } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createDispatchFlow } from "./dispatch-flow";
@@ -25,7 +24,7 @@ import {
 import type { NewJobDraft } from "./form";
 import { offersNote, offersStateOf } from "./offers-state";
 import { withPick } from "./when";
-import { mainButton, sendTo, techRows, whoNote, whoOptions, withTech } from "./who";
+import { isWhoMissing, mainButton, sendTo, techRows, whoCard, withTech } from "./who";
 
 const KIM = offTech.id;
 const all = { canAssign: true, canAccept: true, canList: true };
@@ -55,9 +54,9 @@ const view = (
   techs: of,
   ...(later ? { later } : {}),
 });
-const lineOf = (shown: ReturnType<typeof view>) => whoNote(shown, false)?.text ?? null;
+const lineOf = (shown: ReturnType<typeof view>) => whoCard(shown, false)?.everyone?.line ?? null;
 const rowsOf = (shown: ReturnType<typeof view>) =>
-  techRows({ ...shown, timeZone: CHICAGO }).map(({ name, line }) => [name, line]);
+  techRows({ ...shown, timeZone: CHICAGO }).map(({ tech, line }) => [tech.name, line]);
 
 /** Presses the main button; gives what was sent. */
 async function press(shown: ReturnType<typeof view>, answers: ApiResult<unknown>[] = []) {
@@ -78,17 +77,17 @@ async function press(shown: ReturnType<typeof view>, answers: ApiResult<unknown>
 }
 const toFree = { businessId: A, only: "free" };
 
-describe("All free techs, later", () => {
-  it('Given Later today at 2:00 PM and an answer with Mike and Dani free, Bo busy and Kim free but not taking offers, then the button says "Send job to 2 free techs" and there is no line', () => {
+describe("Everyone free, later", () => {
+  it('Given Later today at 2:00 PM and an answer with Mike and Dani free, Bo busy and Kim free but not taking offers, then the button says "Send to 2 free techs" and their names are under Everyone free', () => {
     const shown = view(known(answer));
 
     const button = mainButton(shown);
 
-    expect(button).toEqual({ label: "Send job to 2 free techs", disabled: false });
-    expect(lineOf(shown)).toBeNull();
+    expect(button).toEqual({ label: "Send to 2 free techs", disabled: false });
+    expect(lineOf(shown)).toBe("Mike and Dani");
   });
 
-  it('Given "Send job to 2 free techs" is pressed, then the job is made and one `sendOffers` goes with exactly those 2 ids and `only` "free"', async () => {
+  it('Given "Send to 2 free techs" is pressed, then the job is made and one `sendOffers` goes with exactly those 2 ids and `only` "free"', async () => {
     const shown = view(known(answer));
 
     const { api } = await press(shown);
@@ -97,21 +96,27 @@ describe("All free techs, later", () => {
     expect(api.bodies("sendOffers")).toEqual([{ ...toFree, techIds: [MIKE, DANI] }]);
   });
 
-  it('Given one is free, then the button says "Send job to 1 free tech"', () => {
+  it('Given one is free, then the button says "Send to Mike"', () => {
     const shown = view(known([freeAt(MIKE), freeAt(DANI, { isFree: false })]));
 
     const button = mainButton(shown);
 
-    expect(button.label).toBe("Send job to 1 free tech");
+    expect(button.label).toBe("Send to Mike");
   });
 
-  it('Given nobody is free then, then "No tech is free then. The job will wait for you in Needs you." shows, the button is Create job and only `createJob` is sent', async () => {
+  it("Given nobody is free then, then the card says so, the button asks who gets it and nothing can be sent; given Decide later, then only `createJob` is sent", async () => {
     const shown = view(known(nobody));
+    const waits = view(known(nobody), { who: "none" });
 
-    const { api } = await press(shown);
+    const { api } = await press(waits);
 
-    expect(lineOf(shown)).toBe("No tech is free then. The job will wait for you in Needs you.");
-    expect(mainButton(shown)).toEqual({ label: "Create job", disabled: false });
+    expect(whoCard(shown, false)?.everyone).toEqual({
+      title: "Nobody is free then",
+      line: "Pick someone anyway, or choose below",
+      picked: null,
+    });
+    expect([isWhoMissing(shown), isWhoMissing(waits)]).toEqual([true, false]);
+    expect(mainButton(shown)).toEqual({ label: "Next: who gets it?", disabled: true });
     expect(api.routes()).toEqual(["createJob"]);
   });
 
@@ -138,7 +143,7 @@ describe("All free techs, later", () => {
     const { api } = await press(shown);
 
     expect(lineOf(shown)).toBe("Loading your techs…");
-    expect(mainButton(shown).label).toBe("Send job to free techs");
+    expect(mainButton(shown).label).toBe("Send to free techs");
     expect(api.bodies("sendOffers")).toEqual([toFree]);
   });
 
@@ -152,17 +157,17 @@ describe("All free techs, later", () => {
       "We check who is free when you send it.",
     ]);
     expect(shown.map((one) => mainButton(one).label)).toEqual([
-      "Send job to free techs",
-      "Send job to free techs",
+      "Send to free techs",
+      "Send to free techs",
     ]);
     expect(api.bodies("sendOffers")).toEqual([toFree]);
   });
 });
 
-describe("One tech, later", () => {
+describe("The techs, later", () => {
   const one = { who: "assign" } as const;
 
-  it('Given an answer for a Chicago business, then every tech but the caller is listed with "Free", "Free until 5:15 PM" on the Chicago clock, "Busy then" or "Not taking offers", and busy wins', () => {
+  it('Given an answer for a Chicago business, then every tech but the caller is listed, free ones first, then busy, then off, with "Free", "Free until 5:15 PM" on the Chicago clock, "Busy then" or "Not taking offers", and busy wins', () => {
     const shown = view(
       known([
         freeAt(MIKE),
@@ -187,13 +192,15 @@ describe("One tech, later", () => {
     const shown = [view(asking, one), view(notKnown, one)];
 
     const rows = shown.map(rowsOf);
-    const picked = shown.map((of) => mainButton({ ...of, draft: withTech(of.draft, mike) }));
+    const picked = shown.map((of) =>
+      mainButton({ ...of, draft: withTech(of.draft, mike), timeZone: CHICAGO }),
+    );
 
     const names = ["Mike Tan", "Dani Reyes", "Bo Lind", "Kim Off"].map((name) => [name, null]);
     expect(rows).toEqual([names, names]);
     expect(picked).toEqual([
-      { label: "Assign to Mike", disabled: false },
-      { label: "Assign to Mike", disabled: false },
+      { label: "Assign to Mike, 2:00 PM", disabled: false },
+      { label: "Assign to Mike, 2:00 PM", disabled: false },
     ]);
   });
 
@@ -236,7 +243,7 @@ describe("One tech, later", () => {
     const job = { jobType: lockout, can: all, ...sendTo(shown) };
     const outcome = await flow.send(shown.draft, job);
 
-    expect(rowsOf(list)[0]).toEqual(["Mike Tan", "Busy then"]);
+    expect(rowsOf(list)).toContainEqual(["Mike Tan", "Busy then"]);
     expect(api.bodies("assignJob")).toEqual([{ businessId: A, techId: MIKE, allowOverlap: false }]);
     expect(outcome.kind).toBe("tech_busy");
   });
@@ -253,7 +260,7 @@ describe("One tech, later", () => {
     const rows = techRows({ ...before, draft, later: asking, timeZone: CHICAGO });
 
     expect(draft.scheduledAt).toBe("2026-12-15T22:00:00.000Z");
-    expect(rows.filter((row) => row.picked).map((row) => row.id)).toEqual([MIKE]);
+    expect(rows.filter((row) => row.picked).map((row) => row.tech.id)).toEqual([MIKE]);
   });
 });
 
@@ -264,7 +271,7 @@ describe("Permissions", () => {
 
     const { api } = await press(shown);
 
-    expect([whoOptions(shown), lineOf(shown)]).toEqual([[], null]);
+    expect(whoCard(shown, false)).toBeNull();
     expect(api.routes()).toEqual(["createJob"]);
   });
 
@@ -277,8 +284,8 @@ describe("Permissions", () => {
     expect(api.bodies("sendOffers")).toEqual([{ businessId: A }]);
   });
 
-  it("Given Me, Pick a few techs or Decide later, then nothing is asked", async () => {
-    const choices = ["self", "pick", "none"] as const;
+  it("Given Me or Decide later, then no offer is sent", async () => {
+    const choices = ["self", "none"] as const;
 
     const sent = await Promise.all(choices.map((who) => press(view(undefined, { who }))));
 

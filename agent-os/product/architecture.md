@@ -43,7 +43,7 @@ agent-os/              Product, standards, specs, decisions, learnings
 | files     | job files (photos, receipts): rows, signed links | nothing yet                                                                                      |
 | support   | feedback from the help screen (B327)             | FeedbackSent (outbox; its own listener emails SUPPORT_EMAIL)                                     |
 | documents | invoices: lines, versions, paid mark, undo, PDF  | InvoiceSent (outbox, no listener); queue items email_invoice (B410), invoice_email_failed (B451) |
-| billing   | plans, paid features, what was used (B677)       | PaidFeatureDayFull (outbox; its own listener emails SUPPORT_EMAIL, B679)                         |
+| billing   | plans, paid features, use; admin (B681, B848)    | PaidFeatureDayFull (B679), AdminChangeSaved (B681): outbox; its own listeners email us           |
 
 Estimates (V0 light F16, B332) live in `jobs`: they price the job, and approval writes its
 quoted price. The customer decides by email link, or the owner marks it by hand (B385), even a
@@ -127,6 +127,10 @@ holders and the tech in its own transaction, through the door `messaging.notify_
 A job's link (B654, ADR 0024): `/j/{token}` for a person with no login. GET shows `dispatch.job_link_page`; the POSTs
 `accept` and `decline` run `accept_job_link` and `decline_job_link`, and the first right 4 digits tie one browser by cookie.
 In that browser the job shows until it is closed (B655): `status` runs `move_job_link`, `give-back` runs `give_back_job_link`.
+A link for anyone (B663) opens the same `/j/{token}`: `ask` runs `ask_for_job`, `withdraw` runs `withdraw_ask`, and nobody takes the job there.
+Someone can put that job in their own business (B661, ADR 0026), with a one-time code: POST `/v1/passed-jobs/look` and `/take`.
+`dispatch.passes` ties the two jobs. The copy is the receiver's own job behind a wall: what the sender decides is refused there with
+409 `passed_job`.
 How an email ended (B532): the listener, or the queue item `messaging.estimate_email_failed` that a trigger
 on `platform.outbox` plans when `EstimateSent` fails for good, runs `messaging.settle_estimate_email`. It marks
 the estimate through `jobs.mark_estimate_email` and tells each `job.view_all` holder once.

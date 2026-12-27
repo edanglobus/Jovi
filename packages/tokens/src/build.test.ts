@@ -95,7 +95,7 @@ describe("theme.css", () => {
     const { semantic, primitive } = resolveColors(files);
 
     expect(vars.get("--color-text-primary")).toBe("#0E1B2B");
-    expect(vars.get("--color-action-primary-hover")).toBe(primitive["gray/800"]);
+    expect(vars.get("--color-action-primary-hover")).toBe(primitive["brand/800"]);
     for (const [name, hex] of Object.entries(semantic)) {
       expect(vars.get(`--color-${name.replace("/", "-")}`), name).toBe(hex);
     }

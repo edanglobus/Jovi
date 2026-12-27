@@ -1,32 +1,71 @@
-// The words of one ledger line under the balance (F5, B91). The API's cents are shown as they
-// are, signed from the tech's side. A line names its job type when it has one (B142).
-// Spec: agent-os/specs/2026-12-14-2034-tech-ledger-lines, 2026-12-15-0142-ledger-line-labels
+// The words of one ledger line under the balance (F5, B91): its job, why it is that much, and the
+// API's cents as they are. Spec: agent-os/specs/2026-12-14-2034-tech-ledger-lines,
+// 2026-12-15-0142-ledger-line-labels, 2026-12-27-0140-eighteen-design-changes (3)
 import {
   type Cents,
   type DateFormat,
   formatDate,
   formatMoney,
+  type LinePay,
   type ListedLedgerEntry,
 } from "@jovi/shared";
 import { t } from "../../i18n";
+import type { MyBalance } from "./balance";
 
 export type LedgerLine = { title: string; detail: string; amount: string };
+
+/** The tech reads their own lines; `balance`: who owes whom, once it is read. */
+export type OwnLook = { balance?: MyBalance["kind"] | undefined };
 
 // U+2212, the real minus sign the design uses (acceptance.md), not a hyphen.
 const MINUS = "−";
 
-export function ledgerLine(entry: ListedLedgerEntry, zone: DateFormat): LedgerLine {
-  const money = formatMoney(Math.abs(entry.cents) as Cents);
-  const sign = entry.cents > 0 ? "+" : entry.cents < 0 ? MINUS : "";
+/** Under a balance that says who owes, a line that adds to it needs no sign. */
+function signed(cents: number, balance: MyBalance["kind"] | undefined): string {
+  const money = formatMoney(Math.abs(cents) as Cents);
+  if (cents === 0) return money;
+  if (balance === "you_owe" || balance === "owed_to_you") {
+    const addsToIt = cents < 0 === (balance === "you_owe");
+    return addsToIt ? money : `${MINUS}${money}`;
+  }
+  return `${cents > 0 ? "+" : MINUS}${money}`;
+}
+
+/** "You took $140 cash, you keep $49"; null when the money doesn't say it plainly. */
+function reason(pay: LinePay | null, isOwn: boolean): string | null {
+  if (!pay || pay.paidCents <= 0 || pay.techShareCents < 0) return null;
+  const short = (cents: number) =>
+    formatMoney(cents as Cents, undefined, undefined, { trimZeroCents: true });
+  const words = { paid: short(pay.paidCents), kept: short(pay.techShareCents) };
+  if (pay.paidTo === "business") {
+    return t(isOwn ? "money.lines.businessPaid" : "money.lines.youWerePaid", words);
+  }
+  if (pay.paymentMethod === "cash") {
+    return t(isOwn ? "money.lines.youTookCash" : "money.lines.theyTookCash", words);
+  }
+  return t(isOwn ? "money.lines.youTook" : "money.lines.theyTook", words);
+}
+
+/** `own`: the reader is the tech. Without it the owner reads, from the tech's side. */
+export function ledgerLine(entry: ListedLedgerEntry, zone: DateFormat, own?: OwnLook): LedgerLine {
   const date = formatDate(entry.createdAt, { ...zone, show: "date" });
-  const type = entry.jobTypeName;
+  const { jobTypeName, jobNumber } = entry;
+  const type =
+    jobTypeName === null || jobNumber === null
+      ? jobTypeName
+      : t("money.lines.numbered", { type: jobTypeName, number: jobNumber });
+  const amount = signed(entry.cents, own?.balance);
   // A job line is titled by its type; a correction keeps its words and names the type beside the date.
   if (entry.kind === "job") {
-    return { title: type ?? t("money.lines.job"), detail: date, amount: `${sign}${money}` };
+    return {
+      title: type ?? t("money.lines.job"),
+      detail: reason(entry.pay, own !== undefined) ?? date,
+      amount,
+    };
   }
   return {
     title: t("money.lines.correction"),
     detail: type === null ? date : t("money.lines.detail", { type, date }),
-    amount: `${sign}${money}`,
+    amount,
   };
 }

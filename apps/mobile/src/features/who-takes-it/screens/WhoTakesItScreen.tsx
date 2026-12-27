@@ -85,6 +85,7 @@ function Techs({ view, flow }: { view: ListView; flow: SendFlow }) {
                   size="sm"
                   aria-label={assign.spoken}
                   loading={assign.loading}
+                  loadingLabel={t("working.sending")}
                   disabled={assign.disabled}
                   onPress={() =>
                     void (move ? flow.move({ id, name }, move.asks) : flow.assign({ id, name }))
@@ -106,6 +107,7 @@ function Techs({ view, flow }: { view: ListView; flow: SendFlow }) {
       {offer ? (
         <Button
           loading={offer.loading}
+          loadingLabel={t("working.sending")}
           disabled={offer.disabled}
           onPress={() => void flow.offer(offer.techIds)}
         >

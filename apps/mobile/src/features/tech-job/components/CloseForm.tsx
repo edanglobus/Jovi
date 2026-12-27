@@ -1,6 +1,6 @@
 // Close the job on one page (design/v4/ux-review/phone-close-job.png, B353), or why the customer
 // canceled (F4), in a sheet with its one button under it.
-import { type Cents, formatMoney } from "@jovi/shared";
+import { type Cents, formatMoney, MAX_NEXT_TIME_NOTE, missingForClose } from "@jovi/shared";
 import { Button, Dialog, FormNote, GroupCard, Input, SheetPage } from "@jovi/ui";
 import { errorMessage, t } from "../../../i18n";
 import { useLockedSheetInsets } from "../../shell";
@@ -72,8 +72,26 @@ function Done({ page }: { page: ClosePage }) {
         <PhotoRow page={page} />
       </GroupCard>
       {waits ? <FormNote>{waits}</FormNote> : null}
+      <NextTime page={page} />
       {page.techName ? null : <Email page={page} />}
     </>
+  );
+}
+
+/** What the next visit needs to know (B866). */
+function NextTime({ page }: { page: ClosePage }) {
+  const { form, setForm, sending, customerName: name } = page;
+  return (
+    <Input
+      label={t("close.nextTime.label")}
+      hint={name ? t("close.nextTime.hint", { name }) : t("close.nextTime.hintNoName")}
+      value={form.nextTime}
+      onChangeText={(nextTime) => setForm({ ...form, nextTime })}
+      placeholder={t("close.nextTime.placeholder")}
+      maxLength={MAX_NEXT_TIME_NOTE}
+      multiline
+      disabled={sending}
+    />
   );
 }
 
@@ -127,19 +145,28 @@ function Footer({
   const { filled } = page;
   const amount = formatMoney(customerPays(filled) as Cents);
   const label = filled.amountText ? t("close.sendAmount", { amount }) : t("close.send");
+  const missing = isCanceled ? null : missingForClose({ ...filled, amount: filled.amountText });
   return (
     <>
       {problem ? (
         <FormNote tone="error" align="center">
           {problem}
         </FormNote>
+      ) : missing ? (
+        <FormNote align="center">{t(`close.missing.${missing}`)}</FormNote>
       ) : null}
       {page.outcome?.kind === "changed" ? (
         <Button variant="secondary" onPress={onBack}>
           {t("close.backToJob")}
         </Button>
       ) : (
-        <Button icon="check" loading={page.sending} disabled={!page.canSend} onPress={page.onClose}>
+        <Button
+          icon="check"
+          loading={page.sending}
+          loadingLabel={t(isCanceled ? "close.sendingCanceled" : "close.sending")}
+          disabled={!page.canSend}
+          onPress={page.onClose}
+        >
           {isCanceled ? t("close.sendCanceled") : label}
         </Button>
       )}

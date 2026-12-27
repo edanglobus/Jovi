@@ -46,8 +46,8 @@ const dark: Colors = {
   "border/default": "#2A3A4F",
   "border/strong": "#45566D",
   "border/brand": "#4F7BD9",
-  "action/primary": "#F3F5F8",
-  "action/primary-hover": "#D9E0EA",
+  "action/primary": "#8DB3FF",
+  "action/primary-hover": "#A9C6FF",
   "action/destructive": "#FF9A90",
   "action/destructive-pressed": "#FFB4AC",
   "focus/ring": "#8DB3FF52",
@@ -135,7 +135,8 @@ function colorVars(css: string): Colors {
 
 const varName = (name: string) => `--color-${name.replace("/", "-")}`;
 
-/** theme.css before this spec: the look and background everybody has now. */
+/** theme.css before this spec: the look and background everybody has now (the blue main button is newer: spec
+ * 2026-12-27-0140). */
 const before = read("./theme-before-dark.txt");
 
 /** What each semantic color must be, by its Figma-style name. */
