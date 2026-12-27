@@ -135,7 +135,7 @@ describe("Expo push sender", () => {
     const words = {
       job_offer: "Job offer",
       job_reminder: "Job reminder",
-      job_changed: "Job changed or canceled",
+      job_changed: "New, changed or canceled job",
       week_closed: "Week closed",
       fix_answered: "Fix answered",
       offer_canceled: "Job no longer available",

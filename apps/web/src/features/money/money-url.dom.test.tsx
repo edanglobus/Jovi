@@ -108,7 +108,10 @@ const inDialog = (name: string) =>
   [...(dialog()?.querySelectorAll("button") ?? [])].find(
     (one) => words(one) === name || one.getAttribute("aria-label") === name,
   );
-const confirmButton = () => inDialog("Mark as received") ?? inDialog("Mark as paid");
+const confirmButton = () =>
+  [...(dialog()?.querySelectorAll("button") ?? [])].find((one) =>
+    / paid me \$|^I paid /.test(words(one)),
+  );
 
 async function press(target: HTMLElement | undefined) {
   if (!target) throw new Error("nothing to press");
@@ -182,7 +185,7 @@ describe("money opens by URL", () => {
 
     await press(confirmButton());
 
-    expect(step).toContain("Mark $310.00 as received?");
+    expect(step).toContain("Dani gives you $310.00");
     expect(api.settled).toEqual([{ businessId: A, techId: DANI, seenBalanceCents: -31000 }]);
   });
 

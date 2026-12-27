@@ -41,6 +41,10 @@
 - Invoice email limits (B455): `documents.invoice_inbox` (`jovi_api`, rights as `documents.invoice`)
   answers a hash of the address a sent invoice went to, for the count per address. The hash can be
   guessed back: never log or answer it
+- Notes for next time (B866): `jobs.next_time_note`, `jobs.leave_next_time_note`, `jobs.remove_next_time_note` (`jovi_api`, rights live)
+  are the only way to `jobs.next_time_notes`. The place of a note is its job: same customer and `jobs.same_address_key`. A copy keeps none
+- "Nice work" (B867): `jobs.job_thanks`, `jobs.give_thanks`, `jobs.my_thanks`, `jobs.thanks_seen` (`jovi_api`, rights live) are the
+  only way to `jobs.thanks`. `jobs.erase_member_points` and `jobs.erase_customer_details` wipe the words
 - Canceled and deleted invoices (B591): the status `canceled` stays in the database: `documents.invoice_answer` answers it as
   `replaced` with `canceled_at`, for older apps. A job can have more invoices: only a `draft`, `sent` or `paid` row not deleted is in the
   way of a new one, at most one a draft (`invoices_one_draft`), and "newer" is a higher version of the same number. Only a draft can get `deleted_at`. A draft can be gone once the job's lock is held: a new write

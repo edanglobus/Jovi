@@ -402,9 +402,9 @@ describe("Settle up and Mark paid", () => {
     await pressSpoken(page, "Settle up with Dani");
     const asked = page.text();
     const sentBefore = api.asked("closeSettlement").length;
-    await page.press("Mark as received");
+    await page.press("Dani paid me $310.00");
 
-    expect(asked).toContain("Mark $310.00 as received?");
+    expect(asked).toContain("Dani gives you | $310.00");
     expect(sentBefore).toBe(0);
     expect(api.asked("closeSettlement")).toEqual([
       {
@@ -424,7 +424,7 @@ describe("Settle up and Mark paid", () => {
     const page = await openList();
 
     await pressSpoken(page, "Settle up with Dani");
-    await page.press("Mark as received");
+    await page.press("Dani paid me $310.00");
 
     expect(page.text()).toContain("The balance changed");
     expect(page.text()).toContain("Dani owes $5.00");
@@ -584,7 +584,7 @@ describe("without signal", () => {
     const page = await loseSignal();
 
     await pressSpoken(page, "Settle up with Dani");
-    if (page.canPress("Mark as received")) await page.press("Mark as received");
+    if (page.canPress("Dani paid me $310.00")) await page.press("Dani paid me $310.00");
     await pressSpoken(page, "Mark paid for Oak Cafe");
     if (page.chips().includes("Cash")) await page.pick("Cash");
     if (page.canPress("Confirm")) await page.press("Confirm");
@@ -627,14 +627,14 @@ describe("a check that is open when the list gets old", () => {
 
       await getOld(code, status, offline);
       const asked = page.text();
-      const couldSend = isOn(page, "Mark as received");
+      const couldSend = isOn(page, "Dani paid me $310.00");
       seen.offline = false;
       api.routes.getJobsToSettle = () => good(now);
       await readAgain();
 
-      expect(asked).toContain("Mark $310.00 as received?");
+      expect(asked).toContain("Dani gives you | $310.00");
       expect(couldSend).toBe(false);
-      expect(isOn(page, "Mark as received")).toBe(true);
+      expect(isOn(page, "Dani paid me $310.00")).toBe(true);
     },
   );
 

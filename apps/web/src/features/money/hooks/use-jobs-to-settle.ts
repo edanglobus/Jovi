@@ -8,7 +8,7 @@ import { useBusinesses } from "../../auth";
 import { useBusinessDay, useOnline, useWasRefused, withDay } from "../../ui";
 import { jobsToSettleQuery } from "../api";
 import { type MoneyState, maySettle, moneyBusiness, moneyState } from "../money";
-import { useSettle } from "./use-settle";
+import { dropOldSquare, useSettle } from "./use-settle";
 
 export function useJobsToSettle() {
   const businesses = useBusinesses();
@@ -23,6 +23,7 @@ export function useJobsToSettle() {
 
   // The confirm step holds a name and an amount in React state, so a refusal closes it (B566).
   if (wasRefused && (settle.confirming || settle.note)) settle.reset();
+  dropOldSquare(settle, (id) => !list?.groups.some((one) => one.techId === id));
   // Gone from the list: settled after all.
   if (settle.missed && list?.groups.every((one) => one.techId !== settle.missed?.techId)) {
     settle.clearMissed();

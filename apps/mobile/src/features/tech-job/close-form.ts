@@ -50,6 +50,8 @@ export interface CloseForm extends MethodPick {
   parts: PartDraft[];
   /** Customer email as typed (B133); prefilled only on a job the tech created. */
   email: string;
+  /** For whoever goes there next, as typed (B866). The customer never sees it. */
+  nextTime: string;
 }
 
 export const emptyCloseForm = (): CloseForm => ({
@@ -62,6 +64,7 @@ export const emptyCloseForm = (): CloseForm => ({
   other: false,
   parts: [],
   email: "",
+  nextTime: "",
 });
 
 /** The form with the price told on the phone, until one is typed (as the web, B321). */
@@ -172,7 +175,13 @@ export function closeBody(
   if (!form.paymentMethod || taxInvalid(form) || emailProblem(form.email)) return null;
   const email = customerEmailSchema.safeParse(form.email);
   const { paymentMethod } = form;
-  const done = { businessId, paymentMethod, ...doneParts(form), ...ownId(userId) };
+  const done = {
+    businessId,
+    paymentMethod,
+    ...doneParts(form),
+    ...ownId(userId),
+    nextTimeNote: form.nextTime,
+  };
   return {
     ...doneCloseBody(done, confirmPartsAboveAmount),
     ...(email.success ? { customerEmail: email.data } : {}),

@@ -112,7 +112,8 @@ describe("Size and text", () => {
     // 50 KB more since B786 to B788: change the tech, pick a map app, copy a job.
     // 150 KB more since B782: six drawn backgrounds take 80, the rest is room.
     // 50 KB more since past jobs from a file: shown on the phone, and the shared contract grew.
+    // 50 KB more since B866 and B867: the note for next time and "Nice work".
     // 1.35 MB more since B860: Sentry, after its own cuts. By hand 0.5 MB less, but that breaks on its updates.
-    expect(limit.maxBytes).toBe(7_600_000);
+    expect(limit.maxBytes).toBe(7_650_000);
   });
 });

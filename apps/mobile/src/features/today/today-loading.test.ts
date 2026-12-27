@@ -48,6 +48,8 @@ vi.mock("../my-schedule", () => ({
   hasScheduleRow: () => true,
   MyScheduleLink: () => "My schedule",
 }));
+vi.mock("../me", () => ({ useMyName: () => undefined }));
+vi.mock("../insights", () => ({ useEarnedToday: () => null }));
 vi.mock("../team", () => ({
   JoinTeamCard: () => null,
   PendingJoin: () => null,

@@ -1,6 +1,6 @@
 // Close the job in the side panel (B321, design/v4/side-panel/web-close-job.png): what the customer
 // paid and how, who has the money, parts, a photo, and the split the API works out from them.
-import { missingForClose } from "@jovi/shared";
+import { MAX_NEXT_TIME_NOTE, missingForClose } from "@jovi/shared";
 import {
   Button,
   DrawerFields,
@@ -9,6 +9,7 @@ import {
   FormNote,
   Input,
   Segmented,
+  Textarea,
   TextLink,
 } from "@jovi/ui/web";
 import { useRef } from "react";
@@ -20,7 +21,7 @@ import { CloseSplit } from "./CloseSplit";
 import { PartsEditor } from "./PartsEditor";
 
 export function CloseJobForm({ close }: { close: CloseJobView }) {
-  const { draft } = close;
+  const { draft, customerName: name } = close;
   if (!draft) return null;
   const off = close.sending;
   return (
@@ -85,6 +86,20 @@ export function CloseJobForm({ close }: { close: CloseJobView }) {
       <DrawerSection>
         <PartsEditor close={close} draft={draft} />
         <PhotoRow close={close} />
+      </DrawerSection>
+      <DrawerSection>
+        <Textarea
+          label={t("jobs.close.nextTime")}
+          hint={
+            name ? t("jobs.close.nextTime.hint", { name }) : t("jobs.close.nextTime.hintNoName")
+          }
+          placeholder={t("jobs.close.nextTime.placeholder")}
+          rows={2}
+          maxLength={MAX_NEXT_TIME_NOTE}
+          value={draft.nextTime}
+          onChange={(event) => close.onNextTime(event.target.value)}
+          disabled={off}
+        />
       </DrawerSection>
       {close.splitShows ? <CloseSplit close={close} /> : null}
     </>

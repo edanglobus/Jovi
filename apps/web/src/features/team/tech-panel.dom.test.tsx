@@ -140,7 +140,7 @@ describe("the tech panel", () => {
     expect(href).toBe(moneySettleHref(A, DANI));
     expect(url()).toMatch(/^\/money/);
     expect(words(dialog())).toContain("Dani Reyes");
-    expect(inDialog("Mark as received")).toBeDefined();
+    expect(inDialog("Dani paid me $412.45")).toBeDefined();
     expect(sentTo("closeSettlement")).toEqual([]);
   });
 
