@@ -114,6 +114,7 @@ function setup({
   markFails = false,
   isDayFull = false,
   isQuotaUsedUp = false,
+  isPaused = false,
   logoUrl = fakeLogoUrl,
 }: {
   facts?: Record<string, unknown>;
@@ -124,6 +125,8 @@ function setup({
   /** The day's emails of this business are used up: ours (B467) or the provider's (B526). */
   isDayFull?: boolean;
   isQuotaUsedUp?: boolean;
+  /** B684: our own switch holds the customer emails. */
+  isPaused?: boolean;
   /** B148: the files module's logoUrl door; null when the logo reader is `off`. */
   logoUrl?: (businessId: string, logoId: string) => string | null;
 } = {}) {
@@ -161,7 +164,7 @@ function setup({
   const reporter = createFakeErrorReporter();
   const messaging = createMessagingModule({
     emailCap,
-    uses: createTestUses(),
+    uses: isPaused ? { ...createTestUses(), take: async () => "paused" } : createTestUses(),
     db,
     push: { send: async () => undefined },
     logger,
@@ -448,6 +451,29 @@ describe("on the way email", () => {
   );
 });
 
+describe("on the way email held back", () => {
+  it.each([
+    ["paused", { isPaused: true }],
+    ["daily_cap", { isQuotaUsedUp: true }],
+  ])(
+    "Given emails are paused or the provider's quota is used up, when the listener runs, then no email goes and the log says which (%s)",
+    async (reason, world) => {
+      const { deliver, sent, lines, marked } = setup(world);
+
+      await deliver();
+
+      expect(sent).toEqual([]);
+      expect(marked("event_delivered")).toBe(1);
+      expect(lines).toContainEqual(
+        expect.objectContaining({
+          message: "on the way email skipped",
+          fields: expect.objectContaining({ reason }),
+        }),
+      );
+    },
+  );
+});
+
 describe("on the way email permissions", () => {
   it("Given a JobMovedOnTheWay of business A naming a job of business B, when it is delivered, then nothing is sent (not_found)", async () => {
     const { deliver, sent, factCalls, lines } = setup({ facts: skipped("not_found") });
@@ -600,6 +626,7 @@ const NOT_SENT: [string, World][] = [
 const GIVEN_UP: [string, World][] = [
   ["our day's limit", { isDayFull: true }],
   ["the provider's day limit", { isQuotaUsedUp: true }],
+  ["paused emails", { isPaused: true }],
   ["a refused email (rejected)", { emailFails: "rejected" }],
   ["a refused email (not_allowed)", { emailFails: "not_allowed" }],
 ];
@@ -621,7 +648,7 @@ describe("the customer got no message: the on the way listener (B686)", () => {
   );
 
   it.each(GIVEN_UP)(
-    "Given the day's limit (ours or the provider's), or the provider refused the email (%s), then the move is marked untold and it is not tried again",
+    "Given the day's limit (ours or the provider's), paused emails, or the provider refused the email (%s), then the move is marked untold and it is not tried again",
     async (_what, world) => {
       const { run, marks, sent } = await listener(world);
 

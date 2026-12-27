@@ -8,6 +8,7 @@ import { escapeHtml } from "../../../platform/html";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
 import { TryLater } from "../../../platform/try-later";
+import { EmailsPaused } from "./counted-email";
 import {
   composeCustomerEmail,
   type LogoUrl,
@@ -45,6 +46,8 @@ interface Deps {
 export const onTheWayLine = (techName: string | null, businessName: string) =>
   `${techName ?? "Your technician"} from ${businessName} is on the way`;
 
+const heldReason = (error: TryLater) => (error instanceof EmailsPaused ? "paused" : "daily_cap");
+
 /**
  * JobMovedOnTheWay: one email when the job is still On the way and the customer gave an email.
  * Throws on a database error or an unavailable provider, so the outbox retries; the same event
@@ -75,9 +78,10 @@ export const sendOnTheWay =
         await email.send({ businessId, message });
         return true;
       } catch (error) {
-        // The provider's own quota is used up (B526): as useless tomorrow as over our cap.
+        // Emails are paused (B684) or the provider's own quota is used up (B526): the next try
+        // is tomorrow, as useless as over our cap.
         if (error instanceof TryLater) {
-          log.info("on the way email skipped", { reason: "daily_cap" });
+          log.info("on the way email skipped", { reason: heldReason(error) });
           return false;
         }
         const reason = notRetriedReason(error);

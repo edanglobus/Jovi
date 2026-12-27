@@ -325,7 +325,7 @@ describe("customer emails are counted (B684)", () => {
     expect(await counted(s.businessId)).toBe(2);
   }, 60_000);
 
-  it("Given emails are paused, when a job moves on the way, then the move is saved, no email goes now or later, and the job says the customer was not told", async () => {
+  it("Given emails are paused, when a job moves on the way, then the move is saved, no email goes now or later, and the job says the customer was not told, the log says `paused`", async () => {
     const world = makeWorld();
     const s = await shop(world);
     const jobId = await acceptedJob(s);
@@ -340,6 +340,9 @@ describe("customer emails are counted (B684)", () => {
     expect(world.mails("Dani from")).toHaveLength(0);
     expect((await jobOf(s, jobId)).customerNotTold).toBe(true);
     expect(await counted(s.businessId)).toBe(0);
+    expect(world.lines).toContainEqual(
+      expect.objectContaining({ message: "on the way email skipped", reason: "paused", jobId }),
+    );
   }, 60_000);
 
   it("Given emails are paused, when a receipt is asked, then its job shows that it waits; turned back on, the next try sends it and counts one", async () => {

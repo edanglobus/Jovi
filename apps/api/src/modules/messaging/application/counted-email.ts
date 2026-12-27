@@ -22,6 +22,9 @@ export interface EmailUses {
   giveBack(use: EmailUse): Promise<unknown>;
 }
 
+/** Our own switch holds the customer emails. Waits like any `TryLater`; its own class so a log can say why. */
+export class EmailsPaused extends TryLater {}
+
 /** The provider did not take it. `TryLater` is its used up quota. After anything else it may have gone out. */
 const isSurelyRefused = (error: unknown) =>
   error instanceof TryLater || notRetriedReason(error) !== undefined;
@@ -46,7 +49,7 @@ export function createCountedEmail(deps: {
         // It still goes: a customer without a receipt is worse than one missing in a count.
         logger.warn("customer email not counted", { businessId, reason: failureReason(error) });
       });
-      if (outcome === "paused") throw new TryLater(nextEmailDay());
+      if (outcome === "paused") throw new EmailsPaused(nextEmailDay());
       try {
         await email.send(message);
       } catch (error) {
