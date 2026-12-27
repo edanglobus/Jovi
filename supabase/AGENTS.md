@@ -97,6 +97,10 @@
   reads the 2-step code from Auth's own `mfa_amr_claims` (`updated_at`, not `created_at`), `mfa_factors` (only the
   device of this session's code, `sessions.factor_id`) and `sessions.aal`, and raises 42501 `not_admin` (a banned login too) or
   `second_step_needed`. Rows of `platform.admins` only by hand
+- The admin page's functions `billing.admin_*` (B681, `jovi_api`): a write locks only the business's row in `business_plans`, answers outcomes (an error
+  would print the reason), and writes its history row and one `AdminChangeSaved` per admin through `billing.save_admin_change`.
+  `billing.admin_change_email` is for no caller. Login emails of admins come from `identity.admin_login_email`:
+  `identity.user_login_of` needs an `identity.users` row, which an admin may not have
 - A feature of kind `counts` (emails, photos) goes over its month number and is still counted (B684): `take` never
   answers `limit_reached` for it
 - One person's number a day (B734): `billing.features.person_day_limit`, counted in `platform.rate_limit_counters`
