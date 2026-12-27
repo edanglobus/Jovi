@@ -5505,7 +5505,9 @@ paths:
                                 - jobType
                               additionalProperties: false
                             - type: "null"
-                          description: The customer's newest live job in this business by start, any status; null when none
+                          description:
+                            The customer's newest live job in this business by start, canceled ones left out; null
+                            when none
                       required:
                         - id
                         - businessId
@@ -5705,7 +5707,9 @@ paths:
                               - jobType
                             additionalProperties: false
                           - type: "null"
-                        description: The customer's newest live job in this business by start, any status; null when none
+                        description:
+                          The customer's newest live job in this business by start, canceled ones left out; null
+                          when none
                       createdAt:
                         type: string
                         format: date-time
@@ -5963,7 +5967,9 @@ paths:
                               - jobType
                             additionalProperties: false
                           - type: "null"
-                        description: The customer's newest live job in this business by start, any status; null when none
+                        description:
+                          The customer's newest live job in this business by start, canceled ones left out; null
+                          when none
                       createdAt:
                         type: string
                         format: date-time

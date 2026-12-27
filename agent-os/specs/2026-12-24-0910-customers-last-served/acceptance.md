@@ -6,7 +6,7 @@ Each line becomes one test with the same words.
 
 - [x] Given Ana saved first with a job today, and Ben saved last with a job last week, when the list is asked by last job, then Ana comes before Ben; with no `order`, Ben comes first, as today
 - [x] Given a customer with no live job (none, or only a deleted one), when the list is asked by last job, then they stand at the time they were saved, with `lastJob` null
-- [x] Given a customer whose newest job is booked for next week or canceled, when asked by last job, then they stand at that job's start, the one `lastJob` shows
+- [x] Given a customer whose newest job is booked for next week, or canceled after an older one, when asked by last job, then they stand at their newest job that was not canceled, the one `lastJob` shows (B891)
 - [x] Given a customer whose job was done days before its planned day, when asked by last job, then they stand at its close, the start `lastJob` shows
 - [x] Given 5 customers, two with a last job at the same microsecond, when read 2 at a time by last job, then each comes once, in order, and every page has the same `total`
 - [x] Given a search text, when asked by last job, then only matching customers come, in that order

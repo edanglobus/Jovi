@@ -158,7 +158,7 @@ export const customerListItemSchema = z.object({
     .object({ start: z.iso.datetime(), jobType: z.string() })
     .nullable()
     .describe(
-      "The customer's newest live job in this business by start, any status; null when none",
+      "The customer's newest live job in this business by start, canceled ones left out; null when none",
     ),
 });
 

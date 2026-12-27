@@ -11,7 +11,7 @@ in a `*.dom.test.tsx`.
 ## List item: address and last job (`searchCustomers`, contract change)
 
 - [ ] Given a customer whose last address is "2100 Ross Ave", when the owner lists customers, then the row's `lastAddress` is "2100 Ross Ave"; a customer with no saved address has `lastAddress` null
-- [ ] Given a customer with a done job starting Dec 11 (Lockout) and a canceled job starting Dec 15 (Rekey), when listed, then `lastJob` is the Dec 15 start with `jobType` "Rekey"
+- [ ] Given a customer with a done job starting Dec 11 (Lockout) and a canceled job starting Dec 15 (Rekey), when listed, then `lastJob` is the Dec 11 start with `jobType` "Lockout" (B891)
 - [ ] Given a customer whose newest job is deleted, when listed, then `lastJob` is their newest live job; with no live job, then `lastJob` is null
 - [ ] Given a person with customer.view in A and B and one customer in each with jobs, when they list with no `businessId`, then each row's `lastJob` comes from its own business only
 - [ ] Given the change, when the contract is read, then `searchCustomers` path, access, body and errors are unchanged and `openapi.yaml` matches it
