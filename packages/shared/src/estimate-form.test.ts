@@ -89,6 +89,18 @@ describe("estimate form rules", () => {
     });
   });
 
+  // Spec: agent-os/specs/2026-12-27-1800-qa-round (B888)
+  it("Given an item with a price and no quantity, when it is checked, then it is one of them", () => {
+    const checked = checkEstimateForm({
+      lines: [{ ...goodLine, quantity: " " }],
+      taxPercent: "",
+      validDays: "30",
+      note: "",
+    });
+
+    expect(checked).toMatchObject({ ok: true, body: { lines: [{ quantity: 1 }] } });
+  });
+
   it('Given a line with no text, a quantity of "0", "1000" or "1.5", an empty price or one above the limit, tax "101", valid for "0" or "366", or a note over 1000 characters, when it is checked, then the problem names that field and there is no body', () => {
     const line = (part: Partial<typeof goodLine>) => ({
       ...goodForm,

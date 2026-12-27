@@ -73,7 +73,7 @@ function PartLines({ close, draft }: Props) {
         // biome-ignore lint/suspicious/noArrayIndexKey: a line has no id and moves only by a remove
         key={index}
         title={name}
-        line={partEach(part, payer)}
+        line={partEach(part, close.asksWhoPaid ? payer : null)}
         end={
           <>
             <Button
@@ -139,17 +139,19 @@ function AddPart({ close, part }: { close: CloseJobView; part: TypedPart }) {
         error={problems.price}
         disabled={off}
       />
-      <Segmented
-        field
-        label={t("jobs.close.partPaidBy")}
-        options={[
-          { value: "tech", label: t("jobs.close.paidIt", { name: close.techName }) },
-          { value: "business", label: t("jobs.close.paidIt", { name: close.businessName }) },
-        ]}
-        value={part.paidBy}
-        onValueChange={(paidBy) => close.onPart({ paidBy })}
-        disabled={off}
-      />
+      {close.asksWhoPaid ? (
+        <Segmented
+          field
+          label={t("jobs.close.partPaidBy")}
+          options={[
+            { value: "tech", label: t("jobs.close.paidIt", { name: close.techName }) },
+            { value: "business", label: t("jobs.close.paidIt", { name: close.businessName }) },
+          ]}
+          value={part.paidBy}
+          onValueChange={(paidBy) => close.onPart({ paidBy })}
+          disabled={off}
+        />
+      ) : null}
       {problems.refused ? <FormNote tone="error">{problems.refused}</FormNote> : null}
       <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--space-sm)" }}>
         <Button variant="tertiary" size="sm" onClick={() => close.onPart(null)} disabled={off}>

@@ -99,7 +99,11 @@ function LineField({
       error={problem && pricedProblemText(field, problem)}
       {...(part === "text"
         ? { maxLength: estimateLimits.lineTextMaxChars }
-        : { align: "end", inputMode: part === "price" ? "decimal" : "numeric" })}
+        : {
+            align: "end",
+            inputMode: part === "price" ? "decimal" : "numeric",
+            placeholder: part === "quantity" ? "1" : undefined,
+          })}
     />
   );
 }

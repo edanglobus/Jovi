@@ -162,6 +162,7 @@ export function useCloseJob(
   job: JobListItem | null,
   detail: JobDetailView,
   actions: readonly string[],
+  userId: string | null,
 ) {
   const client = useQueryClient();
   const jobId = job?.id ?? null;
@@ -319,6 +320,9 @@ export function useCloseJob(
     draft,
     rateUnread,
     ...looksOf(draft, quote),
+    // An owner on their own job is the business, which keeps it all (B641): who has the money, and who
+    // paid for a part, is between a tech and the business.
+    asksWhoPaid: !(business?.owner && formTech?.techId === userId),
     ...namesOf(techToName(detail, formTech), business),
     customerName: customerNameOf(detail),
     preview,

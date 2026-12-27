@@ -98,7 +98,7 @@ export function useJobPanel({ businessId, selectedId, listed, listedAt, timeZone
   // B273: Edit job; `job.create` is for display only, the API decides.
   const edit = useEditJob(businessId, selectedId, detail, actions);
   // B321: Close the job; `job.close` is for display only, the API decides.
-  const close = useCloseJob(businessId, selected ?? null, detail, actions);
+  const close = useCloseJob(businessId, selected ?? null, detail, actions, userId);
   // B314: a done job's close photo, asked when its drawer opens.
   const closePhoto = useClosePhoto(closedBusinessId, selectedId, status, timeZone ?? "UTC");
   useNoChecks(isRefused(detail), { choose, cancel, correction, edit, closePhoto });

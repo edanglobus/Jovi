@@ -68,7 +68,7 @@ export function CloseJobForm({ close }: { close: CloseJobView }) {
               disabled={off}
             />
           ) : null}
-          {draft.paymentMethod === null ? null : (
+          {draft.paymentMethod !== null && close.asksWhoPaid ? (
             <Segmented
               field
               label={t("jobs.close.who")}
@@ -80,7 +80,7 @@ export function CloseJobForm({ close }: { close: CloseJobView }) {
               onValueChange={close.onPaidTo}
               disabled={off}
             />
-          )}
+          ) : null}
         </DrawerFields>
       </DrawerSection>
       <DrawerSection>

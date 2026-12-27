@@ -138,7 +138,8 @@ export function checkPricedForm(form: PricedForm): PricedFormCheck {
       text: take(`lines.${at}.text`, readText(line.text), ""),
       quantity: take(
         `lines.${at}.quantity`,
-        readNumber(line.quantity, 1, estimateLimits.maxQuantity),
+        // Most items are one of a thing: left blank means 1, as its placeholder says (B888).
+        readNumber(line.quantity.trim() || "1", 1, estimateLimits.maxQuantity),
         0,
       ),
       unitCents: take(`lines.${at}.price`, readPrice(line.price), 0),
