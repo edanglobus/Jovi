@@ -13,7 +13,7 @@ owner" is the role that owns the functions: what a write inside any definer func
 - [x] Given `jobs.erasing` set as a setting, when a copy changes to exactly what an erase leaves, then it is refused (JV409) (`passed_jobs.sql`)
 - [x] Given service_role, when it sets jobs.taking_back itself and moves a job back to new, then the database refuses (23514) (`hand_back.sql`)
 - [x] Given `service_role` with the setting of a correction, an erase or an early close, when it makes that change, then the database refuses as before (guard: `ledger_balance.sql`, `customer_erase_cancel_reason.sql`, `owner_close_early.sql`, unchanged)
-- [x] Given every function in the app schemas, then none reads or sets one of the four settings, and only `documents.erasing` compares `current_user` with a function's owner
+- [x] Given every function in the app schemas, then none reads or sets one of the four settings, and only `documents.erasing` compares `current_user` with a function's owner (B854 made it five settings and no function: `b854.md`)
 
 ## A mark opens one thing
 

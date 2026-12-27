@@ -192,7 +192,7 @@
 - Never open a guard by a setting plus `current_user` (B661): any role can set a setting, and inside a definer function `current_user`
   is the owner whoever set it, so a granted door walks through. Use a mark (B843): `platform.open_mark(name, id)` right before the one write, `platform.close_mark(name)`
   right after, no exception handler between, and the guard asks `platform.mark_is_open(name, id)`. All granted to no one, so the guard is a
-  definer when a role may do the write. Null id only for a write of many rows. Invoices (`documents.erasing`) still use a setting
+  definer when a role may do the write. Null id only for a write of many rows
 - Who may close as done from where (B508) is only `jobs.can_close_done` (arrived; accepted or on the
   way with `job.view_all`). Whether a done close plans the review request is only
   `jobs.close_tells_customer` (from arrived). Both granted to no one
