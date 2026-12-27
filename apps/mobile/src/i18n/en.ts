@@ -2257,6 +2257,7 @@ export const en = {
   "team.join.sheet.eyebrow": "New invite",
   "team.join.sheet.title": "Join {business}?",
   "team.join.sheet.body": "You keep your other businesses, and all your jobs stay in one list.",
+  "team.join.sheet.bodyFirst": "The jobs they send you show on Today.",
   "team.join.sheet.role": "Role",
   "team.join.sheet.tech": "Tech",
   "team.join.sheet.alreadyIn": "Already in",
