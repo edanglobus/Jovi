@@ -88,7 +88,8 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
   failed, or config has no API URL (`isUnsent`)
 - Errors: the one body `{ error: { code, message, requestId, details? } }` (`standards/global/errors.md`).
   List each route-specific code in `errors: [{ status, code, when }]`. Common codes (400, 401,
-  403, 413 for a body over 256 KiB, 500) are added by `errorsOf` in `contract/openapi.ts`
+  403, 413 for a body over 256 KiB, 500, 503) are added by `errorsOf` in `contract/openapi.ts`. A lost database is
+  503 `internal_error` on every `/v1` and `/auth` route (B844): a write may be saved, so a retry sends the same `Idempotency-Key`
 
 ## Lists
 
@@ -147,7 +148,7 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
   Body at most `MAX_PAGE_BODY_BYTES`. A link token is opaque: encrypted, or random with only its hash saved
   (`/j/`). No personal data in the URL, and the access log keeps the route pattern only
 - Every answer is HTML with `no-store`, `no-referrer`, `noindex` and a `default-src 'none'`
-  CSP; text is escaped; a down database is a 503 page, not JSON.
+  CSP; text is escaped; a down database is a 503 page (`orDownPage`), not JSON.
   The shell, headers, form reader and 503 page are in `platform/http/public-page.ts`: reuse them
 - A page with more than one press (`/j/{token}`) posts each to its own path under the link, and a press that
   worked answers 303 back to the link (`seePage`), so loading again never repeats it

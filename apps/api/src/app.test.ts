@@ -15,6 +15,7 @@ import { type Caller, rejectAllTokens, toHonoPath } from "./platform/http";
 import { createLogger } from "./platform/logger";
 import { createFakeErrorReporter } from "./platform/monitoring";
 import { VendorCallInTransaction } from "./platform/outside-transaction";
+import { errorTextWithoutId } from "./platform/testing";
 
 const app = createApp({
   logger: createLogger("fatal"),
@@ -578,5 +579,123 @@ describe("logo reader wiring (B318)", () => {
     );
     expect(handedOn).toHaveLength(1);
     expect(handedOn[0]).toContain("createFilesModule(");
+  });
+});
+
+// B844. Spec: agent-os/specs/2026-12-27-0230-lost-database
+describe("a lost database connection (B844)", () => {
+  const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
+  const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
+  const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
+  const KEY = "0193b6a0-7c00-7000-8000-0000000000f9";
+  const REQUEST_ID = "lost-request";
+  const HOST = "db.internal";
+  const PORT = "6543";
+
+  /** What the driver throws: its message names the host. */
+  const connectionLost = () =>
+    Object.assign(new Error(`write CONNECTION_CLOSED ${HOST}:${PORT}`), {
+      code: "CONNECTION_CLOSED",
+    });
+
+  function setup(
+    answer: (text: string) => unknown[] = () => {
+      throw connectionLost();
+    },
+  ) {
+    const db = createFakeDb(answer);
+    const lines: Record<string, unknown>[] = [];
+    const reporter = createFakeErrorReporter();
+    const lostApp = createApp({
+      logger: createLogger("debug", {}, (line) => lines.push(JSON.parse(line))),
+      errorReporter: reporter,
+      verifyToken: async () => ({
+        userId: OLIVE,
+        businesses: { [BUSINESS]: ["settlement.manage"] },
+      }),
+      db,
+    });
+    const send = (method: string, path: string, body?: unknown) =>
+      lostApp.request(path, {
+        method,
+        headers: {
+          authorization: "Bearer t",
+          "content-type": "application/json",
+          "idempotency-key": KEY,
+          "x-request-id": REQUEST_ID,
+        },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      });
+    const callsOf = (name: string) => db.calls.filter((call) => call.text.includes(name)).length;
+    return { send, callsOf, lines, captured: reporter.captured };
+  }
+
+  const settle = ["POST", "/v1/settlements", { businessId: BUSINESS, techId: ANN }] as const;
+
+  it.each<[string, readonly [method: string, path: string, body?: unknown]]>([
+    ["a `/v1` read", ["GET", `/v1/job-types?businessId=${BUSINESS}`]],
+    ["a `/v1` write", settle],
+    ["an `/auth` route", ["POST", "/auth/invites/preview", { token: "a".repeat(43) }]],
+  ])(
+    "Given a lost connection, when %s is called, then it is 503 with the usual body and `requestId`",
+    async (_what, request) => {
+      const { send } = setup();
+
+      const response = await send(...request);
+
+      expect(response.status).toBe(503);
+      expect(await response.json()).toEqual({
+        error: {
+          code: "internal_error",
+          message: "Something went wrong",
+          requestId: REQUEST_ID,
+        },
+      });
+    },
+  );
+
+  it("Given a lost connection, then one error line has the driver's code and the route, the error tracker gets it once, and the answer holds no host, port or driver code", async () => {
+    const { send, lines, captured } = setup();
+
+    const response = await send(...settle);
+
+    expect(response.status).toBe(503);
+    const errors = lines.filter((line) => line.severity === "ERROR");
+    // The second is the access line of every 5xx: no reason in it.
+    expect(errors.map((line) => line.message)).toEqual(["unexpected error", "request failed"]);
+    const withCode = errors.filter((line) => JSON.stringify(line).includes("CONNECTION_CLOSED"));
+    expect(withCode).toHaveLength(1);
+    expect(withCode[0]).toMatchObject({ route: "/v1/settlements", requestId: REQUEST_ID });
+    expect(captured).toHaveLength(1);
+    expect(captured[0]).toMatchObject({
+      error: { code: "CONNECTION_CLOSED" },
+      context: { requestId: REQUEST_ID, route: "/v1/settlements" },
+    });
+    const told = await errorTextWithoutId(response, REQUEST_ID);
+    for (const secret of [HOST, PORT, "CONNECTION_CLOSED"]) expect(told).not.toContain(secret);
+  });
+
+  it("Given an idempotent write whose connection is lost, then the API runs it once, not again by itself", async () => {
+    const { send, callsOf } = setup((text) => {
+      if (text.includes("claim_idempotency_key")) return [{ claim: { outcome: "new" } }];
+      if (text.includes("save_idempotency_answer")) throw connectionLost();
+      if (!text.includes("close_settlement")) return [{}];
+      const settlement = {
+        id: "0193b6a0-7c00-7000-8000-0000000000d1",
+        business_id: BUSINESS,
+        tech_id: ANN,
+        amount_cents: -1000,
+        entry_count: 1,
+        closed_at: "2026-12-11T05:00:00.123456+00:00",
+        closed_by: OLIVE,
+      };
+      return [{ answer: { outcome: "closed", settlement } }];
+    });
+
+    const response = await send(...settle);
+
+    expect(response.status).toBe(503);
+    expect(callsOf("close_settlement")).toBe(1);
+    expect(callsOf("save_idempotency_answer")).toBe(1);
   });
 });

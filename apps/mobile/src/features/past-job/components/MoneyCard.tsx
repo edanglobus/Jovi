@@ -1,9 +1,19 @@
 // Money card (design 73:4165): collected, parts by payer, both shares. Words in ../past-job.ts.
-import { LegacyButton as Button, radius, space, textStyles, themed } from "@jovi/ui";
+import { Button, LegacyButton, radius, space, textStyles, themed } from "@jovi/ui";
 import { StyleSheet, Text, View } from "react-native";
+import { t } from "../../../i18n";
 import type { MoneyCard as Card } from "../past-job";
 
-export function MoneyCard({ card, onRetry }: { card: Card; onRetry: () => void }) {
+export function MoneyCard({
+  card,
+  onRetry,
+  onFix,
+}: {
+  card: Card;
+  onRetry: () => void;
+  /** null: this person can't change a closed job's amount. */
+  onFix: (() => void) | null;
+}) {
   const styles = useStyles();
   if (card.kind === "loading") {
     return (
@@ -16,7 +26,7 @@ export function MoneyCard({ card, onRetry }: { card: Card; onRetry: () => void }
     return (
       <View style={[styles.card, styles.center]}>
         <Text style={styles.muted}>{card.message}</Text>
-        <Button variant="outline" size="small" label={card.retry} onPress={onRetry} />
+        <LegacyButton variant="outline" size="small" label={card.retry} onPress={onRetry} />
       </View>
     );
   }
@@ -33,6 +43,11 @@ export function MoneyCard({ card, onRetry }: { card: Card; onRetry: () => void }
           <Text style={styles.value}>{row.value}</Text>
         </View>
       ))}
+      {onFix ? (
+        <Button variant="secondary" onPress={onFix}>
+          {t("pastJob.fix")}
+        </Button>
+      ) : null}
     </View>
   );
 }

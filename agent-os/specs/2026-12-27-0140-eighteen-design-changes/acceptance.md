@@ -48,6 +48,41 @@ Each line becomes one test with the same words.
       price or an empty message to us, then a line over the off button says so
 - [x] Given a call on its way, then its button says "Closing", "Saving", "Sending", "Creating" or "Checking"
 
+## 13. Button order on the phone's job page
+
+- [x] Given an open job, then its buttons stand main first and Cancel job last, in red words
+- [x] Given Cancel job is pressed, then it asks why, and the cancel goes with the reason
+- [x] Given a person without `job.cancel`, then there is no Cancel job
+
+## 3. A tech's Money
+
+- [x] Given a tech, then Money shows what they earned this week, then the balance with a reason per job, then Look back
+- [x] Given a job line, then the API answers its job number and what was paid, to whom, and what the tech keeps
+- [x] Given a job corrected since, then its lines show dates, not a reason that doesn't add up
+- [x] Given the tech owes the business, then a line that adds to it has no minus
+- [x] Given the week is refused or fails, then its card is not there and the balance still is
+
+## 4. Closing with no signal
+
+- [x] Given the split was read before the signal went, then the done page shows it with one line that it sends by itself
+- [x] Given no signal from the start, then it shows what was paid, says when the split comes, and makes up no split
+
+## 6. An owner fixes a closed job from the phone
+
+- [x] Given a person who may change a closed amount, then Fix the amount opens the sheet; given another, then the page says
+      to tell the owner
+- [x] Given the sheet opens, then the price is the closed one, and the line over Save says what is missing
+- [x] Given a new price, then the API's split shows before and after, never an older price's
+- [x] Given Save, then the price and the reason are sent once, also after a lost answer, and the page behind reads again
+- [x] Given parts above the new price, then it asks first
+- [x] Given a job with tax, then the price says it is before tax and what the customer pays shows
+- [x] Given an owner did the job, then no tech is named
+- [x] Given the API refuses, then what is typed stays and the page says why
+
+## 18. Large text on the job page
+
+- [ ] Given large text, then only the step they are on is written, with its place among the steps
+
 ## Out of scope
 
-- The API and the contract: nothing here needs a new field or table
+- New tables. Only the money lines (3) get new fields

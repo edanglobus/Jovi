@@ -98,9 +98,16 @@ function errorsOf(route: RouteContract): Listed[] {
     );
   }
   list.push(...(route.errors ?? []));
+  const isAppCall = route.path.startsWith("/v1/") || route.path.startsWith("/auth/");
+  if (isAppCall) {
+    list.push({
+      status: 503,
+      code: "internal_error",
+      when: "The database connection was lost. A write may have been saved: to retry, send the same Idempotency-Key",
+    });
+  }
   // The broad cap on every /v1 and /auth call (B178). A route that lists its own limit keeps it.
-  const capped = route.path.startsWith("/v1/") || route.path.startsWith("/auth/");
-  if (capped && !list.some((error) => error.code === "rate_limited")) {
+  if (isAppCall && !list.some((error) => error.code === "rate_limited")) {
     list.push({
       status: 429,
       code: "rate_limited",

@@ -105,7 +105,7 @@ describe("Past job header", () => {
     expect(header).toEqual({
       closedLine: "Nov 30 · closed by Dani",
       title: "AC service call #1042",
-      note: "Read-only. Closed jobs can't be edited; ask the owner to reopen.",
+      note: "Closed jobs can't be edited. Tell the owner if something is wrong.",
     });
   });
 

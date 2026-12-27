@@ -47,7 +47,7 @@ export function useClosePage(
     userId,
     needsJob: mode === "done" && pageJob === undefined,
   });
-  const { send, outcome, savedBody, clearOutcome } = useCloseJob(businessId, jobId);
+  const { send, outcome, savedBody, savedState, clearOutcome } = useCloseJob(businessId, jobId);
   const [form, setForm] = useState(() => ({
     ...emptyCloseForm(),
     email: work ? emailFrom(work) : "",
@@ -103,6 +103,7 @@ export function useClosePage(
     photo,
     outcome,
     savedBody,
+    savedState,
     sending: send.isPending,
     canSend: mode === "canceled" || (canGoOn(filled) && !waits && photo.state.kind !== "working"),
     /** The F4 question: asked before sending, or when the API says the parts cost more (409). */

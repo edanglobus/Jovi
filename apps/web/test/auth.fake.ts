@@ -8,6 +8,7 @@
 //   made by POST /v1/businesses is in every token handed out after it, as the real API does
 // - `servers` (B394, B396): a cookie jar, sessions that die and answers that can be held, in place
 //   of the listed answers. `session-servers.fake.ts`; more than one tab: `tabs.fake.ts`
+import * as shared from "@jovi/shared";
 import {
   type AuthClient,
   type AuthSession,
@@ -581,6 +582,15 @@ export function stubBrowser(options: BrowserOptions = {}) {
     callOrder,
     apiCallsTo,
   };
+}
+
+/**
+ * For a test file that loads many pages: they share one `@jovi/shared`. It keeps nothing of a page,
+ * and loading its schemas again was most of the time of each `loadPage`.
+ * If shared code ever keeps something between calls, load it fresh again.
+ */
+export function shareSharedCode() {
+  vi.doMock("@jovi/shared", () => ({ ...shared }));
 }
 
 /** Fresh modules with config from a fake /config.json, like a page (re)load. */

@@ -806,6 +806,7 @@ export {
   jobsToSettleSchema,
   jobToSettleSchema,
   type LedgerEntry,
+  type LinePay,
   type ListedBalance,
   type ListedLedgerEntry,
   ledgerEntryKinds,
@@ -1300,6 +1301,13 @@ export {
   tradePackSchema,
   tradePacks,
 } from "./trade-packs";
+export {
+  type AmountKey,
+  centsAsTyped,
+  typeAmount,
+  typedAmount,
+  typedCents,
+} from "./typed-amount";
 // Who can get a job that waits for a tech (B377).
 export {
   freeFirst,
