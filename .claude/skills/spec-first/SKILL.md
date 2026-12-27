@@ -20,8 +20,9 @@ No code until a spec exists and the person approved it.
 4. Adds or changes an API route? Write its contract in `shape.md` (method, path, access,
    input, answer, error codes) and add acceptance lines for its errors.
    Rules: @agent-os/standards/api/http-contract.md
-5. List the standards that apply in `standards.md` (use `/agent-os:inject-standards`)
-6. Show the person the acceptance list and ask for approval. Record it in `tasks.md`
+5. Has screens? Load the `impeccable` skill and put its four framing lines in `shape.md`
+6. List the standards that apply in `standards.md` (use `/agent-os:inject-standards`)
+7. Show the person the acceptance list and ask for approval. Record it in `tasks.md`
    (`Spec approved by: ... on ...`). Then start `implement-spec`
 
 Small fix with no behavior change? A one-line `acceptance.md` is enough. Chores need no spec.
