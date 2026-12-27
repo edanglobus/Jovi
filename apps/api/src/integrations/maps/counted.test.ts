@@ -44,7 +44,9 @@ const answers =
 function setup({
   google = answers(200),
   outcome = "taken" as Outcome,
+  timeZoneOf = async () => "America/Chicago",
 }: Partial<{
+  timeZoneOf: () => Promise<string | null>;
   google: Google;
   outcome: Outcome;
 }> = {}) {
@@ -52,7 +54,7 @@ function setup({
   const lines: { level: string; text: string }[] = [];
   const at = (level: string) => (message: string, fields?: object) =>
     void lines.push({ level, text: JSON.stringify({ message, ...fields }) });
-  const fetch = vi.fn(async () => {
+  const fetch = vi.fn(async (_url: string, _init?: RequestInit) => {
     steps.push("google");
     const answer = google();
     if (answer instanceof Error) throw answer;
@@ -71,13 +73,16 @@ function setup({
   const maps = createCountedMaps({
     maps: createMapsProvider(config, { fetch: fetch as unknown as typeof globalThis.fetch }),
     uses,
+    timeZoneOf,
     logger: { warn: at("warn"), error: at("error") },
   });
   const calls = {
     suggest: () => maps.suggest(BY, { text: TYPED, sessionToken: TOKEN }),
     resolve: () => maps.resolve(BY, { placeId: PLACE, sessionToken: TOKEN }),
   };
-  return { calls, uses, steps, lines };
+  /** The countries Google was asked for. */
+  const countries = () => JSON.parse(String(fetch.mock.calls[0]?.[1]?.body)).includedRegionCodes;
+  return { calls, uses, steps, lines, countries };
 }
 
 async function failureOf(run: () => Promise<unknown>): Promise<MapsUnavailable> {
@@ -241,6 +246,7 @@ describe("counted maps", () => {
         createCountedMaps({
           maps: vendor,
           uses: { take, giveBack: async () => "nothing" as const },
+          timeZoneOf: async () => null,
           logger: { warn: vi.fn(), error: vi.fn() },
         }),
       );
@@ -261,4 +267,34 @@ describe("counted maps", () => {
       expect(vendor.calls).toEqual([]);
     },
   );
+});
+
+// Spec: agent-os/specs/2026-12-27-1830-addresses-by-country (B884)
+describe("the country an address is looked for in", () => {
+  it.each([
+    ["America/New_York", ["us"]],
+    ["Pacific/Honolulu", ["us"]],
+    ["Asia/Jerusalem", ["il"]],
+    ["Asia/Tel_Aviv", ["il"]],
+    ["Europe/London", ["us"]],
+    [null, ["us"]],
+  ])("Given a business in %s, then Google is asked for places in %j only", async (zone, wanted) => {
+    const { calls, countries } = setup({ timeZoneOf: async () => zone });
+
+    await calls.suggest();
+
+    expect(countries()).toEqual(wanted);
+  });
+
+  it("Given the time zone can't be read, then US addresses still come, and a log line says so without the text", async () => {
+    const { calls, countries, lines } = setup({
+      timeZoneOf: () => Promise.reject(new Error(`no answer for ${TYPED}`)),
+    });
+
+    await calls.suggest();
+
+    expect(countries()).toEqual(["us"]);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]?.text).not.toContain(TYPED);
+  });
 });
