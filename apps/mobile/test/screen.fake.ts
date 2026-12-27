@@ -335,7 +335,7 @@ const UI_PARTS = (
   "CompareTable CopyRow CountRow DateStepper DetailPage Dialog DisclosureRow DonePage EmptyRow EmptyState " +
   "FilterChips FormNote FormPage FramePlayer GroupCard HeadCard Icon IconButton InfoRow Input " +
   "LegacyButton ListRow Logo MoneyLines MonthGrid MoreRow NoteBox Notice NumberColumns OutlineRows PagePicture " +
-  "PageSection PasswordInput PeekOver PhoneInput PictureChoices ProgressBar RunningChart Segmented ShareChoices SheetPage StartPage " +
+  "LoadingRows PageSection PasswordInput PeekOver PhoneInput PictureChoices ProgressBar RunningChart Segmented ShareChoices SheetPage StartPage " +
   "StateCard StatStrip StepRow TabBar TabPage TextField TextLink WelcomePage"
 ).split(" ");
 
@@ -499,7 +499,7 @@ export async function shell() {
       host("ReadNote", { body: text, note: line, isError }, action(retry)),
     EditPage: ({ save, problem, children, ...props }: Props) =>
       host("EditPage", props, [children, problem, action(save)]),
-    TabScreen: (props: Props) => host("TabScreen", {}, [props.action, props.children]),
+    TabScreen: (props: Props) => host("TabScreen", {}, [props.titleAction, props.children]),
   };
 }
 

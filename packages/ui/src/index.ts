@@ -65,6 +65,7 @@ export {
   type LegacyButtonVariant,
 } from "./components/LegacyButton";
 export { ListRow, type ListRowProps, type ListRowTone } from "./components/ListRow";
+export { LoadingRows, type LoadingRowsProps } from "./components/LoadingRows";
 export { Logo, type LogoProps } from "./components/Logo";
 export { type MoneyLine, MoneyLines, type MoneyLinesProps } from "./components/MoneyLines";
 export { MonthGrid, type MonthGridDay, type MonthGridProps } from "./components/MonthGrid";
