@@ -7,7 +7,7 @@
 // agent-os/specs/2026-12-19-0430-scheduled-sends-queue, 2026-12-26-0810-receipt-email-waits
 
 import type { EmailCap } from "../../../platform/email-cap";
-import { escapeHtml } from "../../../platform/html";
+import { emailButton, emailLine } from "../../../platform/email-html";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
 import type { QueueItem } from "../../../platform/queue";
@@ -79,7 +79,7 @@ export const sendReviewRequest =
         kind: "review_request",
         subject: `How did ${facts.name} do?`,
         text: [thanks, ask, `Leave a review: ${link}`].join("\n\n"),
-        html: `<p>${escapeHtml(thanks)}</p><p>${escapeHtml(ask)}</p><p><a href="${escapeHtml(link)}">Leave a review</a></p>`,
+        html: { title: thanks, body: emailLine(ask) + emailButton("Leave a review", link) },
         replyTo: await replyAddress(businessId),
         idempotencyKey: key,
       },

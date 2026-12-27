@@ -102,6 +102,15 @@ describe("who can import", () => {
 });
 
 describe("the file", () => {
+  it("Given the page opens, then what is promised stands once, by the button, and nothing looks already checked", async () => {
+    await open(<ImportPage />);
+
+    const drop = document.querySelector('section[aria-label="Drop your file here"]');
+    expect(drop?.textContent).toContain("Customers get no emails");
+    expect(shown().split("Customers get no emails")).toHaveLength(2);
+    expect(document.querySelectorAll("li svg")).toHaveLength(0);
+  });
+
   it("Given a file is picked, then its columns show with where each goes and what was found", async () => {
     await open(<ImportPage />);
 

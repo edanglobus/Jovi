@@ -8,7 +8,7 @@ import { SetupPage } from "../components/SetupPage";
 import { useSetupImport } from "../hooks/use-setup-import";
 import { SETUP_READY_PATH, type SetupSearch, setupBusiness } from "../setup-steps";
 
-const PROMISES = ["setUpImport.match", "imports.promise.emails", "imports.promise.undo"] as const;
+const PROMISES = ["setUpImport.match", "setUpImport.emails", "setUpImport.undo"] as const;
 
 function ImportStep({ businessId }: { businessId: string }) {
   const { toImport, skip, back } = useSetupImport(businessId);

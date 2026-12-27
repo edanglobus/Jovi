@@ -7,7 +7,7 @@
 import { type Cents, formatMoney } from "@jovi/shared";
 import { z } from "zod";
 import type { EmailCap } from "../../../platform/email-cap";
-import { escapeHtml } from "../../../platform/html";
+import { emailButton, emailLine } from "../../../platform/email-html";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
 import {
@@ -107,7 +107,7 @@ export const sendReceipt =
         kind: "receipt",
         subject: `Your receipt from ${facts.name}`,
         text: [thanks, line, `Your receipt: ${link}`].join("\n\n"),
-        html: `<p>${escapeHtml(thanks)}</p><p>${escapeHtml(line)}</p><p><a href="${escapeHtml(link)}">Your receipt</a></p>`,
+        html: { title: thanks, body: emailLine(line) + emailButton("See your receipt", link) },
         replyTo: await replyAddress(event.businessId),
         idempotencyKey: key,
       },

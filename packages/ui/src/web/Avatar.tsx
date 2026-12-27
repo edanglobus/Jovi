@@ -1,4 +1,5 @@
 // Web Avatar (Figma 287:36): initials on a soft tint that stays the same for a person.
+import { initialsOf } from "@jovi/shared";
 import type { HTMLAttributes } from "react";
 import { cn } from "./cn";
 
@@ -25,17 +26,6 @@ const TINTS = [
   "bg-status-warning-bg text-status-warning",
 ] as const;
 
-/** First letters of the first two words: "Dana Rosen" -> "DR". */
-export function initials(name: string): string {
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((word) => Array.from(word)[0] ?? "")
-    .join("")
-    .toUpperCase();
-}
-
 function tintOf(name: string): string {
   let sum = 0;
   for (const char of name) sum += char.codePointAt(0) ?? 0;
@@ -55,7 +45,7 @@ export function Avatar({ name, size = "md", className, ...props }: AvatarProps) 
       )}
       {...props}
     >
-      <span aria-hidden="true">{initials(name)}</span>
+      <span aria-hidden="true">{initialsOf(name)}</span>
     </span>
   );
 }
