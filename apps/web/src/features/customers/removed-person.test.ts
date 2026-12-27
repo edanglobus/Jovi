@@ -41,7 +41,7 @@ it("Given a job of an earlier year with a tech who is only a name, then its row 
     techName: "Mike Old",
   };
 
-  expect(jobLine(old, "America/Chicago", NOW)).toBe("#1043 · Nov 9, 2023 · Mike Old");
+  expect(jobLine(old, "America/Chicago", NOW)).toBe(`#${old.number} · Nov 9, 2023 · Mike Old`);
 });
 
 describe("Removed person in the web customer drawer", () => {

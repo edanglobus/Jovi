@@ -1587,3 +1587,7 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-27 [testing] (#1086) a stand-in for the email count recorded calls, so it could not see that the real count skips a retry -> for "counted once" read the counter itself, not how often it was asked
 - 2026-12-27 [api] (#1088) (B852) emails held until tomorrow went out first and used up a new day's own number -> count by the day the thing happened, not the day it is sent
 - 2026-12-27 [api] (#1088) a new number of emails a day must fit Resend's 100 with codes, counted and spare -> add the sum to a test
+- 2026-12-27 [db] (B855) jobs from an owner's file have amounts nobody knows; each sum turned them into $0 in another place (types, areas, returning customers, exports) -> to test a hole, import a file with gaps into a business with normal jobs, save every GET answer before and after, and compare
+- 2026-12-27 [mobile] (B856) the phone's screens can be seen without a phone: build `apps/mobile/src/app` with Vite on react-native-web (stubs for expo-router and expo modules) against a real local API; `process.env.EXPO_PUBLIC_*` must be replaced one by one at build
+- 2026-12-27 [web-tests] (B856) a job number like 1043 after `#` in a test reads as a raw hex color and fails `css-variables.test.ts` -> build it from the number
+- 2026-12-27 [web-tests] (B855) every file in `apps/api/src/integrations/*` must be in `COMPANY_OF` of `legal.dom.test.tsx`, null for a helper

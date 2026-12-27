@@ -1,4 +1,4 @@
-# Shape: Import past jobs from Excel or CSV (B854 to B857)
+# Shape: Import past jobs from Excel or CSV (B855 to B857)
 
 Edan, 2026-12-27: the pilot owner keeps his jobs in Excel ("price, closing price, parts, net income, technician
 payment, total in the end"). He wants them in Servlex without typing, in the right month and year, and he worries that
@@ -18,12 +18,23 @@ Setup gets a last step "Bring in your old jobs", with Skip for now.
 ## Columns
 
 Job date, Price charged, Customer name, Phone, Address, Job type, Tech, Price you quoted, Parts, Tech's pay,
-What you kept, Notes, Don't import. **Needed**: date, price charged, and a name or phone.
+What you kept, Notes, Don't import. **Needed**: date, price charged, and one of name,
+phone, address or job type.
 
 - Headers are matched by a word list, then the values must agree. "Price" is the price charged, unless the file also has
   a closing, final or charged price: then it is the one quoted
 - A column is **wrong** when fewer than half of its filled cells fit (a date, a phone, a price)
 - A `Total` column is not imported when the price charged is already matched
+- A column we don't know goes to the job's note with its name ("Payment: Zelle"), so nothing is lost in silence
+- `dateFromAbove`: a date written once a day may stand for the rows under it. We ask, and rows handed back have the date
+- A sheet hidden in Excel is shown, and read only when the person ticks it
+
+## A file with holes
+
+- What the file doesn't say is said so: "Not known" for money, "No name", "Past job". Never $0, never a guess
+- A number that leaves jobs out says how many: "Based on 280 of 312 jobs", "Without 3 imported jobs"
+- Per job averages count only the jobs whose number is known. How customers paid leaves imported jobs out
+- "100,50" is 100.50; "1.250,50" can be read two ways, so the row stays out
 
 ## Money: the file's amounts are kept, never split again
 
@@ -41,7 +52,9 @@ What you kept, Notes, Don't import. **Needed**: date, price charged, and a name 
 | no date, not a date, today or later, no price, not a price, no name or phone, not a | a total, canceled, same as another row (day, customer and price), |
 | phone number, doesn't add up, too long                                              | already in Servlex                                                |
 
-A row with no date and no customer is a total. Nothing is dropped in silence: each one is in the list with its row number.
+A row with no date and no customer is a total. Nothing is dropped in silence: jobs and rows that stay out add up to the
+rows of the file, and each one is in the list with its row number and reason (`nothing_about_it`: no name, phone, address
+or job type). A job that is in Servlex on the same day with another price is shown before the import (`maybeTwice`).
 
 ## API (module `jobs`, permission `import.run`)
 
@@ -56,7 +69,7 @@ The file goes with every call and is never stored. The API reads it and decides;
 
 Errors: 422 `import_unreadable` (`details[0].message`: `not_supported`, `password`, `broken`, `empty`, `too_many_rows`,
 `too_big`), 409 `import_changed` (not what the person saw), 409 `import_not_ready` (a column or question is open),
-404 `not_found`, 429. Body limit 4.5 MB on these two routes only; file 3 MB, 5,000 rows, 20 MB unzipped; 60 reads an hour.
+404 `not_found`, 429. Body limit 4.5 MB on these two routes only, after the login is checked; file 3 MB, 5,000 rows, 12 MB unzipped; 60 reads an hour.
 
 ## Database
 
@@ -69,6 +82,9 @@ Errors: 422 `import_unreadable` (`details[0].message`: `not_supported`, `passwor
   only, under a customer row that is hidden, as we can't tell two people of one name apart
 - `analytics.monthly_stats.jobs_share_unknown`: a month with any answers `business_profit_cents` null
 - `analytics.history_months` starts at the oldest imported job, not only when the business joined
+- `keptUnknownJobs` in insights is there for the month, each job type, each area and customers who come back
+- The calendar, Today, balances, jobs to settle and techs' own pages leave imported jobs out
+- Exports: an imported job has its day and no time, and its tech's name; the tech summary says "(imported)"
 - Insights leaves unknown shares out of "kept" and answers `keptUnknownJobs`, and leaves imported jobs out of busy hours
 - Estimates, invoices, receipts and corrections answer as if there were no such job: the money is the file's
 - Undo: the jobs and only the customers this import added that nobody changed and that have no other job. What they held
@@ -81,6 +97,9 @@ Errors: 422 `import_unreadable` (`details[0].message`: `not_supported`, `passwor
 - Job numbers go on from the last one, by date
 - A job type that isn't there is added with a wrench icon and 60 minutes. A row with none goes to "Past job"
 - `.xls` (Excel before 2007) is not read: the page says to save it as .xlsx
+
+- "Customer since" on the phone is the day the customer came into Servlex, not their oldest job
+- A tech who left is a name on the job. Imported jobs are not in any tech's own numbers
 
 ## Out of scope
 

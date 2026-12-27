@@ -146,6 +146,12 @@ describe("reading a file", () => {
     ]);
   });
 
+  it("Given the mark our own download puts before a cell a sheet could run, when it comes back, then the cell is as it was", async () => {
+    expect(await texts("'=1+1,'@home,'+15551110001,'tis,it's")).toEqual([
+      [[1, "=1+1", "@home", "+15551110001", "'tis", "it's"]],
+    ]);
+  });
+
   it("Given a file with a password, an .xls, a broken file, an empty one, over 5,000 rows, or one that unzips to over 12 MB, then it is refused with that reason", async () => {
     const problem = async (bytes: Uint8Array | string, limits = LIMITS) => {
       const answer = await read(bytes, limits);

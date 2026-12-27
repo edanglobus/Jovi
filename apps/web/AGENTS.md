@@ -99,6 +99,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   - Step 5, `/setup/invite` (B290): the shared invite form of `features/ui` (`useInvite`, `InviteBody`, B479) by a
     picture of the message, which never holds the real link. After a send only Continue. A create's 403 or 404
     keeps the form here (no `onLost`). Setup never imports team or settings
+  - Step 6, `/setup/import` (B857): the way to `/jobs/import?from=setup`, or Skip for now; passed over without `import.run`
   - `/setup/ready` (B472): what was set up, all read from the API; `worksAlone` hides the tech share and invites (B537). No
     Edit when Settings shows another business. No Trade row when the API has none. New job opens over it
   - `kept.ts`: what was typed before Back and step 2's notes wait in the `QueryClient` (B390)
@@ -293,6 +294,10 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   A job's notes stand under its line as the API sends them (B650, they can hold a gate code): a refused jobs read drops every
   page, a refused `getCustomer` hides the notes until it answers again (`withoutNotes`)
   Nobody yet (B560): heads, `FirstCustomer` and outline rows, no search box; no match keeps both and adds Clear search.
+- `src/features/imports/` (B856, design/v4/import-jobs): `/jobs/import`, past jobs from Excel or CSV. The API reads the
+  file again on every change and decides; the page holds no rule. An old answer is dropped (`turn`), one yes has one id.
+  `left-out-file.ts` guards cells a sheet would run. Template: `pnpm --filter @jovi/api import-template`. A job with
+  `imported` has no time, split, invoice or correction: check it before a new card or button on a job
 - `src/features/insights/`: `/insights` (B460) and one tech's page `/insights/techs/$techId`, both
   from `/v1/insights/owner` (first business with `analytics.view_all`; `techId` for a tech). The
   API picks what each card says (`title.kind`) and every number; `ownerInsightWords` in `@jovi/shared`

@@ -1,4 +1,4 @@
-# Standards for B854 to B857
+# Standards for B855 to B857
 
 - `api/modules.md`, `api/integrations.md`: rules in `domain/`, ExcelJS only behind the spreadsheet port
 - `api/http-contract.md`: contract first, stable error codes, bounded inputs

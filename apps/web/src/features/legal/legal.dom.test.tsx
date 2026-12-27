@@ -308,7 +308,10 @@ describe("the facts (B325)", () => {
     "push/expo": "Expo",
     "push/expo-receipts": "Expo",
     "push/words": null,
+    "spreadsheet/csv": null,
     "spreadsheet/exceljs": null,
+    "spreadsheet/read-file": null,
+    "spreadsheet/zip-size": null,
     "storage/signed": null,
     "storage/supabase": "Supabase",
   };

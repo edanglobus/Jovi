@@ -1297,6 +1297,7 @@ export const en = {
     one: "{revenue} revenue · 1 job so far",
     other: "{revenue} revenue · {count} jobs so far",
   },
+  "archive.profitNotKnown": "not known",
   "archive.ownerLine": {
     one: "{revenue} · profit {profit} · 1 job",
     other: "{revenue} · profit {profit} · {count} jobs",

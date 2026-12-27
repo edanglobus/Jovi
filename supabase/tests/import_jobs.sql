@@ -2,7 +2,7 @@
 -- Spec: agent-os/specs/2026-12-27-0930-import-past-jobs
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(35);
+select plan(38);
 
 create function pg_temp.u(short text) returns uuid language sql immutable as
   $$ select ('00000000-0000-0000-0000-000000855' || lpad(short, 3, '0'))::uuid $$;
@@ -142,7 +142,7 @@ select is(pg_temp.save('0b0', 'f01', '00b') ->> 'outcome', 'id_taken', 'Given th
 select is(jsonb_array_length(pg_temp.months()) > 12 and pg_temp.months() -> -1 ->> 'month' = '2025-03', true,
   'Given jobs from last year, then History has every month from the oldest one');
 select is(pg_temp.month('2025-03'),
-  '{"month": "2025-03", "revenue_cents": 35000, "jobs_done": 3, "business_profit_cents": 21000, "settlement": "closed"}'::jsonb,
+  '{"month": "2025-03", "revenue_cents": 35000, "jobs_done": 3, "imported_jobs": 3, "business_profit_cents": 21000, "settlement": "closed"}'::jsonb,
   'with revenue, jobs and profit: 130 + 10 + 70');
 select is(pg_temp.month('2025-04') -> 'business_profit_cents', 'null'::jsonb,
   'Given a month with a job whose kept is unknown, then its profit is null');
@@ -182,6 +182,18 @@ select is(
   (select concat_ws(' ', a ->> 'kept_unknown_jobs', jsonb_array_length(a -> 'busy'), a #>> '{days,0,kept_cents}', a #>> '{days,0,charged_cents}',
                     a ->> 'jobs_ever') from insight),
   '1 0 3000 35000 5', 'Given imported jobs, then insights answers, busy hours leave them out, and unknown kept is counted');
+select is(
+  (select string_agg(concat_ws(' ', t ->> 'name', t ->> 'kept_unknown_jobs'), ', ' order by t ->> 'name') from insight, jsonb_array_elements(a -> 'job_types') t)
+    || ' / ' || (select a ->> 'payments' from insight),
+  'Mailbox 1, Rekey 0 / []', 'and each job type says how many it doesn''t know; how they paid is not in the file');
+select is(
+  (select sum((d ->> 'kept_unknown_jobs')::int)::int from jsonb_array_elements(
+     analytics.returning_customers_on(pg_temp.u('00a'), '2025-04', true, current_date) -> 'days') d),
+  1, 'and customers who come back counts the unknown ones too');
+select is(
+  (select coalesce(min(m ->> 'month') >= to_char(now() - interval '2 months', 'YYYY-MM'), true) from jsonb_array_elements(
+     pg_temp.as('0a1', format('select analytics.history_months(%L)', pg_temp.u('00a'))) -> 'months') m),
+  true, 'Given a tech, then History has no months from before they joined');
 select is(
   (select concat_ws(' ', s ->> 'create_job', s ->> 'close_job', s ->> 'job_types_saved')
      from jobs.get_started_signals(pg_temp.u('00a')) s),
