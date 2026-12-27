@@ -1104,6 +1104,8 @@ When you're done, tell me: how many jobs my file has, how many rows you wrote, t
   "jobs.edit.startTime": "Start time",
   "jobs.edit.push":
     "{name} gets a push with the changes. If {name} is busy at that time, you see the same overlap check as New job.",
+  "jobs.edit.notes": "Description (optional)",
+  "jobs.edit.notes.placeholder": "What should the tech know?",
   "jobs.edit.cancel": "Cancel",
   "jobs.edit.save": "Save changes",
   "jobs.edit.changeTime": "Change time",
@@ -2155,8 +2157,6 @@ When you're done, tell me: how many jobs my file has, how many rows you wrote, t
   "newJob.optionalField": "{label} (optional)",
   "newJob.note": "Note for the tech",
   "newJob.note.placeholder": "Gate code, dog, which door",
-  "newJob.notes": "Description (optional)",
-  "newJob.notes.placeholder": "What should the tech know?",
   "newJob.leadSource": "Where did they find you?",
   "newJob.urgent": "Urgent",
   "newJob.urgent.hint": "Techs see a red Urgent tag",
