@@ -19,6 +19,7 @@ import {
   type PreviewBody,
   previewJobClose,
   previewJobPercent,
+  removeNextTimeNote,
   searchJobsTable,
   sendOffers,
   sendReceipt,
@@ -186,6 +187,15 @@ export const sendTheReceipt = async (
       idempotencyKey,
     }),
   ).receipt;
+
+/** Takes a note for next time away (B866). Gone already counts as removed. */
+export async function removeNote(businessId: string, noteId: string): Promise<void> {
+  const answer = await getApi().call(removeNextTimeNote, {
+    params: { noteId },
+    query: { businessId },
+  });
+  if (!answer.ok && answer.error.code !== "not_found") valueOrThrow(answer);
+}
 
 /** One business day of the calendar: Tech busy names the busy job (B273). */
 export const readCalendarDay = async (businessId: string, day: string) =>

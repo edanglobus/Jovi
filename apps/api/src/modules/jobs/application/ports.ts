@@ -184,6 +184,11 @@ export interface JobWorkRepo {
   view(userId: string, businessId: string, jobId: string): Promise<WorkOutcome>;
 }
 
+export interface NextTimeNoteRepo {
+  /** False: no such note, or not the caller's to remove (B866). */
+  remove(userId: string, businessId: string, noteId: string): Promise<boolean>;
+}
+
 export type CanceledJobOutcome =
   | { outcome: "found"; canceledJob: CanceledJob }
   | { outcome: "not_found" };
@@ -303,6 +308,8 @@ export interface CloseRequest {
   customerEmail?: string | undefined;
   /** The tech the caller saw on the job (B535); left out: not checked. */
   techId?: string | undefined;
+  /** A done close only: for the next visit, saved in the same transaction (B866). */
+  nextTimeNote?: string | undefined;
 }
 
 export interface CloseAnswer {

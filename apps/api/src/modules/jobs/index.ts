@@ -30,6 +30,7 @@ import { createJobWorkRepo } from "./adapters/db/job-work.repo";
 import { createJobsRepo, jobRow } from "./adapters/db/jobs.repo";
 import { createJobsTableRepo } from "./adapters/db/jobs-table.repo";
 import { createMyScheduleRepo } from "./adapters/db/my-schedule.repo";
+import { createNextTimeNoteRepo } from "./adapters/db/next-time-notes.repo";
 import { createOwnJobsRepo } from "./adapters/db/own-jobs.repo";
 import { createPickedPlaces } from "./adapters/db/picked-places.repo";
 import { createSavedFiltersRepo } from "./adapters/db/saved-filters.repo";
@@ -76,6 +77,7 @@ import { moveStatus } from "./application/move-status";
 import { createNearPoint } from "./application/near-point";
 import { placeLookup } from "./application/place-lookup";
 import { previewJobPercent } from "./application/preview-job-percent";
+import { removeNextTimeNote } from "./application/remove-next-time-note";
 import { resolveAddress } from "./application/resolve-address";
 import { listSavedFilters, saveFilters } from "./application/saved-filters";
 import { searchJobs } from "./application/search-jobs";
@@ -139,6 +141,7 @@ export function createJobsModule(deps: {
     cancelJob: cancelJob({ cancels: createJobCancelRepo(deps.db), outbox: deps.outbox }),
     setJobPercent: setJobPercent({ percents: createJobPercentRepo(deps.db) }),
     previewJobPercent: previewJobPercent({ previews: createJobPercentPreviewRepo(deps.db) }),
+    removeNextTimeNote: removeNextTimeNote({ notes: createNextTimeNoteRepo(deps.db) }),
     getWork: getWork({ works: createJobWorkRepo(deps.db) }),
     getCanceledJob: getCanceledJob({ canceled: createCanceledJobRepo(deps.db) }),
     getJobDetail: getJobDetail({ details: createJobDetailRepo(deps.db) }),

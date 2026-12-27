@@ -1600,3 +1600,4 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-27 [db] (B855) right after a big write, or in a new database, Postgres has no statistics and guesses one row, so a join or a correlated `exists` over thousands of rows compared all with all (undo: 4 s or 15 s, by luck) -> collect the ids in an array first and use `= any (ids)`; time it on a fresh database more than once
 - 2026-12-27 [mobile] (B858) a refusal drawn above a long form is out of sight when the button under it was pressed -> move the page to the warning; only a run in a browser against the real API showed it
 - 2026-12-27 [mobile] (B858) state is too late for the second of two quick presses on Create job, which made two jobs -> a ref, as the web has
+- 2026-12-27 [mobile] (B866) a feature's door that draws nothing for some data must say so before its `require`: a page tested in node can't load the part -> check the data in `index.ts`

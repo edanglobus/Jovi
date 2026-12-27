@@ -40,6 +40,13 @@ describe("job work repo", () => {
           customer_not_told: true,
           customer: { name: "Carla", phone: "+15551112222", email: "carla@example.com" },
         },
+        note: {
+          id: JOB,
+          text: "Side gate sticks",
+          at: "2026-12-13T03:00:00.5+00:00",
+          by_name: "Dan",
+          is_mine: false,
+        },
       },
     ]);
     const answer = await createJobWorkRepo(db).view(ANN, BUSINESS, JOB);
@@ -58,6 +65,13 @@ describe("job work repo", () => {
         isOwnNote: true,
         customerNotTold: true,
         customer: { name: "Carla", phone: "+15551112222", email: "carla@example.com" },
+        nextTimeNote: {
+          id: JOB,
+          text: "Side gate sticks",
+          at: "2026-12-13T03:00:00.500Z",
+          byName: "Dan",
+          isMine: false,
+        },
       },
     });
   });

@@ -8328,6 +8328,13 @@ paths:
                         Fills the job's customer only where it has no email; only someone who creates jobs
                         replaces a saved one. Leave out to keep it
                       type: string
+                    nextTimeNote:
+                      description:
+                        What the next visit to this customer at this address needs to know. The customer never
+                        sees it
+                      type: string
+                      minLength: 1
+                      maxLength: 300
                     techId:
                       description:
                         The job's tech the person saw. Always send it; without it (older apps) it counts for
@@ -10720,6 +10727,41 @@ paths:
                               - keptCents
                             additionalProperties: false
                           - type: "null"
+                      nextTimeNote:
+                        description:
+                          "The newest note left on an earlier job of this customer at this address; null: none.
+                          On a job the caller added as a tech only their own. Missing in a copy
+                          saved by an older app"
+                        anyOf:
+                          - type: object
+                            properties:
+                              id:
+                                type: string
+                                format: uuid
+                                pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                              text:
+                                type: string
+                              at:
+                                type: string
+                                format: date-time
+                                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                description: When the job it was written on was closed
+                              byName:
+                                description: "null: their details were erased"
+                                type:
+                                  - string
+                                  - "null"
+                              isMine:
+                                type: boolean
+                                description: The caller wrote it
+                            required:
+                              - id
+                              - text
+                              - at
+                              - byName
+                              - isMine
+                            additionalProperties: false
+                          - type: "null"
                       customFieldList:
                         type: array
                         items:
@@ -11217,6 +11259,41 @@ paths:
                       a job the caller added as a tech (B435). Missing in a copy saved by an older
                       app
                     type: boolean
+                  nextTimeNote:
+                    description:
+                      "The newest note left on an earlier job of this customer at this address; null: none.
+                      On a job the caller added as a tech only their own. Missing in a copy saved by
+                      an older app"
+                    anyOf:
+                      - type: object
+                        properties:
+                          id:
+                            type: string
+                            format: uuid
+                            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                          text:
+                            type: string
+                          at:
+                            type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            description: When the job it was written on was closed
+                          byName:
+                            description: "null: their details were erased"
+                            type:
+                              - string
+                              - "null"
+                          isMine:
+                            type: boolean
+                            description: The caller wrote it
+                        required:
+                          - id
+                          - text
+                          - at
+                          - byName
+                          - isMine
+                        additionalProperties: false
+                      - type: "null"
                 required:
                   - job
                   - jobType
@@ -11249,6 +11326,91 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "404":
           description: "not_found: The caller is not in the business, or it is not their own active job"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: >-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/next-time-notes/{noteId}:
+    delete:
+      operationId: removeNextTimeNote
+      summary:
+        "Remove a note for next time and wipe its text: who wrote it, or who sees every job and the
+        customers. Already removed: also 204"
+      tags:
+        - jobs
+      security:
+        - bearer: []
+      x-permission: job.close
+      parameters:
+        - name: noteId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: businessId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      responses:
+        "204":
+          description: Done, no body
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks job.close
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: No such note, or it is not the caller's to remove"
           content:
             application/json:
               schema:

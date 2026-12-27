@@ -49,6 +49,7 @@ first. Source of truth for behavior: `reference/product-spec.md`.
 | Late              | Accepted and 15 minutes past its start, or on the way for 60 minutes. UI: "40 min late", but "On the way for 1 h" before the start          | `lateSince`, `lateNote`                        |
 | Not closed        | On the way or arrived, from an earlier day. An accepted job is never this: it turns late                                                    | `not_closed`                                   |
 | Close             | Finish a job with amount, parts, payment method, photo (or canceled with reason)                                                            | `closeJob`                                     |
+| Next time note    | For whoever goes to that customer at that address next, left at the close. Not the job's or customer's notes; the customer never sees it    | `nextTimeNote`                                 |
 | Part line         | One part used on a job: name or catalog item, quantity, cost, who paid                                                                      | `jobPart`                                      |
 | Parts cost        | Paid back to whoever paid for the parts, before the split                                                                                   | `partsCents`                                   |
 | Split             | The rest between business and tech. Job percent beats tech percent beats business default; leftover cent: business. None if an owner did it | `split`, `SplitRule`                           |

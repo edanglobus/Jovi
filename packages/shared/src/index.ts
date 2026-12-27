@@ -775,6 +775,7 @@ export {
   MAX_JOB_TYPE_FIELDS,
   MAX_JOB_TYPES,
   MAX_NEEDS_YOU,
+  MAX_NEXT_TIME_NOTE,
   MAX_QUOTED_PRICE_CENTS,
   MAX_SAVED_FILTERS,
   MAX_SEARCH_IDS,
@@ -785,7 +786,9 @@ export {
   movableStatuses,
   moveJobStatus,
   type NeedsYouReason,
+  type NextTimeNote,
   needsYouReasons,
+  nextTimeNoteSchema,
   type OwnJob,
   ownJobSchema,
   type PartLine,
@@ -795,6 +798,7 @@ export {
   previewJobCorrection,
   previewJobPercent,
   type ResolvedAddress,
+  removeNextTimeNote,
   resolveAddress,
   resolvedAddressSchema,
   type SavedDateRange,
@@ -1255,6 +1259,7 @@ export {
   techsAt,
   techsOnPage,
 } from "./new-job-who";
+export { canRemoveNote, type NoteBy, noteBy } from "./next-time-note";
 export { onTheWayText } from "./on-the-way-text";
 export {
   addressSearchOffError,
