@@ -160,17 +160,19 @@ describe("prepareCustomerEmail: footer", () => {
     expect(message.text).not.toContain("undefined");
   });
 
-  it('Given html, when the email is prepared, then the html ends with the same footer and an unsubscribe link, and a business name with < > & " is escaped', async () => {
+  it('Given html, when the email is prepared, then the heading and the body come first and the html ends with the same footer and an unsubscribe link, and a business name with < > & " is escaped', async () => {
     const name = 'Locks <b>&</b> "Keys"';
-    const html = "<p>Thanks for choosing us.</p>";
+    const body = "<p>Thanks for choosing us.</p>";
+    const html = { title: "Your <receipt>", body };
     const { messaging } = setup(keyPro({ name }));
 
     const message = readyMessage(await messaging.prepareCustomerEmail(OLIVE, { ...receipt, html }));
 
     const url = String(message.unsubscribeUrl);
     const escaped = "Locks &lt;b&gt;&amp;&lt;/b&gt; &quot;Keys&quot;";
-    const footer = String(message.html).slice(html.length);
-    expect(String(message.html).startsWith(html)).toBe(true);
+    const [before = "", footer = "", ...more] = String(message.html).split(body);
+    expect(more).toEqual([]);
+    expect(before.indexOf("Your &lt;receipt&gt;")).toBeGreaterThan(before.indexOf(escaped));
     expect(footer).not.toContain(name);
     expect(footer).not.toContain("<b>");
     let from = 0;

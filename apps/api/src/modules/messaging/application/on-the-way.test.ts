@@ -262,7 +262,7 @@ describe("on the way email", () => {
       expect(at, part).toBeGreaterThanOrEqual(from);
       from = at + part.length;
     }
-    expect(html.endsWith(`<a href="${url}">Unsubscribe</a></p>`)).toBe(true);
+    expect(html.lastIndexOf("<a ")).toBe(html.lastIndexOf(`<a href="${url}"`));
   });
 
   it('Given a tech with no saved name, when the email is made, then it says "Your technician from Lock Pros is on the way"', async () => {
@@ -517,7 +517,7 @@ async function sentWith(facts: Record<string, unknown>, logoUrl = fakeLogoUrl) {
 }
 
 describe("The on-the-way email logo (B148)", () => {
-  it("Given the business has a logo, when the email is sent, then its html starts with the logo image and the business name", async () => {
+  it("Given the business has a logo, when the email is sent, then its html starts with the logo image and the business name, in the place of the initials", async () => {
     const without = await sentWith(sendFacts());
 
     const withLogo = await sentWith(sendFacts({ logoId: LOGO }));
@@ -525,8 +525,9 @@ describe("The on-the-way email logo (B148)", () => {
     const html = String(withLogo?.html);
     const plain = String(without?.html);
     expect(plain).not.toBe("undefined");
-    expect(html.endsWith(plain)).toBe(true);
-    const header = html.slice(0, html.length - plain.length);
+    const body = "Dani from Lock Pros is on the way.";
+    const header = html.slice(0, html.indexOf(body));
+    expect(html.slice(header.length)).toBe(plain.slice(plain.indexOf(body)));
     expect(logoImagesOf(header)).toEqual([
       expect.objectContaining({ src: fakeLogoUrl(BUSINESS, LOGO), alt: "" }),
     ]);

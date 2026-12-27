@@ -269,6 +269,16 @@ describe("receipt page", () => {
     expect(shownText((await open(plain.app, goodToken())).html)).not.toContain("Tax");
   });
 
+  it("Given the receipt page, then the total and when it was paid come first, then the job, the total again and how", async () => {
+    const { app } = setup();
+
+    const text = shownText((await open(app, goodToken())).html);
+
+    expect(text).toMatch(
+      /R-1042\s*\$370\.00\s*\S*\s*Paid · Dec 17, 3:04 PM\s*Lockout[\s\S]*Total paid\s*\$370\.00\s*Paid in cash/,
+    );
+  });
+
   it('Given names or an address with < > & ", when the page is shown, then they are escaped', async () => {
     const { app } = setup({
       answer: found({

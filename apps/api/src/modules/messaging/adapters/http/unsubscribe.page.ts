@@ -12,7 +12,14 @@ import type { Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { isConnectionLost } from "../../../../platform/db";
 import { escapeHtml } from "../../../../platform/html";
-import { type AppEnv, orDownPage, toHonoPath } from "../../../../platform/http";
+import {
+  type AppEnv,
+  answerPage,
+  htmlPage,
+  messageBody,
+  orDownPage,
+  toHonoPath,
+} from "../../../../platform/http";
 import type { ErrorReporter } from "../../../../platform/monitoring";
 import type { UnsubscribeOutcome } from "../../application/ports";
 
@@ -38,30 +45,15 @@ const text = {
   tooBig: "Open the link from the email again.",
 };
 
-const headers = {
-  "Content-Type": "text/html; charset=utf-8",
-  "Cache-Control": "no-store",
-  "Referrer-Policy": "no-referrer",
-  "X-Robots-Tag": "noindex",
-  "Content-Security-Policy":
-    "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'",
-};
-
-/** title and body are plain text; form is HTML we wrote. */
-function page(
+/** title and line are plain text; form is HTML we wrote. */
+const page = (
   c: Context<AppEnv>,
   status: 200 | 404 | 413 | 503,
   title: string,
-  body: string,
+  line: string,
   form = "",
-) {
-  const html = `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escapeHtml(title)}</title>
-<style>body{font-family:system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem;color:#1f2933}button{font-size:1rem;padding:.75rem 1.5rem}</style>
-</head><body><h1>${escapeHtml(title)}</h1><p>${escapeHtml(body)}</p>${form}</body></html>`;
-  return c.body(html, status, headers);
-}
+) =>
+  answerPage(c, status, htmlPage(title, messageBody(title, line, undefined, form)), { form: true });
 
 const notFoundPage = (c: Context<AppEnv>) => page(c, 404, text.badTitle, text.bad);
 

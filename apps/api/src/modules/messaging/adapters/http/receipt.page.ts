@@ -84,16 +84,17 @@ function receiptHtml(facts: Extract<ReceiptPage, { outcome: "found" }>) {
     .join(" · ");
   const tech = shortName(facts.techName);
   const method = text.method[facts.paymentMethod];
+  const total = formatMoney((facts.amountCents + facts.taxCents) as Cents);
   const body = [
     businessHeader(facts.business, facts.logoUrl),
-    `<div class="paid">&#10003; ${escapeHtml(text.paid(paidAt(facts.closedAt, facts.timeZone)))}</div>`,
-    `<h1>${escapeHtml(text.title(facts.number))}</h1>`,
-    customer ? `<p class="muted">${customer}</p>` : "",
-    `<div class="card"><div class="row"><span>${escapeHtml(facts.title)}</span><span>${formatMoney(facts.amountCents)}</span></div>`,
+    `<div class="card"><div class="head"><h1>${escapeHtml(text.title(facts.number))}</h1>`,
+    `<div class="sum">${total}</div>`,
+    `<p class="paid">&#10003; ${escapeHtml(text.paid(paidAt(facts.closedAt, facts.timeZone)))}</p></div>`,
+    `<div class="row"><div>${escapeHtml(facts.title)}${customer ? `<div class="muted small">${customer}</div>` : ""}</div><div>${formatMoney(facts.amountCents)}</div></div>`,
     facts.taxCents === 0
       ? ""
       : `<div class="row"><span>${text.tax(taxPercentText(facts.taxBasisPoints))}</span><span>${formatMoney(facts.taxCents)}</span></div>`,
-    `<div class="row total"><span>${text.total}</span><span>${formatMoney((facts.amountCents + facts.taxCents) as Cents)}</span></div>`,
+    `<div class="row total"><span>${text.total}</span><span>${total}</span></div>`,
     `<div class="row muted"><span>${method}</span></div>`,
     "</div>",
     tech ? `<p class="muted">${escapeHtml(text.technician(tech))}</p>` : "",

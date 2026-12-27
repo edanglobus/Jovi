@@ -606,10 +606,8 @@ Rules:
 8. Put anything that has no column in Notes.
 
 When you're done, tell me: how many jobs my file has, how many rows you wrote, the sum of Price charged in both, and which rows you weren't sure about.`,
-  "imports.promise.see": "You see it all before it's saved",
-  "imports.promise.emails": "Customers get no emails",
-  "imports.promise.owe": "What techs owe stays the same",
-  "imports.promise.undo": "You can undo it",
+  "imports.promise":
+    "You see everything before it's saved. Customers get no emails, what techs owe stays the same, and you can undo it.",
   "imports.nothingSaved": "Nothing was imported.",
   "imports.file.title": "We couldn't open {file}",
   "imports.file.not_supported":
@@ -829,6 +827,8 @@ When you're done, tell me: how many jobs my file has, how many rows you wrote, t
   "setUpImport.preview": "Every job in its own month.",
   "setUpImport.any": "Any Excel or CSV file",
   "setUpImport.match": "We match the columns, and you check them",
+  "setUpImport.emails": "Customers get no emails",
+  "setUpImport.undo": "You can undo it",
   "setUpImport.messy": "No file, or a messy one?",
   "setUpImport.messyLine":
     "Use our template, or let your AI fill it in. Both are on the next page.",

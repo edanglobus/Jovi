@@ -111,6 +111,11 @@
   color: var(--color-text-tertiary);
 }
 
+.import-drop > .import-promise {
+  margin-block: 16px 0;
+  text-wrap: balance;
+}
+
 .import-body h2 {
   font-size: 18px;
   line-height: 26px;
@@ -135,34 +140,19 @@
   color: var(--color-text-tertiary);
 }
 
-.import-card > :is(.import-checks, .import-actions, .import-sheets, .import-years),
+.import-card > :is(.import-lines, .import-actions, .import-sheets, .import-years),
 .import-card > [class*="container"] {
   margin-block-start: 12px;
 }
 
-.import-checks {
+.import-lines {
   display: grid;
-  gap: 8px;
+  gap: 6px;
 }
 
-.import-checks li {
-  display: flex;
-  gap: 10px;
-}
-
-.import-checks svg {
-  flex: none;
-  margin-block-start: 2px;
-  color: var(--color-status-success);
-}
-
-.import-body .import-promises {
-  padding: 16px 24px;
-  border-radius: 20px;
-}
-
-.import-promises .import-checks {
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+ol.import-lines {
+  padding-inline-start: 20px;
+  list-style: decimal;
 }
 
 .import-text {

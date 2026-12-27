@@ -3,7 +3,7 @@
 // Spec: agent-os/specs/2026-12-22-2107-invoice-pdf-email
 import { type Cents, formatMoney } from "@jovi/shared";
 import type { EmailCap } from "../../../platform/email-cap";
-import { escapeHtml } from "../../../platform/html";
+import { emailLine } from "../../../platform/email-html";
 import {
   composeCustomerEmail,
   type LogoUrl,
@@ -43,8 +43,8 @@ export const sendInvoiceEmail =
   async (invoice: InvoiceEmail): Promise<void> => {
     const { business, number } = invoice;
     const total = formatMoney(invoice.totalCents);
+    const hello = `Here is invoice ${number} from ${business.name}.`;
     const lines = [
-      `Here is invoice ${number} from ${business.name}.`,
       invoice.paid ? `${total} paid. Thank you.` : `Total ${total}, due on receipt.`,
       "The PDF is attached.",
     ];
@@ -56,8 +56,8 @@ export const sendInvoiceEmail =
         to: invoice.to,
         kind: "invoice",
         subject: `Invoice ${number} from ${business.name}`,
-        text: lines.join("\n\n"),
-        html: lines.map((line) => `<p>${escapeHtml(line)}</p>`).join(""),
+        text: [hello, ...lines].join("\n\n"),
+        html: { title: hello, body: lines.map(emailLine).join("") },
         replyTo: await replyAddress(invoice.businessId),
         idempotencyKey: key,
         attachments: [
