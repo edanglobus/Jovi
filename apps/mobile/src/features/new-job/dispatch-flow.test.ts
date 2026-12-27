@@ -94,6 +94,11 @@ const flowOf = (
     lastBusiness: extra.lastBusiness,
   });
 
+const offerKeys = (fake: ReturnType<typeof fakeCall>) =>
+  fake.sent
+    .filter((one) => one.route === "sendOffers")
+    .map((one) => (one.input as { idempotencyKey?: string }).idempotencyKey);
+
 describe("Send to all", () => {
   it("Given Send to all, when the owner taps Send job, then Create job is sent, then `sendOffers` for the new job with the same `businessId` and no `techIds`", async () => {
     const fake = fakeCall({ createJob: [created], sendOffers: [offers(3)] });
@@ -155,6 +160,45 @@ describe("Send to all", () => {
         idempotencyKey,
       })),
     );
+  });
+
+  // Two presses, or the same draft sent again after no answer (B698).
+  it("Given no answer, when the same techs are sent again, in any order, then the same key goes; with other techs, a new one", async () => {
+    const fake = fakeCall({
+      createJob: [created, created, created],
+      sendOffers: [offline, offline, offline, offers(1)],
+    });
+    let made = 0;
+    const flow = createDispatchFlow({
+      call: fake.call as never,
+      newKey: () => `key-${++made}`,
+      businessId: BUSINESS,
+      selfId: OWNER,
+    });
+    const draft = filled("pick");
+
+    await flow.send(draft, JOB_TYPE);
+    await flow.send({ ...draft, offerTo: [...draft.offerTo].reverse() }, JOB_TYPE);
+    await flow.tryAgain();
+    await flow.send({ ...draft, offerTo: draft.offerTo.slice(0, 1) }, JOB_TYPE);
+
+    expect(offerKeys(fake)).toEqual(["key-1", "key-1", "key-1", "key-2"]);
+  });
+
+  it("Given an offer that worked (B698), when the same techs are sent again, then a new key goes", async () => {
+    const fake = fakeCall({ createJob: [created, created], sendOffers: [offers(2), offers(2)] });
+    let made = 0;
+    const flow = createDispatchFlow({
+      call: fake.call as never,
+      newKey: () => `key-${++made}`,
+      businessId: BUSINESS,
+      selfId: OWNER,
+    });
+    await flow.send(filled("pick"), JOB_TYPE);
+
+    await flow.send(filled("pick"), JOB_TYPE);
+
+    expect(offerKeys(fake)).toEqual(["key-1", "key-2"]);
   });
 });
 
