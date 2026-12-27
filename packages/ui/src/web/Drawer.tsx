@@ -241,9 +241,6 @@ function NoteAndButtons({
   );
 }
 
-/** Over the tertiary Button's blue: it takes something away, so it is no helpful link. */
-const RED_WORDS = "text-status-danger hover:bg-status-danger-bg active:bg-status-danger-bg";
-
 /** Every button in a row; under 600 px one button, and the rest under More. */
 function Actions({
   main,
@@ -262,10 +259,10 @@ function Actions({
     <Button
       key={action.label}
       size="sm"
-      variant={action === main ? "primary" : action.destructive ? "tertiary" : "secondary"}
+      variant={action === main ? "primary" : action.destructive ? "quietDestructive" : "secondary"}
       disabled={action.disabled}
       onClick={action.onSelect}
-      className={cn(action.destructive && action !== main && RED_WORDS, look)}
+      className={look}
     >
       {action.label}
     </Button>
