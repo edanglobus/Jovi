@@ -64,8 +64,8 @@ const closedDetail = {
   timeline: [{ fromStatus: "arrived", toStatus: "done", byName: "Dani", at: closedAt }],
 } as JobDetail;
 let open: JobListItem | undefined;
-function Closed() {
-  const view = { state: "ready", job: closedDetail, readAt: 200 } as const;
+function Closed({ detail = closedDetail }: { detail?: JobDetail }) {
+  const view = { state: "ready", job: detail, readAt: 200 } as const;
   open = useOpenJob(null, row.id, listed, 100, view, "America/Chicago");
   return null;
 }
@@ -80,4 +80,17 @@ it("Given the job was just closed in its panel, before its planned day, then it 
   );
 
   expect(open).toMatchObject({ start: closedAt, plannedStart: planned, closedAt });
+});
+
+it("Given a job for now that waited for days, when it is closed in its panel, then it stands at its close and says no planned day (B883)", () => {
+  act(() =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <Closed detail={{ ...closedDetail, scheduledAt: null }} />
+      </QueryClientProvider>,
+    ),
+  );
+
+  expect(open?.start).toBe(closedAt);
+  expect(open).not.toHaveProperty("plannedStart");
 });

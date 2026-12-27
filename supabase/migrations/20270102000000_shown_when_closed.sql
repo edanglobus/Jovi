@@ -34,7 +34,8 @@ revoke execute on function jobs.planned_other_day(timestamptz, timestamptz, text
 grant execute on function jobs.planned_other_day(timestamptz, timestamptz, text)
   to jovi_api, service_role;
 
--- Newest before this: 20261231090000, for the three below. Only `planned_start` and the date range change.
+-- Newest before this: 20261231090000, for the three below. Only `planned_start` and the date range
+-- change, and the calendar says the job's number.
 create or replace function jobs.list_row(job jobs.jobs, start timestamptz, contact boolean, unpaid jsonb)
 returns jsonb
 language sql
@@ -139,6 +140,8 @@ begin
       from jobs.jobs j
       join zones z on z.business_id = j.business_id
      where j.deleted_at is null
+       -- Said here too, not only by the join: an index starts with it.
+       and j.business_id = any (targets)
        and (j.business_id = any (see_all) or (j.tech_id = me and j.business_id = any (see_own)))
        and (matching_jobs.statuses is null or j.status = any (matching_jobs.statuses))
        and (matching_jobs.tech_ids is null or j.tech_id = any (matching_jobs.tech_ids))
@@ -234,7 +237,7 @@ begin
   range_end := (calendar.from_day + calendar.days)::timestamp at time zone zone;
 
   select coalesce(jsonb_agg(jsonb_build_object(
-           'id', j.id, 'status', j.status, 'urgent', j.urgent, 'tech_id', j.tech_id,
+           'id', j.id, 'number', j.number, 'status', j.status, 'urgent', j.urgent, 'tech_id', j.tech_id,
            'job_type', jsonb_build_object('name', t.name, 'icon', t.icon),
            'address', case when jobs.sees_customer(j, see_customers) then j.address else '' end,
            'start', s.start, 'planned_start', case when j.status = 'done'

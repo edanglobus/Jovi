@@ -322,6 +322,18 @@ describe("Jobs table: rows", () => {
     ]);
   });
 
+  it("Given the owner's own job, then `techPhone` is null: nobody calls themselves (B882)", async () => {
+    const shop = await newShop();
+    await db.admin`update identity.users set phone = '+15125550199' where id = ${shop.owner}`;
+    const id = await addJob(shop, {
+      status: "accepted",
+      start: local(1, 9),
+      tech: shop.owner,
+    });
+
+    expect(rowOf(await readTable(shop), id)).toMatchObject({ techPhone: null });
+  });
+
   it("Given a done or canceled job, or one with no tech, then `techPhone` is null", async () => {
     const shop = await newShop();
     const { id: tech } = await newTech(shop, "Mike");

@@ -147,7 +147,7 @@ describe("calendar day blocks", () => {
 
     expect(firstLine(day.sarah)).toMatch(/^Sarah Miller ?Done$/);
     expect(firstLine(day.james)).toBe("James Carter");
-    expect(words(block(day.james))).toMatch(/23 Pine Rd ?Done, \d+:\d\d [AP]M$/);
+    expect(words(block(day.james))).toMatch(/23 Pine Rd ?Done, 9:00 AM$/);
     expect(words(block(day.omar))).toContain("Accepted, 5:15 PM");
     // Beside the title there is no room for the time too.
     expect(firstLine(short)).toMatch(/^Omar Haddad ?Accepted$/);

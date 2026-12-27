@@ -1857,6 +1857,9 @@ const plannedStartSchema = z.iso
 
 export const calendarJobSchema = z.object({
   id: z.uuid(),
+  number: jobNumberSchema
+    .optional()
+    .describe("Always sent; left out only by an API from before it"),
   status: z.enum(jobStatuses),
   urgent: z.boolean(),
   /** The tech's column; null = the Unassigned column (not taken yet). */

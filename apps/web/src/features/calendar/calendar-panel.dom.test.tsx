@@ -238,7 +238,7 @@ describe("calendar side panel stays", () => {
     expect(badgeIn(dialog()).words).toBe("On the way");
   });
 
-  it("Given the panel is open, when the job moves to another time, then its row is read at the new time", async () => {
+  it("Given the panel is open, when the job moves to another time, then its row is found by its number, wherever it stands", async () => {
     await openCalendar(<CalendarPage />);
     await openJob(day.omar);
     const start = "2026-12-23T00:30:00.000Z";
@@ -246,7 +246,7 @@ describe("calendar side panel stays", () => {
 
     await wait(2 * REFRESH);
 
-    expect(api.asked.at(-1)).toMatchObject({ from: start });
+    expect(api.asked.at(-1)).toMatchObject({ q: `#${day.omar.row.number}` });
     expect(words(dialog())).toContain("6:30 PM");
   });
 

@@ -2,7 +2,7 @@
 
 ## Backgrounds (B881)
 
-- [x] Given a drawn background and a narrow page, when Today opens on the web or the phone, then the whole drawing shows under the greeting, and the first card starts after it
+- [x] Given a drawn background and a narrow page, when Today opens on the web or the phone, then the drawing with its main part shows under the greeting, and the first card starts after it
 - [x] Given room beside the words, then the drawing stands there as before, and no card moves
 - [x] Given a very narrow page, then the drawing is smaller, not cut
 - [x] Given a background with no drawing, then Today has no extra room

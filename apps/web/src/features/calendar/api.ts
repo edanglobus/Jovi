@@ -30,11 +30,12 @@ const SECOND_MS = 1000;
 
 /** A job a side panel can open: what it says until its row is read, and what finds that row. */
 export type SideJob = Pick<CalendarJob, "id" | "customerName" | "jobType"> &
-  ({ number: number } | { start: string });
+  ({ number: number } | (Pick<CalendarJob, "start"> & { number?: number | undefined }));
 
-/** One search finds it: by its number, else by its start (the calendar has no number). */
+/** One search finds it: by its number, which never moves, else by its start (an API from before B883). */
 function rowFilter(job: SideJob): JobRowFilter {
-  if ("number" in job) return { number: job.number };
+  if (!("start" in job)) return { number: job.number };
+  if (job.number !== undefined) return { number: job.number };
   return { from: job.start, to: new Date(Date.parse(job.start) + SECOND_MS).toISOString() };
 }
 

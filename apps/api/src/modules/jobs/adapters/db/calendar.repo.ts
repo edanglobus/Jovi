@@ -1,5 +1,5 @@
-// Postgres side of CalendarRepo: jobs.calendar (newest: migration 20261225210000).
-import { type Calendar, type CalendarJob, jobStatuses } from "@jovi/shared";
+// Postgres side of CalendarRepo: jobs.calendar (newest: migration 20270102000000).
+import { type Calendar, type CalendarJob, jobNumberSchema, jobStatuses } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime as utc } from "../../../../platform/db";
 import type { CalendarRepo } from "../../application/ports";
@@ -8,6 +8,7 @@ import type { CalendarRepo } from "../../application/ports";
 const calendarRow = z
   .object({
     id: z.uuid(),
+    number: jobNumberSchema,
     status: z.enum(jobStatuses),
     urgent: z.boolean(),
     tech_id: z.uuid().nullable(),
@@ -25,6 +26,7 @@ const calendarRow = z
   .transform(
     (r): CalendarJob => ({
       id: r.id,
+      number: r.number,
       status: r.status,
       urgent: r.urgent,
       techId: r.tech_id,
