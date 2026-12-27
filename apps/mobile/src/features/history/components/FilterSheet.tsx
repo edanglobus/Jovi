@@ -1,16 +1,9 @@
 // Filter jobs / Sheet (design search-and-filters-shared), the groups that need no new data:
 // Status and Payment. "Show N jobs" counts the picked filters; Show applies them.
-import type { JobStatus, PaymentMethod } from "@jovi/shared";
-import {
-  LegacyButton as Button,
-  type Choice,
-  ChoiceChips,
-  radius,
-  space,
-  textStyles,
-  themed,
-} from "@jovi/ui";
-import { Modal, Pressable, Text, View } from "react-native";
+import { type JobStatus, type PaymentMethod, tokens } from "@jovi/shared";
+import { Button, type Choice, ChoiceChips, PageSection, SheetPage } from "@jovi/ui";
+import { Modal, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import {
   filterCountLabel,
@@ -59,72 +52,48 @@ export function FilterSheet({
   onShow: () => void;
   onClose: () => void;
 }) {
-  const styles = useStyles();
+  const { bottom } = useSafeAreaInsets();
   return (
-    <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t("history.filterClose")}
-        style={styles.shade}
-        onPress={onClose}
-      />
-      <View style={styles.sheet}>
-        <View style={styles.grabber} />
-        <Text accessibilityRole="header" style={styles.title}>
-          {t("history.filterTitle")}
-        </Text>
-        <ChoiceChips
-          label={t("history.status")}
-          choices={statusChoices}
-          picked={pickedStatus(picked.statuses)}
-          onPick={(value) => onChange({ ...picked, statuses: value ? statusesOf[value] : [] })}
-        />
-        <ChoiceChips
-          label={t("history.payment")}
-          choices={methodChoices}
-          picked={picked.methods[0] ?? null}
-          onPick={(value) => onChange({ ...picked, methods: value ? [value] : [] })}
-        />
-        <View style={styles.buttons}>
-          <View style={styles.reset}>
-            <Button
-              variant="ghost"
-              label={t("history.reset")}
-              onPress={() => onChange(resetHistoryFilters(picked))}
+    <Modal
+      visible={open}
+      animationType="slide"
+      presentationStyle="pageSheet"
+      onRequestClose={onClose}
+    >
+      <SheetPage
+        title={t("history.filterTitle")}
+        action={{ label: t("history.filterCancel"), onPress: onClose }}
+        bottomInset={bottom}
+        footer={
+          <>
+            <Button onPress={onShow}>
+              {count === null ? t("history.showAny") : filterCountLabel(count)}
+            </Button>
+            <Button variant="tertiary" onPress={() => onChange(resetHistoryFilters(picked))}>
+              {t("history.reset")}
+            </Button>
+          </>
+        }
+      >
+        <View style={{ gap: tokens.space[5] }}>
+          <PageSection title={t("history.status")}>
+            <ChoiceChips
+              label={t("history.status")}
+              choices={statusChoices}
+              picked={pickedStatus(picked.statuses)}
+              onPick={(value) => onChange({ ...picked, statuses: value ? statusesOf[value] : [] })}
             />
-          </View>
-          <View style={styles.show}>
-            <Button
-              variant="accent"
-              label={count === null ? t("history.filters") : filterCountLabel(count)}
-              onPress={onShow}
+          </PageSection>
+          <PageSection title={t("history.payment")}>
+            <ChoiceChips
+              label={t("history.payment")}
+              choices={methodChoices}
+              picked={picked.methods[0] ?? null}
+              onPick={(value) => onChange({ ...picked, methods: value ? [value] : [] })}
             />
-          </View>
+          </PageSection>
         </View>
-      </View>
+      </SheetPage>
     </Modal>
   );
 }
-
-const useStyles = themed((colors) => ({
-  shade: { flex: 1 },
-  sheet: {
-    gap: space.lg,
-    padding: space.xl,
-    paddingBottom: space.xxl,
-    borderTopStartRadius: radius.xl,
-    borderTopEndRadius: radius.xl,
-    backgroundColor: colors.legacy.surface,
-  },
-  grabber: {
-    alignSelf: "center",
-    width: 36,
-    height: 5,
-    borderRadius: radius.full,
-    backgroundColor: colors.legacy.separator,
-  },
-  title: { ...textStyles.title2, color: colors.legacy.ink },
-  buttons: { flexDirection: "row", gap: space.md },
-  reset: { flex: 1 },
-  show: { flex: 2 },
-}));

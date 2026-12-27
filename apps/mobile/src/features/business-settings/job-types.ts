@@ -62,8 +62,8 @@ export async function readJobTypes(deps: {
 export interface JobTypeRow {
   jobTypeId: string;
   name: string;
-  /** "$150–$250 · tech's own share"; no price range: the share part only. */
-  line: string;
+  /** "$150–$250 · tech share 40%"; the share only when it is not each tech's own. Null: neither. */
+  line: string | null;
   techPercent: number | null;
 }
 
@@ -73,12 +73,6 @@ export type JobTypesView =
   | { kind: "offline"; title: string; body: string; action: string }
   | { kind: "empty"; title: string; body: string }
   | { kind: "list"; title: string; rows: JobTypeRow[] };
-
-/** "tech's own share" for null, else "tech share 40%" (0 is a percent too). */
-export const shareText = (techPercent: number | null) =>
-  techPercent === null
-    ? t("businessSettings.jobTypes.ownShare")
-    : t("businessSettings.jobTypes.share", { percent: techPercent });
 
 function priceRange(type: JobType | undefined): string | null {
   const min = type?.priceMinCents ?? null;
@@ -117,11 +111,14 @@ export function jobTypesView(load: JobTypesLoad): JobTypesView {
     title: t("businessSettings.jobTypes.title"),
     rows: load.percents.map((one) => {
       const range = priceRange(types.get(one.jobTypeId));
-      const share = shareText(one.techPercent);
+      const share =
+        one.techPercent === null
+          ? null
+          : t("businessSettings.jobTypes.share", { percent: one.techPercent });
       return {
         jobTypeId: one.jobTypeId,
         name: one.name,
-        line: range === null ? share : t("businessSettings.jobTypes.line", { range, share }),
+        line: [range, share].filter((part) => part !== null).join(" · ") || null,
         techPercent: one.techPercent,
       };
     }),

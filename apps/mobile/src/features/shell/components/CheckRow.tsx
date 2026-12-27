@@ -1,5 +1,5 @@
-// A row of a GroupCard that says all is well (design/v4/empty-states/phone-today.png): a round green
-// check, the words, and what sits at the end (a switch). `on` false or an `icon`: a gray circle.
+// A row of a GroupCard that says all is well (design/v4/empty-states/phone-today.png): a green check,
+// the words, and what sits at the end (a switch). `on` false or an `icon`: gray.
 import { tokens } from "@jovi/shared";
 import { Icon, type IconName, themed, useColors } from "@jovi/ui";
 import type { ReactNode } from "react";
@@ -23,10 +23,10 @@ export function CheckRow({
   const styles = useStyles();
   return (
     <View style={styles.row}>
-      <View aria-hidden style={[styles.mark, !on && styles.off]}>
+      <View aria-hidden style={styles.mark}>
         <Icon
           name={icon ?? (on ? "check" : "minus")}
-          size={18}
+          size={20}
           color={on ? colors.status.success : colors.fg.icon}
         />
       </View>
@@ -48,15 +48,7 @@ const useStyles = themed((colors) => ({
     paddingHorizontal: tokens.space[4],
     paddingVertical: tokens.space[3],
   },
-  mark: {
-    width: 36,
-    height: 36,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: tokens.radius.full,
-    backgroundColor: colors.status.successBg,
-  },
-  off: { backgroundColor: colors.bg.selected },
+  mark: { width: 24, alignItems: "center" },
   words: { flex: 1, minWidth: 0 },
   title: { ...tokens.text.body, fontWeight: "500", color: colors.text.primary },
   line: { ...tokens.text.bodySmall, color: colors.text.tertiary },

@@ -1,5 +1,5 @@
-// One business's board on Today (design/v4/ux-review/phone-owner-today.png): needs you, techs, the
-// rest of today, coming up (B762) and closed today. Loading, offline and failed too. A tap on a tech's
+// One business's board on Today (design/v4/ux-review/phone-owner-today.png): the day's
+// jobs by step, needs you, techs and coming up (B762). Loading, offline and failed too. A tap on a tech's
 // job opens Job actions, then the cancel reason sheet (B220).
 import type { BoardJob } from "@jovi/shared";
 import { FormNote, StateCard, space, textStyles, themed } from "@jovi/ui";
@@ -10,11 +10,12 @@ import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import type { NowJob } from "../../do-now";
 import type { Me } from "../../job-words";
+import { canceledCard, doneCard, emptyDay, stepCards } from "../day-steps";
 import type { BoardRead } from "../hooks/use-board";
 import { type NeedButton, needsYouCard } from "../needs-you";
 import { jobsBehind } from "../open-jobs";
-import { closedCard, comingUpCard, laterCard, techsCard } from "../techs";
-import { ClosedToday, ComingUp, NeedsYou, RestOfToday, Techs } from "./BoardCards";
+import { comingUpCard, techsCard } from "../techs";
+import { Closed, ComingUp, EmptyDay, NeedsYou, Step, Techs } from "./BoardCards";
 import { BoardJobActions } from "./BoardJobActions";
 import { BoardLoading } from "./BoardLoading";
 
@@ -60,7 +61,10 @@ function Cards({ read, jobRoute, onDoNow }: Omit<Props, "name">) {
 
   const me = { userId: signedIn?.userId ?? "", jobRoute };
   const view = { now: readAt, businessId, businesses: signedIn?.businesses ?? {}, me };
-  const closed = closedCard(board, view);
+  const needs = needsYouCard(board, view);
+  const empty = emptyDay(board, view);
+  const done = doneCard(board, view);
+  const canceled = canceledCard(board, view);
   const comingUp = comingUpCard(board, view);
   const open = (href: Href) => router.push(href);
   const pick = (job: BoardJob) => setPicked(jobsBehind(job, board, view));
@@ -74,16 +78,23 @@ function Cards({ read, jobRoute, onDoNow }: Omit<Props, "name">) {
   return (
     <>
       {callFailed ? <FormNote tone="error">{t("board.callFailed")}</FormNote> : null}
-      <NeedsYou
-        card={needsYouCard(board, view)}
-        onJob={pick}
-        onOpen={open}
-        onButton={pressButton}
-      />
+      {empty ? <EmptyDay card={empty} /> : null}
+      {stepCards(board, view).map((card) => (
+        <Step
+          key={card.step}
+          card={card}
+          onJob={pick}
+          onOpen={open}
+          onButton={pressButton}
+          onDoNow={onDoNow}
+        />
+      ))}
+      {needs ? <NeedsYou card={needs} onJob={pick} onOpen={open} onButton={pressButton} /> : null}
       <Techs card={techsCard(board, view)} onJob={pick} onOpen={open} />
-      <RestOfToday card={laterCard(board, view)} onJob={pick} onDoNow={onDoNow} />
-      {comingUp ? <ComingUp card={comingUp} onJob={pick} onDoNow={onDoNow} /> : null}
-      {closed ? <ClosedToday card={closed} onOpen={open} /> : null}
+      {comingUp ? <ComingUp card={comingUp} onJob={pick} onOpen={open} onDoNow={onDoNow} /> : null}
+      {/* Last: a long day's done jobs would push the techs out of sight. */}
+      {done ? <Closed card={done} onOpen={open} /> : null}
+      {canceled ? <Closed card={canceled} onOpen={open} /> : null}
       <BoardJobActions
         businessId={businessId}
         me={me}

@@ -168,7 +168,7 @@ describe("archive rows", () => {
     expect(closed.settlement).toBe("closed");
   });
 
-  it('Given November revenue 1842000 and October 1640000, when November\'s row shows, then vs prev. reads "↑ 12%"; given September 1480000 and August 1500000, September reads "↓ 1%"', () => {
+  it('Given November revenue 1842000 and October 1640000, when November\'s row shows, then vs month before reads "↑ 12%"; given September 1480000 and August 1500000, September reads "↓ 1%"', () => {
     const rows = archiveRows(MONTHS, 2026);
 
     const november = row(rows, "2026-11");
@@ -178,7 +178,7 @@ describe("archive rows", () => {
     expect(september.vsPrev).toBe("↓ 1%");
   });
 
-  it("Given January 2026 shown under the 2026 chip and December 2025 in the answer, when January's row shows, then vs prev. compares with December 2025", () => {
+  it("Given January 2026 shown under the 2026 chip and December 2025 in the answer, when January's row shows, then vs month before compares with December 2025", () => {
     const rows = archiveRows(MONTHS, 2026);
 
     const january = row(rows, "2026-01");
@@ -187,7 +187,7 @@ describe("archive rows", () => {
     expect(january.vsPrev).toBe("↑ 10%");
   });
 
-  it('Given the oldest month, or a month whose month before has revenue 0, when its row shows, then vs prev. reads "—"; given the same revenue as the month before, it reads "Same"', () => {
+  it('Given the oldest month, or a month whose month before has revenue 0, when its row shows, then vs month before reads "—"; given the same revenue as the month before, it reads "Same"', () => {
     const months = [
       month("2026-03", { revenueCents: 500000 }),
       month("2026-02", { revenueCents: 0 }),
@@ -220,7 +220,7 @@ describe("archive rows", () => {
 });
 
 describe("archive avg. ticket", () => {
-  it('Given November 2026 with `averageCents` 12972, when its row shows, then Avg. ticket reads "$130"', () => {
+  it('Given November 2026 with `averageCents` 12972, when its row shows, then Average job reads "$130"', () => {
     const rows = archiveRows(MONTHS, 2026);
 
     const november = row(rows, "2026-11");
@@ -228,7 +228,7 @@ describe("archive avg. ticket", () => {
     expect(november.average).toBe("$130");
   });
 
-  it('Given a month with `averageCents` null, when its row shows, then Avg. ticket reads "—"', () => {
+  it('Given a month with `averageCents` null, when its row shows, then Average job reads "—"', () => {
     const months = [month("2026-12", { revenueCents: 0, jobsDone: 0, averageCents: null })];
 
     const rows = archiveRows(months, 2026);

@@ -25,6 +25,7 @@ import {
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { compared } from "../../../../test/insights-page.fake";
 import { type LinkComponent, LinkProvider } from "../../ui";
 import { ComparePage } from "..";
 
@@ -193,24 +194,14 @@ const menuItems = () => [
     ?.querySelectorAll<HTMLElement>('[role="menuitemradio"], [role="menuitem"]') ?? []),
 ];
 const menuItem = (name: string) => menuItems().find((one) => words(one) === name);
+/** A month's or the difference's column head. */
 const card = (title: string) =>
-  [...document.querySelectorAll("section")].find((one) => {
-    const heading = one.querySelector("h2");
-    return heading !== null && words(heading) === title;
-  });
-/** Each line's elements that hold a text: the label, then the value. */
-const cardLines = (title: string) =>
-  [...(card(title)?.querySelectorAll("li") ?? [])].map((line) =>
-    [...line.querySelectorAll<HTMLElement>("*")].filter(
-      (one) => one.children.length === 0 && words(one) !== "",
-    ),
+  [...document.querySelectorAll('th[scope="col"]')].find(
+    (one) => one.querySelector("span")?.textContent === title,
   );
-const cardValues = (title: string) =>
-  cardLines(title).map((line) => words(line.at(-1) as HTMLElement));
+const cardValues = (title: string) => compared(title).map(([, cell]) => words(cell));
 const cardValue = (title: string, label: string) =>
-  cardLines(title)
-    .find(([first]) => first && words(first) === label)
-    ?.at(-1);
+  compared(title).find(([one]) => one === label)?.[1];
 const banners = () => [
   ...document.querySelectorAll<HTMLElement>('[role="alert"], [role="status"]'),
 ];
@@ -340,18 +331,32 @@ describe("compare page cards", () => {
     const values = cardValues("Difference");
 
     expect(values).toEqual(["+42%", "+49%", "+38", "+$5", "−1.7 pt"]);
-    expect(words(card("Difference") as HTMLElement)).toContain("November 2026 vs 2025");
+    expect(document.querySelector("table")?.getAttribute("aria-label")).toBe(
+      "November 2026 vs 2025",
+    );
   });
 });
 
 describe("compare page states", () => {
-  it('Given either month is loading with nothing held, when the page shows, then three skeleton cards and "Calculating revenue…" show', async () => {
+  // Spec: agent-os/specs/2026-12-27-2350-dashboard-and-insights
+  it("Given the month that runs is compared, then a line says it isn't over yet; given two past months, no line", async () => {
+    await open("/insights/compare?month=2026-12&with=2026-11");
+    const running = shown();
+    router = undefined as unknown as ReturnType<typeof makeRouter>;
+
+    await open("/insights/compare?month=2026-11&with=2026-10");
+
+    expect(running).toContain("December 2026 isn't over yet.");
+    expect(shown()).not.toContain("isn't over yet");
+  });
+
+  it('Given either month is loading with nothing held, when the page shows, then a skeleton card and "Adding up your numbers…" show', async () => {
     api.month = (query) => (query.month === "2025-11" ? never() : monthAnswer()(query));
 
     await open();
 
-    expect(document.querySelectorAll('[data-skeleton="card"]')).toHaveLength(3);
-    expect(shown()).toContain("Calculating revenue…");
+    expect(document.querySelectorAll('[data-skeleton="card"]')).toHaveLength(1);
+    expect(shown()).toContain("Adding up your numbers…");
   });
 
   it('Given either month failed, when the page shows, then "Reports couldn\'t load" shows with Try again, and Try again asks both months again', async () => {
@@ -384,7 +389,7 @@ describe("compare page states", () => {
 
     expect(offlineOk).toBe(true);
     expect(isAbove(bannerWith("You're offline"), card("November 2026"))).toBe(true);
-    expect(cardValue("November 2026", "Revenue")?.textContent).toBe("$18,420");
+    expect(cardValue("November 2026", "Charged")?.textContent).toBe("$18,420");
   });
 
   it('Given numbers were held, when a reload fails with another code while online, then a "Couldn\'t refresh" banner shows above them', async () => {
@@ -396,7 +401,7 @@ describe("compare page states", () => {
     const stale = bannerWith("Couldn't refresh");
     expect(stale).toBeDefined();
     expect(isAbove(stale, card("November 2026"))).toBe(true);
-    expect(cardValue("November 2026", "Revenue")?.textContent).toBe("$18,420");
+    expect(cardValue("November 2026", "Charged")?.textContent).toBe("$18,420");
   });
 
   it('Given a month with no jobs, when its card shows, then it reads "$0" and "0" with "—" for average and cancel rate, not an empty state', async () => {
@@ -415,6 +420,7 @@ describe("compare page states", () => {
 
     expect(cardValues("November 2025")).toEqual(["$0", "$0", "0", "—", "—"]);
     expect(shown()).not.toContain("Nothing collected in this period");
+    expect(shown()).toContain("No jobs in November 2025.");
   });
 
   it('Given a very large amount, when a card shows, then the value stays on one line cut with "…"', async () => {
@@ -422,7 +428,7 @@ describe("compare page states", () => {
 
     await open();
 
-    const value = cardValue("November 2026", "Revenue");
+    const value = cardValue("November 2026", "Charged");
     expect(value).toBeDefined();
     // `truncate`: one line, hidden overflow, "…".
     expect(value?.classList.contains("truncate")).toBe(true);
@@ -459,7 +465,7 @@ describe("compare page permissions", () => {
 
     expect(api.monthAsked.at(-1)?.businessId).toBe(B);
     expect(shown()).not.toContain("$18,420");
-    expect(shown()).toContain("Calculating revenue…");
+    expect(shown()).toContain("Adding up your numbers…");
   });
 
   it("Given either month answers 403, 404 or no business, then a 500, when the page shows, then the held numbers no longer show and the error state shows", async () => {

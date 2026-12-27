@@ -12,6 +12,7 @@ import {
   MIN_JOBS_FOR_CHARTS,
   type OwnerInsights,
 } from "../contract/analytics";
+import { firstNameOf } from "../first-name";
 import { dateTimeFormat } from "../format/kept-formats";
 import type { TextParams } from "../i18n/translator";
 import { lastDayOf, monthWord, runningChart } from "./running-chart";
@@ -80,8 +81,9 @@ function closedDay(closedAt: string, timeZone: string, now: Date) {
 
 /** The words that every page of Insights needs. */
 export const commonInsightWords = (t: OwnerInsightTools["t"]) => ({
+  /** Null with too few jobs to compare: the card's rows say it all, under its topic. */
   nothingToName: ({ kind }: { kind: "not_enough_jobs" | "no_jobs" }) =>
-    t(kind === "no_jobs" ? "insights.noJobs" : "insights.notEnoughJobs"),
+    kind === "no_jobs" ? t("insights.noJobs") : null,
   dayName: (month: string, day: number, form: "long" | "short" = "short") =>
     t("insights.dayOfMonth", { month: monthWord(month, form), day }),
 });
@@ -131,7 +133,7 @@ export function ownerInsightWords(tools: OwnerInsightTools) {
         : t("insights.keptIn", { month: monthWord(month) });
     }
     return t(isRunning ? "insights.keptFromTech" : "insights.keptFromTechIn", {
-      name: personName(tech.name),
+      name: firstNameOf(tech.name) || personName(tech.name),
       month: monthWord(month),
     });
   }

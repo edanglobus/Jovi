@@ -12,13 +12,19 @@ const meta: Meta = {
 };
 export default meta;
 
-/** The second question is pressed open. */
-function Questions() {
+/** The second one of the box is pressed open. */
+function useOpened() {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const second = box.current?.querySelectorAll<HTMLElement>("[aria-expanded]")[1];
     if (second?.getAttribute("aria-expanded") === "false") second.click();
   }, []);
+  return box;
+}
+
+/** The second question is pressed open. */
+function Questions() {
+  const box = useOpened();
   return (
     <div ref={box}>
       <GroupCard title="Common questions">

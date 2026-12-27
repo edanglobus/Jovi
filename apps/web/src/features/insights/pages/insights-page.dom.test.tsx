@@ -465,13 +465,13 @@ describe("insights page export to excel", () => {
 });
 
 describe("insights page states", () => {
-  it('Given the month is loading with nothing held, when the page shows, then five skeleton tiles and "Calculating revenue…" show', async () => {
+  it('Given the month is loading with nothing held, when the page shows, then five skeleton tiles and "Adding up your numbers…" show', async () => {
     api.month = never;
 
     await open();
 
     expect(document.querySelectorAll('[data-skeleton="tile"]')).toHaveLength(5);
-    expect(shown()).toContain("Calculating revenue…");
+    expect(shown()).toContain("Adding up your numbers…");
   });
 
   it('Given no job done or canceled in the month, when the page shows, then "Nothing collected in this period" shows with Change date range, which opens the month menu, and Export to Excel stays on', async () => {
@@ -571,7 +571,7 @@ describe("insights page permissions", () => {
 
     expect(api.monthAsked.at(-1)?.businessId).toBe(B);
     expect(shown()).not.toContain("$18,420");
-    expect(shown()).toContain("Calculating revenue…");
+    expect(shown()).toContain("Adding up your numbers…");
   });
 
   it("Given A's export failed, when the business in view changes to B, then A's banner is gone and B's page cannot send A's export again", async () => {

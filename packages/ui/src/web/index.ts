@@ -50,6 +50,7 @@ export {
   type ColumnChartPart,
   type ColumnChartProps,
 } from "./ColumnChart";
+export { CompareTable, type CompareTableCell, type CompareTableProps } from "./CompareTable";
 export { cn } from "./cn";
 export { DataTable } from "./DataTable";
 export { DataTableText, type DataTableTextProps } from "./DataTableText";
@@ -184,6 +185,7 @@ export { SquareRow, type SquareRowProps } from "./SquareRow";
 export { StatStrip, type StatStripBar, type StatStripItem, type StatStripProps } from "./StatStrip";
 export type { PeriodStep } from "./StepButton";
 export { StepPage, type StepPageBars, type StepPageProps } from "./StepPage";
+export { StepSection, type StepSectionProps } from "./StepSection";
 export { StepTile, type StepTileProps } from "./StepTile";
 export { TechBoard, type TechBoardLine, type TechBoardProps } from "./TechBoard";
 export { Textarea, type TextareaProps } from "./Textarea";

@@ -1,6 +1,6 @@
 // The cards of one tech's page (B460, design v4 web-one-tech), under the month's numbers. No row is a
 // link: Jobs can't open exactly these jobs.
-import { type Cents, formatMoney, type OwnerInsights } from "@jovi/shared";
+import { type Cents, firstNameOf, formatMoney, type OwnerInsights } from "@jovi/shared";
 import { BarList, ChartCard, RankTable, TextLink } from "@jovi/ui/web";
 import { personName, t } from "../../../i18n";
 import { moneySettleHref } from "../../money";
@@ -33,7 +33,7 @@ function techBalance({ insights, businessId, balanceCents }: Props) {
   const settleUp = t("insights.settleUp");
   return {
     line: t(balanceCents < 0 ? "insights.techOwesYou" : "insights.youOweTech", {
-      name: personName(tech.name),
+      name: firstNameOf(tech.name) || personName(tech.name),
       amount: formatMoney(Math.abs(balanceCents) as Cents, "en-US"),
     }),
     settleUp: (
@@ -55,6 +55,8 @@ export function TechCards(props: Props) {
   const balance = techBalance(props);
   const types = techJobTypes(insights);
   const areas = areasCard(insights);
+  // "No area" alone says nothing.
+  const isAreaKnown = insights.areas.rows.some((row) => row.area !== null);
   const payments = paymentsCard(insights);
   return (
     <>
@@ -65,9 +67,11 @@ export function TechCards(props: Props) {
         </ChartCard>
       </CardsRow>
       <CardsRow minWidth={420}>
-        <ChartCard {...areas.head}>
-          <BarList rows={areas.rows} top={areas.top} />
-        </ChartCard>
+        {isAreaKnown ? (
+          <ChartCard {...areas.head}>
+            <BarList rows={areas.rows} top={areas.top} />
+          </ChartCard>
+        ) : null}
         <ChartCard
           {...payments.head}
           {...(balance && { note: balance.line, noteAction: balance.settleUp })}

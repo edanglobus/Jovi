@@ -25,11 +25,11 @@ describe("@jovi/ui/web ListRow", () => {
     expect(plain).toContain("text-text-tertiary");
   });
 
-  it("Given a time and a bar, then the time comes first and the bar has its status color, hidden from screen readers", () => {
-    const out = html(<ListRow time="9:00 AM" bar="success" title="James Carter" />);
+  it("Given a time, then it comes first and no colored line stands beside the title", () => {
+    const out = html(<ListRow time="9:00 AM" title="James Carter" />);
 
     expect(shownText(out)).toEqual(["9:00 AM", "James Carter"]);
-    expect(out).toMatch(/<span aria-hidden="true" class="[^"]*bg-status-success/);
+    expect(out).not.toMatch(/<span aria-hidden/);
   });
 
   it("Given an avatar name, then the initials show and are hidden from screen readers (the title says the name)", () => {

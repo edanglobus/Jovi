@@ -7,7 +7,7 @@ export function BoardLoading() {
   return (
     // One stop for a screen reader: the empty cards say nothing.
     <View accessible aria-busy aria-label={t("board.loading")} style={styles.cards}>
-      <GroupCard title={t("board.needsYou")}>
+      <GroupCard title={t("board.jobs")}>
         <LoadingRows />
       </GroupCard>
       <GroupCard title={t("board.techs")}>

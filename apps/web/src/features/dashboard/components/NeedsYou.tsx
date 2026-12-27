@@ -1,11 +1,11 @@
-import type { Board, TodayItem } from "@jovi/shared";
-import { Button, ButtonLink, EmptyRow, GroupCard, ListRow } from "@jovi/ui/web";
+import type { Board } from "@jovi/shared";
+import { ButtonLink, GroupCard, ListRow } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import { type CloseRights, callTech, closeShown } from "../../jobs";
+import { type CloseRights, closeShown } from "../../jobs";
 import { moneyQuestionsHref, moneySettleHref } from "../../money";
 import { AppLink, UNPAID_JOBS_HREF } from "../../ui";
 import type { OpenTodayJob } from "../hooks/use-today-job";
-import { needText, unpaidText } from "../today";
+import { type NeedItem, needItems, needText, unpaidText } from "../today";
 import { CloseButton } from "./CloseButton";
 
 /** Which buttons the person gets. Display only: the API decides. */
@@ -17,13 +17,11 @@ export interface NeedsYouRights {
   close: CloseRights;
 }
 
-type NoTechItem = Extract<TodayItem, { reason: "no_tech" }>;
-
-const keyOf = (item: TodayItem) =>
+const keyOf = (item: NeedItem) =>
   `${item.reason}-${item.reason === "balance" ? item.techId : item.job.id}`;
 
 /** A question and a balance are Money's: their button goes there. */
-const opensJob = (item: TodayItem) => item.reason !== "balance" && item.reason !== "question";
+const opensJob = (item: NeedItem) => item.reason === "not_closed";
 
 function LinkTo({ href, label, name }: { href: string; label: string; name: string }) {
   return (
@@ -50,38 +48,15 @@ function NeedButton({
   item,
   title,
   can,
-  onAssign,
   onOpenJob,
 }: {
-  item: TodayItem;
+  item: NeedItem;
   title: string;
   can: NeedsYouRights;
   onOpenJob: OpenTodayJob;
-  onAssign: (item: NoTechItem) => void;
 }) {
-  const assign = named(t("dashboard.needsYou.assign"), title);
   const review = named(t("dashboard.needsYou.review"), title);
   switch (item.reason) {
-    case "late": {
-      if (!item.techPhone) return null;
-      const call = callTech({ name: item.job.techName, phone: item.techPhone }, title);
-      return (
-        <ButtonLink variant="secondary" size="sm" href={call.href}>
-          {call.label}
-        </ButtonLink>
-      );
-    }
-    case "no_tech":
-      return can.assign ? (
-        <Button
-          variant="secondary"
-          size="sm"
-          aria-label={assign.name}
-          onClick={() => onAssign(item)}
-        >
-          {assign.label}
-        </Button>
-      ) : null;
     case "not_closed":
       return (
         <>
@@ -118,46 +93,34 @@ function UnpaidRow({ unpaid }: { unpaid: NonNullable<Board["unpaid"]> }) {
   );
 }
 
-/** What waits for the owner, in the API's order, each row with its one button. */
+/** What waits for the owner beside the day's jobs, in the API's order, each row with its one button. No card with none. */
 export function NeedsYou({
   board,
-  now,
   can,
-  onAssign,
   onOpenJob,
 }: {
   board: Board;
-  now: Date;
   can: NeedsYouRights;
   onOpenJob: OpenTodayJob;
-  onAssign: (item: NoTechItem) => void;
 }) {
   const { needsYou, needsYouCount, unpaid } = board;
+  const items = needItems(board);
   const more = needsYouCount - needsYou.length;
+  if (items.length === 0 && !unpaid && more === 0) return null;
   return (
     <GroupCard
       title={t("dashboard.needsYou")}
       {...(more > 0 && { note: t("dashboard.needsYou.more", { count: more }) })}
-      empty={
-        more > 0 ? null : (
-          <EmptyRow
-            tone="done"
-            title={t("dashboard.needsYou.none")}
-            body={t("dashboard.needsYou.noneBody")}
-          />
-        )
-      }
     >
-      {needsYou.map((item) => {
-        const { title, line, urgent } = needText(item, board, now);
+      {items.map((item) => {
+        const { title, line } = needText(item, board);
         return (
           <ListRow
             key={keyOf(item)}
             title={title}
             line={line}
-            tone={urgent ? "warning" : "neutral"}
             onOpen={opensJob(item) ? () => onOpenJob(item.job.id) : undefined}
-            end={<NeedButton {...{ item, title, can, onAssign, onOpenJob }} />}
+            end={<NeedButton {...{ item, title, can, onOpenJob }} />}
           />
         );
       })}

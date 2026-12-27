@@ -70,7 +70,10 @@ afterEach(() => {
 });
 
 const rowOf = (text: string) =>
-  [...host.querySelectorAll("li")].find((one) => words(one).includes(text));
+  [...host.querySelectorAll("li")].find(
+    // A step of the day holds its own rows.
+    (one) => !one.querySelector("h3") && words(one).includes(text),
+  );
 const inRow = (text: string, name: string) =>
   [...(rowOf(text)?.querySelectorAll<HTMLElement>("button, a") ?? [])].find(
     (one) => words(one) === name,
@@ -116,7 +119,7 @@ describe("a job opened from Today", () => {
     can(CLOSER.filter((one) => one !== "job.close"));
     await openFresh(<DashboardPage />);
 
-    expect(arrived?.getAttribute("aria-label")).toBe("Close job: Omar Haddad");
+    expect(arrived?.getAttribute("aria-label")).toMatch(/^Close job: Omar Haddad · Rekey/);
     expect(past).toBeDefined();
     expect([done, ahead, inRow("Omar Haddad", "Close job")]).toEqual([
       undefined,

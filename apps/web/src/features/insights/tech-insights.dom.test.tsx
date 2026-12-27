@@ -473,7 +473,7 @@ describe("one tech: month and states", () => {
   });
 
   it.each([
-    ["loading", never, "Calculating revenue…"],
+    ["loading", never, "Adding up your numbers…"],
     ["error", () => failed("internal"), "Reports couldn't load"],
   ])(
     "Given %s, then the page shows what Insights shows, in the same words",
@@ -505,7 +505,7 @@ describe("one tech: month and states", () => {
     await goTo(page(MIKE, "2026-12"));
 
     expect(dani).toBe(true);
-    expect(shown()).toContain("Calculating revenue…");
+    expect(shown()).toContain("Adding up your numbers…");
     expect(shown()).not.toContain("$4,047");
     expect(shown()).not.toContain("Dani");
   });

@@ -346,11 +346,21 @@ const card = (name: string) =>
   [...host.querySelectorAll("section")].find((one) =>
     words(one.querySelector("h2, h3")).startsWith(name),
   );
-const rows = (name: string) => [...(card(name)?.querySelectorAll("li") ?? [])];
+/** A step of the day holds its own rows, so it is not one itself. */
+const rows = (name: string) =>
+  [...(card(name)?.querySelectorAll("li") ?? [])].filter((one) => !one.querySelector("h3"));
+/** The steps of Today's jobs, each with the first words of its rows. */
+const steps = () =>
+  [...(card(JOBS)?.querySelectorAll("h3") ?? [])].map((head) => [
+    texts(head).slice(0, 2).join(" "),
+    ...[...(head.closest("li")?.querySelectorAll("li") ?? [])].map(
+      (one) => texts(one).find((text) => !/\d [AP]M$|^Dec /.test(text)) ?? "",
+    ),
+  ]);
 const row = (name: string, text: string) => rows(name).find((one) => words(one).includes(text));
 const NEEDS = "Needs you";
 const TECHS = "Your techs";
-const SCHEDULE = "Today's schedule";
+const JOBS = "Today's jobs";
 
 const nameOf = (one: Element) => one.getAttribute("aria-label") ?? words(one);
 /** What sits at a row's end; the title that opens the job is in today-job.dom.test.tsx. */
@@ -374,7 +384,7 @@ async function press(target: HTMLElement | undefined | null) {
   act(() => target.click());
   await settle();
 }
-const pressAssign = () => press(control(row(NEEDS, "Kevin Brooks"), "Assign"));
+const pressAssign = () => press(control(row(JOBS, "Kevin Brooks"), "Assign"));
 
 /** Kevin's job on the board and on the calendar of its own day. */
 function kevinWaits(parts: Parameters<typeof boardJob>[0] = {}, day = "2026-12-22") {
@@ -517,7 +527,7 @@ describe("today header and the day in one line", () => {
 });
 
 describe("today needs you", () => {
-  it("Given rows of all five reasons, then they show in the API's order, each with its title, line and one button, as the table in `shape.md`", async () => {
+  it("Given rows of all five reasons, then a late job and one with no tech stand at their step and the others in Needs you, each with its title, line and one button", async () => {
     world.board = () =>
       ok(
         needing([
@@ -531,14 +541,18 @@ describe("today needs you", () => {
 
     await open();
 
-    const shown = rows(NEEDS).slice(0, 5);
+    const shown = [...rows(JOBS), ...rows(NEEDS)];
     const expected = [
+      ["Kevin Brooks · Car key", "3:00 PM", "Assign"],
       ["James Carter · Rekey", "Mike is 41 min late", "Call Mike"],
-      ["Kevin Brooks · Car key", "3:00 PM · Needs a tech", "Assign"],
       ["2 jobs not closed", "From yesterday · Mike", "See all"],
       ["Dani has a question", "Sarah Miller · Lockout", "Review"],
       ["Dani owes $310.00", "6 jobs since Fri, Dec 18", "Settle up"],
     ];
+    expect(steps()).toEqual([
+      ["Needs a tech 1", "Kevin Brooks · Car key"],
+      ["Accepted 1", "James Carter · Rekey"],
+    ]);
     expect(shown).toHaveLength(5);
     for (const [at, [heading = "", line = "", button = ""]] of expected.entries()) {
       expect(words(shown[at]), heading).toContain(heading);
@@ -553,7 +567,7 @@ describe("today needs you", () => {
 
     await open();
 
-    expect(controls(card(NEEDS)).map(nameOf)).toEqual([
+    expect([...rows(JOBS), ...rows(NEEDS)].flatMap(controls).map(nameOf)).toEqual([
       "Assign: Kevin Brooks · Car key",
       "See all: 2 jobs not closed",
       "Review: Dani has a question",
@@ -561,7 +575,7 @@ describe("today needs you", () => {
     ]);
   });
 
-  it('Given a removed tech, then Needs you and Your techs say "Removed person"', async () => {
+  it('Given a removed tech, then their late job and Your techs say "Removed person"', async () => {
     const late = lateItem("+15551112222");
     if (late.reason === "late") late.job.techName = "";
     world.board = () =>
@@ -569,7 +583,7 @@ describe("today needs you", () => {
 
     await open();
 
-    expect(words(card(NEEDS))).toContain("Removed person is 41 min late");
+    expect(words(card(JOBS))).toContain("Removed person is 41 min late");
     expect(words(card(TECHS))).toContain("Removed person");
   });
 
@@ -581,13 +595,13 @@ describe("today needs you", () => {
 
     await open();
 
-    expect(controls(row(NEEDS, "James Carter")).map(words)).toEqual(["Call Bartholomew"]);
+    expect(controls(row(JOBS, "James Carter")).map(words)).toEqual(["Call Bartholomew"]);
   });
 
   it('Given a late job, then the line says who and how long ("Mike is 41 min late") and Call is a `tel:` link; given no phone, then the row has no button', async () => {
     world.board = () => ok(needing([lateItem("+15551112222")]));
     await open();
-    const withPhone = row(NEEDS, "James Carter");
+    const withPhone = row(JOBS, "James Carter");
     const line = words(withPhone);
     const call = control(withPhone, "Call Mike");
     const callTag = call?.tagName;
@@ -599,11 +613,11 @@ describe("today needs you", () => {
     expect(line).toContain("Mike is 41 min late");
     expect(callTag).toBe("A");
     expect(callHref).toBe("tel:+15551112222");
-    expect(words(row(NEEDS, "James Carter"))).toContain("Mike is 41 min late");
-    expect(controls(row(NEEDS, "James Carter"))).toEqual([]);
+    expect(words(row(JOBS, "James Carter"))).toContain("Mike is 41 min late");
+    expect(controls(row(JOBS, "James Carter"))).toEqual([]);
   });
 
-  it("Given a no tech job of today, then its line has its time; of another day, its day too; with no set time, how long it waits", async () => {
+  it("Given a no tech job of today, then its row has its time; of another day, its day too; with no set time, how long it waits", async () => {
     world.board = () =>
       ok(
         needing([
@@ -615,15 +629,14 @@ describe("today needs you", () => {
 
     await open();
 
-    const ofToday = words(row(NEEDS, "Today Person"));
-    const later = words(row(NEEDS, "Later Person"));
-    const waiting = words(row(NEEDS, "Now Person"));
-    expect(ofToday).toContain("3:00 PM · Needs a tech");
+    const ofToday = words(row(JOBS, "Today Person"));
+    const later = words(row(JOBS, "Later Person"));
+    const waiting = words(row(JOBS, "Now Person"));
+    expect(ofToday).toContain("3:00 PM");
     expect(ofToday).not.toContain("Dec 22");
-    expect(later).toContain("Sat, Dec 26");
+    expect(later).toContain("Dec 26");
     expect(later).toContain("3:00 PM");
-    expect(waiting).toContain("12 min");
-    expect(waiting).not.toMatch(/\d [AP]M/);
+    expect(waiting).toContain("Waiting 12 min");
   });
 
   it("Given a no tech job that is urgent or offered to 2 techs, then its line says so", async () => {
@@ -637,24 +650,25 @@ describe("today needs you", () => {
 
     await open();
 
-    expect(words(row(NEEDS, "Urgent Person")).replace("Urgent Person", "")).toMatch(/urgent/i);
-    expect(words(row(NEEDS, "Urgent Person"))).not.toMatch(/offered/i);
-    expect(words(row(NEEDS, "Offered Person"))).toMatch(/offered to 2 techs/i);
-    expect(words(row(NEEDS, "Offered Person"))).not.toMatch(/urgent/i);
+    expect(words(row(JOBS, "Urgent Person")).replace("Urgent Person", "")).toMatch(/urgent/i);
+    expect(words(row(JOBS, "Urgent Person"))).not.toMatch(/offered/i);
+    expect(words(row(JOBS, "Offered Person"))).toMatch(/offered to 2 techs/i);
+    expect(words(row(JOBS, "Offered Person"))).not.toMatch(/urgent/i);
   });
 
   // Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481, B482).
-  it('Given a job with no tech in Needs you, when it shows, then its line says Needs a tech, with "offered to 2 techs" beside it when 2 were asked', async () => {
+  it('Given a job with no tech, then it stands at Needs a tech; with 2 techs asked, at Waiting for an answer, and its line says "offered to 2 techs"', async () => {
     const asked = kevin({ customerName: "Offered Person", status: "offered", offeredTo: 2 });
     world.board = () => ok(needing([noTechItem(), noTechItem(asked)]));
 
     await open();
 
-    expect(words(row(NEEDS, "Kevin Brooks"))).toContain("3:00 PM · Needs a tech");
-    expect(words(row(NEEDS, "Kevin Brooks"))).not.toMatch(/offered/i);
-    expect(words(row(NEEDS, "Offered Person"))).toContain(
-      "3:00 PM · Needs a tech · offered to 2 techs",
-    );
+    expect(steps()).toEqual([
+      ["Needs a tech 1", "Kevin Brooks · Car key"],
+      ["Waiting for an answer 1", "Offered Person · Car key"],
+    ]);
+    expect(words(row(JOBS, "Kevin Brooks"))).not.toMatch(/offered/i);
+    expect(words(row(JOBS, "Offered Person"))).toContain("offered to 2 techs");
   });
 
   /** Mike left 4 h 46 min ago; the API calls it late after 60 minutes on the way. */
@@ -665,33 +679,33 @@ describe("today needs you", () => {
     return { ...item, job, lateSince };
   };
 
-  it('Given a job on the way for 4 h 46 min whose start is later, when it shows in Needs you, then the line says "Mike · On the way for 4 h 46 min"', async () => {
+  it('Given a job on the way for 4 h 46 min whose start is later, then its line says "Mike · On the way for 4 h 46 min"', async () => {
     world.board = () => ok(needing([onTheWay("2026-12-22T21:00:00Z")]));
 
     await open();
 
-    expect(words(row(NEEDS, "James Carter"))).toContain("Mike · On the way for 4 h 46 min");
-    expect(words(row(NEEDS, "James Carter"))).not.toContain("late");
+    expect(words(row(JOBS, "James Carter"))).toContain("Mike · On the way for 4 h 46 min");
+    expect(words(row(JOBS, "James Carter"))).not.toContain("late");
   });
 
-  it("Given a job on the way for over 60 minutes before its start, when Today shows, then it stays in Needs you with its Call button", async () => {
+  it("Given a job on the way for over 60 minutes before its start, when Today shows, then its row has the Call button", async () => {
     world.board = () => ok(needing([onTheWay("2026-12-22T21:00:00Z")]));
 
     await open();
 
-    expect(hrefOf(control(row(NEEDS, "James Carter"), "Call Mike"))).toBe("tel:+15551112222");
+    expect(hrefOf(control(row(JOBS, "James Carter"), "Call Mike"))).toBe("tel:+15551112222");
   });
 
   it("Given a job on the way past its start, or with no set time, then the line says how late, as before", async () => {
     world.board = () => ok(needing([onTheWay(ago(30))]));
     await open();
-    const past = words(row(NEEDS, "James Carter"));
+    const past = words(row(JOBS, "James Carter"));
     world.board = () => ok(needing([onTheWay(null)]));
 
     await openAgain();
 
     expect(past).toContain("Mike is 30 min late");
-    expect(words(row(NEEDS, "James Carter"))).toContain("Mike is 4 h 46 min late");
+    expect(words(row(JOBS, "James Carter"))).toContain("Mike is 4 h 46 min late");
   });
 
   it.each([
@@ -705,7 +719,7 @@ describe("today needs you", () => {
 
       await open();
 
-      expect(words(row(NEEDS, "James Carter"))).toContain(line);
+      expect(words(row(JOBS, "James Carter"))).toContain(line);
     },
   );
 
@@ -764,7 +778,7 @@ describe("today needs you", () => {
     expect(drawer()).toBeNull();
     // The live poll is 60 s away, so only the saved assign asked again.
     expect(callsOf("getBoard").length).toBeGreaterThan(before);
-    expect(row(NEEDS, "Kevin Brooks")).toBeUndefined();
+    expect(row(JOBS, "Kevin Brooks")).toBeUndefined();
   });
 
   // Spec: agent-os/specs/2026-12-27-0140-web-getting-around (After Assign).
@@ -996,14 +1010,26 @@ describe("today needs you", () => {
     expect(callsOf("closeSettlement")).toEqual([]);
   });
 
-  it('Given no rows, then the card says "Nothing needs you right now" and what would show here, with no button (B559)', async () => {
+  it("Given nothing waits beside the day's jobs, then there is no Needs you card", async () => {
+    world.board = () => ok(needing([lateItem("+15551112222"), noTechItem()]));
+
     await open();
 
-    expect(words(card(NEEDS))).toContain("Nothing needs you right now");
-    expect(words(card(NEEDS))).toContain(
-      "Late jobs, jobs with no tech and money to settle show here.",
-    );
-    expect(controls(card(NEEDS) as Element)).toHaveLength(0);
+    expect(card(NEEDS)).toBeUndefined();
+    expect(rows(JOBS)).toHaveLength(2);
+  });
+
+  it("Given late jobs, then the band of Today's jobs counts them, a tech on the way in time not as late; with none late, no such line", async () => {
+    world.board = () =>
+      ok(needing([lateItem("+15551112222"), onTheWay("2026-12-22T21:00:00Z"), noTechItem()]));
+    await open();
+    const some = words(card(JOBS));
+    world.board = () => ok(needing([noTechItem()]));
+
+    await openAgain();
+
+    expect(some).toContain("1 is late");
+    expect(words(card(JOBS))).not.toContain("late");
   });
 
   it("Given `needsYouCount` above the listed rows, then a last line says how many more", async () => {
@@ -1055,13 +1081,12 @@ describe("today needs you: unpaid invoices", () => {
     const shown = rows(NEEDS);
     const AMBER = "text-status-warning";
     expect(shown.map((one) => texts(one)[0])).toEqual([
-      "James Carter · Rekey",
       "2 jobs not closed",
       "Dani owes $310.00",
       "2 unpaid invoices",
     ]);
-    expect(lineOf(shown[0], "late")?.className).toContain(AMBER);
-    expect(lineOf(shown[3], "sent over a week ago")?.className).not.toContain(AMBER);
+    expect(lineOf(rows(JOBS)[0], "late")?.className).toContain(AMBER);
+    expect(lineOf(shown[2], "sent over a week ago")?.className).not.toContain(AMBER);
   });
 
   it('Given the row, then its button is "Review", named "Review: 2 unpaid invoices", and opens `/jobs?view=unpaid`', async () => {
@@ -1112,7 +1137,7 @@ describe("today needs you: unpaid invoices", () => {
 
     await open();
 
-    expect(words(card(SCHEDULE))).toContain("No jobs today");
+    expect(words(card(JOBS))).toContain("No jobs today");
     expect(pageWords()).not.toContain("Your first job goes here");
   });
 });
@@ -1236,7 +1261,7 @@ describe("today's schedule", () => {
     world.days["2026-12-22"] = list.map((one) => one.block);
   }
 
-  it("Given today's jobs, then they show by start, the done ones last, with time, customer, job type and tech, status word and price", async () => {
+  it("Given today's jobs, then they stand by step, the done ones last, each with its time, customer and job type, tech and price", async () => {
     hold([
       planned(
         { status: "done", techId: MIKE, start: "2026-12-22T15:00:00Z" },
@@ -1270,13 +1295,14 @@ describe("today's schedule", () => {
       days: 1,
     });
     const expected = [
-      ["10:30 AM", "Sarah Miller", "Lockout · Dani", "Arrived", "$185.00"],
-      ["3:00 PM", "Kevin Brooks", "Car key", "Needs a tech", "$150.00"],
-      ["9:00 AM", "James Carter", "Rekey · Mike", "Done", "$240.00"],
+      ["3:00 PM", "Kevin Brooks · Car key", "$150.00"],
+      ["10:30 AM", "Sarah Miller · Lockout", "Dani", "$185.00"],
+      ["9:00 AM", "James Carter · Rekey", "Mike", "$240.00"],
     ];
-    expect(rows(SCHEDULE)).toHaveLength(3);
+    expect(steps().map(([head]) => head)).toEqual(["Needs a tech 1", "Arrived 1", "Done 1"]);
+    expect(rows(JOBS)).toHaveLength(3);
     for (const [at, parts] of expected.entries()) {
-      for (const part of parts) expect(words(rows(SCHEDULE)[at]), part).toContain(part);
+      for (const part of parts) expect(words(rows(JOBS)[at]), part).toContain(part);
     }
   });
 
@@ -1294,35 +1320,123 @@ describe("today's schedule", () => {
 
     await open();
 
-    expect(rows(SCHEDULE).map(words)).toEqual([expect.stringContaining("Originally Dec 27")]);
+    expect(rows(JOBS).map(words)).toEqual([expect.stringContaining("Originally Dec 27")]);
   });
 
-  it("Given accepted, on the way and arrived jobs, when Today's schedule shows, then they say Accepted, On the way and Arrived; the rest Needs a tech or Done", async () => {
-    const statuses = ["new", "offered", "accepted", "on_the_way", "arrived", "done"] as const;
+  // Spec: agent-os/specs/2026-12-27-2350-dashboard-and-insights
+  it("Given a job at every step, then the steps show in the order a job goes through them, each with what it means; one with no job doesn't show", async () => {
+    const statuses = ["done", "arrived", "on_the_way", "accepted", "offered", "new"] as const;
     hold(
       statuses.map((status, at) =>
-        planned({
-          status,
-          techId: status === "new" || status === "offered" ? null : MIKE,
-          start: `2026-12-22T${15 + at}:00:00Z`,
-        }),
+        planned(
+          {
+            status,
+            techId: status === "new" || status === "offered" ? null : MIKE,
+            start: `2026-12-22T${15 + at}:00:00Z`,
+          },
+          { board: { offeredTo: status === "offered" ? 1 : 0 } },
+        ),
       ),
     );
+    await open();
+    const all = steps().map(([head]) => head);
+    const meanings = words(card(JOBS));
+    hold([planned({ status: "arrived", techId: MIKE, start: "2026-12-22T15:00:00Z" })]);
+
+    await openAgain();
+
+    expect(all).toEqual([
+      "Needs a tech 1",
+      "Waiting for an answer 1",
+      "Accepted 1",
+      "On the way 1",
+      "Arrived 1",
+      "Done 1",
+    ]);
+    expect(meanings).toContain("Nobody has it yet");
+    expect(meanings).toContain("Driving to the customer");
+    expect(steps().map(([head]) => head)).toEqual(["Arrived 1"]);
+  });
+
+  it("Given a late job that is on the day's calendar too, then it shows once, at its step, with one button", async () => {
+    const at = { techId: MIKE, start: "2026-12-22T15:00:00Z", status: "accepted" } as const;
+    const late = planned(at, { board: { customerName: "Late Person", scheduledAt: at.start } });
+    const other = planned(at, { board: { customerName: "Other Person" } });
+    const needsYou = [{ ...lateItem("+15551112222"), job: late.job }];
+    hold([late, other]);
+    world.board = () => ok(today({ openNow: [late.job, other.job], needsYou, needsYouCount: 1 }));
 
     await open();
 
-    const wordOf = (one: Element) =>
-      texts(one).filter((text) =>
-        ["Needs a tech", "Accepted", "On the way", "Arrived", "Done"].includes(text),
-      );
-    expect(rows(SCHEDULE).map(wordOf)).toEqual([
-      ["Needs a tech"],
-      ["Needs a tech"],
-      ["Accepted"],
-      ["On the way"],
-      ["Arrived"],
-      ["Done"],
+    expect(steps()).toEqual([
+      [
+        "Accepted 2",
+        expect.stringContaining("Late Person"),
+        expect.stringContaining("Other Person"),
+      ],
     ]);
+    // The row itself opens the job; beside it there is one button.
+    expect(words(row(JOBS, "Late Person"))).toContain("Call");
+    expect(words(row(JOBS, "Late Person"))).not.toMatch(/Close job|Do it now|Assign/);
+  });
+
+  it("Given a tech who is at a job planned for a later day, then it is at its step, with its day", async () => {
+    const start = "2026-12-24T15:00:00Z";
+    const early = planned(
+      { status: "arrived", techId: MIKE, start },
+      { board: { customerName: "Early Person", scheduledAt: start } },
+    );
+    hold([]);
+    world.board = () =>
+      ok(today({ techs: [todayTech(MIKE, "Mike", { now: { job: early.job, start } })] }));
+
+    await open();
+
+    expect(steps()).toEqual([["Arrived 1", expect.stringContaining("Early Person")]]);
+    expect(words(row(JOBS, "Early Person"))).toContain("Dec 24");
+  });
+
+  it("Given more than 3 done jobs, then one row counts them and a press shows them; given 3, they show", async () => {
+    const done = (count: number) =>
+      Array.from({ length: count }, (_, at) =>
+        planned(
+          { status: "done", techId: MIKE, start: `2026-12-22T1${at}:00:00Z` },
+          { board: { customerName: `Person ${at}` } },
+        ),
+      );
+    hold(done(4));
+    await open();
+    const folded = [steps(), rows(JOBS).length];
+    await press(controls(card(JOBS) as Element).find((one) => words(one).startsWith("Done 4")));
+    const unfolded = rows(JOBS).length;
+    hold(done(3));
+
+    await openAgain();
+
+    expect(folded).toEqual([[["Done 4"]], 0]);
+    expect(unfolded).toBe(4);
+    expect(rows(JOBS)).toHaveLength(3);
+  });
+
+  it("Given a tech's accepted jobs of today, then their row counts the ones they are not at yet", async () => {
+    const at = (hour: number, status: "accepted" | "done" = "accepted", techId = MIKE) =>
+      planned({ status, techId, start: `2026-12-22T${hour}:00:00Z` });
+    const now = at(19);
+    hold([now, at(20), at(21), at(16, "done"), at(22, "accepted", DANI)]);
+    world.board = () =>
+      ok(
+        today({
+          techs: [
+            todayTech(MIKE, "Mike", { now: { job: now.job, start: now.block.start } }),
+            todayTech(CARLOS, "Carlos"),
+          ],
+        }),
+      );
+
+    await open();
+
+    expect(words(row(TECHS, "Mike"))).toContain("2 more today");
+    expect(words(row(TECHS, "Carlos"))).not.toContain("more today");
   });
 
   it("Given a done job, then its price is the paid amount; an open one, its quoted price; none set, no price", async () => {
@@ -1341,11 +1455,11 @@ describe("today's schedule", () => {
 
     await open();
 
-    expect(words(row(SCHEDULE, "Paid Person"))).toContain("$240.00");
-    expect(words(row(SCHEDULE, "Paid Person"))).not.toContain("$200.00");
-    expect(words(row(SCHEDULE, "Quoted Person"))).toContain("$320.00");
-    expect(row(SCHEDULE, "Open Person")).toBeDefined();
-    expect(words(row(SCHEDULE, "Open Person"))).not.toContain("$");
+    expect(words(row(JOBS, "Paid Person"))).toContain("$240.00");
+    expect(words(row(JOBS, "Paid Person"))).not.toContain("$200.00");
+    expect(words(row(JOBS, "Quoted Person"))).toContain("$320.00");
+    expect(row(JOBS, "Open Person")).toBeDefined();
+    expect(words(row(JOBS, "Open Person"))).not.toContain("$");
   });
 
   // Also keeps B283 (removed person) and the job number lines of 2026-12-15-1710-job-number-screens.
@@ -1363,7 +1477,7 @@ describe("today's schedule", () => {
 
     await open();
 
-    const [removed = "", noTech = ""] = rows(SCHEDULE).map((one) => words(one));
+    const [noTech = "", removed = ""] = rows(JOBS).map((one) => words(one));
     expect(removed).toContain("Lockout");
     expect(removed).toContain(jobNumber(1042));
     expect(removed).toContain("Removed person");
@@ -1375,24 +1489,22 @@ describe("today's schedule", () => {
   it('Given no jobs today, then the card says "No jobs today" over the hours of the day, and Open calendar still goes to `/calendar`', async () => {
     await open();
 
-    expect(words(card(SCHEDULE))).toContain("No jobs today");
-    expect(words(card(SCHEDULE))).toContain(
-      "Open the calendar and press a free time to add a job.",
-    );
-    expect(words(card(SCHEDULE)).replace(/\s/g, "")).toContain("9AM12PM3PM6PM");
-    expect(hrefOf(control(card(SCHEDULE), "Open calendar"))).toBe("/calendar");
+    expect(words(card(JOBS))).toContain("No jobs today");
+    expect(words(card(JOBS))).toContain("Open the calendar and press a free time to add a job.");
+    expect(words(card(JOBS)).replace(/\s/g, "")).toContain("9AM12PM3PM6PM");
+    expect(hrefOf(control(card(JOBS), "Open calendar"))).toBe("/calendar");
   });
 
   it("Given the calendar read fails, then only this card says so, with Try again; the rest of the page stays", async () => {
     world.board = () => ok(needing([balanceItem()]));
     world.calendar = () => failed("internal");
     await open();
-    const broken = words(card(SCHEDULE));
+    const broken = words(card(JOBS));
     const rest = { title: title(), needs: words(card(NEEDS)), techs: words(card(TECHS)) };
     const retries = controls(host).filter((one) => words(one) === "Try again").length;
     world.calendar = null;
 
-    await press(control(card(SCHEDULE), "Try again"));
+    await press(control(card(JOBS), "Try again"));
 
     expect(broken).toMatch(/couldn.t load/i);
     expect(broken).not.toContain("No jobs today");
@@ -1400,7 +1512,7 @@ describe("today's schedule", () => {
     expect(rest.needs).toContain("Dani owes $310.00");
     expect(rest.techs).toContain("No techs yet");
     expect(retries).toBe(1);
-    expect(words(card(SCHEDULE))).toContain("No jobs today");
+    expect(words(card(JOBS))).toContain("No jobs today");
   });
 });
 
@@ -1411,10 +1523,9 @@ describe("today states and layout", () => {
     await open();
 
     expect(title()).toBe("Good morning");
-    expect(card(NEEDS)).toBeDefined();
     expect(card(TECHS)).toBeDefined();
-    expect(words(card(SCHEDULE))).toContain("Your first job goes here");
-    expect(control(card(SCHEDULE), "New job")).toBeDefined();
+    expect(words(card(JOBS))).toContain("Your first job goes here");
+    expect(control(card(JOBS), "New job")).toBeDefined();
   });
 
   it("Given a quiet day in a business with jobs, or a failed any-job check, then the page shows with its calm lines", async () => {
@@ -1427,7 +1538,7 @@ describe("today states and layout", () => {
 
     expect(seen).toHaveLength(2);
     for (const text of seen) {
-      expect(text).toContain("Nothing needs you right now");
+      expect(text).not.toContain("Needs you");
       expect(text).toContain("No jobs today");
       expect(text).toContain("Jobs today");
       expect(text).not.toContain("Your first job goes here");
@@ -1449,14 +1560,18 @@ describe("today states and layout", () => {
 
     expect(loading).toContain("Loading");
     expect(error).toMatch(/couldn.t load/i);
-    expect(words(card(NEEDS))).toContain("Kevin Brooks");
+    expect(words(card(JOBS))).toContain("Kevin Brooks");
   });
 
   describe("Given a job change, a slow poll, offline, a failed reload or lost access, then the page behaves as before, the schedule too", () => {
     beforeEach(() => {
       const job = kevinWaits();
+      const nina = boardJob({ customerName: "Nina Day", techId: MIKE, techName: "Mike" });
+      world.days["2026-12-22"]?.push(
+        calendarJob({ id: nina.id, techId: MIKE, start: "2026-12-22T22:00:00Z" }),
+      );
       world.board = () =>
-        ok(today({ today: [job], needsYou: [noTechItem(job)], needsYouCount: 1 }));
+        ok(today({ today: [job, nina], needsYou: [noTechItem(job)], needsYouCount: 1 }));
     });
     const asks = () => ({
       board: callsOf("getBoard").length,
@@ -1496,8 +1611,8 @@ describe("today states and layout", () => {
       await settle();
 
       expect(pageWords()).toContain("You're offline");
-      expect(words(row(NEEDS, "Kevin Brooks"))).toContain("3:00 PM");
-      expect(words(row(SCHEDULE, "Kevin Brooks"))).toContain("3:00 PM");
+      expect(words(row(JOBS, "Kevin Brooks"))).toContain("3:00 PM");
+      expect(words(row(JOBS, "Nina Day"))).toContain("4:00 PM");
     });
 
     it("a failed reload keeps the held page and schedule under the stale banner", async () => {
@@ -1509,15 +1624,15 @@ describe("today states and layout", () => {
       await settle();
 
       expect(pageWords()).toContain("Couldn't refresh");
-      expect(words(row(NEEDS, "Kevin Brooks"))).toContain("3:00 PM");
-      expect(words(row(SCHEDULE, "Kevin Brooks"))).toContain("3:00 PM");
+      expect(words(row(JOBS, "Kevin Brooks"))).toContain("3:00 PM");
+      expect(words(row(JOBS, "Nina Day"))).toContain("4:00 PM");
 
       world.board = () => ok(today());
       world.calendar = null;
       await press(control(host, "Try again"));
 
       expect(pageWords()).not.toContain("Couldn't refresh");
-      expect(words(card(NEEDS))).toContain("Nothing needs you right now");
+      expect(words(card(JOBS))).toContain("4:00 PM");
     });
 
     it("a failed reload of the schedule alone keeps the page and the held day under the stale banner", async () => {
@@ -1528,21 +1643,21 @@ describe("today states and layout", () => {
       await settle();
 
       expect(pageWords()).toContain("Couldn't refresh");
-      expect(words(row(NEEDS, "Kevin Brooks"))).toContain("3:00 PM");
-      expect(words(row(SCHEDULE, "Kevin Brooks"))).toContain("3:00 PM");
+      expect(words(row(JOBS, "Kevin Brooks"))).toContain("3:00 PM");
+      expect(words(row(JOBS, "Nina Day"))).toContain("4:00 PM");
 
       world.calendar = null;
       await press(control(host, "Try again"));
 
       expect(pageWords()).not.toContain("Couldn't refresh");
-      expect(words(row(SCHEDULE, "Kevin Brooks"))).toContain("3:00 PM");
+      expect(words(row(JOBS, "Nina Day"))).toContain("4:00 PM");
     });
 
     it.each(["permission_denied", "no_business", "not_found"])(
       "lost access (%s) takes the held page and schedule away",
       async (code) => {
         await open();
-        const held = row(SCHEDULE, "Kevin Brooks") !== undefined;
+        const held = row(JOBS, "Nina Day") !== undefined;
         world.board = () => failed(code, code === "not_found" ? 404 : 403);
         world.calendar = world.board;
 
@@ -1552,23 +1667,27 @@ describe("today states and layout", () => {
         expect(held).toBe(true);
         expect(pageWords()).toMatch(/couldn.t load/i);
         expect(pageWords()).not.toContain("Kevin Brooks");
-        expect(card(SCHEDULE)).toBeUndefined();
+        expect(pageWords()).not.toContain("Nina Day");
+        expect(card(JOBS)).toBeUndefined();
       },
     );
   });
 
   // happy-dom has no layout: this holds the rule that makes it wrap. Look at 390 px in a browser too.
-  it("Given a wide window, then Needs you and Your techs are side by side; given 390 px, then one under the other with nothing cut off", async () => {
+  it("Given a wide window, then Today's jobs and Your techs are side by side; given 390 px, then one under the other with nothing cut off", async () => {
+    world.board = () => ok(needing([balanceItem()]));
+
     await open();
 
-    const needs = card(NEEDS);
+    const jobs = card(JOBS);
     const techs = card(TECHS);
-    let box = needs?.parentElement ?? null;
+    let box = jobs?.parentElement ?? null;
     while (box && !box.contains(techs ?? null)) box = box.parentElement;
     const look = `${box?.getAttribute("style") ?? ""} ${box?.className ?? ""}`;
-    expect(needs).toBeDefined();
+    expect(jobs).toBeDefined();
     expect(techs).toBeDefined();
-    expect(box?.contains(card(SCHEDULE) ?? null)).toBe(false);
+    expect(techs?.parentElement?.contains(card(NEEDS) ?? null)).toBe(true);
+    expect(techs?.parentElement?.contains(card(JOBS) ?? null)).toBe(false);
     expect(look).toMatch(/flex-wrap: ?wrap|\bflex-wrap\b|auto-fit|auto-fill|\b(sm|md|lg|xl):/);
     // A column's least width must fit 390 px less the page's sides, or be capped by min(100%, ...).
     const capped = look.replace(/min\([^)]*100%[^)]*\)/g, "");
@@ -1583,15 +1702,14 @@ describe("today permissions", () => {
   it("Given no `job.assign`, then no Assign button; no `settlement.manage`, then no Settle up button", async () => {
     world.board = () => ok(needing([noTechItem(), balanceItem()]));
     await open(without("job.assign"));
-    const noAssign = rows(NEEDS).map((one) => controls(one).map((each) => words(each)));
+    const buttons = () =>
+      [...rows(JOBS), ...rows(NEEDS)].map((one) => controls(one).map((each) => words(each)));
+    const noAssign = buttons();
 
     await openAgain(without("settlement.manage"));
 
     expect(noAssign).toEqual([[], ["Settle up"]]);
-    expect(rows(NEEDS).map((one) => controls(one).map((each) => words(each)))).toEqual([
-      ["Assign"],
-      [],
-    ]);
+    expect(buttons()).toEqual([["Assign"], []]);
   });
 
   it("Given Money's business is not the one Today shows, then question and balance rows have no button", async () => {
@@ -1684,7 +1802,7 @@ describe("today greets the person by name (B483)", () => {
         arrive = resolve;
       });
     await open();
-    const loading = { title: title(), needs: card(NEEDS), schedule: card(SCHEDULE) };
+    const loading = { title: title(), needs: card(JOBS), schedule: card(JOBS) };
 
     arrive(login({ name: "Avi Cohen" }));
     await settle();
@@ -1702,8 +1820,8 @@ describe("today greets the person by name (B483)", () => {
 
     expect(callsOf("getMyLogin").length).toBeGreaterThan(0);
     expect(title()).toBe("Good morning");
-    expect(card(NEEDS)).toBeDefined();
-    expect(card(SCHEDULE)).toBeDefined();
+    expect(card(JOBS)).toBeDefined();
+    expect(card(JOBS)).toBeDefined();
     expect(pageWords()).not.toContain("Try again");
   });
 
@@ -1767,7 +1885,7 @@ describe("today's schedule with tax", () => {
       );
     await openAgain();
     return ["Paid Person", "Quoted Person"].map(
-      (name) => /\$[\d,.]+/.exec(words(row(SCHEDULE, name)))?.[0],
+      (name) => /\$[\d,.]+/.exec(words(row(JOBS, name)))?.[0],
     );
   }
 

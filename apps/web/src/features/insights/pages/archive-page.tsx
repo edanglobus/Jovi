@@ -19,7 +19,7 @@ import {
   PageHeader,
   text,
 } from "../../ui";
-import type { ArchiveRow, ArchiveYear, YearChip } from "../archive";
+import { type ArchiveRow, type ArchiveYear, importedMonths, type YearChip } from "../archive";
 import { ExportButton } from "../components/ExportButton";
 import { ExportResult } from "../components/ExportResult";
 import { InsightsCrumb } from "../components/InsightsCrumb";
@@ -38,16 +38,22 @@ const number = (
   cell: (row) => <DataTableText top={row[id]} />,
 });
 
-const Settlement = ({ row }: { row: ArchiveRow }) =>
-  row.settlement === "open" ? (
-    <Badge tone="info">{t("insights.settlementOpen")}</Badge>
-  ) : (
-    <Badge tone="success">{t("insights.settlementClosed")}</Badge>
-  );
-
+/** Its name, and what is not as usual about it. */
 const Month = ({ row }: { row: ArchiveRow }) => (
-  <span style={{ display: "flex", flexWrap: "wrap", columnGap: "var(--space-sm)" }}>
+  <span
+    style={{
+      display: "flex",
+      flexWrap: "wrap",
+      alignItems: "center",
+      columnGap: "var(--space-sm)",
+    }}
+  >
     <DataTableText top={row.name} />
+    {row.settlement === "open" ? (
+      <Badge tone="info" hollow>
+        {t("insights.settlementOpen")}
+      </Badge>
+    ) : null}
     {row.isImported ? <DataTableText top={t("insights.imported")} muted /> : null}
   </span>
 );
@@ -61,14 +67,8 @@ const columns: DataTableColumn<ArchiveRow>[] = [
     cell: (row) => <Month row={row} />,
   },
   number("revenue", t("insights.revenue"), 112),
-  number("profit", t("insights.profit"), 112),
+  number("profit", t("insights.businessProfit"), 112),
   number("jobs", t("insights.jobs"), 64),
-  {
-    id: "settlement",
-    header: t("insights.settlement"),
-    width: 96,
-    cell: (row) => <Settlement row={row} />,
-  },
   number("average", t("insights.avgTicket"), 96),
   number("vsPrev", t("insights.vsPrev"), 96),
 ];
@@ -78,16 +78,10 @@ const cardOf = (row: ArchiveRow): DataTableCard => ({
   end: <DataTableText top={t("insights.historyCardRevenue", { revenue: row.revenue })} />,
   note: t("insights.historyCard", {
     profit: row.profit,
-    jobs: row.jobs,
+    jobs: row.jobsLine,
     average: row.average,
     vsPrev: row.vsPrev,
   }),
-  status: (
-    <>
-      <DataTableText top={t("insights.settlement")} muted />
-      <Settlement row={row} />
-    </>
-  ),
 });
 
 /** One year each, then All time; the picked one is the URL's year. */
@@ -150,6 +144,7 @@ export function ArchivePanel({
   onRetry: () => void;
 }) {
   const here = t("insights.historyTitle");
+  const { rows: months, note: importedNote } = importedMonths(rows);
   const exportButton = showExport ? (
     <ExportButton on={canExport} exporting={exporting} building={building} onPress={onExport} />
   ) : null;
@@ -224,7 +219,7 @@ export function ArchivePanel({
           <DataTable
             label={t("insights.historyTitle")}
             columns={columns}
-            rows={rows}
+            rows={months}
             rowId={(row) => row.id}
             rowOpen={{
               label: (row) => t("insights.openMonth", { month: row.name }),
@@ -232,9 +227,9 @@ export function ArchivePanel({
             }}
             card={cardOf}
           />
-          {rows.some((row) => row.isImported) ? (
+          {importedNote ? (
             <p style={{ ...text("subhead"), margin: 0, color: "var(--color-ink-muted)" }}>
-              {t("insights.importedNote")}
+              {importedNote}
             </p>
           ) : null}
         </div>

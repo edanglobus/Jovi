@@ -3,6 +3,7 @@
 // the dollar scale and one tech's own titles. The API decides every number.
 // Spec: agent-os/specs/2026-12-23-0012-web-insights/shape.md
 import {
+  firstNameOf,
   hasNoJobs,
   insightHead as head,
   type InsightNumbers,
@@ -50,8 +51,9 @@ const monthLabel = (insights: OwnerInsights, month: string, form: "monthOnly" | 
     : name;
 };
 
-/** The tech of the page, or null for the whole business. */
-const techOf = (insights: OwnerInsights) => (insights.tech ? personName(insights.tech.name) : null);
+/** The first name of the page's tech, whose whole name is its title; null for the whole business. */
+const techOf = ({ tech }: OwnerInsights) =>
+  tech ? firstNameOf(tech.name) || personName(tech.name) : null;
 
 // ---- Links ----
 
@@ -70,7 +72,7 @@ const drill = (insights: OwnerInsights, one: Omit<JobsDrill, "month">, name: str
 
 // ---- The month ----
 
-/** "December 1 to 22, next to your months before it". */
+/** "December 1 to 22". */
 export const daysLine = ({ month, throughDay }: OwnerInsights) =>
   t(throughDay === 1 ? "insights.firstDay" : "insights.days", {
     month: monthName(month, "monthOnly"),
@@ -179,7 +181,10 @@ export function numberItems(insights: OwnerInsights): StatStripItem[] {
   const team = insights.nextToTechs?.team?.averageCents ?? null;
   return words.numberItems(insights).map(({ line, ...item }, index) => {
     const { kind, of } = BARS[index] as (typeof BARS)[number];
-    const size = insightSizes(months.map((one) => of(one) ?? 0));
+    const values = months.map((one) => of(one) ?? 0);
+    const size = insightSizes(values);
+    // One month beside empty ones shows no change.
+    const drawn = values.filter((value) => value > 0).length > 1;
     const shown =
       insights.tech && index === AVERAGE
         ? team !== null && t("insights.forTheTeam", { amount: money(team) })
@@ -187,14 +192,16 @@ export function numberItems(insights: OwnerInsights): StatStripItem[] {
     return {
       ...item,
       ...(shown && { line: shown }),
-      bars: months.map((one) => ({
-        size: size(of(one) ?? 0),
-        title: t("insights.monthValue", {
-          month: monthLabel(insights, one.month, "monthOnly"),
-          value: showNumber(kind, of(one)),
-        }),
-        top: one.month === insights.month,
-      })),
+      ...(drawn && {
+        bars: months.map((one) => ({
+          size: size(of(one) ?? 0),
+          title: t("insights.monthValue", {
+            month: monthLabel(insights, one.month, "monthOnly"),
+            value: showNumber(kind, of(one)),
+          }),
+          top: one.month === insights.month,
+        })),
+      }),
     };
   });
 }
