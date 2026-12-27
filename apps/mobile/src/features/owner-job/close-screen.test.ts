@@ -740,3 +740,61 @@ describe("the price told on the phone", () => {
     expect(sent()).toHaveLength(1);
   });
 });
+
+// Spec: agent-os/specs/2026-12-27-0140-eighteen-design-changes (4)
+describe("a person closes their own job with no signal", () => {
+  /** The list on the phone, and an API that can't be reached from now on. */
+  const loseSignal = () => {
+    api.routes.closeJob = () => bad("service_unavailable", 503);
+    api.routes.previewJobClose = () => bad("service_unavailable", 503);
+  };
+  beforeEach(() => {
+    tech = { techId: OWNER, techName: "Olive" };
+    const outbox = {
+      save: async () => undefined,
+      list: async () => [],
+      snapshot: () => [],
+      rounds: { run: async () => ({}) },
+      device: null,
+    };
+    phone.list = { outbox, items: [], ready: true, broken: 0 };
+  });
+
+  it("Given the split was read before the signal went, then the usual done page shows it, with one line that it sends by itself", async () => {
+    const page = await openPage();
+    await fill(page, "cash");
+    loseSignal();
+    await page.press("Close job · $100.00");
+
+    expect(page.text()).toContain("Closed and saved");
+    expect(page.text()).toContain("Customer paid | $100.00 | You keep | $35.00");
+    expect(page.words()).toContain(
+      "No signal right now. It sends by itself when you're back online.",
+    );
+    expect(page.has("MascotCheer")).toBe(true);
+    expect(page.canPress("Next job")).toBe(true);
+  });
+
+  it("Given no signal from the start, then it shows what the customer paid, says when the split comes, and makes up no split", async () => {
+    seen.businesses = { [BUSINESS]: [...ACTIONS, "balance.view_own"] };
+    loseSignal();
+    const page = await openPage();
+    await fill(page, "cash");
+    await page.press("Close job · $100.00");
+
+    expect(page.text()).toContain("Closed and saved");
+    expect(page.text()).toContain("Customer paid | $100.00");
+    expect(page.words()).toContain("What you keep shows in Money once it's sent.");
+    expect(page.text()).not.toContain("You keep |");
+  });
+
+  it("Given the owner's own job and no split read, then no word says their part comes later: they have none", async () => {
+    seen.businesses = { [BUSINESS]: [...ACTIONS, "balance.view_own", "balance.view_all"] };
+    loseSignal();
+    const page = await openPage();
+    await fill(page, "cash");
+    await page.press("Close job · $100.00");
+
+    expect(page.words()).not.toContain("What you keep shows in Money once it's sent.");
+  });
+});

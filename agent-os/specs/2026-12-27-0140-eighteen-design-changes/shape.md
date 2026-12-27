@@ -60,3 +60,11 @@ This changes Edan's choice of 2026-12-22 (white buttons, B364), as Edan approved
   a correction and on the first line of a job corrected since: the job's money no longer adds up to that line
 - Under "You owe the business" a line that adds to it has no sign; one that takes off it has a minus. No sums in the app
 - Not here: the settle-up day in the tech's card. A tech may not read that business setting yet
+
+## 4. Closing with no signal shows what the tech keeps
+
+- The usual done page (mascot, the lines, Next job) with the title "Closed and saved" and "No signal right now. It sends by
+  itself when you're back online." This replaces "no cheer on a saved close" of B543
+- The split is the API's: the preview it answered for this same close before the signal went. With none, the page shows what
+  the customer paid and "What you keep shows in Money once it's sent."; the app never works out a split
+- A canceled job, and an owner who closes a tech's job, keep the short page
