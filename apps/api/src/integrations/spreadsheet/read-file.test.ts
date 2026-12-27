@@ -270,7 +270,29 @@ describe("reading a file", () => {
       ok: false,
       problem: "too_many_rows",
     });
+    const brackets = `<numFmts><numFmt numFmtId="170" formatCode="${"[".repeat(400_000)}"/></numFmts>`;
+    const styles = `${brackets}<cellXfs>${'<xf numFmtId="170"/>'.repeat(300)}</cellXfs>`;
+    expect(await texts(byHand({ sheet: data, styles }))).toEqual([[[1, "a"]]]);
+    // Merges the wrong way around must not make room for more.
+    const full = "<row><c><v>1</v></c></row>".repeat(5_000);
+    const merges =
+      '<mergeCell ref="CV1:A9999"/>'.repeat(4_000) + '<mergeCell ref="A1:CV9999"/>'.repeat(3_600);
+    expect(
+      await read(
+        byHand({ sheet: `<sheetData>${full}</sheetData><mergeCells>${merges}</mergeCells>` }),
+      ),
+    ).toEqual({ ok: false, problem: "too_big" });
     expect(performance.now() - started).toBeLessThan(5_000);
+  });
+
+  it("Given a formula with no saved result, then it is not an empty cell and no number; one with an empty result is empty", async () => {
+    const cells = '<c t="str"><f>A1</f><v></v></c><c><f>1+1</f></c><c><f>1+1</f><v>2</v></c>';
+    const answer = await read(byHand({ sheet: `<sheetData><row>${cells}</row></sheetData>` }));
+    expect(answer.ok && answer.sheets[0]?.rows[0]?.cells).toEqual([
+      { text: "" },
+      { text: "a formula" },
+      { text: "2", number: 2 },
+    ]);
   });
 
   it("Given a file with a password, an .xls, a broken file, an empty one, over 5,000 rows, or one that unzips to over 12 MB, then it is refused with that reason", async () => {

@@ -16,13 +16,16 @@ const BUILT_IN: readonly { kind: NumberKind; from: number; to: number }[] = [
   { kind: "date", from: 50, to: 58 },
 ];
 
+/** Excel's own limit. A longer code is no format, and slow to look through. */
+const MAX_CODE = 255;
+
 /** By the format's id, or its code when the file has one. */
 export function kindOfFormat(id: number, code: string | undefined): NumberKind {
   if (code === undefined) {
     return BUILT_IN.find((one) => id >= one.from && id <= one.to)?.kind ?? "number";
   }
   // Words in quotes, colors and money signs in brackets, and single marked letters are not the format.
-  const bare = (code.split(";")[0] ?? "")
+  const bare = (code.slice(0, MAX_CODE).split(";")[0] ?? "")
     .replace(/"[^"]*"/g, "")
     .replace(/\[(?!h+\]|m+\]|s+\])[^\]]*\]/gi, "")
     .replace(/[\\_*]./g, "")

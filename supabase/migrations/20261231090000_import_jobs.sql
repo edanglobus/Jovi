@@ -133,6 +133,16 @@ begin
 end
 $$;
 
+-- In one order, so two callers never wait for each other.
+create function customers.lock_customers(business uuid, ids uuid[]) returns void
+language plpgsql set search_path = '' as $$
+begin
+  perform 1 from customers.customers c
+   where c.business_id = lock_customers.business and c.id = any (lock_customers.ids)
+   order by c.id for no key update;
+end
+$$;
+
 -- Takes back `people` ({id, jobs, has_other_jobs}) of an import. Who came with an import at one of
 -- `made_at`, was never changed by hand and has no other job goes, with what we knew of them. Answers how many.
 create function customers.remove_imported(business uuid, people jsonb, made_at timestamptz[])
@@ -161,6 +171,7 @@ end
 $$;
 revoke all on function customers.known_phones(uuid, text[]) from public;
 revoke all on function customers.save_imported(uuid, jsonb) from public;
+revoke all on function customers.lock_customers(uuid, uuid[]) from public;
 revoke all on function customers.remove_imported(uuid, jsonb, timestamptz[]) from public;
 
 -- 3. What the functions below need. Granted to no one.
@@ -1702,6 +1713,11 @@ begin
     return jsonb_build_object('outcome', 'undone', 'jobs', current.jobs, 'customers', current.undone_customers);
   end if;
 
+  -- Customers before jobs, as jobs.create_job and customers.erase take them. The sums below then see a job
+  -- or a change that got in first.
+  perform customers.lock_customers(undo_import.business, array(
+    select distinct j.customer_id from jobs.jobs j
+     where j.business_id = undo_import.business and j.import_id = current.id));
   perform platform.open_mark('jobs.importing', null);
   with gone as (
     update jobs.jobs j
@@ -1765,7 +1781,21 @@ language sql set search_path = '' as $$
 $$;
 revoke all on function jobs.forget_imported_tech(uuid, text) from public;
 
--- As it was, plus the name on imported jobs.
+-- An account that goes loses its name first, on many ways and with many businesses: caught at the name.
+create function identity.forget_imported_name() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform jobs.forget_imported_tech(m.business_id, old.name)
+     from (select distinct x.business_id from identity.memberships x where x.user_id = old.id) m;
+  return null;
+end
+$$;
+revoke all on function identity.forget_imported_name() from public;
+create trigger forget_imported_name after update of name on identity.users
+  for each row when (new.name is null and old.name is not null)
+  execute function identity.forget_imported_name();
+
+-- As it was, plus the name on imported jobs: a person can be erased here and keep their login.
 create or replace function identity.erase_member_data(business uuid, person uuid, at timestamp with time zone, as_of timestamp with time zone DEFAULT 'infinity'::timestamp with time zone)
 returns void
 language plpgsql security definer set search_path = '' as $$

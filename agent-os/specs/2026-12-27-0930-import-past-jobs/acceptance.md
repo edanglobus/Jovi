@@ -79,6 +79,7 @@ Each line becomes one test with the same words. All names, phones and addresses 
 ## Undo
 
 - [x] Given an import, when it is undone, then its jobs and untouched new customers are gone, and History is as before
+- [x] Given a customer it added who gets a job while Undo runs, then they stay
 - [x] Given two files with the same new customer, when both are undone in any order, then the customer is gone
 - [x] Given an erased member, then their name goes from imported jobs
 - [x] Given a customer it added who got a new job or was edited, then they stay

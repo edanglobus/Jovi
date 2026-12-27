@@ -89,15 +89,15 @@ function sharedTexts(part: Buffer | undefined, most: number): string[] {
 
 /** What a number stands for, by the style of its cell. */
 function numberKinds(part: Buffer | undefined): NumberKind[] {
-  const codes = new Map<string, string>();
+  const kindOf = new Map<string, NumberKind>();
   const kinds: NumberKind[] = [];
   let inCells = false;
   walk(part, {
     open(name, { numFmtId = "0", formatCode = "" }) {
       if (name === "cellXfs") inCells = true;
-      else if (name === "numFmt") codes.set(numFmtId, formatCode);
+      else if (name === "numFmt") kindOf.set(numFmtId, kindOfFormat(Number(numFmtId), formatCode));
       else if (name === "xf" && inCells) {
-        kinds.push(kindOfFormat(Number(numFmtId), codes.get(numFmtId)));
+        kinds.push(kindOf.get(numFmtId) ?? kindOfFormat(Number(numFmtId), undefined));
       }
     },
     close(name) {
@@ -158,7 +158,9 @@ interface Merge {
 }
 function mergeOf(ref: string | undefined): Merge | null {
   const [from, to] = (ref ?? "").split(":").map(placeOf);
-  return from && to ? { top: from.row, left: from.column, bottom: to.row, right: to.column } : null;
+  // The wrong way around is no merge.
+  if (!from || !to || to.row < from.row || to.column < from.column) return null;
+  return { top: from.row, left: from.column, bottom: to.row, right: to.column };
 }
 
 /** One for all: a wide sheet has far more empty cells than full ones. */
@@ -166,6 +168,8 @@ const EMPTY: ReadCell = Object.freeze({ text: "" });
 const fill = (row: ReadRow, upTo: number) => {
   while (row.cells.length < upTo) row.cells.push(EMPTY);
 };
+/** A formula the program that made the file never worked out: not an empty cell, and no number. */
+const NOT_WORKED_OUT: ReadCell = Object.freeze({ text: "a formula" });
 const holdsSomething = (row: ReadRow) => row.cells.some((cell) => cell.text !== "");
 /** Looks at merged cells, all merges together. */
 const MAX_MERGE_STEPS = 1_000_000;
@@ -179,7 +183,7 @@ function spread(rows: readonly ReadRow[], merges: readonly Merge[], columns: num
       fill(row, at);
       row.cells[at] = copy;
     }
-    steps += to - from + 2;
+    steps += Math.max(to - from, 0) + 2;
     if (steps > MAX_MERGE_STEPS) throw new Refused("too_big");
   };
   for (const { top, left, bottom, right } of merges) {
@@ -228,9 +232,10 @@ function readRowsOf(part: Buffer | undefined, book: Book, room: Room): ReadRow[]
   let row: ReadRow = { row: 0, cells: [] };
   let cell: { at: number; type: string; style: string | undefined } | null = null;
   let inValue = false;
+  let hasNoResult = false;
   let value = "";
 
-  const opened: Record<"row" | "c" | "v" | "mergeCell", (attributes: Attributes) => void> = {
+  const opened: Record<"row" | "c" | "f" | "v" | "mergeCell", (attributes: Attributes) => void> = {
     row({ r }) {
       const number = Number(r);
       // Rows go down. A number that doesn't is not trusted.
@@ -240,8 +245,13 @@ function readRowsOf(part: Buffer | undefined, book: Book, room: Room): ReadRow[]
     c({ r, t = "n", s }) {
       cell = { at: placeOf(r)?.column ?? row.cells.length, type: t, style: s };
       value = "";
+      hasNoResult = false;
+    },
+    f() {
+      hasNoResult = true;
     },
     v() {
+      hasNoResult = false;
       inValue = cell !== null;
     },
     mergeCell({ ref }) {
@@ -259,7 +269,9 @@ function readRowsOf(part: Buffer | undefined, book: Book, room: Room): ReadRow[]
     c() {
       const inline = pieces.take();
       if (!cell || cell.at >= limits.columns) return;
-      const read = cellOf(book, cell.type, cell.style, inline || value);
+      const read = hasNoResult
+        ? NOT_WORKED_OUT
+        : cellOf(book, cell.type, cell.style, inline || value);
       fill(row, cell.at);
       row.cells[cell.at] = read;
       room.text -= read.text.length;

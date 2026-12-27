@@ -2,7 +2,7 @@
 -- Spec: agent-os/specs/2026-12-27-0930-import-past-jobs
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(46);
+select plan(48);
 
 create function pg_temp.u(short text) returns uuid language sql immutable as
   $$ select ('00000000-0000-0000-0000-000000855' || lpad(short, 3, '0'))::uuid $$;
@@ -10,6 +10,7 @@ create function pg_temp.u(short text) returns uuid language sql immutable as
 -- Seed without triggers: rows are written straight in their state.
 set local session_replication_role = replica;
 -- Olive owns Key Pro (0a) with tech Ann; Bob owns Bob Locks (0b). Both joined last month.
+insert into auth.users (id) values (pg_temp.u('0a0')), (pg_temp.u('0a1')), (pg_temp.u('0b0'));
 insert into identity.users (id, phone, name) values
   (pg_temp.u('0a0'), '+15558550010', 'Olive'), (pg_temp.u('0a1'), '+15558550011', 'Ann'),
   (pg_temp.u('0b0'), '+15558550020', 'Bob');
@@ -215,6 +216,18 @@ select is((select count(*)::int from jobs.jobs where imported_tech_name is not n
 
 select isnt(pg_temp.as('0a0', format('select jobs.usual_area(%L)', pg_temp.u('00a'))) ->> 'text', 'No address',
   'Given an imported job with no address, then it is not where the business works');
+
+update jobs.jobs set imported_tech_name = 'Ann' where id = pg_temp.job(2);
+savepoint erased;
+do $$ begin perform identity.erase_login(pg_temp.u('0a1'), now()); end $$;
+select is((select imported_tech_name from jobs.jobs where id = pg_temp.job(2)), null,
+  'Given a person whose account goes, then their name goes from imported jobs');
+rollback to erased;
+savepoint erased;
+do $$ begin perform identity.erase_member_data(pg_temp.u('00a'), pg_temp.u('0a1'), now()); end $$;
+select is((select imported_tech_name from jobs.jobs where id = pg_temp.job(2)), null,
+  'and of a member erased in one business');
+rollback to erased;
 
 -- Undo: Nina is edited later; a second import holds one more job of Kevin's.
 update file_rows set rows = jsonb_build_array(rows -> 0 || '{"day": "2025-05-05"}', rows -> 1 || '{"day": "2025-05-06", "phone": "+15551110857", "customer": "Late Lee"}');
