@@ -337,7 +337,7 @@ describe("money page who owes you", () => {
     expect(settleButton("Dani")).not.toBeNull();
     expect(isAbove(strip(), tableOf("Settle up"))).toBe(true);
     expect(isAbove(tableOf("Settle up"), link("/insights"))).toBe(true);
-    expect(isAbove(tableOf("Settle up"), link("/insights/history"))).toBe(true);
+    expect(isAbove(tableOf("Settle up"), link("/insights/history?from=money"))).toBe(true);
   });
 
   it('Given Dani -41650, Mike -18000 and Carlos 6300, then the strip reads Techs owe you "$596.50" "From Dani and Mike" and You owe "$63.00" "To Carlos"', async () => {
@@ -523,7 +523,7 @@ describe("money page settle up", () => {
 });
 
 describe("money page look back", () => {
-  it("Given `analytics.view_all`, then Look back shows after Settle up with This month, a link to `/insights`, and History, a link to `/insights/history`", async () => {
+  it("Given `analytics.view_all`, then Look back shows after Settle up with This month, a link to `/insights`, and History, a link to `/insights/history?from=money`", async () => {
     auth.businesses = { [A]: ANALYST };
 
     await open();
@@ -532,7 +532,7 @@ describe("money page look back", () => {
     expect(isAbove(tableOf("Settle up"), lookBack)).toBe(true);
     for (const [href, label] of [
       ["/insights", "This month"],
-      ["/insights/history", "History"],
+      ["/insights/history?from=money", "History"],
     ] as const) {
       const one = link(href);
       expect(lookBack?.contains(one ?? null), href).toBe(true);
@@ -1047,7 +1047,7 @@ describe("money page settlement history", () => {
       Array.from({ length: 10 }, (_, i) => `Nov ${29 - i}`),
     );
     expect(isAbove(tableOf("Settle up"), tableOf("Settlement history"))).toBe(true);
-    expect(isAbove(link("/insights/history"), tableOf("Settlement history"))).toBe(true);
+    expect(isAbove(link("/insights/history?from=money"), tableOf("Settlement history"))).toBe(true);
   });
 
   it('Given Dani\'s settlement of -41650 with 14 entries closed 2026-12-05, then its row reads "Dani", "Dec 5, 2026", "14 lines", "$416.50 received"; one of 6300 reads "$63.00 paid"', async () => {

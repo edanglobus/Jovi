@@ -24,6 +24,7 @@ export {
 } from "./assign";
 export { Banner, type BannerType, OfflineBanner } from "./Banner";
 export { type Action, Button, type ButtonVariant, buttonStyle, offStyle } from "./Button";
+export { Breadcrumb, JobBreadcrumb } from "./breadcrumb";
 export { firstBusinessWith, viewAllBusiness } from "./business";
 // Moved down from jobs for every owner table (B105 customers).
 export { browserTimeZone, readBusinessDay, useBusinessDay, type ZoneState } from "./business-day";
@@ -162,4 +163,3 @@ export { useVisible } from "./use-visible";
 // After a refused read (B566): what the query client can't drop.
 export { useUnlessRefused, useWasRefused, withDay } from "./use-was-refused";
 export { WaitingEmail } from "./WaitingEmail";
-export { BackLink, JobsLink } from "./way-back";

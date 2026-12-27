@@ -8,10 +8,19 @@ import {
   Segmented,
 } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import { Banner, EmptyState, ErrorState, LoadingState, OfflineBanner, PageHeader } from "../../ui";
+import {
+  Banner,
+  Breadcrumb,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  OfflineBanner,
+  PageHeader,
+} from "../../ui";
 import type { ArchiveRow, ArchiveYear, YearChip } from "../archive";
 import { ExportButton } from "../components/ExportButton";
 import { ExportResult } from "../components/ExportResult";
+import { InsightsCrumb } from "../components/InsightsCrumb";
 import { useArchive } from "../hooks/use-archive";
 import type { ExportBanner, InsightsState } from "../insights";
 
@@ -93,6 +102,7 @@ function YearPick({ chips, onYear }: { chips: YearChip[]; onYear: (year: Archive
 /** The page without hooks (data and state come in). Export to Excel: the pressed year (B211). */
 export function ArchivePanel({
   state,
+  isFromMoney,
   empty,
   chips,
   rows,
@@ -108,6 +118,8 @@ export function ArchivePanel({
   onRetry,
 }: {
   state: InsightsState;
+  /** Opened from Money: the page belongs there, not under Insights. */
+  isFromMoney: boolean;
   /** The answer held has no month with a job (`archiveEmpty`): design 07 Empty, no years or table. */
   empty: boolean;
   chips: YearChip[];
@@ -125,9 +137,17 @@ export function ArchivePanel({
   onRetryExport: () => void;
   onRetry: () => void;
 }) {
+  const here = t("insights.historyTitle");
   const header = (
     <PageHeader
-      title={t("insights.historyTitle")}
+      eyebrow={
+        isFromMoney ? (
+          <Breadcrumb above={[{ label: t("money.title"), href: "/money" }]} here={here} />
+        ) : (
+          <InsightsCrumb here={here} />
+        )
+      }
+      title={here}
       subtitle={t("insights.historySubtitle")}
       actions={
         state === "no_access" || !showExport ? undefined : (

@@ -12,10 +12,10 @@
 
 ## Breadcrumbs
 
-- [ ] Given an inner page, then its breadcrumb names the page above it as a link and itself as the current page
-- [ ] Given History opened from Money, then it says Money / History and the side menu stays on Money, also after another
+- [x] Given an inner page, then its breadcrumb names the page above it as a link and itself as the current page
+- [x] Given History opened from Money, then it says Money / History and the side menu stays on Money, also after another
       year is picked
-- [ ] Given History opened from Insights, then it says Insights / History and the menu is on Insights
+- [x] Given History opened from Insights, then it says Insights / History and the menu is on Insights
 
 ## Calendar
 
