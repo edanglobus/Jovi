@@ -6,6 +6,7 @@ import {
   CLOSER,
   closeAnswers,
   closeButton,
+  field,
   fill,
   omar,
   openJob,
@@ -60,6 +61,8 @@ describe("closing with a note", () => {
     await wait(400);
     const asked = sentTo("previewJobClose").length;
 
+    expect(field(FIELD)?.maxLength).toBe(300);
+    expect(panel()).toContain("next sees this. The customer doesn't.");
     await fill(FIELD, " Side gate sticks. ");
     await wait(400);
     await press(closeButton());
@@ -113,6 +116,18 @@ describe("the note from the last visit", () => {
     ]);
     expect(sections()).not.toContain("Good to know");
     expect(ask()).toBeUndefined();
+  });
+
+  it("Given it is on its way, when Keep it is pressed, then the question stays until the answer", async () => {
+    api.answers.removeNextTimeNote = () => new Promise(() => undefined);
+    await withNote();
+    await yes();
+
+    await press(
+      [...(ask()?.querySelectorAll("button") ?? [])].find((one) => words(one) === "Keep it"),
+    );
+
+    expect(ask()).toBeDefined();
   });
 
   it("Given removing fails, then the note stays and the question says so", async () => {

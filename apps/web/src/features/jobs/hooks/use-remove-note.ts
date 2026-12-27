@@ -23,7 +23,10 @@ export function useRemoveNote(businessId: string, jobId: string, noteId: string)
       remove.reset();
       setAsking(true);
     },
-    onKeep: () => setAsking(false),
+    /** Not while it is on its way: it would be removed all the same, and a failure would not show. */
+    onKeep: () => {
+      if (!remove.isPending) setAsking(false);
+    },
     onRemove: () => remove.mutate(),
   };
 }

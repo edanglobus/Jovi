@@ -25,6 +25,7 @@ he's friendly." Today that knowledge is lost.
 - An owner needs `customer.view` too, as for the customer's name
 - Remove asks first. A note already gone counts as removed
 - Owner and author can remove a note; a wrong or unkind one must not stay
+- A copy of another business's job keeps no note: nobody here could read or erase it
 - Erasing the customer erases the notes; erasing a tech keeps the note and removes the name
 - Personal data: never in the audit log, only `"changed"`
 - Written with the close in one step: a repeated close never writes two notes, a failed close none

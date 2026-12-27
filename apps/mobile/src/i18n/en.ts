@@ -712,7 +712,7 @@ export const en = {
   "nextTime.remove": "Remove",
   "nextTime.removeName": "Remove this note",
   "nextTime.ask": "Remove this note?",
-  "nextTime.askBody": "Nobody sees it on the next visit.",
+  "nextTime.askBody": "Nobody will see it again.",
   "nextTime.keep": "Keep it",
   "nextTime.failed": "The note is still there. Check your connection and try again.",
   "close.email.label": "Customer email (optional)",

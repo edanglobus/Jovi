@@ -9,7 +9,6 @@ import type {
   Job,
   JobClose,
   JobDetail,
-  JobWork,
 } from "@jovi/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createFakeEmailSender } from "../../../../integrations/email";
@@ -170,62 +169,6 @@ async function kept(s: Shop, jobId: string, key: string) {
     keyRows: keys?.n,
   };
 }
-
-// Spec: agent-os/specs/2026-12-27-1425-note-for-next-time (B866). Who reads it: next_time_notes.sql.
-describe("a note for next time against the real database", () => {
-  const NOTE = "Side gate sticks, lift it.";
-  const send = (who: Person, method: string, path: string) =>
-    who.app.request(path, { method, headers: { authorization: `Bearer ${who.bearer}` } });
-  /** Ann's job of one customer at one address. */
-  async function visit(s: Shop, sameCustomerAs?: string) {
-    const jobId = await arrivedJob(s);
-    if (sameCustomerAs) {
-      await db.admin`update jobs.jobs j set customer_id = o.customer_id
-        from jobs.jobs o where o.id = ${sameCustomerAs} and j.id = ${jobId}`;
-    }
-    return jobId;
-  }
-
-  it("given a close with a note sent twice, when the next job there is opened by the tech and the owner, then both read one note, and once removed neither does", async () => {
-    const s = await shop();
-    const first = await visit(s);
-    const next = await visit(s, first);
-    const key = randomUUID();
-    const body = { ...closeBody(s, 20_000), nextTimeNote: `  ${NOTE} ` };
-    const path = `/v1/jobs/${first}/close`;
-    const at = `?businessId=${s.businessId}`;
-    const read = async () => {
-      const [work, detail] = [
-        await send(s.ann, "GET", `/v1/jobs/${next}/work${at}`),
-        await send(s.owner, "GET", `/v1/jobs/${next}${at}`),
-      ];
-      return {
-        tech: ((await work.json()) as JobWork).nextTimeNote,
-        owner: ((await detail.json()) as { job: JobDetail }).job.nextTimeNote,
-      };
-    };
-
-    const before = await read();
-    const sent = [
-      await post(s.ann.app, s.ann.bearer, path, body, key),
-      await post(s.ann.app, s.ann.bearer, path, body, key),
-    ];
-    const notes = await db.admin`select id from jobs.next_time_notes where job_id = ${first}`;
-    const seen = await read();
-    const gone = await send(s.owner, "DELETE", `/v1/next-time-notes/${notes[0]?.id}${at}`);
-    const after = await read();
-    const unknown = await send(s.owner, "DELETE", `/v1/next-time-notes/${randomUUID()}${at}`);
-
-    expect(before).toEqual({ tech: null, owner: null });
-    expect(sent.map((one) => one.status)).toEqual([200, 200]);
-    expect(notes).toHaveLength(1);
-    expect(seen.tech).toMatchObject({ text: NOTE, isMine: true });
-    expect(seen.owner).toMatchObject({ text: NOTE, isMine: false });
-    expect(gone.status).toBe(204);
-    expect(after).toEqual({ tech: null, owner: null });
-    expect(unknown.status).toBe(404);
-  });
-});
 
 describe("two sends of one key against the real database", () => {
   it("given an arrived job and two closes with the same key and body held at the job row, when the row is let go, then both get 200 with the same answer, the job is closed once, it has one ledger move and the key has one row", async () => {

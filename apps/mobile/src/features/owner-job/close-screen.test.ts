@@ -160,6 +160,29 @@ describe("an owner closes a tech's job on the phone", () => {
     expect(page.field("Customer email (optional)")).toBeUndefined();
   });
 
+  // Spec: agent-os/specs/2026-12-27-1425-note-for-next-time (B866)
+  it("Given a customer with a name or none, then the note for next time says who sees it, holds 300 characters, and goes with the close", async () => {
+    const LABEL = "Good to know next time (optional)";
+    const noName = await openPage();
+    expect(noName.field(LABEL)).toMatchObject({
+      hint: "Whoever goes there next sees this. The customer doesn't.",
+      maxLength: 300,
+    });
+    await leave();
+
+    api.routes.getJobDetail = () =>
+      good({ job: { ...arrived, ...tech, customer: { name: "Lucy Hale" } } });
+    const page = await openPage();
+    await fill(page, "cash");
+    const note = page.field(LABEL);
+    expect(note?.hint).toBe("Whoever goes to Lucy Hale next sees this. The customer doesn't.");
+    (note?.onChangeText as ((text: string) => void) | undefined)?.("Side gate sticks.");
+    await settle();
+    await page.press("Close job · $100.00");
+
+    expect(api.asked("closeJob")[0]?.body).toMatchObject({ nextTimeNote: "Side gate sticks." });
+  });
+
   it("Given an amount and a method, then the split is the API's, in the owner's words, for the tech the owner saw", async () => {
     const page = await openPage();
     await fill(page, "cash");

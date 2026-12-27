@@ -1241,7 +1241,7 @@ When you're done, tell me: how many jobs my file has, how many rows you wrote, t
   "jobs.nextTime.remove": "Remove",
   "jobs.nextTime.removeName": "Remove this note",
   "jobs.nextTime.ask": "Remove this note?",
-  "jobs.nextTime.askBody": "Nobody sees it on the next visit.",
+  "jobs.nextTime.askBody": "Nobody will see it again.",
   "jobs.nextTime.keep": "Keep it",
   "jobs.nextTime.failed": "The note is still there. Check your connection and try again.",
   "jobs.close.photo": "Photo of the finished work",

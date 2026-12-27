@@ -57,6 +57,10 @@ begin
     raise exception 'only who closed the job done leaves a note on it'
       using errcode = 'insufficient_privilege';
   end if;
+  -- A copy's hidden customer has no next job here and no erase of ours: the note would only stay.
+  if jobs.is_copy(leave_next_time_note.business, leave_next_time_note.job) then
+    return;
+  end if;
   insert into jobs.next_time_notes (business_id, job_id, body, written_by)
   values (leave_next_time_note.business, leave_next_time_note.job,
           btrim(leave_next_time_note.body), auth.uid());
@@ -66,7 +70,7 @@ $$;
 -- The notes the caller may read, each with the open job it is for: jobs of the same customer at the
 -- same address. For the tech on the job, and for who sees every job and the customers. On a job the
 -- caller added as a tech only their own notes: another's would tell that the business already knew
--- this customer (B435). Granted to no one.
+-- this customer (B435). Rights are asked once, not for each past job. Granted to no one.
 create function jobs.next_time_notes_for(business uuid, job uuid)
 returns table (id uuid, body text, written_by uuid, closed_at timestamptz)
 language sql stable set search_path = '' as $$
@@ -80,13 +84,13 @@ language sql stable set search_path = '' as $$
      and seen.deleted_at is null and n.deleted_at is null
      and jobs.same_address_key(seen.address) = jobs.same_address_key(mine.address)
      and ((mine.tech_id = auth.uid() and mine.status in ('accepted', 'on_the_way', 'arrived')
-           and platform.can(mine.business_id, 'job.update_status')
+           and (select platform.can(next_time_notes_for.business, 'job.update_status'))
            and (n.written_by = auth.uid()
                 or not exists (select 1 from jobs.tech_adds a
                                 where a.business_id = mine.business_id and a.job_id = mine.id
                                   and a.added_by = auth.uid())))
-          or (platform.can(mine.business_id, 'job.view_all')
-              and platform.can(mine.business_id, 'customer.view')))
+          or ((select platform.can(next_time_notes_for.business, 'job.view_all'))
+              and (select platform.can(next_time_notes_for.business, 'customer.view'))))
 $$;
 
 -- The newest one, as the job's page shows it, or null.
