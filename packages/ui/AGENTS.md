@@ -347,6 +347,7 @@ Text props only, as the composites. The app can't style with classes (`styles.cs
   - Colors are `chart/*` tokens: the one bar that matters `chart/kept`, the rest `chart/light`,
     techs' pay striped, parts gray, money that waits too long `chart/late`. Only charts use them; a meaning is never by color alone
 - Calendar (B504): `CalendarDay` `label`, `fromHour`, `hours`, `now?`, `columns` `{id, name, line, isPerson, blocks, slots?, preview?}[]`;
+  it scrolls in its own box (the page must not) and opens 2 hours before `now`, once per `label`;
   a block is `{id, startMinute, minutes, title, line, status, look, late?, note?, button?, move?, onOpen, lane}`. Each line of a
   block has a fixed height (`PART` in `CalendarBlock.tsx`): change it with the classes. `calendarBlockMinutes(block)` is how long it looks,
   for the lanes; up to 60 minutes (`isShortCalendarBlock`) the status is beside the title. `CalendarWeek` `label`, `days`, `rows`: a table of cards.
