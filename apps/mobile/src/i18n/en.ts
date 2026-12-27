@@ -234,7 +234,7 @@ export const en = {
     "Parts are paid back first, to whoever paid for them. The rest is split by the tech's percent. A percent set on the job counts first, then the job type's, then the tech's own, then the business default. When an owner does the job, there is no split: all of it goes to the business.",
   "me.help.q.settle": "How do I settle up with a tech?",
   "me.help.a.settle":
-    "Pay or collect the money first, outside the app. Then go to Money, and press Settle up next to the tech's name. Their balance starts again at $0.",
+    "Pay or collect the money first, outside the app. Then go to Money, and tap Settle up next to the tech's name. Their balance starts again at $0.",
   "me.help.q.estimate": "How do I send an estimate?",
   "me.help.a.estimate":
     "Open the job and tap Create estimate. Add the items, tap Save draft, then Send by email. The customer gets a link to approve or decline, and we tell you their answer.",
