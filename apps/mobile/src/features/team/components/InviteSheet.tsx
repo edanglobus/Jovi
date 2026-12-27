@@ -19,7 +19,7 @@ import {
 } from "@jovi/ui";
 import { StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { countryWords } from "../../../i18n";
+import { countryWords, t } from "../../../i18n";
 import { useInvite } from "../hooks/use-invite";
 import type { InviteFlow } from "../invite-flow";
 import type { WayKey } from "../invite-state";
@@ -45,7 +45,12 @@ export function InviteSheet(props: Props) {
       {failed ? <FormNote tone="error">{failed}</FormNote> : null}
       <Ways view={view} flow={flow} />
       {main ? (
-        <Button loading={main.loading} disabled={main.disabled} onPress={() => void flow.press()}>
+        <Button
+          loading={main.loading}
+          loadingLabel={t("working.sending")}
+          disabled={main.disabled}
+          onPress={() => void flow.press()}
+        >
           {main.label}
         </Button>
       ) : null}

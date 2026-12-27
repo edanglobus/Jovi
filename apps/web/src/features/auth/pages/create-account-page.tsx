@@ -90,7 +90,7 @@ function SignUpFormFields({ step, signUp }: { step: SignUpFormStep; signUp: Crea
         error={lineText(step.lines.password)}
       />
       <FormError error={step.error} />
-      <Button type="submit" size="xl" disabled={signUp.busy}>
+      <Button type="submit" size="xl" loading={signUp.busy} loadingLabel={t("working.checking")}>
         {t("signUp.send")}
       </Button>
       {LEGAL_PAGES.areLive ? <Agree /> : null}
@@ -125,7 +125,7 @@ function CodeForm({ step, signUp }: { step: SignUpCodeStep; signUp: CreateAccoun
         onResend={() => void signUp.resend(step)}
       />
       <FormError error={step.codeError ? null : step.error} />
-      <Button type="submit" size="xl" disabled={signUp.busy}>
+      <Button type="submit" size="xl" loading={signUp.busy} loadingLabel={t("working.checking")}>
         {t("signUp.code.submit")}
       </Button>
     </form>

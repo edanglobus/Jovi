@@ -97,7 +97,13 @@ function ShareFooter({ view }: { view: MemberView }) {
       <Button size="sm" variant="secondary" onClick={view.onCancelShare} disabled={view.busy}>
         {t("team.member.cancel")}
       </Button>
-      <Button size="sm" onClick={view.onSave} disabled={!view.canSave}>
+      <Button
+        size="sm"
+        onClick={view.onSave}
+        disabled={!view.canSave}
+        loading={view.busy}
+        loadingLabel={t("working.saving")}
+      >
         {t("team.member.save")}
       </Button>
     </>

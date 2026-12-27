@@ -104,7 +104,12 @@ function OpenOffer({
           <CardButtons
             sideFirst
             main={
-              <Button disabled={passing} loading={accepting} onPress={onAccept}>
+              <Button
+                disabled={passing}
+                loading={accepting}
+                loadingLabel={t("working.accepting")}
+                onPress={onAccept}
+              >
                 {t("techJob.accept")}
               </Button>
             }

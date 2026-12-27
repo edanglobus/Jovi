@@ -38,13 +38,16 @@ export const buttonStyle = (variant: ButtonVariant): CSSProperties => ({
   whiteSpace: "nowrap",
 });
 
-/** Off (`disabled`) is gray, as the v4 main button, and ignores presses. */
-export const offStyle: CSSProperties = {
-  background: "var(--color-border-default)",
-  borderColor: "var(--color-border-default)",
-  color: "var(--color-text-tertiary)",
-  cursor: "default",
-};
+/** Off (`disabled`) ignores presses: the main button is gray, as v4's, the others are faded. */
+export const offStyle = (variant: ButtonVariant): CSSProperties =>
+  variant === "accent"
+    ? {
+        background: "var(--color-border-default)",
+        borderColor: "var(--color-border-default)",
+        color: "var(--color-text-tertiary)",
+        cursor: "default",
+      }
+    : { opacity: 0.5, cursor: "default" };
 
 export function Button({
   children,
@@ -62,7 +65,7 @@ export function Button({
       type="button"
       onClick={onPress}
       disabled={disabled}
-      style={{ ...buttonStyle(variant), ...(disabled && offStyle) }}
+      style={{ ...buttonStyle(variant), ...(disabled && offStyle(variant)) }}
     >
       {children}
     </button>

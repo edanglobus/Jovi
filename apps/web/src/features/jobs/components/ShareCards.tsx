@@ -4,7 +4,7 @@
 import { Button, type DrawerFact, TextLink } from "@jovi/ui/web";
 import { type CSSProperties, type ReactNode, type Ref, useEffect, useRef } from "react";
 import { t } from "../../../i18n";
-import { muted, PercentStepper, text } from "../../ui";
+import { muted, OffReason, PercentStepper, text } from "../../ui";
 import type { ShareChangeView, ShareRowView } from "../hooks/use-job-share";
 import { card, cardTitle, line } from "./cards";
 
@@ -132,10 +132,17 @@ export function ShareChangeCard({ change }: { change: ShareChangeView }) {
 export function ShareFooter({ change }: { change: ShareChangeView }) {
   return (
     <>
+      {change.canSave || change.saving ? null : <OffReason>{t("jobs.share.missing")}</OffReason>}
       <Button variant="secondary" size="sm" onClick={change.onCancel}>
         {t("jobs.share.cancel")}
       </Button>
-      <Button size="sm" onClick={change.onSave} disabled={!change.canSave}>
+      <Button
+        size="sm"
+        onClick={change.onSave}
+        disabled={!change.canSave}
+        loading={change.saving}
+        loadingLabel={t("working.saving")}
+      >
         {t("jobs.share.save")}
       </Button>
     </>

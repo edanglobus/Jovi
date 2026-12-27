@@ -54,7 +54,11 @@ export function CreateAccountScreen() {
         onSubmitEditing={() => void account.submit()}
       />
       {account.error ? <FormNote tone="error">{account.error}</FormNote> : null}
-      <Button loading={account.sending} onPress={() => void account.submit()}>
+      <Button
+        loading={account.sending}
+        loadingLabel={t("working.sending")}
+        onPress={() => void account.submit()}
+      >
         {t("auth.signUp.send")}
       </Button>
       <LegalLinks />
