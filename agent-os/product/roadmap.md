@@ -28,6 +28,7 @@ Build order with dependencies: `backlog.md` (used by the `autopilot` skill).
 
 Production does not open to a real business until every row here is `done` in `backlog.md`:
 
+- **Production environment**: B880, start Edan's steps below early
 - **Data**: B868 to B873 (review, JSON, how long we keep it, health check, clean start, move the pilot)
 - **Speed**: B874 to B876, and the load test B205, never on dev while the pilot runs there
 - **UI**: B877 to B879, after the new look is finished (B355)
@@ -35,6 +36,20 @@ Production does not open to a real business until every row here is `done` in `b
 
 A review writes a report first. Each fix it finds becomes a row with `Before prod` in Feature, and
 that row is part of this gate. Small things that can wait get a normal row, with the reason.
+
+### Only Edan can do (for B880)
+
+Slowest first. Secrets go straight into the secret store, never in a chat, the repo or an issue.
+
+1. **Final name**: Servlex may still change. A trademark lawyer checks it before the launch
+2. **Domain and app id** that follow from the name: the web address, the email sender, and the store
+   id, which can't change after the first store release
+3. **Company or personal name** and contact address, for the legal pages (#788) and the store accounts
+4. **Store accounts**: App Store page and Apple's review; Google Play only if Android is wanted
+5. **Costs to approve**: Supabase Pro for production and its spend cap (on = traffic over the plan is
+   blocked, off = it is billed), an always-on API server (B876), Resend's paid plan
+6. **Keys**: Supabase, Resend, Google Maps, Expo, Sentry, each for production and apart from dev
+7. **Approve** the production settings on GitHub and the merge into `main`
 
 ## V1: Full daily tool, more businesses
 
