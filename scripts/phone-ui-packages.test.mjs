@@ -29,6 +29,7 @@ const APP_NATIVE = [
   "@expo-google-fonts/inter",
   "@react-native-community/datetimepicker",
   "@react-native/metro-config",
+  "@sentry/react-native", // B860: crashes of the app itself
   "expo",
   "expo-application",
   "expo-clipboard",
@@ -75,6 +76,7 @@ const APP_PLUGINS = [
   "@react-native-community/datetimepicker",
   "expo-location",
   "expo-notifications",
+  "@sentry/react-native/expo", // B860
   "expo-splash-screen",
 ];
 const PHONE_ONLY = /^(react-native|@react-native|expo|@expo|uniwind)(?![a-z])/;
@@ -144,7 +146,7 @@ describe("phone UI packages", () => {
       const { dependencies, devDependencies, peerDependencies } = readJson(path);
       return Object.keys({ ...dependencies, ...devDependencies, ...peerDependencies })
         .filter((name) =>
-          /^(expo|react-native|@react-native|@expo|@rn-primitives)(?![a-z])/.test(name),
+          /^(expo|react-native|@react-native|@expo|@rn-primitives|@sentry)(?![a-z])/.test(name),
         )
         .sort();
     };

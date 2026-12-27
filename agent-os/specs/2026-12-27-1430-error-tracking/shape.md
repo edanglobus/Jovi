@@ -13,10 +13,10 @@ Each error has `environment` = `APP_ENV`.
 one alert, and the free quota is per account anyway. A DSN is public by design (it ships in the web and the phone app) and can only send errors in.
 It still stays out of git: the repo is public and a stranger could fill the quota.
 
-| App   | Where the DSN is                                   | Sentry package                                                 |
-| ----- | -------------------------------------------------- | -------------------------------------------------------------- |
-| API   | Secret Manager `sentry-dsn` -> `SENTRY_DSN`        | `@sentry/core` only: no hooks into http, database or console   |
-| Web   | `/config.json`, which the API fills from its own   | `@sentry/browser`, loaded after the app, not in the first load |
+| App   | Where the DSN is                                    | Sentry package                                                 |
+| ----- | --------------------------------------------------- | -------------------------------------------------------------- |
+| API   | Secret Manager `sentry-dsn` -> `SENTRY_DSN`         | `@sentry/core` only: no hooks into http, database or console   |
+| Web   | `/config.json`, which the API fills from its own    | `@sentry/browser`, loaded after the app, not in the first load |
 | Phone | EAS environment `preview`: `EXPO_PUBLIC_SENTRY_DSN` | `@sentry/react-native`, also catches crashes of iOS itself     |
 
 ## What may leave
