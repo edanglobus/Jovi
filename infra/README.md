@@ -303,7 +303,7 @@ there. On dev first, then prod. Never write an admin's email or id in the repo o
 
 - **Take an admin away, or a device is lost**: all of it, in this order. A session that already had a code lives on without its device in some
   Auth versions and may add a device of its own, so the devices alone are not enough
-  1. Did someone else change the login's email? Note the right one down now: step 2 deletes it. No row: ask the person
+  1. Did someone else change the login's email? Note the old one down now: step 2 deletes it. Ask the person if it is right, also when there is no row
      `select email, changed_at from platform.admin_old_emails where user_id = '<admin id>';`
   2. Run this in the SQL editor. It takes the row, the devices and every session at once and works on the next call:
 
@@ -318,8 +318,15 @@ there. On dev first, then prod. Never write an admin's email or id in the repo o
 
      Someone else changed the login's email? Use `where user_id = '<admin id>'` in the first line, with the id from the email about the change.
      `logins` 0: the email or id is wrong and nothing was done. Else run it again until all but `logins` are 0
-  3. Someone else changed the login's email? Set it back first, or the code of "Forgot password" goes to them. It must say `UPDATE 1`:
-     `update identity.user_logins set email = '<right email, lower case>', updated_at = now() where user_id = '<admin id>';`
+  3. Someone else changed the login's email? Set it back first, or the code of "Forgot password" goes to them. This also ends their password and
+     the codes they asked for. It must say `UPDATE 1`, then `DELETE` with any number:
+
+     ```sql
+     update identity.user_logins set email = '<right email, lower case>', password_hash = null, updated_at = now()
+      where user_id = '<admin id>';
+     delete from identity.email_codes where user_id = '<admin id>';
+     ```
+
   4. Change the password ("Forgot password" in the app). Whoever has the old one could log in and set up a code
   5. Only then, for a lost device, do 4 to 6 of the first list again. In its 4 there must be only the devices you just made
 - **In a hurry**: ban the login (its page under Authentication > Users). The door shuts on the next call. Then do the steps above
