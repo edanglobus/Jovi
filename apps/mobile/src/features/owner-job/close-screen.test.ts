@@ -32,6 +32,7 @@ vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth(
 vi.mock("../shell", async () => ({
   ...(await vi.importActual<object>("../shell/hooks/use-business-time-zone")),
   useLockedSheetInsets: () => ({}),
+  BackPage: "TabPage",
   ReadNote: "ReadNote",
   onAccountWipe: () => undefined,
   setWaitingCount: () => undefined,

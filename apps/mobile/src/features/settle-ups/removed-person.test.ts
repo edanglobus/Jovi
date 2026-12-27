@@ -86,7 +86,7 @@ describe("Removed person on phone settle-ups", () => {
     );
   });
 
-  it('Given a settle-up closed by a person whose name is now null (closedBy set), when Olivia opens it, then the eyebrow reads "Closed {day} by Removed person"', () => {
+  it('Given a settle-up closed by a person whose name is now null (closedBy set), when Olivia opens it, then the closed line reads "Closed {day} by Removed person"', () => {
     const closedByRemoved = detail({
       settleUp: danisSettleUp({ closedBy: OLIVIA }),
       closedByName: null,
@@ -94,14 +94,14 @@ describe("Removed person on phone settle-ups", () => {
 
     const header = settleUpHeader(closedByRemoved, NOW);
 
-    expect(header.eyebrow).toBe("Closed Sat, Dec 12 by Removed person");
+    expect(header.closedLine).toBe("Closed Sat, Dec 12 by Removed person");
   });
 
-  it('Given a settle-up with no closedBy, when Olivia opens it, then the eyebrow still reads "Closed {day}"', () => {
+  it('Given a settle-up with no closedBy, when Olivia opens it, then the closed line still reads "Closed {day}"', () => {
     const noCloser = detail({ settleUp: danisSettleUp({ closedBy: null }), closedByName: null });
 
     const header = settleUpHeader(noCloser, NOW);
 
-    expect(header.eyebrow).toBe("Closed Sat, Dec 12");
+    expect(header.closedLine).toBe("Closed Sat, Dec 12");
   });
 });

@@ -1,12 +1,12 @@
 // Business settings (B476, design/v4/onboarding/phone-business-settings.png): every part of one business
 // with its value. ../business.ts says what shows; this draws it.
-import { Button, FormNote, GroupCard, ListRow, PageSection, space, TabPage } from "@jovi/ui";
+import { Button, FormNote, GroupCard, ListRow, PageSection, space } from "@jovi/ui";
 import { router } from "expo-router";
 import { useState } from "react";
 import { RefreshControl, ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
-import { backOr } from "../../shell";
+import { BackPage } from "../../shell";
 import type { BusinessPageRow } from "../business";
 import { SettleUpDaySheet } from "../components/SettleUpDaySheet";
 import { useBusiness } from "../hooks/use-business";
@@ -14,13 +14,13 @@ import { useBusiness } from "../hooks/use-business";
 export function BusinessScreen({ businessId }: { businessId: string }) {
   const { view, business, isPulled, pull, refuse, retry } = useBusiness(businessId);
   const [isDayOpen, setIsDayOpen] = useState(false);
-  const { top, bottom } = useSafeAreaInsets();
-  const back = { label: t("tabs.me"), onPress: () => backOr("/me") };
+  const { bottom } = useSafeAreaInsets();
+  const parent = { label: t("tabs.me"), href: "/me" } as const;
   if (view.kind === "refused") {
     return (
-      <TabPage title={t("businessSettings.back")} back={back} topInset={top}>
+      <BackPage title={t("businessSettings.back")} parent={parent}>
         <FormNote announce>{view.text}</FormNote>
-      </TabPage>
+      </BackPage>
     );
   }
   // The Settle-up day row has no page: its sheet opens here, once the day is read.
@@ -30,7 +30,7 @@ export function BusinessScreen({ businessId }: { businessId: string }) {
     else retry();
   };
   return (
-    <TabPage title={view.title} back={back} topInset={top}>
+    <BackPage title={view.title} parent={parent}>
       <ScrollView
         contentContainerStyle={{ gap: space.xl, paddingBottom: bottom + space.xxl }}
         refreshControl={<RefreshControl refreshing={isPulled} onRefresh={pull} />}
@@ -65,6 +65,6 @@ export function BusinessScreen({ businessId }: { businessId: string }) {
           }}
         />
       ) : null}
-    </TabPage>
+    </BackPage>
   );
 }

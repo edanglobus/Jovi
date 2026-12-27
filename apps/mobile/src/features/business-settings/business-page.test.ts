@@ -364,12 +364,12 @@ describe("The page", () => {
     const page = await open();
     const team = read("features/team/screens/TeamScreen.tsx");
 
-    const key = team.match(/back=\{\{\s*label: t\("([^"]+)"\)/)?.[1] as keyof typeof en;
+    const key = team.match(/parent=\{\{\s*label: t\("([^"]+)"\)/)?.[1] as keyof typeof en;
 
     expect(page.row("Team")?.href).toBe(`/team/${A}`);
     expect(en[key]).toBe("Business");
-    expect(router.canGoBack()).toBe(true);
-    expect(read("features/team/hooks/use-team.ts")).toMatch(/router\.back\(\)/);
+    // The press itself: features/shell/way-back.test.ts.
+    expect(team).toContain("href: `/business/${businessId}`");
   });
 });
 

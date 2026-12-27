@@ -1,25 +1,26 @@
 // Team, opened from Business settings (B480, design/v4/invite-tech/phone-team.png): who is waiting to join, then the techs.
 // ../team.ts says what shows; this draws it.
-import { Button, FormNote, GroupCard, ListRow, space, TabPage, textStyles, themed } from "@jovi/ui";
+import { Button, FormNote, GroupCard, ListRow, space, textStyles, themed } from "@jovi/ui";
 import { router } from "expo-router";
 import type { ReactNode } from "react";
 import { RefreshControl, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
-import { backToBusiness, useTeam } from "../hooks/use-team";
+import { BackPage } from "../../shell";
+import { useTeam } from "../hooks/use-team";
 import type { TeamView, TechRow, WaitingRow } from "../team";
 
 export function TeamScreen({ businessId }: { businessId: string }) {
   const styles = useStyles();
   const { view, isReading, isPulled, pull, readAgain } = useTeam(businessId);
-  const { top, bottom } = useSafeAreaInsets();
+  const { bottom } = useSafeAreaInsets();
   const ready = view.kind === "ready" ? view : null;
   const invite = ready?.invite;
   return (
-    <TabPage
+    <BackPage
       title={t("team.title")}
       subtitle={ready?.subtitle}
-      back={{ label: t("businessSettings.back"), onPress: () => backToBusiness(businessId) }}
+      parent={{ label: t("businessSettings.back"), href: `/business/${businessId}` }}
       end={
         invite ? (
           <Button size="md" onPress={() => router.push(invite.href)}>
@@ -27,7 +28,6 @@ export function TeamScreen({ businessId }: { businessId: string }) {
           </Button>
         ) : null
       }
-      topInset={top}
     >
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: bottom + space.xxl }]}
@@ -35,7 +35,7 @@ export function TeamScreen({ businessId }: { businessId: string }) {
       >
         <Content view={view} isReading={isReading} onReadAgain={readAgain} />
       </ScrollView>
-    </TabPage>
+    </BackPage>
   );
 }
 

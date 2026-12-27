@@ -142,11 +142,10 @@ describe("My settle-ups entry", () => {
 });
 
 describe("My settle-ups header", () => {
-  it('Given My settle-ups, when it shows, then it reads "Money · only your own", "My settle-ups" and "Every time you and Bright Home squared up. Tap one to see the jobs in it."', () => {
+  it('Given My settle-ups, when it shows, then it reads "My settle-ups" and "Every time you and Bright Home squared up. Tap one to see the jobs in it."', () => {
     const header = mySettleUpsHeader(BRIGHT_HOME);
 
     expect(header).toEqual({
-      eyebrow: "Money · only your own",
       title: "My settle-ups",
       subtitle: "Every time you and Bright Home squared up. Tap one to see the jobs in it.",
     });
