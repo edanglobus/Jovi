@@ -407,6 +407,9 @@ export const jobToSettleSchema = z.object({
       id: z.uuid(),
       number: z.int(),
       days: z.int().min(0).describe("Business days since it was sent; 0 today"),
+      taxCents: listedTax.describe(
+        "The invoice's own tax; its rate can differ from the job's. 0 without a rate, null without job.view_all",
+      ),
     })
     .nullable()
     .describe("The unpaid invoice, in the customers group only"),
