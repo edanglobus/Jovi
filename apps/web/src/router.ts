@@ -13,6 +13,7 @@ import { insightsCustomersRoute } from "./routes/insights-customers";
 import { insightsHistoryRoute } from "./routes/insights-history";
 import { insightsTechRoute } from "./routes/insights-tech";
 import { jobEstimateRoute } from "./routes/job-estimate";
+import { jobImportRoute } from "./routes/job-import";
 import { jobInvoiceRoute } from "./routes/job-invoice";
 import { jobsRoute } from "./routes/jobs";
 import { joinRoute } from "./routes/join";
@@ -29,6 +30,7 @@ import { settingsHelpRoute } from "./routes/settings-help";
 import { settingsJobTypesRoute } from "./routes/settings-job-types";
 import { setupRoute } from "./routes/setup";
 import { setupBusinessRoute } from "./routes/setup-business";
+import { setupImportRoute } from "./routes/setup-import";
 import { setupInviteRoute } from "./routes/setup-invite";
 import { setupJobTypesRoute } from "./routes/setup-job-types";
 import { setupReadyRoute } from "./routes/setup-ready";
@@ -44,6 +46,7 @@ export const routeTree = rootRoute.addChildren([
     jobsRoute,
     jobEstimateRoute,
     jobInvoiceRoute,
+    jobImportRoute,
     customersRoute,
     moneyRoute,
     moneyToSettleRoute,
@@ -70,6 +73,7 @@ export const routeTree = rootRoute.addChildren([
   setupJobTypesRoute,
   setupTechsRoute,
   setupInviteRoute,
+  setupImportRoute,
   setupReadyRoute,
 ]);
 

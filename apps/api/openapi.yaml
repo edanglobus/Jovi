@@ -10644,6 +10644,82 @@ paths:
                             additionalProperties: false
                           - type: "null"
                         description: null without customer.view, or once the customer is erased
+                      imported:
+                        description: "A job of an import: it can't be changed, corrected or invoiced. Else null"
+                        anyOf:
+                          - type: object
+                            properties:
+                              fileName:
+                                type: string
+                              sheet:
+                                type: string
+                              row:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                                description: The row number the person sees in Excel
+                              importedAt:
+                                type: string
+                                format: date-time
+                                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                              day:
+                                type: string
+                                format: date
+                                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                                description: The day the job was done; the file has no time
+                              customerName:
+                                description: The name of a row with no phone number
+                                type:
+                                  - string
+                                  - "null"
+                              address:
+                                type:
+                                  - string
+                                  - "null"
+                              notes:
+                                type:
+                                  - string
+                                  - "null"
+                              amountCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              partsCents:
+                                anyOf:
+                                  - type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                  - type: "null"
+                                description: "null: the file doesn't say"
+                              techPayCents:
+                                anyOf:
+                                  - type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                  - type: "null"
+                                description: "null: the file doesn't say"
+                              keptCents:
+                                anyOf:
+                                  - type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                  - type: "null"
+                                description: "null: the file doesn't say, never 0 or a guess"
+                            required:
+                              - fileName
+                              - sheet
+                              - row
+                              - importedAt
+                              - day
+                              - customerName
+                              - address
+                              - notes
+                              - amountCents
+                              - partsCents
+                              - techPayCents
+                              - keptCents
+                            additionalProperties: false
+                          - type: "null"
                       customFieldList:
                         type: array
                         items:
@@ -13695,6 +13771,9 @@ paths:
                               additionalProperties: false
                             - type: "null"
                           description: Null when nothing is owed, and without job.close in the business
+                        imported:
+                          description: "true: from an owner's file; its time is not known"
+                          type: boolean
                         quotedPriceCents:
                           anyOf:
                             - type: integer
@@ -14176,6 +14255,9 @@ paths:
                               additionalProperties: false
                             - type: "null"
                           description: Null when nothing is owed, and without job.close in the business
+                        imported:
+                          description: "true: from an owner's file; its time is not known"
+                          type: boolean
                         day:
                           type: string
                           format: date
@@ -24320,6 +24402,11 @@ paths:
                         minimum: 0
                         maximum: 9007199254740991
                       - type: "null"
+                  keptUnknownJobs:
+                    description: "Imported jobs whose file doesn't say what was kept: keptCents leaves them out"
+                    type: integer
+                    minimum: 0
+                    maximum: 9007199254740991
                   before:
                     anyOf:
                       - type: object
@@ -24648,6 +24735,11 @@ paths:
                             keptPerJobCents:
                               type: integer
                               minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            keptUnknownJobs:
+                              description: "Imported jobs whose file doesn't say what was kept: keptCents leaves them out"
+                              type: integer
+                              minimum: 0
                               maximum: 9007199254740991
                             isBestPerJob:
                               type: boolean
@@ -25139,6 +25231,11 @@ paths:
                               type: integer
                               minimum: -9007199254740991
                               maximum: 9007199254740991
+                            keptUnknownJobs:
+                              description: "Imported jobs whose file doesn't say what was kept: keptCents leaves them out"
+                              type: integer
+                              minimum: 0
+                              maximum: 9007199254740991
                           required:
                             - area
                             - jobsDone
@@ -25325,6 +25422,9 @@ paths:
                                   type: integer
                                   minimum: -9007199254740991
                                   maximum: 9007199254740991
+                                keptUnknown:
+                                  description: "true: imported, and its file doesn't say what was kept (B855)"
+                                  type: boolean
                               required:
                                 - jobId
                                 - jobTypeName
@@ -25496,6 +25596,11 @@ paths:
                             type: integer
                             minimum: -9007199254740991
                             maximum: 9007199254740991
+                          keptUnknownJobs:
+                            description: "Imported jobs whose file doesn't say what was kept: keptCents leaves them out"
+                            type: integer
+                            minimum: 0
+                            maximum: 9007199254740991
                           averageCents:
                             anyOf:
                               - type: integer
@@ -25522,6 +25627,11 @@ paths:
                           keptCents:
                             type: integer
                             minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          keptUnknownJobs:
+                            description: "Imported jobs whose file doesn't say what was kept: keptCents leaves them out"
+                            type: integer
+                            minimum: 0
                             maximum: 9007199254740991
                           averageCents:
                             anyOf:
@@ -25565,6 +25675,11 @@ paths:
                                 type: integer
                                 minimum: -9007199254740991
                                 maximum: 9007199254740991
+                              keptUnknownJobs:
+                                description: "Imported jobs whose file doesn't say what was kept: keptCents leaves them out"
+                                type: integer
+                                minimum: 0
+                                maximum: 9007199254740991
                               averageCents:
                                 anyOf:
                                   - type: integer
@@ -25591,6 +25706,11 @@ paths:
                               keptCents:
                                 type: integer
                                 minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              keptUnknownJobs:
+                                description: "Imported jobs whose file doesn't say what was kept: keptCents leaves them out"
+                                type: integer
+                                minimum: 0
                                 maximum: 9007199254740991
                               averageCents:
                                 anyOf:
@@ -28114,6 +28234,13 @@ paths:
                           anyOf:
                             - type: integer
                               minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            - type: "null"
+                        importedJobs:
+                          description: Jobs of the month that came from an owner's file; only in scope business, else null
+                          anyOf:
+                            - type: integer
+                              minimum: 0
                               maximum: 9007199254740991
                             - type: "null"
                         settlement:
@@ -31797,6 +31924,1297 @@ paths:
 
 
             open_balance: Their balance is not zero. Settle up first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: >-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/job-imports/check:
+    post:
+      operationId: checkJobImport
+      summary:
+        "Reads a file of past jobs and answers what would come in: columns, names, totals and the
+        rows that stay out. Writes nothing and keeps no file"
+      tags:
+        - jobs
+      security:
+        - bearer: []
+      x-permission: import.run
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                file:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                      minLength: 1
+                      maxLength: 200
+                    base64:
+                      type: string
+                      minLength: 1
+                      maxLength: 4194304
+                      format: base64
+                      contentEncoding: base64
+                      pattern: ^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$
+                  required:
+                    - name
+                    - base64
+                choices:
+                  default: {}
+                  type: object
+                  properties:
+                    sheets:
+                      description: "Left out: we pick"
+                      minItems: 1
+                      maxItems: 100
+                      type: array
+                      items:
+                        type: string
+                        maxLength: 200
+                    columns:
+                      description: "Every column that goes somewhere; notes can be more than one. Left out: we pick"
+                      maxItems: 200
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          index:
+                            type: integer
+                            minimum: 0
+                            maximum: 199
+                          kind:
+                            type: string
+                            enum:
+                              - date
+                              - amount
+                              - customer
+                              - phone
+                              - address
+                              - job_type
+                              - tech
+                              - quoted
+                              - parts
+                              - tech_pay
+                              - kept
+                              - notes
+                              - skip
+                        required:
+                          - index
+                          - kind
+                    dateOrder:
+                      description: The answer to dateQuestion
+                      type: string
+                      enum:
+                        - month_first
+                        - day_first
+                    dateFromAbove:
+                      description: "true: a row with no date has the date of the row above it"
+                      type: boolean
+                    techs:
+                      description: "techId null: keep the name of the file"
+                      maxItems: 1000
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          name:
+                            type: string
+                            maxLength: 300
+                            description: As the file has it; "" for rows with none
+                          techId:
+                            anyOf:
+                              - type: string
+                                format: uuid
+                                pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                              - type: "null"
+                        required:
+                          - name
+                          - techId
+                    jobTypes:
+                      description: "jobTypeId null: add a job type of this name"
+                      maxItems: 1000
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          name:
+                            type: string
+                            maxLength: 300
+                            description: As the file has it; "" for rows with none
+                          jobTypeId:
+                            anyOf:
+                              - type: string
+                                format: uuid
+                                pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                              - type: "null"
+                        required:
+                          - name
+                          - jobTypeId
+              required:
+                - businessId
+                - file
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  picture:
+                    type: object
+                    properties:
+                      fileName:
+                        type: string
+                      rows:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: "Rows under the headers, of the picked sheets: each is a job or in leftOut"
+                      sheets:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            name:
+                              type: string
+                            rows:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            hidden:
+                              type: boolean
+                              description: "Hidden in Excel: read only when the person picks it"
+                            sameColumns:
+                              type: boolean
+                            picked:
+                              type: boolean
+                          required:
+                            - name
+                            - rows
+                            - hidden
+                            - sameColumns
+                            - picked
+                          additionalProperties: false
+                      columns:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            index:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            header:
+                              type: string
+                              description: '"" when the file has no header here'
+                            samples:
+                              maxItems: 3
+                              type: array
+                              items:
+                                type: string
+                            kind:
+                              type: string
+                              enum:
+                                - date
+                                - amount
+                                - customer
+                                - phone
+                                - address
+                                - job_type
+                                - tech
+                                - quoted
+                                - parts
+                                - tech_pay
+                                - kept
+                                - notes
+                                - skip
+                            finding:
+                              type: object
+                              properties:
+                                level:
+                                  type: string
+                                  enum:
+                                    - ok
+                                    - warning
+                                    - error
+                                    - none
+                                code:
+                                  type: string
+                                  enum:
+                                    - not_dates
+                                    - not_prices
+                                    - not_phones
+                                    - not_names
+                                    - too_many_kinds
+                                    - rows_missing
+                                    - rows_wrong
+                                    - looks_like
+                                    - cannot_check
+                                    - rows_do_not_add_up
+                                    - dates
+                                    - prices
+                                    - phones
+                                    - all_filled
+                                    - rows_filled
+                                    - kinds
+                                    - adds_up
+                                    - not_imported
+                                count:
+                                  anyOf:
+                                    - type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                kind:
+                                  anyOf:
+                                    - type: string
+                                      enum:
+                                        - date
+                                        - amount
+                                        - customer
+                                        - phone
+                                        - address
+                                        - job_type
+                                        - tech
+                                        - quoted
+                                        - parts
+                                        - tech_pay
+                                        - kept
+                                        - notes
+                                        - skip
+                                    - type: "null"
+                                  description: For looks_like
+                              required:
+                                - level
+                                - code
+                                - count
+                                - kind
+                              additionalProperties: false
+                          required:
+                            - index
+                            - header
+                            - samples
+                            - kind
+                            - finding
+                          additionalProperties: false
+                      dateOrder:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - month_first
+                              - day_first
+                          - type: "null"
+                        description: null when no date needs it
+                      dateQuestion:
+                        anyOf:
+                          - type: object
+                            properties:
+                              text:
+                                type: string
+                              monthFirst:
+                                type: string
+                                format: date
+                                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                              dayFirst:
+                                type: string
+                                format: date
+                                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                            required:
+                              - text
+                              - monthFirst
+                              - dayFirst
+                            additionalProperties: false
+                          - type: "null"
+                        description: "Every date of the file can be read two ways: the person says which"
+                      rowsWithDateAbove:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: "Rows with no date under a row that has one: the date may be written once a day"
+                      problem:
+                        anyOf:
+                          - type: object
+                            properties:
+                              code:
+                                type: string
+                                enum:
+                                  - missing_column
+                                  - missing_about
+                                  - same_kind_twice
+                                  - wrong_column
+                                  - date_order
+                                  - no_jobs
+                              kind:
+                                anyOf:
+                                  - type: string
+                                    enum:
+                                      - date
+                                      - amount
+                                      - customer
+                                      - phone
+                                      - address
+                                      - job_type
+                                      - tech
+                                      - quoted
+                                      - parts
+                                      - tech_pay
+                                      - kept
+                                      - notes
+                                      - skip
+                                  - type: "null"
+                            required:
+                              - code
+                              - kind
+                            additionalProperties: false
+                          - type: "null"
+                        description: "What stops the import; null: it can go on"
+                      techs:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            name:
+                              type: string
+                              maxLength: 300
+                              description: As the file has it; "" for rows with none
+                            jobs:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            techId:
+                              anyOf:
+                                - type: string
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                - type: "null"
+                          required:
+                            - name
+                            - jobs
+                            - techId
+                          additionalProperties: false
+                      jobTypes:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            name:
+                              type: string
+                              maxLength: 300
+                              description: As the file has it; "" for rows with none
+                            jobs:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            jobTypeId:
+                              anyOf:
+                                - type: string
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                - type: "null"
+                            newName:
+                              type: string
+                              description: The name it gets when it is added
+                          required:
+                            - name
+                            - jobs
+                            - jobTypeId
+                            - newName
+                          additionalProperties: false
+                      team:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            name:
+                              type: string
+                          required:
+                            - id
+                            - name
+                          additionalProperties: false
+                      businessJobTypes:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            name:
+                              type: string
+                          required:
+                            - id
+                            - name
+                          additionalProperties: false
+                      check:
+                        anyOf:
+                          - type: object
+                            properties:
+                              jobs:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              chargedCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              keptCents:
+                                anyOf:
+                                  - type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                  - type: "null"
+                                description: null when the file has it for no job
+                              keptUnknownJobs:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                                description: Jobs with neither the tech's pay nor what was kept
+                              firstDay:
+                                type: string
+                                format: date
+                                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                              lastDay:
+                                type: string
+                                format: date
+                                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                              customers:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                                description: Different phone numbers
+                              knownCustomers:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                                description: "Of these, already in Customers: they stay as they are"
+                              jobsWithoutPhone:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                                description: The name stays on the job only
+                              maybeTwice:
+                                type: array
+                                items:
+                                  type: object
+                                  properties:
+                                    row:
+                                      type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    day:
+                                      type: string
+                                      format: date
+                                      pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                                    customer:
+                                      type:
+                                        - string
+                                        - "null"
+                                    amountCents:
+                                      type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    savedAmountCents:
+                                      type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                  required:
+                                    - row
+                                    - day
+                                    - customer
+                                    - amountCents
+                                    - savedAmountCents
+                                  additionalProperties: false
+                                description: The same customer on the same day is in Servlex with another price
+                              newJobTypes:
+                                type: array
+                                items:
+                                  type: string
+                              months:
+                                type: array
+                                items:
+                                  type: object
+                                  properties:
+                                    month:
+                                      type: string
+                                      pattern: ^\d{4}-\d{2}$
+                                    jobs:
+                                      type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    chargedCents:
+                                      type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                  required:
+                                    - month
+                                    - jobs
+                                    - chargedCents
+                                  additionalProperties: false
+                              firstJobs:
+                                maxItems: 3
+                                type: array
+                                items:
+                                  type: object
+                                  properties:
+                                    day:
+                                      type: string
+                                      format: date
+                                      pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                                    customer:
+                                      type:
+                                        - string
+                                        - "null"
+                                    jobType:
+                                      type: string
+                                    address:
+                                      type:
+                                        - string
+                                        - "null"
+                                    tech:
+                                      type:
+                                        - string
+                                        - "null"
+                                    amountCents:
+                                      type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                  required:
+                                    - day
+                                    - customer
+                                    - jobType
+                                    - address
+                                    - tech
+                                    - amountCents
+                                  additionalProperties: false
+                            required:
+                              - jobs
+                              - chargedCents
+                              - keptCents
+                              - keptUnknownJobs
+                              - firstDay
+                              - lastDay
+                              - customers
+                              - knownCustomers
+                              - jobsWithoutPhone
+                              - maybeTwice
+                              - newJobTypes
+                              - months
+                              - firstJobs
+                            additionalProperties: false
+                          - type: "null"
+                        description: null while there is a problem
+                      leftOut:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            sheet:
+                              type: string
+                            row:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                              description: The row number the person sees in Excel
+                            reason:
+                              type: string
+                              enum:
+                                - no_date
+                                - bad_date
+                                - future_date
+                                - no_amount
+                                - bad_amount
+                                - nothing_about_it
+                                - bad_phone
+                                - does_not_add_up
+                                - too_long
+                                - total
+                                - not_a_job
+                                - canceled
+                                - same_as_row
+                                - already_saved
+                            text:
+                              description: The cell that is wrong, or the sum that doesn't add up
+                              type:
+                                - string
+                                - "null"
+                            sameAsRow:
+                              anyOf:
+                                - type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                                - type: "null"
+                            needsFix:
+                              type: boolean
+                              description: "false: it stays out for good, like a total or a repeat"
+                            customer:
+                              type:
+                                - string
+                                - "null"
+                            about:
+                              description: Job type and address, as the file has them
+                              type:
+                                - string
+                                - "null"
+                            cells:
+                              type: array
+                              items:
+                                type: string
+                              description: The whole row as text, for the download
+                          required:
+                            - sheet
+                            - row
+                            - reason
+                            - text
+                            - sameAsRow
+                            - needsFix
+                            - customer
+                            - about
+                            - cells
+                          additionalProperties: false
+                    required:
+                      - fileName
+                      - rows
+                      - sheets
+                      - columns
+                      - dateOrder
+                      - dateQuestion
+                      - rowsWithDateAbove
+                      - problem
+                      - techs
+                      - jobTypes
+                      - team
+                      - businessJobTypes
+                      - check
+                      - leftOut
+                    additionalProperties: false
+                required:
+                  - picture
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks import.run
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "422":
+          description:
+            "import_unreadable: The file can't be read; details[0].message says why: not_supported,
+            password, broken, empty, too_many_rows, too_big"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: |-
+            too_many_requests: Too many files were read in the last hour
+
+            rate_limited: Too many calls from this person or address in a minute. Try again later
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: >-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/job-imports:
+    post:
+      operationId: importJobs
+      summary:
+        Saves the past jobs of a file, each done on its own day with the file's amounts. No ledger
+        line, no email, no notification. The same id again answers the saved import
+      tags:
+        - jobs
+      security:
+        - bearer: []
+      x-permission: import.run
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                  description: Made by the page, so a retry never imports twice
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                file:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                      minLength: 1
+                      maxLength: 200
+                    base64:
+                      type: string
+                      minLength: 1
+                      maxLength: 4194304
+                      format: base64
+                      contentEncoding: base64
+                      pattern: ^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$
+                  required:
+                    - name
+                    - base64
+                choices:
+                  default: {}
+                  type: object
+                  properties:
+                    sheets:
+                      description: "Left out: we pick"
+                      minItems: 1
+                      maxItems: 100
+                      type: array
+                      items:
+                        type: string
+                        maxLength: 200
+                    columns:
+                      description: "Every column that goes somewhere; notes can be more than one. Left out: we pick"
+                      maxItems: 200
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          index:
+                            type: integer
+                            minimum: 0
+                            maximum: 199
+                          kind:
+                            type: string
+                            enum:
+                              - date
+                              - amount
+                              - customer
+                              - phone
+                              - address
+                              - job_type
+                              - tech
+                              - quoted
+                              - parts
+                              - tech_pay
+                              - kept
+                              - notes
+                              - skip
+                        required:
+                          - index
+                          - kind
+                    dateOrder:
+                      description: The answer to dateQuestion
+                      type: string
+                      enum:
+                        - month_first
+                        - day_first
+                    dateFromAbove:
+                      description: "true: a row with no date has the date of the row above it"
+                      type: boolean
+                    techs:
+                      description: "techId null: keep the name of the file"
+                      maxItems: 1000
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          name:
+                            type: string
+                            maxLength: 300
+                            description: As the file has it; "" for rows with none
+                          techId:
+                            anyOf:
+                              - type: string
+                                format: uuid
+                                pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                              - type: "null"
+                        required:
+                          - name
+                          - techId
+                    jobTypes:
+                      description: "jobTypeId null: add a job type of this name"
+                      maxItems: 1000
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          name:
+                            type: string
+                            maxLength: 300
+                            description: As the file has it; "" for rows with none
+                          jobTypeId:
+                            anyOf:
+                              - type: string
+                                format: uuid
+                                pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                              - type: "null"
+                        required:
+                          - name
+                          - jobTypeId
+                seen:
+                  type: object
+                  properties:
+                    jobs:
+                      type: integer
+                      minimum: 1
+                      maximum: 9007199254740991
+                    chargedCents:
+                      type: integer
+                      minimum: 0
+                      maximum: 9007199254740991
+                  required:
+                    - jobs
+                    - chargedCents
+                  description: The totals the person said yes to
+              required:
+                - id
+                - businessId
+                - file
+                - seen
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  import:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      fileName:
+                        type: string
+                      jobs:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      chargedCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      newCustomers:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      leftOutRows:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      firstDay:
+                        type: string
+                        format: date
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                      lastDay:
+                        type: string
+                        format: date
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                      createdAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      createdByName:
+                        type:
+                          - string
+                          - "null"
+                    required:
+                      - id
+                      - fileName
+                      - jobs
+                      - chargedCents
+                      - newCustomers
+                      - leftOutRows
+                      - firstDay
+                      - lastDay
+                      - createdAt
+                      - createdByName
+                    additionalProperties: false
+                required:
+                  - import
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks import.run
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: >-
+            import_not_ready: A column is wrong or missing, or a question about the file is open
+
+
+            import_changed: What would be saved is not what the person saw, or another import came
+            in. Check again
+
+
+            import_id_taken: This id is another import's
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "422":
+          description:
+            "import_unreadable: The file can't be read; details[0].message says why: not_supported,
+            password, broken, empty, too_many_rows, too_big"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: |-
+            too_many_requests: Too many files were read in the last hour
+
+            rate_limited: Too many calls from this person or address in a minute. Try again later
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: >-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    get:
+      operationId: listJobImports
+      summary: The business's imports that were not undone, newest first, at most 50
+      tags:
+        - jobs
+      security:
+        - bearer: []
+      x-permission: import.run
+      parameters:
+        - name: businessId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  imports:
+                    maxItems: 50
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        fileName:
+                          type: string
+                        jobs:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                        chargedCents:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                        newCustomers:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                        leftOutRows:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                        firstDay:
+                          type: string
+                          format: date
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                        lastDay:
+                          type: string
+                          format: date
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                        createdAt:
+                          type: string
+                          format: date-time
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                        createdByName:
+                          type:
+                            - string
+                            - "null"
+                      required:
+                        - id
+                        - fileName
+                        - jobs
+                        - chargedCents
+                        - newCustomers
+                        - leftOutRows
+                        - firstDay
+                        - lastDay
+                        - createdAt
+                        - createdByName
+                      additionalProperties: false
+                required:
+                  - imports
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks import.run
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: >-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/job-imports/{importId}/undo:
+    post:
+      operationId: undoJobImport
+      summary:
+        "Takes an import back: its jobs, and the customers it added that nobody changed and that
+        have no other job. Again answers the same"
+      tags:
+        - jobs
+      security:
+        - bearer: []
+      x-permission: import.run
+      parameters:
+        - name: importId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+              required:
+                - businessId
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  jobs:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                  customers:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                    description: Customers taken back
+                required:
+                  - jobs
+                  - customers
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks import.run
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: No such import in this business"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
           content:
             application/json:
               schema:

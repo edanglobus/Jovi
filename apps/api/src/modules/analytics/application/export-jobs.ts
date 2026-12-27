@@ -38,6 +38,10 @@ import { techSheet } from "./tech-summary";
 /** Rows per read of the list. */
 export const EXPORT_PAGE_SIZE = 1000;
 
+/** An imported job has only its day: its file has no time (B855). */
+const startCell = (job: ExportedJob, zone: string) =>
+  localTime(job.start, zone).slice(0, job.imported ? "yyyy-mm-dd".length : undefined);
+
 /** `withTax`: show the Tax and Total columns; a compare decides once for its two months (B721). */
 export function jobsSheet(
   items: ExportedJob[],
@@ -59,11 +63,11 @@ export function jobsSheet(
     ...(manyBusinesses ? ["Business"] : []),
   ];
   const rows = items.map((job): SheetCell[] => [
-    localTime(job.start, zones.get(job.businessId) ?? "UTC"),
+    startCell(job, zones.get(job.businessId) ?? "UTC"),
     job.jobType.name,
     job.isCopy ? null : job.customerName,
     job.isCopy ? null : job.address,
-    job.techId === null ? null : (job.techName ?? REMOVED_PERSON),
+    job.techId === null ? job.techName : (job.techName ?? REMOVED_PERSON),
     statusTexts[`status.${statusWord(job.status)}`],
     job.paymentMethod === null ? null : paymentMethodWords[job.paymentMethod],
     job.amountCents === null ? null : dollars(job.amountCents),

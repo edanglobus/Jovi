@@ -1297,6 +1297,7 @@ export const en = {
     one: "{revenue} revenue · 1 job so far",
     other: "{revenue} revenue · {count} jobs so far",
   },
+  "archive.profitNotKnown": "not known",
   "archive.ownerLine": {
     one: "{revenue} · profit {profit} · 1 job",
     other: "{revenue} · profit {profit} · {count} jobs",
@@ -1639,6 +1640,19 @@ export const en = {
   "pastJob.fix.problem.unsure": "It may not have saved. Try again: it saves only once.",
   "pastJob.fix.problem.changed": "This job changed. Go back and look at it again.",
   "pastJob.fix.problem.failed": "The new amount wasn't saved. Try again.",
+  // A job of an import (B856).
+  "pastJob.imported.details": "Details",
+  "pastJob.imported.customer": "Customer",
+  "pastJob.imported.tech": "Tech",
+  "pastJob.imported.note": "Note",
+  "pastJob.imported.quoted": "Price quoted",
+  "pastJob.imported.parts": "Parts",
+  "pastJob.imported.techPay": "Tech's pay",
+  "pastJob.imported.kept": "You kept",
+  "pastJob.imported.from": "Where it came from",
+  "pastJob.imported.row": "Row {row} of {file}, imported {day}. It isn't part of any settle-up.",
+  "pastJob.imported.rowOfSheet":
+    "Row {row} of {sheet} in {file}, imported {day}. It isn't part of any settle-up.",
   "pastJob.loading": "Loading the job…",
   "pastJob.failed": "This job couldn't load",
   "pastJob.failedBody": "Nothing was changed. Try again.",

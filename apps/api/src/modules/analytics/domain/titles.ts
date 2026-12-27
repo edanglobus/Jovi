@@ -44,23 +44,40 @@ export function bestTime<T extends { jobsDone: number }>(
 }
 
 export const bestMonth = (
-  months: readonly { month: string; jobsDone: number; keptCents: number }[],
-): string | null => bestTime(months, (row) => row.keptCents)?.month ?? null;
+  months: readonly {
+    month: string;
+    jobsDone: number;
+    keptCents: number;
+    keptUnknownJobs?: number | undefined;
+  }[],
+): string | null =>
+  // A month whose money is only partly known could be the best one.
+  months.some((row) => row.keptUnknownJobs)
+    ? null
+    : (bestTime(months, (row) => row.keptCents)?.month ?? null);
 
-const keptPerJob = (row: { keptCents: number; jobsDone: number }) => row.keptCents / row.jobsDone;
+interface KeptRow {
+  jobsDone: number;
+  keptCents: number;
+  /** Imported jobs with no word on what was kept: not in keptCents. */
+  keptUnknownJobs?: number | undefined;
+}
+const keptJobs = (row: KeptRow) => row.jobsDone - (row.keptUnknownJobs ?? 0);
+const keptPerJob = (row: KeptRow) => row.keptCents / keptJobs(row);
 
 /**
  * Rows: most kept first. null: no type kept more than 0. The best per job is named only when it is
  * clearly another type.
  */
 export function jobTypesTitle(
-  rows: readonly { jobTypeId: string; jobsDone: number; keptCents: number }[],
+  rows: readonly (KeptRow & { jobTypeId: string })[],
 ): Title<OwnerInsights["jobTypes"]> {
   const mostKept = topOf(rows, (row) => row.keptCents);
   if (!mostKept) return NO_JOBS;
   if (mostKept.keptCents <= 0) return null;
   if (!hasEnoughJobs(mostKept)) return NOT_ENOUGH_JOBS;
-  const bestPerJob = topOf(rows.filter(hasEnoughJobs), keptPerJob) ?? mostKept;
+  const isKnownEnough = (row: KeptRow) => hasEnoughJobs({ jobsDone: keptJobs(row) });
+  const bestPerJob = topOf(rows.filter(isKnownEnough), keptPerJob) ?? mostKept;
   const timesTenths = Math.round((keptPerJob(bestPerJob) * 10) / keptPerJob(mostKept));
   // Under 1.1 times is the same money to a reader. The most kept type itself is exactly 1.0.
   if (timesTenths < 11) return { kind: "most_kept", mostKeptId: mostKept.jobTypeId };

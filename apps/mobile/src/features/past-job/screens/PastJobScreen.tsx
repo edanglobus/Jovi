@@ -10,6 +10,7 @@ import { useSignedIn } from "../../auth";
 import { InvoiceCard } from "../../invoices";
 import { BackPage } from "../../shell";
 import { ClosePhotoCard } from "../components/ClosePhotoCard";
+import { ImportedJob } from "../components/ImportedJob";
 import { MoneyCard } from "../components/MoneyCard";
 import { PhotoFullScreen } from "../components/PhotoFullScreen";
 import { ReceiptCard } from "../components/ReceiptCard";
@@ -17,6 +18,7 @@ import { TimelineCard } from "../components/TimelineCard";
 import { useClosePhotoLink } from "../hooks/use-close-photo-link";
 import { useJobMoney } from "../hooks/use-job-money";
 import { usePastJob } from "../hooks/use-past-job";
+import { importedJobView } from "../imported-job";
 import {
   canFixAmount,
   closePhotoCard,
@@ -60,6 +62,17 @@ export function PastJobScreen({ businessId, jobId }: { businessId: string; jobId
           body={card.body}
           action={card.action ? { label: card.action.label, onPress: tryAgain } : null}
         />
+      </BackPage>
+    );
+  }
+
+  if (job.imported) {
+    const view = importedJobView(job, job.imported, timeZone, new Date());
+    return (
+      <BackPage title={view.title} subtitle={view.day} parent={parent}>
+        <ScrollView contentContainerStyle={{ gap: space.lg, paddingBottom: bottom + space.xxl }}>
+          <ImportedJob view={view} />
+        </ScrollView>
       </BackPage>
     );
   }

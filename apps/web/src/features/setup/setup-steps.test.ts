@@ -116,9 +116,9 @@ describe("setupReadySearch (B537)", () => {
 
 // Spec: agent-os/specs/2026-12-23-1430-web-setup-last-steps
 describe("step count (B472)", () => {
-  it("Given the web's setup, then it has five steps", async () => {
+  it("Given the web's setup, then it has six steps", async () => {
     const steps = (await import("./setup-steps")) as Record<string, unknown>;
 
-    expect(steps.SETUP_STEP_COUNT).toBe(5);
+    expect(steps.SETUP_STEP_COUNT).toBe(6);
   });
 });

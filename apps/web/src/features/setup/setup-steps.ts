@@ -9,7 +9,7 @@ import {
 } from "@jovi/shared";
 
 /** Steps the web's setup has. */
-export const SETUP_STEP_COUNT = 5;
+export const SETUP_STEP_COUNT = 6;
 
 /** Step 1, the trade. A person with no business gets it at any other path too. */
 export const SETUP_PATH = "/setup";
@@ -21,6 +21,8 @@ export const SETUP_JOB_TYPES_PATH = "/setup/job-types";
 export const SETUP_TECHS_PATH = "/setup/techs";
 /** Step 5 (B290): invite the first tech. */
 export const SETUP_INVITE_PATH = "/setup/invite";
+/** Step 6 (B857): the old jobs of a file. */
+export const SETUP_IMPORT_PATH = "/setup/import";
 /** After the last step (B472): what was set up. */
 export const SETUP_READY_PATH = "/setup/ready";
 

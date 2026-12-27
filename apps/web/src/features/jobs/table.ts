@@ -129,6 +129,12 @@ export interface WhenText {
 /** When the job starts, by the business's clock and never the browser's. */
 export function whenText(job: JobsTableRow, timeZone: string, now: Date): WhenText {
   const today = businessClock(now, timeZone).day;
+  if (job.imported) {
+    // The file has a day and no time (B856).
+    const day = jobsDayText(job.day, today);
+    const tag = t("jobs.imported.tag");
+    return { cell: { top: day, bottom: tag }, short: `${day}${DOT}${tag}`, late: false };
+  }
   const time = formatTime(job.start, { locale: DEFAULT_LOCALE, timeZone });
   const date = job.day === today ? null : jobsDayText(job.day, today);
   const note = lateNote(job, now);

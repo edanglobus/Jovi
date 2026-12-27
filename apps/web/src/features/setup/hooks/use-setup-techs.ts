@@ -16,7 +16,7 @@ import type { TextKey } from "../../../i18n";
 import { useOnce, withinLimit } from "../../auth";
 import { isNetworkFailure, splitQuery } from "../../ui";
 import { dropKept, keep, keptOf, type TechsAnswer } from "../kept";
-import { SETUP_INVITE_PATH, SETUP_JOB_TYPES_PATH, SETUP_READY_PATH } from "../setup-steps";
+import { SETUP_IMPORT_PATH, SETUP_INVITE_PATH, SETUP_JOB_TYPES_PATH } from "../setup-steps";
 import { watchSession } from "../watch-session";
 
 /** How long Continue waits for the confirm, so that a hung call holds no page. */
@@ -119,7 +119,10 @@ export function useSetupTechs(businessId: string) {
       }
     }
     const { techs } = keptOf(client, businessId);
-    keep(client, businessId, { techs: techs && { ...techs, isAlone: null } });
+    keep(client, businessId, {
+      techs: techs && { ...techs, isAlone: null },
+      skippedInvite: isAlone,
+    });
     return true;
   };
 
@@ -135,7 +138,7 @@ export function useSetupTechs(businessId: string) {
       await withinLimit(confirm, CONFIRM_LIMIT_MS).catch(() => null);
       if (isOver()) return;
       await navigate({
-        to: isAlone ? SETUP_READY_PATH : SETUP_INVITE_PATH,
+        to: isAlone ? SETUP_IMPORT_PATH : SETUP_INVITE_PATH,
         search: { businessId },
       });
     });

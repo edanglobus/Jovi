@@ -14,6 +14,8 @@ const customerDays = z.array(
     jobsDone: z.int(),
     chargedCents: z.int(),
     keptCents: z.int(),
+    // Left out by a database from before B855.
+    keptUnknownJobs: z.int().optional(),
   }),
 );
 const firstJobs = { firstJobs: z.int(), cameBack: z.int() };

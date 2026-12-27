@@ -469,6 +469,9 @@
 - Restore test: `restore-test.yml` restores a dump of dev monthly and checks it
   (`scripts/restore/`, `pnpm test:restore`). A new schema is counted on its own; a new role in a
   migration must also be made in `scripts/restore/restore.sh` (roles are not in the dump)
+- Imported jobs (B855, `jobs.imports`): `done`, `import_id` set, `tech_id` null, noon of their day, `start_at` null in reads,
+  shares null when the file doesn't say. A new read of done jobs says what it does with them: never sum an unknown share
+  as 0 (`kept_unknown_jobs`), never show a time, no ledger, event or email. `jobs.undo_import` takes them back
 - Exit plan (B181): a new Supabase-only part (`auth.*`, `storage.*`, `cron.*`, `vault.*`,
   `net.http_*`, a Supabase role, an extension, the `supabase_realtime` publication) needs an entry
   in `scripts/db/supabase-only.json`, a stub line and a line in `infra/README.md` "Leaving

@@ -35,6 +35,13 @@ const receiptOf = (businessId: string | null, actions: readonly string[]) =>
 
 const readJob = (detail: JobDetailView) => (detail.state === "ready" ? detail.job : null);
 
+/** The business to ask a done job's split and photo in; null for an imported job, which has none (B856). */
+const closedIn = (
+  businessId: string | null,
+  row: JobListItem | undefined,
+  read: ReturnType<typeof readJob>,
+) => (row?.imported || read?.imported ? null : businessId);
+
 type Checks = {
   choose: ChooseTechView;
   cancel: CancelView;
@@ -65,9 +72,10 @@ export function useJobPanel({ businessId, selectedId, listed, listedAt, timeZone
   const selected = useOpenJob(businessId, selectedId, listed, listedAt, detail, timeZone);
   // The open business's actions, for display only; the API checks each call.
   const actions = businessId === null ? [] : (businesses[businessId] ?? []);
-  const correction = useCorrection(businessId, selected, actions);
-  // B296: an open job's tech share; `team.manage` is for display only, the API decides.
   const read = readJob(detail);
+  const closedBusinessId = closedIn(businessId, selected, read);
+  const correction = useCorrection(closedBusinessId, selected, actions);
+  // B296: an open job's tech share; `team.manage` is for display only, the API decides.
   const status = (read ?? selected)?.status;
   const techId = (read ?? selected)?.techId ?? null;
   const share = useJobShare(businessId, selectedId, status, actions, techId);
@@ -92,7 +100,7 @@ export function useJobPanel({ businessId, selectedId, listed, listedAt, timeZone
   // B321: Close the job; `job.close` is for display only, the API decides.
   const close = useCloseJob(businessId, selected ?? null, detail, actions);
   // B314: a done job's close photo, asked when its drawer opens.
-  const closePhoto = useClosePhoto(businessId, selectedId, status, timeZone ?? "UTC");
+  const closePhoto = useClosePhoto(closedBusinessId, selectedId, status, timeZone ?? "UTC");
   useNoChecks(isRefused(detail), { choose, cancel, correction, edit, closePhoto });
 
   // B686: only the text to a customer who got no message has the business's name.

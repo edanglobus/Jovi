@@ -20,6 +20,7 @@ import { estimateRoutes } from "./estimates";
 import { filePages, fileRoutes } from "./files";
 import { identityRoutes } from "./identity";
 import { invoiceRoutes } from "./invoices";
+import { jobImportRoutes } from "./job-imports";
 import { jobLinkRoutes } from "./job-links";
 import { jobRoutes } from "./jobs";
 import { ledgerRoutes } from "./ledger";
@@ -57,6 +58,7 @@ export const apiRoutes = [
   ...fileRoutes,
   ...teamRoutes,
   ...outsideTechRoutes,
+  ...jobImportRoutes,
   ...jobLinkRoutes,
   ...openLinkRoutes,
   ...passedJobRoutes,

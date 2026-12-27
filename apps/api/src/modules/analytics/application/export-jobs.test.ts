@@ -30,3 +30,21 @@ describe("jobs export payment column", () => {
     );
   });
 });
+
+// Spec: agent-os/specs/2026-12-27-0930-import-past-jobs (B855)
+describe("jobs export of an imported job", () => {
+  it("Given a job from an owner's file, when exported, then it has its day with no time, and the tech's name of the file", () => {
+    const imported = {
+      ...jobPaidBy("cash"),
+      start: "2023-03-01T17:00:00.000Z",
+      techId: null,
+      techName: "Mike Old",
+      paymentMethod: null,
+      imported: true,
+    };
+
+    const [row] = jobsSheet([imported], new Map(), false).rows;
+
+    expect([row?.[0], row?.[4], row?.[6]]).toEqual(["2023-03-01", "Mike Old", null]);
+  });
+});

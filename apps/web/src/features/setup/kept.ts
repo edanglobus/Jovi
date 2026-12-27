@@ -21,6 +21,8 @@ export interface Kept {
   /** The trade the business was first saved with, when another was picked later. */
   savedPack?: TradePackKey | null | undefined;
   techs?: TechsAnswer | undefined;
+  /** Works alone, so step 6 goes back past the invite. */
+  skippedInvite?: boolean | undefined;
   /** Never the join link. */
   invite?: InviteForm | undefined;
 }

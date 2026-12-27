@@ -8,7 +8,11 @@ import { AppLink, phoneText, useCopy } from "../../ui";
 import { addedByText, customFieldText } from "../detail";
 
 /** As TextLink, on the router's link. */
-const linkLook = { color: "var(--color-text-link)", fontWeight: 500, textDecoration: "none" };
+export const linkLook = {
+  color: "var(--color-text-link)",
+  fontWeight: 500,
+  textDecoration: "none",
+};
 
 /** Names what was copied, so a second copy is read out too. */
 const COPIED = {

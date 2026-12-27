@@ -324,7 +324,7 @@ select ok((select ann::text !~ '(77700|38850|Bob|458b)' and december::text !~ '(
 select is((select pg_temp.line(ann -> 'job_types', 'name', 'Lockout') from read),
   jsonb_build_object('job_type_id', pg_temp.id('e01'), 'name', 'Lockout', 'jobs_done', 2,
                      'charged_cents', 20000, 'kept_cents', 9750, 'others_jobs_done', 1,
-                     'others_charged_cents', 4000),
+                     'others_charged_cents', 4000, 'kept_unknown_jobs', 0),
   'given a job type this tech and the others did, then the row has both: jobs and money');
 select ok((select jsonb_array_length(ann -> 'techs') = 3 and ann -> 'techs' = december -> 'techs' from read),
   'given one tech, then the techs next to them are the whole business''s');
@@ -349,12 +349,12 @@ update identity.memberships set active = true
 select is((select pg_temp.line(december -> 'job_types', 'name', 'Lockout') from read),
   jsonb_build_object('job_type_id', pg_temp.id('e01'), 'name', 'Lockout', 'jobs_done', 3,
                      'charged_cents', 24000, 'kept_cents', 9150, 'others_jobs_done', 0,
-                     'others_charged_cents', 0),
+                     'others_charged_cents', 0, 'kept_unknown_jobs', 0),
   'given a renamed job type, then its old and new versions are one row');
 select ok((select pg_temp.line(december -> 'areas', 'area', 'Austin')
-                    = '{"area": "Austin", "jobs_done": 2, "charged_cents": 24000, "kept_cents": 9150}'::jsonb
+                    = '{"area": "Austin", "jobs_done": 2, "charged_cents": 24000, "kept_cents": 9150, "kept_unknown_jobs": 0}'::jsonb
                   and pg_temp.line(december -> 'areas', 'area', 'null')
-                    = '{"area": null, "jobs_done": 1, "charged_cents": 10000, "kept_cents": 5000}'::jsonb
+                    = '{"area": null, "jobs_done": 1, "charged_cents": 10000, "kept_cents": 5000, "kept_unknown_jobs": 0}'::jsonb
                   and pg_temp.line(december -> 'lead_sources', 'lead_source', 'null')
                     = '{"lead_source": null, "jobs_done": 1, "charged_cents": 10000}'::jsonb from read),
   'given jobs with no area, or no lead source set, then one null row holds them');

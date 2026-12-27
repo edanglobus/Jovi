@@ -2,6 +2,7 @@
 // (TanStack Query); no polling. The year lives in the URL search; pressing a chip navigates.
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useBusinesses } from "../../auth";
+import { importJobsHref } from "../../imports";
 import { useOnline, viewAllBusiness } from "../../ui";
 import { readHistoryMonths } from "../api";
 import {
@@ -56,6 +57,10 @@ export function useArchive() {
     empty: answer !== undefined && archiveEmpty(answer.months),
     chips: answer ? yearChips(years, year) : [],
     rows: answer ? archiveRows(answer.months, year) : [],
+    importHref:
+      businessId !== null && (businesses[businessId] ?? []).includes("import.run")
+        ? importJobsHref(businessId)
+        : null,
     showExport: mayExport(businesses, businessId),
     ...exporter,
     onYear: (next: ArchiveYear) => {
