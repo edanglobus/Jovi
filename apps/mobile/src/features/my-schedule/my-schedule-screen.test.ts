@@ -105,19 +105,19 @@ describe("My schedule", () => {
       ["Tomorrow · Wed, Dec 16", "1"],
     ]);
     expect(page.canPress("Today")).toBe(true);
-    expect(page.words()).toContain("1 business · a reminder 30 min before each scheduled job");
+    expect(plain(page.text())).toContain("2 to do today, next at 2:00 PM");
   });
 
-  it("Given a job, then its row shows the job type, the time in the business's zone, the business, the address and the status word", async () => {
+  it("Given a job, then its row shows the time in the business's zone, the job type, the address and the status word", async () => {
     schedule([job(11, { businessId: B, status: "arrived" })], [FAST]);
 
     const page = await open(ScheduleRoute);
 
-    const rows = page.rows().map(({ title, line, end }) => [title, plain(line), end]);
-    expect(rows).toEqual([["Car lockout", "1:00 PM, Fast Fix, 12 Oak St", "Arrived"]]);
+    const rows = page.rows().map(({ title, line, end }) => [plain(title), line, end]);
+    expect(rows).toEqual([["1:00 PM, Car lockout", "12 Oak St", "Arrived"]]);
   });
 
-  it("Given an accepted job with a time and reminders on, then its row says when the reminder comes; given reminders off, then not", async () => {
+  it("Given an accepted job with a time and reminders on, then one line under the days says a reminder comes; given reminders off, then not", async () => {
     const on = await open(ScheduleRoute);
     const words = plain(on.text());
     const drawn = on.has("GroupCard");
@@ -127,20 +127,20 @@ describe("My schedule", () => {
 
     const off = await open(ScheduleRoute);
 
-    expect(words).toContain("Reminder at 1:30 PM");
-    expect(off.words()).toContain("Car lockout");
-    expect(off.text()).not.toContain("Reminder at");
+    expect(words).toContain("A reminder comes 30 minutes before each job.");
+    expect(off.text()).toContain("Car lockout");
+    expect(off.text()).not.toContain("reminder");
     expect(drawn).toBe(true);
   });
 
   // B584. Spec: agent-os/specs/2026-12-24-0925-owner-notices-open-job
-  it("Given a refused settings read, when My schedule shows, then it opens and has no reminder line for that business", async () => {
+  it("Given a refused settings read, when My schedule shows, then it opens and the reminder line names only the other business", async () => {
     schedule(
       [job(11), job(12, { businessId: B, jobType: { name: "Rekey", icon: "key" } })],
       [HOME, FAST],
     );
     const page = await open(ScheduleRoute);
-    const before = plain(page.text()).match(/Reminder at/g);
+    const before = page.words();
     api.routes.listNotificationSettings = ({ query }) =>
       query?.businessId === A
         ? bad("permission_denied", 403)
@@ -149,9 +149,9 @@ describe("My schedule", () => {
     await (seen.client as { invalidateQueries(): Promise<void> }).invalidateQueries();
     await settle();
 
-    expect(before).toHaveLength(2);
-    expect(page.words()).toContain("Car lockout");
-    expect(plain(page.text()).match(/Reminder at/g)).toHaveLength(1);
+    expect(before).toContain("A reminder comes 30 minutes before each job.");
+    expect(page.text()).toContain("Car lockout");
+    expect(page.words()).toContain("A reminder comes 30 minutes before each job of Fast Fix.");
   });
 
   it("Given a row, when pressed, then that job opens in its own business", async () => {
@@ -161,7 +161,7 @@ describe("My schedule", () => {
     );
     const page = await open(ScheduleRoute);
 
-    await page.press("Rekey");
+    await page.press(String(page.rows().find(({ title }) => title.endsWith("Rekey"))?.title));
 
     expect(seen.router.push.mock.calls).toEqual([
       [{ pathname: "/job/[jobId]", params: { jobId: idOf(12), businessId: B } }],
@@ -172,17 +172,21 @@ describe("My schedule", () => {
     schedule([job(11), job(12, TOMORROW)], [HOME, FAST]);
     const page = await open(ScheduleRoute);
     const chips = page.chips();
+    const all = page.rows().map((row) => row.line);
 
     await page.pick("Bright Home");
+    const one = page.rows().map((row) => row.line);
     const picked = page.text();
     await page.pick("Fast Fix");
 
     expect(chips).toEqual(["All businesses · 2", "Bright Home", "Fast Fix"]);
     expect(picked).toContain("Tomorrow · Wed, Dec 16");
     expect(page.words()).toContain("Nothing booked for these days");
-    expect(page.words()).not.toContain("Car lockout");
+    expect(page.text()).not.toContain("Car lockout");
     expect(page.chips()).toEqual(chips);
     expect(page.has("EmptyRow")).toBe(true);
+    expect(all).toEqual(["12 Oak St\nBright Home", "12 Oak St\nBright Home"]);
+    expect(one).toEqual(["12 Oak St", "12 Oak St"]);
     expect(page.oldKit()).toEqual([]);
   });
 
@@ -210,7 +214,7 @@ describe("My schedule", () => {
     expect(failed).toContain("Your schedule didn't load");
     expect(offline).toContain("You're offline");
     expect(api.asked("getMySchedule")).toHaveLength(before + 1);
-    expect(page.words()).toContain("Car lockout");
+    expect(page.text()).toContain("Car lockout");
     expect(oldKit).toEqual([]);
   });
 
@@ -225,7 +229,7 @@ describe("My schedule", () => {
     const offline = words.indexOf("You're offline");
     expect(offline).toBeGreaterThan(-1);
     expect(offline).toBeLessThan(words.indexOf("Today · Tue, Dec 15"));
-    expect(words).toContain("Car lockout");
+    expect(words.join()).toContain("Car lockout");
     expect(page.canPress("Check connection")).toBe(true);
     expect(page.oldKit()).toEqual([]);
   });

@@ -1,7 +1,7 @@
 // One customer (B507, design/v4/calendar-customers/phone-customer.png): reach them, a new job for
 // them, what they spent, and their jobs. Words in ../customers.ts, reads in ../customers-read.ts.
 import { type CustomerCard, tokens } from "@jovi/shared";
-import { Button, CardPart, FormNote, GroupCard, ListRow, TextLink } from "@jovi/ui";
+import { Button, CardPart, FormNote, GroupCard, ListRow, PageFooter, TextLink } from "@jovi/ui";
 import { router } from "expo-router";
 import type { ReactNode } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
@@ -41,14 +41,20 @@ export function CustomerScreen({ businessId, customerId }: Ids) {
   );
 }
 
-type PageProps = { title: string; subtitle?: string; onEdit?: (() => void) | null };
+type PageProps = {
+  title: string;
+  subtitle?: string;
+  onEdit?: (() => void) | null;
+  footer?: ReactNode;
+};
 
-function Page({ title, subtitle, onEdit, children }: PageProps & { children: ReactNode }) {
+function Page({ title, subtitle, onEdit, footer, children }: PageProps & { children: ReactNode }) {
   return (
     <BackPage
       title={title}
       {...(subtitle && { subtitle })}
       parent={{ label: t("customers.title"), href: customersRoute }}
+      footer={footer}
       end={onEdit ? <TextLink onPress={onEdit}>{t("customers.edit")}</TextLink> : null}
     >
       {children}
@@ -77,24 +83,34 @@ function Customer({ businessId, customerId, businesses }: Ids & { businesses: Bu
   const now = new Date();
   const facts = customerFacts(customer, timeZone, now);
   const { query, items } = jobs;
+  const hasNewJob = showNewJobButton(businesses, businessId);
   const edit = () => router.push(editCustomerRoute(businessId, customerId));
   return (
     <Page
       title={facts.title}
       subtitle={facts.since}
       onEdit={mayIn(businesses, businessId, "customer.edit") ? edit : null}
+      footer={
+        hasNewJob ? (
+          <PageFooter bottomInset={bottom}>
+            <NewJob customer={customer} />
+          </PageFooter>
+        ) : undefined
+      }
     >
       {/* Each job is an item, so only the ones near the screen are drawn (B600). */}
       <FlatList
         style={styles.list}
         data={items}
         keyExtractor={(job) => job.id}
-        contentContainerStyle={[styles.content, { paddingBottom: bottom + tokens.space[6] }]}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: (hasNewJob ? 0 : bottom) + tokens.space[6] },
+        ]}
         ListHeaderComponent={
           <View style={styles.top}>
             {isStale ? <FormNote announce>{t("customers.stale")}</FormNote> : null}
             <CustomerContact {...customer} />
-            {showNewJobButton(businesses, businessId) ? <NewJob customer={customer} /> : null}
             <GroupCard>
               <FactNumbers items={facts.numbers} />
               {facts.contacts.map((contact) => (

@@ -12,7 +12,7 @@ import { BackPage } from "../../shell";
 import { CustomersNote } from "../components/CustomersNote";
 import { NoCustomers } from "../components/NoCustomers";
 import { RetryLine } from "../components/RetryLine";
-import { customerRow, showCustomersButton } from "../customers";
+import { customerRow, listParts, showCustomersButton } from "../customers";
 import { useCustomers } from "../hooks/use-customers";
 
 type Props = { onOpenCustomer: (businessId: string, customerId: string) => void };
@@ -55,6 +55,7 @@ function Customers({ onOpenCustomer }: Props) {
   const isQuiet = isReady && items.length === 0 && q === undefined && typed === "";
   const count = items.length > 0 ? t("customers.count", { count: total }) : undefined;
   const now = new Date();
+  const parts = listParts(items, timeZones, now);
 
   return (
     <Page subtitle={isQuiet ? t("customers.none") : count}>
@@ -94,15 +95,19 @@ function Customers({ onOpenCustomer }: Props) {
         }
         renderItem={({ item, index }) => {
           const { title, line, end } = customerRow(item, timeZones[item.businessId], now);
+          const part = parts[index] ?? { isFirst: false, isLast: false };
           const onPress = () => onOpenCustomer(item.businessId, item.id);
           return (
-            <CardPart
-              title={index === 0 ? t("customers.lately") : undefined}
-              isFirst={index === 0}
-              isLast={index === items.length - 1}
-            >
-              <ListRow title={title} {...(line && { line })} amount={end} onPress={onPress} />
-            </CardPart>
+            <View style={part.isFirst && index > 0 ? styles.nextCard : undefined}>
+              <CardPart {...part}>
+                <ListRow
+                  title={title}
+                  {...(line && { line })}
+                  {...(end && { amount: end })}
+                  onPress={onPress}
+                />
+              </CardPart>
+            </View>
           );
         }}
         onEndReached={() => {
@@ -126,5 +131,6 @@ const styles = StyleSheet.create({
   list: { marginHorizontal: -tokens.space[4] },
   // No gap: it would cut the card between its rows.
   content: { paddingHorizontal: tokens.space[4] },
+  nextCard: { paddingTop: tokens.space[4] },
   top: { gap: tokens.space[3], paddingBottom: tokens.space[4] },
 });

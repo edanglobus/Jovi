@@ -61,10 +61,11 @@ afterEach(async () => {
 });
 
 describe("Me", () => {
-  it('Given an owner, then Me shows the businesses, "Your account" with Account, Notifications, Notification settings and Appearance (B675), Help, Customers and Sign out, in that order', async () => {
+  it('Given an owner, then Me shows the businesses, Customers, "Your account" with Account, Notifications, Notification settings, Appearance (B675) and Help, and Sign out, in that order', async () => {
     const order = [
       "Bright Home",
       "Fast Fix",
+      "Customers",
       "Your account",
       "Account",
       "Notifications",
@@ -72,7 +73,6 @@ describe("Me", () => {
       "Appearance",
       "Join a team",
       "Help",
-      "Customers",
       "Sign out",
     ];
 

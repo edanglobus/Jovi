@@ -111,14 +111,15 @@ describe("who added the customer's email", () => {
 });
 
 describe("the customer panel", () => {
-  it('Given a customer row, when it is pressed, then the shared panel shows "Customer", the name, the phone, and Call and Text with the right links, and Map', async () => {
+  it('Given a customer row, when it is pressed, then the shared panel shows "Customer", the name, Call and Text with the right links, and Map, and the phone once, in Details', async () => {
     await openSarah();
 
     const href = (name: string) => link(name)?.getAttribute("href") ?? "";
 
     expect(dialog()?.getAttribute("role")).toBe("region");
     expect(title()).toBe("Sarah Miller");
-    expect(panelText()).toMatch(/^Customer ?Sarah Miller ?512-201-4410/);
+    expect(panelText()).toMatch(/^Customer ?Sarah Miller ?Call/);
+    expect(panelText().split("512-201-4410")).toHaveLength(2);
     expect([href("Call"), href("Text")]).toEqual([`tel:${SARAH_PHONE}`, `sms:${SARAH_PHONE}`]);
     expect(inDialog("Map")?.getAttribute("aria-haspopup")).toBe("menu");
     expect(words(section("Details"))).toContain(`Address ${SARAH_ADDRESS}`);
@@ -171,7 +172,7 @@ describe("the customer panel", () => {
     expect(panelText()).not.toContain("Last job");
   });
 
-  it("Given a done job and an open one, then each row has type, number, date, tech and status, and only the done one has an amount", async () => {
+  it("Given a done job and an open one, then each row has type, number, date and tech, the open one its status and the done one its amount", async () => {
     world.jobs = [
       openSarahJob({ status: "accepted", start: "2026-12-24T16:00:00.000Z" }),
       sarahJob({ start: "2026-12-17T16:00:00.000Z", techId: MIKE, techName: "Mike Tan" }),
@@ -189,18 +190,20 @@ describe("the customer panel", () => {
     expect(done).toContain("Lockout");
     expect(done).toContain(`${numbered(1042)} · Dec 17 · Mike Tan`);
     expect(done).toContain("$185.00");
-    expect(done).toContain("Done");
+    expect(done).not.toContain("Done");
     expect(rest).toEqual([]);
   });
 
   // Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481).
   it.each(STATUSES)(
-    "Given a job in each status, when a customer's drawer shows it, then it has its shared word and dot (%s)",
+    "Given a job in each status, when a customer's drawer shows it, then it has its shared word and dot, and a done one with its money none (%s)",
     async (status) => {
-      world.jobs = [openSarahJob({ status })];
+      world.jobs = [openSarahJob({ status }), openSarahJob({ status, amountCents: 18500 })];
       await openSarah();
 
-      expect(badgeIn(section("Jobs")?.querySelector("li"))).toEqual(STATUS_BADGES[status]);
+      const [row, paid] = section("Jobs")?.querySelectorAll("li") ?? [];
+      if (status === "done") expect(paid?.textContent).not.toContain("Done");
+      expect(badgeIn(row)).toEqual(STATUS_BADGES[status]);
     },
   );
 

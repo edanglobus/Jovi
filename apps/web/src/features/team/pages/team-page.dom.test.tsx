@@ -303,14 +303,14 @@ describe("team page list", () => {
     expect(shown()).toContain("3 techs");
   });
 
-  it('Given a member, when the row shows, then it reads the name with the phone as "347-555-0101" under it, and the status Active or Disabled; an owner has the role before the phone', async () => {
+  it('Given a member, when the row shows, then it reads the name with the phone as "347-555-0101" under it, and a status only when it is Disabled; an owner has the role before the phone', async () => {
     await open();
 
     const dani = words(rowOf("Dani Levi"));
     const sam = words(rowOf("Sam Hill"));
 
     expect(dani.indexOf("Dani Levi")).toBeLessThan(dani.indexOf("347-555-0101"));
-    expect(dani).toContain("Active");
+    expect(dani).not.toMatch(/Active|Disabled/);
     expect(words(rowOf("Avi Cohen"))).toContain("Owner · 718-555-0100");
     expect(sam).toContain("Disabled");
     expect(sam).not.toContain("Active");

@@ -408,7 +408,7 @@ describe("customers page paging", () => {
 });
 
 describe("customers page customer drawer", () => {
-  it("Given a row is clicked or Enter is pressed on its open button, when the drawer opens, then its title is the customer's name, the phone is in the head and the address in Details; the row is selected", async () => {
+  it("Given a row is clicked or Enter is pressed on its open button, when the drawer opens, then its title is the customer's name, the phone and the address are in Details; the row is selected", async () => {
     api.search = () => listOf([customer(), customer({ name: "Ana Ruiz", phone: "+17185550100" })]);
     await open();
 
@@ -420,8 +420,7 @@ describe("customers page customer drawer", () => {
     await press(openerOf("Ana Ruiz"));
 
     expect(title).toBe("Tom Becker");
-    expect(text).toMatch(/Tom Becker ?718-555-0199/);
-    expect(text).toMatch(/Details.*Address ?88 Bay Ridge Pkwy/);
+    expect(text).toMatch(/Details.*Address ?88 Bay Ridge Pkwy.*718-555-0199/);
     expect(selected).toBe(true);
     expect(dialog()?.querySelector("h2")?.textContent).toBe("Ana Ruiz");
     expect(isMarked("Ana Ruiz")).toBe(true);
@@ -473,7 +472,7 @@ describe("customers page customer drawer", () => {
     expect(text).not.toContain("$999.00");
   });
 
-  it('Given a done job (Water heater repair, Dec 17, tech Dani, 97150 cents) and an open job with no tech, when the drawer shows, then the rows read "Water heater repair", "Dec 17 · Dani" with "$971.50" and Done, and the open job\'s job type, "Dec 18 · No technician" with its status and no amount', async () => {
+  it('Given a done job (Water heater repair, Dec 17, tech Dani, 97150 cents) and an open job with no tech, when the drawer shows, then the rows read "Water heater repair", "Dec 17 · Dani" with "$971.50", and the open job\'s job type, "Dec 18 · No technician" with its status and no amount', async () => {
     api.jobs = () =>
       jobsOf(
         [
@@ -507,7 +506,6 @@ describe("customers page customer drawer", () => {
       "Water heater repair",
       "Dec 17 · Dani",
       "$971.50",
-      "Done",
     ]) {
       expect(text).toContain(part);
     }

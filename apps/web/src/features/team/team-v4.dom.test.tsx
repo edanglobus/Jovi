@@ -67,7 +67,6 @@ beforeEach(() => {
 afterEach(tearDown);
 
 const SAM = "0193b6a0-7c00-7000-8000-0000000000a7";
-const OWES = 3;
 const sam = (parts: Partial<TeamMember> = {}) =>
   member({ userId: SAM, name: "Sam Hill", phone: "+13475550101", ...parts });
 const setTeam = (...members: TeamMember[]) => {
@@ -99,8 +98,8 @@ const balance = (techId: string, balanceCents: number): ListedBalance => ({
 const members = () => tableOf("Name");
 const memberNames = () =>
   [...(members()?.querySelectorAll("tbody tr") ?? [])].map((row) => cellsOf(row)[0]?.[0]);
-/** The Owes you cell of a person, as lines. */
-const owes = (name: string) => cellsOf(pageRow(name))[OWES];
+/** The Balance cell of a person, as lines. */
+const owes = (name: string) => cellsOf(pageRow(name))[headersOf(members()).indexOf("Balance")];
 const panelBalance = () => words(section("Balance"));
 
 describe("web Team v4 rows", () => {
@@ -115,19 +114,23 @@ describe("web Team v4 rows", () => {
     expect(words(dialog())).toContain("Mobile phone");
   });
 
-  it("Given the members, then the columns are Name, Share, Status and Owes you, in the API's order, and invites stay in their own table above", async () => {
+  it("Given the members, then the columns are Name, Share and Balance, in the API's order, and Status too once someone is off or disabled; invites stay in their own table above", async () => {
     waitingInvite();
     setTeam(mike(), owner(), dani());
 
     await openPage("/team");
 
     const invites = tableOf("Waiting to join");
-    expect(headersOf(members())).toEqual(["Name", "Share", "Status", "Owes you"]);
+    expect(headersOf(members())).toEqual(["Name", "Share", "Balance"]);
     expect(memberNames()).toEqual(["Mike Tan", "Olga Owner", "Dani Reyes"]);
     expect(words(invites)).toContain("Luis Perez");
     expect(invites?.compareDocumentPosition(members() as Element)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
+
+    setTeam(mike(), owner(), sam({ active: false }));
+    await openPage("/team");
+    expect(headersOf(members())).toEqual(["Name", "Share", "Status", "Balance"]);
   });
 
   it('Given a tech, then the row reads the name over "347-555-0101"; with no name the phone once; given someone who manages, then "Owner · 347-555-0101" is under the name, or "Owner" with no phone', async () => {
@@ -151,7 +154,7 @@ describe("web Team v4 rows", () => {
     ]);
   });
 
-  it('Given a tech at 40%, then Share reads "40%"; a 35% default "35% · default"; the owner "No split"; given a turned off tech, then Status reads "Disabled"; else "Active"', async () => {
+  it('Given a tech at 40%, then Share reads "40%"; a 35% default "35% · default"; the owner "No split"; given a turned off tech, then Status reads "Disabled"; else it says nothing', async () => {
     setTeam(owner(), dani(), mike(), sam({ active: false }));
 
     await openPage("/team");
@@ -159,12 +162,7 @@ describe("web Team v4 rows", () => {
     const seen = ["Olga Owner", "Dani Reyes", "Mike Tan", "Sam Hill"].map((name) =>
       cellsOf(pageRow(name)).slice(1, 3).flat(),
     );
-    expect(seen).toEqual([
-      ["No split", "Active"],
-      ["40%", "Active"],
-      ["35% · default", "Active"],
-      ["40%", "Disabled"],
-    ]);
+    expect(seen).toEqual([["No split"], ["40%"], ["35% · default"], ["40%", "Disabled"]]);
   });
 
   it('Given 3 techs and an owner, then the footer reads "3 techs"; given no tech and no invite, then the row after the owner\'s invites the first tech (B560)', async () => {
@@ -235,8 +233,8 @@ describe("web Team v4 rows", () => {
 
     expect(table).toBeNull();
     expect(said).toEqual([
-      ["Olga Owner", "Owner · 347-555-0199", "—", "No split", "Active"],
-      ["Dani Reyes", "512-555-0142", "$412.45", "40%", "Active"],
+      ["Olga Owner", "Owner · 347-555-0199", "—", "No split"],
+      ["Dani Reyes", "512-555-0142", "$412.45", "Owes you", "40%"],
     ]);
     expect(openerOf(cardOf("Olga Owner"))).toBeNull();
     expect(afterBoss).toBe(0);
@@ -244,21 +242,21 @@ describe("web Team v4 rows", () => {
   });
 });
 
-describe("web Team v4 Owes you", () => {
-  it('Given balances of -41245, 5000 and 0, then the cells read "$412.45", "$50.00" over "You owe", and "$0.00"', async () => {
+describe("web Team v4 balance", () => {
+  it('Given balances of -41245, 5000 and 0, then the cells read "$412.45" over "Owes you", "$50.00" over "You owe", and "Settled"', async () => {
     setTeam(dani(), mike(), sam());
     world.balances[A] = [balance(DANI, -41_245), balance(MIKE, 5_000), balance(SAM, 0)];
 
     await openPage("/team");
 
     expect(["Dani Reyes", "Mike Tan", "Sam Hill"].map(owes)).toEqual([
-      ["$412.45"],
+      ["$412.45", "Owes you"],
       ["$50.00", "You owe"],
-      ["$0.00"],
+      ["Settled"],
     ]);
   });
 
-  it('Given a tech `listBalances` leaves out, then the cell reads "$0.00"; someone who manages and is left out "—"', async () => {
+  it('Given a tech `listBalances` leaves out, then the cell reads "Settled"; someone who manages and is left out "—"', async () => {
     const boss = owner();
     setTeam(boss, mike());
     world.balances[A] = [];
@@ -268,8 +266,8 @@ describe("web Team v4 Owes you", () => {
 
     await openPage("/team");
 
-    expect(leftOut).toEqual([["$0.00"], ["—"]]);
-    expect(owes("Olga Owner")).toEqual(["$75.00"]);
+    expect(leftOut).toEqual([["Settled"], ["—"]]);
+    expect(owes("Olga Owner")).toEqual(["$75.00", "Owes you"]);
   });
 
   it("Given balances are loading, then the team shows and no cell has an amount", async () => {
@@ -281,9 +279,9 @@ describe("web Team v4 Owes you", () => {
     await calm();
 
     expect(text).toContain("Dani Reyes");
-    expect(text).toContain("Owes you");
+    expect(text).toContain("Balance");
     expect(text).not.toContain("$");
-    expect(owes("Dani Reyes")).toEqual(["$412.45"]);
+    expect(owes("Dani Reyes")).toEqual(["$412.45", "Owes you"]);
   });
 
   it('Given balances fail to load, then the team still shows, the cells read "—", the footer says "Balances couldn\'t load", and Try again asks only for them', async () => {
@@ -299,7 +297,7 @@ describe("web Team v4 Owes you", () => {
     expect(cells).toEqual([["—"], ["—"]]);
     expect(said).toBe(true);
     expect(api.sent.slice(before).map(({ id }) => id)).toEqual(["listBalances"]);
-    expect(owes("Dani Reyes")).toEqual(["$412.45"]);
+    expect(owes("Dani Reyes")).toEqual(["$412.45", "Owes you"]);
     expect(shown()).not.toContain("Balances couldn't load");
   });
 
@@ -313,7 +311,7 @@ describe("web Team v4 Owes you", () => {
     await share("Business default").press();
     await press(inDialog("Save share"));
 
-    expect(before).toEqual(["$412.45"]);
+    expect(before).toEqual(["$412.45", "Owes you"]);
     expect(owes("Dani Reyes")).toEqual(["—"]);
     expect(shown()).not.toContain("$412.45");
   });
@@ -333,14 +331,14 @@ describe("web Team v4 Owes you", () => {
     await follow(host.querySelector('a[href="/team"]'));
     await pressRow("Dani Reyes");
 
-    expect(first).toEqual([["$412.45"], true]);
-    expect(corrected).toEqual([["$500.00"], true]);
-    expect([owes("Dani Reyes"), panelBalance().includes("$0.00")]).toEqual([["$0.00"], true]);
+    expect(first).toEqual([["$412.45", "Owes you"], true]);
+    expect(corrected).toEqual([["$500.00", "Owes you"], true]);
+    expect([owes("Dani Reyes"), panelBalance().includes("$0.00")]).toEqual([["Settled"], true]);
   });
 });
 
 describe("web Team v4 permissions", () => {
-  it("Given no `balance.view_all` in this business, or only in business B when Team shows A, then there is no Owes you column and nothing is asked for A's balances", async () => {
+  it("Given no `balance.view_all` in this business, or only in business B when Team shows A, then there is no Balance column and nothing is asked for A's balances", async () => {
     const seen = [];
     const both: Record<string, string[]>[] = [
       { [A]: without("balance.view_all") },
@@ -352,7 +350,7 @@ describe("web Team v4 permissions", () => {
       seen.push({ headers: headersOf(members()), asked: sentTo("listBalances").length });
     }
 
-    const none = { headers: ["Name", "Share", "Status"], asked: 0 };
+    const none = { headers: ["Name", "Share"], asked: 0 };
     expect(seen).toEqual([none, none]);
   });
 
@@ -364,8 +362,8 @@ describe("web Team v4 permissions", () => {
     await openPage("/team");
 
     expect([lines(cardOf("Olga Owner")), lines(cardOf("Dani Reyes"))]).toEqual([
-      ["Olga Owner", "Owner · 347-555-0199", "No split", "Active"],
-      ["Dani Reyes", "512-555-0142", "40%", "Active"],
+      ["Olga Owner", "Owner · 347-555-0199", "No split"],
+      ["Dani Reyes", "512-555-0142", "40%"],
     ]);
     expect(sentTo("listBalances")).toEqual([]);
   });
@@ -381,7 +379,7 @@ describe("web Team v4 permissions", () => {
     await setBusinesses({ [B]: EVERY });
 
     const ofB = JSON.stringify(api.sent.slice(asked));
-    expect(before).toEqual(["$412.45"]);
+    expect(before).toEqual(["$412.45", "Owes you"]);
     expect(memberNames()).toEqual(["Sam Hill"]);
     expect(owes("Sam Hill")).toEqual(["$50.00", "You owe"]);
     expect(panels()).toEqual([]);
@@ -430,7 +428,7 @@ describe("web Team v4 permissions", () => {
 
       await openPage("/team");
 
-      expect(before).toEqual(["$412.45"]);
+      expect(before).toEqual(["$412.45", "Owes you"]);
       expect(memberNames()).toEqual(["Avi Cohen", "Dani Reyes", "Mike Tan"]);
       expect(words(members())).toContain("512-555-0142");
       expect(shown()).not.toContain("$");

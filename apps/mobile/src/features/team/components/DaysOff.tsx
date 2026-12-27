@@ -1,7 +1,7 @@
 // The days off on a tech's page (B624): the list, and a first and a last day to add. Saved at once.
 import type { TeamMember, TimeOff } from "@jovi/shared";
 import { offDayText } from "@jovi/shared";
-import { Button, Card, FormNote, GroupCard, ListRow, PageSection, space } from "@jovi/ui";
+import { Button, Card, FormNote, GroupCard, ListRow, space } from "@jovi/ui";
 import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
 import { pickerDate } from "../../job-time";
@@ -24,22 +24,18 @@ export function DaysOff({ member, read, edit }: Props) {
   const { timeOff, today } = read;
   if (!read.canRead) return null;
   const mine = timeOff?.filter(({ userId }) => userId === member.userId);
+  if (mine) {
+    return <Listed days={mine} edit={edit} today={today} name={firstName(memberName(member))} />;
+  }
+  if (!read.isFailed) {
+    return <GroupCard title={t("team.daysOff")} note={t("team.daysOff.loading")} />;
+  }
   return (
-    <PageSection title={t("team.daysOff")}>
-      <View style={styles.part}>
-        {mine ? (
-          <Listed days={mine} edit={edit} today={today} name={firstName(memberName(member))} />
-        ) : read.isFailed ? (
-          <ReadNote
-            isError
-            text={t("team.daysOff.loadFailed")}
-            retry={{ label: t("team.retry"), onPress: read.readAgain }}
-          />
-        ) : (
-          <FormNote announce>{t("team.daysOff.loading")}</FormNote>
-        )}
-      </View>
-    </PageSection>
+    <ReadNote
+      isError
+      text={t("team.daysOff.loadFailed")}
+      retry={{ label: t("team.retry"), onPress: read.readAgain }}
+    />
   );
 }
 
@@ -65,21 +61,31 @@ function Listed({ days, edit, today, name }: ListedProps) {
       }
     />
   );
+  const form = today === null ? null : edit.form;
   return (
-    <>
-      {days.length > 0 ? <GroupCard>{days.map(row)}</GroupCard> : null}
-      <FormNote>
-        {t(days.length > 0 ? "team.daysOff.note" : "team.daysOff.none", { name })}
-      </FormNote>
+    <View style={styles.part}>
+      <GroupCard
+        title={t("team.daysOff")}
+        action={
+          form ? undefined : (
+            <Button
+              variant="tertiary"
+              size="sm"
+              icon="plus"
+              aria-label={t("team.daysOff.addSpoken")}
+              onPress={edit.onAdd}
+            >
+              {t("team.daysOff.add")}
+            </Button>
+          )
+        }
+        note={t(days.length > 0 ? "team.daysOff.note" : "team.daysOff.none", { name })}
+      >
+        {days.map(row)}
+      </GroupCard>
       {edit.failed ? <FormNote tone="error">{edit.failed}</FormNote> : null}
-      {edit.form && today !== null ? (
-        <Fields form={edit.form} edit={edit} today={today} />
-      ) : (
-        <Button variant="secondary" size="md" icon="plus" onPress={edit.onAdd}>
-          {t("team.daysOff.add")}
-        </Button>
-      )}
-    </>
+      {form && today !== null ? <Fields form={form} edit={edit} today={today} /> : null}
+    </View>
   );
 }
 

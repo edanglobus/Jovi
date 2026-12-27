@@ -2,7 +2,7 @@
 // business chips when there are two or more. Still-open jobs from before today show above today (B88);
 // a row opens the job.
 import { type ScheduleJob, tokens } from "@jovi/shared";
-import { Badge, ChoiceChips, EmptyRow, GroupCard, ListRow } from "@jovi/ui";
+import { Badge, ChoiceChips, EmptyRow, FormNote, GroupCard, ListRow } from "@jovi/ui";
 import { useState } from "react";
 import { ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -12,13 +12,12 @@ import { useMySchedule, useReminderSettings } from "../hooks/use-my-schedule";
 import {
   agendaGroups,
   businessChips,
-  reminderLine,
-  rowBusiness,
+  reminderNote,
   rowOpen,
+  scheduleRow,
   scheduleView,
   statusPill,
-  subtitle,
-  timeLabel,
+  todayLine,
 } from "../schedule";
 
 // ChoiceChips takes strings; this stands for "All businesses".
@@ -44,20 +43,30 @@ export function MyScheduleScreen({
     groups: groups.length,
     chips: chips.length,
   });
+  const reminder = data
+    ? reminderNote(
+        data,
+        groups.flatMap(({ jobs }) => jobs),
+        settings,
+      )
+    : null;
   const note = view.offlineNote ? "offline" : view.card;
 
   const row = (job: ScheduleJob) => {
-    const { name, timeZone } = data ? rowBusiness(data, job) : { name: "", timeZone: "UTC" };
-    const { label, ...dot } = statusPill(job.status);
-    const facts = [timeLabel(job, timeZone), name, job.address].filter(Boolean).join(", ");
-    const reminder = reminderLine(job, timeZone, settings);
+    if (!data) return null;
+    const pill = statusPill(job.status);
     const open = rowOpen(job);
     return (
       <ListRow
         key={job.id}
-        title={job.jobType.name}
-        line={reminder ? `${facts}\n${reminder}` : facts}
-        end={<Badge {...dot}>{label}</Badge>}
+        {...scheduleRow(data, job, view.chips && businessId === null)}
+        {...(pill && {
+          end: (
+            <Badge tone={pill.tone} hollow={pill.hollow}>
+              {pill.label}
+            </Badge>
+          ),
+        })}
         onPress={() => onOpenJob(open.businessId, open.jobId)}
       />
     );
@@ -66,7 +75,7 @@ export function MyScheduleScreen({
   return (
     <BackPage
       title={t("mySchedule.title")}
-      {...(data && { subtitle: subtitle(data.businesses.length) })}
+      {...(data && { subtitle: todayLine(data, new Date(), businessId) })}
       parent={{ label: t("tabs.today"), href: "/today" }}
     >
       <ScrollView
@@ -97,6 +106,7 @@ export function MyScheduleScreen({
             {jobs.map(row)}
           </GroupCard>
         ))}
+        {reminder ? <FormNote>{reminder}</FormNote> : null}
       </ScrollView>
     </BackPage>
   );

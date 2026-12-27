@@ -175,7 +175,7 @@ describe("form", () => {
         custom: { label: "Only for them", picked: false },
       },
       main: { label: "Open Messages", loading: false },
-      note: "You press send there. The link works once, for 7 days.",
+      note: "You press send. The link works once, for 7 days.",
       cancel: null,
     });
     expect(view.sendBy?.options).toEqual([
@@ -196,7 +196,7 @@ describe("form", () => {
 
     const views = (["email", "text", "whatsapp"] as const).map(shown);
 
-    const pressThere = "You press send there. The link works once, for 7 days.";
+    const pressThere = "You press send. The link works once, for 7 days.";
     expect(views).toEqual([
       ["email", "Email", "Send email invite", "The link works once, for 7 days."],
       ["phone", "Mobile phone", "Open Messages", pressThere],

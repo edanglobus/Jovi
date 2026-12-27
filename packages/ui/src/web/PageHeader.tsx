@@ -40,7 +40,7 @@ export function PageHeader({ title, eyebrow, avatar, badge, subtitle, actions }:
   );
   return (
     <header className="m-0 mb-8 box-border flex flex-wrap items-start justify-between gap-4 font-sans">
-      <div className="flex min-w-0 flex-[1_1_240px] flex-col gap-1 max-[600px]:basis-full">
+      <div className="flex min-w-0 flex-[1_1_200px] flex-col gap-1 max-[600px]:basis-full">
         {eyebrow ? <div className="text-body-small text-text-secondary">{eyebrow}</div> : null}
         {avatar ? (
           <div className="mt-1 flex items-center gap-4">

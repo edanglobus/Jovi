@@ -44,6 +44,19 @@ export const Full: StoryObj = {
   ),
 };
 
+/** A company's whole name is smaller, so the page under it still shows. */
+export const LongTitle: StoryObj = {
+  render: () => (
+    <View style={FULL}>
+      <TabPage title="Meadowbrook Property Management, Alexandra Papadopoulos" topInset={59}>
+        <GroupCard title="Jobs">
+          <ListRow title="Lock change" line="Today, Mike" />
+        </GroupCard>
+      </TabPage>
+    </View>
+  ),
+};
+
 const PICTURE = { position: "absolute", top: 0, bottom: 0, end: 0 } as const;
 
 /** Something at the end stands beside the title, and the picture starts after it. */
