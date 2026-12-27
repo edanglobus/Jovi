@@ -244,7 +244,7 @@ change). For a few hours only: Monitoring > Alerting > Snooze. Another address: 
 
 ## Paid features: pause, raise, look (B679)
 
-Until the admin page is there (B683), by hand in the Supabase SQL editor of the right project. Always through the function: a plain `update` leaves no
+Until the admin page can do it (B683), by hand in the Supabase SQL editor of the right project. Always through the function: a plain `update` leaves no
 history. The reason is kept forever: start it with your initials, never write a customer in it. It works on the next call, no deploy.
 
 ```sql
@@ -318,6 +318,9 @@ there. On dev first, then prod. Never write an admin's email or id in the repo o
   2. Change the password ("Forgot password" in the app). Whoever has the old one could log in and set up a code
   3. Only then, for a lost device, do 4 to 6 again. In 4 there must be only the devices you just made
 - **In a hurry**: ban the login (its page under Authentication > Users). The door shuts on the next call. Then do the steps above
+- **An email "admin: ..., the plan is ..." came** (B681): every change of a plan or a feature for a business emails every admin, at most 10 emails a UTC
+  day for all of you together, the rest the next day. None of you did it? Ban the login it names first, then look at the history (SQL above): there may be more
+  changes than emails. An admin with no login email gets it at `SUPPORT_EMAIL`
 
 ## Link tokens stay out of Google's request log (B534)
 

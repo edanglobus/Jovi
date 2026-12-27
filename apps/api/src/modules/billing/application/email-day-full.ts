@@ -1,12 +1,13 @@
 // PaidFeatureDayFull listener (B679): one plain text email to SUPPORT_EMAIL when a paid feature
 // used up its number for all businesses together. The database writes the event once a day per
 // feature. Spec: agent-os/specs/2026-12-25-2350-paid-features/b679.md
-import { type PaidFeature, PRODUCT_NAME } from "@jovi/shared";
+import { PRODUCT_NAME } from "@jovi/shared";
 import { z } from "zod";
 import type { EmailCap } from "../../../platform/email-cap";
 import { notRetriedReason } from "../../../platform/email-failure";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
+import { featureName } from "../domain/feature-names";
 import type { EmailPort } from "./ports";
 
 /** Written by billing.take_at (migration 20261227150000). */
@@ -24,12 +25,6 @@ const payloadSchema = z.object({
   day: z.iso.date(),
   limit: z.int().positive(),
 });
-
-/** Only the features that stop have a number a day. Another one is named by its key. */
-const names: Partial<Record<string, string>> = {
-  address_search: "Address search",
-  texts: "Texting",
-} satisfies Partial<Record<PaidFeature, string>>;
 
 const dayFullText = (name: string, limit: number, day: string) =>
   [
@@ -66,7 +61,7 @@ export const emailDayFull =
       log.info("paid feature email skipped", { reason: "support_email_not_set" });
       return;
     }
-    const name = names[feature] ?? feature;
+    const name = featureName(feature);
     try {
       await email.send({
         to: supportEmail,

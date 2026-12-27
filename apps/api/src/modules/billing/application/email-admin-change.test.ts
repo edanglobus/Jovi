@@ -1,0 +1,214 @@
+// B681: the email to every admin after a write on the admin page, from the outbox to the email port.
+// The database is a fake: one waiting event per admin, as a write leaves them. The real wiring is in
+// adapters/http/admin.routes.db.test.ts.
+// Spec: agent-os/specs/2026-12-25-2350-paid-features/b681.md
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type AppDeps, createApp } from "../../../app";
+import { createFakeDb } from "../../../platform/db";
+import { rejectAllTokens } from "../../../platform/http";
+import { createLogger } from "../../../platform/logger";
+import { createFakeErrorReporter } from "../../../platform/monitoring";
+
+const NOW = new Date("2026-12-28T15:00:00Z");
+const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
+const SUPPORT = "support@jovi.test";
+const change = (n: number) => `0193b6a0-7c00-7000-8000-0000000c${String(n).padStart(4, "0")}`;
+const ADA = "6f1c2a4e-8b3d-4c5e-9f00-0000000000a1";
+const BEA = "6f1c2a4e-8b3d-4c5e-9f00-0000000000b1";
+
+type EmailPort = NonNullable<AppDeps["email"]>;
+type Message = Parameters<EmailPort["send"]>[0];
+
+/** What `billing.admin_change_email` answers: the address and the facts, never the reason. */
+const facts = {
+  email: "ada@admins.test" as string | null,
+  by: "bea@admins.test",
+  at: "2026-12-28T14:30:00.000Z",
+  business: "Key Pro",
+  what: "business.plan",
+  before: { plan: "early_access" },
+  after: { plan: "solo" } as unknown,
+};
+type Facts = typeof facts;
+
+/** The column a query names its answer with, whatever the name is. */
+const answerOf = (text: string, name: string, value: unknown) => [
+  { [text.match(new RegExp(`${name}\\([^)]*\\)(?:::\\w+)?\\s+as\\s+(\\w+)`))?.[1] ?? name]: value },
+];
+
+function setup(
+  options: {
+    /** By admin. Null: this person may not open the door any more. */
+    factsFor?: (admin: string) => Facts | null;
+    send?: EmailPort["send"];
+    supportEmail?: string | undefined;
+  } = {},
+) {
+  const sent: Message[] = [];
+  const lines: string[] = [];
+  const waiting: Record<string, unknown>[] = [];
+  const db = createFakeDb((text, params) => {
+    if (text.includes("claim_events")) return waiting.splice(0);
+    if (text.includes("admin_change_email")) {
+      const factsFor = options.factsFor ?? (() => facts);
+      return answerOf(text, "admin_change_email", factsFor(params.includes(BEA) ? BEA : ADA));
+    }
+    return text.includes("event_failed") ? [{ state: "waiting" }] : [];
+  });
+  const app = createApp({
+    logger: createLogger("debug", {}, (line) => void lines.push(line)),
+    errorReporter: createFakeErrorReporter(),
+    verifyToken: rejectAllTokens,
+    db,
+    email: {
+      send:
+        options.send ?? (async (message) => ({ providerMessageId: `fake-${sent.push(message)}` })),
+    },
+    supportEmail: "supportEmail" in options ? options.supportEmail : SUPPORT,
+  });
+  /** The outbox delivers one event of each [change, admin]. */
+  const deliver = (...events: [changeId: string, adminId: string][]) => {
+    events.forEach(([changeId, adminId], n) => {
+      waiting.push({
+        id: `0193b6a0-7c00-7000-8000-0000000e${String(n).padStart(4, "0")}`,
+        business_id: BUSINESS,
+        name: "AdminChangeSaved",
+        payload: { changeId, adminId },
+        occurred_at: facts.at,
+        attempts: 1,
+      });
+    });
+    return app.outbox.deliverDue();
+  };
+  /** The params of each mark the outbox set: event_delivered, event_failed or event_later. */
+  const marks = (name: string) =>
+    db.calls.filter(({ text }) => text.includes(name)).map(({ params }) => params);
+  return { deliver, sent, lines, marks };
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("AdminChangeSaved listener (B681)", () => {
+  it("Given a write, when the outbox delivers it, then every admin gets one email with who, when, the business and what it is now, without the reason", async () => {
+    const { deliver, sent } = setup({
+      factsFor: (admin) => ({
+        ...facts,
+        email: admin === BEA ? "bea@admins.test" : "ada@admins.test",
+      }),
+    });
+
+    await deliver([change(1), ADA], [change(1), BEA]);
+
+    expect(sent.map(({ to }) => to)).toEqual(["ada@admins.test", "bea@admins.test"]);
+    for (const { subject, text } of sent) {
+      const email = `${subject}\n${text}`;
+      expect(email).toContain("bea@admins.test");
+      expect(email).toContain("2026-12-28");
+      expect(email).toContain("14:30");
+      expect(email).toContain("Key Pro");
+      expect(email).toMatch(/solo/i);
+      expect(email).not.toMatch(/reason: /i);
+    }
+  });
+
+  it("Given the event is delivered again, when the email is sent, then it has the same key", async () => {
+    const { deliver, sent } = setup();
+
+    await deliver([change(1), ADA]);
+    await deliver([change(1), ADA]);
+
+    const key = `admin-change-${change(1)}-${ADA}`;
+    expect(sent.map(({ idempotencyKey }) => idempotencyKey)).toEqual([key, key]);
+  });
+
+  it("Given an admin whose row was removed or whose login is banned, when it is delivered, then they get none", async () => {
+    const { deliver, sent, marks } = setup({
+      factsFor: (admin) => (admin === BEA ? null : facts),
+    });
+
+    await deliver([change(1), BEA], [change(1), ADA]);
+
+    expect(sent.map(({ to }) => to)).toEqual(["ada@admins.test"]);
+    expect(marks("event_delivered")).toHaveLength(2);
+  });
+
+  it("Given an admin with no login email, when it is delivered, then it goes to `SUPPORT_EMAIL`; not set either: no email and one log line with a code", async () => {
+    const noEmail = () => ({ ...facts, email: null });
+    const withSupport = setup({ factsFor: noEmail });
+    const without = setup({ factsFor: noEmail, supportEmail: undefined });
+
+    await withSupport.deliver([change(1), ADA]);
+    await without.deliver([change(1), ADA]);
+
+    expect(withSupport.sent.map(({ to }) => to)).toEqual([SUPPORT]);
+    expect(without.sent).toEqual([]);
+    expect(without.lines.filter((line) => line.includes("support_email_not_set"))).toHaveLength(1);
+    expect(without.marks("event_delivered")).toHaveLength(1);
+  });
+
+  it("Given 10 of these emails went out on a UTC day, when there are more, then each waits for the next day and none is dropped", async () => {
+    const { deliver, sent, marks } = setup();
+    const more: [string, string][] = [
+      [change(11), ADA],
+      [change(12), ADA],
+    ];
+    await deliver(...Array.from({ length: 10 }, (_, n): [string, string] => [change(n + 1), ADA]));
+
+    await deliver(...more);
+    const sentToday = sent.length;
+    const waits = marks("event_later").map(([, at]) => String(at));
+    vi.setSystemTime(new Date("2026-12-29T00:02:00Z"));
+    await deliver(...more);
+
+    expect(sentToday).toBe(10);
+    expect(waits).toHaveLength(2);
+    for (const at of waits) expect(at).toMatch(/^2026-12-29T00:0/);
+    expect(sent.slice(10).map(({ idempotencyKey }) => idempotencyKey)).toEqual([
+      `admin-change-${change(11)}-${ADA}`,
+      `admin-change-${change(12)}-${ADA}`,
+    ]);
+  });
+
+  it("Given the provider is down, when it is delivered, then the outbox tries again", async () => {
+    const { deliver, marks } = setup({
+      send: async () => {
+        throw Object.assign(new Error("Email provider call failed"), {
+          name: "EmailSendFailed",
+          reason: "unavailable",
+        });
+      },
+    });
+
+    await deliver([change(1), ADA]);
+
+    expect(marks("event_failed")).toHaveLength(1);
+    expect(marks("event_delivered")).toHaveLength(0);
+  });
+
+  it("Given a log line about it, when it is read, then it has ids and no email, name or reason", async () => {
+    const good = setup();
+    const refused = setup({
+      send: async () => {
+        throw Object.assign(new Error("Email provider call failed"), {
+          name: "EmailSendFailed",
+          reason: "rejected",
+        });
+      },
+    });
+
+    await good.deliver([change(1), ADA]);
+    await refused.deliver([change(1), ADA]);
+
+    for (const { lines } of [good, refused]) {
+      const log = lines.join("\n");
+      expect(log).toContain(change(1));
+      expect(log).toContain(ADA);
+      expect(log).not.toMatch(/@admins\.test|Key Pro/);
+    }
+  });
+});

@@ -1,0 +1,111 @@
+// AdminChangeSaved listener (B681): one plain text email to one admin about a change on the admin
+// page, so nobody can change a business unseen. The database writes one event per admin.
+// Spec: agent-os/specs/2026-12-25-2350-paid-features/b681.md
+import { oneLine, PRODUCT_NAME } from "@jovi/shared";
+import { z } from "zod";
+import { type EmailCap, nextEmailDay } from "../../../platform/email-cap";
+import { notRetriedReason } from "../../../platform/email-failure";
+import type { Logger } from "../../../platform/logger";
+import type { ErrorReporter } from "../../../platform/monitoring";
+import type { RateLimits } from "../../../platform/rate-limit";
+import { TryLater } from "../../../platform/try-later";
+import { changeTime, changeWords } from "../domain/admin-change";
+import type { ChangeEmailFacts, ChangeEmails, EmailPort } from "./ports";
+
+/** Written by billing.save_admin_change (migration 20261230130000): ids only. */
+export interface AdminChangeSaved {
+  name: "AdminChangeSaved";
+  businessId: string;
+  occurredAt: string;
+  payload: { changeId: string; adminId: string };
+}
+
+const payloadSchema = z.object({ changeId: z.uuid(), adminId: z.uuid() });
+
+/**
+ * For all admins together, a UTC day. Else a stolen login that saves 100 changes would use up the
+ * provider's 100 emails a day, and with them everyone's login codes.
+ */
+const CHANGE_EMAILS_PER_DAY = 10;
+const DAY_MS = 24 * 60 * 60_000;
+
+/** The reason stays out: it is typed text, and the provider keeps the email. */
+function changeEmail(facts: ChangeEmailFacts) {
+  const business = oneLine(facts.business ?? "every business");
+  const now = changeWords(facts);
+  return {
+    subject: `${PRODUCT_NAME} admin: ${business}, ${now}`,
+    text: [
+      `Business: ${business}`,
+      `Now: ${now}`,
+      `Changed by: ${facts.by ?? "an admin with no login email"}`,
+      `When: ${changeTime(facts.at)}`,
+      "",
+      "Why it was changed is in History on the admin page.",
+      'Was it none of you? Shut that login out: "The admin page: who may open it" in infra/README.md.',
+    ].join("\n"),
+  };
+}
+
+/** Throws when the provider is unavailable, so the outbox retries with the same idempotency key. */
+export const emailAdminChange = ({
+  changes,
+  email,
+  emailCap,
+  rateLimits,
+  supportEmail,
+  logger,
+  errorReporter,
+}: {
+  changes: ChangeEmails;
+  email: EmailPort;
+  emailCap: Pick<EmailCap, "countNotice">;
+  rateLimits: RateLimits;
+  /** SUPPORT_EMAIL, for an admin with no login email. */
+  supportEmail: string | undefined;
+  logger: Logger;
+  errorReporter: ErrorReporter;
+}) => {
+  /** Counted before the send. A retry of the same email was counted already and goes out. */
+  const waitForRoom = async (key: string) => {
+    const day = new Date().toISOString().slice(0, 10);
+    const once = { name: "admin_change_once", key: `${day}:${key}`, limit: 1, windowMs: DAY_MS };
+    const all = {
+      name: "admin_change_emails",
+      key: day,
+      limit: CHANGE_EMAILS_PER_DAY,
+      windowMs: DAY_MS,
+    };
+    const full = await rateLimits.take([once, all]);
+    if (full?.name === all.name) throw new TryLater(nextEmailDay());
+  };
+
+  return async (event: { name: string; payload: unknown }): Promise<void> => {
+    const { changeId, adminId } = payloadSchema.parse(event.payload);
+    const log = logger.child({ eventName: event.name, changeId, adminId });
+    const facts = await changes.facts(changeId, adminId);
+    if (!facts) {
+      log.info("admin change email skipped", { reason: "not_an_admin" });
+      return;
+    }
+    const to = facts.email ?? supportEmail;
+    if (!to) {
+      log.warn("admin change email skipped", { reason: "support_email_not_set" });
+      return;
+    }
+    const idempotencyKey = `admin-change-${changeId}-${adminId}`;
+    await waitForRoom(idempotencyKey);
+    try {
+      await email.send({ to, ...changeEmail(facts), idempotencyKey });
+    } catch (error) {
+      const reason = notRetriedReason(error);
+      if (reason === undefined) throw error;
+      log.error("admin change email failed", { error, reason });
+      errorReporter.capture(error, { eventName: event.name, changeId, reason });
+      return;
+    }
+    // After the send, so tries that failed don't use up the spare emails of the day.
+    await emailCap.countNotice("admin_change");
+    log.info("admin change email sent", { reason: "sent" });
+  };
+};

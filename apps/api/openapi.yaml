@@ -36550,6 +36550,2663 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/admin/businesses/search:
+    post:
+      operationId: searchAdminBusinesses
+      summary: Open businesses with their plan, use and cost to us this month, the highest cost first
+      tags:
+        - billing
+      security:
+        - bearer: []
+      x-permission: signed_in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                q:
+                  description: Part of the business's name or the owner's email
+                  type: string
+                  minLength: 2
+                  maxLength: 100
+                limit:
+                  default: 25
+                  type: integer
+                  minimum: 1
+                  maximum: 100
+                cursor:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        name:
+                          type: string
+                        createdAt:
+                          type: string
+                          format: date-time
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                        owner:
+                          anyOf:
+                            - type: object
+                              properties:
+                                name:
+                                  type:
+                                    - string
+                                    - "null"
+                                email:
+                                  type:
+                                    - string
+                                    - "null"
+                              required:
+                                - name
+                                - email
+                              additionalProperties: false
+                            - type: "null"
+                          description: The owner longest in the business; null when nobody owns it
+                        plan:
+                          type: object
+                          properties:
+                            key:
+                              type: string
+                              pattern: ^[a-z][a-z_]{0,39}$
+                            name:
+                              type: string
+                          required:
+                            - key
+                            - name
+                          additionalProperties: false
+                        costMicros:
+                          type: integer
+                          minimum: 0
+                          maximum: 9007199254740991
+                          description: Estimate, in millionths of a dollar
+                        features:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              key:
+                                type: string
+                                enum:
+                                  - address_search
+                                  - texts
+                                  - emails
+                                  - photos
+                              on:
+                                type: boolean
+                              monthLimit:
+                                anyOf:
+                                  - type: integer
+                                    minimum: 0
+                                    maximum: 9007199254740991
+                                  - type: "null"
+                                description: Uses a month; null when it has none
+                              used:
+                                type: integer
+                                minimum: 0
+                                maximum: 9007199254740991
+                                description: This UTC month
+                            required:
+                              - key
+                              - on
+                              - monthLimit
+                              - used
+                            additionalProperties: false
+                      required:
+                        - id
+                        - name
+                        - createdAt
+                        - owner
+                        - plan
+                        - costMicros
+                        - features
+                      additionalProperties: false
+                  nextCursor:
+                    type:
+                      - string
+                      - "null"
+                  newMonthAt:
+                    type: string
+                    format: date-time
+                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                    description: When the counts start again at 0
+                  totals:
+                    type: object
+                    properties:
+                      costMicros:
+                        type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
+                        description: Estimate, in millionths of a dollar
+                      features:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            key:
+                              type: string
+                              enum:
+                                - address_search
+                                - texts
+                                - emails
+                                - photos
+                            used:
+                              type: integer
+                              minimum: 0
+                              maximum: 9007199254740991
+                              description: This UTC month
+                            businessesOn:
+                              type: integer
+                              minimum: 0
+                              maximum: 9007199254740991
+                          required:
+                            - key
+                            - used
+                            - businessesOn
+                          additionalProperties: false
+                      nearLimit:
+                        type: object
+                        properties:
+                          count:
+                            type: integer
+                            minimum: 0
+                            maximum: 9007199254740991
+                            description: Businesses at 80% or more of a feature that stops
+                          names:
+                            maxItems: 3
+                            type: array
+                            items:
+                              type: string
+                        required:
+                          - count
+                          - names
+                        additionalProperties: false
+                    required:
+                      - costMicros
+                      - features
+                      - nearLimit
+                    additionalProperties: false
+                    description: All open businesses, whatever was searched
+                required:
+                  - items
+                  - nextCursor
+                  - newMonthAt
+                  - totals
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description:
+            "second_step_needed: The caller is an admin with no 2-step code in this session, or one
+            over 12 hours old"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not an admin"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/admin/businesses/{businessId}:
+    get:
+      operationId: getAdminBusiness
+      summary: "One business: owner, plan, each paid feature with its use, and the newest changes"
+      tags:
+        - billing
+      security:
+        - bearer: []
+      x-permission: signed_in
+      parameters:
+        - name: businessId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                    pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                  name:
+                    type: string
+                  createdAt:
+                    type: string
+                    format: date-time
+                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                  owner:
+                    anyOf:
+                      - type: object
+                        properties:
+                          name:
+                            type:
+                              - string
+                              - "null"
+                          email:
+                            type:
+                              - string
+                              - "null"
+                        required:
+                          - name
+                          - email
+                        additionalProperties: false
+                      - type: "null"
+                    description: The owner longest in the business; null when nobody owns it
+                  plan:
+                    type: object
+                    properties:
+                      key:
+                        type: string
+                        pattern: ^[a-z][a-z_]{0,39}$
+                      name:
+                        type: string
+                    required:
+                      - key
+                      - name
+                    additionalProperties: false
+                  costMicros:
+                    type: integer
+                    minimum: 0
+                    maximum: 9007199254740991
+                    description: Estimate, in millionths of a dollar
+                  newMonthAt:
+                    type: string
+                    format: date-time
+                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                    description: When the counts start again at 0
+                  features:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        choice:
+                          type: string
+                          enum:
+                            - plan
+                            - on
+                            - off
+                        monthLimit:
+                          anyOf:
+                            - type: integer
+                              minimum: 0
+                              maximum: 9007199254740991
+                            - type: "null"
+                          description: Uses a month; null when it has none
+                        endsAt:
+                          anyOf:
+                            - type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            - type: "null"
+                          description: "Then the plan decides again; null: no end"
+                        key:
+                          type: string
+                          enum:
+                            - address_search
+                            - texts
+                            - emails
+                            - photos
+                        kind:
+                          type: string
+                          enum:
+                            - stops
+                            - counts
+                        on:
+                          type: boolean
+                          description: What it comes to now
+                        plan:
+                          type: object
+                          properties:
+                            on:
+                              type: boolean
+                            monthLimit:
+                              anyOf:
+                                - type: integer
+                                  minimum: 0
+                                  maximum: 9007199254740991
+                                - type: "null"
+                              description: Uses a month; null when it has none
+                            isSet:
+                              type: boolean
+                              description: "False: the plan says nothing about it, so it is off"
+                          required:
+                            - on
+                            - monthLimit
+                            - isSet
+                          additionalProperties: false
+                        used:
+                          type: integer
+                          minimum: 0
+                          maximum: 9007199254740991
+                          description: This UTC month
+                        costMicros:
+                          type: integer
+                          minimum: 0
+                          maximum: 9007199254740991
+                          description: Estimate, in millionths of a dollar
+                        costMicrosEach:
+                          type: integer
+                          minimum: 0
+                          maximum: 9007199254740991
+                          description: Estimate, in millionths of a dollar
+                        pausedSince:
+                          anyOf:
+                            - type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            - type: "null"
+                          description: Paused for every business
+                      required:
+                        - choice
+                        - monthLimit
+                        - endsAt
+                        - key
+                        - kind
+                        - on
+                        - plan
+                        - used
+                        - costMicros
+                        - costMicrosEach
+                        - pausedSince
+                      additionalProperties: false
+                  changes:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            at:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            by:
+                              anyOf:
+                                - type: object
+                                  properties:
+                                    id:
+                                      type: string
+                                      format: uuid
+                                      pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                    email:
+                                      type:
+                                        - string
+                                        - "null"
+                                  required:
+                                    - id
+                                    - email
+                                  additionalProperties: false
+                                - type: "null"
+                              description: "The admin; null: by hand in the database"
+                            business:
+                              anyOf:
+                                - type: object
+                                  properties:
+                                    id:
+                                      type: string
+                                      format: uuid
+                                      pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                    name:
+                                      type:
+                                        - string
+                                        - "null"
+                                  required:
+                                    - id
+                                    - name
+                                  additionalProperties: false
+                                - type: "null"
+                              description: "null: for everyone"
+                            reason:
+                              type: string
+                            change:
+                              anyOf:
+                                - oneOf:
+                                    - type: object
+                                      properties:
+                                        kind:
+                                          type: string
+                                          const: business_plan
+                                        before:
+                                          type: object
+                                          properties:
+                                            plan:
+                                              type: string
+                                              pattern: ^[a-z][a-z_]{0,39}$
+                                          required:
+                                            - plan
+                                          additionalProperties: false
+                                        after:
+                                          type: object
+                                          properties:
+                                            plan:
+                                              type: string
+                                              pattern: ^[a-z][a-z_]{0,39}$
+                                          required:
+                                            - plan
+                                          additionalProperties: false
+                                      required:
+                                        - kind
+                                        - before
+                                        - after
+                                      additionalProperties: false
+                                    - type: object
+                                      properties:
+                                        kind:
+                                          type: string
+                                          const: business_feature
+                                        feature:
+                                          type: string
+                                          enum:
+                                            - address_search
+                                            - texts
+                                            - emails
+                                            - photos
+                                        before:
+                                          type: object
+                                          properties:
+                                            choice:
+                                              type: string
+                                              enum:
+                                                - plan
+                                                - on
+                                                - off
+                                            monthLimit:
+                                              anyOf:
+                                                - type: integer
+                                                  minimum: 0
+                                                  maximum: 9007199254740991
+                                                - type: "null"
+                                              description: Uses a month; null when it has none
+                                            endsAt:
+                                              anyOf:
+                                                - type: string
+                                                  format: date-time
+                                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                                - type: "null"
+                                              description: "Then the plan decides again; null: no end"
+                                            on:
+                                              type: boolean
+                                              description: What it came to, also when the plan decided
+                                          required:
+                                            - choice
+                                            - monthLimit
+                                            - endsAt
+                                            - on
+                                          additionalProperties: false
+                                        after:
+                                          type: object
+                                          properties:
+                                            choice:
+                                              type: string
+                                              enum:
+                                                - plan
+                                                - on
+                                                - off
+                                            monthLimit:
+                                              anyOf:
+                                                - type: integer
+                                                  minimum: 0
+                                                  maximum: 9007199254740991
+                                                - type: "null"
+                                              description: Uses a month; null when it has none
+                                            endsAt:
+                                              anyOf:
+                                                - type: string
+                                                  format: date-time
+                                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                                - type: "null"
+                                              description: "Then the plan decides again; null: no end"
+                                            on:
+                                              type: boolean
+                                              description: What it came to, also when the plan decided
+                                          required:
+                                            - choice
+                                            - monthLimit
+                                            - endsAt
+                                            - on
+                                          additionalProperties: false
+                                      required:
+                                        - kind
+                                        - feature
+                                        - before
+                                        - after
+                                      additionalProperties: false
+                                    - type: object
+                                      properties:
+                                        kind:
+                                          type: string
+                                          const: plan
+                                        plan:
+                                          type: string
+                                          pattern: ^[a-z][a-z_]{0,39}$
+                                        before:
+                                          type: object
+                                          properties:
+                                            name:
+                                              type: string
+                                            visible:
+                                              type: boolean
+                                            priceCents:
+                                              anyOf:
+                                                - type: integer
+                                                  minimum: 0
+                                                  maximum: 9007199254740991
+                                                - type: "null"
+                                              description: "A month; null: not set"
+                                            features:
+                                              type: array
+                                              items:
+                                                type: object
+                                                properties:
+                                                  key:
+                                                    type: string
+                                                    enum:
+                                                      - address_search
+                                                      - texts
+                                                      - emails
+                                                      - photos
+                                                  on:
+                                                    type: boolean
+                                                  monthLimit:
+                                                    anyOf:
+                                                      - type: integer
+                                                        minimum: 0
+                                                        maximum: 9007199254740991
+                                                      - type: "null"
+                                                    description: Uses a month; null when it has none
+                                                required:
+                                                  - key
+                                                  - on
+                                                  - monthLimit
+                                                additionalProperties: false
+                                          required:
+                                            - name
+                                            - visible
+                                            - priceCents
+                                            - features
+                                          additionalProperties: false
+                                        after:
+                                          type: object
+                                          properties:
+                                            name:
+                                              type: string
+                                            visible:
+                                              type: boolean
+                                            priceCents:
+                                              anyOf:
+                                                - type: integer
+                                                  minimum: 0
+                                                  maximum: 9007199254740991
+                                                - type: "null"
+                                              description: "A month; null: not set"
+                                            features:
+                                              type: array
+                                              items:
+                                                type: object
+                                                properties:
+                                                  key:
+                                                    type: string
+                                                    enum:
+                                                      - address_search
+                                                      - texts
+                                                      - emails
+                                                      - photos
+                                                  on:
+                                                    type: boolean
+                                                  monthLimit:
+                                                    anyOf:
+                                                      - type: integer
+                                                        minimum: 0
+                                                        maximum: 9007199254740991
+                                                      - type: "null"
+                                                    description: Uses a month; null when it has none
+                                                required:
+                                                  - key
+                                                  - on
+                                                  - monthLimit
+                                                additionalProperties: false
+                                          required:
+                                            - name
+                                            - visible
+                                            - priceCents
+                                            - features
+                                          additionalProperties: false
+                                      required:
+                                        - kind
+                                        - plan
+                                        - before
+                                        - after
+                                      additionalProperties: false
+                                    - type: object
+                                      properties:
+                                        kind:
+                                          type: string
+                                          const: switch
+                                        feature:
+                                          type: string
+                                          enum:
+                                            - address_search
+                                            - texts
+                                            - emails
+                                            - photos
+                                        before:
+                                          type: object
+                                          properties:
+                                            paused:
+                                              type: boolean
+                                            dayLimit:
+                                              anyOf:
+                                                - type: integer
+                                                  minimum: 1
+                                                  maximum: 9007199254740991
+                                                - type: "null"
+                                          required:
+                                            - paused
+                                            - dayLimit
+                                          additionalProperties: false
+                                        after:
+                                          type: object
+                                          properties:
+                                            paused:
+                                              type: boolean
+                                            dayLimit:
+                                              anyOf:
+                                                - type: integer
+                                                  minimum: 1
+                                                  maximum: 9007199254740991
+                                                - type: "null"
+                                          required:
+                                            - paused
+                                            - dayLimit
+                                          additionalProperties: false
+                                      required:
+                                        - kind
+                                        - feature
+                                        - before
+                                        - after
+                                      additionalProperties: false
+                                - type: "null"
+                              description: "null: a change this version can't read"
+                          required:
+                            - id
+                            - at
+                            - by
+                            - business
+                            - reason
+                            - change
+                          additionalProperties: false
+                      nextCursor:
+                        type:
+                          - string
+                          - "null"
+                    required:
+                      - items
+                      - nextCursor
+                    additionalProperties: false
+                    description: The newest; more with listAdminChanges
+                required:
+                  - id
+                  - name
+                  - createdAt
+                  - owner
+                  - plan
+                  - costMicros
+                  - newMonthAt
+                  - features
+                  - changes
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description:
+            "second_step_needed: The caller is an admin with no 2-step code in this session, or one
+            over 12 hours old"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not an admin, or no such business, or it is closed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/admin/businesses/{businessId}/plan:
+    put:
+      operationId: setBusinessPlan
+      summary: Move a business to another plan. Its own changes of a feature stay
+      tags:
+        - billing
+      security:
+        - bearer: []
+      x-permission: signed_in
+      parameters:
+        - name: businessId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                plan:
+                  type: string
+                  pattern: ^[a-z][a-z_]{0,39}$
+                reason:
+                  type: string
+                  maxLength: 500
+                  description: Why. Kept in the history for good; never a customer
+                seen:
+                  type: object
+                  properties:
+                    plan:
+                      type: string
+                      pattern: ^[a-z][a-z_]{0,39}$
+                  required:
+                    - plan
+                  description: What the caller saw
+              required:
+                - plan
+                - reason
+                - seen
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                    pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                  name:
+                    type: string
+                  createdAt:
+                    type: string
+                    format: date-time
+                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                  owner:
+                    anyOf:
+                      - type: object
+                        properties:
+                          name:
+                            type:
+                              - string
+                              - "null"
+                          email:
+                            type:
+                              - string
+                              - "null"
+                        required:
+                          - name
+                          - email
+                        additionalProperties: false
+                      - type: "null"
+                    description: The owner longest in the business; null when nobody owns it
+                  plan:
+                    type: object
+                    properties:
+                      key:
+                        type: string
+                        pattern: ^[a-z][a-z_]{0,39}$
+                      name:
+                        type: string
+                    required:
+                      - key
+                      - name
+                    additionalProperties: false
+                  costMicros:
+                    type: integer
+                    minimum: 0
+                    maximum: 9007199254740991
+                    description: Estimate, in millionths of a dollar
+                  newMonthAt:
+                    type: string
+                    format: date-time
+                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                    description: When the counts start again at 0
+                  features:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        choice:
+                          type: string
+                          enum:
+                            - plan
+                            - on
+                            - off
+                        monthLimit:
+                          anyOf:
+                            - type: integer
+                              minimum: 0
+                              maximum: 9007199254740991
+                            - type: "null"
+                          description: Uses a month; null when it has none
+                        endsAt:
+                          anyOf:
+                            - type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            - type: "null"
+                          description: "Then the plan decides again; null: no end"
+                        key:
+                          type: string
+                          enum:
+                            - address_search
+                            - texts
+                            - emails
+                            - photos
+                        kind:
+                          type: string
+                          enum:
+                            - stops
+                            - counts
+                        on:
+                          type: boolean
+                          description: What it comes to now
+                        plan:
+                          type: object
+                          properties:
+                            on:
+                              type: boolean
+                            monthLimit:
+                              anyOf:
+                                - type: integer
+                                  minimum: 0
+                                  maximum: 9007199254740991
+                                - type: "null"
+                              description: Uses a month; null when it has none
+                            isSet:
+                              type: boolean
+                              description: "False: the plan says nothing about it, so it is off"
+                          required:
+                            - on
+                            - monthLimit
+                            - isSet
+                          additionalProperties: false
+                        used:
+                          type: integer
+                          minimum: 0
+                          maximum: 9007199254740991
+                          description: This UTC month
+                        costMicros:
+                          type: integer
+                          minimum: 0
+                          maximum: 9007199254740991
+                          description: Estimate, in millionths of a dollar
+                        costMicrosEach:
+                          type: integer
+                          minimum: 0
+                          maximum: 9007199254740991
+                          description: Estimate, in millionths of a dollar
+                        pausedSince:
+                          anyOf:
+                            - type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            - type: "null"
+                          description: Paused for every business
+                      required:
+                        - choice
+                        - monthLimit
+                        - endsAt
+                        - key
+                        - kind
+                        - on
+                        - plan
+                        - used
+                        - costMicros
+                        - costMicrosEach
+                        - pausedSince
+                      additionalProperties: false
+                  changes:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            at:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            by:
+                              anyOf:
+                                - type: object
+                                  properties:
+                                    id:
+                                      type: string
+                                      format: uuid
+                                      pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                    email:
+                                      type:
+                                        - string
+                                        - "null"
+                                  required:
+                                    - id
+                                    - email
+                                  additionalProperties: false
+                                - type: "null"
+                              description: "The admin; null: by hand in the database"
+                            business:
+                              anyOf:
+                                - type: object
+                                  properties:
+                                    id:
+                                      type: string
+                                      format: uuid
+                                      pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                    name:
+                                      type:
+                                        - string
+                                        - "null"
+                                  required:
+                                    - id
+                                    - name
+                                  additionalProperties: false
+                                - type: "null"
+                              description: "null: for everyone"
+                            reason:
+                              type: string
+                            change:
+                              anyOf:
+                                - oneOf:
+                                    - type: object
+                                      properties:
+                                        kind:
+                                          type: string
+                                          const: business_plan
+                                        before:
+                                          type: object
+                                          properties:
+                                            plan:
+                                              type: string
+                                              pattern: ^[a-z][a-z_]{0,39}$
+                                          required:
+                                            - plan
+                                          additionalProperties: false
+                                        after:
+                                          type: object
+                                          properties:
+                                            plan:
+                                              type: string
+                                              pattern: ^[a-z][a-z_]{0,39}$
+                                          required:
+                                            - plan
+                                          additionalProperties: false
+                                      required:
+                                        - kind
+                                        - before
+                                        - after
+                                      additionalProperties: false
+                                    - type: object
+                                      properties:
+                                        kind:
+                                          type: string
+                                          const: business_feature
+                                        feature:
+                                          type: string
+                                          enum:
+                                            - address_search
+                                            - texts
+                                            - emails
+                                            - photos
+                                        before:
+                                          type: object
+                                          properties:
+                                            choice:
+                                              type: string
+                                              enum:
+                                                - plan
+                                                - on
+                                                - off
+                                            monthLimit:
+                                              anyOf:
+                                                - type: integer
+                                                  minimum: 0
+                                                  maximum: 9007199254740991
+                                                - type: "null"
+                                              description: Uses a month; null when it has none
+                                            endsAt:
+                                              anyOf:
+                                                - type: string
+                                                  format: date-time
+                                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                                - type: "null"
+                                              description: "Then the plan decides again; null: no end"
+                                            on:
+                                              type: boolean
+                                              description: What it came to, also when the plan decided
+                                          required:
+                                            - choice
+                                            - monthLimit
+                                            - endsAt
+                                            - on
+                                          additionalProperties: false
+                                        after:
+                                          type: object
+                                          properties:
+                                            choice:
+                                              type: string
+                                              enum:
+                                                - plan
+                                                - on
+                                                - off
+                                            monthLimit:
+                                              anyOf:
+                                                - type: integer
+                                                  minimum: 0
+                                                  maximum: 9007199254740991
+                                                - type: "null"
+                                              description: Uses a month; null when it has none
+                                            endsAt:
+                                              anyOf:
+                                                - type: string
+                                                  format: date-time
+                                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                                - type: "null"
+                                              description: "Then the plan decides again; null: no end"
+                                            on:
+                                              type: boolean
+                                              description: What it came to, also when the plan decided
+                                          required:
+                                            - choice
+                                            - monthLimit
+                                            - endsAt
+                                            - on
+                                          additionalProperties: false
+                                      required:
+                                        - kind
+                                        - feature
+                                        - before
+                                        - after
+                                      additionalProperties: false
+                                    - type: object
+                                      properties:
+                                        kind:
+                                          type: string
+                                          const: plan
+                                        plan:
+                                          type: string
+                                          pattern: ^[a-z][a-z_]{0,39}$
+                                        before:
+                                          type: object
+                                          properties:
+                                            name:
+                                              type: string
+                                            visible:
+                                              type: boolean
+                                            priceCents:
+                                              anyOf:
+                                                - type: integer
+                                                  minimum: 0
+                                                  maximum: 9007199254740991
+                                                - type: "null"
+                                              description: "A month; null: not set"
+                                            features:
+                                              type: array
+                                              items:
+                                                type: object
+                                                properties:
+                                                  key:
+                                                    type: string
+                                                    enum:
+                                                      - address_search
+                                                      - texts
+                                                      - emails
+                                                      - photos
+                                                  on:
+                                                    type: boolean
+                                                  monthLimit:
+                                                    anyOf:
+                                                      - type: integer
+                                                        minimum: 0
+                                                        maximum: 9007199254740991
+                                                      - type: "null"
+                                                    description: Uses a month; null when it has none
+                                                required:
+                                                  - key
+                                                  - on
+                                                  - monthLimit
+                                                additionalProperties: false
+                                          required:
+                                            - name
+                                            - visible
+                                            - priceCents
+                                            - features
+                                          additionalProperties: false
+                                        after:
+                                          type: object
+                                          properties:
+                                            name:
+                                              type: string
+                                            visible:
+                                              type: boolean
+                                            priceCents:
+                                              anyOf:
+                                                - type: integer
+                                                  minimum: 0
+                                                  maximum: 9007199254740991
+                                                - type: "null"
+                                              description: "A month; null: not set"
+                                            features:
+                                              type: array
+                                              items:
+                                                type: object
+                                                properties:
+                                                  key:
+                                                    type: string
+                                                    enum:
+                                                      - address_search
+                                                      - texts
+                                                      - emails
+                                                      - photos
+                                                  on:
+                                                    type: boolean
+                                                  monthLimit:
+                                                    anyOf:
+                                                      - type: integer
+                                                        minimum: 0
+                                                        maximum: 9007199254740991
+                                                      - type: "null"
+                                                    description: Uses a month; null when it has none
+                                                required:
+                                                  - key
+                                                  - on
+                                                  - monthLimit
+                                                additionalProperties: false
+                                          required:
+                                            - name
+                                            - visible
+                                            - priceCents
+                                            - features
+                                          additionalProperties: false
+                                      required:
+                                        - kind
+                                        - plan
+                                        - before
+                                        - after
+                                      additionalProperties: false
+                                    - type: object
+                                      properties:
+                                        kind:
+                                          type: string
+                                          const: switch
+                                        feature:
+                                          type: string
+                                          enum:
+                                            - address_search
+                                            - texts
+                                            - emails
+                                            - photos
+                                        before:
+                                          type: object
+                                          properties:
+                                            paused:
+                                              type: boolean
+                                            dayLimit:
+                                              anyOf:
+                                                - type: integer
+                                                  minimum: 1
+                                                  maximum: 9007199254740991
+                                                - type: "null"
+                                          required:
+                                            - paused
+                                            - dayLimit
+                                          additionalProperties: false
+                                        after:
+                                          type: object
+                                          properties:
+                                            paused:
+                                              type: boolean
+                                            dayLimit:
+                                              anyOf:
+                                                - type: integer
+                                                  minimum: 1
+                                                  maximum: 9007199254740991
+                                                - type: "null"
+                                          required:
+                                            - paused
+                                            - dayLimit
+                                          additionalProperties: false
+                                      required:
+                                        - kind
+                                        - feature
+                                        - before
+                                        - after
+                                      additionalProperties: false
+                                - type: "null"
+                              description: "null: a change this version can't read"
+                          required:
+                            - id
+                            - at
+                            - by
+                            - business
+                            - reason
+                            - change
+                          additionalProperties: false
+                      nextCursor:
+                        type:
+                          - string
+                          - "null"
+                    required:
+                      - items
+                      - nextCursor
+                    additionalProperties: false
+                    description: The newest; more with listAdminChanges
+                required:
+                  - id
+                  - name
+                  - createdAt
+                  - owner
+                  - plan
+                  - costMicros
+                  - newMonthAt
+                  - features
+                  - changes
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description:
+            "second_step_needed: The caller is an admin with no 2-step code in this session, or one
+            over 12 hours old"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not an admin, or no such business, or it is closed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description:
+            "changed_since: It is not as the caller saw it any more. Nothing was saved; read it
+            again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/admin/businesses/{businessId}/features/{key}:
+    put:
+      operationId: setBusinessFeature
+      summary: Turn a paid feature on or off for one business, or back to what its plan says
+      tags:
+        - billing
+      security:
+        - bearer: []
+      x-permission: signed_in
+      parameters:
+        - name: businessId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: key
+          in: path
+          required: true
+          schema:
+            type: string
+            enum:
+              - address_search
+              - texts
+              - emails
+              - photos
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                choice:
+                  type: string
+                  enum:
+                    - plan
+                    - on
+                    - off
+                monthLimit:
+                  anyOf:
+                    - type: integer
+                      minimum: 1
+                      maximum: 1000000
+                    - type: "null"
+                endsAt:
+                  anyOf:
+                    - type: string
+                      format: date-time
+                      pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                    - type: "null"
+                  description: "Then the plan decides again; null: no end"
+                reason:
+                  type: string
+                  maxLength: 500
+                  description: Why. Kept in the history for good; never a customer
+                seen:
+                  type: object
+                  properties:
+                    choice:
+                      type: string
+                      enum:
+                        - plan
+                        - on
+                        - off
+                    monthLimit:
+                      anyOf:
+                        - type: integer
+                          minimum: 0
+                          maximum: 9007199254740991
+                        - type: "null"
+                      description: Uses a month; null when it has none
+                    endsAt:
+                      anyOf:
+                        - type: string
+                          format: date-time
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                        - type: "null"
+                      description: "Then the plan decides again; null: no end"
+                  required:
+                    - choice
+                    - monthLimit
+                    - endsAt
+                  description: What the caller saw
+              required:
+                - choice
+                - monthLimit
+                - endsAt
+                - reason
+                - seen
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                    pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                  name:
+                    type: string
+                  createdAt:
+                    type: string
+                    format: date-time
+                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                  owner:
+                    anyOf:
+                      - type: object
+                        properties:
+                          name:
+                            type:
+                              - string
+                              - "null"
+                          email:
+                            type:
+                              - string
+                              - "null"
+                        required:
+                          - name
+                          - email
+                        additionalProperties: false
+                      - type: "null"
+                    description: The owner longest in the business; null when nobody owns it
+                  plan:
+                    type: object
+                    properties:
+                      key:
+                        type: string
+                        pattern: ^[a-z][a-z_]{0,39}$
+                      name:
+                        type: string
+                    required:
+                      - key
+                      - name
+                    additionalProperties: false
+                  costMicros:
+                    type: integer
+                    minimum: 0
+                    maximum: 9007199254740991
+                    description: Estimate, in millionths of a dollar
+                  newMonthAt:
+                    type: string
+                    format: date-time
+                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                    description: When the counts start again at 0
+                  features:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        choice:
+                          type: string
+                          enum:
+                            - plan
+                            - on
+                            - off
+                        monthLimit:
+                          anyOf:
+                            - type: integer
+                              minimum: 0
+                              maximum: 9007199254740991
+                            - type: "null"
+                          description: Uses a month; null when it has none
+                        endsAt:
+                          anyOf:
+                            - type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            - type: "null"
+                          description: "Then the plan decides again; null: no end"
+                        key:
+                          type: string
+                          enum:
+                            - address_search
+                            - texts
+                            - emails
+                            - photos
+                        kind:
+                          type: string
+                          enum:
+                            - stops
+                            - counts
+                        on:
+                          type: boolean
+                          description: What it comes to now
+                        plan:
+                          type: object
+                          properties:
+                            on:
+                              type: boolean
+                            monthLimit:
+                              anyOf:
+                                - type: integer
+                                  minimum: 0
+                                  maximum: 9007199254740991
+                                - type: "null"
+                              description: Uses a month; null when it has none
+                            isSet:
+                              type: boolean
+                              description: "False: the plan says nothing about it, so it is off"
+                          required:
+                            - on
+                            - monthLimit
+                            - isSet
+                          additionalProperties: false
+                        used:
+                          type: integer
+                          minimum: 0
+                          maximum: 9007199254740991
+                          description: This UTC month
+                        costMicros:
+                          type: integer
+                          minimum: 0
+                          maximum: 9007199254740991
+                          description: Estimate, in millionths of a dollar
+                        costMicrosEach:
+                          type: integer
+                          minimum: 0
+                          maximum: 9007199254740991
+                          description: Estimate, in millionths of a dollar
+                        pausedSince:
+                          anyOf:
+                            - type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            - type: "null"
+                          description: Paused for every business
+                      required:
+                        - choice
+                        - monthLimit
+                        - endsAt
+                        - key
+                        - kind
+                        - on
+                        - plan
+                        - used
+                        - costMicros
+                        - costMicrosEach
+                        - pausedSince
+                      additionalProperties: false
+                  changes:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            at:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            by:
+                              anyOf:
+                                - type: object
+                                  properties:
+                                    id:
+                                      type: string
+                                      format: uuid
+                                      pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                    email:
+                                      type:
+                                        - string
+                                        - "null"
+                                  required:
+                                    - id
+                                    - email
+                                  additionalProperties: false
+                                - type: "null"
+                              description: "The admin; null: by hand in the database"
+                            business:
+                              anyOf:
+                                - type: object
+                                  properties:
+                                    id:
+                                      type: string
+                                      format: uuid
+                                      pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                    name:
+                                      type:
+                                        - string
+                                        - "null"
+                                  required:
+                                    - id
+                                    - name
+                                  additionalProperties: false
+                                - type: "null"
+                              description: "null: for everyone"
+                            reason:
+                              type: string
+                            change:
+                              anyOf:
+                                - oneOf:
+                                    - type: object
+                                      properties:
+                                        kind:
+                                          type: string
+                                          const: business_plan
+                                        before:
+                                          type: object
+                                          properties:
+                                            plan:
+                                              type: string
+                                              pattern: ^[a-z][a-z_]{0,39}$
+                                          required:
+                                            - plan
+                                          additionalProperties: false
+                                        after:
+                                          type: object
+                                          properties:
+                                            plan:
+                                              type: string
+                                              pattern: ^[a-z][a-z_]{0,39}$
+                                          required:
+                                            - plan
+                                          additionalProperties: false
+                                      required:
+                                        - kind
+                                        - before
+                                        - after
+                                      additionalProperties: false
+                                    - type: object
+                                      properties:
+                                        kind:
+                                          type: string
+                                          const: business_feature
+                                        feature:
+                                          type: string
+                                          enum:
+                                            - address_search
+                                            - texts
+                                            - emails
+                                            - photos
+                                        before:
+                                          type: object
+                                          properties:
+                                            choice:
+                                              type: string
+                                              enum:
+                                                - plan
+                                                - on
+                                                - off
+                                            monthLimit:
+                                              anyOf:
+                                                - type: integer
+                                                  minimum: 0
+                                                  maximum: 9007199254740991
+                                                - type: "null"
+                                              description: Uses a month; null when it has none
+                                            endsAt:
+                                              anyOf:
+                                                - type: string
+                                                  format: date-time
+                                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                                - type: "null"
+                                              description: "Then the plan decides again; null: no end"
+                                            on:
+                                              type: boolean
+                                              description: What it came to, also when the plan decided
+                                          required:
+                                            - choice
+                                            - monthLimit
+                                            - endsAt
+                                            - on
+                                          additionalProperties: false
+                                        after:
+                                          type: object
+                                          properties:
+                                            choice:
+                                              type: string
+                                              enum:
+                                                - plan
+                                                - on
+                                                - off
+                                            monthLimit:
+                                              anyOf:
+                                                - type: integer
+                                                  minimum: 0
+                                                  maximum: 9007199254740991
+                                                - type: "null"
+                                              description: Uses a month; null when it has none
+                                            endsAt:
+                                              anyOf:
+                                                - type: string
+                                                  format: date-time
+                                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                                - type: "null"
+                                              description: "Then the plan decides again; null: no end"
+                                            on:
+                                              type: boolean
+                                              description: What it came to, also when the plan decided
+                                          required:
+                                            - choice
+                                            - monthLimit
+                                            - endsAt
+                                            - on
+                                          additionalProperties: false
+                                      required:
+                                        - kind
+                                        - feature
+                                        - before
+                                        - after
+                                      additionalProperties: false
+                                    - type: object
+                                      properties:
+                                        kind:
+                                          type: string
+                                          const: plan
+                                        plan:
+                                          type: string
+                                          pattern: ^[a-z][a-z_]{0,39}$
+                                        before:
+                                          type: object
+                                          properties:
+                                            name:
+                                              type: string
+                                            visible:
+                                              type: boolean
+                                            priceCents:
+                                              anyOf:
+                                                - type: integer
+                                                  minimum: 0
+                                                  maximum: 9007199254740991
+                                                - type: "null"
+                                              description: "A month; null: not set"
+                                            features:
+                                              type: array
+                                              items:
+                                                type: object
+                                                properties:
+                                                  key:
+                                                    type: string
+                                                    enum:
+                                                      - address_search
+                                                      - texts
+                                                      - emails
+                                                      - photos
+                                                  on:
+                                                    type: boolean
+                                                  monthLimit:
+                                                    anyOf:
+                                                      - type: integer
+                                                        minimum: 0
+                                                        maximum: 9007199254740991
+                                                      - type: "null"
+                                                    description: Uses a month; null when it has none
+                                                required:
+                                                  - key
+                                                  - on
+                                                  - monthLimit
+                                                additionalProperties: false
+                                          required:
+                                            - name
+                                            - visible
+                                            - priceCents
+                                            - features
+                                          additionalProperties: false
+                                        after:
+                                          type: object
+                                          properties:
+                                            name:
+                                              type: string
+                                            visible:
+                                              type: boolean
+                                            priceCents:
+                                              anyOf:
+                                                - type: integer
+                                                  minimum: 0
+                                                  maximum: 9007199254740991
+                                                - type: "null"
+                                              description: "A month; null: not set"
+                                            features:
+                                              type: array
+                                              items:
+                                                type: object
+                                                properties:
+                                                  key:
+                                                    type: string
+                                                    enum:
+                                                      - address_search
+                                                      - texts
+                                                      - emails
+                                                      - photos
+                                                  on:
+                                                    type: boolean
+                                                  monthLimit:
+                                                    anyOf:
+                                                      - type: integer
+                                                        minimum: 0
+                                                        maximum: 9007199254740991
+                                                      - type: "null"
+                                                    description: Uses a month; null when it has none
+                                                required:
+                                                  - key
+                                                  - on
+                                                  - monthLimit
+                                                additionalProperties: false
+                                          required:
+                                            - name
+                                            - visible
+                                            - priceCents
+                                            - features
+                                          additionalProperties: false
+                                      required:
+                                        - kind
+                                        - plan
+                                        - before
+                                        - after
+                                      additionalProperties: false
+                                    - type: object
+                                      properties:
+                                        kind:
+                                          type: string
+                                          const: switch
+                                        feature:
+                                          type: string
+                                          enum:
+                                            - address_search
+                                            - texts
+                                            - emails
+                                            - photos
+                                        before:
+                                          type: object
+                                          properties:
+                                            paused:
+                                              type: boolean
+                                            dayLimit:
+                                              anyOf:
+                                                - type: integer
+                                                  minimum: 1
+                                                  maximum: 9007199254740991
+                                                - type: "null"
+                                          required:
+                                            - paused
+                                            - dayLimit
+                                          additionalProperties: false
+                                        after:
+                                          type: object
+                                          properties:
+                                            paused:
+                                              type: boolean
+                                            dayLimit:
+                                              anyOf:
+                                                - type: integer
+                                                  minimum: 1
+                                                  maximum: 9007199254740991
+                                                - type: "null"
+                                          required:
+                                            - paused
+                                            - dayLimit
+                                          additionalProperties: false
+                                      required:
+                                        - kind
+                                        - feature
+                                        - before
+                                        - after
+                                      additionalProperties: false
+                                - type: "null"
+                              description: "null: a change this version can't read"
+                          required:
+                            - id
+                            - at
+                            - by
+                            - business
+                            - reason
+                            - change
+                          additionalProperties: false
+                      nextCursor:
+                        type:
+                          - string
+                          - "null"
+                    required:
+                      - items
+                      - nextCursor
+                    additionalProperties: false
+                    description: The newest; more with listAdminChanges
+                required:
+                  - id
+                  - name
+                  - createdAt
+                  - owner
+                  - plan
+                  - costMicros
+                  - newMonthAt
+                  - features
+                  - changes
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description:
+            "second_step_needed: The caller is an admin with no 2-step code in this session, or one
+            over 12 hours old"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not an admin, or no such business, or it is closed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: |-
+            changed_since: It is not as the caller saw it any more. Nothing was saved; read it again
+
+            limit_needed: On, for a feature that stops, with no limit a month
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/admin/plans:
+    get:
+      operationId: listAdminPlans
+      summary: Every plan, hidden ones too, and what each gives. A handful, so no pages
+      tags:
+        - billing
+      security:
+        - bearer: []
+      x-permission: signed_in
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  plans:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        key:
+                          type: string
+                          pattern: ^[a-z][a-z_]{0,39}$
+                        name:
+                          type: string
+                        visible:
+                          type: boolean
+                        priceCents:
+                          anyOf:
+                            - type: integer
+                              minimum: 0
+                              maximum: 9007199254740991
+                            - type: "null"
+                          description: "A month; null: not set"
+                        businesses:
+                          type: integer
+                          minimum: 0
+                          maximum: 9007199254740991
+                          description: How many open businesses are on it
+                        features:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              on:
+                                type: boolean
+                              monthLimit:
+                                anyOf:
+                                  - type: integer
+                                    minimum: 0
+                                    maximum: 9007199254740991
+                                  - type: "null"
+                                description: Uses a month; null when it has none
+                              isSet:
+                                type: boolean
+                                description: "False: the plan says nothing about it, so it is off"
+                              key:
+                                type: string
+                                enum:
+                                  - address_search
+                                  - texts
+                                  - emails
+                                  - photos
+                              kind:
+                                type: string
+                                enum:
+                                  - stops
+                                  - counts
+                            required:
+                              - on
+                              - monthLimit
+                              - isSet
+                              - key
+                              - kind
+                            additionalProperties: false
+                      required:
+                        - key
+                        - name
+                        - visible
+                        - priceCents
+                        - businesses
+                        - features
+                      additionalProperties: false
+                required:
+                  - plans
+                additionalProperties: false
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description:
+            "second_step_needed: The caller is an admin with no 2-step code in this session, or one
+            over 12 hours old"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not an admin"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/admin/changes:
+    get:
+      operationId: listAdminChanges
+      summary: Every change made here or by hand, newest first
+      tags:
+        - billing
+      security:
+        - bearer: []
+      x-permission: signed_in
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            default: 25
+            type: integer
+            minimum: 1
+            maximum: 100
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+        - name: businessId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        at:
+                          type: string
+                          format: date-time
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                        by:
+                          anyOf:
+                            - type: object
+                              properties:
+                                id:
+                                  type: string
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                email:
+                                  type:
+                                    - string
+                                    - "null"
+                              required:
+                                - id
+                                - email
+                              additionalProperties: false
+                            - type: "null"
+                          description: "The admin; null: by hand in the database"
+                        business:
+                          anyOf:
+                            - type: object
+                              properties:
+                                id:
+                                  type: string
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                name:
+                                  type:
+                                    - string
+                                    - "null"
+                              required:
+                                - id
+                                - name
+                              additionalProperties: false
+                            - type: "null"
+                          description: "null: for everyone"
+                        reason:
+                          type: string
+                        change:
+                          anyOf:
+                            - oneOf:
+                                - type: object
+                                  properties:
+                                    kind:
+                                      type: string
+                                      const: business_plan
+                                    before:
+                                      type: object
+                                      properties:
+                                        plan:
+                                          type: string
+                                          pattern: ^[a-z][a-z_]{0,39}$
+                                      required:
+                                        - plan
+                                      additionalProperties: false
+                                    after:
+                                      type: object
+                                      properties:
+                                        plan:
+                                          type: string
+                                          pattern: ^[a-z][a-z_]{0,39}$
+                                      required:
+                                        - plan
+                                      additionalProperties: false
+                                  required:
+                                    - kind
+                                    - before
+                                    - after
+                                  additionalProperties: false
+                                - type: object
+                                  properties:
+                                    kind:
+                                      type: string
+                                      const: business_feature
+                                    feature:
+                                      type: string
+                                      enum:
+                                        - address_search
+                                        - texts
+                                        - emails
+                                        - photos
+                                    before:
+                                      type: object
+                                      properties:
+                                        choice:
+                                          type: string
+                                          enum:
+                                            - plan
+                                            - on
+                                            - off
+                                        monthLimit:
+                                          anyOf:
+                                            - type: integer
+                                              minimum: 0
+                                              maximum: 9007199254740991
+                                            - type: "null"
+                                          description: Uses a month; null when it has none
+                                        endsAt:
+                                          anyOf:
+                                            - type: string
+                                              format: date-time
+                                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                            - type: "null"
+                                          description: "Then the plan decides again; null: no end"
+                                        on:
+                                          type: boolean
+                                          description: What it came to, also when the plan decided
+                                      required:
+                                        - choice
+                                        - monthLimit
+                                        - endsAt
+                                        - on
+                                      additionalProperties: false
+                                    after:
+                                      type: object
+                                      properties:
+                                        choice:
+                                          type: string
+                                          enum:
+                                            - plan
+                                            - on
+                                            - off
+                                        monthLimit:
+                                          anyOf:
+                                            - type: integer
+                                              minimum: 0
+                                              maximum: 9007199254740991
+                                            - type: "null"
+                                          description: Uses a month; null when it has none
+                                        endsAt:
+                                          anyOf:
+                                            - type: string
+                                              format: date-time
+                                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                            - type: "null"
+                                          description: "Then the plan decides again; null: no end"
+                                        on:
+                                          type: boolean
+                                          description: What it came to, also when the plan decided
+                                      required:
+                                        - choice
+                                        - monthLimit
+                                        - endsAt
+                                        - on
+                                      additionalProperties: false
+                                  required:
+                                    - kind
+                                    - feature
+                                    - before
+                                    - after
+                                  additionalProperties: false
+                                - type: object
+                                  properties:
+                                    kind:
+                                      type: string
+                                      const: plan
+                                    plan:
+                                      type: string
+                                      pattern: ^[a-z][a-z_]{0,39}$
+                                    before:
+                                      type: object
+                                      properties:
+                                        name:
+                                          type: string
+                                        visible:
+                                          type: boolean
+                                        priceCents:
+                                          anyOf:
+                                            - type: integer
+                                              minimum: 0
+                                              maximum: 9007199254740991
+                                            - type: "null"
+                                          description: "A month; null: not set"
+                                        features:
+                                          type: array
+                                          items:
+                                            type: object
+                                            properties:
+                                              key:
+                                                type: string
+                                                enum:
+                                                  - address_search
+                                                  - texts
+                                                  - emails
+                                                  - photos
+                                              on:
+                                                type: boolean
+                                              monthLimit:
+                                                anyOf:
+                                                  - type: integer
+                                                    minimum: 0
+                                                    maximum: 9007199254740991
+                                                  - type: "null"
+                                                description: Uses a month; null when it has none
+                                            required:
+                                              - key
+                                              - on
+                                              - monthLimit
+                                            additionalProperties: false
+                                      required:
+                                        - name
+                                        - visible
+                                        - priceCents
+                                        - features
+                                      additionalProperties: false
+                                    after:
+                                      type: object
+                                      properties:
+                                        name:
+                                          type: string
+                                        visible:
+                                          type: boolean
+                                        priceCents:
+                                          anyOf:
+                                            - type: integer
+                                              minimum: 0
+                                              maximum: 9007199254740991
+                                            - type: "null"
+                                          description: "A month; null: not set"
+                                        features:
+                                          type: array
+                                          items:
+                                            type: object
+                                            properties:
+                                              key:
+                                                type: string
+                                                enum:
+                                                  - address_search
+                                                  - texts
+                                                  - emails
+                                                  - photos
+                                              on:
+                                                type: boolean
+                                              monthLimit:
+                                                anyOf:
+                                                  - type: integer
+                                                    minimum: 0
+                                                    maximum: 9007199254740991
+                                                  - type: "null"
+                                                description: Uses a month; null when it has none
+                                            required:
+                                              - key
+                                              - on
+                                              - monthLimit
+                                            additionalProperties: false
+                                      required:
+                                        - name
+                                        - visible
+                                        - priceCents
+                                        - features
+                                      additionalProperties: false
+                                  required:
+                                    - kind
+                                    - plan
+                                    - before
+                                    - after
+                                  additionalProperties: false
+                                - type: object
+                                  properties:
+                                    kind:
+                                      type: string
+                                      const: switch
+                                    feature:
+                                      type: string
+                                      enum:
+                                        - address_search
+                                        - texts
+                                        - emails
+                                        - photos
+                                    before:
+                                      type: object
+                                      properties:
+                                        paused:
+                                          type: boolean
+                                        dayLimit:
+                                          anyOf:
+                                            - type: integer
+                                              minimum: 1
+                                              maximum: 9007199254740991
+                                            - type: "null"
+                                      required:
+                                        - paused
+                                        - dayLimit
+                                      additionalProperties: false
+                                    after:
+                                      type: object
+                                      properties:
+                                        paused:
+                                          type: boolean
+                                        dayLimit:
+                                          anyOf:
+                                            - type: integer
+                                              minimum: 1
+                                              maximum: 9007199254740991
+                                            - type: "null"
+                                      required:
+                                        - paused
+                                        - dayLimit
+                                      additionalProperties: false
+                                  required:
+                                    - kind
+                                    - feature
+                                    - before
+                                    - after
+                                  additionalProperties: false
+                            - type: "null"
+                          description: "null: a change this version can't read"
+                      required:
+                        - id
+                        - at
+                        - by
+                        - business
+                        - reason
+                        - change
+                      additionalProperties: false
+                  nextCursor:
+                    type:
+                      - string
+                      - "null"
+                required:
+                  - items
+                  - nextCursor
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description:
+            "second_step_needed: The caller is an admin with no 2-step code in this session, or one
+            over 12 hours old"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not an admin"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
 components:
   schemas:
     ApiError:

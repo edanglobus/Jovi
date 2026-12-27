@@ -64,7 +64,7 @@ export const emailCapOwner =
     });
 
 /** A notice that can't wait, as `countNotice` counts it and its alert names it. */
-export type NoticeKind = "email_changed" | "paid_feature_full";
+export type NoticeKind = "email_changed" | "paid_feature_full" | "admin_change";
 
 export type EmailCap = ReturnType<typeof createEmailCap>;
 
@@ -192,7 +192,8 @@ export function createEmailCap(deps: {
     /**
      * Counts a notice that can't wait, up to the total and the spare. Never throws and never holds
      * it back: "your email was changed" warns a person whose account may be stolen, and "paid
-     * feature paused today" (B679) is no use tomorrow.
+     * feature paused today" (B679) is no use tomorrow. A change on the admin page (B681) has its
+     * own number a day, checked before the send.
      */
     countNotice: async (kind: NoticeKind): Promise<void> => {
       const now = today();

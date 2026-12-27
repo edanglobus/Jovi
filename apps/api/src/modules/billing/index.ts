@@ -1,13 +1,20 @@
 // Module: billing. Plans as data, and the one check of a paid feature that counts each use
-// (B677). Publishes PaidFeatureDayFull (outbox) and listens to it itself (B679).
+// (B677), and the admin page's businesses, plans and history (B681). Publishes PaidFeatureDayFull
+// (B679) and AdminChangeSaved (B681) to the outbox and listens to both itself.
 // This file is the only public door into the module. Other modules import from here only.
 import type { Db } from "../../platform/db";
 import type { EventBus } from "../../platform/events";
+import type { OutboxDeliverer } from "../../platform/outbox";
 import { outsideTransaction } from "../../platform/outside-transaction";
+import { createAdminRepo, createChangeEmails } from "./adapters/db/admin.repo";
 import { createBillingRepo } from "./adapters/db/billing.repo";
+import { mountAdminRoutes } from "./adapters/http/admin.routes";
+import { adminPage } from "./application/admin";
+import { type AdminChangeSaved, emailAdminChange } from "./application/email-admin-change";
 import { emailDayFull, type PaidFeatureDayFull } from "./application/email-day-full";
 
 export { addressSearchOff, featureOff } from "./application/feature-off";
+export { mountAdminRoutes };
 
 /**
  * `take` before each paid call: it answers the outcome and throws only when the check itself
@@ -17,8 +24,24 @@ export { addressSearchOff, featureOff } from "./application/feature-off";
 export const createBillingModule = (deps: { db: Db }) =>
   outsideTransaction("billing", createBillingRepo(deps.db));
 
+/** What the admin page reads and changes. */
+export const createAdminPage = (deps: { db: Db; outbox: Pick<OutboxDeliverer, "deliverDue"> }) =>
+  adminPage({ admin: createAdminRepo(deps.db), outbox: deps.outbox });
+
 /** The events billing listens to. */
 export function subscribeBilling(events: EventBus, deps: Parameters<typeof emailDayFull>[0]) {
   // Written by billing.take, after the commit.
   events.subscribe<PaidFeatureDayFull>("PaidFeatureDayFull", emailDayFull(deps));
+}
+
+/** The email to each admin about a change on the admin page (B681). */
+export function subscribeAdminChanges(
+  events: EventBus,
+  deps: Omit<Parameters<typeof emailAdminChange>[0], "changes"> & { db: Db },
+) {
+  // Written by billing.save_admin_change with the change, one per admin.
+  events.subscribe<AdminChangeSaved>(
+    "AdminChangeSaved",
+    emailAdminChange({ ...deps, changes: createChangeEmails(deps.db) }),
+  );
 }

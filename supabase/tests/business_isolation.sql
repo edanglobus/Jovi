@@ -790,6 +790,14 @@ select is(
         'audit.record_queued_jobs_export(uuid,uuid,integer)',
         'audit.record_settlement_export(uuid,uuid,integer)',
         'audit.record_tech_pay_export(uuid,integer)',
+        -- B681: the admin page; each checks the caller with platform.check_admin first.
+        'billing.admin_business(uuid,uuid)',
+        'billing.admin_businesses(uuid,text,bigint,uuid,integer)',
+        'billing.admin_change_email(uuid,uuid)', -- B681: only the system, refuses a caller
+        'billing.admin_changes_page(uuid,uuid,timestamp with time zone,uuid,integer)',
+        'billing.admin_plans(uuid)',
+        'billing.admin_set_business_feature(uuid,uuid,text,text,integer,timestamp with time zone,text,jsonb)',
+        'billing.admin_set_business_plan(uuid,uuid,text,text,text)',
         'billing.give_back(uuid,text,text)', 'billing.take(uuid,text,text,integer)', -- B677
         'customers.by_id(uuid,uuid)', 'customers.edit(uuid,uuid,jsonb)',
         'customers.erase(uuid,uuid)',
