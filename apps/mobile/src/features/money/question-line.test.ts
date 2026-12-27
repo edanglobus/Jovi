@@ -89,14 +89,14 @@ function setup(answers: (Answer | "no_network")[]) {
 }
 
 describe("questionScreen", () => {
-  it('Given a loaded line, when the screen shows, then it has "Settle-up · <business>", "#<number> · <type>", "<percent>% of <amount>", the line amount, the three chips, the "What\'s wrong" field and "Send to <owner name>"', () => {
+  it('Given a loaded line, when the screen shows, then it has "Settle-up · <business>", "#<number> · <type>", "<amount>, your <percent>%", what they owe or get, the three chips, the "What\'s wrong" field and "Send to <owner name>"', () => {
     const shown = screen();
 
     expect(shown).toMatchObject({
       header: "Settle-up · Key Pro Locksmith",
       title: "#1042 · Car lockout",
-      detail: "35% of $210.00",
-      amount: "+$73.50",
+      detail: "$210.00, your 35%",
+      amount: "You get $73.50",
       noteLabel: "What's wrong",
       send: { label: "Send to Mike" },
     });
@@ -104,6 +104,16 @@ describe("questionScreen", () => {
       ["wrong_price", "Wrong price"],
       ["parts_missing", "Parts missing"],
       ["not_my_job", "Not my job"],
+    ]);
+  });
+
+  it("Given a cash job, when the screen shows, then the amount says who owes, as the Money tab does", () => {
+    const shown = (lineCents: number) => screen({ line: line({ lineCents }) }).amount;
+
+    expect([shown(-9750), shown(8373), shown(0)]).toEqual([
+      "You owe $97.50",
+      "You get $83.73",
+      "$0.00",
     ]);
   });
 

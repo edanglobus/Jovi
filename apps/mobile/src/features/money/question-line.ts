@@ -38,8 +38,12 @@ export function initialForm(line: JobLine): QuestionForm {
   return { reason: open.reason, note: open.note ?? "", sent: true };
 }
 
-// U+2212, the real minus sign, as on the ledger lines.
-const MINUS = "−";
+/** In words, not a sign: the Money tab's sign follows the balance, so the same line could read the other way. */
+function lineAmount(cents: number): string {
+  const amount = formatMoney(Math.abs(cents) as Cents);
+  if (cents === 0) return amount;
+  return t(cents < 0 ? "money.question.youOwe" : "money.question.youGet", { amount });
+}
 
 export type QuestionScreen = {
   header: string;
@@ -58,7 +62,6 @@ export function questionScreen(input: {
   sending: boolean;
 }): QuestionScreen {
   const { line, form } = input;
-  const sign = line.lineCents > 0 ? "+" : line.lineCents < 0 ? MINUS : "";
   const owner = line.ownerName;
   const sendLabel = form.sent
     ? owner === null
@@ -74,7 +77,7 @@ export function questionScreen(input: {
       percent: line.techPercent,
       amount: formatMoney(line.amountCents as Cents),
     }),
-    amount: `${sign}${formatMoney(Math.abs(line.lineCents) as Cents)}`,
+    amount: lineAmount(line.lineCents),
     chips: fixReasons.map((reason) => ({
       reason,
       label: t(`money.question.reason.${reason}`),
