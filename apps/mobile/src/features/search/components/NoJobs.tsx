@@ -11,12 +11,12 @@ export function NoJobs({ words }: { words: string }) {
     <GroupCard title={t("search.group.today")}>
       <EmptyRow
         icon={newJob ? "plus" : "briefcase"}
-        title={t(newJob ? "search.first" : "search.firstTech")}
-        body={t(newJob ? "search.noneBody" : "search.noneBodyTech")}
+        title={t(newJob?.creates ? "search.first" : "search.firstTech")}
+        body={t(newJob?.creates ? "search.noneBody" : "search.noneBodyTech")}
       >
         {newJob ? (
           <Button icon="plus" size="md" onPress={newJob.onPress}>
-            {t("newJob.title")}
+            {t(newJob.creates ? "newJob.title" : "addJob.title")}
           </Button>
         ) : null}
       </EmptyRow>
