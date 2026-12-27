@@ -112,7 +112,11 @@ vi.mock("./components/PartsRow", () => ({ PartsRow: "PartsRow" }));
 vi.mock("./components/SplitCard", () => ({ SplitCard: "SplitCard" }));
 vi.mock("./components/ClosePhoto", () => ({ PhotoRow: "PhotoRow", photoWaitsNote: () => null }));
 vi.mock("../estimates", () => ({ EstimateCard: "EstimateCard" }));
-vi.mock("../shell", () => ({ useLockedSheetInsets: () => ({}), useAppActive: () => true }));
+vi.mock("../shell", () => ({
+  useLockedSheetInsets: () => ({}),
+  useAppActive: () => true,
+  usePageBack: () => ({ label: "Today", onPress: () => undefined }),
+}));
 
 async function show(screen: typeof JobScreen | typeof CloseJobScreen) {
   const props = { businessId: B, jobId: JOB, mode: "done" as const };
