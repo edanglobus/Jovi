@@ -1796,8 +1796,8 @@ create trigger forget_imported_name after update of name on identity.users
   execute function identity.forget_imported_name();
 
 -- As it was, plus the name on imported jobs: a person can be erased here and keep their login.
-create or replace function identity.erase_member_data(business uuid, person uuid, at timestamp with time zone, as_of timestamp with time zone DEFAULT 'infinity'::timestamp with time zone)
-returns void
+create or replace function identity.erase_member_data(
+  business uuid, person uuid, at timestamptz, as_of timestamptz default 'infinity') returns void
 language plpgsql security definer set search_path = '' as $$
 declare
   membership identity.memberships;
