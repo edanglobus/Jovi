@@ -1,4 +1,4 @@
-// Compare periods on web (F12, F9, B190): two months side by side with a Difference card. The API
+// Compare months on web (F12, F9, B190): two months side by side with a Difference card. The API
 // decides every number (B26, one call per month); this reads the months from the URL search,
 // builds the cards and picks the page state.
 // Spec: agent-os/specs/2026-12-15-1050-compare-months

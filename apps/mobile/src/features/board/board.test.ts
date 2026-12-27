@@ -67,7 +67,7 @@ describe("boardState", () => {
 
 // Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481). The rows' own words: techs.test.ts (B352).
 describe("status words on the board", () => {
-  it("Given a taken job in each status, when its Job actions shows it, then it has the shared word", () => {
+  it("Given a taken job in each status, when its Job actions shows it, then it has the shared word and who has it", () => {
     const taken = (["accepted", "on_the_way", "arrived"] as const).map((status) => ({
       ...sarahs,
       status,
@@ -75,6 +75,6 @@ describe("status words on the board", () => {
 
     const sheets = taken.map((one) => jobActions(one, A, roles(), me)?.status);
 
-    expect(sheets).toEqual(["Accepted", "On the way", "Arrived"]);
+    expect(sheets).toEqual(["Accepted, Dani", "On the way, Dani", "Arrived, Dani"]);
   });
 });

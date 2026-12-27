@@ -1,4 +1,4 @@
-// `/insights/compare`: Compare periods (design web reports-and-payroll, states from 07). Read only.
+// `/insights/compare`: Compare months (design web reports-and-payroll, states from 07). Read only.
 import { Button, CompareTable } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { Banner, EmptyState, ErrorState, OfflineBanner, PageHeader, text } from "../../ui";

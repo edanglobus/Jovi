@@ -1,8 +1,10 @@
 // One business's board on Today (design/v4/ux-review/phone-owner-today.png): the day's
 // jobs by step, needs you, techs and coming up (B762). Loading, offline and failed too. A tap on a tech's
 // job opens Job actions, then the cancel reason sheet (B220).
+
 import type { BoardJob } from "@jovi/shared";
-import { FormNote, StateCard, space, textStyles, themed } from "@jovi/ui";
+import { tokens } from "@jovi/shared";
+import { FormNote, StateCard, space, themed } from "@jovi/ui";
 import { type Href, router } from "expo-router";
 import { useState } from "react";
 import { Linking, Text, View } from "react-native";
@@ -108,5 +110,5 @@ function Cards({ read, jobRoute, onDoNow }: Omit<Props, "name">) {
 
 const useStyles = themed((colors) => ({
   box: { gap: space.lg },
-  name: { ...textStyles.title2, color: colors.legacy.ink, paddingHorizontal: space.xs },
+  name: { ...tokens.text.heading2, color: colors.text.primary, paddingHorizontal: space.xs },
 }));

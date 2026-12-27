@@ -73,7 +73,7 @@ const numbers = (parts: Partial<MonthNumbers> = {}): MonthNumbers => ({
   ...parts,
 });
 
-// Design Compare periods, column B.
+// Design Compare months, column B.
 const LAST_YEAR: Partial<MonthNumbers> = {
   revenueCents: 1295000,
   businessProfitCents: 661000,
@@ -611,12 +611,12 @@ describe("compare page export to excel", () => {
 
 describe("compare page full year", () => {
   // Spec: agent-os/specs/2026-12-27-0140-web-getting-around (Breadcrumbs).
-  it("Given Compare on November, then it says Insights / Compare periods and Insights opens on November", async () => {
+  it("Given Compare on November, then it says Insights / Compare months and Insights opens on November", async () => {
     await open("/insights/compare?month=2026-11&with=2025-11");
 
     const crumb = document.querySelector('nav[aria-label="Breadcrumb"]');
 
-    expect(crumb?.textContent).toBe("Insights / Compare periods");
+    expect(crumb?.textContent).toBe("Insights / Compare months");
     expect(crumb?.querySelector("a")?.getAttribute("href")).toBe("/insights?month=2026-11");
   });
 

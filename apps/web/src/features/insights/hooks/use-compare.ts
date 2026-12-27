@@ -1,4 +1,4 @@
-// Compare periods: the business's current month (the menus' anchor, This month's cached call)
+// Compare months: the business's current month (the menus' anchor, This month's cached call)
 // and one call per month shown. The months live in the URL search; picking one navigates.
 import { monthChoices } from "@jovi/shared";
 import { useNavigate, useSearch } from "@tanstack/react-router";

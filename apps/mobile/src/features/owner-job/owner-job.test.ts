@@ -131,6 +131,12 @@ describe("Owner job", () => {
     expect(view.header).toBe("AC service call #1042 · Dec 19 2:00 PM");
   });
 
+  it("Given a job for right away, when Owner job shows, then the header says when it was made, as the web does", () => {
+    const view = ownerJobView(job({ scheduledAt: null }), 35, ctx);
+
+    expect(view.header).toBe("AC service call #1042 · Today 8:00 AM");
+  });
+
   it("Given a job at 40%, when Owner job shows, then the Tech share row reads `40% · this job only`", () => {
     const view = ownerJobView(job({ jobPercent: 40 }), 35, ctx);
 

@@ -1,14 +1,6 @@
 // The new owner's checklist over a business's board (B330, design/v4/v0-release/phone-get-started.png).
-import {
-  Button,
-  Card,
-  IconButton,
-  ProgressBar,
-  StepRow,
-  space,
-  textStyles,
-  themed,
-} from "@jovi/ui";
+import { tokens } from "@jovi/shared";
+import { Button, Card, IconButton, ProgressBar, StepRow, space, themed } from "@jovi/ui";
 import { type Href, router } from "expo-router";
 import { Text, View } from "react-native";
 import { MascotPeek } from "../../brand";
@@ -72,10 +64,10 @@ export function GetStartedCard({ businessId }: { businessId: string }) {
 const useStyles = themed((colors) => ({
   head: { flexDirection: "row", alignItems: "flex-start", gap: space.md },
   words: { flex: 1, gap: space.xs },
-  title: { ...textStyles.headline, color: colors.legacy.ink },
-  line: { ...textStyles.callout, color: colors.legacy.inkMuted },
+  title: { ...tokens.text.body, fontWeight: "600", color: colors.text.primary },
+  line: { ...tokens.text.bodySmall, color: colors.text.tertiary },
   // Its icon in line with the title and the rows' ends.
   hide: { marginTop: -space.sm, marginEnd: -space.md },
-  failed: { ...textStyles.callout, color: colors.legacy.danger, marginTop: space.sm },
+  failed: { ...tokens.text.bodySmall, color: colors.status.danger, marginTop: space.sm },
   bar: { marginTop: space.md, marginBottom: space.sm },
 }));

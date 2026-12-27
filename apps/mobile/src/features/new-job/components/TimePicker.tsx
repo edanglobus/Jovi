@@ -83,6 +83,6 @@ export function useTimePicker(onPick: OnPick): {
 }
 
 const useStyles = themed((colors) => ({
-  sheet: { flex: 1, gap: space.lg, padding: space.xl, backgroundColor: colors.legacy.surface },
+  sheet: { flex: 1, gap: space.lg, padding: space.xl, backgroundColor: colors.bg.surface },
   actions: { flexDirection: "row", justifyContent: "flex-end", gap: space.md },
 }));

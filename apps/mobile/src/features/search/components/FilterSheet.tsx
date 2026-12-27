@@ -2,17 +2,17 @@
 // Payment, Saved sets (B505), the Save as toggle, Reset and "Show N jobs". The logic is in search.ts.
 import type { PaymentMethod, SavedDateRange } from "@jovi/shared";
 import {
-  LegacyButton as Button,
+  Button,
   type Choice,
   ChoiceChips,
-  radius,
-  space,
-  textStyles,
-  themed,
+  FormNote,
+  GroupCard,
+  ListRow,
   useColors,
 } from "@jovi/ui";
-import { Modal, Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { Switch } from "react-native";
 import { t } from "../../../i18n";
+import { BottomSheet } from "../../shell";
 import {
   dateChoices,
   dateLabel,
@@ -61,7 +61,6 @@ export function FilterSheet({
   onDismiss: () => void;
 }) {
   const colors = useColors();
-  const styles = useStyles();
   const dates: Choice<SavedDateRange>[] = dateChoices.map((value) => ({
     value,
     label: dateLabel(value, today),
@@ -79,121 +78,65 @@ export function FilterSheet({
     label: tech.name,
   }));
   return (
-    <Modal
-      visible={open}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
+    <BottomSheet
+      isOpen={open}
+      title={t("search.sheetTitle")}
+      action={{ label: t("search.savedSets.title"), onPress: onSavedSets }}
+      closeLabel={t("search.sheetClose")}
+      onClose={onClose}
       onDismiss={onDismiss}
+      footer={
+        <>
+          <Button onPress={onShow}>{showLabel}</Button>
+          <Button variant="tertiary" onPress={() => onChange(resetPicks())}>
+            {t("search.reset")}
+          </Button>
+        </>
+      }
     >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t("search.sheetClose")}
-        style={styles.shade}
-        onPress={onClose}
+      <ChoiceChips
+        label={t("search.date")}
+        choices={dates}
+        picked={picks.date}
+        onPick={(date) => onChange({ ...picks, date })}
       />
-      <View style={styles.sheet}>
-        <View style={styles.grabber} />
-        <View style={styles.head}>
-          <Text accessibilityRole="header" style={styles.title}>
-            {t("search.sheetTitle")}
-          </Text>
-          <Button
-            variant="ghost"
-            size="medium"
-            label={t("search.savedSets.title")}
-            onPress={onSavedSets}
-          />
-        </View>
-        <ScrollView contentContainerStyle={styles.groups}>
-          <ChoiceChips
-            label={t("search.date")}
-            choices={dates}
-            picked={picks.date}
-            onPick={(date) => onChange({ ...picks, date })}
-          />
-          <ChoiceChips
-            label={t("search.status")}
-            choices={statuses}
-            picked={picks.status}
-            onPick={(status) => onChange({ ...picks, status })}
-          />
-          {techs ? (
-            <ChoiceChips
-              label={t("search.technician")}
-              choices={techList}
-              picked={picks.tech?.id ?? null}
-              onPick={(id) => onChange({ ...picks, tech: techs.find((x) => x.id === id) ?? null })}
-            />
-          ) : null}
-          <ChoiceChips
-            label={t("search.payment")}
-            choices={payments}
-            picked={picks.payment}
-            onPick={(payment) => onChange({ ...picks, payment })}
-          />
-          {toggle ? (
-            <View style={styles.save}>
-              <Text style={styles.saveText}>{toggle.label}</Text>
+      <ChoiceChips
+        label={t("search.status")}
+        choices={statuses}
+        picked={picks.status}
+        onPick={(status) => onChange({ ...picks, status })}
+      />
+      {techs ? (
+        <ChoiceChips
+          label={t("search.technician")}
+          choices={techList}
+          picked={picks.tech?.id ?? null}
+          onPick={(id) => onChange({ ...picks, tech: techs.find((x) => x.id === id) ?? null })}
+        />
+      ) : null}
+      <ChoiceChips
+        label={t("search.payment")}
+        choices={payments}
+        picked={picks.payment}
+        onPick={(payment) => onChange({ ...picks, payment })}
+      />
+      {toggle ? (
+        <GroupCard>
+          <ListRow
+            title={toggle.label}
+            end={
               <Switch
                 accessibilityLabel={toggle.label}
                 value={toggle.saved || saveOn}
                 disabled={toggle.saved}
                 onValueChange={onSaveOn}
-                trackColor={{ true: colors.legacy.success, false: colors.legacy.separator }}
+                trackColor={{ true: colors.action.primary, false: colors.border.strong }}
               />
-            </View>
-          ) : null}
-          {message ? <Text style={styles.message}>{message}</Text> : null}
-        </ScrollView>
-        <View style={styles.buttons}>
-          <View style={styles.reset}>
-            <Button
-              variant="ghost"
-              label={t("search.reset")}
-              onPress={() => onChange(resetPicks())}
-            />
-          </View>
-          <View style={styles.show}>
-            <Button variant="accent" label={showLabel} onPress={onShow} />
-          </View>
-        </View>
-      </View>
-    </Modal>
+            }
+          />
+        </GroupCard>
+      ) : null}
+      {message ? <FormNote tone="error">{message}</FormNote> : null}
+    </BottomSheet>
   );
 }
-
-const useStyles = themed((colors) => ({
-  shade: { flex: 1 },
-  sheet: {
-    maxHeight: "90%",
-    gap: space.lg,
-    padding: space.xl,
-    paddingBottom: space.xxl,
-    borderTopStartRadius: radius.xl,
-    borderTopEndRadius: radius.xl,
-    backgroundColor: colors.legacy.surface,
-  },
-  grabber: {
-    alignSelf: "center",
-    width: 36,
-    height: 5,
-    borderRadius: radius.full,
-    backgroundColor: colors.legacy.separator,
-  },
-  head: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: space.sm,
-  },
-  title: { ...textStyles.title2, color: colors.legacy.ink },
-  groups: { gap: space.lg },
-  save: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  saveText: { ...textStyles.body, color: colors.legacy.ink, flex: 1 },
-  message: { ...textStyles.callout, color: colors.legacy.danger },
-  buttons: { flexDirection: "row", gap: space.md },
-  reset: { flex: 1 },
-  show: { flex: 2 },
-}));

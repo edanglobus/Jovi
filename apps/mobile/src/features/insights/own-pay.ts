@@ -92,7 +92,8 @@ export const staleLine = (code: string | null): string | null =>
   code === null ? null : t(isOfflineCode(code) ? "myMonth.staleOffline" : "myMonth.stale");
 
 /** Whole dollars; never "-$0". */
-export const roundDollars = (cents: number): number => Math.round(cents / 100) || 0;
+export const roundDollars = (cents: number): number =>
+  Math.sign(cents) * Math.round(Math.abs(cents) / 100) || 0;
 const whole = new Intl.NumberFormat(DEFAULT_LOCALE, {
   style: "currency",
   currency: "USD",

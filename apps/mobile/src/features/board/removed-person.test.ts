@@ -23,7 +23,7 @@ describe("Removed person on the phone board", () => {
 
     expect(lateLine).toBe("Removed person is 41 min late");
     expect(laterLine).toBe("1:30 PM, Removed person");
-    expect(actions?.title).toBe("Rekey · Removed person");
+    expect(actions?.status).toBe("Accepted, Removed person");
   });
 
   it("Given a board job with no tech id, when Olivia reads it, then it still shows its no-tech words", async () => {
@@ -34,6 +34,6 @@ describe("Removed person on the phone board", () => {
     const actions = jobActions(kevins, A, roles(), me);
 
     expect(line).toBe("3:00 PM");
-    expect(actions?.title).toBe("Car key");
+    expect(actions?.status).toBe("Needs a tech");
   });
 });

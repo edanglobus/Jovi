@@ -1,6 +1,7 @@
 // A day or time field (Edit job, B273; a tech's days off, B624): a box that opens the phone's own picker.
 // Its Date carries the business's wall time (features/job-time), never the phone's zone.
-import { Button, PressArea, radius, space, textStyles, themed, useLook } from "@jovi/ui";
+import { tokens } from "@jovi/shared";
+import { Button, PressArea, radius, space, themed, useLook } from "@jovi/ui";
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { useState } from "react";
 import { Modal, Platform, Text, View } from "react-native";
@@ -85,19 +86,19 @@ export function PickerField(props: {
 
 const useStyles = themed((colors) => ({
   wrap: { gap: space.sm },
-  label: { ...textStyles.subhead, color: colors.legacy.inkMuted },
+  label: { ...tokens.text.label, color: colors.text.tertiary },
   box: {
     minHeight: 54,
     justifyContent: "center",
     paddingHorizontal: space.lg,
     borderWidth: 1,
-    borderColor: colors.legacy.separator,
+    borderColor: colors.border.default,
     borderRadius: radius.md,
-    backgroundColor: colors.legacy.surface,
+    backgroundColor: colors.bg.surface,
   },
-  boxError: { borderColor: colors.legacy.danger },
-  value: { ...textStyles.body, color: colors.legacy.ink },
-  error: { ...textStyles.footnote, color: colors.legacy.danger },
-  sheet: { flex: 1, gap: space.lg, padding: space.xl, backgroundColor: colors.legacy.surface },
+  boxError: { borderColor: colors.status.danger },
+  value: { ...tokens.text.body, color: colors.text.primary },
+  error: { ...tokens.text.bodySmall, color: colors.status.danger },
+  sheet: { flex: 1, gap: space.lg, padding: space.xl, backgroundColor: colors.bg.surface },
   actions: { flexDirection: "row", justifyContent: "flex-end", gap: space.md },
 }));

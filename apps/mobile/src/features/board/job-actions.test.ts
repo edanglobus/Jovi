@@ -38,13 +38,16 @@ const me = {
 // the person may do neither. Which rows open it: needs-you.test.ts and techs.test.ts.
 // Assumed door: jobActions(job, businessId, businesses, me) gives { title, status, open, cancel } or null.
 describe("Job actions (Today)", () => {
-  it('Given a tech\'s job, when the owner taps it, then Job actions opens with "{job type} · {tech}" and its status', () => {
+  it("Given a tech's job, when the owner taps it, then Job actions opens with the customer and the job type, its status and who has it", () => {
     const later = job("accepted", { id: ANN, name: "Ann" });
 
     const sheets = [annsJob, later].map((one) => jobActions(one, A, { [A]: MANAGER }, me));
 
-    expect(sheets[0]).toMatchObject({ title: "Car lockout · Ann", status: "On the way" });
-    expect(sheets[1]).toMatchObject({ title: "Car lockout · Ann", status: "Accepted" });
+    const named = jobActions({ ...annsJob, customerName: "Grace Kim" }, A, { [A]: MANAGER }, me);
+
+    expect(sheets.map((sheet) => sheet?.status)).toEqual(["On the way, Ann", "Accepted, Ann"]);
+    expect(sheets[0]?.title).toMatch(/^Car lockout\W+1001$/);
+    expect(named?.title).toBe("Grace Kim, Car lockout");
   });
 
   it("Given a late, on a job or later job, when it is tapped, then Job actions opens with Open the job and Cancel job; each only when the person may", () => {

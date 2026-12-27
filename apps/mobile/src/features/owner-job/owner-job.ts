@@ -136,12 +136,13 @@ function contactOf(job: JobDetail, { timeZone }: OwnerJobContext): OwnerJobConta
 }
 
 function headerOf(
-  { jobType, number, customer, scheduledAt, urgent }: JobDetail,
+  { jobType, number, customer, scheduledAt, createdAt, urgent }: JobDetail,
   ctx: OwnerJobContext,
 ) {
   // With no customer the type is the title already.
   const which = customer ? t("pastJob.title", { jobType: jobType.name, number }) : `#${number}`;
-  const when = scheduledAt === null ? null : whenOf(scheduledAt, ctx);
+  // A job for "now" is due from when it was made, as the web says it.
+  const when = whenOf(scheduledAt ?? createdAt, ctx);
   return [which, when, urgent ? t("techJob.urgent") : null].filter(Boolean).join(" · ");
 }
 

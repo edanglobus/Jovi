@@ -1,6 +1,7 @@
 // Team, opened from Business settings (B480, design/v4/invite-tech/phone-team.png): who is waiting to join, then the techs.
 // ../team.ts says what shows; this draws it.
-import { Button, FormNote, GroupCard, ListRow, space, textStyles, themed } from "@jovi/ui";
+import { tokens } from "@jovi/shared";
+import { Button, FormNote, GroupCard, ListRow, space, themed } from "@jovi/ui";
 import { router } from "expo-router";
 import { RefreshControl, ScrollView, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -116,5 +117,5 @@ function techRow({ id, avatar, name, line, percent, href }: TechRow) {
 
 const useStyles = themed((colors) => ({
   content: { gap: space.lg },
-  empty: { ...textStyles.body, color: colors.legacy.inkMuted },
+  empty: { ...tokens.text.body, color: colors.text.tertiary },
 }));
