@@ -14,7 +14,7 @@ import { getApi } from "../../api";
 import { personName } from "../../i18n";
 import { findJobRow, type JobRowFilter } from "../jobs";
 
-/** The day (`days` 1) or the Monday-to-Sunday week that holds `day` (`days` 7). */
+/** The day (`days` 1) or the seven days from it (`days` 7). */
 export const readCalendar = async (businessId: string, view: CalendarView, day: string) =>
   valueOrThrow(
     await getApi().call(getCalendar, {

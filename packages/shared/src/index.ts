@@ -115,6 +115,8 @@ export {
   businessTimeToUtc,
   type CalendarView,
   calendarRequest,
+  type DayBar,
+  freeHourFrom,
   lanes,
   monthBounds,
   monthChoices,
@@ -122,7 +124,11 @@ export {
   nowLine,
   placeBlock,
   shiftDay,
+  shortNames,
   shownStart,
+  type TechDay,
+  type TechLine,
+  techDay,
   WEEK_MONDAY_FIRST,
   weekDays,
   weekStart,
@@ -1078,6 +1084,7 @@ export {
 export { firstNameOf } from "./first-name";
 export { type DateFormat, formatDate, formatDay, formatTime, weekdayName } from "./format/date";
 export { dateTimeFormat } from "./format/kept-formats";
+export { shortAddress } from "./format/short-address";
 // Get started card rules both apps use (B330).
 export { getStartedNext, showsMinutes } from "./get-started";
 // Help screens (B328).
@@ -1207,12 +1214,17 @@ export {
 // The Jobs table's page and group rules, the same on the web and the phone (B505).
 export {
   type JobsGroupKind,
+  type JobsGroupView,
   jobsDayText,
   jobsGroupKind,
-  jobsGroupRows,
+  jobsGroupViews,
   minutesSince,
   onePage,
+  rowCents,
   spanOf,
+  type TodayPart,
+  todayPartOf,
+  todayParts,
 } from "./jobs-table";
 export {
   isAllSettled,

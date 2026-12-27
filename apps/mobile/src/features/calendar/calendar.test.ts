@@ -11,12 +11,14 @@
 import type { Calendar, CalendarJob } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import {
+  backToToday,
   businessChips,
   CALENDAR_REFRESH_MS,
   calendarKey,
   calendarQueryKey,
   calendarRequest,
   canOpenCalendar,
+  firstDay,
   moveWeek,
   nowLine,
   pickBusiness,
@@ -82,11 +84,11 @@ describe("more than one business", () => {
   });
 
   it("Given another business is picked, then that business's week is read and the tech filter is Everyone again", () => {
-    const danis = { businessId: null, day: "2026-12-24", techId: DANI };
+    const danis = { businessId: null, day: "2026-12-24", from: TODAY, techId: DANI };
 
     const picks = pickBusiness(danis, B);
 
-    expect(picks).toEqual({ businessId: B, day: "2026-12-24", techId: null });
+    expect(picks).toEqual({ businessId: B, day: "2026-12-24", from: TODAY, techId: null });
     expect(shownBusiness(both, picks)).toBe(B);
     expect(businessChips(both, picks, names).map((chip) => chip.on)).toEqual([false, true]);
   });
@@ -106,20 +108,37 @@ describe("more than one business", () => {
 });
 
 describe("what is picked", () => {
-  it("Given the arrows, when pressed, then the same weekday a week back or ahead shows, and that week is asked from its Monday", () => {
-    const ahead = shownDay(moveWeek(startPicks(), TODAY, 1), NOW, NY);
-    const back = shownDay(moveWeek(startPicks(), TODAY, -1), NOW, NY);
+  it("Given the arrows, when pressed, then the same weekday seven days back or ahead shows, and the seven days move with it", () => {
+    const shown = { day: "2026-12-24", from: TODAY };
+    const ahead = moveWeek(startPicks(), shown, 1);
+    const back = moveWeek(startPicks(), shown, -1);
 
-    expect([back, ahead]).toEqual(["2026-12-15", "2026-12-29"]);
-    expect(calendarRequest("week", ahead)).toEqual({ from: "2026-12-28", days: 7 });
-    expect(calendarRequest("week", back)).toEqual({ from: "2026-12-14", days: 7 });
+    expect([back, ahead].map((picks) => shownDay(picks, NOW, NY))).toEqual([
+      "2026-12-17",
+      "2026-12-31",
+    ]);
+    expect([back, ahead].map((picks) => firstDay(picks, NOW, NY))).toEqual([
+      "2026-12-15",
+      "2026-12-29",
+    ]);
+  });
+
+  it("Given nothing picked, then today is shown and is the first of the seven days; Today comes back to it", () => {
+    const away = pickTech(moveWeek(startPicks(), { day: TODAY, from: TODAY }, 1), DANI);
+
+    expect([shownDay, firstDay].map((of) => of(startPicks(), NOW, NY))).toEqual([TODAY, TODAY]);
+    expect(backToToday(away)).toEqual({ ...startPicks(), techId: DANI });
   });
 
   it("Given a picked tech, when another day or week shows, then they stay picked", () => {
     const danis = pickTech(startPicks(), DANI);
 
-    expect(pickDay(danis, "2026-12-24")).toEqual({ ...danis, day: "2026-12-24" });
-    expect(moveWeek(danis, TODAY, 1).techId).toBe(DANI);
+    expect(pickDay(danis, "2026-12-24", TODAY)).toEqual({
+      ...danis,
+      day: "2026-12-24",
+      from: TODAY,
+    });
+    expect(moveWeek(danis, { day: TODAY, from: TODAY }, 1).techId).toBe(DANI);
   });
 
   it("Given a tech is picked, when Everyone is pressed, then no tech is picked", () => {
@@ -152,9 +171,8 @@ describe("shiftDay", () => {
 });
 
 describe("weekDays and calendarRequest", () => {
-  it("given the Week view, when it shows, then Monday to Sunday of the week show and tapping a day opens its Day view", () => {
-    // 2026-12-17 is a Thursday; its week runs Monday 14 to Sunday 20.
-    expect(calendarRequest("week", "2026-12-17")).toEqual({ from: "2026-12-14", days: 7 });
+  it("given the Week view, when it shows, then the seven days from the asked one show and tapping a day opens its Day view", () => {
+    expect(calendarRequest("week", "2026-12-17")).toEqual({ from: "2026-12-17", days: 7 });
 
     const week = weekDays(
       calendar({

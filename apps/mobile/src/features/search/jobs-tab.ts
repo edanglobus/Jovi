@@ -2,17 +2,23 @@
 // and can do. The API picks, orders and counts; this only says it.
 // Specs: agent-os/specs/2026-12-23-1646-phone-jobs-v4, 2026-12-26-0615-phone-unpaid (B589)
 import {
+  addDays,
   type BusinessActions,
+  businessClock,
   callUrl,
   type JobListItem,
   type JobStatus,
   type JobsGroupKind,
+  type JobsGroupView,
   type JobsTablePage,
   type JobsTableRow,
   jobsDayText,
   jobsGroupKind,
-  jobsGroupRows,
+  jobsGroupViews,
+  shortAddress,
   statusWord,
+  type TodayPart,
+  todayPartOf,
   type UnpaidInvoice,
 } from "@jovi/shared";
 import type { FilterChip, ListRowTone } from "@jovi/ui";
@@ -171,6 +177,8 @@ export type RowButton =
 export interface JobRow {
   id: string;
   title: string;
+  /** The customer, who stands out in the title. */
+  lead: string | null;
   line: string;
   tone: ListRowTone;
   amount: string | null;
@@ -183,6 +191,8 @@ export interface JobRowGroup {
   /** None on a tech's own list. */
   title?: string;
   count?: string;
+  /** Done today: it starts as one line, when there is something to do over it. */
+  isFinished?: boolean;
   rows: JobRow[];
 }
 
@@ -217,7 +227,12 @@ function needsYouLine(
 }
 
 /** What a row says; with an unpaid invoice, its money too. */
-function lineOf(job: JobsTableRow, page: JobsTablePage, now: Date): Pick<JobRow, "line" | "tone"> {
+function lineOf(
+  job: JobsTableRow,
+  page: JobsTablePage,
+  { now }: View,
+  part: TodayPart | null,
+): Pick<JobRow, "line" | "tone"> {
   const { start, needsYou, unpaidInvoice, status } = job;
   const { timeZone } = page;
   const amount = unpaidInvoice && moneyText(unpaidInvoice.totalCents);
@@ -233,11 +248,15 @@ function lineOf(job: JobsTableRow, page: JobsTablePage, now: Date): Pick<JobRow,
     // A file has no time of day (B856).
     job.imported ? null : timeText(start, timeZone),
     job.techId ? personName(job.techName) : job.techName,
-    statusText(status),
+    isSaidByPart(status, part) ? null : statusText(status),
     originalText(job, timeZone),
   ]);
   return { line, tone: unpaid ? "warning" : "neutral" };
 }
+
+/** Still to do today is of accepted jobs and Done today of done ones, so the row does not say it again. */
+const isSaidByPart = (status: JobStatus, part: TodayPart | null) =>
+  (part === "to_do" && status === "accepted") || (part === "done" && status === "done");
 
 /** What its reason asks for, else Mark paid when the customer still owes. */
 const buttonOf = (job: JobsTableRow, title: string, view: View): RowButton | null =>
@@ -268,11 +287,11 @@ function reasonButton(job: JobsTableRow, title: string, view: View): RowButton |
   };
 }
 
-/** The quote of an open job, the money of a done one; nothing when canceled. */
+/** The told price of an open job, the money of a done one; nothing when canceled. */
 function amountOf(job: JobsTableRow): string | null {
   if (job.status === "done") return paidText(job);
   if (job.status === "canceled" || job.quotedPriceCents === null) return null;
-  return t("search.quote", { amount: moneyText(job.quotedPriceCents) });
+  return moneyText(job.quotedPriceCents);
 }
 /** What the customer paid, tax too (B721), as the paid sum under the list. */
 const paidText = ({ status, amountCents, taxCents }: JobListItem) =>
@@ -281,12 +300,18 @@ const paidText = ({ status, amountCents, taxCents }: JobListItem) =>
 const opensOf = (job: JobListItem, { businessId, businesses, me }: View) =>
   jobRowRoute(job, actionsIn(businesses, businessId), businessId, me);
 
-function tableRow(job: JobsTableRow, page: JobsTablePage, view: View): JobRow {
+function tableRow(
+  job: JobsTableRow,
+  page: JobsTablePage,
+  view: View,
+  part: TodayPart | null,
+): JobRow {
   const title = jobTitle(job);
   return {
     id: job.id,
     title,
-    ...lineOf(job, page, view.now),
+    lead: job.customerName,
+    ...lineOf(job, page, view, part),
     amount: job.needsYou || job.unpaidInvoice ? null : amountOf(job),
     button: buttonOf(job, title, view),
     opens: opensOf(job, view),
@@ -301,40 +326,113 @@ const GROUP_TITLES: Record<Exclude<JobsGroupKind, "other_day">, TextKey> = {
   yesterday: "search.group.yesterday",
 };
 
-/** The groups in the API's order, with the API's count of the whole group. */
-export function jobGroups(page: JobsTablePage, view: View): JobRowGroup[] {
-  const { today } = page;
-  const hasNeedsYou = page.groups.some((group) => group.day === null);
-  return page.groups.map(({ day, jobs }) => {
-    const kind = jobsGroupKind(day, today, hasNeedsYou);
-    return {
-      id: day ?? "needs-you",
-      title: kind === "other_day" ? jobsDayText(day ?? today, today) : t(GROUP_TITLES[kind]),
-      count: String(jobs),
-      rows: jobsGroupRows(page, day).map((job) => tableRow(job, page, view)),
-    };
-  });
+const PART_TITLES: Record<TodayPart, TextKey> = {
+  now: "search.group.now",
+  to_do: "search.group.toDo",
+  done: "search.group.doneToday",
+};
+
+function groupTitle({ day, part }: JobsGroupView, today: string, hasNeedsYou: boolean): string {
+  if (part) return t(PART_TITLES[part]);
+  const kind = jobsGroupKind(day, today, hasNeedsYou);
+  return kind === "other_day" ? jobsDayText(day ?? today, today) : t(GROUP_TITLES[kind]);
 }
 
-/** A tech's own jobs, newest first: no groups, so each line says its day. */
-export const ownRows = (
-  items: readonly JobListItem[],
-  view: View & { timeZone: string },
-): JobRow[] =>
-  items.map((job) => ({
+/** The groups in the API's order, today in its parts, with the count of the whole group. */
+export function jobGroups(page: JobsTablePage, view: View): JobRowGroup[] {
+  const hasNeedsYou = page.groups.some((group) => group.day === null);
+  return jobsGroupViews(page).map((group) => ({
+    id: group.id,
+    title: groupTitle(group, page.today, hasNeedsYou),
+    count: String(group.jobs),
+    isFinished: group.part === "done",
+    rows: group.rows.map((job) => tableRow(job, page, view, group.part)),
+  }));
+}
+
+type OwnView = View & { timeZone: string };
+
+/** A tech's own row; its group's title says the day when it is in one. */
+function ownRow(job: JobListItem, view: OwnView, isInDay: boolean): JobRow {
+  const { timeZone } = view;
+  const isOpen = job.status !== "done" && job.status !== "canceled";
+  const day = businessClock(new Date(job.start), timeZone).day;
+  const isLeftOpen = isOpen && day < businessClock(view.now, timeZone).day;
+  const time = timeText(job.start, timeZone);
+  const status = job.status === "accepted" && isInDay ? null : statusText(job.status);
+  return {
     id: job.id,
     title: jobTitle(job),
-    line: commas([
-      dayText(job.start, view.timeZone),
-      timeText(job.start, view.timeZone),
-      statusText(job.status),
-      originalText(job, view.timeZone),
-    ]),
-    tone: "neutral",
+    lead: job.customerName,
+    line: isLeftOpen
+      ? t("search.line.ownNotClosed", {
+          when: isInDay ? time : commas([dayText(job.start, timeZone), time]),
+        })
+      : commas([
+          isInDay ? null : dayText(job.start, timeZone),
+          time,
+          isInDay && isOpen && job.address ? shortAddress(job.address) : null,
+          status,
+          originalText(job, timeZone),
+        ]),
+    tone: isLeftOpen ? "warning" : "neutral",
     amount: paidText(job),
     button: null,
     opens: opensOf(job, view),
+  };
+}
+
+/** A tech's own jobs, newest first: each line says its day. */
+export const ownRows = (items: readonly JobListItem[], view: OwnView): JobRow[] =>
+  items.map((job) => ownRow(job, view, false));
+
+/**
+ * A tech's own jobs as they work them: now, today and the days ahead, then what is behind them. The API gives
+ * the newest first, so until a day before today is read (`hasMore`) the days ahead may not be whole: one list then.
+ */
+export function ownGroups(
+  items: readonly JobListItem[],
+  view: OwnView,
+  hasMore: boolean,
+): JobRowGroup[] {
+  const today = businessClock(view.now, view.timeZone).day;
+  const all = items.map((job) => ({
+    job,
+    day: businessClock(new Date(job.start), view.timeZone).day,
   }));
+  if (hasMore && all.every(({ day }) => day >= today)) {
+    return [{ id: "own", rows: ownRows(items, view) }];
+  }
+  const titles: Record<string, TextKey> = {
+    [today]: "search.group.today",
+    [addDays(today, 1)]: "search.group.tomorrow",
+    [addDays(today, -1)]: "search.group.yesterday",
+  };
+  const groupOf = (id: string, title: string, some: typeof all): JobRowGroup => ({
+    id,
+    title,
+    rows: some.map(({ job }) => ownRow(job, view, true)),
+  });
+  const byDay = (some: typeof all) =>
+    [...new Set(some.map(({ day }) => day))].map((day) => {
+      const title = titles[day];
+      const jobs = some.filter((one) => one.day === day);
+      return groupOf(day, title ? t(title) : jobsDayText(day, today), jobs);
+    });
+  const partOf = (part: TodayPart) =>
+    all.filter(({ job, day }) => day === today && todayPartOf(job) === part);
+  // Under way is now, whatever day it was planned for.
+  const now = all.filter(({ job }) => todayPartOf(job) === "now");
+  const rest = all.filter((one) => !now.includes(one));
+  const ahead = [...rest.filter(({ day }) => day > today), ...partOf("to_do")].reverse();
+  const done = partOf("done");
+  return [
+    groupOf("now", t("search.group.now"), now),
+    ...byDay(ahead),
+    groupOf("done", t("search.group.doneToday"), done),
+    ...byDay(rest.filter(({ day }) => day < today)),
+  ].filter(({ rows }) => rows.length > 0);
+}
 
 /** "23 jobs" and "$2,980 total" of the done jobs, or what is paid and unpaid; only over a narrowed list. */
 export function tableTotals({ totals }: JobsTablePage, filters: TabFilters) {
@@ -346,6 +444,17 @@ export function tableTotals({ totals }: JobsTablePage, filters: TabFilters) {
   const total = commas([paid, t("search.unpaidMoney", { amount: moneyText(unpaidCents) })]);
   return { ...line, total };
 }
+
+/** A tech's count and money: only over a narrowed list, as the owner's. */
+export const ownTotals = (
+  totals: Parameters<typeof jobsLine>[0],
+  businessId: string,
+  filters: TabFilters,
+) => (isNarrowed(filters) ? jobsLine(totals, businessId) : null);
+
+/** Done today can be one line, unless it is all there is or the list is narrowed to find something. */
+export const canCloseDone = (groups: readonly JobRowGroup[], filters: TabFilters): boolean =>
+  !isNarrowed(filters) && groups.some(({ isFinished }) => !isFinished);
 
 /** An empty list: narrowed, only Needs you or Unpaid on, or no job at all. */
 export function emptyCard(filters: TabFilters): StateWords {

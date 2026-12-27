@@ -50,8 +50,11 @@ const FOOT = 20;
 /** An hour this close to the now line would touch its words. */
 const NOW_ROOM_MINUTES = 18;
 /** Room for a status and Assign tech side by side. "Needs a tech" and three techs fit a 1280 px window. */
-const LANE_WIDTH = 216;
-const HOURS_WIDTH = 64;
+const COLUMN_WIDTH = 216;
+/** Side by side: a name and a dot, so two overlapping jobs hardly widen their column. */
+const LANE_WIDTH = 124;
+/** "12:02 PM" on the now line is the widest. */
+const HOURS_WIDTH = 72;
 /** Today opens this many hours before the current one. */
 const HOURS_BEFORE_NOW = 2;
 
@@ -158,13 +161,13 @@ function Column({
       data-column={column.name}
       // No stop: it holds the focus of a pressed slot, so closing what that opened comes back here.
       tabIndex={-1}
-      style={{ minInlineSize: lanes * LANE_WIDTH }}
+      style={{ minInlineSize: Math.max(COLUMN_WIDTH, lanes * LANE_WIDTH) }}
       className="flex-1 border-0 border-s border-solid border-border-default outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-inset"
     >
       <div
         data-head=""
         style={{ blockSize: HEAD_HEIGHT }}
-        className="sticky top-0 z-[2] box-border flex items-center gap-3 border-0 border-b bg-bg-surface border-solid border-border-default px-4"
+        className="sticky top-0 z-[2] box-border flex items-center gap-2.5 border-0 border-b bg-bg-surface border-solid border-border-default px-3"
       >
         <CalendarHead name={column.name} line={column.line} isPerson={column.isPerson} />
       </div>

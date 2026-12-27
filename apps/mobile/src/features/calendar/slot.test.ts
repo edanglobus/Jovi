@@ -13,6 +13,7 @@ function press(label: string, parts: Partial<DayView> = {}) {
     week: week([]),
     timeZone: NY,
     day: WEDNESDAY,
+    from: WEDNESDAY,
     techId: null,
     now: NOW,
     businessId: A,

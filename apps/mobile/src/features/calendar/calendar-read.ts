@@ -3,7 +3,6 @@
 import {
   type ApiClient,
   type Calendar,
-  calendarRequest,
   codeOf,
   getCalendar,
   isGoneCode,
@@ -12,6 +11,8 @@ import {
 import { queryOptions } from "@tanstack/react-query";
 import { t } from "../../i18n";
 import { calendarQueryKey } from "./calendar";
+
+const days = 7;
 
 export type WeekAnswer = { kind: "week"; week: Calendar } | { kind: "refused"; code: string };
 
@@ -33,12 +34,11 @@ async function readWeek(
   }
 }
 
-/** The week `day` is in. No business: nobody to ask for, so nothing is asked. */
+/** The seven days from `from`. No business: nobody to ask for, so nothing is asked. */
 export function weekQuery(
   api: Pick<ApiClient, "call">,
-  { businessId, day }: { businessId: string | null; day: string },
+  { businessId, from }: { businessId: string | null; from: string },
 ) {
-  const { from, days } = calendarRequest("week", day);
   const id = businessId ?? "";
   return queryOptions({
     queryKey: calendarQueryKey(id, from, days),
@@ -51,9 +51,8 @@ export function weekQuery(
   });
 }
 
-/** Is `day` in this week? Days of two weeks must not mix on the page. */
-export const holdsDay = (week: Calendar, day: string): boolean =>
-  calendarRequest("week", day).from === week.from;
+/** Are these the days asked for? Two answers must not mix on the page. */
+export const startsOn = (week: Calendar, from: string): boolean => week.from === from;
 
 export type CalendarState = "loading" | "failed" | "offline" | "refused" | "stale" | "ready";
 

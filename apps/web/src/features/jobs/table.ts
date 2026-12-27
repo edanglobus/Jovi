@@ -9,15 +9,17 @@ import {
   firstNameOf,
   formatMoney,
   formatTime,
+  type JobsGroupView,
   type JobsTablePage,
   type JobsTableRow,
   jobsDayText,
   jobsGroupKind,
-  jobsGroupRows,
+  jobsGroupViews,
   lateNote,
   minutesSince,
   paidCents,
   type StatusDot,
+  shortAddress,
   spanOf,
   statusDot,
   statusWord,
@@ -47,21 +49,50 @@ const joined = (parts: (string | null)[], by: string) =>
   parts.filter((part) => part !== null).join(by);
 const money = (cents: number) => formatMoney(cents as Cents);
 
-function bandTitle(day: string | null, today: string, afterNeedsYou: boolean): string {
+const PART_TITLES = {
+  now: "jobs.band.now",
+  to_do: "jobs.band.toDo",
+  done: "jobs.band.doneToday",
+} as const;
+
+function bandTitle({ day, part }: JobsGroupView, today: string, afterNeedsYou: boolean): string {
+  if (part) return t(PART_TITLES[part]);
   const kind = jobsGroupKind(day, today, afterNeedsYou);
   if (kind !== "other_day") return t(BAND_TITLES[kind]);
   return jobsDayText(day ?? today, today);
 }
 
-/** The bands in the API's order, each with its rows and the API's numbers for the whole group. */
-export function bandsOf(page: JobsTablePage, today: string): DataTableGroup<JobsTableRow>[] {
+/** Done today is one line until it is opened (`null`: it always shows). */
+export type DoneBand = { isOpen: boolean; onToggle: () => void } | null;
+
+function doneAction({ isOpen, onToggle }: NonNullable<DoneBand>): DataTableAction {
+  return {
+    label: t(isOpen ? "jobs.band.hide" : "jobs.band.show"),
+    name: t(isOpen ? "jobs.band.hideDone" : "jobs.band.showDone"),
+    onSelect: onToggle,
+  };
+}
+
+/** The bands in the API's order, today in its parts, each with the numbers of the whole group. */
+export function bandsOf(
+  page: JobsTablePage,
+  today: string,
+  done: DoneBand = null,
+): DataTableGroup<JobsTableRow>[] {
   const needsYou = page.groups.some((group) => group.day === null);
-  return page.groups.map(({ day, jobs, totalCents }) => ({
-    id: day ?? "needs-you",
-    title: bandTitle(day, today, needsYou),
-    total: t("jobs.band.total", { count: jobs, total: money(totalCents) }),
-    rows: jobsGroupRows(page, day),
-  }));
+  const views = jobsGroupViews(page);
+  // With nothing else to show there is nothing to make room for.
+  const canClose = views.some(({ part }) => part !== "done") ? done : null;
+  return views.map((view) => {
+    const toggle = view.part === "done" ? canClose : null;
+    return {
+      id: view.id,
+      title: bandTitle(view, today, needsYou),
+      total: t("jobs.band.total", { count: view.jobs, total: money(view.totalCents) }),
+      ...(toggle && { action: doneAction(toggle) }),
+      rows: toggle && !toggle.isOpen ? [] : view.rows,
+    };
+  });
 }
 
 const shortMoney = (cents: number) =>
@@ -149,11 +180,12 @@ export function whenText(job: JobsTableRow, timeZone: string, now: Date): WhenTe
       : null;
   // A group is headed by its day, so there is room for the day it was planned for.
   const original = originalText(job, timeZone);
-  const line =
-    original ?? joined([joined([date ?? t("jobs.band.today"), hurry], ", "), driving], DOT);
+  // Its band says the day, except in Needs you, which has jobs of many days.
+  const dayWords = job.needsYou ? (date ?? t("jobs.band.today")) : null;
+  const line = original ?? joined([joined([dayWords, hurry], ", ") || null, driving], DOT);
   const shortLine = joined([joined([date, hurry], ", ") || null, driving, original], DOT);
   return {
-    cell: { top: time, bottom: line, ...(late && { tone: "error" }) },
+    cell: { top: time, ...(line && { bottom: line }), ...(late && { tone: "error" }) },
     short: shortLine ? `${time}${DOT}${shortLine}` : time,
     late,
   };
@@ -161,10 +193,11 @@ export function whenText(job: JobsTableRow, timeZone: string, now: Date): WhenTe
 
 /** The customer over the job; with no name (or no `customer.view`), the job type and number. */
 export function customerText(job: JobsTableRow): DataTableTextProps {
+  const address = job.address && shortAddress(job.address);
   if (job.customerName) {
-    return { top: job.customerName, bottom: joined([job.jobType.name, job.address], DOT) };
+    return { top: job.customerName, bottom: joined([job.jobType.name, address], DOT) };
   }
-  return { top: jobTitle(job), ...(job.address && { bottom: job.address }) };
+  return { top: jobTitle(job), ...(address && { bottom: address }) };
 }
 
 /** The tech's name, or the gray words when there is none. */
@@ -202,7 +235,8 @@ export function amountText(job: JobsTableRow): DataTableTextProps {
   const done = job.status === "done";
   const cents = done ? paidCents(job) : job.quotedPriceCents;
   if (cents === null) return { top: t("jobs.none"), muted: true };
-  return { top: money(cents), bottom: t(done ? "jobs.amount.paid" : "jobs.amount.quote") };
+  // Only what is paid is said: any other open price is what was quoted.
+  return { top: money(cents), ...(done && { bottom: t("jobs.amount.paid") }) };
 }
 
 /** Who a row is about, in the names of its buttons. */

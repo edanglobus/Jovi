@@ -8,20 +8,24 @@ import {
   businessTimeToUtc,
   type Calendar,
   type CalendarJob,
+  type DayBar,
   DEFAULT_LOCALE,
   dateTimeFormat,
   formatDate,
   formatTime,
+  freeHourFrom,
   lateNote,
   minutesSince,
   nowLine,
   offDayText,
   offOn,
+  shortAddress,
+  shortNames,
   spanOf,
   statusWord,
   type TimeOff,
+  techDay,
   weekDays,
-  weekStart,
 } from "@jovi/shared";
 import type { FilterChip, ListRowTone } from "@jovi/ui";
 import type { Href } from "expo-router";
@@ -37,6 +41,8 @@ export interface DayView {
   timeZone: string;
   /** The day shown, `yyyy-mm-dd`. */
   day: string;
+  /** The first of the seven days on the strip. */
+  from: string;
   techId: string | null;
   /** The team's days off (B624); undefined while not known. */
   timeOff?: readonly TimeOff[] | undefined;
@@ -58,15 +64,25 @@ export interface JobRow {
   /** "AM" or "PM": a lock job at 7:00 can be either. */
   half: string;
   name: string;
+  /** The job type, beside the customer; null when it is the name. */
+  about: string | null;
   line: string;
   tone: ListRowTone;
-  look: "open" | "needsTech" | "closed";
+  /** "Arrived", under the line: what goes on now stands out. */
+  status: string | null;
+  look: "active" | "open" | "needsTech" | "closed";
   /** The red dot of a canceled job. */
   dot: boolean;
   end: JobEnd | null;
   opens: Href | null;
 }
-export type DayRow = JobRow | { kind: "now"; time: string };
+/** Finished jobs of today as one line: how many, and the jobs when it is open. */
+export interface DoneRow {
+  kind: "done";
+  words: string;
+  isOpen: boolean;
+}
+export type DayRow = JobRow | DoneRow | { kind: "now"; time: string };
 
 export interface StripDay {
   day: string;
@@ -88,6 +104,9 @@ export interface FreeHour {
 /** 8 AM to 8 PM. */
 const FREE_HOURS = Array.from({ length: 13 }, (_, index) => index + 8);
 
+/** A day ahead that has jobs: Add a job starts at 9 AM. */
+const FIRST_HOUR = 9;
+
 const commas = (parts: (string | null)[]) => parts.filter((part) => part).join(", ");
 const dayText = (day: string, show: Intl.DateTimeFormatOptions) =>
   dateTimeFormat(DEFAULT_LOCALE, { ...show, timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
@@ -97,6 +116,8 @@ const monthDay = (day: string) => dayText(day, { month: "long", day: "numeric" }
 const weekdayText = (day: string) => dayText(day, { weekday: "long" });
 const jobsText = (count: number) =>
   count === 0 ? t("calendar.noJobs") : t("calendar.jobs", { count });
+const hourText = (hour: number) =>
+  t(hour < 12 ? "calendar.hourAm" : "calendar.hourPm", { hour: hour % 12 || 12 });
 /** The API names an erased person with empty text. */
 const nameOf = (name: string | undefined) => personName(name || null);
 
@@ -131,9 +152,8 @@ export function dayTitle(view: DayView): { title: string; line: string } {
 
 export function weekStrip(view: DayView): StripDay[] {
   const today = businessClock(view.now, view.timeZone).day;
-  const monday = weekStart(view.day);
   return Array.from({ length: 7 }, (_, index) => {
-    const day = addDays(monday, index);
+    const day = addDays(view.from, index);
     const jobs = shownJobs(view, day);
     const isToday = day === today;
     return {
@@ -172,6 +192,49 @@ export function techChips(view: DayView): FilterChip[] {
   return [{ id: EVERYONE, label: t("calendar.everyone"), on: !picked }, ...techs];
 }
 
+export interface BoardLine {
+  /** Null: the jobs that need a tech, which can't be picked. */
+  techId: string | null;
+  name: string;
+  isPicked: boolean;
+  isOff: boolean;
+  bars: DayBar[];
+  /** Read aloud. */
+  label: string;
+}
+
+export interface Board {
+  hours: { text: string; at: number }[];
+  now: number | null;
+  lines: BoardLine[];
+}
+
+/** The day's techs as lines of hours, in place of the chips; null when there is nothing to compare. */
+export function dayBoard(view: DayView): Board | null {
+  const { day, now, week } = view;
+  const board = week ? techDay(week, day, now) : null;
+  if (!week || !board) return null;
+  const picked = pickedTech(view);
+  const names = shortNames(week.techs);
+  return {
+    hours: board.hours.map(({ hour, at }) => ({ text: hourText(hour), at })),
+    now: board.now,
+    lines: board.lines.map(({ techId, bars, jobs }) => {
+      const tech = week.techs.find((one) => one.id === techId);
+      const isOff = techId !== null && offOn(view.timeOff ?? [], techId, day) !== null;
+      const full = techId === null ? t("calendar.noTech") : nameOf(tech?.name);
+      return {
+        techId,
+        name: techId === null ? full : names.get(techId) || full,
+        isPicked: tech !== undefined && tech === picked,
+        isOff,
+        bars,
+        label: commas([full, jobsText(jobs), isOff ? t("calendar.off") : null]),
+      };
+    }),
+  };
+}
+
 /** As `originalText` of job-words, whose door would lead back here. */
 const originalDay = ({ plannedStart }: CalendarJob, timeZone: string): string | null =>
   plannedStart
@@ -182,12 +245,13 @@ const originalDay = ({ plannedStart }: CalendarJob, timeZone: string): string | 
 
 function lineOf(job: CalendarJob, { now, timeZone }: DayView): Pick<JobRow, "line" | "tone"> {
   const status = t(`status.${statusWord(job.status)}`);
-  // With no customer the job type is the card's name, so the line says where.
-  const calm = commas([
-    job.customerName ? job.jobType.name : job.address,
-    status,
-    originalDay(job, timeZone),
-  ]);
+  // Accepted is how a job with a tech is, so only another status is said.
+  const calm =
+    commas([
+      job.address ? shortAddress(job.address) : null,
+      isUnderWay(job) || statusWord(job.status) === "accepted" ? null : status,
+      originalDay(job, timeZone),
+    ]) || status;
   if (statusWord(job.status) === "needs_tech") return { line: calm, tone: "warning" };
   const note = lateNote(job, now);
   if (!note) return { line: calm, tone: "neutral" };
@@ -198,7 +262,11 @@ function lineOf(job: CalendarJob, { now, timeZone }: DayView): Pick<JobRow, "lin
     : { line: t("status.on_the_way_for", { time }), tone: "warning" };
 }
 
-function lookOf({ status }: CalendarJob): JobRow["look"] {
+const isUnderWay = ({ status }: CalendarJob) => status === "on_the_way" || status === "arrived";
+
+function lookOf(job: CalendarJob): JobRow["look"] {
+  const { status } = job;
+  if (isUnderWay(job)) return "active";
   if (status === "done" || status === "canceled") return "closed";
   return statusWord(status) === "needs_tech" ? "needsTech" : "open";
 }
@@ -229,7 +297,10 @@ function jobRow(job: CalendarJob, view: DayView): JobRow {
     time,
     half,
     name,
+    about: job.customerName ? job.jobType.name : null,
     ...lineOf(job, view),
+    status:
+      isUnderWay(job) && !lateNote(job, view.now) ? t(`status.${statusWord(job.status)}`) : null,
     look: lookOf(job),
     dot: job.status === "canceled",
     // With its time: one customer can have two jobs that wait.
@@ -238,23 +309,51 @@ function jobRow(job: CalendarJob, view: DayView): JobRow {
   };
 }
 
-/** The day's jobs by start; on today the now line sits after those that started. */
-export function dayRows(view: DayView): DayRow[] {
+const isFinished = ({ status }: CalendarJob) => status === "done" || status === "canceled";
+
+/**
+ * The day's jobs by start. Today has the now line after those that started, and what is finished over it is one
+ * line, so the page opens on what is still to do; unless nothing else is left.
+ */
+export function dayRows(view: DayView, showsDone = false): DayRow[] {
   const jobs = [...(shownJobs(view) ?? [])].sort(
     (a, b) => Date.parse(a.start) - Date.parse(b.start),
   );
   const rowsOf = (some: CalendarJob[]) => some.map((job) => jobRow(job, view));
   if (jobs.length === 0 || nowLine(view.now, view.day, view.timeZone) === null) return rowsOf(jobs);
   const started = jobs.filter((job) => Date.parse(job.start) <= view.now.getTime());
+  const now = { kind: "now", time: timeText(view.now, view.timeZone) } as const;
+  const ahead = rowsOf(jobs.slice(started.length));
+  const done = started.filter(isFinished);
+  if (done.length === 0 || done.length === jobs.length) return [...rowsOf(started), now, ...ahead];
+  const words = t("calendar.done", { count: done.length });
   return [
-    ...rowsOf(started),
-    { kind: "now", time: timeText(view.now, view.timeZone) },
-    ...rowsOf(jobs.slice(started.length)),
+    { kind: "done", words, isOpen: showsDone },
+    ...rowsOf(showsDone ? started : started.filter((job) => !isFinished(job))),
+    now,
+    ...ahead,
   ];
 }
 
-const hourText = (hour: number) =>
-  t(hour < 12 ? "calendar.hourAm" : "calendar.hourPm", { hour: hour % 12 || 12 });
+/** Add a job on a day that has some: the next whole hour, or 9 AM on a day ahead, that the picked tech is free; null when the day is over. */
+export function addSlot(view: DayView): Slot | null {
+  const { businessId, day, now, timeZone } = view;
+  const actions = view.businesses[businessId] ?? [];
+  const today = businessClock(now, timeZone);
+  if (!actions.includes("job.create") || day < today.day) return null;
+  const next = day === today.day ? Math.floor(today.minute / 60) + 1 : FIRST_HOUR;
+  const hour = freeHourFrom(next, pickedTech(view) ? (shownJobs(view) ?? []) : [], day, timeZone);
+  if (hour === null) return null;
+  const start = businessTimeToUtc(day, hour * 60, timeZone);
+  return { businessId, scheduledAt: start.toISOString(), tech: slotTech(view) };
+}
+
+/** The picked tech, for a new job; an erased person can't get one. */
+function slotTech(view: DayView): Slot["tech"] {
+  const canAssign = (view.businesses[view.businessId] ?? []).includes("job.assign");
+  const picked = canAssign ? pickedTech(view) : undefined;
+  return picked?.name ? { id: picked.id, name: picked.name } : null;
+}
 
 /** The hours of a day with no jobs, each a way to New job while it is ahead; null when the day has one. */
 export function emptyDay(
@@ -263,9 +362,7 @@ export function emptyDay(
   if (shownJobs(view)?.length !== 0) return null;
   const { businessId, day, now, timeZone } = view;
   const actions = view.businesses[businessId] ?? [];
-  const picked = actions.includes("job.assign") ? pickedTech(view) : undefined;
-  // An erased person can't get a job.
-  const tech = picked?.name ? { id: picked.id, name: picked.name } : null;
+  const tech = slotTech(view);
   const hours = FREE_HOURS.map((hour) => {
     const start = businessTimeToUtc(day, hour * 60, timeZone);
     const isFree = actions.includes("job.create") && start.getTime() > now.getTime();

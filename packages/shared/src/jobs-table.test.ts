@@ -7,7 +7,10 @@ import {
   type JobsTableRow,
   jobsDayText,
   jobsGroupKind,
+  jobsGroupViews,
   onePage,
+  rowCents,
+  shortAddress,
 } from "./index";
 
 const TODAY = "2026-12-23";
@@ -101,5 +104,53 @@ describe("what a group is", () => {
 
     expect(thisYear).toBe("Sat, Dec 26");
     expect(nextYear).toBe("Fri, Jan 1, 2027");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-27-1930-calendar-and-jobs
+describe("today in its parts", () => {
+  const group = (jobs: number) => ({ day: TODAY, jobs, totalCents: 99 });
+
+  it("Given all of today is read, then it is cut into now, to do and done, each with its own count and money", () => {
+    const items = [
+      row("paid", { status: "done", amountCents: 10_000, taxCents: 825 }),
+      row("off", { status: "canceled", quotedPriceCents: 5000 }),
+      row("next", { quotedPriceCents: 13_000 }),
+      row("here", { status: "arrived", quotedPriceCents: null }),
+      row("needs", { needsYou: "no_tech", quotedPriceCents: 7000 }),
+    ];
+    const views = jobsGroupViews(
+      page({ items, groups: [{ day: null, jobs: 1, totalCents: 7000 }, group(4)] }),
+    );
+
+    expect(views.map(({ part, jobs, totalCents }) => [part, jobs, totalCents])).toEqual([
+      [null, 1, 7000],
+      ["now", 1, 0],
+      ["to_do", 1, 13_000],
+      ["done", 2, 10_825],
+    ]);
+  });
+
+  it("Given not all of today is read, then it stays one group with the API's numbers", () => {
+    const views = jobsGroupViews(page({ items: [row("a")], groups: [group(3)] }));
+
+    expect(views).toMatchObject([{ part: null, jobs: 3, totalCents: 99 }]);
+  });
+
+  it("Given a job that is still owed, or lists its waiting estimate, then that is its money", () => {
+    const unpaidInvoice = { id: "i", number: 7, totalCents: 9500 } as JobsTableRow["unpaidInvoice"];
+
+    expect(rowCents(row("a", { quotedPriceCents: 100, unpaidInvoice }))).toBe(9500);
+    expect(rowCents(row("b", { quotedPriceCents: 100, waitingEstimateCents: 300 }))).toBe(300);
+  });
+});
+
+describe("shortAddress", () => {
+  it("Given an address, then the state and zip at its end are left out, and any other address stays whole", () => {
+    expect(shortAddress("14 Park Row, Springfield, NJ 07081")).toBe("14 Park Row, Springfield");
+    expect(shortAddress("14 Park Row, Springfield, NJ")).toBe("14 Park Row, Springfield");
+    expect(shortAddress("2100 Ross Ave")).toBe("2100 Ross Ave");
+    expect(shortAddress("Herzl 5, Haifa, Israel")).toBe("Herzl 5, Haifa, Israel");
+    expect(shortAddress("")).toBe("");
   });
 });

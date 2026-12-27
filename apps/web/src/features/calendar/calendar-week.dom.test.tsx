@@ -1,6 +1,6 @@
 // Spec: agent-os/specs/2026-12-23-1500-web-calendar-v4 (Week, Header and toolbar). The whole page with
 // its hooks; the API and the signed in person are fakes (test/calendar-page.fake.tsx).
-// Now is 2:10 PM, Tuesday Dec 22 2026, Chicago; the week is Monday Dec 21 to Sunday Dec 27.
+// Now is 2:10 PM, Tuesday Dec 22 2026, Chicago; Week is seven days from today, Dec 22 to 28.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   block,
@@ -37,28 +37,28 @@ beforeEach(() => {
 });
 afterEach(tearDown);
 
-const WEEK = ["21", "22", "23", "24", "25", "26", "27"].map((date) => `2026-12-${date}`);
+const WEEK = ["22", "23", "24", "25", "26", "27", "28"].map((date) => `2026-12-${date}`);
 const cell = (name: string, date: string) => weekRow(name)?.querySelector(`[data-day="${date}"]`);
 const dayHead = (name: RegExp) =>
   [...host.querySelectorAll("button")].find((one) => name.test(words(one)));
 
 describe("calendar week", () => {
-  it("Given Week, when it shows, then each tech is a row with their number of jobs, Needs a tech on top, and days run Monday to Sunday", async () => {
+  it("Given Week, when it shows, then each tech is a row with their number of jobs, Needs a tech on top, and the days are seven from today", async () => {
     await openCalendar(<CalendarPage />, [...Object.values(day), canceled()]);
 
     await showWeek();
 
-    expect(lastCalendarAsk()).toMatchObject({ from: "2026-12-21", days: 7 });
+    expect(lastCalendarAsk()).toMatchObject({ from: "2026-12-22", days: 7 });
     expect(weekRows()).toEqual(["Needs a tech", "Dani Reyes", "Mike Tan", "Carlos Mendez"]);
     expect(headOf("Needs a tech")).toMatch(/1 job$/);
-    expect(headOf("Mike Tan")).toMatch(/2 jobs$/);
+    expect(headOf("Mike Tan")).toMatch(/1 job$/);
     expect(
       [...(weekRow("Dani Reyes")?.querySelectorAll("[data-day]") ?? [])].map((one) =>
         one.getAttribute("data-day"),
       ),
     ).toEqual(WEEK);
-    expect(words(host)).toMatch(/Mon ?21.*Today ?22.*Wed ?23.*Thu ?24.*Fri ?25.*Sat ?26.*Sun ?27/);
-    expect(cell("Mike Tan", "2026-12-21")?.textContent).toContain("Tom Becker");
+    expect(words(host)).toMatch(/Today ?22.*Wed ?23.*Thu ?24.*Fri ?25.*Sat ?26.*Sun ?27.*Mon ?28/);
+    expect(cell("Mike Tan", "2026-12-22")?.textContent).toContain("James Carter");
     expect(cell("Dani Reyes", "2026-12-22")?.textContent).toMatch(/Sarah Miller.*Omar Haddad/);
   });
 
@@ -114,7 +114,7 @@ describe("calendar header and toolbar", () => {
     expect(words(host.querySelector("header"))).toMatch(/1 job today\.$/);
   });
 
-  it('Given another day or a week, when it shows, then the line has no "today" and Week says "this week" only for this week', async () => {
+  it('Given another day or a week, when it shows, then the line has no "today" and Week says "in the next 7 days" only from today', async () => {
     const tomorrow = noTech({ start: "2026-12-23T17:30:00.000Z" });
     const nextWeek = jobOf({ start: "2026-12-29T17:30:00.000Z" });
     await openCalendar(<CalendarPage />, [...Object.values(day), tomorrow, nextWeek]);
@@ -122,16 +122,17 @@ describe("calendar header and toolbar", () => {
 
     await press(button("Next day"));
     const other = line();
+    await press(button("Today"));
     await showWeek();
     const thisWeek = line();
-    await press(button("Next week"));
+    await press(button("Next 7 days"));
 
     expect(other).toMatch(/1 job\. 1 needs a tech\.$/);
-    expect(thisWeek).toMatch(/6 jobs this week\. 2 need a tech\.$/);
+    expect(thisWeek).toMatch(/6 jobs in the next 7 days\. 2 need a tech\.$/);
     expect(line()).toMatch(/1 job\.$/);
   });
 
-  it("Given Day or Week, when an arrow is pressed, then the day or week before or after is asked", async () => {
+  it("Given Day or Week, when an arrow is pressed, then the day or the seven days before or after are asked", async () => {
     await openCalendar(<CalendarPage />);
 
     await press(button("Previous day"));
@@ -140,19 +141,19 @@ describe("calendar header and toolbar", () => {
     await press(button("Next day"));
     const after = lastCalendarAsk();
     await showWeek();
-    await press(button("Next week"));
+    await press(button("Next 7 days"));
     const nextWeek = lastCalendarAsk();
-    await press(button("Previous week"));
-    await press(button("Previous week"));
+    await press(button("Previous 7 days"));
+    await press(button("Previous 7 days"));
 
     expect(before).toMatchObject({ from: "2026-12-21", days: 1 });
     expect(after).toMatchObject({ from: "2026-12-23", days: 1 });
-    expect(nextWeek).toMatchObject({ from: "2026-12-28", days: 7 });
-    expect(lastCalendarAsk()).toMatchObject({ from: "2026-12-14", days: 7 });
+    expect(nextWeek).toMatchObject({ from: "2026-12-30", days: 7 });
+    expect(lastCalendarAsk()).toMatchObject({ from: "2026-12-16", days: 7 });
     expect(view("Week")?.getAttribute("aria-checked")).toBe("true");
   });
 
-  it("Given another day or week, when Today or This week is pressed, then the business's today is asked; already there, the button is off", async () => {
+  it("Given another day or week, when Today is pressed, then the business's today is asked; already there, the button is off", async () => {
     // 3 AM UTC on Dec 23 is still Dec 22 in Chicago.
     vi.setSystemTime(new Date("2026-12-23T03:00:00Z"));
     await openCalendar(<CalendarPage />);
@@ -164,15 +165,15 @@ describe("calendar header and toolbar", () => {
     const today = lastCalendarAsk();
     const there = isOff(button("Today"));
     await showWeek();
-    const thisWeek = isOff(button("This week"));
-    await press(button("Next week"));
-    await press(button("This week"));
+    const thisWeek = isOff(button("Today"));
+    await press(button("Next 7 days"));
+    await press(button("Today"));
 
     expect(away).toBe(false);
     expect(today).toMatchObject({ from: "2026-12-22", days: 1 });
     expect(there).toBe(true);
     expect(thisWeek).toBe(true);
-    expect(lastCalendarAsk()).toMatchObject({ from: "2026-12-21", days: 7 });
+    expect(lastCalendarAsk()).toMatchObject({ from: "2026-12-22", days: 7 });
   });
 
   it("Given a week across two months, when Week shows, then the title names both", async () => {
@@ -181,10 +182,10 @@ describe("calendar header and toolbar", () => {
     await showWeek();
     const one = words(host);
 
-    await press(button("Next week"));
+    await press(button("Next 7 days"));
 
     expect(shownDay).toContain("Tuesday, December 22");
-    expect(one).toContain("December 21 to 27");
-    expect(words(host)).toContain("December 28 to January 3");
+    expect(one).toContain("December 22 to 28");
+    expect(words(host)).toContain("December 29 to January 4");
   });
 });

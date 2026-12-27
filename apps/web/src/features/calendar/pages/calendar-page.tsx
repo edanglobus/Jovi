@@ -3,6 +3,7 @@ import { DRAWER_ROOM, EmptyNote } from "@jovi/ui/web";
 import { useState } from "react";
 import { t } from "../../../i18n";
 import { LateAssigns, lateOnce } from "../../jobs";
+import { usePhoneWindow } from "../../shell";
 import {
   EmptyState,
   ErrorState,
@@ -14,13 +15,13 @@ import {
 } from "../../ui";
 import { countLine } from "../blocks";
 import {
+  askedDay,
   browserDay,
   businessToday,
   type CalendarView,
   shiftDay,
   shownDay,
   toolbarTitle,
-  weekStart,
 } from "../calendar";
 import { AssignDrawer } from "../components/AssignDrawer";
 import { CalendarGrid } from "../components/CalendarGrid";
@@ -31,6 +32,7 @@ import { Toolbar } from "../components/Toolbar";
 import { type OnSent, useAssign } from "../hooks/use-assign";
 import { useCalendar } from "../hooks/use-calendar";
 import { useCalendarJob } from "../hooks/use-calendar-job";
+import { useListPicks } from "../hooks/use-list-picks";
 import { useSlots } from "../hooks/use-slots";
 import { useTechsNow } from "../hooks/use-techs-now";
 import { hasTimeAhead } from "../slot";
@@ -50,19 +52,31 @@ function useAssignOnPage(
   return assign;
 }
 
+/** Null: today, by the browser's date until the first read says where the business is. */
+function useAskedDay(now: Date) {
+  const [picked, setDay] = useState<string | null>(null);
+  const [zone, setHeld] = useState<string | null>(null);
+  const setZone = (read: string | undefined) => {
+    if (read && read !== zone) setHeld(read);
+  };
+  return { day: askedDay(picked, zone, now), setDay, setZone };
+}
+
 /** `/calendar`: one business day by tech, or its week (F11). View and day are page state. */
 export function CalendarPage() {
-  // The browser's date first: the business time zone is known only after the first read.
-  const [day, setDay] = useState(() => browserDay(new Date()));
   const [view, setView] = useState<CalendarView>("day");
   const now = useNow();
+  const isPhone = usePhoneWindow();
+  const picks = useListPicks();
+  const { day, setDay, setZone } = useAskedDay(now);
   const { businessId, calendar: read, state, wasRefused, retry } = useCalendar(view, day);
   const slots = useSlots(businessId);
   // After a 403 or 404 nothing held may show, the open job's panel either.
   const calendar: Calendar | undefined = state === "error" ? undefined : read;
-  const shown = shownDay(view, calendar, day);
+  setZone(calendar?.timeZone);
+  const shown = shownDay(calendar, day);
   const today = calendar ? businessToday(now, calendar.timeZone) : browserDay(now);
-  const isNow = shown === (view === "week" ? weekStart(today) : today);
+  const isNow = shown === today;
   const techsNow = useTechsNow(businessId, calendar !== undefined && view === "day" && isNow);
   const { timeOff } = useTimeOff({ businessId, from: calendar?.from ?? null });
   // What names a job may not show then: it waits for a good read.
@@ -123,7 +137,7 @@ export function CalendarPage() {
     const canAdd = slots !== null && calendar.jobs.length === 0 && hasTimeAhead(calendar, now);
     const grid = (
       <CalendarGrid
-        {...{ view, calendar, now, today, techsNow, timeOff, slots }}
+        {...{ view, calendar, now, today, techsNow, timeOff, slots, picks }}
         preview={assign.preview}
         actions={{ onOpen, opener }}
         onOpenDay={(open) => {
@@ -159,10 +173,10 @@ export function CalendarPage() {
         />
         <Toolbar
           view={view}
-          title={toolbarTitle(view, shown)}
+          title={toolbarTitle(view, shown, isPhone)}
           onBack={() => setDay(shiftDay(shown, view, -1))}
           onAhead={() => setDay(shiftDay(shown, view, 1))}
-          onToday={isNow ? null : () => setDay(today)}
+          onToday={isNow ? null : () => setDay(null)}
           onView={setView}
         />
         <StateBanner state={state} onRetry={retry} />

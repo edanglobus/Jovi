@@ -1,4 +1,4 @@
-// Monday to Sunday with each day's count (design/v4/calendar-customers/phone-calendar.png). The box is the day
+// Seven days from today, or from where the arrows went, with each day's count (design/v4/calendar-customers/phone-calendar.png). The box is the day
 // shown, blue is today.
 import { tokens } from "@jovi/shared";
 import { themed } from "@jovi/ui";
@@ -6,6 +6,8 @@ import { Pressable, Text, useWindowDimensions, View } from "react-native";
 import { t } from "../../../i18n";
 import type { StripDay } from "../day-list";
 
+/** Under this a day would be less than 44 wide. */
+const SMALL = 340;
 /** "Wed" at normal text. */
 const LEAST = 40;
 
@@ -18,10 +20,14 @@ export function WeekStrip({
 }) {
   const styles = useStyles();
   // Large text: the days go on in a second row, so none is cut.
-  const { fontScale } = useWindowDimensions();
+  const { fontScale, width } = useWindowDimensions();
   const room = { minWidth: LEAST * fontScale };
   return (
-    <View role="group" aria-label={t("calendar.weekDays")} style={styles.strip}>
+    <View
+      role="group"
+      aria-label={t("calendar.weekDays")}
+      style={[styles.strip, width < SMALL && styles.wide]}
+    >
       {days.map((day) => (
         <Pressable
           key={day.day}
@@ -47,8 +53,9 @@ export function WeekStrip({
 }
 
 const useStyles = themed((colors) => ({
+  strip: { flexDirection: "row", flexWrap: "wrap" },
   // A little past the cards, so a day is 44 wide on a phone of 320.
-  strip: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -tokens.space[3] },
+  wide: { marginHorizontal: -tokens.space[3] },
   day: {
     flexGrow: 1,
     flexBasis: 0,

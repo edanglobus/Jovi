@@ -6,6 +6,7 @@ import { DEFAULT_LOCALE } from "./constants/locales";
 import type { JobsTablePage, JobsTableRow } from "./contract/jobs";
 import { formatDay } from "./format/date";
 import { dateTimeFormat } from "./format/kept-formats";
+import { paidCents } from "./tax";
 
 const MINUTE_MS = 60_000;
 const HOUR = 60;
@@ -49,6 +50,61 @@ export function jobsGroupKind(
   if (day === addDays(today, -1)) return "yesterday";
   return "other_day";
 }
+
+/** Today in the order a person works it: what goes on now, what is still to do, what is finished. */
+export type TodayPart = "now" | "to_do" | "done";
+
+const TODAY_PARTS: TodayPart[] = ["now", "to_do", "done"];
+
+export function todayPartOf({ status }: Pick<JobsTableRow, "status">): TodayPart {
+  if (status === "done" || status === "canceled") return "done";
+  return status === "on_the_way" || status === "arrived" ? "now" : "to_do";
+}
+
+/** Today's jobs in their parts, each in the order they came; a part with none is left out. */
+export const todayParts = <Row extends Pick<JobsTableRow, "status">>(
+  rows: readonly Row[],
+): { part: TodayPart; rows: Row[] }[] =>
+  TODAY_PARTS.map((part) => ({
+    part,
+    rows: rows.filter((row) => todayPartOf(row) === part),
+  })).filter(({ rows: some }) => some.length > 0);
+
+/** What a row adds to its group's money, as `jobs.jobs_table` counts it. */
+export function rowCents(row: JobsTableRow): number {
+  if (row.waitingEstimateCents !== undefined) return row.waitingEstimateCents;
+  if (row.unpaidInvoice) return row.unpaidInvoice.totalCents;
+  if (row.status === "canceled") return 0;
+  return (row.status === "done" ? paidCents(row) : row.quotedPriceCents) ?? 0;
+}
+
+export interface JobsGroupView {
+  id: string;
+  /** Null: Needs you. */
+  day: string | null;
+  /** Only today, and only when all of it is read: a part of a part would count wrong. */
+  part: TodayPart | null;
+  jobs: number;
+  totalCents: number;
+  rows: JobsTableRow[];
+}
+
+/** The groups in the API's order, with today cut into its parts. */
+export const jobsGroupViews = (page: JobsTablePage): JobsGroupView[] =>
+  page.groups.flatMap(({ day, jobs, totalCents }): JobsGroupView[] => {
+    const rows = jobsGroupRows(page, day);
+    if (day !== page.today || rows.length !== jobs) {
+      return [{ id: day ?? "needs-you", day, part: null, jobs, totalCents, rows }];
+    }
+    return todayParts(rows).map(({ part, rows: some }) => ({
+      id: `${day}-${part}`,
+      day,
+      part,
+      jobs: some.length,
+      totalCents: some.reduce((sum, row) => sum + rowCents(row), 0),
+      rows: some,
+    }));
+  });
 
 /** "Sat, Dec 19", with the year when it is not this one. */
 export function jobsDayText(day: string, today: string): string {

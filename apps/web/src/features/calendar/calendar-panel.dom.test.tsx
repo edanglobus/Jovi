@@ -369,7 +369,7 @@ describe("calendar states", () => {
     expect(rows).toEqual(["Needs a tech", "Dani Reyes", "Mike Tan", "Carlos Mendez"]);
     expect(days).toBe(7);
     expect(week).toContain(NOTE);
-    expect(calendarAsks().at(-1)).toMatchObject({ from: "2026-12-24", days: 1 });
+    expect(calendarAsks().at(-1)).toMatchObject({ from: "2026-12-25", days: 1 });
   });
 
   it("Given a past day or week with no jobs, or a day with a job, when it shows, then the grid has no note", async () => {
@@ -384,7 +384,7 @@ describe("calendar states", () => {
     await press(button("Previous day"));
     const yesterday = [words(host), columns().length] as const;
     await showWeek();
-    await press(button("Previous week"));
+    await press(button("Previous 7 days"));
 
     expect(withJobs).not.toContain(NOTE);
     expect(yesterday[0]).not.toContain(NOTE);
@@ -453,7 +453,7 @@ describe("calendar live", () => {
     expect(dayAgain).toEqual([2, 2]);
     expect(lastDay).toMatchObject({ from: "2026-12-22", days: 1 });
     expect(calendarAsks()).toHaveLength(week + 1);
-    expect(calendarAsks().at(-1)).toMatchObject({ from: "2026-12-21", days: 7 });
+    expect(calendarAsks().at(-1)).toMatchObject({ from: "2026-12-22", days: 7 });
   });
 });
 
