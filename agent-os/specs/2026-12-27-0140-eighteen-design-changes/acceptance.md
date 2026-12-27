@@ -81,7 +81,7 @@ Each line becomes one test with the same words.
 
 ## 18. Large text on the job page
 
-- [x] Given large text, then only the step they are on is written, with its place among the steps
+- [ ] Given large text, then only the step they are on is written, with its place among the steps
 
 ## Out of scope
 
