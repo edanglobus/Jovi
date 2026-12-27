@@ -16,6 +16,12 @@ export const insightTexts = {
     one: "About {amount} by {day}, with the {count} job already booked",
     other: "About {amount} by {day}, with the {count} jobs already booked",
   },
+  // B856: imported jobs whose file has only a price.
+  "insights.notKnown": "Not known",
+  "insights.keptUnknown": {
+    one: "Without {count} imported job: your file doesn't say what you kept.",
+    other: "Without {count} imported jobs: your file doesn't say what you kept.",
+  },
   "insights.notCounted": {
     one: "{count} booked job has no price yet, so it's not counted.",
     other: "{count} booked jobs have no price yet, so they're not counted.",

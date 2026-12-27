@@ -91,6 +91,7 @@ const sumsAnswer = z.object({
       closedAt: isoTime,
       chargedCents: z.int(),
       keptCents: z.int(),
+      keptUnknown: z.boolean().optional(),
     }),
   ),
 });

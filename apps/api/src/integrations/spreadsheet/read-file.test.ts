@@ -146,7 +146,7 @@ describe("reading a file", () => {
     ]);
   });
 
-  it("Given a file with a password, an .xls, a broken file, an empty one, over 5,000 rows, or one that unzips to over 20 MB, then it is refused with that reason", async () => {
+  it("Given a file with a password, an .xls, a broken file, an empty one, over 5,000 rows, or one that unzips to over 12 MB, then it is refused with that reason", async () => {
     const problem = async (bytes: Uint8Array | string, limits = LIMITS) => {
       const answer = await read(bytes, limits);
       return answer.ok ? "ok" : answer.problem;

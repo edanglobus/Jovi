@@ -172,6 +172,41 @@ describe("the shared words and rules of Insights", () => {
     expect(text(words.areasCard(insights))).toMatch(/What you kept, by area.*No area/s);
   });
 
+  it("Given imported jobs whose file doesn't say what was kept, then the page says so, and shows no share and no $0 (B856)", () => {
+    const words = wordsOf();
+    const some = answer({ keptUnknownJobs: 3 });
+    const none = answer({
+      keptUnknownJobs: 10,
+      numbers: { ...some.numbers, keptCents: 0, techPayCents: 0, partsCents: 0 },
+      whereMoneyWent: {
+        ...some.whereMoneyWent,
+        title: { kind: "nothing_kept" },
+        months: some.whereMoneyWent.months.map((one) => ({
+          ...one,
+          keptCents: 0,
+          techPayCents: 0,
+          partsCents: 5000,
+        })),
+      },
+    });
+
+    expect(words.keptCard(some)).toMatchObject({
+      title: "$1100",
+      line: expect.stringMatching(
+        /^Without 3 imported jobs: your file doesn't say what you kept\. About/,
+      ),
+    });
+    expect(text(words.moneyWent(some).head)).toBe("Where the money went");
+    expect(words.keptCard(none).title).toBe("Not known");
+    expect(words.moneyWent(none).columns[0]?.tip.rows).toEqual([
+      { label: "Charged", value: "$2000" },
+      { label: "You kept", value: "Not known" },
+      { label: expect.any(String), value: "Not known" },
+      { label: "Parts", value: "$50" },
+      { label: "Not known", value: "$1950" },
+    ]);
+  });
+
   it("Given a loss, then the kept line goes below 0, on one scale with the lines beside it", () => {
     const keptByDay = {
       month: [

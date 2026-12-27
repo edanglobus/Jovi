@@ -470,6 +470,19 @@ describe("nothing is lost in silence", () => {
     expect(after.picture.leftOut.map((one) => one.reason)).toEqual(["total"]);
   });
 
+  it("Given a row left out under a date above it, then the row handed back has that date", () => {
+    const { picture } = run(
+      [HEAD, row({ Date: "3/14/2025" }), row({ Date: null, "Net income": "$1" })],
+      { dateFromAbove: true },
+    );
+    expect(picture.leftOut.map((one) => [one.row, one.cells[0]])).toEqual([[3, "3/14/2025"]]);
+  });
+
+  it("Given a first job with only a phone, then the check shows it the way people write it", () => {
+    const { picture } = run([HEAD, row({ Client: null, Tel: "3055550154" })]);
+    expect(picture.check?.firstJobs[0]?.customer).toBe("305-555-0154");
+  });
+
   it("Given a hidden sheet, then it is told and left out until picked", () => {
     const rows: Value[][] = [
       ["Date", "Name", "Price"],

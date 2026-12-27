@@ -671,6 +671,10 @@ export const ownerInsightsSchema = z.object({
             techName: z.string().nullable(),
             closedAt: z.iso.datetime(),
             keptCents: z.int(),
+            keptUnknown: z
+              .boolean()
+              .optional()
+              .describe("true: imported, and its file doesn't say what was kept (B855)"),
           }),
         )
         .max(MIN_JOBS_FOR_CHARTS - 1),
@@ -1460,6 +1464,15 @@ export const historyMonthSchema = z.object({
   businessProfitCents: z.int().nullable(),
   /** Only in scope own, else null. */
   earningsCents: z.int().nullable(),
+  // Spec: agent-os/specs/2026-12-27-0930-import-past-jobs (B855)
+  importedJobs: z
+    .int()
+    .min(0)
+    .nullable()
+    .optional()
+    .describe(
+      "Jobs of the month that came from an owner's file; only in scope business, else null",
+    ),
   settlement: z.enum(monthSettlementStates),
 });
 export type HistoryMonth = z.infer<typeof historyMonthSchema>;

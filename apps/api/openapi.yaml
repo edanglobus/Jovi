@@ -25409,6 +25409,9 @@ paths:
                                   type: integer
                                   minimum: -9007199254740991
                                   maximum: 9007199254740991
+                                keptUnknown:
+                                  description: "true: imported, and its file doesn't say what was kept (B855)"
+                                  type: boolean
                               required:
                                 - jobId
                                 - jobTypeName
@@ -28198,6 +28201,13 @@ paths:
                           anyOf:
                             - type: integer
                               minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            - type: "null"
+                        importedJobs:
+                          description: Jobs of the month that came from an owner's file; only in scope business, else null
+                          anyOf:
+                            - type: integer
+                              minimum: 0
                               maximum: 9007199254740991
                             - type: "null"
                         settlement:

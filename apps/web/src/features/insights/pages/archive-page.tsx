@@ -16,6 +16,7 @@ import {
   LoadingState,
   OfflineBanner,
   PageHeader,
+  text,
 } from "../../ui";
 import type { ArchiveRow, ArchiveYear, YearChip } from "../archive";
 import { ExportButton } from "../components/ExportButton";
@@ -43,13 +44,20 @@ const Settlement = ({ row }: { row: ArchiveRow }) =>
     <Badge tone="success">{t("insights.settlementClosed")}</Badge>
   );
 
+const Month = ({ row }: { row: ArchiveRow }) => (
+  <span style={{ display: "flex", flexWrap: "wrap", columnGap: "var(--space-sm)" }}>
+    <DataTableText top={row.name} />
+    {row.isImported ? <DataTableText top={t("insights.imported")} muted /> : null}
+  </span>
+);
+
 const columns: DataTableColumn<ArchiveRow>[] = [
   {
     id: "month",
     header: t("insights.month"),
     width: 200,
     minWidth: 124,
-    cell: (row) => <DataTableText top={row.name} />,
+    cell: (row) => <Month row={row} />,
   },
   number("revenue", t("insights.revenue"), 112),
   number("profit", t("insights.profit"), 112),
@@ -65,7 +73,7 @@ const columns: DataTableColumn<ArchiveRow>[] = [
 ];
 
 const cardOf = (row: ArchiveRow): DataTableCard => ({
-  start: <DataTableText top={row.name} />,
+  start: <Month row={row} />,
   end: <DataTableText top={t("insights.historyCardRevenue", { revenue: row.revenue })} />,
   note: t("insights.historyCard", {
     profit: row.profit,
@@ -219,6 +227,11 @@ export function ArchivePanel({
             }}
             card={cardOf}
           />
+          {rows.some((row) => row.isImported) ? (
+            <p style={{ ...text("subhead"), margin: 0, color: "var(--color-ink-muted)" }}>
+              {t("insights.importedNote")}
+            </p>
+          ) : null}
         </div>
       ) : null}
     </>

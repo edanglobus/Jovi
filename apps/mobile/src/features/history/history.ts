@@ -287,7 +287,9 @@ export function historyTiles(month: MonthInsights): HistoryTile[] {
     {
       key: own ? "earnings" : "profit",
       label: t(own ? "history.myEarnings" : "history.profit"),
-      value: second === null ? t("history.noValue") : wholeDollars(second),
+      // Null in an owner's month: imported jobs whose file doesn't say it (B856).
+      value:
+        second === null ? t(own ? "history.noValue" : "insights.notKnown") : wholeDollars(second),
     },
   ];
 }

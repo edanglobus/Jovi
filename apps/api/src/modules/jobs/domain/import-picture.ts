@@ -1,6 +1,6 @@
 // The whole picture of a file: what the page shows at every step, and the jobs to save when
 // nothing is open. Spec: agent-os/specs/2026-12-27-0930-import-past-jobs
-import type { ImportCheck, ImportChoices, ImportPicture } from "@jovi/shared";
+import { type ImportCheck, type ImportChoices, type ImportPicture, typedPhone } from "@jovi/shared";
 import { pickedRows, pickSheets, readColumns } from "./import-columns";
 import { matchNames, type Named } from "./import-names";
 import { maybeTwice, type PastJob, readRows, type SavedJobKey } from "./import-rows";
@@ -50,7 +50,7 @@ function checkOf(
     months: [...months].map(([month, one]) => ({ month, ...one })),
     firstJobs: jobs.slice(0, 3).map((job) => ({
       day: job.day,
-      customer: job.customer ?? job.phone,
+      customer: job.customer ?? (job.phone && typedPhone(job.phone)),
       jobType: typeNameOf(job, names, facts),
       address: job.address,
       tech: techNameOf(job, names, facts),

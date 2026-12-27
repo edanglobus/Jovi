@@ -2,6 +2,7 @@ import { Button, DataTable, EmptyRow } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { Mascot } from "../../brand";
 import { useOpenNewJob } from "../../ui";
+import { ImportLink } from "./ImportLink";
 import { jobColumns } from "./JobsTable";
 
 const NO_ROWS: never[] = [];
@@ -10,7 +11,13 @@ const HEADS = jobColumns("UTC", new Date(0));
 
 /** The business has no job at all (B545, B559, design/v4/empty-states/web-jobs.png): the table to
  * come, with the way to the first job in its first row. Nothing to search or filter yet. */
-export function NoJobsYet({ canCreate }: { canCreate: boolean }) {
+export function NoJobsYet({
+  canCreate,
+  importHref,
+}: {
+  canCreate: boolean;
+  importHref: string | null;
+}) {
   const openNewJob = useOpenNewJob();
   return (
     <DataTable
@@ -27,6 +34,7 @@ export function NoJobsYet({ canCreate }: { canCreate: boolean }) {
               {t("jobs.newJob")}
             </Button>
           ) : null}
+          {importHref === null ? null : <ImportLink href={importHref} size="sm" />}
         </EmptyRow>
       }
       emptyPicture={{ picture: <Mascot pose="asleep" size={300} />, words: t("jobs.quiet") }}

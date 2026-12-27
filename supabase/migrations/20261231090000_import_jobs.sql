@@ -176,6 +176,14 @@ language sql stable set search_path = '' as $$
      and j.deleted_at is null
 $$;
 
+create function jobs.imported_in(business uuid, from_at timestamptz, to_at timestamptz) returns bigint
+language sql stable set search_path = '' as $$
+  select count(*) from jobs.jobs j
+   where j.business_id = imported_in.business and j.import_id is not null and j.deleted_at is null
+     and j.closed_at >= imported_in.from_at and j.closed_at < imported_in.to_at
+$$;
+revoke all on function jobs.imported_in(uuid, timestamptz, timestamptz) from public;
+
 -- The owner's view of where a job came from; null for a job made here. The caller checks job.view_all.
 create function jobs.imported_answer(saved jobs.jobs) returns jsonb
 language sql stable set search_path = '' as $$
@@ -852,7 +860,8 @@ begin
     select coalesce(jsonb_agg(jsonb_build_object(
              'job_id', c.id, 'job_type_name', l.latest_name, 'tech_id', c.tech_id,
              'tech_name', identity.member_name(owner_insights_on.business, c.tech_id),
-             'closed_at', c.closed_at, 'charged_cents', c.charged_cents, 'kept_cents', c.kept_cents)), '[]')
+             'closed_at', c.closed_at, 'charged_cents', c.charged_cents, 'kept_cents', c.kept_cents,
+             'kept_unknown', c.share_unknown)), '[]')
       into first_jobs
       from jobs.insight_rows_in(owner_insights_on.business, '-infinity', 'infinity') c
       join jobs.latest_job_types(owner_insights_on.business) l on l.id = c.job_type_id
@@ -1165,14 +1174,16 @@ begin
   end if;
   zone := identity.business_time_zone(history_months.business);
   this_month := date_trunc('month', now() at time zone zone)::date;
-  select greatest(least(date_trunc('month', b.created_at at time zone zone)::date,
-                        jobs.first_imported_month(history_months.business, zone)),
-                  (this_month - interval '119 months')::date)
-    into first_month
-    from identity.businesses b where b.id = history_months.business;
   if not platform.can(history_months.business, 'analytics.view_all') then
     tech := auth.uid();
   end if;
+  -- A tech's own numbers hold no imported jobs, so they get no empty months for them.
+  select greatest(least(date_trunc('month', b.created_at at time zone zone)::date,
+                        case when tech is null then
+                          jobs.first_imported_month(history_months.business, zone) end),
+                  (this_month - interval '119 months')::date)
+    into first_month
+    from identity.businesses b where b.id = history_months.business;
   return jsonb_build_object(
     'time_zone', zone,
     'settle_up_weekday', (select b.settle_up_weekday from identity.businesses b
@@ -1187,6 +1198,8 @@ begin
                  'average_cents', n.numbers -> 'average_cents',
                  'business_profit_cents', n.numbers -> 'business_profit_cents',
                  'earnings_cents', n.numbers -> 'earnings_cents',
+                 'imported_jobs', case when tech is null then
+                   jobs.imported_in(history_months.business, m.from_at, m.to_at) end,
                  'settlement',
                    case when m.first_day = this_month
                           or ledger.unsettled_in(history_months.business, m.from_at, m.to_at, tech)

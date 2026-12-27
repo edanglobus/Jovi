@@ -329,10 +329,23 @@ function readJob(
   };
 }
 
+/** A row handed back stands alone, so it takes along the date it had from above. */
+function cellsBack(row: FileRow, above: FileCell | undefined, dateAt: number | undefined) {
+  const cells = row.cells.map((one) => one.text);
+  const date = dateAt === undefined ? undefined : row.cells[dateAt];
+  if (dateAt === undefined || !above || (date && !isBlank(date))) return cells;
+  while (cells.length < dateAt) cells.push("");
+  cells[dateAt] = above.text;
+  return cells;
+}
+
+const NO_JOB: readonly ImportRowReason[] = ["total", "not_a_job"];
+
 const leftOutOf = (
   row: FileRow & { sheet: string },
   { text }: RowReader,
   out: Stop,
+  date: { at: number | undefined; above: FileCell | undefined },
 ): ImportLeftOut => ({
   sheet: row.sheet,
   row: row.row,
@@ -342,10 +355,9 @@ const leftOutOf = (
   needsFix: (importFixReasons as readonly string[]).includes(out.reason),
   customer: text("customer") || text("phone") || null,
   about: [text("job_type"), text("address")].filter(Boolean).join(", ") || null,
-  cells: row.cells.map((one) => one.text),
+  cells: cellsBack(row, NO_JOB.includes(out.reason) ? undefined : date.above, date.at),
 });
 
-const NO_JOB: readonly ImportRowReason[] = ["total", "not_a_job"];
 /** The last date seen in the sheet, for files that write it once a day. */
 function datesAbove() {
   let last: { sheet: string; cell: FileCell } | undefined;
@@ -383,7 +395,7 @@ export function readRows(input: {
       jobs.push(job as PastJob);
       continue;
     }
-    leftOut.push(leftOutOf(row, read, out));
+    leftOut.push(leftOutOf(row, read, out, { at: input.places.at.date, above: dayAbove }));
   }
   const notAddingUp = leftOut.filter((one) => one.reason === "does_not_add_up").length;
   return { jobs, leftOut, notAddingUp, rowsWithDateAbove: dates.count() };

@@ -6,6 +6,7 @@ import { t } from "../../../i18n";
 import { type MarkPaid, MarkPaidCheck, NoticeLine, useMarkPaid } from "../../invoices";
 import { EmptyState, ErrorState, LoadingState, PageHeader } from "../../ui";
 import { FilterDrawer } from "../components/FilterDrawer";
+import { ImportLink } from "../components/ImportLink";
 import { JobPanel } from "../components/JobPanel";
 import { JobsTable } from "../components/JobsTable";
 import { JobsToolbar } from "../components/JobsToolbar";
@@ -34,6 +35,8 @@ type PanelProps = JobPanelView & {
   /** The business has no job at all: the page is only the way to the first one (B545). */
   noJobsYet: boolean;
   canCreate: boolean;
+  /** B856: the page that imports past jobs; null without `import.run`. */
+  importHref: string | null;
   timeZone: string;
   techs: { id: string; name: string }[];
   filters: JobFilters;
@@ -134,7 +137,13 @@ export function JobsPanel(props: PanelProps) {
 }
 
 function JobsList(props: PanelProps) {
-  const header = <PageHeader title={t("jobs.title")} subtitle={t("jobs.subtitle")} />;
+  const header = (
+    <PageHeader
+      title={t("jobs.title")}
+      subtitle={t("jobs.subtitle")}
+      actions={props.importHref === null ? undefined : <ImportLink href={props.importHref} />}
+    />
+  );
   if (props.state === "no_access") {
     return (
       <>
@@ -153,7 +162,7 @@ function JobsList(props: PanelProps) {
         {header}
         <LinkedJobBanner onRetry={props.onRetryLinked} />
         <StateBanner state={props.state} onRetry={props.onRetry} />
-        <NoJobsYet canCreate={props.canCreate} />
+        <NoJobsYet canCreate={props.canCreate} importHref={props.importHref} />
       </div>
     );
   }

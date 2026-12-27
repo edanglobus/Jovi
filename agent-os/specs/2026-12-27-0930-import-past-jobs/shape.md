@@ -36,10 +36,10 @@ What you kept, Notes, Don't import. **Needed**: date, price charged, and a name 
 
 ## Rows that stay out
 
-| Needs a fix                                                                         | Stays out for good                                                 |
-| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| no date, not a date, today or later, no price, not a price, no name or phone, not a | a total, canceled, same as another row (day, customer and price),  |
-| phone number, doesn't add up, too long                                              | already in Servlex                                                 |
+| Needs a fix                                                                         | Stays out for good                                                |
+| ----------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| no date, not a date, today or later, no price, not a price, no name or phone, not a | a total, canceled, same as another row (day, customer and price), |
+| phone number, doesn't add up, too long                                              | already in Servlex                                                |
 
 A row with no date and no customer is a total. Nothing is dropped in silence: each one is in the list with its row number.
 
@@ -47,12 +47,12 @@ A row with no date and no customer is a total. Nothing is dropped in silence: ea
 
 The file goes with every call and is never stored. The API reads it and decides; the page only shows.
 
-| Route                                      | Body                                                                | Answer                                         |
-| ------------------------------------------ | ------------------------------------------------------------------- | ---------------------------------------------- |
-| `POST /v1/job-imports/check`               | `businessId`, `file {name, base64}`, `choices`                      | the whole picture, writes nothing              |
-| `POST /v1/job-imports`                     | the same, `id` (made by the page), `seen {jobs, chargedCents}`      | the import; the same `id` again answers it too |
-| `GET /v1/job-imports?businessId`           |                                                                     | imports not undone, newest first               |
-| `POST /v1/job-imports/{importId}/undo`     | `businessId`                                                        | what was taken back; again answers the same    |
+| Route                                  | Body                                                           | Answer                                         |
+| -------------------------------------- | -------------------------------------------------------------- | ---------------------------------------------- |
+| `POST /v1/job-imports/check`           | `businessId`, `file {name, base64}`, `choices`                 | the whole picture, writes nothing              |
+| `POST /v1/job-imports`                 | the same, `id` (made by the page), `seen {jobs, chargedCents}` | the import; the same `id` again answers it too |
+| `GET /v1/job-imports?businessId`       |                                                                | imports not undone, newest first               |
+| `POST /v1/job-imports/{importId}/undo` | `businessId`                                                   | what was taken back; again answers the same    |
 
 Errors: 422 `import_unreadable` (`details[0].message`: `not_supported`, `password`, `broken`, `empty`, `too_many_rows`,
 `too_big`), 409 `import_changed` (not what the person saw), 409 `import_not_ready` (a column or question is open),

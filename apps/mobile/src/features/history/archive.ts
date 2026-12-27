@@ -57,7 +57,10 @@ export function archiveMonthRow(m: HistoryMonth, scope: HistoryMonths["scope"]):
     scope === "business"
       ? t("archive.ownerLine", {
           revenue,
-          profit: wholeDollars(m.businessProfitCents ?? 0),
+          profit:
+            m.businessProfitCents === null
+              ? t("insights.notKnown")
+              : wholeDollars(m.businessProfitCents),
           count: m.jobsDone,
         })
       : t("archive.techLine", {

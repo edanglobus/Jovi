@@ -5,7 +5,7 @@ import { csvRows, textOf } from "./csv";
 import type { ReadAnswer, ReadCell, ReadProblem, ReadRow, SpreadsheetReader } from "./port";
 import { checkZip } from "./zip-size";
 
-const MAX_UNPACKED_BYTES = 20 * 1024 * 1024;
+const MAX_UNPACKED_BYTES = 12 * 1024 * 1024;
 const MAX_COLUMNS = 100;
 const MAX_CELL_LENGTH = 2_000;
 /** Empty and title rows on top of the rows that count. */
@@ -18,7 +18,11 @@ const isZip = (bytes: Uint8Array) => startsWith(bytes, [0x50, 0x4b, 0x03, 0x04])
 const isOldOffice = (bytes: Uint8Array) => startsWith(bytes, [0xd0, 0xcf, 0x11, 0xe0]);
 const LOCKED = Buffer.from("EncryptedPackage", "utf16le");
 
-const textCell = (text: string): ReadCell => ({ text: oneLine(text.slice(0, MAX_CELL_LENGTH)) });
+/** The ' that Excel and our own file of left-out rows put before text that looks like a formula. */
+const TEXT_MARK = /^'(?=[=+\-@])/;
+const textCell = (text: string): ReadCell => ({
+  text: oneLine(text.slice(0, MAX_CELL_LENGTH)).replace(TEXT_MARK, ""),
+});
 
 const cellOfNumber = (number: number): ReadCell => ({
   text: String(Number(number.toPrecision(15))),

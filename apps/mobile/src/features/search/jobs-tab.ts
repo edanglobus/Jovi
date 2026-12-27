@@ -230,7 +230,8 @@ function lineOf(job: JobsTableRow, page: JobsTablePage, now: Date): Pick<JobRow,
   }
   const line = commas([
     unpaid,
-    timeText(start, timeZone),
+    // A file has no time of day (B856).
+    job.imported ? null : timeText(start, timeZone),
     job.techId ? personName(job.techName) : null,
     statusText(status),
     originalText(job, timeZone),
