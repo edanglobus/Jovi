@@ -465,6 +465,7 @@ export const en = {
   "calendar.tech.off": "not taking jobs",
   "calendar.job.in": "In {time}",
   "calendar.job.accepted": "Accepted, {time}",
+  "calendar.job.doneAt": "Done, {time}",
   "calendar.job.lateWas": "{time} late, was {start}",
   "calendar.job.late": "late",
   "calendar.job.offeredTo": {
@@ -990,7 +991,7 @@ When you're done, tell me: how many jobs my file has, how many rows you wrote, t
   "jobs.resend.lateOther": "Something went wrong. Open the job to resend it.",
   // The job panel (B374, design v4 side-panel).
   "jobs.panel.here": "Job #{number}",
-  "jobs.panel.closedEarly": "Closed on {closed} · Originally scheduled for {planned}",
+  "jobs.panel.closedEarly": "Closed {closed} · Originally scheduled for {planned}",
   "jobs.panel.about": "about {length}",
   "jobs.panel.hours": "{hours} hr",
   "jobs.panel.call": "Call",

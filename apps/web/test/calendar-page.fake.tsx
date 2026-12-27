@@ -76,6 +76,7 @@ export const canceled = (parts: Partial<JobsTableRow> = {}) => hold(canceledJob(
 
 const calendarJob = ({ row: one, minutes, offeredTo }: Held): CalendarJob => ({
   id: one.id,
+  number: one.number,
   status: one.status,
   urgent: one.urgent,
   techId: one.techId,

@@ -60,13 +60,15 @@ export const WithPicture: StoryObj = {
             Bell
           </Button>
         }
-        backdrop={(wordsEnd) =>
-          wordsEnd === null ? null : (
-            <View testID="picture" style={{ ...PICTURE, start: wordsEnd }}>
-              <TopFade from="#9CC3FF" to="#DCE9FF" height={140} />
-            </View>
-          )
-        }
+        backdrop={(wordsEnd) => ({
+          room: 0,
+          picture:
+            wordsEnd === null ? null : (
+              <View testID="picture" style={{ ...PICTURE, start: wordsEnd }}>
+                <TopFade from="#9CC3FF" to="#DCE9FF" height={140} />
+              </View>
+            ),
+        })}
       >
         <GroupCard title="Later today">
           <ListRow title="Grace Kim · Lock change" line="3:00 PM · Mike" />

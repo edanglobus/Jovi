@@ -74,7 +74,7 @@ describe("panel head", () => {
     });
 
     expect(panelFacts(early, null, CHICAGO, NOW)).toBe(
-      "Car key · Closed on Dec 24 · Originally scheduled for Dec 27",
+      "Car key · Closed Dec 24, 4:00 PM · Originally scheduled for Dec 27",
     );
   });
 

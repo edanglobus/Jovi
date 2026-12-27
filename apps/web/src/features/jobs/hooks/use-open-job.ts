@@ -9,12 +9,16 @@ import type { JobDetailView } from "./use-job-detail";
 
 /** The held row with what the detail says now. */
 function current(
-  { plannedStart, ...row }: JobListItem,
+  { plannedStart: _, ...row }: JobListItem,
   job: JobDetail,
   timeZone: string | null,
 ): JobListItem {
   const closedAt = job.timeline.findLast((step) => step.toStatus === "done")?.at ?? row.closedAt;
-  const planned = job.scheduledAt ?? plannedStart ?? row.start;
+  const planned = job.scheduledAt ?? row.start;
+  const shown =
+    timeZone === null
+      ? { start: planned }
+      : shownStart({ status: job.status, plannedStart: planned, closedAt }, timeZone);
   return {
     ...row,
     status: job.status,
@@ -22,9 +26,8 @@ function current(
     jobType: { name: job.jobType.name, icon: job.jobType.icon },
     techId: job.techId,
     techName: job.techName,
-    ...(timeZone === null
-      ? { start: planned }
-      : shownStart({ status: job.status, plannedStart: planned, closedAt }, timeZone)),
+    // A job for now was planned for no day.
+    ...(job.scheduledAt === null ? { start: shown.start } : shown),
     closedAt,
   };
 }

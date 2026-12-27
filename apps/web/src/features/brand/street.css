@@ -15,6 +15,7 @@
   display: block;
   block-size: 134px;
   aspect-ratio: 836 / 134;
+  transform-origin: 0 100%;
 }
 
 .street-houses img:first-child {

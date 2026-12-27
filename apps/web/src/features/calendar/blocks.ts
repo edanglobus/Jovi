@@ -76,7 +76,7 @@ const fullLine = (job: CalendarJob, timeZone: string): string =>
 
 const isLate = (job: CalendarJob, now: Date) => lateNote(job, now)?.kind === "late";
 
-/** The status, with the time that matters now: until the start, or on the road. */
+/** The status, with the time that matters now: until the start, on the road, or the close. */
 function dayStatus(job: CalendarJob, { calendar: { timeZone }, now }: Seen): string {
   const { words } = headStatus(job);
   const start = new Date(job.start);
@@ -89,9 +89,10 @@ function dayStatus(job: CalendarJob, { calendar: { timeZone }, now }: Seen): str
   if (note?.kind === "on_the_way") {
     return t("status.on_the_way_for", { time: spanSince(note.since, now) });
   }
-  return job.status === "accepted" && note === null && !isShortCalendarBlock(job)
-    ? t("calendar.job.accepted", { time: timeText(start, timeZone) })
-    : words;
+  if (note !== null || isShortCalendarBlock(job)) return words;
+  const time = timeText(start, timeZone);
+  if (job.status === "done") return t("calendar.job.doneAt", { time });
+  return job.status === "accepted" ? t("calendar.job.accepted", { time }) : words;
 }
 
 /** "40 min late, was 1:30 PM" */

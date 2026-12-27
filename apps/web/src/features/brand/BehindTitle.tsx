@@ -6,12 +6,12 @@ import {
   useRef,
   useState,
 } from "react";
-import { type PicturePlace, type PictureSizes, pictureRoom } from "./picture-room";
+import { type PicturePlace, type PictureSizes, pictureRoom, roomUnder } from "./picture-room";
 import "./behind-title.css";
 
-const NOTHING_MEASURED = { height: 0, place: null as PicturePlace | null };
+const NOTHING_MEASURED = { height: 0, room: 0, place: null as PicturePlace | null };
 
-/** From the top of `<main>` to the header's end with its margin, and the picture's place. */
+/** From the top of `<main>` to the first card, the picture's place, and the room it adds under the header. */
 function measure(main: HTMLElement, header: HTMLElement, sizes: PictureSizes) {
   const page = main.getBoundingClientRect();
   // The words, not their boxes: those are as wide as the page allows.
@@ -22,21 +22,22 @@ function measure(main: HTMLElement, header: HTMLElement, sizes: PictureSizes) {
   });
   const button = header.querySelector("button")?.getBoundingClientRect();
   const margin = Number.parseFloat(getComputedStyle(header).marginBlockEnd) || 0;
-  return {
-    height: header.getBoundingClientRect().bottom - page.top + margin,
-    place: pictureRoom({
-      ...sizes,
-      pageWidth: page.width,
-      wordsEnd: Math.max(0, ...ends),
-      buttonsStart: button ? button.left - page.left : page.width,
-    }),
-  };
+  const place = pictureRoom({
+    ...sizes,
+    pageWidth: page.width,
+    wordsEnd: Math.max(0, ...ends),
+    buttonsStart: button ? button.left - page.left : page.width,
+  });
+  const room = Math.max(0, roomUnder(place) - margin);
+  return { height: header.getBoundingClientRect().bottom - page.top + margin + room, room, place };
 }
 
 const isSame = (one: typeof NOTHING_MEASURED, other: typeof NOTHING_MEASURED) =>
   one.height === other.height &&
+  one.room === other.room &&
   one.place?.start === other.place?.start &&
-  one.place?.isShort === other.place?.isShort;
+  one.place?.isShort === other.place?.isShort &&
+  one.place?.under === other.place?.under;
 
 const boxesOf = (around: RefObject<HTMLDivElement | null>) => {
   const main = around.current?.closest("main");
@@ -46,7 +47,7 @@ const boxesOf = (around: RefObject<HTMLDivElement | null>) => {
 
 /**
  * A picture behind a page's header (the `<header>` inside), from the top of `<main>`. It takes no
- * room. The page around it needs its own layer (`isolation`), or `<main>` covers it.
+ * room beside the words; under them it does. The page around it needs its own layer (`isolation`), or `<main>` covers it.
  */
 export function BehindTitle({
   width,
@@ -55,12 +56,12 @@ export function BehindTitle({
   picture,
   children,
 }: PictureSizes & {
-  /** `place`: null is no room beside the words, only the sky. */
+  /** `place`: null is not measured yet, only the sky. */
   picture: (place: PicturePlace | null) => ReactNode;
   children: ReactNode;
 }) {
   const around = useRef<HTMLDivElement>(null);
-  const [{ height, place }, setSizes] = useState(NOTHING_MEASURED);
+  const [{ height, room, place }, setSizes] = useState(NOTHING_MEASURED);
   const measureNow = () => {
     const boxes = boxesOf(around);
     if (!boxes) return;
@@ -88,7 +89,7 @@ export function BehindTitle({
     };
   }, []);
   return (
-    <div ref={around}>
+    <div ref={around} style={room > 0 ? { paddingBlockEnd: room } : undefined}>
       <span className="behind-title" aria-hidden="true" style={{ blockSize: height }}>
         {picture(place)}
       </span>

@@ -139,11 +139,11 @@ describe("a scene on Today (B781)", () => {
     expect(drawn).toEqual([]);
   });
 
-  it("Given words with no room beside them, then only the sky shows", async () => {
+  it("Given words with no room beside them, then the scene shows under them", async () => {
     const drawn = await open({ background: "close", titleEnd: 900 });
 
-    expect(scenesIn(host)).toEqual([]);
-    expect(drawn).toEqual([]);
+    expect(scenesIn(host)).toHaveLength(1);
+    expect(drawn).toEqual(["peek"]);
     expect(host.querySelector(".scene-sky")).not.toBeNull();
   });
 

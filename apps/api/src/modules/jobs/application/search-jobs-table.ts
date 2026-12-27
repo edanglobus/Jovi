@@ -11,6 +11,7 @@ import {
 import { z } from "zod";
 import { cursorTime, decodeCursorValue, encodeCursorValue } from "../../../platform/cursor";
 import { filterValues } from "./filter-values";
+import { phoneToCall } from "./own-phone";
 import type { JobsTableRepo } from "./ports";
 
 /** The last row shown and the moment of page one, so no job turns late between pages. */
@@ -40,7 +41,10 @@ export const searchJobsTable =
     const last = items.length > input.limit ? shown.at(-1)?.at : undefined;
     return ok({
       ...rest,
-      items: shown.map(({ item }) => item),
+      items: shown.map(({ item }) => ({
+        ...item,
+        techPhone: phoneToCall(userId, item.techId, item.techPhone),
+      })),
       // The extra row may bring a group of its own.
       groups: groups.filter((group) => days.has(group.day)),
       nextCursor: last

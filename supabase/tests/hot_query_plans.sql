@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(21);
+select plan(22);
 
 create schema hot_test;
 
@@ -437,6 +437,30 @@ select matches(
     array(select md5('customer 7 ' || n)::uuid from generate_series(1, 100) n)),
   '^Seq Scan 0, indexes (jobs_customer_start|jobs_business_customer)$',
   'Given seeded jobs, when the read of `jobs.customer_last_start` is planned, then it reads `jobs.jobs` only through one index of a customer''s jobs (`jobs_customer_start` or `jobs_business_customer`)'
+);
+
+-- B883: jobs.matching_jobs itself, for one day of one business: which indexes of jobs.jobs it read.
+create function hot_test.day_reads(business uuid) returns text language plpgsql as $$
+declare
+  jobs_table constant regclass := 'jobs.jobs';
+  whole bigint := pg_stat_get_xact_numscans(jobs_table);
+  before jsonb;
+begin
+  select jsonb_object_agg(x.indexrelid, pg_stat_get_xact_numscans(x.indexrelid)) into before
+    from pg_index x where x.indrelid = jobs_table;
+  perform count(*) from jobs.matching_jobs(business, null, null, null, null, null, null, null, null,
+    now() - interval '30 days', now() - interval '29 days', null, null, null, null, null, null, null, null);
+  return format('Seq Scan %s, indexes %s', pg_stat_get_xact_numscans(jobs_table) - whole,
+    (select string_agg(c.relname, ',' order by c.relname) from pg_index x
+       join pg_class c on c.oid = x.indexrelid
+      where x.indrelid = jobs_table
+        and pg_stat_get_xact_numscans(x.indexrelid) > (before ->> x.indexrelid::text)::bigint));
+end
+$$;
+select is(
+  hot_test.day_reads(md5('business 7')::uuid),
+  'Seq Scan 0, indexes jobs_business_closed_at,jobs_business_start',
+  'Given seeded jobs, when one day of `jobs.matching_jobs` is read, then it reads `jobs.jobs` by the planned start and by the close, never the whole business'
 );
 
 -- B653: the bodies of dispatch.open_offers_of and open_offer_tech_ids (their members are in an array

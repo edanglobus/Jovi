@@ -102,17 +102,41 @@ describe("where a job stands", () => {
   const plannedStart = "2026-12-27T16:00:00.000Z";
   const closedAt = "2026-12-24T22:00:00.000Z";
 
-  it("Given a job done on an earlier day, then it stands at its close and keeps its planned start", () => {
-    const shown = shownStart({ status: "done", plannedStart, closedAt }, CHICAGO);
+  it.each([
+    ["an earlier", closedAt],
+    ["a later", "2026-12-28T16:00:00.000Z"],
+  ])(
+    "Given a job done on %s day, then it stands at its close and keeps its planned start",
+    (_, closed) => {
+      const shown = shownStart({ status: "done", plannedStart, closedAt: closed }, CHICAGO);
 
-    expect(shown).toEqual({ start: closedAt, plannedStart });
+      expect(shown).toEqual({ start: closed, plannedStart });
+    },
+  );
+
+  it("Given a job done on its planned day, then it stands at its close, with no other day to tell", () => {
+    const closed = "2026-12-27T12:00:00.000Z";
+
+    expect(shownStart({ status: "done", plannedStart, closedAt: closed }, CHICAGO)).toEqual({
+      start: closed,
+    });
   });
+
+  it.each([
+    ["at 4:12 PM", "2026-12-27T22:12:00.000Z", 15 * 60 + 12],
+    ["just after midnight", "2026-12-27T06:10:00.000Z", 0],
+  ])(
+    "Given a one hour job closed %s, then its block ends there, on that day",
+    (_, start, startMinute) => {
+      const block = placeBlock(job("d1", { status: "done", start }), "2026-12-27", CHICAGO);
+
+      expect(block).toEqual({ startMinute, minutes: 60 });
+    },
+  );
 
   it.each([
     ["canceled early", "canceled", closedAt],
     ["still open", "accepted", null],
-    ["done late", "done", "2026-12-28T16:00:00.000Z"],
-    ["done earlier the same day", "done", "2026-12-27T12:00:00.000Z"],
   ] as const)("Given a job %s, then it stands at its planned start", (_, status, closed) => {
     const shown = shownStart({ status, plannedStart, closedAt: closed }, CHICAGO);
 

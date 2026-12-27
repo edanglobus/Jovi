@@ -32,6 +32,7 @@ const callers: Record<string, Caller> = {
 // Postgres writes timestamptz in jsonb with an offset and microseconds.
 const savedJob = {
   id: TAKEN_JOB,
+  number: 1001,
   status: "accepted",
   urgent: false,
   tech_id: MIKE,
@@ -114,6 +115,7 @@ describe("GET /v1/calendar", () => {
     });
     expect(body.jobs[0]).toEqual({
       id: TAKEN_JOB,
+      number: 1001,
       status: "accepted",
       urgent: false,
       techId: MIKE,

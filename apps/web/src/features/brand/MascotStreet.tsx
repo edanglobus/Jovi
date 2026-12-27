@@ -31,13 +31,16 @@ function Street({
   pose,
   place,
 }: StreetScene & {
-  place: { start: CSSProperties["insetInlineStart"]; isShort: boolean } | null;
+  place: { start: CSSProperties["insetInlineStart"]; isShort: boolean; under?: number } | null;
 }) {
   return (
     <>
       <img className="street-sky" src={streetPictures[sky].sky} alt="" />
       {place === null ? null : (
-        <span className="street-houses" style={{ insetInlineStart: place.start }}>
+        <span
+          className="street-houses"
+          style={{ insetInlineStart: place.start, scale: place.under }}
+        >
           <img
             className={place.isShort ? "fades-out" : undefined}
             src={streetPictures[sky].houses}
