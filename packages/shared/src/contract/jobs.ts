@@ -484,6 +484,40 @@ export const closeSchema = z.object({
 });
 export type JobClose = z.infer<typeof closeSchema>;
 
+// Spec: agent-os/specs/2026-12-27-1425-note-for-next-time (B866)
+export const MAX_NEXT_TIME_NOTE = 300;
+/** What the last visit left for this one: same customer, same address. Never sent to the customer. */
+export const nextTimeNoteSchema = z.object({
+  id: z.uuid(),
+  text: z.string(),
+  at: z.iso.datetime().describe("When the job it was written on was closed"),
+  byName: z.string().nullable().describe("null: their details were erased"),
+  isMine: z.boolean().describe("The caller wrote it"),
+});
+export type NextTimeNote = z.infer<typeof nextTimeNoteSchema>;
+const nextTimeNote = nextTimeNoteSchema
+  .nullable()
+  .optional()
+  .describe(
+    "The newest note left on an earlier job of this customer at this address; null: none. On a job the caller added as a tech only their own. Missing in a copy saved by an older app",
+  );
+
+export const removeNextTimeNote = defineRoute({
+  id: "removeNextTimeNote",
+  method: "delete",
+  path: "/v1/next-time-notes/{noteId}",
+  tag: "jobs",
+  summary:
+    "Remove a note for next time and wipe its text: who wrote it, or who sees every job and the customers. Already removed: also 204",
+  access: "job.close",
+  params: z.object({ noteId: z.uuid() }),
+  query: z.object({ businessId: z.uuid() }),
+  response: { status: 204 },
+  errors: [
+    { status: 404, code: "not_found", when: "No such note, or it is not the caller's to remove" },
+  ],
+});
+
 // Spec: agent-os/specs/2026-12-14-0400-close-job, before arrived: 2026-12-23-0951-owner-close-early
 export const closeJob = defineRoute({
   id: "closeJob",
@@ -520,6 +554,12 @@ export const closeJob = defineRoute({
         .optional()
         .describe(
           "Fills the job's customer only where it has no email; only someone who creates jobs replaces a saved one. Leave out to keep it",
+        ),
+      nextTimeNote: linesInput(MAX_NEXT_TIME_NOTE)
+        .min(1)
+        .optional()
+        .describe(
+          "What the next visit to this customer at this address needs to know. The customer never sees it",
         ),
       techId: seenTechId,
     }),
@@ -1203,6 +1243,7 @@ export const getJobWork = defineRoute({
         .describe(
           "The job is on the way and no message about it went out to the customer. Always false on a job the caller added as a tech (B435). Missing in a copy saved by an older app",
         ),
+      nextTimeNote,
     }),
   },
   errors: [
@@ -1348,6 +1389,7 @@ export const jobDetailSchema = z.object({
     .nullable()
     .optional()
     .describe("A job of an import: it can't be changed, corrected or invoiced. Else null"),
+  nextTimeNote,
   customFieldList: customFieldListSchema.describe(
     "Only the filled fields, in the job type's order; labels of the job's own type row. [] when customer is null",
   ),
@@ -2450,6 +2492,7 @@ export const jobRoutes = [
   doJobNow,
   editJob,
   getJobWork,
+  removeNextTimeNote,
   getCanceledJob,
   getJobDetail,
   getJobMoney,

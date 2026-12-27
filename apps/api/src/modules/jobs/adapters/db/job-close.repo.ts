@@ -160,6 +160,16 @@ async function saveCloseEmail(
   await saveCustomerEmail(query, logger, request.businessId, request.jobId, request.customerEmail);
 }
 
+/** A done close's note for the next visit (B866), saved in the close's transaction. */
+async function saveNextTimeNote(query: Query, request: CloseRequest, write: CloseWrite) {
+  if (write.result !== "done" || !request.nextTimeNote) return;
+  await query("select jobs.leave_next_time_note($1, $2, $3)", [
+    request.businessId,
+    request.jobId,
+    request.nextTimeNote,
+  ]);
+}
+
 type CloseRefusal = "illegal" | "job_tech_changed";
 
 export function createJobCloseRepo(db: Db, logger: Pick<Logger, "warn">): JobCloseRepo {
@@ -192,6 +202,7 @@ export function createJobCloseRepo(db: Db, logger: Pick<Logger, "warn">): JobClo
           if (closed.outcome !== "closed") throw new Refused(closed.outcome);
           // Part of the once-only work, so a retry with the same key writes nothing again (B124).
           await saveCloseEmail(query, logger, request, write);
+          await saveNextTimeNote(query, request, write);
           return { job: closed.job, close: closed.close };
         },
         readAgain: (query) => readClosedAgain(query, "jobs.closed_job($1, $2)", request),

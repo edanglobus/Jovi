@@ -195,6 +195,7 @@ describe("GET /v1/jobs/{jobId}", () => {
         urgent: false,
         scheduledAt: null,
         createdAt: "2026-12-18T14:36:00.000Z",
+        nextTimeNote: null,
         leadSource: "google",
         jobTypeId: REKEY,
         durationMinutes: 90,
