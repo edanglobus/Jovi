@@ -2,7 +2,7 @@
 -- agent-os/specs/2026-12-26-1000-pass-to-business/b661.md. Routes and races: passed-jobs.*.db.test.ts.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(27);
+select plan(28);
 
 create function pg_temp.id(name text) returns uuid language sql immutable as
   $$ select md5('b661 ' || name)::uuid $$;
@@ -409,26 +409,58 @@ select is(
   'edit JV409 passed_job, assign JV409 passed_job, offer JV409 passed_job, link JV409 passed_job, cancel JV409 passed_job, percent JV409 passed_job, any JV409 passed_job, place JV409 passed_job, estimate JV409 passed_job, invoice JV409 passed_job, receipt JV409 passed_job, saved false',
   'Given a copy, when any function `jovi_api` may call tries to change its row, then it is refused and nothing is saved');
 
-create function pg_temp.flagged(statement text) returns text language sql as $$
-  select format('select set_config(''jobs.copying'', %L, true); %s', pg_temp.copy('full'), statement)
-$$;
-create function pg_temp.flag_wall(statement text, as_role text) returns text language plpgsql as $$
+-- As `wall`, after anyone set a setting: any role can, so it must open nothing.
+create function pg_temp.flag_wall(flag text, value text, statement text, as_role text default null, person text default null)
+returns text language plpgsql as $$
 declare
   answer text;
 begin
-  perform set_config('jobs.copying', coalesce(pg_temp.copy('full')::text, ''), true);
-  answer := pg_temp.wall(statement, as_role);
-  perform set_config('jobs.copying', '', true);
+  perform set_config(flag, coalesce(value, ''), true);
+  answer := pg_temp.wall(statement, as_role, person);
+  perform set_config(flag, '', true);
   return answer;
 end
 $$;
+-- As `wall`, with the wall open as the owner's functions open it.
+create function pg_temp.open_wall(statement text) returns text language sql as $$
+  select pg_temp.wall(format('do $do$ begin perform jobs.start_copying(%L); %s; end $do$', pg_temp.copy('full'), statement))
+$$;
 select is(
   concat_ws(', ',
-    pg_temp.flag_wall(format('update jobs.jobs set notes = ''x'' where id = %L', pg_temp.copy('full')), 'service_role'),
-    'never ' || pg_temp.flag_wall(format('update jobs.jobs set is_copy = false where id = %L', pg_temp.copy('full')), null),
-    pg_temp.value_of(format('select is_copy::text from jobs.jobs where id = %L', pg_temp.copy('full')))),
-  '42501, never JV409 passed_job, true',
-  'Given the flag that opens the wall, when anyone but the owner''s functions sets it, then it is refused');
+    (select string_agg(door || ' ' || pg_temp.flag_wall('jobs.copying', pg_temp.copy('full')::text, statement, 'jovi_api', 'bea'), ', ' order by n)
+       from writers where door in ('edit', 'cancel')),
+    'row ' || pg_temp.flag_wall('jobs.copying', pg_temp.copy('full')::text,
+      format('update jobs.jobs set notes = ''x'' where id = %L', pg_temp.copy('full'))),
+    'place ' || pg_temp.flag_wall('jobs.copying', pg_temp.copy('full')::text,
+      format('update jobs.job_places set city = ''x'' where job_id = %L', pg_temp.copy('full'))),
+    'open ' || pg_temp.open_wall(format('update jobs.jobs set notes = ''x'' where id = %L', pg_temp.copy('full'))),
+    'other ' || pg_temp.open_wall(format('update jobs.jobs set notes = ''x'' where id = %L', pg_temp.copy('same'))),
+    'never ' || pg_temp.open_wall(format('update jobs.jobs set is_copy = false where id = %L', pg_temp.copy('full'))),
+    'left ' || pg_temp.value_of('select count(*)::text from jobs.copying'),
+    (select string_agg(r || ' ' || what, ', ')
+       from unnest(array['public', 'anon', 'authenticated', 'service_role', 'jovi_api']) r,
+            lateral (select p from unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) p
+                      where has_table_privilege(r, to_regclass('jobs.copying'), p)
+                     union all
+                     select f from unnest(array['jobs.start_copying(uuid)', 'jobs.stop_copying()']) f
+                      where has_function_privilege(r, to_regprocedure(f), 'EXECUTE')) x(what))),
+  'edit JV409 passed_job, cancel JV409 passed_job, row JV409 passed_job, place JV409 passed_job, open done, other JV409 passed_job, never JV409 passed_job, left 0',
+  'Given a setting named like the open mark, when `jovi_api` sets it and calls a door, then the copy stays shut: only the mark in `jobs.copying` opens it, for one copy, and no role may write that');
+
+create function pg_temp.erasing(changes text) returns text language sql as $$
+  select pg_temp.flag_wall('jobs.erasing', 'on', format('update jobs.jobs set %s where id = %L', changes, pg_temp.copy('full')))
+$$;
+select is(
+  concat_ws(', ',
+    'edit ' || pg_temp.flag_wall('jobs.erasing', 'on', (select statement from writers where door = 'edit'), 'jovi_api', 'bea'),
+    'half ' || pg_temp.erasing('notes = null'),
+    'words ' || pg_temp.erasing($q$address = 'erased', notes = 'x', custom_fields = '{}', cancel_reason = null$q$),
+    'more ' || pg_temp.erasing($q$address = 'erased', notes = null, custom_fields = '{}', cancel_reason = null, quoted_price_cents = 1$q$),
+    'erase ' || pg_temp.erasing($q$address = 'erased', notes = null, custom_fields = '{}', cancel_reason = null$q$),
+    'door ' || pg_temp.wall(format('select jobs.erase_customer_details(%L, (select customer_id from jobs.jobs where id = %L))',
+      pg_temp.id('b'), pg_temp.copy('full')))),
+  'edit JV409 passed_job, half JV409 passed_job, words JV409 passed_job, more JV409 passed_job, erase done, door done',
+  'Given the setting of an erase, when a copy changes, then only to what an erase leaves: no address, notes, answers or reason, and nothing else');
 
 select is(
   concat_ws(' ',

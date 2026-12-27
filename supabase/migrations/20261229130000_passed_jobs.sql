@@ -721,6 +721,41 @@ language sql stable set search_path = '' as $$
     'is_copy', job.is_copy)
 $$;
 
+-- As 20261225220000, no copies: they are where another business works.
+create or replace function jobs.usual_area(business uuid)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  middle jsonb;
+begin
+  if not jobs.can_make_jobs(usual_area.business) then
+    raise exception 'only someone who creates jobs can look up addresses'
+      using errcode = 'insufficient_privilege';
+  end if;
+  -- The median, not the mean: one job in another state must not move the middle.
+  select jsonb_build_object(
+           'lat', percentile_cont(0.5) within group (order by p.lat),
+           'lng', percentile_cont(0.5) within group (order by p.lng), 'text', null)
+    into middle
+    from (select l.lat, l.lng from jobs.job_places l
+            join jobs.jobs j on j.business_id = l.business_id and j.id = l.job_id
+           where l.business_id = usual_area.business and not j.is_copy
+           order by l.saved_at desc limit 100) p
+  having count(*) > 0;
+  return coalesce(middle, jsonb_build_object('lat', null, 'lng', null, 'text', coalesce(
+    identity.business_address_line(usual_area.business),
+    (select nullif(btrim(j.address), '') from jobs.jobs j
+      where j.business_id = usual_area.business and j.deleted_at is null and not j.is_copy
+        -- An erased customer's jobs keep this word in place of the address.
+        and j.address <> 'erased'
+      order by j.created_at desc limit 1))));
+end
+$$;
+
 -- As 20261226190000, nothing for a copy.
 create or replace function jobs.queue_on_the_way() returns trigger
 language plpgsql security definer set search_path = '' as $$
@@ -842,7 +877,7 @@ begin
 end
 $$;
 
--- 5. The wall: a copy changes only inside a function that opens it, by its id in `jobs.copying`.
+-- 5. The wall: a copy changes only between jobs.start_copying and jobs.stop_copying.
 -- JV409: mapDbError answers 409 with the detail as the code.
 
 create function jobs.is_copy(business uuid, job uuid) returns boolean
@@ -861,31 +896,52 @@ begin
 end
 $$;
 
--- Not a definer: any role can set a setting, so whoever writes must be the owner. plpgsql on purpose: an
--- sql function is inlined into a kept plan, which skips the check for the next role of the session.
-create function jobs.copy_is_open(job uuid) returns boolean
-language plpgsql stable set search_path = '' as $$
-begin
-  if coalesce(current_setting('jobs.copying', true), '') <> copy_is_open.job::text then
-    return false;
-  end if;
-  if current_user <> (select r.rolname from pg_catalog.pg_proc p
-                        join pg_catalog.pg_roles r on r.oid = p.proowner
-                       where p.oid = 'jobs.refuse_copy(uuid,uuid)'::pg_catalog.regprocedure) then
-    raise exception 'jobs.copying is set only by the functions that write a copy'
-      using errcode = 'insufficient_privilege';
-  end if;
-  return true;
-end
+-- The copy that is open. One row per transaction, gone before the function that opened it answers. A
+-- table and not a setting: any role can set a setting, and inside a definer function the current user is
+-- the owner whoever set it. No business_id, no audit trigger, no grant, like platform.acting_person.
+create unlogged table jobs.copying (
+  txid xid8 primary key,
+  job_id uuid not null
+);
+alter table jobs.copying enable row level security;
+revoke all on jobs.copying from public, anon, authenticated, service_role, jovi_api;
+
+-- Right before the first write of a copy; stop_copying right after the last. Granted to no one.
+create function jobs.start_copying(job uuid) returns void
+language sql set search_path = '' as $$
+  insert into jobs.copying (txid, job_id) values (pg_catalog.pg_current_xact_id(), start_copying.job)
 $$;
 
+create function jobs.stop_copying() returns void
+language sql set search_path = '' as $$
+  delete from jobs.copying c where c.txid = pg_catalog.pg_current_xact_id()
+$$;
+
+create function jobs.copy_is_open(job uuid) returns boolean
+language sql stable set search_path = '' as $$
+  select exists (select 1 from jobs.copying c
+                  where c.txid = pg_catalog.pg_current_xact_id_if_assigned() and c.job_id = copy_is_open.job)
+$$;
+
+-- Definer, so a role with no right to read the mark gets the same refusal.
 create function jobs.guard_copy() returns trigger
-language plpgsql set search_path = '' as $$
+language plpgsql security definer set search_path = '' as $$
+declare
+  erased jobs.jobs;
 begin
-  if tg_op = 'UPDATE' and new.is_copy is distinct from old.is_copy
-     or not (jobs.copy_is_open(new.id)
-             -- An erase clears the copy's details (jobs.erase_customer_details).
-             or tg_op = 'UPDATE' and coalesce(current_setting('jobs.erasing', true), '') = 'on') then
+  if tg_op = 'UPDATE' and new.is_copy = old.is_copy
+     and coalesce(current_setting('jobs.erasing', true), '') = 'on' then
+    -- Any role can set this one, so it lets through only what jobs.erase_customer_details leaves.
+    erased := old;
+    erased.address := 'erased';
+    erased.notes := null;
+    erased.custom_fields := '{}';
+    erased.cancel_reason := null;
+    if new is not distinct from erased then
+      return new;
+    end if;
+  end if;
+  if tg_op = 'UPDATE' and new.is_copy is distinct from old.is_copy or not jobs.copy_is_open(new.id) then
     raise exception 'only the business that sent this job can do this'
       using errcode = 'JV409', detail = 'passed_job';
   end if;
@@ -898,7 +954,7 @@ create trigger guard_copy_update before update on jobs.jobs
   for each row when (old.is_copy or new.is_copy) execute function jobs.guard_copy();
 
 create function jobs.guard_copy_place() returns trigger
-language plpgsql set search_path = '' as $$
+language plpgsql security definer set search_path = '' as $$
 begin
   if not jobs.copy_is_open(new.job_id) then
     perform jobs.refuse_copy(new.business_id, new.job_id);
@@ -1136,8 +1192,7 @@ begin
     end if;
   end if;
 
-  -- No exception handler may wrap this: an error must end the transaction, or the wall stays open.
-  perform pg_catalog.set_config('jobs.copying', copy_id::text, true);
+  perform jobs.start_copying(copy_id);
   insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, scheduled_at, urgent,
                          quoted_price_cents, notes, custom_fields, created_by, duration_minutes,
                          tax_basis_points, is_copy)
@@ -1148,7 +1203,7 @@ begin
   select copy_job.to_business, copy_id, p.city, p.postal_code, p.lat, p.lng
     from jobs.job_places p
    where p.business_id = source.business_id and p.job_id = source.id;
-  perform pg_catalog.set_config('jobs.copying', '', true);
+  perform jobs.stop_copying();
   return copy_id;
 end
 $$;
@@ -1305,6 +1360,7 @@ $$;
 
 revoke all on function
   jobs.is_copy(uuid, uuid), jobs.refuse_copy(uuid, uuid), jobs.copy_is_open(uuid), jobs.guard_copy(),
+  jobs.start_copying(uuid), jobs.stop_copying(),
   jobs.guard_copy_place(), jobs.guard_copy_papers(), jobs.number_of(uuid, uuid),
   jobs.copy_job(uuid, uuid, uuid, uuid, uuid), identity.hold_live_business(uuid),
   identity.hold_partner(uuid, uuid), identity.set_partner(uuid, uuid, uuid),

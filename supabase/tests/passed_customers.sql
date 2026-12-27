@@ -186,7 +186,7 @@ begin
     return 'no copy';
   end if;
   begin
-    perform set_config('jobs.copying', copy::text, true);
+    perform jobs.start_copying(copy);
     update jobs.jobs set status = 'accepted', tech_id = pg_temp.id('ben'), accepted_at = now() where id = copy;
     update jobs.jobs set status = 'on_the_way' where id = copy;
     update jobs.jobs set status = 'arrived' where id = copy;
@@ -201,7 +201,6 @@ begin
   exception when others then
     answer := coalesce(answer, sqlstate);
   end;
-  perform set_config('jobs.copying', '', true);
   return answer;
 end
 $$;

@@ -526,6 +526,18 @@ const over: [name: string, page: Answer, status: number, words: string[]][] = [
     ],
   ],
   ["done", state("done", { was_taken: true }), 200, ["This job is closed"]],
+  [
+    "in_business",
+    state("in_business", { in_business: "North Key", was_taken: true }),
+    200,
+    ["This job is in North Key now", "Open it in the app."],
+  ],
+  [
+    "in_business, of a business with no name to show",
+    state("in_business", { in_business: null, was_taken: true }),
+    200,
+    ["This job is in your business now", "Open it in the app."],
+  ],
 ];
 
 describe("job link page: every other state", () => {

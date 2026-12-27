@@ -407,14 +407,15 @@ async function copied() {
 /** Accepted by `techId`, as part b will leave it: only an accepted job can be done now. */
 const give = (jobId: string, techId: string) =>
   db.admin.begin(async (tx) => {
-    await tx`select set_config('jobs.copying', ${jobId}, true)`;
+    await tx`select jobs.start_copying(${jobId})`;
     await tx`update jobs.jobs set status = 'accepted', tech_id = ${techId}, accepted_at = now() where id = ${jobId}`;
+    await tx`select jobs.stop_copying()`;
   });
 
 /** Done, as B723 will leave it: only a done job has a receipt or an amount to correct. */
 const finish = (jobId: string, techId: string) =>
   db.admin.begin(async (tx) => {
-    await tx`select set_config('jobs.copying', ${jobId}, true)`;
+    await tx`select jobs.start_copying(${jobId})`;
     await tx`update jobs.jobs set status = 'accepted', tech_id = ${techId}, accepted_at = now() where id = ${jobId}`;
     await tx`update jobs.jobs set status = 'on_the_way' where id = ${jobId}`;
     await tx`update jobs.jobs set status = 'arrived' where id = ${jobId}`;
@@ -423,6 +424,7 @@ const finish = (jobId: string, techId: string) =>
              payment_method = 'cash', paid_to = 'business', tech_percent = 0, tech_share_cents = 0,
              business_share_cents = 1000, tax_cents = case when tax_basis_points is not null then 0 end
        where id = ${jobId}`;
+    await tx`select jobs.stop_copying()`;
   });
 
 /** Every door of the six, as the receiver's owner. */
