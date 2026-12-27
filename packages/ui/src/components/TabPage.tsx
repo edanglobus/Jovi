@@ -41,8 +41,10 @@ const UNDER_TITLE = 14;
 const OVER_TITLE = 4;
 /** Beside the logo and a button, a longer title ("Afternoon, Sam") stays on one line by being smaller. */
 const LONG_TITLE = 12;
+/** A company's whole name, which would take four lines. */
+const LONGEST_TITLE = 28;
 const titleSize = (title: string, start: ReactNode) =>
-  start && title.length > LONG_TITLE ? "text-heading-1" : "text-large-title";
+  title.length > (start ? LONG_TITLE : LONGEST_TITLE) ? "text-heading-1" : "text-large-title";
 /** Where the background's top color has run into the page's. */
 const FADE = 300;
 

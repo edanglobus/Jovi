@@ -29,7 +29,8 @@ export type TeamRow = {
   /** The line under the name: the phone, for those who manage after their role. null: none. */
   under: string | null;
   share: string;
-  status: string;
+  /** "Off" or "Disabled"; null for a tech who works, as almost all do. */
+  status: string | null;
   /** "through Dec 28" for a tech who is off today (B624). */
   offThrough: string | null;
   active: boolean;
@@ -67,11 +68,7 @@ function memberRow(member: TeamMember, daysOff: DaysOff): TeamRow {
     name: member.name ?? phone,
     under: underName(member, phone),
     share: shareText(member),
-    status: off
-      ? t("team.status.off")
-      : member.active
-        ? t("team.status.active")
-        : t("team.status.disabled"),
+    status: off ? t("team.status.off") : member.active ? null : t("team.status.disabled"),
     offThrough: off && t("team.status.offThrough", { day: offDayText(off.lastDay) }),
     active: member.active,
     opens: !member.manages,
@@ -125,7 +122,7 @@ export type BalancesView =
 export const balanceOf = (byTech: ReadonlyMap<string, number>, userId: string): number =>
   byTech.get(userId) ?? 0;
 
-/** The Owes you cell: "$412.45", or "$50.00" over "You owe". null while it loads. */
+/** The Balance cell: "$412.45" over "Owes you" or "You owe", or "Settled". null while it loads. */
 export function owesText(
   balances: NonNullable<BalancesView>,
   row: Pick<TeamRow, "key" | "opens">,
@@ -135,8 +132,11 @@ export function owesText(
     return { top: t("team.noShare") };
   }
   const cents = balanceOf(balances.byTech, row.key);
-  const top = formatMoney(Math.abs(cents) as Cents);
-  return cents > 0 ? { top, bottom: t("team.youOwe") } : { top };
+  if (cents === 0) return { top: t("team.settled") };
+  return {
+    top: formatMoney(Math.abs(cents) as Cents),
+    bottom: t(cents > 0 ? "team.youOwe" : "team.owesYou"),
+  };
 }
 
 type Lists = { members: TeamMember[]; invites: PendingInvite[]; past: PastMember[] };

@@ -38,6 +38,17 @@ let api: ReturnType<typeof fakeApi>;
 const REFUSED = "You can't see customers here.";
 const PHONE = "+15551234567";
 const openMaria = (businessId = A) => open(CustomerRoute, { customerId: MARIA, businessId });
+/** The big buttons under who and where: their labels, and a press of one. */
+const quick = (page: Awaited<ReturnType<typeof openMaria>>) =>
+  page
+    .parts("QuickActions")
+    .flatMap((part) => part.actions as { label: string; onPress(): void }[]);
+const pressQuick = async (page: Awaited<ReturnType<typeof openMaria>>, label: string) => {
+  quick(page)
+    .find((one) => one.label === label)
+    ?.onPress();
+  await settle();
+};
 const reload = async () => {
   void (seen.client as { refetchQueries(): Promise<void> }).refetchQueries();
   await settle();
@@ -70,12 +81,12 @@ describe("the customer", () => {
     expect(lastYear.words()).toContain("Customer since March 2025");
   });
 
-  it("Given a customer, when Call, Text or Map is pressed, then the phone's own app opens, and Map asks which one; with no address there is no Map", async () => {
+  it("Given a customer, when Call, Text or Directions is pressed, then the phone's own app opens, and Directions asks which one; with no address there is no Directions", async () => {
     const page = await openMaria();
 
-    await page.press("Call");
-    await page.press("Text");
-    await page.press("Map");
+    await pressQuick(page, "Call");
+    await pressQuick(page, "Text");
+    await pressQuick(page, "Directions");
 
     expect(seen.openUrl.mock.calls).toEqual([
       [callUrl(PHONE)],
@@ -90,8 +101,7 @@ describe("the customer", () => {
     await leave();
     api.world.customer = card({ lastAddress: null });
     const noAddress = await openMaria();
-    expect(noAddress.canPress("Call")).toBe(true);
-    expect(noAddress.canPress("Map")).toBe(false);
+    expect(quick(noAddress).map(({ label }) => label)).toEqual(["Call", "Text"]);
   });
 
   it("Given the phone can't open it, then a line says so", async () => {
@@ -99,7 +109,7 @@ describe("the customer", () => {
     const page = await openMaria();
     const before = page.words();
 
-    await page.press("Call");
+    await pressQuick(page, "Call");
 
     const added = page.words().filter((word) => !before.includes(word));
     expect(added.join(" ")).toMatch(/couldn't|can't/i);
@@ -140,6 +150,18 @@ describe("the customer", () => {
     api.world.customer = card({ lastJob: null, pastJobCount: 0, spentCents: 0 });
     const none = await openMaria();
     expect(none.reads("Last job", "None yet")).toBe(true);
+  });
+
+  // Spec: agent-os/specs/2026-12-27-2300-people-and-my-time
+  it("Given New job, then it is in the bar at the bottom; without `job.create` there is no bar", async () => {
+    const page = await openMaria();
+    expect(page.has("PageFooter")).toBe(true);
+
+    await leave();
+    seen.businesses = { [A]: ["customer.view"] };
+    const without = await openMaria();
+    expect(without.words()).toContain("Maria Lopez");
+    expect(without.has("PageFooter")).toBe(false);
   });
 
   it("Given an email or an address, then it has its row; without one there is no row", async () => {
@@ -204,7 +226,7 @@ describe("the customer", () => {
     expect(titles(page)).toEqual(["Lockout · #1042", "Lockout · #1041"]);
   });
 
-  it('Given a done, open and canceled job, then the rows read "Lockout · #1042" over "Today, Dani, Done" with "$185" at the end of the done one and nothing at the end of the others', async () => {
+  it('Given a done, open and canceled job, then the rows read "Lockout · #1042" over "Today, Dani" with "$185" at the end of the done one and nothing at the end of the others', async () => {
     api.world.jobs = [
       job(1042),
       job(1041, { status: "accepted", amountCents: null }),
@@ -214,7 +236,7 @@ describe("the customer", () => {
     const page = await openMaria();
 
     expect(page.rows()).toEqual([
-      { title: "Lockout · #1042", line: "Today, Dani, Done", end: "$185" },
+      { title: "Lockout · #1042", line: "Today, Dani", end: "$185" },
       { title: "Lockout · #1041", line: "Today, Dani, Accepted", end: undefined },
       { title: "Lockout · #1040", line: "Today, Dani, Canceled", end: undefined },
     ]);
@@ -231,7 +253,7 @@ describe("the customer", () => {
 
     expect(page.rows().map((row) => row.line)).toEqual([
       "Dec 14, Needs a tech",
-      "Dec 14, Removed person, Done",
+      "Dec 14, Removed person",
     ]);
   });
 
@@ -275,8 +297,8 @@ describe("the customer's jobs in their history", () => {
     const page = await openMaria();
 
     expect(page.rows().map((row) => row.line)).toEqual([
-      "Today, Dani, Done\nGate code 4411\nRing twice",
-      "Today, Dani, Done",
+      "Today, Dani\nGate code 4411\nRing twice",
+      "Today, Dani",
     ]);
   });
 

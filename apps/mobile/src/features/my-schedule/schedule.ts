@@ -15,6 +15,7 @@ import {
   type NotificationSetting,
   type ScheduleJob,
   type StatusDot,
+  shortAddress,
   statusDot,
   statusWord,
 } from "@jovi/shared";
@@ -164,29 +165,38 @@ const clock = (iso: string, timeZone: string): string =>
 /** "2:00 PM" in the job's business zone. */
 export const timeLabel = (job: ScheduleJob, timeZone: string): string => clock(job.start, timeZone);
 
-/** The Badge of a job: its status word and dot (B481). */
-export const statusPill = (status: ScheduleJob["status"]): StatusDot & { label: string } => ({
-  ...statusDot(status),
-  label: t(`status.${statusWord(status)}`),
-});
+/** The Badge of a job the tech set out for (B481); null while it is only accepted, as every booked job is. */
+export const statusPill = (
+  status: ScheduleJob["status"],
+): (StatusDot & { label: string }) | null =>
+  status === "accepted" ? null : { ...statusDot(status), label: t(`status.${statusWord(status)}`) };
+
+type Settings = ReadonlyMap<string, readonly NotificationSetting[] | null>;
 
 /**
- * "Reminder at 1:30 PM" for an accepted job with a scheduled time, unless the tech turned
- * job_reminder off in that business. Settings not read yet count as on (the default); refused ones (null)
- * mean no reminder comes from there (B584).
+ * Settings not read yet count as on (the default); refused ones (null) mean no reminder comes from there (B584).
  */
-export function reminderLine(
-  job: ScheduleJob,
-  timeZone: string,
-  settings: ReadonlyMap<string, readonly NotificationSetting[] | null>,
-): string | null {
-  if (job.status !== "accepted" || job.scheduledAt === null) return null;
+function hasReminder(job: ScheduleJob, settings: Settings): boolean {
+  if (job.status !== "accepted" || job.scheduledAt === null) return false;
   const held = settings.get(job.businessId);
-  if (held === null) return null;
-  const reminder = held?.find((s) => s.category === "job_reminder");
-  if (reminder && !reminder.enabled) return null;
-  const at = new Date(Date.parse(job.scheduledAt) - JOB_REMINDER_MINUTES * 60_000).toISOString();
-  return t("mySchedule.reminder", { time: clock(at, timeZone) });
+  if (held === null) return false;
+  return held?.find((s) => s.category === "job_reminder")?.enabled ?? true;
+}
+
+/** Once under the days: a reminder comes before each job, or only before those of the businesses it names. */
+export function reminderNote(
+  schedule: MySchedule,
+  jobs: readonly ScheduleJob[],
+  settings: Settings,
+): string | null {
+  const minutes = JOB_REMINDER_MINUTES;
+  const booked = jobs.filter((job) => job.status === "accepted" && job.scheduledAt !== null);
+  const ids = new Set(booked.map((job) => job.businessId));
+  const on = new Set(booked.filter((job) => hasReminder(job, settings)).map((j) => j.businessId));
+  if (on.size === 0) return null;
+  if (on.size === ids.size) return t("mySchedule.reminder", { minutes });
+  const names = schedule.businesses.filter(({ id }) => on.has(id)).map(({ name }) => name);
+  return t("mySchedule.reminderFrom", { minutes, names: names.join(", ") });
 }
 
 export interface BusinessChip {
@@ -204,9 +214,35 @@ export function businessChips(schedule: MySchedule): BusinessChip[] {
   ];
 }
 
-/** "2 businesses · a reminder 30 min before each scheduled job". */
-export const subtitle = (businesses: number): string =>
-  t("mySchedule.subtitle", { count: businesses, minutes: JOB_REMINDER_MINUTES });
+/** "3 to do today, next at 2:00 PM": the day's open jobs, and the next one not set out for yet. `picked`: of that
+ * business only. */
+export function todayLine(schedule: MySchedule, now: Date, picked: string | null = null): string {
+  const today = schedule.jobs.filter(
+    (job) =>
+      (picked === null || job.businessId === picked) &&
+      job.day === businessOf(schedule, job.businessId)?.today,
+  );
+  if (today.length === 0) return t("mySchedule.noneToday");
+  const count = t("mySchedule.toDo", { count: today.length });
+  const next = today
+    .filter((job) => job.status === "accepted" && Date.parse(job.start) > now.getTime())
+    .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))[0];
+  if (!next) return count;
+  const time = timeLabel(next, rowBusiness(schedule, next).timeZone);
+  return t("mySchedule.nextAt", { count, time });
+}
+
+/** "2:00 PM, Rekey" over the street and city; the business too when jobs of several show. */
+export function scheduleRow(schedule: MySchedule, job: ScheduleJob, showsBusiness: boolean) {
+  const { name, timeZone } = rowBusiness(schedule, job);
+  const time = timeLabel(job, timeZone);
+  const facts = [job.address && shortAddress(job.address), showsBusiness && name];
+  return {
+    lead: time,
+    title: t("mySchedule.row", { time, type: job.jobType.name }),
+    line: facts.filter(Boolean).join("\n"),
+  };
+}
 
 /** How often My schedule asks again while it shows (spec: 15 s, as the calendar). */
 export const SCHEDULE_REFRESH_MS = 15_000;

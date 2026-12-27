@@ -41,12 +41,12 @@ describe("the days", () => {
     expect(earned.columns[4]?.title).toMatch(/Friday.*\$257/);
   });
 
-  it('Given a job with parts and one without, then the lines say "$260.00 less $55.00 parts, your 35%" and "$135.00, your 35%"', () => {
+  it('Given a job with parts and one without, then the lines say "$260 less $55 parts, your 35%" and "$135, your 35%"', () => {
     const [saturday] = cards(week()).days;
 
     expect(saturday?.rows.slice(0, 2).map(({ line }) => line)).toEqual([
-      "$260.00 less $55.00 parts, your 35%",
-      "$135.00, your 35%",
+      "$260 less $55 parts, your 35%",
+      "$135, your 35%",
     ]);
   });
 });

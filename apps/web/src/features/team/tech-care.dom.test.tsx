@@ -285,7 +285,8 @@ describe("the Team list", () => {
       words([...host.querySelectorAll("tr")].find((one) => one.textContent?.includes(name)));
 
     expect(row("Dani Reyes")).toMatch(/Off ?through Dec 28/);
-    expect(row("Mike Tan")).toContain("Active");
+    expect(row("Mike Tan")).toContain("Mike Tan");
+    expect(row("Mike Tan")).not.toMatch(/Off/);
   });
 
   it("Given someone who can't see every job, then the days off are not asked for", async () => {

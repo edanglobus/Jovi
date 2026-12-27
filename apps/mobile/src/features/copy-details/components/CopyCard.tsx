@@ -26,8 +26,8 @@ export function CopyCard({
   /** E.164: copied as it is, so it can be called from any app. */
   phone: string | null | undefined;
   address: string | null | undefined;
-  /** The job as text (`jobCopyText`). */
-  all: string;
+  /** The job as text (`jobCopyText`); none: there is no "Copy all". */
+  all?: string;
   /** Directions, Call and Text, under what they are about. */
   actions?: HeadCardAction[];
 }) {
@@ -49,7 +49,7 @@ export function CopyCard({
     <GroupCard
       title={t("copy.title")}
       action={
-        isOn ? (
+        isOn && all !== undefined ? (
           <Button
             variant="tertiary"
             size="sm"

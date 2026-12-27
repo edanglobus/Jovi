@@ -74,12 +74,48 @@ function lastJobLine(
   return t("customers.line", { type, date });
 }
 
-/** One row of the list, with its day in the time zone of its own business. */
+/** One row of the list, with its day in the time zone of its own business. How many jobs only once they came back:
+ * most have one. */
 export const customerRow = (item: CustomerListItem, timeZone: string | undefined, now: Date) => ({
   title: customerListName(item) ?? phoneText(item.phone),
   line: lastJobLine(item, timeZone, now),
-  end: t("customers.jobs", { count: item.pastJobCount }),
+  end: item.pastJobCount > 1 ? t("customers.jobs", { count: item.pastJobCount }) : undefined,
 });
+
+/** Their newest job is today or still to come; unknown until the business's zone is read. */
+const isComing = ({ lastJob }: CustomerListItem, timeZone: string, now: Date): boolean =>
+  lastJob !== null &&
+  businessClock(new Date(lastJob.start), timeZone).day >= businessClock(now, timeZone).day;
+
+export interface ListPart {
+  /** On the first row of a card. */
+  title?: string;
+  isFirst: boolean;
+  isLast: boolean;
+}
+
+/** The cards of the list, by row: who has a job today or later, then everyone else. The API's order stays. */
+export function listParts(
+  items: readonly CustomerListItem[],
+  timeZones: Readonly<Record<string, string | undefined>>,
+  now: Date,
+): ListPart[] {
+  // The last one still to come ends the first card: a customer with no job stands between by when they were saved.
+  const coming =
+    items.findLastIndex((item) => {
+      const timeZone = timeZones[item.businessId];
+      return timeZone !== undefined && isComing(item, timeZone, now);
+    }) + 1;
+  return items.map((_, index) => {
+    const isFirst = index === 0 || index === coming;
+    const title = t(index < coming ? "customers.coming" : "customers.lately");
+    return {
+      ...(isFirst && { title }),
+      isFirst,
+      isLast: index === items.length - 1 || index === coming - 1,
+    };
+  });
+}
 
 /** The zone of one customer's dates (B164): the business's, else the phone's while it loads or fails, else UTC. */
 export const cardTimeZone = (
@@ -109,10 +145,8 @@ export function customerFacts(customer: CustomerCard, timeZone: string, now: Dat
     spentCents,
     pastJobCount,
     lastJob,
-    phone,
     email,
     emailAddedBy,
-    lastAddress,
   } = customer;
   return {
     title: name ?? company ?? t("customers.noName"),
@@ -127,7 +161,6 @@ export function customerFacts(customer: CustomerCard, timeZone: string, now: Dat
     ],
     contacts: [
       ...(company ? [{ label: t("customers.company"), value: company }] : []),
-      { label: t("newJob.phone"), value: phoneText(phone) },
       ...(email
         ? [
             {
@@ -138,7 +171,6 @@ export function customerFacts(customer: CustomerCard, timeZone: string, now: Dat
             },
           ]
         : []),
-      ...(lastAddress ? [{ label: t("newJob.address"), value: lastAddress }] : []),
     ],
     properties: properties.map(({ label, address }, at) => ({
       // Two can have the same name.
@@ -156,13 +188,16 @@ function jobMoney({ status, amountCents, quotedPriceCents }: JobSearchRow): stri
   return t("search.quote", { amount: money(quotedPriceCents) });
 }
 
-/** One job of the customer: "Lockout · #1042" over "Today, Dani, Done" and its notes, then its money. */
+/** One job of the customer: "Lockout · #1042" over "Today, Dani, Canceled" and its notes, then its money. */
 export function cardJobRow(job: JobSearchRow, timeZone: string, now: Date) {
   const parts = [
     dayText(job.start, timeZone, now),
     // An imported job has only the tech's name of the file.
     ...(job.techId ? [personName(job.techName)] : job.techName ? [job.techName] : []),
-    t(`status.${statusWord(job.status)}`),
+    // The money of a job says it is done: only another status is said.
+    ...(job.status === "done" && job.amountCents !== null
+      ? []
+      : [t(`status.${statusWord(job.status)}`)]),
     originalText(job, timeZone),
   ];
   return {

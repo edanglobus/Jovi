@@ -266,6 +266,17 @@ test.describe("TabPage", () => {
     expect((await box(title(page))).y).toBeGreaterThanOrEqual(59);
   });
 
+  // Spec: agent-os/specs/2026-12-27-2300-people-and-my-time
+  test("Given a company's whole name as the title, then it is 30 high, smaller than a usual one", async ({
+    page,
+  }) => {
+    await open(page, "phone-tabpage--long-title");
+
+    const name = page.getByRole("heading", { name: /Meadowbrook/ });
+
+    await expect(name).toHaveCSS("font-size", "30px");
+  });
+
   test("Given a subtitle, then it is under the title in text/tertiary", async ({ page }) => {
     await open(page, "phone-tabpage--full");
     const subtitle = page.getByText("4 jobs · $895 booked", { exact: true });

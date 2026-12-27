@@ -3,9 +3,9 @@ import type { ReactNode } from "react";
 import { t } from "../../../i18n";
 import { type BalancesView, owesText, type TeamRow } from "../team";
 
-/** The calm words between the name and the amount; off: a turned off tech's status. */
-function Quiet({ children, off = false }: { children: ReactNode; off?: boolean }) {
-  const color = off ? "var(--color-text-tertiary)" : "var(--color-text-secondary)";
+/** The calm words between the name and the amount. */
+function Quiet({ children }: { children: ReactNode }) {
+  const color = "var(--color-text-secondary)";
   return <span style={{ color, whiteSpace: "nowrap" }}>{children}</span>;
 }
 
@@ -14,10 +14,10 @@ const Name = ({ row }: { row: TeamRow }) => (
 );
 
 const Status = ({ row }: { row: TeamRow }) =>
-  row.offThrough ? (
+  row.status !== null && row.offThrough ? (
     <DataTableText top={row.status} bottom={row.offThrough} />
   ) : (
-    <Quiet off={!row.active}>{row.status}</Quiet>
+    row.status !== null && <Quiet>{row.status}</Quiet>
   );
 
 function Owes({ balances, row }: { balances: NonNullable<BalancesView>; row: TeamRow }) {
@@ -26,7 +26,7 @@ function Owes({ balances, row }: { balances: NonNullable<BalancesView>; row: Tea
 }
 
 // Widths of the design (387:6611), where all four stand beside an open panel.
-const columns = (balances: BalancesView): DataTableColumn<TeamRow>[] => [
+const columns = (balances: BalancesView, hasStatus: boolean): DataTableColumn<TeamRow>[] => [
   {
     id: "name",
     header: t("team.column.name"),
@@ -42,18 +42,23 @@ const columns = (balances: BalancesView): DataTableColumn<TeamRow>[] => [
     outline: "line",
     cell: (row) => <Quiet>{row.share}</Quiet>,
   },
-  {
-    id: "status",
-    header: t("team.column.status"),
-    width: 90,
-    outline: "line",
-    cell: (row) => <Status row={row} />,
-  },
+  // Only when someone is off or disabled: no empty column.
+  ...(hasStatus
+    ? [
+        {
+          id: "status",
+          header: t("team.column.status"),
+          width: 90,
+          outline: "line" as const,
+          cell: (row: TeamRow) => <Status row={row} />,
+        },
+      ]
+    : []),
   ...(balances
     ? [
         {
           id: "owes",
-          header: t("team.column.owes"),
+          header: t("team.column.balance"),
           align: "end" as const,
           width: 120,
           outline: "line" as const,
@@ -88,7 +93,10 @@ export function TeamTable({
   return (
     <DataTable
       label={t("team.title")}
-      columns={columns(balances)}
+      columns={columns(
+        balances,
+        rows.some(({ status }) => status !== null),
+      )}
       rows={rows}
       rowId={(row) => row.key}
       rowOpen={{

@@ -5,12 +5,13 @@ import { Input, ShareChoices } from "@jovi/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useRef, useState } from "react";
 import { t } from "../../../i18n";
-import { api } from "../../auth";
+import { api, useSignedIn } from "../../auth";
 import { backOr, EditPage, ReadNote } from "../../shell";
 import { DaysOff } from "../components/DaysOff";
+import { TechReach } from "../components/TechReach";
 import { useDaysOffNow, useMinute, useTeamRead } from "../hooks/use-team";
 import { useDaysOff, useTech } from "../hooks/use-tech";
-import { inviteFactsOptions, memberName, openedMember, phoneText, teamKey } from "../team";
+import { inviteFactsOptions, memberName, openedMember, teamKey } from "../team";
 import { shareView } from "../tech";
 
 type Ids = { businessId: string; userId: string };
@@ -70,12 +71,11 @@ function Opened(props: {
     if (!isAddingDays.current) back.onPress();
   };
   const tech = useTech({ businessId, member, defaultPercent, onRefused, onSaved });
-  const phone = member.name === null ? "" : phoneText(member.phone);
+  const actions = useSignedIn()?.businesses[businessId] ?? [];
   return (
     <EditPage
       back={back}
       title={memberName(member)}
-      {...(phone && { why: phone })}
       problem={tech.failed}
       save={{
         label: t("team.tech.save"),
@@ -84,6 +84,11 @@ function Opened(props: {
         onPress: () => void tech.save(),
       }}
     >
+      <TechReach
+        businessId={businessId}
+        member={member}
+        seesMoney={actions.includes("balance.view_all")}
+      />
       <ShareChoices
         {...shareView(member, tech.form, defaultPercent)}
         onPick={tech.onPick}

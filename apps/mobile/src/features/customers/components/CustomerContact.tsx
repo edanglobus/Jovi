@@ -1,16 +1,12 @@
-// Call, Text and Map of one customer, each in the phone's own app (B507).
-import { type CustomerCard, callUrl, smsUrl, tokens } from "@jovi/shared";
-import { Button, FormNote, type IconName } from "@jovi/ui";
+// How to reach one customer (B507), the card the job page has: each row copied by a press, and Directions, Call
+// and Text in the phone's own apps.
+import { type CustomerCard, callUrl, smsUrl } from "@jovi/shared";
+import { FormNote, type HeadCardAction } from "@jovi/ui";
 import { useState } from "react";
-import { Linking, StyleSheet, View } from "react-native";
+import { Linking } from "react-native";
 import { t } from "../../../i18n";
+import { CopyCard } from "../../copy-details";
 import { openDirections } from "../../map-apps";
-
-interface Way {
-  label: string;
-  icon: IconName;
-  onPress: () => void;
-}
 
 export function CustomerContact({ phone, lastAddress }: CustomerCard) {
   const [hasFailed, setHasFailed] = useState(false);
@@ -22,41 +18,23 @@ export function CustomerContact({ phone, lastAddress }: CustomerCard) {
     setHasFailed(false);
     void openDirections(address, () => setHasFailed(true));
   };
-  const ways: Way[] = [
-    { label: t("search.call"), icon: "phone", onPress: () => open(callUrl(phone)) },
-    { label: t("customers.text"), icon: "message", onPress: () => open(smsUrl(phone, "")) },
+  const actions: HeadCardAction[] = [
     ...(lastAddress
       ? [
           {
-            label: t("customers.map"),
-            icon: "map" as const,
+            label: t("customers.directions"),
+            icon: "directions" as const,
             onPress: () => directions(lastAddress),
           },
         ]
       : []),
+    { label: t("search.call"), icon: "phone", onPress: () => open(callUrl(phone)) },
+    { label: t("customers.text"), icon: "message", onPress: () => open(smsUrl(phone, "")) },
   ];
   return (
     <>
-      <View style={styles.ways}>
-        {ways.map(({ label, icon, onPress }) => (
-          <Button
-            key={label}
-            variant="secondary"
-            size="md"
-            icon={icon}
-            onPress={onPress}
-            style={styles.way}
-          >
-            {label}
-          </Button>
-        ))}
-      </View>
+      <CopyCard phone={phone} address={lastAddress} actions={actions} />
       {hasFailed ? <FormNote tone="error">{t("customers.openFailed")}</FormNote> : null}
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  ways: { flexDirection: "row", flexWrap: "wrap", gap: tokens.space[2] },
-  way: { flexGrow: 1 },
-});

@@ -146,9 +146,12 @@ export const sizeOf = (cents: number, biggest: number): number =>
 /** The title names something, or the topic is the title. */
 export const headOf = insightHead;
 
-/** "$260.00 less $55.00 parts, your 35%". */
+const noZeros = (cents: number) =>
+  formatMoney(cents as Cents, undefined, undefined, { trimZeroCents: true });
+
+/** "$260 less $55 parts, your 35%": in words, so no ".00". */
 export function payLine({ amountCents, partsCents, techPercent }: OwnJobPay): string {
   const key: TextKey = partsCents > 0 ? "myWeek.payParts" : "myWeek.pay";
-  const amounts = { amount: exact(amountCents), parts: exact(partsCents) };
+  const amounts = { amount: noZeros(amountCents), parts: noZeros(partsCents) };
   return t(key, { ...amounts, percent: techPercent });
 }
