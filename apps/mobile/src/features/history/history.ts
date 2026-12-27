@@ -55,6 +55,10 @@ export const defaultHistoryFilters = (): HistoryFilters => ({
   methods: [],
 });
 
+/** Something is picked in the filter sheet. */
+export const isFiltered = ({ statuses, methods }: HistoryFilters): boolean =>
+  statuses.length + methods.length > 0;
+
 /** Reset in the filter sheet goes back to the screen's defaults. */
 export const resetHistoryFilters = (_picked: HistoryFilters): HistoryFilters =>
   defaultHistoryFilters();

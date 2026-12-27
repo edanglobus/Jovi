@@ -73,6 +73,7 @@ export function useCompare() {
         ? compareCards(
             { month: months.month, numbers: numbersA },
             { month: months.with, numbers: numbersB },
+            current.data?.month ?? null,
           )
         : null,
     choices: current.data ? monthChoices(current.data.month, MENU_MONTHS) : [],

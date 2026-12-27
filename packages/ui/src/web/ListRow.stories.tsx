@@ -26,7 +26,6 @@ const rows = (
     />
     <ListRow
       time="9:00 AM"
-      bar="success"
       title="James Carter"
       line="Rekey · Mike"
       end={<Badge tone="success">Done</Badge>}
@@ -34,7 +33,6 @@ const rows = (
     />
     <ListRow
       time="10:30 AM"
-      bar="info"
       title="Sarah Miller"
       line="Lockout · Dani"
       onOpen={() => undefined}
@@ -50,7 +48,6 @@ const rows = (
     />
     <ListRow
       time="1:30 PM"
-      bar="neutral"
       title="Linda Park"
       line="Smart lock install · Carlos"
       end={<Badge tone="neutral">Scheduled</Badge>}

@@ -152,7 +152,7 @@ afterEach(async () => {
 const openMonth = () => open(MonthRoute, { month: "2026-11" });
 const openMonths = () => open(HistoryRoute);
 // The tiles, then the row of the job.
-const MONTH = ["Revenue", "$18,420", "Profit", "$9,870", "Maria Lopez", "Mike", "$180"];
+const MONTH = ["Charged", "$18,420", "You kept", "$9,870", "Maria Lopez", "Mike", "$180"];
 const MONTHS = ["$94,920", "November", "$18,420", "$9,870"];
 
 async function readAgain() {
@@ -272,7 +272,7 @@ describe("a month's jobs", () => {
       const page = await openMonth();
       const before = shown(page, MONTH);
       api.routes.searchJobs = () => bad("permission_denied", 403);
-      await page.press("Closed");
+      await page.pick("Closed");
       await settle();
       const refused = page.text();
       const afterRefusal = shown(page, MONTH);
@@ -459,7 +459,7 @@ describe("month totals", () => {
 
   it("Given a month's jobs under two filters, when the jobs under one are asked again, the screen is left and the refusal then lands, then no job shows under the other with no network", async () => {
     const other = await openMonth();
-    await other.press("Closed");
+    await other.pick("Closed");
     const before = shown(other, JOB);
     const late = held();
     await settle(LONG_AGO_MS);

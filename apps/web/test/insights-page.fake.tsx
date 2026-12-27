@@ -638,3 +638,15 @@ export function names(text: string, label: string, value: string) {
   const [a, b] = [plain(label), plain(value)];
   return new RegExp(`${a}[\\s:·]*${b}(?![\\d,])|(?<![\\d,.$])${b}[\\s·]*${a}`, "i").test(text);
 }
+
+/** One column of Compare's table by its title: each number's label with its cell. */
+export const compared = (title: string): [string, HTMLElement][] => {
+  const heads = [...document.querySelectorAll('thead th[scope="col"]')];
+  const at = heads.findIndex((one) => one.querySelector("span")?.textContent === title);
+  if (at < 0) return [];
+  return [...document.querySelectorAll("tbody tr")].flatMap((row) => {
+    const label = row.querySelector('th[scope="row"]')?.textContent ?? "";
+    const cell = row.querySelectorAll<HTMLElement>("td")[at];
+    return cell ? [[label, cell] as [string, HTMLElement]] : [];
+  });
+};

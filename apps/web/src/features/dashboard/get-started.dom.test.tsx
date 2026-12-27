@@ -493,7 +493,7 @@ describe("get started: loading and failure", () => {
     await settle();
 
     expect(loading).toContain("Good morning");
-    expect(loading).toContain("Nothing needs you right now");
+    expect(loading).toContain("Today's jobs");
     expect(loading).not.toMatch(/Get started|Loading/);
     expect(states).toBe(0);
     expect(card()).toBeDefined();
@@ -506,7 +506,7 @@ describe("get started: loading and failure", () => {
 
     expect(reads()).toBe(1);
     expect(card()).toBeUndefined();
-    expect(pageWords()).toContain("Nothing needs you right now");
+    expect(pageWords()).toContain("Today's jobs");
     expect(pageWords()).not.toMatch(/couldn.t|try again|went wrong/i);
   });
 
@@ -718,14 +718,14 @@ describe("get started: new owner home", () => {
   it('Given no job at all and the card shows, then all of Today is under it, its schedule has "Your first job goes here" with New job, and the header line ends "Let\'s set up your business."', async () => {
     world.anyJob = false;
     await open();
-    const schedule = sectionWith("Today's schedule");
+    const schedule = sectionWith("Today's jobs");
     const text = pageWords();
 
     await press(control(schedule, "New job"));
 
     expect(words(schedule)).toContain("Your first job goes here");
     expect(texts(page())).toContain("Tuesday, December 22. Let's set up your business.");
-    const order = ["Get started", "Jobs today", "Needs you", "Your first job goes here"];
+    const order = ["Get started", "Jobs today", "Today's jobs", "Your first job goes here"];
     const at = order.map((part) => text.indexOf(part));
     expect(at).not.toContain(-1);
     expect(at).toEqual([...at].sort((one, two) => one - two));
@@ -739,7 +739,7 @@ describe("get started: new owner home", () => {
 
     await press(hide());
 
-    const schedule = sectionWith("Today's schedule");
+    const schedule = sectionWith("Today's jobs");
     expect(words(schedule)).toContain("Your first job goes here");
     expect(control(schedule, "New job")).toBeDefined();
     expect(texts(page())).toContain("Tuesday, December 22. Here is your day.");
@@ -911,7 +911,6 @@ describe("get started: permissions", () => {
     await open();
 
     expect(card()).toBeDefined();
-    expect(sectionWith("Needs you")).toBeDefined();
-    expect(sectionWith("Today's schedule")).toBeDefined();
+    expect(sectionWith("Today's jobs")).toBeDefined();
   });
 });

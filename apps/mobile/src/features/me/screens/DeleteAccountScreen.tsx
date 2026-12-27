@@ -1,5 +1,5 @@
 import { tokens } from "@jovi/shared";
-import { Button, FormNote, Icon, Input, themed, useColors } from "@jovi/ui";
+import { Button, FormNote, Input, themed, useColors } from "@jovi/ui";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -28,9 +28,6 @@ export function DeleteAccountScreen() {
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <View style={styles.icon}>
-            <Icon name="x" color={colors.status.danger} />
-          </View>
           <View style={styles.copy}>
             <Text accessibilityRole="header" style={styles.title}>
               {view.title}
@@ -101,14 +98,6 @@ export function DeleteAccountScreen() {
 const useStyles = themed((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg.surface },
   content: { gap: tokens.space[4], padding: tokens.space[5] },
-  icon: {
-    width: 48,
-    height: 48,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: tokens.radius.full,
-    backgroundColor: colors.status.dangerBg,
-  },
   copy: { gap: tokens.space[2] },
   title: { ...tokens.text.heading2, color: colors.text.primary },
   body: { ...tokens.text.body, color: colors.text.secondary },

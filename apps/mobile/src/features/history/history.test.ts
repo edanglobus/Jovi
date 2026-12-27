@@ -252,7 +252,7 @@ describe("export button", () => {
 });
 
 describe("history tiles", () => {
-  it("given a tech, when the month screen loads, then the tiles show Revenue and My earnings (no Profit), as B26", () => {
+  it("given a tech, when the month screen loads, then the tiles show Charged and You earned (no Profit), as B26", () => {
     const month = {
       timeZone: "America/Chicago",
       month: "2026-11",
@@ -280,7 +280,7 @@ describe("history tiles", () => {
 
     const tiles = historyTiles(month);
 
-    expect(tiles.map((tile) => tile.label)).toEqual(["Revenue", "My earnings"]);
+    expect(tiles.map((tile) => tile.label)).toEqual(["Charged", "You earned"]);
   });
 });
 

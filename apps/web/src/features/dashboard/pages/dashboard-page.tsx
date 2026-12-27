@@ -1,6 +1,7 @@
 import type { Board, BoardJob, CalendarJob } from "@jovi/shared";
 import { DRAWER_ROOM, StatStrip } from "@jovi/ui/web";
 import { useQuery } from "@tanstack/react-query";
+import type { CSSProperties } from "react";
 import { t } from "../../../i18n";
 import { TodayPicture } from "../../appearance";
 import { useBusinesses } from "../../auth";
@@ -19,10 +20,10 @@ import {
   useSentMessage,
 } from "../../ui";
 import { ComingUp } from "../components/ComingUp";
+import { DaySteps } from "../components/DaySteps";
 import { DoNowCheck } from "../components/DoNow";
 import { GetStartedCard } from "../components/GetStartedCard";
 import { NeedsYou } from "../components/NeedsYou";
-import { Schedule } from "../components/Schedule";
 import { YourTechs } from "../components/YourTechs";
 import { bannerState, streetJobs } from "../dashboard";
 import { stepOpens } from "../get-started";
@@ -33,7 +34,22 @@ import { useGetStarted } from "../hooks/use-get-started";
 import { type OpenTodayJob, useTodayJob } from "../hooks/use-today-job";
 import { dayStats, greeting, jobDay, type NowJob, subtitle } from "../today";
 
-/** The day in one line, Needs you by Your techs, then the schedule and the days after it. */
+const columns: CSSProperties = {
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "start",
+  gap: "var(--space-xl)",
+};
+/** One under the other when the page is too narrow for both. */
+const column = (grow: number, min: number): CSSProperties => ({
+  display: "flex",
+  flexDirection: "column",
+  gap: "var(--space-xl)",
+  flex: `${grow} 1 ${min}px`,
+  minInlineSize: `min(100%, ${min}px)`,
+});
+
+/** The day in one line. What waits and the day's jobs, beside the techs and the days after it. */
 function TodayBody({
   board,
   data,
@@ -55,37 +71,30 @@ function TodayBody({
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-xxl)" }}>
       <StatStrip items={dayStats(board)} />
-      <div
-        style={{
-          display: "grid",
-          // Side by side while each has 320 px, else one under the other.
-          gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))",
-          alignItems: "start",
-          gap: "var(--space-xl)",
-        }}
-      >
-        <NeedsYou
-          board={board}
-          now={now}
-          can={data.can}
-          onAssign={(item) => onAssign(item.job)}
-          onOpenJob={onOpenJob}
-        />
-        <YourTechs board={board} />
+      <div style={columns}>
+        <div style={column(3, 440)}>
+          <DaySteps
+            board={board}
+            schedule={data.schedule}
+            now={now}
+            can={data.can}
+            onAssign={onAssign}
+            onOpenJob={onOpenJob}
+            onDoNow={onDoNow}
+            onRetry={data.retrySchedule}
+            canAdd={data.can.create}
+            onFirstJob={onFirstJob}
+          />
+        </div>
+        <div style={column(2, 320)}>
+          <NeedsYou board={board} can={data.can} onOpenJob={onOpenJob} />
+          <YourTechs
+            board={board}
+            calendar={data.schedule.show === "ready" ? data.schedule.calendar : null}
+          />
+          <ComingUp board={board} rights={data.can.now} onOpenJob={onOpenJob} onDoNow={onDoNow} />
+        </div>
       </div>
-      <Schedule
-        board={board}
-        schedule={data.schedule}
-        now={now}
-        canClose={data.can.close}
-        rights={data.can.now}
-        onOpenJob={onOpenJob}
-        onDoNow={onDoNow}
-        onRetry={data.retrySchedule}
-        canAdd={data.can.create}
-        onFirstJob={onFirstJob}
-      />
-      <ComingUp board={board} rights={data.can.now} onOpenJob={onOpenJob} onDoNow={onDoNow} />
     </div>
   );
 }

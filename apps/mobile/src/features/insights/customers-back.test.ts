@@ -720,7 +720,7 @@ describe("Customers who come back: who and what", () => {
     ]);
   });
 
-  it('Given the top customer has 2 jobs, then the title says "Not enough jobs to compare yet" and the rows stay', async () => {
+  it("Given the top customer has 2 jobs, then nobody is named, only the topic shows, and the rows stay", async () => {
     const rows = (returningValue().bestCustomers?.rows ?? [])
       .slice(0, 2)
       .map((row) => ({ ...row, jobsDone: 2 }));
@@ -728,7 +728,7 @@ describe("Customers who come back: who and what", () => {
 
     const page = await openCustomers();
 
-    expect(says(page, BEST)).toBe("Not enough jobs to compare yet");
+    expect(says(page, BEST)).toBe(BEST);
     expect(people(page, BEST)).toEqual([
       ["Hill Country Rentals", "2 jobs, last in December"],
       ["Oak Hill Realty", "2 jobs, last in August"],
