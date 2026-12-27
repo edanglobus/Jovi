@@ -6,18 +6,15 @@
 //     whenNote({ timeZone, failed }): the line under When while there is no zone, else null
 //   who.ts: every rule takes one `view`: { draft, can: { canAssign, canAccept, canList }, techs }
 //       `techs` is shared's techsOf(board.techs, me), or null for no board (loading, failed, no job.view_all)
-//     whoOf(draft, can), whoOptions(view) -> the segment's { id, label, selected }[], whoLinks(view) -> the same for the links
-//     whoLine(view): the words under it or null, techRows({ ...view, timeZone }) -> { id, name, line, picked }[]
+//     whoCard(view, isLoading): the card's band, rows and choices (2026-12-27-1120-new-job-any-order, B858)
 //     mainButton(view) -> { label, disabled }, sendTo(view) -> { freeTechIds?, isLater } for dispatch
-//     withTech(draft, { id, name }), dropMissingTech(draft, techs)
 //   dispatch-flow.ts: send(draft, { jobType, can, allowOpenJob?, freeTechIds?, isLater? })
 //   assign.ts: draftOnOpen(draft, { slot, customer, canAssign, canAccept, selfId, randomBytes })
-import type { ApiResult, BusinessActions, FreeTechs, TodayTech } from "@jovi/shared";
+import type { ApiResult, BusinessActions, TodayTech } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { t } from "../../i18n";
 import { draftOnOpen } from "./assign";
 import { chosenBusinessId } from "./business";
-import { showsName } from "./customer-chip";
 import { createDispatchFlow } from "./dispatch-flow";
 import { createDraftStore } from "./draft-store";
 import {
@@ -44,19 +41,18 @@ import {
   TWO_PM,
 } from "./fake-new-job";
 import { emptyDraft, formProblems, type NewJobDraft, toCreateBody } from "./form";
-import { pickStepView } from "./pick-techs";
 import { canOpenPicker, chooseNow, laterTodayStart, whenNote, withPick } from "./when";
 import {
   dropMissingTech,
+  isWhoMissing,
   mainButton,
+  pickedTechs,
   sendTo,
+  settledDraft,
+  tapped,
   techRows,
-  whoLine,
-  whoLinks,
-  whoNote,
+  whoCard,
   whoOf,
-  whoOptions,
-  withTech,
   withWho,
 } from "./who";
 import { newJobZoneOptions } from "./zone-read";
@@ -69,9 +65,18 @@ const view = (parts: Partial<NewJobDraft> = {}, techs: Techs | null = board, can
   can,
   techs,
 });
-const picked = (options: { id: string; selected: boolean }[]) =>
-  options.filter((one) => one.selected).map((one) => one.id);
-const labels = (options: { label: string }[]) => options.map((one) => one.label);
+const dani = { id: DANI, name: "Dani Reyes" };
+const bo = { id: BO, name: "Bo Lind" };
+const kim = { id: offTech.id, name: "Kim Off" };
+type View = ReturnType<typeof view>;
+const cardOf = (shown: View) => whoCard(shown, false);
+const bandOf = (shown: View) => cardOf(shown)?.band ?? null;
+/** The names whose rows are picked. */
+const picked = (shown: View) =>
+  techRows(shown).flatMap((row) => (row.picked ? [row.tech.name] : []));
+/** Presses these rows, one after the other. */
+const tapAll = (shown: View, ...techs: { id: string; name: string }[]): View =>
+  techs.reduce((now, tech) => ({ ...now, draft: tapped(now, tech) }), shown);
 const bodyOf = (draft: NewJobDraft) => toCreateBody(draft, { businessId: A, jobType: lockout });
 
 /** Presses the main button; gives what was sent. */
@@ -92,8 +97,8 @@ async function press(
     selfId: OWNER,
   });
   const job = { jobType: lockout, can: shown.can, ...sendTo(shown) };
-  const outcome = await flow.send(shown.draft, job);
-  return { api, flow, outcome };
+  const outcome = await flow.send(settledDraft(shown), job);
+  return { api, outcome };
 }
 
 describe("When", () => {
@@ -169,125 +174,152 @@ describe("When", () => {
 });
 
 describe("Who gets it", () => {
-  it("Given a new job, then All free techs is picked beside One tech and Me, with two quiet links under them", () => {
-    const fresh = view();
+  const withKim = { ...board, others: [offTech, ...board.others] };
 
-    expect(labels(whoOptions(fresh))).toEqual(["All free techs", "One tech", "Me"]);
-    expect(picked(whoOptions(fresh))).toEqual(["all"]);
-    expect(labels(whoLinks(fresh))).toEqual(["Pick a few techs", "Decide later"]);
+  it("Given a new job, then Everyone free is picked with their names, over each tech, Me and Decide later", () => {
+    const card = cardOf(view());
+
+    expect(card?.everyone).toEqual({ title: "Everyone free", line: "Mike and Dani", picked: true });
+    expect(card?.rows.map(({ tech }) => tech.name)).toEqual(["Mike Tan", "Dani Reyes", "Bo Lind"]);
+    expect(card?.others.map(({ label }) => label)).toEqual(["I'll do it", "Decide later"]);
+    expect(card?.band).toEqual({ text: "First to accept takes it", isWarning: false });
   });
 
-  it('Given 2 free techs and Now, then the button reads "Send job to 2 free techs" ("1 free tech" for one), and `sendOffers` gets exactly those ids with `only` "taking_offers"', async () => {
-    const two = view();
-    const one = view({}, onlyMike);
+  it("Given techs, then free ones are first, then busy, then off, each with their status", () => {
+    const rows = techRows({ ...view({}, withKim), timeZone: CHICAGO });
 
-    const { api } = await press(two);
+    expect(rows.map(({ tech, line, state }) => [tech.name, line, state])).toEqual([
+      ["Mike Tan", "Free", "free"],
+      ["Dani Reyes", "Free until 5:15 PM", "free"],
+      ["Bo Lind", "On a job now", "busy"],
+      ["Kim Off", "Not taking offers", "off"],
+    ]);
+  });
 
-    expect(mainButton(two)).toEqual({ label: "Send job to 2 free techs", disabled: false });
-    expect(mainButton(one).label).toBe("Send job to 1 free tech");
+  it('Given 2 free techs and Now, then the button reads "Send to 2 free techs", and `sendOffers` gets exactly those ids with `only` "taking_offers"', async () => {
+    const shown = view();
+
+    const { api } = await press(shown);
+
+    expect(mainButton(shown)).toEqual({ label: "Send to 2 free techs", disabled: false });
     expect(api.bodies("sendOffers")).toEqual([
       { businessId: A, techIds: [MIKE, DANI], only: "taking_offers" },
     ]);
   });
 
-  it('Given a later time, then the button has no count and `sendOffers` gets `only` "free" and no `techIds`', async () => {
+  it('Given a later time nobody was asked about, then the button has no count and `sendOffers` gets `only` "free" and no `techIds`', async () => {
     const later = view({ when: "today", scheduledAt: TWO_PM });
 
     const { api } = await press(later);
 
-    expect(mainButton(later).label).toBe("Send job to free techs");
-    expect(whoLine(later)).toBe("We check who is free when you send it.");
+    expect(mainButton(later).label).toBe("Send to free techs");
+    expect(cardOf(later)?.everyone?.line).toBe("We check who is free when you send it.");
     expect(api.bodies("sendOffers")).toEqual([{ businessId: A, only: "free" }]);
   });
 
-  it('Given no board, then "It goes to every tech who takes offers." shows and `sendOffers` gets only the `businessId`', async () => {
+  it('Given no board, then "It goes to every tech who takes offers." shows and `sendOffers` gets only the `businessId`; while it loads it says so', async () => {
     const now = view({}, null);
     const later = view({ when: "scheduled", scheduledAt: TWO_PM }, null);
 
     const sent = [await press(now), await press(later)];
 
-    expect([now, later].map(whoLine)).toEqual([
+    expect([now, later].map((shown) => cardOf(shown)?.everyone?.line)).toEqual([
       "It goes to every tech who takes offers.",
       "It goes to every tech who takes offers.",
     ]);
-    expect(mainButton(now).label).toBe("Send job to free techs");
+    expect(whoCard(now, true)?.everyone?.line).toBe(t("newJob.who.loading"));
+    expect(mainButton(now).label).toBe("Send to free techs");
     expect(sent.flatMap(({ api }) => api.bodies("sendOffers"))).toEqual([
       { businessId: A },
       { businessId: A },
     ]);
   });
 
-  it("Given Now and nobody free, then the line says so, the button is Create job, and only `createJob` is sent", async () => {
-    const shown = view({}, nobodyFree);
+  it("Given one tech is pressed, then the job goes straight to them; given a second, then both get the offer; given the last one off again, then Everyone free", async () => {
+    const one = tapAll(view(), mike);
+    const two = tapAll(one, bo);
+    const none = tapAll(two, mike, bo);
 
-    const { api, outcome } = await press(shown);
+    const assign = await press(one);
+    const offers = await press(two);
 
-    expect(whoLine(shown)).toBe("No tech is free now. The job will wait for you in Needs you.");
-    expect(mainButton(shown)).toEqual({ label: "Create job", disabled: false });
-    expect(api.routes()).toEqual(["createJob"]);
-    expect(outcome).toEqual({ kind: "created" });
-  });
-
-  it('Given One tech, then the button is off and reads "Pick a tech" until one is picked, then "Assign to Mike" sends `assignJob` for Mike', async () => {
-    const none = view({ who: "assign" });
-    const withMike = { ...none, draft: withTech(none.draft, mike) };
-
-    const { api } = await press(withMike);
-
-    expect(picked(whoOptions(none))).toEqual(["assign"]);
-    expect(mainButton(none)).toEqual({ label: "Pick a tech", disabled: true });
-    expect(mainButton(withMike)).toEqual({ label: "Assign to Mike", disabled: false });
-    expect(api.routes()).toEqual(["createJob", "assignJob"]);
-    expect(api.bodies("assignJob")).toEqual([{ businessId: A, techId: MIKE, allowOverlap: false }]);
-  });
-
-  it('Given One tech and Now, then each row says "Free", "Free until 5:15 PM", "On a job now" or "Not taking offers"; at a later time, then no line', () => {
-    const techs = { ...board, others: [...board.others, offTech] };
-    const now = view({ who: "assign", assignTo: mike }, techs);
-    const later = view({ who: "assign", when: "today", scheduledAt: TWO_PM }, techs);
-
-    const rows = techRows({ ...now, timeZone: CHICAGO });
-    const laterRows = techRows({ ...later, timeZone: CHICAGO });
-
-    expect(rows.map(({ name, line }) => [name, line])).toEqual([
-      ["Mike Tan", "Free"],
-      ["Dani Reyes", "Free until 5:15 PM"],
-      ["Bo Lind", "On a job now"],
-      ["Kim Off", "Not taking offers"],
+    expect(mainButton(one)).toEqual({ label: "Assign to Mike", disabled: false });
+    expect(bandOf(one)?.text).toBe("Goes straight to Mike");
+    expect(assign.api.routes()).toEqual(["createJob", "assignJob"]);
+    expect(assign.api.bodies("assignJob")).toEqual([
+      { businessId: A, techId: MIKE, allowOverlap: false },
     ]);
-    expect(rows.filter((row) => row.picked).map((row) => row.id)).toEqual([MIKE]);
-    expect(laterRows.map(({ line }) => line)).toEqual([null, null, null, null]);
+    expect(mainButton(two).label).toBe("Send to Mike and Bo");
+    expect(bandOf(two)?.text).toBe("First to accept takes it");
+    // Busy Bo too: the owner picked them by name.
+    expect(offers.api.bodies("sendOffers")).toEqual([{ businessId: A, techIds: [MIKE, BO] }]);
+    expect(mainButton(tapAll(two, dani)).label).toBe("Send to 3 techs");
+    expect(cardOf(none)?.everyone?.picked).toBe(true);
   });
 
-  it('Given the board is loading, then All free techs says "It goes to every tech who takes offers.", and One tech says it is loading, not that it failed', async () => {
-    const free = view({}, null);
-    const oneTech = view({ who: "assign" }, null);
-    const kept = view({ who: "assign", assignTo: mike }, null);
+  it("Given a tech who takes no offers, when pressed, then they are alone; when another is pressed after, then they go", () => {
+    const shown = tapAll(view({}, withKim), mike, dani, kim);
 
-    const notes = [free, oneTech, kept].map((shown) => whoNote(shown, true));
+    expect(picked(shown)).toEqual(["Kim Off"]);
+    expect(picked(tapAll(shown, mike))).toEqual(["Mike Tan"]);
+  });
+
+  it("Given one tech who is free, then they are picked from the start; given that tech is busy, then nobody is and the button asks who gets it", async () => {
+    const free = view({}, onlyMike);
+    const busy = view({}, nobodyFree);
+
     const { api } = await press(free);
 
-    expect(notes).toEqual([
-      { text: "It goes to every tech who takes offers.", kind: "info" },
-      { text: t("newJob.who.loading"), kind: "loading" },
-      null,
-    ]);
-    // What the line says is what is sent: busy techs are asked too.
-    expect(api.bodies("sendOffers")).toEqual([{ businessId: A }]);
+    expect(picked(free)).toEqual(["Mike Tan"]);
+    expect(cardOf(free)?.everyone).toBeNull();
+    expect(api.bodies("assignJob")).toEqual([{ businessId: A, techId: MIKE, allowOverlap: false }]);
+    expect(picked(busy)).toEqual([]);
+    expect(isWhoMissing(busy)).toBe(true);
+    expect(mainButton(busy)).toEqual({ label: "Next: who gets it?", disabled: true });
   });
 
-  it("Given the board failed, then One tech says so with Try again", () => {
-    const failed = view({ who: "assign" }, null);
+  it("Given no tech but the caller, then the caller is picked; without `job.accept`, Decide later", () => {
+    const nobody = { others: [], freeNow: [] };
 
-    const note = whoNote(failed, false);
+    const alone = view({}, nobody);
+    const office = view({}, nobody, { ...all, canAccept: false });
 
-    // WhoRow puts Try again beside a failed note and reads the board again.
-    expect(note).toEqual({ text: "We couldn't load your techs.", kind: "failed" });
-    expect(techRows({ ...failed, timeZone: CHICAGO })).toEqual([]);
-    expect(t("newJob.retry")).toBe("Try again");
+    expect(cardOf(alone)).toMatchObject({ isAlone: true, everyone: null, rows: [] });
+    expect(mainButton(alone).label).toBe("Take it myself");
+    expect(bandOf(office)?.text).toBe("Waits in Needs you");
   });
 
-  it("Given a calendar slot with Mike, then One tech is picked with Mike before the board answers; given the board answers without him, then nobody is picked; given the caller's own slot, then Me is picked", () => {
+  it("Given nobody of two is free, then the card says so and can't be sent, and a busy one can be picked with a warning", () => {
+    const [, second] = board.others;
+    if (!second) throw new Error("the board has three");
+    const busyDani = { ...second, now: nobodyFree.others[0]?.now ?? null };
+    const shown = view({}, { others: [...nobodyFree.others, busyDani], freeNow: [] });
+
+    const anyway = tapAll(shown, bo);
+
+    expect(cardOf(shown)?.everyone).toMatchObject({ title: "Nobody is free now", picked: null });
+    expect(isWhoMissing(shown)).toBe(true);
+    expect(bandOf(anyway)).toEqual({ text: "Bo is busy now", isWarning: true });
+    expect(isWhoMissing(anyway)).toBe(false);
+  });
+
+  it('Given two techs called Chris, then the button says "Chris W." and "Chris B."', () => {
+    const [first, second] = board.others;
+    if (!first || !second) throw new Error("the board has three");
+    const chris = [
+      { ...first, name: "Chris Wu" },
+      { ...second, name: "Chris Bell" },
+    ];
+    const shown = view({}, { others: chris, freeNow: chris });
+
+    const one = tapAll(shown, { id: first.id, name: "Chris Wu" });
+    const two = tapAll(one, { id: second.id, name: "Chris Bell" });
+
+    expect(mainButton(one).label).toBe("Assign to Chris W.");
+    expect(mainButton(two).label).toBe("Send to Chris W. and Chris B.");
+  });
+
+  it("Given a calendar slot with Mike, then he is picked before the board answers; given the board answers without him, then he goes; given the caller's own slot, then Me is picked", () => {
     const slot = { businessId: A, scheduledAt: TWO_PM, techId: MIKE, techName: "Mike Tan" };
     const open = { canAssign: true, canAccept: true, selfId: OWNER };
 
@@ -300,76 +332,28 @@ describe("Who gets it", () => {
     });
 
     const beforeBoard = { draft: dropMissingTech(draft, null), can: all, techs: null };
-    expect(picked(whoOptions(beforeBoard))).toEqual(["assign"]);
+    expect(picked(beforeBoard)).toEqual(["Mike Tan"]);
     expect(mainButton(beforeBoard)).toEqual({ label: "Assign to Mike", disabled: false });
     expect(stays.assignTo).toEqual(mike);
-    expect(gone).toMatchObject({ who: "assign", assignTo: null });
+    expect(pickedTechs(gone)).toEqual([]);
     expect(own).toMatchObject({ who: "self", scheduledAt: TWO_PM });
   });
 
   it("Given Me, then `assignJob` gets the caller's id; given Decide later, then only `createJob` is sent", async () => {
     const me = view({ who: "self" });
-    const later = view({ who: "none" });
+    const later = view({ who: "none" }, nobodyFree);
 
     const taken = await press(me);
     const waits = await press(later);
 
-    expect(mainButton(me).label).toBe("Create job");
+    expect(mainButton(me).label).toBe("Take it myself");
+    expect(bandOf(me)?.text).toBe("Goes to your jobs");
     expect(taken.api.bodies("assignJob")).toEqual([
       { businessId: A, techId: OWNER, allowOverlap: false },
     ]);
-    expect(mainButton(later).label).toBe("Create job");
-    expect(whoLine(later)).toBe("The job will wait for you in Needs you.");
+    expect(mainButton(later)).toEqual({ label: "Create job", disabled: false });
     expect(waits.api.routes()).toEqual(["createJob"]);
     expect(waits.outcome).toEqual({ kind: "created" });
-  });
-
-  it('Given Pick a few techs, then the button reads "Create and pick techs", and the Pick techs step opens for the made job, busy techs included', async () => {
-    const few = view({ who: "pick" });
-    const free = { current: false, freeFrom: null, freeUntil: null, jobsThatDay: 0 };
-    const list: FreeTechs = {
-      jobId: JOB,
-      timeZone: CHICAGO,
-      start: TWO_PM,
-      minutes: 45,
-      techs: [
-        { ...free, id: MIKE, name: "Mike Tan", overlapMinutes: 0, clashes: [] },
-        {
-          ...free,
-          id: BO,
-          name: "Bo Lind",
-          overlapMinutes: 30,
-          clashes: [{ jobId: JOB, start: TWO_PM, minutes: 30 }],
-        },
-      ],
-      job: { number: 1, customerName: null, quotedPriceCents: null, offeredTo: 0 },
-    };
-
-    const { api, flow, outcome } = await press(few, {
-      answers: {
-        getFreeTechs: [{ ok: true, value: list }],
-        listUnavailableTechs: [{ ok: true, value: { techIds: [] } }],
-      },
-    });
-    const load = await flow.loadFreeTechs();
-    const step =
-      load.kind === "loaded" ? pickStepView({ status: "loaded", data: load.data }, OWNER) : null;
-
-    expect(mainButton(few)).toEqual({ label: "Create and pick techs", disabled: false });
-    expect(whoLine(few)).toBe("You pick who gets the offer once the job is made.");
-    expect(outcome).toEqual({ kind: "pick_techs" });
-    expect(api.sent[1]?.input.params?.jobId).toBe(JOB);
-    expect(step?.kind === "list" && step.rows.map((row) => row.id)).toEqual([MIKE, BO]);
-  });
-
-  it("Given Pick a few techs or Decide later, then no part of the segment is picked", () => {
-    const views = [view({ who: "pick" }), view({ who: "none" })];
-
-    const segment = views.map((shown) => picked(whoOptions(shown)));
-    const links = views.map((shown) => picked(whoLinks(shown)));
-
-    expect(segment).toEqual([[], []]);
-    expect(links).toEqual([["pick"], ["none"]]);
   });
 });
 
@@ -395,52 +379,38 @@ describe("Permissions", () => {
       "all",
     );
     expect(whoOf(withWho(draft, "self"), can)).toBe("none");
-    expect([whoOptions(shown), whoLinks(shown), whoLine(shown)]).toEqual([[], [], null]);
+    expect(cardOf(shown)).toBeNull();
     expect(mainButton(shown)).toEqual({ label: "Create job", disabled: false });
     expect(api.routes()).toEqual(["createJob"]);
   });
 
-  it("Given no `job.accept`, then Me is not shown and a draft that kept it reads All free techs, and is sent so", async () => {
+  it("Given no `job.accept`, then Me is not shown and a draft that kept it reads Everyone free, and is sent so", async () => {
     const shown = view({ who: "self" }, board, { ...all, canAccept: false });
 
-    const options = whoOptions(shown);
+    const card = cardOf(shown);
     const { api } = await press(shown);
 
-    expect(labels(options)).toEqual(["All free techs", "One tech"]);
-    expect(picked(options)).toEqual(["all"]);
-    expect(mainButton(shown).label).toBe("Send job to 2 free techs");
+    expect(card?.others.map(({ value }) => value)).toEqual(["none"]);
+    expect(card?.everyone?.picked).toBe(true);
+    expect(mainButton(shown).label).toBe("Send to 2 free techs");
     expect(api.routes()).toEqual(["createJob", "sendOffers"]);
     expect(api.bodies("sendOffers")).toEqual([
       { businessId: A, techIds: [MIKE, DANI], only: "taking_offers" },
     ]);
   });
 
-  it("Given no `job.view_all`, then One tech shows only for a kept tech, and All free techs works as with no board", async () => {
+  it("Given no `job.view_all`, then only a kept tech has a row, and Everyone free works as with no board", async () => {
     const can = { ...all, canList: false };
     const fresh = view({}, null, can);
     const kept = view({ who: "assign", assignTo: mike }, null, can);
-    const nobodyKept = view({ who: "assign" }, null, can);
 
     const { api } = await press(fresh);
-    const nobody = await press(nobodyKept);
 
-    expect(labels(whoOptions(fresh))).toEqual(["All free techs", "Me"]);
-    expect(picked(whoOptions(kept))).toEqual(["assign"]);
-    expect(techRows({ ...kept, timeZone: CHICAGO })).toEqual([
-      { id: MIKE, name: "Mike Tan", line: null, picked: true },
+    expect(cardOf(fresh)?.rows).toEqual([]);
+    expect(cardOf(kept)?.rows).toEqual([
+      { tech: mike, line: null, state: "unknown", picked: true },
     ]);
-    expect(whoLine(kept)).toBeNull();
-    expect(picked(whoOptions(nobodyKept))).toEqual(["all"]);
     expect(api.bodies("sendOffers")).toEqual([{ businessId: A }]);
-    expect(mainButton(nobodyKept).label).toBe("Send job to free techs");
-    expect(nobody.api.bodies("sendOffers")).toEqual([{ businessId: A }]);
-  });
-
-  it("Given no `customer.view`, then no lookup is sent and the Name field shows", () => {
-    // useCustomerLookup is off without it, so there is never a customer.
-    const shows = showsName({ name: "Sarah Miller", customer: null, isKeptOpen: false });
-
-    expect(shows).toBe(true);
   });
 
   it("Given businesses A and B, when the job is for B, then its draft, board, lookup, offers and assign are B's", async () => {

@@ -1,21 +1,47 @@
-// New job (design/v4/ux-review/phone-new-job.png): the rows in order, in a sheet with the main button
-// under them. It knows no route, no list of businesses and no role: `form` says what to show.
-// Spec: agent-os/specs/2026-12-23-1435-phone-new-job-short. Logic: ../hooks/use-new-job.ts
-import { SheetPage } from "@jovi/ui";
-import type { ReactNode } from "react";
+// New job (design/v4/new-job-any-order/phone.png): what the caller says, in any order, in a sheet with the main
+// button under it. It knows no route, no list of businesses and no role: `form` says what to show.
+// Spec: agent-os/specs/2026-12-27-1120-new-job-any-order. Logic: ../hooks/use-new-job.ts
+import type { MissingPart } from "@jovi/shared";
+import { SheetPage, space } from "@jovi/ui";
+import { type ComponentRef, type ReactNode, useRef, useState } from "react";
+import { type ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { draftWords } from "../draft-saver";
-import { isBlankDraft } from "../form";
 import type { NewJobForm as Form } from "../hooks/use-new-job";
+import { techRows } from "../who";
 import { BusyDialog } from "./BusyDialog";
-import { CustomerRows } from "./CustomerRows";
+import { CustomerRows, type FieldRef } from "./CustomerRows";
 import { JobTypeRow } from "./JobTypeRow";
+import { JobTypesSheet } from "./JobTypesSheet";
+import { LatestCustomers } from "./LatestCustomers";
+import { LeaveDialog } from "./LeaveDialog";
 import { MorePart } from "./MorePart";
 import { NewJobFooter } from "./NewJobFooter";
 import { OpenJobWarning } from "./OpenJobWarning";
+import { PriceAndNote } from "./PriceAndNote";
+import { TechsSheet } from "./TechsSheet";
 import { WhenRow } from "./WhenRow";
-import { WhoRow } from "./WhoRow";
+import { WhoCard } from "./WhoCard";
+
+/** The parts the main button goes to by moving the page. */
+type Place = "jobType" | "who";
+
+function usePlaces() {
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const tops = useRef<Partial<Record<Place, number>>>({});
+  return {
+    scroll,
+    goTo: (place: Place) =>
+      scroll.current?.scrollTo({ y: tops.current[place] ?? 0, animated: true }),
+    /** For the View around that part. */
+    mark: (place: Place) => ({
+      onLayout: ({ nativeEvent }: { nativeEvent: { layout: { y: number } } }) => {
+        tops.current[place] = nativeEvent.layout.y;
+      },
+    }),
+  };
+}
 
 export function NewJobForm({
   form,
@@ -28,43 +54,109 @@ export function NewJobForm({
   onClose: () => void;
 }) {
   const { bottom } = useSafeAreaInsets();
-  const { draft, who } = form;
+  const { draft, who, jobTypes } = form;
+  const [sheet, setSheet] = useState<"types" | "techs" | "leave" | null>(null);
+  const closeSheet = () => setSheet(null);
+  const { scroll, goTo, mark } = usePlaces();
+  const phone = useRef<FieldRef>(null);
+  const address = useRef<FieldRef>(null);
+  const types = jobTypes.data ?? [];
+
+  const goOn = (part: MissingPart) => {
+    switch (part) {
+      case "phone":
+        return phone.current?.focus();
+      case "address":
+        return address.current?.focus();
+      case "jobType":
+        return types.length > 0 ? setSheet("types") : goTo("jobType");
+      case "questions":
+        goTo("jobType");
+        return form.showProblems();
+      case "time":
+        return form.showProblems();
+      case "who":
+        return goTo("who");
+    }
+  };
+  // The job is made, or nothing is typed: there is nothing to ask.
+  const close = () => (form.isBlank || form.assign || form.offers ? onClose() : setSheet("leave"));
+  const finishLater = async () => {
+    closeSheet();
+    if (await form.finishLater()) onClose();
+  };
+  const throwAway = async () => {
+    closeSheet();
+    await form.discard();
+    onClose();
+  };
   return (
     <>
       <SheetPage
         title={t("newJob.title")}
         // An empty form has no draft to keep.
-        titleEnd={draft && !isBlankDraft(draft) ? draftWords(form.saveFailed).titleEnd : undefined}
-        // The draft is kept, so nothing is lost.
-        action={{ label: t("newJob.close"), onPress: onClose, disabled: form.sending }}
-        footer={<NewJobFooter form={form} onClose={onClose} />}
+        titleEnd={form.isBlank ? undefined : draftWords(form.saveFailed).titleEnd}
+        action={{ label: t("newJob.close"), onPress: close, disabled: form.sending }}
+        footer={
+          <NewJobFooter
+            form={form}
+            onNext={goOn}
+            onFinishLater={() => void finishLater()}
+            onClose={onClose}
+          />
+        }
+        ground="page"
+        scrollRef={scroll}
         bottomInset={bottom}
       >
         {draft && who ? (
           <>
             {businessRow}
-            <CustomerRows
-              form={form}
-              draft={draft}
-              warning={
-                form.openJob ? (
-                  <OpenJobWarning
-                    title={t("newJob.openJob.title", {
-                      name: form.customer?.name ?? t("newJob.openJob.someone"),
-                    })}
-                    body={t("newJob.openJob.body")}
-                  />
-                ) : null
-              }
-            />
-            <JobTypeRow form={form} draft={draft} />
+            <LatestCustomers form={form} />
+            <CustomerRows form={form} draft={draft} finder={form} fields={{ phone, address }} />
+            {form.openJob ? (
+              <OpenJobWarning
+                title={t("newJob.openJob.title", {
+                  name: form.customer?.name ?? t("newJob.openJob.someone"),
+                })}
+                body={t("newJob.openJob.body")}
+              />
+            ) : null}
+            <View {...mark("jobType")} style={PARTS}>
+              <JobTypeRow form={form} draft={draft} onMore={() => setSheet("types")} />
+            </View>
             <WhenRow form={form} draft={draft} />
-            <WhoRow form={form} view={who} />
+            <View {...mark("who")}>
+              <WhoCard form={form} view={who} onAllTechs={() => setSheet("techs")} />
+            </View>
+            <PriceAndNote form={form} draft={draft} />
             <MorePart form={form} draft={draft} savedRate={form.savedRate} />
           </>
         ) : null}
       </SheetPage>
+      <JobTypesSheet
+        open={sheet === "types"}
+        types={types}
+        picked={draft?.jobTypeId ?? null}
+        onPick={form.pickJobType}
+        onClose={closeSheet}
+      />
+      <TechsSheet
+        open={sheet === "techs"}
+        rows={who ? techRows(who) : []}
+        onTap={form.tapTech}
+        onClose={closeSheet}
+      />
+      <LeaveDialog
+        visible={sheet === "leave"}
+        onFinishLater={() => void finishLater()}
+        onThrowAway={() => void throwAway()}
+        onStay={closeSheet}
+      />
       <BusyDialog form={form} />
     </>
   );
 }
+
+/** The gap between the parts of a SheetPage. */
+const PARTS = { gap: space.lg } as const;

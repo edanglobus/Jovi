@@ -32,7 +32,7 @@ import { z } from "zod";
 import { t } from "../../i18n";
 import { type LengthChip, lengthChipsFor } from "../job-time";
 
-/** Who gets it: All free techs, Pick a few techs, One tech, Me, Decide later. The names are saved in drafts. */
+/** Who gets it: Everyone free, a few techs, one tech, Me, Decide later. The names are saved in drafts. */
 export const whoChoices = ["all", "pick", "assign", "self", "none"] as const;
 export type Who = (typeof whoChoices)[number];
 
@@ -65,6 +65,8 @@ export const draftSchema = z
     scheduledAt: z.iso.datetime().nullable().default(null),
     /** One tech: who gets it after Create job (B137); null keeps drafts saved before. */
     assignTo: z.object({ id: z.uuid(), name: z.string() }).nullable().default(null),
+    /** A few techs (B858): who gets the offer. */
+    offerTo: z.array(z.object({ id: z.uuid(), name: z.string() })).default([]),
     /** The suggestion the street came from (B207); sent only while the street is unchanged. */
     picked: z.object({ placeId: z.string(), street: z.string() }).nullable().default(null),
     /** The number the job was last sent for (B379): it may be made, even with no answer. */
@@ -80,7 +82,7 @@ export const draftSchema = z
     /** Who gets it (B79). Left out by drafts saved before: filled in below. */
     who: z.enum(whoChoices).optional(),
   })
-  // An older draft comes back as One tech when it has a tech, else All free techs.
+  // An older draft comes back as one tech when it has a tech, else Everyone free.
   .transform((draft) => {
     const who: Who = draft.who ?? (draft.assignTo ? "assign" : "all");
     return { ...draft, who };
@@ -121,6 +123,7 @@ export const emptyDraft = (id: string): NewJobDraft => ({
   when: "now",
   scheduledAt: null,
   assignTo: null,
+  offerTo: [],
   picked: null,
   sentFor: null,
   businessId: null,
@@ -242,7 +245,7 @@ const isTheirs = (street: string, customer: Customer): boolean =>
   isLastAddress(street, customer) || customer.properties.some(({ address }) => address === street);
 
 /** Takes out the customer's name, and their address with the apt note that belongs to it. */
-const withoutCustomer = (draft: NewJobDraft, customer: Customer): NewJobDraft => ({
+export const withoutCustomer = (draft: NewJobDraft, customer: Customer): NewJobDraft => ({
   ...(isTheirs(draft.street, customer) ? { ...withStreet(draft, ""), aptNote: "" } : draft),
   customerName: draft.customerName === customer.name ? "" : draft.customerName,
 });
@@ -272,38 +275,57 @@ export function withPhone(
     : { ...own, id: uuidv7({ randomBytes }), sentFor: null };
 }
 
-/** Is something typed in the part under "Add price, email or source"? */
-const hasMore = (draft: NewJobDraft): boolean =>
-  hasMoreValue({ ...draft, email: draft.customerEmail });
+/**
+ * Is something typed in the part under one link? New job shows Price by itself; a tech's Add a job
+ * (`isOwn`) has it in that part.
+ */
+const hasMore = ({ price, ...draft }: NewJobDraft, isOwn: boolean): boolean =>
+  hasMoreValue({ ...draft, email: draft.customerEmail, ...(isOwn && { price }) });
 
 /** Open when it was pressed open; before any press, only with something typed in it. */
-export const isMoreOpen = (pressed: boolean | null, draft: NewJobDraft): boolean =>
-  pressed ?? hasMore(draft);
+export const isMoreOpen = (pressed: boolean | null, draft: NewJobDraft, isOwn = false): boolean =>
+  pressed ?? hasMore(draft, isOwn);
 
 /** The next `pressed`, from the draft before an edit: emptying its last field must not close the part. */
-export const moreAfterEdit = (pressed: boolean | null, before: NewJobDraft): boolean | null =>
-  isMoreOpen(pressed, before) ? true : pressed;
+export const moreAfterEdit = (
+  pressed: boolean | null,
+  before: NewJobDraft,
+  isOwn = false,
+): boolean | null => (isMoreOpen(pressed, before, isOwn) ? true : pressed);
 
 /** The next `pressed` after a refused send: a problem in the part opens it. */
-export const moreAfterProblems = (pressed: boolean | null, errors: FieldErrors): boolean | null =>
-  hasMoreProblem(errors) ? true : pressed;
+export function moreAfterProblems(
+  pressed: boolean | null,
+  { quotedPriceCents, ...errors }: FieldErrors,
+  isOwn = false,
+): boolean | null {
+  const isPriceInPart = isOwn && quotedPriceCents !== undefined;
+  return isPriceInPart || hasMoreProblem(errors) ? true : pressed;
+}
 
 /** The link of the closed part; after Hide it says there is something in it. */
 export const moreLabel = (draft: NewJobDraft, isOwn = false): string => {
-  if (hasMore(draft)) return t(isOwn ? "addJob.more.show" : "newJob.more.show");
+  if (hasMore(draft, isOwn)) return t(isOwn ? "addJob.more.show" : "newJob.more.show");
   return t(isOwn ? "addJob.more.add" : "newJob.more.add");
 };
 
-/** "Usually $120 to $220" for the line under Price; "" when the job type has no range. */
-export function usualPrice(jobType: JobType | undefined): string {
+/** "$120 to $220", or "" when the job type has no range. */
+function priceRange(
+  jobType: JobType | undefined,
+  key: "newJob.price.usual" | "newJob.price.range",
+) {
   if (!jobType || jobType.priceMinCents === null || jobType.priceMaxCents === null) return "";
   const money = (cents: number) =>
     formatMoney(cents as Cents, undefined, undefined, { trimZeroCents: true });
-  return t("newJob.price.usual", {
-    min: money(jobType.priceMinCents),
-    max: money(jobType.priceMaxCents),
-  });
+  return t(key, { min: money(jobType.priceMinCents), max: money(jobType.priceMaxCents) });
 }
+
+/** "Usually $120 to $220", said with Price. */
+export const usualPrice = (jobType: JobType | undefined): string =>
+  priceRange(jobType, "newJob.price.usual");
+
+/** "$120 to $220", under a type in the list of them all. */
+export const typePrice = (jobType: JobType): string => priceRange(jobType, "newJob.price.range");
 
 const optional = (value: string) => (blank(value) ? undefined : value.trim());
 

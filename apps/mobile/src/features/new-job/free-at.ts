@@ -11,18 +11,17 @@ import {
 } from "@jovi/shared";
 import { queryOptions, skipToken } from "@tanstack/react-query";
 import { draftLength } from "./form";
-import { type WhoView, whoOf } from "./who";
+import type { WhoView } from "./who";
 
 const REREAD_MS = 60_000;
 
-/** What to ask about; null: no board, another choice than All free techs or One tech, or no whole time. */
+/** What to ask about; null: no board, no `job.assign`, or no whole time. */
 export function timeToAsk(
   { draft, can, techs }: WhoView,
   jobType: JobType | undefined,
   now: Date,
 ): LaterTime | null {
-  const who = whoOf(draft, can);
-  if (!techs || (who !== "all" && who !== "assign")) return null;
+  if (!techs || !can.canAssign) return null;
   const { when, scheduledAt } = draft;
   return laterTime({ when, scheduledAt, minutes: jobType && draftLength(draft, jobType) }, now);
 }

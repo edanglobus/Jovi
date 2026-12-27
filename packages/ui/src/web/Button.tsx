@@ -9,12 +9,13 @@ export type ButtonVariant =
   | "primary"
   | "secondary"
   | "tertiary"
+  | "soft"
   | "destructive"
   | "quietDestructive";
 export type ButtonSize = "sm" | "md" | "xl";
 
 export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  /** primary (blue, the next step, one per view), secondary (white, gray line), tertiary (blue, no fill), destructive (red). */
+  /** primary (blue, the next step, one per view), secondary (white, gray line), tertiary (blue, no fill), soft (blue on pale blue: leads to the next step), destructive (red). */
   variant?: ButtonVariant;
   /** sm 36 px, md 40 px, xl 48 px (the phone's size). */
   size?: ButtonSize;
@@ -35,6 +36,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
   secondary: `border-border-strong bg-bg-surface font-[500] text-text-secondary hover:bg-bg-selected active:bg-bg-selected aria-pressed:bg-bg-selected aria-pressed:text-text-primary ${LINE_SHADOW}`,
   tertiary:
     "bg-transparent font-[600] text-text-link hover:bg-bg-brand-subtle active:bg-bg-brand-subtle",
+  soft: "bg-status-info-bg font-[600] text-text-link hover:bg-bg-brand-subtle active:bg-bg-brand-subtle",
   destructive:
     "bg-action-destructive font-[600] text-text-on-action hover:bg-action-destructive-pressed disabled:opacity-50",
   quietDestructive:

@@ -1232,6 +1232,28 @@ export {
   type When,
   whenChoices,
 } from "./new-job";
+export {
+  type CustomerAsk,
+  type CustomerMatches,
+  customerAddresses,
+  customerAsk,
+  customerMatches,
+  type KnownAddress,
+  LATEST_CUSTOMERS,
+  type TypedCustomer,
+} from "./new-job-customer";
+export {
+  MAX_OFFERED_TECHS,
+  type MissingPart,
+  missingPart,
+  type PickedTech,
+  shortName,
+  type TechAt,
+  type TechState,
+  tapTech,
+  techsAt,
+  techsOnPage,
+} from "./new-job-who";
 export { onTheWayText } from "./on-the-way-text";
 export {
   addressSearchOffError,

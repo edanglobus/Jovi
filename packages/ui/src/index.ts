@@ -10,6 +10,7 @@ export { CardPart, type CardPartProps } from "./components/CardPart";
 export { ChartCard, type ChartCardProps } from "./components/ChartCard";
 export { Checkbox, type CheckboxProps } from "./components/Checkbox";
 export { type Choice, ChoiceChips } from "./components/ChoiceChips";
+export { ChoicePair, type ChoicePairProps } from "./components/ChoicePair";
 export { CodeBoxes, type CodeBoxesProps } from "./components/CodeBoxes";
 export {
   ColumnChart,
@@ -59,6 +60,7 @@ export {
 } from "./components/IconButton";
 export { InfoRow, type InfoRowProps } from "./components/InfoRow";
 export { Input, type InputProps } from "./components/Input";
+export { InputRow, type InputRowProps } from "./components/InputRow";
 export {
   LegacyButton,
   type LegacyButtonProps,

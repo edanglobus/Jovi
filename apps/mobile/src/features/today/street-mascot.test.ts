@@ -22,6 +22,7 @@ vi.mock("../shell", () => ({
   BusinessesLeftOutNotice: () => null,
   useBusinessNames: () => undefined,
 }));
+vi.mock("../new-job", () => ({ UnfinishedJobs: () => null }));
 vi.mock("../appearance", () => ({ useTodayPicture: today.useTodayPicture }));
 vi.mock("../board", () => {
   const board = {

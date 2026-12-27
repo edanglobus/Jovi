@@ -25,9 +25,12 @@ export function JobTypeRow({
   form,
   draft,
   emptyLine = "newJob.typesEmpty",
+  onMore,
 }: {
   form: Fields;
   draft: NewJobDraft;
+  /** New job: More opens the list of them all, the picked one can be pressed off, and the note has its own card. */
+  onMore?: () => void;
   /** Said when the business has no job types. */
   emptyLine?: TextKey;
 }) {
@@ -50,7 +53,7 @@ export function JobTypeRow({
           </Button>
         ) : null}
         {errors.jobTypeId ? <FormNote tone="error">{errors.jobTypeId}</FormNote> : null}
-        <Description form={form} draft={draft} />
+        {onMore ? null : <Description form={form} draft={draft} />}
       </>
     );
   }
@@ -62,22 +65,21 @@ export function JobTypeRow({
         label={t("newJob.jobType")}
         choices={shown.map((type) => ({ value: type.id, label: type.name }))}
         picked={draft.jobTypeId}
-        // A job needs a type, so pressing the picked one keeps it.
-        onPick={(id) => id && form.pickJobType(id)}
+        onPick={(id) => (id || onMore) && form.pickJobType(id)}
         error={errors.jobTypeId}
         more={
           shown.length < types.length
-            ? { label: t("newJob.jobType.more"), onMore: () => setShowAll(true) }
+            ? { label: t("newJob.jobType.more"), onMore: onMore ?? (() => setShowAll(true)) }
             : undefined
         }
       />
       <CustomFields form={form} draft={draft} fields={jobType?.fields ?? []} />
-      <Description form={form} draft={draft} />
+      {onMore ? null : <Description form={form} draft={draft} />}
     </>
   );
 }
 
-/** On every job, whatever its type asks. */
+/** Add a job's: on every job, whatever its type asks. */
 function Description({
   form,
   draft,

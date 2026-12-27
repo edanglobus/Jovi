@@ -1,22 +1,19 @@
-// New job: which business it is for, and the form, or the Pick techs step once the job is made. The
-// form (design/v4/ux-review/phone-new-job.png) is ../components/NewJobForm.tsx.
+// New job: which business it is for, and the form, ../components/NewJobForm.tsx
+// (design/v4/new-job-any-order/phone.png).
 // Business row and sheet (B80): design/mobile/new-new-job-extras-sign-out-and-notices N.1 and N.2; logic
-// in ../hooks/use-business-choice.ts. Pick techs (B79): owner-companion-new-job, Pick technicians.
+// in ../hooks/use-business-choice.ts.
 import { themed } from "@jovi/ui";
 import type { ReactNode } from "react";
 import { View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { useSignedIn } from "../../auth";
 import { type CustomerParams, customerFromParams, type SlotParams } from "../assign";
 import { BusinessPickerSheet } from "../components/BusinessPickerSheet";
 import { BusinessRow } from "../components/BusinessRow";
 import { NewJobForm } from "../components/NewJobForm";
-import { PickTechs } from "../components/PickTechs";
 import { closeSheet } from "../hooks/close-sheet";
 import { useBusinessChoice } from "../hooks/use-business-choice";
 import { useNewJob } from "../hooks/use-new-job";
 import type { LastBusinessStore } from "../last-business-store";
-import { pickStepView } from "../pick-techs";
 
 /** Route params from a calendar slot; all empty from the tab bar's "+". */
 type SlotRoute = Partial<Record<keyof SlotParams, string>>;
@@ -51,7 +48,16 @@ function slotParams(
   };
 }
 
-export function NewJobScreen({ slot, customer }: { slot?: SlotRoute; customer?: CustomerRoute }) {
+export function NewJobScreen({
+  slot,
+  customer,
+  resume,
+}: {
+  slot?: SlotRoute;
+  customer?: CustomerRoute;
+  /** A job not finished, from Today (B858). */
+  resume?: string | undefined;
+}) {
   const styles = useStyles();
   const signedIn = useSignedIn();
   const businesses = signedIn?.businesses ?? {};
@@ -80,6 +86,7 @@ export function NewJobScreen({ slot, customer }: { slot?: SlotRoute; customer?: 
         canList={actions.includes("job.view_all")}
         slot={fromSlot}
         fromCustomer={fromCustomer?.businessId === businessId ? fromCustomer : undefined}
+        resume={resume}
         lastBusiness={choice.store}
         businessRow={choice.row ? <BusinessRow row={choice.row} onPress={choice.tap} /> : null}
       />
@@ -102,29 +109,13 @@ function NewJobSheet(props: {
   canList: boolean;
   slot: SlotParams | undefined;
   fromCustomer: CustomerParams | undefined;
+  resume: string | undefined;
   lastBusiness: LastBusinessStore;
   /** The Business row (B80), first in the form; null for one business. */
   businessRow: ReactNode;
 }) {
-  const styles = useStyles();
   const { businessRow, ...options } = props;
   const form = useNewJob({ ...options, onCreated: closeSheet });
-  if (form.pick) {
-    return (
-      <SafeAreaView edges={["top", "bottom"]} style={styles.screen}>
-        <PickTechs
-          view={pickStepView(form.pickLoad, props.userId, form.draft?.when !== "now")}
-          ticked={form.pick.ticked}
-          message={form.pick.message}
-          sending={form.sending}
-          onTick={form.tick}
-          onSend={form.sendPicked}
-          onReload={form.reloadTechs}
-          onClose={form.closePick}
-        />
-      </SafeAreaView>
-    );
-  }
   return <NewJobForm form={form} businessRow={businessRow} onClose={closeSheet} />;
 }
 
