@@ -5,9 +5,9 @@ Code: `apps/api/src/platform/errors.ts`, `platform/http/errors.ts`, `@jovi/share
 
 ## Two kinds of failure
 
-| Kind                                             | Example            | How                                                                             |
-| ------------------------------------------------ | ------------------ | ------------------------------------------------------------------------------- |
-| Expected (business rule, bad input, not allowed) | job already closed | Return `Result` in rules and services; throw `AppError` (4xx) at the route edge |
+| Kind                                             | Example            | How                                                                              |
+| ------------------------------------------------ | ------------------ | -------------------------------------------------------------------------------- |
+| Expected (business rule, bad input, not allowed) | job already closed | Return `Result` in rules and services; throw `AppError` (4xx) at the route edge  |
 | Unexpected (bug, DB down, vendor down)           | DB timeout         | Let it throw. The error handler logs it, reports it, returns a hidden 500 or 503 |
 
 - Pure rules return `Result`: `err("job_already_closed")`. They never throw for expected cases
