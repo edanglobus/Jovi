@@ -484,3 +484,6 @@
 - Use the `db-migration` skill. Standards: `@agent-os/standards/database/`
 - The Supabase MCP in `.mcp.json` is read-only and pinned to the dev project
   (`project_ref=qbbfltwnejburxhmteck`), so agents can never reach staging or prod
+- What a notice says about its job (B886): `messaging.notice_facts` (`jovi_api`, the caller's own notice only) for a
+  push, and `job` in `messaging.notifications_page`, both from `messaging.job_facts` (granted to no one). Null
+  when `jobs.title_seen_by_caller` is; a tech is named only with job.view_all. Never the customer, street or money

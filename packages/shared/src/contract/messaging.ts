@@ -112,6 +112,23 @@ export const listedNotificationSchema = notificationSchema.extend({
     .nullable()
     .optional()
     .describe("The tax on top of amountCents, null when that is; left out by an API before B721"),
+  job: z
+    .object({
+      area: z.string().nullable().describe("The town, else the postal code. Never the street"),
+      scheduledAt: z.iso.datetime().nullable().describe("UTC; null for a job for right away"),
+      urgent: z.boolean(),
+      techFirstName: z
+        .string()
+        .nullable()
+        .describe(
+          "Whom it is about (who took the job, handed it back, added it, or whose job it is), only for a caller who may see every job",
+        ),
+    })
+    .nullable()
+    .optional()
+    .describe(
+      "About the job, for the row's words; null as jobTitle is. Left out by an API before B886. Never the customer",
+    ),
   exportId: z.uuid().nullable().describe("The export a tap opens; null when it is not about one"),
   addedJob: z
     .object({

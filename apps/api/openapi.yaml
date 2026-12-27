@@ -22920,6 +22920,41 @@ paths:
                               minimum: 0
                               maximum: 9007199254740991
                             - type: "null"
+                        job:
+                          description:
+                            About the job, for the row's words; null as jobTitle is. Left out by an API before
+                            B886. Never the customer
+                          anyOf:
+                            - type: object
+                              properties:
+                                area:
+                                  description: The town, else the postal code. Never the street
+                                  type:
+                                    - string
+                                    - "null"
+                                scheduledAt:
+                                  anyOf:
+                                    - type: string
+                                      format: date-time
+                                      pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                    - type: "null"
+                                  description: UTC; null for a job for right away
+                                urgent:
+                                  type: boolean
+                                techFirstName:
+                                  description:
+                                    Whom it is about (who took the job, handed it back, added it, or whose job it is), only
+                                    for a caller who may see every job
+                                  type:
+                                    - string
+                                    - "null"
+                              required:
+                                - area
+                                - scheduledAt
+                                - urgent
+                                - techFirstName
+                              additionalProperties: false
+                            - type: "null"
                         exportId:
                           anyOf:
                             - type: string
