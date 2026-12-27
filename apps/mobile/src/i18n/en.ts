@@ -2338,6 +2338,7 @@ export const en = {
   "whoTakesIt.moveTo": "Move to {name}",
   "whoTakesIt.moved": "Moved to {name}",
   "whoTakesIt.moveNote": "The techs get a message. The customer isn't told.",
+  "whoTakesIt.moveNoteNobody": "There's nobody else to give it to yet. Invite techs from Team.",
   "whoTakesIt.moveNoteSelf": "The new tech gets a message. The customer isn't told.",
   "whoTakesIt.takeBack": "Take back, no tech yet",
   "whoTakesIt.takenBack": "This job needs a tech now",
