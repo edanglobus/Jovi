@@ -1,13 +1,13 @@
 // The owner's calendar (B506, design/v4/calendar-customers/phone-calendar.png): a week strip, the techs and one
 // day as a list. What it says is in ../day-list.ts, what it asks in ../calendar-read.ts.
 import { type BusinessActions, type CalendarJob, weekStart } from "@jovi/shared";
-import { FilterChips, FormNote, IconButton, StateCard, space, TabPage } from "@jovi/ui";
+import { FilterChips, FormNote, IconButton, StateCard, space } from "@jovi/ui";
 import { type Href, useRouter } from "expo-router";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
-import { useBusinessNames } from "../../shell";
+import { BackPage, useBusinessNames } from "../../shell";
 import { useTimeOff } from "../../team";
 import { businessChips, moveWeek, pickBusiness, pickDay, pickTech } from "../calendar";
 import { type CalendarState, pageParts, stateWords } from "../calendar-read";
@@ -43,7 +43,7 @@ function CalendarPage({
   jobRouteFor,
 }: CalendarScreenProps & { userId: string; businesses: BusinessActions }) {
   const router = useRouter();
-  const { top, bottom } = useSafeAreaInsets();
+  const { bottom } = useSafeAreaInsets();
   const { picks, setPicks, state, readAgain, shown } = useCalendar(businesses);
   const businessId = shown.businessId ?? "";
   const { timeOff } = useTimeOff(businessId, businessId ? weekStart(shown.day) : null);
@@ -62,15 +62,11 @@ function CalendarPage({
   const move = (step: -1 | 1) => setPicks((now) => moveWeek(now, view.day, step));
 
   return (
-    <TabPage
+    <BackPage
       title={title}
       subtitle={line}
-      back={{
-        label: t("tabs.jobs"),
-        onPress: () => (router.canGoBack() ? router.back() : router.replace("/jobs")),
-      }}
+      parent={{ label: t("tabs.jobs"), href: "/jobs" }}
       end={hasStrip ? <WeekArrows onMove={move} /> : null}
-      topInset={top}
     >
       <ScrollView
         style={styles.list}
@@ -99,7 +95,7 @@ function CalendarPage({
         <StateNote state={state} onTryAgain={readAgain} />
         {parts.includes("day") ? <Day view={view} onOpen={(route) => router.push(route)} /> : null}
       </ScrollView>
-    </TabPage>
+    </BackPage>
   );
 }
 

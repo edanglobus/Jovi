@@ -3,17 +3,7 @@
 // ../owner-job.ts. B198 adds the given-back banner; B311 the Edit job button (design 252:8929), B522 Close job,
 // B584 Assign; a job that is done by now is Past job. The other dispatch buttons are another item.
 import { type JobDetail, type JobPercentPreview, tokens } from "@jovi/shared";
-import {
-  Button,
-  Card,
-  FormNote,
-  GroupCard,
-  Icon,
-  ListRow,
-  TabPage,
-  themed,
-  useColors,
-} from "@jovi/ui";
+import { Button, Card, FormNote, GroupCard, Icon, ListRow, themed, useColors } from "@jovi/ui";
 import { Redirect, useRouter } from "expo-router";
 import { type ReactNode, useState } from "react";
 import { Alert, ScrollView, Text, View } from "react-native";
@@ -23,7 +13,7 @@ import { useSignedIn } from "../../auth";
 import { EstimateCard } from "../../estimates";
 import { InvoiceCard } from "../../invoices";
 import { pastJobRoute } from "../../past-job";
-import { ReadNote } from "../../shell";
+import { BackPage, ReadNote } from "../../shell";
 import { changeTechRoute, whoTakesItRoute } from "../../who-takes-it";
 import { JobContact } from "../components/JobContact";
 import { TechShareSheet } from "../components/TechShareSheet";
@@ -71,15 +61,7 @@ export function OwnerJobScreen({ businessId, jobId }: { businessId: string; jobI
 }
 
 function JobPage(props: { title: string; subtitle?: string; children: ReactNode }) {
-  const router = useRouter();
-  const { top } = useSafeAreaInsets();
-  return (
-    <TabPage
-      {...props}
-      back={{ label: t("ownerJob.back"), onPress: () => router.back() }}
-      topInset={top}
-    />
-  );
+  return <BackPage {...props} parent={{ label: t("tabs.jobs"), href: "/jobs" }} />;
 }
 
 /** While the job loads or can't show, the page's title is what it says. */

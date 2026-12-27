@@ -1,14 +1,14 @@
 // The customers list (B507, design/v4/calendar-customers/phone-customers.png): how many, search, and
 // a row per customer. What it says is in ../customers.ts, what it reads in ../customers-read.ts.
 import { tokens } from "@jovi/shared";
-import { CardPart, FormNote, GroupCard, ListRow, TabPage } from "@jovi/ui";
+import { CardPart, FormNote, GroupCard, ListRow } from "@jovi/ui";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { createSearchBox, SearchBox } from "../../search";
-import { backOr } from "../../shell";
+import { BackPage } from "../../shell";
 import { CustomersNote } from "../components/CustomersNote";
 import { NoCustomers } from "../components/NoCustomers";
 import { RetryLine } from "../components/RetryLine";
@@ -24,16 +24,14 @@ export function CustomersScreen({ onOpenCustomer }: Props) {
 }
 
 function Page({ subtitle, children }: { subtitle?: string | undefined; children: ReactNode }) {
-  const { top } = useSafeAreaInsets();
   return (
-    <TabPage
+    <BackPage
       title={t("customers.title")}
       {...(subtitle && { subtitle })}
-      back={{ label: t("tabs.me"), onPress: () => backOr("/me") }}
-      topInset={top}
+      parent={{ label: t("tabs.me"), href: "/me" }}
     >
       {children}
-    </TabPage>
+    </BackPage>
   );
 }
 

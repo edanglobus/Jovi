@@ -329,7 +329,7 @@ describe("One settle-up screen", () => {
       NOW,
     );
 
-    expect(header.eyebrow).toBe("Closed Sat, Dec 12 by Avi");
+    expect(header.closedLine).toBe("Closed Sat, Dec 12 by Avi");
     expect(header.title).toBe("Dani · Dec 7–12");
     expect(header.subtitle).toBe("Dani paid you $416.50");
     // B283: no closedBy keeps "Closed {day}"; a set closedBy with a null name is a removed person.
@@ -340,7 +340,7 @@ describe("One settle-up screen", () => {
           closedByName: null,
         }),
         NOW,
-      ).eyebrow,
+      ).closedLine,
     ).toBe("Closed Sat, Dec 12");
   });
 

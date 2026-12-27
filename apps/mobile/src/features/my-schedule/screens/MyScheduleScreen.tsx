@@ -2,12 +2,12 @@
 // business chips when there are two or more. Still-open jobs from before today show above today (B88);
 // a row opens the job.
 import { type ScheduleJob, tokens } from "@jovi/shared";
-import { Badge, ChoiceChips, EmptyRow, GroupCard, ListRow, TabPage } from "@jovi/ui";
+import { Badge, ChoiceChips, EmptyRow, GroupCard, ListRow } from "@jovi/ui";
 import { useState } from "react";
 import { ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
-import { backOr, ReadNote } from "../../shell";
+import { BackPage, ReadNote } from "../../shell";
 import { useMySchedule, useReminderSettings } from "../hooks/use-my-schedule";
 import {
   agendaGroups,
@@ -29,7 +29,7 @@ export function MyScheduleScreen({
 }: {
   onOpenJob: (businessId: string, jobId: string) => void;
 }) {
-  const { top, bottom } = useSafeAreaInsets();
+  const { bottom } = useSafeAreaInsets();
   const { schedule, earlier, state } = useMySchedule();
   const [businessId, setBusinessId] = useState<string | null>(null);
   const data = schedule.data;
@@ -64,11 +64,10 @@ export function MyScheduleScreen({
   };
 
   return (
-    <TabPage
+    <BackPage
       title={t("mySchedule.title")}
       {...(data && { subtitle: subtitle(data.businesses.length) })}
-      back={{ label: t("mySchedule.back"), onPress: () => backOr("/today") }}
-      topInset={top}
+      parent={{ label: t("tabs.today"), href: "/today" }}
     >
       <ScrollView
         contentContainerStyle={{ gap: tokens.space[4], paddingBottom: bottom + tokens.space[6] }}
@@ -99,7 +98,7 @@ export function MyScheduleScreen({
           </GroupCard>
         ))}
       </ScrollView>
-    </TabPage>
+    </BackPage>
   );
 }
 

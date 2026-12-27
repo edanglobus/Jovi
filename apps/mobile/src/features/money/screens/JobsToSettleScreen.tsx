@@ -9,7 +9,7 @@ import {
   settleSideOf,
   tokens,
 } from "@jovi/shared";
-import { EmptyRow, FilterChips, FormNote, GroupCard, TabPage } from "@jovi/ui";
+import { EmptyRow, FilterChips, FormNote, GroupCard } from "@jovi/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
@@ -18,7 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useOffline, useSignedIn } from "../../auth";
 import { MarkPaidCheck, type PaidNote } from "../../invoices";
-import { backOr, ReadNote, useBusinessTimeZone } from "../../shell";
+import { BackPage, ReadNote, useBusinessTimeZone } from "../../shell";
 import { SavedLine } from "../components/SavedLine";
 import { SettleConfirm } from "../components/SettleConfirm";
 import { SettleGroups } from "../components/SettleGroups";
@@ -35,13 +35,12 @@ export function JobsToSettleScreen() {
   const signedIn = useSignedIn();
   const { businessId = "" } = useLocalSearchParams<{ businessId?: string }>();
   const actions = signedIn?.businesses[businessId] ?? [];
-  const { top, bottom } = useSafeAreaInsets();
+  const { bottom } = useSafeAreaInsets();
   return (
-    <TabPage
+    <BackPage
       title={t("money.toSettle.title")}
       subtitle={t("money.toSettle.subtitle")}
-      back={{ label: t("money.toSettle.back"), onPress: () => backOr("/money") }}
-      topInset={top}
+      parent={{ label: t("tabs.money"), href: "/money" }}
     >
       <ScrollView
         contentContainerStyle={{ gap: tokens.space[4], paddingBottom: bottom + tokens.space[6] }}
@@ -58,7 +57,7 @@ export function JobsToSettleScreen() {
           <ReadNote text={t("money.toSettle.refused")} />
         )}
       </ScrollView>
-    </TabPage>
+    </BackPage>
   );
 }
 
