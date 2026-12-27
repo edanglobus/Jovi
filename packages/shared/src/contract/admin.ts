@@ -1,7 +1,7 @@
 // The admin door (B680, ADR 0025). Every route under /v1/admin also passes the door in the API:
 // an admin's row, and a 2-step code at most 12 hours old. Spec: agent-os/specs/2026-12-26-2140-admin-door
 import { z } from "zod";
-import { paidFeatureSchema } from "../paid-features";
+import { paidFeatureSchema, paidFeatures } from "../paid-features";
 import { defineRoute, pageOf, pageQuerySchema, type RouteError } from "./route";
 import { cleanLine, searchInput } from "./text-inputs";
 
@@ -55,6 +55,11 @@ const changedSinceError = {
 
 /** The most a month's limit can be: a typing mistake must not become a bill. */
 export const ADMIN_LIMIT_MAX = 1_000_000;
+/** The most a new number a day for all businesses together can be. More: by hand in the database. */
+export const ADMIN_DAY_LIMIT_MAX = 20_000;
+/** $10,000 a month. */
+export const ADMIN_PRICE_CENTS_MAX = 1_000_000;
+export const ADMIN_PLAN_NAME_MAX = 40;
 export const ADMIN_REASON_MIN = 3;
 export const ADMIN_REASON_MAX = 500;
 
@@ -329,4 +334,124 @@ export const listAdminChanges = defineRoute({
   query: pageQuerySchema.extend({ businessId: z.uuid().optional() }),
   response: { status: 200, schema: pageOf(adminChangeSchema) },
   errors: doorErrors,
+});
+
+// Changing a plan, and the switches (B848).
+// Spec: agent-os/specs/2026-12-25-2350-paid-features/b848.md
+
+/** Every feature once, so a feature left out by mistake is never turned off. */
+const everyFeature = <T extends z.ZodType<{ key: (typeof paidFeatures)[number] }>>(line: T) =>
+  z
+    .array(line)
+    .refine(
+      (lines) =>
+        lines.length === paidFeatures.length &&
+        new Set(lines.map(({ key }) => key)).size === paidFeatures.length,
+      "Name every feature once",
+    );
+
+const planLineInput = z
+  .object({
+    key: paidFeatureSchema,
+    on: z.boolean(),
+    monthLimit: z.int().min(1).max(ADMIN_LIMIT_MAX).nullable(),
+  })
+  .refine((line) => line.on || line.monthLimit === null, {
+    path: ["monthLimit"],
+    message: "Only with on",
+  });
+
+export const setPlan = defineRoute({
+  id: "setPlan",
+  method: "put",
+  path: "/v1/admin/plans/{key}",
+  tag: "billing",
+  summary: "Change what a plan gives. It works at once for every business on it",
+  access: "signed_in",
+  noBusinessCheck,
+  params: z.object({ key: planKeySchema }),
+  body: z.object({
+    name: cleanLine(z.string().trim().min(1).max(ADMIN_PLAN_NAME_MAX)),
+    visible: z.boolean().describe("Owners see the plan and its name"),
+    priceCents: z
+      .int()
+      .min(0)
+      .max(ADMIN_PRICE_CENTS_MAX)
+      .nullable()
+      .describe("A month; null: not set. Nobody is charged by it"),
+    features: everyFeature(planLineInput),
+    reason: reasonInput,
+    seen: adminPlanSchema
+      .pick({ name: true, visible: true, priceCents: true })
+      .extend({
+        features: everyFeature(
+          z.object({ key: paidFeatureSchema, on: z.boolean(), monthLimit: monthLimitSchema }),
+        ),
+      })
+      .describe("What the caller saw"),
+  }),
+  response: { status: 200, schema: z.object({ plans: z.array(adminPlanSchema) }) },
+  errors: [
+    doorErrors[0],
+    { status: 404, code: "not_found", when: "The caller is not an admin, or no such plan" },
+    changedSinceError,
+    {
+      status: 409,
+      code: "limit_needed",
+      when: "A feature that stops is on with no limit a month",
+    },
+  ],
+});
+
+export const adminSwitchSchema = z.object({
+  key: paidFeatureSchema,
+  kind: featureKindSchema,
+  costMicrosEach: costMicrosSchema,
+  pausedSince: z.iso.datetime().nullable().describe("Paused by an admin for every business"),
+  dayLimit: switchValue.shape.dayLimit.describe(
+    "All businesses together, a UTC day; null when it is only counted",
+  ),
+  usedToday: z.int().min(0).describe("All businesses together, this UTC day"),
+  fullSince: z.iso
+    .datetime()
+    .nullable()
+    .describe("Today's number is used up, so it is paused until newDayAt"),
+});
+export type AdminSwitch = z.infer<typeof adminSwitchSchema>;
+
+const switchesSchema = z.object({
+  newDayAt: z.iso.datetime().describe("The next midnight UTC"),
+  features: z.array(adminSwitchSchema),
+});
+
+export const listAdminFeatures = defineRoute({
+  id: "listAdminFeatures",
+  method: "get",
+  path: "/v1/admin/features",
+  tag: "billing",
+  summary: "The switch of each paid feature, its number a day and what was used today",
+  access: "signed_in",
+  noBusinessCheck,
+  response: { status: 200, schema: switchesSchema },
+  errors: doorErrors,
+});
+
+// Not capped by ADMIN_DAY_LIMIT_MAX here: a higher number set by hand must never block a pause.
+const switchInput = z.object({ paused: z.boolean(), dayLimit: z.int32().min(1).nullable() });
+
+export const setFeatureSwitch = defineRoute({
+  id: "setFeatureSwitch",
+  method: "put",
+  path: "/v1/admin/features/{key}",
+  tag: "billing",
+  summary: "Pause a feature for every business or turn it back on, and set its number a day",
+  access: "signed_in",
+  noBusinessCheck,
+  params: z.object({ key: paidFeatureSchema }),
+  body: switchInput.extend({
+    reason: reasonInput,
+    seen: switchInput.describe("What the caller saw"),
+  }),
+  response: { status: 200, schema: switchesSchema },
+  errors: [...doorErrors, changedSinceError],
 });
