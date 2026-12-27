@@ -27,9 +27,9 @@
 
 ## A bell and a count (B823)
 
-- [ ] Given 4 unread notices, then Today has a bell read as "Notifications, 4 new" with a red 4, and a press opens Notifications
-- [ ] Given 12 unread, then the number is "9+"; given none, a failed or a refused read, then there is no number
-- [ ] Given 2 jobs under Needs you, then the Jobs tab has a red 2 on every tab and is read as "Jobs, 2 need you"
-- [ ] Given none, a failed first read, or a refusal, then the Jobs tab has no number
-- [ ] Given a tech who sees only their own jobs, then nothing is asked and there is no number
-- [ ] Given the app in the background, then neither number is asked
+- [x] Given 4 unread notices, then Today has a bell read as "Notifications, 4 new" with a red 4, and a press opens Notifications
+- [x] Given 12 unread, then the number is "9+"; given none, a failed or a refused read, then there is no number
+- [x] Given 2 jobs under Needs you, then the Jobs tab has a red 2 on every tab and is read as "Jobs, 2 need you"
+- [x] Given none, a failed first read, or a refusal, then the Jobs tab has no number
+- [x] Given a tech who sees only their own jobs, then nothing is asked and there is no number
+- [x] Given the app in the background, then neither number is asked
