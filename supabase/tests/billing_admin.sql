@@ -6,7 +6,7 @@
 --   admin_business answers jsonb {features: [{key, choice, ...}]}; null when there is no such business
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(14);
+select plan(15);
 
 grant usage on schema extensions to anon, authenticated, service_role, jovi_api;
 
@@ -186,7 +186,7 @@ insert into doors values
   ('billing.admin_changes_page', true), ('billing.admin_set_business_plan', true),
   ('billing.admin_set_business_feature', true), ('billing.admin_change_email', true),
   -- Only for the functions above.
-  ('identity.admin_businesses', false), ('platform.admin_ids', false);
+  ('identity.admin_businesses', false), ('identity.admin_login_email', false), ('platform.admin_ids', false);
 select is(
   (select coalesce(array_agg(format('%s: %s', d.door, coalesce(may.roles, 'missing')) order by d.door), '{}')
      from doors d
@@ -197,7 +197,7 @@ select is(
        having count(*) > 0) may on true
     where coalesce(may.roles, 'missing') <> case when d.for_api then 'jovi_api' else 'no one' end),
   '{}'::text[],
-  'Given `anon`, `authenticated` or `service_role`, when it runs an admin function, then it is refused; the two doors to other modules are for no role at all');
+  'Given `anon`, `authenticated` or `service_role`, when it runs an admin function, then it is refused; the three doors to other modules are for no role at all');
 
 select ok(
   pg_temp.as_person('ada', format('select billing.admin_change_email(%L::uuid, %L::uuid)::text',
@@ -363,6 +363,22 @@ update billing.business_plans set plan = 'team' where business_id = pg_temp.id('
 select is(
   array[(select events from before_hand), pg_temp.changes('AB: by hand'), pg_temp.events()], array[3, 1, 3],
   'Given a write by hand in the database, when it is saved, then there is no event');
+
+-- The same rule is written twice: for the caller, and for all admins. After the events, which count admins.
+insert into auth.users (id, banned_until) values
+  (pg_temp.id('was banned'), now() - interval '1 second'), (pg_temp.id('erased'), null);
+insert into identity.users (id, name) values (pg_temp.id('erased'), 'Erased');
+insert into auth.mfa_factors (id, user_id, factor_type, status, created_at, updated_at)
+  select pg_temp.id(p || ' device'), pg_temp.id(p), 'totp', 'verified', now(), now()
+    from unnest(array['was banned', 'erased']) p;
+insert into platform.admins (user_id) values (pg_temp.id('was banned')), (pg_temp.id('erased'));
+update identity.users set deleted_at = now() where id = pg_temp.id('erased');
+select is(
+  array(select concat_ws(' ', p.name, pg_temp.as_person(p.name, 'select platform.is_admin()::text'),
+                         pg_temp.id(p.name) in (select a.id from platform.admin_ids() a (id)))
+          from unnest(array['ada', 'ban', 'erased', 'rem', 'was banned']) p (name) order by p.name),
+  array['ada true t', 'ban false f', 'erased false f', 'rem false f', 'was banned true t'],
+  'Given a live, banned, erased or removed admin, or one whose ban ended, when `is_admin` and `admin_ids` run, then they agree');
 
 select * from finish();
 rollback;

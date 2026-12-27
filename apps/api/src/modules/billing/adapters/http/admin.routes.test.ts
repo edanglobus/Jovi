@@ -167,3 +167,21 @@ describe("the admin routes of billing: pages (B681)", () => {
     expect(reads()).toBe(0);
   });
 });
+
+describe("the admin routes of billing: times (B681)", () => {
+  it("Given a time Postgres can't read, when it is sent as what the admin saw or as the new end, then 400 `validation_failed` and nothing is read", async () => {
+    const { call, reads } = setup();
+    const send = (change: object) =>
+      call(ADMIN, codeClaims(NOW), {
+        method: "PUT",
+        path: `/v1/admin/businesses/${BUSINESS}/features/texts`,
+        body: { ...asPlan, choice: "off", reason: "AB: trial", seen: asPlan, ...change },
+      });
+    const endsAt = "0000-01-01T00:00:00Z";
+
+    const answers = [await send({ seen: { ...asPlan, endsAt } }), await send({ endsAt })];
+
+    expect(answers).toEqual(["400 validation_failed", "400 validation_failed"]);
+    expect(reads()).toBe(0);
+  });
+});

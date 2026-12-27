@@ -2,7 +2,13 @@
 // a change (B681). Who may and the raw writes: supabase/tests/billing_admin.sql.
 // Spec: agent-os/specs/2026-12-25-2350-paid-features/b681.md
 import { randomInt, randomUUID } from "node:crypto";
-import type { AdminBusiness, AdminBusinessRow, AdminChange, ApiError } from "@jovi/shared";
+import type {
+  AdminBusiness,
+  AdminBusinessRow,
+  AdminChange,
+  AdminPlan,
+  ApiError,
+} from "@jovi/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { AppDeps } from "../../../../app";
 import { createFakeEmailSender } from "../../../../integrations/email";
@@ -377,6 +383,35 @@ describe("one business (B681)", () => {
     expect(business.costMicros).toBe(400_000);
   });
 
+  it("Given a business with 11 changes, when it is read, then it has the 10 newest and a cursor to the last one; with 10 there is no cursor", async () => {
+    const admin = await newAdmin();
+    const { id } = await newBusiness();
+    const { read } = setup();
+    const move = (n: number) => {
+      const [to, from] = n % 2 === 1 ? ["solo", "team"] : ["team", "solo"];
+      const body = toPlan(to as string, `AB: move ${n}`, n === 1 ? "early_access" : from);
+      return read<AdminBusiness>(admin, "PUT", planPath(id), body);
+    };
+    const reasons = ({ items }: Page) => items.map(({ reason }) => reason);
+    const newestFrom = (n: number) => Array.from({ length: 10 }, (_, i) => `AB: move ${n - i}`);
+
+    let ten = await move(1);
+    for (let n = 2; n <= 10; n++) ten = await move(n);
+    await move(11);
+    const { changes } = await read<AdminBusiness>(admin, "GET", `/v1/admin/businesses/${id}`);
+    const rest = await read<Page>(
+      admin,
+      "GET",
+      `${CHANGES}?businessId=${id}&cursor=${encodeURIComponent(changes.nextCursor ?? "")}`,
+    );
+
+    expect(reasons(ten.changes)).toEqual(newestFrom(10));
+    expect(ten.changes.nextCursor).toBeNull();
+    expect(reasons(changes)).toEqual(newestFrom(11));
+    expect(reasons(rest)).toEqual(["AB: move 1"]);
+    expect(rest.nextCursor).toBeNull();
+  });
+
   it("Given two admins, when the second saves what they saw before the first saved, then the answer is 409 `changed_since`; at once, one is saved", async () => {
     const [ada, bea] = [await newAdmin(), await newAdmin()];
     const later = await newBusiness("Later Keys");
@@ -428,6 +463,67 @@ describe("one business (B681)", () => {
 
     expect(answers.map(({ answer }) => answer)).toEqual(answers.map(() => "400 validation_failed"));
     expect(answers.filter(({ text }) => text.includes("zebra"))).toEqual([]);
+  });
+});
+
+describe("the plans (B681)", () => {
+  it("Given plans with and without a price, one hidden, when they are read, then each has its name, visible, price, how many open businesses and a line for each feature", async () => {
+    const admin = await newAdmin();
+    const { read } = setup();
+    await newBusiness("One Keys");
+    await newBusiness("Two Keys");
+    const onPro = await newBusiness("Pro Keys");
+    const closed = await newBusiness("Closed Keys");
+    await db.admin`
+      update billing.business_plans set plan = 'pro' where business_id in (${onPro.id}, ${closed.id})`;
+    await db.admin`update identity.businesses set deleted_at = now() where id = ${closed.id}`;
+    await db.admin`update billing.plans set visible = false, price_cents = 9900 where key = 'pro'`;
+    await db.admin`update billing.plans set visible = true, price_cents = null where key <> 'pro'`;
+    // One on, one off by its own line, and two the plan says nothing about.
+    await db.admin`
+      insert into billing.plan_features (plan, feature, kind, is_on, month_limit) values
+        ('pro', 'texts', 'stops', true, 200), ('pro', 'photos', 'counts', false, null)`;
+
+    const { plans } = await read<{ plans: AdminPlan[] }>(admin, "GET", "/v1/admin/plans");
+
+    const line = (
+      key: string,
+      kind: string,
+      on: boolean,
+      monthLimit: number | null,
+      isSet = true,
+    ) => ({
+      ...{ key, kind, on, monthLimit, isSet },
+    });
+    const nothing = [
+      line("address_search", "stops", false, null, false),
+      line("emails", "counts", false, null, false),
+      line("photos", "counts", false, null, false),
+      line("texts", "stops", false, null, false),
+    ];
+    const shown = { visible: true, priceCents: null };
+    expect(plans).toEqual([
+      {
+        ...{ key: "early_access", name: "Early access", ...shown, businesses: 2 },
+        features: [
+          line("address_search", "stops", true, 500),
+          line("emails", "counts", true, null),
+          line("photos", "counts", true, null),
+          line("texts", "stops", false, null),
+        ],
+      },
+      { key: "solo", name: "Solo", ...shown, businesses: 0, features: nothing },
+      { key: "team", name: "Team", ...shown, businesses: 0, features: nothing },
+      {
+        ...{ key: "pro", name: "Pro", visible: false, priceCents: 9900, businesses: 1 },
+        features: [
+          nothing[0],
+          nothing[1],
+          line("photos", "counts", false, null),
+          line("texts", "stops", true, 200),
+        ],
+      },
+    ]);
   });
 });
 

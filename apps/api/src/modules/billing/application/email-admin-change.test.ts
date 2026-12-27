@@ -55,9 +55,10 @@ function setup(
     }
     return text.includes("event_failed") ? [{ state: "waiting" }] : [];
   });
+  const errorReporter = createFakeErrorReporter();
   const app = createApp({
     logger: createLogger("debug", {}, (line) => void lines.push(line)),
-    errorReporter: createFakeErrorReporter(),
+    errorReporter,
     verifyToken: rejectAllTokens,
     db,
     email: {
@@ -83,7 +84,7 @@ function setup(
   /** The params of each mark the outbox set: event_delivered, event_failed or event_later. */
   const marks = (name: string) =>
     db.calls.filter(({ text }) => text.includes(name)).map(({ params }) => params);
-  return { deliver, sent, lines, marks };
+  return { deliver, sent, lines, marks, captured: errorReporter.captured };
 }
 
 beforeEach(() => {
@@ -172,6 +173,23 @@ describe("AdminChangeSaved listener (B681)", () => {
       `admin-change-${change(11)}-${ADA}`,
       `admin-change-${change(12)}-${ADA}`,
     ]);
+  });
+
+  it("Given the 10 of a UTC day are used up, when emails are held back, then the first one is reported once that day, with ids only", async () => {
+    const { deliver, lines, captured } = setup();
+    const name = "admin_change_emails_full";
+    const told = () => lines.filter((line) => line.includes(name));
+    await deliver(...Array.from({ length: 10 }, (_, n): [string, string] => [change(n + 1), ADA]));
+    const toldBefore = told().length;
+
+    await deliver([change(11), ADA], [change(12), ADA]);
+    await deliver([change(11), ADA]);
+
+    expect(toldBefore).toBe(0);
+    expect(told()).toHaveLength(1);
+    expect(told()[0]).not.toMatch(/@|Key Pro/);
+    expect(captured).toHaveLength(1);
+    expect(captured[0]?.context).toEqual({ alert: name, changeId: change(11), adminId: ADA });
   });
 
   it("Given the provider is down, when it is delivered, then the outbox tries again", async () => {

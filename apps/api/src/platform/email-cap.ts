@@ -205,6 +205,11 @@ export function createEmailCap(deps: {
         logger.warn("email notice not counted", { kind, error });
       }
     },
+    /** A caller's own number a day is full: one warning a UTC day. Never throws. Facts are ids only. */
+    tellFull: (name: string, facts: Record<string, string>): Promise<void> =>
+      safely(async () => {
+        if (await hasRoom(today().check(`${name}_told`, 1))) alert(name, "warn", facts);
+      }),
     /**
      * The email port for listeners and queue handlers: when the provider's own quota is used up,
      * the email waits for the next UTC day. Every other failure comes out as it is.

@@ -59,7 +59,7 @@ export const emailAdminChange = ({
 }: {
   changes: ChangeEmails;
   email: EmailPort;
-  emailCap: Pick<EmailCap, "countNotice">;
+  emailCap: Pick<EmailCap, "countNotice" | "tellFull">;
   rateLimits: RateLimits;
   /** SUPPORT_EMAIL, for an admin with no login email. */
   supportEmail: string | undefined;
@@ -67,7 +67,7 @@ export const emailAdminChange = ({
   errorReporter: ErrorReporter;
 }) => {
   /** Counted before the send. A retry of the same email was counted already and goes out. */
-  const waitForRoom = async (key: string) => {
+  const waitForRoom = async (key: string, ids: { changeId: string; adminId: string }) => {
     const day = new Date().toISOString().slice(0, 10);
     const once = { name: "admin_change_once", key: `${day}:${key}`, limit: 1, windowMs: DAY_MS };
     const all = {
@@ -77,7 +77,10 @@ export const emailAdminChange = ({
       windowMs: DAY_MS,
     };
     const full = await rateLimits.take([once, all]);
-    if (full?.name === all.name) throw new TryLater(nextEmailDay());
+    if (full?.name !== all.name) return;
+    // So many changes in a day may be a stolen login: say it now, not with tomorrow's emails.
+    await emailCap.tellFull("admin_change_emails_full", ids);
+    throw new TryLater(nextEmailDay());
   };
 
   return async (event: { name: string; payload: unknown }): Promise<void> => {
@@ -94,7 +97,7 @@ export const emailAdminChange = ({
       return;
     }
     const idempotencyKey = `admin-change-${changeId}-${adminId}`;
-    await waitForRoom(idempotencyKey);
+    await waitForRoom(idempotencyKey, { changeId, adminId });
     try {
       await email.send({ to, ...changeEmail(facts), idempotencyKey });
     } catch (error) {

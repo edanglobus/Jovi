@@ -80,6 +80,14 @@ const ownFeatureSchema = z.object({
   endsAt: z.iso.datetime().nullable().describe("Then the plan decides again; null: no end"),
 });
 
+/** What the caller saw. Its time goes to the database as it is, which can't read the year 0000. */
+const seenFeatureSchema = ownFeatureSchema.extend({
+  endsAt: z.iso
+    .datetime()
+    .regex(/^(?!0|9999)/)
+    .nullable(),
+});
+
 const planLineSchema = z.object({
   on: z.boolean(),
   monthLimit: monthLimitSchema,
@@ -276,7 +284,7 @@ export const setBusinessFeature = defineRoute({
     .extend({
       monthLimit: z.int().min(1).max(ADMIN_LIMIT_MAX).nullable(),
       reason: reasonInput,
-      seen: ownFeatureSchema.describe("What the caller saw"),
+      seen: seenFeatureSchema.describe("What the caller saw"),
     })
     .refine((own) => own.choice === "on" || own.monthLimit === null, {
       path: ["monthLimit"],
