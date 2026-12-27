@@ -67,9 +67,7 @@ language sql stable set search_path = '' as $$
      and done.deleted_at is null and done.status = 'done' and done.tech_id <> auth.uid()
      and done.address is distinct from 'erased'
      and not jobs.is_copy(done.business_id, done.id)
-     and exists (select 1 from identity.memberships m
-                  where m.business_id = done.business_id and m.user_id = done.tech_id
-                    and m.active and m.deleted_at is null)
+     and platform.person_can(done.tech_id, done.business_id, 'job.update_status')
 $$;
 
 -- The owner's side of one job: what was sent, or whether something can be. Null: neither.
@@ -106,6 +104,17 @@ begin
 end
 $$;
 
+-- For a write about these people: an erase or a removal of either is finished first, or waits.
+create function identity.lock_members(business uuid, people uuid[]) returns void
+language sql security definer set search_path = '' as $$
+  select 1 from identity.memberships m
+   where m.business_id = lock_members.business and m.user_id = any (lock_members.people)
+     and m.deleted_at is null
+   order by m.id for share
+$$;
+revoke execute on function identity.lock_members(uuid, uuid[])
+  from public, anon, authenticated, service_role, jovi_api;
+
 -- 'sent', also when the same one was sent before; 'not_found', 'not_thankable' or 'already_thanked'.
 create function jobs.give_thanks(business uuid, job uuid, body text) returns text
 language plpgsql security definer set search_path = '' as $$
@@ -120,10 +129,7 @@ begin
   -- Both people's memberships, then the job: an erase of either, or of the customer, is all done or waits.
   select j.tech_id into tech from jobs.jobs j
    where j.business_id = give_thanks.business and j.id = give_thanks.job;
-  perform 1 from identity.memberships m
-    where m.business_id = give_thanks.business and m.user_id in (auth.uid(), tech)
-      and m.deleted_at is null
-    order by m.id for share;
+  perform identity.lock_members(give_thanks.business, array[auth.uid(), tech]);
   select * into done from jobs.jobs j
    where j.business_id = give_thanks.business and j.id = give_thanks.job and j.deleted_at is null
      for share;

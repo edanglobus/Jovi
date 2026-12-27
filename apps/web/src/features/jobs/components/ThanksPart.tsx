@@ -69,9 +69,11 @@ function Part({
     <DrawerSection
       title={count ? t("jobs.thanks.milestone", { name, count }) : t("jobs.thanks.title", { name })}
     >
-      <DrawerNote>{t("jobs.thanks.line", { name })}</DrawerNote>
-      {give.isWriting ? <Words give={give} name={name} /> : <Choices give={give} name={name} />}
-      {give.hasFailed ? <DrawerNote role="alert">{t("jobs.thanks.failed")}</DrawerNote> : null}
+      <div className="grid gap-3">
+        <DrawerNote>{t("jobs.thanks.line", { name })}</DrawerNote>
+        {give.isWriting ? <Words give={give} name={name} /> : <Choices give={give} name={name} />}
+        {give.hasFailed ? <DrawerNote role="alert">{t("jobs.thanks.failed")}</DrawerNote> : null}
+      </div>
     </DrawerSection>
   );
 }

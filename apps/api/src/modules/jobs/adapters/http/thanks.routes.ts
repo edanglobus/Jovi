@@ -28,7 +28,9 @@ export function mountThanksRoutes(app: Hono<AppEnv>, deps: ThanksRouteDeps) {
     const given = await deps.giveThanks(caller.userId, { ...body, jobId: params.jobId });
     if (!given.ok) throw refusals[given.error]();
   });
-  mountRoute(app, listMyThanksRoute, async ({ caller }) => deps.listMyThanks(caller.userId));
+  mountRoute(app, listMyThanksRoute, async ({ caller }) => {
+    return deps.listMyThanks(caller.userId);
+  });
   mountRoute(app, markThanksSeenRoute, async ({ caller, params }) => {
     const seen = await deps.markThanksSeen(caller.userId, params.thanksId);
     if (!seen.ok) throw refusals.not_found();

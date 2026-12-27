@@ -1601,3 +1601,4 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-27 [mobile] (B858) a refusal drawn above a long form is out of sight when the button under it was pressed -> move the page to the warning; only a run in a browser against the real API showed it
 - 2026-12-27 [mobile] (B858) state is too late for the second of two quick presses on Create job, which made two jobs -> a ref, as the web has
 - 2026-12-27 [mobile] (B866) a feature's door that draws nothing for some data must say so before its `require`: a page tested in node can't load the part -> check the data in `index.ts`
+- 2026-12-27 [db] words written about a customer or person after their erase stay for ever: `customers.erase` returns early the second time -> a function that saves free text refuses a job whose address is `erased`, and takes the lock the erase takes (`identity.lock_members`, then the job)
