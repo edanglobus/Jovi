@@ -1,9 +1,10 @@
 // Spec: agent-os/specs/2026-12-15-0715-new-job-prefill (B84, "New job filled from the customer",
 // "Permissions"). No component runner: these test the logic New job calls when it opens.
-import type { ApiResult, CustomerLookup, JobType } from "@jovi/shared";
+import { type ApiResult, type CustomerLookup, type JobType, typedPhone } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createAssignFlow, customerFromParams, draftFromCustomer, draftOnOpen } from "./assign";
 import { customerNote } from "./customer-chip";
+import { phoneFieldText } from "./customer-search";
 import { createDraftStore, type DraftStorage } from "./draft-store";
 import { emptyDraft, fillFromCustomer, lookupPhone, type NewJobDraft } from "./form";
 
@@ -93,6 +94,17 @@ describe("New job filled from the customer", () => {
     expect(customerName).toBe("Tom Becker");
     expect(street).toBe(TOM_ADDRESS);
     expect(rest).toEqual(emptyRest);
+  });
+
+  it("Given a card's phone or the last 4 digits, then the Phone field shows them as people write them", () => {
+    expect(draftFromCustomer(emptyDraft(JOB), tomParams).phone).toBe(typedPhone(TOM_PHONE));
+    expect(typedPhone(TOM_PHONE)).not.toContain("+");
+    expect(["020", "0201", "20255", "2025550201"].map(phoneFieldText)).toEqual([
+      "020",
+      "0201",
+      "202-55",
+      "202-555-0201",
+    ]);
   });
 
   it("Given a customer with no name and no last address, when New job opens from the card, then phone is the customer's and name and address are empty", () => {

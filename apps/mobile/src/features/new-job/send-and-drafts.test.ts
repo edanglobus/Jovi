@@ -348,7 +348,7 @@ describe("New job from a customer card over a saved draft", () => {
   it("Given a saved draft, when New job opens from another customer's card, then their phone, name and address are in, the apt note, email, notes, price, custom fields, source and Urgent are empty, the job id is new, and job type, When and Who gets it stay", () => {
     const tom = {
       businessId: A,
-      phone: "+17185550142",
+      phone: "718-555-0142",
       name: "Tom Becker",
       address: "88 Bay Ridge Pkwy, Brooklyn",
     };
