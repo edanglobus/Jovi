@@ -1,5 +1,5 @@
-// Owner job (design S.4 owner-job-given-back-default): one open job's header, and the Status,
-// Price and Tech share rows; the Tech share row opens the sheet (S.5). What shows is decided in
+// Owner job (specs/2026-12-27-2100-job-pages): one open job. Who it is for, what is happening with it, where, and its
+// money, with the one main button fixed at the bottom. The Tech share row opens the sheet (S.5). What shows is decided in
 // ../owner-job.ts. B198 adds the given-back banner; B311 the Edit job button (design 252:8929), B522 Close job,
 // B584 Assign; a job that is done by now is Past job. The other dispatch buttons are another item.
 import { type JobDetail, type JobPercentPreview, tokens } from "@jovi/shared";
@@ -8,14 +8,16 @@ import {
   Card,
   FormNote,
   GroupCard,
+  HeadCard,
   Icon,
   InfoRow,
   ListRow,
+  PageFooter,
   themed,
   useColors,
 } from "@jovi/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { Redirect, useRouter } from "expo-router";
+import { type Href, Redirect, useRouter } from "expo-router";
 import { type ReactNode, useState } from "react";
 import { Alert, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -24,6 +26,7 @@ import { useSignedIn } from "../../auth";
 import { CancelJobSheet, useCancelJob } from "../../cancel-job";
 import { EstimateCard } from "../../estimates";
 import { InvoiceCard } from "../../invoices";
+import { jobSteps } from "../../job-steps";
 import { NextTimeCard } from "../../next-time-note";
 import { pastJobRoute } from "../../past-job";
 import { BackPage, ReadNote } from "../../shell";
@@ -31,11 +34,13 @@ import { changeTechRoute, whoTakesItRoute } from "../../who-takes-it";
 import { JobContact } from "../components/JobContact";
 import { TechShareSheet } from "../components/TechShareSheet";
 import { useOwnerJob } from "../hooks/use-owner-job";
+import { jobNow } from "../job-now";
 import {
   canCancelJob,
   closeJobButton,
   editJobButton,
   type JobHolder,
+  type OwnerJobRow,
   type OwnerJobStateCard,
   ownerJobStateCard,
   ownerJobView,
@@ -99,7 +104,12 @@ function OwnerJob({
   );
 }
 
-function JobPage(props: { title: string; subtitle?: string; children: ReactNode }) {
+function JobPage(props: {
+  title: string;
+  subtitle?: string;
+  children: ReactNode;
+  footer?: ReactNode;
+}) {
   return <BackPage {...props} parent={{ label: t("tabs.jobs"), href: "/jobs" }} />;
 }
 
@@ -115,6 +125,33 @@ function NoJob({ card, onRetry }: { card: OwnerJobStateCard; onRetry: () => void
         />
       ) : null}
     </JobPage>
+  );
+}
+
+/** The one thing that waits for the owner: a tech, or the close once the tech is there. */
+function mainOf(
+  assign: Href | null,
+  close: ReturnType<typeof closeJobButton>,
+): { label: string; route: Href } | null {
+  if (assign) return { label: t("whoTakesIt.assign"), route: assign };
+  return close?.isMain ? close : null;
+}
+
+function Money({ rows, onShare }: { rows: OwnerJobRow[]; onShare: () => void }) {
+  if (rows.length === 0) return null;
+  return (
+    <GroupCard title={t("ownerJob.money")}>
+      {rows.map(({ key, label, value, opens }) => (
+        // One stop for a screen reader, also when it can't be pressed.
+        <ListRow
+          key={key}
+          accessible
+          title={label}
+          {...(key === "price" ? { amount: value } : { line: value })}
+          {...(opens && { onPress: onShare })}
+        />
+      ))}
+    </GroupCard>
   );
 }
 
@@ -142,17 +179,34 @@ function OpenJob({
   const router = useRouter();
   const { bottom } = useSafeAreaInsets();
   const { id: jobId, businessId } = job;
-  const businesses = useSignedIn()?.businesses ?? {};
-  const view = ownerJobView(job, share.followPercent, { timeZone, now: new Date() }, holder);
+  const signedIn = useSignedIn();
+  const businesses = signedIn?.businesses ?? {};
+  const ctx = { timeZone, now: new Date() };
+  const view = ownerJobView(job, share.followPercent, ctx, holder);
+  const now = jobNow(job, ctx, job.techId !== null && job.techId === signedIn?.userId);
   const edit = editJobButton(job, businesses);
   const close = closeJobButton(job, businesses);
   const assign = whoTakesItRoute(job, businessId, businesses);
   const change = changeTechRoute(job, businessId, businesses);
+  const main = mainOf(assign, close);
   return (
-    <JobPage title={view.jobType} subtitle={view.header}>
+    <JobPage
+      title={view.title}
+      subtitle={view.header}
+      footer={
+        main ? (
+          <PageFooter bottomInset={bottom}>
+            <Button onPress={() => router.push(main.route)}>{main.label}</Button>
+          </PageFooter>
+        ) : undefined
+      }
+    >
       <ScrollView
         style={styles.fill}
-        contentContainerStyle={[styles.content, { paddingBottom: bottom + tokens.space[4] }]}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: (main ? 0 : bottom) + tokens.space[4] },
+        ]}
       >
         {view.addedLine ? <FormNote>{view.addedLine}</FormNote> : null}
         {view.givenBack ? (
@@ -166,6 +220,22 @@ function OpenJob({
             </View>
           </Card>
         ) : null}
+        <HeadCard
+          steps={jobSteps(job.status) ?? undefined}
+          {...now}
+          end={
+            change ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                aria-label={t("whoTakesIt.changeTitle")}
+                onPress={() => router.push(change)}
+              >
+                {t("whoTakesIt.change")}
+              </Button>
+            ) : undefined
+          }
+        />
         {view.contact ? <JobContact contact={view.contact} /> : null}
         <NextTimeCard
           businessId={businessId}
@@ -180,41 +250,11 @@ function OpenJob({
             ))}
           </GroupCard>
         ) : null}
-        <GroupCard>
-          {view.rows.map(({ key, label, value, hint, opens }) => (
-            // One stop for a screen reader, also when it can't be pressed; not around a button.
-            <ListRow
-              key={key}
-              accessible={!(key === "tech" && change)}
-              title={label}
-              {...(key === "price" ? { line: hint, amount: value } : { line: value })}
-              {...(opens && { onPress: () => onSheet("open") })}
-              {...(key === "tech" &&
-                change && {
-                  end: (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      aria-label={t("whoTakesIt.changeTitle")}
-                      onPress={() => router.push(change)}
-                    >
-                      {t("whoTakesIt.change")}
-                    </Button>
-                  ),
-                })}
-            />
-          ))}
-        </GroupCard>
+        <Money rows={view.rows} onShare={() => onSheet("open")} />
         <EstimateCard businessId={businessId} jobId={jobId} status={job.status} />
         <InvoiceCard businessId={businessId} job={job} />
-        {assign ? (
-          <Button onPress={() => router.push(assign)}>{t("whoTakesIt.assign")}</Button>
-        ) : null}
-        {close ? (
-          <Button
-            variant={close.isMain ? "primary" : "secondary"}
-            onPress={() => router.push(close.route)}
-          >
+        {close && !close.isMain ? (
+          <Button variant="secondary" onPress={() => router.push(close.route)}>
             {close.label}
           </Button>
         ) : null}

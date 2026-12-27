@@ -135,7 +135,7 @@ function noTechLine(job: BoardJob, board: Board, now: Date): string {
 
 /** "Mike is 40 min late"; on the way before the start he is not late (B482). */
 function lateLine({ job, lateSince }: LateItem, now: Date): string {
-  const name = personName(job.techName);
+  const name = firstNameOf(job.techName) || personName(job.techName);
   // With no set time there is no start to wait for.
   const start = job.scheduledAt ?? lateSince;
   const note = lateNote({ status: job.status, start, lateSince }, now);
@@ -346,7 +346,10 @@ export function scheduleRows(
   const onBoard = new Map(
     [...board.openNow, ...board.today, ...board.closed].map((job) => [job.id, job]),
   );
-  return calendar.jobs.map((job) => {
+  // What is still to do first: nobody scrolls past the morning's done jobs to find the next one.
+  const isDone = ({ status }: CalendarJob) => Number(status === "done");
+  const jobs = calendar.jobs.toSorted((a, b) => isDone(a) - isDone(b));
+  return jobs.map((job) => {
     const held = onBoard.get(job.id);
     const row = scheduleRow(job, held, calendar);
     // A job for "now" starts when it is made, which the page's minute clock may not have reached.

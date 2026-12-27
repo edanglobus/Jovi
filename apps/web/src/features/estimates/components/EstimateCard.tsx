@@ -7,23 +7,15 @@ import {
   type JobStatus,
   markedEstimate,
 } from "@jovi/shared";
-import { Badge, Button, ButtonLink, DrawerSection } from "@jovi/ui/web";
+import { Badge, Button, ButtonLink, DrawerPaper } from "@jovi/ui/web";
 import { useQuery } from "@tanstack/react-query";
 import { t } from "../../../i18n";
 import { AppLink, centsText, muted, text } from "../../ui";
 import { estimateQuery } from "../api";
 import { estimateHref, STATUS_TONES } from "../estimates";
 
-const row = {
-  display: "flex",
-  flexWrap: "wrap",
-  alignItems: "center",
-  justifyContent: "space-between",
-  gap: "var(--space-sm) var(--space-md)",
-} as const;
-
 /**
- * The job drawer's Estimate card (B334): number, status, total and what is wrong with its email
+ * The estimate in the job drawer (B334): number, status, total and what is wrong with its email
  * (B532), and one link to the page. Its
  * own read, so a failure stays in the card. Shown only to who has `job.close` (display only).
  */
@@ -44,15 +36,13 @@ export function EstimateCard({
   if (held.data === null) return null;
   if (!isJobOpen(status) && !held.data?.newest && !held.isError) return null;
   return (
-    <DrawerSection title={t("estimates.card")}>
-      <CardBody
-        held={held.data}
-        failed={held.isError}
-        href={estimateHref(jobId, linkBusiness)}
-        canEdit={isJobOpen(status)}
-        onRetry={() => void held.refetch()}
-      />
-    </DrawerSection>
+    <CardBody
+      held={held.data}
+      failed={held.isError}
+      href={estimateHref(jobId, linkBusiness)}
+      canEdit={isJobOpen(status)}
+      onRetry={() => void held.refetch()}
+    />
   );
 }
 
@@ -71,56 +61,72 @@ function CardBody({
 }) {
   if (!held && failed) {
     return (
-      <div style={row}>
+      <DrawerPaper title={t("estimates.card")}>
         <p role="alert" style={muted}>
           {t("estimates.cardFailed")}
         </p>
         <Button variant="secondary" size="sm" onClick={onRetry}>
           {t("ui.error.retry")}
         </Button>
-      </div>
+      </DrawerPaper>
     );
   }
   if (!held) {
     return (
-      <p role="status" style={muted}>
-        {t("ui.loading")}
-      </p>
+      <DrawerPaper title={t("estimates.card")}>
+        <p role="status" style={muted}>
+          {t("ui.loading")}
+        </p>
+      </DrawerPaper>
     );
   }
   const estimate = countingEstimate(held);
-  const label = estimate
-    ? t(estimate.status === "draft" && canEdit ? "estimates.edit" : "estimates.view")
-    : t("estimates.create");
+  if (!estimate)
+    return (
+      <DrawerPaper title={t("estimates.card")} isNew>
+        <PageLink href={href} label={t("estimates.create")} />
+      </DrawerPaper>
+    );
+  const label = t(estimate.status === "draft" && canEdit ? "estimates.edit" : "estimates.view");
   const mark = emailMark(markedEstimate(held));
   return (
-    <>
-      {estimate ? (
-        <div style={{ ...row, ...text("body") }}>
-          <span style={{ display: "flex", alignItems: "center", gap: "var(--space-md)" }}>
-            {estimateNumberText(estimate)}{" "}
-            <Badge tone={STATUS_TONES[estimate.status]}>
-              {t(`estimates.status.${estimate.status}`)}
-            </Badge>
-          </span>{" "}
-          <span data-money="" style={{ fontWeight: 600 }}>
-            {centsText(estimate.totalCents)}
-          </span>
-        </div>
-      ) : null}
-      {mark === "failed" ? <Badge tone="error">{t("estimates.emailFailed")}</Badge> : null}
-      {mark === "waiting" ? <Badge tone="warning">{t("priced.emailWaits")}</Badge> : null}
-      {mark === "changed" ? <Badge tone="warning">{t("estimates.emailChangedShort")}</Badge> : null}
-      <div>
-        <ButtonLink
-          href={href}
-          variant="secondary"
-          size="sm"
-          render={<AppLink href={href}>{label}</AppLink>}
-        >
-          {label}
-        </ButtonLink>
-      </div>
-    </>
+    <DrawerPaper title={t("estimates.card")}>
+      <span
+        style={{
+          ...text("body"),
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "center",
+          gap: "var(--space-sm)",
+        }}
+      >
+        {t("estimates.title", { number: estimateNumberText(estimate) })}{" "}
+        <Badge tone={STATUS_TONES[estimate.status]}>
+          {t(`estimates.status.${estimate.status}`)}
+        </Badge>{" "}
+        <span data-money="" style={{ fontWeight: 600 }}>
+          {centsText(estimate.totalCents)}
+        </span>
+        {mark === "failed" ? <Badge tone="error">{t("estimates.emailFailed")}</Badge> : null}
+        {mark === "waiting" ? <Badge tone="warning">{t("priced.emailWaits")}</Badge> : null}
+        {mark === "changed" ? (
+          <Badge tone="warning">{t("estimates.emailChangedShort")}</Badge>
+        ) : null}
+      </span>
+      <PageLink href={href} label={label} />
+    </DrawerPaper>
+  );
+}
+
+function PageLink({ href, label }: { href: string; label: string }) {
+  return (
+    <ButtonLink
+      href={href}
+      variant="secondary"
+      size="sm"
+      render={<AppLink href={href}>{label}</AppLink>}
+    >
+      {label}
+    </ButtonLink>
   );
 }

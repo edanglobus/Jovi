@@ -17,6 +17,7 @@ import {
 } from "@jovi/shared";
 import type { MoneyLine } from "@jovi/ui";
 import { t } from "../../i18n";
+import { shareLabel } from "./past-job-money";
 
 const money = (cents: number) => formatMoney(cents as Cents);
 
@@ -42,9 +43,7 @@ export function splitLines(
   const { now, after, techPercent: percent } = preview;
   if (after?.amountCents !== cents) return null;
   const [taxNow, taxAfter] = [now.taxCents ?? 0, after.taxCents ?? 0];
-  const share = techName
-    ? t("pastJob.money.share", { name: techName, percent })
-    : t("pastJob.money.techShare", { percent });
+  const share = shareLabel(techName, percent);
   return [
     ...(taxNow === 0 && taxAfter === 0
       ? []

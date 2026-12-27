@@ -68,6 +68,8 @@ describe("a new estimate", () => {
       ["text", "quantity", "price", "note"].map((one) => valuesOf(page, one as "text")),
     ).toEqual([[""], [""], [""], [""]]);
     expect(valuesOf(page, "validDays")).toEqual(["30"]);
+    // Nothing to add up before the first price.
+    expect(page.words()).not.toContain("Subtotal");
     expect(api.writes()).toEqual([]);
   });
 

@@ -510,7 +510,7 @@ describe("Length on New job", () => {
     };
   }
 
-  it('Given the owner picks job type Water heater repair (90 min), when the details show, then the Length chips show 1 h, 1 h 30 min, 2 h, 3 h, Other with 1 h 30 min selected and the helper text "Starts from the job type. The calendar, overlap check and reminder use it."', () => {
+  it('Given the owner picks job type Water heater repair (90 min), when the details show, then the Length chips show 1 h, 1 h 30 min, 2 h, 3 h, Other with 1 h 30 min selected and the helper text "Used for the calendar and the reminder."', () => {
     const draft = withJobType({ ...heaterJob, jobTypeId: null }, HEATER);
 
     const chips = lengthChips(draft, waterHeater);
@@ -518,7 +518,7 @@ describe("Length on New job", () => {
     expect(chips.map((chip) => chip.label)).toEqual(["1 h", "1 h 30 min", "2 h", "3 h", "Other"]);
     expect(chips.filter((chip) => chip.selected).map((chip) => chip.label)).toEqual(["1 h 30 min"]);
     expect(t("newJob.length.helper" as Parameters<typeof t>[0])).toBe(
-      "Starts from the job type. The calendar, overlap check and reminder use it.",
+      "Used for the calendar and the reminder.",
     );
   });
 

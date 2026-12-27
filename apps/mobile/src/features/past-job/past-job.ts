@@ -10,6 +10,7 @@ import {
   getJobClosePhoto,
   type JobDetail,
   shownStart,
+  typedPhone,
   valueOrThrow,
 } from "@jovi/shared";
 import { personName, t } from "../../i18n";
@@ -28,6 +29,12 @@ const dayTimeOf = (at: string, timeZone: string) =>
 
 const titleOf = (job: Pick<JobDetail, "jobType" | "number">) =>
   t("pastJob.title", { jobType: job.jobType.name, number: job.number });
+
+/** Which job, for a page that changes it: one customer can have two jobs. */
+export function pastJobName(job: JobDetail, timeZone: string): string {
+  const { title } = pastJobHeader(job, timeZone);
+  return title === titleOf(job) ? title : `${title}, ${titleOf(job)}`;
+}
 
 export interface PastJobHeader {
   closedLine: string;
@@ -54,9 +61,13 @@ export function pastJobHeader(job: JobDetail, timeZone: string): PastJobHeader {
   const line = close?.byName
     ? t("pastJob.closedBy", { day, name: close.byName })
     : t("pastJob.closed", { day });
+  const closed = withPlan(line, job, close?.at ?? null, timeZone);
+  // Without customer.view, or once they are erased, the job names itself.
+  const { name, phone } = job.customer ?? {};
+  const who = name || (phone ? typedPhone(phone) : null);
   return {
-    closedLine: withPlan(line, job, close?.at ?? null, timeZone),
-    title: titleOf(job),
+    closedLine: who ? t("pastJob.jobAndLine", { job: titleOf(job), line: closed }) : closed,
+    title: who ?? titleOf(job),
     note: t("pastJob.readOnly"),
   };
 }

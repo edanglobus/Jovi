@@ -56,6 +56,8 @@ export const asksWhoPaid = (
 export type SplitCard =
   | { kind: "split"; lines: MoneyLine[]; note: string }
   | { kind: "loading" }
+  /** Nothing to say before the price and how they paid. */
+  | { kind: "none" }
   | { kind: "message"; textKey: TextKey; retry: boolean };
 
 /** What the split card shows, in an owner's words with a tech's name. It never blocks Close job. */
@@ -69,7 +71,7 @@ export function splitCard(view: PreviewView, techName: string | null = null): Sp
     case "loading":
       return { kind: "loading" };
     case "waiting":
-      return { kind: "message", textKey: "close.preview.waiting", retry: false };
+      return { kind: "none" };
     case "failed":
       return { kind: "message", textKey: "close.preview.failed", retry: true };
     case "offline":

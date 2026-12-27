@@ -1236,7 +1236,7 @@ describe("today's schedule", () => {
     world.days["2026-12-22"] = list.map((one) => one.block);
   }
 
-  it("Given today's jobs, then they show by start with time, customer, job type and tech, status word and price", async () => {
+  it("Given today's jobs, then they show by start, the done ones last, with time, customer, job type and tech, status word and price", async () => {
     hold([
       planned(
         { status: "done", techId: MIKE, start: "2026-12-22T15:00:00Z" },
@@ -1270,9 +1270,9 @@ describe("today's schedule", () => {
       days: 1,
     });
     const expected = [
-      ["9:00 AM", "James Carter", "Rekey · Mike", "Done", "$240.00"],
       ["10:30 AM", "Sarah Miller", "Lockout · Dani", "Arrived", "$185.00"],
       ["3:00 PM", "Kevin Brooks", "Car key", "Needs a tech", "$150.00"],
+      ["9:00 AM", "James Carter", "Rekey · Mike", "Done", "$240.00"],
     ];
     expect(rows(SCHEDULE)).toHaveLength(3);
     for (const [at, parts] of expected.entries()) {

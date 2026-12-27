@@ -41,6 +41,7 @@ export function NeedsYou({
         <ListRow
           key={row.id}
           title={row.title}
+          lead={row.lead}
           line={row.line}
           tone={row.tone}
           onPress={tapOf(row, onJob, onOpen)}
@@ -99,6 +100,7 @@ type Later = ReturnType<typeof laterCard>["rows"][number];
 
 function LaterRow({
   title,
+  lead,
   line,
   job,
   now,
@@ -108,6 +110,7 @@ function LaterRow({
   return (
     <ListRow
       title={title}
+      lead={lead}
       line={line}
       onPress={job ? () => onJob(job) : undefined}
       end={now ? <DoNowButton job={now} onPress={onDoNow} /> : undefined}
@@ -124,6 +127,7 @@ export function RestOfToday({
   onJob: OnJob;
   onDoNow: OnDoNow;
 }) {
+  if (!empty && rows.length === 0) return null;
   if (empty && !empty.outline) return <GroupCard title={t("board.later")} note={empty.title} />;
   return (
     <GroupCard title={t("board.later")}>
@@ -169,10 +173,11 @@ export function ClosedToday({
 }) {
   return (
     <GroupCard title={t("board.closed")} amount={amount}>
-      {rows.map(({ id, title, line, amount: paid, href }) => (
+      {rows.map(({ id, title, lead, line, amount: paid, href }) => (
         <ListRow
           key={id}
           title={title}
+          lead={lead}
           line={line}
           amount={paid ?? undefined}
           onPress={href ? () => onOpen(href) : undefined}

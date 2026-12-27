@@ -385,16 +385,20 @@ describe("kept from today's drawer", () => {
     expect(title()).toBe("James Carter");
   });
 
-  it("Given `job.close`, then the Estimate card shows after Money", async () => {
+  it("Given `job.close`, then the estimate and the invoice show after Money", async () => {
+    const papers = () => [
+      ...document.querySelectorAll('[aria-label="Estimate"], [aria-label="Invoice"]'),
+    ];
     await openJob(job());
-    const order = sections();
+    const [first] = papers();
+    const money = section("Money");
+    const isAfter = first && money && money.compareDocumentPosition(first);
     auth.businesses = { [A]: EVERY.filter((one) => one !== "job.close") };
     await openJob(job());
 
-    expect(order).toContain("Money");
-    expect(order.indexOf("Estimate")).toBeGreaterThan(order.indexOf("Money"));
+    expect(isAfter).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(sections()).toContain("Details");
-    expect(sections()).not.toContain("Estimate");
+    expect(papers()).toEqual([]);
   });
 
   it('Given Cancel job, then the reason dialog opens; after it, the panel says "Job canceled."', async () => {

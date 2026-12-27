@@ -34,7 +34,8 @@ export function CloseJobScreen({
   const open = useClosePage(businessId, jobId, mode, owner?.tech ?? null, job);
   const page = { ...open, number: number ?? open.number };
   const businessName = useBusinessName(businessId);
-  const hasShare = seesOwnOnly(useSignedIn()?.businesses[businessId] ?? []);
+  const businesses = useSignedIn()?.businesses ?? {};
+  const hasShare = seesOwnOnly(businesses[businessId] ?? []);
   const leave = owner?.onLeave ?? (() => router.dismissTo("/today"));
 
   if (page.outcome?.kind === "closed") {
@@ -63,7 +64,7 @@ export function CloseJobScreen({
     <CloseForm
       page={page}
       mode={mode}
-      businessName={businessName}
+      businessName={Object.keys(businesses).length > 1 ? businessName : null}
       onBack={owner?.onLeave ?? (() => router.back())}
     />
   );

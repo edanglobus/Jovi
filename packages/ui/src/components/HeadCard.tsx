@@ -94,6 +94,19 @@ function Action({ label, icon, onPress, roomy }: HeadCardAction & { roomy: boole
   );
 }
 
+/** Directions, Call, Text: a row of big ones for the thumb, under what they are about. */
+export function QuickActions({ actions }: { actions: HeadCardAction[] }) {
+  const roomy = useRoomy();
+  if (actions.length === 0) return null;
+  return (
+    <View className={`gap-2 ${roomy ? "flex-row" : "flex-col"}`}>
+      {actions.map((action) => (
+        <Action key={action.label} {...action} roomy={roomy} />
+      ))}
+    </View>
+  );
+}
+
 export function HeadCard({ steps, title, end, amount, line, place, actions = [] }: HeadCardProps) {
   const roomy = useRoomy();
   return (
@@ -126,13 +139,7 @@ export function HeadCard({ steps, title, end, amount, line, place, actions = [] 
             ) : null}
           </View>
         ) : null}
-        {actions.length > 0 ? (
-          <View className={`gap-2 ${roomy ? "flex-row" : "flex-col"}`}>
-            {actions.map((action) => (
-              <Action key={action.label} {...action} roomy={roomy} />
-            ))}
-          </View>
-        ) : null}
+        <QuickActions actions={actions} />
       </View>
     </Card>
   );

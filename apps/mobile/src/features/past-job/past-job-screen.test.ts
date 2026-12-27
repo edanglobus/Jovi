@@ -154,9 +154,9 @@ it("Given a job told $150 and closed at $220, then Money shows both, before tax 
 
   expect(both).toContain("Told $150, closed at $220");
   expect(both).not.toContain("before tax");
-  expect(taxed).toContain("How the $242 was split");
+  expect(taxed).toContain("$242.00");
   expect(taxed).toContain("Told $150, closed at $220, before tax");
-  expect(none).toContain("How the $220 was split");
+  expect(none).toContain("$220.00");
   expect(none).not.toContain("Told");
   expect(same).not.toContain("Told");
 });

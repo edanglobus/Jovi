@@ -40,8 +40,10 @@ function Card({ ids, status }: { ids: EstimateIds; status: JobStatus }) {
   }
   const row = data && cardRow(data, status);
   if (!row) return null;
+  // "Create estimate" says it all: a band over it would say it twice.
+  const isNew = row.amount === undefined;
   return (
-    <GroupCard title={t("estimates.title")}>
+    <GroupCard {...(!isNew && { title: t("estimates.title") })}>
       <ListRow {...row} onPress={() => router.push(estimateRoute(ids.businessId, ids.jobId))} />
     </GroupCard>
   );

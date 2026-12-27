@@ -5,6 +5,7 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import { useColors } from "../look";
 import { useRoomy } from "../use-roomy";
 import { Icon } from "./Icon";
+import { footerRoom, PageFooter } from "./PageFooter";
 import type { PageInsets } from "./WelcomePage";
 
 export type DetailPageProps = {
@@ -19,8 +20,6 @@ export type DetailPageProps = {
   insets: PageInsets;
 };
 
-const END = 16;
-
 export function DetailPage({
   title,
   onBack,
@@ -32,7 +31,6 @@ export function DetailPage({
   const colors = useColors();
   // Centered between two equal sides; with large text the sides keep the width they need.
   const side = useRoomy() ? "flex-1" : "flex-none";
-  const room = insets.bottom + END;
   const hasFooter = footer !== undefined;
   return (
     <View className="flex-1 bg-bg-page" style={{ paddingTop: insets.top }}>
@@ -59,18 +57,13 @@ export function DetailPage({
         // A field stays over the keyboard, and a button works at the first press while typing.
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingBottom: hasFooter ? END : room }}
+        contentContainerStyle={{
+          paddingBottom: hasFooter ? footerRoom(0) : footerRoom(insets.bottom),
+        }}
       >
         <View className="gap-4 px-4 pt-2">{children}</View>
       </ScrollView>
-      {hasFooter ? (
-        <View
-          className="gap-2 border-t border-border-default bg-bg-surface px-4 pt-3"
-          style={{ paddingBottom: room }}
-        >
-          {footer}
-        </View>
-      ) : null}
+      {hasFooter ? <PageFooter bottomInset={insets.bottom}>{footer}</PageFooter> : null}
     </View>
   );
 }

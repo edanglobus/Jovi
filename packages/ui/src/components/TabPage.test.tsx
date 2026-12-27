@@ -4,7 +4,7 @@ import { act } from "react";
 import { Appearance } from "react-native";
 import { describe, expect, it, vi } from "vitest";
 import { mount, press, readAloud } from "../../testing/phone";
-import { Badge, Button, Logo, showLook, TabPage } from "../index";
+import { Badge, Button, Logo, PageFooter, showLook, TabPage } from "../index";
 
 vi.mock("../haptic", () => ({ haptic: vi.fn() }));
 vi.mock("react-native", async (load) =>
@@ -21,6 +21,29 @@ const isBefore = (one: Element, other: Element) =>
   Boolean(one.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING);
 
 describe("@jovi/ui TabPage", () => {
+  // Spec: agent-os/specs/2026-12-27-2100-job-pages (A4)
+  it("Given a footer, then it stands after the content, with its button", () => {
+    const onPress = vi.fn();
+    const view = mount(
+      <TabPage
+        title="Nina Patel"
+        topInset={0}
+        footer={
+          <PageFooter bottomInset={34}>
+            <Button onPress={onPress}>Assign</Button>
+          </PageFooter>
+        }
+      >
+        <Badge>{ROWS}</Badge>
+      </TabPage>,
+    );
+
+    press(view.one("button"));
+
+    expect(lines(view.host).slice(-2)).toEqual([ROWS, "Assign"]);
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
   it("Given a title, then it is a heading", () => {
     const view = mount(
       <TabPage title="Money" topInset={59}>

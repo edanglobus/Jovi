@@ -5,6 +5,7 @@ import {
   addedByTech,
   type Cents,
   dateTimeFormat,
+  firstNameOf,
   formatMoney,
   formatTime,
   getJobMoney,
@@ -42,6 +43,14 @@ export interface MoneyRow {
   value: string;
 }
 
+/** Whose share, not who hands it over: the tech may hold the money already. */
+export function shareLabel(techName: string | null, percent: number): string {
+  const name = firstNameOf(techName);
+  return name
+    ? t("pastJob.money.share", { name, percent })
+    : t("pastJob.money.techShare", { percent });
+}
+
 /** Collected (over it the price and tax, with tax), a parts row per payer with parts (tech first), then both cuts. */
 export function moneyRows(m: JobMoney): MoneyRow[] {
   const tech = m.techName ?? t("pastJob.money.theTech");
@@ -73,15 +82,15 @@ export function moneyRows(m: JobMoney): MoneyRow[] {
       value: below(m.partsByBusinessCents),
     });
   }
-  const techShare = m.techName
-    ? t("pastJob.money.share", { name: m.techName, percent: m.techPercent })
-    : t("pastJob.money.techShare", { percent: m.techPercent });
+  const techShare = shareLabel(m.techName, m.techPercent);
   rows.push(
-    { label: techShare, value: money(m.techCutCents) },
+    // Nothing to split: an owner did the job, or the tech's percent is 0.
+    ...(m.techPercent === 0 && m.techCutCents === 0
+      ? []
+      : [{ label: techShare, value: money(m.techCutCents) }]),
     {
       // The tax is in the business's side: it keeps it, or hands it over.
-      label: t(tax === 0 ? "pastJob.money.share" : "pastJob.money.shareAndTax", {
-        name: m.businessName,
+      label: t(tax === 0 ? "pastJob.money.yours" : "pastJob.money.yoursAndTax", {
         percent: m.businessPercent,
       }),
       value: money(m.businessCutCents + tax),
@@ -93,7 +102,7 @@ export function moneyRows(m: JobMoney): MoneyRow[] {
 export type MoneyCard =
   | { kind: "loading"; message: string }
   | { kind: "failed"; message: string; retry: string }
-  | { kind: "money"; title: string; subtitle: string; told?: string; rows: MoneyRow[] };
+  | { kind: "money"; title: string; told?: string; rows: MoneyRow[] };
 
 /** "Told $150, closed at $220" (B795): only when a price was told and the job closed at another one. */
 function toldLine(toldCents: number | null, { amountCents, taxCents }: JobMoney): string | null {
@@ -110,9 +119,6 @@ export function moneyCard(
     return {
       kind: "money",
       title: t("pastJob.money.title"),
-      subtitle: t("pastJob.money.subtitle", {
-        amount: money(read.data.amountCents + (read.data.taxCents ?? 0), { trimZeroCents: true }),
-      }),
       ...(told && { told }),
       rows: moneyRows(read.data),
     };
@@ -202,7 +208,6 @@ export function timelineCard(
 ) {
   return {
     title: t("pastJob.timeline.title"),
-    subtitle: t("pastJob.timeline.subtitle"),
     lines: timelineLines(job, timeZone, receiptSentAt),
   };
 }

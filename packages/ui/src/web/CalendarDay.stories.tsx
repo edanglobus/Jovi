@@ -163,3 +163,34 @@ export const ShortJobs: StoryObj = {
     </div>
   ),
 };
+
+/** Two late jobs of one tech at one time: a long name is cut and its button stays in its block. */
+export const TwoLateJobs: StoryObj = {
+  render: () => (
+    <div className="bg-bg-page p-6 font-sans">
+      <CalendarDay
+        label="Tuesday, December 22"
+        fromHour={13}
+        hours={["1 PM", "2 PM", "3 PM", "4 PM"]}
+        columns={[
+          {
+            id: "alexandria",
+            name: "Alexandria Montgomery-Fitzgerald",
+            line: "2 jobs, busy now",
+            isPerson: true,
+            blocks: ["linda", "sarah"].map((id, lane) => ({
+              ...linda,
+              id,
+              button: {
+                label: "Call Alexandria",
+                name: `Call Alexandria about ${id}`,
+                href: "tel:+13125550142",
+              },
+              lane: { lane, of: 2 },
+            })),
+          },
+        ]}
+      />
+    </div>
+  ),
+};

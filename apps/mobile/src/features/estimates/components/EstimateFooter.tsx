@@ -18,7 +18,7 @@ export function EstimateFooter({ view, flow, hasNoEmail }: Props) {
       {Object.keys(problems).length > 0 ? (
         <FormNote tone="error">{t("priced.problems")}</FormNote>
       ) : null}
-      {hasNoEmail && !saysNoEmail ? <FormNote>{noEmail}</FormNote> : null}
+      {hasNoEmail && hasItems && !saysNoEmail ? <FormNote>{noEmail}</FormNote> : null}
       <LastPress
         notice={notice}
         busy={isOff}

@@ -130,6 +130,19 @@ describe("Later today", () => {
     expect(card.empty).toBeNull();
   });
 
+  // Spec: agent-os/specs/2026-12-27-2100-job-pages (D)
+  it("Given a job that needs a tech, then it stands only under Needs you; when no other is left, then no card says the day is empty", async () => {
+    const { laterCard } = await load();
+    const open = { ...lindas, id: "open", status: "new", techId: null, techName: null } as const;
+    const needsYou = [{ reason: "no_tech" as const, job: open }];
+
+    const both = laterCard(board({ needsYou, today: [lindas, open], totals: totals(2) }), viewOf());
+    const only = laterCard(board({ needsYou, today: [open], totals: totals(1) }), viewOf());
+
+    expect(both.rows.map(({ id }) => id)).toEqual([lindas.id]);
+    expect(only).toEqual({ rows: [], empty: null });
+  });
+
   it('Given no jobs today, then "Nothing booked today", "Press + when a customer calls." and outline rows; without `job.create`, no "Press +"', async () => {
     const { laterCard } = await load();
 

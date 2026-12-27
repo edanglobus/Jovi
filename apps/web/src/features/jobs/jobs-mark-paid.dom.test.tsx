@@ -25,7 +25,6 @@ import {
   renderAgain,
   rowOf,
   rows,
-  section,
   settle,
   setUp,
   shown,
@@ -229,13 +228,14 @@ describe("Mark paid: it worked", () => {
       ok({ invoice: grace.unpaidInvoice ? invoiceOf(first) : paidInvoiceOf(first) });
     await open(<JobsPage />);
     await press(openButton(rowOf(GRACE)));
-    const before = words(section("Invoice"));
+    const invoiceLine = () => document.querySelector('[aria-label="Invoice"]');
+    const before = words(invoiceLine());
 
     await markPaidBy(GRACE);
 
     expect(before).toContain("Unpaid");
-    expect(words(section("Invoice"))).toContain("Paid");
-    expect(words(section("Invoice"))).not.toContain("Unpaid");
+    expect(words(invoiceLine())).toContain("Paid");
+    expect(words(invoiceLine())).not.toContain("Unpaid");
   });
 });
 

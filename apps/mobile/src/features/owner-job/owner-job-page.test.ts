@@ -52,28 +52,28 @@ afterEach(async () => {
 });
 
 describe("Owner job", () => {
-  it("Given an open job, then the page shows Jobs, the job type as its heading, its number and time, the customer, and the Status, Tech, Price and Tech share rows, all from v4 parts", async () => {
+  it("Given an open job, then the page shows Jobs, the customer as its heading, the job type, number and time, who has it with the steps, the address, and the Price and Tech share rows, all from v4 parts", async () => {
     const { page } = await openJob();
 
     expect(page.parts("TabPage")).toEqual([
-      expect.objectContaining({ title: "Lockout", subtitle: "#1042 · Today 2:10 PM" }),
+      expect.objectContaining({ title: "Maria Lopez", subtitle: "Lockout #1042 · Today 2:10 PM" }),
     ]);
-    expect(page.words()).toEqual(expect.arrayContaining(["Jobs", "Maria Lopez", "412 Elm St"]));
+    expect(page.words()).toEqual(
+      expect.arrayContaining(["Jobs", "Maria Lopez", "412 Elm St", "Dani has this job"]),
+    );
     expect(page.rows().map(({ title }) => title)).toEqual([
-      "Status",
-      "Tech",
-      "Price",
+      "Price told on the phone",
       "Tech share",
     ]);
-    expect(page.row("Status")?.line).toBe("Accepted");
-    expect(page.row("Tech share")?.line).toBe("35% · default");
-    // Each row is one stop for a screen reader; the Tech row has a button of its own.
-    expect(page.parts("ListRow").map(({ accessible }) => accessible)).toEqual([
-      true,
-      false,
-      true,
-      true,
+    expect(page.parts("HeadCard")).toEqual([
+      expect.objectContaining({
+        title: "Dani has this job",
+        steps: expect.objectContaining({ current: 1 }),
+      }),
     ]);
+    expect(page.row("Tech share")?.line).toBe("35% · default");
+    // Each row is one stop for a screen reader.
+    expect(page.parts("ListRow").map(({ accessible }) => accessible)).toEqual([true, true]);
     expect(page.oldKit()).toEqual([]);
   });
 
@@ -97,12 +97,15 @@ describe("Owner job", () => {
     ]);
   });
 
-  it('Given a price, then its row has "Quoted on the phone" under Price and the money at the end; given a tax rate, then its row has the rate\'s words', async () => {
+  it("Given a price, then its row says it was told on the phone, with the money at the end; given a tax rate, then its row has the rate's words", async () => {
     const { page } = await openJob({ taxBasisPoints: 825 });
 
-    expect(page.row("Price")).toMatchObject({ line: "Quoted on the phone", amount: "$180.00" });
+    expect(page.row("Price told on the phone")?.amount).toBe("$180.00");
     expect(page.row("Tax")?.line).toBe("8.25%, added on top of the price");
-    expect([page.row("Price")?.onPress, page.row("Tax")?.onPress]).toEqual([undefined, undefined]);
+    expect([page.row("Price told on the phone")?.onPress, page.row("Tax")?.onPress]).toEqual([
+      undefined,
+      undefined,
+    ]);
   });
 
   it.each([
@@ -225,21 +228,28 @@ describe("Owner job", () => {
 
   // Spec: agent-os/specs/2026-12-27-0140-eighteen-design-changes, 13
   it.each([
-    ["new", null, ["Assign", "Edit job", "Cancel job"]],
-    ["accepted", DANI, ["Close job", "Edit job", "Cancel job"]],
-    ["arrived", DANI, ["Close job", "Edit job", "Cancel job"]],
+    ["new", null, ["Edit job", "Cancel job"], ["Assign"]],
+    ["accepted", DANI, ["Close job", "Edit job", "Cancel job"], []],
+    ["arrived", DANI, ["Edit job", "Cancel job"], ["Close job"]],
   ])(
-    "Given a job that is %s, then its buttons stand main first and Cancel job last, in red words",
-    async (status, techId, labels) => {
+    "Given a job that is %s, then its main button is always in reach under the page, and Cancel job is the last on it, in red words",
+    async (status, techId, labels, main) => {
       const { page } = await openJob({ status, techId } as never);
 
       const buttons = page.parts("Button").filter(({ size }) => size !== "sm");
+      const footer = page
+        .all()
+        .filter(({ type }) => type === "PageFooter")
+        .flatMap(inside);
+      const isPrimary = ({ variant }: { variant?: unknown }) =>
+        (variant ?? "primary") === "primary";
 
-      expect(buttons.map(({ children }) => children)).toEqual(labels);
+      expect(buttons.map(({ children }) => children)).toEqual([...main, ...labels]);
       expect(buttons.at(-1)?.variant).toBe("quietDestructive");
-      expect(buttons.filter(({ variant }) => (variant ?? "primary") === "primary").length).toBe(
-        status === "accepted" ? 0 : 1,
-      );
+      expect(buttons.filter(isPrimary).map(({ children }) => children)).toEqual(main);
+      expect(
+        footer.filter(({ type }) => type === "Button").map(({ props }) => props.children),
+      ).toEqual(main);
     },
   );
 

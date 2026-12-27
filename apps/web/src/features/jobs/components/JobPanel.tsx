@@ -1,5 +1,5 @@
-// The job's panel for any page (B469): the drawer with its Estimate and Invoice cards. Give it `useJobPanel`'s view.
-import { Fragment } from "react";
+// The job's panel for any page (B469): the drawer with its estimate and invoice. Give it `useJobPanel`'s view.
+import { DrawerPapers } from "@jovi/ui/web";
 import { EstimateCard } from "../../estimates";
 import { InvoiceCard } from "../../invoices";
 import type { JobPanelView } from "../hooks/use-job-panel";
@@ -23,7 +23,7 @@ export function JobPanel({ view, ...place }: JobPanelProps) {
         documentsOf === null
           ? undefined
           : (job) => (
-              <Fragment key={job.id}>
+              <DrawerPapers key={job.id}>
                 <EstimateCard
                   businessId={documentsOf}
                   jobId={job.id}
@@ -36,7 +36,7 @@ export function JobPanel({ view, ...place }: JobPanelProps) {
                   canSeeCustomer={canSeeCustomer}
                   linkBusiness={linkBusiness}
                 />
-              </Fragment>
+              </DrawerPapers>
             )
       }
     />

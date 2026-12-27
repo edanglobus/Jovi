@@ -1,6 +1,8 @@
 // Close photo card (designs 268:9504 photo, 268:9584 did not load). Words in ../past-job.ts.
-import { LegacyButton as Button, PressArea, radius, space, textStyles, themed } from "@jovi/ui";
-import { Image, Text, View } from "react-native";
+import { GroupCard, PressArea, radius, space, themed } from "@jovi/ui";
+import { Image, View } from "react-native";
+import { t } from "../../../i18n";
+import { ReadNote } from "../../shell";
 import type { ClosePhotoCard as Card } from "../past-job";
 
 export function ClosePhotoCard({
@@ -19,16 +21,15 @@ export function ClosePhotoCard({
   if (card.kind === "loading") return <View style={styles.box} />;
   if (card.kind === "failed") {
     return (
-      <View style={[styles.box, styles.center]}>
-        <Text style={styles.muted}>{card.message}</Text>
-        <Button variant="outline" size="small" label={card.retry} onPress={onRetry} />
-      </View>
+      <GroupCard title={t("pastJob.photo.title")}>
+        <View style={styles.room}>
+          <ReadNote text={card.message} retry={{ label: card.retry, onPress: onRetry }} />
+        </View>
+      </GroupCard>
     );
   }
   return (
-    <View style={styles.card}>
-      <Text style={styles.headline}>{card.title}</Text>
-      <Text style={styles.muted}>{card.takenLine}</Text>
+    <GroupCard title={card.title} line={card.takenLine} note={card.hint}>
       <PressArea accessibilityRole="imagebutton" accessibilityLabel={card.hint} onPress={onOpen}>
         <Image
           source={{ uri: card.url }}
@@ -37,27 +38,12 @@ export function ClosePhotoCard({
           onError={() => onImageFailed(card.url)}
         />
       </PressArea>
-      <Text style={styles.caption}>{card.hint}</Text>
-    </View>
+    </GroupCard>
   );
 }
 
 const useStyles = themed((colors) => ({
-  card: {
-    gap: space.sm,
-    padding: space.lg,
-    borderRadius: radius.xl,
-    backgroundColor: colors.legacy.surface,
-  },
-  box: {
-    height: 220,
-    gap: space.md,
-    borderRadius: radius.lg,
-    backgroundColor: colors.legacy.soft,
-  },
-  center: { alignItems: "center", justifyContent: "center" },
-  photo: { height: 220, borderRadius: radius.lg, backgroundColor: colors.legacy.soft },
-  headline: { ...textStyles.headline, color: colors.legacy.ink },
-  muted: { ...textStyles.callout, color: colors.legacy.inkMuted },
-  caption: { ...textStyles.caption, color: colors.legacy.inkMuted },
+  box: { height: 220, borderRadius: radius.lg, backgroundColor: colors.bg.selected },
+  room: { padding: space.lg },
+  photo: { height: 220, backgroundColor: colors.bg.selected },
 }));

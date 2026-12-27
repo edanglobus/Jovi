@@ -84,7 +84,7 @@ const nowAnswers = async (read: Read, answer: () => unknown) => {
 };
 const openPage = () => open(() => jsx(PastJobScreen, { businessId: A, jobId: JOB }));
 
-const AMOUNTS = ["$150.00", "$52.50", "$97.50", "How the $150 was split"];
+const AMOUNTS = ["$150.00", "$52.50", "$97.50"];
 /** What of the money is on the screen. */
 const amounts = (page: Page) => AMOUNTS.filter((one) => page.text().includes(one));
 /** The job, its photo, its invoice and its receipt. */
