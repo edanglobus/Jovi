@@ -147,7 +147,7 @@ describe("calendar day blocks", () => {
 
     expect(firstLine(day.sarah)).toMatch(/^Sarah Miller ?Done$/);
     expect(firstLine(day.james)).toBe("James Carter");
-    expect(words(block(day.james))).toMatch(/23 Pine Rd ?Done$/);
+    expect(words(block(day.james))).toMatch(/23 Pine Rd ?Done, \d+:\d\d [AP]M$/);
     expect(words(block(day.omar))).toContain("Accepted, 5:15 PM");
     // Beside the title there is no room for the time too.
     expect(firstLine(short)).toMatch(/^Omar Haddad ?Accepted$/);
@@ -219,7 +219,7 @@ describe("calendar day blocks", () => {
 describe("calendar day hours", () => {
   it("Given a job at 6:30 AM, when Day shows, then the hours start at 6 AM; without it they run 8 AM to 8 PM", async () => {
     const early = jobOf({ start: "2026-12-22T12:30:00.000Z" });
-    await openCalendar(<CalendarPage />);
+    await openCalendar(<CalendarPage />, [day.omar]);
     const usual = words(host);
 
     await openCalendar(<CalendarPage />, [early]);

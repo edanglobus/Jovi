@@ -214,16 +214,22 @@ export const fakeApi = {
 };
 
 // The signed in person's businesses as a small store, like the real useBusinesses.
-const auth = { businesses: {} as Record<string, string[]>, listeners: new Set<() => void>() };
+const auth = {
+  businesses: {} as Record<string, string[]>,
+  userId: "0193b6a0-7c00-7000-8000-0000000000a0",
+  listeners: new Set<() => void>(),
+};
 const subscribe = (listener: () => void) => {
   auth.listeners.add(listener);
   return () => auth.listeners.delete(listener);
 };
 export const fakeAuth = {
   useBusinesses: () => useSyncExternalStore(subscribe, () => auth.businesses),
+  useUserId: () => auth.userId,
 };
 /** Before a page opens: whose businesses these are. */
-export const signIn = (businesses: Record<string, string[]>) => {
+export const signIn = (businesses: Record<string, string[]>, userId = auth.userId) => {
+  auth.userId = userId;
   auth.businesses = businesses;
 };
 /** The business in view changes on the shown page, with no new mount. */

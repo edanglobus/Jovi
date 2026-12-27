@@ -10,8 +10,9 @@ const MINUTES_PER_DAY = 24 * 60;
 const DAY_MS = 86_400_000;
 
 /**
- * Where a job stands in the lists and the calendar (B627): its planned start, or its close when it was
- * done on an earlier business day. `plannedStart` is there only then. Same rule as `jobs.shown_start`.
+ * Where a job stands in the lists and the calendar (B627, B883): its close when it is done, else its
+ * planned start. `plannedStart` is there only when it was done on another business day than planned.
+ * Same rule as `jobs.shown_start` and `jobs.planned_other_day`.
  */
 export function shownStart(
   job: { status: JobStatus; plannedStart: string; closedAt: string | null },
@@ -19,9 +20,10 @@ export function shownStart(
 ): { start: string; plannedStart?: string } {
   const { status, plannedStart, closedAt } = job;
   const dayOf = (at: string) => businessClock(new Date(at), timeZone).day;
-  return status === "done" && closedAt !== null && dayOf(closedAt) < dayOf(plannedStart)
-    ? { start: closedAt, plannedStart }
-    : { start: plannedStart };
+  if (status !== "done" || closedAt === null) return { start: plannedStart };
+  return dayOf(closedAt) === dayOf(plannedStart)
+    ? { start: closedAt }
+    : { start: closedAt, plannedStart };
 }
 
 /** The business's wall clock at `at`: its day (`yyyy-mm-dd`) and minutes since its midnight. */
@@ -47,14 +49,18 @@ export function businessClock(at: Date, timeZone: string): { day: string; minute
 
 const dayNumber = (day: string) => Date.parse(`${day}T00:00:00Z`) / DAY_MS;
 
-/** Where a block sits on `day`: minutes from that day's business midnight, and its length. */
+/**
+ * Where a block sits on `day`: minutes from that day's business midnight, and its length.
+ * A done job stands at its close, so its block ends there: the work was before it.
+ */
 export function placeBlock(
   job: CalendarJob,
   day: string,
   timeZone: string,
 ): { startMinute: number; minutes: number } {
   const clock = businessClock(new Date(job.start), timeZone);
-  const startMinute = (dayNumber(clock.day) - dayNumber(day)) * MINUTES_PER_DAY + clock.minute;
+  const minute = job.status === "done" ? Math.max(0, clock.minute - job.minutes) : clock.minute;
+  const startMinute = (dayNumber(clock.day) - dayNumber(day)) * MINUTES_PER_DAY + minute;
   return { startMinute, minutes: job.minutes };
 }
 

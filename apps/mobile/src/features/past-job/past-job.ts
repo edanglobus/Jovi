@@ -22,6 +22,9 @@ const LOCALE = "en-US";
 const dayOf = (at: string, timeZone: string) =>
   dateTimeFormat(LOCALE, { month: "short", day: "numeric", timeZone }).format(new Date(at));
 
+const dayTimeOf = (at: string, timeZone: string) =>
+  `${dayOf(at, timeZone)}, ${formatTime(at, { locale: LOCALE, timeZone })}`;
+
 const titleOf = (job: Pick<JobDetail, "jobType" | "number">) =>
   t("pastJob.title", { jobType: job.jobType.name, number: job.number });
 
@@ -31,7 +34,7 @@ export interface PastJobHeader {
   note: string;
 }
 
-/** Adds "Originally scheduled for Dec 27" when it was done on an earlier day (B627). */
+/** Adds "Originally scheduled for Dec 27" when it was done on another day (B627). */
 function withPlan(line: string, job: JobDetail, closedAt: string | null, timeZone: string): string {
   if (job.scheduledAt === null) return line;
   const { plannedStart } = shownStart(
@@ -46,7 +49,7 @@ function withPlan(line: string, job: JobDetail, closedAt: string | null, timeZon
 /** The close is the timeline entry that moved the job to done (the newest one). */
 export function pastJobHeader(job: JobDetail, timeZone: string): PastJobHeader {
   const close = job.timeline.findLast((entry) => entry.toStatus === "done");
-  const day = close ? dayOf(close.at, timeZone) : "";
+  const day = close ? dayTimeOf(close.at, timeZone) : "";
   const line = close?.byName
     ? t("pastJob.closedBy", { day, name: close.byName })
     : t("pastJob.closed", { day });

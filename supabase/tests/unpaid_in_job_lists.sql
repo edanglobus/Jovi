@@ -119,7 +119,7 @@ select is(
                      a #>> '{groups,0,total_cents}', a #>> '{totals,paid_cents}',
                      a #>> '{totals,still_to_do_cents}', a ->> 'needs_you_jobs')
       from pg_temp.old_table() a),
-  '30 arguments: c01 can wait 5 true 9500 9500 0 0',
+  '30 arguments: c01 can wait 3 true 9500 9500 0 0',
   'Given `jobs.jobs_table` called with the arguments of the version before, then it answers as before'
 );
 -- Spec: agent-os/specs/2026-12-25-1830-web-estimate-waiting. This job has no estimate, so it is listed only

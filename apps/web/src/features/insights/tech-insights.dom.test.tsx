@@ -79,6 +79,8 @@ const isOn = (name: string) => {
   return one !== undefined && !one.disabled && one.getAttribute("aria-disabled") !== "true";
 };
 
+/** Who is signed in: the owner, not a tech of the list. */
+const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
 const WHERE = "Where the money from Dani's jobs went";
 const MONEY = "Where the money went";
 const SAME = "The same job, next to your other techs";
@@ -132,7 +134,7 @@ const subtitle = () =>
 beforeEach(() => {
   startPage();
   vi.setSystemTime(new Date("2026-12-22T18:00:00Z"));
-  signIn({ [A]: EVERYTHING });
+  signIn({ [A]: EVERYTHING }, OLIVE);
   api.answers.getOwnerInsights = ({ query }) => {
     if (query?.techId === undefined) return ok(finishedValue("2026-12"));
     if (query.techId !== DANI) return failed("not_found");
@@ -371,6 +373,16 @@ describe("one tech", () => {
     expect(title()).toBe("Dani");
     expect(linkNamed("Call")).toBeUndefined();
     expect(sentTo("listMembers")).toEqual([]);
+  });
+
+  it("Given the owner's own page, then there is no Call: nobody calls themselves (B882)", async () => {
+    signIn({ [A]: EVERYTHING }, DANI);
+
+    await open();
+
+    expect(title()).toBe("Dani");
+    expect(sentTo("listMembers")).toHaveLength(1);
+    expect(linkNamed("Call")).toBeUndefined();
   });
 
   it("Given Export, then the file is asked for that tech's jobs of that month only", async () => {
