@@ -27,10 +27,10 @@
 
 ## After Assign
 
-- [ ] Given a job was given to a tech, then a message says "Lucy Hart sent to Chris" with Change
-- [ ] Given Change, then the list of techs opens on that job to move it
-- [ ] Given the assign failed, then no message says it was sent
-- [ ] Given the business or the person changes, then the message goes
+- [x] Given a job was given to a tech, then a message says "Lucy Hart sent to Chris" with Change
+- [x] Given Change, then the list of techs opens on that job to move it
+- [x] Given the assign failed, then no message says it was sent
+- [x] Given the business or the person changes, then the message goes
 
 ## Out of scope
 

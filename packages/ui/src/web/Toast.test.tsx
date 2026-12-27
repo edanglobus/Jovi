@@ -56,13 +56,13 @@ describe("@jovi/ui/web Toast", () => {
     view.done();
   });
 
-  it("Given useToast().show({ title, description, tone }), then the toast shows its title, description and the tone's dot, with a close button named closeLabel that removes it", async () => {
+  it("Given useToast().show({ title, description, tone }), then the toast shows its title, description and the tone's mark (a check for success), with a close button named closeLabel that removes it", async () => {
     const view = mount({ title: "Job closed", description: "$185.00 split", tone: "success" });
     act(() => view.host.querySelector("button")?.click());
     const region = view.region();
     expect(region?.textContent).toContain("Job closed");
     expect(region?.textContent).toContain("$185.00 split");
-    expect(region?.innerHTML).toContain("bg-status-success");
+    expect(region?.innerHTML).toContain("text-status-success");
     const close = region?.querySelector<HTMLElement>('button[aria-label="Dismiss"]');
     expect(close).not.toBeNull();
     await act(async () => {
@@ -70,6 +70,36 @@ describe("@jovi/ui/web Toast", () => {
       await new Promise((done) => setTimeout(done, 50));
     });
     expect(view.region()?.textContent).not.toContain("Job closed");
+    view.done();
+  });
+
+  // Spec: agent-os/specs/2026-12-27-0140-web-getting-around (After Assign).
+  it("Given an action, then its button does it once and closes the toast", async () => {
+    let presses = 0;
+    const action = {
+      label: "Change",
+      onPress: () => {
+        presses += 1;
+      },
+    };
+    const view = mount({ title: "Lucy Hart sent to Chris", action });
+    act(() => view.host.querySelector("button")?.click());
+    const change = [...(view.region()?.querySelectorAll("button") ?? [])].find(
+      (one) => one.textContent === "Change",
+    );
+    await act(async () => {
+      change?.click();
+      await new Promise((done) => setTimeout(done, 50));
+    });
+    expect(presses).toBe(1);
+    expect(view.region()?.textContent).not.toContain("Lucy Hart");
+    view.done();
+  });
+
+  it("Given no action, then the toast has only its close button", () => {
+    const view = mount({ title: "Saved" });
+    act(() => view.host.querySelector("button")?.click());
+    expect(view.region()?.querySelectorAll("button")).toHaveLength(1);
     view.done();
   });
 });
