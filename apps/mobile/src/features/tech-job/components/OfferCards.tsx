@@ -49,6 +49,7 @@ function OfferCard({
         aria-label={t("today.buttonFor", { button: label, title: `${title}, ${line}` })}
         disabled={busy && pressed !== kind}
         loading={busy && pressed === kind}
+        loadingLabel={t(kind === "accept" ? "working.accepting" : "working.sending")}
         onPress={() => {
           setPressed(kind);
           press();

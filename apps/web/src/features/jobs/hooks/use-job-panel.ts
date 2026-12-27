@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useBusinesses, useUserId } from "../../auth";
 import { myBusinessesQuery } from "../../ui";
-import { chooseTechShown, holderOf } from "../assign";
+import { chooseTechShown, holderOf, mayMove } from "../assign";
 import { type CancelView, useCancel } from "./use-cancel";
 import { type ChooseTechView, useChooseTech } from "./use-choose-tech";
 import { useCloseJob } from "./use-close-job";
@@ -80,6 +80,7 @@ export function useJobPanel({ businessId, selectedId, listed, listedAt, timeZone
     selected ?? null,
     status !== undefined && chooseTechShown(status, canAssign),
     holderOf(read, actions),
+    mayMove(actions),
   );
   const sendFree = useSendFree(businessId, selected ?? null);
   // B227: Cancel job; `job.cancel` is for display only, the API decides.

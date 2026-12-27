@@ -2,7 +2,6 @@
 // and scrolls sideways. ChoiceChips is the form field; this one has no label on screen.
 import { useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
-import { LINE_SHADOW } from "../shadows";
 
 export interface FilterChip {
   id: string;
@@ -38,8 +37,10 @@ export function FilterChips({ label, chips, onPress }: FilterChipsProps) {
 
 function Chip({ chip, onPress }: { chip: FilterChip; onPress: () => void }) {
   const [pressed, setPressed] = useState(false);
-  const look = chip.on ? "border-border-strong" : "border-border-default";
-  const words = chip.on ? "font-[600] text-text-primary" : "font-[500] text-text-secondary";
+  // The look of a chosen ChoiceChips chip: one look for "chosen" (spec 2026-12-27-0140).
+  const look = chip.on ? "border-border-brand" : "border-border-strong";
+  const words = chip.on ? "text-text-link" : "text-text-secondary";
+  const rest = chip.on ? "bg-status-info-bg" : "bg-bg-surface";
   return (
     <Pressable
       role="button"
@@ -50,10 +51,9 @@ function Chip({ chip, onPress }: { chip: FilterChip; onPress: () => void }) {
       className="min-h-11 min-w-11 justify-center"
     >
       <View
-        style={chip.on ? LINE_SHADOW : undefined}
-        className={`min-h-9 items-center justify-center rounded-full border px-3.5 py-1 ${look} ${pressed ? "bg-bg-selected" : "bg-bg-surface"}`}
+        className={`min-h-9 items-center justify-center rounded-full border px-3.5 py-1 ${look} ${pressed ? "bg-bg-selected" : rest}`}
       >
-        <Text className={`font-sans text-label ${words}`}>{chip.label}</Text>
+        <Text className={`font-sans text-label font-[500] ${words}`}>{chip.label}</Text>
       </View>
     </Pressable>
   );

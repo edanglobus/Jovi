@@ -91,7 +91,7 @@ function PasswordForm({ step, logIn }: { step: PasswordStep; logIn: LogIn }) {
         />
       ) : null}
       <FormError error={lineAt("form", step)} />
-      <Button type="submit" size="xl" disabled={logIn.busy}>
+      <Button type="submit" size="xl" loading={logIn.busy} loadingLabel={t("working.checking")}>
         {t("logIn.password.submit")}
       </Button>
     </form>
@@ -108,7 +108,7 @@ function ResetForm({ step, logIn }: { step: ResetStep; logIn: LogIn }) {
     >
       <NameField step={step} logIn={logIn} />
       <FormError error={lineAt("form", step)} />
-      <Button type="submit" size="xl" disabled={logIn.busy}>
+      <Button type="submit" size="xl" loading={logIn.busy} loadingLabel={t("working.checking")}>
         {t("logIn.reset.send")}
       </Button>
       <BackToLogIn logIn={logIn} />
@@ -140,7 +140,7 @@ function ResetCodeForm({ step, logIn }: { step: ResetCodeStep; logIn: LogIn }) {
         error={lineText(lineAt("password", step))}
       />
       <FormError error={step.codeError ? null : lineAt("form", step)} />
-      <Button type="submit" size="xl" disabled={logIn.busy}>
+      <Button type="submit" size="xl" loading={logIn.busy} loadingLabel={t("working.checking")}>
         {t("logIn.newPassword.save")}
       </Button>
       <BackToLogIn logIn={logIn} />

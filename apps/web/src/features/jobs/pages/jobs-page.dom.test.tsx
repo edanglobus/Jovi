@@ -1210,7 +1210,7 @@ describe("jobs page job drawer extras (B255)", () => {
 
       await resendToDani();
 
-      expect(inDialog("Resend to 1")?.disabled).toBe(true);
+      expect(inDialog("Sending")?.getAttribute("aria-disabled")).toBe("true");
     });
   });
 
@@ -2186,7 +2186,7 @@ describe("jobs page Resend to (B297)", () => {
     await settle();
 
     expect(sentTo("sendOffers")).toHaveLength(1);
-    expect(mainButton()?.disabled).toBe(true);
+    expect(inDialog("Sending")?.getAttribute("aria-disabled")).toBe("true");
   });
 
   it("Given the free techs read fails, when the list shows, then an error with Try again shows and Resend to N is off", async () => {

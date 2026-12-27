@@ -69,7 +69,12 @@ function Body(props: PanelProps) {
   if (state === "loading") return <LoadingState label={t("jobs.loading")} />;
   if (state === "error" || (state !== "offline" && !page)) {
     return (
-      <ErrorState title={t("jobs.error")} body={t("jobs.errorBody")} onRetry={props.onRetry} />
+      <ErrorState
+        title={t("jobs.error")}
+        body={t("jobs.errorBody")}
+        onRetry={props.onRetry}
+        retryVariant="secondary"
+      />
     );
   }
   const canClear = filtersOn(props.filters, props.search) || props.drillChip !== null;

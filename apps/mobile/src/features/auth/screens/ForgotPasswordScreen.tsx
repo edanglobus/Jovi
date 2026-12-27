@@ -24,7 +24,11 @@ export function ForgotPasswordScreen() {
         returnKeyType="send"
         onSubmitEditing={() => void forgot.submit()}
       />
-      <Button loading={forgot.sending} onPress={() => void forgot.submit()}>
+      <Button
+        loading={forgot.sending}
+        loadingLabel={t("working.sending")}
+        onPress={() => void forgot.submit()}
+      >
         {t("auth.forgot.send")}
       </Button>
     </AuthScreen>

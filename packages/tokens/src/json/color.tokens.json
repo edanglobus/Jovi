@@ -353,10 +353,10 @@
     },
     "action": {
       "primary": {
-        "$value": "{primitive.gray.900}"
+        "$value": "{primitive.brand.600}"
       },
       "primary-hover": {
-        "$value": "{primitive.gray.800}"
+        "$value": "{primitive.brand.800}"
       },
       "destructive": {
         "$value": "{primitive.error.600}"
@@ -595,15 +595,15 @@
       "primary": {
         "$value": {
           "colorSpace": "srgb",
-          "components": [0.9529, 0.9608, 0.9725],
-          "hex": "#F3F5F8"
+          "components": [0.5529, 0.702, 1.0],
+          "hex": "#8DB3FF"
         }
       },
       "primary-hover": {
         "$value": {
           "colorSpace": "srgb",
-          "components": [0.851, 0.8784, 0.9176],
-          "hex": "#D9E0EA"
+          "components": [0.6627, 0.7765, 1.0],
+          "hex": "#A9C6FF"
         }
       },
       "destructive": {

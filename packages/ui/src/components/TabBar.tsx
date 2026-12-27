@@ -157,10 +157,10 @@ function Action({ label, icon, onPress }: NonNullable<TabBarProps["action"]>) {
         <Animated.View style={press.style}>
           <View
             aria-hidden
-            className={`h-16 w-16 items-center justify-center rounded-full border border-text-primary ${pressed ? "bg-bg-selected" : "bg-bg-surface"}`}
+            className={`h-16 w-16 items-center justify-center rounded-full ${pressed ? "bg-action-primary-hover" : "bg-action-primary"}`}
             style={FLOAT_SHADOW}
           >
-            <Icon name={icon} size={24} color={colors.text.primary} />
+            <Icon name={icon} size={24} color={colors.text.onAction} />
           </View>
         </Animated.View>
       )}

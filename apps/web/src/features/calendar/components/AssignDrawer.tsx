@@ -192,7 +192,13 @@ export function AssignDrawer(props: AssignDrawerProps) {
           <Button variant="secondary" size="sm" onClick={onClose}>
             {t("calendar.assign.cancel")}
           </Button>
-          <Button size="sm" onClick={onSend} disabled={button.disabled || sending}>
+          <Button
+            size="sm"
+            onClick={onSend}
+            disabled={button.disabled}
+            loading={sending}
+            loadingLabel={t("working.sending")}
+          >
             {button.label}
           </Button>
         </>

@@ -189,7 +189,8 @@ describe("forms in the job's place", () => {
       await press(inDialog("Save changes"));
       await press(inDialog("Cancel"));
       await press(inDialog("Edit job"));
-      const fresh = words(dialog());
+      // The old save ends, and with it the word on the button.
+      const fresh = words(dialog()).replace("Saving", "Save changes");
 
       save.answer(result);
       await settle();

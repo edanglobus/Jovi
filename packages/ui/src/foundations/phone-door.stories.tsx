@@ -19,7 +19,7 @@ function PressBox() {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Press me"
-        className="h-24 rounded-card bg-action-primary p-4"
+        className="h-24 rounded-card bg-text-primary p-4"
         onPressIn={onPressIn}
         onPressOut={onPressOut}
       />

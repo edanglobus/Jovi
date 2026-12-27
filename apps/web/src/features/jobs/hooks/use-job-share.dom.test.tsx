@@ -565,7 +565,7 @@ describe("tech share change", () => {
     await step("Raise share", 5);
 
     await press(button("Save share"));
-    await press(button("Save share"));
+    await press(button("Saving"));
 
     expect(api.saves).toHaveLength(1);
   });

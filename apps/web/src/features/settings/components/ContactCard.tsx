@@ -58,10 +58,17 @@ function FeedbackForm({ canEmail }: { canEmail: boolean }) {
               <FormNote>{t("settings.help.sent")}</FormNote>
               {canEmail ? <FormNote>{t("settings.help.needAnswer")}</FormNote> : null}
             </>
+          ) : feedback.text.trim() === "" ? (
+            <FormNote>{t("settings.help.writeFirst")}</FormNote>
           ) : null}
         </div>
-        <Button disabled={!feedback.canSend} aria-busy={isBusy} onClick={() => void send()}>
-          {t(isBusy ? "settings.help.sending" : "settings.help.send")}
+        <Button
+          disabled={!feedback.canSend}
+          loading={isBusy}
+          loadingLabel={t("settings.help.sending")}
+          onClick={() => void send()}
+        >
+          {t("settings.help.send")}
         </Button>
       </div>
     </div>

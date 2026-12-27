@@ -83,6 +83,18 @@ export function partsTotals(parts: PartDraft[]) {
 export const needsPartsConfirm = (amountCents: number, parts: PartDraft[]): boolean =>
   partsTotals(parts).totalCents > amountCents;
 
+/** What is still to fill in before a done close can go; `other`: Other is picked, not yet which one. */
+export function missingForClose(form: {
+  amount: string;
+  paymentMethod: PaymentMethod | null;
+  other: boolean;
+}): "price" | "how" | "which" | "priceAndHow" | null {
+  const noPrice = form.amount.trim() === "";
+  if (form.paymentMethod !== null) return noPrice ? "price" : null;
+  if (noPrice) return "priceAndHow";
+  return form.other ? "which" : "how";
+}
+
 export type CloseBody = (typeof closeJob)["body"]["_input"];
 export type PreviewBody = (typeof previewJobClose)["body"]["_input"];
 

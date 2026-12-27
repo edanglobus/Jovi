@@ -20,8 +20,23 @@ import { useTabTitle } from "../hooks/use-tab-title";
 import { PhoneMenu } from "./PhoneMenu";
 import { WebSidebar } from "./WebSidebar";
 
+/** Where a new job is the main thing to do; elsewhere it is a second button. */
+const NEW_JOB_PAGES: ReadonlySet<string> = new Set(["/", "/jobs", "/calendar", "/customers"]);
 /** The New job form's file is asked this long after the shell shows. */
 const NEW_JOB_LOAD_MS = 1500;
+
+function NewJobButton(props: { pathname: string; phone: boolean; onClick: () => void }) {
+  return (
+    <Button
+      variant={NEW_JOB_PAGES.has(props.pathname) ? "primary" : "secondary"}
+      size={props.phone ? "sm" : "md"}
+      icon="plus"
+      onClick={props.onClick}
+    >
+      {t("newJob.open")}
+    </Button>
+  );
+}
 
 /** A background's own color, fading into the page's (B673). Clean has none. It scrolls away. */
 const TOP_COLOR =
@@ -79,9 +94,7 @@ export function AppShell({
   const toolbar = (
     <>
       {canCreate ? (
-        <Button size={phone ? "sm" : "md"} icon="plus" onClick={() => openNewJob()}>
-          {t("newJob.open")}
-        </Button>
+        <NewJobButton pathname={pathname} phone={phone} onClick={() => openNewJob()} />
       ) : null}
       <NotificationsBell />
     </>
