@@ -22,13 +22,20 @@ export const calendarQueryKey = (businessId: string, from: string, days: number)
 export interface CalendarPicks {
   businessId: string | null;
   day: string | null;
+  /** The first of the seven days shown; null: today, so what is ahead shows. */
+  from: string | null;
   techId: string | null;
 }
 
 /** The chip that is no tech. */
 export const EVERYONE = "everyone";
 
-export const startPicks = (): CalendarPicks => ({ businessId: null, day: null, techId: null });
+export const startPicks = (): CalendarPicks => ({
+  businessId: null,
+  day: null,
+  from: null,
+  techId: null,
+});
 /** The day stays; a tech of one business is not in the other. */
 export const pickBusiness = (picks: CalendarPicks, businessId: string): CalendarPicks => ({
   ...picks,
@@ -39,13 +46,29 @@ export const pickTech = (picks: CalendarPicks, chipId: string): CalendarPicks =>
   ...picks,
   techId: chipId === EVERYONE ? null : chipId,
 });
-export const pickDay = (picks: CalendarPicks, day: string): CalendarPicks => ({ ...picks, day });
-/** The arrows: the same weekday, a week back or ahead. */
-export const moveWeek = (picks: CalendarPicks, from: string, step: -1 | 1): CalendarPicks =>
-  pickDay(picks, shiftDay(from, "week", step));
+/** `from` too, so the days stay where they are when midnight passes. */
+export const pickDay = (picks: CalendarPicks, day: string, from: string): CalendarPicks => ({
+  ...picks,
+  day,
+  from,
+});
+/** The arrows: the same weekday, seven days back or ahead. */
+export const moveWeek = (
+  picks: CalendarPicks,
+  shown: { day: string; from: string },
+  step: -1 | 1,
+): CalendarPicks =>
+  pickDay(picks, shiftDay(shown.day, "week", step), shiftDay(shown.from, "week", step));
+export const backToToday = (picks: CalendarPicks): CalendarPicks => ({
+  ...picks,
+  day: null,
+  from: null,
+});
 
 export const shownDay = (picks: CalendarPicks, now: Date, timeZone: string): string =>
   picks.day ?? businessClock(now, timeZone).day;
+export const firstDay = (picks: CalendarPicks, now: Date, timeZone: string): string =>
+  picks.from ?? businessClock(now, timeZone).day;
 
 /** The businesses whose every job the person sees, by id. */
 const calendarBusinesses = (businesses: BusinessActions): string[] =>

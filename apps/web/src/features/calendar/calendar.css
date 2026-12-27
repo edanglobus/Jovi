@@ -1,0 +1,10 @@
+/* The calendar in a phone's window: the techs over the list, scrolling sideways when there are many. */
+.calendar-phone-list {
+  display: grid;
+  gap: var(--space-lg);
+  min-inline-size: 0;
+}
+
+.calendar-phone-list > * {
+  min-inline-size: 0;
+}

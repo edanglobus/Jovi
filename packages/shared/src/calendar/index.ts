@@ -16,3 +16,11 @@ export {
   weekDays,
   weekStart,
 } from "./calendar";
+export {
+  type DayBar,
+  freeHourFrom,
+  shortNames,
+  type TechDay,
+  type TechLine,
+  techDay,
+} from "./tech-day";

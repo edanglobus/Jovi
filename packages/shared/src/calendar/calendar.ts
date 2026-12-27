@@ -84,9 +84,14 @@ export function weekStart(day: string): string {
   return addDays(day, -((weekday + 6) % 7));
 }
 
-/** What to ask the API for: the day, or Monday to Sunday of its week. */
-export const calendarRequest = (view: CalendarView, day: string): { from: string; days: number } =>
-  view === "week" ? { from: weekStart(day), days: 7 } : { from: day, days: 1 };
+/** What to ask the API for: the day, or the seven days from it, so a Sunday shows what is ahead. */
+export const calendarRequest = (
+  view: CalendarView,
+  day: string,
+): { from: string; days: number } => ({
+  from: day,
+  days: view === "week" ? 7 : 1,
+});
 
 /** The asked days with each day's jobs, by the business day a job starts on. */
 export function weekDays(calendar: Calendar): { day: string; jobs: CalendarJob[] }[] {

@@ -184,6 +184,7 @@ describe("Jobs: a refusal, then a 500", () => {
           input.params?.jobId === james.id ? answer() : detailsOf(all)(input);
       };
       await open(<Page />);
+      await press(button("Show jobs done today"));
       await openRow("James Carter");
       const held = title();
 
@@ -377,6 +378,7 @@ describe("Jobs: permissions", () => {
     async (code) => {
       listOf(doneJob(), kevin(), job());
       await open(<Page />);
+      await press(button("Show jobs done today"));
       await openRow("James Carter");
 
       await refuse((answer) => {

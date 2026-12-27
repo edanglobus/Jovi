@@ -30,7 +30,7 @@ const divider = (index: number) => (index > 0 ? "border-t border-border-default"
 
 function Title({ title, line }: { title: string | undefined; line: string | undefined }) {
   return (
-    <View className="min-w-0 shrink">
+    <View className="min-w-0 shrink grow">
       <Text role="heading" className="font-sans text-body font-[600] text-text-primary">
         {title}
       </Text>

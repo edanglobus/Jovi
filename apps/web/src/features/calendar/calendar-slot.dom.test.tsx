@@ -35,6 +35,7 @@ import {
   ok,
   pickedView,
   press,
+  setWindowWidth,
   tearDown,
   wait,
   words,
@@ -285,5 +286,41 @@ describe("calendar slot (Permissions)", () => {
     expect(newJob.mock.calls).toEqual([
       [undefined, { businessId: B, scheduledAt: "2026-12-22T22:00:00.000Z", techId: DANI }],
     ]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-27-1930-calendar-and-jobs (E5)
+describe("calendar slot in a phone's window", () => {
+  beforeEach(() => setWindowWidth(390));
+
+  it("Given Day, when Add a job is pressed, then New job opens at the next whole hour, with the picked tech at their first free one", async () => {
+    const busy = jobOf({ start: "2026-12-22T21:00:00.000Z" }, 60);
+    await open([busy]);
+    await press(button("Add a job"));
+    await press(host.querySelector('button[aria-label^="Dani Reyes"]'));
+    await press(button("Add a job"));
+
+    expect(newJob.mock.calls.map(([, slot]) => slot)).toEqual([
+      { businessId: A, scheduledAt: "2026-12-22T21:00:00.000Z", techId: null },
+      { businessId: A, scheduledAt: "2026-12-22T22:00:00.000Z", techId: DANI },
+    ]);
+  });
+
+  it("Given a day with no jobs, then the note says how to add one there, not to press a free time", async () => {
+    await open([]);
+
+    expect(words(host)).toContain("Add a job opens at the next free hour.");
+    expect(words(host)).not.toContain("Press a free time");
+  });
+
+  it("Given a day that is over, or a person without `job.create`, then there is no Add a job", async () => {
+    await open();
+    await press(button("Previous day"));
+    const before = button("Add a job");
+    auth.businesses[A] = OWNER.filter((action) => action !== "job.create");
+    await press(button("Today"));
+
+    expect(before).toBeFalsy();
+    expect(button("Add a job")).toBeFalsy();
   });
 });

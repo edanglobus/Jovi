@@ -12,7 +12,6 @@ import {
   isGoneCode,
   nowLine,
   placeBlock,
-  weekStart,
 } from "@jovi/shared";
 import { personName, t } from "../../i18n";
 import { heldState, type PageState, type QueryView } from "../ui";
@@ -25,7 +24,6 @@ export {
   placeBlock,
   shiftDay,
   weekDays,
-  weekStart,
 } from "@jovi/shared";
 
 /** The second part of the calendar's query keys, after "jobs". */
@@ -81,7 +79,7 @@ const dayFormat = (day: string, options: Intl.DateTimeFormatOptions): string =>
 export const dayTitle = (day: string): string =>
   dayFormat(day, { weekday: "long", month: "long", day: "numeric" });
 
-/** "December 8 to 14", or "December 29 to January 4" across months: the week from Monday `from`. */
+/** "December 8 to 14", or "December 29 to January 4" across months: the seven days from `from`. */
 export function weekTitle(from: string): string {
   const to = addDays(from, 6);
   const sameMonth = from.slice(0, 7) === to.slice(0, 7);
@@ -100,7 +98,7 @@ export interface WeekHead {
   isToday: boolean;
 }
 
-/** The seven day heads from Monday `from`; `today` is the business day. */
+/** The seven day heads from `from`; `today` is the business day. */
 export const weekHeads = (from: string, today: string): WeekHead[] =>
   Array.from({ length: 7 }, (_, i) => {
     const day = addDays(from, i);
@@ -121,17 +119,26 @@ export const shortTime = (minute: number): string =>
 
 /**
  * The first day the toolbar shows and moves from: the held calendar's, else the asked day (the
- * toolbar stays on a load error). The Week's is its Monday.
+ * toolbar stays on a load error).
  */
-export const shownDay = (
-  view: CalendarView,
-  calendar: Calendar | undefined,
-  day: string,
-): string => (view === "week" ? weekStart(calendar?.from ?? day) : (calendar?.from ?? day));
+export const shownDay = (calendar: Calendar | undefined, day: string): string =>
+  calendar?.from ?? day;
+
+/** Beside the Day / Week switch in a phone's window: "Sun, Dec 27" or "Dec 27 to Jan 2". */
+function shortTitle(view: CalendarView, shown: string): string {
+  const short = { month: "short", day: "numeric" } as const;
+  if (view === "day") return dayFormat(shown, { weekday: "short", ...short });
+  return t("calendar.weekRange", {
+    from: dayFormat(shown, short),
+    to: dayFormat(addDays(shown, 6), short),
+  });
+}
 
 /** The toolbar title: "Thursday, December 11" (Day) or "December 8 to 14" (Week). */
-export const toolbarTitle = (view: CalendarView, shown: string): string =>
-  view === "week" ? weekTitle(shown) : dayTitle(shown);
+export const toolbarTitle = (view: CalendarView, shown: string, isShort = false): string => {
+  if (isShort) return shortTitle(view, shown);
+  return view === "week" ? weekTitle(shown) : dayTitle(shown);
+};
 
 /** "8 AM", "12 PM" for the hour rail. */
 export const hourLabel = (hour: number): string =>
@@ -141,6 +148,10 @@ export const hourLabel = (hour: number): string =>
 
 /** "2:40 PM" for the now line: the shared assign time (B263). */
 export { timeLabel } from "../ui";
+
+/** The day asked for: the picked one, else today where the business is, once that is known. */
+export const askedDay = (picked: string | null, zone: string | null, now: Date): string =>
+  picked ?? (zone ? businessClock(now, zone).day : browserDay(now));
 
 /** Today in the business time zone (the Today button), never the browser's day. */
 export const businessToday = (now: Date, timeZone: string): string =>

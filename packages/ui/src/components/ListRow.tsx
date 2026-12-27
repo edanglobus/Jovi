@@ -13,6 +13,8 @@ export type ListRowTone = "neutral" | "warning" | "error";
 
 export type ListRowProps = Omit<NativeProps<ViewProps>, "children"> & {
   title: string;
+  /** The start of `title` that stands out ("Grace Kim" of "Grace Kim, Rekey"); the title stays on one line then. */
+  lead?: string | undefined;
   line?: string;
   /** The line's color: warning for what can't wait, error for what is late. */
   tone?: ListRowTone;
@@ -166,8 +168,22 @@ function End({ amount, value, end, opens, picked, checked }: EndProps) {
   );
 }
 
+/** With large text the title goes on under itself: nothing is cut then. */
+function Title({ title, lead }: { title: string; lead: string | undefined }) {
+  const { fontScale } = useWindowDimensions();
+  const look = "font-sans text-body font-[500] text-text-primary";
+  if (!lead || !title.startsWith(lead)) return <Text className={look}>{title}</Text>;
+  return (
+    <Text numberOfLines={fontScale > 1 ? undefined : 1} className={look}>
+      {lead}
+      <Text className="font-[400] text-text-secondary">{title.slice(lead.length)}</Text>
+    </Text>
+  );
+}
+
 export function ListRow({
   title,
+  lead,
   line,
   tone = "neutral",
   icon,
@@ -213,7 +229,7 @@ export function ListRow({
       >
         <Start icon={icon} avatar={avatar} date={date} />
         <View className="min-w-0 flex-1">
-          <Text className="font-sans text-body font-[500] text-text-primary">{title}</Text>
+          <Title title={title} lead={lead} />
           {line ? (
             <Text className={`font-sans text-body-small ${LINE_TONES[tone]}`}>{line}</Text>
           ) : null}

@@ -1,3 +1,4 @@
+import "../jobs.css";
 import type { JobsTablePage } from "@jovi/shared";
 import { DRAWER_ROOM, FilterChips } from "@jovi/ui/web";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
@@ -141,7 +142,14 @@ function JobsList(props: PanelProps) {
     <PageHeader
       title={t("jobs.title")}
       subtitle={t("jobs.subtitle")}
-      actions={props.importHref === null ? undefined : <ImportLink href={props.importHref} />}
+      actions={
+        // A file of past jobs is on a computer: in a phone's window the list gets its room.
+        props.importHref === null ? undefined : (
+          <span className="jobs-import">
+            <ImportLink href={props.importHref} />
+          </span>
+        )
+      }
     />
   );
   if (props.state === "no_access") {

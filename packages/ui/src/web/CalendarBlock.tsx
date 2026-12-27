@@ -26,7 +26,8 @@ export type CalendarBlock = {
   title: string;
   /** "Rekey, 2 locks, 5 Hill Dr" */
   line: string;
-  status: CalendarStatus;
+  /** Left out when its look says it (accepted). */
+  status?: CalendarStatus | undefined;
   /** open: no tech yet. active: the tech is on it. closed: done or canceled. */
   look: "open" | "taken" | "active" | "closed";
   /** "40 min late, was 1:30 PM" */
@@ -81,7 +82,7 @@ export const calendarBlockMinutes = (block: Omit<CalendarBlock, "onOpen">): numb
 
 const LINE = "m-0 truncate text-[13px] leading-[18px]";
 
-const LOOKS: Record<CalendarBlock["look"], string> = {
+export const LOOKS: Record<CalendarBlock["look"], string> = {
   open: "border-dashed border-status-warning bg-bg-surface",
   taken: "border-solid border-border-strong bg-bg-surface hover:border-text-quaternary",
   active: "border-solid border-border-brand bg-bg-brand-subtle hover:border-fg-brand",
@@ -106,7 +107,16 @@ export function MoveButton({ move, className }: { move: CalendarMove; className?
   );
 }
 
-function Status({ status, className }: { status: CalendarStatus; className?: string }) {
+/** `isDot`: no room for the words, so they are only read aloud. */
+function Status({
+  status,
+  className,
+  isDot = false,
+}: {
+  status: CalendarStatus;
+  className?: string;
+  isDot?: boolean;
+}) {
   return (
     <Badge
       tone={status.tone}
@@ -116,15 +126,15 @@ function Status({ status, className }: { status: CalendarStatus; className?: str
         className,
       )}
     >
-      <span title={status.words} className="truncate">
+      <span title={status.words} className={isDot ? "sr-only" : "truncate"}>
         {status.words}
       </span>
     </Badge>
   );
 }
 
-function BlockButton({ button }: { button: CalendarBlockButton }) {
-  const look = "relative z-[1] h-8 px-3.5 text-[13px]";
+export function BlockButton({ button }: { button: CalendarBlockButton }) {
+  const look = "relative z-[1] h-8 px-3 text-[13px]";
   if ("href" in button) {
     return (
       <ButtonLink
@@ -153,11 +163,13 @@ function BlockButton({ button }: { button: CalendarBlockButton }) {
 }
 
 /** The gray line, the note, the status and how late, under the title. */
-function Lines({ block, id }: { block: CalendarBlock; id: string }) {
+function Lines({ block, id, isNarrow }: { block: CalendarBlock; id: string; isNarrow: boolean }) {
   const { button, late, line, move, note, status } = block;
   const short = isShortCalendarBlock(block);
   const beside = isBesideStatus(block) ? button : undefined;
-  const moveButton = move ? <MoveButton move={move} className="-my-2 -me-2 size-7" /> : null;
+  // No room beside another job: its panel can change the tech too.
+  const moveButton =
+    move && !isNarrow ? <MoveButton move={move} className="-my-2 -me-2 size-7" /> : null;
   return (
     <div id={id}>
       <div className="flex h-[18px] items-center gap-2">
@@ -174,7 +186,8 @@ function Lines({ block, id }: { block: CalendarBlock; id: string }) {
             beside ? "h-8" : "h-[18px]",
           )}
         >
-          <Status status={status} /> {beside ? <BlockButton button={beside} /> : null}
+          {status ? <Status status={status} /> : <span />}{" "}
+          {beside ? <BlockButton button={beside} /> : null}
           {moveButton}
         </div>
       )}
@@ -195,6 +208,7 @@ export function CalendarBlockView({
 }) {
   const details = useId();
   const { button, look } = block;
+  const isNarrow = lane.of > 1;
   return (
     <div
       data-job={block.id}
@@ -207,7 +221,11 @@ export function CalendarBlockView({
         insetInlineStart: `calc(${(lane.lane / lane.of) * 100}% + 7px)`,
         inlineSize: `calc(${100 / lane.of}% - 14px)`,
       }}
-      className={cn("absolute box-border rounded-control border px-3 py-2", LOOKS[look])}
+      className={cn(
+        "absolute box-border rounded-control border py-2",
+        isNarrow ? "px-2" : "px-3",
+        LOOKS[look],
+      )}
     >
       <div data-first-line="" className="flex h-5 items-center justify-between gap-3">
         <button
@@ -223,11 +241,11 @@ export function CalendarBlockView({
         >
           {block.title}
         </button>{" "}
-        {isShortCalendarBlock(block) ? (
-          <Status status={block.status} className="max-w-[60%] shrink-0" />
+        {isShortCalendarBlock(block) && block.status ? (
+          <Status status={block.status} isDot={isNarrow} className="max-w-[60%] shrink-0" />
         ) : null}
       </div>
-      <Lines block={block} id={details} />{" "}
+      <Lines block={block} id={details} isNarrow={isNarrow} />{" "}
       {button && !isBesideStatus(block) ? (
         <div className="mt-2">
           <BlockButton button={button} />

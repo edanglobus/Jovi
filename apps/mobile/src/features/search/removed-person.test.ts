@@ -58,6 +58,6 @@ describe("Removed person on phone search rows", () => {
       },
     });
 
-    expect(group?.rows[0]?.line).toBe("12:00 PM, Removed person, Done");
+    expect(group?.rows[0]?.line).toBe("12:00 PM, Removed person");
   });
 });

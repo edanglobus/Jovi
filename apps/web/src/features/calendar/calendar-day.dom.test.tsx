@@ -148,9 +148,9 @@ describe("calendar day blocks", () => {
     expect(firstLine(day.sarah)).toMatch(/^Sarah Miller ?Done$/);
     expect(firstLine(day.james)).toBe("James Carter");
     expect(words(block(day.james))).toMatch(/23 Pine Rd ?Done, 9:00 AM$/);
-    expect(words(block(day.omar))).toContain("Accepted, 5:15 PM");
-    // Beside the title there is no room for the time too.
-    expect(firstLine(short)).toMatch(/^Omar Haddad ?Accepted$/);
+    expect(words(block(day.omar))).toContain("5:15 PM");
+    // Accepted is what a booked job is, so it isn't said (F3).
+    expect(firstLine(short)).toBe("Omar Haddad");
   });
 
   it("Given two short jobs one after the other, when Day shows, then they sit side by side and nothing is cut off", async () => {

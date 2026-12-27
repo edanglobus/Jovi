@@ -1,22 +1,35 @@
 // The owner's calendar (B506, design/v4/calendar-customers/phone-calendar.png): a week strip, the techs and one
 // day as a list. What it says is in ../day-list.ts, what it asks in ../calendar-read.ts.
-import { type BusinessActions, type CalendarJob, weekStart } from "@jovi/shared";
-import { FilterChips, FormNote, IconButton, StateCard, space } from "@jovi/ui";
+import { type BusinessActions, businessClock, type CalendarJob } from "@jovi/shared";
+import { Button, FilterChips, FormNote, IconButton, StateCard, space } from "@jovi/ui";
 import { type Href, useRouter } from "expo-router";
+import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { BackPage, useBusinessNames } from "../../shell";
 import { useTimeOff } from "../../team";
-import { businessChips, moveWeek, pickBusiness, pickDay, pickTech } from "../calendar";
+import { backToToday, businessChips, moveWeek, pickBusiness, pickDay, pickTech } from "../calendar";
 import { type CalendarState, pageParts, stateWords } from "../calendar-read";
+import { DoneLine } from "../components/DoneLine";
 import { EmptyDay } from "../components/EmptyDay";
 import { JobCard } from "../components/JobCard";
 import { NowLine } from "../components/NowLine";
+import { TechBoard } from "../components/TechBoard";
 import { WeekStrip } from "../components/WeekStrip";
-import { type DayView, dayRows, dayTitle, emptyDay, techChips, weekStrip } from "../day-list";
+import {
+  addSlot,
+  type DayView,
+  dayBoard,
+  dayRows,
+  dayTitle,
+  emptyDay,
+  techChips,
+  weekStrip,
+} from "../day-list";
 import { useCalendar } from "../hooks/use-calendar";
+import { newJobParams } from "../slot";
 
 interface CalendarScreenProps {
   /** The route a press on a job goes to, as from Jobs; null: nowhere. */
@@ -46,7 +59,7 @@ function CalendarPage({
   const { bottom } = useSafeAreaInsets();
   const { picks, setPicks, state, readAgain, shown } = useCalendar(businesses);
   const businessId = shown.businessId ?? "";
-  const { timeOff } = useTimeOff(businessId, businessId ? weekStart(shown.day) : null);
+  const { timeOff } = useTimeOff(businessId, businessId ? shown.from : null);
   const view: DayView = {
     ...shown,
     timeOff,
@@ -58,15 +71,24 @@ function CalendarPage({
   const parts = pageParts(state);
   const chips = businessChips(businesses, picks, useBusinessNames(userId));
   const { title, line } = dayTitle(view);
+  const today = businessClock(view.now, view.timeZone).day;
   const hasStrip = parts.includes("strip");
-  const move = (step: -1 | 1) => setPicks((now) => moveWeek(now, view.day, step));
+  const isAtToday = picks.day === null || (view.day === today && view.from === today);
+  const move = (step: -1 | 1) => setPicks((now) => moveWeek(now, view, step));
 
   return (
     <BackPage
       title={title}
       subtitle={line}
       parent={{ label: t("tabs.jobs"), href: "/jobs" }}
-      end={hasStrip ? <WeekArrows onMove={move} /> : null}
+      end={
+        hasStrip ? (
+          <WeekArrows
+            onMove={move}
+            onToday={isAtToday ? null : () => setPicks((now) => backToToday(now))}
+          />
+        ) : null
+      }
     >
       <ScrollView
         style={styles.list}
@@ -82,26 +104,46 @@ function CalendarPage({
         {hasStrip ? (
           <WeekStrip
             days={weekStrip(view)}
-            onPick={(day) => setPicks((now) => pickDay(now, day))}
+            onPick={(day) => setPicks((now) => pickDay(now, day, view.from))}
           />
         ) : null}
         {parts.includes("techs") ? (
-          <FilterChips
-            label={t("calendar.techs")}
-            chips={techChips(view)}
-            onPress={(id) => setPicks((now) => pickTech(now, id))}
-          />
+          <Techs view={view} onPick={(id) => setPicks((now) => pickTech(now, id))} />
         ) : null}
         <StateNote state={state} onTryAgain={readAgain} />
-        {parts.includes("day") ? <Day view={view} onOpen={(route) => router.push(route)} /> : null}
+        {parts.includes("day") ? (
+          <Day key={view.day} view={view} onOpen={(route) => router.push(route)} />
+        ) : null}
       </ScrollView>
     </BackPage>
   );
 }
 
-function WeekArrows({ onMove }: { onMove: (step: -1 | 1) => void }) {
+/** The techs with their hours of the day; with nothing to compare, only their names. */
+function Techs({ view, onPick }: { view: DayView; onPick: (id: string) => void }) {
+  const board = dayBoard(view);
+  return board ? (
+    <TechBoard board={board} onPick={onPick} />
+  ) : (
+    <FilterChips label={t("calendar.techs")} chips={techChips(view)} onPress={onPick} />
+  );
+}
+
+function WeekArrows({
+  onMove,
+  onToday,
+}: {
+  onMove: (step: -1 | 1) => void;
+  /** Null: today is shown already. */
+  onToday: (() => void) | null;
+}) {
   return (
     <View style={styles.arrows}>
+      {onToday ? (
+        <Button size="sm" variant="secondary" onPress={onToday}>
+          {t("calendar.backToToday")}
+        </Button>
+      ) : null}
       <IconButton
         look="bare"
         size={44}
@@ -138,17 +180,28 @@ function StateNote({ state, onTryAgain }: { state: CalendarState; onTryAgain: ()
 }
 
 function Day({ view, onOpen }: { view: DayView; onOpen: (route: Href) => void }) {
+  const [showsDone, setShowsDone] = useState(false);
   const empty = emptyDay(view);
   if (empty) return <EmptyDay day={empty} onOpen={onOpen} />;
+  const slot = addSlot(view);
   return (
     <View style={styles.day}>
-      {dayRows(view).map((row) =>
-        row.kind === "now" ? (
-          <NowLine key="now" time={row.time} />
-        ) : (
-          <JobCard key={row.id} row={row} onOpen={onOpen} />
-        ),
-      )}
+      {dayRows(view, showsDone).map((row) => {
+        if (row.kind === "now") return <NowLine key="now" time={row.time} />;
+        if (row.kind === "job") return <JobCard key={row.id} row={row} onOpen={onOpen} />;
+        return <DoneLine key="done" row={row} onPress={() => setShowsDone(!showsDone)} />;
+      })}
+      {slot ? (
+        <Button
+          size="md"
+          variant="secondary"
+          icon="plus"
+          style={styles.add}
+          onPress={() => onOpen({ pathname: "/new-job", params: newJobParams(slot) })}
+        >
+          {t("calendar.add")}
+        </Button>
+      ) : null}
     </View>
   );
 }
@@ -157,6 +210,7 @@ const styles = StyleSheet.create({
   // Out to the page's edges, so the chips run off them.
   list: { marginHorizontal: -space.lg },
   content: { gap: space.md, paddingHorizontal: space.lg },
-  arrows: { flexDirection: "row" },
+  arrows: { flexDirection: "row", alignItems: "center" },
+  add: { marginTop: space.sm },
   day: { gap: space.sm },
 });

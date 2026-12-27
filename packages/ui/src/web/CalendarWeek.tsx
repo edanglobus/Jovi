@@ -49,14 +49,14 @@ export type CalendarWeekProps = {
 
 const LINE = "border-0 border-solid border-border-default";
 const TODAY = "bg-bg-page/50";
-const FIRST = "sticky start-0 z-[2] w-[176px] bg-bg-surface max-[600px]:w-[132px]";
+const FIRST = "sticky start-0 z-[2] w-[156px] bg-bg-surface";
 
 export function CalendarWeek({ label, days, rows }: CalendarWeekProps) {
   return (
     <div className="overflow-x-auto rounded-card border border-solid border-border-default bg-bg-surface font-sans">
       <table
         aria-label={label}
-        className="m-0 w-full min-w-[1080px] table-fixed border-separate border-spacing-0"
+        className="m-0 w-full min-w-[940px] table-fixed border-separate border-spacing-0"
       >
         <thead>
           <tr>
@@ -95,7 +95,7 @@ export function CalendarWeek({ label, days, rows }: CalendarWeekProps) {
               <th
                 scope="row"
                 data-head=""
-                className={cn(LINE, "border-t py-3.5 ps-3.5 pe-2 text-start align-top", FIRST)}
+                className={cn(LINE, "border-t py-3.5 ps-3 pe-1.5 text-start align-top", FIRST)}
               >
                 <div className="flex items-center gap-2.5">
                   <CalendarHead name={row.name} line={row.line} isPerson={row.isPerson} />
@@ -111,7 +111,7 @@ export function CalendarWeek({ label, days, rows }: CalendarWeekProps) {
                   }}
                   className={cn(
                     LINE,
-                    "cursor-pointer border-s border-t px-2 py-2 pb-3.5 align-top",
+                    "cursor-pointer border-s border-t px-1.5 py-2 pb-3.5 align-top",
                     day.isToday && TODAY,
                     "[&:not(:has([data-job]:hover))]:hover:bg-bg-hover",
                   )}
@@ -135,12 +135,12 @@ function Card({ card }: { card: CalendarCard }) {
   const details = useId();
   const { late, move, status } = card;
   // "1:30 PM, late" takes the whole line, so the button is beside the name then.
-  const button = move ? <MoveButton move={move} className="-my-1 -me-1.5 size-6" /> : null;
+  const button = move ? <MoveButton move={move} className="-my-1 -me-1.5 size-5" /> : null;
   return (
     <div
       data-job={card.id}
       className={cn(
-        "relative box-border rounded-control border bg-bg-surface px-2.5 py-[5px]",
+        "relative box-border rounded-control border bg-bg-surface px-2 py-[5px]",
         card.look === "open"
           ? "border-dashed border-status-warning"
           : "border-solid border-border-default hover:border-border-strong",
