@@ -4,7 +4,7 @@
 -- now() stands still in this transaction, so older rows get their `changed_at` by hand.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(9);
+select plan(10);
 
 grant usage on schema extensions to anon, authenticated, service_role, jovi_api;
 
@@ -194,6 +194,13 @@ select is(
   array['ok', 'ada@b853.test', 'ok', 'nothing read', 'nothing read', 'saved', '{"adminId": "ada"}, {"adminId": "bea"}',
         'ok', 'ada2 now', 'ok', 'ok', 'ok', 'ok', 'none, bea 29 days'],
   'Given an old address older than 30 days, when it is read, then there is none; when the daily job runs, then the row is gone; when the email changes before the job ran, then the newer old address is kept');
+
+-- Two sessions don't fit in this file, so it reads the function: only a column of the row itself is
+-- checked again after a wait.
+select ok(
+  (select p.prosrc ~ 'where o\.changed_at <= now\(\) - interval ''30 days'';' from pg_proc p
+    where p.oid = to_regprocedure('platform.delete_admin_old_emails()')),
+  'Given the daily job waited for an email change, when it goes on, then it looks at the time of the row again and keeps a new one');
 
 select pg_temp.fresh() \g /dev/null
 create temp table deleted (n serial, answer text);

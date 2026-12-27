@@ -78,9 +78,16 @@ function oldAddressEmail({ at, byId }: ChangeEmailFacts, until: string) {
 }
 
 /** Who gets which email, or why there is none. */
-function messageFor(facts: ChangeEmailFacts, toOld: boolean, supportEmail: string | undefined) {
-  if (toOld) {
-    const { byOld } = facts;
+function messageFor(
+  facts: ChangeEmailFacts,
+  { adminId, toOld }: { adminId: string; toOld: boolean },
+  supportEmail: string | undefined,
+) {
+  const { byOld } = facts;
+  // A thief may save first and change the login email before the maker's own copy is sent.
+  const movedSince =
+    adminId === facts.byId && byOld !== null && Date.parse(byOld.until) > Date.parse(facts.at);
+  if (toOld || movedSince) {
     return byOld
       ? { to: byOld.email, ...oldAddressEmail(facts, byOld.until) }
       : { skipped: "no_old_email" as const };
@@ -150,7 +157,7 @@ export const emailAdminChange = ({
       log.info("admin change email skipped", { reason: "not_an_admin" });
       return;
     }
-    const message = messageFor(facts, toOld, supportEmail);
+    const message = messageFor(facts, { adminId, toOld }, supportEmail);
     if ("skipped" in message) {
       const level = message.skipped === "support_email_not_set" ? "warn" : "info";
       log[level]("admin change email skipped", { reason: message.skipped });

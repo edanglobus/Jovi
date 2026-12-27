@@ -103,7 +103,7 @@
   oldest business (`billing.tell_admins`): never name that one. `billing.admin_change_email` and `billing.admin_emails` are for no caller. Login emails of admins come from `identity.admin_login_email`:
   `identity.user_login_of` needs an `identity.users` row, which an admin may not have
 - An admin's login email before it changed (B853): `platform.admin_old_emails`, admins only, written and dropped by triggers on `identity.user_logins`, read only
-  through `platform.admin_old_email` (it says the 30 days), deleted daily. `tell_admins` adds one event with `toOld` for it. All granted to no one
+  through `platform.admin_old_email` (30 days), deleted daily by `platform.delete_admin_old_emails`, which has the 30 days too: change both. `tell_admins` adds one event with `toOld` for it. All granted to no one
 - A feature of kind `counts` (emails, photos) goes over its month number and is still counted (B684): `take` never
   answers `limit_reached` for it
 - One person's number a day (B734): `billing.features.person_day_limit`, counted in `platform.rate_limit_counters`

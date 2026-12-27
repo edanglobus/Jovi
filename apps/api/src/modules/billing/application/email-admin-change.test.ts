@@ -496,6 +496,29 @@ describe("AdminChangeSaved listener: the maker's id and old address (B853)", () 
     expect(email).not.toContain(BUSINESS);
   });
 
+  it("Given a maker who saved a change and then changed their login email, when their own copy is delivered, then the old address gets the short email in its place, with the same key and counted the same", async () => {
+    const copyWhen = async (by_old_until: string) => {
+      const { deliver, sent, counted } = setup({
+        factsFor: (admin) => ({ ...byAda, email: emailOf(admin), by_old_until }),
+      });
+      await deliver([change(50), ADA], [change(50), BEA]);
+      return { sent, counted };
+    };
+
+    const before = await copyWhen("2026-12-28T14:29:59+00:00");
+    const after = await copyWhen("2026-12-28T14:30:01+00:00");
+
+    expect(before.sent.map(({ to }) => to)).toEqual([NEW, "bea@admins.test"]);
+    expect(after.sent.map(({ to }) => to)).toEqual([OLD, "bea@admins.test"]);
+    const own = `${after.sent[0]?.subject}\n${after.sent[0]?.text}`;
+    expect(own).toContain("2026-12-28 14:30 UTC");
+    expect(own).toContain(ADA);
+    expect(own).not.toContain(NEW);
+    expect(own).not.toMatch(/Key Pro|solo|early.access|the plan/i);
+    expect(keys(after.sent)).toEqual(keys(before.sent));
+    expect(after.counted).toEqual(before.counted);
+  });
+
   it("Given an event for the old address, when none is kept any more, then no email goes out, nothing is counted and one log line says so", async () => {
     const { deliver, sent, lines, counted, marks } = setup({
       factsFor: () => ({ ...byAda, by_old_email: null, by_old_until: null }),

@@ -14,7 +14,7 @@ create table platform.admin_old_emails (
 alter table platform.admin_old_emails enable row level security;
 revoke all on platform.admin_old_emails from public, anon, authenticated, service_role, jovi_api;
 
--- The one place that says 30 days. No row: none is kept, or it is too old.
+-- The 30 days of every reader; delete_admin_old_emails has them too. No row: none is kept, or it is too old.
 create function platform.admin_old_email(person uuid) returns table (email text, changed_at timestamptz)
 language sql stable security definer set search_path = '' as $$
   select o.email, o.changed_at from platform.admin_old_emails o
@@ -54,14 +54,15 @@ $$;
 create trigger drop_admin_old_email after delete on identity.user_logins
   for each row execute function platform.drop_admin_old_email();
 
--- Not security definer: the cron job runs it as the owner. Safe to repeat.
+-- Not security definer: the cron job runs it as the owner. Safe to repeat. It compares the row's own
+-- column, not through admin_old_email: after a wait for an email change only that is checked again.
 create function platform.delete_admin_old_emails() returns integer
 language plpgsql set search_path = '' as $$
 declare
   deleted integer;
 begin
   delete from platform.admin_old_emails o
-   where not exists (select 1 from platform.admin_old_email(o.user_id));
+   where o.changed_at <= now() - interval '30 days';
   get diagnostics deleted = row_count;
   return deleted;
 end
