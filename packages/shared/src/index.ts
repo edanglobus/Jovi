@@ -1180,6 +1180,7 @@ export {
   paidFeatureSchema,
   paidFeatures,
 } from "./paid-features";
+export { paymentMethodWords } from "./payment-words";
 export {
   type BusinessActions,
   type PermissionKey,
