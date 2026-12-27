@@ -54,18 +54,23 @@ export function plainRow(item: ClientListedNotification): RowView {
 /**
  * Where a press on the row goes: its job, when the person sees every job there; else null (B438, B694).
  * The link names the business when Jobs shows another one (B708).
+ * A settle-up day reminder goes to Money, when Money shows that business (B809).
  * The API sends `jobTitle` only for a job the person may see now. No list of kinds: a new one links too.
  */
 export const rowHref = (
   { category, addedJob, jobId, jobTitle, businessId }: ClientListedNotification,
   businesses: BusinessActions,
-): string | null =>
-  jobId &&
-  jobTitle &&
-  businesses[businessId]?.includes("job.view_all") &&
-  (category !== "job_added" || addedJob)
+): string | null => {
+  if (category === "settle_up_day") {
+    return businessId === viewAllBusiness(businesses, "balance.view_all") ? "/money" : null;
+  }
+  return jobId &&
+    jobTitle &&
+    businesses[businessId]?.includes("job.view_all") &&
+    (category !== "job_added" || addedJob)
     ? jobHref(jobId, businessId === viewAllBusiness(businesses) ? undefined : businessId)
     : null;
+};
 
 /** The export a row is about, when it is an `export_ready` row with one. */
 export const exportOf = (item: ClientListedNotification) =>

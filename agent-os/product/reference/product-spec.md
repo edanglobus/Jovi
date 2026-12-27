@@ -286,7 +286,7 @@ The phone decides if Jovi may notify at all; inside the app the user picks categ
   cancel on my job, estimate approved or declined (B333), week closed.
 - Owner: job taken, job not taken in X minutes, job closed (with amount), stuck job, a job
   added by a tech (B435), an invoice or estimate email that failed (B451, B532), an estimate
-  approved or declined by the customer (B333), evening summary.
+  approved or declined by the customer (B333), evening summary, settle-up day reminder (B809).
 - Quiet hours (only urgent); unavailable tech gets no offers; in-app notification center.
 - Ask for permission only after an explainer screen; if off, banner with a link to phone settings.
 - Tech: `notification_preferences` per user and category, checked by Messaging. iOS

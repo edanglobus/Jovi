@@ -1041,6 +1041,7 @@ select is(
         'messaging.settle_estimate_email(uuid,uuid,uuid,boolean)', -- B532
         'messaging.settle_on_the_way(uuid,uuid,uuid,boolean)', -- B686
         'messaging.settle_push_tickets(uuid,text[],text[])',
+        'messaging.settle_up_reminder(uuid,date)', -- B809
         -- B435: the queue worker's notice of a job a tech added (no caller).
         'messaging.tell_job_added(uuid,uuid)',
         'messaging.unsubscribe_email(uuid,text)', 'messaging.unsubscribe_target(uuid)',

@@ -347,6 +347,28 @@ export interface EveningSummaryRepo {
   send(businessId: string, day: string): Promise<EveningSummaryAnswer>;
 }
 
+/** A tech's open balance; below zero the tech owes the business. No name: the person was erased. */
+export interface OpenBalance {
+  techId: string;
+  techName: string | null;
+  balanceCents: Cents;
+}
+
+export type SettleUpReminderAnswer =
+  | {
+      outcome: "ok";
+      businessName: string;
+      balances: OpenBalance[];
+      notifications: SavedNotification[];
+    }
+  | { outcome: "skipped"; reason: "not_today" | "day_changed" };
+
+/** The settle-up day reminder's write (B809), with no caller. */
+export interface SettleUpReminderRepo {
+  /** Writes a center row to each person who may settle up, when another one's balance is open. */
+  send(businessId: string, day: string): Promise<SettleUpReminderAnswer>;
+}
+
 export interface EmailRepo {
   /** As the caller: refused unless they are an active member of the business. */
   context(userId: string, businessId: string, email: string): Promise<EmailContext>;

@@ -233,7 +233,8 @@
   `messaging.plan_evening_summaries()`: one system `messaging.evening_summary` item per live
   business for its next 19:00 local (`run_at` exact, DST safe); the handler runs
   `messaging.evening_summary` (`jovi_api`, door `jobs.day_summary` granted to no one, day marked
-  in `messaging.evening_summaries`) and pushes the words. `give-up-exports` (`7-57/10 * * * *`, B173)
+  in `messaging.evening_summaries`) and pushes the words. `plan-settle-up-reminders` (`52 * * * *`, B809) plans
+  `messaging.settle_up_reminder` for 17:00 local on the settle-up day (door `identity.settle_up_days`). `give-up-exports` (`7-57/10 * * * *`, B173)
   runs `analytics.give_up_exports()`: `building` exports past 60 minutes become `failed`, filters
   cleared (a parked or dropped item never ends them). `erase-closed-outside-techs` (`11 4 * * *`, B714)
   runs `identity.erase_closed_outside_techs(500)`, granted to no one: 30 days after a business closed, its

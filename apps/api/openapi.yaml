@@ -22862,6 +22862,7 @@ paths:
                             - invoice_email_failed
                             - estimate_email_failed
                             - evening_summary
+                            - settle_up_day
                             - estimate_approved
                             - estimate_declined
                             - new_device_login
@@ -23075,6 +23076,7 @@ paths:
                           - invoice_email_failed
                           - estimate_email_failed
                           - evening_summary
+                          - settle_up_day
                           - estimate_approved
                           - estimate_declined
                           - new_device_login
@@ -23203,6 +23205,7 @@ paths:
                             - invoice_email_failed
                             - estimate_email_failed
                             - evening_summary
+                            - settle_up_day
                             - estimate_approved
                             - estimate_declined
                         audience:
@@ -23303,6 +23306,7 @@ paths:
               - invoice_email_failed
               - estimate_email_failed
               - evening_summary
+              - settle_up_day
               - estimate_approved
               - estimate_declined
       requestBody:
@@ -23350,6 +23354,7 @@ paths:
                           - invoice_email_failed
                           - estimate_email_failed
                           - evening_summary
+                          - settle_up_day
                           - estimate_approved
                           - estimate_declined
                       audience:

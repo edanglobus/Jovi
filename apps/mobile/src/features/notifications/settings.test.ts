@@ -25,6 +25,7 @@ const OWNER = [
   "invoice_email_failed",
   "estimate_email_failed",
   "evening_summary",
+  "settle_up_day",
 ] as const;
 
 function all(): NotificationSetting[] {
@@ -47,6 +48,20 @@ function all(): NotificationSetting[] {
 const cats = (rows: { category: string }[]) => rows.map((r) => r.category);
 
 describe("visibleSettings", () => {
+  // B809. Spec: agent-os/specs/2026-12-26-2340-settle-up-day-reminder
+  it('Given an owner, when Notification settings show, then "Settle-up day reminder" has a switch that can be turned off; a tech doesn\'t see it', () => {
+    const shown = visibleSettings(all(), { [A]: ["job.view_all"] }, A);
+    const row = settingRows(shown).find((r) => r.category === "settle_up_day");
+    const change = changeAction(shown, A, "settle_up_day", false);
+
+    expect(row).toMatchObject({ title: "Settle-up day reminder", on: true, disabled: false });
+    expect(change?.request).toEqual({
+      category: "settle_up_day",
+      body: { businessId: A, enabled: false },
+    });
+    expect(cats(visibleSettings(all(), { [A]: ["job.accept"] }, A))).not.toContain("settle_up_day");
+  });
+
   it("Given a tech in a business, when settings show, then only tech categories show", () => {
     const actions: BusinessActions = { [A]: ["job.accept"] };
 

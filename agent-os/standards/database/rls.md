@@ -94,7 +94,8 @@
   `platform.email_cap_owner`, from the email cap; B722 `messaging.reply_address`, from the five customer
   emails right before each send; B454 `files.logo_for_invoice`, from the invoice email queue item; B681
   `billing.admin_change_email`, from the `AdminChangeSaved` listener; B848 `billing.admin_emails`, from the
-  `PaidFeatureDayFull` listener). `billing.take` and `billing.give_back` (B677) work both ways:
+  `PaidFeatureDayFull` listener; B294 `messaging.evening_summary` and B809
+  `messaging.settle_up_reminder`, from their queue items). `billing.take` and `billing.give_back` (B677) work both ways:
   with a caller only for a live member's business, with none for any
 - `jobs.tech_adds` (B435) has RLS on and no policy or grant: only definer functions read it. What it
   holds tells whether the business knew a customer, which the tech must never learn. The same for
