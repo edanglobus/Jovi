@@ -10,6 +10,7 @@ import {
   CalendarBlockView,
   HOUR_HEIGHT,
 } from "./CalendarBlock";
+import { Tooltip } from "./Tooltip";
 
 export type CalendarSlot = { startMinute: number; minutes: number; onPick: () => void };
 
@@ -128,7 +129,7 @@ export function CalendarDay({ label, fromHour, hours, now, columns }: CalendarDa
           {shownNow ? (
             <span
               style={{ insetBlockStart: HEAD_HEIGHT + topOf(shownNow.minute) }}
-              className="absolute end-1.5 -translate-y-1/2 rounded-full bg-text-primary px-1.5 text-[11px] leading-5 font-[600] whitespace-nowrap text-text-on-action tabular-nums"
+              className="absolute end-1 -translate-y-1/2 rounded-full bg-text-primary px-1.5 text-[11px] leading-5 font-[600] whitespace-nowrap text-text-on-action tabular-nums"
             >
               {shownNow.label}
             </span>
@@ -226,15 +227,14 @@ export function CalendarHead({
         </span>
       ) : null}
       <div className="min-w-0">
-        <p title={name} className="m-0 truncate text-[15px] leading-5 font-[600] text-text-primary">
-          {name}
-        </p>{" "}
-        <p
-          title={line}
-          className="m-0 truncate text-[13px] leading-[18px] font-[400] text-text-tertiary"
-        >
-          {line}
-        </p>
+        <Tooltip words={name} onlyIfCut>
+          <p className="m-0 truncate text-[15px] leading-5 font-[600] text-text-primary">{name}</p>
+        </Tooltip>{" "}
+        <Tooltip words={line} onlyIfCut>
+          <p className="m-0 truncate text-[13px] leading-[18px] font-[400] text-text-tertiary">
+            {line}
+          </p>
+        </Tooltip>
       </div>
     </>
   );

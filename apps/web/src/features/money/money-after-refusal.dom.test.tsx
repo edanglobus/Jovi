@@ -147,7 +147,7 @@ describe("Money: a refusal, then a 500", () => {
       const seen = [];
       for (const [band, route, amount] of [
         ["Settle up", "listLedgerEntries", "$300.00"],
-        ["Settlement history", "getSettlement", "$99.00"],
+        ["Past settle-ups", "getSettlement", "$99.00"],
       ] as const) {
         Object.assign(api.answers, { ...answers(), getCalendar: undefined });
         startAppClient();
@@ -166,7 +166,7 @@ describe("Money: a refusal, then a 500", () => {
 
       expect(seen).toEqual([
         { band: "Settle up", held: true, stays: false, open: true },
-        { band: "Settlement history", held: true, stays: false, open: true },
+        { band: "Past settle-ups", held: true, stays: false, open: true },
       ]);
     },
   );

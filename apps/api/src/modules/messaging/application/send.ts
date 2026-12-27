@@ -83,7 +83,7 @@ export const pushSaved =
       if (!jobId) return null;
       try {
         const job = await notifications.jobFacts(userId, notificationId);
-        return job && jobPushText(job);
+        return job && jobPushText(job, category);
       } catch (error) {
         report("job facts of a push not read", error);
         return null;

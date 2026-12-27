@@ -147,7 +147,10 @@ describe("states", () => {
       body: null,
       tryAgain: false,
     });
-    expect(stateWords("failed")).toMatchObject({ title: "Schedule couldn't load", tryAgain: true });
+    expect(stateWords("failed")).toMatchObject({
+      title: "Your calendar didn't load",
+      tryAgain: true,
+    });
     expect(stateWords("offline")).toMatchObject({ title: "You're offline", tryAgain: true });
     for (const state of ["loading", "failed", "offline"] as const) {
       expect(pageParts(state)).toContain("strip");

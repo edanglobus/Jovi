@@ -120,14 +120,14 @@ beforeEach(() => {
 afterEach(tearDown);
 
 describe("the job_added notice", () => {
-  it('Given a `job_added` notice, then its row says "Dani Reyes added a job", and with no name "Job added by a tech"', async () => {
+  it('Given a `job_added` notice, then its row says "Dani added a job", and with no name "A tech added a job"', async () => {
     listNotices(notice(), notice({ id: added.id, addedJob: { ...BY_DANI, techName: null } }));
     await openAt("/");
 
     await openBell();
 
-    expect(words(notices()[0])).toContain("Dani Reyes added a job");
-    expect(words(notices()[1])).toContain("Job added by a tech");
+    expect(words(notices()[0])).toContain("Dani added a job");
+    expect(words(notices()[1])).toContain("A tech added a job");
   });
 
   it('Given the customer had another open job, then the row says "This customer already has an open job"; else it does not', async () => {

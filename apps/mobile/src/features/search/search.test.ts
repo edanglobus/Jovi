@@ -465,14 +465,14 @@ describe("states", () => {
     expect(clear).toHaveBeenCalledTimes(1);
   });
 
-  it("given the search fails, when it shows, then “Filtered jobs couldn't load” and Try again show; Try again asks again", () => {
+  it("given the search fails, when it shows, then “The jobs didn't load” and Try again show; Try again asks again", () => {
     const state = jobsListState(none);
 
     const card = stateCard(state);
 
     expect(state).toBe("failed");
     expect(card).toEqual({
-      title: "Filtered jobs couldn't load",
+      title: "The jobs didn't load",
       action: { kind: "retry", label: "Try again" },
     });
     const refetch = vi.fn();

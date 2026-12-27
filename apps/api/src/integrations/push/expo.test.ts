@@ -140,32 +140,35 @@ describe("Expo push sender", () => {
       text: { body: "Rekey · Austin · Dana" },
     });
 
-    expect(sentMessages()[0]).toMatchObject({ title: "Job taken", body: "Rekey · Austin · Dana" });
+    expect(sentMessages()[0]).toMatchObject({
+      title: "A tech took the job",
+      body: "Rekey · Austin · Dana",
+    });
   });
 
-  it("Given a push with text null, when it is sent, then the title is the category's words (as the app shows them) and the body is empty", async () => {
-    // The same English as notifications.category.* in apps/mobile/src/i18n/en.ts.
-    const words = {
-      job_offer: "Job offer",
-      job_reminder: "Job reminder",
+  it("Given a push with text null, when it is sent, then the title says what happened (as the app's list does), the body what it means, and neither names a customer or an amount", async () => {
+    // The same English as notifications.says.* in apps/mobile/src/i18n/en.ts.
+    const titles = {
+      job_offer: "You have a new job offer",
+      job_reminder: "Your next job starts soon",
       job_changed: "New, changed or canceled job",
-      week_closed: "Week closed",
-      fix_answered: "Fix answered",
-      offer_canceled: "Job no longer available",
-      job_taken: "Job taken",
-      job_not_taken: "Job not taken",
-      job_handed_back: "Job handed back",
-      fix_requested: "Fix requested",
-      job_closed: "Job closed",
-      job_stuck: "Job stuck",
-      job_added: "Job added by a tech",
-      invoice_email_failed: "Invoice email failed",
-      estimate_email_failed: "Estimate email failed",
-      evening_summary: "Evening summary",
-      estimate_approved: "Estimate approved",
-      estimate_declined: "Estimate declined",
-      new_device_login: "New sign-in on another device",
-      export_ready: "Excel file ready",
+      week_closed: "You're settled up with the business",
+      fix_answered: "Your fix request has an answer",
+      offer_canceled: "That job is no longer available",
+      job_taken: "A tech took the job",
+      job_not_taken: "Nobody took the job yet",
+      job_handed_back: "A tech gave a job back",
+      fix_requested: "A tech asked you to check a job",
+      job_closed: "A job is done",
+      job_stuck: "On the way for an hour",
+      job_added: "A tech added a job",
+      invoice_email_failed: "An invoice didn't reach the customer",
+      estimate_email_failed: "An estimate didn't reach the customer",
+      evening_summary: "How today went",
+      estimate_approved: "The customer approved the estimate",
+      estimate_declined: "The customer declined the estimate",
+      new_device_login: "New log in on another device",
+      export_ready: "Your Excel file is ready",
     };
     const { sender, sentMessages } = setup({ tokens: [PHONE] });
 
@@ -175,42 +178,66 @@ describe("Expo push sender", () => {
 
     const sent = notificationCategories.map((category, i) => [category, sentMessages(i)[0]]);
     expect(sent).toMatchObject(
-      notificationCategories.map((category) => [category, { title: words[category], body: "" }]),
+      notificationCategories.map((category) => [category, { title: titles[category] }]),
     );
+    for (const [category, push] of sent as [string, Sent][]) {
+      expect(String(push.body).length, category).toBeGreaterThan(10);
+      expect(`${push.title} ${push.body}`, category).not.toMatch(/[$\d]/);
+    }
   });
 
   // B451. Spec: agent-os/specs/2026-12-23-0321-invoice-email-failed
-  it('Given a push of `invoice_email_failed`, when it is sent, then its title is "Invoice email failed"', async () => {
+  it('Given a push of `invoice_email_failed`, when it is sent, then its title is "An invoice didn\'t reach the customer"', async () => {
     const { sender, sentMessages } = setup({ tokens: [PHONE] });
 
     await sender.send(message({ category: "invoice_email_failed", text: null }));
 
     expect(sentMessages()).toMatchObject([
-      { title: "Invoice email failed", body: "", channelId: "jobs" },
+      {
+        title: "An invoice didn't reach the customer",
+        body: "Check the email address and send it again.",
+        channelId: "jobs",
+      },
     ]);
   });
 
   // B532. Spec: agent-os/specs/2026-12-23-2155-estimate-email-failed
-  it('Given an `estimate_email_failed` notice, when it shows as a push, then it says "Estimate email failed"', async () => {
+  it('Given an `estimate_email_failed` notice, when it shows as a push, then it says "An estimate didn\'t reach the customer"', async () => {
     const { sender, sentMessages } = setup({ tokens: [PHONE] });
 
     await sender.send(message({ category: "estimate_email_failed", text: null }));
 
     expect(sentMessages()).toMatchObject([
-      { title: "Estimate email failed", body: "", channelId: "jobs" },
+      {
+        title: "An estimate didn't reach the customer",
+        body: "Check the email address and send it again.",
+        channelId: "jobs",
+      },
     ]);
   });
 
   // B333. Spec: agent-os/specs/2026-12-23-1332-estimate-approve-page
-  it('Given each kind on push, when it is sent, then its title reads "Estimate approved" or "Estimate declined", with no amount', async () => {
+  it('Given each kind on push, when it is sent, then its title reads "The customer approved the estimate" or "The customer declined the estimate", with no amount', async () => {
     const { sender, sentMessages } = setup({ tokens: [PHONE] });
 
     await sender.send(message({ category: "estimate_approved", text: null }));
     await sender.send(message({ category: "estimate_declined", text: null }));
 
     expect([sentMessages(0), sentMessages(1)]).toMatchObject([
-      [{ title: "Estimate approved", body: "", channelId: "jobs" }],
-      [{ title: "Estimate declined", body: "", channelId: "jobs" }],
+      [
+        {
+          title: "The customer approved the estimate",
+          body: "The job can go ahead.",
+          channelId: "jobs",
+        },
+      ],
+      [
+        {
+          title: "The customer declined the estimate",
+          body: "A call may still help.",
+          channelId: "jobs",
+        },
+      ],
     ]);
   });
 

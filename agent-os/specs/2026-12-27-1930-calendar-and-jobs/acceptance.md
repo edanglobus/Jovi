@@ -2,7 +2,7 @@
 
 ## Jobs
 
-- [x] A1 Today's jobs are split into Now (on the way, arrived), Still to do today and Done today (done, canceled), in this order, each by time, with its own count and money
+- [x] A1 Today's jobs are split into Now (on the way, arrived), Still to do today and Done today ("Done or canceled today" when one was canceled), in this order, each by time, with its own count and money
 - [x] A2 A job that needs you is only in Needs you
 - [x] A3 Not all of today is read: one group, as before
 - [x] A4 Done today is closed when there is anything else to show and nothing is narrowed; a press opens and closes it

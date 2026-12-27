@@ -6,6 +6,7 @@ import type { IconName } from "../icons/names";
 import { cn } from "./cn";
 import { Icon } from "./Icon";
 import { FLOAT_SHADOW, ICON_BUTTON } from "./layer";
+import { Tooltip } from "./Tooltip";
 
 export type MenuItem = {
   label: string;
@@ -86,9 +87,11 @@ export function Menu({
       {trigger ? (
         <Base.Trigger ref={button} render={trigger} />
       ) : (
-        <Base.Trigger ref={button} aria-label={label} className={ICON_BUTTON}>
-          <Icon name={icon} />
-        </Base.Trigger>
+        <Tooltip words={label}>
+          <Base.Trigger ref={button} aria-label={label} className={ICON_BUTTON}>
+            <Icon name={icon} />
+          </Base.Trigger>
+        </Tooltip>
       )}
       <Base.Portal>
         <Base.Positioner sideOffset={4} align={align} className="z-50 outline-none">

@@ -474,14 +474,14 @@ describe("insights page states", () => {
     expect(shown()).toContain("Calculating revenue…");
   });
 
-  it('Given no job done or canceled in the month, when the page shows, then "No collected revenue in this period" shows with Change date range, which opens the month menu, and Export to Excel stays on', async () => {
+  it('Given no job done or canceled in the month, when the page shows, then "Nothing collected in this period" shows with Change date range, which opens the month menu, and Export to Excel stays on', async () => {
     api.month = monthAnswer("2026-11", numbersOf(0, 0, 0, 0, 0));
     await open();
     const empty = shown();
 
     await press(button("Change date range"));
 
-    expect(empty).toContain("No collected revenue in this period");
+    expect(empty).toContain("Nothing collected in this period");
     expect(menu()).not.toBeNull();
     expect((exportButton() as HTMLButtonElement | undefined)?.disabled).toBe(false);
   });

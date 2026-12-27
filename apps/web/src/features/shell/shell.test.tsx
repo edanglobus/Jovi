@@ -162,13 +162,13 @@ describe("WebSidebar", () => {
     expect(shownText(collapsed).filter((word) => LABELS.includes(word))).toEqual([]);
   });
 
-  it("Given the collapsed sidebar, when it shows, then every item still has its name for screen readers and as a tooltip", () => {
+  it("Given the collapsed sidebar, when it shows, then every item still has its name for screen readers, and not the browser's own slow tooltip (ours: @jovi/ui Tooltip)", () => {
     const tags = links(sidebar("/", true));
 
     for (const label of LABELS) {
       const item = tags.find((tag) => tag.includes(`aria-label="${label}"`));
       expect(item, label).toBeDefined();
-      expect(item).toContain(`title="${label}"`);
+      expect(item).not.toContain("title=");
     }
   });
 

@@ -127,11 +127,11 @@ describe("words after a write with no answer", () => {
     ];
 
     expect(said).toEqual([
-      "No change was confirmed. Reconnect, then check the connection to send it again.",
+      "The job isn't canceled until this goes through. Try again when you're back online.",
       "No connection, so we can't tell if it saved. Try again.",
       "No connection, so we can't tell if you joined. Try again when you're back online.",
-      "Reconnect, then give the job back again. No change was confirmed.",
-      "No internet. No change was confirmed",
+      "The job is still yours until this goes through. Try again when you're back online.",
+      "No internet. Try again when you're back online",
     ]);
   });
 });

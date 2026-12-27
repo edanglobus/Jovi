@@ -354,7 +354,7 @@ describe("the job's panel: money", () => {
     expect(money()).toMatch(/Dani gives you ?\$89\.71/);
   });
 
-  it('Given an amount below the parts, then "Are you sure?" shows and Escape closes only that question', async () => {
+  it('Given an amount below the parts, then "Parts cost more than the job" shows and Escape closes only that question', async () => {
     api.answers.correctJobAmount = () => failed("parts_above_amount_not_confirmed");
     await openForm();
     await typeIn("New price", "5");
@@ -372,7 +372,7 @@ describe("the job's panel: money", () => {
     });
     await settle();
 
-    expect(asked).toContain("Are you sure?");
+    expect(asked).toContain("Parts cost more than the job");
     expect(question()).toBeNull();
     expect(title()).toBe("Correct the amount");
     expect(field("New price")?.value).toBe("5");

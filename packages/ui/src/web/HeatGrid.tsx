@@ -1,6 +1,7 @@
 // Web HeatGrid (design v4 insights): days by hours, darker for more. A table, so each block is read
 // with its day and hour.
 import { cn } from "./cn";
+import { Tooltip } from "./Tooltip";
 
 export type HeatGridProps = {
   /** The hours, the first at the start. */
@@ -48,10 +49,12 @@ export function HeatGrid({ columns, rows }: HeatGridProps) {
               {row.label}
             </th>
             {row.cells.map((cell) => (
-              <td key={cell.title} title={cell.title} className="relative p-0">
-                <div className={cn("h-7 rounded-[5px]", shadeOf(cell.size))} />
-                <span className="sr-only">{cell.title}</span>
-              </td>
+              <Tooltip key={cell.title} words={cell.title} delay={0}>
+                <td className="relative p-0">
+                  <div className={cn("h-7 rounded-[5px]", shadeOf(cell.size))} />
+                  <span className="sr-only">{cell.title}</span>
+                </td>
+              </Tooltip>
             ))}
           </tr>
         ))}

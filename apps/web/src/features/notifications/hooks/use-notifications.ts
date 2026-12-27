@@ -3,7 +3,7 @@
 import { type ClientListedNotification, codeOf, isGoneCode } from "@jovi/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useBusinesses } from "../../auth";
-import { downloadLink } from "../../ui";
+import { downloadLink, useBusinessDay } from "../../ui";
 import { markRead, readExport, readNotifications } from "../api";
 import {
   exportOf,
@@ -19,6 +19,7 @@ const LIST_KEY = [...NOTIFICATIONS_KEY, "list"];
 
 /** The list, read while the panel is open; Try again reads it again. */
 export function useNotifications(open: boolean) {
+  const client = useQueryClient();
   const query = useQuery({
     queryKey: LIST_KEY,
     queryFn: readNotifications,
@@ -26,13 +27,45 @@ export function useNotifications(open: boolean) {
     staleTime: 0,
   });
   const items = query.data?.items ?? [];
+  const news = items.filter(({ readAt }) => readAt === null);
+  const readAll = useMutation({
+    mutationFn: async () => {
+      const marks = await Promise.allSettled(news.map(({ id }) => markRead(id)));
+      const failed = marks.filter(({ status }) => status === "rejected").length;
+      if (failed > 0) console.warn("notifications mark all read failed", { failed });
+    },
+    // What didn't go through still shows as new.
+    onSettled: () => client.invalidateQueries({ queryKey: LIST_KEY }),
+  });
   return {
     state: panelState({ isPending: query.isPending, isError: query.isError, count: items.length }),
     items,
     onRetry: () => {
       void query.refetch();
     },
+    /** Null: nothing is new. */
+    readAll:
+      news.length > 0
+        ? () => {
+            if (!readAll.isPending) readAll.mutate();
+          }
+        : null,
   };
+}
+
+const MINUTE = 60_000;
+
+/** How many of the newest page are new, for the bell; asked each minute while the tab shows. */
+export function useUnread(): number {
+  const { data } = useQuery({
+    queryKey: LIST_KEY,
+    queryFn: readNotifications,
+    refetchInterval: MINUTE,
+    staleTime: 0,
+    // The panel says what went wrong; the bell only has nothing to count.
+    retry: false,
+  });
+  return data?.items.filter(({ readAt }) => readAt === null).length ?? 0;
 }
 
 /** One row: its words, and for an export row its export's state and Download. */
@@ -40,6 +73,7 @@ export function useNotificationRow(item: ClientListedNotification) {
   const client = useQueryClient();
   const businesses = useBusinesses();
   const exportId = exportOf(item);
+  const day = useBusinessDay(item.job?.scheduledAt ? item.businessId : null);
   // The row's own business: an export is read only where it was made (B173).
   const key = [...NOTIFICATIONS_KEY, "export", item.businessId, exportId];
   const read = useQuery({
@@ -73,7 +107,7 @@ export function useNotificationRow(item: ClientListedNotification) {
   });
   const view: RowView =
     exportId === null
-      ? plainRow(item)
+      ? plainRow(item, Object.keys(businesses).length > 1, day.timeZone)
       : exportRow({
           saved: read.data,
           errorCode: read.error ? (codeOf(read.error) ?? "internal") : null,

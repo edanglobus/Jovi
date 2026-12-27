@@ -4,6 +4,7 @@ import type { IconName } from "../icons/names";
 import { cn } from "./cn";
 import { Icon } from "./Icon";
 import { LINE_SHADOW, PRESS_SPRING, RAISED_SHADOW } from "./layer";
+import { Tooltip } from "./Tooltip";
 
 export type ButtonVariant =
   | "primary"
@@ -103,7 +104,7 @@ export function Button({
     // A submit button sends its form on a click.
     onClick: (event: MouseEvent<HTMLButtonElement>) => event.preventDefault(),
   };
-  return (
+  const button = (
     <button
       type={type}
       className={buttonClasses(variant, size, cn(loading && WORKING, className))}
@@ -116,4 +117,7 @@ export function Button({
       {loading ? (loadingLabel ?? children) : children}
     </button>
   );
+  const name = props["aria-label"];
+  // Only an icon to see: its name shows on hover.
+  return children === undefined && name ? <Tooltip words={name}>{button}</Tooltip> : button;
 }

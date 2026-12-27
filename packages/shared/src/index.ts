@@ -1084,6 +1084,12 @@ export {
 export { firstNameOf } from "./first-name";
 export { type DateFormat, formatDate, formatDay, formatTime, weekdayName } from "./format/date";
 export { dateTimeFormat } from "./format/kept-formats";
+export {
+  listedJobWords,
+  type NoticeJob,
+  namedNotice,
+  noticeJobWords,
+} from "./format/notice-job";
 export { shortAddress } from "./format/short-address";
 // Get started card rules both apps use (B330).
 export { getStartedNext, showsMinutes } from "./get-started";

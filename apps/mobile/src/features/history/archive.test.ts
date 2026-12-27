@@ -128,16 +128,16 @@ describe("History screen", () => {
 });
 
 describe("Month detail", () => {
-  it('given a month with settlement open, when Month detail shows, then the subtitle reads "Settlement open. Export sends exactly what you see."', () => {
+  it('given a month with settlement open, when Month detail shows, then the subtitle reads "Not settled up yet. The file has exactly what you see."', () => {
     const subtitle = monthDetailSubtitle("open");
 
-    expect(subtitle).toBe("Settlement open. Export sends exactly what you see.");
+    expect(subtitle).toBe("Not settled up yet. The file has exactly what you see.");
   });
 
-  it('given a month with settlement closed, when Month detail shows, then the subtitle reads "Settlement closed. Export sends exactly what you see."', () => {
+  it('given a month with settlement closed, when Month detail shows, then the subtitle reads "Settled up. The file has exactly what you see."', () => {
     const subtitle = monthDetailSubtitle("closed");
 
-    expect(subtitle).toBe("Settlement closed. Export sends exactly what you see.");
+    expect(subtitle).toBe("Settled up. The file has exactly what you see.");
   });
 });
 

@@ -130,6 +130,14 @@ export {
   NoticePage,
   type NoticePageProps,
 } from "./NoticePage";
+export {
+  NoticeBell,
+  type NoticeBellProps,
+  NoticePanel,
+  type NoticePanelProps,
+  NoticeRow,
+  type NoticeRowProps,
+} from "./NoticePanel";
 export { OutlineChart, type OutlineChartProps } from "./OutlineChart";
 export { OutlineRows, type OutlineRowsProps } from "./OutlineRows";
 export { PageHeader, type PageHeaderProps, pageHeading } from "./PageHeader";
@@ -178,3 +186,4 @@ export { Textarea, type TextareaProps } from "./Textarea";
 export { TextLink, type TextLinkProps } from "./TextLink";
 export { TextPage, type TextPageProps } from "./TextPage";
 export { type ToastInput, ToastProvider, type ToastProviderProps, useToast } from "./Toast";
+export { Tooltip, type TooltipProps } from "./Tooltip";

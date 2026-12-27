@@ -324,13 +324,13 @@ describe("What is erased and what blocks (B324)", () => {
     expect(textOf(blocked)).not.toMatch(/\$0\.00/);
   });
 
-  it("Given Avi is the sole owner of Bright Home, when delete opens, then it says that Bright Home closes, its techs lose access, and its jobs, customers and money records are kept, not erased, and no one can open them; it promises no days to undo it", async () => {
+  it("Given Avi is the sole owner of Bright Home, when delete opens, then it says that Bright Home closes, its techs lose access, and its jobs, customers and money history are kept, not erased, and no one can open them; it promises no days to undo it", async () => {
     const phone = await opened({ businesses: [business({ closes: true })] });
 
     const text = textOf(phone);
     expect(text).toMatch(/Bright Home.*closes/i);
     expect(text).toMatch(/techs lose access/i);
-    expect(text).toMatch(/jobs, customers and money records are kept, not erased/i);
+    expect(text).toMatch(/jobs, customers and money history are kept, not erased/i);
     expect(text).toMatch(/no one can open them/i);
     expect(text).not.toMatch(/\bdays?\b|change your mind/i);
     expect(canGoOn(phone)).toBe(true);

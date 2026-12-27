@@ -306,7 +306,7 @@ describe("offline", () => {
       await tryAgain(page);
 
       const [first, again, ...more] = api.keysOf(route);
-      expect(words).toContain("No internet. No change was confirmed");
+      expect(words).toContain("No internet. Try again when you're back online");
       expect(first).toBeTruthy();
       expect(again).toBe(first);
       expect(more).toEqual([]);
@@ -324,7 +324,7 @@ describe("offline", () => {
 
       await page.press(action);
 
-      expect(page.text()).toContain("No internet. No change was confirmed");
+      expect(page.text()).toContain("No internet. Try again when you're back online");
       expect(asks(page)).toBe(false);
       expect(valuesOf(page, "note")).toEqual(["My words"]);
     },

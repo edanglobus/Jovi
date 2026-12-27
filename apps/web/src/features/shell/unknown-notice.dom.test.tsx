@@ -108,7 +108,7 @@ afterEach(() => {
 });
 
 describe("Web panel (B511)", () => {
-  it('Given a list with an unknown kind between known ones, when the panel opens, then every row shows; the unknown one says "Notification", then its job and business, with its unread dot and no Download', async () => {
+  it('Given a list with an unknown kind between known ones, when the panel opens, then every row shows; the unknown one says "Something new", then its job, with its unread dot and no Download', async () => {
     api.items = [
       sentRow({ id: id("a1"), category: "job_taken" }),
       sentRow(),
@@ -118,12 +118,12 @@ describe("Web panel (B511)", () => {
     await openPanel();
 
     expect(rows().map((row) => wordsOf(row)[0])).toEqual([
-      "Job taken",
-      "Notification",
-      "Job stuck",
+      "A tech took the job",
+      "Something new",
+      "On the way for an hour",
     ]);
     const unknown = rows()[1];
-    expect(wordsOf(unknown)).toEqual(["Notification", "Rekey · Rossi Locksmith"]);
+    expect(wordsOf(unknown)).toEqual(["Something new", "Rekey"]);
     expect(unknown?.querySelector('[aria-label="Unread"]')).not.toBeNull();
     expect(unknown?.querySelector("button")).toBeNull();
   });
@@ -141,13 +141,13 @@ describe("Web panel (B511)", () => {
 });
 
 describe("Permissions (B511)", () => {
-  it("Given a caller who may not see the job of an unknown kind (`jobTitle` null), when the row shows on phone and web, then it names the business only, never the raw kind or the job's id", async () => {
+  it("Given a caller who may not see the job of an unknown kind (`jobTitle` null), when the row shows on phone and web, then it says no more than that, never the raw kind or the job's id", async () => {
     api.items = [sentRow({ jobTitle: null })];
 
     await openPanel();
 
     const [row] = rows();
-    expect(wordsOf(row)).toEqual(["Notification", "Rossi Locksmith"]);
+    expect(wordsOf(row)).toEqual(["Something new"]);
     expect(row?.innerHTML).not.toMatch(new RegExp(`brand_new|unknown|${JOB}`));
   });
 });

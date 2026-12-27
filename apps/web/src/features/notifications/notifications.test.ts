@@ -21,4 +21,25 @@ describe("plainRow", () => {
 
     expect(row.title).toBe("New, changed or canceled job");
   });
+
+  // Spec: agent-os/specs/2026-12-27-2000-little-things (B5, B6)
+  it("Given what a tech did, when its row is read, then the title names them and the line says which job", () => {
+    const row = plainRow({
+      id: "01900000-0000-7000-8000-000000000001",
+      businessId: "01900000-0000-7000-8000-000000000002",
+      category: "job_taken",
+      jobId: "01900000-0000-7000-8000-000000000003",
+      createdAt: "2026-12-27T13:00:00.000Z",
+      readAt: null,
+      businessName: "Bright Home",
+      jobTitle: "Rekey",
+      jobNumber: null,
+      amountCents: null,
+      exportId: null,
+      addedJob: null,
+      job: { area: "Austin", scheduledAt: null, urgent: true, techFirstName: "Dana" },
+    });
+
+    expect(row).toMatchObject({ title: "Dana took the job", line: "Rekey · Austin · Urgent" });
+  });
 });

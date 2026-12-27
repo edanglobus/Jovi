@@ -1,0 +1,146 @@
+// Web NoticePanel (design 254:12789): the bell with how many are new, the panel under it and its rows.
+import { cloneElement, type ReactElement, type ReactNode, type Ref, useId } from "react";
+import { Button } from "./Button";
+import { cn } from "./cn";
+import { Icon } from "./Icon";
+import { FLOAT_SHADOW, ICON_BUTTON } from "./layer";
+
+const MOST = 9;
+
+export type NoticeBellProps = {
+  label: string;
+  /** "3 new"; read aloud after the label. Left out: none. */
+  news?: { count: number; words: string } | undefined;
+  /** The open panel's id. */
+  panelId: string | undefined;
+  onPress: () => void;
+  ref: Ref<HTMLButtonElement>;
+};
+
+export function NoticeBell({ label, news, panelId, onPress, ref }: NoticeBellProps) {
+  const newsId = useId();
+  return (
+    <span className="relative inline-flex font-sans">
+      <Button
+        ref={ref}
+        variant="secondary"
+        icon="bell"
+        aria-label={label}
+        aria-describedby={news ? newsId : undefined}
+        aria-expanded={panelId !== undefined}
+        aria-haspopup="dialog"
+        aria-controls={panelId}
+        onClick={onPress}
+        className="w-10 px-0"
+      />
+      {news ? (
+        <>
+          <span id={newsId} className="sr-only">
+            {news.words}
+          </span>
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -end-1 -top-1 box-border flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-status-danger px-1 text-[11px] leading-none font-[600] text-bg-surface tabular-nums"
+          >
+            {news.count > MOST ? `${MOST}+` : news.count}
+          </span>
+        </>
+      ) : null}
+    </span>
+  );
+}
+
+export type NoticePanelProps = {
+  id: string;
+  title: string;
+  /** Beside the title, as "Mark all read". */
+  action?: ReactNode;
+  /** Its X, in a phone's window only: there is hardly a page beside it to press. */
+  close: { label: string; onClose: () => void };
+  children: ReactNode;
+};
+
+/** Hangs from the end of its `relative` parent; on a phone it is as wide as the page. */
+export function NoticePanel({ id, title, action, close, children }: NoticePanelProps) {
+  return (
+    <div
+      id={id}
+      role="dialog"
+      aria-label={title}
+      className={cn(
+        "absolute end-0 top-full z-30 mt-2 flex max-h-[70vh] w-[min(380px,calc(100vw-32px))] flex-col overflow-hidden rounded-card border border-solid border-border-default bg-bg-surface font-sans text-text-primary",
+        FLOAT_SHADOW,
+      )}
+    >
+      <div className="flex min-h-12 shrink-0 items-center justify-between gap-4 border-0 border-b border-solid border-border-default px-4">
+        <h2 className="m-0 text-label font-[600]">{title}</h2>
+        <div className="flex items-center gap-2">
+          {action}
+          <button
+            type="button"
+            aria-label={close.label}
+            onClick={close.onClose}
+            className={cn(ICON_BUTTON, "-me-1.5 min-[600px]:hidden")}
+          >
+            <Icon name="x" size={16} />
+          </button>
+        </div>
+      </div>
+      <div className="overflow-y-auto">{children}</div>
+    </div>
+  );
+}
+
+export type NoticeRowProps = {
+  title: string;
+  line?: string | undefined;
+  /** What the person should know before they open it. */
+  hint?: string | undefined;
+  time: string;
+  /** Read aloud when it is new; left out: read. */
+  news?: string | undefined;
+  /** The app's router link: the whole row opens its place. */
+  link?: ReactElement<{ className?: string; children?: ReactNode }> | undefined;
+  /** Under the words, as Download. */
+  children?: ReactNode;
+};
+
+export function NoticeRow({ title, line, hint, time, news, link, children }: NoticeRowProps) {
+  const isNew = news !== undefined;
+  const words = (
+    <>
+      <p className={cn("m-0 text-label", isNew ? "font-[600]" : "font-[400]")}>{title}</p>
+      {line ? <p className="m-0 text-body-small text-text-secondary">{line}</p> : null}
+      {hint ? <p className="m-0 text-body-small text-status-warning">{hint}</p> : null}
+    </>
+  );
+  return (
+    <li
+      className={cn(
+        "relative flex items-start gap-3 border-0 border-b border-solid border-border-default px-4 py-3 last:border-b-0",
+        link && "hover:bg-bg-hover",
+      )}
+    >
+      {isNew ? (
+        <span
+          role="img"
+          aria-label={news}
+          className="mt-1.5 size-2 shrink-0 rounded-full bg-fg-brand"
+        />
+      ) : (
+        <span aria-hidden="true" className="size-2 shrink-0" />
+      )}
+      <div className="min-w-0 flex-1 wrap-anywhere">
+        {link
+          ? cloneElement(link, {
+              className:
+                "block text-text-primary no-underline outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:ring-4 focus-visible:after:ring-focus-ring focus-visible:after:ring-inset",
+              children: words,
+            })
+          : words}
+        {children}
+      </div>
+      <span className="shrink-0 text-body-small text-text-tertiary tabular-nums">{time}</span>
+    </li>
+  );
+}

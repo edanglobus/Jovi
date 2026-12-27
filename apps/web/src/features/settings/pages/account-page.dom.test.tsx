@@ -351,12 +351,12 @@ describe("What is erased and what blocks (B324)", () => {
     expect(inDialog()).not.toContain("$0.00");
   });
 
-  it("Given Avi is the sole owner of Bright Home, when delete opens, then it says that Bright Home closes, its techs lose access, and its jobs, customers and money records are kept, not erased, and no one can open them; it promises no days to undo it", async () => {
+  it("Given Avi is the sole owner of Bright Home, when delete opens, then it says that Bright Home closes, its techs lose access, and its jobs, customers and money history are kept, not erased, and no one can open them; it promises no days to undo it", async () => {
     await openDelete();
 
     expect(inDialog()).toMatch(/Bright Home.*closes/i);
     expect(inDialog()).toMatch(/techs lose access/i);
-    expect(inDialog()).toMatch(/jobs, customers and money records are kept, not erased/i);
+    expect(inDialog()).toMatch(/jobs, customers and money history are kept, not erased/i);
     expect(inDialog()).toMatch(/no one can open them/i);
     expect(inDialog()).not.toMatch(/\bdays?\b|change your mind/i);
   });

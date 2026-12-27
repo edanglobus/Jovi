@@ -46,7 +46,7 @@ afterEach(async () => {
 });
 
 const NOTE = "Note to customer";
-const NO_NET = "No internet. No change was confirmed";
+const NO_NET = "No internet. Try again when you're back online";
 
 describe("an action that did not go through", () => {
   it.each([

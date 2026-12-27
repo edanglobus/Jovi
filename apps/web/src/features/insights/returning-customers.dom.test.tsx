@@ -180,7 +180,7 @@ describe("insights: customers who come back card", () => {
 
     await open("/insights");
 
-    expect(shown()).toContain("No collected revenue in this period");
+    expect(shown()).toContain("Nothing collected in this period");
     expect(says(CARD)).toBe("No jobs done to compare");
   });
 

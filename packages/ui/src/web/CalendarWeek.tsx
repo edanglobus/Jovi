@@ -6,6 +6,7 @@ import { Badge } from "./Badge";
 import { type CalendarMove, type CalendarStatus, MoveButton, OPEN_BUTTON } from "./CalendarBlock";
 import { CalendarHead } from "./CalendarDay";
 import { cn } from "./cn";
+import { Tooltip } from "./Tooltip";
 
 export type CalendarCard = {
   id: string;
@@ -147,19 +148,20 @@ function Card({ card }: { card: CalendarCard }) {
       )}
     >
       <div className="flex items-center justify-between">
-        <button
-          type="button"
-          onClick={card.onOpen}
-          aria-describedby={details}
-          title={card.title}
-          className={cn(
-            OPEN_BUTTON,
-            "text-[13px] leading-[18px]",
-            card.look === "closed" ? "text-text-secondary" : "text-text-primary",
-          )}
-        >
-          {card.title}
-        </button>{" "}
+        <Tooltip words={card.title} onlyIfCut>
+          <button
+            type="button"
+            onClick={card.onOpen}
+            aria-describedby={details}
+            className={cn(
+              OPEN_BUTTON,
+              "text-[13px] leading-[18px]",
+              card.look === "closed" ? "text-text-secondary" : "text-text-primary",
+            )}
+          >
+            {card.title}
+          </button>
+        </Tooltip>{" "}
         {late ? button : null}
       </div>
       <div className="flex h-[18px] items-center justify-between">

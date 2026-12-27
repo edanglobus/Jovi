@@ -257,13 +257,13 @@ const emptyState = (html: string) => {
 };
 
 describe("archive page empty state", () => {
-  it('Given an empty answer, when the page shows, then "No collected revenue in this period" and "Revenue and pay are calculated from collected jobs." show with the chart icon', () => {
+  it('Given an empty answer, when the page shows, then "Nothing collected in this period" and "Revenue and pay are calculated from collected jobs." show with the chart icon', () => {
     const page = htmlOf(<ArchivePanel {...emptyProps()} />);
 
     const found = emptyState(page);
 
     expect(found).toEqual({
-      title: "No collected revenue in this period",
+      title: "Nothing collected in this period",
       body: "Revenue and pay are calculated from collected jobs.",
       chart: true,
     });
@@ -274,7 +274,7 @@ describe("archive page empty state", () => {
 
     const words = plain(page);
 
-    expect(words).toContain("No collected revenue in this period");
+    expect(words).toContain("Nothing collected in this period");
     expect(page).not.toContain('role="radio"');
     expect(words).not.toContain("All time");
     expect(words).not.toContain("2026");
@@ -291,7 +291,7 @@ describe("archive page empty state", () => {
     expect(plain(withExport)).toContain(
       "Every month since you started. Open a month to see its numbers and closed jobs.",
     );
-    expect(emptyState(withExport).title).toBe("No collected revenue in this period");
+    expect(emptyState(withExport).title).toBe("Nothing collected in this period");
     expect(buttonWords(withExport)).toContain("Export to Excel");
     expect(buttonWords(without)).not.toContain("Export to Excel");
   });
@@ -301,7 +301,7 @@ describe("archive page empty state", () => {
 
     const words = plain(page);
 
-    expect(words).toContain("No collected revenue in this period");
+    expect(words).toContain("Nothing collected in this period");
     expect(words).not.toContain("Change date range");
     expect(words).not.toContain("Choose a different");
   });
@@ -314,7 +314,7 @@ describe("archive page empty state permissions", () => {
     const words = plain(page);
 
     expect(words).toContain("No access to insights");
-    expect(words).not.toContain("No collected revenue in this period");
+    expect(words).not.toContain("Nothing collected in this period");
     expect(page).not.toContain(`d="${CHART}"`);
   });
 });

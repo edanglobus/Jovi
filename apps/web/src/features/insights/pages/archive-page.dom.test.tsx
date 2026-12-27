@@ -1215,7 +1215,7 @@ const emptyAnswer =
 
 const emptyTitle = () =>
   [...document.querySelectorAll("h2")].find(
-    (one) => words(one) === "No collected revenue in this period",
+    (one) => words(one) === "Nothing collected in this period",
   );
 
 describe("archive page empty state", () => {

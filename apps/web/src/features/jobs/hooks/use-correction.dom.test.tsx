@@ -654,7 +654,7 @@ describe("job drawer tech share change", () => {
 });
 
 // Spec: agent-os/specs/2026-12-20-1926-web-amount-below-parts (B267, Web). Assumed markup: the
-// popup is an alertdialog "Are you sure?" with buttons "Cancel" and "Save anyway".
+// popup is an alertdialog "Parts cost more than the job" with buttons "Cancel" and "Save anyway".
 describe("job drawer amount below the parts cost", () => {
   const PARTS = { ok: false, error: { code: "parts_above_amount_not_confirmed" } } as const;
   const JOB_B = "0193b6a0-7c00-7000-8000-0000000000c2";
@@ -679,14 +679,14 @@ describe("job drawer amount below the parts cost", () => {
     await press(button("Save correction"));
   }
 
-  it('Given a Save answered 409 `parts_above_amount_not_confirmed`, when shown, then an "Are you sure?" popup opens with "The parts cost more than the job." and "Parts <parts>, new amount <amount>.", Cancel and Save anyway, and no error line shows under the drawer', async () => {
+  it('Given a Save answered 409 `parts_above_amount_not_confirmed`, when shown, then a "Parts cost more than the job" popup opens with "Check the numbers first." and "Parts <parts>, new amount <amount>.", Cancel and Save anyway, and no error line shows under the drawer', async () => {
     answers(PARTS);
 
     await saveBelowParts();
 
     expect(popup()).not.toBeNull();
-    expect(words(popup() as Element)).toContain("Are you sure?");
-    expect(words(popup() as Element)).toContain("The parts cost more than the job.");
+    expect(words(popup() as Element)).toContain("Parts cost more than the job");
+    expect(words(popup() as Element)).toContain("Check the numbers first.");
     expect(words(popup() as Element)).toContain("Parts $60.00, new amount $50.00.");
     expect(popupButton("Cancel")).toBeDefined();
     expect(popupButton("Save anyway")).toBeDefined();
@@ -709,7 +709,7 @@ describe("job drawer amount below the parts cost", () => {
     await settle();
 
     expect(popup()).not.toBeNull();
-    expect(words(popup() as Element)).toContain("The parts cost more than the job.");
+    expect(words(popup() as Element)).toContain("Check the numbers first.");
     expect(words(popup() as Element)).not.toContain("Parts $");
     await press(popupButton("Save anyway"));
     expect(api.saves).toHaveLength(2);
@@ -838,7 +838,7 @@ describe("job drawer amount below the parts cost", () => {
 
     expect(opened).toBe(true);
     expect(popup()).toBeNull();
-    expect(shown()).not.toContain("The parts cost more than the job.");
+    expect(shown()).not.toContain("Check the numbers first.");
   });
 
   it("Given a refused save, when the popup's numbers are made, then parts come from the preview's `partsCents` and the amount from the cents that were sent", async () => {

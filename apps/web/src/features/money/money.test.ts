@@ -1,4 +1,4 @@
-// Spec: agent-os/specs/2026-12-15-0715-web-money (Cards, Table, Tech drawer lines, Settlement history; B102)
+// Spec: agent-os/specs/2026-12-15-0715-web-money (Cards, Table, Tech drawer lines, Past settle-ups; B102)
 // Plain logic in node: what the page shows for the API's numbers. The API decides every number.
 import { type Balance, formatDate, type ListedLedgerEntry, type Settlement } from "@jovi/shared";
 import { describe, expect, it } from "vitest";

@@ -332,7 +332,7 @@ describe("insights states and layout in v4", () => {
         // No empty state: a month with no jobs shows its zeros.
         expect(read(rowIn("November 2026", "Revenue")), "empty").toBe("Revenue $0");
       } else {
-        expect(shown(), "empty").toContain("No collected revenue in this period");
+        expect(shown(), "empty").toContain("Nothing collected in this period");
         expect(held(), "empty").toBeUndefined();
       }
       if (page === "This month") {

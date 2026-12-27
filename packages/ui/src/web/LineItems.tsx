@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { cn } from "./cn";
 import { Icon } from "./Icon";
 import { ICON_BUTTON, LINE_SHADOW } from "./layer";
+import { Tooltip } from "./Tooltip";
 
 export type LineItem = {
   id: string;
@@ -92,14 +93,16 @@ export function LineItems({ label, labels, rows, add, totals, note, plain }: Lin
               </Cell>
               {row.remove ? (
                 <div className="mt-[18px] flex h-10 items-center @min-[560px]:order-last @min-[560px]:mt-0">
-                  <button
-                    type="button"
-                    aria-label={row.remove.label}
-                    onClick={row.remove.onRemove}
-                    className={ICON_BUTTON}
-                  >
-                    <Icon name="x" size={18} />
-                  </button>
+                  <Tooltip words={row.remove.label}>
+                    <button
+                      type="button"
+                      aria-label={row.remove.label}
+                      onClick={row.remove.onRemove}
+                      className={ICON_BUTTON}
+                    >
+                      <Icon name="x" size={18} />
+                    </button>
+                  </Tooltip>
                 </div>
               ) : null}
             </div>
