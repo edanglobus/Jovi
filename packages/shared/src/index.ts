@@ -1013,6 +1013,8 @@ export {
   cleanReport,
   createReportLimit,
   type ErrorReport,
+  errorToReport,
+  hideThrownValue,
   isReportNoise,
 } from "./error-report";
 export {

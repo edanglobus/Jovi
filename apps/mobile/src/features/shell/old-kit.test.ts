@@ -113,7 +113,8 @@ describe("The old kit and size", () => {
     // 50 KB more since B786 to B788: change the tech, pick a map app, copy a job.
     // 150 KB more since B782: six drawn backgrounds take 80, the rest is room.
     // 50 KB more since past jobs from a file: shown on the phone, and the shared contract grew.
-    expect(bundleLimit.maxBytes).toBeLessThanOrEqual(6_250_000);
+    // 1.35 MB more since B860: Sentry, after its own cuts. By hand 0.5 MB less, but that breaks on its updates.
+    expect(bundleLimit.maxBytes).toBeLessThanOrEqual(7_600_000);
   });
 
   it("Given Customers and Business settings, then they look and work as before on `CardPart`, `PageSection` and the shared `EditPage` (one copy of each part)", () => {

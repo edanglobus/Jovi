@@ -18,11 +18,11 @@ Each line becomes one test with the same words. Tests are written before code.
 - [x] A1. Given no `SENTRY_DSN`, when an error is captured, then nothing is sent
 - [x] A2. Given a `SENTRY_DSN`, when an unexpected error is captured, then one report goes to the DSN's host with the environment, `app` = `api`, `requestId` and `route`
 - [x] A3. Given an error whose message holds a name in quotes, an email and a phone, when it is sent, then the bytes on the wire hold none of them
-- [x] A4. Given Sentry is down or refuses, when an error is captured, then nothing is thrown
+- [x] A4. Given Sentry is down or refuses, when an error is captured, then nothing is thrown and the log says it was not sent
 - [x] A5. Given an open report, when flushed, then it waits for it, and at most 2 seconds
 - [x] A6. Given a thrown text or object, when it is sent, then its content is not in the report
 - [x] A7. Given a `SENTRY_DSN`, when GET /config.json, then it holds `EXPO_PUBLIC_SENTRY_DSN` and the page's `connect-src` allows the DSN's origin; without one, neither
-- [x] A8. Given a `SENTRY_DSN`, when the start is logged, then it says error tracking is on and never the value
+- [x] A8. Given a `SENTRY_DSN`, when the start is logged, then it says error tracking is on and never the value (`platform/config.test.ts`, the log summary)
 
 ## Web
 
@@ -44,7 +44,7 @@ Each line becomes one test with the same words. Tests are written before code.
 
 ## Privacy
 
-- [x] L1. Given the API's Sentry adapter, then the Privacy Policy names Sentry, and its date is the day of the change
+- [x] L1. Given the API's Sentry adapter, then the Privacy Policy names Sentry, and its date is the day of the change (`legal.dom.test.tsx`, "every vendor adapter" and the date)
 
 ## Out of scope
 

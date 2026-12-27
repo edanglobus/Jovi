@@ -24,16 +24,18 @@ It still stays out of git: the repo is public and a stranger could fill the quot
 `packages/shared/src/error-report.ts`, pure and used by all three as the last step before sending. It **builds a new report from a list
 of allowed fields**, so a field a later Sentry version adds does not leave by itself.
 
-- Kept: error name, cleaned message, file, function and line of each step, time, environment, release, OS, device model, app version,
+- Kept: error name, cleaned message, file, function and line of each step, time, environment, release (web and phone), OS, device model, app version,
   and the tags `app`, `requestId`, `route` (the pattern, `/e/:token`), `kind`, `code`, `alert`, `reason`, `businessId`, `userId`, `jobId`,
-  `queueItemId`, `eventId`
+  `queueItemId`, `eventId`, `eventName`, `step`
 - Never: customer names, phones, emails, addresses, request bodies, URLs, cookies, IP, typed text, screen pictures, console lines, clicks
-- Message: links, emails, phones and long codes become `[link]`, `[email]`, `[phone]`, `[id]`. Quoted text stays only when it looks like a field name
+- Message: links, emails, phones and long codes become `[link]`, `[email]`, `[phone]`, `[path]`, `[number]`, `[id]`. A name or a street
+  without quotes looks like any other word, so our own errors must not hold one (none does today). Quoted text stays only when it looks like a field name
   (`reading 'total'`), as `safe-error.ts` does. A broken JSON answer quotes a customer's data: that is the case it is for
 - A tag whose value has a space or another odd character is dropped
+- A stack repeats the message, and its lines can pass for steps: a step that is in the message, or does not look like code, is dropped
 - A page address in a stack loses all but its origin: `/join#t=...` holds a token
 
-A crash of iOS itself is sent by Sentry's iOS part and does not pass this step. So everything it could add is off: breadcrumbs,
+A crash of iOS itself is sent by Sentry's iOS part and does not pass this step: it has the words iOS gives it, and the Privacy Policy says so. So everything it could add is off: breadcrumbs,
 screenshots, view hierarchy, network capture, tracing, replay, sessions.
 
 ## What is worth a report

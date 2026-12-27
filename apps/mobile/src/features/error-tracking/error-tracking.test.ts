@@ -89,6 +89,16 @@ describe("error tracking on the phone", () => {
     expect(leaves(new TypeError("Network request failed"))).toBeNull();
   });
 
+  it("P2. Given Sentry's own handler caught a thrown text, when it is about to leave, then the text is not in it", async () => {
+    await started({ EXPO_PUBLIC_SENTRY_DSN: DSN });
+    const left = options()?.beforeSend?.(
+      { type: undefined, exception: { values: [{ type: "Error", value: "Dana Levi" }] } },
+      { originalException: "Dana Levi" },
+    );
+    expect(left).toMatchObject({ tags: { app: "phone" } });
+    expect(JSON.stringify(left)).not.toContain("Dana");
+  });
+
   it("P3. Given a screen crashes, when the error page shows, then the error is reported once", async () => {
     const { useCrashReport } = await started({ EXPO_PUBLIC_SENTRY_DSN: DSN });
     const crash = new TypeError("x is not a function");

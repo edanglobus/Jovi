@@ -30,14 +30,14 @@ describe("safeReporter (B742)", () => {
   function reported(error: unknown) {
     const seen: unknown[][] = [];
     const tracker: ErrorReporter = { capture: (...args) => seen.push(args) };
-    safeReporter(tracker).capture(error, { step: "outbox claim" });
+    safeReporter(tracker).capture(error, { step: "outbox_claim" });
     return { seen, text: inspect(seen, { depth: Number.POSITIVE_INFINITY, showHidden: true }) };
   }
 
   it("Given any caller of the reporter, when it reports a raw `ZodError`, then the tracker gets the safe error and the same context", () => {
     const { seen, text } = reported(unreadable());
 
-    expect(seen).toEqual([[expect.any(Error), { step: "outbox claim" }]]);
+    expect(seen).toEqual([[expect.any(Error), { step: "outbox_claim" }]]);
     expect(text).toContain("unreadable data at * (invalid_type)");
     expect(text).not.toMatch(/Maria|Lopez/);
   });

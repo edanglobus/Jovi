@@ -62,7 +62,7 @@ export const privacyText: LegalText = (facts) => ({
             "**Resend**: sends our emails, so it gets the email address, the owner's email for replies, and what the email says, with an invoice's PDF",
             "**Expo**, then **Apple** or **Google**: bring notifications to phones. They get the notice's words and the phone's notification address. An offer says the kind of job and the city or ZIP. An owner's evening summary has totals",
             "**Cloudflare**: passes on the emails and feedback that go to our support address",
-            "**Sentry**: tells us when something in the app breaks, in the United States. It gets what went wrong and where in our code, the kind of phone or browser, the app version and random IDs, like the one of the business. We take out names, phones, emails, addresses and links before we send it",
+            "**Sentry**: tells us when something in the app breaks, in the United States. It gets what went wrong and where in our code, the kind of phone or browser, the app version and random IDs, like the one of the business. We add no names, phones, emails or addresses, and our code takes out what looks like one from an error's words. A crash of the iPhone app itself is sent in the words iOS gives it",
             "**Have I Been Pwned**: tells us if a new password is on a list of leaked ones. It gets 5 characters of a scrambled form, never the password or who you are",
           ],
         },

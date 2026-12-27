@@ -7,14 +7,13 @@ const DSN = "https://publickey@o1.ingest.us.sentry.io/42";
 
 function setUp(answer: () => Promise<Response> = async () => new Response("{}")) {
   const fetch = vi.fn<typeof globalThis.fetch>(answer);
-  const tracker = createErrorTracker(
-    { SENTRY_DSN: DSN, APP_ENV: "dev" },
-    { logger: createLogger("fatal"), fetch },
-  );
+  const lines: string[] = [];
+  const logger = createLogger("warn", {}, (line) => lines.push(line));
+  const tracker = createErrorTracker({ SENTRY_DSN: DSN, APP_ENV: "dev" }, { logger, fetch });
   const sent = () => fetch.mock.calls.map(([, init]) => String(init?.body));
   /** The report itself: the third line of what is sent. */
   const report = (n = 0) => JSON.parse(sent()[n]?.split("\n")[2] ?? "null");
-  return { fetch, tracker, sent, report };
+  return { fetch, tracker, sent, report, lines };
 }
 
 describe("error tracking", () => {
@@ -81,13 +80,14 @@ describe("error tracking", () => {
     ["is down", async () => Promise.reject(new TypeError("fetch failed"))],
     ["refuses", async () => new Response("no", { status: 429 })],
   ])(
-    "A4. Given Sentry %s, when an error is captured, then nothing is thrown",
+    "A4. Given Sentry %s, when an error is captured, then nothing is thrown and the log says it was not sent",
     async (_, answer) => {
-      const { fetch, tracker } = setUp(answer);
+      const { fetch, tracker, lines } = setUp(answer);
 
       expect(() => tracker.capture(new Error("x"), {})).not.toThrow();
       await expect(tracker.flush()).resolves.toBeUndefined();
       expect(fetch).toHaveBeenCalledTimes(1);
+      expect(lines.join()).toContain("error report not sent");
     },
   );
 
@@ -114,7 +114,28 @@ describe("error tracking", () => {
     const start = Date.now();
     await stuck.tracker.flush();
     expect(Date.now() - start).toBeLessThan(2500);
+    expect(stuck.lines.join()).toContain("error report not sent");
+    expect(quick.lines).toEqual([]);
   });
+
+  it.each([
+    "vendor refused\nDana Levi lives at 12 Main St Austin",
+    '{"a":\nat Dana Levi 12 is not JSON',
+    "bad\n    at Dana (/Levi/Austin:1:2)",
+  ])(
+    "A3. Given a message of more lines (%j), when it is sent, then its steps hold none of it",
+    async (text) => {
+      const { tracker, sent, report } = setUp();
+
+      tracker.capture(new Error(text), {});
+      await tracker.flush();
+
+      const steps = JSON.stringify(report().exception.values[0].stacktrace);
+      expect(steps).toContain("sentry.test.ts");
+      expect(steps).not.toMatch(/Dana|Levi|Austin/);
+      expect(sent()).toHaveLength(1);
+    },
+  );
 
   it.each(["Dana Levi", { name: "Dana Levi" }, undefined])(
     "A6. Given a thrown text or object (%o), when it is sent, then its content is not in the report",

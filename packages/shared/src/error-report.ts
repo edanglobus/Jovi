@@ -39,7 +39,6 @@ const KEPT = ["event_id", "timestamp", "platform", "level", "environment", "rele
 /** Sentry's own: ids of the source maps, and how it handles the report (no IP). Never our data. */
 const KEPT_OF_SENTRY = ["debug_meta", "sdk", "sdkProcessingMetadata", "type"];
 const KEPT_OF_FRAME = [
-  "function",
   "module",
   "lineno",
   "colno",
@@ -61,6 +60,8 @@ const KEPT_TAGS = [
   "jobId",
   "queueItemId",
   "eventId",
+  "eventName",
+  "step",
 ];
 const KEPT_CONTEXTS: Record<string, string[]> = {
   os: ["name", "version"],
@@ -73,6 +74,11 @@ const KEPT_CONTEXTS: Record<string, string[]> = {
 const CODE_LIKE = /^[\w:/.*{}-]{1,200}$/;
 const ERROR_NAME = /^[\w$.]{1,80}$/;
 const MAX_TEXT = 300;
+/** A longer message is cut before the patterns run: on a very long one they would hold up the API. */
+const MAX_READ = 2000;
+/** The parsers read a stack line by line, and a message with more lines is part of it (`cleanFrames`). */
+const FILE_LIKE = /^[\w:/.@+~$<>()[\]-]{1,300}$/;
+const FUNCTION_LIKE = /^(?:(?:async|new|get|set) )?[\w$.<>#?*/]{1,200}(?: \[as [\w$.]{1,100}\])?$/;
 
 type Fields = Record<string, unknown>;
 
@@ -83,10 +89,14 @@ const pick = (from: object, names: readonly string[]): Fields =>
 
 const PLACEHOLDERS: [RegExp, string][] = [
   [/\b[a-z][\w+.-]*:\/\/\S+/gi, "[link]"],
-  [/[\w.+-]+@[\w-]+\.[\w.]+/g, "[email]"],
+  [/[\p{L}\p{N}_.+-]+@[\p{L}\p{N}_-]+\.[\p{L}\p{N}_.-]+/gu, "[email]"],
+  // `/e/<token>`, the path of a link.
+  [/(?<![\w.])\/[\w-]+\/\S+/g, "[path]"],
   // Before phones: an id may hold a long run of digits.
   [/\b(?=[\w.-]*\d)[\w-]+(?:\.[\w-]+)*\b/g, "[id]"],
   [/\+?\(?\d[\d\s().-]{5,}\d/g, "[phone]"],
+  // A code from an email or a ZIP. Three digits are an HTTP status.
+  [/\b\d{4,8}\b/g, "[number]"],
 ];
 /** Shorter words with a digit (`v1`, `iPhone17`) say something about the error. */
 const MIN_ID_LENGTH = 20;
@@ -124,14 +134,21 @@ function withoutQuotes(text: string): string {
     : `${text.slice(0, start)}*`;
 }
 
-/** An error's message without anything that may be a person's data. */
+/** Cut at a space, so no half of an email or a phone is left. */
+const readable = (text: string) =>
+  text.length <= MAX_READ ? text : text.slice(0, text.lastIndexOf(" ", MAX_READ) + 1);
+
+/**
+ * An error's message without what looks like a person's data. A name or a street without quotes looks like any
+ * other word, so our own errors must not hold one.
+ */
 export function cleanReportText(text: string): string {
   const cleaned = PLACEHOLDERS.reduce(
     (out, [pattern, placeholder]) =>
       out.replace(pattern, (found) =>
         placeholder === "[id]" && found.length < MIN_ID_LENGTH ? found : placeholder,
       ),
-    withoutQuotes(text),
+    withoutQuotes(readable(text)),
   );
   return cleaned.slice(0, MAX_TEXT);
 }
@@ -143,20 +160,33 @@ function cleanFilename(filename: string): string {
   return page?.[1] && !/\.m?js$/.test(path) ? page[1] : path;
 }
 
+/** The steps in our code. A line of the message can pass for one, so what the message says is no step. */
+function cleanFrames(frames: ReportFrame[], message = ""): ReportFrame[] {
+  const lines = message.split("\n");
+  const isOfMessage = ({ filename = "", function: name = "" }: ReportFrame) =>
+    lines.some(
+      (line) => line.includes(filename) && (name.length < 2 || line.includes(name.trim())),
+    );
+  return frames
+    .filter(
+      (frame) =>
+        frame.filename === undefined || FILE_LIKE.test(frame.filename.replace(/[?#].*$/s, "")),
+    )
+    .filter((frame) => !frame.filename || !isOfMessage(frame))
+    .map((frame) => ({
+      ...pick(frame, KEPT_OF_FRAME),
+      ...(frame.function && FUNCTION_LIKE.test(frame.function) ? { function: frame.function } : {}),
+      ...(frame.filename ? { filename: cleanFilename(frame.filename) } : {}),
+    }));
+}
+
 function cleanException({ type, value, mechanism, stacktrace }: ReportException): ReportException {
   return {
     type: type && ERROR_NAME.test(type) ? type : "Error",
     ...(value === undefined ? {} : { value: cleanReportText(value) }),
     ...(mechanism && { mechanism: pick(mechanism, ["type", "handled"]) as typeof mechanism }),
     ...(stacktrace?.frames
-      ? {
-          stacktrace: {
-            frames: stacktrace.frames.map((frame) => ({
-              ...pick(frame, KEPT_OF_FRAME),
-              ...(frame.filename ? { filename: cleanFilename(frame.filename) } : {}),
-            })),
-          },
-        }
+      ? { stacktrace: { frames: cleanFrames(stacktrace.frames, value) } }
       : {}),
   };
 }
@@ -182,6 +212,23 @@ export function cleanReport<T extends ErrorReport>(report: T, app: ReportingApp)
       ? { exception: { values: report.exception.values.map(cleanException) } }
       : {}),
   } as T;
+}
+
+/** A thrown text or object may be anything, so only that it was one is told. */
+const NOT_AN_ERROR = "something that is not an error was thrown";
+
+export const errorToReport = (thrown: unknown): Error =>
+  thrown instanceof Error ? thrown : new Error(NOT_AN_ERROR);
+
+/** The same for a report that Sentry's own handler made of what was thrown. */
+export function hideThrownValue<T extends ErrorReport>(report: T, thrown: unknown): T {
+  if (thrown instanceof Error || !report.exception?.values) return report;
+  const values = report.exception.values.map(({ mechanism }) => ({
+    type: "Error",
+    value: NOT_AN_ERROR,
+    ...(mechanism && { mechanism }),
+  }));
+  return { ...report, exception: { values } };
 }
 
 const NOISE_NAMES = new Set(["AbortError", "NoAnswerInTime", "PageLoadError"]);

@@ -5,6 +5,7 @@ import {
   cleanReportText,
   createReportLimit,
   type ErrorReport,
+  hideThrownValue,
   isReportNoise,
 } from "./error-report";
 
@@ -105,6 +106,9 @@ describe("what may leave", () => {
     ["call +1 (512) 555-0147 failed", "call [phone] failed"],
     ["GET https://dev.servlex.app/e/abc?x=1 failed", "GET [link] failed"],
     ["job 0199a1b2-1111-7222-8333-abcdefabcdef is gone", "job [id] is gone"],
+    ["mail דנה@example.com or dana@exämple.com failed", "mail [email] or [email] failed"],
+    ["GET /e/Ab3dEgHjKlMn failed", "GET [path] failed"],
+    ["code 123456, ZIP 78701, status 500", "code [number], ZIP [number], status 500"],
     ["bad token eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2ln", "bad token [id]"],
   ])("R2. Given the message `%s`, when it is cleaned, then it is `%s`", (text, expected) => {
     expect(cleanReportText(text)).toBe(expected);
@@ -135,6 +139,44 @@ describe("what may leave", () => {
     expect(cleanReportText("word ".repeat(1000)).length).toBeLessThanOrEqual(300);
   });
 
+  it("R3. Given a message of 100,000 characters, when it is cleaned, then it takes no time and no half of an email is left", () => {
+    const start = performance.now();
+    cleanReportText("a.".repeat(50_000));
+    expect(performance.now() - start).toBeLessThan(500);
+    expect(
+      cleanReportText(`${"'x y' ".repeat(330)}${"a ".repeat(6)}dana@example.com`),
+    ).not.toContain("dana");
+  });
+
+  it("R4. Given steps read from the lines of a message, when they are cleaned, then none of them is left and the real ones are", () => {
+    const real = { filename: "/app/dist/server.js", function: "async closeJob", lineno: 3 };
+    const value =
+      "bad\nDana Levi lives at 12 Main St\nat Dana (Levi)\nDana Levi https://x.dev/e/tok";
+    const frames = [
+      { filename: "12 Main St", function: "?" },
+      { filename: "Levi", function: "Dana" },
+      { filename: "https://x.dev/e/tok", function: "Dana Levi " },
+      real,
+    ];
+    const cleaned = cleanReport(
+      { exception: { values: [{ value, stacktrace: { frames } }] } },
+      "api",
+    );
+    expect(cleaned.exception?.values?.[0]?.stacktrace?.frames).toEqual([real]);
+  });
+
+  it("R4. Given a step whose function is not a name, when it is cleaned, then only the function goes", () => {
+    const frames = [{ filename: "/a.js", function: "Dana Levi" }];
+    const cleaned = cleanReport({ exception: { values: [{ stacktrace: { frames } }] } }, "api");
+    expect(cleaned.exception?.values?.[0]?.stacktrace?.frames).toEqual([{ filename: "/a.js" }]);
+  });
+
+  it("A6. Given a report made of a thrown text, when its value is hidden, then only that it was no error is left; an error's stays", () => {
+    const made = report("Dana Levi", { tags: { a: "b" } });
+    expect(JSON.stringify(hideThrownValue(made, "Dana Levi"))).not.toContain("Dana");
+    expect(hideThrownValue(made, new Error("x"))).toBe(made);
+  });
+
   it.each([
     ["https://dev.servlex.app/join#t=secret", "https://dev.servlex.app"],
     ["https://dev.servlex.app/e/secret?a=1", "https://dev.servlex.app"],
@@ -155,6 +197,8 @@ describe("what may leave", () => {
       kind: "uncaught exception",
       reason: "Dana Levi",
       customer: "dana",
+      step: "queue_claim",
+      eventName: "jobs.closed",
       businessId: "0199a1b2-1111-7222-8333-abcdefabcdef",
       userId: "dana@example.com",
       app: "other",
@@ -163,6 +207,8 @@ describe("what may leave", () => {
       app: "api",
       requestId: "r-1",
       route: "/v1/jobs/:id/close",
+      step: "queue_claim",
+      eventName: "jobs.closed",
       businessId: "0199a1b2-1111-7222-8333-abcdefabcdef",
     });
   });

@@ -304,7 +304,7 @@ export function createQueueWorker(deps: {
         rows = await claimOne();
       } catch (error) {
         logger.error("queue claim failed", { error });
-        errorReporter.capture(error, { step: "queue claim" });
+        errorReporter.capture(error, { step: "queue_claim" });
         return;
       }
       const [row] = rows;
@@ -313,7 +313,7 @@ export function createQueueWorker(deps: {
       await runOne(row).catch((error: unknown) => {
         const ref = rowRef(row);
         logger.error("queue mark failed", { ...ref, error });
-        errorReporter.capture(error, { step: "queue mark", ...ref });
+        errorReporter.capture(error, { step: "queue_mark", ...ref });
       });
     }
   };

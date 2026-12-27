@@ -1,6 +1,6 @@
 // Sentry adapter (B860). Only @sentry/core: @sentry/node would hook into http, the database and the console,
 // where customers' data is. Spec: agent-os/specs/2026-12-27-1430-error-tracking
-import { cleanReport, createReportLimit } from "@jovi/shared";
+import { cleanReport, createReportLimit, errorToReport } from "@jovi/shared";
 import { createStackParser, createTransport, Scope } from "@sentry/core";
 import { nodeStackLineParser, ServerRuntimeClient } from "@sentry/core/server";
 import type { Logger } from "../../platform/logger";
@@ -19,16 +19,14 @@ interface SentryOptions {
   fetch: typeof globalThis.fetch;
 }
 
-/** A thrown text or object may be anything, so only that it was one is told. */
-const asError = (thrown: unknown) =>
-  thrown instanceof Error ? thrown : new Error("something that is not an error was thrown");
-
 export function createSentryTracker({
   dsn,
   environment,
   logger,
   fetch,
 }: SentryOptions): ErrorTracker {
+  // Sentry keeps its own failures to itself, so each is written down here (standards/global/errors.md).
+  const failed = () => logger.warn("error report not sent");
   const mayLeave = createReportLimit({ perHour: MAX_PER_HOUR });
   const client = new ServerRuntimeClient({
     dsn,
@@ -48,7 +46,11 @@ export function createSentryTracker({
           headers: options.headers ?? {},
           body: body as string,
           signal: AbortSignal.timeout(SEND_LIMIT_MS),
+        }).catch((error: unknown) => {
+          failed();
+          throw error;
         });
+        if (!answer.ok) failed();
         // Sentry says here to slow down; its own transport then waits.
         return {
           statusCode: answer.status,
@@ -60,7 +62,6 @@ export function createSentryTracker({
       }),
   });
   client.init();
-  const failed = () => logger.warn("error report not sent");
 
   return {
     capture(error, context) {
@@ -68,14 +69,14 @@ export function createSentryTracker({
         // A scope of its own, so nothing is carried from one error to the next.
         const scope = new Scope();
         scope.setTags(context as Record<string, string>);
-        client.captureException(asError(error), undefined, scope);
+        client.captureException(errorToReport(error), undefined, scope);
       } catch {
         failed();
       }
     },
     async flush() {
       try {
-        await client.flush(MAX_WAIT_MS);
+        if (!(await client.flush(MAX_WAIT_MS))) failed();
       } catch {
         failed();
       }
