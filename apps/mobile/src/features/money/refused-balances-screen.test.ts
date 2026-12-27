@@ -37,6 +37,7 @@ vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth(
 vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shell());
 vi.mock("../invoices", async () => (await import("../../../test/screen.fake")).invoices());
 // Money's other parts are their own features and have their own tests.
+vi.mock("../insights", () => ({ EarnedThisWeek: () => null }));
 vi.mock("./components/LookBack", () => ({ LookBack: () => null }));
 const settleUp = vi.hoisted(() => ({ weekday: undefined as number | undefined }));
 vi.mock("../business-settings", () => ({ useSettleUpWeekday: () => settleUp.weekday }));
@@ -85,6 +86,8 @@ const line = (n: number, jobTypeName: string, cents: number) => ({
   createdAt: "2026-12-21T16:00:00.000Z",
   reason: null,
   jobTypeName,
+  jobNumber: null,
+  pay: null,
 });
 const linesPage = (items: ReturnType<typeof line>[], nextCursor: string | null = null) =>
   good(listLedgerEntries.response.schema.parse({ items, nextCursor }));

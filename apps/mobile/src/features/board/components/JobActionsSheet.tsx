@@ -1,10 +1,10 @@
 // Job actions after a tap on a job on the board (design owner-companion-today-and-dispatch, Job
 // actions / Menu): Open the job and Cancel job, then the other open jobs behind the same row. What
-// shows comes from ../cancel.ts and ../open-jobs.ts.
+// shows comes from ../job-actions.ts and ../open-jobs.ts.
 import { Icon, PressArea, radius, space, textStyles, themed, useColors } from "@jovi/ui";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { t } from "../../../i18n";
-import type { jobActions } from "../cancel";
+import type { jobActions } from "../job-actions";
 
 export function JobActionsSheet({
   sheet,

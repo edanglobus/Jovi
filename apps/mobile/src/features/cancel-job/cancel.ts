@@ -1,45 +1,14 @@
-// The owner cancels a job from Today (B220): what Job actions and the reason sheet show, the body
-// sent to B108's route and what each answer means. The sheets only draw this.
+// The owner cancels a job from Today (B220) or from its page: what the reason sheet shows, the body sent
+// to B108's route and what each answer means. The sheet only draws this.
 // Spec: agent-os/specs/2026-12-15-1805-cancel-taken-job-app
-import {
-  type ApiResult,
-  type BoardJob,
-  type CallInput,
-  cancelJob,
-  cleanLines,
-  statusWord,
-} from "@jovi/shared";
-import { personName, t } from "../../i18n";
-import { jobRowRoute, type Me } from "../job-words";
+import { type ApiResult, type BoardJob, type CallInput, cancelJob, cleanLines } from "@jovi/shared";
+import { t } from "../../i18n";
+
+/** What a cancel needs to know of the job. */
+export type CancelJob = Pick<BoardJob, "id" | "techId" | "techName">;
 
 // Not "Removed person": an erased person's open jobs go back to new (B232, B283 out of scope).
-const techWords = (job: BoardJob) => job.techName ?? t("board.someone");
-
-/**
- * Job actions: "{job type} · {tech}", the status, then Open the job and Cancel job, each only when
- * the person may (display only). Null when they may do neither: the row is no button.
- */
-export function jobActions(
-  job: BoardJob,
-  businessId: string,
-  businesses: Readonly<Record<string, readonly string[]>>,
-  me: Me,
-) {
-  const actions = businesses[businessId] ?? [];
-  const href = jobRowRoute(job, actions, businessId, me);
-  const mayCancel = actions.includes("job.cancel");
-  if (!href && !mayCancel) return null;
-  return {
-    title: job.techId
-      ? t("board.actions.title", { jobType: job.jobType.name, tech: personName(job.techName) })
-      : job.jobType.name,
-    status: t(`status.${statusWord(job.status)}`),
-    open: href ? { title: t("board.actions.open"), href } : null,
-    cancel: mayCancel
-      ? { title: t("board.actions.cancel"), subtitle: t("board.actions.cancelHint") }
-      : null,
-  };
-}
+const techWords = (job: CancelJob) => job.techName ?? t("board.someone");
 
 export const CANCEL_REASONS = [
   { value: "customer_canceled", label: "board.cancel.reason.customerCanceled" },
@@ -75,7 +44,7 @@ export const toCancelInput = (
 ): CallInput<typeof cancelJob> => ({ params: { jobId }, body: { businessId, reason } });
 
 /** "{tech} is told the job was canceled." only when someone else has the job. */
-export const cancelHint = (job: BoardJob, userId: string): string | null =>
+export const cancelHint = (job: CancelJob, userId: string): string | null =>
   job.techId && job.techId !== userId ? t("board.cancel.techTold", { tech: techWords(job) }) : null;
 
 export type CancelOutcome =
@@ -92,7 +61,7 @@ type CancelAnswer = ApiResult<{ techNotified: boolean }>;
 
 /** What an answer means for the sheet; `reread`: the board must be read again. */
 function cancelOutcome(
-  job: BoardJob,
+  job: CancelJob,
   answer: CancelAnswer,
 ): { outcome: CancelOutcome; reread: boolean } {
   if (answer.ok) {
@@ -139,7 +108,7 @@ type Call = (route: typeof cancelJob, input: CallInput<typeof cancelJob>) => Pro
  */
 export function cancelFlow(deps: {
   businessId: string;
-  job: BoardJob;
+  job: CancelJob;
   call: Call;
   reread: () => Promise<unknown>;
 }) {

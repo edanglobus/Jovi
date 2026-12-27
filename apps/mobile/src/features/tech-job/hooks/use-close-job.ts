@@ -25,6 +25,9 @@ export interface CloseSend {
   onPhotoLost?: (code: PhotoErrorCode) => void;
 }
 
+/** What became of a close saved on this phone, while its page is still open. */
+export type SavedState = "waiting" | "sent" | "refused";
+
 export function useCloseJob(businessId: string, jobId: string) {
   const queryClient = useQueryClient();
   const saved = useCloseOutbox();
@@ -86,10 +89,18 @@ export function useCloseJob(businessId: string, jobId: string) {
   useEffect(() => {
     if (savedBody) setShownSaved(savedBody);
   }, [savedBody]);
+  // It waited in the list and is gone from it: a round sent it, or the API refused it.
+  const [hasWaited, setHasWaited] = useState(false);
+  if (waiting && !hasWaited) setHasWaited(true);
+  const isRefused = (saved?.items ?? []).some(
+    (one) => one.kind === "close" && one.jobId === jobId && one.notSent !== null,
+  );
+  const savedState: SavedState = isRefused ? "refused" : hasWaited && !waiting ? "sent" : "waiting";
   return {
     send,
     outcome,
     savedBody: savedBody ?? shownSaved,
+    savedState,
     clearOutcome: () => setOutcome(null),
   };
 }

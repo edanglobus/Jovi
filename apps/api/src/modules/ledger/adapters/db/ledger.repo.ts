@@ -1,6 +1,6 @@
 // Postgres side of LedgerRepo: ledger.balances and ledger.entries_page (migrations 20261214060000,
-// 20261215014200 for the job type name, 20261215070000 for the tech name, 20261223234000 for jobs and settled_at).
-import { type LedgerEntry, ledgerEntryKinds } from "@jovi/shared";
+// 20261215014200 for the job type name, 20261229161700 for the job number and pay, 20261215070000 for the tech name, 20261223234000 for jobs and settled_at).
+import { type LedgerEntry, ledgerEntryKinds, moneyParties, paymentMethods } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime } from "../../../../platform/db";
 import type { LedgerRepo, PagedEntry } from "../../application/ports";
@@ -50,13 +50,33 @@ const toEntry = (r: z.infer<typeof entryFields>): LedgerEntry => ({
 /** An entry as a settlement answers it (ledger.entry_answer). */
 export const entryRow = entryFields.transform(toEntry);
 
-/** An entry as ledger.entries_page lists it: with its job type name (B142). */
-const listedEntryRow = entryFields.extend({ job_type_name: z.string().nullable() }).transform(
-  (r): PagedEntry => ({
-    entry: { ...toEntry(r), jobTypeName: r.job_type_name },
-    at: r.created_at,
-  }),
-);
+const pay = z
+  .object({
+    paid_to: z.enum(moneyParties),
+    payment_method: z.enum(paymentMethods).nullable(),
+    paid_cents: z.int(),
+    tech_share_cents: z.int(),
+  })
+  .transform((r) => ({
+    paidTo: r.paid_to,
+    paymentMethod: r.payment_method,
+    paidCents: r.paid_cents,
+    techShareCents: r.tech_share_cents,
+  }));
+
+/** An entry as ledger.entries_page lists it: with its job's type, number and money. */
+const listedEntryRow = entryFields
+  .extend({
+    job_type_name: z.string().nullable(),
+    job_number: z.int().nullable(),
+    pay: pay.nullable(),
+  })
+  .transform(
+    (r): PagedEntry => ({
+      entry: { ...toEntry(r), jobTypeName: r.job_type_name, jobNumber: r.job_number, pay: r.pay },
+      at: r.created_at,
+    }),
+  );
 
 const pageAnswer = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.literal("ok"), entries: z.array(listedEntryRow) }),

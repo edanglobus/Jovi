@@ -12,6 +12,7 @@ import {
   isConnectionLost,
   mapDbError,
   postgresOptions,
+  type Query,
   systemSetup,
   unavailableDb,
 } from "./db";
@@ -210,5 +211,70 @@ describe("mapDbError and the wall around a copy", () => {
     const unknown = walled("secret_table_name");
 
     expect(mapDbError(unknown)).toBe(unknown);
+  });
+});
+
+// B844. Spec: agent-os/specs/2026-12-27-0230-lost-database
+describe("a lost connection (B844)", () => {
+  const driverError = (code: string) =>
+    Object.assign(new Error(`write ${code} db.internal:5432`), { code });
+  const serverError = (code: string) => new postgres.PostgresError({ code, message: "x" });
+
+  it.each([
+    ...[
+      "ECONNREFUSED",
+      "ECONNRESET",
+      "ETIMEDOUT",
+      "EPIPE",
+      "EHOSTUNREACH",
+      "ENETUNREACH",
+      "EAI_AGAIN",
+      "CONNECTION_CLOSED",
+      "CONNECTION_ENDED",
+      "CONNECTION_DESTROYED",
+      "CONNECT_TIMEOUT",
+    ].map((code) => [code, driverError(code)] as const),
+    ...["57P01", "57P02", "57P03", "53300"].map((code) => [code, serverError(code)] as const),
+  ])(
+    "Given the lost code %s, when the mapper sees it, then it gives 503 `internal_error` with the raw error as the cause",
+    (_code, raw) => {
+      const mapped = mapDbError(raw);
+
+      expect(mapped).toBeInstanceOf(AppError);
+      expect(mapped).toMatchObject({ status: 503, code: "internal_error" });
+      expect((mapped as AppError).cause).toBe(raw);
+    },
+  );
+
+  // Guard. 23505, 57014 and 55P03 are in "mapDbError" above.
+  it.each([
+    ["ENOTFOUND", driverError("ENOTFOUND")],
+    ["no code", new Error("a bug of ours")],
+  ])(
+    "Given an error with %s, when the mapper sees it, then the same error comes back",
+    (_code, raw) => {
+      expect(mapDbError(raw)).toBe(raw);
+    },
+  );
+
+  it.each(["asCaller", "asSystem"] as const)(
+    "Given the fake database loses the connection, in `%s`, then the caller gets the mapped 503, like the real one",
+    async (door) => {
+      const raw = driverError("CONNECTION_CLOSED");
+      const db = createFakeDb(() => {
+        throw raw;
+      });
+      const work = (query: Query) => query("select 1");
+
+      const run = door === "asCaller" ? db.asCaller("u1", work) : db.asSystem(work);
+
+      await expect(run).rejects.toMatchObject({ status: 503, code: "internal_error", cause: raw });
+    },
+  );
+
+  it("Given the pool's options, then a connection waits at most 10 seconds", () => {
+    const options = postgresOptions(8);
+
+    expect(options).toMatchObject({ connect_timeout: 10 });
   });
 });

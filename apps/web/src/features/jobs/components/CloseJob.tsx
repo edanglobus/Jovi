@@ -1,6 +1,6 @@
-import { missingForClose } from "@jovi/shared";
 // Close the job in the side panel (B321, design/v4/side-panel/web-close-job.png): what the customer
 // paid and how, who has the money, parts, a photo, and the split the API works out from them.
+import { missingForClose } from "@jovi/shared";
 import {
   Button,
   DrawerFields,

@@ -184,4 +184,18 @@ describe("the admin routes of billing: times (B681)", () => {
     expect(answers).toEqual(["400 validation_failed", "400 validation_failed"]);
     expect(reads()).toBe(0);
   });
+
+  it("Given a number Postgres can't hold, when it is sent as what the admin saw, then 400 `validation_failed` and nothing is read", async () => {
+    const { call, reads } = setup();
+    const seen = { choice: "on", monthLimit: 2_147_483_648, endsAt: null };
+
+    const answer = await call(ADMIN, codeClaims(NOW), {
+      method: "PUT",
+      path: `/v1/admin/businesses/${BUSINESS}/features/texts`,
+      body: { ...asPlan, choice: "off", reason: "AB: trial", seen },
+    });
+
+    expect(answer).toBe("400 validation_failed");
+    expect(reads()).toBe(0);
+  });
 });

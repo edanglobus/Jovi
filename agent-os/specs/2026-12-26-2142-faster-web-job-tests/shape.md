@@ -42,9 +42,23 @@ The rows count both runs. Per test times are in the PR.
 
 - Tests with a limit of their own: `session-end`, `lazy-page` and the ones that run a real build
 - Tests of pull requests that are open now: `appearance-page` (#1026), `job-type-questions` (#1023), Today (#1025)
-- `auth/session-owner`, `auth/web-session` and the `api.test.ts` files (Team, Calendar): they load modules again in the
-  test. With three times more workers than cores some still time out
+- `auth/session-owner`, `auth/web-session` and Calendar's `api.test.ts`: part 2 below. Team's `api.test.ts`: later
+
+## Part 2: the log in tests (B845)
+
+Each page load of `auth/session-owner` and `auth/web-session` read all of `@jovi/shared` again, and the file got slower
+with every load. A page keeps nothing there, so `shareSharedCode` in `apps/web/test/auth.fake.ts` gives all pages of a
+file one copy. The page's own code still loads fresh. Calendar's `api.test.ts` loads its module once, at the top.
+Same checks, same limit, no production code.
+
+| One run on a quiet machine | Old   | New   |
+| -------------------------- | ----- | ----- |
+| `session-owner`, 101 tests | 76 s  | 35 s  |
+| Its slowest test           | 2.7 s | 1.4 s |
+| `web-session`, 28 tests    | 4.0 s | 2.1 s |
+
+Left: Team's `api.test.ts`, the same small change as Calendar's, when #1054 (Team) is merged.
 
 ## Touches
 
-`apps/web/src/features` (tests only), `apps/web/test/jobs-page.fake.tsx`, `agent-os/standards/web/app.md`. No DB tables.
+`apps/web/src/features` (tests only), `apps/web/test/jobs-page.fake.tsx`, `apps/web/test/auth.fake.ts`, `agent-os/standards/web/app.md`. No DB tables.

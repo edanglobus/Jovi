@@ -136,7 +136,10 @@ export const validationFailed = (details: ErrorDetail[]) =>
 
 /** A short reason for the log: an error code, never the message (it may hold personal data). */
 export const failureReason = (error: unknown): string => {
-  if (error instanceof AppError) return error.code;
+  if (error instanceof AppError) {
+    // `internal_error` alone says nothing: the cause has the driver's code.
+    return error.code === "internal_error" && error.cause ? failureReason(error.cause) : error.code;
+  }
   const code = (error as { code?: unknown } | null)?.code;
   return typeof code === "string" && /^\w{1,40}$/.test(code) ? code : "unknown";
 };

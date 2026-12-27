@@ -205,7 +205,7 @@ describe("the tech's view keeps working", () => {
 
     for (const part of [
       't("money.yourBalance")',
-      "t(`money.$" + "{query.data.kind}`)",
+      "t(`money.$" + "{shown.kind}`)",
       't("money.lines.showMore")',
       "onAskFix={openQuestionLine(",
     ]) {
