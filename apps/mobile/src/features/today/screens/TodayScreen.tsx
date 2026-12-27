@@ -1,5 +1,6 @@
 // The Today tab (B352, design/v4/ux-review/phone-owner-today.png and phone-tech-today.png): one scroll of
 // the parts the person has. Which ones, in what order, is in ../today.ts.
+import { businessClock } from "@jovi/shared";
 import { useState } from "react";
 import { useTodayPicture } from "../../appearance";
 import { useOffline, useSignedIn } from "../../auth";
@@ -11,7 +12,10 @@ import {
   useMayShowGetStarted,
 } from "../../board";
 import { DoNowDialog, type NowJob } from "../../do-now";
+import { useEarnedToday } from "../../insights";
+import { useMyName } from "../../me";
 import { hasScheduleRow, MyScheduleLink } from "../../my-schedule";
+import { UnfinishedJobs } from "../../new-job";
 import { NotificationsBell, useAskAfterJoining } from "../../notifications";
 import { StartBusinessCard } from "../../set-up";
 import { BusinessesLeftOutNotice, ReadNote, TabScreen, useBusinessNames } from "../../shell";
@@ -19,15 +23,23 @@ import { JoinTeamCard, PendingJoin, usePendingJoin } from "../../team";
 import {
   acceptsJobs,
   jobRoute,
-  LaterJobs,
   OfferCards,
   OutboxBar,
   TakingJobs,
   useTechDay,
   useTodayOffers,
 } from "../../tech-job";
-import { TodayNextJob } from "../components/TodayNextJob";
-import { shownParts, streetJobs, type TodayPart, todayLine, todayParts } from "../today";
+import { RestOfDay } from "../components/RestOfDay";
+import { TechNow } from "../components/TechNow";
+import {
+  quietEarned,
+  shownParts,
+  streetJobs,
+  type TodayPart,
+  todayLine,
+  todayParts,
+  todayTitle,
+} from "../today";
 
 export function TodayScreen() {
   const signedIn = useSignedIn();
@@ -47,6 +59,11 @@ export function TodayScreen() {
 
   // Read at each draw, as the phone may travel; `useBoards` draws again at the front.
   const now = new Date();
+  const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
+  const name = useMyName();
+  // Someone with a board has their day there.
+  const earned = useEarnedToday(boards.length === 0 && hasScheduleRow(businesses), now);
+  const quiet = quietEarned({ earned, day, offers: offers.count });
   const boardsRead = boards.map(({ board }) => board);
   const shown = shownParts({ offers, tech, boards, isOffline: useOffline() });
   const backdrop = useTodayPicture({
@@ -69,7 +86,7 @@ export function TodayScreen() {
         return <GetStartedCard key={`started-${part.businessId}`} businessId={part.businessId} />;
       case "nextJob":
         return shown.hasNextJobRead ? (
-          <TodayNextJob key="next" tech={tech} onDoNow={setDoingNow} />
+          <TechNow key="next" quiet={quiet} tech={tech} onDoNow={setDoingNow} />
         ) : null;
       case "board": {
         const read = shown.boards.find(({ businessId }) => businessId === part.businessId);
@@ -87,7 +104,15 @@ export function TodayScreen() {
         ) : null;
       }
       case "laterOwn":
-        return <LaterJobs key="later" day={day} onDoNow={setDoingNow} />;
+        return (
+          <RestOfDay
+            key="later"
+            day={day}
+            earned={earned}
+            isQuiet={Boolean(quiet)}
+            onDoNow={setDoingNow}
+          />
+        );
       case "waiting":
         // Not read yet counts as busy, so the row does not come and go.
         return (
@@ -102,10 +127,11 @@ export function TodayScreen() {
     <>
       <TabScreen
         tab="today"
+        title={todayTitle({ hour: Math.floor(businessClock(now, timeZone).minute / 60), name })}
         titleAction={<NotificationsBell />}
         subtitle={todayLine({
           now,
-          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          timeZone,
           boards: boardsRead,
           schedule,
         })}
@@ -118,6 +144,7 @@ export function TodayScreen() {
             {/* Saved moves and closes the API refused (B28, B94) come before every part. */}
             <OutboxBar />
             {shown.note ? <ReadNote {...shown.note} /> : null}
+            <UnfinishedJobs />
             {parts.map(partOf)}
           </>
         ) : isInNone ? (

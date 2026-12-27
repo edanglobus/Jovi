@@ -12,7 +12,7 @@ type MonthSums = Pick<
   OwnerSums,
   "month" | "throughDay" | "isRunning" | "businessPercent" | "booked"
 >;
-type KeptDay = { day: number; keptCents: number };
+type KeptDay = { day: number; keptCents: number; keptUnknownJobs?: number | undefined };
 
 /** Running totals, day 1 to `throughDay`. A day may have more than one row. */
 function runningLine(days: readonly MoneyDay[], throughDay: number): MoneyDay[] {
@@ -108,7 +108,8 @@ export function overTime(
     keptByDay: {
       month: keptOf(byDay.month),
       booked: keptOf(byDay.booked),
-      before: keptOf(byDay.before),
+      // A line of only some of its jobs would look like all of them.
+      before: sums.beforeDays.some((day) => day.keptUnknownJobs) ? [] : keptOf(byDay.before),
     },
   };
 }

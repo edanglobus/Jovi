@@ -407,7 +407,7 @@ select results_eq(
 );
 
 -- service_role may update jobs.jobs, but setting jobs.taking_back itself does not let it move a
--- job back to new: only an update that runs as jobs.take_back's owner counts.
+-- job back to new: only the mark that jobs.take_back opens counts (B843).
 create function pg_temp.service_role_takes_back(job uuid) returns text language plpgsql as $$
 begin
   reset role;
@@ -423,8 +423,8 @@ reset role;
 select results_eq(
   $$values (pg_temp.service_role_takes_back(pg_temp.job(6))),
            ((pg_temp.job_of(pg_temp.job(6)) like 'accepted 00000000-0000-0000-0000-0000001150a1 %')::text)$$,
-  $$values ('42501'), ('true')$$,
-  'Given service_role, when it sets jobs.taking_back itself and moves a job back to new, then the database refuses (42501)'
+  $$values ('23514'), ('true')$$,
+  'Given service_role, when it sets jobs.taking_back itself and moves a job back to new, then the database refuses (23514)'
 );
 
 reset role;

@@ -22,6 +22,7 @@ vi.mock("@tanstack/react-query", async () =>
 vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui());
 vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
+vi.mock("../new-job", async () => (await import("../../../test/screen.fake")).newJob());
 vi.mock("../shell", async () => ({
   ...(await (await import("../../../test/screen.fake")).shell()),
   BusinessesLeftOutNotice: () => null,
@@ -39,6 +40,8 @@ vi.mock("../notifications", async () => ({
   ...(await vi.importActual<object>("./screens/PermissionExplainerScreen")),
 }));
 vi.mock("../appearance", () => ({ useTodayPicture: () => undefined }));
+vi.mock("../me", () => ({ useMyName: () => undefined }));
+vi.mock("../insights", () => ({ useEarnedToday: () => null }));
 vi.mock("../board", () => ({
   boardBusinesses: () => [],
   useBoards: () => [],

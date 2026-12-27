@@ -1288,6 +1288,23 @@ export const jobGivenBackSchema = z.object({
 export type JobGivenBack = z.infer<typeof jobGivenBackSchema>;
 
 /** The owner's view of one job: contact (with customer.view) and timeline. */
+/** Where an imported past job came from, and its money as the file has it (B855). */
+export const jobImportedSchema = z.object({
+  fileName: z.string(),
+  sheet: z.string(),
+  row: z.int().describe("The row number the person sees in Excel"),
+  importedAt: z.iso.datetime(),
+  day: z.iso.date().describe("The day the job was done; the file has no time"),
+  customerName: z.string().nullable().describe("The name of a row with no phone number"),
+  address: z.string().nullable(),
+  notes: z.string().nullable(),
+  amountCents: z.int(),
+  partsCents: z.int().nullable().describe("null: the file doesn't say"),
+  techPayCents: z.int().nullable().describe("null: the file doesn't say"),
+  keptCents: z.int().nullable().describe("null: the file doesn't say, never 0 or a guess"),
+});
+export type JobImported = z.infer<typeof jobImportedSchema>;
+
 export const jobDetailSchema = z.object({
   id: z.uuid(),
   number: jobNumberSchema,
@@ -1326,6 +1343,11 @@ export const jobDetailSchema = z.object({
     })
     .nullable()
     .describe("null without customer.view, or once the customer is erased"),
+  // Spec: agent-os/specs/2026-12-27-0930-import-past-jobs (B855)
+  imported: jobImportedSchema
+    .nullable()
+    .optional()
+    .describe("A job of an import: it can't be changed, corrected or invoiced. Else null"),
   customFieldList: customFieldListSchema.describe(
     "Only the filled fields, in the job type's order; labels of the job's own type row. [] when customer is null",
   ),
@@ -1955,6 +1977,8 @@ export const jobListItemSchema = z.object({
   unpaidInvoice: unpaidInvoiceSchema
     .nullable()
     .describe("Null when nothing is owed, and without job.close in the business"),
+  // Spec: agent-os/specs/2026-12-27-0930-import-past-jobs (B855)
+  imported: z.boolean().optional().describe("true: from an owner's file; its time is not known"),
 });
 
 export type JobListItem = z.infer<typeof jobListItemSchema>;

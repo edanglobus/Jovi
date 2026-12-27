@@ -4,6 +4,7 @@ import type {
   Cents,
   CustomFieldList,
   Job,
+  JobAsk,
   JobContact,
   JobLink,
   MoneyParty,
@@ -11,6 +12,7 @@ import type {
   OfferFilter,
   OfferState,
   OfferView,
+  OpenLink,
   PassedJobPreview,
   PaymentMethod,
   Result,
@@ -229,7 +231,46 @@ export interface JobLinksRepo {
   stop(userId: string, link: LinkRef): Promise<Result<JobLink, LinkRefusal>>;
 }
 
-/** What a job's link shows now (B654). The database decides it, in dispatch.link_view. */
+export const openLinkRefusals = [
+  "not_found",
+  "job_not_open",
+  "open_link_exists",
+  "link_ended",
+] as const;
+export type OpenLinkRefusal = (typeof openLinkRefusals)[number] | "idempotency_key_reused";
+
+export interface JobRef {
+  businessId: string;
+  jobId: string;
+}
+
+export interface MadeOpen {
+  link: OpenLink;
+  facts: LinkFacts;
+}
+
+/** A link for anyone (B663). Every call runs as the caller; the database checks their rights live. */
+export interface OpenLinksRepo {
+  /** Counts to the same day's limit as a personal link. */
+  make(
+    userId: string,
+    to: JobRef & { techPercent: number; tokenHash: string },
+    once: LinkOnce,
+  ): Promise<Result<MadeOpen, OpenLinkRefusal>>;
+  stop(userId: string, job: JobRef): Promise<Result<StoppedOpenLink, OpenLinkRefusal>>;
+  asks(
+    userId: string,
+    job: JobRef,
+  ): Promise<Result<{ openLink: OpenLink | null; asks: JobAsk[] }, OpenLinkRefusal>>;
+  remove(userId: string, ask: JobRef & { askId: string }): Promise<Result<null, OpenLinkRefusal>>;
+}
+/** Without the share: who only assigns jobs may not read it. */
+export type StoppedOpenLink = Omit<OpenLink, "techPercent">;
+
+/**
+ * What a job's link shows now (B654). The database decides it, in dispatch.link_view and
+ * dispatch.open_link_view.
+ */
 export const linkPageStates = [
   "waiting",
   /** Taken, and a new link that no browser is tied to yet. */
@@ -249,6 +290,14 @@ export const linkPageStates = [
   "given_back",
   "canceled",
   "replaced",
+  /** The four of a link for anyone (B663): the form, */
+  "open",
+  /** this browser is on the list, */
+  "asked",
+  /** it was and said no, */
+  "withdrawn",
+  /** 20 people asked. */
+  "full",
   /** The business is closed or the job is gone. */
   "ended",
   "not_found",
@@ -295,7 +344,7 @@ export interface LinkPageView {
   state: LinkPageState;
   /** Null when no name may show. */
   business: { id: string; name: string; phone: string | null; logoId: string | null } | null;
-  /** Only while waiting, or in the browser that has the job. */
+  /** Only while waiting, in the browser that has the job, or on a link for anyone that works. */
   facts: (LinkFacts & { durationMinutes: number; techPercent: number; name: string | null }) | null;
   /** Null in every state but `taken`. */
   job: HeldJob | null;
@@ -313,6 +362,13 @@ export interface JobLinkPageRepo {
   show(tokenHash: string, cookieHash: string | null): Promise<LinkPageView>;
   accept(tokenHash: string, cookieHash: string, digits: string): Promise<LinkPageView>;
   decline(tokenHash: string): Promise<LinkPageView>;
+  /** Never says anything about the number (B663). */
+  ask(
+    tokenHash: string,
+    cookieHash: string,
+    who: { name: string; phone: string },
+  ): Promise<LinkPageView>;
+  withdraw(tokenHash: string, cookieHash: string): Promise<LinkPageView>;
   move(tokenHash: string, cookieHash: string | null, status: MovableStatus): Promise<LinkPageView>;
   giveBack(tokenHash: string, cookieHash: string | null, reason: string): Promise<LinkPageView>;
   /**

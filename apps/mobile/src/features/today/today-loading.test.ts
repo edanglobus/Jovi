@@ -28,6 +28,7 @@ vi.mock("../shell", async () => ({
   BusinessesLeftOutNotice: () => null,
   useBusinessNames: () => undefined,
 }));
+vi.mock("../new-job", () => ({ UnfinishedJobs: () => null }));
 vi.mock("../appearance", () => ({ useTodayPicture: () => undefined }));
 vi.mock("../board", async () => ({
   ...(await vi.importActual<object>("../board/components/BusinessBoard")),
@@ -47,6 +48,8 @@ vi.mock("../my-schedule", () => ({
   hasScheduleRow: () => true,
   MyScheduleLink: () => "My schedule",
 }));
+vi.mock("../me", () => ({ useMyName: () => undefined }));
+vi.mock("../insights", () => ({ useEarnedToday: () => null }));
 vi.mock("../team", () => ({
   JoinTeamCard: () => null,
   PendingJoin: () => null,

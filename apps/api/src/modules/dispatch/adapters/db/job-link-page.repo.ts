@@ -1,5 +1,6 @@
 // Postgres side of JobLinkPageRepo: job_link_page and the presses of the page, all in dispatch
-// (migrations 20261227120000, 20261227160000 and 20261228150000). All run with no caller.
+// (migrations 20261227120000, 20261227160000, 20261228150000 and 20261230140000). All run with no
+// caller.
 import {
   activeJobStatuses,
   type Cents,
@@ -126,29 +127,44 @@ const pageAnswer = z
 const closeAnswer = z.object({ close: closeViewAnswer.nullable() });
 
 export function createJobLinkPageRepo(db: Db): JobLinkPageRepo {
-  const ask = (sql: string, params: (string | null)[]) =>
+  const viewOf = (sql: string, params: (string | null)[]) =>
     db.asSystem(async (query) => {
       const [row] = await query<{ answer: unknown }>(`select ${sql} as answer`, params);
       return pageAnswer.parse(row?.answer);
     });
   return {
     show: (tokenHash, cookieHash) =>
-      ask("dispatch.job_link_page(decode($1, 'hex'), decode($2, 'hex'))", [tokenHash, cookieHash]),
+      viewOf("dispatch.job_link_page(decode($1, 'hex'), decode($2, 'hex'))", [
+        tokenHash,
+        cookieHash,
+      ]),
     accept: (tokenHash, cookieHash, digits) =>
-      ask("dispatch.accept_job_link(decode($1, 'hex'), decode($2, 'hex'), $3)", [
+      viewOf("dispatch.accept_job_link(decode($1, 'hex'), decode($2, 'hex'), $3)", [
         tokenHash,
         cookieHash,
         digits,
       ]),
-    decline: (tokenHash) => ask("dispatch.decline_job_link(decode($1, 'hex'))", [tokenHash]),
+    decline: (tokenHash) => viewOf("dispatch.decline_job_link(decode($1, 'hex'))", [tokenHash]),
+    ask: (tokenHash, cookieHash, { name, phone }) =>
+      viewOf("dispatch.ask_for_job(decode($1, 'hex'), decode($2, 'hex'), $3, $4)", [
+        tokenHash,
+        cookieHash,
+        name,
+        phone,
+      ]),
+    withdraw: (tokenHash, cookieHash) =>
+      viewOf("dispatch.withdraw_ask(decode($1, 'hex'), decode($2, 'hex'))", [
+        tokenHash,
+        cookieHash,
+      ]),
     move: (tokenHash, cookieHash, status) =>
-      ask("dispatch.move_job_link(decode($1, 'hex'), decode($2, 'hex'), $3)", [
+      viewOf("dispatch.move_job_link(decode($1, 'hex'), decode($2, 'hex'), $3)", [
         tokenHash,
         cookieHash,
         status,
       ]),
     giveBack: (tokenHash, cookieHash, reason) =>
-      ask("dispatch.give_back_job_link(decode($1, 'hex'), decode($2, 'hex'), $3)", [
+      viewOf("dispatch.give_back_job_link(decode($1, 'hex'), decode($2, 'hex'), $3)", [
         tokenHash,
         cookieHash,
         reason,

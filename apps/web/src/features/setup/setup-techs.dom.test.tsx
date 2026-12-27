@@ -75,12 +75,12 @@ beforeEach(setUp);
 afterEach(tearDown);
 
 describe("step 4, techs or alone", () => {
-  it('Given a new business, then "I have techs" is picked, the share is 35%, "Step 4 of 5" shows, and there is no sidebar', async () => {
+  it('Given a new business, then "I have techs" is picked, the share is 35%, "Step 4 of 6" shows, and there is no sidebar', async () => {
     await openStep4();
 
     expect([isPicked(TECHS), isPicked(ALONE)]).toEqual([true, false]);
     expect(share()).toBe("35");
-    expect(shown()).toContain("Step 4 of 5");
+    expect(shown()).toContain("Step 4 of 6");
     expect(document.querySelector("main h1")?.textContent).toBe("Do you work with techs?");
     expect(document.querySelector("nav")).toBeNull();
   });

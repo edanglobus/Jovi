@@ -1,6 +1,6 @@
 // The job beside the table in the shared side panel (B374, design/v4/side-panel): who it is, what
 // needs the owner now, details, money and history. Forms open in its place.
-import { type JobDetail, type JobListItem, receiptView } from "@jovi/shared";
+import { businessClock, type JobDetail, type JobListItem, receiptView } from "@jovi/shared";
 import {
   Badge,
   Button,
@@ -34,6 +34,7 @@ import { ClosePhotoCard } from "./ClosePhotoCard";
 import { CorrectionCards, CorrectionFooter } from "./CorrectionCards";
 import { EditBusyCheck, EditJobFooter, EditJobForm } from "./EditJob";
 import { EmailsPart } from "./EmailsPart";
+import { ImportedJob } from "./ImportedJob";
 import { JobDetails } from "./JobDetails";
 import { JobHistory } from "./JobHistory";
 import { JobMoney } from "./JobMoney";
@@ -117,7 +118,8 @@ function techsOf({ detail, choose, sendFree, userId = null }: OpenJob, now: Date
 /** The footer's buttons by the detail's status; none while the details load or failed. */
 function footerProps(props: OpenJob, toSend: string[], sending: boolean) {
   const { detail, correction, share, resend, sendFree, cancel, edit, close } = props;
-  if (detail.state !== "ready") return {};
+  // An imported job is what the file said: nothing on it can be changed.
+  if (detail.state !== "ready" || detail.job.imported) return {};
   if (share?.change) return { footer: <ShareFooter change={share.change} /> };
   const { status } = detail.job;
   const { main, others } = panelFooter({
@@ -300,6 +302,7 @@ function Status({ job, hasNumber }: { job: JobListItem; hasNumber: boolean }) {
       <Badge {...dot}>
         {hasNumber ? t("jobs.rowTitle", { type: words, number: job.number }) : words}
       </Badge>{" "}
+      {job.imported ? <span>{t("jobs.imported.tag")}</span> : null}{" "}
       {job.urgent ? (
         <span style={{ color: "var(--color-status-danger)", fontWeight: 500 }}>
           {t("jobs.urgent")}
@@ -344,6 +347,16 @@ function Body({
           {t("ui.error.retry")}
         </Button>
       </EmptyState>
+    );
+  }
+  if (detail.job.imported) {
+    const today = businessClock(now, timeZone).day;
+    return (
+      <ImportedJob
+        job={detail.job}
+        imported={detail.job.imported}
+        {...{ timeZone, today, isFromCustomer }}
+      />
     );
   }
   const details = <JobDetails job={detail.job} {...{ isFromCustomer, timeZone, now }} />;

@@ -3,6 +3,8 @@
 // My month and My week (B462), with their rows in Look back (B381) and this week on Money.
 
 export { EarnedThisWeek } from "./components/EarnedThisWeek";
+export type { EarnedToday } from "./earned-today";
+export { useEarnedToday } from "./hooks/use-earned-today";
 export { insightsLookBack } from "./insights";
 export { myMonthLookBack } from "./my-month";
 export { CallAgainScreen } from "./screens/CallAgainScreen";

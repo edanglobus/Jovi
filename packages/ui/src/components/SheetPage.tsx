@@ -1,6 +1,6 @@
 // Phone SheetPage (design/v4/ux-review/phone-assign-tech.png, phone-new-job.png): the inside of a route
 // that opens as a native sheet. The phone draws the sheet, so drag, escape and Reduce Motion are its own.
-import { type ReactNode, useState } from "react";
+import { type ComponentProps, type ReactNode, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -26,6 +26,10 @@ export type SheetPageProps = {
   note?: string;
   /** Stays under the content while it scrolls, and over the keyboard: the main button. */
   footer?: ReactNode;
+  /** `page` is the warm ground of a screen, for a form made of cards. */
+  ground?: "surface" | "page";
+  /** The part that scrolls, to bring a card into view. */
+  scrollRef?: ComponentProps<typeof ScrollView>["ref"];
   /** Room of the phone's clock, on a route that fills the screen. */
   topInset?: number;
   /** Room of the phone's home bar, from the app's safe area. */
@@ -45,9 +49,12 @@ export function SheetPage({
   children,
   note,
   footer,
+  ground = "surface",
+  scrollRef,
   topInset = 0,
   bottomInset,
 }: SheetPageProps) {
+  const back = ground === "page" ? "bg-bg-page" : "bg-bg-surface";
   const room = bottomInset + END;
   const content = (
     <>
@@ -55,7 +62,7 @@ export function SheetPage({
       {/* `collapsable`: an iPhone's `formSheet` takes this view's height off what scrolls. */}
       <View
         collapsable={false}
-        className="gap-0.5 bg-bg-surface px-4 pb-3"
+        className={`gap-0.5 ${back} px-4 pb-3`}
         style={{ paddingTop: topInset + TOP }}
       >
         <View
@@ -82,11 +89,12 @@ export function SheetPage({
       </View>
       {/* Nested: Android's sheet would take the drag. "handled": a button works at the first press while typing. */}
       <ScrollView
+        ref={scrollRef}
         nestedScrollEnabled
         keyboardShouldPersistTaps="handled"
         // The keyboard and the footer leave little room: a drag gives it back.
         keyboardDismissMode="on-drag"
-        className="flex-1 bg-bg-surface"
+        className={`flex-1 ${back}`}
         contentContainerStyle={{ paddingBottom: footer ? END : room }}
         // A field stays over the keyboard; with a footer `OverKeyboard` does it, and both would lift twice.
         automaticallyAdjustKeyboardInsets={!footer}

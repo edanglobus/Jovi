@@ -5,7 +5,7 @@ import type { NotificationCategory } from "@jovi/shared";
 export const categoryWords: Record<NotificationCategory, string> = {
   job_offer: "Job offer",
   job_reminder: "Job reminder",
-  job_changed: "Job changed or canceled",
+  job_changed: "New, changed or canceled job",
   week_closed: "Week closed",
   fix_answered: "Fix answered",
   offer_canceled: "Job no longer available",

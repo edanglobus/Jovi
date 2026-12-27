@@ -14,6 +14,7 @@ import {
   type EmailMessage,
   EmailSendFailed,
 } from "../../../../integrations/email";
+import { PdfTooBig } from "../../../../integrations/pdf";
 import { createFakeFileStorage, createFakeLogoReader } from "../../../../integrations/storage";
 import { createLogger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
@@ -1680,6 +1681,23 @@ describe("an invoice email that failed for good", () => {
     expect(emailFailedAt).toEqual(expect.any(String));
     expect((await ofJob(s, jobId)).emailFailedAt).toBe(emailFailedAt);
     expect(await failedNotices(s)).toMatchObject([{ jobId, jobTitle: type?.name, readAt: null }]);
+  });
+
+  it("Given an invoice whose PDF is over 1 MB (B704), when the item runs once, then the invoice is marked failed, the owner has one notice and the item is not tried again", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { jobId, invoice } = await sent(s);
+    world.pdf.write = async () => {
+      throw new PdfTooBig();
+    };
+
+    await runQueue(world);
+
+    expect(await items(s)).toMatchObject([{ state: "done", tries: 1 }]);
+    expect((await byId(s, invoice.id)).emailFailedAt).toEqual(expect.any(String));
+    expect(await failedNotices(s)).toMatchObject([{ jobId }]);
+    expect(world.puts()).toEqual([]);
+    expect(world.invoiceMails()).toEqual([]);
   });
 
   it("Given that failed invoice, when a resend works, then it answers `emailFailedAt` null and it stays null", async () => {

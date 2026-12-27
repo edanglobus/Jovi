@@ -333,9 +333,9 @@ function list(props: Props, data: unknown[]) {
 const part = (value: unknown) => (typeof value === "function" ? (value as () => unknown)() : value);
 
 const UI_PARTS = (
-  "AmountInput Avatar CountBadge Badge BarList Button Card CardPart ChartCard Checkbox ChoiceChips CodeBoxes ColumnChart " +
+  "AmountInput Avatar CountBadge Badge BarList Button Card CardPart ChartCard Checkbox ChoiceChips ChoicePair CodeBoxes ColumnChart " +
   "CompareTable CopyRow CountRow DateStepper DetailPage Dialog DisclosureRow DonePage EmptyRow EmptyState " +
-  "FilterChips FormNote FormPage FramePlayer GroupCard HeadCard Icon IconButton InfoRow Input " +
+  "FilterChips FormNote FormPage FramePlayer GroupCard HeadCard Icon IconButton InfoRow Input InputRow " +
   "LegacyButton ListRow Logo MoneyLines MonthGrid MoreRow NoteBox Notice NumberColumns OutlineRows PagePicture " +
   "LoadingRows PageSection PasswordInput PeekOver PhoneInput PictureChoices ProgressBar RunningChart Segmented ShareChoices SheetPage StartPage " +
   "StateCard StatStrip StepRow TabBar TabPage TextField TextLink WelcomePage"
@@ -551,6 +551,7 @@ export async function newJob() {
   return {
     ...(await vi.importActual<object>("../src/features/new-job/routes")),
     ...(await vi.importActual<object>("../src/features/new-job/hooks/use-new-job-action")),
+    UnfinishedJobs: () => null,
   };
 }
 
@@ -690,7 +691,7 @@ function redWords({ type, props, kids }: Exclude<Node, string>): string[] {
   return isRed ? wordsOf(kids) : [];
 }
 
-const FIELDS = ["Input", "PasswordInput", "PhoneInput", "TextField"];
+const FIELDS = ["Input", "InputRow", "PasswordInput", "PhoneInput", "TextField"];
 const OLD = ["LegacyButton", "StateCard", "Notice", "TextField"];
 
 export type Page = ReturnType<typeof page>;

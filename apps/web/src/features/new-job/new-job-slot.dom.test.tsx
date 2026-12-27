@@ -102,18 +102,18 @@ async function openFrom(
 const without = (action: string) => OWNER.filter((one) => one !== action);
 const whenShown = () => [...picked("when"), shownIn("day"), shownIn("time")];
 const AT_SIX = ["Pick a day", "2026-12-19", "18:00"];
-/** The choice, then the tech picked under it. */
-const whoShown = () => picked("who").map((one) => one.replace(/ ?(Free|On a job).*$/, ""));
+const whoShown = () => picked("who");
 const busyDialog = () => document.querySelector('[role="alertdialog"]');
 
 describe("New job from a slot", () => {
-  it("Given New job opened from Mike's slot, when it shows, then When is Pick a day with that day and time in the business's time zone, Who gets it is One tech with Mike picked, and the button says \"Assign to Mike\"", async () => {
+  it("Given New job opened from Mike's slot, when it shows, then When is Pick a day with that day and time in the business's time zone, Who gets it is Mike, and the button says \"Assign to Mike\"", async () => {
     vi.stubEnv("TZ", "Asia/Tokyo");
 
     await openFrom(mikes);
 
     expect(whenShown()).toEqual(AT_SIX);
-    expect(whoShown()).toEqual(["One tech", "Mike Tan"]);
+    expect(whoShown()).toEqual(["Mike Tan"]);
+    await fillJob();
     expect(clean(mainButton())).toBe("Assign to Mike");
   });
 
@@ -135,16 +135,16 @@ describe("New job from a slot", () => {
     expect(panel()).toBeNull();
   });
 
-  it("Given the caller's own column, when New job opens, then Me is picked; without `job.accept` All free techs is", async () => {
+  it("Given the caller's own column, when New job opens, then Me is picked; without `job.accept` Everyone free is", async () => {
     await openFrom({ ...mikes, techId: ME });
     const own = [whenShown(), whoShown()];
     await pressButton("Cancel");
 
     await openFrom({ ...mikes, techId: ME }, { [A]: without("job.accept") });
 
-    expect(own).toEqual([AT_SIX, ["Me"]]);
+    expect(own).toEqual([AT_SIX, ["I'll do it"]]);
     expect(whenShown()).toEqual(AT_SIX);
-    expect(whoShown()).toEqual(["All free techs"]);
+    expect(whoShown()).toEqual(["Everyone free"]);
   });
 
   it("Given a saved draft with a phone, address, time and tech, when New job opens from a slot, then the slot's time and tech replace the draft's, and the id, phone and address stay", async () => {
@@ -159,7 +159,7 @@ describe("New job from a slot", () => {
     const shown = [whenShown(), whoShown(), shownIn("phone"), shownIn("address")];
     await pressMain();
 
-    expect(shown).toEqual([AT_SIX, ["One tech", "Mike Tan"], oldDraft().phone, oldDraft().address]);
+    expect(shown).toEqual([AT_SIX, ["Mike Tan"], oldDraft().phone, oldDraft().address]);
     expect(bodyOf("createJob")).toMatchObject({
       id: oldDraft().id,
       scheduledAt: mikes.scheduledAt,
@@ -168,20 +168,19 @@ describe("New job from a slot", () => {
   });
 
   it.each([
-    ["a tech", { who: "one", techId: DANI }, "All free techs"],
-    ["Me", { who: "me", techId: null }, "All free techs"],
-    ["Decide later", { who: "none", techId: null }, "Decide later"],
+    ["a tech", { who: "one", techId: DANI }, "Everyone free", "Send to free techs"],
+    ["Me", { who: "me", techId: null }, "Everyone free", "Send to free techs"],
+    ["Decide later", { who: "none", techId: null }, "Decide later", "Create job"],
   ])(
-    "Given a saved draft with %s, when New job opens from a Needs a tech slot, then no tech is kept: All free techs is picked, and Decide later stays",
-    async (_, kept, choice) => {
+    "Given a saved draft with %s, when New job opens from a Needs a tech slot, then no tech is kept: Everyone free is picked, and Decide later stays",
+    async (_, kept, choice, label) => {
       keepDraft(kept);
 
       await openFrom({ ...mikes, techId: null });
       const shown = [whenShown(), whoShown()];
-      await pick("who", "One tech");
 
       expect(shown).toEqual([AT_SIX, [choice]]);
-      expect(clean(mainButton())).toBe("Pick a tech");
+      expect(clean(mainButton())).toBe(label);
     },
   );
 
@@ -229,22 +228,23 @@ describe("New job from a slot", () => {
 
     expect(fromSlot).toEqual(AT_SIX);
     expect(picked("when")).toEqual(["Now"]);
-    expect(whoShown()[0]).toBe("All free techs");
+    expect(whoShown()[0]).toBe("Everyone free");
   });
 
   it("Given a time or tech changed after the opening, when the calendar is read again, then the change stays", async () => {
     await openFrom(mikes);
     await type("time", "19:30");
+    await pick("who", "Mike Tan");
     await pick("who", "Dani Reyes");
 
     await act(async () => client.invalidateQueries());
     await render({ [A]: OWNER }, <Opener slot={{ ...mikes }} />);
 
     expect(whenShown()).toEqual(["Pick a day", "2026-12-19", "19:30"]);
-    expect(whoShown()).toEqual(["One tech", "Dani Reyes"]);
+    expect(whoShown()).toEqual(["Dani Reyes"]);
   });
 
-  it("Given the slot's tech is not in the board's answer, when it lands, then nobody is picked and the button says \"Pick a tech\"", async () => {
+  it("Given the slot's tech is not in the board's answer, when it lands, then they are not picked", async () => {
     let land: () => void = () => undefined;
     api.answers.getBoard = () =>
       new Promise((resolve) => {
@@ -256,10 +256,8 @@ describe("New job from a slot", () => {
     await settle();
 
     expect(whenShown()).toEqual(AT_SIX);
-    expect(whoShown()).toEqual(["One tech"]);
-    expect(clean(field("who"))).toContain("Dani Reyes");
-    expect(clean(mainButton())).toBe("Pick a tech");
-    expect(mainButton()?.disabled).toBe(true);
+    // The only tech left.
+    expect(whoShown()).toEqual(["Dani Reyes"]);
   });
 
   // B499. Spec: agent-os/specs/2026-12-23-2115-who-is-free-later
@@ -272,11 +270,12 @@ describe("New job from a slot", () => {
     await pick("jobTypeId", "Drain cleaning");
     await settle(50);
 
-    expect(before).toEqual([["One tech", "Mike Tan"], 0]);
+    expect(before).toEqual([["Mike Tan"], 0]);
+    expect(clean(field("who"))).toContain("Mike is busy then");
     expect(asked("listTechsFreeAt").map((one) => one.input.query)).toEqual([
       { businessId: A, start: mikes.scheduledAt, minutes: 60 },
     ]);
-    expect(picked("who")).toEqual(["One tech", "Mike Tan Busy then"]);
+    expect(picked("who")).toEqual(["Mike Tan"]);
   });
 
   it("Given Mike is busy at the slot after all, when assign answers 409 `tech_busy`, then the Tech busy dialog shows", async () => {
@@ -302,7 +301,7 @@ describe("New job from a slot", () => {
     expect(shownIn("customerName")).toBe(sarah.name);
     expect(shownIn("address")).toBe(sarah.address);
     expect(picked("when")).toEqual(["Now"]);
-    expect(whoShown()[0]).toBe("All free techs");
+    expect(whoShown()[0]).toBe("Everyone free");
   });
 });
 
@@ -321,7 +320,7 @@ describe("New job from a slot (Permissions)", () => {
     expect(bodyOf("assignJob")).toMatchObject({ businessId: B, techId: MIKE });
     expect(panel()).not.toBeNull();
     expect(picked("when")).toEqual(["Now"]);
-    expect(whoShown()[0]).toBe("All free techs");
+    expect(whoShown()[0]).toBe("Everyone free");
   });
 });
 

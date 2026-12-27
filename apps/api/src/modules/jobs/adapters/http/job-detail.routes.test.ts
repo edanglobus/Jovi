@@ -221,6 +221,7 @@ describe("GET /v1/jobs/{jobId}", () => {
         openOffers: [],
         declinedTechIds: [],
         givenBack: null,
+        imported: null,
         customerNotTold: true,
         receiptWaitsUntil: null,
         receipt: null,

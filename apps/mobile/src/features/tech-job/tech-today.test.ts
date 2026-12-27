@@ -342,6 +342,18 @@ describe("next job", () => {
     expect(some.empty).toBeNull();
     expect(read("./components/NextJobCard.tsx")).toContain("<OutlineRows");
   });
+
+  // B864. Spec: agent-os/specs/2026-12-27-1335-today-talks
+  it("Given a job of a later day, then the day is quiet; with one today, one left open from before midnight, or those not read yet, it is not", async () => {
+    const tomorrow = { ...sarahs, day: "2099-01-01", start: "2099-01-01T16:00:00.000Z" };
+    const quiet = async (...args: Parameters<typeof dayOf>) => (await dayOf(...args)).isQuiet;
+
+    expect(await quiet([], { earlier: [] })).toBe(true);
+    expect(await quiet([tomorrow], { earlier: [] })).toBe(true);
+    expect(await quiet([sarahs], { earlier: [] })).toBe(false);
+    expect(await quiet([], { earlier: [{ ...sarahs, day: "2020-01-01" }] })).toBe(false);
+    expect(await quiet([], { earlier: undefined })).toBe(false);
+  });
 });
 
 describe("On my way", () => {

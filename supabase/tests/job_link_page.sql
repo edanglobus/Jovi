@@ -507,7 +507,10 @@ create temp table page_doors (n int, name text, statement text);
 insert into page_doors values
   (1, 'job_link_page', 'select dispatch.job_link_page(sha256(''x''), null)'),
   (2, 'accept_job_link', 'select dispatch.accept_job_link(sha256(''x''), sha256(''y''), ''9101'')'),
-  (3, 'decline_job_link', 'select dispatch.decline_job_link(sha256(''x''))');
+  (3, 'decline_job_link', 'select dispatch.decline_job_link(sha256(''x''))'),
+  -- B663: the two of a link for anyone.
+  (4, 'ask_for_job', 'select dispatch.ask_for_job(sha256(''x''), sha256(''y''), ''Sam'', ''+15556549109'')'),
+  (5, 'withdraw_ask', 'select dispatch.withdraw_ask(sha256(''x''), sha256(''y''))');
 select results_eq(
   $$select name, pg_temp.call(pg_temp.id('olive'), statement) ->> 'error', pg_temp.short(pg_temp.call(null, statement)),
            pg_temp.call(null, replace(statement, 'sha256(''x'')', '''short''::bytea')) ->> 'error' from page_doors order by n$$,
@@ -526,7 +529,8 @@ select results_eq(
                    ) c(n, name, statement)) f
      order by part, as_role, n$$,
   $$values ('authenticated', 'job_link_page', '42501'), ('authenticated', 'accept_job_link', '42501'),
-           ('authenticated', 'decline_job_link', '42501'), ('authenticated', 'link_view', '42501'),
+           ('authenticated', 'decline_job_link', '42501'), ('authenticated', 'ask_for_job', '42501'),
+           ('authenticated', 'withdraw_ask', '42501'), ('authenticated', 'link_view', '42501'),
            ('authenticated', 'swap_job_percent', '42501'), ('authenticated', 'percent_now', '42501'),
            ('jovi_api', 'link_view', '42501'), ('jovi_api', 'swap_job_percent', '42501'),
            ('jovi_api', 'percent_now', '42501')$$,

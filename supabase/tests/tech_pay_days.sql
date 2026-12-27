@@ -107,10 +107,10 @@ select pg_temp.done('d2', 'a', 'ann', '2026-12-05 18:00Z', 26000, 35, 'rekey', 0
 select pg_temp.done('d3', 'a', 'ann', '2026-12-10 16:00Z', 4000, 35, 'safe', 5000);
 select pg_temp.done('d4', 'a', 'ann', '2026-12-12 16:00Z', 0, 35, 'old');
 select pg_temp.done('d5', 'a', 'ann', '2026-12-15 16:00Z', 20000, 35, 'safe');
-select set_config('jobs.correcting', 'on', true);
+select platform.open_mark('jobs.correcting', pg_temp.id('d5'));
 update jobs.jobs set amount_cents = 30000, tech_percent = 40, tech_share_cents = 12000, business_share_cents = 18000
  where id = pg_temp.id('d5');
-select set_config('jobs.correcting', '', true);
+select platform.close_mark('jobs.correcting');
 select pg_temp.done('d6', 'a', 'ann', '2026-12-21 04:30Z', 10000, 35);
 select pg_temp.done('d7', 'a', 'ann', '2026-12-16 16:00Z', 99900, 35);
 update jobs.jobs set deleted_at = now() where id = pg_temp.id('d7');

@@ -22,6 +22,7 @@ export type ButtonVariant =
   | "primary"
   | "secondary"
   | "tertiary"
+  | "soft"
   | "destructive"
   | "quietDestructive";
 export type ButtonSize = "sm" | "md" | "xl";
@@ -32,7 +33,7 @@ export type ButtonProps = Omit<
 > & {
   /** The label. */
   children: string;
-  /** primary (blue, the next step, one per view), secondary (white, gray line), tertiary (blue, no fill), destructive (red), quietDestructive (red words, no fill). */
+  /** primary (blue, the next step, one per view), secondary (white, gray line), tertiary (blue, no fill), soft (blue on pale blue: leads to the next step), destructive (red), quietDestructive (red words, no fill). */
   variant?: ButtonVariant;
   /** sm 36, md 40, xl 48. */
   size?: ButtonSize;
@@ -67,6 +68,12 @@ const LOOKS: Record<ButtonVariant, Look> = {
     pressed: "bg-bg-brand-subtle",
     text: "font-[600] text-text-link",
   },
+  soft: {
+    box: "border-transparent",
+    rest: "bg-status-info-bg",
+    pressed: "bg-bg-brand-subtle",
+    text: "font-[600] text-text-link",
+  },
   destructive: {
     box: "border-transparent",
     rest: "bg-action-destructive",
@@ -95,6 +102,7 @@ const iconColor = ({ text, status }: ThemeColors, variant: ButtonVariant): strin
     primary: text.onAction,
     secondary: text.secondary,
     tertiary: text.link,
+    soft: text.link,
     destructive: text.onAction,
     quietDestructive: status.danger,
   })[variant];
@@ -114,6 +122,7 @@ const FADES: Record<ButtonVariant, string> = {
   primary: "opacity-100",
   secondary: "opacity-45",
   tertiary: "opacity-45",
+  soft: "opacity-45",
   destructive: "opacity-50",
   quietDestructive: "opacity-50",
 };

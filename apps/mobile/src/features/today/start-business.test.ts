@@ -12,12 +12,15 @@ vi.mock("@tanstack/react-query", async () =>
 vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui());
 vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
 vi.mock("expo-crypto", async () => (await import("../../../test/screen.fake")).expoCrypto());
+vi.mock("../me", () => ({ useMyName: () => undefined }));
+vi.mock("../insights", () => ({ useEarnedToday: () => null }));
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
 vi.mock("../shell", async () => ({
   ...(await (await import("../../../test/screen.fake")).shell()),
   BusinessesLeftOutNotice: () => null,
   useBusinessNames: () => undefined,
 }));
+vi.mock("../new-job", () => ({ UnfinishedJobs: () => null }));
 vi.mock("../appearance", () => ({ useTodayPicture: () => undefined }));
 vi.mock("../board", () => ({
   boardBusinesses: () => [],

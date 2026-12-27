@@ -61,8 +61,7 @@ const team = (oliveIs: "owner" | "technician" = "owner") =>
 
 type Pick = "Me" | "Oscar Owner" | "Dani Reyes";
 async function give(to: Pick) {
-  if (to === "Me") return pick("who", "Me");
-  await pick("who", "One tech");
+  if (to === "Me") return pick("who", "I'll do it");
   await pick("who", to);
 }
 /** New job with the price part open. */
@@ -116,9 +115,9 @@ describe("the line under the price", () => {
   });
 
   it.each([
-    ["Me", "All free techs"],
+    ["Me", "Everyone free"],
     ["Me", "Decide later"],
-    ["Oscar Owner", "All free techs"],
+    ["Oscar Owner", "Everyone free"],
     ["Oscar Owner", "Decide later"],
   ] as const)(
     "Given %s was picked, when Olive goes back to %s, then today's line is back and the team is not asked for it",
@@ -136,7 +135,7 @@ describe("the line under the price", () => {
     },
   );
 
-  it.each(["All free techs", "Decide later", "One tech"])(
+  it.each(["Everyone free", "Decide later"])(
     "Given nobody is picked yet (%s), then the line is today's and the team is not asked",
     async (choice) => {
       await openForm();

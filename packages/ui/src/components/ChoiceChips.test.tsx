@@ -54,4 +54,20 @@ describe("@jovi/ui ChoiceChips", () => {
     expect(view.all("button")).toEqual([]);
     view.done();
   });
+
+  it("Given `oneLine`, then every choice is still there, and an empty error shows nothing", () => {
+    const view = mount(
+      <ChoiceChips
+        label="Latest customers"
+        choices={choices}
+        picked={null}
+        onPick={nothing}
+        oneLine
+      />,
+    );
+
+    expect(view.all("radio").map(readAloud)).toEqual(["Lockout", "Rekey"]);
+    expect(view.all("alert")).toEqual([]);
+    view.done();
+  });
 });

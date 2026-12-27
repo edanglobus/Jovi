@@ -195,11 +195,11 @@ async function press(target: HTMLElement | undefined | null) {
   await settle();
 }
 
-/** Opens "Price, email and source" when it is closed. */
+/** Opens "Email, source and tax" when it is closed. */
 async function openMore() {
   const link =
-    buttonIn(drawer(), "Add price, email or source") ??
-    buttonIn(drawer(), "Show price, email and source");
+    buttonIn(drawer(), "Add email, source or tax") ??
+    buttonIn(drawer(), "Show email, source and tax");
   if (link) await press(link);
 }
 
@@ -221,9 +221,12 @@ async function type(name: string, value: string) {
 }
 
 const chipsIn = (field: string) => [
-  ...(drawer()?.querySelectorAll<HTMLElement>(`[data-field="${field}"] [role="radio"]`) ?? []),
+  ...(drawer()?.querySelectorAll<HTMLElement>(
+    `[data-field="${field}"] :is([role="radio"], [role="checkbox"])`,
+  ) ?? []),
 ];
-const nameOfChip = (one: HTMLElement) => clean(one.closest("label") ?? one);
+const nameOfChip = (one: HTMLElement) =>
+  clean(one.querySelector("[data-pick]") ?? one.closest("label") ?? one);
 const chipIn = (field: string, label: string) =>
   chipsIn(field).find((one) => nameOfChip(one) === label);
 const isPicked = (one: HTMLElement | undefined) => one?.getAttribute("aria-checked") === "true";
@@ -242,7 +245,7 @@ async function choose(field: "jobTypeId", id: string) {
 
 const who = (label: string) => chipIn("who", label);
 const optionNames = () => chipsIn("jobTypeId").map(nameOfChip);
-const MAIN = /^(Send to (\d+ )?free techs?|Create job|Create anyway)$/;
+const MAIN = /^(Send to (\d+ )?free techs?|Create job|Create anyway|Next: .+)$/;
 const mainButton = () =>
   [...(drawer()?.querySelectorAll("button") ?? [])].find((one) => MAIN.test(clean(one)));
 
@@ -314,15 +317,16 @@ describe("Opening", () => {
       "customerName",
       "address",
       "jobTypeId",
-      "notes",
       "when",
       "who",
+      "quotedPriceCents",
+      "notes",
     ]);
     for (const word of ["Name", "Phone", "Address", "Job type", "When", "Who gets it"]) {
       expect(clean(drawer())).toContain(word);
     }
     expect(buttonIn(drawer(), "Cancel")).toBeDefined();
-    expect(clean(mainButton())).toBe("Send to 2 free techs");
+    expect(clean(mainButton())).toBe("Next: who is it?");
   });
 });
 
@@ -597,18 +601,18 @@ describe("When (B81)", () => {
 });
 
 describe("Who gets it (B79)", () => {
-  it("Given job.assign, when the drawer opens, then Who gets it shows All free techs (chosen) and Decide later", async () => {
+  it("Given job.assign, when the drawer opens, then Who gets it shows Everyone free (chosen) and Decide later", async () => {
     await openDrawer();
 
     const shown = clean(drawer()?.querySelector('[data-field="who"]'));
-    expect(shown).toContain("All free techs");
+    expect(shown).toContain("Everyone free");
     expect(shown).toContain("Decide later");
     expect(shown).not.toContain("I'll take it");
-    expect(isPicked(who("All free techs"))).toBe(true);
+    expect(isPicked(who("Everyone free"))).toBe(true);
     expect(isPicked(who("Decide later"))).toBe(false);
   });
 
-  it("Given All free techs, when the main button is pressed, then the job is created and then offered to the free techs", async () => {
+  it("Given Everyone free, when the main button is pressed, then the job is created and then offered to the free techs", async () => {
     await openDrawer();
     await fillJob();
 
@@ -697,7 +701,7 @@ describe("Tech share line (B187)", () => {
       const shown = clean(drawer());
       await press(mainButton());
 
-      expect(shown).toContain("Price, email and source");
+      expect(shown).toContain("Email, source and tax");
       expect(shown).not.toContain("Tech share");
       expect(asked("createJob")).toHaveLength(1);
     },
@@ -866,14 +870,17 @@ describe("Length chips (B272)", () => {
       expect(pickedChips()).toEqual(["1 h"]);
     });
 
-    it("Given the owner clicked 2 h, when they pick the same job type again, then 2 h stays picked", async () => {
+    it("Given the owner clicked 2 h, when they press the same job type again, then no type is picked and its length goes", async () => {
       await openDrawer();
       await choose("jobTypeId", HEATER);
       await chooseLength("2 h");
 
       await choose("jobTypeId", HEATER);
+      const none = pickedChips();
+      await choose("jobTypeId", HEATER);
 
-      expect(pickedChips()).toEqual(["2 h"]);
+      expect(none).toEqual([]);
+      expect(pickedChips()).toEqual(["1 h 30 min"]);
     });
   });
 
@@ -1206,7 +1213,7 @@ describe("Web New job gets the phone's missing fields (B366)", () => {
     expect(errorOf("address")).toBe("Required");
   });
 
-  it("Given the API refuses `address` or `notes` (400 `validation_failed`), when the answer comes back, then its message shows under Address or under Description (optional)", async () => {
+  it("Given the API refuses `address` or `notes` (400 `validation_failed`), when the answer comes back, then its message shows under Address or under Note for the tech", async () => {
     world.create = () =>
       failed("validation_failed", [
         { path: "address", message: "Address too long" },

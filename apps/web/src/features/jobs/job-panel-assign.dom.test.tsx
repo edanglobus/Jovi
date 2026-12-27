@@ -309,6 +309,19 @@ describe("who can take it", () => {
     expect(rest[2]).not.toBe(first);
   });
 
+  it("Given a send that worked (B698), when the button is pressed again on the same panel, then a new key goes", async () => {
+    api.answers.sendOffers = () => ok({ job: {}, offers: [] });
+    await openKevin([dani(), mike()]);
+    await press(inDialog("Send to 2 free techs"));
+
+    await press(inDialog("Send to 2 free techs"));
+
+    const [first, second, ...more] = sentTo("sendOffers").map((one) => one.input.idempotencyKey);
+    expect(more).toEqual([]);
+    expect(second).toEqual(expect.any(String));
+    expect(second).not.toBe(first);
+  });
+
   it("Given Send to the free techs, when it fails after the panel moved to another job or closed, then the page names the job and why, and opening that job again takes it away", async () => {
     const answers: ((value: unknown) => void)[] = [];
     api.answers.sendOffers = () => new Promise((resolve) => answers.push(resolve));

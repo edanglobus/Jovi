@@ -252,6 +252,10 @@ export const fake = {
   get workRefetches() {
     return phone.refetches;
   },
+  /** Answers for what no test queued: New job asks more than Add a job. */
+  answerWith(fallback: (route: string, input: unknown) => unknown) {
+    phone.fallback = fallback;
+  },
   queue(route: string, ...answers: (ApiResult<unknown> | Promise<ApiResult<unknown>>)[]) {
     phone.queued[route] = [...(phone.queued[route] ?? []), ...answers];
   },

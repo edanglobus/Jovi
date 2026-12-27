@@ -5,7 +5,7 @@
 -- business_id (a person can be in many businesses); identity_rls.sql covers it.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(37);
+select plan(38);
 
 -- Helpers, gone at rollback. Security invoker: they run as the role that calls them.
 create schema isolation_test;
@@ -380,6 +380,24 @@ begin
   end if;
 end
 $$;
+-- dispatch.open_links and link_asks (B663): a link for anyone and who asked on it; no role reads them,
+-- only definer functions. Dynamic so a missing table fails the function list below.
+do $$
+begin
+  if to_regclass('dispatch.link_asks') is not null then
+    execute $q$insert into dispatch.open_links (business_id, job_id, tech_percent, token_hash, made_by, ends_at)
+                 select distinct on (o.business_id) o.business_id, o.job_id, 40, sha256(o.id::text::bytea),
+                        o.sent_by, now()
+                   from dispatch.job_offers o
+                  where o.business_id in ('00000000-0000-0000-0000-00000000000a',
+                                          '00000000-0000-0000-0000-00000000000b')
+                  order by o.business_id, o.id$q$;
+    execute $q$insert into dispatch.link_asks (business_id, open_link_id, name, phone, cookie_hash)
+                 select l.business_id, l.id, 'Sam', '+15550000071', sha256('isolation')
+                   from dispatch.open_links l$q$;
+  end if;
+end
+$$;
 -- dispatch.passes (B661): a job passed from one business to another; no role reads it, only
 -- definer functions. One each way. Dynamic so a missing table fails the function list below.
 do $$
@@ -573,6 +591,13 @@ begin
 end
 $$;
 
+-- jobs.imports (B855): one import per business; no role reads it, only definer functions.
+insert into jobs.imports (business_id, file_name, created_by, jobs, charged_cents, left_out_rows,
+                          new_customers, first_day, last_day)
+select b.id, 'Old jobs.xlsx', b.owner, 1, 100, 0, 0, '2025-01-02', '2025-01-02'
+  from (values ('00000000-0000-0000-0000-00000000000a'::uuid, '00000000-0000-0000-0000-0000000000a0'::uuid),
+               ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-0000000000b0')) b(id, owner);
+
 -- documents.invoices and documents.invoice_lines (B335): one draft with a line per job; no role
 -- reads them, only definer functions. Dynamic so a missing table fails its named check below.
 do $$
@@ -637,9 +662,11 @@ select is(
         'platform.rate_limit_counters', -- shared rate limit counters, keys as HMAC (B178): rate_limits.sql
         'platform.queue_kinds',  -- global catalog of queue kinds and their action (B224): queue.sql
         'platform.acting_person', -- who a core acts for, never seen committed (B662): job_doors.sql
+        'platform.open_marks',   -- which guard a function has open, never seen committed (B843): open_marks.sql
         'jobs.copying', -- which copy a function has open, never seen committed (B661): passed_jobs.sql
         'platform.backup_storage_key', -- hash of the file backup's key, no business (B419): backup_reads_files.sql
         'platform.admins',       -- who may open the admin page, ids only, no business (B680): admin_door.sql
+        'platform.admin_old_emails', -- an admin's login email before, 30 days, no business (B853): admin_old_emails.sql
         'billing.features',      -- global catalog of paid features (B677): billing_plans.sql
         'billing.plans',         -- global list of plans (B677)
         'billing.plan_features', -- what each plan has (B677)
@@ -790,13 +817,27 @@ select is(
         'audit.record_queued_jobs_export(uuid,uuid,integer)',
         'audit.record_settlement_export(uuid,uuid,integer)',
         'audit.record_tech_pay_export(uuid,integer)',
+        -- B681: the admin page; each checks the caller with platform.check_admin first.
+        'billing.admin_business(uuid,uuid)',
+        'billing.admin_businesses(uuid,text,bigint,uuid,integer)',
+        'billing.admin_change_email(uuid,uuid)', -- B681: only the system, refuses a caller
+        'billing.admin_changes_page(uuid,uuid,timestamp with time zone,uuid,integer)',
+        'billing.admin_emails()', -- B848: only the system, refuses a caller
+        'billing.admin_plans(uuid)',
+        'billing.admin_set_business_feature(uuid,uuid,text,text,integer,timestamp with time zone,text,jsonb)',
+        'billing.admin_set_business_plan(uuid,uuid,text,text,text)',
+        'billing.admin_set_plan(uuid,text,jsonb,text,jsonb)', -- B848
+        'billing.admin_set_switch(uuid,text,boolean,integer,text,jsonb)', -- B848
+        'billing.admin_switches(uuid)', -- B848
         'billing.give_back(uuid,text,text)', 'billing.take(uuid,text,text,integer)', -- B677
         'customers.by_id(uuid,uuid)', 'customers.edit(uuid,uuid,jsonb)',
         'customers.erase(uuid,uuid)',
         'customers.find_by_phone(uuid,text)',
         'customers.search(uuid,text,text,timestamp with time zone,uuid,integer,boolean)',
         'dispatch.accept_job_link(bytea,bytea,text)', -- B654
-        'dispatch.accept_offer(uuid,uuid)', 'dispatch.assign_job(uuid,uuid,uuid,boolean)',
+        'dispatch.accept_offer(uuid,uuid)',
+        'dispatch.ask_for_job(bytea,bytea,text,text)', -- B663
+        'dispatch.assign_job(uuid,uuid,uuid,boolean)',
         'dispatch.availability_of(uuid)',
         'dispatch.close_job_link(bytea,bytea,jsonb)', -- B656
         'dispatch.close_view_job_link(bytea,bytea)', -- B656
@@ -804,14 +845,18 @@ select is(
         'dispatch.decline_offer(uuid,uuid)',
         'dispatch.give_back_job_link(bytea,bytea,text)', -- B655
         'dispatch.hand_back(uuid,uuid,text)',
+        'dispatch.job_asks(uuid,uuid)', -- B663
         'dispatch.job_link_page(bytea,bytea)', -- B654
         'dispatch.job_links_of(uuid,uuid)', -- B653
         'dispatch.look_at_pass(bytea)', -- B661
+        'dispatch.make_open_link(uuid,uuid,smallint,bytea)', -- B663
+        'dispatch.make_open_link_again(uuid,uuid,uuid,bytea)', -- B663
         'dispatch.make_pass_code(bytea,bytea,bytea)', -- B661
         'dispatch.move_job_link(bytea,bytea,text)', -- B655
         'dispatch.my_open_offers()',
         'dispatch.offer_point(uuid,uuid)', 'dispatch.offer_view(uuid,uuid)',
         'dispatch.pull_back_job(uuid,uuid)',
+        'dispatch.remove_ask(uuid,uuid,uuid)', -- B663
         'dispatch.renew_link(uuid,uuid,uuid,bytea)', -- B653
         'dispatch.renew_link_again(uuid,uuid,uuid,bytea)', -- B653
         'dispatch.send_link(uuid,uuid,uuid,text,text,smallint,bytea)', -- B653
@@ -820,11 +865,13 @@ select is(
         'dispatch.send_offers_again(uuid,uuid,uuid[],uuid[],jsonb)', -- B698
         'dispatch.set_availability(uuid,boolean)',
         'dispatch.stop_link(uuid,uuid,uuid)', -- B653
+        'dispatch.stop_open_link(uuid,uuid)', -- B663
         'dispatch.take_back_job(uuid,uuid,uuid,boolean)',
         'dispatch.take_pass(uuid,bytea)', -- B661
         'dispatch.taken_pass(uuid,uuid)', -- B661
         'dispatch.techs_free_at(uuid,timestamp with time zone,integer)', -- B499
         'dispatch.unavailable_techs(uuid)',
+        'dispatch.withdraw_ask(bytea,bytea)', -- B663
         'documents.cancel_invoice(uuid,uuid,timestamp with time zone)', -- B591
         'documents.canceled_invoice(uuid,uuid)', -- B591
         'documents.create_invoice(uuid,uuid,jsonb)',
@@ -923,24 +970,24 @@ select is(
         'jobs.edit_estimate(uuid,uuid,jsonb,timestamp with time zone)',
         'jobs.edit_job(uuid,uuid,jsonb,boolean)', 'jobs.edit_job_type(uuid,uuid,jsonb)',
         'jobs.estimate(uuid,uuid)', 'jobs.estimate_inbox(uuid,uuid)', -- B333
-        'jobs.free_techs(uuid,uuid)', 'jobs.job_detail(uuid,uuid)', 'jobs.job_estimate(uuid,uuid)', 'jobs.job_id_state(uuid,uuid)',
+        'jobs.free_techs(uuid,uuid)', 'jobs.import_facts(uuid,text[],date,date)', 'jobs.job_detail(uuid,uuid)', 'jobs.job_estimate(uuid,uuid)', 'jobs.job_id_state(uuid,uuid)',
         'jobs.job_money(uuid,uuid)',
         'jobs.job_percent_peek(uuid,uuid)',
         'jobs.job_type_for_edit(uuid,uuid,uuid)',
         'jobs.job_type_for_job(uuid,uuid)', 'jobs.job_type_percents(uuid)',
         'jobs.jobs_table(uuid,text,text[],uuid[],uuid[],uuid,text[],integer,integer,timestamp with time zone,timestamp with time zone,text[],integer[],integer[],timestamp with time zone,timestamp with time zone,boolean,timestamp with time zone,integer,integer,timestamp with time zone,uuid,integer,text[],timestamp with time zone,timestamp with time zone,boolean,boolean,integer,integer)', -- B594, B745
-        'jobs.list_job_types(uuid)',
+        'jobs.list_imports(uuid)', 'jobs.list_job_types(uuid)',
         'jobs.list_saved_filters(uuid)', 'jobs.load_trade_pack(uuid,text,jsonb)',
         'jobs.move_status(uuid,uuid,text,double precision,double precision,double precision)',
         'jobs.my_schedule(date,integer)', 'jobs.picked_place(uuid,text)',
         'jobs.remember_pick(uuid,text,jsonb)', 'jobs.resend_estimate(uuid,uuid)', -- B532
         'jobs.revise_estimate(uuid,uuid)',
         'jobs.save_customer_email(uuid,uuid,text)',
-        'jobs.save_filters(uuid,text,jsonb)', 'jobs.save_place(uuid,uuid,jsonb)',
+        'jobs.save_filters(uuid,text,jsonb)', 'jobs.save_import(uuid,uuid,jsonb,jsonb)', 'jobs.save_place(uuid,uuid,jsonb)',
         'jobs.search_jobs(uuid,text,text[],uuid[],uuid[],uuid,text[],integer,integer,timestamp with time zone,timestamp with time zone,timestamp with time zone,uuid,integer,text[],integer[],integer[],timestamp with time zone,timestamp with time zone,text[],timestamp with time zone,timestamp with time zone,boolean)',
         'jobs.send_estimate(uuid,uuid,timestamp with time zone)',
         'jobs.set_job_percent(uuid,uuid,smallint)', 'jobs.set_job_type_percent(uuid,uuid,smallint)',
-        'jobs.undo_own_job(uuid,uuid)',
+        'jobs.undo_import(uuid,uuid)', 'jobs.undo_own_job(uuid,uuid)',
         'jobs.usual_area(uuid)',
         'jobs.work_view(uuid,uuid)',
         'ledger.ask_fix(uuid,uuid,text,text)',
@@ -1098,6 +1145,11 @@ select is(
   (select array_agg(s.n is null) from isolation_test.rows_seen() s where s.tbl = 'jobs.tech_adds'),
   array[true],
   'Given `jobs.tech_adds` rows of business A and B, when an owner of A reads `jobs.tech_adds`, then they see none'
+);
+select is(
+  (select array_agg(s.n is null) from isolation_test.rows_seen() s where s.tbl = 'jobs.imports'),
+  array[true],
+  'Given `jobs.imports` rows of business A and B, when an owner of A reads `jobs.imports`, then they see none'
 );
 -- B335: invoices are checked by name too (one null row each: refused).
 select is(

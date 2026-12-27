@@ -10,6 +10,7 @@ import {
   moneyParties,
   type PaymentMethod,
   paidCents,
+  paymentMethodWords,
   taxRateOfText,
   taxRateText,
 } from "@jovi/shared";
@@ -92,14 +93,13 @@ const text = {
     `The customer’s details are gone from this page. Something wrong? ${reach(b)} ${b.name}.`,
 };
 
-/** In the order of the picture. A new method is a type error until it has words here. */
-const methodWords = Object.entries({
-  cash: "Cash",
-  card: "Card",
-  zelle: "Zelle",
-  check: "Check",
-  venmo: "Venmo",
-} satisfies Record<PaymentMethod, string>);
+/** A list that misses a payment method is a type error. */
+const everyMethod = <const List extends readonly PaymentMethod[]>(
+  list: PaymentMethod extends List[number] ? List : never,
+): readonly PaymentMethod[] => list;
+
+/** In the order of the picture, not of the shared list. */
+const methodOrder = everyMethod(["cash", "card", "zelle", "check", "venmo"]);
 
 // Amounts and words stay whole: an amount with no room beside the longest word goes under it.
 const style = [
@@ -246,7 +246,7 @@ export function closeFormHtml(
       name: "method",
       label: text.how,
       value: form.method,
-      options: methodWords.map(([value, words]) => ({ value, words })),
+      options: methodOrder.map((value) => ({ value, words: paymentMethodWords[value] })),
     },
     errors,
   );

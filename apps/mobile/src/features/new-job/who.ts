@@ -1,14 +1,20 @@
-// Who gets it on New job (B79, B379): the choices, who the board says is free now, the lines and the
+// Who gets it on New job (B79, B379, B858): the card's rows and words, what a press on a tech does, and the
 // main button. Every rule takes one `view`. The API decides who may get the job; this only shows it.
-// Specs: agent-os/specs/2026-12-15-0549-who-gets-it, 2026-12-23-1435-phone-new-job-short,
-// 2026-12-23-2300-phone-who-is-free-later
+// Specs: agent-os/specs/2026-12-15-0549-who-gets-it, 2026-12-23-2300-phone-who-is-free-later,
+// 2026-12-27-1120-new-job-any-order
 import {
   DEFAULT_LOCALE,
   formatTime,
   freeThen,
+  type PickedTech,
+  shortName,
+  type TechAt,
   type TechFreeAt,
+  type TechState,
   type Techs,
   type TodayTech,
+  tapTech,
+  techsAt,
 } from "@jovi/shared";
 import { personName, t } from "../../i18n";
 import { offThroughText } from "../time-off";
@@ -30,6 +36,8 @@ export interface WhoView {
   can: WhoCan;
   /** The board's techs; null for no board (loading, failed, no `job.view_all`). */
   techs: Techs | null;
+  /** The business's, for the times by the names and on the button. */
+  timeZone?: string | undefined;
   /** Who is free at the chosen time (B567). Left out, or null and not asking: not known. */
   later?: LaterTechs;
 }
@@ -39,72 +47,91 @@ export interface LaterTechs {
   isAsking: boolean;
 }
 
-type KeptTech = NonNullable<NewJobDraft["assignTo"]>;
-
-/** What is done after create; a kept choice the person may not make reads as All free techs. */
+/** What is done after create; a kept choice that can't be made reads as Everyone free. */
 export function whoOf(draft: NewJobDraft, can: WhoCan): Who {
   if (!can.canAssign) return "none";
   if (draft.who === "self" && !can.canAccept) return "all";
-  if (draft.who === "assign" && !hasOneTech(draft, can)) return "all";
+  if (draft.who === "assign" && !draft.assignTo) return "all";
+  // Pick a few techs of before (B79) kept no names.
+  if (draft.who === "pick" && draft.offerTo.length === 0) return "all";
   return draft.who;
 }
 
-/** One tech needs the list, or a tech kept from a calendar slot. */
-const hasOneTech = (draft: NewJobDraft, can: WhoCan): boolean =>
-  can.canList || draft.assignTo !== null;
+/** The techs the job goes to by name. */
+export function pickedTechs(draft: NewJobDraft): readonly PickedTech[] {
+  if (draft.who === "pick") return draft.offerTo;
+  return draft.who === "assign" && draft.assignTo ? [draft.assignTo] : [];
+}
 
-/** Picks a choice. A kept tech stays, so One tech can be chosen again. */
-export const withWho = (draft: NewJobDraft, who: Who): NewJobDraft => ({ ...draft, who });
+/** One tech gets the job, more get the offer, none is Everyone free. */
+export function withPicked(draft: NewJobDraft, picked: readonly PickedTech[]): NewJobDraft {
+  const [first, ...rest] = picked;
+  if (!first) return { ...draft, who: "all", assignTo: null, offerTo: [] };
+  return rest.length === 0
+    ? { ...draft, who: "assign", assignTo: first, offerTo: [] }
+    : { ...draft, who: "pick", assignTo: null, offerTo: [...picked] };
+}
 
-/** One tech with this one picked. */
-export const withTech = (draft: NewJobDraft, tech: KeptTech): NewJobDraft => ({
-  ...draft,
-  who: "assign",
-  assignTo: tech,
+/** Everyone free, Me or Decide later: nobody is picked by name. */
+export const withWho = (draft: NewJobDraft, who: Who): NewJobDraft => ({
+  ...withPicked(draft, []),
+  who,
 });
 
-/** The board answered without the kept tech: nobody is picked. With no board the tech stays. */
+export const withTech = (draft: NewJobDraft, tech: PickedTech): NewJobDraft =>
+  withPicked(draft, [tech]);
+
+/** The board answered without a picked tech: they left, so they go. With no board all stay. */
 export function dropMissingTech(draft: NewJobDraft, techs: Techs | null): NewJobDraft {
-  const { assignTo } = draft;
-  if (!techs || !assignTo || techs.others.some(({ id }) => id === assignTo.id)) return draft;
-  return { ...draft, assignTo: null };
-}
-
-export interface WhoOption {
-  id: Who;
-  label: string;
-  selected: boolean;
-}
-
-const optionsOf = ({ draft, can }: WhoView, choices: [Who, string][]): WhoOption[] => {
-  const who = whoOf(draft, can);
-  return choices.map(([id, label]) => ({ id, label, selected: id === who }));
-};
-
-/** The parts of the segment. None without `job.assign`. */
-export function whoOptions(view: WhoView): WhoOption[] {
-  const { draft, can } = view;
-  if (!can.canAssign) return [];
-  return optionsOf(view, [
-    ["all", t("newJob.who.all")],
-    ...(hasOneTech(draft, can) ? [["assign", t("newJob.who.assign")] as [Who, string]] : []),
-    ...(can.canAccept ? [["self", t("newJob.who.self")] as [Who, string]] : []),
-  ]);
-}
-
-/** The two quiet links under it: five parts don't fit a narrow phone. */
-export function whoLinks(view: WhoView): WhoOption[] {
-  if (!view.can.canAssign) return [];
-  return optionsOf(view, [
-    ["pick", t("newJob.who.pick")],
-    ["none", t("newJob.who.none")],
-  ]);
+  const picked = pickedTechs(draft);
+  if (!techs || picked.length === 0) return draft;
+  const kept = picked.filter(({ id }) => techs.others.some((tech) => tech.id === id));
+  return kept.length === picked.length ? draft : withPicked(draft, kept);
 }
 
 /** The board knows this moment only: a later job reads `later`. */
 const isNow = (draft: NewJobDraft) => draft.when === "now";
 
-/** Who gets the offer to all free techs, now or at the chosen time; null: not known. */
+const rowsAt = ({ draft, techs, later }: WhoView): TechAt[] =>
+  techs ? techsAt(techs, isNow(draft) ? "now" : (later?.techs ?? null)) : [];
+
+const stateOf = (view: WhoView, id: string): TechState =>
+  rowsAt(view).find(({ tech }) => tech.id === id)?.state ?? "unknown";
+
+const pickOf = (tech: TodayTech): PickedTech => ({ id: tech.id, name: personName(tech.name) });
+
+/**
+ * The draft with the choice that needs no press: the only tech when they may be free, or the caller when
+ * there is no tech; and without the techs an offer can't go to. Read by the card, the button and the send, so they always say the same.
+ */
+export function settledDraft(view: WhoView): NewJobDraft {
+  const { draft, can, techs } = view;
+  const who = whoOf(draft, can);
+  // An offer with a tech who is off is refused whole, so they are out for as long as they are off.
+  if (who === "pick") {
+    return withPicked(
+      draft,
+      draft.offerTo.filter(({ id }) => stateOf(view, id) !== "off"),
+    );
+  }
+  if (who !== "all") return draft;
+  if (techs?.others.length === 0) return withWho(draft, can.canAccept ? "self" : "none");
+  const [only, ...others] = techs?.others ?? [];
+  if (!only || others.length > 0) return withWho(draft, "all");
+  const state = stateOf(view, only.id);
+  return state === "free" || state === "unknown" ? withTech(draft, pickOf(only)) : draft;
+}
+
+/** A press on a tech's row. */
+export function tapped(view: WhoView, tech: PickedTech): NewJobDraft {
+  const picked = pickedTechs(settledDraft(view));
+  return withPicked(
+    view.draft,
+    tapTech(picked, tech, (id) => stateOf(view, id) === "off"),
+  );
+}
+
+/** Who gets the offer to everyone free, now or at the chosen time; null: not known. */
 function freeOf({ draft, techs, later }: WhoView): TodayTech[] | null {
   if (!techs) return null;
   if (isNow(draft)) return techs.freeNow;
@@ -113,53 +140,6 @@ function freeOf({ draft, techs, later }: WhoView): TodayTech[] | null {
 
 const isAskingLater = ({ draft, techs, later }: WhoView): boolean =>
   techs !== null && !isNow(draft) && later?.isAsking === true;
-
-function allFreeLine(view: WhoView): string | null {
-  if (!view.techs) return t("newJob.who.everyone");
-  if (isAskingLater(view)) return t("newJob.who.loading");
-  const free = freeOf(view);
-  if (!free) return t("newJob.who.checkLater");
-  if (free.length > 0) return null;
-  return isNow(view.draft) ? t("newJob.who.noneFree") : t("newJob.who.noneFreeThen");
-}
-
-/** The words under the choice, or null. */
-export function whoLine(view: WhoView): string | null {
-  const { draft, can, techs } = view;
-  if (!can.canAssign) return null;
-  switch (whoOf(draft, can)) {
-    case "all":
-      return allFreeLine(view);
-    case "assign":
-      if (!techs) return can.canList ? t("newJob.who.failed") : null;
-      return techs.others.length === 0 ? t("newJob.who.empty") : null;
-    case "pick":
-      return t("newJob.who.pick.line");
-    case "none":
-      return t("newJob.who.none.line");
-    case "self":
-      return null;
-  }
-}
-
-export interface WhoNote {
-  text: string;
-  /** `failed` has Try again beside it. */
-  kind: "info" | "loading" | "failed";
-}
-
-/** `whoLine`, and for One tech whether its list is on its way or did not come. */
-export function whoNote(view: WhoView, isLoading: boolean): WhoNote | null {
-  const who = whoOf(view.draft, view.can);
-  const isOneTech = who === "assign";
-  if (isOneTech && isLoading) {
-    return view.draft.assignTo ? null : { text: t("newJob.who.loading"), kind: "loading" };
-  }
-  const text = whoLine(view);
-  if (text === null) return null;
-  if (isOneTech && !view.techs) return { text, kind: "failed" };
-  return { text, kind: who === "all" && isAskingLater(view) ? "loading" : "info" };
-}
 
 function freeText(freeUntil: string | null, timeZone: string): string {
   if (!freeUntil) return t("newJob.tech.free");
@@ -183,56 +163,174 @@ function techThenLine(then: TechFreeAt, timeZone: string): string {
   return freeText(then.freeUntil, timeZone);
 }
 
-/** The word on one tech, now or at the chosen time; null: not known. */
-function lineOf({ draft, later }: WhoView, tech: TodayTech, timeZone: string): string | null {
-  if (isNow(draft)) return techLine(tech, timeZone);
-  const then = later?.techs?.find(({ techId }) => techId === tech.id);
-  return then ? techThenLine(then, timeZone) : null;
-}
-
 export interface TechRow {
-  id: string;
-  name: string;
+  tech: PickedTech;
+  /** Their word at the chosen time; null: not known. */
   line: string | null;
+  state: TechState;
   picked: boolean;
 }
 
-/** One tech's rows: every tech but the caller; with no board, only the kept one. */
-export function techRows(view: WhoView & { timeZone: string | undefined }): TechRow[] {
+/** Every tech but the caller, free first; with no board, only the kept ones. */
+export function techRows(view: WhoView): TechRow[] {
   const { draft, techs, timeZone } = view;
-  const kept = draft.assignTo;
-  if (!techs) return kept ? [{ ...kept, line: null, picked: true }] : [];
-  return techs.others.map((tech) => ({
-    id: tech.id,
-    name: personName(tech.name),
-    line: timeZone ? lineOf(view, tech, timeZone) : null,
-    picked: tech.id === kept?.id,
+  const picked = pickedTechs(settledDraft(view));
+  if (!techs) return picked.map((tech) => ({ tech, line: null, state: "unknown", picked: true }));
+  const lineOf = ({ tech, thenAnswer }: TechAt) => {
+    if (!timeZone) return null;
+    if (isNow(draft)) return techLine(tech, timeZone);
+    return thenAnswer && techThenLine(thenAnswer, timeZone);
+  };
+  return rowsAt(view).map((row) => ({
+    tech: pickOf(row.tech),
+    line: lineOf(row),
+    state: row.state,
+    picked: picked.some(({ id }) => id === row.tech.id),
   }));
+}
+
+/** "Mike", or "Chris W." when the team has two. */
+const shortOf = ({ techs }: WhoView, { name }: PickedTech): string =>
+  shortName(name, techs?.others.map((tech) => personName(tech.name)) ?? [name]);
+
+/** "Mike, Dani and 2 more". */
+function namesText(view: WhoView, all: readonly PickedTech[]): string {
+  const [first = "", second = "", third = ""] = all.map((tech) => shortOf(view, tech));
+  if (all.length < 2) return first;
+  if (all.length === 2) return t("newJob.names.two", { first, second });
+  return all.length === 3
+    ? t("newJob.names.three", { first, second, third })
+    : t("newJob.names.more", { first, second, count: all.length - 2 });
+}
+
+/** The row over the techs: who the offer goes to when nobody is picked by name. */
+export interface EveryoneRow {
+  title: string;
+  line: string;
+  /** null: nobody is free, so there is nothing to pick. */
+  picked: boolean | null;
+}
+
+function everyoneRow(view: WhoView, isLoading: boolean): EveryoneRow | null {
+  const { techs } = view;
+  if (techs && techs.others.length < 2) return null;
+  const title = t("newJob.who.all");
+  const picked = whoOf(settledDraft(view), view.can) === "all";
+  if (!techs) {
+    return { title, line: t(isLoading ? "newJob.who.loading" : "newJob.who.everyone"), picked };
+  }
+  if (isAskingLater(view)) return { title, line: t("newJob.who.loading"), picked };
+  const free = freeOf(view);
+  if (!free) return { title, line: t("newJob.who.checkLater"), picked };
+  if (free.length > 0) return { title, line: namesText(view, free.map(pickOf)), picked };
+  return {
+    title: t(isNow(view.draft) ? "newJob.who.noneFree" : "newJob.who.noneFreeThen"),
+    line: t("newJob.who.pickAnyway"),
+    picked: null,
+  };
+}
+
+/** The end of the card's band: what the choice does. */
+function bandOf(view: WhoView): { text: string; isWarning: boolean } | null {
+  const draft = settledDraft(view);
+  const [first] = pickedTechs(draft);
+  const calm = (text: string) => ({ text, isWarning: false });
+  const busy = pickedTechs(draft).find(({ id }) => stateOf(view, id) === "busy");
+  // Two picked for now: the first to accept takes it, busy or not.
+  if (busy && (!isNow(draft) || draft.who === "assign")) {
+    const key = isNow(draft) ? "newJob.band.busyNow" : "newJob.band.busyThen";
+    return { text: t(key, { name: shortOf(view, busy) }), isWarning: true };
+  }
+  switch (whoOf(draft, view.can)) {
+    case "assign":
+      return first ? calm(t("newJob.band.assign", { name: shortOf(view, first) })) : null;
+    case "pick":
+      return calm(t("newJob.band.first"));
+    case "all":
+      return (freeOf(view)?.length ?? 0) > 1 ? calm(t("newJob.band.first")) : null;
+    case "self":
+      return calm(t("newJob.band.self"));
+    case "none":
+      return calm(t("newJob.band.none"));
+  }
+}
+
+export interface WhoCard {
+  band: { text: string; isWarning: boolean } | null;
+  everyone: EveryoneRow | null;
+  rows: TechRow[];
+  /** No tech but the caller. */
+  isAlone: boolean;
+  /** Me and Decide later. */
+  others: { value: Who; label: string; picked: boolean }[];
+}
+
+/** The whole card; null without `job.assign`. */
+export function whoCard(view: WhoView, isLoading: boolean): WhoCard | null {
+  const { can, techs } = view;
+  if (!can.canAssign) return null;
+  const who = whoOf(settledDraft(view), can);
+  const choice = (value: Who, label: string) => ({ value, label, picked: who === value });
+  return {
+    band: bandOf(view),
+    everyone: everyoneRow(view, isLoading),
+    rows: techRows(view),
+    isAlone: techs?.others.length === 0,
+    others: [
+      ...(can.canAccept ? [choice("self", t("newJob.who.self"))] : []),
+      choice("none", t("newJob.who.none")),
+    ],
+  };
+}
+
+/** Nobody is free and nobody is picked: the owner has to say who gets it. */
+export function isWhoMissing(view: WhoView): boolean {
+  if (whoOf(settledDraft(view), view.can) !== "all") return false;
+  return freeOf(view)?.length === 0;
+}
+
+/** "Assign to Mike", with the time of a job for later today. */
+function assignLabel(view: WhoView, tech: PickedTech): string {
+  const { draft, timeZone } = view;
+  const name = shortOf(view, tech);
+  if (draft.when !== "today" || !draft.scheduledAt || !timeZone)
+    return t("newJob.assignTo", { name });
+  const time = formatTime(draft.scheduledAt, { locale: DEFAULT_LOCALE, timeZone });
+  return t("newJob.assignToAt", { name, time });
 }
 
 /** The main button: what the press does. */
 export function mainButton(view: WhoView): { label: string; disabled: boolean } {
-  const { draft, can } = view;
-  const button = (label: string, disabled = false) => ({ label, disabled });
-  const freeCount = freeOf(view)?.length ?? null;
-  switch (whoOf(draft, can)) {
-    case "all":
-      if (freeCount === null) return button(t("newJob.sendFree"));
-      if (freeCount === 0) return button(t("newJob.create"));
-      return button(t("newJob.sendFreeCount", { count: freeCount }));
-    case "assign": {
-      const name = draft.assignTo?.name;
-      if (name === undefined) return button(t("newJob.pickTech"), true);
-      return button(t("newJob.assignTo", { name: name.split(" ")[0] ?? name }));
+  const draft = settledDraft(view);
+  const picked = pickedTechs(draft);
+  const button = (label: string) => ({ label, disabled: false });
+  switch (whoOf(draft, view.can)) {
+    case "all": {
+      const free = freeOf(view);
+      if (free === null) return button(t("newJob.sendFree"));
+      if (free.length === 0) return { label: t("newJob.next.who"), disabled: true };
+      return button(
+        free.length === 1
+          ? t("newJob.sendTo", { names: namesText(view, free.map(pickOf)) })
+          : t("newJob.sendFreeCount", { count: free.length }),
+      );
     }
+    case "assign":
+      return button(picked[0] ? assignLabel(view, picked[0]) : t("newJob.create"));
     case "pick":
-      return button(t("newJob.createAndPick"));
-    default:
+      return button(
+        picked.length > 2
+          ? t("newJob.sendCount", { count: picked.length })
+          : t("newJob.sendTo", { names: namesText(view, picked) }),
+      );
+    case "self":
+      return button(t("newJob.takeIt"));
+    case "none":
       return button(t("newJob.create"));
   }
 }
 
-/** What All free techs sends, for `offerTo`: the ones the button counted; not known, whom the API finds. */
+/** What Everyone free sends, for `offerTo`: the ones the button counted; not known, whom the API finds. */
 export function sendTo(view: WhoView): { freeTechIds?: string[]; isLater: boolean } {
   const isLater = view.techs !== null && !isNow(view.draft);
   const free = freeOf(view);

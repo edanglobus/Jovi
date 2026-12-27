@@ -73,6 +73,12 @@ describe("History screen", () => {
     expect(row.line).toBe("$18,420 · profit $9,870 · 142 jobs");
   });
 
+  it("given a month with an imported job whose profit nobody knows, then it says so, never $0 (B856)", () => {
+    const row = archiveMonthRow(month({ businessProfitCents: null }), "business");
+
+    expect(row.line).toBe("$18,420 · profit not known · 142 jobs");
+  });
+
   it("given a month with settlement open or closed, when shown, then the row shows the Open or Closed pill", () => {
     const open = month({ settlement: "open" });
     const closed = month({ settlement: "closed" });

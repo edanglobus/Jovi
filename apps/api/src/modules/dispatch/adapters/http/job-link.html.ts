@@ -1,7 +1,8 @@
 // Words and layout of the page behind a job's link: the offer, the digits and every state that is over
-// (B654). The job itself is in job-link-details.html.ts, its close in job-link-close.html.ts. No script, no template engine.
+// (B654). The job itself is in job-link-details.html.ts, its close in job-link-close.html.ts, a link for
+// anyone in open-link.html.ts. No script, no template engine.
 // Layout from design/v4/job-by-link (page-1, 2, 8 to 11); words not in a picture are ours.
-// Spec: agent-os/specs/2026-12-25-2200-job-by-link (b654.md, b655.md, "Pages")
+// Spec: agent-os/specs/2026-12-25-2200-job-by-link (b654.md, b655.md, b663.md)
 import { escapeHtml } from "../../../../platform/html";
 import type { PageStatus } from "../../../../platform/http";
 import type { LinkPageState } from "../../application/ports";
@@ -12,21 +13,21 @@ import {
   barPage,
   type Facts,
   firstName,
+  type Head,
   icons,
   type Message,
   messageHtml,
+  offerCard,
   p,
   reach,
   type Shown,
-  timeText,
 } from "./job-link-shell.html";
+import { askFormHtml, type OpenForm, onListHtml } from "./open-link.html";
 
 // Every word the page shows (English, US pilot).
 const text = {
   offer: (name: string | null) => `${name ? `Hi ${name}` : "Hi"}, can you take this job?`,
   addressLater: "Full address after you accept",
-  keep: (percent: number) => `You keep ${percent}%`,
-  plusParts: "Plus the parts you pay for",
   digits: "Last 4 digits of your phone",
   digitsWhy: {
     take: "So nobody else can take your job.",
@@ -54,7 +55,7 @@ const linkEnded = (line?: string): Message => ({
 
 type Over = Exclude<
   LinkPageState,
-  "waiting" | "new_browser" | "taken" | "in_business" | "ended" | "not_found"
+  "waiting" | "new_browser" | "taken" | "in_business" | "open" | "asked" | "ended" | "not_found"
 >;
 const over: Record<Over, (b: Business, wasTaken: boolean) => Message> = {
   done: () => ({ status: 200, icon: icons.check, title: "This job is closed" }),
@@ -89,6 +90,20 @@ const over: Record<Over, (b: Business, wasTaken: boolean) => Message> = {
     icon: icons.check,
     title: "You said no to this job",
     line: `Changed your mind? ${reach(b)} ${b.name}.`,
+    isSigned: true,
+  }),
+  withdrawn: (b) => ({
+    status: 200,
+    icon: icons.check,
+    title: "You’re off the list",
+    line: `Changed your mind? ${reach(b)} ${b.name}.`,
+    isSigned: true,
+  }),
+  full: (b) => ({
+    status: 409,
+    icon: icons.personCheck,
+    title: "Enough people asked for this job",
+    line: `Still free? ${reach(b)} ${b.name}.`,
     isSigned: true,
   }),
   taken_back: (b) => ({
@@ -133,6 +148,12 @@ export const plain = {
     title: "Open this link in Safari or Chrome",
     line: "This browser can’t keep the job for you. Copy the link from the message and open it there. Nothing changed.",
   },
+  tooManyAsks: {
+    status: 429,
+    icon: icons.clock,
+    title: "Too many people asked from here",
+    line: "This ask was not saved. Try again in an hour.",
+  },
   tooBig: {
     status: 413,
     icon: icons.clock,
@@ -154,37 +175,6 @@ export const plain = {
   },
 } satisfies Record<string, Message>;
 
-/** "about 1 hr 30 min". */
-function lengthText(minutes: number) {
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  return ["about", hours && `${hours} hr`, rest && `${rest} min`].filter(Boolean).join(" ");
-}
-
-const fact = (mark: string, title: string, line: string | null, kind = "") =>
-  `<div class="fact ${kind}"><div class="dot">${mark}</div><div><b>${escapeHtml(title)}</b>${line ? `<span class="muted">${escapeHtml(line)}</span>` : ""}</div></div>`;
-
-/** No area when the address was typed by hand. */
-function factsHtml({ city, postalCode, techPercent }: Facts) {
-  const area = [city, postalCode].filter(Boolean).join(", ");
-  return [
-    '<div class="facts">',
-    area ? fact(icons.place, area, text.addressLater) : fact(icons.place, text.addressLater, null),
-    fact(icons.wallet, text.keep(techPercent), text.plusParts, "keep"),
-    "</div>",
-  ].join("");
-}
-
-function jobCard(facts: Facts, now: Date) {
-  return [
-    `<div class="card offer"><div class="top">${p(text.offer(firstName(facts.name)), "small")}`,
-    `<h1>${escapeHtml(facts.jobType)}</h1>`,
-    `<p><b>${escapeHtml(timeText(facts, now))}</b> · ${lengthText(facts.durationMinutes)}</p></div>`,
-    factsHtml(facts),
-    "</div>",
-  ].join("");
-}
-
 export interface DigitsForm {
   /** The path of the link; both forms post under it. */
   path: string;
@@ -195,6 +185,8 @@ export interface DigitsForm {
 export interface PageForm extends DigitsForm {
   /** The page as it is, after a press with a form that is not one of ours. */
   isBadForm?: boolean;
+  /** What was typed on a link for anyone, and which fields are wrong. */
+  open?: OpenForm;
 }
 
 /** After an error the field has the focus: on a small phone it is below the screen, behind the buttons. */
@@ -228,10 +220,40 @@ function askingPage(view: Shown, business: Business, form: DigitsForm, now: Date
   }
   const noApp = `<p class="note"><span>${icons.check}${text.noApp}</span><span>${icons.check}${text.noSignUp}</span></p>`;
   return show(
-    [jobCard(facts, now), digitsCard(form, triesLeft), underDigits || noApp],
+    [
+      offerCard(facts, now, text.offer(firstName(facts.name)), text.addressLater),
+      digitsCard(form, triesLeft),
+      underDigits || noApp,
+    ],
     `${mainButton(text.accept)}<form method="post" action="${form.path}/decline"><button type="submit" class="quiet">${text.decline}</button></form>`,
   );
 }
+
+const message = (words: Message, shown?: Head) => ({
+  status: words.status,
+  html: messageHtml(words, shown),
+});
+
+/** The job in the browser that has it. */
+function takenPage(view: Shown, business: Business, form: PageForm, now: Date) {
+  const { facts, job, logoUrl } = view;
+  // A customer with an open job can't be erased, so this can't happen. Never half a job.
+  if (!job || !facts) return message(linkEnded());
+  const html = jobDetailsHtml({ business, logoUrl, facts, job }, form.path, now);
+  return { status: (form.isBadForm ? 400 : 200) as PageStatus, html };
+}
+
+/** A link for anyone: the form, or who is on the list. */
+const openPage = (
+  state: "open" | "asked",
+  head: Head,
+  facts: Facts,
+  { path, open }: PageForm,
+  now: Date,
+): { status: PageStatus; html: string } =>
+  state === "asked"
+    ? { status: 200, html: onListHtml(head, facts, path, now) }
+    : { status: open ? 400 : 200, html: askFormHtml(head, facts, path, now, open) };
 
 /** The page of a state, and its status. `form` is where its buttons post. */
 export function linkPageHtml(
@@ -240,10 +262,6 @@ export function linkPageHtml(
   now: Date,
 ): { status: PageStatus; html: string } {
   const { state, business, facts, logoUrl } = view;
-  const message = (words: Message, shown?: Parameters<typeof messageHtml>[1]) => ({
-    status: words.status,
-    html: messageHtml(words, shown),
-  });
   if (state === "not_found") return message(plain.badLink);
   if (state === "ended" || !business) return message(linkEnded());
   if (state === "done" && view.money) {
@@ -252,15 +270,16 @@ export function linkPageHtml(
   if (state === "in_business") {
     return message(inBusiness(view.inBusiness), { business, logoUrl });
   }
+  if (state === "open" || state === "asked") {
+    // The database gives both their facts. Never half a job.
+    if (!facts) return message(linkEnded());
+    return openPage(state, { business, logoUrl }, facts, form, now);
+  }
   if (state !== "waiting" && state !== "new_browser" && state !== "taken") {
     return message(over[state](business, view.wasTaken), { business, logoUrl });
   }
 
-  if (state === "taken") {
-    // A customer with an open job can't be erased, so this can't happen. Never half a job.
-    if (!view.job || !facts) return message(linkEnded());
-    const shown = { business, logoUrl, facts, job: view.job };
-    return { status: form.isBadForm ? 400 : 200, html: jobDetailsHtml(shown, form.path, now) };
-  }
-  return askingPage(view, business, form, now);
+  return state === "taken"
+    ? takenPage(view, business, form, now)
+    : askingPage(view, business, form, now);
 }

@@ -40,6 +40,8 @@ vi.mock("@tanstack/react-query", async () =>
 );
 vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui());
 vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
+vi.mock("../me", () => ({ useMyName: () => undefined }));
+vi.mock("../insights", () => ({ useEarnedToday: () => null }));
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
 vi.mock("../shell", async () => ({
   ...(await (await import("../../../test/screen.fake")).shell()),
@@ -48,6 +50,7 @@ vi.mock("../shell", async () => ({
 }));
 // The door loads its parts with `require`, which the stand-ins don't reach.
 vi.mock("../do-now", () => vi.importActual("../do-now/components/DoNow"));
+vi.mock("../new-job", () => ({ UnfinishedJobs: () => null }));
 vi.mock("../appearance", () => ({ useTodayPicture: () => undefined }));
 vi.mock("../set-up", () => ({ StartBusinessCard: () => null }));
 vi.mock("../my-schedule", () => ({ hasScheduleRow: () => true, MyScheduleLink: () => null }));

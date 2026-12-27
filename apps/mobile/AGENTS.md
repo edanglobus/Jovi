@@ -290,9 +290,11 @@ Changed log in, Today's next job or Close? Add the label `phone-test` to your PR
   exports up to `EXPORT_INSTANT_MAX_JOBS` listed jobs at once and queues more (B302).
   Ask for the device at the press, before the API call: it is bound to that person. The file goes 5 minutes
   after the sheet closes, when the person leaves, and at app start (B489)
-- New job (B379): `NewJobForm` puts one file per row in order and knows no route, business list or role. The rules are in
-  `form.ts`, `when.ts`, `who.ts` and shared's `new-job.ts` (the web uses it too). A job type's questions and the
-  description sit in `JobTypeRow` (B750). Another field: in `MorePart`, and in shared's `hasMoreValue` and `hasMoreProblem`, so its value or problem opens the part
+- New job (B379, B858): the parts may be filled in any order. `NewJobForm` puts one file per part in place and knows no route, business
+  list or role. The rules are in `form.ts`, `when.ts`, `who.ts` and shared's `new-job.ts`, `new-job-customer.ts` and `new-job-who.ts` (the web
+  uses them too). `missingPart` names what the main button asks for next. Read who gets it from `settledDraft`, never from the draft: with one
+  tech or none the choice is made with no press. Another field: in `MorePart`, and in shared's `hasMoreValue` and `hasMoreProblem`
+- Not finished on Today (B858) is `UnfinishedJobs` from this feature: Finish later keeps a draft, `/new-job?draftId=` opens it again
 - Add a job (B436, `own-job.ts`, `own-job-send.ts`): a tech's form for a business they work for, with New job's rows. It never calls
   `lookupCustomer`, `getBoard` or `getFreeTechs`: the tech must not learn that the business knows the customer. A change after a send
   with no answer gets a new id and undoes the first job first (`renewed`, `sent`); change its draft only through `edit`

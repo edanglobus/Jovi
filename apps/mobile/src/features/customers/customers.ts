@@ -160,7 +160,8 @@ function jobMoney({ status, amountCents, quotedPriceCents }: JobSearchRow): stri
 export function cardJobRow(job: JobSearchRow, timeZone: string, now: Date) {
   const parts = [
     dayText(job.start, timeZone, now),
-    ...(job.techId ? [personName(job.techName)] : []),
+    // An imported job has only the tech's name of the file.
+    ...(job.techId ? [personName(job.techName)] : job.techName ? [job.techName] : []),
     t(`status.${statusWord(job.status)}`),
     originalText(job, timeZone),
   ];

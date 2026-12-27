@@ -123,7 +123,7 @@ describe("the list", () => {
     expect(inbox.rows()).toEqual([
       { title: "Job offer · Lockout", line: `Bright Home, ${TIME}`, end: "New" },
       {
-        title: "Job changed or canceled · Lockout",
+        title: "New, changed or canceled job · Lockout",
         line: `Bright Home, ${TIME}`,
         end: undefined,
       },

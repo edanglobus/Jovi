@@ -6,6 +6,8 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-27 [mobile] `invalidateQueries()` with no filter also reads the open page's own query again. If
+  that page shows "loading" on `isFetching`, it swaps out and loses its answer -> leave its key out
 - 2026-12-25 [mobile] An iPhone's `formSheet` gives its page no height and stretches the ScrollView over the
   whole sheet, footer included -> a full sheet uses `fullSheetOptions`; `sheetOptions` heights have no footer
 - 2026-12-23 [mobile] `gestureEnabled: false` on a `formSheet` does nothing on Android: a drag or a tap
@@ -563,10 +565,10 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-15 [db] (#348) `pnpm test:db` failed 2 tests in `dispatch.routes.db.test.ts` once while other clones shared the same Postgres; alone and on rerun it passed -> rerun the file alone before chasing a red db test on a shared Postgres
 - 2026-12-18 [git] (#350) commitlint `header-max-length` is 72 and the `[bNNN]` tag counts -> count the whole header before committing
 - 2026-12-18 [db] (#361) a pgTAP helper that reads a table by name fails under `set local role jovi_api` (no table grant) -> resolve ids as the owner (`reset role`) before switching to the caller
-- 2026-12-18 [db] (#363) A job moves back to `new` only inside `jobs.take_back` (the `jobs.taking_back` flag in `jobs.check_status_move`); a new backwards move (offered -> new) widens that check and reuses the door, not `is_legal_move` -> keep every backwards move behind the one door
+- 2026-12-18 [db] (#363) A job moves back to `new` only inside `jobs.take_back` (the mark `jobs.taking_back`, asked in `jobs.check_status_move`, B843); a new backwards move (offered -> new) widens that check and reuses the door, not `is_legal_move` -> keep every backwards move behind the one door
 - 2026-12-18 [db] (#363) pgTAP ids built from `pg_temp.id(s)` must be hex; job names like `p1` fail as uuid -> name test jobs `c1`, `d1`
 - 2026-12-18 [db] (#363) a new security definer function granted to `jovi_api` must be added to the allowlist in `supabase/tests/business_isolation.sql`, which `pnpm verify` does not run -> run `scripts/db-test.sh` before pushing SQL
-- 2026-12-18 [db] (#364) a pgTAP test that changes a closed job's amount hits `jobs.lock_closed_money` -> set `jobs.correcting` to `on` locally (the test runs as `correct_amount`'s owner) instead of calling the full correction
+- 2026-12-18 [db] (#364) a pgTAP test that changes a closed job's amount hits `jobs.lock_closed_money` -> open the mark with `platform.open_mark('jobs.correcting', <job id>)` and close it with `platform.close_mark` (B843) instead of calling the full correction
 - 2026-12-18 [api] (#364) `REQUEST_DELIVER_MAX = 5` is now copied in seven use cases -> move it to `platform/outbox` as one constant in a small refactor
 - 2026-12-18 [db] a pgTAP check that reads a table not yet made aborts the whole file at parse time -> read it through a `pg_temp` helper with `execute` so a red run fails each test instead
 - 2026-12-18 [api] the minted `TokenPair` has no user id -> keep the user id from `ensurePhoneUser` next to the session when a later step needs it (login log)
@@ -1573,3 +1575,28 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-27 [web-tests] (#1079) (B845) `vi.resetModules` before each page load reads every schema of `@jovi/shared` again, and each load is slower than the one before (0.2 s to 1.3 s over 100 tests) -> call `shareSharedCode()` once in a file with many `loadPage` calls
 - 2026-12-27 [ui] large text looked broken in a browser only because the fonts grew and `fontScale` stayed 1, so parts that stack with `useRoomy` never did -> to see a page with large text, grow the fonts and answer the same `fontScale` in the built file
 - 2026-12-27 [mobile] a save whose answer is lost may have landed: a page that reads again only after a good answer keeps the old money -> read again also after `service_unavailable`, `internal_error` and a changed job, and close when the new amount is there
+- 2026-12-27 [api] (#1071) an error mapped to `AppError` hides the driver's code from `failureReason` and `last_error` -> when `mapDbError` gets a new case, check what the workers log, not only what the route answers
+- 2026-12-27 [testing] (#1071) every 5xx writes two ERROR lines, "unexpected error" and the access line "request failed" -> count the lines with the reason, not all error lines
+- 2026-12-27 [testing] (#1071) checks after the first failing `expect` of a red test never run -> run them with care in the green step, they may be wrong
+- 2026-12-27 [db] (#1069) a function that locks rows and is called in the middle of a longer erase can break the lock order: the caller locked jobs after it -> look at what the caller locks next, not only at the function
+- 2026-12-27 [db] (#1069) `on_the_way_email.sql` lists every trigger on `jobs.job_events` by name, so a new trigger there fails a test of another feature -> run the whole pgTAP suite when you add a trigger
+- 2026-12-27 [api] (#1069) a `Refresh` header on the answer of a POST makes the browser load the press's own address with GET -> set it only on GET answers
+- 2026-12-27 [db] (#1070) `identity.user_login_of` joins `identity.users`, so it finds no email for an admin with no business -> use `identity.admin_login_email` for admins
+- 2026-12-27 [ci] (#1071) a general error added to the contract changes every route in `openapi.yaml`, so open PRs with new routes went red after it merged -> merge pre-develop in and run `pnpm contract` in each before merging it
+- 2026-12-27 [agents] two items built side by side picked the same migration version -> the run hands out the versions, not the builders
+- 2026-12-27 [testing] (#1086) a stand-in for the email count recorded calls, so it could not see that the real count skips a retry -> for "counted once" read the counter itself, not how often it was asked
+- 2026-12-27 [api] (#1088) (B852) emails held until tomorrow went out first and used up a new day's own number -> count by the day the thing happened, not the day it is sent
+- 2026-12-27 [api] (#1088) a new number of emails a day must fit Resend's 100 with codes, counted and spare -> add the sum to a test
+- 2026-12-27 [db] (B855) jobs from an owner's file have amounts nobody knows; each sum turned them into $0 in another place (types, areas, returning customers, exports) -> to test a hole, import a file with gaps into a business with normal jobs, save every GET answer before and after, and compare
+- 2026-12-27 [mobile] (B856) the phone's screens can be seen without a phone: build `apps/mobile/src/app` with Vite on react-native-web (stubs for expo-router and expo modules) against a real local API; `process.env.EXPO_PUBLIC_*` must be replaced one by one at build
+- 2026-12-27 [web-tests] (B856) a job number like 1043 after `#` in a test reads as a raw hex color and fails `css-variables.test.ts` -> build it from the number
+- 2026-12-27 [web-tests] (B855) every file in `apps/api/src/integrations/*` must be in `COMPANY_OF` of `legal.dom.test.tsx`, null for a helper
+- 2026-12-27 [db] (#1091) a guard that reads a setting and compares `current_user` with a function's owner can be forged inside any definer function -> open it with `platform.open_mark` and ask `platform.mark_is_open`
+- 2026-12-27 [db] (#1091) an invoker trigger that asks a mark gives 42501 to a role that may write the table but not read the marks -> make such a guard `security definer`
+- 2026-12-27 [db] (#1090) erasing a person deletes only their row in `identity.user_logins`; the admin row and `auth.users` stay, so `on delete cascade` from those never runs -> personal data tied to a login needs a delete trigger on `identity.user_logins`, and a test that deletes only that row
+- 2026-12-27 [db] (#1090) a delete that waits for a row lock checks again only the columns of that row, not a function or subquery that reads the table -> a clean-up job compares the row's own time column
+- 2026-12-27 [api] (B855) ExcelJS can be hung, or have its prototype changed, by a small harmful .xlsx (merges, columns, defined names, hidden zip entries) -> read a stranger's file with our own reader in `integrations/spreadsheet`, ExcelJS only writes
+- 2026-12-27 [db] (B855) "nobody changed it" by `updated_at = created_at` broke when a second import changed only a count -> ask `audit.log` which columns changed
+- 2026-12-27 [db] (B855) right after a big write, or in a new database, Postgres has no statistics and guesses one row, so a join or a correlated `exists` over thousands of rows compared all with all (undo: 4 s or 15 s, by luck) -> collect the ids in an array first and use `= any (ids)`; time it on a fresh database more than once
+- 2026-12-27 [mobile] (B858) a refusal drawn above a long form is out of sight when the button under it was pressed -> move the page to the warning; only a run in a browser against the real API showed it
+- 2026-12-27 [mobile] (B858) state is too late for the second of two quick presses on Create job, which made two jobs -> a ref, as the web has
