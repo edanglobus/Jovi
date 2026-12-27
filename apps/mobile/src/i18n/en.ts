@@ -1723,6 +1723,7 @@ export const en = {
   "ownerJob.share.close": "Close",
   "ownerJob.share.closed": "This job closed. A closed job keeps the split it closed with.",
   // Past job and its close photo (B314). Designs 73:4165, 268:9504, 268:9584, 268:9666.
+  "pastJob.question": "{reason}: {note}",
   "pastJob.name": "Past job",
   "pastJob.title": "{jobType} #{number}",
   "pastJob.closedBy": "{day} · closed by {name}",
