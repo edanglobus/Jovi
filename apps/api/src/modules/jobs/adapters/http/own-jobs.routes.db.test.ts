@@ -1059,7 +1059,7 @@ describe("the owner's notice", () => {
     const page = await ok(call(s.owner, "GET", "/v1/notifications"));
     expect([items.length, rows.length]).toEqual([1, 1]);
     expect(pushes.map((m) => [m.userId, m.category, m.text])).toEqual([
-      [s.owner.userId, "job_added", { body: "House lockout · Ann" }],
+      [s.owner.userId, "job_added", { title: "Ann added a job", body: "House lockout" }],
     ]);
     const all = JSON.stringify([items, rows, pushes, page]);
     for (const secret of [TYPED.customerName, phone, "1 Main St", TYPED.customerEmail, "Gate 42"]) {
