@@ -79,6 +79,8 @@ const sumsAnswer = z.object({
   ),
   booked: bookedRows,
   taxToHandOverCents: ownerInsightsSchema.shape.taxToHandOverCents,
+  // Left out by a database from before B855.
+  keptUnknownJobs: z.int().optional(),
   jobsEver: z.int(),
   firstJobs: z.array(
     z.object({

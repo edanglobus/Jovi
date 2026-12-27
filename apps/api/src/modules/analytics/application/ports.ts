@@ -96,6 +96,8 @@ export interface OwnerSums {
   }[];
   /** The tax of the month's done jobs (B721); null for one tech. */
   taxToHandOverCents?: number | null | undefined;
+  /** Imported jobs of the month whose kept money is not known (B855). */
+  keptUnknownJobs?: number | undefined;
   /** Jobs done ever by the business. */
   jobsEver: number;
   /** All of them while there are few; empty after that. closedAt is an ISO time in UTC. */

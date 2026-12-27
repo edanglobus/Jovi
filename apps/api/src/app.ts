@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { getHealth } from "@jovi/shared";
+import { getHealth, IMPORT_FILE_PATHS, MAX_IMPORT_BODY_BYTES } from "@jovi/shared";
 import { Hono } from "hono";
 import { createSessionMinter, type SessionMinter } from "./integrations/auth-session";
 import { createFakeEmailSender, type EmailSender } from "./integrations/email";
@@ -13,7 +13,11 @@ import {
   type PushSender,
 } from "./integrations/push";
 import { createFakeSmsProvider, type SmsProvider } from "./integrations/sms";
-import { createFakeSpreadsheetWriter, type SpreadsheetWriter } from "./integrations/spreadsheet";
+import {
+  createFakeSpreadsheetWriter,
+  createSpreadsheetReader,
+  type SpreadsheetWriter,
+} from "./integrations/spreadsheet";
 import {
   createFakeFileStorage,
   createOffLogoReader,
@@ -255,7 +259,7 @@ export function createApp(deps: AppDeps) {
     app.use(path, noStore());
   }
   // Before auth, so a junk body costs no token check (spec 2026-12-14-1030-body-limit).
-  app.use("/v1/*", limitBody());
+  app.use("/v1/*", limitBody({ except: IMPORT_FILE_PATHS }));
   app.use("/auth/*", limitBody());
   // The broad cap (B178): per address on /auth and the public pages, per address and user on /v1
   // after auth, so a call with no or a bad token counts nothing. /health and /docs are never capped.
@@ -277,6 +281,10 @@ export function createApp(deps: AppDeps) {
   // Every /v1 route needs a signed-in caller; each route then declares its permission.
   app.use("/v1/*", auth(deps.verifyToken));
   app.use("/v1/*", cap);
+  // A file is big, so only a known caller may send one.
+  for (const path of IMPORT_FILE_PATHS) {
+    app.use(path, limitBody({ maxSize: MAX_IMPORT_BODY_BYTES }));
+  }
   // Module routes go below auth: Hono runs middleware only for routes added after it.
   const db = deps.db ?? unavailableDb;
   // By path, so no admin route can forget it (B680).
@@ -318,6 +326,7 @@ export function createApp(deps: AppDeps) {
     outbox,
     logger: deps.logger,
     rateLimits,
+    files: createSpreadsheetReader(),
   });
   const links = deps.emailLinks ?? emailLinks({});
   const identity = createIdentityModule({

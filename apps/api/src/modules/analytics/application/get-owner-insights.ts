@@ -238,6 +238,7 @@ function ownerInsightsOf(sums: OwnerSums): OwnerInsights {
     tech: sums.tech,
     numbers,
     taxToHandOverCents: sums.taxToHandOverCents,
+    keptUnknownJobs: sums.keptUnknownJobs,
     before: before && {
       ...before,
       numbers: numbersOf(sums.beforeDays.filter((one) => one.day <= before.throughDay)),

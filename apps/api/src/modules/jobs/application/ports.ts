@@ -15,9 +15,11 @@ import type {
   FieldDefinition,
   FreeTechs,
   HandDecisionWay,
+  ImportFileProblem,
   Job,
   JobClose,
   JobDetail,
+  JobImport,
   JobPercent,
   JobSearchPage,
   JobSearchRow,
@@ -39,6 +41,8 @@ import type {
   StatusPoint,
 } from "@jovi/shared";
 import type { SplitView } from "../../ledger";
+import type { ImportFacts, JobToSave } from "../domain/import-picture";
+import type { FileSheet } from "../domain/import-values";
 
 export interface NewJobRow {
   id: string;
@@ -796,4 +800,44 @@ export interface EstimatesRepo {
     decision: EstimateDecision,
     inbox: string | null,
   ): Promise<DecideEstimateOutcome>;
+}
+
+/** Reads an .xlsx or CSV file of a stranger (integrations/spreadsheet). */
+export interface FileReader {
+  read(
+    bytes: Uint8Array,
+    limits: { rows: number },
+  ): Promise<{ ok: true; sheets: FileSheet[] } | { ok: false; problem: ImportFileProblem }>;
+}
+
+/** What a file is compared with. `version` changes with every import and undo. */
+export type VersionedImportFacts = ImportFacts & { version: number };
+
+export interface JobImportsRepo {
+  /** No import.run, live: 42501. */
+  facts(
+    userId: string,
+    ask: { businessId: string; phones: string[]; firstDay: string | null; lastDay: string | null },
+  ): Promise<VersionedImportFacts>;
+  /**
+   * All the jobs or none. saved: also when this id was saved before. changed: another import or an
+   * undo came in since the facts were read. No import.run, live: 42501.
+   */
+  save(
+    userId: string,
+    file: {
+      id: string;
+      businessId: string;
+      fileName: string;
+      leftOutRows: number;
+      version: number;
+      jobs: JobToSave[];
+    },
+  ): Promise<{ outcome: "saved"; import: JobImport } | { outcome: "id_taken" | "changed" }>;
+  list(userId: string, businessId: string): Promise<JobImport[]>;
+  undo(
+    userId: string,
+    businessId: string,
+    importId: string,
+  ): Promise<{ outcome: "undone"; jobs: number; customers: number } | { outcome: "not_found" }>;
 }

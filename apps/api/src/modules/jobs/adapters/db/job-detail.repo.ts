@@ -27,6 +27,36 @@ const receiptRow = z
     sentAt: r.sent_at,
   }));
 
+const importedRow = z
+  .object({
+    file_name: z.string(),
+    sheet: z.string(),
+    row: z.int(),
+    imported_at: utc,
+    day: z.iso.date(),
+    customer_name: z.string().nullable(),
+    address: z.string().nullable(),
+    notes: z.string().nullable(),
+    amount_cents: z.int(),
+    parts_cents: z.int(),
+    tech_pay_cents: z.int().nullable(),
+    kept_cents: z.int().nullable(),
+  })
+  .transform((i) => ({
+    fileName: i.file_name,
+    sheet: i.sheet,
+    row: i.row,
+    importedAt: i.imported_at,
+    day: i.day,
+    customerName: i.customer_name,
+    address: i.address,
+    notes: i.notes,
+    amountCents: i.amount_cents,
+    partsCents: i.parts_cents,
+    techPayCents: i.tech_pay_cents,
+    keptCents: i.kept_cents,
+  }));
+
 const detailRow = z
   .object({
     id: z.uuid(),
@@ -60,6 +90,8 @@ const detailRow = z
         notes: z.string().nullable(),
       })
       .nullable(),
+    // Left out by a database from before B855.
+    imported: importedRow.nullish(),
     custom_field_list: customFieldListSchema,
     open_offers: z.array(
       z.object({ tech_id: z.uuid(), tech_name: z.string().nullable(), sent_at: utc }),
@@ -107,6 +139,7 @@ const detailRow = z
       taxBasisPoints: j.tax_basis_points,
       jobPercent: j.job_percent,
       customer: j.customer,
+      imported: j.imported ?? null,
       customFieldList: j.custom_field_list,
       openOffers: j.open_offers.map((o) => ({
         techId: o.tech_id,

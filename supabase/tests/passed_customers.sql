@@ -283,10 +283,10 @@ insert into readers
   select n, 'hidden' from unnest(array['customers.by_id', 'customers.find_by_phone', 'customers.id_for_phone',
     'customers.answer_by_id', 'customers.search', 'customers.search_ids', 'customers.edit', 'customers.erase',
     'customers.set_email', 'customers.fill_email', 'customers.lock_customer', 'customers.email_of', 'customers.name_of',
-    'customers.person_name_of']) n
+    'customers.person_name_of', 'customers.known_phones', 'customers.save_imported']) n
   union all select n, 'allowed' from unnest(array['customers.contact_by_id', 'customers.contacts_of', 'jobs.settled_rows',
     'customers.re_erase', 'platform.backfill_erased_customers', 'customers.save_for_job', 'customers.fill_for_job',
-    'customers.unfill_for_job', 'customers.email_added_by', 'customers.make_passed']) n;
+    'customers.unfill_for_job', 'customers.email_added_by', 'customers.make_passed', 'customers.remove_imported']) n;
 create temp view found as
   select n.nspname || '.' || p.proname as name, p.prosrc
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace

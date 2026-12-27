@@ -39,6 +39,8 @@ export const listRow = z.object({
     .nullable(),
   // Left out by a database from before B661.
   is_copy: z.boolean().optional(),
+  // Left out by a database from before B855.
+  imported: z.boolean().optional(),
 });
 
 export const listItem = (r: z.infer<typeof listRow>): JobListItem & { isCopy?: true } => ({
@@ -61,6 +63,7 @@ export const listItem = (r: z.infer<typeof listRow>): JobListItem & { isCopy?: t
   paymentMethod: r.payment_method,
   unpaidInvoice: r.unpaid_invoice,
   ...(r.is_copy && { isCopy: true as const }),
+  ...(r.imported && { imported: true }),
 });
 
 const itemRow = listRow

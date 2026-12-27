@@ -382,6 +382,14 @@ export const ownerInsightsSchema = z.object({
     .describe(
       "The tax on top of the month's done jobs, not in chargedCents: the business pays it to the state. Null for one tech",
     ),
+  // Spec: agent-os/specs/2026-12-27-0930-import-past-jobs (B855)
+  keptUnknownJobs: z
+    .int()
+    .min(0)
+    .optional()
+    .describe(
+      "Imported jobs whose file doesn't say what was kept: numbers.keptCents leaves them out",
+    ),
   /**
    * The month before, day 1 to throughDay (its last day when it is shorter); a finished month
    * gets the whole month before. null: no job was done or canceled in the whole month before.
