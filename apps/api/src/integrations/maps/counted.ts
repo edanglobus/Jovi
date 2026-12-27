@@ -1,6 +1,7 @@
 // The only maps modules get (B678): each paid call asks the check of the business's plan first.
 import { failureReason } from "../../platform/errors";
 import type { Logger } from "../../platform/logger";
+import { countriesOf } from "./countries";
 import {
   type AddressSuggestionResult,
   type MapsProvider,
@@ -15,7 +16,7 @@ export interface SearchBy {
   businessId: string;
 }
 
-export interface CountedSuggestInput extends Omit<SuggestInput, "near"> {
+export interface CountedSuggestInput extends Omit<SuggestInput, "near" | "countries"> {
   /** Asked only once this search was taken: finding the point may cost a search too. Never rejects. */
   near?: (() => Promise<SuggestInput["near"] | null>) | undefined;
 }
@@ -52,10 +53,13 @@ const isSurelyRefused = (error: unknown) =>
 export function createCountedMaps({
   maps,
   uses,
+  timeZoneOf,
   logger,
 }: {
   maps: MapsProvider;
   uses: SearchUses;
+  /** The business's time zone, which says the country to look in (B884); null when not known. */
+  timeZoneOf: (by: SearchBy) => Promise<string | null>;
   logger: Pick<Logger, "warn" | "error">;
 }): CountedMaps {
   async function take(use: SearchUse) {
@@ -92,12 +96,22 @@ export function createCountedMaps({
     }
   }
 
+  /** An unread zone looks in the US: addresses still come for most, and the next search asks again. */
+  const countriesFor = async (by: SearchBy) =>
+    countriesOf(
+      await timeZoneOf(by).catch((error: unknown) => {
+        logger.warn("address search time zone not read", { reason: failureReason(error) });
+        return null;
+      }),
+    );
+
   // `async`, so outsideTransaction answers with a refused promise and not a plain throw.
   return {
     suggest: async (by, { near, ...input }) =>
-      counted(by, input.sessionToken, async () =>
-        maps.suggest({ ...input, near: (await near?.()) ?? undefined }),
-      ),
+      counted(by, input.sessionToken, async () => {
+        const [point, countries] = await Promise.all([near?.(), countriesFor(by)]);
+        return maps.suggest({ ...input, near: point ?? undefined, countries });
+      }),
     resolve: async (by, input) => counted(by, input.sessionToken, () => maps.resolve(input)),
   };
 }

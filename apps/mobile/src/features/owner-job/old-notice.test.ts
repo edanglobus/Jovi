@@ -66,6 +66,7 @@ const job = {
   quotedPriceCents: null,
   jobPercent: null,
   customer: null,
+  customFieldList: [],
   timeline: [],
   givenBack: null,
 };

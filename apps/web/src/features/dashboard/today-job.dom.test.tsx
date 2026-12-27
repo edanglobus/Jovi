@@ -311,6 +311,17 @@ describe("Do it now", () => {
     api.answers.doJobNow = () => ok({ techNotified: true });
   });
 
+  it("Given a job just made for now, before the page's minute clock moved, then its row has Close job and not Do it now", async () => {
+    change(day.omar, { status: "accepted", start: "2026-12-22T20:10:40.000Z" });
+    const made = { ...boardJob(day.omar), status: "accepted" as const, scheduledAt: null };
+    api.answers.getBoard = () => ok(board({ day: "2026-12-22", openNow: [made] }));
+
+    await openFresh(<DashboardPage />);
+
+    expect(inRow("Omar Haddad", "Close job")).toBeDefined();
+    expect(inRow("Omar Haddad", "Do it now")).toBeUndefined();
+  });
+
   it("Given Do it now is pressed, then the dialog names the planned time and that Dani will be told, and nothing is sent yet; Keep the time sends nothing", async () => {
     await openFresh(<DashboardPage />);
 

@@ -70,8 +70,9 @@ describe("nothing to show (B541)", () => {
     const code = read("features/search/components/NoJobs.tsx");
 
     expect(code).toMatch(/const newJob = useNewJobAction\(\);/);
-    expect(code).toMatch(/newJob \? "search\.first" : "search\.firstTech"/);
-    expect(code).toMatch(/newJob \? "search\.noneBody" : "search\.noneBodyTech"/);
+    expect(code).toMatch(/newJob\?\.creates \? "search\.first" : "search\.firstTech"/);
+    expect(code).toMatch(/newJob\?\.creates \? "search\.noneBody" : "search\.noneBodyTech"/);
+    expect(code).toMatch(/newJob\.creates \? "newJob\.title" : "addJob\.title"/);
     expect(en["search.noneBody"]).toBe(
       "When a customer calls, add the job here and send it to a tech.",
     );

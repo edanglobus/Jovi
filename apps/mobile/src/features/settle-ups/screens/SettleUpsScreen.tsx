@@ -178,7 +178,8 @@ const useStyles = themed((colors) => ({
   },
   avatarText: { ...textStyles.headline, color: colors.legacy.ink },
   rowText: { flex: 1, gap: space.xs },
-  rowEnd: { alignItems: "flex-end", gap: space.xs },
+  // Half at most: a long name here would leave no room for the name before it.
+  rowEnd: { alignItems: "flex-end", gap: space.xs, maxWidth: "50%" },
   headline: { ...textStyles.headline, color: colors.legacy.ink },
   chevron: { ...textStyles.body, color: colors.legacy.inkFaint },
   muted: { ...textStyles.callout, color: colors.legacy.inkMuted },

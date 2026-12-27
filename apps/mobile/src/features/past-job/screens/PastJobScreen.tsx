@@ -14,6 +14,7 @@ import { ClosePhotoCard } from "../components/ClosePhotoCard";
 import { ImportedJob } from "../components/ImportedJob";
 import { MoneyCard } from "../components/MoneyCard";
 import { PhotoFullScreen } from "../components/PhotoFullScreen";
+import { QuestionCard } from "../components/QuestionCard";
 import { ReceiptCard } from "../components/ReceiptCard";
 import { TimelineCard } from "../components/TimelineCard";
 import { useClosePhotoLink } from "../hooks/use-close-photo-link";
@@ -88,6 +89,7 @@ export function PastJobScreen({ businessId, jobId }: { businessId: string; jobId
             <Text style={styles.muted}>{header.note}</Text>
           </View>
         )}
+        <QuestionCard businessId={businessId} jobId={jobId} />
         <ThanksCard businessId={businessId} job={job} timeZone={timeZone} />
         <ClosePhotoCard
           card={card}

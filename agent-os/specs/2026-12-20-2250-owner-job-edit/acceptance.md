@@ -38,7 +38,7 @@ web `apps/web/src/features/jobs/edit.test.ts` and `job-drawer-edit.dom.test.tsx`
 
 - [ ] Given an open job (new, offered, accepted, on the way, arrived) and an owner with `job.create`, when the job drawer shows, then its footer has Edit job
 - [ ] Given a done or canceled job, when the job drawer shows, then there is no Edit job
-- [ ] Given accepted job #1047 held by Dani, type AC service call, at 4:30 PM today with length 90, when the owner clicks Edit job, then the drawer shows "Edit job · #1047", the Job card "#1047 · Dani · offered jobs get the new time", Job type AC service call, Date "Today, Dec 20", Start time "4:30 PM", Length 1 h 30 min picked, the line "Dani gets a push with the new time. If Dani is busy then, you see the same overlap check as New job.", and Cancel and Save changes
+- [ ] Given accepted job #1047 held by Dani, type AC service call, at 4:30 PM today with length 90, when the owner clicks Edit job, then the drawer shows "Edit job · #1047", the Job card "#1047 · Dani" (only a job sent to techs says that they see the changes), Job type AC service call, Date "Today, Dec 20", Start time "4:30 PM", Length 1 h 30 min picked, the line "Dani gets a push with the new time. If Dani is busy then, you see the same overlap check as New job.", and Cancel and Save changes
 - [ ] Given a job no one holds, when Edit job opens, then there is no push line
 - [ ] Given the owner picks job type Lockout (30 min), when the Job card shows, then Length goes to that type's length (Other · 30 min)
 - [ ] Given the owner picks Lockout and does not touch Length, when they click Save changes, then editJob is sent with `jobTypeId` (Lockout), `customFields` {} and no `durationMinutes`

@@ -51,6 +51,8 @@ export type BalancesLook = {
   actions: readonly string[];
   /** The business time zone; undefined until it is read, and no day shows: UTC's could be wrong. */
   timeZone: string | undefined;
+  /** The person reading. */
+  me?: string | undefined;
 };
 
 export type BalanceRow = {
@@ -84,9 +86,13 @@ function rowLine({ jobs, settledAt }: ListedBalance, timeZone: string | undefine
   return day === null ? null : t("money.owner.lastSettled", { day });
 }
 
-/** One row per tech: largest amount first, then name; techs at 0 come last. */
+/**
+ * One row per tech: largest amount first, then name; techs at 0 come last. An owner's own jobs have no
+ * split, so their row shows only for money still open from before.
+ */
 export function balanceRows(balances: readonly ListedBalance[], look?: BalancesLook): BalanceRow[] {
-  return [...balances].sort(compareBalances).map((row) => {
+  const others = balances.filter((row) => row.techId !== look?.me || row.balanceCents !== 0);
+  return others.sort(compareBalances).map((row) => {
     const name = personName(row.techName);
     const amount = money(Math.abs(row.balanceCents));
     return {

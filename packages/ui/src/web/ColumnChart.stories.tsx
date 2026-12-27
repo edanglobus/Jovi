@@ -62,11 +62,11 @@ const jobs = [
 export const WithNumbers: StoryObj = {
   render: () => (
     <div className="flex flex-col gap-6 bg-bg-page p-6 font-sans">
-      <ChartCard topic="New and returning" title="23 of 100 jobs are from past customers">
+      <ChartCard topic="New and returning" title="23 of every 100 jobs are from past customers">
         <ColumnChart columns={jobs} scale={[]} />
       </ChartCard>
       <div className="w-[320px]">
-        <ChartCard topic="New and returning" title="23 of 100 jobs are from past customers">
+        <ChartCard topic="New and returning" title="23 of every 100 jobs are from past customers">
           <ColumnChart columns={jobs} scale={[]} />
         </ChartCard>
       </div>

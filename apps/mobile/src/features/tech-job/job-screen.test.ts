@@ -154,7 +154,7 @@ describe("permissions", () => {
     const waiting = jobButtons("on_the_way", true, false, true);
 
     expect([arrived.handBack, waiting.handBack]).toEqual([false, false]);
-    expect(part("JobActions")).toMatch(/handBack \?/);
+    expect(part("JobActions")).toMatch(/handBack && !isOffice \?/);
   });
 
   it("Given a job that is no longer the tech's (404), then no customer, address, row or button shows, even with held data", () => {

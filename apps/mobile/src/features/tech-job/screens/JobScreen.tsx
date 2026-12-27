@@ -90,10 +90,8 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
     pending !== null,
   );
   // As Give job back, it needs the server: not while a move or a close waits.
-  const onChangeTech = changeTechPress(
-    [pending !== null, saved.hideClose],
-    changeTechRoute(job, businessId, businesses),
-  );
+  const changeTech = changeTechRoute(job, businessId, businesses);
+  const onChangeTech = changeTechPress([pending !== null, saved.hideClose], changeTech);
   const notes = jobNotes(moved, saved.showSaved, linkFailed);
   const onStep = (to: NextStep["to"]) => {
     if (to === "close") router.push(closeRoute(businessId, jobId, "done"));
@@ -136,6 +134,7 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
       <JobActions
         customerCanceled={customerCanceled}
         handBack={handBack}
+        isOffice={changeTech !== null}
         onChangeTech={onChangeTech}
         onCanceled={() => router.push(closeRoute(businessId, jobId, "canceled"))}
         onHandBack={() => router.push(handBackRoute(businessId, jobId))}

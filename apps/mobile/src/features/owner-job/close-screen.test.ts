@@ -280,6 +280,19 @@ describe("an owner closes a tech's job on the phone", () => {
     expect(page.text()).toContain("You keep");
     expect(page.text()).toContain("#1047");
   });
+
+  it("Given the owner's own job with no split, then nobody asks if he or his business has the money or paid a part", async () => {
+    tech = { techId: OWNER, techName: "Olive" };
+    const none = { techPercent: 0, techShareCents: 0, balanceChangeCents: 0, techCutCents: 0 };
+    api.routes.previewJobClose = () =>
+      good({ preview: { ...split("business"), ...none, techPartsCents: 0 } });
+    const page = await openPage();
+    await fill(page, "cash");
+    await page.pressIn("Parts", "Add");
+
+    expect(page.text()).toContain("No split: all of it goes to the business.");
+    expect(choices(page)).toEqual([["Cash", "Card", "Zelle", "Other"]]);
+  });
 });
 
 // Spec: agent-os/specs/2026-12-26-0900-tax-on-top, "Phone" (B720)

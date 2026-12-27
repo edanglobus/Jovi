@@ -215,6 +215,16 @@ describe("web Customers v4 search and pages", () => {
     expect(url()).toBe("/customers");
   });
 
+  it("Given customers of an import, whose last job was years ago, when the page opens, then it asks for the last served first, on every page and in a search", async () => {
+    answerForty();
+    await openPage("/customers");
+    await press(button(MORE));
+    await searchFor(SEARCH, "Mar", 260);
+
+    expect(asks().length).toBeGreaterThan(2);
+    expect(asks().map((body) => body.order)).toEqual(asks().map(() => "last_job"));
+  });
+
   it('Given 25 customers of 40, then the footer reads "25 of 40 customers" with Show more customers; when pressed, then it asks once with `nextCursor`, the rows join under the held ones, and it reads "40 of 40 customers" with no button', async () => {
     answerForty();
     await openPage("/customers");

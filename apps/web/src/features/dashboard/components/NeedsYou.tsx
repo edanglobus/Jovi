@@ -1,7 +1,7 @@
-import { type Board, callUrl, type TodayItem } from "@jovi/shared";
+import type { Board, TodayItem } from "@jovi/shared";
 import { Button, ButtonLink, EmptyRow, GroupCard, ListRow } from "@jovi/ui/web";
-import { personName, t } from "../../../i18n";
-import { type CloseRights, closeShown } from "../../jobs";
+import { t } from "../../../i18n";
+import { type CloseRights, callTech, closeShown } from "../../jobs";
 import { moneyQuestionsHref, moneySettleHref } from "../../money";
 import { AppLink, UNPAID_JOBS_HREF } from "../../ui";
 import type { OpenTodayJob } from "../hooks/use-today-job";
@@ -62,12 +62,15 @@ function NeedButton({
   const assign = named(t("dashboard.needsYou.assign"), title);
   const review = named(t("dashboard.needsYou.review"), title);
   switch (item.reason) {
-    case "late":
-      return item.techPhone ? (
-        <ButtonLink variant="secondary" size="sm" href={callUrl(item.techPhone)}>
-          {t("dashboard.needsYou.call", { name: personName(item.job.techName) })}
+    case "late": {
+      if (!item.techPhone) return null;
+      const call = callTech({ name: item.job.techName, phone: item.techPhone }, title);
+      return (
+        <ButtonLink variant="secondary" size="sm" href={call.href}>
+          {call.label}
         </ButtonLink>
-      ) : null;
+      );
+    }
     case "no_tech":
       return can.assign ? (
         <Button

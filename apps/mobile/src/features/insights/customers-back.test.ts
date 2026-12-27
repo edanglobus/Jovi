@@ -382,7 +382,7 @@ describe("the row on Insights", () => {
     const card = actOnCard(page);
     await page.press(TO_CALL);
 
-    // No "$0" and no "Nobody owes you money" before the answer says so.
+    // No "$0" and no "No customer owes you money" before the answer says so.
     expect(card).toMatchObject({ titles: [LOADING, TO_CALL], lines: [undefined, FROM_PAST] });
     expect(wentTo()).toBe("/insights/customers?month=2026-12");
   });
@@ -551,7 +551,7 @@ describe("Customers who come back: numbers", () => {
     expect(none).toEqual({ value: "—", line: undefined });
   });
 
-  it('Given 2299 basis points, then the title says "23 of 100 jobs are from past customers" with "same as", "more than" or "fewer than" November, or no month for null', async () => {
+  it('Given 2299 basis points, then the title says "23 of every 100 jobs are from past customers" with "same as", "more than" or "fewer than" November, or no month for null', async () => {
     const { newAndReturning } = returningValue();
     const said: unknown[] = [];
     for (const against of ["same", "more", "fewer", null] as const) {
@@ -562,10 +562,10 @@ describe("Customers who come back: numbers", () => {
     }
 
     expect(said).toEqual([
-      "23 of 100 jobs are from past customers, same as November",
-      "23 of 100 jobs are from past customers, more than November",
-      "23 of 100 jobs are from past customers, fewer than November",
-      "23 of 100 jobs are from past customers",
+      "23 of every 100 jobs are from past customers, same as November",
+      "23 of every 100 jobs are from past customers, more than November",
+      "23 of every 100 jobs are from past customers, fewer than November",
+      "23 of every 100 jobs are from past customers",
     ]);
   });
 

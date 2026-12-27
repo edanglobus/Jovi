@@ -306,7 +306,7 @@ describe("customers who come back: numbers", () => {
     expect(says("Kept from past customers")).toBe("−$120");
   });
 
-  it('Given 2299 basis points and `same`, then the title says "23 of 100 jobs are from past customers, same as November"; `more` and `fewer` say "more than" and "fewer than"; null says no month', async () => {
+  it('Given 2299 basis points and `same`, then the title says "23 of every 100 jobs are from past customers, same as November"; `more` and `fewer` say "more than" and "fewer than"; null says no month', async () => {
     const { newAndReturning } = returningValue();
     const said: string[] = [];
     for (const against of ["same", "more", "fewer", null] as const) {
@@ -322,10 +322,10 @@ describe("customers who come back: numbers", () => {
     }
 
     expect(said).toEqual([
-      "23 of 100 jobs are from past customers, same as November",
-      "23 of 100 jobs are from past customers, more than November",
-      "23 of 100 jobs are from past customers, fewer than November",
-      "23 of 100 jobs are from past customers",
+      "23 of every 100 jobs are from past customers, same as November",
+      "23 of every 100 jobs are from past customers, more than November",
+      "23 of every 100 jobs are from past customers, fewer than November",
+      "23 of every 100 jobs are from past customers",
     ]);
   });
 

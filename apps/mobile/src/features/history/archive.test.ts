@@ -49,14 +49,14 @@ describe("History screen", () => {
     expect(route).toEqual({ pathname: "/history" });
   });
 
-  it('given the months answer, when shown, then each year card reads "<year> · $<revenue> revenue · <jobs> jobs so far" and its months follow newest first', () => {
+  it('given the months answer, when shown, then each year card reads "<year> · $<revenue> revenue · <jobs> jobs" and its months follow newest first', () => {
     const data = answer();
 
     const sections = archiveSections(data);
 
     expect(sections.map((s) => s.title)).toEqual([
-      "2026 · $94,920 revenue · 747 jobs so far",
-      "2025 · $12,100 revenue · 96 jobs so far",
+      "2026 · $94,920 revenue · 747 jobs",
+      "2025 · $12,100 revenue · 96 jobs",
     ]);
     expect(sections.map((s) => s.months.map((m) => m.month))).toEqual([
       ["2026-11", "2026-10"],

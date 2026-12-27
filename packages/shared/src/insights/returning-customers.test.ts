@@ -249,7 +249,7 @@ describe("the shared words and rules of customers who come back", () => {
       titled({ kind: "not_enough_jobs" }),
     ];
 
-    const base = "23 of 100 jobs are from past customers";
+    const base = "23 of every 100 jobs are from past customers";
     expect(said).toEqual([
       `${base}, same as November`,
       `${base}, more than November`,

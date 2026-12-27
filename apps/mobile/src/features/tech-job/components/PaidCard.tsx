@@ -27,6 +27,7 @@ export function PaidCard({
   amountText,
   isTold,
   techName,
+  asksWho,
   disabled,
   onChange,
 }: {
@@ -36,6 +37,7 @@ export function PaidCard({
   isTold: boolean;
   /** The tech's, when an owner closes (B522); null: the tech closes. */
   techName: string | null;
+  asksWho: boolean;
   disabled: boolean;
   onChange: (form: CloseForm) => void;
 }) {
@@ -70,7 +72,7 @@ export function PaidCard({
             onValueChange={(method) => onChange(pickMethod(form, method))}
           />
         ) : null}
-        {paymentMethod ? (
+        {paymentMethod && asksWho ? (
           <Segmented
             field
             label={t("close.paidTo")}

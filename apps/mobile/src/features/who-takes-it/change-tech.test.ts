@@ -76,6 +76,15 @@ describe("the sheet on a held job", () => {
     expect(page.text()).not.toMatch(/Offer to/);
   });
 
+  it("Given a team with nobody but the holder, then the note says so, as no new tech gets a message", async () => {
+    const { page } = await openSheet(held, {
+      getFreeTechs: () => good(freeTechs([{ ...daniBusy, current: true }])),
+    });
+
+    expect(page.text()).toContain("There's nobody else to give it to yet. Invite techs from Team.");
+    expect(page.text()).not.toContain("get a message");
+  });
+
   it("Given an accepted job, when Move is pressed, then `takeBackJob` is sent once with that tech and the sheet closes", async () => {
     const { page, moves } = await openSheet();
 

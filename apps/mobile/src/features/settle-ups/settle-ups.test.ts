@@ -256,14 +256,14 @@ describe("Settle-ups screen", () => {
     expect(chips[1]?.label).toBe("Removed person");
   });
 
-  it('Given no settle-up, when the owner opens Settle-ups, then "No settle-ups yet" and "When you close a week with a tech on Balances, it shows here with its jobs." show, with no button', () => {
+  it('Given no settle-up, when the owner opens Settle-ups, then "No settle-ups yet" and "When you settle up with a tech in Money, it shows here with its jobs." show, with no button', () => {
     const view = settleUpsState({ items: [], isPending: false, errorCode: null, offline: false });
     const empty = settleUpsEmpty();
 
     expect(view).toBe("empty");
     expect(empty.title).toBe("No settle-ups yet");
     expect(empty.body).toBe(
-      "When you close a week with a tech on Balances, it shows here with its jobs.",
+      "When you settle up with a tech in Money, it shows here with its jobs.",
     );
     expect(empty).not.toHaveProperty("action");
   });

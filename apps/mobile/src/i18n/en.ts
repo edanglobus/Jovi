@@ -234,7 +234,7 @@ export const en = {
     "Parts are paid back first, to whoever paid for them. The rest is split by the tech's percent. A percent set on the job counts first, then the job type's, then the tech's own, then the business default. When an owner does the job, there is no split: all of it goes to the business.",
   "me.help.q.settle": "How do I settle up with a tech?",
   "me.help.a.settle":
-    "Pay or collect the money first, outside the app. Then go to Money, tap the tech's name and tap Close week. Their balance starts again at $0.",
+    "Pay or collect the money first, outside the app. Then go to Money, and tap Settle up next to the tech's name. Their balance starts again at $0.",
   "me.help.q.estimate": "How do I send an estimate?",
   "me.help.a.estimate":
     "Open the job and tap Create estimate. Add the items, tap Save draft, then Send by email. The customer gets a link to approve or decline, and we tell you their answer.",
@@ -921,7 +921,7 @@ export const en = {
   "money.owner.owesYou": "Owes you",
   "money.owner.youOwe": "You owe",
   "money.owner.oneBalance": "Balance",
-  "money.owner.closeWeek": "Close week",
+  "money.owner.closeWeek": "Settle up",
   "money.toSettle.title": "Jobs to settle",
   "money.toSettle.count": { one: "{count} job to settle", other: "{count} jobs to settle" },
   "money.toSettle.withBoth": "With techs and customers",
@@ -975,7 +975,9 @@ export const en = {
   "money.question.title": "Question a line",
   "money.question.header": "Settle-up · {business}",
   "money.question.line": "#{number} · {type}",
-  "money.question.detail": "{percent}% of {amount}",
+  "money.question.detail": "{amount}, your {percent}%",
+  "money.question.youGive": "You give {amount}",
+  "money.question.youGet": "You get {amount}",
   "money.question.reasons": "What's the problem",
   "money.question.reason.wrong_price": "Wrong price",
   "money.question.reason.parts_missing": "Parts missing",
@@ -1372,8 +1374,7 @@ export const en = {
   "history.failedBody": "No change was confirmed. Try again before continuing.",
   "history.retry": "Try again",
   "history.offline": "You're offline",
-  "history.offlineBody":
-    "This view can't verify the latest record while offline. Reconnect before relying on the details or taking action.",
+  "history.offlineBody": "This page shows when you're back online.",
   "history.checkConnection": "Check connection",
   "history.gone": "You no longer have access to this business.",
   "history.filterTitle": "Filter jobs",
@@ -1407,8 +1408,8 @@ export const en = {
   "archive.subtitle":
     "Every month since you started. Tap a month to see its numbers and closed jobs.",
   "archive.year": {
-    one: "{revenue} revenue · 1 job so far",
-    other: "{revenue} revenue · {count} jobs so far",
+    one: "{revenue} revenue · 1 job",
+    other: "{revenue} revenue · {count} jobs",
   },
   "archive.profitNotKnown": "not known",
   "archive.ownerLine": {
@@ -1738,6 +1739,7 @@ export const en = {
   "ownerJob.share.close": "Close",
   "ownerJob.share.closed": "This job closed. A closed job keeps the split it closed with.",
   // Past job and its close photo (B314). Designs 73:4165, 268:9504, 268:9584, 268:9666.
+  "pastJob.question": "{reason}: {note}",
   "pastJob.name": "Past job",
   "pastJob.title": "{jobType} #{number}",
   "pastJob.closedBy": "{day} · closed by {name}",
@@ -1874,8 +1876,7 @@ export const en = {
   "settleUps.techPaidYou": "{name} paid you",
   "settleUps.youPaidTech": "You paid {name}",
   "settleUps.empty": "No settle-ups yet",
-  "settleUps.emptyBody":
-    "When you close a week with a tech on Balances, it shows here with its jobs.",
+  "settleUps.emptyBody": "When you settle up with a tech in Money, it shows here with its jobs.",
   "settleUps.loading": "Loading settle-ups…",
   "settleUps.loadMore": "Loading more settle-ups…",
   "settleUps.failed": "Settle-ups couldn't load",
@@ -1922,8 +1923,7 @@ export const en = {
   "mySettleUps.failedBody": "No change was confirmed. Try again before continuing.",
   "mySettleUps.retry": "Try again",
   "mySettleUps.offline": "You're offline",
-  "mySettleUps.offlineBody":
-    "This view can't verify the latest record while offline. Reconnect before relying on the details or taking action.",
+  "mySettleUps.offlineBody": "This page shows when you're back online.",
   "mySettleUps.checkConnection": "Check connection",
   // Business settings (B476). Design: design/v4/onboarding/phone-business-settings.png. The sentences are the web's
   "businessSettings.back": "Business",
@@ -2271,6 +2271,7 @@ export const en = {
   "team.join.sheet.eyebrow": "New invite",
   "team.join.sheet.title": "Join {business}?",
   "team.join.sheet.body": "You keep your other businesses, and all your jobs stay in one list.",
+  "team.join.sheet.bodyFirst": "The jobs they send you show on Today.",
   "team.join.sheet.role": "Role",
   "team.join.sheet.tech": "Tech",
   "team.join.sheet.alreadyIn": "Already in",
@@ -2351,6 +2352,7 @@ export const en = {
   "whoTakesIt.moveTo": "Move to {name}",
   "whoTakesIt.moved": "Moved to {name}",
   "whoTakesIt.moveNote": "The techs get a message. The customer isn't told.",
+  "whoTakesIt.moveNoteNobody": "There's nobody else to give it to yet. Invite techs from Team.",
   "whoTakesIt.moveNoteSelf": "The new tech gets a message. The customer isn't told.",
   "whoTakesIt.takeBack": "Take back, no tech yet",
   "whoTakesIt.takenBack": "This job needs a tech now",

@@ -111,9 +111,11 @@ const lineUnder = (bottom: string | null) => (bottom === null ? {} : { bottom })
 
 function customerOf(job: JobToSettle, canSeeCustomers: boolean): SettleCell {
   const { jobTypeName: type, address } = job;
-  const nameless = canSeeCustomers
-    ? t("money.toSettle.removedCustomer")
-    : t("money.toSettle.jobNumber", { number: job.jobNumber });
+  // Only an erased customer's job has no address; one saved with no name keeps it.
+  const nameless =
+    canSeeCustomers && address === null
+      ? t("money.toSettle.removedCustomer")
+      : t("money.toSettle.jobNumber", { number: job.jobNumber });
   return {
     top: job.customerName ?? nameless,
     bottom: address ? pair(type, address) : type,
