@@ -2,12 +2,11 @@
 // .ts, tested in node. What the page shows (2026-12-22-2001-web-today-v4): today-page.dom.test.tsx.
 import type { BusinessActions } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { board, minutesAgo, NOW } from "../../../test/board.fake";
+import { board } from "../../../test/board.fake";
 import {
   DASHBOARD_REFRESH_MS,
   dashboardBusiness,
   dashboardState,
-  elapsedText,
   isEmptyDashboard,
   msToNextMinute,
   refreshEvery,
@@ -23,18 +22,6 @@ const query = (overrides: Partial<Parameters<typeof dashboardState>[0]> = {}) =>
   errorCode: null,
   online: true,
   ...overrides,
-});
-
-describe("dashboard waiting time", () => {
-  it('Given minutes since a time, when a row shows, then it reads "4 min" under an hour and "1 h 5 min" after, and never below 0', () => {
-    const fourMinutes = elapsedText(minutesAgo(4), NOW);
-    const overAnHour = elapsedText(minutesAgo(65), NOW);
-    const inTheFuture = elapsedText(minutesAgo(-3), NOW);
-
-    expect(fourMinutes).toBe("4 min");
-    expect(overAnHour).toBe("1 h 5 min");
-    expect(inTheFuture).toBe("0 min");
-  });
 });
 
 describe("dashboard live", () => {

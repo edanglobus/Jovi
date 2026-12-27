@@ -323,8 +323,6 @@ export const en = {
   "dashboard.stat.settleUpOn": "Settle-up day is {day}",
   "dashboard.stat.settleUpToday": "Settle-up day is today",
   "dashboard.jobTitle": "{type} · #{number}",
-  "dashboard.minutes": "{minutes} min",
-  "dashboard.hours": "{hours} h {minutes} min",
   "dashboard.needsYou": "Needs you",
   "dashboard.needsYou.none": "Nothing needs you right now",
   "dashboard.needsYou.noneBody": "Late jobs, jobs with no tech and money to settle show here.",

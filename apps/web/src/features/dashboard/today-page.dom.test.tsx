@@ -647,11 +647,11 @@ describe("today needs you", () => {
   });
 
   /** Mike left 4 h 46 min ago; the API calls it late after 60 minutes on the way. */
-  const onTheWay = (scheduledAt: string | null): TodayItem => {
+  const onTheWay = (scheduledAt: string | null, lateSince = ago(286)): TodayItem => {
     const item = lateItem("+15551112222");
     if (item.reason !== "late") throw new Error("Not a late item");
     const job = { ...item.job, status: "on_the_way" as const, scheduledAt, since: ago(600) };
-    return { ...item, job, lateSince: ago(286) };
+    return { ...item, job, lateSince };
   };
 
   it('Given a job on the way for 4 h 46 min whose start is later, when it shows in Needs you, then the line says "Mike · On the way for 4 h 46 min"', async () => {
@@ -682,6 +682,21 @@ describe("today needs you", () => {
     expect(past).toContain("Mike is 30 min late");
     expect(words(row(NEEDS, "James Carter"))).toContain("Mike is 4 h 46 min late");
   });
+
+  it.each([
+    [120, "Mike is 2 h late"],
+    [24 * 60 + 5, "Mike is 1 day late"],
+    [3 * 24 * 60, "Mike is 3 days late"],
+  ])(
+    "Given a job %i min past its start, then the line says it as the Jobs table does: %s",
+    async (minutes, line) => {
+      world.board = () => ok(needing([onTheWay(ago(minutes), ago(minutes))]));
+
+      await open();
+
+      expect(words(row(NEEDS, "James Carter"))).toContain(line);
+    },
+  );
 
   it("Given a no tech job, when Assign is pressed, then the Assign drawer opens on Today with the techs free at its time", async () => {
     const job = kevinWaits();
