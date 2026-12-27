@@ -604,6 +604,16 @@ describe("compare page export to excel", () => {
 });
 
 describe("compare page full year", () => {
+  // Spec: agent-os/specs/2026-12-27-0140-web-getting-around (Breadcrumbs).
+  it("Given Compare on November, then it says Insights / Compare periods and Insights opens on November", async () => {
+    await open("/insights/compare?month=2026-11&with=2025-11");
+
+    const crumb = document.querySelector('nav[aria-label="Breadcrumb"]');
+
+    expect(crumb?.textContent).toBe("Insights / Compare periods");
+    expect(crumb?.querySelector("a")?.getAttribute("href")).toBe("/insights?month=2026-11");
+  });
+
   it('CE17. Given month A is 2026-11, when the chips show, then a "Full year" chip shows after "Same month last year", is never pressed, and links to "/insights/history?year=2026"', async () => {
     await open("/insights/compare?month=2026-11&with=2025-11");
 

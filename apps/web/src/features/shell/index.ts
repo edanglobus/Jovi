@@ -6,6 +6,7 @@ export { WebSidebar } from "./components/WebSidebar";
 export { useNarrowWindow } from "./hooks/use-narrow-window";
 export {
   activeSection,
+  menuPath,
   NAV_SECTIONS,
   type NavPlace,
   type NavSection,

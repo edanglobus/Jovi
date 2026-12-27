@@ -17,7 +17,7 @@ function Open({ href, title }: { href: string; title: string }) {
   );
 }
 
-/** The way from Money to This month and History in Insights. */
+/** The way from Money to This month and History in Insights; History then stays under Money. */
 export function LookBack() {
   const month = t("money.lookBack.month");
   const history = t("money.lookBack.history");
@@ -31,7 +31,7 @@ export function LookBack() {
       <ListRow
         title={history}
         line={t("money.lookBack.historyLine")}
-        end={<Open href="/insights/history" title={history} />}
+        end={<Open href="/insights/history?from=money" title={history} />}
       />
     </GroupCard>
   );

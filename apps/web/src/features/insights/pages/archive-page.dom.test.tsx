@@ -477,6 +477,25 @@ describe("archive page months", () => {
     ]);
   });
 
+  // Spec: agent-os/specs/2026-12-27-0140-web-getting-around (Breadcrumbs).
+  it("Given History opened from Money, then it says Money / History, also after another year is picked; else Insights / History", async () => {
+    const crumb = () => document.querySelector('nav[aria-label="Breadcrumb"]') as HTMLElement;
+    await open("/insights/history?from=money");
+    const before = words(crumb());
+
+    await press(yearChip("2025"));
+
+    expect(before).toBe("Money / History");
+    expect(search()).toEqual({ year: 2025, from: "money" });
+    expect(words(crumb())).toBe("Money / History");
+    expect(crumb().querySelector("a")?.getAttribute("href")).toBe("/money");
+
+    router = makeRouter("/insights/history");
+    await open();
+    expect(words(crumb())).toBe("Insights / History");
+    expect(crumb().querySelector("a")?.getAttribute("href")).toBe("/insights");
+  });
+
   it("Given the owner presses the 2025 chip, when the URL changes, then `year` is 2025 and the chip shows pressed", async () => {
     await open("/insights/history");
 

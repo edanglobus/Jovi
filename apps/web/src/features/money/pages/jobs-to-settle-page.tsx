@@ -6,8 +6,8 @@ import { personName, t } from "../../../i18n";
 import { useBusinesses } from "../../auth";
 import { MarkPaidCheck, NoticeLine, useMarkPaid } from "../../invoices";
 import {
-  BackLink,
   Banner,
+  Breadcrumb,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -114,7 +114,12 @@ function ListOfBusiness() {
     <>
       <div ref={markPaid.root} style={{ isolation: "isolate" }}>
         <PageHeader
-          eyebrow={<BackLink href="/money" label={t("money.title")} />}
+          eyebrow={
+            <Breadcrumb
+              above={[{ label: t("money.title"), href: "/money" }]}
+              here={t("money.toSettle.title")}
+            />
+          }
           title={t("money.toSettle.title")}
           {...(count > 0 && { subtitle: t("money.toSettle.subtitle", { count }) })}
           actions={<Filter view={view} />}
