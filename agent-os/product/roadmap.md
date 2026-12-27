@@ -34,7 +34,7 @@ Production does not open to a real business until every row here is `done` in `b
 - **UI**: B877 to B879, after the new look is finished (B355)
 - **Safety**: backups B182, B231, B403, B404, and the phone app test B392
 
-A review writes a report first. Each fix it finds becomes a row with `Before prod` in Feature, and
+A review writes a report first. Each fix it finds becomes a row with `Prod` in Feature, and
 that row is part of this gate. Small things that can wait get a normal row, with the reason.
 
 ### Only Edan can do (for B880)
