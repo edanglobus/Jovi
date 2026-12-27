@@ -1585,3 +1585,5 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-27 [ci] (#1071) a general error added to the contract changes every route in `openapi.yaml`, so open PRs with new routes went red after it merged -> merge pre-develop in and run `pnpm contract` in each before merging it
 - 2026-12-27 [agents] two items built side by side picked the same migration version -> the run hands out the versions, not the builders
 - 2026-12-27 [testing] (#1086) a stand-in for the email count recorded calls, so it could not see that the real count skips a retry -> for "counted once" read the counter itself, not how often it was asked
+- 2026-12-27 [api] (#1088) (B852) emails held until tomorrow went out first and used up a new day's own number -> count by the day the thing happened, not the day it is sent
+- 2026-12-27 [api] (#1088) a new number of emails a day must fit Resend's 100 with codes, counted and spare -> add the sum to a test
