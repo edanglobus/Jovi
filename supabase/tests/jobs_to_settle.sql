@@ -11,7 +11,7 @@
 --   jobs newest first. Without balance.view_all it raises 42501.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(26);
+select plan(32);
 
 create function pg_temp.id(name text) returns uuid language sql immutable as
   $$ select md5('b669 ' || name)::uuid $$;
@@ -129,6 +129,55 @@ select pg_temp.entry('d', 'ed1', 'd1', 'olive', -6000), pg_temp.entry('d', 'ed2'
        pg_temp.entry('d', 'ed4', 'd3', 'olive', 0, 'job', true);
 select pg_temp.invoice('d', 'd1', 1000, 1), pg_temp.invoice('d', 'd3', 500, 0);
 update jobs.jobs set tech_percent = 35 where id = pg_temp.id('dd1');
+
+-- B783 (agent-os/specs/2026-12-26-2240-unpaid-invoice-tax), in businesses of its own.
+-- e: a $100 job with 8% tax, open with Ann, its invoice sent with 5%. f: invoices without a rate, resent.
+insert into identity.businesses (id, name, time_zone, default_tech_percent)
+  select pg_temp.id(b), b, 'America/New_York', 40 from unnest(array['e', 'f']) b;
+insert into identity.roles (id, business_id, key, name)
+  select pg_temp.id(b || 'owner'), pg_temp.id(b), 'owner', 'Owner' from unnest(array['e', 'f']) b
+  union all select pg_temp.id('e' || r), pg_temp.id('e'), r, r from unnest(array['noall', 'noclose']) r;
+insert into identity.role_permissions (business_id, role_id, permission_key)
+  select pg_temp.id(b), pg_temp.id(b || 'owner'), key
+    from identity.permissions, unnest(array['e', 'f']) b
+  union all select pg_temp.id('e'), pg_temp.id('e' || r), p.key
+    from identity.permissions p
+    join (values ('noall', 'job.view_all'), ('noclose', 'job.close')) x(r, lacks) on p.key <> x.lacks;
+insert into identity.memberships (business_id, user_id, role_id, active)
+  select pg_temp.id(b), pg_temp.id(p), pg_temp.id(r), true
+    from (values ('e', 'olive', 'eowner'), ('e', 'noall', 'enoall'), ('e', 'noclose', 'enoclose'),
+                 ('f', 'olive', 'fowner')) x(b, p, r);
+insert into jobs.job_types (id, business_id, key, name, icon, duration_minutes)
+  select pg_temp.id(b || 'type'), pg_temp.id(b), 'rekey', 'Rekey', 'key', 30 from unnest(array['e', 'f']) b;
+insert into customers.customers (id, business_id, phone, name, last_address, job_count)
+  select pg_temp.id(b || 'cust'), pg_temp.id(b), '+15551669001', 'Grace', '7 Cedar Ct', 1
+    from unnest(array['e', 'f']) b;
+
+create function pg_temp.taxed(b text, tag text) returns void language sql as $$
+  update jobs.jobs set amount_cents = 10000, business_share_cents = 10000, tax_basis_points = 800, tax_cents = 800
+   where id = pg_temp.id(b || tag)
+$$;
+-- A version of a job's invoice for $100, sent `days` ago; a draft has no send.
+create function pg_temp.rated(b text, tag text, number int, version int, rate int, status text, days int)
+returns void language sql as $$
+  insert into documents.invoices (id, business_id, job_id, number, version, previous_version_id, status,
+                                  tax_basis_points, subtotal_cents, tax_cents, total_cents, created_by,
+                                  sent_at, business_name)
+  select pg_temp.id('i' || b || tag || version), pg_temp.id(b), pg_temp.id(b || tag), number, version,
+         case when version > 1 then pg_temp.id('i' || b || tag || (version - 1)) end, status, rate,
+         10000, rate, 10000 + rate, pg_temp.id('olive'),
+         case when status <> 'draft' then
+           (((now() at time zone 'America/New_York')::date - days) + time '00:01') at time zone 'America/New_York' end,
+         case when status <> 'draft' then 'Key Pro' end
+$$;
+
+select pg_temp.job('e', 't1', 'ann', 3), pg_temp.taxed('e', 't1'),
+       pg_temp.entry('e', 'et1', 't1', 'ann', -10800), pg_temp.rated('e', 't1', 5001, 1, 500, 'sent', 2);
+select pg_temp.job('f', 'u1', 'ann', 3), pg_temp.taxed('f', 'u1'), pg_temp.rated('f', 'u1', 5002, 1, 0, 'sent', 1);
+select pg_temp.job('f', 'u2', 'ann', 3), pg_temp.taxed('f', 'u2'),
+       pg_temp.rated('f', 'u2', 5003, 1, 800, 'replaced', 5),
+       pg_temp.rated('f', 'u2', 5003, 2, 500, 'sent', 2),
+       pg_temp.rated('f', 'u2', 5003, 3, 900, 'draft', 0);
 
 set local session_replication_role = origin;
 grant usage on schema extensions to jovi_api;
@@ -282,6 +331,55 @@ select is(
     where p.pronamespace = 'ledger'::regnamespace and p.proname = 'jobs_to_settle'),
   array['t s {"search_path=\"\"",jit=off,plan_cache_mode=force_custom_plan}'],
   '`ledger.jobs_to_settle` is one definer function that only reads, in one snapshot, with an empty search path, no JIT (it cost over a second) and a plan made for each call');
+
+-- B783: an unpaid invoice says its own tax.
+insert into read
+  select person || ' ' || b, pg_temp.asked(person, b)
+    from (values ('olive', 'e'), ('olive', 'f'), ('noall', 'e'), ('noclose', 'e'), ('bob', 'e')) x(person, b);
+-- The line of a job in business `b`, under the customers (tech null) or under a tech.
+create function pg_temp.row_of(asker text, tech text, b text, tag text) returns jsonb language sql as $$
+  select j from jsonb_array_elements(pg_temp.grp(asker, tech) -> 'jobs') j
+   where j ->> 'job_id' = pg_temp.id(b || tag)::text
+$$;
+create function pg_temp.invoice_of(tag text, version int, number int, days int, tax jsonb) returns jsonb
+language sql as $$
+  select jsonb_build_object('id', pg_temp.id('i' || tag || version), 'number', number, 'days', days,
+                            'tax_cents', tax)
+$$;
+
+select is(
+  jsonb_build_array(pg_temp.row_of('olive e', null, 'e', 't1') -> 'invoice',
+                    pg_temp.row_of('olive e', null, 'e', 't1') -> 'tax_cents',
+                    pg_temp.row_of('olive e', null, 'e', 't1') -> 'cents',
+                    pg_temp.answer('olive e') -> 'totals' -> 'customers_owe_cents'),
+  jsonb_build_array(pg_temp.invoice_of('et1', 1, 5001, 2, '500'), 800, 10500, 10500),
+  'D1. Given a job with 8% tax whose unpaid invoice has 5%, when the jobs to settle are read, then the invoice has its own tax, the job keeps its own, and the amount and the customers'' total are the invoice''s total');
+select is(pg_temp.row_of('olive f', null, 'f', 'u1') -> 'invoice' -> 'tax_cents', '0'::jsonb,
+  'D2. Given an unpaid invoice without a rate on a taxed job, then the invoice''s tax is 0');
+select is(pg_temp.row_of('olive f', null, 'f', 'u2') -> 'invoice' -> 'tax_cents', '500'::jsonb,
+  'D3. Given a sent version, a newer sent version with another rate and a draft after it, then the tax is the newest sent version''s');
+select is(
+  jsonb_build_array(pg_temp.row_of('noall e', null, 'e', 't1') -> 'invoice',
+                    pg_temp.row_of('noall e', null, 'e', 't1') -> 'cents'),
+  jsonb_build_array(pg_temp.invoice_of('et1', 1, 5001, 2, 'null'), 10500),
+  'P1. Given a caller without `job.view_all`, when they read the jobs to settle, then the invoice''s tax is null and its number, days and amount are as before');
+-- The owner's read beside it shows there is a tax to hide.
+select is(
+  jsonb_build_array(
+    jsonb_path_query_array(pg_temp.answer('olive e'), '$.groups[*].jobs[*].invoice.tax_cents'),
+    pg_temp.grp('noclose e', null) is null,
+    pg_temp.row_of('noclose e', 'ann', 'e', 't1') -> 'invoice',
+    jsonb_path_exists(pg_temp.answer('noclose e'), '$.groups[*].jobs[*].invoice.tax_cents')),
+  '[[500], true, null, false]'::jsonb,
+  'P2. Given a caller without `job.close`, when they read the jobs to settle, then there is no invoice and no invoice tax, also on a job open with its tech');
+-- Bob's own invoices have no rate, so any other tax in his list would be A's.
+select is(
+  jsonb_build_array(
+    pg_temp.answer('bob e'),
+    (select jsonb_agg(distinct t) from jsonb_path_query(pg_temp.answer('bob b'), '$.groups[*].jobs[*] ? (@.invoice != null)') j,
+       lateral (select j -> 'invoice' -> 'tax_cents' as t) x)),
+  '[{"outcome": "not_found"}, [0]]'::jsonb,
+  'P3. Given the owner of business B, when they ask for A''s jobs to settle, then the answer is not found, and their own list has no invoice tax of A');
 
 select * from finish();
 rollback;

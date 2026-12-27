@@ -33,6 +33,17 @@ export type ApiResult<T> =
       retryAfterSeconds?: number;
     };
 
+/** True when the API may have done the work: no answer, a 5xx, or a 200 we could not read. */
+export const mayHaveWorked = ({
+  status,
+  error,
+  isUnsent,
+}: Extract<ApiResult<unknown>, { ok: false }>): boolean =>
+  // The client's own check failed: nothing was sent.
+  !isUnsent &&
+  error.code !== "validation_failed" &&
+  (status === undefined || status < 400 || status >= 500);
+
 type Input<S> = S extends z.ZodType ? z.input<S> : never;
 type Output<R extends RouteContract> = R["response"] extends { reads: infer S extends z.ZodType }
   ? z.output<S>

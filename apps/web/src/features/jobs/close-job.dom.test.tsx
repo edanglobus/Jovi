@@ -1,7 +1,7 @@
 // Spec: agent-os/specs/2026-12-23-0016-web-close-job (B321): opening the form, amount, method, parts
 // and the split. The whole page in happy-dom; markup assumptions are in test/close-job.fake.tsx.
 import { act } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addPart,
   backLink,
@@ -39,6 +39,7 @@ import {
   ok,
   open,
   openButton,
+  openOnce,
   page,
   press,
   renderAgain,
@@ -54,6 +55,7 @@ import { JobsPage } from ".";
 vi.mock("../../api", async () => (await import("../../../test/jobs-page.fake")).fakeApi);
 vi.mock("../auth", async () => (await import("../../../test/jobs-page.fake")).fakeAuth);
 
+beforeAll(() => openOnce(<JobsPage />));
 beforeEach(async () => {
   setUp();
   auth.businesses = { [A]: CLOSER };
@@ -71,11 +73,6 @@ async function openForm(parts: Parameters<typeof omar>[0] = {}) {
 const amount = () => field("Price")?.value;
 const previews = () => sentTo("previewJobClose").map(({ input }) => input.body ?? {});
 const lastPreview = () => previews().at(-1);
-const reopen = async () => {
-  await press(backLink());
-  await startClose();
-};
-
 describe("opening the form", () => {
   it("Given an `arrived` job and `job.close`, then the main button is Close the job, with Edit job and Cancel job", async () => {
     await openJob(<JobsPage />, omar());
@@ -84,19 +81,20 @@ describe("opening the form", () => {
   });
 
   // Spec: agent-os/specs/2026-12-23-0951-owner-close-early (B521).
-  it("Given an accepted or on the way job, `job.close` and `job.view_all`, then Close the job shows and opens the form with its split", async () => {
-    for (const status of ["accepted", "on_the_way"] as const) {
+  it.each(["accepted", "on_the_way"] as const)(
+    "Given an accepted or on the way job, `job.close` and `job.view_all`, then Close the job shows and opens the form with its split (%s)",
+    async (status) => {
       await openJob(<JobsPage />, omar({ status }));
       const buttons = footerButtons();
       await startClose();
       await pick("Cash");
       await wait(400);
 
-      expect(buttons, status).toEqual(["Cancel job", "Edit job", "Close the job"]);
-      expect(panel(), status).toContain("Dani keeps");
-      expect(isOff(closeButton()), status).toBe(false);
-    }
-  });
+      expect(buttons).toEqual(["Cancel job", "Edit job", "Close the job"]);
+      expect(panel()).toContain("Dani keeps");
+      expect(isOff(closeButton())).toBe(false);
+    },
+  );
 
   it("Given Close the job is pressed, then the form opens in the same panel, dimmed, with a Back link to the job, and nothing is sent but the preview", async () => {
     const row = await openJob(<JobsPage />, omar());
@@ -114,26 +112,29 @@ describe("opening the form", () => {
     expect(writes).toEqual(["previewJobClose"]);
   });
 
-  it("Given typed values, when Back or Cancel is pressed and the form opens again, then they are all still there", async () => {
-    await openForm();
-    await fill("Price", "150.25");
-    await pick("Zelle");
-    await pick("Bright Home has it");
-    await addPart("Deadbolt", "12.00", 1, "tech");
-    const seen = () => ({
-      amount: amount(),
-      picked: picked().filter((name) => /Zelle|has it/.test(name)),
-      parts: panel().includes("1 part · $12.00"),
-    });
+  it.each<[string, () => Promise<unknown>]>([
+    ["Back", () => press(backLink())],
+    ["Cancel", () => press(inPanel("Cancel"))],
+  ])(
+    "Given typed values, when %s is pressed and the form opens again, then they are all still there",
+    async (_way, leave) => {
+      await openForm();
+      await fill("Price", "150.25");
+      await pick("Zelle");
+      await pick("Bright Home has it");
+      await addPart("Deadbolt", "12.00", 1, "tech");
 
-    await reopen();
-    const afterBack = seen();
-    await press(inPanel("Cancel"));
-    await startClose();
+      await leave();
+      await startClose();
 
-    const kept = { amount: "150.25", picked: ["Zelle", "Bright Home has it"], parts: true };
-    expect([afterBack, seen()]).toEqual([kept, kept]);
-  });
+      expect(amount()).toBe("150.25");
+      expect(picked().filter((name) => /Zelle|has it/.test(name))).toEqual([
+        "Zelle",
+        "Bright Home has it",
+      ]);
+      expect(panel()).toContain("1 part · $12.00");
+    },
+  );
 
   it("Given typed values, when the dimmed page is clicked, then the form and the values stay", async () => {
     await openForm();
@@ -153,10 +154,9 @@ describe("opening the form", () => {
     expect(picked()).toContain("Card");
   });
 
-  it("Given typed values, when another job or another business is opened, then its form starts clean", async () => {
+  it("Given typed values, when another job is opened, then its form starts clean, and so does the first one's after it", async () => {
     const linda = omar({ customerName: "Linda Park", quotedPriceCents: 32_000 });
-    const first = omar();
-    await openJob(<JobsPage />, first, {}, [linda]);
+    await openJob(<JobsPage />, omar(), {}, [linda]);
     await startClose();
     await fill("Price", "99");
     await pick("Cash");
@@ -168,18 +168,24 @@ describe("opening the form", () => {
     await press(backLink());
     await press(openButton(rowOf("Omar Haddad")));
     await startClose();
-    const again = { amount: amount(), picked: picked() };
+
+    expect(other).toEqual({ amount: "320.00", picked: [] });
+    expect({ amount: amount(), picked: picked() }).toEqual({ amount: "130.00", picked: [] });
+  });
+
+  it("Given typed values, when another business is opened, then its form starts clean", async () => {
+    await openJob(<JobsPage />, omar());
+    await startClose();
     await fill("Price", "99");
     const ofB = omar({ businessId: B, quotedPriceCents: 4_000 });
     api.table = () => page([ofB]);
     api.answers.getJobDetail = detailsOf([ofB]);
     auth.businesses = { [B]: CLOSER };
+
     await renderAgain();
     await press(openButton(rowOf("Omar Haddad")));
     await startClose();
 
-    expect(other).toEqual({ amount: "320.00", picked: [] });
-    expect(again).toEqual({ amount: "130.00", picked: [] });
     expect({ amount: amount(), picked: picked() }).toEqual({ amount: "40.00", picked: [] });
   });
 });

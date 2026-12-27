@@ -51,7 +51,6 @@ export {
   logIn,
   type MyDataState,
   type MyDataSteps,
-  mayHaveWorked,
   onPersonLeaves,
   passwordProblem,
   type RequestCodeResult,
@@ -334,6 +333,7 @@ export {
   type ApiResult,
   type CallInput,
   createApiClient,
+  mayHaveWorked,
 } from "./contract/client";
 export {
   CUSTOMER_ADDRESS_MAX,

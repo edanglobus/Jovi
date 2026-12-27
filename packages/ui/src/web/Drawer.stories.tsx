@@ -120,7 +120,11 @@ function WaitingJob() {
         <DrawerFacts
           items={[
             { label: "Phone", value: <TextLink href="tel:+1">512-555-0148</TextLink> },
-            { label: "Address", value: "800 Congress Ave, Austin" },
+            {
+              label: "Address",
+              value: "800 Congress Ave, Austin",
+              copy: { label: "Copy the address", onCopy: () => undefined, isDone: false },
+            },
             { label: "Notes", value: "Lost the only key.\nParking garage, level 2.", wide: true },
           ]}
         />

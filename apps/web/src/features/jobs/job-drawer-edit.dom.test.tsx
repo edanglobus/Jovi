@@ -301,14 +301,23 @@ describe("address, price, notes and Urgent in Edit job (B628)", () => {
     api.answers.editJob = () => ok({ job: {}, techNotified: true });
   };
 
-  it("Given a job, when Edit job opens, then they show what is saved; given all change, then those are sent", async () => {
+  const openSaved = async () => {
     const job = quoted();
     await openEdit(
       row(),
       quoted({ customer: job.customer && { ...job.customer, notes: "Gate code 4" } }),
     );
     saves();
+  };
+  it("Given a job, when Edit job opens, then they show what is saved", async () => {
+    await openSaved();
+
     const shown = ["address", "price", "notes"].map((name) => box(name)?.value);
+    expect(shown).toEqual(["412 Elm St", "130", "Gate code 4"]);
+  });
+
+  it("Given all change in Edit job, when it is saved, then those are sent", async () => {
+    await openSaved();
     await typeIn("address", "9 Oak Ave");
     await typeIn("price", "150.50");
     await typeIn("notes", "");
@@ -317,9 +326,9 @@ describe("address, price, notes and Urgent in Edit job (B628)", () => {
       '[data-field="leadSource"] [role="radio"]',
     );
     await press([...(chips ?? [])].find((one) => words(one) === "Referral"));
+
     await press(inDrawer("Save changes"));
 
-    expect(shown).toEqual(["412 Elm St", "130", "Gate code 4"]);
     expect(edits().map((one) => one.body)).toEqual([
       {
         businessId: A,
@@ -422,15 +431,12 @@ describe("Web Edit job drawer (B273)", () => {
     return there;
   };
 
-  it("Given an open job (new, offered, accepted, on the way, arrived) and an owner with `job.create`, when the job drawer shows, then its footer has Edit job", async () => {
-    const seen = [];
-
-    for (const status of ["new", "offered", "accepted", "on_the_way", "arrived"] as const) {
-      seen.push(await shownFor(status));
-    }
-
-    expect(seen).toEqual([true, true, true, true, true]);
-  });
+  it.each(["new", "offered", "accepted", "on_the_way", "arrived"] as const)(
+    "Given an open job (%s) and an owner with `job.create`, when the job drawer shows, then its footer has Edit job",
+    async (status) => {
+      expect(await shownFor(status)).toBe(true);
+    },
+  );
 
   it("Given a done or canceled job, when the job drawer shows, then there is no Edit job", async () => {
     const seen = [];

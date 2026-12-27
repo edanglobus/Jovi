@@ -1,5 +1,6 @@
 // Postgres side of JobsTableRepo: jobs.jobs_table (migration 20261222183000, cancel reason 20261223232000,
-// unpaid 20261224090100, waiting estimates 20261225183000, tax 20261227170000).
+// unpaid 20261224090100, waiting estimates 20261225183000, tax 20261227170000,
+// number 20261228170000).
 import { tableReasons } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime as utc } from "../../../../platform/db";
@@ -74,7 +75,7 @@ export function createJobsTableRepo(db: Db): JobsTableRepo {
         const [row] = await query<{ answer: unknown }>(
           `select jobs.jobs_table($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
                                   $15, $16, $17, $18, $19, $20, $21, $22, $23,
-                                  $24, $25, $26, $27, $28, $29) as answer`,
+                                  $24, $25, $26, $27, $28, $29, $30) as answer`,
           [
             r.businessId,
             r.term,
@@ -105,6 +106,7 @@ export function createJobsTableRepo(db: Db): JobsTableRepo {
             r.unpaid,
             r.withUnpaid,
             r.waitingOfLast,
+            r.number,
           ],
         );
         return tableAnswer.parse(row?.answer);

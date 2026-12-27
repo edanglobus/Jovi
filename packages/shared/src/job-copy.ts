@@ -1,4 +1,4 @@
-// A job as text to paste in a chat (B772): what someone needs to get there and call. No notes and no
+// A job as text to paste in a chat (B788): what someone needs to get there and call. No notes and no
 // price, as a note on a customer is for the business only.
 import { DEFAULT_LOCALE } from "./constants/locales";
 

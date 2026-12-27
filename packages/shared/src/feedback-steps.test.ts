@@ -63,7 +63,21 @@ describe("Send feedback steps (B328)", () => {
     expect(keys).toEqual(["key-1", "key-2"]);
   });
 
-  it("Given a 5xx, when the same text is sent again and the API says yes, then it had the same key and is sent", async () => {
+  it("Given config has no API URL, when Send is pressed, then it is `failed`: nothing was sent", async () => {
+    const { steps } = setUp(() => ({
+      ok: false,
+      isUnsent: true,
+      error: { code: "service_unavailable", message: "No API URL in config" },
+    }));
+    steps.setText("Hello");
+
+    await steps.send(A);
+
+    expect(steps.state()).toMatchObject({ step: "failed", text: "Hello", canSend: true });
+  });
+
+  // A guard: the key half holds today.
+  it("Given a 5xx, when the same text is sent again, then it has the same Idempotency-Key", async () => {
     const answers = [
       { ok: false, status: 503, error: { code: "service_unavailable", message: "" } },
       { ok: true, value: {} },
@@ -75,7 +89,7 @@ describe("Send feedback steps (B328)", () => {
     const afterFailure = steps.state();
     await steps.send(A);
 
-    expect(afterFailure).toMatchObject({ step: "failed", text: "Hello", canSend: true });
+    expect(afterFailure).toMatchObject({ step: "unknown", text: "Hello", canSend: true });
     expect(keys).toEqual(["key-1", "key-1"]);
     expect(steps.state()).toMatchObject({ step: "sent", text: "" });
   });

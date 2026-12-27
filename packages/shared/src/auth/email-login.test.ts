@@ -372,6 +372,19 @@ describe("A lost answer (B732)", () => {
     },
   );
 
+  // B744 (spec 2026-12-26-2050-reset-saved-words), "Shared".
+  it("Given a reset that the API answers with `password_saved`, when it ends, then it is `log_in_next` and no session is kept", async () => {
+    const { api, sent } = clientOn(() => refusal(503, "password_saved"));
+    const adopter = fakeAdopter();
+    const reset = steps[1][1];
+
+    const result = await reset(api, adopter, "482917");
+
+    expect(sent()).toBe(1);
+    expect(result).toEqual({ kind: "log_in_next" });
+    expect(adopter.adopted).toEqual([]);
+  });
+
   it.each(steps)(
     "Given %s that was never sent because its fields are wrong, then it is `failed`",
     async (_step, finish) => {

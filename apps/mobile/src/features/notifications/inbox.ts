@@ -31,6 +31,8 @@ export interface InboxRow {
   /** The business it came from (B141). */
   subtitle: string;
   time: string;
+  /** The customer already had an open job when a tech added this one (B707). */
+  hint?: string;
   unread: boolean;
   notification: ClientListedNotification;
 }
@@ -222,6 +224,7 @@ export function inboxRows(
       ? exportWords(n, n.exportId === null ? undefined : exportReads.get(n.exportId))
       : { title: rowTitle(n), subtitle: n.businessName }),
     time: timeWords(n.createdAt, now, timeZone),
+    ...(n.addedJob?.customerHasOpenJob && { hint: t("notifications.hasOpenJob") }),
     unread: n.readAt === null,
     notification: n,
   }));

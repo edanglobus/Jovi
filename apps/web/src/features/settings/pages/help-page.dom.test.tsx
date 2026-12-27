@@ -450,9 +450,14 @@ describe("Send feedback (B328)", () => {
       "You've sent a lot of feedback. Try again later.",
     ],
     [
-      'Given any other failure, then "We couldn\'t send it. Try again." shows and the text stays',
-      fail(500, "internal_error"),
+      'Given a refusal (404), then "We couldn\'t send it. Try again." shows and the text stays',
+      fail(404, "not_found"),
       "We couldn't send it. Try again.",
+    ],
+    [
+      'Given a 5xx, when Send is pressed, then "We couldn\'t check that it was sent. Try again." shows and the text stays',
+      fail(500, "internal_error"),
+      "We couldn't check that it was sent. Try again.",
     ],
   ])("%s", async (_, answer, message) => {
     answers = [answer];
