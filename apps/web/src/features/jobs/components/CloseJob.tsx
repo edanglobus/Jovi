@@ -1,5 +1,6 @@
 // Close the job in the side panel (B321, design/v4/side-panel/web-close-job.png): what the customer
 // paid and how, who has the money, parts, a photo, and the split the API works out from them.
+import { missingForClose } from "@jovi/shared";
 import {
   Button,
   DrawerFields,
@@ -10,9 +11,9 @@ import {
   Segmented,
   TextLink,
 } from "@jovi/ui/web";
-import { type ReactNode, useRef } from "react";
+import { useRef } from "react";
 import { t } from "../../../i18n";
-import { Banner } from "../../ui";
+import { Banner, FooterLine, OffReason } from "../../ui";
 import { howOptions, otherOptions, sendLabel } from "../close";
 import type { CloseJobView } from "../hooks/use-close-job";
 import { CloseSplit } from "./CloseSplit";
@@ -135,22 +136,18 @@ function PhotoRow({ close }: { close: CloseJobView }) {
   );
 }
 
-/** Over the buttons, so it is in sight wherever the form is scrolled. */
-const Said = ({ children }: { children: ReactNode }) => (
-  <div style={{ flexBasis: "100%" }}>{children}</div>
-);
-
 export function CloseJobFooter({ close }: { close: CloseJobView }) {
   const { changed, failed, sending, draft } = close;
   if (!draft) return null;
+  const missing = missingForClose(draft);
   return (
     <>
       {changed ? (
-        <Said>
+        <FooterLine>
           <Banner type="warning" title={changed} body={close.newTech ?? ""} />
-        </Said>
+        </FooterLine>
       ) : failed ? (
-        <Said>
+        <FooterLine>
           <Banner
             type="error"
             title={failed.title}
@@ -159,17 +156,21 @@ export function CloseJobFooter({ close }: { close: CloseJobView }) {
               action: { label: t("jobs.close.tryAgain"), onPress: close.onRetry },
             })}
           />
-        </Said>
-      ) : null}
-      {sending ? (
-        <span role="status" style={{ marginInlineEnd: "auto", color: "var(--color-ink-muted)" }}>
-          {t("jobs.close.sending")}
-        </span>
+        </FooterLine>
+      ) : missing ? (
+        <OffReason>{t(`jobs.close.missing.${missing}`)}</OffReason>
       ) : null}
       <Button variant="secondary" size="sm" onClick={close.onBack} disabled={sending}>
         {t(changed ? "jobs.close.back" : "jobs.close.cancel")}
       </Button>
-      <Button size="sm" icon="check" onClick={close.onSend} disabled={!close.canSend}>
+      <Button
+        size="sm"
+        icon="check"
+        onClick={close.onSend}
+        disabled={!close.canSend}
+        loading={sending}
+        loadingLabel={t("working.closing")}
+      >
         {sendLabel(draft)}
       </Button>
     </>

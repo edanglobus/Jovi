@@ -146,6 +146,7 @@ export {
   donePreviewBody,
   hasNoSplit,
   type MethodPick,
+  missingForClose,
   needsPartsConfirm,
   type PartDraft,
   type PreviewBody,
@@ -200,6 +201,7 @@ export {
 } from "./constants/locales";
 export { MASCOT_PEEK, MASCOT_POSES, MASCOT_WITH_APP, type MascotPose } from "./constants/mascot";
 export { MASCOT_NAME, PRODUCT_NAME } from "./constants/product";
+export { getAdminDoor } from "./contract/admin";
 export {
   analyticsRoutes,
   BREAKDOWN_TREND_MONTHS,
@@ -783,6 +785,7 @@ export {
   jobsToSettleSchema,
   jobToSettleSchema,
   type LedgerEntry,
+  type LinePay,
   type ListedBalance,
   type ListedLedgerEntry,
   ledgerEntryKinds,
@@ -1277,6 +1280,13 @@ export {
   tradePackSchema,
   tradePacks,
 } from "./trade-packs";
+export {
+  type AmountKey,
+  centsAsTyped,
+  typeAmount,
+  typedAmount,
+  typedCents,
+} from "./typed-amount";
 // Who can get a job that waits for a tech (B377).
 export {
   freeFirst,

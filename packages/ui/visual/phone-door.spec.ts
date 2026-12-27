@@ -3,7 +3,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 
 // The phone door's engine in a real browser (B349): classes become styles and a press moves.
 // Runs on the `iphone` project. The box has no text, so it is found by being pressable.
-const INK = "rgb(14, 27, 43)"; // text/primary, action/primary
+const INK = "rgb(14, 27, 43)"; // text/primary
 const CARD_RADIUS = "12px";
 const PRESSED = 0.97;
 

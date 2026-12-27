@@ -37,7 +37,7 @@ export function CalendarGrid(props: CalendarGridProps) {
   const { view, calendar, now, today, actions, slots } = props;
   const { from, timeZone } = calendar;
   if (view === "day") {
-    const hours = gridHours(calendar);
+    const hours = gridHours(calendar, now);
     const minute = nowLine(now, from, timeZone);
     return (
       <CalendarDay

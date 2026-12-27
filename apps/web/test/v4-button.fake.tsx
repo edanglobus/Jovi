@@ -3,7 +3,7 @@
 import { Button, type ButtonProps } from "@jovi/ui/web";
 import { renderToStaticMarkup } from "react-dom/server";
 
-const VARIANTS = ["primary", "secondary", "tertiary", "destructive"] as const;
+const VARIANTS = ["primary", "secondary", "tertiary", "destructive", "quietDestructive"] as const;
 
 const classesOf = (variant: ButtonProps["variant"], size: ButtonProps["size"]) =>
   (

@@ -56,7 +56,7 @@ export function GetStartedCard({ businessId }: { businessId: string }) {
               onPress={open}
               end={
                 start ? (
-                  <Button size="sm" aria-label={start.label} onPress={open}>
+                  <Button variant="secondary" size="sm" aria-label={start.label} onPress={open}>
                     {start.text}
                   </Button>
                 ) : null

@@ -42,6 +42,9 @@ type Opened = { job: CalendarJob; kind: DrawerKind; businessId: string };
 type Send = LateAssign & {
   kind: DrawerKind;
   techId: string;
+  /** The tech's name, and the job with that tech: what the page says once it went through. */
+  techName: string;
+  sent: CalendarJob;
   allowOverlap: boolean;
 };
 
@@ -55,9 +58,13 @@ export interface AssignStart {
   onLate: (failure: { code: string | null; send: LateAssign }) => void;
 }
 
+/** An assign or move went through: `job` is the job with its new tech. */
+export type OnSent = (sent: { businessId: string; job: CalendarJob; tech: string }) => void;
+
 export function useAssign(
   calendar: Calendar | undefined,
   now: Date,
+  onSent: OnSent,
   start?: AssignStart,
 ): AssignView {
   const businesses = useBusinesses();
@@ -145,6 +152,7 @@ export function useAssign(
         predicate: ({ queryKey }) => queryKey[3] !== FREE || queryKey[4] !== send.jobId,
       });
       start?.onChanged();
+      onSent({ businessId: send.businessId, job: send.sent, tech: send.techName });
     },
     onError: (error, send) => {
       const code = codeOf(error);
@@ -181,13 +189,17 @@ export function useAssign(
   };
 
   const send = (allowOverlap: boolean) => {
-    if (!opened || picked === null || !free.data) return;
+    const tech = techs.find((one) => one.id === picked);
+    if (!opened || !tech || !free.data) return;
     fire({
       kind: opened.kind,
       businessId: opened.businessId,
       jobId: opened.job.id,
       jobTitle: jobTitle({ number: free.data.job.number, jobType: opened.job.jobType }),
-      techId: picked,
+      techId: tech.id,
+      techName: tech.name,
+      // A tech holds it now, so the next change is a move, whatever the calendar still holds.
+      sent: { ...opened.job, status: "accepted", techId: tech.id },
       allowOverlap,
     });
   };

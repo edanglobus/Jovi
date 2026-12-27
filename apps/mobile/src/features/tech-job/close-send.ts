@@ -7,10 +7,12 @@ import {
   formatMoney,
   hasNoSplit,
   type JobClose,
+  type PreviewView,
   taxPercentText,
 } from "@jovi/shared";
 import type { MoneyLine } from "@jovi/ui";
 import { t } from "../../i18n";
+import { type CloseBody, withTax } from "./close-form";
 
 export { type CloseOutcome, closeOutcome } from "@jovi/shared";
 
@@ -32,15 +34,47 @@ export function balanceMove(cents: number): BalanceMove {
 }
 
 export function closedSummary(close: JobClose): ClosedSummary {
-  if (!close.money) return { kind: "canceled" };
-  if (hasNoSplit(close.money)) {
-    return { kind: "no_split", paid: close.money };
-  }
+  return close.money ? moneySummary(close.money) : { kind: "canceled" };
+}
+
+type SplitMoney = Taxed & Parameters<typeof hasNoSplit>[0] & Pick<ClosePreview, "techShareCents">;
+
+/** The API's split in words: of a close, or of the preview it answered before the signal went. */
+export function moneySummary(money: SplitMoney): Exclude<ClosedSummary, { kind: "canceled" }> {
+  if (hasNoSplit(money)) return { kind: "no_split", paid: money };
   return {
     kind: "done",
-    paid: close.money,
-    keepCents: close.money.techShareCents as Cents,
-    move: balanceMove(close.money.balanceChangeCents),
+    paid: money,
+    keepCents: money.techShareCents as Cents,
+    move: balanceMove(money.balanceChangeCents),
+  };
+}
+
+type DoneBody = Extract<CloseBody, { result: "done" }>;
+
+/**
+ * What a close saved with no signal shows (never the app's own split): the preview's lines when it
+ * is of this close, else only what the customer paid.
+ */
+export function savedLines(
+  body: DoneBody,
+  view: PreviewView,
+): { lines: MoneyLine[]; hasSplit: boolean } {
+  const preview = view.kind === "ready" ? view.preview : null;
+  const sumOf = (parts: { costCents: number }[]) =>
+    parts.reduce((sum, { costCents }) => sum + costCents, 0);
+  const parts = body.parts ?? [];
+  const isOfThis =
+    preview?.amountCents === body.amountCents &&
+    preview.partsCents === sumOf(parts) &&
+    preview.techPartsCents === sumOf(parts.filter(({ paidBy }) => paidBy === "tech")) &&
+    (preview.taxBasisPoints ?? null) === (body.taxBasisPoints ?? null) &&
+    preview.paidTo === body.paidTo;
+  if (preview && isOfThis) return { lines: closedLines(moneySummary(preview)), hasSplit: true };
+  const paid = withTax(body.amountCents, body.taxBasisPoints);
+  return {
+    lines: [{ key: "paid", label: t("close.paid"), amount: formatMoney(paid as Cents) }],
+    hasSplit: false,
   };
 }
 

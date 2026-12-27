@@ -23,7 +23,11 @@ export function PhoneNumberScreen() {
         returnKeyType="send"
         onSubmitEditing={() => void phone.submit()}
       />
-      <Button loading={phone.sending} onPress={() => void phone.submit()}>
+      <Button
+        loading={phone.sending}
+        loadingLabel={t("working.sending")}
+        onPress={() => void phone.submit()}
+      >
         {t("auth.phone.send")}
       </Button>
       <FormNote>{t("auth.phone.rates")}</FormNote>

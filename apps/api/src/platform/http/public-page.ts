@@ -3,7 +3,7 @@
 import { PRODUCT_NAME, usPhoneText } from "@jovi/shared";
 import type { Context } from "hono";
 import { routePath } from "hono/route";
-import { isConnectionLost } from "../db";
+import type { AppError } from "../errors";
 import { escapeHtml } from "../html";
 import type { ErrorReporter } from "../monitoring";
 import type { AppEnv } from "./context";
@@ -151,13 +151,13 @@ export async function orDownPage(
   c: Context<AppEnv>,
   { name, errorReporter }: { name: string; errorReporter: ErrorReporter },
   work: () => Promise<Response>,
-  down: () => Response,
+  down: (error: AppError) => Response,
 ): Promise<Response> {
   try {
     return await work();
   } catch (error) {
     const appError = toAppError(error);
-    if (!isConnectionLost(error) && appError.kind !== "unavailable") throw error;
+    if (appError.kind !== "unavailable") throw error;
     const original = appError.cause ?? appError;
     const context = { requestId: c.get("requestId"), route: routePath(c, -1) };
     c.get("logger").error(`${name} without the database`, {
@@ -167,6 +167,6 @@ export async function orDownPage(
     });
     errorReporter.capture(original, context);
     c.set("errorReported", true);
-    return down();
+    return down(appError);
   }
 }

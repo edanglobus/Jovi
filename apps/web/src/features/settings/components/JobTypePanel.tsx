@@ -180,7 +180,7 @@ function StopOffering({ state, panel }: PartProps) {
             <Button variant="secondary" disabled={busy} onClick={state.keep}>
               {t("settings.jobTypes.keep")}
             </Button>
-            <Button variant="destructive" aria-busy={busy} onClick={() => void state.stop()}>
+            <Button variant="destructive" loading={busy} onClick={() => void state.stop()}>
               {t("settings.jobTypes.stopConfirm")}
             </Button>
           </>
@@ -231,7 +231,13 @@ export function JobTypePanel({
           <Button variant="secondary" disabled={busy} onClick={state.close}>
             {t("settings.cancel")}
           </Button>
-          <Button type="submit" form={formId} aria-busy={busy} disabled={panel.isOver}>
+          <Button
+            type="submit"
+            form={formId}
+            loading={busy && state.stopCheck === null}
+            loadingLabel={t("working.saving")}
+            disabled={panel.isOver || busy}
+          >
             {t("settings.save")}
           </Button>
         </>

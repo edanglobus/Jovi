@@ -15,6 +15,30 @@ const NAMES = [
 ];
 const HOOK_URI = "pg-functions://postgres/identity/custom_access_token_hook";
 
+/**
+ * One row per table of Auth that `platform.check_admin` reads and its owner can't: no such column, no
+ * grant, or RLS that would hide the rows. Then the admin page stays shut for everyone (B680).
+ */
+export const ADMIN_CODE_QUERY = `
+with needed (tab, col) as (values
+  ('auth.mfa_factors', 'id'), ('auth.mfa_factors', 'user_id'), ('auth.mfa_factors', 'factor_type'), ('auth.mfa_factors', 'status'),
+  ('auth.mfa_amr_claims', 'session_id'), ('auth.mfa_amr_claims', 'authentication_method'),
+  ('auth.mfa_amr_claims', 'updated_at'),
+  ('auth.sessions', 'id'), ('auth.sessions', 'user_id'), ('auth.sessions', 'aal'), ('auth.sessions', 'not_after'),
+  ('auth.sessions', 'factor_id'), ('auth.users', 'id'), ('auth.users', 'banned_until')
+), reader as (
+  select r.oid, r.rolsuper or r.rolbypassrls as skips_rls from pg_roles r
+   where r.oid = (select proowner from pg_proc where oid = 'platform.check_admin(uuid)'::regprocedure)
+)
+select distinct n.tab from needed n cross join reader r
+  left join pg_class c on c.oid = to_regclass(n.tab)
+  left join pg_attribute a on a.attrelid = c.oid and a.attname = n.col and not a.attisdropped
+ where a.attnum is null
+    or not has_schema_privilege(r.oid, 'auth', 'usage')
+    or not has_column_privilege(r.oid, c.oid, a.attnum, 'select')
+    or (c.relrowsecurity and not r.skips_rls and not (pg_has_role(r.oid, c.relowner, 'usage') and not c.relforcerowsecurity))
+ order by 1`;
+
 /** <ref> of https://<ref>.supabase.co, or "" for any other host. */
 export function projectRef(url) {
   try {
@@ -124,6 +148,12 @@ export async function runSmoke({ env, files, sql, fetch, log }) {
       `select n.nspname || '.' || c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind in ('r', 'p') and not c.relrowsecurity and n.nspname in (${schemas}) order by 1`,
     );
     return open.length ? { state: "fail", detail: `RLS off: ${open.join(", ")}` } : undefined;
+  });
+  await check("admin code", async () => {
+    const unreadable = await sql(ADMIN_CODE_QUERY);
+    return unreadable.length
+      ? { state: "fail", detail: `the admin door can't read ${unreadable.join(", ")}` }
+      : undefined;
   });
   await check("auth", async () =>
     expect200(await status("/auth/v1/health", env.SUPABASE_PUBLISHABLE_KEY)),

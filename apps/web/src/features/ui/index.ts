@@ -51,6 +51,7 @@ export { downloadFile, downloadLink } from "./download";
 export { EmptyState } from "./EmptyState";
 export { ErrorState } from "./ErrorState";
 export { waitTime } from "./email-wait";
+export { FooterLine, OffReason } from "./FooterLine";
 export { InviteBody } from "./InviteBody";
 // Team and setup's invite step (B290, B479): one form with its checks, words and calls.
 export {
@@ -127,6 +128,7 @@ export { ShareField, ShareStep } from "./ShareInput";
 // The estimate and the invoice page (B336): moved down from estimates.
 export { SideCard } from "./SideCard";
 export { SEARCH_DEBOUNCE_MS, SEARCH_MIN_LENGTH, searchText } from "./search";
+export { loadMessagePlace, Messages, type Sent, useSentMessage } from "./sent-message";
 // Job drawer tech share (B296): the choice and its save body.
 export { percentBody, type ShareChoice } from "./share-choice";
 export {

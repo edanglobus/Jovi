@@ -87,7 +87,7 @@ export function YourDataCard({ onDelete }: { onDelete: () => void }) {
       ))}
       {canRetry ? (
         <div>
-          <Button size="sm" onClick={() => void tryAgain()}>
+          <Button variant="secondary" size="sm" onClick={() => void tryAgain()}>
             {t("settings.delete.tryAgain")}
           </Button>
         </div>

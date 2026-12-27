@@ -157,7 +157,12 @@ function NoInvoice({
           onShowSaved={flow.showSaved}
         />
         {canCreate ? (
-          <Button icon="plus" loading={busy === "create"} onPress={flow.create}>
+          <Button
+            icon="plus"
+            loading={busy === "create"}
+            loadingLabel={t("working.creating")}
+            onPress={flow.create}
+          >
             {t("invoices.create")}
           </Button>
         ) : null}

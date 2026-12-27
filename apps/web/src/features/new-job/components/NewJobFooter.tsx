@@ -37,7 +37,12 @@ function BusyCheck({ form }: { form: NewJobForm }) {
           <Button size="sm" variant="secondary" disabled={form.sending} onClick={form.done}>
             {t("newJob.busy.later")}
           </Button>
-          <Button size="sm" disabled={form.sending} onClick={form.assignAnyway}>
+          <Button
+            size="sm"
+            loading={form.sending}
+            loadingLabel={t("working.sending")}
+            onClick={form.assignAnyway}
+          >
             {t("newJob.busy.anyway")}
           </Button>
         </>
@@ -76,7 +81,9 @@ export function NewJobFooter({ form }: { form: NewJobForm }) {
       </Button>
       <Button
         size="sm"
-        disabled={form.sending || !form.jobTypes.isSuccess || form.who.isMissing}
+        disabled={!form.jobTypes.isSuccess || form.who.isMissing}
+        loading={form.sending}
+        loadingLabel={t("working.creating")}
         onClick={form.submit}
       >
         {form.outcome?.kind === "open_job" ? t("newJob.createAnyway") : form.who.label}

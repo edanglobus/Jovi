@@ -10,6 +10,7 @@ import {
   type CalendarView,
   DEFAULT_LOCALE,
   isGoneCode,
+  nowLine,
   placeBlock,
   weekStart,
 } from "@jovi/shared";
@@ -54,10 +55,15 @@ export function dayColumns(calendar: Calendar): DayColumn[] {
 export const FIRST_HOUR = 8;
 export const LAST_HOUR = 20;
 
-/** The Day grid's hours: 8 AM to 8 PM, widened to the whole hour of any job outside them. */
-export function gridHours(calendar: Calendar): { from: number; to: number } {
-  let from = FIRST_HOUR;
-  let to = LAST_HOUR;
+/**
+ * The Day grid's hours: 8 AM to 8 PM, widened to the whole hour of any job outside them. Today they also
+ * hold the current hour and the next one, so a late evening has its line and room to add a job.
+ */
+export function gridHours(calendar: Calendar, now: Date): { from: number; to: number } {
+  const minute = nowLine(now, calendar.from, calendar.timeZone);
+  const hour = minute === null ? null : Math.floor(minute / 60);
+  let from = Math.min(FIRST_HOUR, hour ?? FIRST_HOUR);
+  let to = Math.max(LAST_HOUR, (hour ?? 0) + 2);
   for (const job of calendar.jobs) {
     const block = placeBlock(job, calendar.from, calendar.timeZone);
     from = Math.min(from, Math.floor(block.startMinute / 60));

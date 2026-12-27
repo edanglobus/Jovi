@@ -133,12 +133,10 @@ describe("links", () => {
     expect(code).toMatch(/<FormNote\b[^>]*tone="error"/);
   });
 
-  it("Given Back, then the screen before shows; with none behind, Today", () => {
-    expect(screen()).toMatch(/<DetailPage\b[\s\S]*\bonBack=/);
-    expect(screen()).toMatch(/\bbackLabel=\{t\("common\.back"\)\}/);
-    expect(screen()).toMatch(
-      /router\.canGoBack\(\)\s*\?\s*router\.back\(\)\s*:\s*router\.replace\("\/today"\)/,
-    );
+  it("Given the way back, then it names the page behind, or Today with none (B820)", () => {
+    expect(screen()).toContain('usePageBack({ label: t("tabs.today"), href: "/today" })');
+    expect(screen()).toMatch(/<DetailPage\b[\s\S]*\bonBack=\{back\.onPress\}/);
+    expect(screen()).toMatch(/\bbackLabel=\{back\.label\}/);
   });
 });
 

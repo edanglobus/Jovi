@@ -45,6 +45,12 @@ const annLines = [3, 2, 1].map((n) => ({
   created_at: `2026-12-14T05:00:0${n}.123456+00:00`,
   // The page's own words (B142): the type name of the line's job, null with no job.
   job_type_name: n === 1 ? null : "Repair",
+  // Design changes of Dec 27 (3): the job's number, and the money behind a job line.
+  job_number: n === 1 ? null : 1042,
+  pay:
+    n === 2
+      ? { paid_to: "business", payment_method: "card", paid_cents: 5000, tech_share_cents: 2000 }
+      : null,
   // Why the owner corrected (B259): only a correction line has one.
   reason: n === 3 ? "Customer paid for a second lock" : null,
 }));
@@ -220,9 +226,17 @@ describe("GET /v1/ledger-entries", () => {
         createdBy: OLIVE,
         createdAt: "2026-12-14T05:00:03.123Z",
         jobTypeName: "Repair",
+        jobNumber: 1042,
+        pay: null,
         reason: "Customer paid for a second lock",
       },
-      expect.objectContaining({ id: annLines[1]?.id, kind: "job", cents: 2000 }),
+      expect.objectContaining({
+        id: annLines[1]?.id,
+        kind: "job",
+        cents: 2000,
+        jobNumber: 1042,
+        pay: { paidTo: "business", paymentMethod: "card", paidCents: 5000, techShareCents: 2000 },
+      }),
     ]);
     expect(page.nextCursor).toEqual(expect.any(String));
     expect(await second.json()).toEqual({
@@ -258,8 +272,10 @@ describe("GET /v1/ledger-entries", () => {
           "createdBy",
           "id",
           "jobId",
+          "jobNumber",
           "jobTypeName",
           "kind",
+          "pay",
           "reason",
           "techId",
         ].sort(),

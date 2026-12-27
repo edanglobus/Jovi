@@ -41,7 +41,7 @@ describe("@jovi/ui LegacyButton", () => {
     busy.done();
   });
 
-  it("Given the phone's LegacyButton accent, when it renders, then it has the soft blue fill and its deep blue text, and tinted is white, so the two never look alike", () => {
+  it("Given the phone's LegacyButton accent, when it renders, then it has the blue fill and white text of the main button, and tinted is white, so the two never look alike", () => {
     const looks = (["accent", "tinted"] as const).map((variant) => {
       const view = mount(<LegacyButton label="Save" variant={variant} onPress={vi.fn()} />);
       const button = view.one("button");
@@ -54,7 +54,7 @@ describe("@jovi/ui LegacyButton", () => {
       return look;
     });
 
-    expect(looks[0]).toEqual({ fill: rgb(colors.accentFill), ink: rgb(colors.accentFillInk) });
+    expect(looks[0]).toEqual({ fill: rgb("#155EEF"), ink: rgb("#FFFFFF") });
     expect(looks[1]).toEqual({ fill: rgb(colors.surface), ink: rgb(colors.accent) });
   });
 });
