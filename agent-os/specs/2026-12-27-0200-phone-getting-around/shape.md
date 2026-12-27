@@ -28,9 +28,11 @@ The Join a team card of Today, in place of an empty page.
 
 ## A bell and a count (B823)
 
-- A bell at the end of Today's title opens Notifications. The red number is the unread ones of the newest 25 (the API has no
-  count): "9+" from ten. Read when Today comes to the front and every minute there. A failed read shows the bell without a number
-- The Jobs tab has the number of its own Needs you chip (`needsYouJobs`): late, no tech, not closed. So the number is what Jobs
+- A bell at the end of Today's title opens Notifications. With a picture behind the title (the street, a scene) it
+  stands right after the title: at the end it hid the mascot's face
+- The red number is the unread ones of the newest 25 (the API has no count): "9+" from ten. Read when Today comes to
+  the front and every minute there. A failed read shows the bell without a number
+- The Jobs tab has the number of its own Needs you chip (`needsYouJobs`): late, no tech, not closed, unpaid. So the number is what Jobs
   shows after the tap. Today's Needs you also counts questions and balances, which are not in Jobs
 - Only for someone who sees every job of the business Jobs shows. A tech's offers are on Today, not in Jobs, so a tech has no number
   there; the bell counts the offer's notice

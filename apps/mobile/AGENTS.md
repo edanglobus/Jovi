@@ -26,6 +26,8 @@ Before writing code that touches an Expo, EAS or React Native API:
 
 - The tab bar and its "+" float over every tab. A tab's content ends with free room under it: `TabScreen scroll` gives it, a
   list that scrolls itself adds `useTabBarRoom()` to its `paddingBottom`
+- Numbers (B823): `useNeedsYouCount` (`features/search`) is the red number on the Jobs tab, the same one as its Needs you chip; the
+  bell on Today counts the new ones of the newest page of notices. Both keep still behind another page and in the background
 - A toast goes in `AboveTabBar` in `app/(tabs)/_layout.tsx`, so it shows on every tab
 - A route that opens as a sheet uses `options={fullSheetOptions(Platform.OS)}` in the root layout, or `sheetOptions([0.6, 1])` for
   its own heights: never with a `footer`, an iPhone draws it over the last rows.

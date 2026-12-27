@@ -110,6 +110,7 @@ export const en = {
   // The four tabs, the same for owner and tech
   "tabs.today": "Today",
   "tabs.jobs": "Jobs",
+  "tabs.jobsNeedYou": { one: "Jobs, 1 needs you", other: "Jobs, {count} need you" },
   "tabs.money": "Money",
   "tabs.me": "Me",
   "tabs.soon": "Coming soon",
@@ -1315,6 +1316,7 @@ export const en = {
     "This view can't show the latest schedule while offline. Reconnect before relying on it.",
   "mySchedule.checkConnection": "Check connection",
   "notifications.title": "Notifications",
+  "notifications.bell": "Notifications, {count} new",
   // The two buttons on the job offer push (B361, F2's words)
   "notifications.offerAccept": "Accept",
   "notifications.offerCant": "Can't",
