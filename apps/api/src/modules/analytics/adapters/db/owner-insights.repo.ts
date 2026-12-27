@@ -16,6 +16,8 @@ import { camelKeys } from "./camel-keys";
 const sums = insightNumbersSchema.omit({ averageCents: true, cancelRateBasisPoints: true });
 const daySums = sums.extend({ day: z.int() });
 const jobsAndMoney = { jobsDone: z.int(), chargedCents: z.int() };
+// keptUnknownJobs is left out by a database from before B855.
+const keptMoney = { keptCents: z.int(), keptUnknownJobs: z.int().optional() };
 
 /** A time as Postgres writes it in jsonb, as the contract sends it. */
 export const isoTime = z.string().transform((at) => new Date(at).toISOString());
@@ -51,7 +53,7 @@ const sumsAnswer = z.object({
       jobTypeId: z.uuid(),
       name: z.string(),
       ...jobsAndMoney,
-      keptCents: z.int(),
+      ...keptMoney,
       othersJobsDone: z.int(),
       othersChargedCents: z.int(),
     }),
@@ -68,7 +70,7 @@ const sumsAnswer = z.object({
       jobsWithoutPrice: z.int(),
     }),
   ),
-  areas: z.array(z.object({ area: z.string().nullable(), ...jobsAndMoney, keptCents: z.int() })),
+  areas: z.array(z.object({ area: z.string().nullable(), ...jobsAndMoney, ...keptMoney })),
   leadSources: z.array(z.object({ leadSource: z.enum(leadSources).nullable(), ...jobsAndMoney })),
   payments: z.array(
     z.object({

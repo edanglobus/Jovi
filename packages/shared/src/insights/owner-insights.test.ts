@@ -185,6 +185,7 @@ describe("the shared words and rules of Insights", () => {
     });
 
     expect(text(words.paymentsCard(insights).head)).toBe("How they paid\nNot known");
+    expect(words.paymentsCard(insights).parts.map((part) => part.value)).toEqual(["—", "—"]);
     expect(words.jobTypesCard(insights).rows[0]).toMatchObject({
       value: "Not known",
       perJob: "Not known",

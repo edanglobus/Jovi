@@ -453,28 +453,29 @@ export function ownerInsightWords(tools: OwnerInsightTools) {
   /** How they paid: who holds the money, and a row per method; null: not set. */
   function paymentsCard({ payments, numbers }: OwnerInsights) {
     const { paidToTechsCents, paidToBusinessCents, rows } = payments;
-    const amount = money(paidToTechsCents);
+    // Only imported jobs: their file doesn't say who took the money.
+    const isUnknown = rows.length === 0 && numbers.jobsDone > 0;
+    const amount = (cents: number) => (isUnknown ? t("insights.noValue") : money(cents));
     const size = insightSizes([paidToTechsCents, paidToBusinessCents]);
     return {
       head: insightHead(
         t("insights.howPaid"),
-        // Only imported jobs: their file doesn't say who took the money.
-        rows.length === 0 && numbers.jobsDone > 0
+        isUnknown
           ? t("insights.notKnown")
-          : t("insights.techsCollected", { amount }),
+          : t("insights.techsCollected", { amount: amount(paidToTechsCents) }),
       ),
       parts: [
         {
           id: "you",
           label: t("insights.paidToYou"),
-          value: money(paidToBusinessCents),
+          value: amount(paidToBusinessCents),
           size: size(paidToBusinessCents),
           tone: "solid" as const,
         },
         {
           id: "techs",
           label: t("insights.paidToTechs"),
-          value: amount,
+          value: amount(paidToTechsCents),
           size: size(paidToTechsCents),
           tone: "striped" as const,
         },
