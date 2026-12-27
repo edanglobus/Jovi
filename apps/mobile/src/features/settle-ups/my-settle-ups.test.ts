@@ -316,15 +316,15 @@ describe("Past", () => {
 });
 
 describe("My settle-ups states (design states-earnings)", () => {
-  it('Given no settle-up and a balance of 0, when the screen shows, then only "No settle-ups in these dates" and "Pick other dates to see older ones." show (no Right now card, no button)', () => {
+  it('Given no settle-up and a balance of 0, when the screen shows, then only "No settle-ups yet" and "Each time you square up, it shows here with its jobs." show (no Right now card, no button)', () => {
     const state = mySettleUpsState({ ...ready, balanceCents: 0, settleUpCount: 0 });
 
     const card = mySettleUpsStateCard(state);
 
     expect(state).toBe("empty");
     expect(card).toEqual({
-      title: "No settle-ups in these dates",
-      body: "Pick other dates to see older ones.",
+      title: "No settle-ups yet",
+      body: "Each time you square up, it shows here with its jobs.",
       action: null,
     });
   });
@@ -337,8 +337,8 @@ describe("My settle-ups states (design states-earnings)", () => {
     expect(state).toBe("ready");
     expect(section.rows).toEqual([]);
     expect(section.empty).toEqual({
-      title: "No settle-ups in these dates",
-      body: "Pick other dates to see older ones.",
+      title: "No settle-ups yet",
+      body: "Each time you square up, it shows here with its jobs.",
     });
   });
 

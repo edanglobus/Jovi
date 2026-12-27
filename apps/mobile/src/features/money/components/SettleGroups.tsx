@@ -29,20 +29,21 @@ export function SettleGroups({
   ...acts
 }: Acts & { groups: SettleGroup[]; look: SettleLook }) {
   return groups.map((group) => (
-    <Group key={group.techId ?? group.kind} group={group} look={look} {...acts} />
+    <Group key={group.techId ?? group.kind} group={group} groups={groups} look={look} {...acts} />
   ));
 }
 
 function Group({
   group,
+  groups,
   look,
   canSend,
   onSettleUp,
   onMarkPaid,
   onTech,
-}: Acts & { group: SettleGroup; look: SettleLook }) {
+}: Acts & { group: SettleGroup; groups: SettleGroup[]; look: SettleLook }) {
   const [isOpen, setIsOpen] = useState(false);
-  const { title, line, amount, settle } = settleGroupView(group, look);
+  const { title, line, amount, settle } = settleGroupView(group, look, groups);
   const { jobs, hidden, elsewhere } = settleGroupJobs(group, isOpen);
   const { techId } = group;
   const isCutOff = elsewhere > 0 && techId === null;

@@ -13,6 +13,8 @@ export type ListRowTone = "neutral" | "warning" | "error";
 
 export type ListRowProps = Omit<NativeProps<ViewProps>, "children"> & {
   title: string;
+  /** Said for `title` when that is short for something ("Dani owes $176" of "Dani Lopez owes $176"). */
+  spokenTitle?: string;
   /** The start of `title` that stands out ("Grace Kim" of "Grace Kim, Rekey"); the title stays on one line then. */
   lead?: string | undefined;
   line?: string;
@@ -183,6 +185,7 @@ function Title({ title, lead }: { title: string; lead: string | undefined }) {
 
 export function ListRow({
   title,
+  spokenTitle = title,
   lead,
   line,
   tone = "neutral",
@@ -217,13 +220,13 @@ export function ListRow({
       disabled={disabled}
       picked={picked}
       checked={checked}
-      aria-label={wholeRow ? spoken([title, line, date?.title, amount, value]) : undefined}
+      aria-label={wholeRow ? spoken([spokenTitle, line, date?.title, amount, value]) : undefined}
       className="min-h-11 flex-row flex-wrap items-stretch"
     >
       <Part
         onPress={wordsOnly}
         disabled={disabled}
-        aria-label={wordsOnly ? spoken([title, line, date?.title]) : undefined}
+        aria-label={wordsOnly ? spoken([spokenTitle, line, date?.title]) : undefined}
         style={isTight ? { flexBasis: room } : undefined}
         className={`min-h-11 shrink grow flex-row items-center gap-3 px-4 py-[11px] ${isWide ? "basis-52" : "basis-40"}`}
       >

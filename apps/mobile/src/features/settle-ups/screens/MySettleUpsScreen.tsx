@@ -1,12 +1,13 @@
 // My settle-ups (design earnings 73:4251, states-earnings): the tech's balance right now with the
 // day it settles, and their past settle-ups, newest first. A past row opens One settle-up.
-import { Icon, PressArea, radius, StateCard, space, textStyles, themed, useColors } from "@jovi/ui";
+import { tokens } from "@jovi/shared";
+import { EmptyRow, FormNote, GroupCard, ListRow } from "@jovi/ui";
 import { useRouter } from "expo-router";
-import { ScrollView, Text, View } from "react-native";
+import { ScrollView, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
-import { BackPage } from "../../shell";
+import { BackPage, ReadNote } from "../../shell";
 import { useMySettleUps } from "../hooks/use-my-settle-ups";
 import {
   canOpenMySettleUps,
@@ -27,8 +28,6 @@ export function MySettleUpsScreen() {
 }
 
 function MySettleUps({ businessId, userId }: { businessId: string; userId: string }) {
-  const colors = useColors();
-  const styles = useStyles();
   const router = useRouter();
   const { bottom } = useSafeAreaInsets();
   const mine = useMySettleUps(businessId, userId);
@@ -52,59 +51,30 @@ function MySettleUps({ businessId, userId }: { businessId: string; userId: strin
     });
     return (
       <>
-        <View style={styles.card}>
-          <View style={styles.cardHead}>
-            <Text style={styles.headline}>{now.title}</Text>
-            {now.since ? <Text style={styles.muted}>{now.since}</Text> : null}
-          </View>
-          <PressArea
-            accessibilityRole="button"
-            accessibilityLabel={[now.label, now.amount, now.settleOn]
-              .filter((part) => part !== null)
-              .join(", ")}
+        <GroupCard title={now.title} line={now.since ?? undefined}>
+          <ListRow
+            title={now.label}
+            line={now.settleOn ?? undefined}
+            amount={now.amount ?? undefined}
             onPress={() => router.push(rightNowRoute())}
-            style={styles.row}
-          >
-            <View style={styles.rowText}>
-              <Text style={styles.headline}>{now.label}</Text>
-              {now.settleOn ? <Text style={styles.muted}>{now.settleOn}</Text> : null}
-            </View>
-            {now.amount ? <Text style={styles.amount}>{now.amount}</Text> : null}
-            <Icon name="chevron-forward" color={colors.legacy.inkFaint} />
-          </PressArea>
-        </View>
-        <View style={styles.card}>
-          <View style={styles.cardHead}>
-            <Text style={styles.headline}>{past.title}</Text>
-            <Text style={styles.muted}>{past.subtitle}</Text>
-          </View>
+          />
+        </GroupCard>
+        <GroupCard title={past.title} line={past.rows.length > 1 ? past.subtitle : undefined}>
           {past.rows.length === 0 ? (
-            <View style={styles.row}>
-              <View style={styles.rowText}>
-                <Text style={styles.headline}>{past.empty.title}</Text>
-                <Text style={styles.muted}>{past.empty.body}</Text>
-              </View>
-            </View>
+            <EmptyRow icon="wallet" {...past.empty} />
           ) : (
-            past.rows.map((row, index) => (
-              <PressArea
+            past.rows.map((row) => (
+              <ListRow
                 key={row.id}
-                accessibilityRole="button"
-                accessibilityLabel={`${row.title}, ${row.period}, ${row.amount}`}
+                title={row.title}
+                line={row.period}
+                amount={row.amount}
                 onPress={() => router.push(pastRowRoute(row.id, businessId))}
-                style={[styles.row, index > 0 && styles.separated]}
-              >
-                <View style={styles.rowText}>
-                  <Text style={styles.headline}>{row.title}</Text>
-                  <Text style={styles.muted}>{row.period}</Text>
-                </View>
-                <Text style={styles.amount}>{row.amount}</Text>
-                <Icon name="chevron-forward" color={colors.legacy.inkFaint} />
-              </PressArea>
+              />
             ))
           )}
-        </View>
-        {mine.loadingMore ? <Text style={styles.muted}>{t("mySettleUps.loadMore")}</Text> : null}
+        </GroupCard>
+        {mine.loadingMore ? <FormNote>{t("mySettleUps.loadMore")}</FormNote> : null}
       </>
     );
   };
@@ -112,7 +82,7 @@ function MySettleUps({ businessId, userId }: { businessId: string; userId: strin
   return (
     <BackPage {...header} parent={{ label: t("tabs.money"), href: "/money" }}>
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingBottom: bottom + space.xxl }]}
+        contentContainerStyle={[styles.content, { paddingBottom: bottom + tokens.space[6] }]}
         onScroll={({ nativeEvent: e }) => {
           // Near the end: the next page loads under the same Past card.
           if (e.layoutMeasurement.height + e.contentOffset.y >= e.contentSize.height - 200) {
@@ -130,34 +100,21 @@ function MySettleUps({ businessId, userId }: { businessId: string; userId: strin
 function NotReady({ state, retry }: { state: MySettleUpsState; retry: () => void }) {
   const card = mySettleUpsStateCard(state);
   if (!card) return null;
-  const tone = state === "failed" ? "danger" : state === "offline" ? "warning" : "neutral";
+  if (state === "empty") {
+    return (
+      <GroupCard>
+        <EmptyRow icon="wallet" title={card.title} body={card.body ?? undefined} />
+      </GroupCard>
+    );
+  }
   return (
-    <StateCard
-      tone={tone}
-      title={card.title}
-      body={card.body}
-      action={card.action === null ? null : { label: card.action, onPress: retry }}
-      inline
+    <ReadNote
+      text={card.title}
+      line={card.body ?? undefined}
+      isError={state === "failed"}
+      retry={card.action === null ? undefined : { label: card.action, onPress: retry }}
     />
   );
 }
 
-const useStyles = themed((colors) => ({
-  content: { gap: space.md },
-  card: {
-    paddingHorizontal: space.lg,
-    paddingTop: space.lg,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.legacy.separator,
-    backgroundColor: colors.legacy.surface,
-  },
-  cardHead: { gap: space.xs, paddingBottom: space.sm },
-  row: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.md },
-  separated: { borderTopWidth: 1, borderTopColor: colors.legacy.separator },
-  // Text wraps; the amount never shrinks or cuts.
-  rowText: { flex: 1, gap: space.xs },
-  amount: { ...textStyles.headline, color: colors.legacy.ink, flexShrink: 0 },
-  headline: { ...textStyles.headline, color: colors.legacy.ink },
-  muted: { ...textStyles.callout, color: colors.legacy.inkMuted },
-}));
+const styles = StyleSheet.create({ content: { gap: tokens.space[4] } });

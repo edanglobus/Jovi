@@ -119,7 +119,7 @@ describe("a tech's Money", () => {
       "3 jobs",
       "You owe the business",
       "House lockout · #1007",
-      "You took $140 cash, you keep $49",
+      "You took $140 cash, keep $49",
       "Look back",
     ].map((words) => text.indexOf(words));
     expect(at).not.toContain(-1);

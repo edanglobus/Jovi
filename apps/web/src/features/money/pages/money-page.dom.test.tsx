@@ -1,4 +1,4 @@
-// Spec: agent-os/specs/2026-12-15-0715-web-money (Tech drawer, Close week, History, States, Permissions).
+// Spec: agent-os/specs/2026-12-15-0715-web-money (Tech drawer, Settle up, History, States, Permissions).
 // The whole page with its hooks in happy-dom: what it asks the API and what it shows. No network:
 // getApi is a fake; the signed in person is a fake.
 // Spec: agent-os/specs/2026-12-22-2012-web-money-insights-v4 (part 1: the v4 page).
@@ -7,7 +7,7 @@
 // DataTable with one band of that name (under 900 px, a <section> of that name with an <li> per
 // card); a row's first button is its open button; a tech's Settle up is a button named
 // "Settle up with <name>"; Look back is a card headed "Look back"; drawers are role="dialog";
-// "Close week", "Cancel", the confirm button ("Dani paid me ..." or "I paid ..."), "Show more"
+// "Settle up", "Cancel", the confirm button ("Dani paid me ..." or "I paid ..."), "Show more"
 // and "Try again" are buttons; loading shows [data-skeleton]; banners are the shared Banner.
 import {
   closeSettlement,
@@ -251,7 +251,7 @@ const openTech = async (name: string) =>
   press(tableRow(name)?.querySelector("button") ?? tableRow(name));
 const openConfirm = async (name: string) => {
   await openTech(name);
-  await press(inDialog("Close week"));
+  await press(inDialog("Settle up"));
 };
 const confirmButton = () =>
   buttons(dialog() ?? document.createElement("div")).find((one) =>
@@ -371,7 +371,7 @@ describe("money page who owes you", () => {
 
     await open();
 
-    const line = button("1 question from a technician");
+    const line = button("1 question from a tech");
     expect(isAbove(document.querySelector("h1") ?? undefined, line)).toBe(true);
     expect(isAbove(line, strip())).toBe(true);
   });
@@ -747,9 +747,9 @@ describe("money page tech drawer", () => {
     const text = words(dialog() as HTMLElement);
     expect(text).toContain("Repair");
     expect(text).toContain("Dec 5, 2026");
-    expect(text).toContain("−$300.00");
+    expect(text).toContain("$300.00");
     expect(text).toContain("Amount corrected");
-    expect(text).toContain("−$116.50");
+    expect(text).toContain("$116.50");
   });
 
   it("Given a next page, when Show more is pressed, then the next cursor is asked and the lines are added below", async () => {
@@ -769,19 +769,19 @@ describe("money page tech drawer", () => {
     expect(text.indexOf("Repair")).toBeLessThan(text.indexOf("Lockout"));
   });
 
-  it('Given Sara at $0 with no open lines, when her drawer opens, then it reads "All settled with Sara" and has no Close week', async () => {
+  it('Given Sara at $0 with no open lines, when her drawer opens, then it reads "All settled with Sara" and has no Settle up', async () => {
     api.lines = () => ok({ items: [], nextCursor: null });
     await open();
 
     await openTech("Sara");
 
     expect(words(dialog() as HTMLElement)).toContain("All settled with Sara");
-    expect(inDialog("Close week")).toBeUndefined();
+    expect(inDialog("Settle up")).toBeUndefined();
   });
 });
 
 describe("money page close week", () => {
-  it('Given Dani owes $416.50, when Close week is pressed, then the drawer reads "Dani gives you $416.50" and the body', async () => {
+  it('Given Dani owes $416.50, when Settle up is pressed, then the drawer reads "Dani gives you $416.50" and the body', async () => {
     await open();
 
     await openConfirm("Dani");
@@ -793,7 +793,7 @@ describe("money page close week", () => {
     );
   });
 
-  it('Given the business owes Carlos $63.00, when Close week is pressed, then it reads "You give Carlos $63.00" and the body', async () => {
+  it('Given the business owes Carlos $63.00, when Settle up is pressed, then it reads "You give Carlos $63.00" and the body', async () => {
     await open();
 
     await openConfirm("Carlos");
@@ -881,7 +881,7 @@ describe("money page close week", () => {
     expect(callsTo(closeSettlement)).toEqual([]);
   });
 
-  it('Given a reload failed and "Couldn\'t refresh" shows, when the confirm step shows, then Confirm and Settle up are off (Close week settles the live balance, not the held one)', async () => {
+  it('Given a reload failed and "Couldn\'t refresh" shows, when the confirm step shows, then Confirm and Settle up are off (Settle up settles the live balance, not the held one)', async () => {
     await open();
     await openConfirm("Dani");
     api.balances = () => failed("internal");
@@ -975,14 +975,14 @@ describe("money page settles the amount seen", () => {
     expect(callsTo(closeSettlement)).toHaveLength(1);
   });
 
-  it("Given a refused settlement, when Close week is pressed again, then the step has the new amount and Confirm sends it with a new Idempotency-Key", async () => {
+  it("Given a refused settlement, when Settle up is pressed again, then the step has the new amount and Confirm sends it with a new Idempotency-Key", async () => {
     refuse();
     await open();
     await openConfirm("Dani");
     await press(confirmButton());
     api.close = () => ok({ settlement: settlementOf(S1, DANI, -47000, 3) });
 
-    await press(inDialog("Close week"));
+    await press(inDialog("Settle up"));
     const step = dialogWords();
     await press(confirmButton());
 
@@ -1103,7 +1103,7 @@ describe("money page settlement history", () => {
     expect(clickedChanges).toEqual([]);
     expect([byKey?.tagName, byKey?.type, focused]).toEqual(["BUTTON", "button", true]);
     expect(callsTo(getSettlement).at(-1)?.input.params).toEqual({ settlementId: S2 });
-    expect(inDialog("Close week")).toBeUndefined();
+    expect(inDialog("Settle up")).toBeUndefined();
   });
 
   it('Given no settlement, or they are loading, then the card says "No settle-ups yet" or "Loading settle-ups…" under its title', async () => {
@@ -1166,13 +1166,13 @@ describe("money page settlement history", () => {
     expect(words(dialog() as HTMLElement)).toContain("$300.00");
   });
 
-  it("Given a settlement drawer, when it shows, then it has no Close week, no correction and no other button that changes anything (read-only)", async () => {
+  it("Given a settlement drawer, when it shows, then it has no Settle up, no correction and no other button that changes anything (read-only)", async () => {
     await open();
     await press(openButton(settlementRow("Dani")));
 
     const names = buttons(dialog() as HTMLElement).map(words);
 
-    expect(inDialog("Close week")).toBeUndefined();
+    expect(inDialog("Settle up")).toBeUndefined();
     expect(
       names.filter((one) => /close week|correct|mark as|settle|save|delete/i.test(one)),
     ).toEqual([]);
@@ -1399,14 +1399,14 @@ describe("money page permissions", () => {
     expect(api.calls).toEqual([]);
   });
 
-  it("Given a person with `balance.view_all` but not `settlement.manage`, when the page shows, then there is no Settle up and no Close week", async () => {
+  it("Given a person with `balance.view_all` but not `settlement.manage`, when the page shows, then there is no Settle up anywhere", async () => {
     auth.businesses = { [A]: VIEWER };
     await open();
 
     await openTech("Dani");
 
     expect(button("Settle up")).toBeUndefined();
-    expect(inDialog("Close week")).toBeUndefined();
+    expect(inDialog("Settle up")).toBeUndefined();
     expect(words(dialog() as HTMLElement)).toContain("Dani owes you");
   });
 
@@ -1443,7 +1443,7 @@ describe("money page permissions", () => {
     }
   });
 
-  it("Given no `settlement.manage`, then no row has Settle up, and the tech drawer no Close week", async () => {
+  it("Given no `settlement.manage`, then no row has Settle up, and the tech drawer no Settle up", async () => {
     auth.businesses = { [A]: VIEWER };
     await open();
 
@@ -1452,7 +1452,7 @@ describe("money page permissions", () => {
     expect(rowNames()).toEqual(["Dani", "Mike", "Carlos", "Sara"]);
     expect(settleButtons()).toEqual([]);
     expect(words(dialog() ?? document.createElement("div"))).toContain("Dani owes you");
-    expect(inDialog("Close week")).toBeUndefined();
+    expect(inDialog("Settle up")).toBeUndefined();
   });
 
   it('Given no business with `balance.view_all`, then "No access to money" shows and nothing is asked', async () => {

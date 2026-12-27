@@ -12,6 +12,8 @@ import {
   formatDate,
   formatMoney,
   type LedgerEntry,
+  type LinePay,
+  type ListedLedgerEntry,
   type Settlement,
   settleSide,
 } from "@jovi/shared";
@@ -43,7 +45,7 @@ const day = (at: string, timeZone: string) =>
 export const moneyBusiness = (businesses: BusinessActions): string | null =>
   firstBusinessWith(businesses, ["balance.view_all"]);
 
-/** Settle up and Close week also need settlement.manage. Display only, the API decides. */
+/** Settle up also needs settlement.manage. Display only, the API decides. */
 export const maySettle = (businesses: BusinessActions, businessId: string | null): boolean =>
   businessId !== null && (businesses[businessId] ?? []).includes("settlement.manage");
 
@@ -132,19 +134,45 @@ export function techRows(
 
 export type LedgerLine = { title: string; detail: string; amount: string };
 
+/** Under a balance that says who owes, a line that adds to it needs no sign. */
+function signed(cents: number, balanceCents: number): string {
+  if (cents === 0) return money(0);
+  if (balanceCents !== 0) return `${cents < 0 === balanceCents < 0 ? "" : MINUS}${money(cents)}`;
+  return `${cents > 0 ? "+" : MINUS}${money(cents)}`;
+}
+
+/** "They took $140 cash, keep $49"; null when the money doesn't say it plainly. */
+function reasonOf(pay: LinePay | null | undefined): string | null {
+  if (!pay || pay.paidCents <= 0 || pay.techShareCents < 0) return null;
+  const short = (cents: number) =>
+    formatMoney(cents as Cents, undefined, undefined, { trimZeroCents: true });
+  const words = { paid: short(pay.paidCents), kept: short(pay.techShareCents) };
+  if (pay.paidTo === "business") return t("money.lines.youWerePaid", words);
+  return t(
+    pay.paymentMethod === "cash" ? "money.lines.theyTookCash" : "money.lines.theyTook",
+    words,
+  );
+}
+
 /**
- * One ledger line as the tech sees it on the phone (B91, B142): signed from the tech's side,
- * titled by its job type. A settlement's entries carry no job type.
+ * One ledger line as on the phone (B91, B142): titled by its job, with why it is that much, signed
+ * against the balance it is part of. A settlement's entries carry no job.
  */
 export function lineOf(
-  entry: LedgerEntry & { jobTypeName?: string | null },
+  entry: LedgerEntry & Partial<ListedLedgerEntry>,
   timeZone: string,
+  balanceCents = 0,
 ): LedgerLine {
-  const sign = entry.cents > 0 ? "+" : entry.cents < 0 ? MINUS : "";
-  const amount = `${sign}${money(entry.cents)}`;
+  const amount = signed(entry.cents, balanceCents);
   const date = day(entry.createdAt, timeZone);
-  const type = entry.jobTypeName ?? null;
-  if (entry.kind === "job") return { title: type ?? t("money.lines.job"), detail: date, amount };
+  const { jobTypeName, jobNumber } = entry;
+  const type =
+    jobTypeName && jobNumber
+      ? t("money.lines.numbered", { type: jobTypeName, number: jobNumber })
+      : (jobTypeName ?? null);
+  if (entry.kind === "job") {
+    return { title: type ?? t("money.lines.job"), detail: reasonOf(entry.pay) ?? date, amount };
+  }
   return {
     title: t("money.lines.correction"),
     detail: type === null ? date : t("money.lines.detail", { type, date }),

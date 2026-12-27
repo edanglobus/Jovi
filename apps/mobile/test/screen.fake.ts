@@ -333,7 +333,7 @@ function list(props: Props, data: unknown[]) {
 const part = (value: unknown) => (typeof value === "function" ? (value as () => unknown)() : value);
 
 const UI_PARTS = (
-  "AmountInput Avatar CountBadge Badge BarList Button Card CardPart ChartCard Checkbox ChoiceChips ChoicePair CodeBoxes ColumnChart " +
+  "AmountCard AmountInput Avatar CountBadge Badge BarList Button Card CardPart ChartCard Checkbox ChoiceChips ChoicePair CodeBoxes ColumnChart " +
   "CompareTable CopyRow CountRow DateStepper DetailPage Dialog DisclosureRow DonePage EmptyRow EmptyState " +
   "FilterChips FormNote FormPage FramePlayer GroupCard HeadCard Icon IconButton InfoRow Input InputRow " +
   "LegacyButton ListRow Logo MoneyLines MonthGrid MoreRow NoteBox Notice NumberColumns OutlineRows PageFooter PagePicture " +
@@ -567,6 +567,8 @@ const idOf = (type: object) => {
 // Props that are words on screen, in the order they are read; `note` is under the content.
 const WORDS =
   "title titleEnd subtitle lead line body failed count label value amount error hint words";
+/** In the order the part shows them. */
+const OWN_ORDER: Record<string, string> = { AmountCard: "label amount line" };
 const SLOTS = ["start", "end", "action", "labelEnd", "footer", "picture", "children"];
 
 function walk(root: Root, value: unknown, path: string, used: Set<string>): Node[] {
@@ -584,7 +586,7 @@ function walk(root: Root, value: unknown, path: string, used: Set<string>): Node
 
   const kids = [
     ...actions(type, props),
-    ...ownWords(props),
+    ...ownWords(type, props),
     ...slotsOf(type).flatMap((name) => {
       const slot = typeof props[name] === "function" ? part(props[name]) : props[name];
       return walk(root, slot, `${path}>${type}.${name}`, used);
@@ -635,8 +637,9 @@ function actions(type: string, props: Props): Node[] {
 }
 
 /** The words a part of the design system takes as props. */
-function ownWords(props: Props): string[] {
-  const own = WORDS.split(" ")
+function ownWords(type: string, props: Props): string[] {
+  const own = (OWN_ORDER[type] ?? WORDS)
+    .split(" ")
     .map((name) => props[name])
     .filter((word) => typeof word === "string" || typeof word === "number")
     .map(String);

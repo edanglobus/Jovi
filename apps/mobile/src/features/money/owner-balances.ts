@@ -15,6 +15,7 @@ import {
   type ListedBalance,
   listBalances,
   type Refused,
+  shortNames,
   weekdayName,
 } from "@jovi/shared";
 import { personName, t } from "../../i18n";
@@ -23,6 +24,19 @@ import { balanceBusinesses, balanceState } from "./balance";
 export const balancesKey = (businessId: string) => ["balances", businessId] as const;
 
 const money = (cents: number) => formatMoney(cents as Cents);
+/** "$176", "$834.75": beside a button there is no room for zeros. */
+const inWords = (cents: number) =>
+  formatMoney(Math.abs(cents) as Cents, undefined, undefined, { trimZeroCents: true });
+
+type Named = { techId: string | null; techName: string | null };
+
+/** First names, for words with an amount beside them; "Mike R." when two techs share one. */
+export function firstNames(techs: readonly Named[]): (tech: Named) => string {
+  const names = shortNames(
+    techs.map(({ techId, techName }) => ({ id: techId ?? "", name: techName ?? "" })),
+  );
+  return ({ techId, techName }) => names.get(techId ?? "") || personName(techName);
+}
 
 /** The total card: what techs owe the business, and what the business owes techs. */
 export function balancesTotal(balances: readonly Balance[]): {
@@ -38,7 +52,7 @@ export function balancesTotal(balances: readonly Balance[]): {
       ? null
       : owed.length === 1
         ? t("money.owner.youOweOne", {
-            name: personName(only.techName),
+            name: firstNames(balances)(only),
             amount: money(youOweCents),
           })
         : t("money.owner.youOweMany", { count: owed.length, amount: money(youOweCents) });
@@ -61,6 +75,8 @@ export type BalanceRow = {
   amount: string;
   /** "Dani owes $310.00", "You owe Carlos $63.00" or "All settled with Sara". */
   title: string;
+  /** `title` with the whole name, for a screen reader. */
+  spoken: string;
   /** "6 jobs since Fri, Dec 18"; null when there is nothing to say. */
   line: string | null;
   /** The Settle up button, for someone who settles and a balance not 0. */
@@ -92,6 +108,7 @@ function rowLine({ jobs, settledAt }: ListedBalance, timeZone: string | undefine
  */
 export function balanceRows(balances: readonly ListedBalance[], look?: BalancesLook): BalanceRow[] {
   const others = balances.filter((row) => row.techId !== look?.me || row.balanceCents !== 0);
+  const first = firstNames(balances);
   return others.sort(compareBalances).map((row) => {
     const name = personName(row.techName);
     const amount = money(Math.abs(row.balanceCents));
@@ -99,7 +116,8 @@ export function balanceRows(balances: readonly ListedBalance[], look?: BalancesL
       techId: row.techId,
       name,
       amount,
-      title: rowTitle(row.balanceCents, name, amount),
+      title: rowTitle(row.balanceCents, first(row), inWords(row.balanceCents)),
+      spoken: rowTitle(row.balanceCents, name, inWords(row.balanceCents)),
       line: rowLine(row, look?.timeZone),
       settle: canCloseWeek(look?.actions ?? [], row.balanceCents)
         ? { label: t("money.owner.settleUp"), spoken: t("money.owner.settleUpWith", { name }) }

@@ -163,7 +163,7 @@ const dialogTitle = () => {
 const inDialog = (name: string) => button(name, dialog() ?? document.createElement("div"));
 const askElements = () => [...(dialog()?.querySelectorAll("[data-ask]") ?? [])];
 const questionsLine = () =>
-  buttons().find((one) => /^(\d+\+?|1) questions? from (a )?technicians?$/.test(words(one)));
+  buttons().find((one) => /^(\d+\+?|1) questions? from (a )?techs?$/.test(words(one)));
 const callsTo = (route: { id: string }) => api.calls.filter((one) => one.routeId === route.id);
 const isOff = (target: Element | undefined) => target?.hasAttribute("disabled") ?? false;
 const amountBox = () =>
@@ -317,7 +317,7 @@ describe("fix request several asks", () => {
 
     await openQuestions();
 
-    expect(dialogTitle()).toBe("Questions from technicians");
+    expect(dialogTitle()).toBe("Questions from techs");
     const blocks = askElements();
     expect(blocks).toHaveLength(2);
     for (const one of blocks) expect(button("Accept and pay", one)).toBeDefined();

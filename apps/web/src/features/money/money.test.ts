@@ -137,6 +137,29 @@ describe("tech lines", () => {
     expect(job).toEqual({ title: "Repair", detail: date, amount: "−$120.00" });
     expect(fix).toEqual({ title: "Amount corrected", detail: date, amount: "+$5.00" });
   });
+
+  // Spec: agent-os/specs/2026-12-27-2200-money-pages
+  it("Given a job with its money, then the line names the job's number and says what was paid and what the tech keeps", () => {
+    const cash = entry({
+      jobNumber: 42,
+      cents: -9100,
+      pay: { paidTo: "tech", paymentMethod: "cash", paidCents: 14000, techShareCents: 4900 },
+    });
+    const card = entry({
+      jobNumber: 43,
+      cents: 5250,
+      pay: { paidTo: "business", paymentMethod: "card", paidCents: 15000, techShareCents: 5250 },
+    });
+
+    expect([cash, card].map((one) => lineOf(one, CHICAGO, -3850))).toEqual([
+      { title: "Repair · #42", detail: "They took $140 cash, keep $49", amount: "$91.00" },
+      {
+        title: "Repair · #43",
+        detail: "You were paid $150, they keep $52.50",
+        amount: "−$52.50",
+      },
+    ]);
+  });
 });
 
 describe("settlement history rows", () => {

@@ -69,7 +69,7 @@ const openTech = async (name: string) => {
 };
 const openConfirm = async (name: string) => {
   await openTech(name);
-  await press(inDialog("Close week"));
+  await press(inDialog("Settle up"));
 };
 const openQuestions = async () => {
   await open(<MoneyPage />);
@@ -190,7 +190,7 @@ describe("the last old buttons of Money", () => {
     },
   );
 
-  it("Given a tech's lines can't be read, then Try again is v4 secondary beside Close week and in the confirm step, whose button stays the panel's only primary one, and a press reads the lines again", async () => {
+  it("Given a tech's lines can't be read, then Try again is v4 secondary beside Settle up and in the confirm step, whose button stays the panel's only primary one, and a press reads the lines again", async () => {
     api.answers.listLedgerEntries = () => failed("internal");
     const primaries = () =>
       [...(dialog()?.querySelectorAll("button") ?? [])]
@@ -198,14 +198,14 @@ describe("the last old buttons of Money", () => {
         .map(words);
     await openTech("Dani");
     const beside = { retry: variantOf(inDialog("Try again"), "md"), primaries: primaries() };
-    await press(inDialog("Close week"));
+    await press(inDialog("Settle up"));
     const confirming = { retry: variantOf(inDialog("Try again"), "md"), primaries: primaries() };
     const asked = sentTo("listLedgerEntries").length;
 
     await press(inDialog("Try again"));
 
     expect(sentTo("listLedgerEntries")).toHaveLength(asked + 1);
-    expect(beside).toEqual({ retry: "secondary", primaries: ["Close week"] });
+    expect(beside).toEqual({ retry: "secondary", primaries: ["Settle up"] });
     expect(confirming).toEqual({ retry: "secondary", primaries: ["Dani paid me $416.50"] });
   });
 
@@ -219,7 +219,7 @@ describe("the last old buttons of Money", () => {
     expect(variantOf(inDialog("Try again"), "md")).toBe("primary");
   });
 
-  // Green before the change too: `settlement.manage` alone doesn't bring Close week.
+  // Green before the change too: `settlement.manage` alone doesn't bring Settle up.
   it("Given an owner with `settlement.manage` opens a tech with a balance of 0 whose lines can't be read, then Try again is v4 primary", async () => {
     api.answers.listBalances = () =>
       ok({
@@ -229,7 +229,7 @@ describe("the last old buttons of Money", () => {
 
     await openTech("Dani");
 
-    expect(inDialog("Close week")).toBeUndefined();
+    expect(inDialog("Settle up")).toBeUndefined();
     expect(variantOf(inDialog("Try again"), "md")).toBe("primary");
   });
 
@@ -291,7 +291,7 @@ describe("the last old buttons of Money, permissions", () => {
 
     expect(questions).toEqual({ asks: 2, accept: undefined });
     expect(title()).toBe("Dani");
-    for (const name of ["Close week", "Dani paid me $416.50", "Cancel"]) {
+    for (const name of ["Settle up", "Dani paid me $416.50", "Cancel"]) {
       expect(inDialog(name), name).toBeUndefined();
     }
   });

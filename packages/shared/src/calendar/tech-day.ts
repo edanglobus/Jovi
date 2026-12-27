@@ -108,16 +108,21 @@ export function techDay(calendar: Calendar, day: string, now: Date): TechDay | n
   };
 }
 
-/** "Mike", or "Mike R." when two share a first name; "" for an erased person. */
+/** "Mike", "Mike R." when two share a first name, the whole name when that is the same too; "" for an erased person. */
 export function shortNames(people: readonly { id: string; name: string }[]): Map<string, string> {
   const firsts = people.map(({ name }) => firstNameOf(name));
+  const short = people.map(({ name }, index) => {
+    const first = firsts[index] ?? "";
+    const last = name.trim().split(/\s+/).at(-1) ?? "";
+    const isShared = firsts.filter((one) => one === first).length > 1;
+    const letter = Array.from(last)[0];
+    return isShared && last !== first && letter ? `${first} ${letter}.` : first;
+  });
   return new Map(
     people.map(({ id, name }, index) => {
-      const first = firsts[index] ?? "";
-      const last = name.trim().split(/\s+/).at(-1) ?? "";
-      const isShared = firsts.filter((one) => one === first).length > 1;
-      const letter = Array.from(last)[0];
-      return [id, isShared && last !== first && letter ? `${first} ${letter}.` : first];
+      const own = short[index] ?? "";
+      const isAlone = short.filter((one) => one === own).length === 1;
+      return [id, isAlone ? own : name.trim()];
     }),
   );
 }

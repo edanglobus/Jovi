@@ -162,7 +162,7 @@ const button = (page: Page, name: string) =>
     .all()
     .find(
       ({ type, props, kids }) =>
-        ["Action", "Button", "LegacyButton"].includes(type) &&
+        ["Action", "Button", "TextLink"].includes(type) &&
         (props["aria-label"] === name || kids.includes(name)),
     )?.props;
 async function press(page: Page, name: string) {

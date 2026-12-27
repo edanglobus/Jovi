@@ -1,41 +1,24 @@
-import type { LedgerEntry } from "@jovi/shared";
-import { muted, text } from "../../ui";
+import type { LedgerEntry, ListedLedgerEntry } from "@jovi/shared";
+import { DrawerMoneyRows } from "@jovi/ui/web";
 import { lineOf } from "../money";
 
-/** Ledger lines worded and signed as the tech sees them (v0-acceptance F5 "same lines"). */
+/** Ledger lines worded and signed as on the phone (v0-acceptance F5 "same lines"). */
 export function LineList({
   entries,
   timeZone,
+  balanceCents,
 }: {
-  entries: (LedgerEntry & { jobTypeName?: string | null })[];
+  entries: (LedgerEntry & Partial<ListedLedgerEntry>)[];
   timeZone: string;
+  /** What the lines add up to. */
+  balanceCents: number;
 }) {
   return (
-    <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
-      {entries.map((entry) => {
-        const line = lineOf(entry, timeZone);
-        return (
-          <li
-            key={entry.id}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: "var(--space-md)",
-              paddingBlock: "var(--space-md)",
-              borderBlockEnd: "1px solid var(--color-separator)",
-            }}
-          >
-            <div style={{ display: "flex", flexDirection: "column", minInlineSize: 0 }}>
-              <span style={{ ...text("body"), color: "var(--color-ink)" }}>{line.title}</span>
-              <span style={muted}>{line.detail}</span>
-            </div>
-            <span style={{ ...text("body"), whiteSpace: "nowrap", color: "var(--color-ink)" }}>
-              {line.amount}
-            </span>
-          </li>
-        );
+    <DrawerMoneyRows
+      rows={entries.map((entry) => {
+        const { title, detail, amount } = lineOf(entry, timeZone, balanceCents);
+        return { key: entry.id, title, line: detail, amount };
       })}
-    </ul>
+    />
   );
 }
