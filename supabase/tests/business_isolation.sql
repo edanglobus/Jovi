@@ -658,6 +658,7 @@ select is(
         'jobs.copying', -- which copy a function has open, never seen committed (B661): passed_jobs.sql
         'platform.backup_storage_key', -- hash of the file backup's key, no business (B419): backup_reads_files.sql
         'platform.admins',       -- who may open the admin page, ids only, no business (B680): admin_door.sql
+        'platform.admin_old_emails', -- an admin's login email before, 30 days, no business (B853): admin_old_emails.sql
         'billing.features',      -- global catalog of paid features (B677): billing_plans.sql
         'billing.plans',         -- global list of plans (B677)
         'billing.plan_features', -- what each plan has (B677)

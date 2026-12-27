@@ -1,7 +1,7 @@
 // B681: the email to every admin after a write on the admin page, from the outbox to the email port.
 // The database is a fake: one waiting event per admin, as a write leaves them. The real wiring is in
 // adapters/http/admin.routes.db.test.ts.
-// Spec: agent-os/specs/2026-12-25-2350-paid-features/b681.md
+// Specs: agent-os/specs/2026-12-25-2350-paid-features/b681.md, b852.md, b853.md
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type AppDeps, createApp } from "../../../app";
 import { createFakeDb } from "../../../platform/db";
@@ -13,6 +13,7 @@ import {
 import { rejectAllTokens } from "../../../platform/http";
 import { createLogger } from "../../../platform/logger";
 import { createFakeErrorReporter } from "../../../platform/monitoring";
+import { createMemoryRateLimits, type RateLimitCheck } from "../../../platform/rate-limit";
 import { FIRST_EMAILS_PER_DAY, OTHER_EMAILS_PER_DAY } from "./email-admin-change";
 
 const NOW = new Date("2026-12-28T15:00:00Z");
@@ -21,6 +22,7 @@ const SUPPORT = "support@jovi.test";
 const change = (n: number) => `0193b6a0-7c00-7000-8000-0000000c${String(n).padStart(4, "0")}`;
 const ADA = "6f1c2a4e-8b3d-4c5e-9f00-0000000000a1";
 const BEA = "6f1c2a4e-8b3d-4c5e-9f00-0000000000b1";
+const CY = "6f1c2a4e-8b3d-4c5e-9f00-0000000000c1";
 
 type EmailPort = NonNullable<AppDeps["email"]>;
 type Message = Parameters<EmailPort["send"]>[0];
@@ -28,7 +30,10 @@ type Message = Parameters<EmailPort["send"]>[0];
 /** What `billing.admin_change_email` answers: the address and the facts, never the reason. */
 const facts = {
   email: "ada@admins.test" as string | null,
-  by: "bea@admins.test",
+  by: "bea@admins.test" as string | null,
+  by_id: BEA,
+  by_old_email: null as string | null,
+  by_old_until: null as string | null,
   at: "2026-12-28T14:30:00.000Z",
   business: "Key Pro" as string | null,
   what: "business.plan",
@@ -36,6 +41,8 @@ const facts = {
   after: { plan: "solo" } as unknown,
 };
 type Facts = typeof facts;
+/** One event: `old` is the one for the maker's old address (B853). */
+type Event = [changeId: string, adminId: string, to?: "old"];
 
 /** The column a query names its answer with, whatever the name is. */
 const answerOf = (text: string, name: string, value: unknown) => [
@@ -53,6 +60,8 @@ function setup(
   const sent: Message[] = [];
   const lines: string[] = [];
   const waiting: Record<string, unknown>[] = [];
+  const counted: RateLimitCheck[] = [];
+  const memory = createMemoryRateLimits();
   const db = createFakeDb((text, params) => {
     if (text.includes("claim_events")) return waiting.splice(0);
     if (text.includes("admin_change_email")) {
@@ -68,6 +77,12 @@ function setup(
     errorReporter,
     verifyToken: rejectAllTokens,
     db,
+    rateLimits: {
+      take: (checks) => {
+        counted.push(...checks);
+        return memory.take(checks);
+      },
+    },
     email: {
       send:
         options.send ?? (async (message) => ({ providerMessageId: `fake-${sent.push(message)}` })),
@@ -75,13 +90,13 @@ function setup(
     supportEmail: "supportEmail" in options ? options.supportEmail : SUPPORT,
   });
   /** The outbox delivers one event of each [change, admin]. */
-  const deliver = (...events: [changeId: string, adminId: string][]) => {
-    events.forEach(([changeId, adminId], n) => {
+  const deliver = (...events: Event[]) => {
+    events.forEach(([changeId, adminId, to], n) => {
       waiting.push({
         id: `0193b6a0-7c00-7000-8000-0000000e${String(n).padStart(4, "0")}`,
         business_id: BUSINESS,
         name: "AdminChangeSaved",
-        payload: { changeId, adminId },
+        payload: { changeId, adminId, ...(to === "old" ? { toOld: true } : {}) },
         occurred_at: facts.at,
         attempts: 1,
       });
@@ -91,7 +106,7 @@ function setup(
   /** The params of each mark the outbox set: event_delivered, event_failed or event_later. */
   const marks = (name: string) =>
     db.calls.filter(({ text }) => text.includes(name)).map(({ params }) => params);
-  return { deliver, sent, lines, marks, captured: errorReporter.captured };
+  return { deliver, sent, lines, marks, counted, captured: errorReporter.captured };
 }
 
 beforeEach(() => {
@@ -161,10 +176,9 @@ describe("AdminChangeSaved listener (B681)", () => {
 
   /** One admin's day: one first email (B852), then the 5 others are used up. */
   const busyDay = Array.from({ length: 6 }, (_, n): [string, string] => [change(n + 1), ADA]);
-  const CY = "cy@admins.test";
   /** Changes from 50 on are Cy's, all others Bea's. */
   const byCyFrom50 = (_admin: string, changeId: string) =>
-    changeId >= change(50) ? { ...facts, by: CY } : facts;
+    changeId >= change(50) ? { ...facts, by: "cy@admins.test", by_id: CY } : facts;
 
   it("Given 5 of these emails went out on a UTC day after the first one, when there are more, then each waits for the next day and none is dropped", async () => {
     const { deliver, sent, marks } = setup();
@@ -294,9 +308,13 @@ describe("AdminChangeSaved listener (B681)", () => {
   });
 
   it("Given 5 first emails went out on a UTC day, when one more admin saves their first change, then it needs room in the other 5", async () => {
-    // Every change is by another login email, as of a login that keeps changing its own.
+    // Every change is by another admin.
     const { deliver, sent, marks } = setup({
-      factsFor: (_admin, changeId) => ({ ...facts, by: `${changeId}@admins.test` }),
+      factsFor: (_admin, changeId) => ({
+        ...facts,
+        by: `${changeId}@admins.test`,
+        by_id: changeId,
+      }),
     });
     const days = Array.from({ length: 11 }, (_, n): [string, string] => [change(n + 1), ADA]);
 
@@ -407,6 +425,208 @@ describe("AdminChangeSaved listener: a change for everyone (B848)", () => {
     for (const { subject } of [paused, on].flatMap((message) => message ?? [])) {
       expect(subject).toContain("Address search");
       expect(subject).not.toMatch(/paused|3000/);
+    }
+  });
+});
+
+describe("AdminChangeSaved listener: the maker's id and old address (B853)", () => {
+  const NEW = "ada.new@admins.test";
+  const OLD = "ada.old@admins.test";
+  /** Ada changed her login email the day before. */
+  const byAda: Facts = {
+    ...facts,
+    by: NEW,
+    by_id: ADA,
+    by_old_email: OLD,
+    by_old_until: "2026-12-27T14:20:00+00:00",
+  };
+  const emailOf = (admin: string) => (admin === BEA ? "bea@admins.test" : NEW);
+  /** Changes from 50 on are Ada's, all others Bea's. */
+  const byAdaFrom50 = (admin: string, changeId: string): Facts => ({
+    ...(changeId >= change(50) ? byAda : facts),
+    email: emailOf(admin),
+  });
+  /** Bea's changes, all to Ada: one first email, then `others` of the 5 others. */
+  const beasDay = (others: number) =>
+    Array.from({ length: others + 1 }, (_, n): Event => [change(n + 1), ADA]);
+  const keyOf = ([changeId, adminId, to]: Event) =>
+    `admin-change-${changeId}-${adminId}${to === "old" ? "-old" : ""}`;
+  const keys = (sent: Message[]) => sent.map(({ idempotencyKey }) => idempotencyKey);
+  const failed = (reason: string) =>
+    Object.assign(new Error("Email provider call failed"), { name: "EmailSendFailed", reason });
+
+  it("Given a maker who changed their login email, when the other admins are told, then the email has the address now, the old one with its end, and the admin id", async () => {
+    const { deliver, sent } = setup({ factsFor: byAdaFrom50 });
+
+    await deliver([change(50), BEA]);
+
+    expect(sent.map(({ to }) => to)).toEqual(["bea@admins.test"]);
+    const lines = sent[0]?.text.split("\n");
+    expect(lines).toContain(`Changed by: ${NEW} (was ${OLD} until 2026-12-27 14:20 UTC)`);
+    expect(lines).toContain(`Admin id: ${ADA}`);
+  });
+
+  it('Given a maker with no old address or no login email, when the admins are told, then the email has the admin id and no "was"', async () => {
+    const { deliver, sent } = setup({
+      factsFor: (_admin, id) => (id === change(1) ? facts : { ...byAda, by: null }),
+    });
+
+    await deliver([change(1), BEA], [change(50), BEA]);
+
+    const [noOld, noLogin] = sent.map(({ text }) => text.split("\n"));
+    expect(noOld).toContain("Changed by: bea@admins.test");
+    expect(noOld).toContain(`Admin id: ${BEA}`);
+    expect(noLogin).toContain("Changed by: an admin with no login email");
+    expect(noLogin).toContain(`Admin id: ${ADA}`);
+  });
+
+  it("Given an event for the old address, when it is delivered, then the old address gets the time and the admin id, and not the new address, the business or the change", async () => {
+    const { deliver, sent } = setup({ factsFor: byAdaFrom50 });
+
+    await deliver([change(50), ADA, "old"]);
+
+    expect(sent.map(({ to }) => to)).toEqual([OLD]);
+    const email = `${sent[0]?.subject}\n${sent[0]?.text}`;
+    expect(email).toContain("2026-12-28 14:30 UTC");
+    expect(email).toContain(ADA);
+    expect(email).toMatch(/admin page/i);
+    expect(email).toMatch(/shut (that|the|this) login out/i);
+    expect(email).not.toContain(NEW);
+    expect(email).not.toMatch(/Key Pro|solo|early.access|the plan/i);
+    expect(email).not.toContain(BUSINESS);
+  });
+
+  it("Given an event for the old address, when none is kept any more, then no email goes out, nothing is counted and one log line says so", async () => {
+    const { deliver, sent, lines, counted, marks } = setup({
+      factsFor: () => ({ ...byAda, by_old_email: null, by_old_until: null }),
+    });
+
+    await deliver([change(50), ADA, "old"]);
+
+    expect(sent).toEqual([]);
+    expect(counted).toEqual([]);
+    expect(lines.filter((line) => line.includes("no_old_email"))).toHaveLength(1);
+    expect(marks("event_delivered")).toHaveLength(1);
+  });
+
+  it("Given the old address's email failed at the provider, when the outbox tries again, then it has the same key, another one than the admin's own copy, and is not counted again", async () => {
+    let isDown = false;
+    const tried: string[] = [];
+    const { deliver, marks } = setup({
+      factsFor: byAdaFrom50,
+      send: async ({ idempotencyKey }) => {
+        tried.push(String(idempotencyKey));
+        if (isDown) throw failed("unavailable");
+        return { providerMessageId: `fake-${tried.length}` };
+      },
+    });
+    const old: Event = [change(50), ADA, "old"];
+    const own: Event = [change(50), ADA];
+    const next: Event = [change(51), ADA];
+    // 4 of the 5 others, so one is left to see that the retry doesn't take it.
+    await deliver(...beasDay(4));
+    isDown = true;
+    await deliver(old);
+    isDown = false;
+
+    await deliver(old);
+    await deliver(own);
+    await deliver(next);
+
+    expect(tried.slice(5)).toEqual([old, old, own, next].map(keyOf));
+    expect(marks("event_failed")).toHaveLength(1);
+    expect(marks("event_later")).toHaveLength(0);
+  });
+
+  it("Given an admin's first change of a day was told, when they change their login email and save another, then it is not a first again", async () => {
+    const { deliver, sent, marks } = setup({
+      factsFor: (admin, id) =>
+        id === change(50)
+          ? { ...byAda, by: OLD, by_old_email: null, by_old_until: null }
+          : byAdaFrom50(admin, id),
+    });
+    await deliver(...beasDay(5));
+    await deliver([change(50), BEA]);
+    const before = sent.length;
+
+    await deliver([change(51), BEA]);
+
+    expect(before).toBe(7);
+    expect(sent).toHaveLength(7);
+    expect(marks("event_later")).toHaveLength(1);
+  });
+
+  it("Given two admins and one with an old address, when both save their first change of a day, then all 5 emails go out at once", async () => {
+    const { deliver, sent, marks } = setup({ factsFor: byAdaFrom50 });
+    // Bea's first change to Ada is one of the 5; her next ones use up the others.
+    await deliver(...beasDay(5));
+    const before = sent.length;
+    const rest: Event[] = [
+      [change(1), BEA],
+      [change(50), ADA],
+      [change(50), BEA],
+      [change(50), ADA, "old"],
+    ];
+
+    await deliver(...rest);
+
+    expect(before).toBe(6);
+    expect(keys(sent.slice(before)).sort()).toEqual(rest.map(keyOf).sort());
+    expect(marks("event_later")).toHaveLength(0);
+  });
+
+  it("Given emails to admins and old addresses, when a UTC day has more than 10, then 10 go out and the rest wait for the next day", async () => {
+    const { deliver, sent, marks } = setup({ factsFor: byAdaFrom50 });
+    const events: Event[] = [
+      ...[50, 51, 52].flatMap((n): Event[] => [
+        [change(n), ADA],
+        [change(n), BEA],
+        [change(n), ADA, "old"],
+      ]),
+      ...[1, 2].flatMap((n): Event[] => [
+        [change(n), ADA],
+        [change(n), BEA],
+      ]),
+    ];
+
+    await deliver(...events);
+    const today = keys(sent);
+    const waits = marks("event_later").map(([, at]) => String(at));
+    vi.setSystemTime(new Date("2026-12-29T00:02:00Z"));
+    await deliver(...events.filter((event) => !today.includes(keyOf(event))));
+
+    expect(today).toHaveLength(10);
+    expect(waits).toHaveLength(3);
+    for (const at of waits) expect(at).toMatch(/^2026-12-29T00:0/);
+    expect(keys(sent).sort()).toEqual(events.map(keyOf).sort());
+  });
+
+  it("Given a log line, an alert or a count key of the old address's email, when it is read, then it has ids and no address", async () => {
+    const tried: string[] = [];
+    const good = setup({ factsFor: byAdaFrom50 });
+    const refused = setup({
+      factsFor: byAdaFrom50,
+      send: async ({ to }) => {
+        tried.push(to);
+        throw failed("rejected");
+      },
+    });
+    const old = (n: number): Event => [change(n), ADA, "old"];
+
+    // One first and 5 others, then one that waits and is reported.
+    await good.deliver(...[50, 51, 52, 53, 54, 55, 56].map(old));
+    await refused.deliver(old(50));
+
+    expect(good.sent.map(({ to }) => to)).toEqual(Array.from({ length: 6 }, () => OLD));
+    expect(tried).toEqual([OLD]);
+    for (const { lines, captured, counted } of [good, refused]) {
+      expect(captured).toHaveLength(1);
+      const alerts = captured.map(({ error, context }) => `${error} ${JSON.stringify(context)}`);
+      const countKeys = counted.map(({ name, key }) => `${name} ${key}`);
+      for (const written of [lines, alerts, countKeys]) {
+        expect(written.join("\n")).toContain(change(50).slice(0, -4));
+        expect(written.join("\n")).not.toMatch(/@admins\.test|ada\.(old|new)/);
+      }
     }
   });
 });

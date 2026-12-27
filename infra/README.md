@@ -314,13 +314,17 @@ there. On dev first, then prod. Never write an admin's email or id in the repo o
             (select count(*) from devices) as devices, (select count(*) from sessions) as sessions;
      ```
 
-     `logins` 0: the email is wrong and nothing was done. Else run it again until all but `logins` are 0
+     Someone may have changed the login's email? Use `where user_id = '<admin id>'` in the first line, with the id from the email about the change.
+     `logins` 0: the email or id is wrong and nothing was done. Else run it again until all but `logins` are 0
   2. Change the password ("Forgot password" in the app). Whoever has the old one could log in and set up a code
   3. Only then, for a lost device, do 4 to 6 again. In 4 there must be only the devices you just made
 - **In a hurry**: ban the login (its page under Authentication > Users). The door shuts on the next call. Then do the steps above
 - **An email "admin: ..., the plan is ..." came** (B681; "admin: every business, ..." for a plan or a switch, B848): every change made on the admin page emails every admin, at most 10 emails a UTC
-  day for all of you together, the rest the next day (the log then says `admin_change_emails_full`, once a day). The first one a day about each admin comes at once, 5 of the 10 are kept for these (B852). None of you did it? Ban the login it names first, then look at the history (SQL above): there may be more
+  day for all of you together, the rest the next day (the log then says `admin_change_emails_full`, once a day). The first one a day about each admin comes at once, 5 of the 10 are kept for these (B852). None of you did it? Ban the login with the email's
+  `Admin id` first (search it under Authentication > Users; a thief may have changed the address, and the list there does not show login emails), then look at the history (SQL above): there may be more
   changes than emails. An admin with no login email gets it at `SUPPORT_EMAIL`
+- **An email "admin: a login that used this address made a change" came** (B853): for 30 days after an admin's login email changed, the address before it hears of each change that
+  login makes, from the same 10 a day. You did not change your login email? Someone has your login: ban it by the `Admin id` in the email, then do the steps above
 
 ## Link tokens stay out of Google's request log (B534)
 
