@@ -457,6 +457,9 @@ export const en = {
   // Over a grid with no jobs (B558).
   "calendar.free": "Nothing booked yet",
   "calendar.freeDay": "Press a free time under a tech to add a job there.",
+  "calendar.freeDayList": "Add a job opens at the next free hour.",
+  "calendar.freeWeekList": "Open Day to add a job at a time.",
+  "calendar.add": "Add a job",
   "calendar.freeWeek": "Press a day to open it, then a free time to add a job.",
   // The line under the title: "5 jobs today. 1 needs a tech, 1 is late."
   "calendar.count.none": "No jobs",

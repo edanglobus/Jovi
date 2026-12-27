@@ -35,7 +35,7 @@ and the web, and on the web in a phone's window.
   fits a phone), and a line of hours per tech. The line won: the free time is what you see
 - 8. **The techs' hours** over the list, on the phone and the web Day under 600 px. A tech is picked there
 - 9. **Everything once**: the customer is the strong word, the job type the calm one. The day, "Quote" and
-  "Accepted" go where the band, the price or the block already says it
+     "Accepted" go where the band, the price or the block already says it
 
 ## Not in this
 

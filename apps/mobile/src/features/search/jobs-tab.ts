@@ -411,7 +411,8 @@ export function ownGroups(
   const groupOf = (id: string, title: string, some: typeof all): JobRowGroup => ({
     id,
     title,
-    rows: some.map(({ job }) => ownRow(job, view, true)),
+    // The band says the day; Now holds jobs of any day, so there a row says its own.
+    rows: some.map(({ job, day }) => ownRow(job, view, id !== "now" || day === today)),
   });
   const byDay = (some: typeof all) =>
     [...new Set(some.map(({ day }) => day))].map((day) => {

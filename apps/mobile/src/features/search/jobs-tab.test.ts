@@ -766,6 +766,13 @@ describe("permissions", () => {
       });
     });
 
+    it("Given a job under way since a day before, then its row in Now says that day", () => {
+      const [now] = groups([at("since", "2026-12-20T16:00:00.000Z", { status: "arrived" })]);
+
+      expect(now?.title).toBe("Now");
+      expect(now?.rows[0]?.line).toBe("Dec 20, 10:00 AM, not closed yet");
+    });
+
     it("Given the days ahead may not all be read, then it is one list, newest first; once a day before today is read, the days", () => {
       const ahead = items.slice(0, 5);
 

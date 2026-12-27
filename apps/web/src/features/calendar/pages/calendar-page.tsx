@@ -62,6 +62,12 @@ function useAskedDay(now: Date) {
   return { day: askedDay(picked, zone, now), setDay, setZone };
 }
 
+/** How to add a job on a day with none: a phone's window has a list with a button, not hours to press. */
+const FREE_WORDS = {
+  grid: { day: "calendar.freeDay", week: "calendar.freeWeek" },
+  list: { day: "calendar.freeDayList", week: "calendar.freeWeekList" },
+} as const;
+
 /** `/calendar`: one business day by tech, or its week (F11). View and day are page state. */
 export function CalendarPage() {
   const [view, setView] = useState<CalendarView>("day");
@@ -152,7 +158,7 @@ export function CalendarPage() {
         <EmptyNote
           icon="calendar"
           title={t("calendar.free")}
-          body={t(view === "week" ? "calendar.freeWeek" : "calendar.freeDay")}
+          body={t(FREE_WORDS[isPhone ? "list" : "grid"][view])}
         />
         {grid}
       </div>

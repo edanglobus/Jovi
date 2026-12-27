@@ -46,7 +46,7 @@ export function CalendarGrid(props: CalendarGridProps) {
     const label = view === "day" ? dayTitle(from) : weekTitle(from);
     return (
       <CalendarPhoneList
-        {...{ label, calendar, now, actions, timeOff: props.timeOff, picks: props.picks }}
+        {...{ label, calendar, now, actions, timeOff: props.timeOff, picks: props.picks, slots }}
       />
     );
   }
