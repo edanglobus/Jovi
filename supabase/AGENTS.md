@@ -414,6 +414,12 @@
 - The close behind a link (B656): `dispatch.close_view_job_link` (holds the job, writes nothing) and `close_job_link`,
   same rules. The money of a closed job comes only from `jobs.closed_money_as`, for whoever did it: a new key there must
   never be text a person typed. `link_view` ends a link 720 hours after `closed_at`
+- A link for anyone (B663): `dispatch.open_links` and `dispatch.link_asks`, apart from `job_links` (no person, no offer).
+  An ask never looks its number up, not even in the other asks: only the owner's list (`dispatch.job_asks`, by the door
+  `identity.known_phones`) may tell whom the business knows. What it shows is decided only in `dispatch.open_link_view`,
+  with the keys of `link_view`. A stranger's press locks only the open link, so every end of one must write its row: the
+  trigger `end_open_links` on `jobs.job_events` does. Asks are locked last, by id. `tidy-open-links` (`*/10 * * * *`)
+  deletes asks 168 hours after `ended_at`, the first end
 - SMS login (B42): `identity.sms_codes`, `identity.sms_verify_attempts` and
   `identity.login_emails` have no `business_id` (a login has none): RLS on, no policy, no table
   grant to anyone: `jovi_api` uses only the `identity.sms_*` and login email definer

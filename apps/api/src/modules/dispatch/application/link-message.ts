@@ -39,10 +39,14 @@ function timeWords(facts: LinkFacts, now: Date): string {
   return start ? `${start.near ?? `on ${start.date}`} at ${start.time}` : "now";
 }
 
-/** `taken`: they have the job already, so the link only opens it. */
-export function linkMessage(facts: LinkFacts & { url: string; taken: boolean }, now: Date): string {
+/** `taken`: they have the job already, so the link only opens it. `isOpen`: for anyone (B663). */
+export function linkMessage(
+  facts: LinkFacts & { url: string; taken?: boolean; isOpen?: boolean },
+  now: Date,
+): string {
   const place = [facts.city, facts.postalCode].filter(Boolean).join(" ");
   const job = [inSentence(facts.jobType), place, timeWords(facts, now)].filter(Boolean).join(", ");
+  if (facts.isOpen) return `Hi, I have an open job: ${job}.\n\nWant it? Ask here:\n${facts.url}`;
   return facts.taken
     ? `Hi, here is your new link for the job: ${job}.\n\nOpen it here:\n${facts.url}`
     : `Hi, I have a job for you: ${job}.\n\nSee it and accept here:\n${facts.url}`;
