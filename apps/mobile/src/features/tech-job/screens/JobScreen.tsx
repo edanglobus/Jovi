@@ -10,7 +10,7 @@ import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { EstimateCard } from "../../estimates";
 import { openDirections } from "../../map-apps";
-import { AlertRow } from "../../shell";
+import { AlertRow, usePageBack } from "../../shell";
 import { changeTechRoute } from "../../who-takes-it";
 import { askCanceled } from "../canceled";
 import { jobCloseState } from "../close-outbox";
@@ -39,6 +39,7 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
   const [linkFailed, setLinkFailed] = useState(false);
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const back = usePageBack({ label: t("tabs.today"), href: "/today" });
   const businesses = useSignedIn()?.businesses ?? {};
   const closer = mayClose(businesses, businessId);
   const businessName = useBusinessName(businessId);
@@ -99,9 +100,8 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
   return (
     <DetailPage
       title={t("techJob.number", { number: job.number })}
-      // A push opens this page with no screen behind it.
-      onBack={() => (router.canGoBack() ? router.back() : router.replace("/today"))}
-      backLabel={t("common.back")}
+      onBack={back.onPress}
+      backLabel={back.label}
       insets={insets}
       footer={
         step || notes.length > 0 ? (
