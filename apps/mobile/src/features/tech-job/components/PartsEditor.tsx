@@ -29,6 +29,7 @@ export function PartsEditor({
   parts,
   part,
   techName,
+  asksWho,
   disabled,
   onChange,
   onPart,
@@ -36,6 +37,7 @@ export function PartsEditor({
   parts: PartDraft[];
   /** The tech's, when an owner closes (B522); null: the tech closes. */
   techName: string | null;
+  asksWho: boolean;
   /** The part being typed: the page holds it, so Close job can't lose it. */
   part: TypedPart;
   /** While the close is being sent, nothing changes. */
@@ -60,6 +62,7 @@ export function PartsEditor({
       <AddPart
         part={part}
         techName={techName}
+        asksWho={asksWho}
         disabled={disabled}
         onPart={onPart}
         onAdd={(added) => {
@@ -111,12 +114,14 @@ function PartLine({
 function AddPart({
   part,
   techName,
+  asksWho,
   disabled,
   onPart,
   onAdd,
 }: {
   part: TypedPart;
   techName: string | null;
+  asksWho: boolean;
   disabled: boolean;
   onPart: (part: TypedPart) => void;
   onAdd: (part: PartDraft) => boolean;
@@ -155,14 +160,16 @@ function AddPart({
         onChangeText={(text) => onPart({ ...part, price: text })}
         {...(tried && eachCents === null && { error: t("close.partPriceInvalid") })}
       />
-      <Segmented
-        field
-        label={t("close.partPaidBy")}
-        options={payers(techName)}
-        value={part.paidBy}
-        disabled={disabled}
-        onValueChange={(paidBy) => onPart({ ...part, paidBy })}
-      />
+      {asksWho ? (
+        <Segmented
+          field
+          label={t("close.partPaidBy")}
+          options={payers(techName)}
+          value={part.paidBy}
+          disabled={disabled}
+          onValueChange={(paidBy) => onPart({ ...part, paidBy })}
+        />
+      ) : null}
       {refused ? <FormNote tone="error">{t("close.partRefused")}</FormNote> : null}
       <Button variant="secondary" size="md" disabled={disabled} onPress={add}>
         {t("close.savePart")}
