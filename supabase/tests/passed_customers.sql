@@ -286,7 +286,8 @@ insert into readers
     'customers.person_name_of', 'customers.known_phones', 'customers.save_imported']) n
   union all select n, 'allowed' from unnest(array['customers.contact_by_id', 'customers.contacts_of', 'jobs.settled_rows',
     'customers.re_erase', 'platform.backfill_erased_customers', 'customers.save_for_job', 'customers.fill_for_job',
-    'customers.unfill_for_job', 'customers.email_added_by', 'customers.make_passed', 'customers.remove_imported']) n;
+    'customers.unfill_for_job', 'customers.email_added_by', 'customers.make_passed', 'customers.remove_imported',
+    'customers.lock_customers']) n;
 create temp view found as
   select n.nspname || '.' || p.proname as name, p.prosrc
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
