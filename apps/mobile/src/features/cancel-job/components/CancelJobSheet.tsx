@@ -1,7 +1,6 @@
 // "Why was the job canceled?" (design job-flow, Cancel job / Reason prompt; Error and Offline
-// from states-job-flow). The choice and note live only while this sheet is open: the parent
-// keys it by job, so a new sheet starts empty. Rules in ../cancel.ts and ../hooks/use-cancel-job.
-import type { BoardJob } from "@jovi/shared";
+// from states-job-flow). The choice and note live only while this sheet is open: it
+// is keyed by job, so a new sheet starts empty. Rules in ../cancel.ts and ../hooks/use-cancel-job.
 import {
   LegacyButton as Button,
   PressArea,
@@ -15,8 +14,16 @@ import {
 import { useState } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { t } from "../../../i18n";
-import { CANCEL_NOTE_MAX, CANCEL_REASONS, type CancelChoice, cancelSheetStart } from "../cancel";
-import type { CancelCard } from "../hooks/use-cancel-job";
+import { useSignedIn } from "../../auth";
+import {
+  CANCEL_NOTE_MAX,
+  CANCEL_REASONS,
+  type CancelChoice,
+  type CancelJob,
+  cancelHint,
+  cancelSheetStart,
+} from "../cancel";
+import type { CancelCard, CancelView } from "../hooks/use-cancel-job";
 
 function Card({
   card,
@@ -64,7 +71,24 @@ function Card({
   );
 }
 
-export function CancelJobSheet({
+export function CancelJobSheet({ cancel }: { cancel: CancelView }) {
+  const { job, sending, card } = cancel;
+  const userId = useSignedIn()?.userId ?? "";
+  return (
+    <ReasonSheet
+      key={job?.id ?? "closed"}
+      job={job}
+      hint={job && cancelHint(job, userId)}
+      sending={sending}
+      card={card}
+      onSend={(choice, note) => void cancel.send(choice, note)}
+      onAgain={() => void cancel.again()}
+      onKeep={cancel.keep}
+    />
+  );
+}
+
+function ReasonSheet({
   job,
   hint,
   sending,
@@ -73,7 +97,7 @@ export function CancelJobSheet({
   onAgain,
   onKeep,
 }: {
-  job: BoardJob | null;
+  job: CancelJob | null;
   hint: string | null;
   sending: boolean;
   card: CancelCard | null;

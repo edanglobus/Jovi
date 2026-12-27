@@ -2,15 +2,16 @@
 // the "Job canceled." line under the board after a cancel.
 import type { BoardJob } from "@jovi/shared";
 import { textStyles, themed } from "@jovi/ui";
+import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useRef } from "react";
 import { Platform, Text } from "react-native";
 import { useSignedIn } from "../../auth";
+import { CancelJobSheet, useCancelJob } from "../../cancel-job";
 import { jobTitle, type Me } from "../../job-words";
 import { sheetHandoff } from "../../shell";
-import { cancelHint, jobActions } from "../cancel";
-import { useCancelJob } from "../hooks/use-cancel-job";
-import { CancelJobSheet } from "./CancelJobSheet";
+import { boardKey } from "../board-read";
+import { jobActions } from "../job-actions";
 import { JobActionsSheet } from "./JobActionsSheet";
 
 export function BoardJobActions({
@@ -30,7 +31,10 @@ export function BoardJobActions({
   const styles = useStyles();
   const signedIn = useSignedIn();
   const [picked, ...others] = jobs;
-  const cancel = useCancelJob(businessId);
+  const client = useQueryClient();
+  const cancel = useCancelJob(businessId, () =>
+    client.invalidateQueries({ queryKey: boardKey(businessId) }),
+  );
   const handoff = useRef(sheetHandoff<BoardJob>(Platform.OS)).current;
   const sheet = picked ? jobActions(picked, businessId, signedIn?.businesses ?? {}, me) : null;
   return (
@@ -58,16 +62,7 @@ export function BoardJobActions({
         onDismiss={() => handoff.dismissed(cancel.open)}
         onClose={onClose}
       />
-      <CancelJobSheet
-        key={cancel.job?.id ?? "closed"}
-        job={cancel.job}
-        hint={cancel.job ? cancelHint(cancel.job, signedIn?.userId ?? "") : null}
-        sending={cancel.sending}
-        card={cancel.card}
-        onSend={(choice, note) => void cancel.send(choice, note)}
-        onAgain={() => void cancel.again()}
-        onKeep={cancel.keep}
-      />
+      <CancelJobSheet cancel={cancel} />
     </>
   );
 }

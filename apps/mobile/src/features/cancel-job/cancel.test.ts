@@ -3,7 +3,6 @@
 import { type ApiResult, type BoardJob, type CallInput, cancelJob } from "@jovi/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
-import { ownerJobRoute } from "../owner-job";
 import {
   CANCEL_NOTE_MAX,
   CANCEL_REASONS,
@@ -11,12 +10,10 @@ import {
   cancelHint,
   cancelReason,
   cancelSheetStart,
-  jobActions,
   toCancelInput,
 } from "./cancel";
 
 const A = "0193b6a0-7c00-7000-8000-00000000000a";
-const B = "0193b6a0-7c00-7000-8000-00000000000b";
 const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
 const OWNER = "0193b6a0-7c00-7000-8000-0000000000a9";
 
@@ -67,43 +64,6 @@ function setup(answers: Answer[], businessId = A, onJob: BoardJob = annsJob) {
 
 afterEach(() => {
   vi.restoreAllMocks();
-});
-
-const JOB = annsJob.id;
-const MANAGER = ["job.view_all", "job.cancel", "team.manage"];
-const me = {
-  userId: OWNER,
-  jobRoute: (businessId: string, jobId: string) =>
-    ({ pathname: "/job/[jobId]", params: { jobId, businessId } }) as const,
-};
-
-// Spec: agent-os/specs/2026-12-24-0040-phone-today-v4 (B352): the sheet got Open the job, and is null when
-// the person may do neither. Which rows open it: needs-you.test.ts and techs.test.ts.
-// Assumed door: jobActions(job, businessId, businesses, me) gives { title, status, open, cancel } or null.
-describe("Job actions (Today)", () => {
-  it('Given a tech\'s job, when the owner taps it, then Job actions opens with "{job type} · {tech}" and its status', () => {
-    const later = job("accepted", { id: ANN, name: "Ann" });
-
-    const sheets = [annsJob, later].map((one) => jobActions(one, A, { [A]: MANAGER }, me));
-
-    expect(sheets[0]).toMatchObject({ title: "Car lockout · Ann", status: "On the way" });
-    expect(sheets[1]).toMatchObject({ title: "Car lockout · Ann", status: "Accepted" });
-  });
-
-  it("Given a late, on a job or later job, when it is tapped, then Job actions opens with Open the job and Cancel job; each only when the person may", () => {
-    const both = jobActions(annsJob, A, { [A]: MANAGER, [B]: [] }, me);
-    const openOnly = jobActions(annsJob, A, { [A]: ["job.view_all", "team.manage"] }, me);
-    const cancelOnly = jobActions(annsJob, A, { [A]: ["job.view_all", "job.cancel"] }, me);
-    const neither = jobActions(annsJob, A, { [A]: ["job.view_all"], [B]: MANAGER }, me);
-
-    expect(both).toMatchObject({
-      open: { title: "Open the job", href: ownerJobRoute(JOB, A) },
-      cancel: { title: "Cancel job", subtitle: "Closes the job. No money moves." },
-    });
-    expect(openOnly).toMatchObject({ open: { title: "Open the job" }, cancel: null });
-    expect(cancelOnly).toMatchObject({ open: null, cancel: { title: "Cancel job" } });
-    expect(neither).toBeNull();
-  });
 });
 
 describe("Reason", () => {

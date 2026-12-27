@@ -4,12 +4,14 @@
 // B584 Assign; a job that is done by now is Past job. The other dispatch buttons are another item.
 import { type JobDetail, type JobPercentPreview, tokens } from "@jovi/shared";
 import { Button, Card, FormNote, GroupCard, Icon, ListRow, themed, useColors } from "@jovi/ui";
+import { useQueryClient } from "@tanstack/react-query";
 import { Redirect, useRouter } from "expo-router";
 import { type ReactNode, useState } from "react";
 import { Alert, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
+import { CancelJobSheet, useCancelJob } from "../../cancel-job";
 import { EstimateCard } from "../../estimates";
 import { InvoiceCard } from "../../invoices";
 import { pastJobRoute } from "../../past-job";
@@ -19,6 +21,7 @@ import { JobContact } from "../components/JobContact";
 import { TechShareSheet } from "../components/TechShareSheet";
 import { useOwnerJob } from "../hooks/use-owner-job";
 import {
+  canCancelJob,
   closeJobButton,
   editJobButton,
   type JobHolder,
@@ -31,6 +34,27 @@ import {
 type Sheet = "shut" | "open" | "left";
 
 export function OwnerJobScreen({ businessId, jobId }: { businessId: string; jobId: string }) {
+  const client = useQueryClient();
+  // Every list that shows the job, and this page; the sheet doesn't wait for them.
+  const cancel = useCancelJob(businessId, async () => void client.invalidateQueries());
+  return (
+    <>
+      <OwnerJob businessId={businessId} jobId={jobId} cancel={cancel} />
+      {/* Beside the page: the job reads again as canceled or done while the sheet says so. */}
+      <CancelJobSheet cancel={cancel} />
+    </>
+  );
+}
+
+function OwnerJob({
+  businessId,
+  jobId,
+  cancel,
+}: {
+  businessId: string;
+  jobId: string;
+  cancel: ReturnType<typeof useCancelJob>;
+}) {
   const owner = useOwnerJob(businessId, jobId);
   const [sheet, setSheet] = useState<Sheet>("shut");
 
@@ -38,14 +62,16 @@ export function OwnerJobScreen({ businessId, jobId }: { businessId: string; jobI
   // It closes with a refusal and when an owner gets the job, and doesn't open again by itself.
   if (sheet === "open" && (owner.state !== "ready" || holder === "owner")) setSheet("shut");
   // Before the other reads count: the API refuses the tech share of a closed job.
-  if (job?.status === "done" && sheet === "shut") {
+  if (job?.status === "done" && sheet === "shut" && !cancel.job) {
     return <Redirect href={pastJobRoute(jobId, businessId)} />;
   }
   const isCanceled = job?.status === "canceled" && sheet === "shut";
   if (isCanceled || owner.state !== "ready" || !job || !share || !timeZone) {
     const state = owner.state === "ready" ? "loading" : owner.state;
     const card = ownerJobStateCard(isCanceled ? "canceled" : state);
-    return <NoJob card={card} onRetry={owner.refetch} />;
+    return (
+      <NoJob card={isCanceled ? { ...card, body: cancel.line } : card} onRetry={owner.refetch} />
+    );
   }
 
   return (
@@ -56,6 +82,7 @@ export function OwnerJobScreen({ businessId, jobId }: { businessId: string; jobI
       timeZone={timeZone}
       sheet={sheet}
       onSheet={setSheet}
+      onCancel={() => cancel.open(job)}
     />
   );
 }
@@ -86,6 +113,7 @@ function OpenJob({
   timeZone,
   sheet,
   onSheet,
+  onCancel,
 }: {
   job: JobDetail;
   share: JobPercentPreview;
@@ -93,6 +121,7 @@ function OpenJob({
   timeZone: string;
   sheet: Sheet;
   onSheet: (sheet: Sheet) => void;
+  onCancel: () => void;
 }) {
   const colors = useColors();
   const styles = useStyles();
@@ -165,6 +194,11 @@ function OpenJob({
         {edit ? (
           <Button variant="secondary" onPress={() => router.push(edit.route)}>
             {edit.label}
+          </Button>
+        ) : null}
+        {canCancelJob(job, businesses) ? (
+          <Button variant="quietDestructive" onPress={onCancel}>
+            {t("board.actions.cancel")}
           </Button>
         ) : null}
       </ScrollView>
