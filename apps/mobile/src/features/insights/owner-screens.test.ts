@@ -171,7 +171,7 @@ describe("shared", () => {
   // Spec: agent-os/specs/2026-12-25-1946-phone-insights-cards (B593).
   it("Given the words both apps say, then they are in `insightTexts`, and neither app has a second copy", () => {
     const both = {
-      "insights.nothingUnpaid": "Nobody owes you money",
+      "insights.nothingUnpaid": "No customer owes you money",
       "insights.becameJobs": {
         one: "1 of your last {counted} became a job",
         other: "{count} of your last {counted} became jobs",

@@ -105,7 +105,7 @@ export const insightTexts = {
   "insights.everyJobCounts": "Every closed job counts. You see what you kept from the first one.",
   "insights.jobTypesToCome": "Which jobs bring the most",
   // Money to act on (B463, B593)
-  "insights.nothingUnpaid": "Nobody owes you money",
+  "insights.nothingUnpaid": "No customer owes you money",
   "insights.becameJobs": {
     one: "1 of your last {counted} became a job",
     other: "{count} of your last {counted} became jobs",

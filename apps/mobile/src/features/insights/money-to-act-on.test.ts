@@ -205,10 +205,10 @@ describe("Unpaid", () => {
     expect(row).toEqual({ title: "$820 unpaid", line: undefined });
   });
 
-  it('Given nothing unpaid, then the row says "Nobody owes you money", with no line', async () => {
+  it('Given nothing unpaid, then the row says "No customer owes you money", with no line', async () => {
     const row = await unpaidRow(unpaidOf(0, 0, 0));
 
-    expect(row).toEqual({ title: "Nobody owes you money", line: undefined });
+    expect(row).toEqual({ title: "No customer owes you money", line: undefined });
   });
 });
 

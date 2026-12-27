@@ -382,7 +382,7 @@ describe("the row on Insights", () => {
     const card = actOnCard(page);
     await page.press(TO_CALL);
 
-    // No "$0" and no "Nobody owes you money" before the answer says so.
+    // No "$0" and no "No customer owes you money" before the answer says so.
     expect(card).toMatchObject({ titles: [LOADING, TO_CALL], lines: [undefined, FROM_PAST] });
     expect(wentTo()).toBe("/insights/customers?month=2026-12");
   });
