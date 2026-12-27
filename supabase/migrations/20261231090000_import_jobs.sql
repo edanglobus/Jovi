@@ -150,22 +150,28 @@ returns integer
 language plpgsql set search_path = '' as $$
 declare
   removed integer;
+  -- Lists, not joins: right after a big import Postgres guesses one row and would compare all with all.
+  everyone uuid[];
+  no_other_jobs uuid[];
+  job_counts jsonb;
 begin
+  select array_agg(p.id), array_agg(p.id) filter (where not p.has_other_jobs), jsonb_object_agg(p.id, p.jobs)
+    into everyone, no_other_jobs, job_counts
+    from jsonb_to_recordset(remove_imported.people) as p(id uuid, jobs integer, has_other_jobs boolean);
   update customers.customers c
      set phone = null, name = null, last_address = null, job_count = 0, deleted_at = now()
-    from jsonb_to_recordset(remove_imported.people) as p(id uuid, jobs integer, has_other_jobs boolean)
-   where c.id = p.id and c.business_id = remove_imported.business and not p.has_other_jobs
+   where c.business_id = remove_imported.business and c.id = any (no_other_jobs)
      and c.deleted_at is null and c.created_at = any (remove_imported.made_at)
-     -- Another import or undo changes only the count.
+     -- Another import or undo changes only the count. The action names the table: a condition on
+     -- table_name can make a new database read the business's whole log for each customer.
      and not exists (select 1 from audit.log l
                       where l.business_id = remove_imported.business and l.row_id = c.id
-                        and l.table_name = 'customers.customers' and l.action = 'customers.customers.update'
+                        and l.action = 'customers.customers.update'
                         and not l.changed_columns <@ array['job_count', 'updated_at']);
   get diagnostics removed = row_count;
   update customers.customers c
-     set job_count = greatest(c.job_count - p.jobs, 0)
-    from jsonb_to_recordset(remove_imported.people) as p(id uuid, jobs integer, has_other_jobs boolean)
-   where c.id = p.id and c.business_id = remove_imported.business and c.deleted_at is null;
+     set job_count = greatest(c.job_count - (job_counts ->> c.id::text)::integer, 0)
+   where c.business_id = remove_imported.business and c.id = any (everyone) and c.deleted_at is null;
   return removed;
 end
 $$;
@@ -1696,6 +1702,7 @@ declare
   current jobs.imports;
   zone text;
   people jsonb;
+  with_other_jobs uuid[];
   customers_removed integer;
   one_month date;
 begin
@@ -1718,6 +1725,11 @@ begin
   perform customers.lock_customers(undo_import.business, array(
     select distinct j.customer_id from jobs.jobs j
      where j.business_id = undo_import.business and j.import_id = current.id));
+  -- One list, as in customers.remove_imported.
+  with_other_jobs := array(
+    select distinct o.customer_id from jobs.jobs o
+     where o.business_id = undo_import.business and o.customer_id is not null and o.deleted_at is null
+       and o.import_id is distinct from current.id);
   perform platform.open_mark('jobs.importing', null);
   with gone as (
     update jobs.jobs j
@@ -1726,10 +1738,7 @@ begin
      where j.business_id = undo_import.business and j.import_id = current.id and j.deleted_at is null
     returning j.id, j.customer_id
   )
-  select jsonb_agg(jsonb_build_object('id', g.customer_id, 'jobs', g.jobs, 'has_other_jobs', exists (
-           select 1 from jobs.jobs o
-            where o.business_id = undo_import.business and o.customer_id = g.customer_id
-              and o.deleted_at is null and o.import_id is distinct from current.id)))
+  select jsonb_agg(jsonb_build_object('id', g.customer_id, 'jobs', g.jobs, 'has_other_jobs', g.customer_id = any (with_other_jobs)))
     into people
     from (select x.customer_id, count(*) as jobs from gone x group by x.customer_id) g;
   customers_removed := customers.remove_imported(undo_import.business, people, array(
