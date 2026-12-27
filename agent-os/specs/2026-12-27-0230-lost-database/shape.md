@@ -18,8 +18,7 @@ Today a lost connection leaves `platform/db.ts` as a raw driver error: every rou
 - **Why `internal_error` and not `database_unavailable`**: the apps switch on codes. For `internal_error` the web says a cancel, close, resend or
   payment may have worked, and the phone keeps a saved close or move for the next round. An unknown code loses those words, and the phone marks the
   saved close "not sent", also on phones already installed. `service_unavailable` would say "You're offline", which is not true
-- `database_unavailable` stays only for an API with no DATABASE_URL
-- No `Retry-After`: we don't know when it is back
+- `database_unavailable` stays only for an API with no DATABASE_URL. No `Retry-After`: we don't know when it is back
 
 ## Writes
 
