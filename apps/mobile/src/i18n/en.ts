@@ -976,7 +976,7 @@ export const en = {
   "money.question.header": "Settle-up · {business}",
   "money.question.line": "#{number} · {type}",
   "money.question.detail": "{amount}, your {percent}%",
-  "money.question.youOwe": "You owe {amount}",
+  "money.question.youGive": "You give {amount}",
   "money.question.youGet": "You get {amount}",
   "money.question.reasons": "What's the problem",
   "money.question.reason.wrong_price": "Wrong price",

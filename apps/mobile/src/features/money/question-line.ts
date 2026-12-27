@@ -38,11 +38,11 @@ export function initialForm(line: JobLine): QuestionForm {
   return { reason: open.reason, note: open.note ?? "", sent: true };
 }
 
-/** In words, not a sign: the Money tab's sign follows the balance, so the same line could read the other way. */
+/** As the close page says it, also true once settled. Not a sign: the Money tab's follows the balance. */
 function lineAmount(cents: number): string {
   const amount = formatMoney(Math.abs(cents) as Cents);
   if (cents === 0) return amount;
-  return t(cents < 0 ? "money.question.youOwe" : "money.question.youGet", { amount });
+  return t(cents < 0 ? "money.question.youGive" : "money.question.youGet", { amount });
 }
 
 export type QuestionScreen = {
