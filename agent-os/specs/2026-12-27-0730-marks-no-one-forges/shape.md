@@ -13,20 +13,20 @@ As `jobs.copying` (B661) and `platform.acting_person` (B662): a row by transacti
 policy, every right revoked from `public, anon, authenticated, service_role, jovi_api`. No `business_id` and no audit
 trigger: never seen committed. In `platform`, as invoices have the same weakness (below) and may not use a table of `jobs`.
 
-| Function (invoker, granted to no one) | Does |
-| --- | --- |
-| `platform.open_mark(mark, subject)` | inserts the row of this transaction; a mark already open fails (23505) |
-| `platform.close_mark(mark)` | deletes it |
+| Function (invoker, granted to no one)  | Does                                                                                                    |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `platform.open_mark(mark, subject)`    | inserts the row of this transaction; a mark already open fails (23505)                                  |
+| `platform.close_mark(mark)`            | deletes it                                                                                              |
 | `platform.mark_is_open(mark, subject)` | this transaction has it, with `subject is not distinct from`: null matches only a mark opened with null |
 
 The marks keep the names of the settings, so a search finds both sides:
 
-| Mark | Subject | Opened by, round one update | Read by |
-| --- | --- | --- | --- |
-| `jobs.correcting` | the job (new: the setting named none) | `jobs.correct_amount` | `lock_closed_money` |
-| `jobs.taking_back` | the job, as today | `jobs.take_back` | `check_status_move` |
-| `jobs.closing_early` | the job, as today | `jobs.close_job_as` | `check_status_move` |
-| `jobs.erasing` | null, as today: many jobs and estimates | `jobs.erase_customer_details` | `lock_closed_money`, `estimate_erasing`, `guard_copy` |
+| Mark                 | Subject                                 | Opened by, round one update   | Read by                                               |
+| -------------------- | --------------------------------------- | ----------------------------- | ----------------------------------------------------- |
+| `jobs.correcting`    | the job (new: the setting named none)   | `jobs.correct_amount`         | `lock_closed_money`                                   |
+| `jobs.taking_back`   | the job, as today                       | `jobs.take_back`              | `check_status_move`                                   |
+| `jobs.closing_early` | the job, as today                       | `jobs.close_job_as`           | `check_status_move`                                   |
+| `jobs.erasing`       | null, as today: many jobs and estimates | `jobs.erase_customer_details` | `lock_closed_money`, `estimate_erasing`, `guard_copy` |
 
 `jobs.closing_early` is not in the backlog row. It is in: same weakness, and `check_status_move` is rewritten anyway.
 
