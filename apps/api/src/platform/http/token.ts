@@ -17,6 +17,8 @@ export interface Caller {
   businessesTruncated?: boolean;
   /** The Supabase session of this token (`session_id` claim), as sent: check it is a UUID before use. */
   sessionId?: string;
+  /** When this session's 2-step code was entered (B680). Not set: no code. */
+  codeAt?: Date;
   /**
    * The Bearer token itself, set by the auth middleware. Only the files module reads it, to sign
    * Storage links as the caller (B170). Never logged.
@@ -47,7 +49,23 @@ const claimsSchema = z.object({
   businesses: z.unknown().optional(),
   businesses_truncated: z.unknown().optional(),
   session_id: z.string().optional(),
+  aal: z.unknown().optional(),
+  amr: z.unknown().optional(),
 });
+
+/** How the session was proven, as Auth writes it: `timestamp` is in whole seconds. */
+const stepsSchema = z.array(z.object({ method: z.string(), timestamp: z.number().int() }));
+
+/**
+ * The time of the newest 2-step code. The log in itself is `otp` (ADR 0015), so only `totp` counts,
+ * and only at `aal2`. A broken `amr` means no code; the token stays good.
+ */
+function readCodeAt(aal: unknown, amr: unknown): Date | undefined {
+  const steps = stepsSchema.safeParse(amr);
+  if (aal !== "aal2" || !steps.success) return undefined;
+  const times = steps.data.filter((step) => step.method === "totp").map((step) => step.timestamp);
+  return times.length > 0 ? new Date(Math.max(...times) * 1000) : undefined;
+}
 
 /**
  * Checks Supabase access tokens with the project's public keys (JWKS). Shared-secret HS256
@@ -68,12 +86,14 @@ export function createSupabaseTokenVerifier(
         algorithms: ["ES256", "RS256"],
       });
       const claims = claimsSchema.parse(payload);
+      const codeAt = readCodeAt(claims.aal, claims.amr);
       return {
         userId: claims.sub,
         businesses: readBusinessesClaim(claims.businesses),
         // Only the JSON value true counts: a bad flag never fails a valid token.
         businessesTruncated: claims.businesses_truncated === true,
         ...(claims.session_id ? { sessionId: claims.session_id } : {}),
+        ...(codeAt ? { codeAt } : {}),
       };
     } catch (error) {
       if (isBadToken(error)) throw tokenInvalid(error);

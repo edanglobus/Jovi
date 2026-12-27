@@ -5,6 +5,7 @@ import { conflict, validationFailed } from "../../../../platform/errors";
 import { type AppEnv, mountRoute } from "../../../../platform/http";
 import type { CreateBusinessError, createBusiness } from "../../application/create-business";
 import { type AccountRouteDeps, mountAccountRoutes } from "./account.routes";
+import { type AdminDoorRouteDeps, mountAdminDoorRoutes } from "./admin-door.routes";
 import {
   type BusinessDetailsRouteDeps,
   mountBusinessDetailsRoutes,
@@ -31,6 +32,7 @@ import { mountWebSessionRoutes, type WebSessionRouteDeps } from "./web-sessions.
 
 export interface IdentityRouteDeps
   extends AccountRouteDeps,
+    AdminDoorRouteDeps,
     BusinessDetailsRouteDeps,
     BusinessPlaceRouteDeps,
     BusinessTaxRateRouteDeps,
@@ -82,6 +84,8 @@ export function mountIdentityRoutes(app: Hono<AppEnv>, deps: IdentityRouteDeps) 
   mountPasswordLoginRoutes(app, deps);
   // Delete my account (B323): signed in, the caller's own account.
   mountAccountRoutes(app, deps);
+  // May the caller open the admin page now (B680).
+  mountAdminDoorRoutes(app, deps);
   // Public, outside /v1 (app.ts limits their body on /auth/*).
   mountSmsCodeRoutes(app, deps);
   mountEmailCodeRoutes(app, deps);
