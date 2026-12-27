@@ -573,6 +573,17 @@ describe("today needs you", () => {
     expect(words(card(TECHS))).toContain("Removed person");
   });
 
+  it("Given a late tech with a long name, then the button has only the first name, as the Jobs table, so it fits a phone", async () => {
+    const item = lateItem("+15551112222");
+    if (item.reason !== "late") throw new Error("Not a late item");
+    const techName = "Bartholomew Montgomery-Featherstonehaugh";
+    world.board = () => ok(needing([{ ...item, job: { ...item.job, techName } }]));
+
+    await open();
+
+    expect(controls(row(NEEDS, "James Carter")).map(words)).toEqual(["Call Bartholomew"]);
+  });
+
   it('Given a late job, then the line says who and how long ("Mike is 41 min late") and Call is a `tel:` link; given no phone, then the row has no button', async () => {
     world.board = () => ok(needing([lateItem("+15551112222")]));
     await open();
