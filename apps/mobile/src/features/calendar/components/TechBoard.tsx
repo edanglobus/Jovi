@@ -2,7 +2,7 @@
 // tech lists only their jobs. What it says is in ../day-list.ts.
 // Spec: agent-os/specs/2026-12-27-1930-calendar-and-jobs
 import { type DayBar, tokens } from "@jovi/shared";
-import { themed } from "@jovi/ui";
+import { PressArea, themed } from "@jovi/ui";
 import { useState } from "react";
 import { Pressable, Text, useWindowDimensions, View } from "react-native";
 import { t } from "../../../i18n";
@@ -31,11 +31,11 @@ export function TechBoard({ board, onPick }: { board: Board; onPick: (id: string
       <View style={styles.head}>
         <View style={name}>
           {isPicked ? (
-            <Pressable role="button" hitSlop={12} onPress={() => onPick(EVERYONE)}>
+            <PressArea role="button" hitSlop={12} onPress={() => onPick(EVERYONE)}>
               <Text numberOfLines={1} style={styles.everyone}>
                 {t("calendar.everyone")}
               </Text>
-            </Pressable>
+            </PressArea>
           ) : null}
         </View>
         <View aria-hidden style={styles.track}>
@@ -62,11 +62,11 @@ export function TechBoard({ board, onPick }: { board: Board; onPick: (id: string
         />
       ))}
       {hasMore ? (
-        <Pressable role="button" onPress={() => setShowsAll(!showsAll)} style={styles.more}>
+        <PressArea role="button" onPress={() => setShowsAll(!showsAll)} style={styles.more}>
           <Text style={styles.everyone}>
             {showsAll ? t("calendar.fewerTechs") : t("calendar.allTechs", { count: lines.length })}
           </Text>
-        </Pressable>
+        </PressArea>
       ) : null}
     </View>
   );
