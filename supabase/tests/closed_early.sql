@@ -115,7 +115,7 @@ select is(
 );
 select is(
   (select start from jobs.customer_last_job(pg_temp.id('00a'), array[pg_temp.id('d01')])),
-  pg_temp.dec(27, 12), 'The last job of the customer goes by the same day'
+  pg_temp.dec(24, 16), 'The last job of the customer goes by its close, and is never the canceled one (B891)'
 );
 select * from finish();
 rollback;

@@ -564,8 +564,11 @@ select is(
   pg_temp.ids(pg_temp.by_last_job('9')) || '|' || coalesce(
     (select bool_and((i ->> 'at')::timestamptz = (i #>> '{last_job,start}')::timestamptz)::text
        from jsonb_array_elements(pg_temp.by_last_job('9') -> 'items') i
-      where right(i ->> 'id', 2) in ('91', '92')), 'no rows'),
-  '91,93,92|true',
+      where right(i ->> 'id', 2) in ('91', '92')), 'no rows')
+    || '|' || coalesce((select (i #>> '{last_job,start}')::timestamptz < now() - interval '9 days'
+       from jsonb_array_elements(pg_temp.by_last_job('9') -> 'items') i
+      where right(i ->> 'id', 2) = '92')::text, 'no row'),
+  '91,93,92|true|true',
   'Given a customer whose newest job is booked for next week, or canceled after an older one, when asked by last job, then they stand at their newest job that was not canceled, the one `lastJob` shows'
 );
 select is(
