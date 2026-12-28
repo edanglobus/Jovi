@@ -58,3 +58,13 @@ The pilot runs on the look of today, and fixes for it must go out any day. So:
 ## Before B899 starts
 
 Merge the held PRs first: #1054 changes 30 files of the tech's job page, #1056 the bell and Today's reminders, #1048 and #1097 the shell, #1118 only CI.
+
+## Small choices of B899
+
+- The blue card says the person's own job when it comes before the first job with no tech, as in `3-owner-does-jobs.webp`
+- Paid so far leaves out a job whose invoice still waits (`totals.paidCents`, B923); an older API sends none, then it is what was closed
+- No jobs ahead keeps the same three numbers (Booked, Paid so far, Left for you) as the rest of the day
+- Two businesses: one blue card with the most urgent thing of both, then each business's own counts and jobs
+- Needs you (not closed, a question, a balance, unpaid invoices) and canceled jobs stay as groups; "Your techs" is not on this page, as approved
+- The board never holds a customer's phone: it is read every few seconds. Call customer reads that one job when it is pressed
+- The held PRs were not merged first: the new pages are new files, so those PRs' features come in when they merge

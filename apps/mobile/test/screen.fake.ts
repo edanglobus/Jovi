@@ -336,11 +336,11 @@ const part = (value: unknown) => (typeof value === "function" ? (value as () => 
 
 const UI_PARTS = (
   "AmountCard AmountInput Avatar CountBadge Badge BarList Button Card CardPart ChartCard Checkbox ChoiceChips ChoicePair CodeBoxes ColumnChart " +
-  "CompareTable CopyRow CountRow DateStepper DetailPage Dialog DisclosureRow DonePage EmptyRow EmptyState " +
+  "CompareTable CopyRow CountRow DateStepper DayCard DayNumbers DetailPage Dialog DisclosureRow DonePage EmptyRow EmptyState " +
   "FilterChips FormNote FormPage FramePlayer GroupCard HeadCard Icon IconButton InfoRow Input InputRow " +
-  "LegacyButton ListRow Logo MoneyLines MonthGrid MoreRow NoteBox Notice NumberColumns OutlineRows PageFooter PagePicture " +
+  "JobRow LegacyButton ListRow Logo MoneyLines MonthGrid MoreRow NoteBox Notice NumberColumns OutlineRows PageFooter PagePicture " +
   "LoadingRows PageSection PasswordInput PeekOver PhoneInput PictureChoices ProgressBar QuickActions RunningChart Segmented ShareChoices SheetPage StartPage " +
-  "StateCard StatStrip StepRow TabBar TextField TextLink WelcomePage"
+  "StateCard StatStrip StepGroup StepRow StepTiles TabBar TextField TextLink WelcomePage"
 ).split(" ");
 
 /** On a tab the content takes the title, which the test reads from the props. */
@@ -537,7 +537,8 @@ export async function shell() {
       host("ReadNote", { body: text, note: line, isError }, action(retry)),
     EditPage: ({ save, problem, children, ...props }: Props) =>
       host("EditPage", props, [children, problem, action(save)]),
-    TabScreen: (props: Props) => host("TabScreen", {}, [props.titleAction, props.children]),
+    TabScreen: (props: Props) =>
+      host("TabScreen", {}, [props.over, props.titleAction, props.children]),
   };
 }
 
@@ -634,9 +635,12 @@ function walkComponent(
 }
 
 // The `action` of a sheet or a state card is words with a press; a group card's is an element.
-const TAKES_WORDS = ["SheetPage", "StateCard"];
+const TAKES_WORDS = ["SheetPage", "StateCard", "DayCard", "JobRow"];
 const slotsOf = (type: string) =>
-  TAKES_WORDS.includes(type) ? SLOTS.filter((name) => name !== "action") : SLOTS;
+  SLOTS.filter(
+    (name) =>
+      !(name === "action" && TAKES_WORDS.includes(type)) && !(name === "end" && type === "JobRow"),
+  );
 
 /** Words with a press that a page or a dialog takes as an object. */
 function actions(type: string, props: Props): Node[] {
@@ -647,6 +651,7 @@ function actions(type: string, props: Props): Node[] {
     TAKES_WORDS.includes(type) ? props.action : null,
     props.main,
     props.second,
+    type === "StepGroup" ? props.more : null,
   ];
   return (all as ({ label?: string; onPress?: unknown } | null | undefined)[]).flatMap((one) =>
     one?.label && one.onPress ? [{ type: "Action", props: { ...one }, kids: [one.label] }] : [],
@@ -667,9 +672,13 @@ function ownWords(type: string, props: Props): string[] {
   const money = (Array.isArray(props.lines) ? (props.lines as Props[]) : []).flatMap((one) =>
     typeof one.amount === "string" ? [one.label, one.amount] : [],
   );
+  // JobRow: its end is words, not a part.
+  const end = type === "JobRow" ? (props.end as Props | undefined) : undefined;
   return [
     ...own,
-    ...[...many, ...money].filter((word): word is string => typeof word === "string"),
+    ...[...many, ...money, end?.top, end?.under].filter(
+      (word): word is string => typeof word === "string",
+    ),
   ];
 }
 

@@ -6,7 +6,17 @@
 // Query keeps the last good data under an error, so the names would come back.
 import { environmentManager, QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { A, board, fakeApi, noAnswer, ok, refused, roles, sarahs, TECH } from "./fake-board";
+import {
+  A,
+  board,
+  fakeApi,
+  noAnswer,
+  ok,
+  refused,
+  roles,
+  sarahs,
+  TECH,
+} from "../../../test/board.fake";
 import { getStartedOptions } from "./get-started";
 
 const load = () => import("./board-read");

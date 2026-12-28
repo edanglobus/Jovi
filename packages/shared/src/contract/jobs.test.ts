@@ -632,13 +632,14 @@ describe("getBoard contract", () => {
     expect(apiRoutes).toContain(getBoard);
   });
 
-  it("given a board row with an address or customer phone, when it is parsed, then they are dropped", () => {
+  it("given a board row with a customer phone, when it is parsed, then it is dropped and the address stays (B923)", () => {
     const parsed = getBoard.response.schema.shape.openNow.element.parse({
       ...row,
       address: "1 Main St",
       phone: "+15551234567",
+      customerPhone: "+15551234567",
     });
-    expect(parsed).toEqual(row);
+    expect(parsed).toEqual({ ...row, address: "1 Main St" });
   });
 
   // Spec: agent-os/specs/2026-12-15-0800-unavailable-mark

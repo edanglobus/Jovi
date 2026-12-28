@@ -1,5 +1,5 @@
 import type { TextEntry } from "@jovi/shared";
-import { insightTexts, PRODUCT_NAME, statusTexts } from "@jovi/shared";
+import { insightTexts, PRODUCT_NAME, stepTexts } from "@jovi/shared";
 
 // Every word the app shows, by key (constants-and-text.md). US English for V0; `he.ts` comes
 // later with the same keys. Words fit any service business, not only locksmiths.
@@ -23,7 +23,7 @@ export const en = {
   "common.noAnswer": "We can't tell if this worked. Check your connection and try again.",
 
   // A job's status word, the same in both apps (B481).
-  ...statusTexts,
+  ...stepTexts,
 
   // Sign in (B11). Design: design/mobile/onboarding-and-login
   "auth.welcome.title": "Your day, sorted",
@@ -1047,6 +1047,66 @@ export const en = {
   "today.noJobs": "{day}, no open jobs",
   // Read aloud: which card or row the button is about.
   "today.buttonFor": "{button}: {title}",
+  // The new look (B899): the blue card, the four counts, the day's money, then the jobs by step
+  "day.title": "Today",
+  "day.progress": { one: "{done} of {count} job done", other: "{done} of {count} jobs done" },
+  "day.late": "{name} is {time} late",
+  "day.lateYou": "You're {time} late",
+  "day.call": "Call",
+  "day.open": "Open",
+  "day.morning": "Good morning",
+  "day.morningName": "Good morning, {name}",
+  "day.morningJobs": { one: "{count} job today", other: "{count} jobs today" },
+  "day.morningNeed": {
+    one: "{jobs}, {count} still needs a tech",
+    other: "{jobs}, {count} still need a tech",
+  },
+  "day.need": { one: "{count} job needs a tech", other: "{count} jobs need a tech" },
+  "day.notTaken": { one: "{count} job isn't taken yet", other: "{count} jobs aren't taken yet" },
+  "day.needAt": { one: "It is {when}", other: "The first is {when}" },
+  "day.needWaits": { one: "It has waited {time}", other: "The first has waited {time}" },
+  "day.when.today": "at {time}",
+  "day.when.day": "on {day} at {time}",
+  "day.ownAt": "You're at {place}",
+  "day.ownAtName": "You're at {name}'s",
+  "day.ownOnTheWay": "You're on the way to {place}",
+  "day.ownNext": "Your job is {when}",
+  "day.ownNow": "Your job is waiting for you",
+  "day.calm": "Nothing needs you now",
+  "day.next": "Next is {name} {when}",
+  "day.nextNow": "Next is {name}",
+  "day.underWay": { one: "{count} job is under way", other: "{count} jobs are under way" },
+  "day.allDone": { one: "Today's job is done", other: "All {count} jobs are done" },
+  "day.booked": "{amount} booked today",
+  "day.none": "No jobs today",
+  "day.tiles": "Show only",
+  "day.tile.needsTech": "Needs a tech",
+  "day.tile.notTaken": "Not taken",
+  "day.tile.underWay": "Under way",
+  "day.tile.comingUp": "Coming up",
+  "day.tile.done": "Done",
+  "day.tile.spoken": { one: "{label}, {count} job", other: "{label}, {count} jobs" },
+  "day.tile.empty": "No jobs here now.",
+  "day.money.booked": "Booked",
+  "day.money.paid": "Paid so far",
+  "day.money.left": "Left for you",
+  "day.notTakenYet": "Not taken yet",
+  "day.take": "Take it",
+  "day.you": "You",
+  "day.sentTo": { one: "Sent to {count} tech", other: "Sent to {count} techs" },
+  "day.lateRow": "{name}, {time} late",
+  "day.waiting": "Waiting {time}",
+  "day.showMore": "Show {count} more",
+  "day.tomorrow": "Tomorrow",
+  "day.comingUp": "Coming up",
+  "day.jobs": { one: "{count} job", other: "{count} jobs" },
+  "day.callCustomer": "Call customer",
+  "day.callTech": "Call tech",
+  "day.changeTech": "Change tech",
+  "day.noPhone": "No phone number is saved for this customer.",
+  "day.quiet": "No jobs ahead",
+  "day.quietName": "No jobs ahead, {name}",
+  "day.quietLine": "New ones can still come in until midnight.",
   "doNow.button": "Do it now",
   "doNow.title": "Do this job now?",
   "doNow.body": "It is planned for {planned}.",

@@ -7,6 +7,7 @@ import {
   businessClock,
   callUrl,
   firstNameOf,
+  openJobsOf,
   statusWord,
   type TodayItem,
 } from "@jovi/shared";
@@ -26,7 +27,6 @@ import {
 } from "../job-words";
 import { whoTakesItRoute } from "../who-takes-it";
 import type { NeedButton } from "./needs-you";
-import { openJobs } from "./open-jobs";
 import { type BoardView, may, tapJob } from "./view";
 
 const OPEN_STEPS = ["needs_tech", "offered", "accepted", "on_the_way", "arrived"] as const;
@@ -161,7 +161,7 @@ function countText(total: number, late: number): string {
 
 /** The open steps that have a job, each with its jobs by start. */
 export function stepCards(board: Board, view: BoardView) {
-  const jobs = openJobs(board).sort((a, b) => startOf(a) - startOf(b));
+  const jobs = openJobsOf(board).sort((a, b) => startOf(a) - startOf(b));
   return OPEN_STEPS.map((step) => {
     const rows = jobs
       .filter((job) => stepOf(job) === step)
@@ -180,7 +180,7 @@ export function stepCards(board: Board, view: BoardView) {
 
 /** What stands where the steps would, on a day with no job at all; null otherwise. */
 export function emptyDay(board: Board, view: BoardView) {
-  if (board.totals.jobs > 0 || board.closed.length > 0 || openJobs(board).length > 0) return null;
+  if (board.totals.jobs > 0 || board.closed.length > 0 || openJobsOf(board).length > 0) return null;
   const line = may(view, "job.create") ? t("board.nothingBookedBody") : null;
   return { title: t("board.nothingBooked"), line };
 }

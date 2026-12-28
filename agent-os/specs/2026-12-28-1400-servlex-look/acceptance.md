@@ -22,23 +22,23 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 
 ## Today, the owner (B897, B899, B904)
 
-- [ ] Given a late job, a job with no tech and a normal day, when Today opens, then the blue card says the late job; without it the job with no tech; else the next job
-- [ ] Given it is before noon and no job has started, then the card says good morning with the person's name
-- [ ] Given each job of the day, then it shows once, under its step, done last
-- [ ] Given more than three jobs in a step, then three show with "Show N more"
-- [ ] Given done and open jobs, then Booked, Paid so far and Left for you are whole cents that match the split, and an owner's own job counts whole
+- [ ] Given a late job, a job with no tech and a normal day, when Today opens, then the blue card says the late job; without it the job with no tech; else the next job (phone done, B899)
+- [ ] Given it is before noon and no job has started, then the card says good morning with the person's name (phone done, B899)
+- [ ] Given each job of the day, then it shows once, under its step, done last (phone done, B899)
+- [ ] Given more than three jobs in a step, then three show with "Show N more" (phone done, B899)
+- [ ] Given done and open jobs, then Booked, Paid so far and Left for you are whole cents that match the split, and an owner's own job counts whole (phone done, B899)
 - [x] Given a job with no price, a price of zero, a loss from parts, and an odd cent, then Left for you follows the same rounding as the close
-- [ ] Given no jobs ahead, when it is before 00:00 in the business's time zone, then Bax and the day's numbers show
-- [ ] Given no jobs ahead, when a job comes in for tonight, then Bax goes and the job shows
-- [ ] Given 00:00 passes while Today is open, then it shows the next day and its jobs
-- [ ] Given a job from yesterday is not closed, when the next day starts, then it still shows under Needs you
-- [ ] Given a phone and a business in two time zones, then the day is the business's
-- [ ] Given a job is swiped on the phone, then Call customer, Call tech and Change tech show, and a screen reader has the same three as actions
-- [ ] Given a job with no phone saved for its tech, then Call tech is not there
-- [ ] Given a business with no techs, then "Who goes" and "Needs a tech" are nowhere
+- [ ] Given no jobs ahead, when it is before 00:00 in the business's time zone, then Bax and the day's numbers show (phone done, B899)
+- [ ] Given no jobs ahead, when a job comes in for tonight, then Bax goes and the job shows (phone done, B899)
+- [ ] Given 00:00 passes while Today is open, then it shows the next day and its jobs (phone done, B899)
+- [ ] Given a job from yesterday is not closed, when the next day starts, then it still shows under Needs you (phone done, B899)
+- [ ] Given a phone and a business in two time zones, then the day is the business's (phone done, B899)
+- [x] Given a job is swiped on the phone, then Call customer, Call tech and Change tech show, and a screen reader has the same three as actions
+- [x] Given a job with no phone saved for its tech, then Call tech is not there
+- [ ] Given a business with no techs, then "Who goes" and "Needs a tech" are nowhere (phone done, B899)
 - [ ] Given Today on the web, when a job is dropped on a name or a name is picked in its row, then the tech is changed as by Change tech, with the same overlap question
 - [ ] Given a drop fails, then the job goes back to its place and a sentence says why
-- [ ] Given loading, an error, no connection and two businesses, then each shows as today's page does
+- [ ] Given loading, an error, no connection and two businesses, then each shows as today's page does (phone done, B899)
 
 ## Today, the tech (B898, B900)
 

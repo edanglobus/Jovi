@@ -75,6 +75,8 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 
 ## Today (B352, `features/today`)
 
+- Two pages until B920 (ADR 0028): `TodayPage` picks. The new one is `OwnerDayScreen` (B899): `use-owner-day.ts` reads,
+  `ownerDay` of `@jovi/shared` says what matters most and each job's step, `features/board/day-look.ts` words it
 - `today.ts` says which parts show and in which order. The owner's cards are in `features/board`, the tech's in `features/tech-job`
 - `features/job-words` has what Jobs and Today both say about a job (title, late line, money, which page a row opens): plain `.ts`
 - Two parts or more that can't load give one note with one Try again (`shownParts` in `today.ts`, B821): a new part

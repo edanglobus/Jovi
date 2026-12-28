@@ -212,13 +212,13 @@ describe("board repo", () => {
     });
   });
 
-  it("given a row with an address, when it is read, then the address is dropped", async () => {
+  it("given a row with an address and the customer's phone, when it is read, then the address stays and the phone is dropped", async () => {
     const db = createFakeDb(() => [
       {
         answer: {
           time_zone: "America/New_York",
           day: "2026-12-14",
-          open_now: [{ ...savedRow, address: "1 Main St" }],
+          open_now: [{ ...savedRow, address: "1 Main St", customer_phone: "+15555550100" }],
           today: [],
           closed: [],
           revenue_cents: 0,
@@ -233,7 +233,8 @@ describe("board repo", () => {
       },
     ]);
     const board = await createBoardRepo(db).read(OLIVE, BUSINESS);
-    expect(board.openNow[0]).not.toHaveProperty("address");
+    expect(board.openNow[0]).toHaveProperty("address", "1 Main St");
+    expect(JSON.stringify(board)).not.toContain("+15555550100");
   });
 
   // Spec: agent-os/specs/2026-12-15-1150-board-row-details

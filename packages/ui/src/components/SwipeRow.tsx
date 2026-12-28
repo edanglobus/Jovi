@@ -67,14 +67,28 @@ export function SwipeRow({ actions, children }: SwipeRowProps) {
     }),
   ).current;
 
+  // At rest nothing is drawn behind the row: its blue would show at the group's round corners.
+  const shown = at.interpolate({
+    inputRange: [-1, 0, 1],
+    outputRange: [1, 0, 1],
+    extrapolate: "clamp",
+  });
+
   if (actions.length === 0) return children;
   return (
     <View className="overflow-hidden" {...pan.panHandlers}>
-      <View
+      <Animated.View
         // Closed, they are behind the row: not to be reached by a screen reader or a key.
         aria-hidden={!isOpen}
-        className="absolute inset-y-0 end-0 flex-row"
-        style={{ pointerEvents: isOpen ? "auto" : "none" }}
+        style={{
+          position: "absolute",
+          top: 0,
+          bottom: 0,
+          end: 0,
+          flexDirection: "row",
+          opacity: shown,
+          pointerEvents: isOpen ? "auto" : "none",
+        }}
       >
         {actions.map((action, index) => (
           <DimmingPressable
@@ -99,7 +113,7 @@ export function SwipeRow({ actions, children }: SwipeRowProps) {
             </Text>
           </DimmingPressable>
         ))}
-      </View>
+      </Animated.View>
       <Animated.View style={{ transform: [{ translateX: at }] }}>
         <View className="bg-bg-card">{children}</View>
       </Animated.View>

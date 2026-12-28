@@ -1640,7 +1640,7 @@ export const getJobMoney = defineRoute({
 });
 
 // Spec: agent-os/specs/2026-12-14-1720-owner-board
-/** One job on the owner's board: no address or phone; the customer name only with `customer.view`. */
+/** One job on the owner's board: no phone; the customer name and the address only with `customer.view`. */
 export const boardJobSchema = z.object({
   id: z.uuid(),
   number: jobNumberSchema,
@@ -1660,6 +1660,15 @@ export const boardJobSchema = z.object({
   offeredTo: z.int().min(0),
   amountCents: z.int().nullable().describe("Done jobs only, before tax"),
   taxCents: listedTax.describe("Done jobs only: the tax on top of amountCents; 0 without a rate"),
+  // Spec: agent-os/specs/2026-12-28-1400-servlex-look (B923). Left out by an API from before it.
+  address: z.string().nullable().optional().describe("Null where customerName may not be seen"),
+  quotedPriceCents: z.int().nullable().optional().describe("Cents, before tax; null when not set"),
+  minutes: z.int().min(1).optional().describe("How long the job takes"),
+  paymentMethod: z.enum(paymentMethods).nullable().optional().describe("Done jobs only"),
+  isUnpaid: z
+    .boolean()
+    .optional()
+    .describe("Only in `closed`: its invoice was sent and is not paid. False without job.close"),
 });
 
 export type BoardJob = z.infer<typeof boardJobSchema>;
@@ -1809,6 +1818,12 @@ const boardSchema = z.object({
         .int()
         .describe(
           "Amounts of done jobs with their tax, plus quoted prices of open ones before tax",
+        ),
+      paidCents: z
+        .int()
+        .optional()
+        .describe(
+          "revenueCents without the jobs whose invoice still waits. Left out by an API from before B923",
         ),
       techsOweCents: z
         .int()

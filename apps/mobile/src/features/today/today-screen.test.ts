@@ -38,9 +38,9 @@ const screen = () => read("features/today/screens/TodayScreen.tsx");
 
 describe("the page", () => {
   it("Given the Today tab, then its route only renders the feature's screen", () => {
-    expect(route()).toMatch(/<TodayScreen \/>/);
+    expect(route()).toMatch(/<TodayPage \/>/);
     expect(route().match(/from "/g)).toHaveLength(1);
-    expect(read("features/today/index.ts")).toContain("TodayScreen");
+    expect(read("features/today/index.ts")).toContain("TodayPage");
   });
 
   it("Given anyone, then Today has no List / Calendar switch and no calendar, and uses nothing of `features/calendar`", () => {

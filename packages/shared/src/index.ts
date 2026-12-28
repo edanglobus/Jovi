@@ -1088,7 +1088,14 @@ export {
   type FeedbackSteps,
 } from "./feedback-steps";
 export { firstNameOf } from "./first-name";
-export { type DateFormat, formatDate, formatDay, formatTime, weekdayName } from "./format/date";
+export {
+  type DateFormat,
+  formatDate,
+  formatDay,
+  formatLongDay,
+  formatTime,
+  weekdayName,
+} from "./format/date";
 export { dateTimeFormat } from "./format/kept-formats";
 export {
   listedJobWords,
@@ -1310,6 +1317,15 @@ export {
 } from "./new-look";
 export { canRemoveNote, type NoteBy, noteBy } from "./next-time-note";
 export { onTheWayText } from "./on-the-way-text";
+export {
+  type DayJob,
+  type DayNow,
+  type DayStep,
+  jobMoment,
+  type OwnerDay,
+  openJobsOf,
+  ownerDay,
+} from "./owner-day";
 export {
   addressSearchOffError,
   featureOffError,
