@@ -8,7 +8,8 @@
 .page-background > div {
   position: sticky;
   inset-block-start: 0;
-  block-size: 100lvh;
+  /* Not lvh: a phone browser's own bar would cover the drawing, which stands at the end. */
+  block-size: 100dvh;
   max-block-size: 100%;
   background: linear-gradient(to bottom, var(--color-bg-top), var(--color-bg-page));
 }

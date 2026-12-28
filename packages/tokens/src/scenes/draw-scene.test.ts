@@ -2,8 +2,9 @@
 import { describe, expect, it } from "vitest";
 import { colorsFor } from "../colors-for";
 import { contrastRatio } from "../contrast";
+import { streetColors } from "../street-colors";
 import { drawScene, sceneBox, sceneGrounds, sceneMascots, sceneSkies } from "./draw-scene";
-import { partsDone, SCENES, type SceneSize } from "./scene";
+import { partsDone, SCENES, type Scene, type SceneSize } from "./scene";
 
 const SIZES: SceneSize[] = ["wide", "narrow"];
 const LOOKS = ["light", "dark"] as const;
@@ -70,10 +71,44 @@ const over = (first: string, second: string, part: number) =>
 const MASCOT_COLORS = ["#1A36B8", "#2F5BEA", "#0E1B2B", "#FFFFFF"];
 
 describe("words on a card over a drawing", () => {
+  const worstOn = (look: "light" | "dark", background: Scene | "street", behind: Set<string>) => {
+    const { bg, text, status, money } = colorsFor(look, background);
+    const words = [
+      text.primary,
+      text.secondary,
+      text.tertiary,
+      text.link,
+      status.warning,
+      status.danger,
+      money.positive,
+    ];
+    const solid = Number.parseInt(bg.card.slice(7), 16) / 255;
+    expect(solid).toBeLessThan(1);
+    return Math.min(
+      ...[...behind].flatMap((color) =>
+        words.map((word) => contrastRatio(word, over(bg.card, color, solid))),
+      ),
+    );
+  };
+
+  it.each([
+    ["morning", "light"],
+    ["evening", "light"],
+    ["night", "dark"],
+  ] as const)(
+    "Given the street in the %s, then every word on a card passes AA over each of its colors",
+    (sky, look) => {
+      const colors = JSON.stringify(streetColors[sky]).match(/#[0-9A-Fa-f]{6}/g) ?? [];
+
+      expect(
+        worstOn(look, "street", new Set([...colors, ...MASCOT_COLORS])),
+      ).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+
   it.each(SCENES.flatMap((scene) => LOOKS.map((look) => ({ scene, look }))))(
     "Given $scene in $look, then every word on a card passes AA over each of its colors",
     ({ scene, look }) => {
-      const { bg, text, status, money } = colorsFor(look, scene);
       const drawn = SIZES.flatMap((size) => {
         const svg = drawScene({ scene, size, look, share: 1, hasMascot: true });
         return [...svg.matchAll(/#[0-9A-Fa-f]{6}/g)].map(([hex]) => hex);
@@ -84,25 +119,8 @@ describe("words on a card over a drawing", () => {
         ...sceneSkies[scene][look],
         sceneGrounds[scene][look],
       ]);
-      const words = [
-        text.primary,
-        text.secondary,
-        text.tertiary,
-        text.link,
-        status.warning,
-        status.danger,
-        money.positive,
-      ];
-      const solid = Number.parseInt(bg.card.slice(7), 16) / 255;
 
-      const worst = Math.min(
-        ...[...behind].flatMap((color) =>
-          words.map((word) => contrastRatio(word, over(bg.card, color, solid))),
-        ),
-      );
-
-      expect(solid).toBeLessThan(1);
-      expect(worst).toBeGreaterThanOrEqual(4.5);
+      expect(worstOn(look, scene, behind)).toBeGreaterThanOrEqual(4.5);
     },
   );
 });

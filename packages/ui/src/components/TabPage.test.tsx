@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // Spec: agent-os/specs/2026-12-23-0038-phone-shell-v4 (Tab page). Looks: visual/phone-shell.spec.ts.
-import { act } from "react";
+import { act, Fragment } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { mount, press, readAloud } from "../../testing/phone";
 import { Badge, Button, FormNote, Logo, PageFooter, TabPage } from "../index";
@@ -184,6 +184,32 @@ describe("@jovi/ui TabPage", () => {
     view.done();
   });
 
+  it("Given the bar has the button, then the one in the list is not read out too, and a new list starts with no bar", () => {
+    let scrollDown = () => undefined as void;
+    const page = (list: string) => (
+      <TabPage title="Jobs" topInset={59} end={<Button>{SAVED}</Button>}>
+        {({ title, onScroll }) => {
+          scrollDown = () =>
+            onScroll({ nativeEvent: { contentOffset: { x: 0, y: 200 } } } as Parameters<
+              typeof onScroll
+            >[0]);
+          return <Fragment key={list}>{title}</Fragment>;
+        }}
+      </TabPage>
+    );
+    const view = mount(page("empty"));
+    const read = () =>
+      view.all("button").filter((button) => button.closest('[aria-hidden="true"]') === null).length;
+
+    act(() => scrollDown());
+    const scrolled = { all: view.all("button").length, read: read() };
+    view.show(page("jobs"));
+
+    expect(scrolled).toEqual({ all: 2, read: 1 });
+    expect({ all: view.all("button").length, read: read() }).toEqual({ all: 1, read: 1 });
+    view.done();
+  });
+
   it("Given words with no card, then they get a back over a background, and none on Clean", () => {
     const backOf = (background?: { picture: null; top: string }) => {
       const view = mount(
@@ -197,7 +223,9 @@ describe("@jovi/ui TabPage", () => {
       return backgroundColor;
     };
 
-    expect(backOf({ picture: null, top: "#A8C6FF" })).toMatch(/^(#FFFFFF|rgb\(255, 255, 255\))$/i);
+    expect(backOf({ picture: null, top: "#A8C6FF" })).toMatch(
+      /^(#FFFFFF|rgba?\(255, 255, 255(, 1(\.00)?)?\))$/i,
+    );
     expect(backOf()).toMatch(/^(|transparent|rgba\(0, 0, 0, 0(\.00)?\))$/);
   });
 

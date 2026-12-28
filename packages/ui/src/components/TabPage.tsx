@@ -2,7 +2,7 @@
 // under it. On a tab the title moves away with the content, and a small bar takes its place
 // (spec 2026-12-28-1000-full-page-backgrounds). On a page under a tab it stays.
 
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import {
   type LayoutChangeEvent,
   type ScrollViewProps,
@@ -68,8 +68,18 @@ export function TabPage({
 }: TabPageProps) {
   const { bg } = useColors();
   const isMoving = typeof children === "function";
-  const { place, onScroll, onLayout } = useTitlePlace(topInset);
-  const title = <Head {...head} topInset={topInset} isMoving={isMoving} onLayout={onLayout} />;
+  const { place, onScroll, onLayout, onNewScroll } = useTitlePlace(topInset);
+  const titleRow = (
+    <Head
+      {...head}
+      topInset={topInset}
+      isMoving={isMoving}
+      isGone={place === "gone"}
+      isOnPicture={background !== undefined}
+      onLayout={onLayout}
+      onNew={onNewScroll}
+    />
+  );
   return (
     <View className="flex-1 bg-bg-page">
       {background ? (
@@ -87,11 +97,11 @@ export function TabPage({
       )}
       {isMoving ? (
         <OnPictureContext value={background !== undefined}>
-          <View className="min-h-0 flex-1">{children({ title, onScroll })}</View>
+          <View className="min-h-0 flex-1">{children({ title: titleRow, onScroll })}</View>
         </OnPictureContext>
       ) : (
         <>
-          {title}
+          {titleRow}
           <View className="min-h-0 flex-1 gap-4 px-4">{children}</View>
         </>
       )}
@@ -110,14 +120,25 @@ function Head({
   end,
   topInset,
   isMoving,
+  isGone,
+  isOnPicture,
   onLayout,
+  onNew,
 }: Pick<TabPageProps, "title" | "subtitle" | "back" | "steps" | "start" | "end" | "topInset"> & {
   isMoving: boolean;
+  /** Its button is in the small bar now. */
+  isGone: boolean;
+  isOnPicture: boolean;
   onLayout: (event: LayoutChangeEvent) => void;
+  /** A new title is in a new scroll view, which starts at its top. */
+  onNew: () => void;
 }) {
+  useEffect(onNew, [onNew]);
   const line = subtitle ? (
-    // A tab's line stands on the background's own color, where the lighter gray is hard to read.
-    <Text className={`font-sans text-body ${back ? "text-text-tertiary" : "text-text-secondary"}`}>
+    // Over a background it stands on that color, where the lighter gray is hard to read.
+    <Text
+      className={`font-sans text-body ${isOnPicture ? "text-text-secondary" : "text-text-tertiary"}`}
+    >
       {subtitle}
     </Text>
   ) : null;
@@ -159,7 +180,11 @@ function Head({
             {title}
           </Text>
         )}
-        {end ? <View className="ms-auto">{end}</View> : null}
+        {end ? (
+          <View aria-hidden={isGone} className="ms-auto">
+            {end}
+          </View>
+        ) : null}
       </View>
       {isPerson ? null : line}
     </View>
@@ -217,6 +242,7 @@ function useTitlePlace(topInset: number) {
   const rowEnd = useRef(topInset + BAR);
   return {
     place,
+    onNewScroll: useCallback(() => setPlace("top"), []),
     onLayout: ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
       rowEnd.current = layout.y + layout.height;
     },
