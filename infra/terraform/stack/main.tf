@@ -76,6 +76,8 @@ module "api" {
     SUPABASE_PUBLISHABLE_KEY = var.supabase_publishable_key
     # The web's "Stay logged in" box (B118): on only after the GoTrue hand check on this env.
     WEB_STAY_LOGGED_IN = var.api.web_stay_logged_in
+    # The Servlex look on the web (ADR 0028): off, choice or on.
+    NEW_LOOK = var.api.new_look
     # The app's page in each store, for the join page buttons (B478). Empty: no button.
     APP_STORE_URL  = var.api.app_store_url
     PLAY_STORE_URL = var.api.play_store_url

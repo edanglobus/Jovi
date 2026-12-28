@@ -79,6 +79,8 @@ const configFields = z.object({
   // "Stay logged in for 30 days" on the hosted web (B118). Off until the GoTrue hand check
   // (spec 2026-12-15-0555-web-session-hardening) passed on that environment's project.
   WEB_STAY_LOGGED_IN: optionalEnv(z.enum(["on", "off"])).transform((value) => value ?? "off"),
+  // The Servlex look on the hosted web (ADR 0028): off, choice (each person picks) or on. Not set: off.
+  NEW_LOOK: optionalEnv(z.enum(["off", "choice", "on"])),
   // The app's page in each store, for the join page (B478). Not set: no button for it.
   APP_STORE_URL: optionalEnv(storeUrlSchema),
   PLAY_STORE_URL: optionalEnv(storeUrlSchema),
@@ -166,6 +168,7 @@ export function webPublicConfig(config: Config): Record<string, string> {
     EXPO_PUBLIC_SUPABASE_URL: config.SUPABASE_URL,
     EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: config.SUPABASE_PUBLISHABLE_KEY,
     EXPO_PUBLIC_WEB_STAY_LOGGED_IN: config.WEB_STAY_LOGGED_IN,
+    EXPO_PUBLIC_NEW_LOOK: config.NEW_LOOK,
     EXPO_PUBLIC_APP_STORE_URL: config.APP_STORE_URL,
     EXPO_PUBLIC_PLAY_STORE_URL: config.PLAY_STORE_URL,
     // Help shows the address that feedback goes to (B328).

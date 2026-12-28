@@ -1,5 +1,5 @@
-import { TodayScreen } from "../../features/today";
+import { TodayPage } from "../../features/today";
 
 export default function TodayTab() {
-  return <TodayScreen />;
+  return <TodayPage />;
 }

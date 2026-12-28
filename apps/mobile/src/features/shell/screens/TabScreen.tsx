@@ -1,73 +1,102 @@
 import { tokens } from "@jovi/shared";
-import { Button, Dialog, EmptyRow, GroupCard, TabPage, type TabPageProps } from "@jovi/ui";
+import { Button, Dialog, EmptyRow, GroupCard, TabPage } from "@jovi/ui";
 import type { ReactNode } from "react";
 import { ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
+import { usePageBackground } from "../../appearance";
 import { AppLogo } from "../../brand";
 import { OfflineBar } from "../components/OfflineBar";
 import { useSignOut } from "../hooks/use-sign-out";
 import { useTabBarRoom } from "../hooks/use-tab-bar-room";
+import { TabHeadContext } from "../hooks/use-tab-head";
 import type { AppTab } from "../tabs";
 
+/** Ground over the tab bar, so the drawing stands on it and not on the bar. */
+const GROUND = 12;
+/** After the last card, so the drawing behind the page can be seen. */
+const ROOM_FOR_DRAWING = 160;
+
 /**
- * A tab: title (Today, the first tab, leads with the app icon), with a feature's button on its
- * row (`titleAction`), a notice (`notice`, Today: businesses left out, B154), the offline bar (F15),
- * then its content (`children`, Today: a tech's job offers, B15). `scroll` scrolls the content and
- * keeps the tab bar's room under it; content that scrolls itself leaves it out and uses
- * `useTabBarRoom`. `backdrop` is behind the title (Today: the street, B676). With no content, the "coming soon" state shows until the tab's feature lands
- * (B19, B20). Me always scrolls and signs out at the end, with a warning while changes wait (B243).
+ * A tab: this phone's background, and over it one scroll of the title (Today, the first tab, leads with
+ * the app icon) with a feature's button on its row (`titleAction`), a notice (`notice`, Today: businesses
+ * left out, B154), the offline bar (F15) and the content. A long list scrolls itself (`isList`): it puts
+ * `useTabHead` first. With no content, the "coming soon" state shows. Me signs out at the end, with a
+ * warning while changes wait (B243).
  */
 export function TabScreen({
   tab,
   title,
   subtitle,
+  over,
   titleAction,
   notice,
-  scroll = false,
-  backdrop,
+  isList = false,
   children,
 }: {
   tab: AppTab;
   /** In place of the tab's own name. */
   title?: string;
   subtitle?: string;
+  /** The small line above the title of the new look, which has no logo beside it. */
+  over?: string;
   titleAction?: ReactNode;
   notice?: ReactNode;
-  scroll?: boolean;
-  backdrop?: TabPageProps["backdrop"] | undefined;
+  isList?: boolean;
   children?: ReactNode;
 }) {
   const { top } = useSafeAreaInsets();
   const room = useTabBarRoom();
+  const background = usePageBackground({ isToday: tab === "today", foot: room + GROUND });
+  const endRoom = room + (background?.isDrawn ? ROOM_FOR_DRAWING : tokens.space[6]);
+  const name = t(`tabs.${tab}`);
   return (
     <TabPage
-      title={title ?? t(`tabs.${tab}`)}
+      title={title ?? name}
+      shortTitle={name}
       subtitle={subtitle}
-      start={tab === "today" ? <AppLogo collapsed /> : null}
+      over={over}
+      start={tab === "today" && !over ? <AppLogo collapsed /> : null}
       end={titleAction}
       topInset={top}
-      {...(backdrop ? { backdrop } : {})}
+      background={background}
     >
-      {notice}
-      <OfflineBar />
-      {scroll || tab === "me" ? (
-        <ScrollView
-          contentContainerStyle={{ gap: tokens.space[4], paddingBottom: room + tokens.space[6] }}
-        >
-          {children}
-          {tab === "me" ? <SignOutButton /> : null}
-        </ScrollView>
-      ) : (
-        (children ?? (
-          <GroupCard>
-            <EmptyRow icon="clock" title={t("tabs.soon")} body={t("tabs.soonBody")} />
-          </GroupCard>
-        ))
-      )}
+      {({ title: words, onScroll }) => {
+        const head = (
+          <>
+            {words}
+            {notice}
+            <OfflineBar />
+          </>
+        );
+        if (isList) {
+          return <TabHeadContext value={{ head, onScroll, endRoom }}>{children}</TabHeadContext>;
+        }
+        return (
+          <ScrollView
+            onScroll={onScroll}
+            scrollEventThrottle={16}
+            contentContainerStyle={{
+              gap: tokens.space[4],
+              paddingHorizontal: tokens.space[4],
+              paddingBottom: endRoom,
+            }}
+          >
+            {head}
+            {children ?? (tab === "me" ? null : <ComingSoon />)}
+            {tab === "me" ? <SignOutButton /> : null}
+          </ScrollView>
+        );
+      }}
     </TabPage>
   );
 }
+
+const ComingSoon = () => (
+  <GroupCard>
+    <EmptyRow icon="clock" title={t("tabs.soon")} body={t("tabs.soonBody")} />
+  </GroupCard>
+);
 
 function SignOutButton() {
   const { warning, busy, signOut, stay, drop } = useSignOut();

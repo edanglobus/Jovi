@@ -100,6 +100,22 @@ describe("board repo", () => {
             techs_owe_cents: 41650,
           },
           settle_up_on: "2026-12-18",
+          left_today: {
+            done_cents: 3500,
+            open: [
+              {
+                price_cents: 10000,
+                parts_cents: 2500,
+                tax_basis_points: 800,
+                job_percent: 25,
+                job_type_percent: 55,
+                tech_percent: null,
+                business_percent: 40,
+                tech_owns: false,
+                tech_shares_tax: true,
+              },
+            ],
+          },
         },
       },
     ]);
@@ -136,6 +152,7 @@ describe("board repo", () => {
       ],
       closed: [expect.objectContaining({ status: "done", amountCents: 18000, taxCents: 1440 })],
       revenueCents: 19440,
+      seesPaid: true,
       // Spec: agent-os/specs/2026-12-22-1807-today-api (B375).
       needsYou: [
         { reason: "late", job: row, lateSince: "2026-12-14T16:00:00.123Z", techPhone: null },
@@ -176,16 +193,33 @@ describe("board repo", () => {
       ],
       totals: { jobs: 4, done: 1, inProgress: 1, bookedCents: 89500, techsOweCents: 41650 },
       settleUpOn: "2026-12-18",
+      // Spec: agent-os/specs/2026-12-28-1400-servlex-look (B897)
+      leftToday: {
+        doneCents: 3500,
+        open: [
+          {
+            priceCents: 10000,
+            partsCents: 2500,
+            taxBasisPoints: 800,
+            jobPercent: 25,
+            jobTypePercent: 55,
+            techPercent: null,
+            businessPercent: 40,
+            techOwns: false,
+            techSharesTax: true,
+          },
+        ],
+      },
     });
   });
 
-  it("given a row with an address, when it is read, then the address is dropped", async () => {
+  it("given a row with an address and the customer's phone, when it is read, then the address stays and the phone is dropped", async () => {
     const db = createFakeDb(() => [
       {
         answer: {
           time_zone: "America/New_York",
           day: "2026-12-14",
-          open_now: [{ ...savedRow, address: "1 Main St" }],
+          open_now: [{ ...savedRow, address: "1 Main St", customer_phone: "+15555550100" }],
           today: [],
           closed: [],
           revenue_cents: 0,
@@ -200,7 +234,8 @@ describe("board repo", () => {
       },
     ]);
     const board = await createBoardRepo(db).read(OLIVE, BUSINESS);
-    expect(board.openNow[0]).not.toHaveProperty("address");
+    expect(board.openNow[0]).toHaveProperty("address", "1 Main St");
+    expect(JSON.stringify(board)).not.toContain("+15555550100");
   });
 
   // Spec: agent-os/specs/2026-12-15-1150-board-row-details

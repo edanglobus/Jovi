@@ -22,6 +22,12 @@
   color-scheme: dark;
 }
 
+/* `pictured:` where a background of its own is behind the page: words with no card get one, as they can be
+   over its drawing. In a card it can't be seen. */
+@custom-variant pictured (
+  &:where([data-background]:not([data-background="clean"], [data-background="servlex"]) *)
+);
+
 /* Only the door's own files make classes: no scan of the app (its words would make junk
    classes), and Vite skips node_modules, where the workspace link lives. */
 @source "./";

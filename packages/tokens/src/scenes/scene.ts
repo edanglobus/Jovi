@@ -4,7 +4,7 @@ import type { Look } from "../colors-for";
 export const SCENES = ["road", "workshop", "town", "lights", "kites", "close"] as const;
 export type Scene = (typeof SCENES)[number];
 
-/** `wide`: beside a web page's title. `narrow`: beside a phone's. Two drawings, never one stretched. */
+/** `wide`: a web page's width. `narrow`: a phone's. Two drawings, never one stretched. */
 export type SceneSize = "wide" | "narrow";
 
 export type SceneDay = {
@@ -23,8 +23,8 @@ export type SceneToDraw = Omit<SceneDay, "isWide" | "isDark"> & {
 };
 
 /**
- * `start`: the first x the title's words leave free. `lead`: how far soft ground (a hill, clouds) runs
- * on under the words. `end`: the page's end. `ground`: the first card's top.
+ * `start`, `end`: the x of the page's edges. `lead`: soft ground (a hill, clouds) before its start, out of
+ * the page. `ground`: the y a drawing stands on.
  */
 export const FRAMES = {
   wide: { start: 430, lead: 100, end: 1176, ground: 134 },

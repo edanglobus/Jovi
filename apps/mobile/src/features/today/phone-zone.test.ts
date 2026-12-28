@@ -15,7 +15,7 @@ vi.mock("../shell", () => ({
 }));
 // The real `useBoards` hears when the app comes to the front, which draws Today again.
 vi.mock("../new-job", () => ({ UnfinishedJobs: () => null }));
-vi.mock("../appearance", () => ({ useTodayPicture: () => undefined }));
+vi.mock("../appearance", () => ({ useDayOnPage: () => undefined }));
 vi.mock("../board", () => ({
   boardBusinesses: () => [],
   useBoards: () => [],

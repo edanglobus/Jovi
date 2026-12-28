@@ -83,7 +83,7 @@ function BusinessRows({ businessId, seesTeam }: { businessId: string; seesTeam: 
       {isNarrow ? null : (
         // Only for the eye: every word that matters is in the rows, so screen readers skip it.
         <aside aria-hidden="true" className="settings-preview">
-          <p>{t("settings.preview.title")}</p>
+          <p className="on-page is-bare">{t("settings.preview.title")}</p>
           <ReceiptPreview
             name={shown("name", business.name)}
             phone={shown("phone", phoneText(business.phone))}

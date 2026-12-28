@@ -50,7 +50,7 @@ describe("the page", () => {
 
     expect(route).toMatch(/<MoneyScreen \/>/);
     expect(screen()).toMatch(/<TabScreen\b[^>]*tab="money"/);
-    expect(screen()).toMatch(/<TabScreen\b[^>]*\bscroll\b/);
+    expect(screen()).not.toMatch(/<TabScreen\b[^>]*\bisList\b/);
     expect(screen() + parts).not.toMatch(/<(ScrollView|FlatList|SectionList)\b/);
   });
 

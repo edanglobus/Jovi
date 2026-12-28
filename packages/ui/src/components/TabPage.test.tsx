@@ -1,10 +1,9 @@
 // @vitest-environment happy-dom
 // Spec: agent-os/specs/2026-12-23-0038-phone-shell-v4 (Tab page). Looks: visual/phone-shell.spec.ts.
-import { act } from "react";
-import { Appearance } from "react-native";
+import { act, Fragment } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { mount, press, readAloud } from "../../testing/phone";
-import { Badge, Button, Logo, PageFooter, showLook, TabPage } from "../index";
+import { Badge, Button, FormNote, Logo, PageFooter, TabPage } from "../index";
 
 vi.mock("../haptic", () => ({ haptic: vi.fn() }));
 vi.mock("react-native", async (load) =>
@@ -55,6 +54,18 @@ describe("@jovi/ui TabPage", () => {
 
     expect(readAloud(heading)).toBe("Money");
     expect(view.host.textContent).toContain(ROWS);
+    view.done();
+  });
+
+  // Spec: agent-os/specs/2026-12-28-1400-servlex-look (B899)
+  it("Given a line over the title, then it is read before it", () => {
+    const view = mount(
+      <TabPage title="Today" over="Monday, December 28" topInset={59}>
+        <Badge>{ROWS}</Badge>
+      </TabPage>,
+    );
+
+    expect(lines(view.host).slice(0, 2)).toEqual(["Monday, December 28", "Today"]);
     view.done();
   });
 
@@ -117,81 +128,117 @@ describe("@jovi/ui TabPage", () => {
     view.done();
   });
 
-  // B676, spec 2026-12-25-2235-backgrounds-dark-mode.
-  it("Given a picture behind the title, then it is silent, takes no touches and comes before the words; the content is after both", () => {
+  // Spec 2026-12-28-1000-full-page-backgrounds, as all below up to the steps.
+  it("Given a background, then it fills the page behind everything, silent and without touches", () => {
     const view = mount(
       <TabPage
         title="Today"
         topInset={59}
-        backdrop={() => ({ picture: <Badge>Street</Badge>, room: 0 })}
+        background={{ picture: <Badge>Street</Badge>, top: "#A8C6FF" }}
       >
         <Badge>{ROWS}</Badge>
       </TabPage>,
     );
     const hidden = [...view.host.querySelectorAll<HTMLElement>('[aria-hidden="true"]')];
-    const picture = hidden.find((one) => one.textContent === "Street");
+    const picture = hidden.find((one) => one.textContent === "Street") as HTMLElement;
 
-    expect(picture).toBeDefined();
+    const { position, pointerEvents } = getComputedStyle(picture);
+
+    expect([position, pointerEvents]).toEqual(["absolute", "none"]);
+    expect(picture.parentElement?.firstElementChild).toBe(picture);
     expect(readAloud(view.host)).not.toContain("Street");
-    expect(getComputedStyle(picture as HTMLElement).pointerEvents).toBe("none");
-    expect(isBefore(picture as HTMLElement, view.one("heading"))).toBe(true);
     view.done();
   });
 
-  it("Given words not measured yet, then the picture is told so", () => {
-    const backdrop = vi.fn(() => ({ picture: null, room: 0 }));
-
+  it("Given content that takes the title, then the title is where the content puts it, once", () => {
     const view = mount(
-      <TabPage title="Today" subtitle="4 jobs" topInset={59} backdrop={backdrop}>
-        <Badge>{ROWS}</Badge>
+      <TabPage title="Jobs" topInset={59}>
+        {({ title }) => (
+          <>
+            <Badge>First</Badge>
+            {title}
+          </>
+        )}
       </TabPage>,
     );
 
-    expect(backdrop).toHaveBeenCalledWith(null);
+    expect(lines(view.host)).toEqual(["First", "Jobs"]);
     view.done();
   });
 
-  // Spec 2026-12-27-1700-after-release-fixes.
-  it("Given a picture that stands under the words, then the content starts under it", () => {
-    const start = (room: number) => {
-      const view = mount(
-        <TabPage
-          title="Today"
-          topInset={59}
-          backdrop={() => ({ picture: <Badge>Street</Badge>, room })}
-        >
-          <Badge>{ROWS}</Badge>
-        </TabPage>,
-      );
-      const titlePart = view.one("heading").parentElement?.parentElement as HTMLElement;
-      const { paddingBottom } = getComputedStyle(titlePart);
-      view.done();
-      return paddingBottom;
+  it("Given it scrolls, then at the top there is no bar, on the way only the clock has a back, and with the title gone a bar has the short name and the button", () => {
+    let scroll: (y: number) => void = () => undefined;
+    const view = mount(
+      <TabPage
+        title="Good evening, Sam"
+        shortTitle="Today"
+        topInset={59}
+        end={<Button>{SAVED}</Button>}
+      >
+        {({ title, onScroll }) => {
+          scroll = (y) =>
+            onScroll({ nativeEvent: { contentOffset: { x: 0, y } } } as Parameters<
+              typeof onScroll
+            >[0]);
+          return title;
+        }}
+      </TabPage>,
+    );
+    const at = (y: number) => {
+      act(() => scroll(y));
+      return { lines: lines(view.host), buttons: view.all("button").length };
     };
+    const top = { lines: ["Good evening, Sam", SAVED], buttons: 1 };
+    const bar = { lines: ["Today", SAVED, "Good evening, Sam", SAVED], buttons: 2 };
 
-    expect([start(0), start(118)]).toEqual(["14px", "118px"]);
+    expect([at(0), at(10), at(200), at(0)]).toEqual([top, top, bar, top]);
+    expect(view.all("heading").map(readAloud)).toEqual(["Good evening, Sam"]);
+    view.done();
   });
 
-  it("Given Clean, then no color is drawn at the top; given Sky, then there is one, but not on a page with a way back", () => {
-    const page = (back?: { label: string; onPress: () => void }) => (
-      <TabPage title="Money" topInset={59} {...(back ? { back } : {})}>
-        <Badge>{ROWS}</Badge>
+  it("Given the bar has the button, then the one in the list is not read out too, and a new list starts with no bar", () => {
+    let scrollDown = () => undefined as void;
+    const page = (list: string) => (
+      <TabPage title="Jobs" topInset={59} end={<Button>{SAVED}</Button>}>
+        {({ title, onScroll }) => {
+          scrollDown = () =>
+            onScroll({ nativeEvent: { contentOffset: { x: 0, y: 200 } } } as Parameters<
+              typeof onScroll
+            >[0]);
+          return <Fragment key={list}>{title}</Fragment>;
+        }}
       </TabPage>
     );
-    const view = mount(page());
-    // The browser's React Native can't set the phone's own look.
-    Object.assign(Appearance, { setColorScheme: () => undefined });
-    const fades = () => view.host.querySelectorAll("linearGradient").length;
-    const clean = fades();
+    const view = mount(page("empty"));
+    const read = () =>
+      view.all("button").filter((button) => button.closest('[aria-hidden="true"]') === null).length;
 
-    act(() => showLook({ look: "light", background: "sky" }));
-    const sky = fades();
-    view.show(page({ label: "Me", onPress: () => undefined }));
-    const withBack = fades();
-    act(() => showLook({ look: "light", background: "clean" }));
+    act(() => scrollDown());
+    const scrolled = { all: view.all("button").length, read: read() };
+    view.show(page("jobs"));
 
-    expect([clean, sky, withBack]).toEqual([0, 1, 0]);
+    expect(scrolled).toEqual({ all: 2, read: 1 });
+    expect({ all: view.all("button").length, read: read() }).toEqual({ all: 1, read: 1 });
     view.done();
+  });
+
+  it("Given words with no card, then they get a back over a background, and none on Clean", () => {
+    const backOf = (background?: { picture: null; top: string }) => {
+      const view = mount(
+        <TabPage title="Money" topInset={59} background={background}>
+          {() => <FormNote>Nothing here</FormNote>}
+        </TabPage>,
+      );
+      const note = [...view.host.querySelectorAll<HTMLElement>('[dir="auto"]')].at(-1);
+      const { backgroundColor } = getComputedStyle(note as HTMLElement);
+      view.done();
+      return backgroundColor;
+    };
+
+    expect(backOf({ picture: null, top: "#A8C6FF" })).toMatch(
+      /^(#FFFFFF|rgba?\(255, 255, 255(, 1(\.00)?)?\))$/i,
+    );
+    expect(backOf()).toMatch(/^(|transparent|rgba\(0, 0, 0, 0(\.00)?\))$/);
   });
 
   // B473, spec 2026-12-26-1900-phone-setup-first-steps.

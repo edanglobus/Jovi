@@ -434,6 +434,8 @@ export {
   type TechFreeAt,
   takeBackJob,
   techFreeAtSchema,
+  UNDO_ACCEPT_SECONDS,
+  undoAccept,
 } from "./contract/dispatch";
 export {
   acceptJobLink,
@@ -727,6 +729,7 @@ export {
   getCanceledJob,
   getFreeTechs,
   getJobDetail,
+  getJobHistory,
   getJobMoney,
   getJobWork,
   getMySchedule,
@@ -738,6 +741,7 @@ export {
   type JobDetail,
   type JobFilters,
   type JobGivenBack,
+  type JobHistoryEvent,
   type JobImported,
   type JobListItem,
   type JobMoney,
@@ -759,6 +763,7 @@ export {
   jobDetailSchema,
   jobFiltersSchema,
   jobGivenBackSchema,
+  jobHistoryEventSchema,
   jobImportedSchema,
   jobLengthMinutesSchema,
   jobListItemSchema,
@@ -1023,6 +1028,7 @@ export {
   propertyChoices,
   sendCustomerEdit,
 } from "./customer-edit";
+export { createDayStore, type DayJobs, type DayOnToday } from "./day-store";
 // Do it now on Today, the same in both apps (B764).
 export { type DoNowProblem, doNowProblem, mayDoNow } from "./do-now";
 export {
@@ -1082,7 +1088,14 @@ export {
   type FeedbackSteps,
 } from "./feedback-steps";
 export { firstNameOf } from "./first-name";
-export { type DateFormat, formatDate, formatDay, formatTime, weekdayName } from "./format/date";
+export {
+  type DateFormat,
+  formatDate,
+  formatDay,
+  formatLongDay,
+  formatTime,
+  weekdayName,
+} from "./format/date";
 export { dateTimeFormat } from "./format/kept-formats";
 export {
   listedJobWords,
@@ -1181,6 +1194,15 @@ export {
   jobEditExtraProblems,
   jobEditExtras,
 } from "./job-edit";
+export {
+  JOB_STEPS,
+  type JobStep,
+  jobStep,
+  STEP_LOOK,
+  type StepColor,
+  stepTextKey,
+  stepTexts,
+} from "./job-steps";
 export {
   type AnswerKind,
   answerKinds,
@@ -1286,8 +1308,24 @@ export {
   techsAt,
   techsOnPage,
 } from "./new-job-who";
+export {
+  isNewLookOn,
+  type NewLookPick,
+  type NewLookSetting,
+  newLookPickOf,
+  newLookSetting,
+} from "./new-look";
 export { canRemoveNote, type NoteBy, noteBy } from "./next-time-note";
 export { onTheWayText } from "./on-the-way-text";
+export {
+  type DayJob,
+  type DayNow,
+  type DayStep,
+  jobMoment,
+  type OwnerDay,
+  openJobsOf,
+  ownerDay,
+} from "./owner-day";
 export {
   addressSearchOffError,
   featureOffError,
@@ -1393,8 +1431,8 @@ export {
   type SceneSize,
   type StreetColors,
   sceneBox,
+  sceneGrounds,
   sceneMascots,
-  sceneNeeds,
   sceneSkies,
   space,
   streetColors,

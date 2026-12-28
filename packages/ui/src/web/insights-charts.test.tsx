@@ -79,7 +79,7 @@ describe("chart parts with the new props", () => {
     expect(shownText(plain)).toEqual(texts);
     expect(shownText(tinted)).toEqual(texts);
     expect(/<h2\b[^>]*>([^<]*)</.exec(plain)?.[1]).toBe("Lockout brings the most");
-    const surface = (out: string) => /^<section\b[^>]*\bbg-bg-surface\b/.test(out);
+    const surface = (out: string) => /^<section\b[^>]*\bbg-bg-card\b/.test(out);
     expect([surface(plain), surface(tinted)]).toEqual([true, false]);
   });
 

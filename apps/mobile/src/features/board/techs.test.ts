@@ -18,7 +18,7 @@ import {
   tech,
   viewOf,
   without,
-} from "./fake-board";
+} from "../../../test/board.fake";
 
 const load = () => import("./techs");
 

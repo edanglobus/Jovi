@@ -22,6 +22,7 @@ const repo = (answer: unknown): OffersRepo => {
     listOpen: call,
     point: call,
     accept: call,
+    undoAccept: call,
     decline: call,
   };
 };

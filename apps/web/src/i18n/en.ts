@@ -2526,6 +2526,8 @@ When you're done, tell me: how many jobs my file has, how many rows you wrote, t
   "settings.tab.appearance": "Appearance",
   "settings.tab.help": "Help",
   // Appearance (B672, design/v4/backgrounds/web-appearance)
+  "settings.appearance.newLook": "New look",
+  "settings.appearance.newLookLine": "You can turn it off again any time.",
   "settings.appearance.look": "Look",
   "settings.appearance.lookLine":
     "Light is easiest to read in daylight. Dark is easier on your eyes at night.",
@@ -2533,8 +2535,7 @@ When you're done, tell me: how many jobs my file has, how many rows you wrote, t
   "settings.appearance.look.dark": "Dark",
   "settings.appearance.look.device": "Same as device",
   "settings.appearance.background": "Background",
-  "settings.appearance.backgroundLine":
-    "The pictures show on Today. The colors show on every page.",
+  "settings.appearance.backgroundLine": "It fills every page, behind your cards.",
   "settings.appearance.background.clean": "Clean",
   "settings.appearance.background.street": "{name}'s street",
   "settings.appearance.background.road": "The S road",

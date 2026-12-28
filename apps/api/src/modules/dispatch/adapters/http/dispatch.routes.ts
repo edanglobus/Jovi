@@ -9,6 +9,7 @@ import {
   measureOfferDistance as measureOfferDistanceRoute,
   sendOffers as sendOffersRoute,
   setAvailability as setAvailabilityRoute,
+  undoAccept as undoAcceptRoute,
 } from "@jovi/shared";
 import type { Hono } from "hono";
 import {
@@ -31,6 +32,7 @@ import type {
   getOffer,
   listMyOffers,
   sendOffers,
+  undoAccept,
 } from "../../application/offers";
 
 export interface DispatchRouteDeps {
@@ -40,6 +42,7 @@ export interface DispatchRouteDeps {
   listMyOffers: ReturnType<typeof listMyOffers>;
   measureOfferDistance: ReturnType<typeof measureOfferDistance>;
   acceptOffer: ReturnType<typeof acceptOffer>;
+  undoAccept: ReturnType<typeof undoAccept>;
   declineOffer: ReturnType<typeof declineOffer>;
   getAvailability: ReturnType<typeof getAvailability>;
   setAvailability: ReturnType<typeof setAvailability>;
@@ -59,6 +62,8 @@ function toHttpError(error: DispatchError): Error {
       return conflict("no_techs", "No one else in your business can accept jobs yet");
     case "job_taken":
       return conflict("job_taken", "Job taken");
+    case "undo_too_late":
+      return conflict("undo_too_late", "It is too late to undo. You can still give the job back");
     case "offer_answered":
       return conflict("offer_answered", "You already answered this offer");
     case "idempotency_key_reused":
@@ -152,6 +157,15 @@ export function mountDispatchRoutes(app: Hono<AppEnv>, deps: DispatchRouteDeps) 
     assertCan(caller, body.businessId, "job.accept");
     const result = await notMemberIsNotFound(() =>
       deps.acceptOffer(caller.userId, body.businessId, params.jobId),
+    );
+    if (!result.ok) throw toHttpError(result.error);
+    return result.value;
+  });
+
+  mountRoute(app, undoAcceptRoute, async ({ caller, params, body }) => {
+    assertCan(caller, body.businessId, "job.accept");
+    const result = await notMemberIsNotFound(() =>
+      deps.undoAccept(caller.userId, body.businessId, params.jobId),
     );
     if (!result.ok) throw toHttpError(result.error);
     return result.value;

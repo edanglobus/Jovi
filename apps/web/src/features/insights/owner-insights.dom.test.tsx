@@ -120,7 +120,7 @@ describe("insights: the month", () => {
     await open();
 
     const cards = [...document.querySelectorAll("section")];
-    const isPlain = (one: Element) => one.classList.contains("bg-bg-surface");
+    const isPlain = (one: Element) => one.classList.contains("bg-bg-card");
     expect(texts(cards[0])[0]).toBe("You kept this month");
     expect(texts(cards[0])).toContain("$10,474");
     expect(cards.length).toBeGreaterThan(TOPICS.length);

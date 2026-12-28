@@ -825,6 +825,10 @@ const openRead = {
     sentAt: "2026-12-22T14:59:00.000Z",
     state: "open",
     area: "Brooklyn",
+    priceCents: null,
+    keepPercent: null,
+    keepCents: null,
+    usualKeep: null,
   },
 };
 const readWorks: Answer = { status: 200, body: openRead };

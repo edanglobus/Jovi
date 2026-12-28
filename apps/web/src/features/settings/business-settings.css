@@ -34,7 +34,7 @@
   overflow: clip;
   border: 1px solid var(--color-border-default);
   border-radius: 20px;
-  background: var(--color-bg-surface);
+  background: var(--color-bg-card);
 }
 
 /* The gray band of every list card (GroupCard). */
@@ -69,7 +69,7 @@
 .settings-row[data-open] {
   align-items: start;
   padding-block: 20px;
-  background: color-mix(in srgb, var(--color-bg-page) 50%, var(--color-bg-surface));
+  background: color-mix(in srgb, var(--color-bg-page) 50%, var(--color-bg-card));
 }
 
 .settings-row-title {
@@ -242,7 +242,7 @@
   padding: 10px 14px;
   border: 1px solid var(--color-border-default);
   border-radius: 12px;
-  background: var(--color-bg-surface);
+  background: var(--color-bg-card);
   cursor: pointer;
 }
 
@@ -284,7 +284,7 @@
   padding: 14px 16px;
   border: 1px solid var(--color-border-default);
   border-radius: 12px;
-  background: var(--color-bg-surface);
+  background: var(--color-bg-card);
   font-size: 14px;
   line-height: 20px;
 }

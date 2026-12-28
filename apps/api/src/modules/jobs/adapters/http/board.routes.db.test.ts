@@ -78,6 +78,8 @@ describe("GET /v1/board: Today", () => {
     expect(board.openNow.map((job) => job.id)).toEqual([late]);
     expect(board.settleUpOn).toBe(board.day);
     expect(board.totals.techsOweCents).toBe(31000);
+    // The late job has no price yet (B897).
+    expect(board.totals.leftCents).toBe(0);
     expect(board.needsYouCount).toBe(2);
     expect(board.needsYou).toEqual([
       expect.objectContaining({
@@ -242,6 +244,33 @@ describe("GET /v1/board: unpaid invoices", () => {
     expect(before.techs.map((one) => one.id)).toContain(tech);
     expect(after).toEqual(before);
     expect(unpaid).toEqual({ invoices: 1, totalCents: 10_284 });
+  });
+
+  // Spec: agent-os/specs/2026-12-28-1400-servlex-look (B923)
+  it("Given a job closed today with an invoice that waits, then its row says where, how it was paid and that it is not paid yet; after Mark paid it is, and without `job.close` nobody is told", async () => {
+    const shop = await newShop();
+    const invoice = await addInvoice(shop, 0);
+    await db.admin.begin(async (tx) => {
+      await tx.unsafe("set local session_replication_role = replica");
+      await tx`update jobs.jobs set closed_at = now() where business_id = ${shop.businessId}`;
+    });
+    const helper = await join(shop, ["job.view_all"]);
+
+    const [owed] = (await readBoard(shop)).closed;
+    const [seen] = (await readBoard(shop, helper)).closed;
+    await onInvoice(shop, invoice, "pay", { paymentMethod: "check" });
+    const [paid] = (await readBoard(shop)).closed;
+
+    expect(owed).toMatchObject({
+      address: "7 Cedar Ct",
+      quotedPriceCents: null,
+      minutes: 60,
+      paymentMethod: "cash",
+      isUnpaid: true,
+    });
+    expect(seen).toMatchObject({ address: null, customerName: null });
+    expect(seen).not.toHaveProperty("isUnpaid");
+    expect(paid?.isUnpaid).toBe(false);
   });
 
   it("Given `job.view_all` without `job.close`, then `unpaid` is null and the rest of the board is there", async () => {

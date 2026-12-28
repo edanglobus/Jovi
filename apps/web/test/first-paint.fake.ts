@@ -10,6 +10,7 @@ interface Page {
   path?: string;
   saved?: string | null;
   savedBackground?: string | null;
+  shownNewLook?: string | null;
   isDark?: boolean;
   /** What the browser refuses, as with cookies blocked. */
   refuses?: "localStorage" | "matchMedia" | "jovi.look" | "jovi.background";
@@ -25,12 +26,18 @@ function paintedHtml({
   path = "/",
   saved = null,
   savedBackground = null,
+  shownNewLook = null,
   isDark = false,
   refuses,
 }: Page) {
   if (!existsSync(SCRIPT)) throw new Error("public/look.js is not there");
   const refuse = () => {
     throw new Error(`${refuses} is refused`);
+  };
+  const kept: Record<string, string | null> = {
+    "jovi.look": saved,
+    "jovi.background": savedBackground,
+    "jovi.new-look-shown": shownNewLook,
   };
   const dataset: { look?: string; background?: string } = {};
   const html = {
@@ -57,8 +64,7 @@ function paintedHtml({
         : {
             getItem(key: string) {
               if (key === refuses) refuse();
-              if (key === "jovi.background") return savedBackground;
-              return key === "jovi.look" ? saved : null;
+              return kept[key] ?? null;
             },
           },
   });

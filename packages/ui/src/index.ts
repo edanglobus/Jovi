@@ -1,6 +1,8 @@
 // Public API of @jovi/ui. Components get added here as they are built from Figma.
 /// <reference path="./uniwind-types.d.ts" />
 
+export type { StepColor } from "@jovi/shared";
+export { type ActionTile, ActionTiles, type ActionTilesProps } from "./components/ActionTiles";
 export { AmountCard, type AmountCardProps } from "./components/AmountCard";
 export { AmountInput, type AmountInputProps } from "./components/AmountInput";
 export { Avatar, type AvatarProps, type AvatarSize } from "./components/Avatar";
@@ -29,6 +31,8 @@ export { CopyRow, type CopyRowProps } from "./components/CopyRow";
 export { CountBadge } from "./components/CountBadge";
 export { CountRow, type CountRowProps } from "./components/CountRow";
 export { type DateStep, DateStepper, type DateStepperProps } from "./components/DateStepper";
+export { DayCard, type DayCardProps } from "./components/DayCard";
+export { type DayNumber, DayNumbers, type DayNumbersProps } from "./components/DayNumbers";
 export { DetailPage, type DetailPageProps } from "./components/DetailPage";
 export { Dialog, type DialogAction, type DialogProps } from "./components/Dialog";
 export { DisclosureRow, type DisclosureRowProps } from "./components/DisclosureRow";
@@ -64,6 +68,7 @@ export {
 export { InfoRow, type InfoRowProps } from "./components/InfoRow";
 export { Input, type InputProps } from "./components/Input";
 export { InputRow, type InputRowProps } from "./components/InputRow";
+export { JobRow, type JobRowProps } from "./components/JobRow";
 export {
   LegacyButton,
   type LegacyButtonProps,
@@ -73,6 +78,7 @@ export {
 export { ListRow, type ListRowProps, type ListRowTone } from "./components/ListRow";
 export { LoadingRows, type LoadingRowsProps } from "./components/LoadingRows";
 export { Logo, type LogoProps } from "./components/Logo";
+export { LogoLine, type LogoLineProps } from "./components/LogoLine";
 export { type MoneyLine, MoneyLines, type MoneyLinesProps } from "./components/MoneyLines";
 export { MonthGrid, type MonthGridDay, type MonthGridProps } from "./components/MonthGrid";
 export { MoreRow, type MoreRowProps } from "./components/MoreRow";
@@ -113,9 +119,13 @@ export { SheetPage, type SheetPageProps } from "./components/SheetPage";
 export { StartPage, type StartPageProps } from "./components/StartPage";
 export { StateCard, type StateCardProps, type StateCardTone } from "./components/StateCard";
 export { StatStrip, type StatStripItem, type StatStripProps } from "./components/StatStrip";
+export { StepGroup, type StepGroupProps } from "./components/StepGroup";
+export { type LineStep, StepLine, type StepLineProps } from "./components/StepLine";
 export { StepRow, type StepRowProps } from "./components/StepRow";
+export { type StepTile, StepTiles, type StepTilesProps } from "./components/StepTiles";
+export type { SwipeAction } from "./components/SwipeRow";
 export { TabBar, type TabBarItem, type TabBarProps, tabBarRoom } from "./components/TabBar";
-export { TabPage, type TabPageProps } from "./components/TabPage";
+export { TabPage, type TabPageProps, type TitleInScroll } from "./components/TabPage";
 export { TextField, type TextFieldProps } from "./components/TextField";
 export { TextLink, type TextLinkProps } from "./components/TextLink";
 export { TopFade } from "./components/TopFade";
@@ -123,5 +133,6 @@ export { type PageInsets, WelcomePage, type WelcomePageProps } from "./component
 export { type HapticKind, haptic } from "./haptic";
 export type { JobTypeIconName } from "./icons/job-type-names";
 export { type LookToShow, showLook, type ThemeColors, themed, useColors, useLook } from "./look";
+export { useWordsBack } from "./on-picture";
 export { radius, space, textStyles, typography } from "./tokens";
 export { useRoomy } from "./use-roomy";

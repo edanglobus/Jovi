@@ -21,7 +21,7 @@ vi.mock("../shell", async () => ({
   useBusinessNames: () => undefined,
 }));
 vi.mock("../new-job", () => ({ UnfinishedJobs: () => null }));
-vi.mock("../appearance", () => ({ useTodayPicture: () => undefined }));
+vi.mock("../appearance", () => ({ useDayOnPage: () => undefined }));
 vi.mock("../board", () => ({
   boardBusinesses: () => [],
   useBoards: () => [],

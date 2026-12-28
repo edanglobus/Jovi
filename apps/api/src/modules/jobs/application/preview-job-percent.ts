@@ -1,46 +1,15 @@
 // The owner's tech share preview for one open job (B187, F4): the saved job percent, what the
 // close follows without one, and the quoted price split at a percent. Writes nothing.
 // Spec: agent-os/specs/2026-12-19-0335-job-percent-screens
-import {
-  type Cents,
-  DEFAULT_TECH_PERCENT,
-  err,
-  type JobPercentPreview,
-  ok,
-  type Result,
-  taxOf,
-} from "@jovi/shared";
-import { pickSplitPercent, splitJob } from "../../ledger";
-import type { JobPercentPeek, JobPercentPreviewRepo } from "./ports";
+import { DEFAULT_TECH_PERCENT, err, type JobPercentPreview, ok, type Result } from "@jovi/shared";
+import { pickSplitPercent, splitQuote } from "../../ledger";
+import type { JobPercentPreviewRepo } from "./ports";
 
 export interface PreviewJobPercentInput {
   businessId: string;
   jobId: string;
   /** The percent to split with; left out: the saved one, else the follow percent. */
   jobPercent?: number | undefined;
-}
-
-/** Same rounding as the close: parts paid back first, the tech's part rounds toward zero. */
-function splitQuote(
-  { partsCents, jobTaxBasisPoints, techSharesTax }: JobPercentPeek,
-  quotedPriceCents: number,
-  percent: number,
-) {
-  const sharedTax = techSharesTax ? taxOf(quotedPriceCents as Cents, jobTaxBasisPoints) : 0;
-  const split = splitJob({
-    amount: (quotedPriceCents + sharedTax) as Cents,
-    partsCents: partsCents as Cents,
-    partsPaidBy: "business",
-    techPercent: percent,
-  });
-  // The contract and the database allow only whole cents and whole percents 0-100: our bug.
-  if (!split.ok) throw new Error(`percent preview split failed: ${split.error}`);
-  const netCents = quotedPriceCents - partsCents;
-  return {
-    netCents,
-    techCutCents: split.value.techShare,
-    businessKeepsCents: netCents - split.value.techShare,
-  };
 }
 
 export const previewJobPercent =
@@ -71,6 +40,14 @@ export const previewJobPercent =
       quotedPriceCents: peek.quotedPriceCents,
       partsCents: peek.partsCents,
       split:
-        peek.quotedPriceCents === null ? null : splitQuote(peek, peek.quotedPriceCents, percent),
+        peek.quotedPriceCents === null
+          ? null
+          : splitQuote({
+              priceCents: peek.quotedPriceCents,
+              partsCents: peek.partsCents,
+              techPercent: percent,
+              taxBasisPoints: peek.jobTaxBasisPoints,
+              techSharesTax: peek.techSharesTax,
+            }),
     });
   };

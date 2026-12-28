@@ -1,5 +1,5 @@
 import { type BackgroundChoice, type Look, sceneOf, streetScene } from "@jovi/shared";
-import { SmallMascotStreet, SmallScene } from "../../brand";
+import { MascotStreet, Scene } from "../../brand";
 import { PageLines } from "./PageLines";
 
 /** The small street is the morning's: the one most people see first. */
@@ -20,12 +20,15 @@ export function BackgroundPicture({
     <span className="look-picture">
       <span className="look-page" data-look={look} data-background={background}>
         {background === "street" ? (
-          <SmallMascotStreet
+          <MascotStreet
             sky={streetScene({ look, hour: MORNING_HOUR, jobs: null }).sky}
             pose="wave"
+            size="narrow"
           />
         ) : null}
-        {scene ? <SmallScene scene={scene} look={look} share={PART_CLOSED} hasMascot /> : null}
+        {scene ? (
+          <Scene scene={scene} look={look} share={PART_CLOSED} hasMascot size="narrow" />
+        ) : null}
         <PageLines />
       </span>
     </span>

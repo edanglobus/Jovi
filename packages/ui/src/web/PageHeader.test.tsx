@@ -49,6 +49,12 @@ describe("@jovi/ui/web PageHeader", () => {
     expect(row?.lastElementChild?.contains(h1 ?? null)).toBe(false);
   });
 
+  it("Given `isOneRow`, then a phone keeps the title and its button in one row", () => {
+    const host = mount(<PageHeader title="Jobs" actions="Import" isOneRow />);
+
+    expect(host.innerHTML).not.toContain("basis-full");
+  });
+
   it("Given a page header with actions, then under 600 px they go below the title", () => {
     const host = mount(<PageHeader title="Team" actions={<button type="button">Invite</button>} />);
 

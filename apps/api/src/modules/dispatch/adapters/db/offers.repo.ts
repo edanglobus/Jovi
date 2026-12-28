@@ -1,12 +1,12 @@
 // Postgres side of OffersRepo and AvailabilityRepo: the dispatch functions (migrations
 // 20261214002000, 20261214203000, 20261215010000, 20261215114000,
-// 20261222210000, 20261223231000, 20261227020000) and the event outbox (20261215065000).
+// 20261222210000, 20261223231000, 20261227020000, 20270103020000) and the event outbox (20261215065000).
 import { type OfferFilter, offerSkipReasons, offerStates } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, type Query, utcTime as utc } from "../../../../platform/db";
 import { onceAsCaller, Refused } from "../../../../platform/idempotency";
 import { writeEvent } from "../../../../platform/outbox";
-import { jobRow } from "../../../jobs";
+import { jobRow, openMoneyOf, openMoneyRow } from "../../../jobs";
 import type { OffersSent } from "../../application/offers";
 import type {
   AvailabilityRepo,
@@ -59,6 +59,16 @@ const assignAnswer = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.enum(["not_found", "not_open", "bad_tech"]) }),
 ]);
 
+const offerMoney = openMoneyRow
+  .extend({
+    price_cents: z.int().nullable(),
+    usual: z.object({ from_cents: z.int(), to_cents: z.int() }).nullable(),
+  })
+  .transform((m) => ({
+    ...openMoneyOf(m),
+    usual: m.usual && { fromCents: m.usual.from_cents, toCents: m.usual.to_cents },
+  }));
+
 const offerCard = z
   .object({
     job_id: z.uuid(),
@@ -69,6 +79,8 @@ const offerCard = z
     sent_at: utc,
     state: z.enum(offerStates),
     area: z.string().nullable(),
+    // Left out by a database from before B898.
+    money: offerMoney.nullable().default(null),
   })
   .transform((o) => ({
     jobId: o.job_id,
@@ -79,6 +91,7 @@ const offerCard = z
     sentAt: o.sent_at,
     state: o.state,
     area: o.area,
+    money: o.money,
   }));
 
 const viewAnswer = z.discriminatedUnion("outcome", [
@@ -102,6 +115,11 @@ const acceptAnswer = z.discriminatedUnion("outcome", [
     customer: z.object({ name: z.string().nullable(), phone: z.string() }),
   }),
   z.object({ outcome: z.enum(["taken", "not_found"]) }),
+]);
+
+const undoAnswer = z.discriminatedUnion("outcome", [
+  z.object({ outcome: z.literal("undone"), offer: offerCard }),
+  z.object({ outcome: z.enum(["too_late", "not_found"]) }),
 ]);
 
 const declineAnswer = z.object({ outcome: z.enum(["declined", "answered", "not_found"]) });
@@ -199,6 +217,8 @@ export function createOffersRepo(db: Db): OffersRepo {
       call(userId, "dispatch.offer_point($1, $2)", [businessId, jobId], pointAnswer),
     accept: (userId, businessId, jobId) =>
       call(userId, "dispatch.accept_offer($1, $2)", [businessId, jobId], acceptAnswer),
+    undoAccept: (userId, businessId, jobId) =>
+      call(userId, "dispatch.undo_accept($1, $2)", [businessId, jobId], undoAnswer),
     decline: (userId, businessId, jobId) =>
       call(userId, "dispatch.decline_offer($1, $2)", [businessId, jobId], declineAnswer),
   };

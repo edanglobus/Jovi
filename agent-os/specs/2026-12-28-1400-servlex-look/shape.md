@@ -1,0 +1,72 @@
+# Shape: the Servlex look, whole app
+
+Edan approved the look on 2026-12-28 ("Yes, plan the build"). Pictures and rules: `design/v4/servlex-look/README.md`. Decision on the switch: ADR 0028.
+
+1. **Who**: an owner with a customer on the phone, a tech in a van with one hand free
+2. **The one question of Today**: what needs me now? **Of the job page**: what is the next step?
+3. **The one action**: the button in the blue card; the button at the bottom of the job page
+4. **What must not change**: who may see what, money math, words in the glossary, offline closes, one job once on Today
+
+## The app stays ready to release
+
+The pilot runs on the look of today, and fixes for it must go out any day. So:
+
+- Every new page sits behind one setting, `EXPO_PUBLIC_NEW_LOOK`: `off` (default), `choice` or `on`. `choice` adds "New look" to Me > Appearance
+  and to the web's Settings > Appearance, saved on that device
+- The pilot stays on `off` until a whole stage is done and seen on a real iPhone. Then it gets `choice`, so the owner can go back in one press
+- **A stage is whole or it is off**: no page of a stage shows before all its pages are done. A page not rebuilt yet keeps today's layout with the
+  new colors, so the two never clash
+- Only the page and its parts are written twice. Data, rules, words and the API are shared, so a fix there is made once. A fix to an
+  old page's layout is also made in its new page, if that one exists
+- New API fields are added, never changed, so an older app keeps working
+- The old pages are deleted in one row at the end (B920)
+
+## What the app has and what is missing
+
+| On the screens                                      | Today                                         | Needed                               |
+| --------------------------------------------------- | --------------------------------------------- | ------------------------------------ |
+| Jobs by step, late, needs a tech, coming up         | `getBoard`                                    | -                                    |
+| Booked, Paid so far                                 | `totals.bookedCents`, `revenueCents`          | -                                    |
+| **Left for you**                                    | nothing                                       | B897                                 |
+| Tech: jobs done, You made, Free from, Cash with you | own week, `getMySchedule`, balance            | -                                    |
+| Offer: job type, time, town, distance, clash        | `listMyOffers`, `getMySchedule`               | -                                    |
+| **Offer: what the tech keeps, of what price**       | nothing                                       | B898                                 |
+| **Undo right after Take it**                        | only Give job back, which ends the offer      | B898                                 |
+| Undo after I can't                                  | -                                             | The app waits 5 seconds, then asks   |
+| Who is free first, "I'll take it"                   | `getFreeTechs`                                | -                                    |
+| **Job history**                                     | saved in `jobs.job_events`, no route reads it | B901                                 |
+| Customer by phone, last address, last price         | `lookupCustomer`, search                      | -                                    |
+| Price to say                                        | the job type's price                          | -                                    |
+| **Find across jobs, customers and actions**         | two searches                                  | B911, invoices when they have a list |
+| "What a customer said"                              | nothing, reviews are on Google                | Not planned                          |
+
+## API of stage 1
+
+- `GET /v1/board` (B897): `totals.leftCents`, whole cents or null. The business's part of the jobs that start today: done jobs with their saved
+  split, open ones with the price before tax, their tech's percent and the parts typed so far. An owner's own job counts whole. A job with no price counts 0.
+  Null without both `balance.view_all` and `balance.view_own`
+- `GET /v1/my-offers` and `GET /v1/jobs/{jobId}/offer` (B898): `priceCents` (null: no price yet), `keepPercent`, `keepCents` (null with no price), and with no price
+  `usualKeep` (the middle half of the last 20 done jobs of this type in a year, times their percent, opened to the next $5; null under 5 jobs). Rounded by
+  `packages/shared` split, as the close does. Still never the street, notes, answers or the customer
+- `POST /v1/jobs/{jobId}/accept/undo` (B898): `{ businessId }`, access `job.accept`, answers the offer, open again. The app offers it for 5 seconds, the API
+  takes it until 30 seconds after the accept. 404 `not_found` (not the caller's job), 409 `undo_too_late` (time passed, or the job moved on).
+  Others who had the offer have it again, not one who said no or left. The office gets "gave a job back", as it was told the job was taken. Links sent to people
+  outside the business stay ended. A repeat answers the same
+- `GET /v1/jobs/{jobId}/history` (B901): access `job.view_all`, newest first: `{ at, to, byName }`, `byName` null when nobody or no longer known. No GPS point.
+  404 `not_found`
+
+## Before B899 starts
+
+Merge the held PRs first: #1054 changes 30 files of the tech's job page, #1056 the bell and Today's reminders, #1048 and #1097 the shell, #1118 only CI.
+
+## Small choices of B899
+
+- The blue card says the person's own job when it comes before the first job with no tech, as in `3-owner-does-jobs.webp`
+- Paid so far leaves out a job whose invoice still waits (`totals.paidCents`, B923); an older API sends none, then it is what was closed
+- No jobs ahead keeps the same three numbers (Booked, Paid so far, Left for you) as the rest of the day
+- A day with no job at all shows no numbers: three zeros say nothing
+- A person's own open job opens the page they work on it from (On my way, I'm here, Close), so there is no Next job card. B902 draws that page
+- Two businesses: one blue card with the most urgent thing of both, then each business's own counts and jobs
+- Needs you (not closed, a question, a balance, unpaid invoices) and canceled jobs stay as groups; "Your techs" is not on this page, as approved
+- The board never holds a customer's phone: it is read every few seconds. Call customer reads that one job when it is pressed
+- The held PRs were not merged first: the new pages are new files, so those PRs' features come in when they merge

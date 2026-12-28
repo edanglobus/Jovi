@@ -73,14 +73,14 @@ Form pages (B450, `design/v4/login/phone-*.png`):
 
 The app's shell (B351, `design/v4/ux-review/phone-*.png`):
 
-| Name      | Props                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TabBar`  | `items` `{id, label, icon, count?: {value, words}}[]` (a `CountBadge` on the icon, `words` read aloud, B823), `active`, `onSelect(id)` (the open tab too), `action?` `{label, icon, onPress}` (round button), `bottomInset`                                                                                                                                                                                                 |
-| `TabPage` | `backdrop?` `(wordsEnd) => ({ picture, room })` (behind the title; `room` is what it needs under the words, B676, B881), `title`, `subtitle?`, `back?` `{label, onPress}` (above the title), `steps?` `{label, value, max}` (a flow's bar), `start?` (logo), `end?` (a button; beside the title when there is a `backdrop`), `topInset`, `children`; `back` with `start` (an avatar): a person's page, `subtitle` beside it |
+| Name      | Props                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TabBar`  | `items` `{id, label, icon, count?: {value, words}}[]` (a `CountBadge` on the icon, `words` read aloud, B823), `active`, `onSelect(id)` (the open tab too), `action?` `{label, icon, onPress}` (round button), `bottomInset`                                                                                                                                                                                                                                                                               |
+| `TabPage` | `background?` `{picture, top}` (fills the screen, the page moves over it), `title`, `shortTitle?` (the small bar's name once the title is gone), `subtitle?`, `over?` (a small line above the title: the date), `back?` `{label, onPress}` (above the title), `steps?` `{label, value, max}` (a flow's bar), `start?` (logo), `end?` (a button), `topInset`, `children` (or `({title, onScroll})` for a list that scrolls itself); `back` with `start` (an avatar): a person's page, `subtitle` beside it |
 
 `PictureChoices` (B675, `design/v4/backgrounds/phone-appearance.png`), the web's twin: `label`, `choices` `{value, label, picture}[]`,
 `picked`, `onPick`. `PagePicture` `look` (`device`: half and half), `background`, `scene?`: a small page in those colors. `TopFade`
-`from`, `to`, `height`: a color that runs into another.
+`from`, `to?` (none: clear), `height`: a color that runs into another. Words with no card on a background: `useWordsBack`.
 
 `SheetPage` (B377, `phone-assign-tech.png`): `title`, `titleEnd?` (a short state), `action?` `{label, onPress, disabled?}`
 (blue words across from the title), `subtitle?`, `lead?` (a sentence), `children`, `note?`, `footer?` (stays under what
@@ -152,6 +152,26 @@ page wraps its cards in one `accessible` View with the loading words.
 - Shadows are `style` (`src/shadows.ts`). A state's class replaces the resting one, never follows it
 - `scripts/phone-ui-metro.test.mjs` compiles every class of these files for iOS and Android
 - A new component that wraps a plain text child goes in Biome's `noReactNativeRawText` `skip` list
+
+## The Servlex look (B895, B896, `design/v4/servlex-look`)
+
+Both doors, the same names where both have it. A `color` is a `StepColor` (`STEP_LOOK` of `@jovi/shared`), never a hex. The app words everything.
+
+| Name                         | Props                                                                                                                                                    |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DayCard`                    | `progress` `{label, done, all}`, `title`, `line?`, `action?` `{label, spoken?, onPress}`, web: `numbers?`. The blue card: **only on Today**              |
+| `LogoLine`                   | `done`, `all`, `size`: the logo as progress, white on blue, silent. Its path and length are in `src/icons/logo-line.ts`                                  |
+| `StepLine`                   | `label` (all that is read), `steps` `{label, color, time?}[]`, `passed`: a job's steps, the next one is the dot                                          |
+| `StepTiles` (phone)          | `label`, `tiles` `{id, label, count, spoken, icon, color, on?}[]`, `onPress(id)`: also a filter. The web's is `StepBar` (`parts`, `isDone?`)             |
+| `DayNumbers` (phone)         | `items` `{label, value, isTheirs?}[]`                                                                                                                    |
+| `StepGroup` (phone)          | `title`, `color?`, `end?`, `more?`, children `JobRow`s. The web has `StepTitle` over its own rows                                                        |
+| `JobRow` (phone)             | `title`, `line?`, `end?` `{top?, under?, underColor?}` or `action?`, `onPress?`, `swipe?` `{id, label, icon, onPress}[]` (a screen reader's actions too) |
+| `ActionTiles` (phone)        | `actions` `{label, icon, onPress}[]`: Directions, Call, Message, Photos on the page's color                                                              |
+| `StepCell`, `TechCell` (web) | A solid cell with its word; who has the job, with the list of who can take it (`choices`, `note?` while it loads)                                        |
+| `TeamDay` (web)              | One person's day beside the jobs: `name`, `line`, `bars`, `now`, `isOver?`, and `div` props for the drop                                                 |
+
+- React Native draws no `pathLength`: a line that fills needs its real length (`strokeDasharray`)
+- A story that turns the phone to Dark calls `showLook`, and sets `Appearance.setColorScheme` first: react-native-web has none
 
 ## Web door `@jovi/ui/web` (`src/web/`, ADR 0022, B341)
 
@@ -359,7 +379,7 @@ Text props only, as the composites. The app can't style with classes (`styles.cs
   The title is the block's button and covers it; other buttons sit over it
   - `DateStepper` `title`, `back`, `forward` (`PeriodStep`); `DotLegend` `items` `{words, tone, hollow?}[]`
 - `NavSheet` (B415): `label`, `trigger`, `children` (an open `Sidebar`), `open?`, `defaultOpen?`, `onOpenChange?`:
-  the sidebar over the page on a phone. `PageHeader` puts its actions under the title below 600 px
+  the sidebar over the page on a phone. `PageHeader` puts its actions under the title below 600 px, or beside it with `isOneRow` (one short button)
 - `Sidebar` is `h-screen max-h-full`: in a story give the parent a height, else it is cut off
 
 ## Icons (B340)

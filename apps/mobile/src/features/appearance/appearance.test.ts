@@ -24,15 +24,8 @@ vi.mock("expo-secure-store", () => ({
 vi.mock("expo-router", async () => (await fake()).expoRouter());
 vi.mock("../brand", () => ({
   MascotStreet: "MascotStreet",
-  SmallMascotStreet: "SmallMascotStreet",
   Scene: "Scene",
-  SmallScene: "SmallScene",
-  scenePlace: (_: string, width: number, wordsEnd: number) => `${wordsEnd} of ${width}`,
-  streetPlace: (width: number, wordsEnd: number) => `${wordsEnd} of ${width}`,
-  sceneRoom: () => 0,
-  streetRoom: () => 0,
 }));
-vi.mock("../shell", () => ({ backOr: () => undefined }));
 
 /** The app opens: every module is new, and the saved words are read again. */
 async function openApp() {
@@ -40,7 +33,7 @@ async function openApp() {
   const { open, seen, start } = await fake();
   await start("2026-12-26T15:00:00.000Z");
   const door = await import(".");
-  const page = await open(door.AppearanceScreen);
+  const page = await open(() => door.AppearanceScreen({ onBack: () => undefined }));
   const groups = () =>
     page.parts("PictureChoices") as unknown as {
       label: string;
@@ -156,24 +149,99 @@ describe("Appearance", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-28-1400-servlex-look (The switch, B893).
+describe("New look (B893)", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  /** Appearance in an app built with this setting. */
+  async function openWith(setting: string) {
+    vi.stubEnv("EXPO_PUBLIC_NEW_LOOK", setting);
+    const { door, open } = await openApp();
+    const { seen } = await fake();
+    const page = await open(() => door.AppearanceScreen({ onBack: () => undefined }));
+    let isNew: boolean | undefined;
+    await open(() => {
+      isNew = door.useIsNewLook();
+      door.useLookOnPhone(false);
+      return null;
+    });
+    const background = () => seen.showLook.mock.lastCall?.[0].background;
+    const row = () =>
+      page.parts("Switch").find((part) => part.accessibilityLabel === "New look") as
+        | { value: boolean; onValueChange: (on: boolean) => void }
+        | undefined;
+    return { row, isNew, background };
+  }
+
+  it.each(["", "off"])(
+    'Given `EXPO_PUBLIC_NEW_LOOK` is "%s", when the app opens, then every page looks as today and Appearance has no "New look"',
+    async (setting) => {
+      kept.set("jovi.new-look", "on");
+
+      const { row, isNew } = await openWith(setting);
+
+      expect([row(), isNew]).toEqual([undefined, false]);
+    },
+  );
+
+  it('Given `choice`, when a person turns "New look" on, then this phone shows it, also after a restart, and off brings today back', async () => {
+    const first = await openWith("choice");
+    first.row()?.onValueChange(true);
+    const turnedOn = await openWith("choice");
+    turnedOn.row()?.onValueChange(false);
+    const turnedOff = await openWith("choice");
+
+    expect([first, turnedOn, turnedOff].map(({ row, isNew }) => [row()?.value, isNew])).toEqual([
+      [false, false],
+      [true, true],
+      [false, false],
+    ]);
+  });
+
+  it('Given `on`, then everyone sees the new look and Appearance has no "New look"', async () => {
+    kept.set("jovi.new-look", "off");
+
+    const { row, isNew } = await openWith("on");
+
+    expect([row(), isNew]).toEqual([undefined, true]);
+  });
+
+  it("Given a page that is not rebuilt, when the new look is on, then it has the new page color, and a background the person picked stays", async () => {
+    const shown = [(await openWith("off")).background(), (await openWith("on")).background()];
+    kept.set("jovi.background", "sand");
+    shown.push((await openWith("on")).background());
+
+    expect(shown).toEqual(["clean", "servlex", "sand"]);
+  });
+});
+
 type Drawn = { type: string; props: { pose?: string | null; [name: string]: unknown } };
 const JOBS = { toDo: 2, closed: 1 };
+const FOOT = 110;
 
-/** What Today draws behind its title at this hour. */
+/** What is behind a tab once Today told its day at this hour of the phone's clock. */
 async function drawnAt(
   hour: number,
   background: string,
-  rest: Partial<{ jobs: typeof JOBS | null; hasMascot: boolean }> = {},
+  {
+    isToday = true,
+    ...day
+  }: Partial<{ jobs: typeof JOBS | null; hasMascot: boolean; isToday: boolean }> = {},
 ) {
   kept.set("jovi.background", background);
   const { door, open } = await openApp();
-  let drawn: Drawn | undefined;
+  vi.setSystemTime(new Date(2026, 11, 26, hour));
   await open(() => {
-    const backdrop = door.useTodayPicture({ hour, jobs: JOBS, hasMascot: false, ...rest });
-    drawn = backdrop?.(186).picture as Drawn | undefined;
+    door.useDayOnPage({ jobs: JOBS, hasMascot: false, ...day });
     return null;
   });
-  return drawn && { ...drawn.props, of: drawn.type };
+  let behind: ReturnType<typeof door.usePageBackground>;
+  await open(() => {
+    behind = door.usePageBackground({ isToday, foot: FOOT });
+    return null;
+  });
+  const drawn = behind?.picture as Drawn | undefined;
+  return drawn && { ...drawn.props, of: drawn.type, isDrawn: behind?.isDrawn };
 }
 
 it("Given Appearance, then each background with a picture shows its own small one (B782)", async () => {
@@ -187,18 +255,19 @@ it("Given Appearance, then each background with a picture shows its own small on
   });
 
   expect(shown).toEqual([
-    ["street", "SmallMascotStreet", undefined],
+    ["street", "MascotStreet", undefined],
     ...["road", "workshop", "town", "lights", "kites", "close"].map((scene) => [
       scene,
-      "SmallScene",
+      "Scene",
       scene,
     ]),
   ]);
 });
 
-describe("the street on Today", () => {
-  it("Given another background, then there is no picture", async () => {
-    expect(await drawnAt(9, "sky")).toBeUndefined();
+describe("the street behind the tabs", () => {
+  it("Given Clean, then nothing is behind them; given Sky, then its color over the whole page and no drawing", async () => {
+    expect(await drawnAt(9, "clean")).toBeUndefined();
+    expect(await drawnAt(9, "sky")).toMatchObject({ isDrawn: false, height: "100%" });
   });
 
   it("Given Bax's street, then it is morning and he waves; from 17:00 evening and a thumbs up; all done, he sleeps", async () => {
@@ -208,29 +277,26 @@ describe("the street on Today", () => {
       await drawnAt(23, "street", { jobs: { toDo: 0, closed: 3 } }),
     ];
 
+    const street = { of: "MascotStreet", foot: FOOT, isDrawn: true };
     expect(seenAt).toEqual([
-      { of: "MascotStreet", sky: "morning", pose: "wave", place: "186 of 390" },
-      {
-        of: "MascotStreet",
-        sky: "evening",
-        pose: "thumbs-up",
-        place: "186 of 390",
-      },
-      { of: "MascotStreet", sky: "evening", pose: "asleep", place: "186 of 390" },
+      { ...street, sky: "morning", pose: "wave" },
+      { ...street, sky: "evening", pose: "thumbs-up" },
+      { ...street, sky: "evening", pose: "asleep" },
     ]);
   });
 
-  it("Given he already shows on Today, or the jobs are not known, then the street has no mascot", async () => {
+  it("Given he already shows on Today, the jobs are not known, or it is another tab, then the street has no mascot", async () => {
     const poses = [
       (await drawnAt(9, "street", { hasMascot: true }))?.pose,
       (await drawnAt(9, "street", { jobs: null }))?.pose,
+      (await drawnAt(9, "street", { isToday: false }))?.pose,
     ];
 
-    expect(poses).toEqual([null, null]);
+    expect(poses).toEqual([null, null, null]);
   });
 });
 
-describe("a scene on Today (B782)", () => {
+describe("a scene behind the tabs (B782)", () => {
   it.each(["road", "workshop", "town", "lights", "kites", "close"])(
     "Given %s in Dark, then that scene shows with the closed part of the day",
     async (scene) => {
@@ -242,16 +308,18 @@ describe("a scene on Today (B782)", () => {
         look: "dark",
         share: 0.25,
         hasMascot: true,
-        place: "186 of 390",
+        size: "narrow",
+        foot: FOOT,
+        isDrawn: true,
       });
     },
   );
 
-  it("Given he already shows on Today, or the jobs are not known, then the scene has no mascot", async () => {
-    const already = await drawnAt(9, "workshop", { hasMascot: true });
-    const unknown = await drawnAt(9, "workshop", { jobs: null });
+  it("Given another tab, then the scene shows the same part of the day, without him", async () => {
+    const jobs = { toDo: 3, closed: 1 };
 
-    expect(already).toMatchObject({ hasMascot: false });
-    expect(unknown).toMatchObject({ hasMascot: false, share: 0 });
+    const onMoney = await drawnAt(9, "workshop", { jobs, isToday: false });
+
+    expect(onMoney).toMatchObject({ hasMascot: false, share: 0.25 });
   });
 });

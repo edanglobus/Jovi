@@ -35,9 +35,9 @@ export function StatStrip({ items, divided = false }: StatStripProps) {
   return (
     <div
       className={cn(
-        "@container m-0 box-border rounded-sheet border border-border-default bg-bg-surface font-sans",
+        "@container m-0 box-border rounded-sheet border border-border-default font-sans",
         LINE_SHADOW,
-        drawn && "overflow-clip",
+        drawn ? "overflow-clip" : "bg-bg-card",
       )}
     >
       <dl
@@ -54,7 +54,7 @@ export function StatStrip({ items, divided = false }: StatStripProps) {
             className={
               drawn
                 ? cn(
-                    "min-w-0 bg-bg-surface px-4 py-5 @min-[340px]:px-6",
+                    "min-w-0 bg-bg-card px-4 py-5 @min-[340px]:px-6",
                     item.bars && "grid grid-cols-[minmax(0,1fr)_auto] content-start gap-x-2",
                   )
                 : "min-w-0"

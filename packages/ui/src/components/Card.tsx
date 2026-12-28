@@ -6,9 +6,6 @@ export type CardProps = NativeProps<ViewProps>;
 
 export function Card(props: CardProps) {
   return (
-    <View
-      {...props}
-      className="rounded-phone-card border border-border-default bg-bg-surface p-5"
-    />
+    <View {...props} className="rounded-phone-card border border-border-default bg-bg-card p-5" />
   );
 }

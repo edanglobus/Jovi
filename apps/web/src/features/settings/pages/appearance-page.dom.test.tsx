@@ -3,7 +3,7 @@
 import { BACKGROUND_CHOICES, type BusinessActions } from "@jovi/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { A, OWNER_ACTIONS } from "../../../../test/auth.fake";
-import { scenesIn } from "../../../../test/street-layout.fake";
+import { scenesIn } from "../../../../test/background-pictures.fake";
 import {
   background,
   close,
@@ -191,6 +191,65 @@ describe("Appearance page (B672)", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-28-1400-servlex-look (The switch, B893).
+describe("New look (B893)", () => {
+  const box = () =>
+    [...document.querySelectorAll<HTMLButtonElement>('main [role="checkbox"]')].find((one) =>
+      [...one.labels].some((label) => words(label) === "New look"),
+    );
+  const isOn = () => box()?.getAttribute("aria-checked");
+  const page = () => document.documentElement.dataset.newLook;
+  const withSetting = (setting: string) => ({ config: { EXPO_PUBLIC_NEW_LOOK: setting } });
+
+  it.each(["", "off"])(
+    'Given `EXPO_PUBLIC_NEW_LOOK` is "%s", when the web opens, then every page looks as today and Appearance has no "New look"',
+    async (setting) => {
+      const browser = newBrowser();
+      browser.local.setItem("jovi.new-look", "on");
+
+      await open({ browser, ...withSetting(setting) });
+
+      expect([box(), page()]).toEqual([undefined, "off"]);
+    },
+  );
+
+  it('Given `choice`, when a person turns "New look" on, then this browser shows it at once and after a reload, another one does not, and off brings today back', async () => {
+    const { browser } = await open(withSetting("choice"));
+    const before = [isOn(), page()];
+
+    box()?.click();
+    await vi.waitFor(() => expect(page()).toBe("on"), PAGE_MS);
+    await load(PATH, { businesses: OWNER, browser, ...withSetting("choice") });
+    await vi.waitFor(() => expect(isOn()).toBe("true"), PAGE_MS);
+    const reloaded = page();
+    box()?.click();
+    await vi.waitFor(() => expect(page()).toBe("off"), PAGE_MS);
+
+    expect(before).toEqual(["false", "off"]);
+    expect(reloaded).toBe("on");
+    await open({ browser: newBrowser(), ...withSetting("choice") });
+    expect([isOn(), page()]).toEqual(["false", "off"]);
+  });
+
+  it('Given `on`, then everyone sees the new look and Appearance has no "New look"', async () => {
+    await open(withSetting("on"));
+
+    expect([box(), page()]).toEqual([undefined, "on"]);
+  });
+
+  it("Given a page that is not rebuilt, when the new look is on, then it has the new page color, and a background the person picked stays", async () => {
+    await open(withSetting("on"));
+    const alone = background();
+
+    choice("Sand", "Background").click();
+    await vi.waitFor(() => expect(background()).toBe("sand"), PAGE_MS);
+
+    expect(alone).toBe("servlex");
+    // For the first paint of the next visit (public/look.js).
+    expect(localStorage.getItem("jovi.new-look-shown")).toBe("on");
+  });
+});
+
 describe("Permissions (B672)", () => {
   it("Given Appearance, when a look is picked, then nothing is sent to the API and nothing about it is read", async () => {
     const { fetch } = await open();
@@ -237,7 +296,7 @@ describe("Background (B673)", () => {
     await open();
 
     const said = words(document.querySelector("main"));
-    const line = "The pictures show on Today. The colors show on every page.";
+    const line = "It fills every page, behind your cards.";
     expect(groups().map(nameOf)).toEqual(["Look", "Background"]);
     expect(radios("Background").map(nameOf)).toEqual(NAMES);
     expect(picked("Background")).toEqual(["Clean"]);

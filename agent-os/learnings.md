@@ -6,6 +6,12 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-28 [web] The words of the contract's docs (`summary`, `when`, `.describe`) were 20 KB of the web's first load,
+  so each new route made it heavier -> the web build cuts them (`apps/web/scripts/contract-without-docs.ts`)
+- 2026-12-28 [db] `assign_job` leaves an offer `accepted`, the same as the tech's own accept -> to know who took a job, read
+  whose `jobs.job_events` row it is (`jobs.took_job`)
+- 2026-12-28 [web] One name of a big object (`tokens.text`, `tokens.font`) brings the whole object into the first load -> a
+  constant for each group, and import only that (`textTokens`, `radiusTokens` of `@jovi/tokens`)
 - 2026-12-27 [mobile] `invalidateQueries()` with no filter also reads the open page's own query again. If
   that page shows "loading" on `isFetching`, it swaps out and loses its answer -> leave its key out
 - 2026-12-25 [mobile] An iPhone's `formSheet` gives its page no height and stretches the ScrollView over the
@@ -1611,3 +1617,12 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-28 [ci] GitHub counts a job skipped by `if` as passed, and a job whose `needs` failed is skipped too -> require one last job with `if: always()` that compares results with the plan (`scripts/ci-gate.mjs`), never the jobs themselves
 - 2026-12-28 [ci] a private repo gets 2-CPU runners, a public one 4: some API unit tests took 58 s instead of 28 s -> count minutes for 2 CPUs
 - 2026-12-28 [test] tests read files of other packages (the phone's read the web's words), so `turbo --affected` alone would skip them -> add the reader in `scripts/ci-plan.mjs`
+- 2026-12-28 [design] built screens go into Figma as real layers with `html_to_figma` (up to 20 `.cap` elements in one call): inline the CSS, put popovers last in their screen, and keep one screen's CSS apart from another's -> look at each section once after the import
+- 2026-12-28 [git] GitHub deletes the branch when a PR merges, so `--force-with-lease` answers "stale info" on the next push -> `git fetch --prune`, then a plain push
+- 2026-12-28 [ui] a picture behind a title looked fine in a small browser and "cut half of the screen" on a real iPhone -> a background fills the page and stays; look at a full-height phone, at the top, scrolled and at the end
+- 2026-12-28 [ui] cards that let a drawing through fail AA at 90% (small gray words over the darkest color) -> 92%, and the test in `@jovi/tokens` goes over every color of every drawing
+- 2026-12-28 [web] a class of `@jovi/ui`'s own CSS that reads tokens makes Tailwind write them all on `:root` again -> a `@custom-variant` there, plain CSS in the app
+- 2026-12-28 [design] a drawing can break a rule nobody was looking at (an offer showed the street, which a tech may not see before accepting) -> read `reference/v0-acceptance.md` for each screen before asking for a yes
+- 2026-12-28 [ui] buttons that wait behind a row showed as a thin blue line at the group's round corners -> draw nothing behind a row at rest (`opacity` from the row's place)
+- 2026-12-28 [mobile] the real phone pages were seen in a browser in minutes: Vite on react-native-web, `expo-*` stubs made from the names the app imports, and a fake `app-auth.ts` whose `api.call` answers from the route's schema -> do it for each new page, before the reviews
+- 2026-12-28 [ci] new pictures of stories made in a cloud session failed CI by 3% on text -> take `*-actual.png` of the failed run as the baseline, after looking at both

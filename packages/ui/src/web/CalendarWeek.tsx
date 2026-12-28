@@ -54,7 +54,7 @@ const FIRST = "sticky start-0 z-[2] w-[156px] bg-bg-surface";
 
 export function CalendarWeek({ label, days, rows }: CalendarWeekProps) {
   return (
-    <div className="overflow-x-auto rounded-card border border-solid border-border-default bg-bg-surface font-sans">
+    <div className="overflow-x-auto rounded-card border border-solid border-border-default bg-bg-card font-sans">
       <table
         aria-label={label}
         className="m-0 w-full min-w-[940px] table-fixed border-separate border-spacing-0"

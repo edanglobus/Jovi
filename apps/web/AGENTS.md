@@ -24,6 +24,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   or the build drops it with no warning
 - First load budget: `node scripts/web-bundle.mjs apps/web/dist` after a build (from the root; CI runs it). A route's search
   (`validateSearch`) is in the first load with every import of its file: keep it in the feature's `url.ts` (B672)
+- The contract's `summary`, `when` and `.describe` words are cut from the build (`scripts/contract-without-docs.ts`): never read them in the web
 - Words load with the code that names them (B518, `scripts/words-where-used.ts`, build only: dev and Vitest have
   them all). Name a key whole (`"jobs.open"`) or by its start (`` `jobs.status.${status}` ``). The build fails on a
   word no file names, on a key that starts with `${` (`` `${section}.title` ``), and over `MAX_FIRST_LOAD_WORDS` in the first load.
@@ -76,11 +77,12 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/appearance/` (B672, B673): the look (Light, Dark, Same as device) and the background (Clean, the street, six scenes, Sky, Sand, Sage) this
   browser keeps under `jovi.look` and `jovi.background`. `useLookOnPage` in the root route writes `data-look` and `data-background` on `<html>`;
   `public/look.js` does it before the first paint and repeats the keys, the words and the light pages (tests hold them equal; served `no-cache`). A page that must stay light goes in `auth-gate.ts` and in `look.js`. `styles/dark.css` gives the v3 names their dark values: a
-  `data-look="light"` box in a dark page uses v4 names only. `TodayPicture` goes around Today's header and asks `streetScene`, or `sceneOf` and `dayShare` (`@jovi/shared`)
+  `data-look="light"` box in a dark page uses v4 names only. `PageBackground` in the shell's `<main>` stands behind every page and stays while it scrolls;
+  Today tells it the day (`useDayOnPage`). Its drawing loads after the first paint. Cards are `bg-bg-card`; words with no card get a plate: `pictured:` in
+  `@jovi/ui`, the class `on-page` in the app
 - `src/features/brand/`: `AppLogo`, `Mascot` (`pose`, `size`), `MascotWithApp` (log in) and `MascotPeek` (wraps the one card that needs a
   look). Only this folder names his pictures; one per page, never beside amounts, errors or a delete.
-  `MascotStreet` (B673) and `Scene` (B781, drawn by `drawScene`) stand behind a page's `<header>`, from the top of `<main>`, and take no
-  room. `BehindTitle` measures the words: only the sky shows when the main part has no room (`picture-room.ts`). The page needs `isolation` around it; what stands before that layer needs a `z-index`
+  `MascotStreet` (B673) and `Scene` (B781, drawn by `drawScene`) stand at the bottom of the window (`PagePicture`), with him on Today only
   New pose: `scripts/brand-mascot.mjs`, then `pictures` in `Mascot.tsx`
 - `src/features/setup/` (B322, design/v4/onboarding/web-setup-\*): bare pages, each a `SetupPage` (`StepPage` with a
   live picture from 900 px). Step count: `SETUP_STEP_COUNT`. Only `setup-steps.ts` (paths, search) is in the

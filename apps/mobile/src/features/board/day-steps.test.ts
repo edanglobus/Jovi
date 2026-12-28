@@ -1,9 +1,6 @@
 // Spec: agent-os/specs/2026-12-27-2350-dashboard-and-insights ("Today on the phone").
 import type { Board, BoardJob, TodayItem } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { pastJobRoute } from "../past-job";
-import { whoTakesItRoute } from "../who-takes-it";
-import { canceledCard, doneCard, emptyDay, stepCards } from "./day-steps";
 import {
   A,
   at,
@@ -20,7 +17,10 @@ import {
   tech,
   viewOf,
   without,
-} from "./fake-board";
+} from "../../../test/board.fake";
+import { pastJobRoute } from "../past-job";
+import { whoTakesItRoute } from "../who-takes-it";
+import { canceledCard, doneCard, emptyDay, stepCards } from "./day-steps";
 
 const late: TodayItem = {
   reason: "late",

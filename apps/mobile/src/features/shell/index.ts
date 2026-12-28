@@ -29,6 +29,7 @@ export {
 } from "./hooks/use-business-time-zone";
 export { usePageBack } from "./hooks/use-page-back";
 export { useTabBarRoom } from "./hooks/use-tab-bar-room";
+export { useTabHead } from "./hooks/use-tab-head";
 export { currentUnsentSource, setUnsentSource, setWaitingCount } from "./hooks/use-waiting";
 export { listStaleTime, orRefuseHeld, refuseAnswers, refuseLists } from "./refused-lists";
 export { TabScreen } from "./screens/TabScreen";

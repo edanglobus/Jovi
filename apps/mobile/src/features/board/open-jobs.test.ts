@@ -16,7 +16,7 @@ import {
   sarahs,
   tech,
   viewOf,
-} from "./fake-board";
+} from "../../../test/board.fake";
 import { jobsBehind } from "./open-jobs";
 
 const yesterday = { scheduledAt: at("16:00", "2026-12-21"), status: "arrived" } as const;

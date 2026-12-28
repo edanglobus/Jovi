@@ -174,6 +174,37 @@ describe("two accepts against the real database", () => {
     expect(offers.find((o) => o.tech_id === dan.userId)?.answer).toBe("taken");
   });
 
+  // B898, spec 2026-12-28-1400-servlex-look.
+  it.each([
+    { first: "undo", statuses: [200, 200], after: { status: "accepted", isDans: true } },
+    { first: "accept", statuses: [409, 200], after: { status: "offered", isDans: false } },
+  ])(
+    "given Ann took the job, when her undo and Dan's accept meet and the $first is first, then the job is Dan's or open for both, never both or stuck",
+    async ({ first, statuses, after }) => {
+      const s = await shop(2);
+      const [ann, dan] = s.techs as [Person, Person];
+      const jobId = await offeredJob(s, [ann, dan]);
+      expect((await accept(s, ann, jobId)).status).toBe(200);
+      const undo = () =>
+        post(ann.app, ann.bearer, `/v1/jobs/${jobId}/accept/undo`, { businessId: s.businessId });
+      const danAccepts = () => accept(s, dan, jobId);
+
+      const answers = await inOrderAt(
+        db.admin,
+        jobId,
+        first === "undo" ? [undo, danAccepts] : [danAccepts, undo],
+      );
+
+      await expectNoCrash(answers);
+      expect(answers.map((answer) => answer.status)).toEqual(statuses);
+      const [job] = await db.admin`select status, tech_id from jobs.jobs where id = ${jobId}`;
+      expect(job).toEqual({ status: after.status, tech_id: after.isDans ? dan.userId : null });
+      const open = await db.admin`
+      select 1 from dispatch.job_offers where job_id = ${jobId} and answer is null`;
+      expect(open).toHaveLength(after.isDans ? 0 : 2);
+    },
+  );
+
   it("given a job offered to two techs, when both accept at the same time in 20 rounds, then every round has exactly one 200 and one 409 job_taken, and no 500", async () => {
     const s = await shop(2);
     const [ann, dan] = s.techs as [Person, Person];

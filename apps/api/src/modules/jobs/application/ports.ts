@@ -19,6 +19,7 @@ import type {
   Job,
   JobClose,
   JobDetail,
+  JobHistoryEvent,
   JobImport,
   JobPercent,
   JobSearchPage,
@@ -245,6 +246,11 @@ export type JobMoneyOutcome =
   | { outcome: "not_found" }
   | { outcome: "illegal" };
 
+export interface JobHistoryRepo {
+  /** A job's steps, newest first, or null. Needs job.view_all, checked live (null without it). */
+  read(userId: string, businessId: string, jobId: string): Promise<JobHistoryEvent[] | null>;
+}
+
 export interface JobMoneyRepo {
   /** A done job's saved money. Needs job.view_all, checked live (not_found without it). */
   view(userId: string, businessId: string, jobId: string): Promise<JobMoneyOutcome>;
@@ -252,7 +258,28 @@ export interface JobMoneyRepo {
 
 export interface BoardRepo {
   /** The owner's board for one business, by its time zone. Needs job.view_all. */
-  read(userId: string, businessId: string): Promise<Board>;
+  read(userId: string, businessId: string): Promise<BoardRead>;
+}
+
+/** What splits an open job with this price. */
+export type OpenMoney<Price extends number | null> = SplitView & {
+  priceCents: Price;
+  partsCents: number;
+  taxBasisPoints: number | null;
+};
+
+/** The day's money (B897): what done jobs left for the business, and what splits each open job with a price. */
+export interface DayMoney {
+  doneCents: number;
+  open: OpenMoney<number>[];
+}
+
+/** The board as saved. `leftToday` is null without both balance actions. */
+export interface BoardRead extends Omit<Board, "totals"> {
+  totals: Omit<Board["totals"], "leftCents">;
+  leftToday: DayMoney | null;
+  /** False without job.close: which jobs are paid is not known then. */
+  seesPaid: boolean;
 }
 
 export interface CalendarRepo {

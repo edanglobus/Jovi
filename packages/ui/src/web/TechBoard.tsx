@@ -48,7 +48,7 @@ export function TechBoard({ label, hours, now, lines, words, onPick }: TechBoard
     <div
       role="group"
       aria-label={label}
-      className="overflow-hidden rounded-card border border-solid border-border-default bg-bg-surface font-sans"
+      className="overflow-hidden rounded-card border border-solid border-border-default bg-bg-card font-sans"
     >
       <div className="flex h-8 items-center px-3.5">
         <div className="w-[72px] shrink-0">

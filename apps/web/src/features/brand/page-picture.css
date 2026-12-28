@@ -1,0 +1,36 @@
+/* A drawing behind a whole page (spec 2026-12-28-1000-full-page-backgrounds): every size is a share of its box. */
+.page-picture {
+  --foot: 32px;
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: clip;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    var(--sky-top),
+    var(--sky-bottom) calc(100% - var(--foot)),
+    var(--ground) calc(100% - var(--foot))
+  );
+}
+
+.page-picture.is-at-end {
+  --foot: 0px;
+}
+
+/* What of the mascot is under the ground is cut. */
+.page-picture-drawing {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: var(--foot);
+  display: block;
+  /* Only at its bottom: he may be higher than the drawing. */
+  clip-path: inset(-100vh 0 0);
+}
+
+.page-picture-drawing img {
+  position: absolute;
+  inset-block-end: 0;
+  display: block;
+  max-inline-size: none;
+}

@@ -93,7 +93,7 @@ select is(
 select is(
   (select array_agg(k order by k)
      from jsonb_object_keys(dispatch.offer_view('00000000-0000-0000-0000-00000036000a', '00000000-0000-0000-0000-0000003600c2') -> 'offer') k),
-  array['area', 'business_id', 'job_id', 'job_type', 'scheduled_at', 'sent_at', 'state', 'urgent'],
+  array['area', 'business_id', 'job_id', 'job_type', 'money', 'scheduled_at', 'sent_at', 'state', 'urgent'],
   'Given an offer, when its tech reads it, then it still has no notes and no custom fields'
 );
 select is(

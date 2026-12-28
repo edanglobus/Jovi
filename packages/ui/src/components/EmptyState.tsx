@@ -2,6 +2,7 @@
 // page with nothing to show. A big picture, a title, a line or two, and at most one button.
 import type { ReactNode } from "react";
 import { Text, View } from "react-native";
+import { useWordsBack } from "../on-picture";
 
 export type EmptyStateProps = {
   /** Decoration: silent, so the words must say it all. */
@@ -14,8 +15,12 @@ export type EmptyStateProps = {
 };
 
 export function EmptyState({ picture, title, body, children }: EmptyStateProps) {
+  const back = useWordsBack();
   return (
-    <View className="items-center gap-2 px-4 py-6">
+    <View
+      className="items-center gap-2 px-4 py-6"
+      style={back && { backgroundColor: back.backgroundColor, borderRadius: 24 }}
+    >
       <View aria-hidden>{picture}</View>
       <Text role="heading" className="text-center font-sans text-heading-1 text-text-primary">
         {title}

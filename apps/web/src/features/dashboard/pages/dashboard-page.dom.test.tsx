@@ -269,7 +269,14 @@ describe("New owner home", () => {
   it("Given a tech owes and no job exists, when `/` shows, then the board shows as today, not the new owner home", async () => {
     world.board = () =>
       board({
-        totals: { jobs: 0, done: 0, inProgress: 0, bookedCents: 0, techsOweCents: 5000 },
+        totals: {
+          jobs: 0,
+          done: 0,
+          inProgress: 0,
+          bookedCents: 0,
+          techsOweCents: 5000,
+          leftCents: null,
+        },
       });
 
     await show();

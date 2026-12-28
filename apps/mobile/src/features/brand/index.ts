@@ -4,6 +4,6 @@ export { AppLogo } from "./AppLogo";
 export { Mascot } from "./Mascot";
 export { MascotCheer } from "./MascotCheer";
 export { MascotPeek } from "./MascotPeek";
-export { MascotStreet, SmallMascotStreet, streetPlace, streetRoom } from "./MascotStreet";
+export { MascotStreet } from "./MascotStreet";
 export { MascotWithApp } from "./MascotWithApp";
-export { Scene, SmallScene, scenePlace, sceneRoom } from "./Scene";
+export { Scene } from "./Scene";

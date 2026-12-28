@@ -3,7 +3,7 @@ import { DRAWER_ROOM, StatStrip } from "@jovi/ui/web";
 import { useQuery } from "@tanstack/react-query";
 import type { CSSProperties } from "react";
 import { t } from "../../../i18n";
-import { TodayPicture } from "../../appearance";
+import { useDayOnPage } from "../../appearance";
 import { useBusinesses } from "../../auth";
 import { AssignJob, JobSide } from "../../calendar";
 import { LateAssigns, lateOnce } from "../../jobs";
@@ -143,15 +143,16 @@ export function DashboardPage() {
   const { say } = useSentMessage(board ? data.businessId : null);
   const doNow = useDoNow(board ? data.businessId : null);
   const { side, onOpenJob } = useTodayJob(data.businessId, board, data.schedule);
+  useDayOnPage({
+    jobs: streetJobs(board, data.state, data.schedule),
+    hasMascot: isWaiting || started !== null,
+  });
   if (!board || data.businessId === null) {
     return (
-      // Its own layer, as below: the street stands behind it.
-      <div style={{ isolation: "isolate" }}>
+      <div>
         {/* The other lines name a job, which may not show now. */}
         <LateAssigns late={side.panel.late.filter((one) => one.isDone)} />
-        <TodayPicture now={now} jobs={null} hasMascot={false}>
-          <PageHeader title={t("dashboard.title")} />
-        </TodayPicture>
+        <PageHeader title={t("dashboard.title")} />
         <NoBoard data={data} />
       </div>
     );
@@ -185,16 +186,10 @@ export function DashboardPage() {
       {/* Its own layer, so nothing here is over an open panel, which keeps its room free. */}
       <div className={job || side.job ? DRAWER_ROOM : undefined} style={{ isolation: "isolate" }}>
         <LateAssigns late={lateOnce(assigning.late, side.panel.late)} />
-        <TodayPicture
-          now={now}
-          jobs={streetJobs(board, data.state, data.schedule)}
-          hasMascot={isWaiting || card !== null}
-        >
-          <PageHeader
-            title={greeting(now, board.timeZone, login?.name)}
-            subtitle={subtitle(board, newOwner && card !== null)}
-          />
-        </TodayPicture>
+        <PageHeader
+          title={greeting(now, board.timeZone, login?.name)}
+          subtitle={subtitle(board, newOwner && card !== null)}
+        />
         <StateBanner data={data} />
         <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-xxl)" }}>
           {card}

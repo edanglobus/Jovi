@@ -91,7 +91,7 @@ describe("nothing to show (B541)", () => {
   });
 
   it("Given nothing to search in, then the search box and chips are gone", () => {
-    expect(screen()).toMatch(/isQuiet\(state, typed, filters\) \? undefined : /);
+    expect(screen()).toMatch(/isQuiet\(state, typed, filters\) \? null : /);
   });
 });
 
