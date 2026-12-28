@@ -132,7 +132,7 @@ describe("content and the bar", () => {
     };
     const pageOf = (tab: string) => screens[tab] ?? tabRoute(tab);
     expect(tabRoute("money")).toContain("<MoneyScreen />");
-    expect(tabRoute("today")).toContain("<TodayScreen />");
+    expect(tabRoute("today")).toContain("<TodayPage />");
     expect(TABS.filter((tab) => !pageOf(tab).includes(`<TabScreen`))).toEqual([]);
     expect(order).not.toContain(-1);
     expect(order).toEqual([...order].sort((a, b) => a - b));
@@ -143,7 +143,7 @@ describe("content and the bar", () => {
     const screen = tabScreen();
     const start = tagOf(screen, "TabPage").split("start=")[1] ?? "";
 
-    expect(start).toMatch(/^\{\s*tab === "today" \? \(?\s*<AppLogo collapsed/);
+    expect(start).toMatch(/^\{\s*tab === "today" && !over \? \(?\s*<AppLogo collapsed/);
     expect(todayScreen()).toContain("notice={<BusinessesLeftOutNotice />}");
     expect(screen.indexOf("{notice}")).toBeGreaterThan(-1);
     expect(screen.indexOf("{notice}")).toBeLessThan(screen.indexOf("<OfflineBar"));
