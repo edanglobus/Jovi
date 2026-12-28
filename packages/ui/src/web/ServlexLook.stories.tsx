@@ -1,7 +1,7 @@
 // The web parts of the Servlex look (design/v4/servlex-look): Today with the team beside it, in Light and
 // in Dark.
 import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useLayoutEffect, useState } from "react";
 import { ClosedCard } from "./ClosedCard";
 import { DayCard } from "./DayCard";
 import { DayHours } from "./DayHours";
@@ -253,7 +253,16 @@ export const WhoCanTakeIt: StoryObj = {
 };
 
 /** A job in the side panel (B905): tabs, gray cards, a total, and what happened. */
-function OneJobPanel({ startsOn }: { startsOn: string }) {
+function OneJobPanel({ startsOn, look }: { startsOn: string; look: "light" | "dark" }) {
+  // A panel is drawn on the body, outside `Page`, so the whole document gets the look, as in the app.
+  useLayoutEffect(() => {
+    const { dataset } = document.documentElement;
+    Object.assign(dataset, { look, background: "servlex" });
+    return () => {
+      delete dataset.look;
+      delete dataset.background;
+    };
+  }, [look]);
   const [tab, setTab] = useState(startsOn);
   const change = <TextLink onClick={nothing}>Change</TextLink>;
   return (
@@ -330,7 +339,7 @@ function OneJobPanel({ startsOn }: { startsOn: string }) {
 export const OneJob: StoryObj = {
   render: () => (
     <Page>
-      <OneJobPanel startsOn="job" />
+      <OneJobPanel startsOn="job" look="light" />
     </Page>
   ),
 };
@@ -338,7 +347,7 @@ export const OneJob: StoryObj = {
 export const OneJobMoneyDark: StoryObj = {
   render: () => (
     <Page look="dark">
-      <OneJobPanel startsOn="money" />
+      <OneJobPanel startsOn="money" look="dark" />
     </Page>
   ),
 };

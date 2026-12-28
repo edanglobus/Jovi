@@ -161,7 +161,7 @@ function FactRows({ items }: { items: DrawerFact[] }) {
               !wide && "flex items-baseline justify-end gap-3 text-end",
             )}
           >
-            <span className={cn("min-w-0", isTotal && "text-heading-3 tabular-nums")}>{value}</span>{" "}
+            <span className={cn("min-w-0", isTotal && "text-title tabular-nums")}>{value}</span>{" "}
             {copy ? <CopyButton {...copy} /> : null}
             {end}
           </dd>
