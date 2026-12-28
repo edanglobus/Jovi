@@ -10,6 +10,8 @@ import {
   CalendarBlockView,
   HOUR_HEIGHT,
 } from "./CalendarBlock";
+import { CalendarStepBlock } from "./CalendarStepBlock";
+import { cn } from "./cn";
 import { Tooltip } from "./Tooltip";
 
 export type CalendarSlot = { startMinute: number; minutes: number; onPick: () => void };
@@ -22,6 +24,8 @@ export type CalendarDayColumn = {
   line: string;
   /** A tech: their Avatar before the name. */
   isPerson: boolean;
+  /** Whose Avatar, when `name` is "You". */
+  fullName?: string | undefined;
   /** Blocks that would cover each other share the width. */
   blocks: readonly (CalendarBlock & { lane: { lane: number; of: number } })[];
   /** Free spans under the blocks: a press starts something there. For the mouse and touch only, so
@@ -41,6 +45,8 @@ export type CalendarDayProps = {
   /** Today only. */
   now?: { minute: number; label: string } | undefined;
   columns: readonly CalendarDayColumn[];
+  /** The new look: the names on the page over one gray plane, no lines between the techs. */
+  isPlain?: boolean | undefined;
 };
 
 const HEAD_HEIGHT = 68;
@@ -59,7 +65,14 @@ const HOURS_WIDTH = 72;
 /** Today opens this many hours before the current one. */
 const HOURS_BEFORE_NOW = 2;
 
-export function CalendarDay({ label, fromHour, hours, now, columns }: CalendarDayProps) {
+export function CalendarDay({
+  label,
+  fromHour,
+  hours,
+  now,
+  columns,
+  isPlain = false,
+}: CalendarDayProps) {
   const topOf = (minute: number) => ((minute - fromHour * 60) / 60) * HOUR_HEIGHT;
   const blocks = columns.flatMap((column) => column.blocks);
   // A short job at the end of the day is taller than its time.
@@ -94,7 +107,10 @@ export function CalendarDay({ label, fromHour, hours, now, columns }: CalendarDa
       // What takes the focus stops beside the hours and under the names, never behind them.
       style={{ scrollPaddingBlockStart: HEAD_HEIGHT, scrollPaddingInlineStart: HOURS_WIDTH }}
       // The page's title and toolbar are over it.
-      className="max-h-[max(400px,calc(100dvh-200px))] overflow-auto rounded-card border border-solid border-border-default bg-bg-card font-sans"
+      className={cn(
+        "max-h-[max(400px,calc(100dvh-200px))] overflow-auto rounded-card bg-bg-card font-sans",
+        isPlain ? "pictured:px-2" : "border border-solid border-border-default",
+      )}
     >
       <div className="relative flex min-w-fit">
         {shownNow ? (
@@ -103,7 +119,10 @@ export function CalendarDay({ label, fromHour, hours, now, columns }: CalendarDa
             aria-hidden="true"
             data-now-minute={shownNow.minute}
             style={{ insetBlockStart: HEAD_HEIGHT + topOf(shownNow.minute) }}
-            className="absolute inset-x-0 h-px bg-text-primary"
+            className={cn(
+              "absolute inset-x-0 bg-text-primary",
+              isPlain ? "z-[1] h-0.5 rounded-full" : "h-px",
+            )}
           />
         ) : null}
         <div
@@ -112,7 +131,10 @@ export function CalendarDay({ label, fromHour, hours, now, columns }: CalendarDa
         >
           <div
             style={{ blockSize: HEAD_HEIGHT }}
-            className="sticky top-0 z-[1] box-border bg-bg-surface border-0 border-b border-solid border-border-default"
+            className={cn(
+              "sticky top-0 z-[1] box-border border-0 bg-bg-surface",
+              !isPlain && "border-b border-solid border-border-default",
+            )}
           />
           {hours.map((hour, index) =>
             shownNow &&
@@ -136,7 +158,7 @@ export function CalendarDay({ label, fromHour, hours, now, columns }: CalendarDa
           ) : null}
         </div>
         {columns.map((column) => (
-          <Column key={column.id} {...{ column, bodyHeight, topOf }} />
+          <Column key={column.id} {...{ column, bodyHeight, topOf, isPlain }} />
         ))}
       </div>
     </div>
@@ -147,10 +169,12 @@ function Column({
   column,
   bodyHeight,
   topOf,
+  isPlain,
 }: {
   column: CalendarDayColumn;
   bodyHeight: number;
   topOf: (minute: number) => number;
+  isPlain: boolean;
 }) {
   const { blocks, preview, slots = [] } = column;
   const lanes = Math.max(1, ...blocks.map((one) => one.lane.of));
@@ -163,21 +187,33 @@ function Column({
       // No stop: it holds the focus of a pressed slot, so closing what that opened comes back here.
       tabIndex={-1}
       style={{ minInlineSize: Math.max(COLUMN_WIDTH, lanes * LANE_WIDTH) }}
-      className="flex-1 border-0 border-s border-solid border-border-default outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-inset"
+      className={cn(
+        "flex-1 outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-inset",
+        !isPlain && "border-0 border-s border-solid border-border-default",
+      )}
     >
       <div
         data-head=""
         style={{ blockSize: HEAD_HEIGHT }}
-        className="sticky top-0 z-[2] box-border flex items-center gap-2.5 border-0 border-b bg-bg-surface border-solid border-border-default px-3"
+        className={cn(
+          "sticky top-0 z-[2] box-border flex items-center gap-2.5 border-0 bg-bg-surface px-3",
+          !isPlain && "border-b border-solid border-border-default",
+        )}
       >
-        <CalendarHead name={column.name} line={column.line} isPerson={column.isPerson} />
+        <CalendarHead
+          name={column.name}
+          line={column.line}
+          isPerson={column.isPerson}
+          fullName={column.fullName}
+          isPlain={isPlain}
+        />
       </div>
       <div
         style={{
           blockSize: bodyHeight,
-          backgroundImage: `repeating-linear-gradient(to bottom, transparent 0 ${HOUR_HEIGHT - 1}px, var(--color-bg-selected) ${HOUR_HEIGHT - 1}px ${HOUR_HEIGHT}px)`,
+          backgroundImage: `repeating-linear-gradient(to bottom, transparent 0 ${HOUR_HEIGHT - 1}px, var(${isPlain ? "--color-border-default" : "--color-bg-selected"}) ${HOUR_HEIGHT - 1}px ${HOUR_HEIGHT}px)`,
         }}
-        className="relative"
+        className={cn("relative", isPlain && "bg-bg-page")}
       >
         <div aria-hidden="true">
           {slots.map((slot) => (
@@ -198,17 +234,41 @@ function Column({
             />
           ))}
         </div>
-        {blocks.map((block) => (
-          <CalendarBlockView
-            key={block.id}
-            block={block}
-            top={topOf(block.startMinute)}
-            lane={block.lane}
-          />
+        {blocks.map(({ lane, ...block }) => (
+          <Block key={block.id} block={block} top={topOf(block.startMinute)} lane={lane} />
         ))}
         {preview ? <Preview preview={preview} top={topOf(preview.startMinute)} /> : null}
       </div>
     </div>
+  );
+}
+
+function Block({
+  block,
+  top,
+  lane,
+}: {
+  block: CalendarBlock;
+  top: number;
+  lane: { lane: number; of: number };
+}) {
+  const { id, title, line, step, onOpen, startMinute, minutes } = block;
+  if (!step) return <CalendarBlockView block={block} top={top} lane={lane} />;
+  return (
+    <CalendarStepBlock
+      {...{ id, title, line, step, onOpen }}
+      data-start-minute={startMinute}
+      data-minutes={minutes}
+      data-lane={`${lane.lane}/${lane.of}`}
+      // Over the now line, as drawn.
+      className="absolute z-[1]"
+      style={{
+        insetBlockStart: top + BLOCK_GAP,
+        blockSize: blockHeight(block),
+        insetInlineStart: `calc(${(lane.lane / lane.of) * 100}% + 3px)`,
+        inlineSize: `calc(${100 / lane.of}% - 6px)`,
+      }}
+    />
   );
 }
 
@@ -217,18 +277,29 @@ export function CalendarHead({
   name,
   line,
   isPerson,
-}: Pick<CalendarDayColumn, "name" | "line" | "isPerson">) {
+  fullName = name,
+  isPlain = false,
+}: Pick<CalendarDayColumn, "name" | "line" | "isPerson" | "fullName"> & {
+  isPlain?: boolean | undefined;
+}) {
   return (
     <>
       {isPerson ? (
         // The name is beside it.
         <span aria-hidden="true" className="flex max-[600px]:hidden">
-          <Avatar name={name} className="bg-bg-selected text-text-tertiary" />
+          <Avatar name={fullName} className="bg-bg-selected text-text-tertiary" />
         </span>
       ) : null}
       <div className="min-w-0">
         <Tooltip words={name} onlyIfCut>
-          <p className="m-0 truncate text-[15px] leading-5 font-[600] text-text-primary">{name}</p>
+          <p
+            className={cn(
+              "m-0 truncate text-[15px] leading-5 font-[600]",
+              isPlain && !isPerson ? "text-step-needs-tech-text" : "text-text-primary",
+            )}
+          >
+            {name}
+          </p>
         </Tooltip>{" "}
         <Tooltip words={line} onlyIfCut>
           <p className="m-0 truncate text-[13px] leading-[18px] font-[400] text-text-tertiary">

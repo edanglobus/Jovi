@@ -7,6 +7,7 @@ import type { CalendarView } from "../calendar";
 export function Toolbar({
   view,
   title,
+  isByWeek = view === "week",
   onBack,
   onAhead,
   onToday,
@@ -14,13 +15,14 @@ export function Toolbar({
 }: {
   view: CalendarView;
   title: string;
+  /** The arrows move seven days. */
+  isByWeek?: boolean;
   onBack: () => void;
   onAhead: () => void;
   /** Null: already there. */
   onToday: (() => void) | null;
   onView: (view: CalendarView) => void;
 }) {
-  const week = view === "week";
   const isPhone = usePhoneWindow();
   const today = (
     <Button
@@ -45,11 +47,11 @@ export function Toolbar({
       <DateStepper
         title={title}
         back={{
-          label: t(week ? "calendar.previousWeek" : "calendar.previousDay"),
+          label: t(isByWeek ? "calendar.previousWeek" : "calendar.previousDay"),
           onPress: onBack,
         }}
         forward={{
-          label: t(week ? "calendar.nextWeek" : "calendar.nextDay"),
+          label: t(isByWeek ? "calendar.nextWeek" : "calendar.nextDay"),
           onPress: onAhead,
         }}
       />

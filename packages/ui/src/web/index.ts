@@ -12,6 +12,7 @@ export {
   type CalendarBlockButton,
   type CalendarMove,
   type CalendarStatus,
+  type CalendarStep,
   calendarBlockMinutes,
   isShortCalendarBlock,
 } from "./CalendarBlock";
@@ -215,3 +216,4 @@ export { TextLink, type TextLinkProps } from "./TextLink";
 export { TextPage, type TextPageProps } from "./TextPage";
 export { type ToastInput, ToastProvider, type ToastProviderProps, useToast } from "./Toast";
 export { Tooltip, type TooltipProps } from "./Tooltip";
+export { WeekStrip, type WeekStripDay, type WeekStripProps } from "./WeekStrip";

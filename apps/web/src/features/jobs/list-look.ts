@@ -73,7 +73,11 @@ const isClosed = ({ status }: JobsTableRow) => status === "done" || status === "
 /** Until the tech is there. */
 const CAN_CHANGE: readonly JobStatus[] = ["new", "offered", "accepted", "on_the_way"];
 
-function stepCell(job: JobsTableRow, now: Date): Cell {
+/** The step in words and color, the same in the list and in the calendar (B932). */
+export function stepCell(
+  job: Pick<JobsTableRow, "status" | "start" | "lateSince">,
+  now: Date,
+): Cell {
   const late = lateNote(job, now);
   if (late?.kind === "late") {
     return { color: "late", words: t("day.lateBy", { time: spanSince(late.since, now) }) };

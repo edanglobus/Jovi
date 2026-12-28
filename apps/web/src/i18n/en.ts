@@ -490,6 +490,7 @@ export const en = {
   "calendar.error": "Couldn't load the calendar",
   "calendar.errorBody": "Check your connection and try again. Your jobs are safe.",
   // Over a grid with no jobs (B558).
+  "calendar.strip.free": "Free",
   "calendar.free": "Nothing booked yet",
   "calendar.freeDay": "Press a free time under a tech to add a job there.",
   "calendar.freeDayList": "Add a job opens at the next free hour.",

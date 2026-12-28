@@ -1,5 +1,6 @@
 // One job in CalendarDay (design v4 web-calendar-day). Every line has a fixed height, so the block
 // knows how tall its words are before it is drawn: `calendarBlockMinutes`.
+import type { StepColor } from "@jovi/shared";
 import { useId } from "react";
 import { Badge, type BadgeTone } from "./Badge";
 import { Button } from "./Button";
@@ -19,6 +20,14 @@ export type CalendarBlockButton = { label: string; name: string } & (
   | { href: string }
 );
 
+/** How far the job is, as the color of the whole block (design/v4/servlex-look, Calendar). */
+export type CalendarStep = {
+  color: StepColor;
+  words: string;
+  /** Done or canceled: a light one. */
+  isOver: boolean;
+};
+
 export type CalendarBlock = {
   id: string;
   /** From the day's midnight. */
@@ -37,6 +46,8 @@ export type CalendarBlock = {
   note?: string | undefined;
   button?: CalendarBlockButton | undefined;
   move?: CalendarMove | undefined;
+  /** In the new look: a solid block with its title, `line` and this, and nothing else to press. */
+  step?: CalendarStep | undefined;
   onOpen: () => void;
 };
 
@@ -47,6 +58,8 @@ export const BLOCK_GAP = 3;
 /** Up to this long, the status is beside the title. */
 const SHORT_MINUTES = 60;
 
+/** A solid block: 5 px over and under its three lines, so an hour holds them. */
+const STEP_WORDS_HEIGHT = 58;
 /** The px of each part, as the classes below draw them. */
 const PART = { frame: 18, title: 20, line: 18, row: 20, statusButton: 34, ownButton: 40 };
 
@@ -64,6 +77,7 @@ const isBesideStatus = ({
 
 /** The px its words need. */
 function wordsHeight(block: Omit<CalendarBlock, "onOpen">): number {
+  if (block.step) return STEP_WORDS_HEIGHT;
   const { button, late, note } = block;
   const besideStatus = isBesideStatus(block);
   let height = PART.frame + PART.title + PART.line;

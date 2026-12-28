@@ -841,7 +841,7 @@ stays ready to release. Edan, 2026-12-28: the web pages go first (B905, B910, B9
 | B929 | Swiping in the other lists (jobs, invoices, notifications, customers, parts), between tabs, days and photos, and down to close a sheet               | UI           | B906, B925                           | blocked | Picture 24                      |
 | B930 | Estimates and invoices: new estimate, one invoice, They paid me; phone and web                                                                       | UI, F6       | B906                                 | blocked | Pictures 32, 36                 |
 | B931 | Small details: loading, sending, a toast with Undo, no connection, words on a locked phone; phone and web                                            | UI           | B906                                 | blocked | Pictures 34, 37                 |
-| B932 | Web Calendar with step colors: the week over the day, solid jobs                                                                                     | UI, F11      | B910                                 | ready   |                                 |
+| B932 | Web Calendar with step colors: the week over the day, solid jobs                                                                                     | UI, F11      | B910                                 | done    |                                 |
 | B920 | The new look is on for everyone: delete the old pages, their parts and the setting, lower the bundle limit, new test pictures, one design folder     | UI           | B907 to B919, B921                   | blocked | Takes over what is left of B355 |
 
 Rules for editing this file:

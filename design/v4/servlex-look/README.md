@@ -106,6 +106,8 @@ Where a screen is in two sections, the later one in this list wins:
   the customer, who added it, the business's own fields. A closed job of the owner's own has the blue card over the tabs, not a page
 - **Web Jobs** (B910): "Needs you" stands first when a job of an earlier day is left (late, no tech, not closed, not paid). Filters stays beside the
   search: dates, techs, payments. The line under the list says how many jobs and what was paid. Under Not paid each line has Mark paid. Import stays
+- **Web Calendar** (B932): the arrows, Today and Day / Week stay over the seven days. The Week has the same solid jobs, a tech's head says when they are free.
+  In a phone's window the list and the hours of the techs stay, in the same colors
 - "What a customer said" needs reviews in the app, and there are none. It is left out until they exist
 - Inventory, Invoices, Price list, Expenses, My van and stock parts show the look only. They are not approved to build
 - The second batch shows a few things the app can't do yet: many jobs or invoices at once, and several kinds of work on the first day. They need the API

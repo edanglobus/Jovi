@@ -46,6 +46,7 @@ import {
   timeLabel,
   weekDays,
 } from "./calendar";
+import { type CalendarLook, lookColumns, needsTech, stepOf } from "./calendar-look";
 import {
   freeHalfHours,
   type HalfHour,
@@ -70,7 +71,12 @@ type Seen = {
   now: Date;
   /** The team's days off (B624); undefined while not known. */
   timeOff?: TimeOff[] | undefined;
+  /** The new look (B932). */
+  look?: CalendarLook | undefined;
 };
+
+const columnsOf = ({ calendar, look }: Seen): DayColumn[] =>
+  look ? lookColumns(dayColumns(calendar), look) : dayColumns(calendar);
 
 /** The customer; with no name (or no `customer.view`), the job type. */
 export const jobName = (job: Pick<CalendarJob, "customerName" | "jobType">): string =>
@@ -162,8 +168,39 @@ function buttonOf(job: CalendarJob, seen: Seen, { opener }: JobActions): Calenda
   return callTech({ name: tech?.name ?? null, phone: job.techPhone }, jobName(job));
 }
 
+/** "11:30 AM, Rekey, 14 Park Row"; urgent first, as the end is cut. */
+function stepLine(job: CalendarJob, timeZone: string): string {
+  const isOver = job.status === "done" || job.status === "canceled";
+  return [
+    job.urgent && !isOver ? t("jobs.urgent") : null,
+    // A done job stands where it ended, which its words say.
+    job.status === "done" ? null : timeText(new Date(job.start), timeZone),
+    jobLine(job),
+    originalText(job, timeZone),
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+/** The same job in the new look: a solid block, and all there is to do is in its panel. */
+function stepBlockOf(job: CalendarJob, seen: Seen, actions: JobActions): CalendarBlock {
+  const { timeZone, from } = seen.calendar;
+  const step = stepOf(job, seen.now);
+  const time = timeText(new Date(job.start), timeZone);
+  return {
+    id: job.id,
+    ...placeBlock(job, from, timeZone),
+    title: jobName(job),
+    line: stepLine(job, timeZone),
+    look: dayLook(job),
+    step: job.status === "done" ? { ...step, words: t("calendar.job.doneAt", { time }) } : step,
+    onOpen: () => actions.onOpen(job),
+  };
+}
+
 function blockOf(job: CalendarJob, seen: Seen, actions: JobActions): CalendarBlock {
   const { calendar } = seen;
+  if (seen.look) return stepBlockOf(job, seen, actions);
   return {
     id: job.id,
     ...placeBlock(job, calendar.from, calendar.timeZone),
@@ -264,13 +301,14 @@ export function dayView(
 ): CalendarDayColumn[] {
   const { calendar, now, preview, techsNow } = seen;
   const ahead = slots ? halfHoursAhead(calendar, gridHours(calendar, now), now) : [];
-  return dayColumns(calendar).map((column) => {
+  return columnsOf(seen).map((column) => {
     const blocks = blocksOf(column.jobs, seen, actions);
     return {
       id: idOf(column),
       name: column.name,
       line: headLine(column, techsNow, seen),
       isPerson: column.techId !== null,
+      fullName: column.fullName,
       blocks,
       slots: slotsOf(column, blocks, ahead, slots),
       preview:
@@ -281,7 +319,8 @@ export function dayView(
   });
 }
 
-function cardOf(job: CalendarJob, { calendar, now }: Seen, actions: JobActions): CalendarCard {
+function cardOf(job: CalendarJob, seen: Seen, actions: JobActions): CalendarCard {
+  const { calendar, now } = seen;
   const look = dayLook(job);
   return {
     id: job.id,
@@ -292,18 +331,19 @@ function cardOf(job: CalendarJob, { calendar, now }: Seen, actions: JobActions):
     status: headStatus(job),
     look: look === "active" ? "taken" : look,
     late: isLate(job, now) ? t("calendar.job.late") : undefined,
-    move: moveOf(job, actions),
+    ...(seen.look ? { step: stepOf(job, now) } : { move: moveOf(job, actions) }),
     onOpen: () => actions.onOpen(job),
   };
 }
 
 /** Week: the same columns as rows, each with its jobs by business day. */
 export const weekView = (seen: Seen, actions: JobActions): CalendarWeekRow[] =>
-  dayColumns(seen.calendar).map((column) => ({
+  columnsOf(seen).map((column) => ({
     id: idOf(column),
     name: column.name,
     line: headLine(column, undefined, seen),
     isPerson: column.techId !== null,
+    fullName: column.fullName,
     days: weekDays({ ...seen.calendar, jobs: column.jobs }).map(({ jobs }) =>
       jobs.map((job) => cardOf(job, seen, actions)),
     ),
@@ -314,7 +354,7 @@ const isFinished = ({ status }: CalendarJob) => status === "done" || status === 
 function listJob(job: CalendarJob, seen: Seen, actions: JobActions): CalendarListJob {
   const { calendar } = seen;
   const tech = calendar.techs.find((one) => one.id === job.techId);
-  const { title, look, late, note, button, status, onOpen } = blockOf(
+  const { title, look, late, note, button, status, step, onOpen } = blockOf(
     { ...job, address: shortAddress(job.address) },
     seen,
     actions,
@@ -323,9 +363,15 @@ function listJob(job: CalendarJob, seen: Seen, actions: JobActions): CalendarLis
   return {
     id: job.id,
     time: timeText(new Date(job.start), calendar.timeZone),
-    ...{ title, look, late, note, button, onOpen },
+    ...{ title, look, late, note, button, step, onOpen },
     about: job.customerName ? job.jobType.name : undefined,
-    line: [shortAddress(job.address), original].filter(Boolean).join(", "),
+    line: [
+      step && job.urgent && !isFinished(job) ? t("jobs.urgent") : null,
+      shortAddress(job.address),
+      original,
+    ]
+      .filter(Boolean)
+      .join(", "),
     // Accepted is how a job with a tech is, so only another status is said.
     status: job.status === "accepted" ? undefined : status,
     tech: tech && personName(tech.name),
@@ -390,13 +436,16 @@ export const techOptions = ({ jobs, techs }: Calendar): { value: string; label: 
 ];
 
 /** "5 jobs today. 1 needs a tech, 1 is late."; the Week leaves out late, its cards say it. */
-export function countLine(view: CalendarView, { calendar, now }: Seen): string {
+export function countLine(view: CalendarView, { calendar, now, look }: Seen): string {
   const { from, jobs, timeZone } = calendar;
   const today = businessClock(now, timeZone).day;
   const ahead = view === "day" ? "today" : "nextDays";
   const which = from === today ? ahead : "other";
   const count = t(`calendar.count.${which}`, { jobs: jobsText(jobs.length) });
-  const open = jobs.filter((job) => statusWord(job.status) === "needs_tech").length;
+  const isOpen = look
+    ? needsTech
+    : ({ status }: CalendarJob) => statusWord(status) === "needs_tech";
+  const open = jobs.filter(isOpen).length;
   const late = view === "day" ? jobs.filter((job) => isLate(job, now)).length : 0;
   const needs = [
     open > 0 ? t("calendar.count.needTech", { count: open }) : null,
@@ -405,25 +454,37 @@ export function countLine(view: CalendarView, { calendar, now }: Seen): string {
   return needs.length > 0 ? `${count} ${needs.join(", ")}.` : count;
 }
 
+/** As the columns of the Day: "You" is the last one. */
+const ownLast = <Line extends { techId: string | null }>(lines: Line[], look: Seen["look"]) => {
+  const isOwn = ({ techId }: Line) => look !== undefined && techId !== null && techId === look.me;
+  return [...lines.filter((line) => !isOwn(line)), ...lines.filter(isOwn)];
+};
+
 /** The day's techs as lines of hours, for a phone's window; null when there is nothing to compare. */
-export function dayBoard({ calendar, now, timeOff = [] }: Seen, picked: string) {
+export function dayBoard({ calendar, now, timeOff = [], look }: Seen, picked: string) {
   const { from: day, techs } = calendar;
   const board = calendar.days === 1 ? techDay(calendar, day, now) : null;
   if (!board) return null;
   const names = shortNames(techs);
+  const barOf = (bar: (typeof board.lines)[number]["bars"][number]) => {
+    const job = look && calendar.jobs.find(({ id }) => id === bar.id);
+    return job ? { ...bar, step: stepOf(job, now) } : bar;
+  };
   return {
     hours: board.hours.map(({ hour, at }) => ({ text: hourLabel(hour), at })),
     now: board.now,
-    lines: board.lines.map(({ techId, bars, jobs }) => {
+    lines: ownLast(board.lines, look).map(({ techId, bars, jobs }) => {
       const tech = techs.find((one) => one.id === techId);
       const isOff = techId !== null && offOn(timeOff, techId, day) !== null;
-      const full = techId === null ? t("calendar.noTech") : personName(tech?.name ?? null);
+      const isMe = look !== undefined && techId !== null && techId === look.me;
+      const known = isMe ? t("day.you") : personName(tech?.name ?? null);
+      const full = techId === null ? t("calendar.noTech") : known;
       return {
         techId,
-        name: techId === null ? full : names.get(techId) || full,
+        name: techId === null || isMe ? full : names.get(techId) || full,
         isPicked: techId !== null && techId === picked,
         isOff,
-        bars,
+        bars: bars.map(barOf),
         label: [full, jobsText(jobs), isOff ? t("calendar.tech.off") : null]
           .filter(Boolean)
           .join(", "),

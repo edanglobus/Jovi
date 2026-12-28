@@ -2,6 +2,10 @@
 // in Dark.
 import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
 import { type ReactNode, useLayoutEffect, useState } from "react";
+import type { CalendarStep } from "./CalendarBlock";
+import { CalendarDay } from "./CalendarDay";
+import { CalendarList } from "./CalendarList";
+import { CalendarWeek } from "./CalendarWeek";
 import { ClosedCard } from "./ClosedCard";
 import { DayCard } from "./DayCard";
 import { DayHours } from "./DayHours";
@@ -18,6 +22,7 @@ import { StepTitle } from "./StepTitle";
 import { TeamDay } from "./TeamDay";
 import { TechCell } from "./TechCell";
 import { TextLink } from "./TextLink";
+import { WeekStrip } from "./WeekStrip";
 
 const meta: Meta = {
   title: "Web/Servlex look",
@@ -223,13 +228,143 @@ export const EveryJob: StoryObj = {
   render: () => (
     <Page>
       <JobList width={980} />
-      <div style={{ display: "flex", gap: 40, marginBlockStart: 32 }}>
+      <div style={{ display: "flex", alignItems: "start", gap: 40, marginBlockStart: 32 }}>
         <JobList width={580} />
         <JobList width={350} />
       </div>
     </Page>
   ),
 };
+
+const DAYS = [
+  ["Today", "2 need a tech", "needs"],
+  ["Tue", "3 jobs", "busy"],
+  ["Wed", "1 job", "busy"],
+  ["Thu", "Free", "free"],
+  ["Fri", "Free", "free"],
+  ["Sat", "Free", "free"],
+  ["Sun", "Free", "free"],
+].map(([weekday = "", words, tone], index) => ({
+  id: `${index}`,
+  weekday,
+  date: `${index + 22}`,
+  words,
+  tone: tone as "needs" | "busy" | "free",
+}));
+
+const BLOCKS: [string, number, number, string, CalendarStep, string][] = [
+  [
+    "none",
+    14 * 60,
+    60,
+    "Nina Patel",
+    { color: "needsTech", words: "Needs a tech", isOver: false },
+    "2:00 PM",
+  ],
+  [
+    "none",
+    15 * 60 + 15,
+    30,
+    "Eva Lind",
+    { color: "waiting", words: "Waiting", isOver: false },
+    "3:15 PM",
+  ],
+  [
+    "mike",
+    11 * 60,
+    60,
+    "Lucy Hale",
+    { color: "arrived", words: "Arrived", isOver: false },
+    "11:00 AM",
+  ],
+  [
+    "mike",
+    13 * 60,
+    120,
+    "Harbor Dental and Medical Associates",
+    { color: "accepted", words: "Accepted", isOver: false },
+    "1:00 PM",
+  ],
+  [
+    "me",
+    11 * 60 + 30,
+    60,
+    "Owen Clark",
+    { color: "late", words: "25 min late", isOver: false },
+    "11:30 AM",
+  ],
+  [
+    "me",
+    13 * 60,
+    60,
+    "Tom Reed",
+    { color: "done", words: "Done, 2:00 PM", isOver: true },
+    "1:00 PM",
+  ],
+  [
+    "me",
+    14 * 60 + 15,
+    60,
+    "Ann Bo",
+    { color: "waiting", words: "Canceled", isOver: true },
+    "2:15 PM",
+  ],
+];
+const TECHS = [
+  { id: "none", name: "No tech", line: "2 jobs", isPerson: false },
+  { id: "mike", name: "Mike Reyes", line: "2 jobs, busy until 12:00", isPerson: true },
+  { id: "me", name: "You", fullName: "Sam Carter", line: "3 jobs", isPerson: true },
+];
+
+function Calendar({ look }: { look: "light" | "dark" }) {
+  const [day, setDay] = useState("0");
+  const of = (id: string) =>
+    BLOCKS.filter(([tech]) => tech === id).map(([, startMinute, minutes, title, step, time]) => ({
+      id: title,
+      startMinute,
+      minutes,
+      title,
+      line: `${time}, Lockout, 18 Linden Ave`,
+      time,
+      step,
+      status: { words: step.words, tone: "neutral" as const },
+      look: "taken" as const,
+      lane: { lane: 0, of: 1 },
+      onOpen: nothing,
+    }));
+  const jobs = BLOCKS.slice(0, 3).flatMap(([id]) => of(id).slice(0, 1));
+  return (
+    <Page look={look}>
+      <WeekStrip label="December 22 to 28" days={DAYS} value={day} onValueChange={setDay} />
+      <CalendarDay
+        isPlain
+        label="Tuesday, December 22"
+        fromHour={11}
+        hours={["11 AM", "12 PM", "1 PM", "2 PM", "3 PM", "4 PM", "5 PM"]}
+        columns={TECHS.map((tech) => ({ ...tech, blocks: of(tech.id) }))}
+      />
+      <CalendarWeek
+        isPlain
+        label="December 22 to 28"
+        days={DAYS.map(({ words: _, tone: _tone, ...one }, index) => ({
+          ...one,
+          isToday: index === 0,
+          onOpen: nothing,
+        }))}
+        rows={TECHS.map((tech) => ({
+          ...tech,
+          days: DAYS.map((_, index) => (index === 0 ? of(tech.id) : [])),
+        }))}
+      />
+      <div style={{ inlineSize: 350 }}>
+        <CalendarList label="Today" days={[{ id: "0", started: [], ahead: jobs }]} />
+      </div>
+    </Page>
+  );
+}
+/** The seven days, a day by tech, the Week, and the list of a phone's window. */
+export const TeamCalendar: StoryObj = { render: () => <Calendar look="light" /> };
+export const TeamCalendarDark: StoryObj = { render: () => <Calendar look="dark" /> };
 
 const LINE = { line: "Lockout, 18 Linden Ave", price: "$150" };
 export const JobsAndHours: StoryObj = {

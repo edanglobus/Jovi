@@ -22,5 +22,6 @@ export { type LateAssign, useLateAssigns } from "./hooks/use-late-assigns";
 export { type LateFailure, lateOnce } from "./hooks/use-late-failures";
 export { useOwnStep } from "./hooks/use-own-step";
 export { jobTitle, originalText } from "./jobs";
+export { stepCell } from "./list-look";
 export { JobsPage } from "./pages/jobs-page";
 export { callTech, headStatus, spanSince, spanText } from "./table";

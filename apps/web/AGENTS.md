@@ -178,6 +178,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
     title say. `@jovi/ui/web` draws them (`CalendarDay`, `CalendarWeek`). Time code (`placeBlock`, `lanes`,
     `nowLine`, `shiftDay`) is `@jovi/shared`'s, shared with the phone. A short block is as tall as its words, so lanes
     are worked out from `calendarBlockMinutes`, not from the job's length
+  - New look (B932): `hooks/use-shown-days.ts` reads the seven days once for both views and cuts the day from them (`dayOf`); `calendar-look.ts` has the
+    week line, the columns ("You" last) and `stepOf`. `blocks.ts` gets it as `look`
   - An empty half hour is a slot (B536, `slot.ts`): a press opens New job with its time and tech
     (`openNewJob(undefined, slot)`). Not one that started or that a job touches. Mouse and touch only, no tab stop;
     closing goes back into that column. In Week a press beside the cards opens the day

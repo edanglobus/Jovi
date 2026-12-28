@@ -103,3 +103,17 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 - [x] Given Not paid, then each line has Mark paid; elsewhere it says Invoice sent
 - [x] Given loading, an error, no connection, no match and no jobs at all, then each shows as today's page does
 - [x] Given the new look is off, then Jobs is today's page
+
+## Calendar on the web (B932)
+
+- [x] Given Day opens, then seven days stand over it, today first, each with its date and "2 need a tech", "3 jobs" or "Free"; a day before today with no jobs says "No jobs"
+- [x] Given a day of the seven is pressed, then it shows at once, with no new read, and the seven stay as they are
+- [x] Given the arrows, then the seven days move by a week and the same weekday stays picked; Today goes back
+- [x] Given a day, then the first column is "No tech" and the last is "You", when the person does jobs; one who works alone has "No tech" only when such a job is there
+- [x] Given a job, then it is one solid block in its step's color with the customer, the time, the work and the place, and its step in words; late says how late, done and canceled are light
+- [x] Given a job that waits for an answer, then it says Waiting and is not counted as one that needs a tech
+- [x] Given a job is pressed, then its panel opens, where a tech is picked or changed; an empty half hour starts a new job then
+- [x] Given Week, then each tech's jobs are solid cards that say their step, and a press on a day opens it
+- [x] Given a phone's window, then the seven days are small with a dot for what the words say, over the list and the hours of the techs in the same colors
+- [x] Given loading, an error, no connection and a refused read, then each shows as today's page does, and after a refusal no day says how full it is
+- [x] Given the new look is off, then Calendar is today's page and asks for one day

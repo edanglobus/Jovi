@@ -145,3 +145,14 @@ Merge the held PRs first: #1054 changes 30 files of the tech's job page, #1056 t
 - A tech is changed in the line, as on Today (`useGiveJob`, `TechPick`, `GiveCheck` now live in the jobs feature). The question about a busy tech
   says when, not with whom: this page doesn't read the calendar
 - Canceled is gray here: red is for what still needs somebody
+
+## Small choices of B932 (Calendar)
+
+- The picture has seven days and no way to another week. The arrows, Today and Day / Week stay over it: planning past Sunday is daily work. The arrows move a week,
+  as the day is one press away
+- The seven days start today, not on Monday, as the Week does now: a Sunday shows what is ahead
+- One read of seven days for both views, so another day opens at once and the counts are always of the same moment as the blocks
+- Assign, Call and Move went from the blocks, as drawn: the whole block is one button and the job's panel has all three. A job as short as half an hour then fits its three lines
+- A tech's head keeps "2 jobs, free until 1:00", which the picture doesn't show
+- The legend under the Week went: each card says its step
+- A done job says "Done, 10:15 AM" and no start, as its block ends when it was closed
