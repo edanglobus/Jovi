@@ -1,5 +1,7 @@
 # Design v4 (new look, 2026-12-22)
 
+**Start with `app-2026-12-28/`**: the 78 main screens as released, web and phone. It wins over the other folders here.
+
 The new look for web and phone (ADR 0022), Ledger v4.4. Figma page "08 New look · v4" in file
 https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk . Rules, frame ids and structure:
 `agent-os/specs/2026-12-22-0100-ui-shift-v4/shape.md`. Rows B337-B355 build it.
