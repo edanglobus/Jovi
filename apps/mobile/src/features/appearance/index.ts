@@ -2,6 +2,7 @@
 // page, Me > Appearance, and the picture behind the tabs.
 
 export { useDayOnPage } from "./day-store";
+export { useIsNewLook } from "./new-look";
 export { AppearanceScreen } from "./screens/AppearanceScreen";
 export { isAlwaysLight, useLookOnPhone } from "./use-look-on-phone";
 export { usePageBackground } from "./use-page-background";

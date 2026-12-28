@@ -138,3 +138,36 @@ describe("the first paint of the background (B673)", () => {
     ]);
   });
 });
+
+// Spec: agent-os/specs/2026-12-28-1400-servlex-look (B894)
+describe("the first paint of the new look", () => {
+  it("Given styles that put a card behind words over a drawing, then the new look's own page color, which has no drawing, is left out as Clean is", () => {
+    const files = [
+      "src/features/ui/ui.css",
+      "src/features/settings/job-types.css",
+      "../../packages/ui/src/web/styles.css",
+    ];
+
+    const rules = files.flatMap(
+      (file) =>
+        readFileSync(join(webDir, file), "utf8").match(/\[data-background\]:not\(.*?\]\)/g) ?? [],
+    );
+
+    expect(new Set(rules)).toEqual(
+      new Set(['[data-background]:not([data-background="clean"], [data-background="servlex"])']),
+    );
+  });
+
+  it("Given the new look showed here last time, when a page opens, then Clean is the new page color from the first paint, a picked background stays, and log in and the legal pages stay Clean", () => {
+    const kept = { shownNewLook: "on" };
+
+    const app = APP_PATHS.map((path) => firstBackground({ ...kept, path }));
+    const picked = firstBackground({ ...kept, savedBackground: "sand" });
+    const light = LIGHT_PATHS.map((path) => firstBackground({ ...kept, path }));
+
+    expect(new Set(app)).toEqual(new Set(["servlex"]));
+    expect(picked).toBe("sand");
+    expect(new Set(light)).toEqual(new Set(["clean"]));
+    expect(firstBackground({ shownNewLook: "off" })).toBe("clean");
+  });
+});

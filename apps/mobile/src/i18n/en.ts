@@ -119,6 +119,8 @@ export const en = {
   "me.account": "Your account",
   // Appearance (B675, design/v4/backgrounds/phone-appearance)
   "appearance.title": "Appearance",
+  "appearance.newLook": "New look",
+  "appearance.newLookLine": "You can turn it off again any time.",
   "appearance.look": "Look",
   "appearance.look.light": "Light",
   "appearance.look.dark": "Dark",

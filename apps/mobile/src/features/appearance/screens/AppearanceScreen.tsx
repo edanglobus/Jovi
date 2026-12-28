@@ -23,6 +23,8 @@ import {
   useBackgroundChoice,
   useLookChoice,
 } from "../appearance-store";
+import { NewLookCard } from "../components/NewLookCard";
+import { hasNewLookChoice } from "../new-look";
 import { backgroundWords, lookWords } from "../words";
 
 /** The small street is the morning's: the one most people see first. */
@@ -43,6 +45,7 @@ export function AppearanceScreen({ onBack }: { onBack: () => void }) {
       onBack={onBack}
       insets={insets}
     >
+      {hasNewLookChoice ? <NewLookCard /> : null}
       <PageSection title={t("appearance.look")}>
         <Card>
           <PictureChoices

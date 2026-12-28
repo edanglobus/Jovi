@@ -1,4 +1,4 @@
-// The look and the background this phone keeps: two plain words, nothing personal, so sign out leaves
+// The look, the background and the new look's switch this phone keeps: plain words, nothing personal, so sign out leaves
 // them. In secure-store because the app has it and it answers at once, before the first paint.
 import {
   type BackgroundChoice,
@@ -7,6 +7,8 @@ import {
   type KeptWords,
   type LookChoice,
   lookChoiceOf,
+  type NewLookPick,
+  newLookPickOf,
 } from "@jovi/shared";
 import * as SecureStore from "expo-secure-store";
 import { useSyncExternalStore } from "react";
@@ -26,6 +28,7 @@ export const backgroundStore = createChoiceStore<BackgroundChoice>(
   "jovi.background",
   backgroundChoiceOf,
 );
+export const newLookStore = createChoiceStore<NewLookPick>(phone, "jovi.new-look", newLookPickOf);
 
 const useChoice = <T extends string>(store: {
   subscribe: (listener: () => void) => () => void;
@@ -34,3 +37,4 @@ const useChoice = <T extends string>(store: {
 
 export const useLookChoice = () => useChoice(lookStore);
 export const useBackgroundChoice = () => useChoice(backgroundStore);
+export const useNewLookPick = () => useChoice(newLookStore);

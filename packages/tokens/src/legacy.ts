@@ -3,7 +3,7 @@
 // through @jovi/shared until the screens move to `tokens`; B355 deletes this file.
 // Moved here from @jovi/shared unchanged (B338): no new value goes here, but one Edan asks for.
 import { phoneFont } from "./phone-font";
-import { tokens } from "./tokens";
+import { font } from "./tokens";
 
 export const colors = {
   background: "#F2F2F4", // bg
@@ -72,6 +72,6 @@ export const textStyles = {
 } as const satisfies Record<string, TextStyle>;
 
 export const typography = {
-  fontFamily: tokens.font.sans, // the web's list, as --font-sans
+  fontFamily: font.sans, // the web's list, as --font-sans
   minSize: 12,
 } as const;

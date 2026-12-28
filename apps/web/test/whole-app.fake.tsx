@@ -22,10 +22,12 @@ export interface Load {
   browser: Browser;
   /** The computer is set to dark. */
   isDark?: boolean;
+  /** More of `/config.json` than CONFIGURED has. */
+  config?: Record<string, string>;
 }
 
 /** Opens this address. */
-export async function load(path: string, { businesses, browser, isDark = false }: Load) {
+export async function load(path: string, { businesses, browser, isDark = false, config }: Load) {
   close();
   document.body.innerHTML = '<div id="root"></div>';
   history.replaceState(null, "", path);
@@ -33,7 +35,7 @@ export async function load(path: string, { businesses, browser, isDark = false }
   const other = fetch.getMockImplementation();
   fetch.mockImplementation(async (input, init) => {
     const url = String(input instanceof Request ? input.url : input);
-    if (url.endsWith("/config.json")) return Response.json(CONFIGURED);
+    if (url.endsWith("/config.json")) return Response.json({ ...CONFIGURED, ...config });
     if (url === `${API_URL}/v1/me/login`) return Response.json(LOGIN);
     if (!other) throw new Error("No fetch to fall back to");
     return other(input, init);
@@ -60,6 +62,7 @@ export function close() {
   document.body.replaceChildren();
   delete document.documentElement.dataset.look;
   delete document.documentElement.dataset.background;
+  delete document.documentElement.dataset.newLook;
 }
 
 const auth = async () => (await import("../src/features/auth")).getWebAuth();

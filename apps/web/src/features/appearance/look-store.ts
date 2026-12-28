@@ -1,4 +1,4 @@
-// The look (B672) and the background (B673) this browser keeps: two plain words in localStorage,
+// The look (B672), the background (B673) and the new look's switch (B893) this browser keeps: plain words in localStorage,
 // nothing personal, so sign out leaves them. `public/look.js` reads the same keys before the app runs.
 import {
   type BackgroundChoice,
@@ -7,6 +7,8 @@ import {
   type KeptWords,
   type LookChoice,
   lookChoiceOf,
+  type NewLookPick,
+  newLookPickOf,
   shownLook,
 } from "@jovi/shared";
 
@@ -27,6 +29,9 @@ export function createLookStore({ storage, darkQuery }: LookOptions) {
 export const createBackgroundStore = ({ storage }: { storage: KeptWords }) =>
   createChoiceStore<BackgroundChoice>(storage, "jovi.background", backgroundChoiceOf);
 
+export const createNewLookStore = ({ storage }: { storage: KeptWords }) =>
+  createChoiceStore<NewLookPick>(storage, "jovi.new-look", newLookPickOf);
+
 // Read at call time: a browser that blocks storage throws on the name itself.
 const browserStorage: KeptWords = {
   getItem: (key) => localStorage.getItem(key),
@@ -34,6 +39,7 @@ const browserStorage: KeptWords = {
 };
 
 let lookStore: ReturnType<typeof createLookStore> | undefined;
+let newLookStore: ReturnType<typeof createNewLookStore> | undefined;
 let backgroundStore: ReturnType<typeof createBackgroundStore> | undefined;
 
 /** This page's one store of the look, made on the first ask. */
@@ -49,4 +55,10 @@ export function getLookStore() {
 export function getBackgroundStore() {
   backgroundStore ??= createBackgroundStore({ storage: browserStorage });
   return backgroundStore;
+}
+
+/** This page's one store of the new look's switch, made on the first ask. */
+export function getNewLookStore() {
+  newLookStore ??= createNewLookStore({ storage: browserStorage });
+  return newLookStore;
 }

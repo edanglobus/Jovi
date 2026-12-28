@@ -19,8 +19,40 @@ type Colors = Record<string, string>;
 const files = Object.values(readTokenFiles());
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
+/** The Servlex look (B894): a step's cell and its words in Light and Dark, and the blue card, the same in both. */
+const steps: Record<string, [cell: string, words: string, darkWords: string]> = {
+  "needs-tech": ["#C84F0A", "#B84606", "#FF9A5C"],
+  waiting: ["#5F6B7D", "#566173", "#A9B3C3"],
+  accepted: ["#1D63ED", "#155EEF", "#7FAAFF"],
+  "on-the-way": ["#7A4BD8", "#6D3FCB", "#BC9CFF"],
+  arrived: ["#0A7A80", "#0A7277", "#5CC9CE"],
+  done: ["#1B7F4B", "#17713F", "#62CC93"],
+  late: ["#CC2B20", "#C0261C", "#FF8B80"],
+};
+const stepsOf = (look: Look): Colors => ({
+  "step/on": "#FFFFFF",
+  ...Object.fromEntries(
+    Object.entries(steps).flatMap(([step, [cell, words, darkWords]]) => [
+      [`step/${step}`, cell],
+      [`step/${step}-text`, look === "dark" ? darkWords : words],
+    ]),
+  ),
+  // A little lighter in Dark, or they fade into the card.
+  ...(look === "dark" && { "step/waiting": "#626E80", "step/on-the-way": "#8156DB" }),
+});
+const day: Colors = {
+  "day/from": "#2E58E6",
+  "day/middle": "#2C56E4",
+  "day/to": "#1D3DC4",
+  "day/text": "#FFFFFF",
+  "day/soft": "#DCE5FF",
+  "day/track": "#FFFFFF4D",
+  "day/action": "#FFFFFF",
+  "day/action-text": "#1D46D2",
+};
+
 const looks: Look[] = ["light", "dark"];
-const backgrounds: Background[] = ["clean", "street", "sky", "sand", "sage", ...SCENES];
+const backgrounds: Background[] = ["clean", "street", "sky", "sand", "sage", "servlex", ...SCENES];
 const everyTheme = looks.flatMap((look) =>
   backgrounds.map((background) => ({ look, background, name: `${look} + ${background}` })),
 );
@@ -75,6 +107,8 @@ const dark: Colors = {
   "chart/busy-4": "#355DB0",
   "chart/late": "#F7AE68",
   "chart/best": "#A9C6FF",
+  ...stepsOf("dark"),
+  ...day,
 };
 
 function changes(
@@ -124,6 +158,14 @@ const backgroundChanges: Record<Look, Record<Background, Colors>> = {
     lights: changes("#B4E6E4", "#F2F9F9", "#E5F2F2", "#F2F9F9", "#D3E5E5"),
     kites: changes("#A9D0FF", "#F3F8FE", "#E7F0FB", "#F3F8FE", "#D6E3F3"),
     close: changes("#FFDD7E", "#FFFBF0", "#FBF3DD", "#FFFBF0", "#EEE3C6"),
+    // The Servlex look with no background picked (B894). No color of its own at the top.
+    servlex: {
+      ...changes("#F2F3F7", "#F2F3F7", "#ECEDF2", "#F7F8FA", "#E6E7EC"),
+      "text/primary": "#111318",
+      "text/secondary": "#3F434C",
+      "text/tertiary": "#60656F",
+      "bg/brand-selected": "#E8F0FF",
+    },
   },
   dark: {
     clean: { "bg/top": "#0B1420" },
@@ -137,6 +179,14 @@ const backgroundChanges: Record<Look, Record<Background, Colors>> = {
     lights: changes("#0F3B44", "#081518", "#182B2F", "#16282C", "#273D42", "#112226"),
     kites: changes("#1B2A66", "#0A0F22", "#1B2342", "#18203D", "#2B3455", "#141B35"),
     close: changes("#1E3F9E", "#0A1228", "#1A264A", "#182243", "#2A3860", "#131D3B"),
+    servlex: {
+      ...changes("#000000", "#000000", "#2A2D34", "#22252B", "#2C2F36", "#1A1C21"),
+      "text/primary": "#F4F5F7",
+      "text/secondary": "#CDD1D9",
+      "text/tertiary": "#A2A7B2",
+      "bg/brand-selected": "#1B2A48",
+      "border/strong": "#4A4F5A",
+    },
   },
 };
 
@@ -160,7 +210,15 @@ function expected(look: Look, background: Background): Colors {
     Object.keys(dark).map((name) => [name, vars[varName(name)] ?? ""]),
   );
   const base =
-    look === "dark" ? dark : { ...light, "text/on-mascot": "#0E1B2B", "bg/card": "#FFFFFF" };
+    look === "dark"
+      ? dark
+      : {
+          ...light,
+          "text/on-mascot": "#0E1B2B",
+          "bg/card": "#FFFFFF",
+          ...stepsOf("light"),
+          ...day,
+        };
   const colors: Colors = { ...base, ...backgroundChanges[look][background] };
   return { ...colors, ...cardOn(background, colors["bg/surface"] ?? "") };
 }
@@ -221,8 +279,9 @@ describe("looks and backgrounds", () => {
       for (const [name, hex] of Object.entries(colors)) {
         expect(vars[varName(name)], name).toBe(hex);
       }
-      // Clean sets no top color: the web falls back to the page color.
-      expect(vars["--color-bg-top"]).toBe(background === "clean" ? undefined : top);
+      // Clean and the Servlex look set no top color: the web falls back to the page color.
+      const hasTop = background !== "clean" && background !== "servlex";
+      expect(vars["--color-bg-top"]).toBe(hasTop ? top : undefined);
     },
   );
 

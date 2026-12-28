@@ -44,13 +44,13 @@
 }
 
 /* Words with no card of their own get one where a background's drawing can be behind them. */
-[data-background]:not([data-background="clean"]) .on-page {
+[data-background]:not([data-background="clean"], [data-background="servlex"]) .on-page {
   border-radius: 12px;
   background: var(--color-bg-card);
 }
 
 /* Words that had no room around them. */
-[data-background]:not([data-background="clean"]) .on-page.is-bare {
+[data-background]:not([data-background="clean"], [data-background="servlex"]) .on-page.is-bare {
   padding: 12px 16px;
 }
 

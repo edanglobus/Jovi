@@ -4,17 +4,18 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 
 ## The switch (B893)
 
-- [ ] Given `EXPO_PUBLIC_NEW_LOOK` is not set or `off`, when either app opens, then every page looks as today and Appearance has no "New look"
-- [ ] Given `choice`, when a person turns "New look" on, then this device shows it at once and after a restart, and other devices don't change
+- [x] Given `EXPO_PUBLIC_NEW_LOOK` is not set or `off`, when either app opens, then every page looks as today and Appearance has no "New look"
+- [x] Given `choice`, when a person turns "New look" on, then this device shows it at once and after a restart, and other devices don't change
 - [ ] Given `choice` and "New look" on, when the person turns it off, then today's pages are back and nothing they typed is lost
-- [ ] Given `on`, then everyone sees the new look and Appearance has no "New look"
-- [ ] Given another value, when an app starts, then it stops and names the variable, never the value
-- [ ] Given a page that is not rebuilt, when the new look is on, then it works as before in the new colors
+- [x] Given `on`, then everyone sees the new look and Appearance has no "New look"
+- [x] Given another value, when an app starts, then it stops and names the variable, never the value
+- [x] Given a page that is not rebuilt, when the new look is on, then it works as before in the new colors
 
 ## Colors and parts (B894 to B896)
 
-- [ ] Given each step, then its color, its words and its icon come from one place for the phone and the web
-- [ ] Given every pair of text and background, in Light and Dark and over every picked background, then it passes AA
+- [x] Given each step, then its color, its words and its icon come from one place for the phone and the web
+- [x] Given every pair of text and background, in Light and Dark and over every picked background, then it passes AA
+- [ ] Given any look (Light, Dark, Same as phone) and any background of Appearance, when a rebuilt page opens, then it shows in that look with that background behind its cards, and Appearance has them all (Edan, 2026-12-28)
 - [ ] Given the day's jobs, when 0, some or all are done, then the logo line is empty, part drawn or whole, and a screen reader says "3 of 8 jobs done"
 - [ ] Given reduced motion, then nothing glides, glows or draws itself
 - [ ] Given the largest text size, then the blue card, the numbers and the tab bar stay readable and cut no button

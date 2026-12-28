@@ -48,6 +48,29 @@
   --color-chart-busy-4: #7AA6F5;
   --color-chart-late: #D9822B;
   --color-chart-best: #0040C1;
+  --color-step-needs-tech: #C84F0A;
+  --color-step-needs-tech-text: #B84606;
+  --color-step-waiting: #5F6B7D;
+  --color-step-waiting-text: #566173;
+  --color-step-accepted: #1D63ED;
+  --color-step-accepted-text: #155EEF;
+  --color-step-on-the-way: #7A4BD8;
+  --color-step-on-the-way-text: #6D3FCB;
+  --color-step-arrived: #0A7A80;
+  --color-step-arrived-text: #0A7277;
+  --color-step-done: #1B7F4B;
+  --color-step-done-text: #17713F;
+  --color-step-late: #CC2B20;
+  --color-step-late-text: #C0261C;
+  --color-step-on: #FFFFFF;
+  --color-day-from: #2E58E6;
+  --color-day-middle: #2C56E4;
+  --color-day-to: #1D3DC4;
+  --color-day-text: #FFFFFF;
+  --color-day-soft: #DCE5FF;
+  --color-day-track: #FFFFFF4D;
+  --color-day-action: #FFFFFF;
+  --color-day-action-text: #1D46D2;
 }
 
 [data-look="dark"] {
@@ -57,7 +80,6 @@
   --color-text-quaternary: #93A0B2;
   --color-text-disabled: #66758A;
   --color-text-on-action: #0E1B2B;
-  --color-text-on-mascot: #0E1B2B;
   --color-text-link: #8DB3FF;
   --color-text-placeholder: #66758A;
   --color-bg-page: #0B1420;
@@ -67,7 +89,6 @@
   --color-bg-selected: #1C2A3D;
   --color-bg-brand-subtle: #182A47;
   --color-bg-brand-selected: #1C3358;
-  --color-bg-mascot: #FFC83D;
   --color-border-default: #2A3A4F;
   --color-border-strong: #45566D;
   --color-border-brand: #4F7BD9;
@@ -99,6 +120,15 @@
   --color-chart-busy-4: #355DB0;
   --color-chart-late: #F7AE68;
   --color-chart-best: #A9C6FF;
+  --color-step-needs-tech-text: #FF9A5C;
+  --color-step-waiting: #626E80;
+  --color-step-waiting-text: #A9B3C3;
+  --color-step-accepted-text: #7FAAFF;
+  --color-step-on-the-way: #8156DB;
+  --color-step-on-the-way-text: #BC9CFF;
+  --color-step-arrived-text: #5CC9CE;
+  --color-step-done-text: #62CC93;
+  --color-step-late-text: #FF8B80;
 }
 
 [data-background="street"] {
@@ -283,4 +313,29 @@
   --color-bg-surface: #131D3B;
   --color-bg-card: #131D3BEB;
   --color-border-default: #2A3860;
+}
+
+[data-background="servlex"] {
+  --color-text-primary: #111318;
+  --color-text-secondary: #3F434C;
+  --color-text-tertiary: #60656F;
+  --color-bg-page: #F2F3F7;
+  --color-bg-hover: #F7F8FA;
+  --color-bg-selected: #ECEDF2;
+  --color-bg-brand-selected: #E8F0FF;
+  --color-border-default: #E6E7EC;
+}
+
+[data-look="dark"][data-background="servlex"] {
+  --color-text-primary: #F4F5F7;
+  --color-text-secondary: #CDD1D9;
+  --color-text-tertiary: #A2A7B2;
+  --color-bg-page: #000000;
+  --color-bg-surface: #1A1C21;
+  --color-bg-card: #1A1C21;
+  --color-bg-hover: #22252B;
+  --color-bg-selected: #2A2D34;
+  --color-bg-brand-selected: #1B2A48;
+  --color-border-default: #2C2F36;
+  --color-border-strong: #4A4F5A;
 }

@@ -1,6 +1,6 @@
 import { createRootRoute, Outlet } from "@tanstack/react-router";
 import { type ComponentType, Suspense } from "react";
-import { useLookOnPage } from "../features/appearance";
+import { useLookOnPage, useNewLookOnPage } from "../features/appearance";
 import { AuthGate, useIsLightPage } from "../features/auth";
 import { LoadingState } from "../features/ui";
 import { lazyPage } from "../lazy-page";
@@ -11,6 +11,7 @@ const SetUpPage = lazyPage(() => import("./pages/setup"), "SetUpPage") as Compon
 
 function Root() {
   useLookOnPage(useIsLightPage());
+  useNewLookOnPage();
   return (
     <AuthGate
       setUp={

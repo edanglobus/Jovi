@@ -18,6 +18,9 @@ no React, no Node API outside `scripts/` and tests (`pnpm boundaries`).
   the street behind the phone's tabs (B676), no semantic colors
 - `src/scenes` (B780): six drawings for behind the pages, as SVG text for web and phone: `drawScene`; `sceneGrounds` is the color under each. `bg/card` is `bg/surface`, 92% of it over a drawing: at 90% small words fail AA. A new one: its file, `SCENES`, the
   records in `draw-scene.ts`, `background.<name>` in the JSON, a name in both apps and in `apps/web/public/look.js`
+- The Servlex look (B894, ADR 0028): `step/<step>` is a cell's color with `step/on` on it, `step/<step>-text` its words on a card or the page; `day/*` the blue
+  card, the same in every look. `background.servlex` is the page while the new look is on and the person picked Clean: no choice in
+  Appearance. Color, words and icon of a step: `STEP_LOOK`, `stepTexts` in `@jovi/shared`
 - The page color at the top of a tab page: web `var(--color-bg-top, var(--color-bg-page))` (Clean sets no
   `--color-bg-top`), phone `bg.top`. On all but Clean in Light, links, warnings and positive money fail AA there
 - `src/theme-before-dark.txt` is Light and Clean as it was before Dark. Change it only with a wanted change to `theme.css`
