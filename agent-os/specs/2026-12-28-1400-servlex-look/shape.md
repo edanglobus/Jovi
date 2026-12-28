@@ -79,6 +79,7 @@ Merge the held PRs first: #1054 changes 30 files of the tech's job page, #1056 t
 - No connection: the offline bar stands on top as on every tab, and "No new offers now. They show when you're back online." is in the offers' place
 - Take both counts an hour for the offer: it does not say how long the job takes
 - A yes that gets through while a no still waits sends that no at once: one toast, and the job they took says it
+- An owner who sends a new job and takes an offer within 5 seconds sees the job's message first, over the offer's Undo
 - A sooner offer that comes in while they look goes before the one in front, which stays where it is: nobody takes the wrong job
 - An offer's time is in the zone of its business when the schedule knows it, else the phone's
 - "Cash with you" on a quiet day is left out: no read has it (a balance is what is left between the two). It can come with the Money row
