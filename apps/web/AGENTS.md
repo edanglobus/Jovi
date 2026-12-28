@@ -168,7 +168,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   - In the new look (B904, `useIsNewLook`): `DayBoard` in place of `TodayBody`. `day-look.ts` says it all in words from `ownerDay` and
     `dayCardWords` of `@jovi/shared`, the same as the phone. A tech picked in a row or a row dropped on a name is `hooks/use-give-job.ts`: the
     calendar's calls and overlap question, and the row moves only after the API's yes. What a drag does, the row or the job's own panel does too, for keys and touch.
-    The own job's next step is `hooks/use-own-step.ts`, with no location. Page tests of Today mock `../../config`
+    The own job's next step is `useOwnStep` of jobs, with no location
 - `src/features/calendar/`: `/calendar` (B104, B146, v4 B504, `design/v4/calendar-customers`): Day, Needs a tech
   and a column per tech, or Week, a row per tech, Monday first. View and day are page state, not the URL.
   - Reads, each under `["jobs", "calendar", …]`, so every job action reads them again: `/v1/calendar` with
@@ -234,6 +234,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   job's Money (`team.manage`) is the quote or the type's range and the tech share with Change (B296,
   `hooks/use-job-share.ts`, `share.ts`, `setJobPercent`). Every save reads `["jobs"]` again;
   a close or a correction also the customers and the balances, when it lands (`read-again.ts`).
+  In the new look (B905, `isNewLook` of `useJobPanel`) the same panel has tabs (`JobTabs.tsx`, words in `look.ts` and `job-page.ts` of
+  `@jovi/shared`), its own footer (`look-footer.ts`: the person's next step, or Call the tech), and one question in place of the close form for an
+  owner's own job (`CloseQuestion.tsx`, `close.question`). Banners stand over the tabs, never in one.
   Edit job, Resend, Correct the amount and Close open in the job's place, dimmed (`openForm` in `JobDrawer`):
   one `Drawer` element whose `subject` changes, so it still knows what opened it. Filters is a typing panel over the
   page. The checks over it are `PanelCheck` (B549); the photo is a `Dialog` sized in `jobs.css`.

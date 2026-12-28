@@ -23,13 +23,15 @@ export function contactLinks({ phone }: Pick<Contact, "phone">): ContactLink[] {
   ];
 }
 
-export function ContactLinks(contact: Contact) {
+/** `isNewLook`: soft blue, and Message as the phone says it (B905). */
+export function ContactLinks({ isNewLook = false, ...contact }: Contact & { isNewLook?: boolean }) {
   const { address } = contact;
+  const variant = isNewLook ? "soft" : "secondary";
   return (
     <>
       {contactLinks(contact).map(({ label, href, icon }) => (
-        <ButtonLink key={label} href={href} icon={icon} size="sm" variant="secondary">
-          {label}
+        <ButtonLink key={label} href={href} icon={icon} size="sm" variant={variant}>
+          {isNewLook && icon === "message" ? t("jobPage.message") : label}
         </ButtonLink>
       ))}
       {address ? (
@@ -38,7 +40,7 @@ export function ContactLinks(contact: Contact) {
           items={mapItems(address)}
           align="start"
           trigger={
-            <Button icon="map" size="sm" variant="secondary">
+            <Button icon="map" size="sm" variant={variant}>
               {t("jobs.panel.map")}
             </Button>
           }

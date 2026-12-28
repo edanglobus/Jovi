@@ -98,6 +98,9 @@ export function wordsWhereUsed(webDir: string): Plugin {
     "insights/returning-customers.ts",
     "day-card.ts",
     "job-steps.ts",
+    "job-page.ts",
+    "close-words.ts",
+    "open-job-money.ts",
   ].map((file) => normalizePath(join(webDir, "../../packages/shared/src", file)));
   const enFile = `${src}i18n/en.ts`;
   const wordStart = `${enFile}${WORD}`;

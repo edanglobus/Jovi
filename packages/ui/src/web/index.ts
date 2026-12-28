@@ -45,6 +45,7 @@ export type { ChartTone } from "./ChartLink";
 export { Checkbox, type CheckboxProps } from "./Checkbox";
 export { type Choice, ChoiceChips, type ChoiceChipsProps } from "./ChoiceChips";
 export { type ChoiceTile, ChoiceTiles, type ChoiceTilesProps } from "./ChoiceTiles";
+export { ClosedCard, type ClosedCardProps } from "./ClosedCard";
 export { CodeInput, type CodeInputProps } from "./CodeInput";
 export {
   ColumnChart,
@@ -73,6 +74,7 @@ export {
   type DrawerPick,
   DrawerPicks,
 } from "./DrawerForm";
+export { type DrawerEvent, DrawerHistory } from "./DrawerHistory";
 export { DrawerNote } from "./DrawerNote";
 export {
   type DrawerActionRow,
@@ -102,6 +104,7 @@ export {
   type DrawerStat,
   DrawerStats,
 } from "./DrawerParts";
+export type { DrawerTabsProps } from "./DrawerTabs";
 export type {
   DataTableAction,
   DataTableCard,

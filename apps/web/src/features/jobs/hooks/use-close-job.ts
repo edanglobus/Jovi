@@ -2,8 +2,11 @@
 // answer does to the panel. Then the jobs and the money they changed read again (../read-again.ts). The send is in use-close-send.ts,
 // words and rules in ../close.ts and @jovi/shared `close-job`.
 import {
+  type ClosedWords,
+  closedWords,
   type DoneClose,
   isGoneCode,
+  type JobClose,
   type JobDetail,
   type JobListItem,
   type JobStatus,
@@ -20,13 +23,16 @@ import {
   closeFailure,
   closeOf,
   closeShown,
+  customerPays,
   type FailedStep,
   forAnotherTech,
   howOf,
   isQuote,
   mayHaveSaved,
   nextStep,
+  type PayAnswer,
   partWaitsFailure,
+  payWith,
   photoFailure,
   START_CLOSE,
   taxInvalid,
@@ -45,7 +51,13 @@ import { type LateFailure, useLateFailures } from "./use-late-failures";
 import { placeOf, useLostCloses } from "./use-lost-closes";
 
 /** On top of the job, once its form is gone: it closed, or an older try failed. */
-export type CloseNotice = { done: boolean; title: string; body: string };
+export type CloseNotice = {
+  done: boolean;
+  title: string;
+  body: string;
+  /** Their own job in a few words, for the new look (B905); null: a tech's, or not closed. */
+  own: ClosedWords | null;
+};
 
 /** `confirmed`: the close they said yes to, when they did. */
 type Failed = CloseFailure & { confirmed: DoneClose | null };
@@ -57,7 +69,9 @@ const saidYesTo = (confirmed: DoneClose | null, close: DoneClose | null) =>
   confirmed.parts === close.parts;
 
 /** What came of a send, on this job: its words follow what is known by then. */
-type Landed = { done: true } | { done: false; jobTitle: string; failed: FailedStep };
+type Landed =
+  | { done: true; own: ClosedWords | null }
+  | { done: false; jobTitle: string; failed: FailedStep };
 
 /** Whose job it was when the form opened: the split, the money and the parts are theirs. */
 type FormTech = Pick<JobDetail, "techId" | "techName">;
@@ -87,6 +101,11 @@ const newTechWords = (detail: JobDetailView, tech: FormTech | null, rights: Clos
 /** A job another tech can close was not closed by an older try, so nothing was saved for sure. */
 const changedWords = (newTech: string | null, unsure: string) =>
   newTech === null ? unsure : t("jobs.close.changed");
+
+/** The form names the business; of the signed-in person's job it is read before Close is pressed: is it
+ * theirs too? */
+const asksBusiness = (isOpen: boolean, detail: JobDetailView, userId: string | null) =>
+  isOpen || (detail.state === "ready" && userId !== null && detail.job.techId === userId);
 
 /** Who the form names: no one once the job is refused. */
 const techToName = (detail: JobDetailView, tech: FormTech | null) =>
@@ -142,9 +161,11 @@ function noticeOf(
   landed: Landed,
   words: (title: string, step: FailedStep) => { title: string; reason: string },
 ): CloseNotice {
-  if (landed.done) return { done: true, title: t("jobs.close.closed"), body: "" };
+  if (landed.done) {
+    return { done: true, title: t("jobs.close.closed"), body: "", own: landed.own };
+  }
   const { title, reason } = words(landed.jobTitle, landed.failed);
-  return { done: false, title, body: reason };
+  return { done: false, title, body: reason, own: null };
 }
 
 /** Who is who in the form's words, also while a name is not known. */
@@ -156,6 +177,54 @@ const namesOf = (tech: FormTech | null, business: { name: string } | undefined) 
 /** Null: no name, or not theirs to see. */
 const customerNameOf = (detail: JobDetailView) =>
   detail.state === "ready" ? (detail.job.customer?.name ?? null) : null;
+
+/** An owner on their own job is the business, which keeps it all (B641). */
+const isOwnersOwn = (
+  business: { owner: boolean } | undefined,
+  tech: FormTech | null,
+  userId: string | null,
+) => business?.owner === true && tech !== null && tech.techId === userId;
+
+/** The form that opened stays: a price typed into it must not bring the question back over it. */
+function useStaysFull(
+  is: { isOpen: boolean; question: object | null; isFull: boolean },
+  setIsFull: (next: boolean) => void,
+) {
+  if (is.isOpen && is.question === null && !is.isFull) setIsFull(true);
+}
+
+/** Kept from the last time, and not in the question: it must be seen before it is sent. */
+const saysMore = (kept: CloseDraft | null, photo: unknown) =>
+  photo !== null ||
+  (kept !== null &&
+    (kept.amountTyped || kept.taxTyped || kept.parts.length > 0 || kept.nextTime.trim() !== ""));
+
+const paidWith = (draft: CloseDraft | null, answer: PayAnswer) => draft && payWith(draft, answer);
+
+const atPartsOf = (draft: CloseDraft, atParts: boolean) =>
+  atParts ? { ...draft, partsOpen: true } : draft;
+
+/** What is theirs of their own job; null: a tech's. */
+const ownWords = (close: DoneClose, money: JobClose["money"], userId: string | null) =>
+  money !== null && close.techId === userId ? closedWords(money, t) : null;
+
+/** All there is to ask is how the customer paid: their own job, with a price and a tax that can be read (B905).
+ * Null: the whole form. */
+function questionOf(
+  draft: CloseDraft | null,
+  is: {
+    open: boolean;
+    own: boolean;
+    full: boolean;
+    rateUnread: boolean;
+    rateWaits: boolean;
+    mayGo: boolean;
+  },
+): { paysCents: number; isOff: boolean } | null {
+  if (!draft || !is.open || !is.own || is.full || is.rateUnread) return null;
+  const paysCents = customerPays(draft);
+  return paysCents === null ? null : { paysCents, isOff: !is.mayGo || is.rateWaits };
+}
 
 export function useCloseJob(
   businessId: string | null,
@@ -171,6 +240,8 @@ export function useCloseJob(
     canSeeAll: actions.includes("job.view_all"),
   };
   const [open, setOpen] = useState(false);
+  /** Everything a close can say, in place of the one question (B905). */
+  const [isFull, setIsFull] = useState(false);
   const [typed, setTyped] = useState<CloseDraft | null>(null);
   const [formTech, setFormTech] = useState<FormTech | null>(null);
   const [failed, setFailed] = useState<Failed | null>(null);
@@ -183,6 +254,7 @@ export function useCloseJob(
 
   const clear = () => {
     setOpen(false);
+    setIsFull(false);
     setTyped(null);
     setFormTech(null);
     setFailed(null);
@@ -230,7 +302,7 @@ export function useCloseJob(
   // The API would answer with the new tech's split, under the old tech's name.
   const splitShows = !anotherTech && !isRefused(detail);
   const preview = useClosePreview(jobId, splitShows ? close : null);
-  const names = useQuery({ ...myBusinessesQuery, enabled: isOpen });
+  const names = useQuery({ ...myBusinessesQuery, enabled: asksBusiness(isOpen, detail, userId) });
 
   // The split was refused because the job moved on: see how it is now.
   const splitRefused = preview.view.kind === "changed";
@@ -242,7 +314,7 @@ export function useCloseJob(
   const newTech = newTechWords(detail, formTech, rights);
   const readAgain = () => void client.invalidateQueries({ queryKey: ["jobs"] });
 
-  function landed(send: CloseSend) {
+  function landed(send: CloseSend, { money }: JobClose) {
     const key = jobDetailKey(send.businessId, send.jobId);
     // At once, so the job never offers a second close while it is read again.
     client.setQueryData<JobDetail>(key, (now) => now && { ...now, status: "done" });
@@ -250,7 +322,7 @@ export function useCloseJob(
     hidden.noteWorked(send);
     if (openPlace.current === placeOf(send)) {
       clear();
-      setLandedHere({ done: true });
+      setLandedHere({ done: true, own: ownWords(send.close, money, userId) });
     }
     readMoneyAgain(client, send.businessId);
   }
@@ -288,13 +360,16 @@ export function useCloseJob(
     setLandedHere({ done: false, jobTitle: send.jobTitle, failed: step });
   }
 
-  const canSend = close !== null && !photo.preparing && !sending && !changed;
-  const send = (confirmed: boolean) => {
-    if (!canSend || close === null || job === null || draft === null) return;
-    const step = nextStep(draft, close, confirmed);
+  const mayGo = !photo.preparing && !sending && !changed;
+  const canSend = close !== null && mayGo;
+  /** `now`: with an answer that is not in the draft yet. */
+  const send = (confirmed: boolean, now = draft) => {
+    const close = closeNow(businessId, isOpen && !rateWaits ? now : null, formTech);
+    if (!mayGo || close === null || job === null || now === null) return;
+    const step = nextStep(now, close, confirmed);
     setAsking(step === "confirm");
     setFailed(step === "part_waits" ? { ...partWaitsFailure(), confirmed: null } : null);
-    if (step === "part_waits") setTyped({ ...draft, partsOpen: true });
+    if (step === "part_waits") setTyped({ ...now, partsOpen: true });
     if (step !== "send") return;
     sender.fire({
       businessId: close.businessId,
@@ -313,7 +388,27 @@ export function useCloseJob(
     setFailed(null);
   };
   const business = names.data?.businesses.find((one) => one.id === businessId);
+  const isOwn = isOwnersOwn(business, formTech, userId);
+  const question = questionOf(draft, {
+    open: isOpen,
+    own: isOwn,
+    full: isFull,
+    rateUnread,
+    rateWaits,
+    mayGo,
+  });
+  useStaysFull({ isOpen, question, isFull }, setIsFull);
   return {
+    question,
+    onPay: (answer: PayAnswer) => {
+      change((now) => payWith(now, answer));
+      send(false, paidWith(draft, answer));
+    },
+    /** `atParts`: opened to say what was used. */
+    onFull: (atParts: boolean) => {
+      setIsFull(true);
+      change((now) => atPartsOf(now, atParts));
+    },
     /** For the footer: when Close the job shows. */
     rights,
     open: isOpen,
@@ -322,7 +417,7 @@ export function useCloseJob(
     ...looksOf(draft, quote),
     // An owner on their own job is the business, which keeps it all (B641): who has the money, and who
     // paid for a part, is between a tech and the business.
-    asksWhoPaid: !(business?.owner && formTech?.techId === userId),
+    asksWhoPaid: !isOwn,
     ...namesOf(techToName(detail, formTech), business),
     customerName: customerNameOf(detail),
     preview,
@@ -355,6 +450,7 @@ export function useCloseJob(
       // The last failure and its Try again were about the last tech's close.
       if (anotherTech) setFailed(null);
       setLandedHere(null);
+      setIsFull(saysMore(typed, photo.photo));
       setOpen(true);
     },
     /** Back or Cancel: what was typed stays for this job, and whose job it was. */

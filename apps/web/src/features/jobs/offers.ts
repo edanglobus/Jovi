@@ -43,15 +43,19 @@ export function offerBanner(job: JobDetail, now: Date, canAssign: boolean): Offe
   };
 }
 
-/** "Offered to Dani, Mike, Carlos +2"; a tech with no name now is left out. Null with no name. */
-export function offeredToText(openOffers: readonly JobOpenOffer[]): string | null {
+/** "Dani, Mike, Carlos +2"; a tech with no name now is left out. Null with no name. */
+export function offeredNames(openOffers: readonly JobOpenOffer[]): string | null {
   const names = openOffers.flatMap((offer) => (offer.techName ? [offer.techName] : []));
   if (names.length === 0) return null;
   const shown = names.slice(0, NAMES_SHOWN).join(", ");
   const rest = names.length - NAMES_SHOWN;
-  return t("jobs.offers.offeredTo", {
-    names: rest > 0 ? t("jobs.offers.more", { names: shown, count: rest }) : shown,
-  });
+  return rest > 0 ? t("jobs.offers.more", { names: shown, count: rest }) : shown;
+}
+
+/** "Offered to Dani, Mike". */
+export function offeredToText(openOffers: readonly JobOpenOffer[]): string | null {
+  const names = offeredNames(openOffers);
+  return names === null ? null : t("jobs.offers.offeredTo", { names });
 }
 
 /** Who gave the job back, when, and why in their words (B374); null when no one did. */

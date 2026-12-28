@@ -2,8 +2,12 @@
 // in Dark.
 import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
 import { type ReactNode, useState } from "react";
+import { ClosedCard } from "./ClosedCard";
 import { DayCard } from "./DayCard";
 import { DayHours } from "./DayHours";
+import { Drawer } from "./Drawer";
+import { DrawerHistory } from "./DrawerHistory";
+import { DrawerFacts, DrawerPeople, DrawerPerson, DrawerSection } from "./DrawerParts";
 import { JobLine } from "./JobLine";
 import { StepBar } from "./StepBar";
 import { StepCell } from "./StepCell";
@@ -11,6 +15,7 @@ import { StepLine } from "./StepLine";
 import { StepTitle } from "./StepTitle";
 import { TeamDay } from "./TeamDay";
 import { TechCell } from "./TechCell";
+import { TextLink } from "./TextLink";
 
 const meta: Meta = {
   title: "Web/Servlex look",
@@ -243,6 +248,97 @@ export const WhoCanTakeIt: StoryObj = {
           onPick={nothing}
         />
       </div>
+    </Page>
+  ),
+};
+
+/** A job in the side panel (B905): tabs, gray cards, a total, and what happened. */
+function OneJobPanel({ startsOn }: { startsOn: string }) {
+  const [tab, setTab] = useState(startsOn);
+  const change = <TextLink onClick={nothing}>Change</TextLink>;
+  return (
+    <Drawer
+      open
+      modal={false}
+      isGrouped
+      title="Grace Kim"
+      facts="Lock change, 1:00 PM"
+      closeLabel="Close"
+      main={{ label: "Call Dana", href: "tel:+12025550147", icon: "phone" }}
+      actions={[{ label: "Edit job", onSelect: nothing }]}
+      tabs={{
+        label: "What to show",
+        value: tab,
+        onValueChange: setTab,
+        items: [
+          {
+            value: "job",
+            label: "Job",
+            content: (
+              <>
+                <DrawerSection title="Who can take it" aside="At 1:00 PM">
+                  <DrawerPeople>
+                    <DrawerPerson name="Mike Reyes" line="Free first · 1 job today" />
+                    <DrawerPerson name="I'll take it" avatarName="Sam Carter" line="Free" />
+                  </DrawerPeople>
+                </DrawerSection>
+                <DrawerSection title="Details">
+                  <DrawerFacts
+                    items={[
+                      { label: "Job", value: "Lock change · #1004" },
+                      { label: "Tech", value: "Dana Stone", end: change },
+                    ]}
+                  />
+                </DrawerSection>
+              </>
+            ),
+          },
+          {
+            value: "money",
+            label: "Money",
+            content: (
+              <>
+                <DrawerSection isBare>
+                  <ClosedCard title="$160.00" line="came in. The job is closed." />
+                </DrawerSection>
+                <DrawerSection>
+                  <DrawerFacts
+                    items={[
+                      { label: "Price told", value: "$320.00" },
+                      { label: "Dana keeps 35%", value: "-$112.00", end: change },
+                      { label: "Your share would be", value: "$208.00", isTotal: true },
+                    ]}
+                  />
+                </DrawerSection>
+                <DrawerSection>
+                  <DrawerHistory
+                    events={[
+                      { key: "b", title: "Dana said yes", time: "9:30 AM", color: "accepted" },
+                      { key: "a", title: "Sam added the job", time: "8:45 AM", color: "needsTech" },
+                    ]}
+                  />
+                </DrawerSection>
+              </>
+            ),
+          },
+        ],
+      }}
+    />
+  );
+}
+
+export const OneJob: StoryObj = {
+  render: () => (
+    <Page>
+      <OneJobPanel startsOn="job" />
+    </Page>
+  ),
+};
+
+export const OneJobMoneyDark: StoryObj = {
+  render: () => (
+    <Page look="dark">
+      <OneJobPanel startsOn="money" />
     </Page>
   ),
 };

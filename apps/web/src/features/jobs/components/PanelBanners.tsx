@@ -66,6 +66,7 @@ export function PanelBanners({
   choose,
   sendFree,
   resend,
+  stepProblem = null,
   timeZone,
   now,
 }: {
@@ -81,6 +82,8 @@ export function PanelBanners({
   choose: ChooseTechView | undefined;
   sendFree: SendFreeView | undefined;
   resend: ResendView | undefined;
+  /** The person's own step that was not saved (B905). */
+  stepProblem?: string | null;
   timeZone: string;
   now: Date;
 }) {
@@ -100,6 +103,7 @@ export function PanelBanners({
     correctionNotice ? { key: "correct", type: "error", ...correctionNotice } : null,
     editNotice ? { key: "edit", type: "error", ...editNotice } : null,
     share?.outcome ? { key: "share", type: "warning", title: share.outcome, body: "" } : null,
+    stepProblem ? { key: "step", type: "error", title: stepProblem, body: "" } : null,
     ...sends(choose, sendFree, resend),
     given ? { key: "given", type: "info", ...given } : null,
     offer
@@ -115,7 +119,7 @@ export function PanelBanners({
   if (shown.length === 0) return null;
   return (
     // Each banner brings its own space under it.
-    <DrawerSection style={{ paddingBlockEnd: "var(--space-xs)" }}>
+    <DrawerSection isBare style={{ paddingBlockEnd: "var(--space-xs)" }}>
       {shown.map(({ key, ...banner }) => (
         <Banner key={key} {...banner} />
       ))}

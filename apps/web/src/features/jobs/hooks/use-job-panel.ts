@@ -3,6 +3,7 @@
 import type { JobListItem } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
+import { useIsNewLook } from "../../appearance";
 import { useBusinesses, useUserId } from "../../auth";
 import { myBusinessesQuery } from "../../ui";
 import { chooseTechShown, holderOf, mayMove } from "../assign";
@@ -15,6 +16,7 @@ import { type EditJobView, useEditJob } from "./use-edit-job";
 import { isRefused, type JobDetailView, useJobDetail } from "./use-job-detail";
 import { useJobShare } from "./use-job-share";
 import { useOpenJob } from "./use-open-job";
+import { useOwnStep } from "./use-own-step";
 import { useResend } from "./use-resend";
 import { useSendFree } from "./use-send-free";
 
@@ -103,6 +105,9 @@ export function useJobPanel({ businessId, selectedId, listed, listedAt, timeZone
   const closePhoto = useClosePhoto(closedBusinessId, selectedId, status, timeZone ?? "UTC");
   useNoChecks(isRefused(detail), { choose, cancel, correction, edit, closePhoto });
 
+  const isNewLook = useIsNewLook();
+  const ownStep = useOwnStep(businessId);
+
   // B686: only the text to a customer who got no message has the business's name.
   const isUntold = detail.state === "ready" && detail.job.customerNotTold === true;
   const names = useQuery({ ...myBusinessesQuery, enabled: isUntold });
@@ -130,6 +135,10 @@ export function useJobPanel({ businessId, selectedId, listed, listedAt, timeZone
     canSeeCustomer: actions.includes("customer.view"),
     userId,
     businessName,
+    /** B905: tabs, gray cards and the short close; off, the panel is as it was. */
+    isNewLook,
+    /** On my way and I'm here on the person's own job (B905). */
+    ownStep,
     /** Every call that failed after its panel closed: for `LateAssigns`. */
     late: [
       ...choose.late,

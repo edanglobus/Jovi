@@ -14,6 +14,7 @@ import { Button, DayCard, FormNote, StepBar } from "@jovi/ui/web";
 import { useState } from "react";
 import { personName, t } from "../../../i18n";
 import { Mascot } from "../../brand";
+import { useOwnStep } from "../../jobs";
 import {
   barParts,
   cardNumbers,
@@ -31,7 +32,6 @@ import "../day.css";
 import type { DashboardData } from "../hooks/use-dashboard";
 import { useFocusOnMoved } from "../hooks/use-focus-on-moved";
 import type { GiveJob, GiveTo } from "../hooks/use-give-job";
-import { useOwnStep } from "../hooks/use-own-step";
 import type { OpenTodayJob } from "../hooks/use-today-job";
 import type { NowJob } from "../today";
 import { DayJobs } from "./DayJobs";

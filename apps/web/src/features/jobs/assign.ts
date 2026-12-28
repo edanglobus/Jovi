@@ -96,6 +96,7 @@ export interface PanelTech {
   line: string;
   /** Already holds the job: nothing to assign. */
   current: boolean;
+  isFree: boolean;
 }
 
 type PanelInput = {
@@ -139,6 +140,7 @@ export function panelTechs({ free, now, ...marks }: PanelInput): PanelTech[] {
     id: tech.id,
     name: tech.name,
     current: tech.current,
+    isFree: isFreeTech(tech),
     line: [
       timeWords(tech, timeZone),
       jobsWords(tech.jobsThatDay, today),

@@ -67,24 +67,29 @@ export function JobDetails({
   timeZone,
   now,
   isFromCustomer = false,
+  lead,
 }: {
   job: JobDetail;
   timeZone: string;
   now: Date;
   /** Opened from this customer (B469): no link to them. */
   isFromCustomer?: boolean;
+  /** What the job is, in the new look (B905): the notes then have their own part. */
+  lead?: DrawerFact[];
 }) {
   const { customer, leadSource } = job;
   const copying = useCopy<CopyKey>();
   const addedBy = addedByText(job, timeZone, now);
+  const added = addedBy === null ? [] : [{ label: t("jobs.panel.addedBy"), value: addedBy }];
   const facts: DrawerFact[] = [
-    ...(addedBy === null ? [] : [{ label: t("jobs.panel.addedBy"), value: addedBy }]),
+    ...(lead ?? added),
     ...(customer ? customerFacts(customer, isFromCustomer, copying) : []),
     ...(leadSource
       ? [{ label: t("jobs.panel.foundYouOn"), value: t(`jobs.detail.source.${leadSource}`) }]
       : []),
     ...job.customFieldList.map(({ label, value }) => ({ label, value: customFieldText(value) })),
-    ...(customer?.notes
+    ...(lead ? added : []),
+    ...(customer?.notes && !lead
       ? [{ label: t("jobs.panel.notes"), value: customer.notes, wide: true }]
       : []),
   ];

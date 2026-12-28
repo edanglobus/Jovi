@@ -102,6 +102,8 @@ Where a screen is in two sections, the later one in this list wins:
   jobs. "Left for you" is on the phone only. The step bar says "Waiting", its group "Waiting for an answer"
 - **Web alone** (B904): the free hours of "Your day" come with New job (B908), as pressing one starts a job. The card opens the job you are at,
   and its row closes it
+- **Web job** (B905): the drawn panel, on Today, Jobs, Calendar and everywhere a job opens. Under Details also stand what the app has and the picture doesn't:
+  the customer, who added it, the business's own fields. A closed job of the owner's own has the blue card over the tabs, not a page
 - "What a customer said" needs reviews in the app, and there are none. It is left out until they exist
 - Inventory, Invoices, Price list, Expenses, My van and stock parts show the look only. They are not approved to build
 - The second batch shows a few things the app can't do yet: many jobs or invoices at once, and several kinds of work on the first day. They need the API

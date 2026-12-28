@@ -4,8 +4,11 @@
 import { Dialog as Base } from "@base-ui/react/dialog";
 import { type ReactElement, type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
 import { Button } from "./Button";
+import { ButtonLink } from "./ButtonLink";
 import { cn } from "./cn";
-import { Icon } from "./Icon";
+import { DrawerTabs, type DrawerTabsProps } from "./DrawerTabs";
+import { GroupedDrawer } from "./drawer-look";
+import { Icon, type IconName } from "./Icon";
 import { FLOAT_SHADOW, ICON_BUTTON, SCRIM } from "./layer";
 import { Menu } from "./Menu";
 import { TextLink } from "./TextLink";
@@ -19,15 +22,21 @@ export const DRAWER_ROOM = "min-[1200px]:pe-[560px]";
 
 const DRAWER = "data-drawer";
 
+const HEAD =
+  "flex shrink-0 items-start gap-3 border-0 border-solid border-border-default px-6 pt-5 max-[600px]:px-4";
+
 /** The panel that is open now, for a dialog over it whose opener goes away (`returnTo`). */
 export const openDrawer = (): HTMLElement | null => document.querySelector(`[${DRAWER}]`);
 
 export type DrawerAction = {
   label: string;
-  onSelect: () => void;
+  onSelect?: () => void;
   /** Stands alone at the start: it cancels or removes something. */
   destructive?: boolean;
   disabled?: boolean;
+  /** A real link in place of a press (a call). */
+  href?: string;
+  icon?: IconName;
 };
 
 export type DrawerProps = {
@@ -57,6 +66,10 @@ export type DrawerProps = {
   onOpenChange?: (open: boolean) => void;
   /** The button that opens it (focus comes back to it on close). */
   trigger?: ReactElement;
+  /** The new look: gray cards with no line between the parts (B905). */
+  isGrouped?: boolean;
+  /** Under `children`, which then is what every tab needs to see (a failed send). */
+  tabs?: DrawerTabsProps | undefined;
   children?: ReactNode;
   /** The next step: the last button. */
   main?: DrawerAction | undefined;
@@ -120,6 +133,8 @@ export function Drawer({
   defaultOpen,
   onOpenChange,
   trigger,
+  isGrouped = false,
+  tabs,
   children,
   main,
   actions = [],
@@ -165,7 +180,7 @@ export function Drawer({
             className,
           )}
         >
-          <div className="flex shrink-0 items-start gap-3 border-0 border-b border-solid border-border-default px-6 py-5 max-[600px]:px-4">
+          <div className={isGrouped ? cn(HEAD, "pb-1") : cn(HEAD, "border-b pb-5")}>
             <div className="flex min-w-0 flex-1 flex-col items-start wrap-anywhere">
               {back ? <WayBack {...back} /> : null}
               {eyebrow ? (
@@ -185,7 +200,10 @@ export function Drawer({
             key={subject}
             className="min-h-0 flex-1 overflow-y-auto px-6 py-4 text-body-small max-[600px]:px-4"
           >
-            {children}
+            <GroupedDrawer value={isGrouped}>
+              {children}
+              <Tabs tabs={tabs} />
+            </GroupedDrawer>
           </div>
           {buttons ? (
             <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-0 border-t border-solid border-border-default px-6 py-3.5 max-[600px]:px-4">
@@ -197,6 +215,8 @@ export function Drawer({
     </Base.Root>
   );
 }
+
+const Tabs = ({ tabs }: Pick<DrawerProps, "tabs">) => (tabs ? <DrawerTabs {...tabs} /> : null);
 
 function WayBack({ label, onBack, disabled, here }: NonNullable<DrawerProps["back"]>) {
   if (here !== undefined) {
@@ -255,18 +275,21 @@ function Actions({
   const small = !roomy && moreLabel !== undefined;
   const last = main ?? actions.at(-1);
   const rest = main ? actions : actions.slice(0, -1);
-  const button = (action: DrawerAction, look?: string) => (
-    <Button
-      key={action.label}
-      size="sm"
-      variant={action === main ? "primary" : action.destructive ? "quietDestructive" : "secondary"}
-      disabled={action.disabled}
-      onClick={action.onSelect}
-      className={look}
-    >
-      {action.label}
-    </Button>
-  );
+  const button = (action: DrawerAction, className?: string, key = action.label) => {
+    const { label, icon, href, onSelect, disabled, destructive } = action;
+    const variant =
+      action === main ? "primary" : destructive ? "quietDestructive" : ("secondary" as const);
+    const look = { size: "sm", variant, className, ...(icon && { icon }) } as const;
+    return href ? (
+      <ButtonLink key={key} href={href} {...look}>
+        {label}
+      </ButtonLink>
+    ) : (
+      <Button key={key} disabled={disabled} onClick={onSelect} {...look}>
+        {label}
+      </Button>
+    );
+  };
   return (
     <>
       {small && rest.length > 0 ? (
@@ -281,7 +304,8 @@ function Actions({
         />
       ) : null}
       {small ? null : rest.map((action) => button(action, action.destructive ? "me-auto" : ""))}
-      {last ? button(last, small ? "flex-1" : "") : null}
+      {/* One button that changes its words, so the focus stays on it when the next step comes. */}
+      {last ? button(last, small ? "flex-1" : "", "last") : null}
     </>
   );
 }

@@ -19,7 +19,7 @@ export type ShareRowView =
   | { state: "error"; onRetry: () => void }
   /** An owner has the job (B690): no percent and nothing to change. */
   | { state: "noSplit" }
-  | { state: "ready"; percent: number };
+  | { state: "ready"; percent: number; preview: JobPercentPreview };
 
 export type ShareChangeView = {
   choice: ShareChoice;
@@ -50,7 +50,7 @@ function rowOf(
   isError: boolean,
   onRetry: () => void,
 ): ShareRowView {
-  if (data) return { state: "ready", percent: data.percent };
+  if (data) return { state: "ready", percent: data.percent, preview: data };
   return isError ? { state: "error", onRetry } : { state: "loading" };
 }
 

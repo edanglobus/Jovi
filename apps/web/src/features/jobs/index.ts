@@ -13,6 +13,7 @@ export { type JobPanelView, useJobPanel } from "./hooks/use-job-panel";
 // The calendar's and Today's assigns that failed late (B470), for `LateAssigns`.
 export { type LateAssign, useLateAssigns } from "./hooks/use-late-assigns";
 export { type LateFailure, lateOnce } from "./hooks/use-late-failures";
+export { useOwnStep } from "./hooks/use-own-step";
 export { jobTitle, originalText } from "./jobs";
 export { JobsPage } from "./pages/jobs-page";
 export { callTech, headStatus, spanSince, spanText } from "./table";

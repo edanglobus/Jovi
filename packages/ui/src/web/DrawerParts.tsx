@@ -4,6 +4,7 @@ import type { HTMLAttributes, ReactNode } from "react";
 import { Avatar } from "./Avatar";
 import { Badge, type BadgeTone } from "./Badge";
 import { cn } from "./cn";
+import { DRAWER_CARD, useIsGrouped } from "./drawer-look";
 import { Icon, type IconName } from "./Icon";
 import { ICON_BUTTON } from "./layer";
 import { Tooltip } from "./Tooltip";
@@ -13,9 +14,50 @@ export type DrawerSectionProps = Omit<HTMLAttributes<HTMLElement>, "title"> & {
   title?: string;
   /** At the end of the title's line ("At 3:00 PM"). */
   aside?: ReactNode;
+  /** In the new look: no card around it, as it has its own (a banner, a step line). */
+  isBare?: boolean;
 };
 
-export function DrawerSection({ title, aside, children, className, ...props }: DrawerSectionProps) {
+function GroupedSection({
+  title,
+  aside,
+  isBare,
+  children,
+  className,
+  ...props
+}: DrawerSectionProps) {
+  const Part = title === undefined ? "div" : "section";
+  return (
+    <Part {...props} className="mx-0 mt-0 mb-4 has-[>[data-card]:empty]:hidden">
+      {title === undefined && !aside ? null : (
+        <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3">
+          <h3 className="m-0 text-body font-[600] text-text-primary">{title}</h3>{" "}
+          {aside ? <span className="text-body-small text-text-tertiary">{aside}</span> : null}
+        </div>
+      )}
+      {isBare ? (
+        children
+      ) : (
+        <div data-card="" className={cn(DRAWER_CARD, className)}>
+          {children}
+        </div>
+      )}
+    </Part>
+  );
+}
+
+export function DrawerSection(props: DrawerSectionProps) {
+  return useIsGrouped() ? <GroupedSection {...props} /> : <LinedSection {...props} />;
+}
+
+function LinedSection({
+  title,
+  aside,
+  isBare: _,
+  children,
+  className,
+  ...props
+}: DrawerSectionProps) {
   const look = cn(
     "-mx-6 my-0 box-border border-0 border-b border-solid border-border-default px-6 py-5 empty:hidden first:-mt-4 max-[600px]:-mx-4 max-[600px]:px-4",
     className,
@@ -72,31 +114,77 @@ export type DrawerFact = {
   wide?: boolean;
   /** A button after the value that copies it; `isDone` while it says so. */
   copy?: { label: string; onCopy: () => void; isDone: boolean };
+  /** The sum of the rows over it. */
+  isTotal?: boolean | undefined;
+  /** What can be pressed about it ("Change"), after the value. */
+  end?: ReactNode;
 };
 
-/** Label over value, two in a line. */
+function CopyButton({ label, onCopy, isDone }: NonNullable<DrawerFact["copy"]>) {
+  return (
+    <Tooltip words={label}>
+      <button
+        type="button"
+        aria-label={label}
+        onClick={onCopy}
+        className={cn(ICON_BUTTON, "-my-1 shrink-0 text-text-link")}
+      >
+        <Icon name={isDone ? "check" : "copy"} size={16} />
+      </button>
+    </Tooltip>
+  );
+}
+
+/** Label at the start, value at the end; notes take their own line under the label. */
+function FactRows({ items }: { items: DrawerFact[] }) {
+  return (
+    <dl className="m-0 -my-1.5">
+      {items.map(({ label, value, wide, copy, end, isTotal }) => (
+        <div
+          key={label}
+          className={cn(
+            "border-0 border-solid border-border-default py-2 not-last:border-b",
+            !wide && "flex items-baseline justify-between gap-x-4",
+          )}
+        >
+          <dt
+            className={cn(
+              "text-body-small",
+              isTotal ? "font-[600] text-text-primary" : "text-text-tertiary",
+            )}
+          >
+            {label}
+          </dt>{" "}
+          <dd
+            className={cn(
+              "m-0 min-w-0 whitespace-pre-line text-body-small text-text-primary wrap-anywhere",
+              !wide && "flex items-baseline justify-end gap-3 text-end",
+            )}
+          >
+            <span className={cn("min-w-0", isTotal && "text-heading-3 tabular-nums")}>{value}</span>{" "}
+            {copy ? <CopyButton {...copy} /> : null}
+            {end}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** Label over value, two in a line; a row each in the new look. */
 export function DrawerFacts({ items }: { items: DrawerFact[] }) {
+  if (useIsGrouped()) return <FactRows items={items} />;
   return (
     <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-3">
-      {items.map(({ label, value, wide, copy }) => (
+      {items.map(({ label, value, wide, copy, end }) => (
         <div key={label} className={cn("min-w-0 wrap-anywhere", wide && "col-span-2")}>
           <dt className="text-body-small text-text-tertiary">{label}</dt>{" "}
           <dd className="m-0 whitespace-pre-line text-body-small text-text-primary">
             <span className={copy ? "flex items-start gap-1" : undefined}>
               <span className="min-w-0">{value}</span>
-              {copy ? (
-                <Tooltip words={copy.label}>
-                  <button
-                    type="button"
-                    aria-label={copy.label}
-                    onClick={copy.onCopy}
-                    className={cn(ICON_BUTTON, "-my-1 shrink-0 text-text-link")}
-                  >
-                    <Icon name={copy.isDone ? "check" : "copy"} size={16} />
-                  </button>
-                </Tooltip>
-              ) : null}
+              {copy ? <CopyButton {...copy} /> : null}
             </span>
+            {end}
           </dd>
         </div>
       ))}
@@ -129,7 +217,13 @@ export function DrawerRow({ icon, title, line, end }: DrawerRowProps) {
   );
 }
 
-export type DrawerPersonProps = { name: string; line: string; end?: ReactNode };
+export type DrawerPersonProps = {
+  name: string;
+  line: string;
+  end?: ReactNode;
+  /** Whose letters show, when `name` is not a name ("I'll take it"). */
+  avatarName?: string;
+};
 
 /** The list its `DrawerPerson`s sit in. */
 export function DrawerPeople({ children }: { children: ReactNode }) {
@@ -137,11 +231,11 @@ export function DrawerPeople({ children }: { children: ReactNode }) {
 }
 
 /** A person in `DrawerPeople`: name over a line, a button at the end. No avatar under 600 px. */
-export function DrawerPerson({ name, line, end }: DrawerPersonProps) {
+export function DrawerPerson({ name, line, end, avatarName = name }: DrawerPersonProps) {
   return (
     <li className="m-0 flex items-center gap-3 border-0 border-solid border-border-default py-2.5 not-last:border-b">
       <span aria-hidden="true" className="flex max-[600px]:hidden">
-        <Avatar name={name} size="sm" />
+        <Avatar name={avatarName} size="sm" />
       </span>
       <div className="min-w-0 flex-1 wrap-anywhere">
         <p className="m-0 text-body-small font-[500] text-text-primary">{name}</p>{" "}
