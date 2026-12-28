@@ -10,6 +10,7 @@ import {
   open,
   phoneIn,
   seen,
+  settle,
   start,
 } from "../../../test/screen.fake";
 import { A, at, savedClose, savedMove, scheduled, TECH, workOf } from "../../../test/today.fake";
@@ -17,7 +18,7 @@ import { JobScreen } from "./screens/JobScreen";
 import { placeOf } from "./tech-job-page";
 
 const outbox = vi.hoisted(() => ({ items: [] as unknown[] }));
-const phone = vi.hoisted(() => ({ status: "unavailable" }));
+const phone = vi.hoisted(() => ({ status: "unavailable", dropped: [] as unknown[] }));
 
 vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
 vi.mock("react-native", async () => (await import("../../../test/screen.fake")).reactNative());
@@ -45,9 +46,10 @@ vi.mock("../my-schedule", async () => {
   return {
     scheduleKey: ["mySchedule"],
     showMovedRow: async () => undefined,
+    leaveSavedReads: async (...job: unknown[]) => void phone.dropped.push(job),
     readSavedJobWork: async (_userId: string, businessId: string, jobId: string) => {
       const input = { params: { jobId }, query: { businessId } };
-      return { value: valueOrThrow((await seen.api("getJobWork", input)) as never), saved: false };
+      return { value: valueOrThrow((await seen.api("getJobWork", input)) as never), saved: true };
     },
   };
 });
@@ -67,6 +69,7 @@ const OWNER = [
   "job.assign",
   "job.update_status",
   "job.close",
+  "job.cancel",
 ];
 const row = scheduled("c1", "17:15", { address: "14 Park Row, Springfield, NJ 07081" });
 const work = {
@@ -88,7 +91,13 @@ async function openJob(routes: Parameters<typeof fakeRoutes>[0] = {}, job: objec
   return { page, api, facts };
 }
 
+const readAgain = async () => {
+  await (seen.client as { invalidateQueries(): Promise<void> }).invalidateQueries();
+  await settle();
+};
+
 beforeEach(async () => {
+  phone.dropped = [];
   await start("2026-12-22T15:41:00.000Z");
   phoneIn("America/Chicago");
   seen.businesses = { [A]: TECH };
@@ -271,6 +280,8 @@ describe("the owner's own job", () => {
     await page.press("On my way");
     expect(api.asked("moveJobStatus")).toHaveLength(1);
     expect(api.asked("getJobDetail").length).toBeGreaterThan(before);
+    // The read still says accepted: what the API just took is newer.
+    expect(page.canPress("I'm here")).toBe(true);
 
     await leave();
     const arrived = await openJob(routes({ status: "arrived" }));
@@ -279,6 +290,32 @@ describe("the owner's own job", () => {
       expect.objectContaining({ pathname: "/close/[jobId]" }),
     );
   });
+
+  it("Given a job the owner does, then the customer canceled is there to press", async () => {
+    const { page } = await openJob(routes());
+    await page.press("Customer canceled");
+    expect(seen.router.push).toHaveBeenCalledWith(
+      expect.objectContaining({ params: expect.objectContaining({ mode: "canceled" }) }),
+    );
+  });
+
+  it.each([
+    ["move", () => savedMove(row, "on_the_way")],
+    ["close", () => savedClose(row)],
+  ])(
+    "Given a %s waits on the phone, then the office's changes wait too",
+    async (_what, waiting) => {
+      const later = { scheduledAt: at("20:00") };
+      const shown = ["Change", "Do it now", "Close job", "Cancel job"];
+      const { page } = await openJob(routes(later));
+      expect(shown.filter(page.canPress)).toEqual(shown);
+
+      await leave();
+      outbox.items = [waiting()];
+      const held = await openJob(routes(later));
+      expect(shown.filter(held.page.canPress)).toEqual([]);
+    },
+  );
 
   it("Given a tech does the job, then the owner has no step to press", async () => {
     const { page } = await openJob(routes({ techId: "0193b6a0-7c00-7000-8000-0000000000d1" }));
@@ -303,5 +340,15 @@ describe("the owner's own job", () => {
     const none = await openJob({ ...lost, getJobWork: off });
     expect(none.page.canPress("On my way")).toBe(false);
     expect(none.page.text()).not.toMatch(/Park Row/);
+  });
+
+  it("Given the API refused the job, then the copy on the phone leaves, and no connection doesn't bring it back", async () => {
+    const { page, api } = await openJob(routes());
+    api.routes.getJobDetail = () => bad("not_found", 404);
+    await readAgain();
+    expect(phone.dropped).toEqual([[me(), A, row.id]]);
+    api.routes.getJobDetail = () => bad("service_unavailable");
+    await readAgain();
+    expect(page.text()).not.toMatch(/Lucy|Park Row/);
   });
 });

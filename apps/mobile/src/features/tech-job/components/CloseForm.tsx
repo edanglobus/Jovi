@@ -3,8 +3,8 @@
 import { type Cents, formatMoney, MAX_NEXT_TIME_NOTE, missingForClose } from "@jovi/shared";
 import { Button, FormNote, GroupCard, Input, SheetPage } from "@jovi/ui";
 import { errorMessage, t } from "../../../i18n";
+import { useCloseInsets } from "../../shell";
 import { customerPays, emailProblem, isQuote } from "../close-form";
-import { useCloseInsets } from "../hooks/use-close-insets";
 import type { ClosePage } from "../hooks/use-close-page";
 import type { CloseMode } from "../routes";
 import { PhotoRow, photoWaitsNote } from "./ClosePhoto";

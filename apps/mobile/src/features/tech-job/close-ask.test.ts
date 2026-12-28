@@ -108,8 +108,23 @@ describe("a close saved with no signal", () => {
   it("Given the split came before the signal went, then it shows, and says it waits", () => {
     expect(savedWords(body(), ready(), now)).toEqual({
       title: "$56.00",
-      line: "is yours. The job is closed.",
+      line: "is yours. The close is saved on this phone.",
       notes: ["You give the business $104.00.", WAITS],
+    });
+    expect(savedWords(body(), ready(), { ...now, state: "sent" }).line).toBe(
+      "is yours. The job is closed.",
+    );
+    expect(savedWords(body(), ready(OWNERS), now)).toMatchObject({
+      title: "$160.00",
+      line: "came in. The close is saved on this phone.",
+    });
+  });
+
+  it("Given the API refused it, then it says the job is not closed, with no money", () => {
+    expect(savedWords(body(), ready(), { ...now, state: "refused" })).toEqual({
+      title: "The job is not closed",
+      line: "It couldn't be sent. Today says why.",
+      notes: [],
     });
   });
 

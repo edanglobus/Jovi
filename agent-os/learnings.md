@@ -1632,3 +1632,4 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-28 [ui] a story test said "Couldn't find story" for a new story: an old `http-server` on port 6007 served yesterday's build -> stop your own server before `pnpm test:visual`
 - 2026-12-28 [mobile] (B902) a page test that mocks `../auth` and `../shell` fails with "No requireNativeModule export" once the page asks `useIsNewLook` -> mock `../appearance` too, `false` for the old page and `true` for the new one
 - 2026-12-28 [mobile] (B903) a page test showed the wrong page for one render: the stand-in `useQuery` left out `_optimisticResults`, so a read that starts was "not reading" -> the stand-in now does as the real hook
+- 2026-12-28 [mobile] (B903) a page that falls back to the copy on the phone with no connection could show a job the API had refused a minute before -> a held refusal wins over "no connection", and a refusal also drops the saved copy

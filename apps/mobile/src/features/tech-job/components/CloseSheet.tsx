@@ -27,7 +27,21 @@ export function CloseSheet({
   onBack: () => void;
 }) {
   const { top, bottom } = useSafeAreaInsets();
-  const { sending, isReading } = page;
+  const { sending, isReading, outcome } = page;
+  if (outcome?.kind === "changed" || page.preview.view.kind === "changed") {
+    return (
+      <BottomSheet
+        title={t("close.title")}
+        close={{ label: t("close.cancel"), onPress: onBack }}
+        insets={{ top, bottom }}
+      >
+        <FormNote tone="error">{t("close.changed")}</FormNote>
+        <Button variant="secondary" onPress={onBack}>
+          {t("close.backToJob")}
+        </Button>
+      </BottomSheet>
+    );
+  }
   const isBusy = sending || isReading || page.tax.isReading;
   return (
     <>
@@ -37,7 +51,7 @@ export function CloseSheet({
         close={{ label: t("close.cancel"), onPress: onBack, disabled: sending }}
         insets={{ top, bottom }}
       >
-        <Problem page={page} onBack={onBack} />
+        <Problem outcome={outcome} />
         <HowPaid page={page} isBusy={isBusy} />
         <GroupCard>
           <ListRow
@@ -107,18 +121,7 @@ function HowPaid({ page, isBusy }: { page: ClosePage; isBusy: boolean }) {
   );
 }
 
-function Problem({ page, onBack }: { page: ClosePage; onBack: () => void }) {
-  const { outcome } = page;
-  if (outcome?.kind === "changed") {
-    return (
-      <>
-        <FormNote tone="error">{t("close.changed")}</FormNote>
-        <Button variant="secondary" onPress={onBack}>
-          {t("close.backToJob")}
-        </Button>
-      </>
-    );
-  }
+function Problem({ outcome }: Pick<ClosePage, "outcome">) {
   if (outcome?.kind === "offline") return <FormNote tone="error">{t("close.offline")}</FormNote>;
   if (outcome?.kind !== "failed") return null;
   return <FormNote tone="error">{errorMessage(outcome.error)}</FormNote>;

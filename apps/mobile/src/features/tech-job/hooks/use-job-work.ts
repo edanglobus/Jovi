@@ -1,6 +1,6 @@
 // The tech's own active job and its one next step (F3). The API keeps the legal order. With no
 // network the move is saved and sent later, and the job shows from its saved copy (F15, B94).
-import { type MovableStatus, moveJobStatus, type StatusPoint } from "@jovi/shared";
+import { type JobStatus, type MovableStatus, moveJobStatus, type StatusPoint } from "@jovi/shared";
 import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { randomUUID } from "expo-crypto";
 import { useEffect, useState } from "react";
@@ -30,6 +30,8 @@ export function useJobWork(businessId: string, jobId: string, reads = true) {
   const isActive = useAppActive();
   const [moved, setMoved] = useState<MoveOrSave | null>(null);
   const [locationView, setLocationView] = useState<LocationView>(null);
+  /** Where the API put the job last, for a page with its own read of it. */
+  const [movedTo, setMovedTo] = useState<JobStatus | null>(null);
   const [reading, setReading] = useState(false);
   const queryKey = workKeyFor(userId, businessId, jobId);
   const read = useQuery({
@@ -78,6 +80,7 @@ export function useJobWork(businessId: string, jobId: string, reads = true) {
       setMoved(queue ? await moveOrSave(result, entry, queue.outbox) : step.outcome);
       const { job } = step;
       if (job) {
+        setMovedTo(job.status);
         await showMovedJob(queryClient, queryKey, job);
         await showMovedRow(queryClient, job);
       }
@@ -130,6 +133,7 @@ export function useJobWork(businessId: string, jobId: string, reads = true) {
     moveTo: (to: MovableStatus) => void withReading(to, () => planMove(to, phoneLocation)),
     moving: reading || move.isPending,
     moved,
+    movedTo,
     location,
   };
 }

@@ -8,6 +8,10 @@ export interface OwnStep {
   status: JobStatus;
   /** What waits on the phone, or that the customer was not told. */
   notice: ReactElement | null;
+  /** A move or a close is not sent yet: what the office can change waits for it. */
+  isWaiting: boolean;
+  /** Closes the job because the customer canceled; null: not theirs to press now. */
+  onCanceled: (() => void) | null;
   /** The one next step. */
   footer: ReactElement | undefined;
 }

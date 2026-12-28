@@ -10,8 +10,8 @@ import { AlertRow } from "../../shell";
 import { jobCloseState } from "../close-outbox";
 import { useCloseOutbox } from "../hooks/use-close-outbox";
 import { useJobWork } from "../hooks/use-job-work";
-import { closeRoute } from "../routes";
-import { stepNow } from "../step-press";
+import { type CloseMode, closeRoute } from "../routes";
+import { furthest, stepNow } from "../step-press";
 import { mayClose } from "../work";
 import { jobNotes } from "./JobActions";
 import { LocationDenied, LocationExplainer } from "./LocationViews";
@@ -28,7 +28,11 @@ export function OwnJobWork({
   const { id: jobId, businessId, customer } = job;
   const router = useRouter();
   const client = useQueryClient();
-  const { pending, moved, moving, moveTo, location } = useJobWork(businessId, jobId, false);
+  const { pending, moved, movedTo, moving, moveTo, location } = useJobWork(
+    businessId,
+    jobId,
+    false,
+  );
   const saved = jobCloseState(useCloseOutbox(), jobId);
   const businesses = useSignedIn()?.businesses ?? {};
   const contact = useContactTiles({ phone: customer?.phone, address: customer?.address });
@@ -43,16 +47,19 @@ export function OwnJobWork({
   }
   if (location.view?.kind === "denied") return <LocationDenied onAnswer={location.denied} />;
 
-  const { status, step } = stepNow({
-    status: job.status,
+  const { status, step, customerCanceled } = stepNow({
+    status: furthest(job.status, movedTo),
     pending,
     saved,
     mayClose: mayClose(businesses, businessId),
   });
   const notes = jobNotes(moved, saved.showSaved, contact.hasFailed);
   const isNotTold = job.customerNotTold && status === "on_the_way" && !saved.hideClose;
+  const close = (mode: CloseMode) => () => router.push(closeRoute(businessId, jobId, mode));
   return children({
     status,
+    isWaiting: pending !== null || saved.hideClose,
+    onCanceled: customerCanceled ? close("canceled") : null,
     notice: (
       <>
         {pending ? (
@@ -73,9 +80,7 @@ export function OwnJobWork({
           notes={notes}
           step={step}
           moving={moving}
-          onStep={(to) =>
-            to === "close" ? router.push(closeRoute(businessId, jobId, "done")) : moveTo(to)
-          }
+          onStep={(to) => (to === "close" ? close("done")() : moveTo(to))}
         />
       ) : undefined,
   });

@@ -112,3 +112,7 @@ Merge the held PRs first: #1054 changes 30 files of the tech's job page, #1056 t
 - An owner who closes a tech's job, and "The customer canceled", keep the form and the short page of today: they have more to answer, and nothing is theirs
 - "Do it now" of a later job stays a swipe on Today and the owner's Time row
 - "Business stock" for who paid a part is now "The business": no page names stock before Inventory is built
+- A close that waits says "The close is saved on this phone", not "The job is closed". One the API refused says "The job is not closed", with no money on it
+- The question doesn't show the saved customer email, so it doesn't send it either (the API has it already). The full form shows it and sends it
+- While a move or a close waits on the phone, Change, Do it now, Close job and Cancel job leave the owner's own job: the API doesn't know yet where the job is
+- Android: the question stands over the job page. Whether TalkBack can still reach the page behind it is checked in B906

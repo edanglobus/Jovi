@@ -118,6 +118,7 @@ vi.mock("./components/ClosePhoto", () => ({ PhotoRow: "PhotoRow", photoWaitsNote
 vi.mock("../estimates", () => ({ EstimateCard: "EstimateCard" }));
 vi.mock("../shell", () => ({
   useLockedSheetInsets: () => ({}),
+  useCloseInsets: () => ({}),
   useAppActive: () => true,
   usePageBack: () => ({ label: "Today", onPress: () => undefined }),
 }));

@@ -56,17 +56,29 @@ const moveNote = ({ kind, cents }: BalanceMove): string[] =>
     : [t(kind === "owed_to_you" ? "close.end.gives" : "close.end.give", { amount: money(cents) })];
 
 /** Zero and a loss are said in words: a big "$0.00" or a minus is no good news. */
-function doneWords(summary: Exclude<ClosedSummary, { kind: "canceled" }>): EndWords {
+function doneWords(
+  summary: Exclude<ClosedSummary, { kind: "canceled" }>,
+  isWaiting = false,
+): EndWords {
   const total = totalOf(summary.paid);
-  const title = t("close.end.title");
+  const title = t(isWaiting ? "close.savedDone" : "close.end.title");
   if (summary.kind === "no_split") {
     return total === 0
       ? { title, line: t("close.end.nothing"), notes: [] }
-      : { title: money(total), line: t("close.end.cameIn"), notes: [] };
+      : {
+          title: money(total),
+          line: t(isWaiting ? "close.end.cameInSaved" : "close.end.cameIn"),
+          notes: [],
+        };
   }
   const { keepCents: keep, move } = summary;
   const notes = moveNote(move);
-  if (keep > 0) return { title: money(keep), line: t("close.end.yours"), notes };
+  if (keep > 0)
+    return {
+      title: money(keep),
+      line: t(isWaiting ? "close.end.yoursSaved" : "close.end.yours"),
+      notes,
+    };
   if (keep < 0) return { title, line: t("close.end.loss", { amount: money(keep) }), notes };
   return { title, line: t(total === 0 ? "close.end.free" : "close.end.nothing"), notes };
 }
@@ -75,19 +87,20 @@ function doneWords(summary: Exclude<ClosedSummary, { kind: "canceled" }>): EndWo
 export const closedWords = (close: JobClose): EndWords | null =>
   close.money ? doneWords(moneySummary(close.money)) : null;
 
-/** Closed with no signal: what they keep, when the API said it before the signal went. */
+/** Closed with no signal: what they keep, when the API said it before the signal went. Refused: nothing is theirs yet. */
 export function savedWords(
   body: Extract<CloseBody, { result: "done" }>,
   view: PreviewView,
   { hasShare, state }: { hasShare: boolean; state: "waiting" | "sent" | "refused" },
 ): EndWords {
   const now = t(`close.savedNow.${state}`);
+  if (state === "refused") return { title: t("close.end.notClosed"), line: now, notes: [] };
   const preview = previewOf(body, view);
   if (!preview) {
     const later = hasShare ? [t("close.savedSplitLater")] : [];
     return { title: t("close.savedDone"), line: now, notes: later };
   }
-  const { notes, ...words } = doneWords(moneySummary(preview));
+  const { notes, ...words } = doneWords(moneySummary(preview), state === "waiting");
   // It was asked before they said who has the money: then nobody can say who gives whom.
   const isSamePayer = hasNoSplit(preview) || preview.paidTo === body.paidTo;
   return { ...words, notes: [...(isSamePayer ? notes : []), now] };

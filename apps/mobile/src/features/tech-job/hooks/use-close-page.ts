@@ -7,6 +7,7 @@ import { useState } from "react";
 import { useSignedIn } from "../../auth";
 import { readSavedJobWork } from "../../my-schedule";
 import {
+  answeredWith,
   type CloseChoice,
   type CloseForm,
   canGoOn,
@@ -44,7 +45,7 @@ export function useClosePage(
   seen: SeenTech | null = null,
   /** The job's tax rate and told price, from the page that opened this one; undefined: read here. */
   pageJob?: PageJob,
-  /** Only how they paid is asked, and the answer closes the job (B903). */
+  /** Only how they paid is asked, and the answer closes the job (B903). The saved email isn't shown, so it isn't sent. */
   isAsking = false,
 ) {
   const userId = useSignedIn()?.userId ?? null;
@@ -82,7 +83,9 @@ export function useClosePage(
 
   const sendClose = (confirmed: boolean, done = filled) => {
     const choice: CloseChoice =
-      mode === "canceled" ? { kind: "canceled", reason } : { kind: "done", form: done };
+      mode === "canceled"
+        ? { kind: "canceled", reason }
+        : { kind: "done", form: isAsking ? { ...done, email: "" } : done };
     const body = closeBody(businessId, choice, confirmed, techId);
     if (!body) return;
     const withPhoto = hasPhotoRow(mode) ? photo.takeForClose() : null;
@@ -135,9 +138,9 @@ export function useClosePage(
     },
     /** How they paid is the last answer: the job closes with it. */
     onPaid: (method: PaymentMethod) => {
-      const paid = pickMethod(filled, method);
+      const paid = answeredWith(filled, method);
       clearOutcome();
-      setForm((typed) => pickMethod(typed, method));
+      setForm((typed) => answeredWith(typed, method));
       setAskedFor(paid.amountText);
       if (nextAction(paid, part) === "confirm") setAskConfirm(true);
       else sendClose(false, paid);

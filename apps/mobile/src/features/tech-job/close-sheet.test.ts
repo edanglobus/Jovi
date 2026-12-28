@@ -191,9 +191,44 @@ describe("Close the job", () => {
     expect(page.parts("BluePage")).toHaveLength(1);
   });
 
-  it("Given the job is not theirs any more, then it says so, with the way back", async () => {
+  it("Given a close by Venmo failed, then the full form opens with Other and Venmo picked", async () => {
+    const { page } = await openClose({ closeJob: () => bad("internal_error", 500) });
+    await page.press("Other");
+    await page.press("Venmo");
+    await page.press("The amount was different");
+    expect(page.parts("Segmented").map(({ value }) => value)).toEqual(
+      expect.arrayContaining(["other", "venmo"]),
+    );
+  });
+
+  it("Given two answers in one moment, then one close goes and its answer stays", async () => {
+    const wait = held();
+    const { page, api } = await openClose({ closeJob: wait.route });
+    const [cash, card] = page.parts("Button").map(({ onPress }) => onPress as () => void);
+    cash?.();
+    card?.();
+    await settle();
+    expect(api.asked("closeJob")).toHaveLength(1);
+    expect(api.asked("closeJob")[0]?.body).toMatchObject({ paymentMethod: "cash" });
+  });
+
+  it("Given a saved customer email, then the question doesn't send what it doesn't show; the full form does", async () => {
+    const getJobWork = () =>
+      good({
+        ...work,
+        customer: { ...work.customer, email: "lucy@example.com" },
+        job: { ...work.job, quotedPriceCents: 16_000 },
+      });
+    const { page, api } = await openClose({ getJobWork });
+    await page.press("Cash");
+    expect(api.asked("closeJob")[0]?.body).not.toHaveProperty("customerEmail");
+  });
+
+  it("Given the job is not theirs any more, then it says so, with the way back and nothing to answer", async () => {
     const { page } = await openClose({ closeJob: () => bad("not_found", 404) });
     await page.press("Cash");
+    expect(page.canPress("Cash")).toBe(false);
+    expect(page.text()).not.toMatch(/Lucy/);
     expect(page.words()).toContain("This job changed or is no longer yours.");
     await page.press("Back to the job");
     expect(seen.router.back).toHaveBeenCalled();
@@ -212,5 +247,20 @@ describe("Close the job", () => {
     const { page } = await openClose({ previewJobClose: () => bad("service_unavailable") });
     expect(page.parts("BluePage")[0]).toMatchObject({ title: "Closed and saved" });
     expect(page.canPress("Cash")).toBe(false);
+  });
+
+  it('Given "The customer canceled" waits on the phone, then the page says it is saved and asks nothing', async () => {
+    const body = { businessId: A, result: "customer_canceled", reason: "Found the key" };
+    phone.list = {
+      items: [{ ...savedClose(row), body }],
+      outbox: null,
+      ready: true,
+      broken: 0,
+    };
+    const { page } = await openClose();
+    expect(page.parts("BottomSheet")).toEqual([]);
+    expect(page.canPress("Cash")).toBe(false);
+    await page.press("Back to Today");
+    expect(seen.router.dismissTo).toHaveBeenCalledWith("/today");
   });
 });

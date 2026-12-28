@@ -562,6 +562,7 @@ export async function shell() {
     useTabBarRoom: () => 0,
     useTabHead: () => ({ head: null, onScroll: undefined, endRoom: 0 }),
     useLockedSheetInsets: () => ({ topInset: 0, bottomInset: 0 }),
+    useCloseInsets: () => ({ topInset: 0, bottomInset: 0 }),
     BackPage: backPage(pageBack.usePageBack as never),
     ReadNote: ({ text, line, isError, retry }: Props) =>
       host("ReadNote", { body: text, note: line, isError }, action(retry)),

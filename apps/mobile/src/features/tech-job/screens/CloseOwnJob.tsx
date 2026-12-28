@@ -7,9 +7,10 @@ import { useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { closedWords, type EndWords, savedWords } from "../close-ask";
+import { Saved } from "../components/CloseEnd";
 import { CloseForm } from "../components/CloseForm";
 import { CloseSheet } from "../components/CloseSheet";
-import { type PageJob, useClosePage } from "../hooks/use-close-page";
+import { type ClosePage, type PageJob, useClosePage } from "../hooks/use-close-page";
 
 export function CloseOwnJob({
   businessId,
@@ -33,14 +34,21 @@ export function CloseOwnJob({
   // Without a price, or with a tax rate nobody could read, there is more to say than how they paid.
   if (!isOpen && !page.isReading && (!page.priceTold || page.tax.isUnread)) setIsOpen(true);
 
-  const { outcome, savedBody, savedState: state } = page;
-  const closed = outcome?.kind === "closed" ? closedWords(outcome.close) : null;
-  const saved =
-    savedBody?.result === "done"
-      ? savedWords(savedBody, page.preview.view, { hasShare, state })
-      : null;
-  const words = closed ?? saved;
-  if (words) return <End words={words} onDone={() => router.dismissTo("/today")} />;
+  const { savedBody, savedState: state } = page;
+  const words = endWords(page, hasShare);
+  const leave = () => router.dismissTo("/today");
+  if (words) return <End words={words} onDone={leave} />;
+  // "The customer canceled" waits on the phone: no second close of the job.
+  if (savedBody) {
+    const { view } = page.preview;
+    return (
+      <Saved
+        {...{ body: savedBody, view, number: givenNumber ?? page.number, hasShare, state }}
+        isOwner={false}
+        onDone={leave}
+      />
+    );
+  }
   if (isOpen) {
     return (
       <CloseForm
@@ -61,6 +69,14 @@ export function CloseOwnJob({
       onBack={() => router.back()}
     />
   );
+}
+
+/** Null: not closed yet, or the customer canceled. */
+function endWords(page: ClosePage, hasShare: boolean): EndWords | null {
+  const { outcome, savedBody, savedState: state, preview } = page;
+  if (outcome?.kind === "closed") return closedWords(outcome.close);
+  if (savedBody?.result !== "done") return null;
+  return savedWords(savedBody, preview.view, { hasShare, state });
 }
 
 function End({ words, onDone }: { words: EndWords; onDone: () => void }) {

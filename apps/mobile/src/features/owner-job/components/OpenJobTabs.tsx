@@ -86,7 +86,8 @@ export function OpenJobTabs({ job: read, share, holder, timeZone, sheet, own, ..
         ctx={ctx}
         me={me}
         businesses={businesses}
-        closeEarly={close && !close.isMain ? close : null}
+        closeEarly={earlyClose(close, own)}
+        own={own}
         callTech={close?.isMain ? callTech : null}
         tab={tab}
       />
@@ -95,8 +96,12 @@ export function OpenJobTabs({ job: read, share, holder, timeZone, sheet, own, ..
   );
 }
 
+/** Before the tech is there the close waits at the end of the tab. */
+const earlyClose = (close: ReturnType<typeof closeJobButton>, own: OwnStep | null) =>
+  close && !close.isMain && !own?.isWaiting ? close : null;
+
 type ContentProps = Omit<ComponentProps<typeof JobTabContent>, "onCancel" | "onNoteRemoved"> &
-  Omit<Props, "timeZone" | "sheet" | "own"> & { tab: JobTab };
+  Omit<Props, "timeZone" | "sheet"> & { tab: JobTab };
 
 function Content({ tab, share, holder, onShare, ...of }: ContentProps) {
   const { job, me, ctx } = of;
