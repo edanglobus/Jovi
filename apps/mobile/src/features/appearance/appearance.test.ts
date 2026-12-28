@@ -149,6 +149,72 @@ describe("Appearance", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-28-1400-servlex-look (The switch, B893).
+describe("New look (B893)", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  /** Appearance in an app built with this setting. */
+  async function openWith(setting: string) {
+    vi.stubEnv("EXPO_PUBLIC_NEW_LOOK", setting);
+    const { door, open } = await openApp();
+    const { seen } = await fake();
+    const page = await open(() => door.AppearanceScreen({ onBack: () => undefined }));
+    let isNew: boolean | undefined;
+    await open(() => {
+      isNew = door.useIsNewLook();
+      door.useLookOnPhone(false);
+      return null;
+    });
+    const background = () => seen.showLook.mock.lastCall?.[0].background;
+    const row = () =>
+      page.parts("Switch").find((part) => part.accessibilityLabel === "New look") as
+        | { value: boolean; onValueChange: (on: boolean) => void }
+        | undefined;
+    return { row, isNew, background };
+  }
+
+  it.each(["", "off"])(
+    'Given `EXPO_PUBLIC_NEW_LOOK` is "%s", when the app opens, then every page looks as today and Appearance has no "New look"',
+    async (setting) => {
+      kept.set("jovi.new-look", "on");
+
+      const { row, isNew } = await openWith(setting);
+
+      expect([row(), isNew]).toEqual([undefined, false]);
+    },
+  );
+
+  it('Given `choice`, when a person turns "New look" on, then this phone shows it, also after a restart, and off brings today back', async () => {
+    const first = await openWith("choice");
+    first.row()?.onValueChange(true);
+    const turnedOn = await openWith("choice");
+    turnedOn.row()?.onValueChange(false);
+    const turnedOff = await openWith("choice");
+
+    expect([first, turnedOn, turnedOff].map(({ row, isNew }) => [row()?.value, isNew])).toEqual([
+      [false, false],
+      [true, true],
+      [false, false],
+    ]);
+  });
+
+  it('Given `on`, then everyone sees the new look and Appearance has no "New look"', async () => {
+    kept.set("jovi.new-look", "off");
+
+    const { row, isNew } = await openWith("on");
+
+    expect([row(), isNew]).toEqual([undefined, true]);
+  });
+
+  it("Given a page that is not rebuilt, when the new look is on, then it has the new page color, and a background the person picked stays", async () => {
+    const shown = [(await openWith("off")).background(), (await openWith("on")).background()];
+    kept.set("jovi.background", "sand");
+    shown.push((await openWith("on")).background());
+
+    expect(shown).toEqual(["clean", "servlex", "sand"]);
+  });
+});
+
 type Drawn = { type: string; props: { pose?: string | null; [name: string]: unknown } };
 const JOBS = { toDo: 2, closed: 1 };
 const FOOT = 110;

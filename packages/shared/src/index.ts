@@ -1183,6 +1183,14 @@ export {
   jobEditExtras,
 } from "./job-edit";
 export {
+  JOB_STEPS,
+  type JobStep,
+  jobStep,
+  STEP_LOOK,
+  stepTextKey,
+  stepTexts,
+} from "./job-steps";
+export {
   type AnswerKind,
   answerKinds,
   canAddQuestion,
@@ -1287,6 +1295,13 @@ export {
   techsAt,
   techsOnPage,
 } from "./new-job-who";
+export {
+  isNewLookOn,
+  type NewLookPick,
+  type NewLookSetting,
+  newLookPickOf,
+  newLookSetting,
+} from "./new-look";
 export { canRemoveNote, type NoteBy, noteBy } from "./next-time-note";
 export { onTheWayText } from "./on-the-way-text";
 export {

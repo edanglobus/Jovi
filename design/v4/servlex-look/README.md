@@ -63,7 +63,9 @@ Where a screen is in two sections, the later one in this list wins:
 ## Where the build differs from the picture
 
 - **Before a tech accepts they see the town and the distance**, never the street or the customer (`v0-acceptance.md`)
-- **A background a person picked** (`../backgrounds/`) stays behind the cards. The pictures show the default, Clean
+- **Appearance keeps everything it has** (Edan, 2026-12-28): Light, Dark, Same as phone and every background of `../backgrounds/`, on phone and web. A
+  picked background stays behind the cards. The pictures show the default, Clean, whose page color is new (`servlex` in `@jovi/tokens`)
+- **Dark** keeps its light blue main button with dark words, as every background has it. A few colors are a little darker or lighter than drawn, to pass AA
 - **Log in** has the full blue page and no Bax. This replaces `../bax/` web log in
 - "What a customer said" needs reviews in the app, and there are none. It is left out until they exist
 - Inventory, Invoices, Price list, Expenses, My van and stock parts show the look only. They are not approved to build

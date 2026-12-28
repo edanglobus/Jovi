@@ -1,5 +1,6 @@
 import { useLayoutEffect, useSyncExternalStore } from "react";
 import { getBackgroundStore, getLookStore } from "./look-store";
+import { useIsNewLook } from "./new-look";
 
 /**
  * Writes the look and the background on `<html>` before the paint. `isLightPage`: this page is light
@@ -11,7 +12,10 @@ export function useLookOnPage(isLightPage: boolean): void {
   const pickedLook = useSyncExternalStore(lookStore.subscribe, lookStore.look);
   const pickedBackground = useSyncExternalStore(backgroundStore.subscribe, backgroundStore.choice);
   const look = isLightPage ? "light" : pickedLook;
-  const background = isLightPage ? "clean" : pickedBackground;
+  // The new look has its own page color; a background the person picked stays (ADR 0028).
+  const isNewLook = useIsNewLook();
+  const chosen = isNewLook && pickedBackground === "clean" ? "servlex" : pickedBackground;
+  const background = isLightPage ? "clean" : chosen;
   useLayoutEffect(() => {
     const page = document.documentElement;
     Object.assign(page.dataset, { look, background });

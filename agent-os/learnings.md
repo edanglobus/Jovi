@@ -6,6 +6,8 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-28 [web] One name of a big object (`tokens.text`, `tokens.font`) brings the whole object into the first load -> a
+  constant for each group, and import only that (`textTokens`, `radiusTokens` of `@jovi/tokens`)
 - 2026-12-27 [mobile] `invalidateQueries()` with no filter also reads the open page's own query again. If
   that page shows "loading" on `isFetching`, it swaps out and loses its answer -> leave its key out
 - 2026-12-25 [mobile] An iPhone's `formSheet` gives its page no height and stretches the ScrollView over the

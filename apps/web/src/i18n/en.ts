@@ -2526,6 +2526,8 @@ When you're done, tell me: how many jobs my file has, how many rows you wrote, t
   "settings.tab.appearance": "Appearance",
   "settings.tab.help": "Help",
   // Appearance (B672, design/v4/backgrounds/web-appearance)
+  "settings.appearance.newLook": "New look",
+  "settings.appearance.newLookLine": "You can turn it off again any time.",
   "settings.appearance.look": "Look",
   "settings.appearance.lookLine":
     "Light is easiest to read in daylight. Dark is easier on your eyes at night.",

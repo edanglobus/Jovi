@@ -149,23 +149,34 @@ export function toThemeCss(files: unknown[]): string {
   return `/* ${header} */\n@theme {\n${lines.map((line) => `  ${line}`).join("\n")}\n}\n`;
 }
 
+/** One constant for each group: a page that names only the text sizes must not load every color. */
 export function toTokensTs(files: unknown[]): string {
+  const groups = Object.entries(toTokens(files));
   // The styles name the imported `phoneFont`, not its value: an iPhone has another one.
-  const data = JSON.stringify(toTokens(files), null, 2).replaceAll(
-    `"fontFamily": ${JSON.stringify(phoneFont)}`,
-    `"fontFamily": phoneFont`,
-  );
-  return `// ${header}\nimport { phoneFont } from "./phone-font";\n\nexport const tokens = ${data} as const;\n`;
+  const written = groups.map(([name, group]) => {
+    const data = JSON.stringify(group, null, 2).replaceAll(
+      `"fontFamily": ${JSON.stringify(phoneFont)}`,
+      `"fontFamily": phoneFont`,
+    );
+    return `export const ${name} = ${data} as const;\n`;
+  });
+  const names = groups.map(([name]) => name).join(", ");
+  return `// ${header}\nimport { phoneFont } from "./phone-font";\n\n${written.join("\n")}\nexport const tokens = { ${names} } as const;\n`;
 }
 
 /** What `data-look` and `data-background` on <html> change. Load it after theme.css. */
 export function toLooksCss(files: unknown[]): string {
   const { light, dark, background } = lookColors(files);
   const darkLook = '[data-look="dark"]';
+  // A color that Dark and the backgrounds leave alone needs no line: it is in every visitor's first load.
+  const changed = new Set(Object.values(background).flatMap((one) => Object.keys(one.light)));
+  const darkOnly = Object.fromEntries(
+    Object.entries(dark).filter(([name, hex]) => hex !== light[name] || changed.has(name)),
+  );
   // Light too: a box marked light is light inside a dark page. First, so a background wins over it.
   const blocks: [string, Record<string, string>][] = [
     ['[data-look="light"]', light],
-    [darkLook, dark],
+    [darkLook, darkOnly],
   ];
   for (const [name, colors] of Object.entries(background)) {
     const selector = `[data-background="${name}"]`;

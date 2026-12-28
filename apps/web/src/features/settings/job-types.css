@@ -126,14 +126,15 @@
   }
 
   /* No card around them here: over a background's drawing they get their own. */
-  [data-background]:not([data-background="clean"]) :is(.job-types-head, .job-types-foot) {
+  [data-background]:not([data-background="clean"], [data-background="servlex"])
+    :is(.job-types-head, .job-types-foot) {
     margin-block: 0 12px;
     padding: 12px 16px;
     border-radius: 12px;
     background: var(--color-bg-card);
   }
 
-  [data-background]:not([data-background="clean"]) .job-types-foot {
+  [data-background]:not([data-background="clean"], [data-background="servlex"]) .job-types-foot {
     margin-block: 12px 0;
   }
 }

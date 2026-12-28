@@ -119,13 +119,14 @@ function same(style, pattern) {
   return values[0][1];
 }
 
-// Node cannot import the .ts file here, and it is one plain object, so read it as text. Its
+// Node cannot import the .ts file here, and it holds only plain objects, so read it as text. Its
 // styles name `phoneFont`, which it imports from phone-font.ts.
 function v4Tokens() {
   const code = readFileSync(join(root, "packages/tokens/src/tokens.ts"), "utf8");
-  const start = code.indexOf("{", code.indexOf("export const tokens"));
-  const body = code.slice(start, code.lastIndexOf("}") + 1);
-  return vm.runInNewContext(`(${body})`, { phoneFont: "Inter" });
+  const groups = code.slice(code.indexOf("export const")).replaceAll("export const", "const");
+  return vm.runInNewContext(`${groups.replaceAll(" as const", "")}; tokens`, {
+    phoneFont: "Inter",
+  });
 }
 
 /** The one family phone-font.ts, or phone-font.ios.ts on an iPhone, gives the style objects. */

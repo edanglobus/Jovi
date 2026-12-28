@@ -10,6 +10,8 @@ const nonText = (foreground: string, backgrounds: string[]): ContrastPair[] =>
 
 const pageBackgrounds = ["bg/surface", "bg/page", "bg/selected"];
 
+const STEPS = ["needs-tech", "waiting", "accepted", "on-the-way", "arrived", "done", "late"];
+
 export const contrastPairs: readonly ContrastPair[] = [
   ...text("text/primary", pageBackgrounds),
   ...text("text/secondary", pageBackgrounds),
@@ -66,6 +68,14 @@ export const contrastPairs: readonly ContrastPair[] = [
   ...text("text/on-mascot", ["bg/mascot"]),
   // B465: the counts inside a column's parts, with chart/kept above.
   ...text("text/primary", ["chart/parts"]),
+  // The Servlex look (B894): a step's cell and its words, also as a title on the page; the blue card.
+  ...STEPS.flatMap((step) => [
+    ...text("step/on", [`step/${step}`]),
+    ...text(`step/${step}-text`, ["bg/surface", "bg/page", "bg/hover"]),
+    ...nonText(`step/${step}`, ["bg/surface"]),
+  ]),
+  ...["day/text", "day/soft"].flatMap((name) => text(name, ["day/from", "day/middle", "day/to"])),
+  ...text("day/action-text", ["day/action"]),
   // The dark words over a column.
   ...text("text/on-action", ["text/primary"]),
 ];

@@ -12,15 +12,22 @@ export type Colors = {
   [Group in keyof Semantic]: { [Name in keyof Semantic[Group]]: string };
 } & { bg: { top: string } };
 
+/** What a background may change. */
+type Changed = { [Group in "text" | "border"]?: Partial<Colors[Group]> } & {
+  bg: Partial<Colors["bg"]>;
+};
+
 export function colorsFor(look: Look, background: Background): Colors {
   const base = look === "dark" ? looks.dark : tokens.color.semantic;
-  // Clean has no color of its own at the top.
+  // Clean and the Servlex look have no color of their own at the top.
   const clean = { ...base, bg: { ...base.bg, top: base.bg.page } };
   if (background === "clean") return clean;
-  const changed = looks.background[background][look];
+  const changed: Changed = looks.background[background][look];
+  const page = changed.bg.page ?? base.bg.page;
   return {
     ...clean,
-    bg: { ...clean.bg, ...changed.bg },
+    text: { ...clean.text, ...changed.text },
+    bg: { ...clean.bg, top: page, ...changed.bg },
     border: { ...clean.border, ...changed.border },
   };
 }

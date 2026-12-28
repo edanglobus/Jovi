@@ -1,6 +1,6 @@
 // shadcn's class joiner. tailwind-merge is told our v4 text and radius names (@jovi/tokens),
 // else it reads `text-body` as a color and drops it next to `text-text-primary`.
-import { tokens } from "@jovi/tokens";
+import { radiusTokens, textTokens } from "@jovi/tokens";
 import { type ClassValue, clsx } from "clsx";
 import { extendTailwindMerge } from "tailwind-merge";
 
@@ -12,8 +12,8 @@ function cssName(key: string): string {
 const merge = extendTailwindMerge({
   extend: {
     theme: {
-      text: Object.keys(tokens.text).map(cssName),
-      radius: Object.keys(tokens.radius).map(cssName),
+      text: Object.keys(textTokens).map(cssName),
+      radius: Object.keys(radiusTokens).map(cssName),
     },
   },
 });

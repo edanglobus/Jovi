@@ -66,6 +66,33 @@ export const looks = {
       "busy4": "#355DB0",
       "late": "#F7AE68",
       "best": "#A9C6FF"
+    },
+    "step": {
+      "needsTech": "#C84F0A",
+      "needsTechText": "#FF9A5C",
+      "waiting": "#626E80",
+      "waitingText": "#A9B3C3",
+      "accepted": "#1D63ED",
+      "acceptedText": "#7FAAFF",
+      "onTheWay": "#8156DB",
+      "onTheWayText": "#BC9CFF",
+      "arrived": "#0A7A80",
+      "arrivedText": "#5CC9CE",
+      "done": "#1B7F4B",
+      "doneText": "#62CC93",
+      "late": "#CC2B20",
+      "lateText": "#FF8B80",
+      "on": "#FFFFFF"
+    },
+    "day": {
+      "from": "#2E58E6",
+      "middle": "#2C56E4",
+      "to": "#1D3DC4",
+      "text": "#FFFFFF",
+      "soft": "#DCE5FF",
+      "track": "#FFFFFF4D",
+      "action": "#FFFFFF",
+      "actionText": "#1D46D2"
     }
   },
   "background": {
@@ -330,6 +357,43 @@ export const looks = {
         },
         "border": {
           "default": "#2A3860"
+        }
+      }
+    },
+    "servlex": {
+      "light": {
+        "text": {
+          "primary": "#111318",
+          "secondary": "#3F434C",
+          "tertiary": "#60656F"
+        },
+        "bg": {
+          "page": "#F2F3F7",
+          "hover": "#F7F8FA",
+          "selected": "#ECEDF2",
+          "brandSelected": "#E8F0FF"
+        },
+        "border": {
+          "default": "#E6E7EC"
+        }
+      },
+      "dark": {
+        "text": {
+          "primary": "#F4F5F7",
+          "secondary": "#CDD1D9",
+          "tertiary": "#A2A7B2"
+        },
+        "bg": {
+          "page": "#000000",
+          "surface": "#1A1C21",
+          "card": "#1A1C21",
+          "hover": "#22252B",
+          "selected": "#2A2D34",
+          "brandSelected": "#1B2A48"
+        },
+        "border": {
+          "default": "#2C2F36",
+          "strong": "#4A4F5A"
         }
       }
     }
