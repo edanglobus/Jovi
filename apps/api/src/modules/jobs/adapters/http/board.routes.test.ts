@@ -44,6 +44,7 @@ function setup(refuse = false) {
           today: [],
           closed: [],
           revenue_cents: 18000,
+          owed_jobs: [],
           needs_you: [],
           needs_you_count: 0,
           unpaid: null,
