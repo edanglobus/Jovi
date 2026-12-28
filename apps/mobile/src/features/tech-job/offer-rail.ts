@@ -65,7 +65,9 @@ function keptNos(storage: DeviceStorage, userId: string) {
   const key = keptNosKey(userId);
   // One after the other, so an older list never lands last.
   let writing: Promise<unknown> = Promise.resolve();
+  let isClosed = false;
   const save = () => {
+    if (isClosed) return;
     const list = JSON.stringify([...nos]);
     const isEmpty = nos.size === 0;
     writing = writing
@@ -86,6 +88,11 @@ function keptNos(storage: DeviceStorage, userId: string) {
     add(one: string) {
       nos.add(one);
       save();
+    },
+    /** The person left: their list stays on the phone as it is, and nothing here is theirs any more. */
+    close() {
+      isClosed = true;
+      nos.clear();
     },
     /** Only the ones `isKept` says stay. */
     keep(isKept: (one: string) => boolean) {
@@ -122,6 +129,8 @@ export function createOfferRail(deps: RailDeps) {
   const answered = new Set<string>();
   /** Nos on their way. */
   const sending = new Set<string>();
+  /** Left the list, and the API is asked why. */
+  const asking = new Set<string>();
   /** The ones that go by themselves: when, or how long is left while a finger is on it. */
   const leaving = new Map<string, { timer: Timer; until: number } | { remaining: number }>();
   /** Under a finger now. */
@@ -145,8 +154,13 @@ export function createOfferRail(deps: RailDeps) {
     );
     tell();
   }
-  function drop(offer: OfferView) {
+  function stopLeaving(offer: OfferView) {
+    const one = leaving.get(keyOf(offer));
+    if (one && "timer" in one) clearTimeout(one.timer);
     leaving.delete(keyOf(offer));
+  }
+  function drop(offer: OfferView) {
+    stopLeaving(offer);
     cards = cards.filter((card) => keyOf(card.offer) !== keyOf(offer));
     tell();
   }
@@ -196,29 +210,55 @@ export function createOfferRail(deps: RailDeps) {
     }, ms);
   }
 
+  function showYours(offer: OfferView) {
+    endUndo();
+    haptic();
+    const at = offer.scheduledAt;
+    const text = at
+      ? t("offers.yours", { time: timeText(at, zoneOf(offer)) })
+      : t("offers.yoursNow");
+    show({ text, undo: "ready", isGoodNews: true }, { offer, was: "yes" });
+  }
+
   function leaveIn(offer: OfferView, ms: number) {
+    stopLeaving(offer);
     leaving.set(keyOf(offer), { timer: setTimeout(() => drop(offer), ms), until: now() + ms });
   }
 
-  /** An open offer left the list without an answer from here: say so when someone else has the job. */
-  async function askWhy(offer: OfferView): Promise<void> {
-    const answer = await flowOf(offer)
-      .read()
-      .catch(() => null);
-    // Answered here, or in the list again, while it was asked.
-    if (isStopped || !cardOf(offer) || cardOf(offer)?.busy) return;
-    const state = answer?.ok ? answer.value.offer.state : null;
-    // The list was older than the offer.
-    if (state === "open") return;
-    if (state !== "taken") return drop(offer);
+  function showTaken(offer: OfferView) {
     const isHeld = held.has(keyOf(offer));
     if (isHeld) leaving.set(keyOf(offer), { remaining: TAKEN_MS });
     else leaveIn(offer, TAKEN_MS);
     patch(offer, { state: "taken", isHeld });
   }
 
-  function take(offers: readonly OfferView[]) {
-    isRead = true;
+  /** An open offer left the list without an answer from here: say so when someone else has the job. */
+  async function askWhy(offer: OfferView): Promise<void> {
+    const key = keyOf(offer);
+    if (asking.has(key)) return;
+    asking.add(key);
+    const answer = await flowOf(offer)
+      .read()
+      .catch(() => null);
+    asking.delete(key);
+    const card = cardOf(offer);
+    // Answered here, or in the list again, while it was asked.
+    if (isStopped || !card || card.busy || card.state !== "open") return;
+    const state = answer?.ok ? answer.value.offer.state : null;
+    // The list was older than the offer.
+    if (state === "open") return;
+    if (state === "accepted" && card.problem !== null) {
+      // Their yes got through, only its answer was lost.
+      drop(offer);
+      showYours(offer);
+      return reread();
+    }
+    if (state === "taken") showTaken(offer);
+    else drop(offer);
+  }
+
+  /** The nos from before that are still for an offer in the list. */
+  function sendKept(offers: readonly OfferView[]) {
     const isInList = (key: string) => offers.some((offer) => keyOf(offer) === key);
     const waits = undoable?.was === "no" ? keyOf(undoable.offer) : null;
     // Taken, or offered again since: that no says nothing any more.
@@ -227,6 +267,11 @@ export function createOfferRail(deps: RailDeps) {
       const key = keyOf(offer);
       if (nos.has(key) && key !== waits) void sendNo(offer);
     }
+  }
+
+  function take(offers: readonly OfferView[]) {
+    isRead = true;
+    sendKept(offers);
     const open = offers.filter((offer) => !answered.has(keyOf(offer)) && !nos.has(keyOf(offer)));
     const left = cards.filter(({ offer }) => !open.some((one) => isSameJob(one, offer)));
     cards = [
@@ -241,6 +286,7 @@ export function createOfferRail(deps: RailDeps) {
       ),
       ...left,
     ].sort((a, b) => bySoonest(a.offer, b.offer));
+    for (const offer of open) stopLeaving(offer);
     tell();
     for (const card of left) {
       if (card.state === "open" && card.busy === null) void askWhy(card.offer);
@@ -256,21 +302,26 @@ export function createOfferRail(deps: RailDeps) {
     cards = [];
     toast = null;
     undoable = null;
+    nos.close();
     isStopped = true;
     tell();
   }
   const stopWatching = onPersonLeaves(session, forget);
 
   async function undoYes(offer: OfferView): Promise<void> {
-    show({ text: "", ...toast, undo: "sending" }, { offer, was: "yes" });
+    const mine: Undoable = { offer, was: "yes" };
+    show({ text: "", ...toast, undo: "sending" }, mine);
     const { businessId, jobId } = offer;
     const answer = await call(undoAccept, { params: { jobId }, body: { businessId } });
     if (isStopped) return;
+    // They answered another offer meanwhile: that toast and its Undo stay.
+    const isShown = undoable === mine;
     if (answer.ok) {
-      show(null);
+      if (isShown) show(null);
       put(answer.value.offer);
       return reread();
     }
+    if (!isShown) return;
     const { code } = answer.error;
     if (code === "service_unavailable") {
       return show({ text: t("newJob.offline.short"), undo: "ready" }, { offer, was: "yes" });
@@ -282,6 +333,7 @@ export function createOfferRail(deps: RailDeps) {
   return {
     /** Each time the offers are read. */
     see(offers: readonly OfferView[]): void {
+      if (isStopped) return;
       if (isLoaded) take(offers);
       else {
         void loaded.then(() => {
@@ -305,20 +357,16 @@ export function createOfferRail(deps: RailDeps) {
       if (outcome.kind === "failed") {
         return patch(offer, { busy: null, problem: errorMessage(outcome.error) });
       }
-      answered.add(keyOf(offer));
       reread();
+      // Not answered: the one who was first can still take it back, and then it is listed again.
       if (outcome.kind === "taken") return patch(offer, { busy: null, state: "lost" });
+      answered.add(keyOf(offer));
       drop(offer);
-      endUndo();
       if (outcome.kind === "gone") {
+        endUndo();
         return show({ text: t("techJob.gone"), undo: null }, null, TOLD_MS);
       }
-      haptic();
-      const at = offer.scheduledAt;
-      const text = at
-        ? t("offers.yours", { time: timeText(at, zoneOf(offer)) })
-        : t("offers.yoursNow");
-      show({ text, undo: "ready", isGoodNews: true }, { offer, was: "yes" });
+      showYours(offer);
     },
     /** Sent when the time to undo is over. */
     pass(offer: OfferView): void {

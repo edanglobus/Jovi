@@ -152,6 +152,69 @@ describe("Take it", () => {
     expect(today.rail.toast()).toBeNull();
   });
 
+  it("Given the one who was first takes it back, then the lost offer is open again", async () => {
+    const today = open({ [acceptOffer.id]: () => no("job_taken", 409) });
+    await today.see(early);
+    await today.rail.accept(early);
+    await today.see();
+    expect(today.shown()).toEqual(["c1 lost"]);
+    await today.see(early);
+    expect(today.shown()).toEqual(["c1 open"]);
+  });
+
+  it("Given a slow undo, when they answer another offer meanwhile, then that one keeps its own Undo", async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    const today = open({
+      [undoAccept.id]: () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    });
+    await today.see(early, late);
+    await today.rail.accept(early);
+    const undoing = today.rail.undo();
+    today.rail.pass(late);
+    answer(ok({ offer: early }));
+    await undoing;
+    await today.see(early, late);
+
+    expect(today.rail.toast()).toEqual({ text: t("offers.passed"), undo: "ready" });
+    expect(today.asked).not.toContain("declineOffer c2");
+    expect(today.shown()).toEqual(["c1 open"]);
+    await today.rail.undo();
+    expect(today.shown()).toEqual(["c1 open", "c2 open"]);
+  });
+
+  it("Given a slow undo that fails meanwhile, then its card is not there and the newer toast stays", async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    const today = open({
+      [undoAccept.id]: () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    });
+    await today.see(early, late);
+    await today.rail.accept(early);
+    const undoing = today.rail.undo();
+    today.rail.pass(late);
+    answer(no("service_unavailable"));
+    await undoing;
+    expect(today.rail.toast()?.text).toBe(t("offers.passed"));
+  });
+
+  it("Given the yes got through but its answer was lost, then the next read says it is theirs", async () => {
+    const today = open({
+      [acceptOffer.id]: () => no("service_unavailable"),
+      [getOffer.id]: () => ok({ offer: { ...early, state: "accepted" } }),
+    });
+    await today.see(early);
+    await today.rail.accept(early);
+    await today.see();
+    expect(today.shown()).toEqual([]);
+    expect(today.rail.toast()).toMatchObject({ text: "2:15 PM is yours", undo: "ready" });
+    expect(today.reread).toHaveBeenCalledOnce();
+  });
+
   it("Given no answer, then the card stays, says so, and can be pressed again", async () => {
     const today = open({ [acceptOffer.id]: () => no("service_unavailable") });
     await today.see(early);
@@ -209,6 +272,34 @@ describe("Taken by someone else", () => {
     today.rail.hold(early, false);
     await pass(3100);
     expect(today.shown()).toEqual([]);
+  });
+
+  it("Given it is listed again while it says Taken, then it is open and stays", async () => {
+    const today = open();
+    await today.see(early);
+    await today.see();
+    await today.see(early);
+    await pass(10_000);
+    expect(today.shown()).toEqual(["c1 open"]);
+  });
+
+  it("Given two reads before the reason is known, then it is asked once and a finger still holds it", async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    const today = open({
+      [getOffer.id]: () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    });
+    await today.see(early);
+    await today.see();
+    await today.see();
+    answer(ok({ offer: { ...early, state: "taken" } }));
+    await pass(0);
+    today.rail.hold(early, true);
+    await pass(10_000);
+    expect(today.asked).toEqual(["getOffer c1"]);
+    expect(today.shown()).toEqual(["c1 taken"]);
   });
 
   it("Given the offer left for another reason, or nobody knows why, then the card only goes", async () => {
@@ -326,6 +417,8 @@ it("Given the person leaves, then nothing of theirs shows, waits or is sent for 
   await today.see(early, late);
   today.rail.pass(early);
   today.signIn(DAN);
+  // The same job was sent to both at the same moment.
+  await today.see(early);
   await pass(10_000);
   expect(today.asked).toEqual([]);
   expect(today.shown()).toEqual([]);

@@ -10,12 +10,13 @@ import { TodayScreen } from "./TodayScreen";
 export function TodayPage() {
   const signedIn = useSignedIn();
   const isNewLook = useIsNewLook();
+  // A page per person: what waits on it (an answer to an offer) is never the next one's.
   if (!isNewLook || !signedIn) return <TodayScreen />;
   if (boardBusinesses(signedIn.businesses).length > 0)
-    return <OwnerDayScreen signedIn={signedIn} />;
+    return <OwnerDayScreen key={signedIn.userId} signedIn={signedIn} />;
   // Someone in no business starts one or joins a team, on the page of before until its own row (B910).
   return hasScheduleRow(signedIn.businesses) ? (
-    <TechDayScreen signedIn={signedIn} />
+    <TechDayScreen key={signedIn.userId} signedIn={signedIn} />
   ) : (
     <TodayScreen />
   );

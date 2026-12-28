@@ -1,6 +1,13 @@
 // Phone OfferRail (design/v4/servlex-look/5-offers.webp): the jobs a tech can take, side by side. The next one
 // looks in from the edge, so nobody misses it. One offer is as wide as the page.
-import { type ComponentProps, useEffect, useState } from "react";
+import {
+  type ComponentProps,
+  type ComponentRef,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   Animated,
   Easing,
@@ -73,6 +80,20 @@ export function OfferRail({ title, place, cards }: OfferRailProps) {
   const count = cards.length;
   const width = page - EDGE * 2 - (count > 1 ? PEEK : 0);
   const front = offerAt(x, width, count);
+  // A sooner offer comes in before the one they look at: that one stays under the thumb.
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const seen = useRef<string | undefined>(undefined);
+  const ids = cards.map(({ id }) => id).join();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when the offers change, never while a finger moves them.
+  useLayoutEffect(() => {
+    const at = cards.findIndex(({ id }) => id === seen.current);
+    if (at < 0 || at === front) seen.current = cards[front]?.id;
+    else scroll.current?.scrollTo({ x: at * (width + GAP), animated: false });
+  }, [ids]);
+  const onScroll = (to: number) => {
+    setX(to);
+    seen.current = cards[offerAt(to, width, count)]?.id;
+  };
   if (count === 0) return null;
   return (
     <View className="gap-2">
@@ -82,13 +103,14 @@ export function OfferRail({ title, place, cards }: OfferRailProps) {
         end={count > 1 ? place(front + 1, count) : undefined}
       />
       <ScrollView
+        ref={scroll}
         horizontal
         scrollEnabled={count > 1}
         showsHorizontalScrollIndicator={false}
         decelerationRate="fast"
         snapToInterval={width + GAP}
         scrollEventThrottle={32}
-        onScroll={({ nativeEvent }) => setX(nativeEvent.contentOffset.x)}
+        onScroll={({ nativeEvent }) => onScroll(nativeEvent.contentOffset.x)}
         style={{ marginHorizontal: -EDGE }}
         contentContainerStyle={{ gap: GAP, paddingHorizontal: EDGE }}
       >
