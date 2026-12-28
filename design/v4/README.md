@@ -1,6 +1,8 @@
 # Design v4 (new look, 2026-12-22)
 
-**Start with `app-2026-12-28/`**: the 78 main screens as released, web and phone. It wins over the other folders here.
+**Start with `servlex-look/`**: the look approved on 2026-12-28 for the whole app, about 100 screens. It wins over every other folder.
+
+`app-2026-12-28/` has the 78 main screens as the app looks today. Use it to fix a page that is not rebuilt yet.
 
 The new look for web and phone (ADR 0022), Ledger v4.4. Figma page "08 New look · v4" in file
 https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk . Rules, frame ids and structure:

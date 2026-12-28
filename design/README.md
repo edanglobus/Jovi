@@ -1,8 +1,8 @@
 # Design (from Figma)
 
-> **New look v4 (2026-12-22)**: `v4/` holds the new foundations, components and key screens
-> (ADR 0022), and `v4/app-2026-12-28/` the main screens as released.
-> Build new UI work from it; the folders below show the older v3 look until B355.
+> **The Servlex look (2026-12-28)**: `v4/servlex-look/` has every screen of the approved look and its rules. Build new UI from it.
+> `v4/app-2026-12-28/` is the app as released, for fixes until a page is rebuilt (rows B893 to B921). The folders below show the
+> older v3 look.
 
 The picture of every screen, exported from the Figma file
 (https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk). **Look here first** when a task touches a
