@@ -16,6 +16,7 @@ export function JobSide({ view }: { view: CalendarJobView }) {
     <Drawer
       open
       modal={false}
+      isGrouped={panel.isNewLook}
       subject={job.id}
       title={isRefused ? t("jobs.linked.failed") : jobName(job)}
       closeLabel={t("ui.close")}

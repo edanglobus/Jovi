@@ -118,6 +118,21 @@ export const pickHow = (draft: CloseDraft, how: How): CloseDraft =>
 export const pickOther = (draft: CloseDraft, method: PaymentMethod): CloseDraft =>
   pickMethod(draft, method);
 
+/** An answer to "How did Omar pay?": it says all that the question asks (B905). */
+export type PayAnswer = Exclude<How, "other"> | "check" | "venmo";
+export const payWith = (draft: CloseDraft, answer: PayAnswer): CloseDraft =>
+  answer === "check" || answer === "venmo"
+    ? pickOther({ ...draft, other: true }, answer)
+    : pickHow(draft, answer);
+
+/** What the customer pays, tax and all; null while the amount or the tax can't be read. */
+export function customerPays({ amount, tax }: CloseDraft): number | null {
+  const cents = correctionCents(amount);
+  const rate = taxRateOfText(tax);
+  if (cents === null || rate === undefined) return null;
+  return cents + taxOf(cents as Cents, rate);
+}
+
 export const amountInvalid = ({ amount }: CloseDraft): boolean =>
   amount.trim() !== "" && correctionCents(amount) === null;
 
@@ -188,10 +203,10 @@ export const partEach = (part: PartDraft, payer: string | null): string => {
 
 /** "Close job · $140.73": what the customer pays, tax and all. Summed here: it shows before the preview. */
 export function sendLabel(draft: CloseDraft): string {
-  const cents = correctionCents(draft.amount);
-  const rate = taxRateOfText(draft.tax);
-  if (cents === null || rate === undefined) return t("jobs.close.send");
-  return t("jobs.close.sendAmount", { amount: money(cents + taxOf(cents as Cents, rate)) });
+  const cents = customerPays(draft);
+  return cents === null
+    ? t("jobs.close.send")
+    : t("jobs.close.sendAmount", { amount: money(cents) });
 }
 
 /** "Tax 8.25%" and what the customer pays with it; nothing without tax. */

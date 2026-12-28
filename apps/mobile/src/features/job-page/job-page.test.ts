@@ -1,9 +1,7 @@
 // Spec: agent-os/specs/2026-12-28-1400-servlex-look (B902), "The job page": the step line and History.
 import type { JobTimelineEntry } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { historyEvents } from "./history";
-import { jobLine, stepTimes } from "./job-line";
-import { whenWords } from "./when";
+import { historyEvents, jobLine, stepTimes, whenWords } from "./words";
 
 const zone = { timeZone: "America/Chicago", now: new Date("2026-12-28T20:30:00Z") };
 const step = (

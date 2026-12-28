@@ -12,7 +12,7 @@ import { dayTime, jobTechName, monthDay, shortDateTime } from "./jobs";
 const HOUR = 60;
 
 /** "about 1 hr", "about 45 min", "about 1 hr 30 min" */
-function aboutLength(minutes: number): string {
+export function aboutLength(minutes: number): string {
   const hours = Math.floor(minutes / HOUR);
   const rest = minutes % HOUR;
   const length =

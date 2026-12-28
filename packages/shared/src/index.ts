@@ -167,6 +167,15 @@ export {
   startPreview,
 } from "./close-job";
 export {
+  type ClosedWords,
+  type CloseWordT,
+  closeAskLine,
+  closeAskTitle,
+  closedWords,
+  closeWordTexts,
+  type SplitMoney,
+} from "./close-words";
+export {
   type AppConfig,
   type AppEnv,
   appConfigKeys,
@@ -1207,6 +1216,22 @@ export {
   jobEditExtras,
 } from "./job-edit";
 export {
+  closedJobLine,
+  closedJobZone,
+  isJobPageToday,
+  type JobPageEvent,
+  type JobPageT,
+  type JobPageZone,
+  type JobStepLine,
+  type JobStepTime,
+  jobHistoryEvents,
+  jobLine,
+  jobPageTexts,
+  jobStepTimes,
+  jobTimeOrDay,
+  jobWhenText,
+} from "./job-page";
+export {
   JOB_STEPS,
   type JobStep,
   jobStep,
@@ -1329,6 +1354,12 @@ export {
 } from "./new-look";
 export { canRemoveNote, type NoteBy, noteBy } from "./next-time-note";
 export { onTheWayText } from "./on-the-way-text";
+export {
+  type MoneyHolder,
+  type OpenMoneyRow,
+  openJobMoney,
+  TECH_SHARE_ROW,
+} from "./open-job-money";
 export {
   type DayJob,
   type DayNow,

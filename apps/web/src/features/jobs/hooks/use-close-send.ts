@@ -7,6 +7,7 @@ import {
   codeOf,
   type DoneClose,
   doneCloseBody,
+  type JobClose,
   type SentClose,
 } from "@jovi/shared";
 import { useRef, useState } from "react";
@@ -29,7 +30,7 @@ export type CloseSend = {
 
 type Landing = {
   onPhotoSent: (id: string) => void;
-  onClosed: (send: CloseSend) => void;
+  onClosed: (send: CloseSend, close: JobClose) => void;
   onFailed: (send: CloseSend, step: FailedStep) => void;
 };
 
@@ -43,8 +44,8 @@ export function useCloseSend({ onPhotoSent, onClosed, onFailed }: Landing) {
     return sent.key;
   }
 
-  /** The photo, then the close; null when the job closed. */
-  async function sendAll(send: CloseSend): Promise<FailedStep | null> {
+  /** The photo, then the close; the API's close when the job closed. */
+  async function sendAll(send: CloseSend): Promise<FailedStep | { closed: JobClose }> {
     if (send.photo && !send.photo.sent) {
       const { businessId, jobId, close } = send;
       const code = await sendPhoto(send.photo, { businessId, jobId, techId: close.techId });
@@ -57,7 +58,7 @@ export function useCloseSend({ onPhotoSent, onClosed, onFailed }: Landing) {
     const outcome = closeOutcome(await closeTheJob(send.jobId, body, keyFor(send, body)));
     switch (outcome.kind) {
       case "closed":
-        return null;
+        return { closed: outcome.close };
       case "confirm_parts":
         return { step: "close", code: "parts_above_amount_not_confirmed" };
       case "changed":
@@ -81,7 +82,7 @@ export function useCloseSend({ onPhotoSent, onClosed, onFailed }: Landing) {
     );
     inFlight.current.delete(send.jobId);
     setWaiting((all) => all.filter((id) => id !== send.jobId));
-    if (step === null) onClosed(send);
+    if ("closed" in step) onClosed(send, step.closed);
     else onFailed(send, step);
   }
   return { waiting, fire: (send: CloseSend) => void run(send) };

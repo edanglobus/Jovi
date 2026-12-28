@@ -116,3 +116,19 @@ Merge the held PRs first: #1054 changes 30 files of the tech's job page, #1056 t
 - The question doesn't show the saved customer email, so it doesn't send it either (the API has it already). The full form shows it and sends it
 - While a move or a close waits on the phone, Change, Do it now, Close job and Cancel job leave the owner's own job: the API doesn't know yet where the job is
 - Android: the question stands over the job page. Whether TalkBack can still reach the page behind it is checked in B906
+
+## Small choices of B905
+
+- The panel shows everywhere a job opens (Today, Jobs, Calendar, Customers, Team), so it changes there at once when the look is on
+- A job a tech has: the button calls them until they arrive, then closes the job. Close the job stands beside the call all the time, as today
+- The owner's own job: On my way, I'm here, then Close the job, which asks one question in the middle of the screen, as the small questions do. The answer closes it.
+  Parts used, Photo or note and "The amount was different" open the full form of today, so nothing is saved in two ways
+- No price, a tax rate that can't be read, a tech's job (closed by an owner, or by the tech with a web login): the full form opens at once, because the split
+  and who has the money are part of it. A form that opened stays, also while a price is typed. What was typed and kept brings the form, never the question
+- The blue card leads the panel in place of a page of its own: beside the jobs a page would hide them
+- What just happened (a failed send, a cancel, a step not saved) stands over the tabs, so no tab hides it
+- Kept from today's panel: how long the job takes (after its time), who was asked, the usual price range when no price was told, and the day a job closed
+  early was planned for (its Time)
+- Parts and photos of an open job say when they come. A closed job's parts cost shows for who may see the split
+- An imported job keeps today's page in gray cards: it has no steps and no split
+- The small questions (cancel, fix the amount, change a tech on the way) are redrawn in B928

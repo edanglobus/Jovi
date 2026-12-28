@@ -1,36 +1,39 @@
 // The job beside the table in the shared side panel (B374, design/v4/side-panel): who it is, what
 // needs the owner now, details, money and history. Forms open in its place.
-import { businessClock, type JobDetail, type JobListItem, receiptView } from "@jovi/shared";
+import {
+  businessClock,
+  callUrl,
+  firstNameOf,
+  type JobDetail,
+  type JobListItem,
+  receiptView,
+} from "@jovi/shared";
 import {
   Badge,
   Button,
+  ClosedCard,
   Drawer,
   type DrawerAction,
   type DrawerProps,
+  DrawerSection,
   EmptyState,
 } from "@jovi/ui/web";
-import type { ReactNode } from "react";
+import { useState } from "react";
 import { t } from "../../../i18n";
 import { ContactLinks, LoadingState, useNow } from "../../ui";
 import { freeToSend, type PanelTech, panelTechs } from "../assign";
 import { cancelLine } from "../cancel";
-import { type FooterButton, panelFooter } from "../footer";
+import { panelFooter } from "../footer";
 import { panelFacts, panelTitle } from "../head";
-import type { CancelView } from "../hooks/use-cancel";
-import type { ChooseTechView } from "../hooks/use-choose-tech";
-import type { CloseJobView } from "../hooks/use-close-job";
-import type { ClosePhotoView } from "../hooks/use-close-photo";
-import type { CorrectionView } from "../hooks/use-correction";
-import type { EditJobView } from "../hooks/use-edit-job";
-import { isRefused, type JobDetailView } from "../hooks/use-job-detail";
-import type { ShareView } from "../hooks/use-job-share";
-import type { ResendView } from "../hooks/use-resend";
-import type { SendFreeView } from "../hooks/use-send-free";
+import { isRefused } from "../hooks/use-job-detail";
 import { jobTitle } from "../jobs";
+import { headLine } from "../look";
+import { type LookButton, lookFooter, ownStep } from "../look-footer";
 import { headStatus } from "../table";
 import { CancelDialog } from "./CancelDialog";
 import { CloseJobFooter, CloseJobForm } from "./CloseJob";
 import { ClosePhotoCard } from "./ClosePhotoCard";
+import { CloseQuestion } from "./CloseQuestion";
 import { CorrectionCards, CorrectionFooter } from "./CorrectionCards";
 import { EditBusyCheck, EditJobFooter, EditJobForm } from "./EditJob";
 import { EmailsPart } from "./EmailsPart";
@@ -38,7 +41,9 @@ import { ImportedJob } from "./ImportedJob";
 import { JobDetails } from "./JobDetails";
 import { JobHistory } from "./JobHistory";
 import { JobMoney } from "./JobMoney";
+import { type JobTab, jobTabs } from "./JobTabs";
 import { JobTech, MoveCheck } from "./JobTech";
+import type { JobDrawerProps } from "./job-drawer-props";
 import { NextTimePart } from "./NextTimePart";
 import { NotToldPart } from "./NotToldPart";
 import { PanelBanners } from "./PanelBanners";
@@ -50,51 +55,7 @@ import { ShareFooter } from "./ShareCards";
 import { ThanksPart } from "./ThanksPart";
 import { TechBusyCheck } from "./WhoCanTakeIt";
 
-/** Draws the Estimate and Invoice cards; passed in, as they read by themselves and this drawer has no hooks for it. */
-export type DocumentCardsOf = (job: JobDetail) => ReactNode;
-
-/** Whose job it is, and what the person may do there: for its receipt and its note for next time. */
-export type ReceiptOf = { businessId: string; actions: readonly string[] };
-
-export type JobDrawerProps = {
-  detail: JobDetailView;
-  /** The owner's amount correction of a done job (B240). */
-  correction: CorrectionView;
-  /** An open job's tech share and its change (B296); none without `team.manage`. */
-  share?: ShareView | undefined;
-  /** Who can take it, Send and Resend show only with `job.assign` (display only). */
-  canAssign?: boolean;
-  resend?: ResendView | undefined;
-  choose?: ChooseTechView | undefined;
-  sendFree?: SendFreeView | undefined;
-  /** B227: Cancel job shows only with `job.cancel` (display only; the API decides). */
-  canCancel?: boolean;
-  cancel?: CancelView | undefined;
-  /** B273: Edit job shows only with `job.create` (display only; the API decides). */
-  edit?: EditJobView | undefined;
-  /** B321: Close the job shows only with `job.close` (display only; the API decides). */
-  close?: CloseJobView | undefined;
-  /** B314: a done job's photo under Money, and its full size overlay. */
-  closePhoto?: ClosePhotoView | undefined;
-  /** B717: sends a done job's receipt; the open business's actions, for display only. */
-  receiptOf?: ReceiptOf | undefined;
-  /** B334, B336: the Estimate and Invoice cards of a job; none without `job.close`. */
-  documents?: DocumentCardsOf | undefined;
-  /** The signed-in person: never sent an offer, and not named as the tech in the cancel dialog. */
-  userId?: string | null;
-  /** The business's name, for the text that somebody is on the way (B686); null: not read. */
-  businessName?: string | null;
-  timeZone: string;
-  /** The way back to the person it was opened from (B469); none on Jobs. */
-  back?: { label: string; onBack: () => void };
-  /** Where the focus goes on closing when what opened the panel is gone. */
-  returnTo?: () => HTMLElement | null;
-  /** The job is of a business that isn't the page's (B708); `name` null: not read. */
-  otherBusiness?: { id: string; name: string | null } | undefined;
-  /** Opened from its customer: Details don't link to them, Back does that. */
-  isFromCustomer?: boolean;
-  onClose: () => void;
-};
+export type { DocumentCardsOf, JobDrawerProps, ReceiptOf } from "./job-drawer-props";
 
 type OpenJob = JobDrawerProps & { job: JobListItem };
 
@@ -117,14 +78,35 @@ function techsOf({ detail, choose, sendFree, userId = null }: OpenJob, now: Date
   };
 }
 
+/** What only the new look has: the person's own next step, and calling the tech who has the job. */
+function lookButtons(
+  { ownStep: own }: OpenJob,
+  job: JobDetail,
+): Record<"step" | "call", DrawerAction> {
+  const step = ownStep(job.status);
+  const name = job.techName?.trim();
+  return {
+    step: {
+      label: t(step === "on_the_way" ? "dashboard.day.onMyWay" : "dashboard.day.imHere"),
+      onSelect: () => step && own?.onStep(job, step),
+    },
+    call: {
+      label: name ? t("jobPage.call", { name: firstNameOf(name) }) : t("jobPage.callTech"),
+      href: callUrl(job.techPhone ?? ""),
+      icon: "phone",
+    },
+  };
+}
+
 /** The footer's buttons by the detail's status; none while the details load or failed. */
 function footerProps(props: OpenJob, toSend: string[], sending: boolean) {
-  const { detail, correction, share, resend, sendFree, cancel, edit, close } = props;
+  const { detail, correction, share, resend, sendFree, cancel, edit, close, userId = null } = props;
   // An imported job is what the file said: nothing on it can be changed.
   if (detail.state !== "ready" || detail.job.imported) return {};
   if (share?.change) return { footer: <ShareFooter change={share.change} /> };
-  const { status } = detail.job;
-  const { main, others } = panelFooter({
+  const { status, techId, techPhone } = detail.job;
+  const isMine = techId !== null && techId === userId;
+  const rights = {
     status,
     canAssign: props.canAssign ?? false,
     canCancel: cancel !== undefined && (props.canCancel ?? false),
@@ -132,8 +114,13 @@ function footerProps(props: OpenJob, toSend: string[], sending: boolean) {
     canCorrect: correction.shown,
     ...(close?.rights ?? { canClose: false, canSeeAll: false }),
     freeTechs: toSend.length,
-  });
-  const buttons: Record<FooterButton, DrawerAction> = {
+  };
+  const canStep = props.receiptOf?.actions.includes("job.update_status") ?? false;
+  const { main, others } = props.isNewLook
+    ? lookFooter({ ...rights, isMine, canStep, canCall: !isMine && Boolean(techPhone) })
+    : panelFooter(rights);
+  const buttons: Record<LookButton, DrawerAction> = {
+    ...lookButtons(props, detail.job),
     send: {
       label: t("jobs.send.free", { count: toSend.length }),
       onSelect: () => sendFree?.onSend(toSend),
@@ -196,7 +183,7 @@ function openForm(props: OpenJob, now: Date): FormView | null {
       ),
     };
   }
-  if (close?.open) {
+  if (close?.open && !(props.isNewLook && close.question)) {
     return {
       subject: `${job.id} close`,
       title: t("jobs.close.title"),
@@ -209,15 +196,42 @@ function openForm(props: OpenJob, now: Date): FormView | null {
 }
 
 /** What the panel says above the job; nothing of a refused one. */
-function jobHead({ job, detail, timeZone, otherBusiness, back }: OpenJob, now: Date) {
+function jobHead(props: OpenJob, now: Date) {
+  const { job, detail, timeZone, otherBusiness, back, isNewLook = false } = props;
   if (isRefused(detail)) return { title: t("jobs.linked.failed"), back };
   const ready = detail.state === "ready" ? detail.job : null;
   return {
     title: panelTitle(job, ready),
     back: back && { ...back, here: t("jobs.panel.here", { number: job.number }) },
-    eyebrow: <Status job={job} hasNumber={!back} />,
-    facts: panelFacts(job, ready, timeZone, now, otherBusiness?.name),
-    links: ready?.customer ? <ContactLinks {...ready.customer} /> : null,
+    eyebrow: isNewLook ? <Marks job={job} /> : <Status job={job} hasNumber={!back} />,
+    facts:
+      isNewLook && ready && !ready.imported ? (
+        <LookLine {...props} job={ready} now={now} />
+      ) : (
+        panelFacts(job, ready, timeZone, now, otherBusiness?.name)
+      ),
+    links: ready?.customer ? <ContactLinks {...ready.customer} isNewLook={isNewLook} /> : null,
+  };
+}
+
+/** The new look's tabs, once the job is read; an imported one is what its file said, with none. */
+function useTabs(
+  { isNewLook, ...props }: OpenJob,
+  parts: { techs: PanelTech[]; sending: boolean; now: Date },
+): DrawerProps["tabs"] {
+  const { job, detail } = props;
+  const [shown, setShown] = useState<{ jobId: string; tab: JobTab } | null>(null);
+  if (!isNewLook || detail.state !== "ready" || detail.job.imported) return undefined;
+  return {
+    label: t("jobPage.tabs"),
+    items: jobTabs({ ...props, ...parts, row: job, job: detail.job }),
+    // Each job opens on its first one.
+    value: shown?.jobId === job.id ? shown.tab : "job",
+    onValueChange: (tab) => {
+      // Its Save is in the footer, which every tab has: away from it nothing is being changed.
+      if (props.share?.change?.saving === false) props.share.change.onCancel();
+      setShown({ jobId: job.id, tab: tab as JobTab });
+    },
   };
 }
 
@@ -237,6 +251,7 @@ function OpenJobPanel(props: OpenJob) {
     },
   };
   const form = openForm(props, now);
+  const tabs = useTabs(props, { techs, sending, now });
   return (
     <>
       {/* Both in one place, so it is one panel that knows what opened it, with or without a form. */}
@@ -247,10 +262,16 @@ function OpenJobPanel(props: OpenJob) {
           {...shared}
           modal={false}
           subject={job.id}
+          isGrouped={props.isNewLook ?? false}
+          tabs={tabs}
           {...jobHead(props, now)}
           {...footerProps(props, toSend, sending)}
         >
-          <Body {...props} techs={techs} sending={sending} now={now} />
+          {tabs ? (
+            <OverTabs {...props} now={now} />
+          ) : (
+            <Body {...props} techs={techs} sending={sending} now={now} />
+          )}
         </Drawer>
       )}
       {isRefused(detail) ? null : <JobChecks {...props} />}
@@ -269,10 +290,11 @@ function OpenJobPanel(props: OpenJob) {
 
 /** What lies over the panel and says something of the job: its tech, amount, type or photo. */
 function JobChecks(props: OpenJob) {
-  const { job, detail, correction, choose, cancel, edit, closePhoto, timeZone } = props;
+  const { job, detail, correction, choose, cancel, close, edit, closePhoto, timeZone } = props;
   const { status, techId, techName } = detail.state === "ready" ? detail.job : job;
   return (
     <>
+      {props.isNewLook && close?.open ? <CloseQuestion close={close} /> : null}
       {choose ? <TechBusyCheck choose={choose} /> : null}
       {choose ? <MoveCheck job={{ techName }} choose={choose} /> : null}
       {edit?.open ? <EditBusyCheck edit={edit} timeZone={timeZone} /> : null}
@@ -300,10 +322,21 @@ function JobChecks(props: OpenJob) {
 function Status({ job, hasNumber }: { job: JobListItem; hasNumber: boolean }) {
   const { words, ...dot } = headStatus(job);
   return (
-    <span style={{ display: "flex", flexWrap: "wrap", columnGap: "var(--space-md)" }}>
+    <span style={MARKS}>
       <Badge {...dot}>
         {hasNumber ? t("jobs.rowTitle", { type: words, number: job.number }) : words}
       </Badge>{" "}
+      <Marks job={job} />
+    </span>
+  );
+}
+
+const MARKS = { display: "flex", flexWrap: "wrap", columnGap: "var(--space-md)" } as const;
+
+function Marks({ job }: { job: JobListItem }) {
+  if (!job.imported && !job.urgent) return null;
+  return (
+    <span style={MARKS}>
       {job.imported ? <span>{t("jobs.imported.tag")}</span> : null}{" "}
       {job.urgent ? (
         <span style={{ color: "var(--color-status-danger)", fontWeight: 500 }}>
@@ -311,6 +344,69 @@ function Status({ job, hasNumber }: { job: JobListItem; hasNumber: boolean }) {
         </span>
       ) : null}
     </span>
+  );
+}
+
+/** Under the name in the new look. */
+function LookLine({
+  job,
+  now,
+  timeZone,
+  otherBusiness,
+  userId = null,
+}: Pick<JobDrawerProps, "timeZone" | "otherBusiness" | "userId"> & { job: JobDetail; now: Date }) {
+  const { text, isLate } = headLine(job, { me: userId, timeZone, now });
+  return (
+    <>
+      {otherBusiness?.name ? `${otherBusiness.name} · ` : null}
+      {isLate ? (
+        <span style={{ color: "var(--color-status-danger)", fontWeight: 600 }}>{text}</span>
+      ) : (
+        text
+      )}
+    </>
+  );
+}
+
+/** What every tab needs to see: what just happened, and a customer who was not told. */
+function OverTabs(props: OpenJob & { now: Date }) {
+  const {
+    detail,
+    close,
+    correction,
+    edit,
+    ownStep: step,
+    userId = null,
+    businessName = null,
+  } = props;
+  if (detail.state !== "ready") return null;
+  const { job } = detail;
+  const own = close?.notice?.own;
+  return (
+    <>
+      {own ? (
+        <DrawerSection isBare>
+          <ClosedCard {...own} />
+        </DrawerSection>
+      ) : null}
+      <PanelBanners
+        job={job}
+        closeNotice={own ? null : close?.notice}
+        correctionNotice={correction.shown ? correction.notice : null}
+        editNotice={edit?.notice ?? null}
+        stepProblem={
+          step?.jobId === job.id && step.to === ownStep(job.status) ? step.problem : null
+        }
+        cancel={props.cancel}
+        share={props.share}
+        choose={props.choose}
+        sendFree={props.sendFree}
+        resend={props.resend}
+        timeZone={props.timeZone}
+        now={props.now}
+      />
+      <NotToldPart job={job} userId={userId} businessName={businessName} />
+    </>
   );
 }
 

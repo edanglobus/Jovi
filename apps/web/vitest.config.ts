@@ -6,6 +6,7 @@ export const dom = {
   include: ["src/**/*.dom.test.{ts,tsx}"],
   environment: "happy-dom",
   runner: "./test/steady-runner.ts",
+  setupFiles: ["./test/dom-setup.ts"],
 };
 
 // Two projects, picked by file name: `*.dom.test.*` gets a browser-like DOM (happy-dom),

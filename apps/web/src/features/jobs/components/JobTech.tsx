@@ -15,11 +15,13 @@ type Props = {
   choose: ChooseTechView | undefined;
   techs: PanelTech[];
   sending: boolean;
+  /** The signed-in person, in the new look (B905). */
+  me?: string | null;
 };
 
 const holderName = (job: Pick<JobDetail, "techName">) => job.techName ?? t("jobs.tech.theTech");
 
-export function JobTech({ job, choose, techs, sending }: Props) {
+export function JobTech({ job, choose, techs, sending, me }: Props) {
   const move = choose?.move;
   const isChanging = Boolean(choose?.shown && move);
   const change = useFocusWhenShown(!isChanging);
@@ -31,8 +33,9 @@ export function JobTech({ job, choose, techs, sending }: Props) {
           choose={choose}
           techs={techs.filter((tech) => !tech.current)}
           sending={sending}
+          me={me}
         />
-        <DrawerSection>
+        <DrawerSection isBare>
           <span ref={keep}>
             <Button size="sm" variant="secondary" disabled={sending} onClick={move.onKeep}>
               {t("jobs.tech.keep", { holder: holderName(job) })}
@@ -45,7 +48,9 @@ export function JobTech({ job, choose, techs, sending }: Props) {
       </>
     );
   }
-  if (choose?.shown) return <WhoCanTakeIt choose={choose} techs={techs} sending={sending} />;
+  if (choose?.shown) {
+    return <WhoCanTakeIt choose={choose} techs={techs} sending={sending} me={me} />;
+  }
   if (!isHeld(job.status)) return null;
   return (
     <DrawerSection title={t("jobs.tech.title")}>

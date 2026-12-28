@@ -1,5 +1,12 @@
 import type { TextEntry } from "@jovi/shared";
-import { dayTexts, insightTexts, PRODUCT_NAME, stepTexts } from "@jovi/shared";
+import {
+  closeWordTexts,
+  dayTexts,
+  insightTexts,
+  jobPageTexts,
+  PRODUCT_NAME,
+  stepTexts,
+} from "@jovi/shared";
 
 // Every word the web shows, by key (constants-and-text.md). US English for V0; `he.ts` comes
 // later with the same keys. Words fit any service business, not only locksmiths.
@@ -305,7 +312,9 @@ export const en = {
   ...stepTexts,
 
   // The owner's day in the new look, the same in both apps (B904).
+  ...closeWordTexts,
   ...dayTexts,
+  ...jobPageTexts,
   "dashboard.day.noJobsLine": "When a customer calls, press New job.",
   "dashboard.day.doneOf": "{done} of {count}",
   "dashboard.day.jobsDone": "jobs done",
@@ -1064,6 +1073,7 @@ When you're done, tell me: how many jobs my file has, how many rows you wrote, t
   "jobs.panel.map": "Directions",
   "jobs.panel.more": "More",
   "jobs.panel.details": "Details",
+  "jobs.panel.asked": "Asked",
   "jobs.panel.addedBy": "Added by",
   "jobs.panel.addedLine": "{name} · {when}",
   "jobs.panel.aTech": "A tech",
@@ -1257,6 +1267,7 @@ When you're done, tell me: how many jobs my file has, how many rows you wrote, t
   "working.saving": "Saving",
   "working.sending": "Sending",
   // Close the job in the side panel (B321, design/v4/side-panel/web-close-job.png).
+  "jobs.close.photoOrNote": "Photo or note",
   "jobs.close.missing.price": "Add the price",
   "jobs.close.missing.how": "Add how they paid",
   "jobs.close.missing.which": "Pick how they paid: Check or Venmo",

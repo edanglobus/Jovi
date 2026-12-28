@@ -1,30 +1,25 @@
 // A closed job in the new look (B902, design/v4/servlex-look 6-jobs): the words of its page. The money is the API's.
-import { type JobDetail, type JobMoney, STEP_LOOK, shownStart } from "@jovi/shared";
+import {
+  closedJobLine,
+  closedJobZone,
+  type JobDetail,
+  type JobMoney,
+  STEP_LOOK,
+  shownStart,
+} from "@jovi/shared";
 import type { FactRow, HistoryEvent } from "@jovi/ui";
 import { t } from "../../i18n";
-import { historyEvents, isSameDay, timeOrDay, whenWords, type Zone } from "../job-page";
-import { dayText, moneyText, timeText } from "../job-words";
+import { historyEvents, timeOrDay, type Zone } from "../job-page";
+import { dayText, moneyText } from "../job-words";
 
 type Fact = Pick<FactRow, "key" | "label" | "value">;
 
 const closeOf = (job: JobDetail) => job.timeline.findLast(({ toStatus }) => toStatus === "done");
 
-/** The day it closed is this page's "today": its steps show times, and only another day is named. */
-export function closedZone(job: JobDetail, timeZone: string): Zone {
-  return { timeZone, now: new Date(closeOf(job)?.at ?? job.createdAt) };
-}
+export const closedZone: (job: JobDetail, timeZone: string) => Zone = closedJobZone;
 
 /** "Closed today, 3:40 PM, by Dana". */
-export function closedLine(job: JobDetail, zone: Zone): string {
-  const close = closeOf(job);
-  if (!close) return t("status.done");
-  const when = isSameDay(close.at, zone)
-    ? t("jobPage.todayAt", { time: timeText(close.at, zone.timeZone) })
-    : whenWords(close.at, zone);
-  return close.byName
-    ? t("jobPage.closedBy", { when, name: close.byName })
-    : t("jobPage.closed", { when });
-}
+export const closedLine = (job: JobDetail, zone: Zone): string => closedJobLine(job, zone, t);
 
 /** The day it was planned for, when it was done on another one (B627). */
 function plannedText(job: JobDetail, { timeZone }: Zone): string | null {

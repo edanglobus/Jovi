@@ -1,15 +1,17 @@
-// On my way and I'm here on the person's own job, from Today (B904). No place is sent: a computer is not
+// On my way and I'm here on the person's own job, from Today (B904) and from its panel (B905). No place is sent: a computer is not
 // where the job is. Closing opens the job's panel.
-import type { BoardJob, MovableStatus } from "@jovi/shared";
+import { codeOf, type JobDetail, type MovableStatus } from "@jovi/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
 import { t } from "../../../i18n";
 import { isNetworkFailure } from "../../ui";
-import { codeOf, sendOwnStep } from "../api";
+import { sendOwnStep } from "../api";
+
+type OwnJob = Pick<JobDetail, "id" | "techId">;
 
 interface Step {
   businessId: string;
-  job: BoardJob;
+  job: OwnJob;
   to: MovableStatus;
 }
 
@@ -19,6 +21,8 @@ function problemText(code: string | null): string {
   }
   return t(isNetworkFailure(code) ? "dashboard.day.stepOffline" : "dashboard.day.stepFailed");
 }
+
+export type OwnStepView = ReturnType<typeof useOwnStep>;
 
 export function useOwnStep(businessId: string | null) {
   const client = useQueryClient();
@@ -36,12 +40,16 @@ export function useOwnStep(businessId: string | null) {
   });
   const isHere = move.variables?.businessId === businessId;
   return {
-    onStep: (job: BoardJob, to: MovableStatus) => {
+    onStep: (job: OwnJob, to: MovableStatus) => {
       // Two presses before the answer are one.
       if (businessId === null || isBusy.current) return;
       isBusy.current = true;
       move.mutate({ businessId, job, to });
     },
+    /** The job it was about: its problem shows only there. */
+    jobId: isHere ? (move.variables?.job.id ?? null) : null,
+    /** What was pressed: a job that has moved on since has no problem any more. */
+    to: isHere ? (move.variables?.to ?? null) : null,
     movingId: isHere && move.isPending ? move.variables.job.id : null,
     problem: isHere && move.isError ? problemText(codeOf(move.error)) : null,
   };
