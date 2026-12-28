@@ -15,7 +15,8 @@ import type { DayCardProps, DayNumber, JobRowProps } from "@jovi/ui";
 import type { Href } from "expo-router";
 import { t } from "../../i18n";
 import type { NowJob } from "../do-now";
-import { commas, dayAhead, moneyText, seesAll, spanWords, timeText } from "../job-words";
+import { seesAll } from "../job-routes";
+import { commas, dayAhead, moneyText, spanWords, timeText } from "../job-words";
 import { jobRoute } from "./routes";
 import { type DayInput, type DayJob, dayJobs, isMoving, nowOf } from "./tech-today";
 

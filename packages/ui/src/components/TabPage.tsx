@@ -31,6 +31,10 @@ export type TabPageProps = {
   over?: string | undefined;
   /** The way back, above the title: "‹ Me". */
   back?: { label: string; onPress: () => void };
+  /** Across from `back`: "Edit", or the job's number. */
+  backEnd?: ReactNode;
+  /** Red words under the title: "Chris is 25 min late". */
+  isSubtitleLate?: boolean;
   /** How far a flow of a few steps is, above the title. `label` says it: "Step 1 of 2". */
   steps?: { label: string; value: number; max: number };
   /** Before the title (the logo). */
@@ -118,6 +122,8 @@ function Head({
   subtitle,
   over,
   back,
+  backEnd,
+  isSubtitleLate = false,
   steps,
   start,
   end,
@@ -129,7 +135,16 @@ function Head({
   onNew,
 }: Pick<
   TabPageProps,
-  "title" | "subtitle" | "over" | "back" | "steps" | "start" | "end" | "topInset"
+  | "title"
+  | "subtitle"
+  | "isSubtitleLate"
+  | "over"
+  | "back"
+  | "backEnd"
+  | "steps"
+  | "start"
+  | "end"
+  | "topInset"
 > & {
   isMoving: boolean;
   /** Its button is in the small bar now. */
@@ -142,7 +157,7 @@ function Head({
   useEffect(onNew, [onNew]);
   // Over a background a line stands on that color, where the lighter gray is hard to read.
   const gray = isOnPicture ? "text-text-secondary" : "text-text-tertiary";
-  const line = subtitle ? <Text className={`font-sans text-body ${gray}`}>{subtitle}</Text> : null;
+  const line = subtitle ? <Subtitle text={subtitle} gray={gray} isLate={isSubtitleLate} /> : null;
   const isPerson = Boolean(back && start);
   return (
     <View
@@ -150,7 +165,7 @@ function Head({
       className={isMoving ? "px-1" : "px-5 pb-3.5"}
       style={{ paddingTop: topInset + OVER_TITLE }}
     >
-      {back ? <Back {...back} /> : null}
+      {back ? <Back {...back} end={backEnd} /> : null}
       {steps ? (
         <View className="py-3">
           <ProgressBar {...steps} steps />
@@ -260,18 +275,37 @@ const FILL: ViewStyle = { position: "absolute", top: 0, bottom: 0, start: 0, end
 /** Under the bar, where the list goes out of sight. */
 const SOFT_EDGE = 12;
 
-function Back({ label, onPress }: { label: string; onPress: () => void }) {
-  const colors = useColors();
+function Subtitle({ text, gray, isLate }: { text: string; gray: string; isLate: boolean }) {
+  const { step } = useColors();
   return (
+    <Text
+      className={`font-sans text-body ${isLate ? "font-[500]" : gray}`}
+      style={isLate ? { color: step.lateText } : undefined}
+    >
+      {text}
+    </Text>
+  );
+}
+
+function Back({ label, onPress, end }: { label: string; onPress: () => void; end: ReactNode }) {
+  const colors = useColors();
+  const button = (
     <DimmingPressable
       role="button"
       onPress={onPress}
-      className="-ms-1 min-h-11 flex-row items-center gap-1 self-start pe-4"
+      className="-ms-1 min-h-11 min-w-0 shrink flex-row items-center gap-1 self-start pe-4"
     >
       <View aria-hidden>
         <Icon name="chevron-back" color={colors.text.link} />
       </View>
       <Text className="shrink font-sans text-body font-[500] text-text-link">{label}</Text>
     </DimmingPressable>
+  );
+  if (!end) return button;
+  return (
+    <View className="flex-row items-center justify-between gap-3">
+      {button}
+      {end}
+    </View>
   );
 }

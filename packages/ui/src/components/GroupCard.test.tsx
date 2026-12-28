@@ -2,7 +2,7 @@
 // Spec: agent-os/specs/2026-12-22-2011-phone-primitives. Looks and sizes: visual/phone-primitives.spec.ts.
 import { describe, expect, it, vi } from "vitest";
 import { mount, textElement } from "../../testing/phone";
-import { Button, GroupCard, ListRow } from "../index";
+import { Button, GroupCard, ListRow, NewGroups } from "../index";
 
 vi.mock("../haptic", () => ({ haptic: vi.fn() }));
 
@@ -99,6 +99,38 @@ describe("@jovi/ui GroupCard with an amount", () => {
 
     expect(view.host.textContent).toBe("Saturday 19$161.00Lockout$42.00");
     expect(heading.textContent).toBe("Saturday 19");
+    view.done();
+  });
+});
+
+// Spec: agent-os/specs/2026-12-28-1400-servlex-look (B902): the cards of today's pages on a page of the new look.
+describe("@jovi/ui GroupCard inside NewGroups", () => {
+  it("Given NewGroups, then the title is still a heading, and all that the card said is there in the same order", () => {
+    const view = mount(
+      <NewGroups>
+        <GroupCard
+          title="Who can take it"
+          titleStep="needsTech"
+          line="Free first"
+          count="3"
+          note="Two are off today"
+          action={<Button variant="secondary">All</Button>}
+        >
+          <ListRow title="Dana Fox" />
+        </GroupCard>
+      </NewGroups>,
+    );
+    expect(headings(view.host)).toEqual(["Who can take it"]);
+    expect(view.host.textContent).toBe("Who can take itFree first3AllDana FoxTwo are off today");
+    view.done();
+  });
+  it("Given only a title and an action, then no empty card is under them", () => {
+    const view = mount(
+      <NewGroups>
+        <GroupCard title="Parts" />
+      </NewGroups>,
+    );
+    expect(view.host.querySelector(".bg-bg-card")).toBeNull();
     view.done();
   });
 });

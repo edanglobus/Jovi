@@ -87,3 +87,17 @@ Merge the held PRs first: #1054 changes 30 files of the tech's job page, #1056 t
 - The next job's buttons (On my way, Call, Do it now) moved: Open leads to the job page, and a swipe on a later job has Call customer, Directions and Do it now. B902 and B903 put Do it now on the job page too
 - The numbers and the card leave out what is not known (pay that can't be read), and never count part of it
 - The owner's Today has the same offers and the same Taking jobs row
+
+## Small choices of B902
+
+- Close the job is the big button once the tech is there (as today). Before that it is "Call Dana", and Close job waits at the end of the first tab. No phone number of the tech: no big button
+- "Late" comes from the API (`lateSince`, the rule of Today), so the page and Today never say two things. The tech's phone is only for who manages the team
+- History is the job's own timeline, which the page has already: no second read. A job someone in the office gave reads "Sam gave it to Dana", one the tech took "Dana said yes". A tech who left has no name, so the step says itself
+- The time on a step is of whoever has the job now: a job that moved to another tech starts its line again
+- Who can take it stays on the page: Give does not close anything, and a tech who is busy asks first, as the sheet does. Five show, then "Show N more"
+- No price: Money says "No price yet" and what the tech keeps in percent. No amount is made up
+- Parts and photos come with the close, so an open job's tab says when. A closed one shows what the parts cost by who paid, and its photo
+- A closed job is the same page: all steps passed, when and by whom under the name, "Fix the amount" as the button for who may. "Nice work" stays on the first tab. The receipt (sent, waits, failed) stands over the steps in History
+- A job from a file keeps its page: it has no steps and no split
+- The owner's own job has its steps to press in B903, with the tech's page: the same buttons
+- Copy all stays under the facts; the address and the phone are copied by a press on their row

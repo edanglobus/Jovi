@@ -294,7 +294,7 @@ interface Side {
 
 /** Takes out what always differs between two jobs. A customer id is left in, so it shows. */
 function sameBut(jobId: string, phone: string) {
-  const times = ["createdAt", "updatedAt", "start", "sentAt", "validUntil", "closedAt"];
+  const times = ["createdAt", "updatedAt", "start", "sentAt", "validUntil", "closedAt", "at"];
   return (answer: unknown) =>
     JSON.stringify(answer, (key, value) =>
       key === "number" || (times.includes(key) && value !== null) ? `<${key}>` : value,

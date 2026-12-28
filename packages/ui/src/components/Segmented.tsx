@@ -20,6 +20,8 @@ export type SegmentedProps<T extends string> = Omit<NativeProps<ViewProps>, "chi
   defaultValue?: T;
   onValueChange?: (value: T) => void;
   disabled?: boolean;
+  /** The parts of a page in the Servlex look: round, and each part as wide as its word needs. */
+  isRound?: boolean;
 };
 
 /** Above this text size three words no longer fit side by side in equal parts. */
@@ -33,12 +35,15 @@ export function Segmented<T extends string>({
   defaultValue,
   onValueChange,
   disabled = false,
+  isRound = false,
   ...props
 }: SegmentedProps<T>) {
   const [own, setOwn] = useState(defaultValue);
   const picked = value === undefined ? own : value;
   // In a form each part takes the room of its word, and the last ones go to a new line.
-  const wraps = useWindowDimensions().fontScale > EQUAL_PARTS_UP_TO && field;
+  const wraps = useWindowDimensions().fontScale > EQUAL_PARTS_UP_TO && (field || isRound);
+  const corners =
+    isRound && !wraps ? "rounded-full" : isRound ? "rounded-sheet" : "rounded-control";
   const pick = (next: T) => {
     if (next === picked) return;
     haptic("tick");
@@ -53,7 +58,7 @@ export function Segmented<T extends string>({
       aria-disabled={disabled}
       className={`min-h-11 flex-row px-0.5 ${wraps ? "flex-wrap" : ""} ${disabled ? "opacity-50" : "opacity-100"}`}
     >
-      <View aria-hidden className="absolute inset-x-0 inset-y-1 rounded-control bg-bg-selected" />
+      <View aria-hidden className={`absolute inset-x-0 inset-y-1 ${corners} bg-bg-selected`} />
       {options.map((option) => (
         <Segment
           key={option.value}
@@ -61,6 +66,7 @@ export function Segmented<T extends string>({
           picked={option.value === picked}
           disabled={disabled}
           wraps={wraps}
+          isRound={isRound}
           onPress={() => pick(option.value)}
         />
       ))}
@@ -83,10 +89,11 @@ type SegmentProps = {
   picked: boolean;
   disabled: boolean;
   wraps: boolean;
+  isRound: boolean;
   onPress: () => void;
 };
 
-function Segment({ label, picked, disabled, wraps, onPress }: SegmentProps) {
+function Segment({ label, picked, disabled, wraps, isRound, onPress }: SegmentProps) {
   return (
     <DimmingPressable
       role="radio"
@@ -94,11 +101,11 @@ function Segment({ label, picked, disabled, wraps, onPress }: SegmentProps) {
       aria-disabled={disabled}
       disabled={disabled}
       onPress={onPress}
-      className={`min-h-11 px-0.5 py-1.5 ${wraps ? "grow basis-auto" : "min-w-0 flex-1"}`}
+      className={`min-h-11 px-0.5 py-1.5 ${wraps || isRound ? "grow basis-auto" : "min-w-0 flex-1"}`}
     >
       <View
         style={picked ? LINE_SHADOW : undefined}
-        className={`grow items-center justify-center rounded-badge px-1.5 ${picked ? "bg-bg-surface" : "bg-transparent"}`}
+        className={`grow items-center justify-center ${isRound ? "rounded-full px-2.5" : "rounded-badge px-1.5"} ${picked ? "bg-bg-surface" : "bg-transparent"}`}
       >
         <Text
           className={`text-center font-sans text-label ${picked ? "text-text-primary" : "text-text-tertiary"}`}

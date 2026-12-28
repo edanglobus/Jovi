@@ -28,7 +28,7 @@ import {
 } from "./fake-who";
 import type { WhoRead } from "./read";
 import type { SendState } from "./send";
-import { whoTakesItView } from "./view";
+import { shownRows, whoTakesItView } from "./view";
 
 const idle: SendState = {
   sending: null,
@@ -383,6 +383,31 @@ describe("permissions", () => {
         expect(view).toMatchObject(gone);
         expect(JSON.stringify(view)).not.toMatch(/Carlos|Mike|Dani/);
       }
+    },
+  );
+});
+
+// Spec: agent-os/specs/2026-12-28-1400-servlex-look (B902)
+describe("on the page of a job nobody has", () => {
+  const people = ["Al", "Bo", "Cy", "Di", "Ed", "Flo", "Gus"].map((name) =>
+    tech(`0193b6a0-7c00-7000-8000-0000000000${name.toLowerCase().padStart(2, "0")}`, name),
+  );
+  const rowsFor = (selfId: string | null) => {
+    const view = show(loaded(free(...people)), { selfId, isInPage: true });
+    if (view.kind !== "list") throw new Error(`shows ${view.kind}, not the list`);
+    return shownRows(view.rows, 5).map(({ title, name }) => title ?? name);
+  };
+
+  it("Given more techs than fit, then the first ones show, and my own row always", () => {
+    expect(rowsFor(null)).toEqual(["Al", "Bo", "Cy", "Di", "Ed"]);
+    expect(rowsFor(people[1]?.id ?? null)).toEqual(["Al", "Cy", "Di", "Ed", "I'll take it"]);
+  });
+
+  it.each(["job_not_open", "not_found", "permission_denied"])(
+    "Given a call the API refused (%s), then the list stays and says why, until the next read",
+    (failed) => {
+      const view = show(loaded(), { send: { ...idle, failed }, isInPage: true });
+      expect(view).toMatchObject({ kind: "list", problem: { text: expect.any(String) } });
     },
   );
 });

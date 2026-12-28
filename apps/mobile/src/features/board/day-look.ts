@@ -23,7 +23,8 @@ import {
 import type { DayCardProps, JobRowProps, StepTile } from "@jovi/ui";
 import type { Href } from "expo-router";
 import { personName, t } from "../../i18n";
-import { commas, dayText, jobRowRoute, moneyText, spanText, timeText } from "../job-words";
+import { jobRowRoute } from "../job-routes";
+import { commas, dayText, moneyText, spanText, timeText } from "../job-words";
 import { changeTechRoute, whoTakesItRoute } from "../who-takes-it";
 import { type BoardView, may, tapJob } from "./view";
 

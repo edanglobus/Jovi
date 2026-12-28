@@ -25,7 +25,8 @@ import {
   monthBounds,
 } from "@jovi/shared";
 import { personName, t } from "../../i18n";
-import { jobsBusiness, originalText } from "../job-words";
+import { jobsBusiness } from "../job-routes";
+import { originalText } from "../job-words";
 import { pastJobRoute } from "../past-job";
 import type { ShareDevice } from "../shell";
 

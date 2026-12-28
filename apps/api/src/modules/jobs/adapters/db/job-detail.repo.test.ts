@@ -127,4 +127,26 @@ describe("job detail repo (B692)", () => {
       reviewRequestWaitsUntil: null,
     });
   });
+
+  // Spec: agent-os/specs/2026-12-28-1400-servlex-look (B902)
+  it("Given a job that is late, when the repo reads it, then it says since when and the tech's phone; a null answer gives neither", async () => {
+    const type = {
+      name: "Rekey",
+      icon: "key",
+      price_min_cents: null,
+      price_max_cents: null,
+      duration_minutes: 60,
+    };
+    const answer = { outcome: "found", job: savedRow(type) };
+    const read = (now: object) => {
+      const db = createFakeDb(() => [{ answer, ...now }]);
+      return createJobDetailRepo(db).view(OLIVE, BUSINESS, JOB);
+    };
+
+    const now = { late_since: "2026-12-20T21:30:00+00:00", tech_phone: "+12025550901" };
+    expect(await read({ now })).toMatchObject({
+      job: { lateSince: "2026-12-20T21:30:00.000Z", techPhone: "+12025550901" },
+    });
+    expect(await read({ now: null })).toMatchObject({ job: { lateSince: null, techPhone: null } });
+  });
 });

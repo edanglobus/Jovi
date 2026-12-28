@@ -5,7 +5,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useIsFocused } from "expo-router";
 import { useEffect, useMemo, useRef } from "react";
 import { api, isOffline } from "../../auth";
-import { seesAll } from "../../job-words";
+import { seesAll } from "../../job-routes";
 import { businessTimeZoneQuery, useAppActive } from "../../shell";
 import { jobsPaging, jobsRead, jobsSearchKey, keepRows, readJobsPage } from "../jobs-read";
 import { jobsAsk, type TabFilters } from "../jobs-tab";

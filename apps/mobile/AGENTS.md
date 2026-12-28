@@ -39,13 +39,16 @@ businesses)`; null means no button. The sheet reads every query again when it wo
   keeps old data under an error, so names would come back when the next read gets no answer. Rows stay while other filters
   load (`keepRows`, B557), never those of another right, business or day
 - Unpaid in Jobs (B589): the table is asked with `withUnpaid`, so its `paidCents` has no unpaid money in it. Mark paid is
-  `MarkPaidCheck` from `features/invoices`, as in Jobs to settle, over the row's own invoice. `unpaidJobsRoute` (`features/job-words`) opens Jobs with a chip
+  `MarkPaidCheck` from `features/invoices`, as in Jobs to settle, over the row's own invoice. `unpaidJobsRoute` (`features/job-routes`) opens Jobs with a chip
   on: Jobs reads `view` once and takes it away, or the same link would do nothing the next time
 - Calendar (B506, `features/calendar`, opened from Jobs): `day-list.ts` words the week, the techs, the day and its free hours;
   `calendar-read.ts` has one read per business and week, the states and which parts show. Days follow the answer's time zone. It
-  can't import `features/job-words` (circular through Owner job), so `app/calendar.tsx` gives it `jobRowRoute`
+  can't import `features/job-routes` (circular through Owner job), so `app/calendar.tsx` gives it `jobRowRoute`
 - An owner closes a tech's job (B522) on the tech's close page: `CloseJobScreen` with `owner`, the words in
   `tech-job/owner-split.ts`. Owner job can't import Tech job (circular), so `app/owner-job/close` hands the page in
+- A job's page in the new look (B902, `features/job-page`): `JobFrame` (way back, big buttons, tabs, one floating button), the step
+  line, History and the rows that copy. Owner job and Past job each pick `OpenJobTabs` / `ClosedJobTabs` by `useIsNewLook`; the reads,
+  the sheets and the words of the money are the ones of the old page
 - Owner job and Past job: a refused read is `orRefused`'s answer (B713), so the job leaves the screen and stays gone. Close what was
   open over it too. Only a 0% share asks the team if an owner has the job (B710)
 - Owner job shows an open job only (B584): a done one becomes Past job, a canceled one says so. A link may open it for any job
@@ -81,7 +84,7 @@ businesses)`; null means no button. The sheet reads every query again when it wo
   offers between press and answer (Undo, Taken, a no kept on the phone), for the owner's page too. Its words are in the
   business's time zone. Test data of a tech's day: `test/today.fake.ts`
 - `today.ts` says which parts show and in which order. The owner's cards are in `features/board`, the tech's in `features/tech-job`
-- `features/job-words` has what Jobs and Today both say about a job (title, late line, money, which page a row opens): plain `.ts`
+- `features/job-words` has what Jobs and Today both say about a job (title, late line, money): plain `.ts`; which page a row opens is `features/job-routes`, apart, as those pages use the words too
 - Two parts or more that can't load give one note with one Try again (`shownParts` in `today.ts`, B821): a new part
   that reads goes in there
 - A 403 or 404 to a read that has names is data, not an error: `orRefused` and `isRefused` from `@jovi/shared`

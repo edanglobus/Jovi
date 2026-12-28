@@ -173,12 +173,26 @@ const detailAnswer = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.literal("not_found") }),
 ]);
 
+/** jobs.job_now (20270103040000, B902). */
+const jobNowRow = z
+  .object({ late_since: utc.nullable(), tech_phone: z.string().nullable() })
+  .nullable()
+  .transform((now) => ({
+    lateSince: now?.late_since ?? null,
+    techPhone: now?.tech_phone ?? null,
+  }));
+
 export function createJobDetailRepo(db: Db): JobDetailRepo {
   return {
     view: (userId, businessId, jobId) =>
       db.asCaller(userId, async (query) => {
-        const [row] = await query<{ answer: unknown; note: unknown; thanks: unknown }>(
-          "select jobs.job_detail($1, $2) as answer, jobs.next_time_note($1, $2) as note, jobs.job_thanks($1, $2) as thanks",
+        const [row] = await query<{
+          answer: unknown;
+          note: unknown;
+          thanks: unknown;
+          now: unknown;
+        }>(
+          "select jobs.job_detail($1, $2) as answer, jobs.next_time_note($1, $2) as note, jobs.job_thanks($1, $2) as thanks, jobs.job_now($1, $2) as now",
           [businessId, jobId],
         );
         const answer = detailAnswer.parse(row?.answer);
@@ -189,6 +203,7 @@ export function createJobDetailRepo(db: Db): JobDetailRepo {
             ...answer.job,
             nextTimeNote: nextTimeNoteRow.parse(row?.note ?? null),
             thanks: jobThanksRow.parse(row?.thanks ?? null),
+            ...jobNowRow.parse(row?.now ?? null),
           },
         };
       }),

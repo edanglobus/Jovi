@@ -13,7 +13,8 @@ import {
   searchJobs,
 } from "@jovi/shared";
 import { describe, expect, it, vi } from "vitest";
-import { jobRowRoute, jobsBusiness, type Me, moneyText } from "../job-words";
+import { jobRowRoute, jobsBusiness, type Me } from "../job-routes";
+import { moneyText } from "../job-words";
 import { noFilters } from "./jobs-tab";
 import {
   dateBounds,

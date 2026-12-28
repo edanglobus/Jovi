@@ -18,7 +18,7 @@ import {
   onePage,
 } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { jobRowRoute, type Me } from "../job-words";
+import { jobRowRoute, type Me } from "../job-routes";
 import {
   allowedFilters,
   applyPicks,

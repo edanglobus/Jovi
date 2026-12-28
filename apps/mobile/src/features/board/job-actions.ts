@@ -2,7 +2,8 @@
 // features/cancel-job. Spec: agent-os/specs/2026-12-15-1805-cancel-taken-job-app
 import { type BoardJob, statusWord } from "@jovi/shared";
 import { personName, t } from "../../i18n";
-import { commas, jobRowRoute, jobTitle, type Me } from "../job-words";
+import { jobRowRoute, type Me } from "../job-routes";
+import { commas, jobTitle } from "../job-words";
 
 /**
  * Job actions: the customer and the job type, the status and who has it, then Open the job and Cancel job, each only when

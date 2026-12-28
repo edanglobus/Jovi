@@ -11,7 +11,7 @@ import { FlatList, Linking, Platform, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { MarkPaidCheck, type PaidNote } from "../../invoices";
-import { jobsBusiness, UNPAID_VIEW } from "../../job-words";
+import { jobsBusiness, UNPAID_VIEW } from "../../job-routes";
 import { sheetHandoff, useTabHead } from "../../shell";
 import { FilterSheet } from "../components/FilterSheet";
 import { JobGroup } from "../components/JobGroup";

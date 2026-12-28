@@ -19,6 +19,7 @@ vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).e
 vi.mock("expo-crypto", async () => (await import("../../../test/screen.fake")).expoCrypto());
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
 vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shell());
+vi.mock("../appearance", () => ({ useIsNewLook: () => false }));
 vi.mock("../estimates", () => ({ EstimateCard: "EstimateCard" }));
 vi.mock("../invoices", () => ({ InvoiceCard: "InvoiceCard" }));
 

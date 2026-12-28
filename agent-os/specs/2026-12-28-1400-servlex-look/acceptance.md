@@ -58,9 +58,9 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 
 ## The job page (B901 to B903, B905)
 
-- [ ] Given each step, then the line's dot is the next step and passed steps have their time
-- [ ] Given the owner's page, then it has Job, Money, Parts and photos, and History, and opens on Job
-- [ ] Given a job with no tech, then who can take it comes first, the first free on top and "I'll take it" last
+- [x] Given each step, then the line's dot is the next step and passed steps have their time
+- [x] Given the owner's page, then it has Job, Money, Parts and photos, and History, and opens on Job
+- [x] Given a job with no tech, then who can take it comes first, the first free on top and "I'll take it" last
 - [ ] Given the owner's own job, then it has On my way, I'm here and Close the job, and Money shows no split
 - [ ] Given the tech's page, then the address is the title, "Before you go in" stands above the details, and one button is the next step
 - [ ] Given Close the job, then a sheet asks only how the customer paid, and "The amount was different" and Parts used open the rest

@@ -19,6 +19,8 @@ export function useJobMoney(businessId: string, jobId: string, toldCents: number
       },
       toldCents,
     ),
+    /** Null while loading or failed. */
+    data: data ?? null,
     retry: () => void query.refetch(),
     /** B319: null while loading or failed, so the close line reads "Closed". */
     receiptSentAt: data?.receiptSentAt ?? null,

@@ -19,14 +19,19 @@ export const closeSheet = () => (router.canGoBack() ? router.back() : router.rep
 const jobTitle = (data: WhoRead | undefined) =>
   data ? t("whoTakesIt.jobTitle", { number: data.job.number, type: data.job.jobType.name }) : "";
 
-function done(text: string) {
+function done(text: string, isInPage: boolean) {
   haptic("success");
-  closeSheet();
+  if (!isInPage) closeSheet();
   // The message over the tabs says more, and is read once.
   AccessibilityInfo.announceForAccessibility(assignedToast.read()?.text ?? text);
 }
 
-export function useWhoTakesIt(businessId: string, jobId: string, isChange: boolean) {
+export function useWhoTakesIt(
+  businessId: string,
+  jobId: string,
+  /** `isInPage`: on the page of a job nobody has (B902), so nothing closes and the next pick can follow. */
+  { isChange = false, isInPage = false }: { isChange?: boolean; isInPage?: boolean } = {},
+) {
   const signedIn = useSignedIn();
   const canOpen = canOpenWhoTakesIt(businessId, signedIn?.businesses ?? {});
   const client = useQueryClient();
@@ -50,7 +55,7 @@ export function useWhoTakesIt(businessId: string, jobId: string, isChange: boole
       holder: () => client.getQueryData(reading.queryKey)?.job ?? null,
       readHolder: async () => (await client.fetchQuery(reading).catch(() => null))?.job ?? null,
       jobTitle: () => title.current,
-      done,
+      done: (text) => done(text, isInPage),
       sentTo: (tech) => {
         if (!tech) return assignedToast.clear();
         const { id, name } = tech;
@@ -67,6 +72,11 @@ export function useWhoTakesIt(businessId: string, jobId: string, isChange: boole
     return flow.leave;
   }, [flow]);
   const send = useSyncExternalStore(flow.subscribe, flow.state);
+  // In a page nothing closes, so once the techs are read again an offer can go to the next one.
+  const isReadAgain = isInPage && send.isDone && !read.isFetching;
+  useEffect(() => {
+    if (isReadAgain) flow.open();
+  }, [flow, isReadAgain]);
 
   const view = whoTakesItView({
     read: { isPending: read.isPending, data: read.data, errorCode: codeOf(read.error) },
@@ -75,6 +85,7 @@ export function useWhoTakesIt(businessId: string, jobId: string, isChange: boole
     now: new Date(read.dataUpdatedAt),
     canOpen,
     isChange,
+    isInPage,
   });
   return { view, flow, isReading: read.isFetching, readAgain: () => void read.refetch() };
 }
