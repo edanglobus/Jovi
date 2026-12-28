@@ -3,13 +3,11 @@ import type { Calendar } from "@jovi/shared";
 import { Button, JobLine, StepCell, StepTitle } from "@jovi/ui/web";
 import { useId, useState } from "react";
 import { t } from "../../../i18n";
+import { type GiveTo, jobRowId, TechPick } from "../../jobs";
 import type { DayGroup, DayRow, OwnStep } from "../day-look";
-import { dayRowId } from "../hooks/use-focus-on-moved";
-import type { GiveTo } from "../hooks/use-give-job";
 import type { OpenTodayJob } from "../hooks/use-today-job";
 import type { NowJob } from "../today";
 import { DoNowButton } from "./DoNow";
-import { TechPick } from "./TechPick";
 
 /** What a dragged job calls itself, so a dropped file or word is never taken for one. */
 export const DRAGGED_JOB = "application/x-day-job";
@@ -67,7 +65,7 @@ function Row({ row, ...actions }: { row: DayRow } & DayJobActions) {
   const canDrag = canGive && !isBusy;
   return (
     <JobLine
-      id={dayRowId(job.id)}
+      id={jobRowId(job.id)}
       className="today-row"
       time={time}
       title={title}

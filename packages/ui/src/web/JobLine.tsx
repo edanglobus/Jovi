@@ -2,6 +2,7 @@
 // who has it, the price and a solid cell. With little room the last three go under the first ones.
 import type { HTMLAttributes, ReactNode } from "react";
 import { cn } from "./cn";
+import { JobName } from "./JobName";
 
 export type JobLineProps = Omit<HTMLAttributes<HTMLLIElement>, "title" | "children"> & {
   time: string;
@@ -33,7 +34,6 @@ export function JobLine({
   className,
   ...props
 }: JobLineProps) {
-  const name = <span className="block truncate">{title}</span>;
   return (
     <li
       {...props}
@@ -47,24 +47,7 @@ export function JobLine({
       )}
     >
       <span className="whitespace-nowrap tabular-nums">{time}</span>
-      <span className="flex min-w-0 items-center gap-2">
-        {onOpen ? (
-          <button
-            type="button"
-            onClick={onOpen}
-            className="m-0 min-w-0 cursor-pointer rounded-control border-0 bg-transparent p-0 text-start font-sans text-label text-text-primary outline-none hover:underline focus-visible:ring-4 focus-visible:ring-focus-ring"
-          >
-            {name}
-          </button>
-        ) : (
-          <span className="min-w-0 text-label">{name}</span>
-        )}
-        {mark ? (
-          <span className="shrink-0 rounded-full bg-bg-brand-selected px-2 text-caption leading-5 font-[600] text-text-link">
-            {mark}
-          </span>
-        ) : null}
-      </span>
+      <JobName title={title} mark={mark} onOpen={onOpen} />
       <span className="order-1 col-span-2 col-start-2 min-w-0 truncate text-text-secondary @min-[600px]:order-none @min-[600px]:col-span-1 @min-[600px]:col-start-auto">
         {line}
       </span>

@@ -89,3 +89,17 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 - Which new sections to build (Inventory, Invoices, Price list, Expenses): the product owner's own answer, stage 5
 - Reviews from customers, live tracking, routes on a map
 - New words for what the app already names, and any change to money rules
+
+## Jobs on the web (B910)
+
+- [x] Given Jobs opens, then the jobs stand by day: today, the days ahead, then the days before, each with how many; in today the open ones come first by time, then the done ones
+- [x] Given a job of an earlier day that is late, has no tech, is not closed or not paid, then it stands first, under Needs you, with its date; one of today or later, and every one under Not paid, stands in its own day
+- [x] Given only a part of a day is read, then its count is the whole day's or left out, never the part's
+- [x] Given a job, then its line says the time, the customer, the work and the place, the tech, its step as a solid cell, the price and how it was paid; late says how late
+- [x] Given All, To do, Done or Not paid is pressed, then the list is asked for that, and the dates, techs and payments picked in Filters stay
+- [x] Given the person does jobs too and has techs, then there is a Mine pill, and their own jobs say "You"; a business of one has no techs in its lines
+- [x] Given a link opened a view that no pill says (Needs you, In progress, Canceled), then a pill names it and any other leaves it
+- [x] Given a tech is picked in a line, then the job is given or moved as on Today, with the same questions, and a failed one says why
+- [x] Given Not paid, then each line has Mark paid; elsewhere it says Invoice sent
+- [x] Given loading, an error, no connection, no match and no jobs at all, then each shows as today's page does
+- [x] Given the new look is off, then Jobs is today's page

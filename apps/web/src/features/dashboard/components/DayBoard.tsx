@@ -14,7 +14,7 @@ import { Button, DayCard, FormNote, StepBar } from "@jovi/ui/web";
 import { useState } from "react";
 import { personName, t } from "../../../i18n";
 import { Mascot } from "../../brand";
-import { useOwnStep } from "../../jobs";
+import { GiveCheck, type GiveJob, type GiveTo, useFocusOnMoved, useOwnStep } from "../../jobs";
 import {
   barParts,
   cardNumbers,
@@ -30,13 +30,10 @@ import {
 } from "../day-look";
 import "../day.css";
 import type { DashboardData } from "../hooks/use-dashboard";
-import { useFocusOnMoved } from "../hooks/use-focus-on-moved";
-import type { GiveJob, GiveTo } from "../hooks/use-give-job";
 import type { OpenTodayJob } from "../hooks/use-today-job";
 import type { NowJob } from "../today";
 import { DayJobs } from "./DayJobs";
 import { DayTeam } from "./DayTeam";
-import { GiveCheck } from "./GiveCheck";
 import { NeedsYou } from "./NeedsYou";
 import { OwnDay } from "./OwnDay";
 
@@ -61,7 +58,7 @@ export function DayBoard({
   now: Date;
   /** The first name of who reads it. */
   name: string | null;
-  give: GiveJob;
+  give: GiveJob<BoardJob>;
   /** False when another card shows him: never two on a page. */
   hasMascot: boolean;
   onAssign: (job: BoardJob) => void;

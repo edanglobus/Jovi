@@ -6,7 +6,7 @@ import { t } from "../../../i18n";
 import { useDayOnPage, useIsNewLook } from "../../appearance";
 import { useBusinesses } from "../../auth";
 import { AssignJob, dayTitle, JobSide } from "../../calendar";
-import { LateAssigns, lateOnce } from "../../jobs";
+import { type Given, LateAssigns, lateOnce, useGiveJob } from "../../jobs";
 import {
   Banner,
   EmptyState,
@@ -32,7 +32,6 @@ import { useAssigning } from "../hooks/use-assigning";
 import { type DashboardData, useDashboard } from "../hooks/use-dashboard";
 import { useDoNow } from "../hooks/use-do-now";
 import { useGetStarted } from "../hooks/use-get-started";
-import { type Given, useGiveJob } from "../hooks/use-give-job";
 import { type OpenTodayJob, useTodayJob } from "../hooks/use-today-job";
 import { dayStats, greeting, jobDay, type NowJob, subtitle } from "../today";
 
@@ -194,7 +193,7 @@ export function DashboardPage() {
   const doNow = useDoNow(shownId);
   const { side, onOpenJob } = useTodayJob(data.businessId, board, data.schedule);
   const isNewLook = useIsNewLook();
-  const give = useGiveJob(shownId, (given) => {
+  const give = useGiveJob<BoardJob>(shownId, (given) => {
     const { job, to } = given;
     const onChange = () =>
       onAssign({ ...job, status: "accepted", techId: to.id, techName: to.name });

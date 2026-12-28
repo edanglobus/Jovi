@@ -1,0 +1,117 @@
+// Web JobListLine (design/v4/servlex-look, Jobs): one job of the whole list on one line: when, who, what and
+// where, who has it, its step, the price and how it was paid. Beside an open job, or on a phone, the same
+// takes two or three short lines. JobListHead names the columns while they stand on one line.
+import type { ReactNode } from "react";
+import { cn } from "./cn";
+import { JobName } from "./JobName";
+
+const COLUMNS =
+  "@min-[840px]:grid-cols-[84px_minmax(0,1.1fr)_minmax(0,1.25fr)_132px_112px_80px_112px]";
+
+export type JobListLineProps = {
+  id?: string | undefined;
+  time: string;
+  title: string;
+  /** "Lockout, 18 Linden Ave". */
+  line?: string | undefined;
+  /** Who has it: a TechCell. */
+  who?: ReactNode;
+  /** Where it stands: a StepCell. */
+  step: ReactNode;
+  price?: string | null | undefined;
+  /** How it was paid: a StepCell, or a button. */
+  paid?: ReactNode;
+  /** Its panel shows beside the list. */
+  isOpen?: boolean;
+  /** Its new tech is being saved. */
+  isMoving?: boolean;
+  onOpen: () => void;
+};
+
+export function JobListLine({
+  id,
+  time,
+  title,
+  line,
+  who,
+  step,
+  price,
+  paid,
+  isOpen = false,
+  isMoving = false,
+  onOpen,
+}: JobListLineProps) {
+  return (
+    // The customer's name is the keyboard way in. A list that opens from a line is not in it, only in React.
+    // biome-ignore lint/a11y/useKeyWithClickEvents: the name is a button
+    <li
+      id={id}
+      onClick={({ target, currentTarget }) => {
+        const pressed = target as Element;
+        if (currentTarget.contains(pressed) && !pressed.closest("button, a")) onOpen();
+      }}
+      aria-busy={isMoving || undefined}
+      className={cn(
+        "-mx-2 my-0 box-border grid cursor-pointer list-none grid-cols-[72px_minmax(0,1fr)_112px] items-center gap-x-3 gap-y-1.5 border-0 border-b border-solid border-border-default px-2 py-2 font-sans text-body-small text-text-primary transition-opacity motion-reduce:transition-none",
+        "@min-[480px]:grid-cols-[72px_minmax(0,1fr)_132px_112px] @min-[840px]:min-h-11 @min-[840px]:py-1",
+        COLUMNS,
+        isOpen ? "rounded-control bg-bg-brand-selected" : "hover:bg-bg-hover",
+        isMoving && "opacity-50",
+      )}
+    >
+      <span className="whitespace-nowrap tabular-nums">{time}</span>
+      <JobName title={title} isOpen={isOpen} onOpen={onOpen} />
+      <span className="order-2 col-start-2 min-w-0 truncate text-text-secondary @min-[840px]:order-none @min-[840px]:col-start-auto">
+        {line}
+      </span>
+      <span
+        className={cn(
+          "order-4 col-start-2 flex min-w-0 @min-[480px]:order-1 @min-[480px]:col-start-3 @min-[840px]:order-none @min-[840px]:col-start-auto",
+          !who && "hidden @min-[840px]:flex",
+        )}
+      >
+        {who}
+      </span>
+      <span className="order-1 min-w-0 @min-[480px]:col-start-4 @min-[840px]:order-none @min-[840px]:col-start-auto">
+        {step}
+      </span>
+      <span className="order-3 text-end @min-[480px]:order-4 @min-[480px]:col-start-4 @min-[840px]:col-start-auto whitespace-nowrap @min-[840px]:pe-2 tabular-nums @min-[840px]:order-none">
+        {price}
+      </span>
+      <span
+        className={cn(
+          "order-5 col-start-3 min-w-0 @min-[480px]:order-3 @min-[840px]:order-none @min-[840px]:col-start-auto",
+          !paid && "hidden @min-[840px]:block",
+        )}
+      >
+        {paid}
+      </span>
+    </li>
+  );
+}
+
+export type JobListHeadProps = {
+  /** Time, customer, job, tech, step, price and money, in this order. */
+  labels: readonly [string, string, string, string, string, string, string];
+};
+
+const PRICE = 5;
+
+/** For the eye: each line says its own parts, so a screen reader skips it. */
+export function JobListHead({ labels }: JobListHeadProps) {
+  return (
+    <div
+      aria-hidden="true"
+      className={cn(
+        "hidden gap-x-3 font-sans text-body-small text-text-secondary @min-[840px]:grid",
+        COLUMNS,
+      )}
+    >
+      {labels.map((label, index) => (
+        <span key={label} className={index === PRICE ? "pe-2 text-end" : undefined}>
+          {label}
+        </span>
+      ))}
+    </div>
+  );
+}

@@ -1,24 +1,29 @@
 import "../jobs.css";
-import type { JobsTablePage } from "@jovi/shared";
+import type { JobsTablePage, JobsTableRow } from "@jovi/shared";
 import { DRAWER_ROOM, FilterChips } from "@jovi/ui/web";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
+import { useUserId } from "../../auth";
 import { ImportLink } from "../../imports";
 import { type MarkPaid, MarkPaidCheck, NoticeLine, useMarkPaid } from "../../invoices";
-import { EmptyState, ErrorState, LoadingState, PageHeader } from "../../ui";
+import { EmptyState, ErrorState, LoadingState, PageHeader, useSentMessage } from "../../ui";
 import { FilterDrawer } from "../components/FilterDrawer";
 import { JobPanel } from "../components/JobPanel";
+import { JobsDays } from "../components/JobsDays";
 import { JobsTable } from "../components/JobsTable";
-import { JobsToolbar } from "../components/JobsToolbar";
+import { JobsPills, JobsToolbar } from "../components/JobsToolbar";
 import { LateAssigns } from "../components/LateAssigns";
 import { NoJobsYet } from "../components/NoJobsYet";
 import { LinkedJobBanner, StateBanner } from "../components/StateBanner";
 import { jobsPageDrill, type LinkedJob, linkedJob, linkedView, type PageDrill } from "../drill";
 import { filterChips } from "../filter-chips";
+import { type GiveJob, useGiveJob } from "../hooks/use-give-job";
 import type { JobPanelView } from "../hooks/use-job-panel";
 import { useJobs } from "../hooks/use-jobs";
 import type { JobsPages } from "../hooks/use-jobs-pages";
+import { lateOnce } from "../hooks/use-late-failures";
 import type { useOtherJob } from "../hooks/use-other-job";
 import {
   type DateFilter,
@@ -28,6 +33,7 @@ import {
   type JobsPageState,
   type QuickView,
 } from "../jobs";
+import { besidePills, pillOf } from "../list-look";
 import { shownText } from "../table";
 
 type PanelProps = JobPanelView & {
@@ -65,7 +71,21 @@ type PanelProps = JobPanelView & {
   older: JobsPages["older"];
   onRetry: () => void;
   onClearFilters: () => void;
+  /** Null: today's page (ADR 0028, until B920). */
+  look: NewLook | null;
 };
+
+/** What only the new look needs. */
+interface NewLook {
+  businessId: string;
+  me: string | null;
+  give: GiveJob<JobsTableRow>;
+}
+
+type Techs = PanelProps["techs"];
+const isTech = (techs: Techs, me: string | null) => techs.some(({ id }) => id === me);
+/** Nobody but the person who reads it can take a job. */
+const worksAlone = (techs: Techs, me: string | null) => techs.length === 1 && isTech(techs, me);
 
 /** What shows under the filters for each state. */
 function Body(props: PanelProps) {
@@ -85,7 +105,24 @@ function Body(props: PanelProps) {
   return (
     <>
       <StateBanner state={state} onRetry={props.onRetry} />
-      {page ? (
+      {page && props.look ? (
+        <JobsDays
+          {...props.look}
+          page={page}
+          timeZone={props.timeZone}
+          date={props.shownDate}
+          canAssign={props.canAssign}
+          worksAlone={worksAlone(props.techs, props.look.me)}
+          selectedId={props.selectedId}
+          onSelect={props.onSelect}
+          onMarkPaid={props.markPaid.onAsk}
+          older={props.older}
+          isUnpaidOnly={pillOf(props.filters, props.look.me) === "unpaid"}
+          onlyUnpaid={props.drillChip === null && isOnlyUnpaid(props.filters, props.search)}
+          onClearFilters={canClear ? props.onClearFilters : null}
+        />
+      ) : null}
+      {page && !props.look ? (
         <JobsTable
           page={page}
           timeZone={props.timeZone}
@@ -137,11 +174,56 @@ export function JobsPanel(props: PanelProps) {
   );
 }
 
+function Toolbar({ needsYouJobs, ...props }: PanelProps & { needsYouJobs: number }) {
+  const { look, techs, filters, search, onFilters, onSearch, onOpenFilters } = props;
+  const shared = { filters, search, onFilters, onSearch, onOpenFilters };
+  if (!look) return <JobsToolbar {...shared} needsYouJobs={needsYouJobs} />;
+  const hasMine = techs.length > 1 && isTech(techs, look.me);
+  return <JobsPills {...shared} me={look.me} hasMine={hasMine} />;
+}
+
+/** After a 403 or 404 the held jobs must not show. */
+const heldPage = ({ state, page }: PanelProps) => (state === "error" ? undefined : page);
+
+/** What the list shows: the views, the search, and a chip for each filter. */
+function ListHead(props: PanelProps) {
+  const shown = heldPage(props);
+  const { look } = props;
+  const chips = filterChips({
+    filters: look ? besidePills(props.filters, look.me) : props.filters,
+    techs: props.techs,
+    onFilters: props.onFilters,
+    drill: props.drillChip,
+    onDropDrill: props.onDropDrill,
+  });
+  return (
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: "var(--space-lg)",
+        marginBlockEnd: "var(--space-lg)",
+      }}
+    >
+      <Toolbar {...props} needsYouJobs={shown?.needsYouJobs ?? 0} />
+      <FilterChips
+        note={shown && (!look || chips.length > 0) ? shownText(shown) : undefined}
+        chips={chips}
+        clear={
+          chips.length > 0
+            ? { label: t("jobs.chip.clear"), onClear: props.onClearFilters }
+            : undefined
+        }
+      />
+    </div>
+  );
+}
+
 function JobsList(props: PanelProps) {
   const header = (
     <PageHeader
       title={t("jobs.title")}
-      subtitle={t("jobs.subtitle")}
+      {...(!props.look && { subtitle: t("jobs.subtitle") })}
       actions={props.importHref === null ? undefined : <ImportLink href={props.importHref} />}
       // On a phone Import takes no room from the list.
       isOneRow
@@ -169,47 +251,14 @@ function JobsList(props: PanelProps) {
       </div>
     );
   }
-  // After a 403 or 404 the held jobs must not show.
-  const shown = props.state === "error" ? undefined : props.page;
-  const chips = filterChips({
-    filters: props.filters,
-    techs: props.techs,
-    onFilters: props.onFilters,
-    drill: props.drillChip,
-    onDropDrill: props.onDropDrill,
-  });
+  const shown = heldPage(props);
   return (
     <>
       {/* Its own layer, so the banners stay under an open drawer. */}
       <div ref={props.markPaid.root} className={room} style={{ isolation: "isolate" }}>
         <LateAssigns late={props.late} />
         {header}
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: "var(--space-lg)",
-            marginBlockEnd: "var(--space-lg)",
-          }}
-        >
-          <JobsToolbar
-            filters={props.filters}
-            needsYouJobs={shown?.needsYouJobs ?? 0}
-            search={props.search}
-            onFilters={props.onFilters}
-            onSearch={props.onSearch}
-            onOpenFilters={props.onOpenFilters}
-          />
-          <FilterChips
-            note={shown && shownText(shown)}
-            chips={chips}
-            clear={
-              chips.length > 0
-                ? { label: t("jobs.chip.clear"), onClear: props.onClearFilters }
-                : undefined
-            }
-          />
-        </div>
+        <ListHead {...props} />
         <LinkedJobBanner onRetry={props.onRetryLinked} />
         {props.markPaid.notice ? <NoticeLine notice={props.markPaid.notice} /> : null}
         <Body {...props} />
@@ -248,6 +297,20 @@ function JobsFromUrl({
 function JobsOfBusiness({ jobs }: { jobs: ReturnType<typeof useJobs> }) {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const markPaid = useMarkPaid(jobs.businessId, jobs.wasRefused);
+  const isNewLook = useIsNewLook();
+  const me = useUserId();
+  // After a 403 or 404 nothing of the held jobs may show, a question about one either.
+  const shownId = jobs.wasRefused || jobs.state === "error" ? null : jobs.businessId;
+  const { say } = useSentMessage(shownId);
+  const give = useGiveJob<JobsTableRow>(shownId, ({ businessId, job, to }) =>
+    say({
+      businessId,
+      what: job.customerName ?? job.jobType.name,
+      tech: to.name,
+      isMine: to.id === me,
+      onChange: () => jobs.onSelect(job.id),
+    }),
+  );
   /** Another list: what was said about the one before goes. */
   const forgetThen =
     <Args extends unknown[]>(change: (...args: Args) => void) =>
@@ -258,6 +321,10 @@ function JobsOfBusiness({ jobs }: { jobs: ReturnType<typeof useJobs> }) {
   return (
     <JobsPanel
       {...jobs}
+      look={
+        isNewLook && jobs.businessId !== null ? { businessId: jobs.businessId, me, give } : null
+      }
+      late={lateOnce(give.late, jobs.late)}
       markPaid={markPaid}
       onSearch={forgetThen(jobs.onSearch)}
       onDropDrill={forgetThen(jobs.onDropDrill)}

@@ -121,6 +121,7 @@ export { EmptyNote, type EmptyNoteProps } from "./EmptyNote";
 export { EmptyRow, type EmptyRowProps } from "./EmptyRow";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
 export { type FilterChip, FilterChips, type FilterChipsProps } from "./FilterChips";
+export { FilterPills, type FilterPillsProps } from "./FilterPills";
 export { FormNote, type FormNoteProps } from "./FormNote";
 export { FormPage, type FormPageProps } from "./FormPage";
 export { GroupCard, type GroupCardProps } from "./GroupCard";
@@ -129,6 +130,12 @@ export { HourLines, type HourLinesProps } from "./HourLines";
 export { Icon, type IconName, type IconProps } from "./Icon";
 export { Input, type InputProps } from "./Input";
 export { JobLine, type JobLineProps } from "./JobLine";
+export {
+  JobListHead,
+  type JobListHeadProps,
+  JobListLine,
+  type JobListLineProps,
+} from "./JobListLine";
 export { JobTypeIcon, type JobTypeIconName } from "./JobTypeIcon";
 export { type LineItem, LineItems, type LineItemsProps } from "./LineItems";
 export { ListRow, type ListRowProps, type ListRowTone } from "./ListRow";

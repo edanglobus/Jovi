@@ -2,7 +2,7 @@ import type { Calendar, CalendarJob } from "@jovi/shared";
 import { DRAWER_ROOM, EmptyNote } from "@jovi/ui/web";
 import { useState } from "react";
 import { t } from "../../../i18n";
-import { LateAssigns, lateOnce } from "../../jobs";
+import { LateAssigns, lateOnce, TechBusyDialog } from "../../jobs";
 import { usePhoneWindow } from "../../shell";
 import {
   EmptyState,
@@ -27,7 +27,6 @@ import { AssignDrawer } from "../components/AssignDrawer";
 import { CalendarGrid } from "../components/CalendarGrid";
 import { JobSide } from "../components/JobSide";
 import { StateBanner } from "../components/StateBanner";
-import { TechBusyDialog } from "../components/TechBusyDialog";
 import { Toolbar } from "../components/Toolbar";
 import { type OnSent, useAssign } from "../hooks/use-assign";
 import { useCalendar } from "../hooks/use-calendar";

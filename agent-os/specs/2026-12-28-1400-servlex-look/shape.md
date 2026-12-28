@@ -132,3 +132,15 @@ Merge the held PRs first: #1054 changes 30 files of the tech's job page, #1056 t
 - Parts and photos of an open job say when they come. A closed job's parts cost shows for who may see the split
 - An imported job keeps today's page in gray cards: it has no steps and no split
 - The small questions (cancel, fix the amount, change a tech on the way) are redrawn in B928
+
+## Small choices of B910 (Jobs)
+
+- One row is two PRs: Jobs (B910), then Calendar (B932)
+- The API lists what needs the owner first, whatever its day. The page puts today's and later ones in their own day, as drawn, and keeps "Needs you" only for
+  what an earlier day left. A day's number is left out while it can't be known from what is read
+- Done jobs of today show at the end of today, not behind Show: the line is short, and Not paid and How was it paid are read there
+- In progress, Needs you and Canceled have no pill: the days and the step cells say it. A link or Filters that asks for one gets a pill of its own while it is on
+- The Call button of a late job went to the job's panel, where it is the main button. The money of each day went: the foot has it for the whole list
+- A tech is changed in the line, as on Today (`useGiveJob`, `TechPick`, `GiveCheck` now live in the jobs feature). The question about a busy tech
+  says when, not with whom: this page doesn't read the calendar
+- Canceled is gray here: red is for what still needs somebody

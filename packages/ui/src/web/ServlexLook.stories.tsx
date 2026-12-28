@@ -8,7 +8,9 @@ import { DayHours } from "./DayHours";
 import { Drawer } from "./Drawer";
 import { DrawerHistory } from "./DrawerHistory";
 import { DrawerFacts, DrawerPeople, DrawerPerson, DrawerSection } from "./DrawerParts";
+import { FilterPills } from "./FilterPills";
 import { JobLine } from "./JobLine";
+import { JobListHead, JobListLine } from "./JobListLine";
 import { StepBar } from "./StepBar";
 import { StepCell } from "./StepCell";
 import { StepLine } from "./StepLine";
@@ -155,6 +157,76 @@ export const OwnerTodayDark: StoryObj = {
   render: () => (
     <Page look="dark">
       <Today />
+    </Page>
+  ),
+};
+
+const PILLS = [
+  { value: "all", label: "All" },
+  { value: "todo", label: "To do" },
+  { value: "done", label: "Done" },
+  { value: "unpaid", label: "Not paid" },
+];
+const who = (name: string | null) => (
+  <TechCell
+    tech={name === null ? null : { name, shownName: name.split(" ")[0] as string }}
+    label="Assign"
+    assign="Assign"
+    choices={[]}
+    onPick={nothing}
+  />
+);
+function JobList({ width }: { width: number }) {
+  return (
+    <div style={{ containerType: "inline-size", inlineSize: width, display: "grid", gap: 8 }}>
+      <FilterPills label="Views" options={PILLS} value="all" onValueChange={nothing} />
+      <JobListHead labels={["Time", "Customer", "Job", "Tech", "Step", "Price", "Money"]} />
+      <StepTitle color="accepted" end="3 jobs">
+        Today
+      </StepTitle>
+      <ul style={{ margin: 0, padding: 0 }}>
+        <JobListLine
+          time="11:45 AM"
+          title="Owen Clark"
+          line="Lockout, 61 Baltusrol Way"
+          who={who("Chris Lane")}
+          step={<StepCell color="late">25 min late</StepCell>}
+          price="$150"
+          onOpen={nothing}
+        />
+        <JobListLine
+          time="2:15 PM"
+          title="Nina Patel"
+          line="Lockout, 18 Linden Ave"
+          who={who(null)}
+          step={<StepCell color="needsTech">Needs a tech</StepCell>}
+          price="$150"
+          isOpen
+          onOpen={nothing}
+        />
+        <JobListLine
+          time="9:30 AM"
+          title="Harbor Dental and Medical Associates"
+          line="Lockout, 20 Main St"
+          who={who("Dana Stone")}
+          step={<StepCell color="done">Done</StepCell>}
+          price="$1,300.50"
+          paid={<StepCell color="accepted">Invoice sent</StepCell>}
+          onOpen={nothing}
+        />
+      </ul>
+    </div>
+  );
+}
+/** The list of every job, beside an open job, and on a phone. */
+export const EveryJob: StoryObj = {
+  render: () => (
+    <Page>
+      <JobList width={980} />
+      <div style={{ display: "flex", gap: 40, marginBlockStart: 32 }}>
+        <JobList width={580} />
+        <JobList width={350} />
+      </div>
     </Page>
   ),
 };

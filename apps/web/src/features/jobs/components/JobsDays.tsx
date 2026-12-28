@@ -1,0 +1,183 @@
+// Jobs in the new look (B910, design/v4/servlex-look/22-today-colors-web.webp): every job by day, one line
+// each, with its step and how it was paid as solid cells. ADR 0028: JobsTable stands beside it until B920.
+import type { JobsTablePage, JobsTableRow, UnpaidInvoice } from "@jovi/shared";
+import { Button, EmptyState, JobListHead, JobListLine, StepCell, StepTitle } from "@jovi/ui/web";
+import { useId } from "react";
+import { t } from "../../../i18n";
+import { useNow } from "../../ui";
+import { jobRowId, useFocusOnMoved } from "../hooks/use-focus-on-moved";
+import type { GiveJob, GiveTo } from "../hooks/use-give-job";
+import type { JobsPages } from "../hooks/use-jobs-pages";
+import type { DateFilter } from "../jobs";
+import { footText, type ListGroup, type ListRow, listGroups } from "../list-look";
+import { GiveCheck } from "./GiveCheck";
+import { TechPick } from "./TechPick";
+
+export interface JobsDaysProps {
+  page: JobsTablePage;
+  businessId: string;
+  timeZone: string;
+  date: DateFilter | null;
+  me: string | null;
+  canAssign: boolean;
+  worksAlone: boolean;
+  give: GiveJob<JobsTableRow>;
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+  onMarkPaid: (invoice: UnpaidInvoice) => void;
+  older: JobsPages["older"];
+  /** The Not paid pill is on. */
+  isUnpaidOnly: boolean;
+  /** Nothing else is on: an empty list means that nobody owes anything. */
+  onlyUnpaid: boolean;
+  /** Null when there is nothing to clear. */
+  onClearFilters: (() => void) | null;
+}
+
+export function JobsDays(props: JobsDaysProps) {
+  const { page, date, me, give, older } = props;
+  // Ticks each minute: how late a job is moves on with no new ask.
+  const now = useNow();
+  const { canAssign, worksAlone, isUnpaidOnly } = props;
+  const groups = listGroups(page, { now, me, canAssign, worksAlone, isUnpaidOnly });
+  const keepFocusOn = useFocusOnMoved(page);
+  const onGive = ({ job }: ListRow, to: GiveTo) => {
+    keepFocusOn(job.id);
+    give.onGive(job, to);
+  };
+  const isEmpty = groups.length === 0;
+  return (
+    <section className="jobs-days" aria-label={t("jobs.title")}>
+      {isEmpty ? (
+        <Nothing {...props} />
+      ) : (
+        <JobListHead
+          labels={[
+            t("jobs.list.time"),
+            t("jobs.list.customer"),
+            t("jobs.list.job"),
+            worksAlone ? "" : t("jobs.list.tech"),
+            t("jobs.list.step"),
+            t("jobs.list.price"),
+            t("jobs.list.money"),
+          ]}
+        />
+      )}
+      {groups.map((group) => (
+        <Day key={group.id} group={group} {...props} onGive={onGive} />
+      ))}
+      {isEmpty && !older ? null : (
+        <div className="jobs-foot">
+          <span>{isEmpty ? null : footText(page, date, older !== null)}</span>
+          {older ? <Older older={older} /> : null}
+        </div>
+      )}
+      {/* No calendar here: the question says when the tech is busy, not with which job. */}
+      <GiveCheck
+        give={give}
+        me={me}
+        calendar={null}
+        onPickAnother={({ id }) => props.onSelect(id)}
+      />
+    </section>
+  );
+}
+
+/** Not `disabled` while it loads: the focus stays on it. */
+function Older({ older: { onLoad, loading } }: { older: NonNullable<JobsPages["older"]> }) {
+  return (
+    <Button
+      variant="tertiary"
+      size="sm"
+      aria-disabled={loading || undefined}
+      aria-busy={loading || undefined}
+      onClick={loading ? undefined : onLoad}
+    >
+      {t("jobs.older")}
+    </Button>
+  );
+}
+
+function Nothing({ onlyUnpaid, onClearFilters }: JobsDaysProps) {
+  return (
+    <EmptyState
+      title={t(onlyUnpaid ? "jobs.emptyUnpaid" : "jobs.empty")}
+      body={t(onlyUnpaid ? "jobs.emptyUnpaidBody" : "jobs.emptyBody")}
+    >
+      {onClearFilters ? (
+        <Button variant="secondary" onClick={onClearFilters}>
+          {t("jobs.clearFilters")}
+        </Button>
+      ) : null}
+    </EmptyState>
+  );
+}
+
+type RowActions = Omit<JobsDaysProps, "page" | "older"> & {
+  onGive: (row: ListRow, to: GiveTo) => void;
+};
+
+function Day({
+  group: { title, color, end, rows },
+  ...actions
+}: { group: ListGroup } & RowActions) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id}>
+      <StepTitle id={id} color={color} {...(end && { end })}>
+        {title}
+      </StepTitle>
+      <ul className="jobs-day-rows">
+        {rows.map((row) => (
+          <Line key={row.job.id} row={row} {...actions} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Line({ row, ...actions }: { row: ListRow } & RowActions) {
+  const { job, time, title, line, tech, canGive, step, price, paid, unpaid } = row;
+  const isMoving = actions.give.sending.has(job.id);
+  return (
+    <JobListLine
+      id={jobRowId(job.id)}
+      time={time}
+      title={title}
+      line={line}
+      price={price}
+      isOpen={job.id === actions.selectedId}
+      isMoving={isMoving}
+      onOpen={() => actions.onSelect(job.id)}
+      step={<StepCell color={step.color}>{step.words}</StepCell>}
+      who={
+        tech || canGive ? (
+          <TechPick
+            row={row}
+            worksAlone={actions.worksAlone}
+            businessId={actions.businessId}
+            me={actions.me}
+            timeZone={actions.timeZone}
+            calendar={null}
+            isMoving={isMoving}
+            onGive={(to) => actions.onGive(row, to)}
+          />
+        ) : null
+      }
+      paid={
+        unpaid ? (
+          <Button
+            variant="soft"
+            size="sm"
+            aria-label={t("jobs.button.markPaidFor", { name: title })}
+            onClick={() => actions.onMarkPaid(unpaid)}
+          >
+            {t("jobs.button.markPaid")}
+          </Button>
+        ) : paid ? (
+          <StepCell color={paid.color}>{paid.words}</StepCell>
+        ) : null
+      }
+    />
+  );
+}
