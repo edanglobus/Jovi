@@ -4,8 +4,15 @@
 where they show the same screen. Until a page is rebuilt, the app still looks like `../app-2026-12-28/`.
 Plan and rows: `agent-os/specs/2026-12-28-1400-servlex-look`.
 
-Figma page 11, section [523:36](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=523-36), about 100 frames. Read Figma for exact
-values; the pictures here are smaller. Names, numbers and addresses are made up.
+The designs were finished the same day: 26 more screens and the colors on the other pages.
+
+Figma page 11, about 150 frames. Read Figma for exact values; the pictures here are smaller. Names, numbers and addresses are made up.
+Where a screen is in two sections, the later one in this list wins:
+
+- [523:36](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=523-36): the first set
+- [535:36](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=535-36): the 26 screens added later
+- [544:36](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=544-36): the colors of Today on the other pages, and two offers
+- 541:36 was refused: blue cards, numbers and tiles on every page. Don't build from it
 
 | Picture                             | Shows                                                                        |
 | ----------------------------------- | ---------------------------------------------------------------------------- |
@@ -23,6 +30,14 @@ values; the pictures here are smaller. Names, numbers and addresses are made up.
 | `12-empty-and-error-web.webp`       | The same on the web                                                          |
 | `13-dark.webp`                      | Four phone screens in Dark                                                   |
 | `14-web.webp`                       | The other web pages                                                          |
+| `15-web-owner-alone.webp`           | The web for an owner with no techs                                           |
+| `16-web-techs.webp`                 | The web for techs                                                            |
+| `17-import.webp`                    | Import jobs from a file, step by step                                        |
+| `18-compare-months.webp`            | Two months side by side on the web                                           |
+| `19-compare-phone-and-browser.webp` | The same on the phone, and the web in a phone's window                       |
+| `20-emails.webp`                    | What a customer gets by email                                                |
+| `21-today-colors-phone.webp`        | Jobs, Money, Customers, Team, Inventory, Me and the tech's pages, in color   |
+| `22-today-colors-web.webp`          | The same pages on the web                                                    |
 
 ## Rules
 
@@ -35,7 +50,11 @@ values; the pictures here are smaller. Names, numbers and addresses are made up.
 - **Today**: urgent first, done last, each job once. Three jobs a step, then "Show N more". No colored lines beside jobs
 - **The day ends at 00:00** in the business's time zone. Bax is on Today only when no jobs are ahead. A job that comes in at night takes his
   place, and at midnight the next day starts. He is also on First day, Help and Page not found, nowhere else
-- **Offers**: one card each, side by side, the soonest first. A clash is said before the press
+- **Other pages keep their layout and take only the colors.** A section title has the color of what it holds: blue is coming up, teal is happening
+  now, green is done or fine, orange needs you, red is late or not paid, gray waits. A pressed filter takes its color too. The icons in Me are
+  white in a round color. No blue card, day numbers or color tiles outside Today: the product owner refused that ("You took it too far")
+- **Offers**: one card each, side by side, the soonest first. A clash is said before the press. A job someone else took says "Taken" and
+  leaves after 3 seconds, not while a finger is on it. With no price yet it says the percent and the usual range
 - **The owner does jobs too**: "I'll take it" is last in every list of who can go, and the owner's own job has no split
 - **Web is not a wide phone**: it shows two things together (jobs and the team, the form and the day). The phone asks one thing at a time
 - **Customer pages** carry the business's name and a black button, no Servlex blue
@@ -49,5 +68,5 @@ values; the pictures here are smaller. Names, numbers and addresses are made up.
 - "What a customer said" needs reviews in the app, and there are none. It is left out until they exist
 - Inventory, Invoices, Price list, Expenses, My van and stock parts show the look only. They are not approved to build
 
-Not drawn yet: import, compare months, the web for techs, the web in a phone's window, emails, the web for an owner with no techs.
+Not drawn yet: the first day of Inventory.
 Not seen yet: a real iPhone, large text, right to left.

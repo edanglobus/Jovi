@@ -46,6 +46,8 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 - [ ] Given an offer before accept, then no answer of the API and no screen has the street, the notes or the customer
 - [ ] Given an offer at the time of a job the tech has, then it says "You have another job at 2:15 PM" and the button says "Take both"
 - [ ] Given someone else took it, when the tech presses Take it, then it says so, with OK
+- [ ] Given someone else took a job on the screen, then its card says "Taken" and leaves after 3 seconds, but not while a finger is on it
+- [ ] Given a job with no price yet, then the offer says the tech's percent and what this job type usually leaves, and no range without enough past jobs
 - [ ] Given Take it, when Undo is pressed within 5 seconds, then the offer is back for this tech and for the others who had it
 - [ ] Given the tech is already on the way, or 30 seconds passed, when undo is sent, then 409 `undo_too_late` and nothing changes
 - [ ] Given two techs, when one takes a job and undoes while the other accepts, then exactly one of them has it

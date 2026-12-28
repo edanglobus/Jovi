@@ -1,6 +1,6 @@
 # 0028 The new look is built behind a switch
 
-Status: proposed (accepted with spec 2026-12-28-1400-servlex-look)
+Status: accepted
 Date: 2026-12-28
 
 ## Context

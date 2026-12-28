@@ -1,8 +1,8 @@
 # Tasks: the Servlex look
 
-Status: on hold. Edan, 2026-12-28 13:45 UTC: "Wait until i finish the designs". Build nothing before Edan says they are finished
-Look approved by: Edan on 2026-12-28 ("Yes, plan the build")
-Spec approved by: waiting for Edan, with the finished designs (the first yes was taken back)
+Status: approved, building stage 1
+Look approved by: Edan on 2026-12-28 ("Yes, plan the build"), and the finished designs the same day at 14:59 UTC
+Spec approved by: Edan on 2026-12-28 ("Yes, and the designs are finished": save them and build Today and the job page, behind a setting that is off)
 
 Each row is one PR into `pre-develop`, with its tests first. The rows are in `agent-os/product/backlog.md`.
 
