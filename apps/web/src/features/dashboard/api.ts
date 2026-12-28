@@ -5,6 +5,8 @@ import {
   getCalendar,
   getGetStarted,
   hideGetStarted,
+  type MovableStatus,
+  moveJobStatus,
   searchJobs,
   valueOrThrow,
 } from "@jovi/shared";
@@ -29,6 +31,12 @@ export const sendDoNow = async (
   jobId: string,
   body: { businessId: string; techId: string; allowOverlap: boolean },
 ) => valueOrThrow(await getApi().call(doJobNow, { params: { jobId }, body }));
+
+/** On the way or arrived, on the person's own job. `techId`: the tech the row showed. */
+export const sendOwnStep = async (
+  jobId: string,
+  body: { businessId: string; status: MovableStatus; techId: string | undefined },
+) => valueOrThrow(await getApi().call(moveJobStatus, { params: { jobId }, body }));
 
 /** The get started checklist and whether its card shows (B330). */
 export const readGetStarted = async (businessId: string) =>

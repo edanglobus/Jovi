@@ -49,6 +49,7 @@ const api = vi.hoisted(() => ({
   calls: [] as { route: string; input: unknown }[],
   answer: (_route: string, _input: unknown): unknown => undefined,
 }));
+vi.mock("../../config", () => ({ getConfig: () => ({}) }));
 vi.mock("../../api", () => ({
   getApi: () => ({
     call: async (route: { id: string }, input: unknown) => {

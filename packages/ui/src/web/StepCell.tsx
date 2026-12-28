@@ -11,7 +11,7 @@ export function StepCell({ color, children }: StepCellProps) {
     <span
       title={children}
       className={cn(
-        "box-border block w-full truncate rounded-control px-2.5 py-1.5 text-center font-sans text-caption font-[600] text-step-on",
+        "box-border block w-full truncate rounded-control px-1.5 py-1.5 text-center font-sans text-caption font-[600] text-step-on",
         STEP_FILL[color],
       )}
     >

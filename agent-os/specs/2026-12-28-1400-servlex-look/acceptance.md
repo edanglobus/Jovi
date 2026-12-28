@@ -22,24 +22,24 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 
 ## Today, the owner (B897, B899, B904)
 
-- [ ] Given a late job, a job with no tech and a normal day, when Today opens, then the blue card says the late job; without it the job with no tech; else the next job (phone done, B899)
-- [ ] Given it is before noon and no job has started, then the card says good morning with the person's name (phone done, B899)
-- [ ] Given each job of the day, then it shows once, under its step, done last (phone done, B899)
-- [ ] Given more than three jobs in a step, then three show with "Show N more" (phone done, B899)
-- [ ] Given done and open jobs, then Booked, Paid so far and Left for you are whole cents that match the split, and an owner's own job counts whole (phone done, B899)
+- [x] Given a late job, a job with no tech and a normal day, when Today opens, then the blue card says the late job; without it the job with no tech; else the next job (phone B899, web B904)
+- [x] Given it is before noon and no job has started, then the card says good morning with the person's name (phone B899, web B904)
+- [x] Given each job of the day, then it shows once, under its step, done last (phone B899, web B904)
+- [x] Given more than three jobs in a step, then three show with "Show N more" (phone B899, web B904)
+- [x] Given done and open jobs, then Booked, Paid so far and Left for you are whole cents that match the split, and an owner's own job counts whole (phone B899; the web shows jobs done, Booked and Paid so far, as its picture)
 - [x] Given a job with no price, a price of zero, a loss from parts, and an odd cent, then Left for you follows the same rounding as the close
-- [ ] Given no jobs ahead, when it is before 00:00 in the business's time zone, then Bax and the day's numbers show (phone done, B899)
-- [ ] Given no jobs ahead, when a job comes in for tonight, then Bax goes and the job shows (phone done, B899)
-- [ ] Given 00:00 passes while Today is open, then it shows the next day and its jobs (phone done, B899)
-- [ ] Given a job from yesterday is not closed, when the next day starts, then it still shows under Needs you (phone done, B899)
-- [ ] Given a phone and a business in two time zones, then the day is the business's (phone done, B899)
+- [x] Given no jobs ahead, when it is before 00:00 in the business's time zone, then Bax and the day's numbers show (phone B899, web B904)
+- [x] Given no jobs ahead, when a job comes in for tonight, then Bax goes and the job shows (phone B899, web B904)
+- [x] Given 00:00 passes while Today is open, then it shows the next day and its jobs (phone B899, web B904)
+- [x] Given a job from yesterday is not closed, when the next day starts, then it still shows under Needs you (phone B899, web B904)
+- [x] Given a phone and a business in two time zones, then the day is the business's (phone B899, web B904)
 - [x] Given a job is swiped on the phone, then Call customer, Call tech and Change tech show, and a screen reader has the same three as actions
 - [x] Given a job with no phone saved for its tech, then Call tech is not there
-- [ ] Given a business with no techs, then "Who goes" and "Needs a tech" are nowhere (phone done, B899)
-- [ ] Given Today on the web, when a job is dropped on a name or a name is picked in its row, then the tech is changed as by Change tech, with the same overlap question
-- [ ] Given a drop fails, then the job goes back to its place and a sentence says why
-- [ ] Given loading, an error, no connection and two businesses, then each shows as today's page does (phone done, B899)
-- [x] Given the owner has jobs of their own today, then "My jobs" is the first group, with how many are left and the next step as a button, and those jobs are in no other group (phone; the web, B904)
+- [x] Given a business with no techs, then "Who goes" and "Needs a tech" are nowhere (phone B899, web B904)
+- [x] Given Today on the web, when a job is dropped on a name or a name is picked in its row, then the tech is changed as by Change tech, with the same overlap question
+- [x] Given a drop fails, then the job goes back to its place and a sentence says why
+- [x] Given loading, an error, no connection and two businesses, then each shows as today's page does (phone B899, web B904)
+- [x] Given the owner has jobs of their own today, then "My jobs" is the first group, with how many are left and the next step as a button, and those jobs are in no other group (phone B924, web B904)
 - [x] Given the owner has no jobs of their own today, or works alone, then there is no My jobs group (B924)
 - [x] Given one of their own jobs in another list, then it has a You sign that a screen reader says too (B924)
 - [x] Given a job is swiped to the right, then its next step shows, and all the way does it as its button does, with the same questions first (B925)

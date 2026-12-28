@@ -18,3 +18,14 @@
 .page-background.has-room + * {
   padding-block-end: 160px;
 }
+
+/* The new look (ADR 0028): a white page beside a gray menu. A picked background keeps its own color. */
+[data-new-look="on"][data-background="servlex"] .shell-page {
+  background: var(--color-bg-surface);
+}
+[data-new-look="on"][data-background="servlex"] nav:has(~ .shell-page) {
+  background: var(--color-bg-page);
+}
+[data-new-look="on"][data-background="servlex"] nav:has(~ .shell-page) a[aria-current="page"] {
+  background: var(--color-bg-surface);
+}

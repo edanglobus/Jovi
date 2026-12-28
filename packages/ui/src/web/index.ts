@@ -59,6 +59,7 @@ export { DataTableText, type DataTableTextProps } from "./DataTableText";
 export { DatePicker, type DatePickerProps } from "./DatePicker";
 export { DateStepper, type DateStepperProps } from "./DateStepper";
 export { DayCard, type DayCardProps } from "./DayCard";
+export { DayHours, type DayHoursJob, type DayHoursProps } from "./DayHours";
 export { Dialog, type DialogProps } from "./Dialog";
 export { DisclosureRow, type DisclosureRowProps } from "./DisclosureRow";
 export { DotLegend, type DotLegendProps } from "./DotLegend";
@@ -124,6 +125,7 @@ export { HeatGrid, type HeatGridProps, HeatLegend, type HeatLegendProps } from "
 export { HourLines, type HourLinesProps } from "./HourLines";
 export { Icon, type IconName, type IconProps } from "./Icon";
 export { Input, type InputProps } from "./Input";
+export { JobLine, type JobLineProps } from "./JobLine";
 export { JobTypeIcon, type JobTypeIconName } from "./JobTypeIcon";
 export { type LineItem, LineItems, type LineItemsProps } from "./LineItems";
 export { ListRow, type ListRowProps, type ListRowTone } from "./ListRow";

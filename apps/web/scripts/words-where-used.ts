@@ -93,9 +93,12 @@ function countBySection(keys: string[]): string {
 export function wordsWhereUsed(webDir: string): Plugin {
   const src = normalizePath(join(webDir, `src${sep}`));
   // Shared code that names words itself (B461, B465). Not all of the package: a list of words is no use of them.
-  const shared = ["owner-insights.ts", "returning-customers.ts"].map((file) =>
-    normalizePath(join(webDir, "../../packages/shared/src/insights", file)),
-  );
+  const shared = [
+    "insights/owner-insights.ts",
+    "insights/returning-customers.ts",
+    "day-card.ts",
+    "job-steps.ts",
+  ].map((file) => normalizePath(join(webDir, "../../packages/shared/src", file)));
   const enFile = `${src}i18n/en.ts`;
   const wordStart = `${enFile}${WORD}`;
   let config: ResolvedConfig;

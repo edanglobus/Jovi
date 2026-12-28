@@ -165,6 +165,10 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   Get started card (B330, `get-started.ts`, `hooks/use-get-started.ts`): its own read beside the board
   (`["dashboard", "get-started", id]`, every 60 s, `steps=needed`: 3 steps for an owner who works alone, B537), above the day; while it loads or fails nothing
   shows. Job types opens `/settings/job-types` only when Settings shows this business. It stops asking once `show` is false or on a 403 or 404, until the page opens again
+  - In the new look (B904, `useIsNewLook`): `DayBoard` in place of `TodayBody`. `day-look.ts` says it all in words from `ownerDay` and
+    `dayCardWords` of `@jovi/shared`, the same as the phone. A tech picked in a row or a row dropped on a name is `hooks/use-give-job.ts`: the
+    calendar's calls and overlap question, and the row moves only after the API's yes. What a drag does, the row or the job's own panel does too, for keys and touch.
+    The own job's next step is `hooks/use-own-step.ts`, with no location. Page tests of Today mock `../../config`
 - `src/features/calendar/`: `/calendar` (B104, B146, v4 B504, `design/v4/calendar-customers`): Day, Needs a tech
   and a column per tech, or Week, a row per tech, Monday first. View and day are page state, not the URL.
   - Reads, each under `["jobs", "calendar", …]`, so every job action reads them again: `/v1/calendar` with

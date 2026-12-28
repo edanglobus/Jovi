@@ -3,7 +3,17 @@
 import { describe, expect, it, vi } from "vitest";
 import { mount, press, readAloud } from "../testing/phone";
 import { LOGO_LINE } from "./icons/logo-line";
-import { DayCard, LogoLine, StepBar, StepLine, TeamDay, TechCell } from "./web";
+import {
+  DayCard,
+  DayHours,
+  JobLine,
+  LogoLine,
+  StepBar,
+  StepCell,
+  StepLine,
+  TeamDay,
+  TechCell,
+} from "./web";
 
 const buttons = (host: ParentNode) => [...host.querySelectorAll("button")];
 
@@ -169,6 +179,74 @@ describe("@jovi/ui/web TeamDay and TechCell", () => {
       "I'll take it You're free then",
     ]);
     expect(onPick.mock.calls).toEqual([["me"]]);
+    done();
+  });
+});
+
+const LATE = <StepCell {...{ color: "late", children: "25 min late" }} />;
+
+describe("@jovi/ui/web JobLine", () => {
+  it("Given a job of the reader, then its time, customer, You, place, price and cell are read in order, and its name opens it", () => {
+    const onOpen = vi.fn();
+    const { host, done } = mount(
+      <JobLine
+        time="1:00 PM"
+        title="Grace Kim"
+        mark="You"
+        line="Lock change, 9 Meisel Ave"
+        price="$320"
+        cell={LATE}
+        onOpen={onOpen}
+      />,
+    );
+
+    press(buttons(host)[0] as HTMLElement);
+
+    expect(readAloud(host)).toBe(
+      "1:00 PM Grace Kim You Lock change, 9 Meisel Ave $320 25 min late",
+    );
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    done();
+  });
+
+  it("Given it is being sent, then it is busy; with nothing to open, its name is only words", () => {
+    const { host, done } = mount(<JobLine time="1:00 PM" title="Grace Kim" isMoving />);
+
+    expect(host.querySelector("li")?.getAttribute("aria-busy")).toBe("true");
+    expect(buttons(host)).toHaveLength(0);
+    done();
+  });
+});
+
+describe("@jovi/ui/web DayHours", () => {
+  it("Given two jobs at the same time, then they share the width, a short one still has room for its words, and each opens", () => {
+    const onOpen = vi.fn();
+    const job = { minutes: 15, line: "Rekey, 9:00 AM", color: "done", onOpen } as const;
+    const { host, done } = mount(
+      <DayHours
+        label="Your day"
+        fromHour={8}
+        hours={["8 AM", "9 AM", "10 AM"]}
+        nowMinute={null}
+        jobs={[
+          { ...job, id: "a", title: "Alice Wong", startMinute: 540, lane: { lane: 0, of: 2 } },
+          { ...job, id: "b", title: "Tom Reed", startMinute: 540, lane: { lane: 1, of: 2 } },
+        ]}
+      />,
+    );
+
+    const [first, second] = [...host.querySelectorAll<HTMLElement>("button")];
+    if (!first || !second) throw new Error("Two jobs, two buttons");
+    press(second);
+
+    expect(first.style.inlineSize).toBe("50%");
+    expect(second.style.insetInlineStart).toBe("50%");
+    expect(first.style.insetBlockStart).toBe("53px");
+    expect(Number.parseInt(first.style.blockSize, 10)).toBeGreaterThanOrEqual(40);
+    expect(readAloud(host.querySelector("ul") as HTMLElement)).toBe(
+      "Alice Wong Rekey, 9:00 AM Tom Reed Rekey, 9:00 AM",
+    );
+    expect(onOpen).toHaveBeenCalledTimes(1);
     done();
   });
 });

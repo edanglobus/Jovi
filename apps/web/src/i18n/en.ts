@@ -1,5 +1,5 @@
 import type { TextEntry } from "@jovi/shared";
-import { insightTexts, PRODUCT_NAME, statusTexts } from "@jovi/shared";
+import { dayTexts, insightTexts, PRODUCT_NAME, stepTexts } from "@jovi/shared";
 
 // Every word the web shows, by key (constants-and-text.md). US English for V0; `he.ts` comes
 // later with the same keys. Words fit any service business, not only locksmiths.
@@ -256,6 +256,7 @@ export const en = {
   "ui.messages": "Messages",
   "ui.closeMessage": "Close the message",
   "ui.sentTo": "{what} sent to {tech}",
+  "ui.sentToMe": "{what} is your job now",
   "ui.sentChange": "Change",
   "ui.jobCrumb": "#{number}",
   "ui.close": "Close",
@@ -301,7 +302,52 @@ export const en = {
   "ui.drill.tech": "Technician",
   "ui.drill.jobType": "Job type",
   // A job's status word, the same in both apps (B481).
-  ...statusTexts,
+  ...stepTexts,
+
+  // The owner's day in the new look, the same in both apps (B904).
+  ...dayTexts,
+  "dashboard.day.noJobsLine": "When a customer calls, press New job.",
+  "dashboard.day.doneOf": "{done} of {count}",
+  "dashboard.day.jobsDone": "jobs done",
+  "dashboard.day.waiting": "Waiting",
+  "dashboard.day.booked": "booked today",
+  "dashboard.day.paid": "paid so far",
+  "dashboard.day.onMyWay": "On my way",
+  "dashboard.day.imHere": "I'm here",
+  "dashboard.day.closeJob": "Close the job",
+  "dashboard.day.paid.cash": "Paid, cash",
+  "dashboard.day.paid.card": "Paid, card",
+  "dashboard.day.paid.check": "Paid, check",
+  "dashboard.day.paid.zelle": "Paid, Zelle",
+  "dashboard.day.paid.venmo": "Paid, Venmo",
+  "dashboard.day.invoiceSent": "Invoice sent",
+  "dashboard.day.team": "The team",
+  "dashboard.day.yours": "Your day",
+  "dashboard.day.atName": "At {name}'s",
+  "dashboard.day.at": "At {place}",
+  "dashboard.day.lateTo": "{time} late to {name}",
+  "dashboard.day.nextAt": "Next at {time}",
+  "dashboard.day.takeOne": "Take a job when you want",
+  "dashboard.day.dragHint": "Drag a job onto a name to send it, or to take it.",
+  "dashboard.day.dropToSend": "Drop it to send it",
+  "dashboard.day.dropToTake": "Drop it to take it",
+  "dashboard.day.teamFailed": "We couldn't load everyone's day.",
+  "dashboard.day.changeTech": "Change the tech of {name}",
+  "dashboard.day.takeIt": "I'll take it",
+  "dashboard.day.freeFirst": "Free first",
+  "dashboard.day.loadingTechs": "Loading techs…",
+  "dashboard.day.noTechs": "No tech can take jobs yet.",
+  "dashboard.day.techsFailed": "We couldn't load the techs. Close this and try again.",
+  "dashboard.day.moving": "{holder} is on the way",
+  "dashboard.day.movingBody": "Move the job to {name}? {holder} gets a message that the job moved.",
+  "dashboard.day.movingBodySelf": "Move the job to {name}?",
+  "dashboard.day.takeBody": "Take the job yourself? {holder} gets a message that the job moved.",
+  "dashboard.day.keep": "Keep {holder}",
+  "dashboard.day.keepMine": "Keep it",
+  "dashboard.day.move": "Move it",
+  "dashboard.day.stepChanged": "This job changed. Check how it is now and try again.",
+  "dashboard.day.stepFailed": "We couldn't save that step. Try again.",
+  "dashboard.day.stepOffline": "No answer. Check your connection and try again.",
 
   // Dashboard (B100): today's board for the owner (design web 01).
   "dashboard.title": "Today",

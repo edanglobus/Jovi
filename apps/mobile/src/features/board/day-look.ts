@@ -8,11 +8,13 @@ import {
   type BoardJob,
   businessClock,
   callUrl,
+  type DayCardAct,
   type DayJob,
   type DayStep,
-  DEFAULT_LOCALE,
-  firstNameOf,
-  formatDay,
+  dayCardWords,
+  dayCustomer,
+  dayTech,
+  dayTypeAndPlace,
   type OwnerDay,
   ownerDay,
   STEP_LOOK,
@@ -92,21 +94,11 @@ export const daysOf = (
       : [],
   );
 
-const nameOf = ({ customerName, jobType }: BoardJob) => customerName ?? jobType.name;
-const techOf = ({ techName }: BoardJob) => firstNameOf(techName) || personName(techName);
+const nameOf = dayCustomer;
+const techOf = (job: BoardJob) => dayTech(job, { personName });
 const spokenFor = (button: string, job: BoardJob) => `${button} ${nameOf(job)}`;
 
-/** "at 2:15 PM", with its day when that is not today; null with no set time. */
-function whenWords({ scheduledAt }: BoardJob, { day, timeZone }: Board): string | null {
-  if (!scheduledAt) return null;
-  const time = timeText(scheduledAt, timeZone);
-  return businessClock(new Date(scheduledAt), timeZone).day === day
-    ? t("day.when.today", { time })
-    : t("day.when.day", { day: dayText(scheduledAt, timeZone), time });
-}
-
-const typeAndPlace = ({ customerName, jobType, address }: BoardJob): string | undefined =>
-  commas([customerName ? jobType.name : null, address ? shortAddress(address) : null]) || undefined;
+const typeAndPlace = dayTypeAndPlace;
 
 /** Jobs a person works on now open their page to work on: On my way, I'm here, Close. */
 const isWorkedOn = ({ status, techId }: BoardJob, view: BoardView) =>
@@ -128,126 +120,37 @@ type Card = Pick<DayCardProps, "title" | "line"> & {
   action?: { label: string; spoken: string; press: DayPress };
 };
 
-const openAction = (job: BoardJob, view: BoardView): Pick<Card, "action"> => {
-  const press = openPress(job, view);
-  const label = t("day.open");
-  return press ? { action: { label, spoken: spokenFor(label, job), press } } : {};
-};
-
 function assignAction(job: BoardJob, { day, view }: DayOfBoard): Pick<Card, "action"> {
   const href = whoTakesItRoute(job, view.businessId, view.businesses);
   const label = t(day.worksAlone ? "day.take" : "whoTakesIt.assign");
   return href ? { action: { label, spoken: spokenFor(label, job), press: { href } } } : {};
 }
 
-function lateCard({ job, isMine, late }: DayJob, { board, view }: DayOfBoard): Card {
-  const time = late ? spanText(late.since, view.now) : "";
-  const at = job.scheduledAt ? timeText(job.scheduledAt, board.timeZone) : null;
-  const words = {
-    title: isMine ? t("day.lateYou", { time }) : t("day.late", { name: techOf(job), time }),
-    line: commas([nameOf(job), at]),
-  };
-  if (isMine || !late?.phone) return { ...words, ...openAction(job, view) };
-  const label = t("day.call");
-  const press = { url: callUrl(late.phone) };
-  return { ...words, action: { label, spoken: `${label} ${techOf(job)}`, press } };
-}
-
-function needsTechCard(jobs: DayJob[], of: DayOfBoard): Card {
-  const { board, day, view } = of;
-  const count = jobs.length;
-  const title = t(day.worksAlone ? "day.notTaken" : "day.need", { count });
-  const job = jobs[0]?.job;
-  if (!job) return { title };
-  const when = whenWords(job, board);
-  const isAhead = job.scheduledAt !== null && Date.parse(job.scheduledAt) > view.now.getTime();
-  return {
-    title,
-    line:
-      when && isAhead
-        ? t("day.needAt", { count, when })
-        : t("day.needWaits", { count, time: spanText(job.scheduledAt ?? job.since, view.now) }),
-    ...assignAction(job, of),
-  };
-}
-
-function ownCard({ job, step }: DayJob, { board, view }: DayOfBoard): Card {
-  const street = job.address ? shortAddress(job.address) : null;
-  const when = whenWords(job, board);
-  const place = street ?? nameOf(job);
-  if (step === "accepted") {
-    return {
-      title: when ? t("day.ownNext", { when }) : t("day.ownNow"),
-      line: commas([nameOf(job), street]),
-      ...openAction(job, view),
-    };
+function cardAction(act: DayCardAct, of: DayOfBoard): Pick<Card, "action"> {
+  const { job } = act;
+  if (act.kind === "assign") return assignAction(job, of);
+  if (act.kind === "call") {
+    const label = t("day.call");
+    const press = { url: callUrl(act.phone) };
+    return { action: { label, spoken: `${label} ${techOf(job)}`, press } };
   }
-  const title =
-    step === "on_the_way"
-      ? t("day.ownOnTheWay", { place: nameOf(job) })
-      : job.customerName
-        ? t("day.ownAtName", { name: job.customerName })
-        : t("day.ownAt", { place });
-  return { title, line: typeAndPlace(job), ...openAction(job, view) };
-}
-
-function morningCard(jobs: number, needTech: DayJob[], of: DayOfBoard, name: string | null): Card {
-  const all = t("day.morningJobs", { count: jobs });
-  const title = name ? t("day.morningName", { name }) : t("day.morning");
-  const [first] = needTech;
-  if (!first || of.day.worksAlone) return { title, line: all };
-  return {
-    title,
-    line: t("day.morningNeed", {
-      jobs: t("day.jobs", { count: jobs }),
-      count: needTech.length,
-    }),
-    ...assignAction(first.job, of),
-  };
+  const press = openPress(job, of.view);
+  const label = t("day.open");
+  return press ? { action: { label, spoken: spokenFor(label, job), press } } : {};
 }
 
 /** The one thing that matters now. `name`: the person's first name. */
 export function dayCard(of: DayOfBoard, name: string | null): Card {
   const { board, day, view } = of;
-  const { now } = day;
-  switch (now.kind) {
-    case "late":
-      return lateCard(now.job, of);
-    case "morning":
-      return morningCard(now.jobs, now.needTech, of, name);
-    case "needsTech":
-      return needsTechCard(now.jobs, of);
-    case "own":
-      return ownCard(now.job, of);
-    case "notClosed":
-      return {
-        title: t("board.notClosed", { count: now.jobs }),
-        line:
-          now.sinceDay === addDays(board.day, -1)
-            ? t("board.fromYesterday")
-            : t("board.fromDay", { day: formatDay(now.sinceDay, DEFAULT_LOCALE) }),
-      };
-    case "next": {
-      const { job } = now.job;
-      const when = whenWords(job, board);
-      const words = when
-        ? t("day.next", { name: nameOf(job), when })
-        : t("day.nextNow", { name: nameOf(job) });
-      return { title: t("day.calm"), line: words };
-    }
-    case "underWay":
-      return { title: t("day.calm"), line: t("day.underWay", { count: now.jobs }) };
-    case "allDone":
-      return {
-        title: t("day.allDone", { count: now.jobs }),
-        line: t("day.booked", { amount: moneyText(board.totals.bookedCents) }),
-      };
-    case "noJobs":
-      return {
-        title: t("day.none"),
-        ...(may(view, "job.create") && { line: t("board.nothingBookedBody") }),
-      };
-  }
+  const { act, ...words } = dayCardWords({
+    board,
+    day,
+    now: view.now,
+    name,
+    noJobsLine: may(view, "job.create") ? t("board.nothingBookedBody") : undefined,
+    tools: { t, personName, span: (since) => spanText(since, view.now) },
+  });
+  return { ...words, ...(act && cardAction(act, of)) };
 }
 
 /** With two businesses there is still one card: the first of these that is true somewhere. */
