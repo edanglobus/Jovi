@@ -194,7 +194,7 @@ describe("Common questions (B328)", () => {
     expect(questions.map((one) => one.answer)).toEqual([
       expect.stringMatching(/^Go to Me, tap your business, then Invite a tech\./),
       SPLIT_ANSWER,
-      expect.stringMatching(/tap Close week/),
+      expect.stringMatching(/tap Settle up/),
       expect.stringMatching(/^Open the job/),
       expect.stringMatching(/^Yes, if the job is already open on your phone\./),
     ]);

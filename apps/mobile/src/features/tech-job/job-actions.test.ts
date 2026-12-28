@@ -4,7 +4,6 @@ import { jsx } from "react/jsx-runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeRoutes, good, leave, open, seen, settle, start } from "../../../test/screen.fake";
 import { A, scheduled, TECH, workOf } from "./fake-today";
-import { placeOf } from "./job-page";
 import { JobScreen } from "./screens/JobScreen";
 
 const closes = vi.hoisted(() => ({ waits: false }));
@@ -91,6 +90,16 @@ describe("the tech's job page", () => {
     ]);
   });
 
+  it("Given a person who may assign has the job, then there is no Give job back: they are the office", async () => {
+    const owner = await openJob();
+    const ownerCan = owner.canPress("Give job back");
+    await leave();
+    seen.businesses = { [A]: TECH };
+    const tech = await openJob();
+
+    expect([ownerCan, tech.canPress("Give job back")]).toEqual([false, true]);
+  });
+
   it("Given a tech who may not, or a move that waits, then there is no Change tech", async () => {
     closes.waits = true;
     const waits = await openJob();
@@ -106,7 +115,7 @@ describe("the tech's job page", () => {
   it("Given Directions, then it asks which map app for the job's address, and the page says when none opens", async () => {
     seen.openUrl.mockImplementation(async () => Promise.reject(new Error("no app")));
     const page = await openJob();
-    const links = page.parts("HeadCard").flatMap(({ actions }) => actions) as {
+    const links = page.parts("QuickActions").flatMap(({ actions }) => actions) as {
       label: string;
       onPress(): void;
     }[];
@@ -133,24 +142,32 @@ describe("the tech's job page", () => {
   });
 
   // Spec: agent-os/specs/2026-12-27-0140-eighteen-design-changes, 1
-  it("Given a job page, then its head has the street and, under it, the city, over Directions", async () => {
+  it("Given a job page, then right under its head stand the address and the phone, over Directions, Call and Text", async () => {
     const page = await openJob();
 
-    expect(page.parts("HeadCard")[0]?.place).toEqual(placeOf(job.address));
-    expect(page.parts("HeadCard")[0]?.actions).toMatchObject([{ label: "Directions" }, {}, {}]);
+    const text = page.text();
+    expect(page.parts("HeadCard")[0]).toMatchObject({ title: "Kevin Brooks" });
+    expect(text.indexOf("Kevin Brooks")).toBeLessThan(text.indexOf(job.address));
+    expect(page.parts("QuickActions")[0]?.actions).toMatchObject([
+      { label: "Directions" },
+      { label: "Call" },
+      { label: "Text" },
+    ]);
   });
 
-  it('Given a job page, then "Know before you go" comes before the business\'s name', async () => {
+  it("Given a person in one business, then its name isn't on the page; given two, then it is after what to know", async () => {
     fakeRoutes({
       getJobWork: () => good({ ...JOB_WORK, job: { ...job, notes: "Dog in the yard" } }),
     });
+    const one = await open(() => jsx(JobScreen, { businessId: A, jobId: job.id }));
+    const inOne = one.words();
+    await leave();
+    seen.businesses = { ...seen.businesses, other: TECH };
     const page = await open(() => jsx(JobScreen, { businessId: A, jobId: job.id }));
 
-    const titles = page
-      .parts("GroupCard")
-      .map(({ title }) => title)
-      .slice(0, 2);
-    expect(titles).toEqual(["Know before you go", undefined]);
+    const titles = page.parts("GroupCard").map(({ title }) => title);
+    expect(inOne).not.toContain("Bright Home Services");
+    expect(titles.slice(0, 3)).toEqual(["Contact details", "Know before you go", undefined]);
     expect(page.parts("ListRow")[0]?.title).toBe("Bright Home Services");
   });
 });

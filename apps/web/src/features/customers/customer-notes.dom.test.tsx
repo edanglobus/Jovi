@@ -85,7 +85,7 @@ const keepsBreaks = (number: number) =>
   lineOf(number)?.closest(".whitespace-pre-line, .whitespace-pre-wrap") != null;
 
 describe("job notes in the customer panel: the row", () => {
-  it('Given a job with notes, when the customer\'s panel opens, then the notes stand on their own line under "1042 · Dec 17 · Dani" with its number sign, and the amount and status stay as before', async () => {
+  it('Given a job with notes, when the customer\'s panel opens, then the notes stand on their own line under "1042 · Dec 17 · Dani" with its number sign, and the amount stays as before', async () => {
     world.jobs = [noted(1042, GATE)];
 
     await openSarah();
@@ -93,7 +93,6 @@ describe("job notes in the customer panel: the row", () => {
     expect(textOf(1042)).toBe(`${bare(1042)}\n${GATE}`);
     expect(keepsBreaks(1042)).toBe(true);
     expect(words(rowOf(1042))).toContain("$185.00");
-    expect(words(rowOf(1042))).toContain("Done");
   });
 
   it("Given a job with no notes (null), then its row is as before, with no empty line", async () => {

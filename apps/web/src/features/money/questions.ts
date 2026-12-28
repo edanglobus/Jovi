@@ -8,7 +8,7 @@ import { personName, t } from "../../i18n";
 /** Open asks per page; Show more adds the next. */
 export const FIX_REQUESTS_PAGE_SIZE = 20;
 
-/** "1 question from a technician"; "20+ ..." when the API has more. Null when none. */
+/** "1 question from a tech"; "20+ ..." when the API has more. Null when none. */
 export function questionsLine(count: number, more: boolean): string | null {
   if (count === 0) return null;
   return more ? t("money.questions.lineMore", { count }) : t("money.questions.line", { count });

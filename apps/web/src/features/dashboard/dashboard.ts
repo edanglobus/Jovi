@@ -1,7 +1,6 @@
 // Which state Today shows and when it asks again. What it shows, in words: today.ts.
 // Specs: agent-os/specs/2026-12-14-2300-web-dashboard, 2026-12-22-2001-web-today-v4
 import { type Board, type BusinessActions, type Calendar, isGoneCode } from "@jovi/shared";
-import { t } from "../../i18n";
 import {
   firstBusinessWith,
   heldState,
@@ -16,16 +15,6 @@ export const isEmptyDashboard = (board: Board): boolean =>
   board.openNow.length + board.today.length + board.closed.length + board.needsYouCount === 0 &&
   board.unpaid === null &&
   (board.totals.techsOweCents ?? 0) === 0;
-
-/** "4 min" under an hour, "1 h 5 min" after, never below zero (the browser's clock may be behind). */
-export function elapsedText(since: string, now: Date): string {
-  const total = Math.max(0, Math.floor((now.getTime() - Date.parse(since)) / 60_000));
-  const hours = Math.floor(total / 60);
-  const minutes = total % 60;
-  return hours === 0
-    ? t("dashboard.minutes", { minutes })
-    : t("dashboard.hours", { hours, minutes });
-}
 
 /** The board's business (now shared with the calendar in features/ui). */
 export const dashboardBusiness = viewAllBusiness;

@@ -53,15 +53,26 @@ function Words({
   const styles = useStyles();
   const tones = useTones();
   const tech = techOf(row.end);
-  const spoken = [`${row.time} ${row.half}`, row.name, row.line, tech].filter(Boolean).join(", ");
+  const { fontScale } = useWindowDimensions();
+  const spoken = [`${row.time} ${row.half}`, row.name, row.about, row.line, row.status, tech]
+    .filter(Boolean)
+    .join(", ");
   const words: ReactNode = (
     <>
       <View style={styles.text}>
-        <Text style={[styles.name, row.look === "closed" && styles.closedName]}>{row.name}</Text>
+        {/* Large text goes on under itself: nothing is cut then. */}
+        <Text
+          numberOfLines={fontScale > 1 ? undefined : 1}
+          style={[styles.name, row.look === "closed" && styles.closedName]}
+        >
+          {row.name}
+          {row.about ? <Text style={styles.about}>{`, ${row.about}`}</Text> : null}
+        </Text>
         <View style={styles.line}>
           {row.dot ? <View style={styles.dot} /> : null}
           <Text style={[styles.lineText, tones[row.tone]]}>{row.line}</Text>
         </View>
+        {row.status ? <Text style={styles.status}>{row.status}</Text> : null}
       </View>
       {tech ? <Avatar name={tech} /> : null}
     </>
@@ -108,14 +119,17 @@ const useStyles = themed((colors) => ({
   pressed: { backgroundColor: colors.bg.selected },
   text: { flex: 1 },
   name: { ...tokens.text.body, fontWeight: "600", color: colors.text.primary },
+  about: { fontWeight: "400", color: colors.text.secondary },
   closedName: { fontWeight: "500", color: colors.text.secondary },
   line: { flexDirection: "row", alignItems: "center", gap: 6 },
   lineText: { ...tokens.text.bodySmall, flexShrink: 1 },
   dot: { width: DOT, height: DOT, borderRadius: DOT / 2, backgroundColor: colors.status.danger },
+  status: { ...tokens.text.bodySmall, fontWeight: "600", color: colors.text.link },
   assign: { marginStart: "auto", paddingEnd: 14, paddingVertical: tokens.space[1] },
 }));
 
 const useLooks = themed((colors) => ({
+  active: { borderColor: colors.border.brand, backgroundColor: colors.bg.brandSubtle },
   open: { borderColor: colors.border.default, backgroundColor: colors.bg.surface },
   needsTech: {
     borderStyle: "dashed",

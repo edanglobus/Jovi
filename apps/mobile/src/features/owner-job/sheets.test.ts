@@ -33,7 +33,11 @@ vi.mock("@tanstack/react-query", async () =>
 vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui());
 vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
-vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shell());
+vi.mock("../shell", async () => ({
+  ...(await (await import("../../../test/screen.fake")).shell()),
+  // The real frame: what closes it is tested here.
+  ...(await vi.importActual<object>("../shell/components/BottomSheet")),
+}));
 vi.mock("../picker-field", async () => (await import("../../../test/screen.fake")).pickerField());
 vi.mock("../calendar", () => ({ calendarKey: (businessId: string) => ["calendar", businessId] }));
 vi.mock("../new-job", async () => ({

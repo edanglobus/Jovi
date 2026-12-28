@@ -1,7 +1,7 @@
 import type { Settlement } from "@jovi/shared";
-import { Drawer } from "@jovi/ui/web";
+import { Drawer, DrawerAmount, DrawerSection } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import { ErrorState, LoadingState, text } from "../../ui";
+import { ErrorState, LoadingState } from "../../ui";
 import type { SettlementView } from "../hooks/use-money";
 import { settlementAmount, settlementTitle } from "../money";
 import { LineList } from "./LineList";
@@ -37,16 +37,22 @@ export function SettlementDrawer({
         if (!open) onClose();
       }}
     >
-      <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-lg)" }}>
-        <p style={{ ...text("title2"), margin: 0, color: "var(--color-ink)" }}>
-          {settlementAmount(settlement.amountCents)}
-        </p>
+      <DrawerSection>
+        <DrawerAmount>{settlementAmount(settlement.amountCents)}</DrawerAmount>
         {view.state === "loading" ? <LoadingState label={t("money.settlement.loading")} /> : null}
         {view.state === "error" ? (
           <ErrorState title={t("money.settlement.error")} onRetry={view.onRetry} />
         ) : null}
-        {view.data ? <LineList entries={view.data.entries} timeZone={timeZone} /> : null}
-      </div>
+      </DrawerSection>
+      {view.data ? (
+        <DrawerSection title={t("money.settlement.lines")}>
+          <LineList
+            entries={view.data.entries}
+            timeZone={timeZone}
+            balanceCents={settlement.amountCents}
+          />
+        </DrawerSection>
+      ) : null}
     </Drawer>
   );
 }

@@ -48,13 +48,22 @@ describe("jobs to settle in words", () => {
   });
 
   it("Given a person without `customer.view`, then the job is named by its number, not as a removed customer", () => {
-    const nameless = job({ customerName: null });
+    const nameless = job({ customerName: null, address: null });
 
     const rows = [true, false].map((canSeeCustomers) =>
       settleRow("customers", nameless, { ...words, canSeeCustomers }),
     );
 
     expect(rows.map((row) => row.name)).toEqual(["Removed customer", "Job 1042"]);
+  });
+
+  it("Given a customer who was saved with no name, then the job is named by its number, not as a removed customer", () => {
+    const row = settleRow("customers", job({ customerName: null, address: "8 Elm St" }), {
+      ...words,
+      canSeeCustomers: true,
+    });
+
+    expect(row.name).toBe("Job 1042");
   });
 
   it("Given a tech with no settle-up yet, no job or an even balance, then the band says only what is true", () => {

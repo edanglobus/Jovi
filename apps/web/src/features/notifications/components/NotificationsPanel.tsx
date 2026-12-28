@@ -1,6 +1,6 @@
-import { Button } from "@jovi/ui/web";
+import { Button, NoticePanel, TextLink } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import { muted, text, useNow } from "../../ui";
+import { useNow } from "../../ui";
 import { useNotifications } from "../hooks/use-notifications";
 import { timeText } from "../notifications";
 import { NothingNew } from "./NothingNew";
@@ -8,44 +8,31 @@ import { NotificationRow } from "./NotificationRow";
 
 /** The open panel under the bell: the first page of notices, newest first (design 254:12789). */
 export function NotificationsPanel({ id, onClose }: { id: string; onClose: () => void }) {
-  const { state, items, onRetry } = useNotifications(true);
+  const { state, items, onRetry, readAll } = useNotifications(true);
   const now = useNow();
   return (
-    <div
+    <NoticePanel
       id={id}
-      role="dialog"
-      aria-label={t("notifications.title")}
-      style={{
-        position: "absolute",
-        insetBlockStart: "calc(100% + var(--space-sm))",
-        insetInlineEnd: 0,
-        zIndex: 10,
-        // 380, or a phone's width less the page's padding (B416).
-        inlineSize: "min(380px, calc(100vw - var(--space-lg) * 2))",
-        maxBlockSize: "70vh",
-        overflowY: "auto",
-        borderRadius: "var(--radius-lg)",
-        border: "1px solid var(--color-separator)",
-        background: "var(--color-surface)",
-      }}
+      title={t("notifications.title")}
+      close={{ label: t("notifications.close"), onClose }}
+      action={
+        readAll ? <TextLink onClick={readAll}>{t("notifications.readAll")}</TextLink> : undefined
+      }
     >
-      <p style={{ ...text("title2"), margin: 0, padding: "var(--space-lg)" }}>
-        {t("notifications.title")}
-      </p>
       {state === "loading" ? (
-        <p style={{ ...muted, padding: "var(--space-lg)" }}>{t("notifications.loading")}</p>
+        <p className="m-0 p-4 text-body-small text-text-secondary">{t("notifications.loading")}</p>
       ) : null}
       {state === "empty" ? <NothingNew /> : null}
       {state === "error" ? (
-        <div style={{ padding: "var(--space-lg)" }}>
-          <p style={{ ...muted, marginBlockEnd: "var(--space-md)" }}>{t("notifications.failed")}</p>
+        <div className="flex flex-col items-start gap-3 p-4">
+          <p className="m-0 text-body-small text-text-secondary">{t("notifications.failed")}</p>
           <Button variant="secondary" size="sm" onClick={() => onRetry()}>
             {t("ui.error.retry")}
           </Button>
         </div>
       ) : null}
       {state === "ready" ? (
-        <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+        <ul className="m-0 list-none p-0">
           {items.map((item) => (
             <NotificationRow
               key={item.id}
@@ -56,6 +43,6 @@ export function NotificationsPanel({ id, onClose }: { id: string; onClose: () =>
           ))}
         </ul>
       ) : null}
-    </div>
+    </NoticePanel>
   );
 }

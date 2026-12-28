@@ -280,7 +280,8 @@ describe("Insights", () => {
     const none = titles({ kind: "no_jobs" });
     const topics = [cards(untitled).jobTypes, part("areas", untitled)];
 
-    for (const title of few) expect(title).toMatch(/not enough jobs/i);
+    expect(few).toHaveLength(5);
+    for (const title of few) expect(title).not.toMatch(/not enough|dani|carlos|lockout|austin/i);
     for (const title of none) expect(title).toMatch(/\bno jobs\b/i);
     expect(topics.map((one) => one?.title)).toEqual(["Job types", "What you kept, by area"]);
     expect(topics.map((one) => one?.topic)).toEqual([undefined, undefined]);
@@ -422,7 +423,7 @@ describe("Insights", () => {
     expect(titles.slice(-4)).toEqual(page.parts.map(({ title }) => title));
     // Under Unpaid and Estimates; the techs stand between the card and the parts.
     expect(titles.slice(0, 3)).toEqual([
-      "Nobody owes you money",
+      "No customer owes you money",
       "No estimates sent yet",
       "6 customers to call again",
     ]);

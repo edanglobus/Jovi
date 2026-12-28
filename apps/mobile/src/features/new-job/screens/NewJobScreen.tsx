@@ -120,5 +120,5 @@ function NewJobSheet(props: {
 }
 
 const useStyles = themed((colors) => ({
-  screen: { flex: 1, backgroundColor: colors.legacy.background },
+  screen: { flex: 1, backgroundColor: colors.bg.page },
 }));

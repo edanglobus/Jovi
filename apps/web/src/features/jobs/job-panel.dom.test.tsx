@@ -170,13 +170,13 @@ describe("the job beside the list", () => {
   it("Given a phone and an address, then Call is `tel:`, Text is `sms:` and Map asks which map app; given none, then those links are not shown", async () => {
     await openJob(kevin());
     const hrefs = ["Call", "Text"].map((name) => link(name)?.getAttribute("href") ?? "");
-    const map = inDialog("Map");
+    const map = inDialog("Directions");
     const customer = { id: "0193b6a0-7c00-7000-8000-0000000000c1", name: "Kevin Brooks" };
     await openJob(kevin({ address: null }), {
       customer: { ...customer, phone: "", address: "", notes: null },
     });
 
-    const none = ["Call", "Text", "Map"].filter((name) => link(name) ?? inDialog(name));
+    const none = ["Call", "Text", "Directions"].filter((name) => link(name) ?? inDialog(name));
 
     expect(hrefs).toEqual([`tel:${PHONE}`, `sms:${PHONE}`]);
     expect(map?.getAttribute("aria-haspopup")).toBe("menu");
@@ -385,16 +385,20 @@ describe("kept from today's drawer", () => {
     expect(title()).toBe("James Carter");
   });
 
-  it("Given `job.close`, then the Estimate card shows after Money", async () => {
+  it("Given `job.close`, then the estimate and the invoice show after Money", async () => {
+    const papers = () => [
+      ...document.querySelectorAll('[aria-label="Estimate"], [aria-label="Invoice"]'),
+    ];
     await openJob(job());
-    const order = sections();
+    const [first] = papers();
+    const money = section("Money");
+    const isAfter = first && money && money.compareDocumentPosition(first);
     auth.businesses = { [A]: EVERY.filter((one) => one !== "job.close") };
     await openJob(job());
 
-    expect(order).toContain("Money");
-    expect(order.indexOf("Estimate")).toBeGreaterThan(order.indexOf("Money"));
+    expect(isAfter).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(sections()).toContain("Details");
-    expect(sections()).not.toContain("Estimate");
+    expect(papers()).toEqual([]);
   });
 
   it('Given Cancel job, then the reason dialog opens; after it, the panel says "Job canceled."', async () => {

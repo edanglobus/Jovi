@@ -1,11 +1,11 @@
-import { type Board, callUrl } from "@jovi/shared";
+import { type Board, type Calendar, callUrl } from "@jovi/shared";
 import { ButtonLink, GroupCard, ListRow } from "@jovi/ui/web";
 import { personName, t } from "../../../i18n";
 import { AppLink } from "../../ui";
-import { techLine } from "../today";
+import { moreToday, techLine } from "../today";
 
-/** Each tech now: on a job, free or off, with Call. */
-export function YourTechs({ board }: { board: Board }) {
+/** Each tech now: on a job, free or off, what else they have today, with Call. */
+export function YourTechs({ board, calendar }: { board: Board; calendar: Calendar | null }) {
   if (board.techs.length === 0) return <NoTechs />;
   return (
     <GroupCard title={t("dashboard.techs")}>
@@ -16,7 +16,9 @@ export function YourTechs({ board }: { board: Board }) {
             key={tech.id}
             avatar={name}
             title={name}
-            line={techLine(tech, board.timeZone)}
+            line={[techLine(tech, board.timeZone), moreToday(tech, calendar)]
+              .filter(Boolean)
+              .join(" · ")}
             end={
               tech.phone ? (
                 <ButtonLink

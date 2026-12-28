@@ -171,7 +171,8 @@ function earnedCard(data: OwnMonth) {
   const none = t(isRunning ? "myMonth.noJobsYet" : "myMonth.noJobs", { month: longMonth(month) });
   return {
     topic: earnedTopic(month, isRunning),
-    title: dollars(numbers.earningsCents),
+    // Beside the jobs that add up to it, so with its cents.
+    title: (data.firstJobs ? exact : dollars)(numbers.earningsCents),
     lines: [...(numbers.jobsDone === 0 ? [none] : []), ...expectedLines(data)],
     chart: data.firstJobs ? null : earnedChart(data),
   };

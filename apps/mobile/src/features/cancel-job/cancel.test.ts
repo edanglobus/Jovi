@@ -207,7 +207,7 @@ describe("Sending", () => {
     const again = await flow.again();
 
     expect(outcome).toMatchObject({ kind: "failed", closes: false });
-    expect("text" in outcome && outcome.text).toContain("Couldn't complete cancellation");
+    expect("text" in outcome && outcome.text).toContain("Nothing changed");
     expect(rereads()).toBe(1);
     expect(again.kind).toBe("canceled");
     expect(sent).toHaveLength(2);

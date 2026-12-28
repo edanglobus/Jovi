@@ -56,7 +56,7 @@ vi.mock("../auth", async () => (await import("../../../test/jobs-page.fake")).fa
 
 const CANCEL = "Cancel this job?";
 const BUSY = "is busy then";
-const PARTS = "Are you sure?";
+const PARTS = "Parts cost more than the job";
 const PHOTO = {
   attachmentId: "0193b6a0-7c00-7000-8000-0000000000f1",
   url: "https://storage.example.invalid/sign/a.jpg",
@@ -239,7 +239,7 @@ describe("checks over a panel", () => {
       ),
     ),
   )(
-    'Given parts above the amount in %s, then "Are you sure?" is the shared dialog; %s keeps the form and what was typed',
+    'Given parts above the amount in %s, then "Parts cost more than the job" is the shared dialog; %s keeps the form and what was typed',
     async (_where, way, { ask, anyway, field, value, route, sent }) => {
       await ask();
       const look = lookOf(PARTS);

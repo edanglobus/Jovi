@@ -2,7 +2,7 @@
 import { MAX_IMPORT_ROWS } from "@jovi/shared";
 import { Button, ButtonLink, Card, Icon } from "@jovi/ui/web";
 import { type DragEvent, useRef, useState } from "react";
-import { type TextKey, t } from "../../../i18n";
+import { t } from "../../../i18n";
 import { Banner, useCopy } from "../../ui";
 import type { ImportView } from "../hooks/use-import";
 import { count, fileProblemText } from "../words";
@@ -10,19 +10,6 @@ import { count, fileProblemText } from "../words";
 /** Made by `pnpm --filter @jovi/api import-template`. */
 export const TEMPLATE_HREF = "/servlex-past-jobs.xlsx";
 const ACCEPT = ".xlsx,.csv,.xls,text/csv";
-
-function Checks({ lines }: { lines: readonly TextKey[] }) {
-  return (
-    <ul className="import-checks">
-      {lines.map((line) => (
-        <li key={line}>
-          <Icon name="check" size={16} />
-          {t(line)}
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 function DropZone({ busy, onPick }: { busy: boolean; onPick: (file: File) => void }) {
   const input = useRef<HTMLInputElement>(null);
@@ -55,6 +42,7 @@ function DropZone({ busy, onPick }: { busy: boolean; onPick: (file: File) => voi
       >
         {t("imports.choose")}
       </Button>
+      <p className="import-promise">{t("imports.promise")}</p>
       <input
         ref={input}
         type="file"
@@ -77,7 +65,10 @@ function TemplateCard() {
     <Card className="import-card">
       <h2>{t("imports.template.title")}</h2>
       <p>{t("imports.template.line")}</p>
-      <Checks lines={["imports.template.needed", "imports.template.nice"]} />
+      <ul className="import-lines">
+        <li>{t("imports.template.needed")}</li>
+        <li>{t("imports.template.nice")}</li>
+      </ul>
       <div className="import-actions">
         <ButtonLink variant="secondary" icon="download" href={TEMPLATE_HREF} download>
           {t("imports.template.download")}
@@ -94,7 +85,10 @@ function AiCard() {
     <Card className="import-card">
       <h2>{t("imports.ai.title")}</h2>
       <p>{t("imports.ai.line")}</p>
-      <Checks lines={["imports.ai.first", "imports.ai.second"]} />
+      <ol className="import-lines">
+        <li>{t("imports.ai.first")}</li>
+        <li>{t("imports.ai.second")}</li>
+      </ol>
       <div className="import-actions">
         <Button variant="secondary" icon="copy" onClick={() => void copy("ai", text)}>
           {t("imports.ai.copy")}
@@ -131,16 +125,6 @@ export function StartStep({ view }: { view: ImportView }) {
         <TemplateCard />
         <AiCard />
       </div>
-      <Card className="import-promises">
-        <Checks
-          lines={[
-            "imports.promise.see",
-            "imports.promise.emails",
-            "imports.promise.owe",
-            "imports.promise.undo",
-          ]}
-        />
-      </Card>
     </>
   );
 }

@@ -112,7 +112,7 @@ const buttonIn = (scope: Element | null, name: string) =>
   );
 /** The page of a day with nothing on it: Today with one calm line in each empty card. */
 function expectCalmToday(text = pageText(), why?: string) {
-  expect(text, why).toContain("Nothing needs you right now");
+  expect(text, why).toContain("Today's jobs");
   expect(text, why).toContain("No jobs today");
   expect(text, why).not.toContain("Your first job goes here");
 }
@@ -162,10 +162,10 @@ describe("New owner home", () => {
     await show();
 
     const text = pageText();
-    for (const part of ["Jobs today", "Booked", "Collected", "Needs you", "Your techs"]) {
+    for (const part of ["Jobs today", "Booked", "Collected", "Your techs"]) {
       expect(text).toContain(part);
     }
-    expect(clean(card())).toContain("Today's schedule");
+    expect(clean(card())).toContain("Today's jobs");
     expect(clean(card())).toContain("When a customer calls, add the job and send it to a tech.");
     expect(card()?.querySelectorAll("button")).toHaveLength(1);
     expect(text).not.toContain("No jobs today");
@@ -207,7 +207,7 @@ describe("New owner home", () => {
 
     expect(asked("searchJobs")).toHaveLength(0);
     expect(pageText()).toContain("Collected");
-    expect(pageText()).toContain("Today's schedule");
+    expect(pageText()).toContain("Today's jobs");
     expect(createFirstJob()).toBeUndefined();
   });
 

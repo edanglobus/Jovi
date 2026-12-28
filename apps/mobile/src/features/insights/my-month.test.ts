@@ -258,7 +258,7 @@ describe("what is named", () => {
 });
 
 describe("first jobs", () => {
-  it('Given `firstJobs` with 3 jobs, then the page shows those jobs, "7 more jobs and your charts show here", and no charts', () => {
+  it('Given `firstJobs` with 3 jobs, then the page shows those jobs, "Your charts show here after 7 more jobs", and no charts', () => {
     const jobs = [
       jobPay(18, "Car key", [26000, 5500, 7175]),
       jobPay(17, "Lockout", [13500, 0, 4725]),
@@ -272,10 +272,11 @@ describe("first jobs", () => {
       ["Lockout", "$47.25"],
       ["Rekey", "$42.00"],
     ]);
-    expect(words(body.firstJobs?.rows[0])).toContain("$260.00 less $55.00 parts, your 35%");
+    expect(words(body.firstJobs?.rows[0])).toContain("$260 less $55 parts, your 35%");
     expect(words(body.firstJobs?.rows[0])).toMatch(/Dec(ember)? 18/);
-    expect(words(body.firstJobs)).toContain("7 more jobs and your charts show here");
-    expect(body.earned.title).toBe("$2,179");
+    expect(words(body.firstJobs)).toContain("Your charts show here after 7 more jobs");
+    // With its cents, as the jobs under it.
+    expect(body.earned.title).toBe("$2,178.90");
     expect(body.earned.chart).toBeNull();
     expect([body.days, body.numbers, body.jobTypes, body.months]).toEqual([null, null, null, null]);
   });

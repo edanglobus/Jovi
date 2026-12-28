@@ -44,6 +44,29 @@ export const sentRow = notificationFields.extend({ push: z.boolean() }).transfor
   }),
 );
 
+// B886 (20270102003000): null when the reader may not see the job now.
+const jobFacts = z
+  .object({
+    job_type: z.string(),
+    area: z.string().nullable(),
+    scheduled_at: utcTime.nullable(),
+    urgent: z.boolean(),
+    tech_first_name: z.string().nullable(),
+  })
+  .transform((job) => ({
+    jobType: job.job_type,
+    area: job.area,
+    scheduledAt: job.scheduled_at,
+    urgent: job.urgent,
+    techFirstName: job.tech_first_name,
+  }));
+
+/** null: not this person's notice. */
+const factsAnswer = z
+  .object({ facts: jobFacts.nullable(), time_zone: z.string() })
+  .nullable()
+  .transform((answer) => (answer?.facts ? { ...answer.facts, timeZone: answer.time_zone } : null));
+
 const notificationRow = notificationFields.transform(toNotification);
 
 /**
@@ -67,6 +90,8 @@ const listedRow = notificationFields
     amount_cents: z.int().nullable(),
     // Left out by a database from before B721.
     tax_cents: z.int().nullish(),
+    // Left out by a database from before B886.
+    job: jobFacts.nullish(),
     // B173: set on export_ready rows (20261220204100).
     export_id: z.uuid().nullish(),
     // B435: set on job_added rows, null when the reader may not see every job (20261223213300).
@@ -89,6 +114,12 @@ const listedRow = notificationFields
         jobNumber: n.job_number,
         amountCents: n.amount_cents,
         taxCents: n.tax_cents,
+        job: n.job && {
+          area: n.job.area,
+          scheduledAt: n.job.scheduledAt,
+          urgent: n.job.urgent,
+          techFirstName: n.job.techFirstName,
+        },
         exportId: n.export_id ?? null,
         addedJob: n.added_job
           ? {
@@ -174,6 +205,8 @@ export function createNotificationsRepo(db: Db): NotificationsRepo {
         [businessId, jobId],
         notifyAnswer,
       ),
+    jobFacts: (userId, notificationId) =>
+      call(userId, "select messaging.notice_facts($1) as answer", [notificationId], factsAnswer),
     page: (userId, request) =>
       call(
         userId,

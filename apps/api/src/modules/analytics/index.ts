@@ -52,7 +52,7 @@ import { getTechPay } from "./application/get-tech-pay";
 import { listCallAgain } from "./application/list-call-again";
 import { listHistoryMonths } from "./application/list-history-months";
 import { listSettleUps } from "./application/list-settle-ups";
-import type { JobListPort, SheetPort } from "./application/ports";
+import type { BusinessNamesPort, JobListPort, SheetPort } from "./application/ports";
 import { queueJobsExport } from "./application/queue-jobs-export";
 import { exportJobsKind } from "./application/queue-kinds";
 
@@ -75,6 +75,8 @@ export function createAnalyticsModule(deps: {
   db: Db;
   /** The jobs module's searchJobs: the export reads the list only through its door. */
   searchJobs: JobListPort;
+  /** The identity module's: a file says the business's name, not its id. */
+  businessNames: BusinessNamesPort;
   spreadsheet: SheetPort;
   /** Signs read links with the caller's token (request path). */
   storage: FileStorage;
@@ -90,6 +92,7 @@ export function createAnalyticsModule(deps: {
   const jobsFile = {
     searchJobs: deps.searchJobs,
     timeZones: createTimeZoneRepo(deps.db),
+    businessNames: deps.businessNames,
     sheets: deps.spreadsheet,
     exportAudit,
   };

@@ -33,7 +33,7 @@ vi.mock("../../api", async () => (await import("../../../test/jobs-page.fake")).
 vi.mock("../auth", async () => (await import("../../../test/jobs-page.fake")).fakeAuth);
 
 const EXPORT = "0193b6a0-7c00-7000-8000-0000000000e1";
-const READY = "Your export is ready";
+const READY = "Your Excel file is ready";
 const GONE = "This file is no longer available";
 const FAILED = "We couldn't get the file. Try again.";
 
@@ -97,14 +97,16 @@ describe("Notifications after a refusal", () => {
     "Given the notifications are refused (%s), when the next read gets a 500, then no notification shows",
     async (code) => {
       await openPanel();
-      const held = ["Job taken", "Lockout", READY].filter((one) => words(dialog()).includes(one));
+      const held = ["A tech took the job", "Lockout", READY].filter((one) =>
+        words(dialog()).includes(one),
+      );
 
       const refused = await refuse(set("listNotifications"), code);
       await askInto500(set("listNotifications"));
 
       expect(held).toHaveLength(3);
       expect(refused.panel).toContain("We couldn't load your notifications.");
-      expect(seenSince(["Job taken", "Lockout", READY])).toEqual([]);
+      expect(seenSince(["A tech took the job", "Lockout", READY])).toEqual([]);
     },
   );
 

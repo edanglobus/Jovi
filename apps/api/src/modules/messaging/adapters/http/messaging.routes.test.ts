@@ -433,6 +433,45 @@ describe("notification settings for hand-backs (B115)", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-27-2050-notice-facts
+describe("the job a notice is about (B886)", () => {
+  it("Given a row with job facts, when the list is asked, then `job` has the town, the time, urgent and the first name; a database from before leaves it out", async () => {
+    const job = {
+      job_type: "Rekey",
+      area: "Austin",
+      scheduled_at: "2026-12-28T21:00:00+00:00",
+      urgent: true,
+      tech_first_name: "Dana",
+    };
+    const { call } = setup({
+      answer: {
+        notifications_page: () => ({
+          outcome: "ok",
+          notifications: [
+            { ...row(3, OLIVE), job },
+            { ...row(2, OLIVE), job: null },
+            row(1, OLIVE),
+          ],
+        }),
+      },
+    });
+
+    const response = await call("GET", "/v1/notifications", "olive");
+
+    const { items } = (await response.json()) as { items: ListedNotification[] };
+    expect(items.map((n) => n.job)).toEqual([
+      {
+        area: "Austin",
+        scheduledAt: "2026-12-28T21:00:00.000Z",
+        urgent: true,
+        techFirstName: "Dana",
+      },
+      null,
+      undefined,
+    ]);
+  });
+});
+
 // Spec: agent-os/specs/2026-12-23-0032-tech-adds-job (B435, "The owner's notice")
 describe("the notice of a job a tech added (B435)", () => {
   const listed = async (added: unknown) => {

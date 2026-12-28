@@ -473,6 +473,23 @@ describe("the split", () => {
     expect(panel()).not.toMatch(/You (give|keep)|Dani (keeps|gives|gets)/);
   });
 
+  // Spec: agent-os/specs/2026-12-27-1800-qa-round (B889)
+  it("Given an owner's own job, then nobody is asked who has the money or who paid for a part; on a tech's job both are asked", async () => {
+    const row = await openForm();
+    await pick("Cash");
+    await openParts();
+    await press(inPanel("Add a part"));
+    const asked = panel();
+    auth.userId = row.techId;
+    await press(backLink());
+    await startClose();
+
+    expect(asked).toContain("Who has the money");
+    expect(asked).toContain("Who paid for it");
+    expect(panel()).toContain("How");
+    expect(panel()).not.toMatch(/Who has the money|Who paid for it/);
+  });
+
   it('Given the business has the money and paid for a part, then the last line is "Your share with your parts back", not "You keep"', async () => {
     api.answers.previewJobClose = () =>
       ok(split({ paidTo: "business", partsCents: 1_900, techPartsCents: 0 }));

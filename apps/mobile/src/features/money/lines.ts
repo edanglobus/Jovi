@@ -14,8 +14,12 @@ import type { MyBalance } from "./balance";
 
 export type LedgerLine = { title: string; detail: string; amount: string };
 
-/** The tech reads their own lines; `balance`: who owes whom, once it is read. */
-export type OwnLook = { balance?: MyBalance["kind"] | undefined };
+export type LineLook = {
+  /** Who owes whom, from the tech's side, once it is read. */
+  balance?: MyBalance["kind"] | undefined;
+  /** The owner reads a tech's lines; else the tech reads their own. */
+  isOwner?: boolean;
+};
 
 // U+2212, the real minus sign the design uses (acceptance.md), not a hyphen.
 const MINUS = "−";
@@ -46,20 +50,23 @@ function reason(pay: LinePay | null, isOwn: boolean): string | null {
   return t(isOwn ? "money.lines.youTook" : "money.lines.theyTook", words);
 }
 
-/** `own`: the reader is the tech. Without it the owner reads, from the tech's side. */
-export function ledgerLine(entry: ListedLedgerEntry, zone: DateFormat, own?: OwnLook): LedgerLine {
+export function ledgerLine(
+  entry: ListedLedgerEntry,
+  zone: DateFormat,
+  { balance, isOwner = false }: LineLook,
+): LedgerLine {
   const date = formatDate(entry.createdAt, { ...zone, show: "date" });
   const { jobTypeName, jobNumber } = entry;
   const type =
     jobTypeName === null || jobNumber === null
       ? jobTypeName
       : t("money.lines.numbered", { type: jobTypeName, number: jobNumber });
-  const amount = signed(entry.cents, own?.balance);
+  const amount = signed(entry.cents, balance);
   // A job line is titled by its type; a correction keeps its words and names the type beside the date.
   if (entry.kind === "job") {
     return {
       title: type ?? t("money.lines.job"),
-      detail: reason(entry.pay, own !== undefined) ?? date,
+      detail: reason(entry.pay, !isOwner) ?? date,
       amount,
     };
   }

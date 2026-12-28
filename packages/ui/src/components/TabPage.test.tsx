@@ -4,7 +4,7 @@ import { act } from "react";
 import { Appearance } from "react-native";
 import { describe, expect, it, vi } from "vitest";
 import { mount, press, readAloud } from "../../testing/phone";
-import { Badge, Button, Logo, showLook, TabPage } from "../index";
+import { Badge, Button, Logo, PageFooter, showLook, TabPage } from "../index";
 
 vi.mock("../haptic", () => ({ haptic: vi.fn() }));
 vi.mock("react-native", async (load) =>
@@ -21,6 +21,29 @@ const isBefore = (one: Element, other: Element) =>
   Boolean(one.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING);
 
 describe("@jovi/ui TabPage", () => {
+  // Spec: agent-os/specs/2026-12-27-2100-job-pages (A4)
+  it("Given a footer, then it stands after the content, with its button", () => {
+    const onPress = vi.fn();
+    const view = mount(
+      <TabPage
+        title="Nina Patel"
+        topInset={0}
+        footer={
+          <PageFooter bottomInset={34}>
+            <Button onPress={onPress}>Assign</Button>
+          </PageFooter>
+        }
+      >
+        <Badge>{ROWS}</Badge>
+      </TabPage>,
+    );
+
+    press(view.one("button"));
+
+    expect(lines(view.host).slice(-2)).toEqual([ROWS, "Assign"]);
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
   it("Given a title, then it is a heading", () => {
     const view = mount(
       <TabPage title="Money" topInset={59}>
@@ -97,7 +120,11 @@ describe("@jovi/ui TabPage", () => {
   // B676, spec 2026-12-25-2235-backgrounds-dark-mode.
   it("Given a picture behind the title, then it is silent, takes no touches and comes before the words; the content is after both", () => {
     const view = mount(
-      <TabPage title="Today" topInset={59} backdrop={() => <Badge>Street</Badge>}>
+      <TabPage
+        title="Today"
+        topInset={59}
+        backdrop={() => ({ picture: <Badge>Street</Badge>, room: 0 })}
+      >
         <Badge>{ROWS}</Badge>
       </TabPage>,
     );
@@ -112,7 +139,7 @@ describe("@jovi/ui TabPage", () => {
   });
 
   it("Given words not measured yet, then the picture is told so", () => {
-    const backdrop = vi.fn(() => null);
+    const backdrop = vi.fn(() => ({ picture: null, room: 0 }));
 
     const view = mount(
       <TabPage title="Today" subtitle="4 jobs" topInset={59} backdrop={backdrop}>
@@ -122,6 +149,27 @@ describe("@jovi/ui TabPage", () => {
 
     expect(backdrop).toHaveBeenCalledWith(null);
     view.done();
+  });
+
+  // Spec 2026-12-27-1700-after-release-fixes.
+  it("Given a picture that stands under the words, then the content starts under it", () => {
+    const start = (room: number) => {
+      const view = mount(
+        <TabPage
+          title="Today"
+          topInset={59}
+          backdrop={() => ({ picture: <Badge>Street</Badge>, room })}
+        >
+          <Badge>{ROWS}</Badge>
+        </TabPage>,
+      );
+      const titlePart = view.one("heading").parentElement?.parentElement as HTMLElement;
+      const { paddingBottom } = getComputedStyle(titlePart);
+      view.done();
+      return paddingBottom;
+    };
+
+    expect([start(0), start(118)]).toEqual(["14px", "118px"]);
   });
 
   it("Given Clean, then no color is drawn at the top; given Sky, then there is one, but not on a page with a way back", () => {

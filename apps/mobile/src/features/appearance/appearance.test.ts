@@ -27,6 +27,10 @@ vi.mock("../brand", () => ({
   SmallMascotStreet: "SmallMascotStreet",
   Scene: "Scene",
   SmallScene: "SmallScene",
+  scenePlace: (_: string, width: number, wordsEnd: number) => `${wordsEnd} of ${width}`,
+  streetPlace: (width: number, wordsEnd: number) => `${wordsEnd} of ${width}`,
+  sceneRoom: () => 0,
+  streetRoom: () => 0,
 }));
 vi.mock("../shell", () => ({ backOr: () => undefined }));
 
@@ -166,7 +170,7 @@ async function drawnAt(
   let drawn: Drawn | undefined;
   await open(() => {
     const backdrop = door.useTodayPicture({ hour, jobs: JOBS, hasMascot: false, ...rest });
-    drawn = backdrop?.(186) as Drawn | undefined;
+    drawn = backdrop?.(186).picture as Drawn | undefined;
     return null;
   });
   return drawn && { ...drawn.props, of: drawn.type };
@@ -205,9 +209,14 @@ describe("the street on Today", () => {
     ];
 
     expect(seenAt).toEqual([
-      { of: "MascotStreet", sky: "morning", pose: "wave", wordsEnd: 186 },
-      { of: "MascotStreet", sky: "evening", pose: "thumbs-up", wordsEnd: 186 },
-      { of: "MascotStreet", sky: "evening", pose: "asleep", wordsEnd: 186 },
+      { of: "MascotStreet", sky: "morning", pose: "wave", place: "186 of 390" },
+      {
+        of: "MascotStreet",
+        sky: "evening",
+        pose: "thumbs-up",
+        place: "186 of 390",
+      },
+      { of: "MascotStreet", sky: "evening", pose: "asleep", place: "186 of 390" },
     ]);
   });
 
@@ -233,7 +242,7 @@ describe("a scene on Today (B782)", () => {
         look: "dark",
         share: 0.25,
         hasMascot: true,
-        wordsEnd: 186,
+        place: "186 of 390",
       });
     },
   );

@@ -1,4 +1,4 @@
-// `/money`: who owes whom now, each tech's open lines, Close week and the settlement history
+// `/money`: who owes whom now, each tech's open lines, Settle up and the settlement history
 // (v4 B347, `StatStrip`, `DataTable`, `GroupCard`). The API decides every number.
 import { DRAWER_ROOM } from "@jovi/ui/web";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
@@ -179,7 +179,7 @@ function PlainMoney() {
   return <MoneyPanel view={useMoney()} />;
 }
 
-/** `/money`: balances, open lines, Close week and old settlements (F5, F12). Outside a router
+/** `/money`: balances, open lines, Settle up and old settlements (F5, F12). Outside a router
  * (page tests) there is no URL. */
 export function MoneyPage() {
   return useRouter({ warn: false }) ? <RoutedMoney /> : <PlainMoney />;

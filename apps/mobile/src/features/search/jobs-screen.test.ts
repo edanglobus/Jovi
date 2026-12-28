@@ -54,8 +54,10 @@ describe("the screen's parts", () => {
   it("Given an iPhone, when Saved sets is pressed in the filter sheet, then it opens only after that sheet is gone", () => {
     const sheet = read("features/search/components/FilterSheet.tsx");
 
-    expect(sheet).toMatch(/<Modal\b[^>]*\bonDismiss=/);
-    expect(sheet).toMatch(/onPress=\{onSavedSets\}/);
+    expect(sheet).toMatch(/<BottomSheet\b[\s\S]*?\bonDismiss=\{onDismiss\}/);
+    expect(sheet).toMatch(/onPress: onSavedSets\b/);
+    const frame = read("features/shell/components/BottomSheet.tsx");
+    expect(frame).toMatch(/<Modal\b[\s\S]*?onDismiss && \{ onDismiss \}/);
     expect(screen()).toMatch(/sheetHandoff[<(]/);
     expect(screen()).toMatch(
       /onSavedSets=\{\(\) => \{\s*setSheetOpen\(false\);\s*handoff\.hand\("sets", openSets\);\s*\}\}/,
@@ -70,8 +72,9 @@ describe("nothing to show (B541)", () => {
     const code = read("features/search/components/NoJobs.tsx");
 
     expect(code).toMatch(/const newJob = useNewJobAction\(\);/);
-    expect(code).toMatch(/newJob \? "search\.first" : "search\.firstTech"/);
-    expect(code).toMatch(/newJob \? "search\.noneBody" : "search\.noneBodyTech"/);
+    expect(code).toMatch(/newJob\?\.creates \? "search\.first" : "search\.firstTech"/);
+    expect(code).toMatch(/newJob\?\.creates \? "search\.noneBody" : "search\.noneBodyTech"/);
+    expect(code).toMatch(/newJob\.creates \? "newJob\.title" : "addJob\.title"/);
     expect(en["search.noneBody"]).toBe(
       "When a customer calls, add the job here and send it to a tech.",
     );

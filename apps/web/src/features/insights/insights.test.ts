@@ -5,7 +5,7 @@ import { difference, insightsQuery, numberRows, showNumber } from "./insights";
 import { insightsSearch } from "./url";
 
 describe("the difference between two months", () => {
-  it("Given the five numbers of a month, then they read Revenue $18,420, Business profit $9,870, Jobs 142, Avg. ticket $130, Cancel rate 4.2%; none reads —", () => {
+  it("Given the five numbers of a month, then they read Charged $18,420, You kept $9,870, Jobs 142, Average job $130, Canceled 4.2%; none reads —", () => {
     const month = {
       revenueCents: 1842000,
       jobsDone: 142,
@@ -19,11 +19,11 @@ describe("the difference between two months", () => {
     expect(
       numberRows().map(({ key, label, kind }) => [label, showNumber(kind, month[key])]),
     ).toEqual([
-      ["Revenue", "$18,420"],
-      ["Business profit", "$9,870"],
+      ["Charged", "$18,420"],
+      ["You kept", "$9,870"],
       ["Jobs", "142"],
-      ["Avg. ticket", "$130"],
-      ["Cancel rate", "4.2%"],
+      ["Average job", "$130"],
+      ["Canceled", "4.2%"],
     ]);
     expect(showNumber("money", null)).toBe("—");
     expect(showNumber("rate", null)).toBe("—");

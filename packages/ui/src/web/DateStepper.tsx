@@ -22,7 +22,7 @@ export function DateStepper({ title, back, forward }: DateStepperProps) {
       {/* As wide as most dates, so the arrows stay under the pointer from one press to the next. */}
       <h2
         aria-live="polite"
-        className="m-0 min-w-[180px] truncate px-2 text-center text-label text-text-primary tabular-nums"
+        className="m-0 min-w-[180px] truncate max-[600px]:min-w-0 px-2 text-center text-label text-text-primary tabular-nums"
       >
         {title}
       </h2>

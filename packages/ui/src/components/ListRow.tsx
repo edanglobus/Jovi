@@ -13,6 +13,10 @@ export type ListRowTone = "neutral" | "warning" | "error";
 
 export type ListRowProps = Omit<NativeProps<ViewProps>, "children"> & {
   title: string;
+  /** Said for `title` when that is short for something ("Dani owes $176" of "Dani Lopez owes $176"). */
+  spokenTitle?: string;
+  /** The start of `title` that stands out ("Grace Kim" of "Grace Kim, Rekey"); the title stays on one line then. */
+  lead?: string | undefined;
   line?: string;
   /** The line's color: warning for what can't wait, error for what is late. */
   tone?: ListRowTone;
@@ -166,8 +170,23 @@ function End({ amount, value, end, opens, picked, checked }: EndProps) {
   );
 }
 
+/** With large text the title goes on under itself: nothing is cut then. */
+function Title({ title, lead }: { title: string; lead: string | undefined }) {
+  const { fontScale } = useWindowDimensions();
+  const look = "font-sans text-body font-[500] text-text-primary";
+  if (!lead || !title.startsWith(lead)) return <Text className={look}>{title}</Text>;
+  return (
+    <Text numberOfLines={fontScale > 1 ? undefined : 1} className={look}>
+      {lead}
+      <Text className="font-[400] text-text-secondary">{title.slice(lead.length)}</Text>
+    </Text>
+  );
+}
+
 export function ListRow({
   title,
+  spokenTitle = title,
+  lead,
   line,
   tone = "neutral",
   icon,
@@ -201,19 +220,19 @@ export function ListRow({
       disabled={disabled}
       picked={picked}
       checked={checked}
-      aria-label={wholeRow ? spoken([title, line, date?.title, amount, value]) : undefined}
+      aria-label={wholeRow ? spoken([spokenTitle, line, date?.title, amount, value]) : undefined}
       className="min-h-11 flex-row flex-wrap items-stretch"
     >
       <Part
         onPress={wordsOnly}
         disabled={disabled}
-        aria-label={wordsOnly ? spoken([title, line, date?.title]) : undefined}
+        aria-label={wordsOnly ? spoken([spokenTitle, line, date?.title]) : undefined}
         style={isTight ? { flexBasis: room } : undefined}
         className={`min-h-11 shrink grow flex-row items-center gap-3 px-4 py-[11px] ${isWide ? "basis-52" : "basis-40"}`}
       >
         <Start icon={icon} avatar={avatar} date={date} />
         <View className="min-w-0 flex-1">
-          <Text className="font-sans text-body font-[500] text-text-primary">{title}</Text>
+          <Title title={title} lead={lead} />
           {line ? (
             <Text className={`font-sans text-body-small ${LINE_TONES[tone]}`}>{line}</Text>
           ) : null}

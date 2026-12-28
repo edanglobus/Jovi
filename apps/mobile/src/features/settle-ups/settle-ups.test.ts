@@ -195,7 +195,6 @@ describe("Settle-ups screen", () => {
     expect(row.amount).toBe("$416.50");
     expect(row.direction).toBe("Dani paid you");
     expect(row.name).toBe("Dani");
-    expect(row.initial).toBe("D");
     expect(row.period).toBe("Dec 7–12 · 9 jobs");
   });
 
@@ -222,7 +221,6 @@ describe("Settle-ups screen", () => {
     const row = settleUpRow(settleUp({ techName: null }), ZONE, NOW);
 
     expect(row.name).toBe("Removed person");
-    expect(row.initial).toBe("?");
   });
 
   it("Given the chips \"All techs\", Dani, Mike, when the owner taps Dani, then only Dani's settle-ups show and Dani's chip is selected", async () => {
@@ -256,14 +254,14 @@ describe("Settle-ups screen", () => {
     expect(chips[1]?.label).toBe("Removed person");
   });
 
-  it('Given no settle-up, when the owner opens Settle-ups, then "No settle-ups yet" and "When you close a week with a tech on Balances, it shows here with its jobs." show, with no button', () => {
+  it('Given no settle-up, when the owner opens Settle-ups, then "No settle-ups yet" and "When you settle up with a tech in Money, it shows here with its jobs." show, with no button', () => {
     const view = settleUpsState({ items: [], isPending: false, errorCode: null, offline: false });
     const empty = settleUpsEmpty();
 
     expect(view).toBe("empty");
     expect(empty.title).toBe("No settle-ups yet");
     expect(empty.body).toBe(
-      "When you close a week with a tech on Balances, it shows here with its jobs.",
+      "When you settle up with a tech in Money, it shows here with its jobs.",
     );
     expect(empty).not.toHaveProperty("action");
   });
@@ -368,12 +366,12 @@ describe("One settle-up screen", () => {
     expect(jobsShown(dani.jobs.slice(0, 2), false, ZONE).moreLabel).toBeNull();
   });
 
-  it('Given a job row "#1043 · Water heater repair", "Sat, Dec 12 · cash", "$420.00", when tapped, then the job\'s read-only screen opens', () => {
+  it('Given a job row "Water heater repair · #1043", "Sat, Dec 12 · cash", "$420.00", when tapped, then the job\'s read-only screen opens', () => {
     const job = jobRow(3);
 
     const row = settleUpJobRow(job, ZONE);
 
-    expect(row.title).toBe("#1043 · Water heater repair");
+    expect(row.title).toBe("Water heater repair · #1043");
     expect(row.subtitle).toBe("Sat, Dec 12 · cash");
     expect(row.amount).toBe("$420.00");
     expect(settleUpJobRoute(job.jobId)).toEqual({

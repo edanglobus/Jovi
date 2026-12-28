@@ -5,7 +5,7 @@
 // - `compareHref(month, with)`: "/insights/compare?month=2026-11&with=2026-10"
 // - `compareCards(a, b)`, each side `{ month, numbers }` (numbers: the answer's `current`), gives
 //   `{ a, b, difference }`, each `{ title, subtitle, rows }`; `subtitle` is a string or null; rows
-//   are in design order (Revenue, Business profit, Jobs, Avg. ticket, Cancel rate), each
+//   are in design order (Charged, You kept, Jobs, Average job, Canceled), each
 //   `{ key, label, value }`; Difference rows also carry `news`: "good", "bad" or "none"
 
 import type { MonthNumbers } from "@jovi/shared";
@@ -31,7 +31,7 @@ const numbers = (parts: Partial<MonthNumbers> = {}): MonthNumbers => ({
   ...parts,
 });
 
-// Design Compare periods, column B (November 2025).
+// Design Compare months, column B (November 2025).
 const lastYear = (parts: Partial<MonthNumbers> = {}) =>
   numbers({
     revenueCents: 1295000,
@@ -102,11 +102,11 @@ describe("compare cards and difference", () => {
 
     expect(cards.a.title).toBe("November 2026");
     expect(cards.a.rows.map((row) => row.label)).toEqual([
-      "Revenue",
-      "Business profit",
+      "Charged",
+      "You kept",
       "Jobs",
-      "Avg. ticket",
-      "Cancel rate",
+      "Average job",
+      "Canceled",
     ]);
     expect(values(cards.a)).toEqual(["$18,420", "$9,870", "142", "$130", "4.2%"]);
   });

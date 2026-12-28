@@ -1,11 +1,13 @@
+import { NoticeBell } from "@jovi/ui/web";
 import { useEffect, useId, useRef, useState } from "react";
 import { t } from "../../../i18n";
-import { Icon } from "../../ui";
+import { useUnread } from "../hooks/use-notifications";
 import { NotificationsPanel } from "./NotificationsPanel";
 
 /** The toolbar bell (design 161:8593): opens the panel; Escape or a click outside closes it. */
 export function NotificationsBell() {
   const [open, setOpen] = useState(false);
+  const unread = useUnread();
   const holder = useRef<HTMLDivElement>(null);
   const bell = useRef<HTMLButtonElement>(null);
   const panelId = useId();
@@ -27,30 +29,18 @@ export function NotificationsBell() {
     };
   }, [open]);
   return (
-    <div ref={holder} style={{ position: "relative" }}>
-      <button
+    <div ref={holder} className="relative">
+      <NoticeBell
         ref={bell}
-        type="button"
-        aria-label={t("notifications.title")}
-        aria-expanded={open}
-        aria-haspopup="dialog"
-        aria-controls={open ? panelId : undefined}
-        onClick={() => setOpen((was) => !was)}
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          inlineSize: 40,
-          blockSize: 40,
-          borderRadius: "var(--radius-full)",
-          border: "1px solid var(--color-separator)",
-          background: "var(--color-surface)",
-          color: "var(--color-ink)",
-          cursor: "pointer",
-        }}
-      >
-        <Icon name="bell" />
-      </button>
+        label={t("notifications.title")}
+        news={
+          unread > 0
+            ? { count: unread, words: t("notifications.news", { count: unread }) }
+            : undefined
+        }
+        panelId={open ? panelId : undefined}
+        onPress={() => setOpen((was) => !was)}
+      />
       {open ? <NotificationsPanel id={panelId} onClose={() => setOpen(false)} /> : null}
     </div>
   );

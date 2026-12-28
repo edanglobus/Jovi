@@ -13,6 +13,7 @@ import {
   card,
   cells,
   changeBusinesses,
+  compared,
   downloads,
   emptyHistory,
   endPage,
@@ -40,7 +41,6 @@ import {
   press,
   read,
   reload,
-  rowIn,
   sentTo,
   shown,
   shownMonth,
@@ -118,7 +118,7 @@ describe("this month in v4", () => {
 });
 
 describe("technician payroll in v4", () => {
-  it("Given tech pay, then the table has a row per tech in the API's order, and the strip shows the API's total for Jobs, Revenue, Parts paid back and Tech share; nothing is added up in the app", async () => {
+  it("Given tech pay, then the table has a row per tech in the API's order, and the strip shows the API's total for Jobs, Charged, Parts paid back and Tech share; nothing is added up in the app", async () => {
     await open();
 
     expect(tableRows(payroll()).map(cells)).toEqual([
@@ -126,7 +126,7 @@ describe("technician payroll in v4", () => {
       ["Dani", "58", "$36,240.00", "$120.00", "$3,344.00"],
     ]);
     // Not the sum of the two rows.
-    const total = ["Jobs", "Revenue", "Parts paid back", "Tech share"].map((label) =>
+    const total = ["Jobs", "Charged", "Parts paid back", "Tech share"].map((label) =>
       stat(label, payroll()),
     );
     expect(total).toEqual([["1,300"], ["$79,280.00"], ["$200.00"], ["$13,549.00"]]);
@@ -285,7 +285,7 @@ describe("insights states and layout in v4", () => {
   const HELD = {
     month: () => strip(),
     history: () => (openButton(tableRow("November 2026")) ? table() : undefined),
-    compare: () => card("Difference"),
+    compare: () => compared("Difference")[0]?.[1],
   };
 
   it.each([
@@ -297,7 +297,7 @@ describe("insights states and layout in v4", () => {
     async (page, at, route, held) => {
       api.answers[route] = never;
       await open(at);
-      expect(shown(), "loading").toContain("Calculating revenue…");
+      expect(shown(), "loading").toContain("Adding up your numbers…");
       expect(document.querySelector("[data-skeleton]"), "loading").not.toBeNull();
 
       api.answers[route] = () => failed("internal");
@@ -330,9 +330,9 @@ describe("insights states and layout in v4", () => {
       await open(at);
       if (page === "Compare") {
         // No empty state: a month with no jobs shows its zeros.
-        expect(read(rowIn("November 2026", "Revenue")), "empty").toBe("Revenue $0");
+        expect(compared("November 2026")[0]?.[1].textContent, "empty").toBe("$0");
       } else {
-        expect(shown(), "empty").toContain("No collected revenue in this period");
+        expect(shown(), "empty").toContain("Nothing collected in this period");
         expect(held(), "empty").toBeUndefined();
       }
       if (page === "This month") {
@@ -360,17 +360,19 @@ describe("insights states and layout in v4", () => {
     await open(HISTORY);
 
     expect([monthTable, table()]).toEqual([undefined, undefined]);
-    const pay = { Jobs: "58", Revenue: "$36,240.00", "Parts paid back": "$120.00" };
+    const pay = { Jobs: "58", Charged: "$36,240.00", "Parts paid back": "$120.00" };
     for (const [label, value] of Object.entries({ ...pay, "Tech share": "$3,344.00" })) {
       expect(names(dani, label, value), `${label} in "${dani}"`).toBe(true);
     }
     expect(total).toContain("$13,549.00");
     const november = cardOf("November 2026");
-    const month = { Revenue: "$18,420", Profit: "$9,870", Jobs: "142", "Avg. ticket": "$130" };
-    for (const [label, value] of Object.entries({ ...month, "vs prev.": "↑ 12%" })) {
+    const month = { "You kept": "$9,870", "Average job": "$130" };
+    for (const [label, value] of Object.entries(month)) {
       expect(names(november, label, value), `${label} in "${november}"`).toBe(true);
     }
-    expect(november).toContain("Closed");
+    expect(november).toContain("$18,420 charged");
+    expect(november).toContain("142 jobs");
+    expect(november).toContain("↑ 12% vs month before");
   });
 });
 
@@ -378,7 +380,7 @@ describe("insights permissions in v4", () => {
   it.each([
     ["This month", "/insights", () => number("Charged")?.[0]],
     ["History", HISTORY, () => picked()[0]],
-    ["Compare", COMPARE, () => rowIn("Difference", "Revenue") && "Difference"],
+    ["Compare", COMPARE, () => compared("Difference").length > 0 && "Difference"],
   ])(
     'Given no `analytics.view_all`, then "No access to insights" shows and nothing is asked: %s',
     async (_page, at, held) => {
@@ -459,6 +461,6 @@ describe("insights permissions in v4", () => {
     for (const old of ["$18,420", "$3,344.00", "Dani", "Bea", "Rekey", "Downloaded"]) {
       expect(shown()).not.toContain(old);
     }
-    expect(shown()).toContain("Calculating revenue…");
+    expect(shown()).toContain("Adding up your numbers…");
   });
 });

@@ -66,6 +66,8 @@ describe("the card on a job", () => {
     async (status) => {
       const card = await openCard(jobOf({ status }));
 
+      // The button says it all: no title over it.
+      expect(card.words()).toEqual(["Create invoice"]);
       await card.press("Create invoice");
 
       expect(seen.router.push).toHaveBeenCalledWith({

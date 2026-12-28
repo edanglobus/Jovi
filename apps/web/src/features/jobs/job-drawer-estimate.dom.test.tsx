@@ -1,5 +1,5 @@
 // Spec: agent-os/specs/2026-12-22-2307-estimate-screens (B334 part 1), "Card in the job drawer".
-// The jobs page with its hooks in happy-dom. The card is a <section> headed "Estimate".
+// The jobs page with its hooks in happy-dom. The card is a <section> named "Estimate".
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { estimate, FAILED_AT } from "../../../test/estimate-page.fake";
 import {
@@ -36,7 +36,7 @@ vi.mock("../auth", async () => (await import("../../../test/jobs-page.fake")).fa
 const PRICER = [...OWNER, "job.close"];
 const card = () =>
   [...(dialog()?.querySelectorAll("section") ?? [])].find(
-    (one) => words(one.querySelector("h2, h3")) === "Estimate",
+    (one) => one.getAttribute("aria-label") === "Estimate",
   );
 const linkIn = (name: string) =>
   [...(card()?.querySelectorAll("a") ?? [])].find((one) => words(one) === name);

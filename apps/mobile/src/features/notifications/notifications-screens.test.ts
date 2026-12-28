@@ -115,16 +115,16 @@ afterEach(async () => {
 });
 
 describe("the list", () => {
-  it('Given a notification not read yet, then its row has "New", its title, and a line with the business and the time; given a read one, then no "New"', async () => {
+  it('Given a notification not read yet, then its row has "New", its title, and a line with the job and the time; given a read one, then no "New"', async () => {
     list([notice(1), notice(2, { ...READ, category: "job_changed" })]);
 
     const inbox = await open(InboxRoute);
 
     expect(inbox.rows()).toEqual([
-      { title: "Job offer · Lockout", line: `Bright Home, ${TIME}`, end: "New" },
+      { title: "You have a new job offer", line: `Lockout · ${TIME}`, end: "New" },
       {
-        title: "New, changed or canceled job · Lockout",
-        line: `Bright Home, ${TIME}`,
+        title: "New, changed or canceled job",
+        line: `Lockout · ${TIME}`,
         end: undefined,
       },
     ]);
@@ -147,8 +147,8 @@ describe("the list", () => {
       });
     const inbox = await open(InboxRoute);
 
-    await inbox.press("Job offer · Lockout");
-    await inbox.press("Your export is ready");
+    await inbox.press("You have a new job offer");
+    await inbox.press("Your Excel file is ready");
 
     expect(api.asked("readNotification").map(({ params }) => params?.notificationId)).toEqual([
       idOf(1),
@@ -167,9 +167,9 @@ describe("the list", () => {
     const inbox = await open(InboxRoute);
 
     // A ListRow draws its chevron only with an `onPress`.
-    expect(inbox.row("New sign-in on another device")).toBeDefined();
-    expect(inbox.canPress("New sign-in on another device")).toBe(false);
-    expect(inbox.canPress("Job offer · Lockout")).toBe(true);
+    expect(inbox.row("New log in on another device")).toBeDefined();
+    expect(inbox.canPress("New log in on another device")).toBe(false);
+    expect(inbox.canPress("You have a new job offer")).toBe(true);
   });
 
   it("Given 60 notifications, then each is its own item of the list, in one card, and the end of the list asks for the next page", async () => {
@@ -200,7 +200,7 @@ describe("the list", () => {
 
 // B707. Spec: agent-os/specs/2026-12-26-2141-phone-open-job-notice
 describe("the added job notice", () => {
-  const PLAIN = `Bright Home, ${TIME}`;
+  const PLAIN = `Lockout · Bright Home · ${TIME}`;
   const WARNED = `${PLAIN} · This customer already has an open job`;
   const added = (
     n: number,
@@ -218,7 +218,7 @@ describe("the added job notice", () => {
     seen.businesses = { [A]: OWNER, [B]: OWNER };
   });
 
-  it('Given a `job_added` notice whose customer had another open job, when the inbox shows it, then its line is the business, the time and "This customer already has an open job"', async () => {
+  it('Given a `job_added` notice whose customer had another open job, when the inbox shows it, then its line is the job, the business, the time and "This customer already has an open job"', async () => {
     list([added(1, true)]);
 
     const inbox = await open(InboxRoute);
@@ -227,7 +227,7 @@ describe("the added job notice", () => {
   });
 
   // The next two also list a warned row, so a phone that never warns can't pass them.
-  it("Given a `job_added` notice whose customer had no other open job, then its line is only the business and the time", async () => {
+  it("Given a `job_added` notice whose customer had no other open job, then its line is only the job, the business and the time", async () => {
     list([added(1, false), added(2, true)]);
 
     const inbox = await open(InboxRoute);
@@ -235,7 +235,7 @@ describe("the added job notice", () => {
     expect(linesOf(inbox)).toEqual([PLAIN, WARNED]);
   });
 
-  it("Given a `job_added` notice with no `addedJob` (the person may not see every job there), then its line is only the business and the time", async () => {
+  it("Given a `job_added` notice with no `addedJob` (the person may not see every job there), then its line is only the job, the business and the time", async () => {
     list([added(1, true, { addedJob: null }), added(2, true)]);
 
     const inbox = await open(InboxRoute);
@@ -250,7 +250,7 @@ describe("the added job notice", () => {
 
     expect(linesOf(inbox)).toEqual([
       PLAIN,
-      `Key Pro, ${TIME} · This customer already has an open job`,
+      `Lockout · Key Pro · ${TIME} · This customer already has an open job`,
     ]);
   });
 });
@@ -397,14 +397,14 @@ describe("the settings", () => {
     const settings = await open(SettingsRoute);
     const shown = settings.switches();
 
-    await settings.toggle("Job reminder", false);
+    await settings.toggle("Your next job is coming up", false);
 
     expect(shown).toEqual([
-      { label: "Job offer", on: true, disabled: true },
-      { label: "Job reminder", on: true, disabled: false },
-      { label: "Week closed", on: false, disabled: false },
+      { label: "A job is offered to you", on: true, disabled: true },
+      { label: "Your next job is coming up", on: true, disabled: false },
+      { label: "You were settled up", on: false, disabled: false },
     ]);
-    expect(settings.reads("Job offer", "Always on")).toBe(true);
+    expect(settings.reads("A job is offered to you", "Always on")).toBe(true);
     expect(api.asked("setNotificationSetting")).toEqual([
       { params: { category: "job_reminder" }, body: { businessId: A, enabled: false } },
     ]);
@@ -424,8 +424,8 @@ describe("the settings", () => {
     await two.pick("Business 2");
 
     expect(chips).toEqual(["Business 1", "Business 2"]);
-    expect(first).toEqual(["Job reminder"]);
-    expect(two.switches().map(({ label }) => label)).toEqual(["Week closed"]);
+    expect(first).toEqual(["Your next job is coming up"]);
+    expect(two.switches().map(({ label }) => label)).toEqual(["You were settled up"]);
     await leave();
     seen.businesses = { [A]: TECH };
     expect((await open(SettingsRoute)).chips()).toEqual([]);
@@ -475,7 +475,7 @@ describe("refused reads", () => {
 
     expect(offline).not.toContain("Lockout");
     expect(offline).toContain("Try again");
-    expect(inbox.rows().map(({ title }) => title)).toEqual(["Job offer · Rekey"]);
+    expect(inbox.rows().map(({ line }) => line)).toEqual([`Rekey · ${TIME}`]);
   });
 
   it.each(REFUSALS)(
@@ -526,7 +526,7 @@ describe("refused reads", () => {
       const save = held();
       api.routes.setNotificationSetting = save.route;
       const settings = await open(SettingsRoute);
-      await settings.toggle("Job reminder", false);
+      await settings.toggle("Your next job is coming up", false);
       api.routes.listNotificationSettings = () => bad("permission_denied", 403);
       await readAgain();
       const refused = settings.switches();

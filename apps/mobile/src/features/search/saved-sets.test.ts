@@ -78,13 +78,13 @@ describe("the way in", () => {
     expect(tab).not.toContain("SavedSetsButton");
   });
 
-  it("given the Saved sets button, when it is pressed, then the Saved sets sheet opens with “Saved sets” and “Filters you use often, one tap away.”", () => {
+  it("given the Saved sets button, when it is pressed, then the Saved sets sheet opens with “Saved sets” and, with none yet, how to get one", () => {
     const sets: SavedFilter[] = [];
 
     const sheet = savedSetsView(sets, noPicks(), techs);
 
     expect(sheet.title).toBe("Saved sets");
-    expect(sheet.subtitle).toBe("Filters you use often, one tap away.");
+    expect(sheet.subtitle).toBe("None yet. Pick some filters, then save them here.");
   });
 });
 
@@ -132,6 +132,21 @@ describe("Saved sets sheet", () => {
     ]);
   });
 
+  it("given a saved set, when the sheet shows, then its line says what the sets are for", () => {
+    expect(savedSetsView([savedSet({})], noPicks(), techs).subtitle).toBe(
+      "Filters you use often, one tap away.",
+    );
+  });
+
+  it("given sets that aren't read yet or a read that failed, when the sheet shows, then it never says there are none", () => {
+    expect(savedSetsView(null, noPicks(), techs).subtitle).toBe(
+      "Filters you use often, one tap away.",
+    );
+    expect(savedSetsView([], noPicks(), techs).subtitle).toBe(
+      "None yet. Pick some filters, then save them here.",
+    );
+  });
+
   it("given a set with tech Mike and this week, when its summary shows, then it reads “Tech: Mike · This week”", () => {
     const set = savedSet({ filters: { techIds: [MIKE], date: "this_week" } });
 
@@ -155,7 +170,7 @@ describe("Saved sets sheet", () => {
 
     expect(sheet).toEqual({
       title: "Saved sets",
-      subtitle: "Filters you use often, one tap away.",
+      subtitle: "None yet. Pick some filters, then save them here.",
       rows: [],
       save: "Save current filters",
       saving: false,

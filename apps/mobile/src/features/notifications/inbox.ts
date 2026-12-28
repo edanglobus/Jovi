@@ -10,8 +10,11 @@ import {
   DEFAULT_LOCALE,
   EXPORT_KEEP_DAYS,
   type ExportWithLink,
+  firstNameOf,
   formatDate,
   formatMoney,
+  listedJobWords,
+  namedNotice,
   notificationAudience,
   type PermissionKey,
   type SavedExport,
@@ -25,10 +28,9 @@ import type { ShareDevice } from "../shell";
 export interface InboxRow {
   id: string;
   businessId: string;
-  /** Category words, plus the job title when the caller may see the job (`notifications.rowTitle`);
-   * a closed job's number and, for money rights, its amount (B218). */
+  /** What happened (`notifications.says.*`); a closed job's number and, for money rights, its amount (B218). */
   title: string;
-  /** The business it came from (B141). */
+  /** The job when the person may see it, and the business when they are in several (B141). */
   subtitle: string;
   time: string;
   /** The customer already had an open job when a tech added this one (B707). */
@@ -61,24 +63,40 @@ function timeWords(createdAt: string, now: Date, timeZone: string): string {
   return formatDate(createdAt, { locale: DEFAULT_LOCALE, timeZone, show: "date" });
 }
 
-/** B218: "Job #1042 closed", plus what the customer paid, tax too (B721), for people with money rights (the API decides). */
-function closedTitle(
-  number: number,
-  { amountCents, taxCents }: Pick<ClientListedNotification, "amountCents" | "taxCents">,
-): string {
-  if (amountCents === null) return t("notifications.jobClosed", { number });
-  return t("notifications.jobClosedAmount", {
-    number,
-    amount: formatMoney((amountCents + (taxCents ?? 0)) as Cents),
-  });
+/** What the customer paid, tax too (B721), for people with money rights (the API decides). */
+const paidText = ({ amountCents, taxCents }: ClientListedNotification): string | null =>
+  amountCents === null ? null : formatMoney((amountCents + (taxCents ?? 0)) as Cents);
+
+/** B218: "Job #1042 closed", plus what the customer paid. */
+function closedTitle(number: number, n: ClientListedNotification): string {
+  const amount = paidText(n);
+  if (amount === null) return t("notifications.jobClosed", { number });
+  return t("notifications.jobClosedAmount", { number, amount });
 }
 
 function rowTitle(n: ClientListedNotification): string {
+  const named = namedNotice(n);
+  if (named) return t(`notifications.named.${named.kind}`, { name: named.name });
   if (n.category === "job_closed" && n.jobNumber !== null) {
     return closedTitle(n.jobNumber, n);
   }
-  const category = t(`notifications.category.${n.category}`);
-  return n.jobTitle ? t("notifications.rowTitle", { category, job: n.jobTitle }) : category;
+  if (n.addedJob?.techName) {
+    return t("notifications.addedBy", { name: firstNameOf(n.addedJob.techName) });
+  }
+  return t(`notifications.says.${n.category}`);
+}
+
+function rowLine(
+  n: ClientListedNotification,
+  isInSeveral: boolean,
+  timeZone: string | null,
+): string {
+  const look = { locale: DEFAULT_LOCALE, timeZone, urgentWord: t("notifications.urgent") };
+  // Its title has the amount when it names nobody.
+  const paid = n.category === "job_closed" && namedNotice(n) ? paidText(n) : null;
+  return [...listedJobWords(n, look), paid, isInSeveral ? n.businessName : null]
+    .filter((words) => words)
+    .join(" · ");
 }
 
 // Saved exports in the inbox (B302). Spec: agent-os/specs/2026-12-21-0104-phone-big-export-queue
@@ -123,7 +141,12 @@ function exportLook(read: ExportRead | undefined): ExportLook | null {
 const jobsWords = (jobs: number) =>
   t("notifications.exportJobs", { count: jobs, jobs: jobs.toLocaleString(DEFAULT_LOCALE) });
 
-function exportWords(n: ClientListedNotification, read: ExportRead | undefined) {
+function exportWords(
+  n: ClientListedNotification,
+  read: ExportRead | undefined,
+  isInSeveral: boolean,
+) {
+  const business = isInSeveral ? n.businessName : "";
   const look = exportLook(read);
   if (look === "ready" && read?.kind === "found") {
     return { title: t("notifications.exportReady"), subtitle: jobsWords(read.export.jobs) };
@@ -134,8 +157,8 @@ function exportWords(n: ClientListedNotification, read: ExportRead | undefined) 
       subtitle: t("notifications.exportKept", { count: EXPORT_KEEP_DAYS }),
     };
   }
-  if (look === "gone") return { title: t("notifications.exportGone"), subtitle: n.businessName };
-  return { title: t("notifications.exportReady"), subtitle: n.businessName };
+  if (look === "gone") return { title: t("notifications.exportGone"), subtitle: business };
+  return { title: t("notifications.exportReady"), subtitle: business };
 }
 
 /**
@@ -216,13 +239,20 @@ export function inboxRows(
   now: Date,
   timeZone: string,
   exportReads: ExportReads = new Map(),
+  /** The person is in more than one business. */
+  isInSeveral = false,
+  /** A job's time is told by its business's clock, as on the push. */
+  businessZones: Readonly<Record<string, string | undefined>> = {},
 ): { rows: InboxRow[]; unreadCount: number } {
   const rows = list.map((n) => ({
     id: n.id,
     businessId: n.businessId,
     ...(n.category === "export_ready"
-      ? exportWords(n, n.exportId === null ? undefined : exportReads.get(n.exportId))
-      : { title: rowTitle(n), subtitle: n.businessName }),
+      ? exportWords(n, n.exportId === null ? undefined : exportReads.get(n.exportId), isInSeveral)
+      : {
+          title: rowTitle(n),
+          subtitle: rowLine(n, isInSeveral, businessZones[n.businessId] ?? null),
+        }),
     time: timeWords(n.createdAt, now, timeZone),
     ...(n.addedJob?.customerHasOpenJob && { hint: t("notifications.hasOpenJob") }),
     unread: n.readAt === null,

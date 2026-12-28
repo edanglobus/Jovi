@@ -249,7 +249,7 @@ describe("the shared words and rules of customers who come back", () => {
       titled({ kind: "not_enough_jobs" }),
     ];
 
-    const base = "23 of 100 jobs are from past customers";
+    const base = "23 of every 100 jobs are from past customers";
     expect(said).toEqual([
       `${base}, same as November`,
       `${base}, more than November`,
@@ -257,7 +257,7 @@ describe("the shared words and rules of customers who come back", () => {
       base,
       base,
       "No jobs done to compare",
-      "Not enough jobs to compare yet",
+      null,
     ]);
   });
 
@@ -312,11 +312,7 @@ describe("the shared words and rules of customers who come back", () => {
       answer({ bestCustomers: null }),
     ].map((one) => bestCustomersTitle(one));
 
-    expect(said).toEqual([
-      "App's no name used you 9 times",
-      "Not enough jobs to compare yet",
-      null,
-    ]);
+    expect(said).toEqual(["App's no name used you 9 times", null, null]);
   });
 
   it("Given customers to call again, then the head counts all of them, and the way to the rest says how many it has", () => {

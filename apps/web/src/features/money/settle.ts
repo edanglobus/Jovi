@@ -1,4 +1,4 @@
-// Close week for one tech on web (F5, B102): the confirm step's words, the phone's approved
+// Settle up for one tech on web (F5, B102): the confirm step's words, the phone's approved
 // Confirm settlement words (B89), and what Confirm does. One Idempotency-Key per confirm step,
 // so Try again never makes two settlements.
 // Spec: agent-os/specs/2026-12-15-0715-web-money
@@ -33,7 +33,7 @@ export function settleDialog(tech: {
 }): SettleDialog {
   const amount = formatMoney(Math.abs(tech.balanceCents) as Cents);
   const name = personName(tech.techName);
-  // The step only opens for a balance not 0 (Close week and Settle up hide at 0).
+  // The step only opens for a balance not 0 (Settle up hides at 0).
   const side = settleSide(tech.balanceCents) ?? "paid";
   const first = firstOf(tech.techName);
   return {
@@ -59,7 +59,7 @@ type SettleInput = {
   idempotencyKey: string;
 };
 
-/** One confirm step's Close week. `call` is `api.call`, `reload` reads the page's money again. */
+/** One confirm step's Settle up. `call` is `api.call`, `reload` reads the page's money again. */
 export function settleFlow(options: {
   businessId: string;
   techId: string;

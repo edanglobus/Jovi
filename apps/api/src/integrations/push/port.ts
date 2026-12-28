@@ -1,7 +1,7 @@
 // Push port. Business code depends on this interface, never on a vendor SDK.
 import type { NotificationCategory } from "@jovi/shared";
 
-/** Tapping opens the job (F17). text null: the app picks the words from the category. */
+/** Tapping opens the job (F17). No text, or one with no title: the words of the category. */
 export interface PushMessage {
   userId: string;
   businessId: string;
@@ -9,7 +9,7 @@ export interface PushMessage {
   category: NotificationCategory;
   jobId: string | null;
   /** Shown on a locked phone, where no app code runs (B208). Never logged. */
-  text: { title: string; body: string } | null;
+  text: { title?: string; body: string } | null;
 }
 
 export interface PushSender {

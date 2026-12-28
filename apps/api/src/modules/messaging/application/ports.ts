@@ -55,6 +55,19 @@ export type QuietHoursOutcome =
 
 export type SetOutcome = { outcome: "ok"; enabled: boolean } | { outcome: "locked" | "not_found" };
 
+/** What a saved notice may say about its job on a locked phone (B886). */
+export interface JobFacts {
+  jobType: string;
+  area: string | null;
+  /** UTC; null: right away. */
+  scheduledAt: string | null;
+  urgent: boolean;
+  /** Whom it is about; null for a reader who may not see every job. */
+  techFirstName: string | null;
+  /** The business's. */
+  timeZone: string;
+}
+
 /** Every call runs as the caller; the database keeps each person to their own rows. */
 export interface NotificationsRepo {
   /**
@@ -62,6 +75,8 @@ export interface NotificationsRepo {
    * offer's push words (null when the job is gone).
    */
   notifyOffers(userId: string, businessId: string, jobId: string): Promise<NotifiedOffers>;
+  /** null: about no job, or one the reader may not see now. */
+  jobFacts(userId: string, notificationId: string): Promise<JobFacts | null>;
   page(
     userId: string,
     request: { businessId: string | null; before: { at: string; id: string } | null; rows: number },
@@ -96,7 +111,8 @@ export interface PushPort {
     notificationId: string;
     category: NotificationCategory;
     jobId: string | null;
-    text: { title: string; body: string } | null;
+    /** No title: the usual words of its category. */
+    text: { title?: string; body: string } | null;
   }): Promise<void>;
 }
 

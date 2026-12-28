@@ -1,5 +1,5 @@
 // Owner job (B187, design S.4 owner-job-given-back-default): one open job as the owner sees it,
-// with its Status, Price and Tech share rows. The API decides the job and its percents; this
+// with its Price and Tech share rows; what is happening with it is in ./job-now.ts. The API decides the job and its percents; this
 // only words them. Spec: agent-os/specs/2026-12-19-0335-job-percent-screens
 // B198: the given-back banner. Spec: agent-os/specs/2026-12-19-0410-give-back-reason
 // B311: the Edit job button. Spec: agent-os/specs/2026-12-21-0104-phone-owner-job-edit-button
@@ -15,11 +15,10 @@ import {
   type JobDetail,
   type JobStatus,
   jobCopyText,
-  statusWord,
   taxPercentText,
   typedPhone,
-  waitsForTech,
 } from "@jovi/shared";
+import type { IconName } from "@jovi/ui";
 import { t } from "../../i18n";
 import { ownerJobCloseRoute, ownerJobEditRoute } from "./routes";
 
@@ -41,12 +40,18 @@ export const techShareLine = (jobPercent: number | null, followPercent: number):
 export type JobHolder = "tech" | "owner" | "asking";
 
 export interface OwnerJobRow {
-  key: "status" | "tech" | "price" | "tax" | "techShare";
+  key: "price" | "tax" | "techShare";
   label: string;
   value: string;
-  hint?: string;
   /** The Tech share row, when there is a share to change. */
   opens?: boolean;
+}
+
+export interface OwnerJobKnow {
+  key: string;
+  icon: IconName;
+  label: string;
+  value: string;
 }
 
 /** The person to go to and to call (B788); null without `customer.view`. */
@@ -60,12 +65,15 @@ export interface OwnerJobContact {
 }
 
 export interface OwnerJobView {
+  /** The customer; the job type when who they are can't show. */
+  title: string;
   header: string;
-  jobType: string;
   contact: OwnerJobContact | null;
   /** "Added by Dani Reyes · Today 2:10 PM" on a job a tech added (B438); else null. */
   addedLine: string | null;
   rows: OwnerJobRow[];
+  /** The note and the answers of What to ask, as the tech has them on his page; [] when none. */
+  know: OwnerJobKnow[];
   /** The latest hand-back's words while the job waits for a tech again; else null. */
   givenBack: { title: string; line: string } | null;
 }
@@ -75,7 +83,7 @@ const dayOf = (at: string | Date, timeZone: string): string =>
   businessClock(new Date(at), timeZone).day;
 
 /** today: how a time on the business's today reads; any other day reads `Mon D time`. */
-function whenOf(
+export function whenOf(
   at: string,
   ctx: OwnerJobContext,
   today: (time: string) => string = (time) => t("ownerJob.today", { time }),
@@ -127,9 +135,32 @@ function contactOf(job: JobDetail, { timeZone }: OwnerJobContext): OwnerJobConta
   };
 }
 
-/** Who has the job (B786). A tech who was removed has no name any more. */
-const techLine = ({ status, techName }: JobDetail): string =>
-  techName ?? t(waitsForTech(status) ? "ownerJob.noTech" : "person.removed");
+function headerOf(
+  { jobType, number, customer, scheduledAt, createdAt, urgent }: JobDetail,
+  ctx: OwnerJobContext,
+) {
+  // With no customer the type is the title already.
+  const which = customer ? t("pastJob.title", { jobType: jobType.name, number }) : `#${number}`;
+  // A job for "now" is due from when it was made, as the web says it.
+  const when = whenOf(scheduledAt ?? createdAt, ctx);
+  return [which, when, urgent ? t("techJob.urgent") : null].filter(Boolean).join(" · ");
+}
+
+/** Plain digits for a number: a car year is 2008, never 2,008. */
+const answerText = (value: JobDetail["customFieldList"][number]["value"]): string =>
+  typeof value === "boolean" ? t(value ? "newJob.yes" : "newJob.no") : String(value);
+
+function knowOf({ customer, customFieldList }: JobDetail): OwnerJobKnow[] {
+  const answers = customFieldList.map(({ key, label, value }) => ({
+    key: `field.${key}`,
+    icon: "briefcase" as const,
+    label,
+    value: answerText(value),
+  }));
+  const note = customer?.notes;
+  if (!note) return answers;
+  return [{ key: "note", icon: "message", label: t("newJob.note"), value: note }, ...answers];
+}
 
 export function ownerJobView(
   job: JobDetail,
@@ -138,17 +169,14 @@ export function ownerJobView(
   holder: JobHolder = "tech",
 ): OwnerJobView {
   const given = job.givenBack;
-  const status = t(`status.${statusWord(job.status)}`);
-  const rows: OwnerJobRow[] = [
-    { key: "status", label: t("ownerJob.status"), value: status },
-    { key: "tech", label: t("ownerJob.tech"), value: techLine(job) },
-  ];
+  const contact = contactOf(job, ctx);
+  const jobType = job.jobType.name;
+  const rows: OwnerJobRow[] = [];
   if (job.quotedPriceCents !== null) {
     rows.push({
       key: "price",
       label: t("ownerJob.price"),
       value: formatMoney(job.quotedPriceCents as Cents, LOCALE),
-      hint: t("ownerJob.priceHint"),
     });
   }
   if (job.taxBasisPoints != null) {
@@ -166,14 +194,12 @@ export function ownerJobView(
     opens: holder === "tech",
   });
   return {
-    header:
-      job.scheduledAt === null
-        ? t("ownerJob.headerNoTime", { number: job.number })
-        : t("ownerJob.header", { number: job.number, when: whenOf(job.scheduledAt, ctx) }),
-    jobType: job.jobType.name,
-    contact: contactOf(job, ctx),
+    title: contact?.title ?? jobType,
+    header: headerOf(job, ctx),
+    contact,
     addedLine: addedLine(job, ctx),
     rows,
+    know: knowOf(job),
     givenBack: given && {
       title:
         given.techName === null

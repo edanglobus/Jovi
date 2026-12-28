@@ -66,7 +66,7 @@ const Page = () => (
 );
 const NOT_OPEN = "This job didn't open";
 const CORRECT = "Correct the amount";
-const PARTS = "Are you sure?";
+const PARTS = "Parts cost more than the job";
 const BUSY = "is busy then";
 const CANCEL = "Cancel this job?";
 const title = () => words(dialog()?.querySelector("h2"));

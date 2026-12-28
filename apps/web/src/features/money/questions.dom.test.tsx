@@ -3,7 +3,7 @@
 // The money page with its hooks in happy-dom: what it asks about open fix requests and how it
 // shows them. No network: getApi is a fake; the signed in person is a fake.
 // Assumed markup: the page title is the <h1>; the questions line is a <button> under it reading
-// "1 question from a technician"; the balances table has one <tbody><tr> per tech, the first
+// "1 question from a tech"; the balances table has one <tbody><tr> per tech, the first
 // cell the name; drawers are role="dialog" labelled by their title (aria-labelledby); in the
 // questions drawer each ask is one [data-ask] element; "Show more" is a button.
 import { listFixRequests, listLedgerEntries } from "@jovi/shared";
@@ -132,7 +132,7 @@ const dialogTitle = () => {
 const inDialog = (name: string) => button(name, dialog() ?? document.createElement("div"));
 const askBlocks = () => [...(dialog()?.querySelectorAll("[data-ask]") ?? [])].map(words);
 const questionsLine = () =>
-  buttons().find((one) => /^(\d+\+?|1) questions? from (a )?technicians?$/.test(words(one)));
+  buttons().find((one) => /^(\d+\+?|1) questions? from (a )?techs?$/.test(words(one)));
 // What a cell reads, without what is hidden from screen readers (an avatar's initials).
 const read = (cell: Element) => {
   const copy = cell.cloneNode(true) as Element;
@@ -265,26 +265,26 @@ describe("money page asking for fix requests", () => {
 });
 
 describe("money page questions line", () => {
-  it('Given one open ask, when the page shows, then the line under the header reads "1 question from a technician"', async () => {
+  it('Given one open ask, when the page shows, then the line under the header reads "1 question from a tech"', async () => {
     await open();
 
-    const line = button("1 question from a technician");
+    const line = button("1 question from a tech");
 
     expect(line).toBeDefined();
     expect(isAbove(document.querySelector("h1"), line)).toBe(true);
   });
 
-  it('Given three open asks, when the page shows, then it reads "3 questions from technicians"; with a next page it reads "20+ questions from technicians"', async () => {
+  it('Given three open asks, when the page shows, then it reads "3 questions from techs"; with a next page it reads "20+ questions from techs"', async () => {
     asks = () => page(many(3));
     await open();
-    const three = button("3 questions from technicians");
+    const three = button("3 questions from techs");
     client.clear();
     asks = () => page(many(20), "c2");
 
     await open();
 
     expect(three).toBeDefined();
-    expect(button("20+ questions from technicians")).toBeDefined();
+    expect(button("20+ questions from techs")).toBeDefined();
   });
 
   it("Given no open ask, when the page shows, then there is no questions line", async () => {
@@ -384,7 +384,7 @@ describe("money page questions drawer", () => {
     expect(blocks[1]).toContain(jobNumber(1842));
   });
 
-  it('Given asks from Naomi and Dani, when the drawer shows, then its title is "Questions from technicians" and each ask starts with its tech\'s name', async () => {
+  it('Given asks from Naomi and Dani, when the drawer shows, then its title is "Questions from techs" and each ask starts with its tech\'s name', async () => {
     asks = () =>
       page([
         ask(1, { techId: DANI, techName: "Dani", createdAt: "2026-12-11T18:00:00.000Z" }),
@@ -394,7 +394,7 @@ describe("money page questions drawer", () => {
 
     await openQuestions();
 
-    expect(dialogTitle()).toBe("Questions from technicians");
+    expect(dialogTitle()).toBe("Questions from techs");
     const blocks = askBlocks();
     expect(blocks[0]?.startsWith("Dani")).toBe(true);
     expect(blocks[1]?.startsWith("Naomi")).toBe(true);
@@ -424,7 +424,7 @@ describe("money page questions drawer", () => {
 });
 
 describe("money page questions states", () => {
-  it('Given the asks are loading or failed, when the page shows, then there is no questions line and no "(disputed)", and balances, Close week and the history work as before', async () => {
+  it('Given the asks are loading or failed, when the page shows, then there is no questions line and no "(disputed)", and balances, Settle up and the history work as before', async () => {
     for (const answer of [never, () => failed("internal")]) {
       client.clear();
       asks = answer;
@@ -436,7 +436,7 @@ describe("money page questions states", () => {
       expect(shown()).toContain("$541.50");
       expect(shown()).toContain("No settle-ups yet");
       await press(tableRow("Naomi")?.querySelector("button") ?? tableRow("Naomi"));
-      expect(inDialog("Close week")).toBeDefined();
+      expect(inDialog("Settle up")).toBeDefined();
       act(() => root.render(null));
     }
   });
@@ -461,7 +461,7 @@ describe("money page questions states", () => {
 
     await goOffline();
 
-    expect(button("1 question from a technician")).toBeDefined();
+    expect(button("1 question from a tech")).toBeDefined();
     expect(firstCell("Naomi")).toBe("Naomi (disputed)");
     await openQuestions();
     expect(dialogTitle()).toBe("Question from Naomi");
@@ -525,7 +525,7 @@ describe("money page questions permissions", () => {
 const LOADING = "Loading questions…";
 const ERROR = "Couldn't load questions";
 const EMPTY = "No open questions";
-const EMPTY_BODY = "Questions from your technicians show here.";
+const EMPTY_BODY = "Questions from your techs show here.";
 
 /** Shows one ask, then opens the drawer while the fresh read gives `fresh`. */
 async function openWithFresh(fresh: (query: Record<string, unknown>) => unknown) {
@@ -536,11 +536,11 @@ async function openWithFresh(fresh: (query: Record<string, unknown>) => unknown)
 }
 
 describe("money page questions drawer states", () => {
-  it('Given open asks were shown and the questions drawer is opened, when the fresh read fails, then the drawer stays open with the title "Questions from technicians", "Couldn\'t load questions" and a Try again button', async () => {
+  it('Given open asks were shown and the questions drawer is opened, when the fresh read fails, then the drawer stays open with the title "Questions from techs", "Couldn\'t load questions" and a Try again button', async () => {
     await openWithFresh(() => failed("internal"));
 
     expect(dialog()).not.toBeNull();
-    expect(dialogTitle()).toBe("Questions from technicians");
+    expect(dialogTitle()).toBe("Questions from techs");
     expect(dialogWords()).toContain(ERROR);
     expect(inDialog("Try again")).toBeDefined();
     expect(askBlocks()).toEqual([]);
@@ -569,11 +569,11 @@ describe("money page questions drawer states", () => {
     expect(dialogWords()).not.toContain(ERROR);
   });
 
-  it('Given open asks were shown and the questions drawer is opened, when the fresh read answers no open ask, then the drawer stays open with "No open questions" and "Questions from your technicians show here."', async () => {
+  it('Given open asks were shown and the questions drawer is opened, when the fresh read answers no open ask, then the drawer stays open with "No open questions" and "Questions from your techs show here."', async () => {
     await openWithFresh(() => page([]));
 
     expect(dialog()).not.toBeNull();
-    expect(dialogTitle()).toBe("Questions from technicians");
+    expect(dialogTitle()).toBe("Questions from techs");
     expect(dialogWords()).toContain(EMPTY);
     expect(dialogWords()).toContain(EMPTY_BODY);
     expect(askBlocks()).toEqual([]);
@@ -618,7 +618,7 @@ describe("money page questions drawer states", () => {
       expect(shown()).toContain("$541.50");
       await press(tableRow("Naomi")?.querySelector("button") ?? tableRow("Naomi"));
       expect(dialogWords()).toContain("Naomi owes you");
-      expect(inDialog("Close week")).toBeDefined();
+      expect(inDialog("Settle up")).toBeDefined();
     }
   });
 
@@ -640,7 +640,7 @@ describe("money page questions drawer states", () => {
 });
 
 describe("money page around the questions drawer (B196 unchanged)", () => {
-  it('Given the fresh read failed or answered no open ask, when the page shows, then there is no questions line and no "(disputed)", and balances, Close week and the history work as before', async () => {
+  it('Given the fresh read failed or answered no open ask, when the page shows, then there is no questions line and no "(disputed)", and balances, Settle up and the history work as before', async () => {
     for (const fresh of [() => failed("internal"), () => page([])]) {
       client.clear();
       act(() => root.render(null));
@@ -653,7 +653,7 @@ describe("money page around the questions drawer (B196 unchanged)", () => {
       expect(shown()).toContain("$541.50");
       expect(shown()).toContain("No settle-ups yet");
       await press(tableRow("Naomi")?.querySelector("button") ?? tableRow("Naomi"));
-      expect(inDialog("Close week")).toBeDefined();
+      expect(inDialog("Settle up")).toBeDefined();
     }
   });
 

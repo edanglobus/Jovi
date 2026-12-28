@@ -113,6 +113,7 @@ describe("Size and text", () => {
     // 150 KB more since B782: six drawn backgrounds take 80, the rest is room.
     // 50 KB more since past jobs from a file: shown on the phone, and the shared contract grew.
     // 50 KB more since B866 and B867: the note for next time and "Nice work".
-    expect(limit.maxBytes).toBe(6_300_000);
+    // 100 KB more since the design pass of Dec 27: every page again, on parts of @jovi/ui.
+    expect(limit.maxBytes).toBe(6_400_000);
   });
 });

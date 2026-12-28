@@ -1,5 +1,6 @@
 // The phone already has an open job (409 open_job_exists): they may still make one (F1).
-import { radius, space, textStyles, themed } from "@jovi/ui";
+import { tokens } from "@jovi/shared";
+import { radius, space, themed } from "@jovi/ui";
 import { Text, View } from "react-native";
 
 export function OpenJobWarning({ title, body }: { title: string; body: string }) {
@@ -17,8 +18,8 @@ const useStyles = themed((colors) => ({
     gap: space.sm,
     padding: space.lg,
     borderRadius: radius.lg,
-    backgroundColor: colors.legacy.warningSoft,
+    backgroundColor: colors.status.warningBg,
   },
-  title: { ...textStyles.headline, color: colors.legacy.ink },
-  body: { ...textStyles.callout, color: colors.legacy.inkMuted },
+  title: { ...tokens.text.body, fontWeight: "600", color: colors.text.primary },
+  body: { ...tokens.text.bodySmall, color: colors.text.tertiary },
 }));

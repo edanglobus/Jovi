@@ -54,6 +54,39 @@ export const settingRows = (settings: readonly NotificationSetting[]): SettingRo
     note: s.locked ? t("notifications.alwaysOn") : null,
   }));
 
+type SettingGroup = "mine" | "team" | "money" | "customers";
+
+const GROUPS: readonly SettingGroup[] = ["mine", "team", "money", "customers"];
+
+/** Every switch has a group, so a new kind can't be left off the page. */
+const groupOf: Record<NotificationSwitch, SettingGroup> = {
+  job_offer: "mine",
+  job_changed: "mine",
+  job_reminder: "mine",
+  job_taken: "team",
+  job_not_taken: "team",
+  job_handed_back: "team",
+  job_stuck: "team",
+  job_added: "team",
+  job_closed: "team",
+  evening_summary: "team",
+  week_closed: "money",
+  fix_answered: "money",
+  fix_requested: "money",
+  invoice_email_failed: "customers",
+  estimate_email_failed: "customers",
+  estimate_approved: "customers",
+  estimate_declined: "customers",
+};
+
+/** The switches by what they are about; a group with none does not show. */
+export const settingGroups = (settings: readonly NotificationSetting[]) =>
+  GROUPS.map((group) => ({
+    group,
+    title: t(`notifications.group.${group}`),
+    rows: settingRows(settings.filter((s) => groupOf[s.category] === group)),
+  })).filter(({ rows }) => rows.length > 0);
+
 /** The list with one switch changed; the given list is not changed. */
 export const applyChange = (
   settings: readonly NotificationSetting[],

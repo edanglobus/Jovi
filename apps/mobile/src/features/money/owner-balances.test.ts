@@ -3,7 +3,7 @@
 // Assumed door of owner-balances.ts for B381:
 //   balanceRows(balances, look?), balancesView({ ...query, look? }) with
 //     look = { actions, timeZone: string | undefined } (none: no Settle up, no days)
-//   a row adds title ("Dani owes $310.00"), line ("6 jobs since Fri, Dec 18") and
+//   a row adds title ("Dani owes $310"), line ("6 jobs since Fri, Dec 18") and
 //     settle: { label: "Settle up", spoken: "Settle up with Dani" } | null; "Owes you" goes
 //   moneyParts(businesses): the page in order, each { kind: "owner" | "own", businessId, number },
 //     { kind: "look_back" } or { kind: "none" } ("No balance of your own to show here yet.")
@@ -131,7 +131,7 @@ describe("balanceRows", () => {
     expect(rows.map((one) => one.name)).toEqual(["Dani", "Mike", "Ann", "Carlos", "Zed"]);
   });
 
-  it('Given Dani, Carlos and Sara, then their rows read "Dani owes $310.00", "You owe Carlos $63.00" and "All settled with Sara"', () => {
+  it('Given Dani, Carlos and Sara, then their rows read "Dani owes $310", "You owe Carlos $63" and "All settled with Sara"', () => {
     const balances = [
       row(sara, "Sara", 0, { jobs: 0, settledAt: FRIDAY_NIGHT }),
       row(carlos, "Carlos", 6300),
@@ -141,8 +141,8 @@ describe("balanceRows", () => {
     const rows = balanceRows(balances, look);
 
     expect(rows.map((one) => one.title)).toEqual([
-      "Dani owes $310.00",
-      "You owe Carlos $63.00",
+      "Dani owes $310",
+      "You owe Carlos $63",
       "All settled with Sara",
     ]);
   });
@@ -195,6 +195,13 @@ describe("balanceRows", () => {
     ]);
   });
 
+  it("Given an owner who does jobs, then their own row shows only while money is open: nobody settles with themselves", () => {
+    const own = (cents: number) => balanceRows([row(zed, "Olivia", cents)], { ...look, me: zed });
+
+    expect(own(0)).toEqual([]);
+    expect(own(-500).map((one) => one.title)).toEqual(["Olivia owes $5"]);
+  });
+
   it('Given a balance not 0 and `settlement.manage`, then the row\'s button is read aloud as "Settle up with Dani"', () => {
     const rows = balanceRows([row(dani, "Dani", -31000)], look);
 
@@ -211,10 +218,10 @@ describe("balanceRows", () => {
     expect(rows.map((one) => one.settle)).toEqual([null, null, null]);
   });
 
-  it('Given a row with no name, then it reads "Removed person owes $5.00" and still has Settle up', () => {
+  it('Given a row with no name, then it reads "Removed person owes $5" and still has Settle up', () => {
     const rows = balanceRows([row(zed, null, -500)], look);
 
-    expect(rows.map((one) => one.title)).toEqual(["Removed person owes $5.00"]);
+    expect(rows.map((one) => one.title)).toEqual(["Removed person owes $5"]);
     expect(rows.map((one) => one.settle?.label)).toEqual(["Settle up"]);
   });
 
@@ -224,6 +231,22 @@ describe("balanceRows", () => {
     const rows = balanceRows(balances);
 
     expect(rows.map((one) => one.name)).toEqual(["Removed person"]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-27-2200-money-pages
+describe("first names beside an amount", () => {
+  it("Given full names, then a row has the first name, the avatar and Settle up the whole one", () => {
+    const [one] = balanceRows([row(dani, "Dani Levi", -83475)], look);
+
+    expect(one).toMatchObject({ name: "Dani Levi", title: "Dani owes $834.75" });
+    expect(one?.settle?.spoken).toBe("Settle up with Dani Levi");
+  });
+
+  it("Given two techs with one first name, then the last name's letter tells them apart", () => {
+    const rows = balanceRows([row(dani, "Dani Levi", -31000), row(mike, "Dani Cohen", 6300)], look);
+
+    expect(rows.map((one) => one.title)).toEqual(["Dani L. owes $310", "You owe Dani C. $63"]);
   });
 });
 
@@ -245,7 +268,7 @@ describe("balancesView", () => {
     const view = balancesView({ balances, isPending: false, errorCode: null, look });
 
     expect(view.rows.map((one) => [one.title, one.line, one.settle?.spoken])).toEqual([
-      ["Dani owes $310.00", "6 jobs since Fri, Dec 18", "Settle up with Dani"],
+      ["Dani owes $310", "6 jobs since Fri, Dec 18", "Settle up with Dani"],
     ]);
   });
 

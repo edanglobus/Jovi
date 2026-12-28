@@ -7,7 +7,7 @@ import {
   jobsDayText,
 } from "@jovi/shared";
 import { t } from "../../i18n";
-import { dayTime, jobTechName, monthDay } from "./jobs";
+import { dayTime, jobTechName, monthDay, shortDateTime } from "./jobs";
 
 const HOUR = 60;
 
@@ -42,11 +42,11 @@ const startFact = ({ start, imported }: JobListItem, timeZone: string, now: Date
     ? jobsDayText(businessClock(new Date(start), timeZone).day, businessClock(now, timeZone).day)
     : dayTime(start, timeZone, now);
 
-/** "Closed on Dec 24 · Originally scheduled for Dec 27" when it was done early (B627), else its start. */
+/** "Closed Dec 24, 4:00 PM · Originally scheduled for Dec 27" when done on another day (B627), else its start. */
 const whenFact = (job: JobListItem, timeZone: string, now: Date): string =>
   job.plannedStart
     ? t("jobs.panel.closedEarly", {
-        closed: monthDay(job.start, timeZone),
+        closed: shortDateTime(job.start, timeZone),
         planned: monthDay(job.plannedStart, timeZone),
       })
     : startFact(job, timeZone, now);

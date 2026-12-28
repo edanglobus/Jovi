@@ -7,8 +7,8 @@ export default function MeTab() {
   return (
     <TabScreen tab="me" scroll>
       <BusinessRows />
-      <MeLinks />
       <CustomersLink />
+      <MeLinks />
     </TabScreen>
   );
 }

@@ -118,7 +118,7 @@ describe("customers page table", () => {
     expect(row?.join(" ")).not.toContain("Dec 16");
   });
 
-  it('Given a customer with no name, no address, no job and 0 cents, when their row shows, then it reads the phone, "—", "0" and "$0.00"', () => {
+  it('Given a customer with no name, no address, no job and 0 cents, when their row shows, then it reads the phone, "0", and "—" for the last job and what they paid', () => {
     const bare = customer({
       name: null,
       lastAddress: null,
@@ -131,9 +131,9 @@ describe("customers page table", () => {
 
     expect(row).toContain("718-555-0142");
     expect(row).not.toContain("No name");
-    expect(row?.filter((word) => word === "—")).toHaveLength(1);
+    expect(row?.filter((word) => word === "—")).toHaveLength(2);
     expect(row).toContain("0");
-    expect(row).toContain("$0.00");
+    expect(row).not.toContain("$0.00");
   });
 
   it('Given a long name or address, when its row shows, then it stays on one line cut with "…" and its full text is in its title', () => {

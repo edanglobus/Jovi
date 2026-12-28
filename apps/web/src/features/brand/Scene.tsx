@@ -82,6 +82,7 @@ function Drawing({
   size,
   start,
   isShort,
+  under,
 }: SceneToShow & PicturePlace & { size: SceneSize }) {
   const { width, height, lead } = sceneBox(size);
   const drawing = useMemo(
@@ -92,7 +93,7 @@ function Drawing({
   const mascot =
     hasMascot && scene in sceneMascots && sceneMascots[scene as keyof typeof sceneMascots];
   return (
-    <span className="scene-place" style={{ insetInlineStart: start }}>
+    <span className="scene-place" style={{ insetInlineStart: start, scale: under }}>
       <img
         className={isShort ? "scene-drawing fades-out" : "scene-drawing"}
         src={drawing}

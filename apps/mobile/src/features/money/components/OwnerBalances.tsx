@@ -2,14 +2,15 @@
 // Settle up. A tap on the words opens that tech's balance and lines. Words, order and who may
 // settle come from ../owner-balances.ts.
 import { tokens } from "@jovi/shared";
-import { Button, Card, FormNote, GroupCard, ListRow, themed } from "@jovi/ui";
+import { AmountCard, Button, FormNote, GroupCard, ListRow } from "@jovi/ui";
 import { useRouter } from "expo-router";
-import { Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
 import { useOwnerBalances } from "../hooks/use-owner-balances";
 import { useSettle } from "../hooks/use-settle";
 import { balancesTotal } from "../owner-balances";
 import { NoBalances } from "./NoBalances";
+import { NotRead } from "./NotRead";
 import { SavedLine } from "./SavedLine";
 import { SettleConfirm } from "./SettleConfirm";
 import { ToSettleRow } from "./ToSettleRow";
@@ -26,7 +27,6 @@ export function OwnerBalances({
   /** "Business 1", "Business 2" when the person runs more than one (names wait on B80). */
   number: number | null;
 }) {
-  const styles = useStyles();
   const router = useRouter();
   const { query, balances, view, saved, canSend } = useOwnerBalances(businessId, actions);
   const settle = useSettle({ userId, businessId, isRefused: view.state === "refused" });
@@ -43,20 +43,15 @@ export function OwnerBalances({
       {(isEmpty || view.state === "ready") && total ? (
         <>
           <SavedLine saved={saved} onRetry={() => void query.refetch()} />
-          <Card accessible>
-            <Text style={styles.small}>{t("money.owner.owedToYou")}</Text>
-            <Text numberOfLines={1} adjustsFontSizeToFit style={styles.amount}>
-              {total.owedToYou}
-            </Text>
-            {underTotal ? <Text style={styles.small}>{underTotal}</Text> : null}
-          </Card>
+          <AmountCard
+            label={t("money.owner.owedToYou")}
+            amount={total.owedToYou}
+            line={underTotal ?? undefined}
+          />
           <ToSettleRow businessId={businessId} />
         </>
       ) : (
-        <NotReady
-          message={view.message ?? ""}
-          onRetry={view.state === "loading" ? null : () => void query.refetch()}
-        />
+        <NotRead state={view.state} message={view.message} onRetry={() => void query.refetch()} />
       )}
       {settle.note ? <FormNote tone="error">{settle.note}</FormNote> : null}
       {view.rows.length > 0 ? (
@@ -66,6 +61,7 @@ export function OwnerBalances({
               key={row.techId}
               avatar={row.name}
               title={row.title}
+              spokenTitle={row.spoken}
               line={row.line ?? undefined}
               onPress={() => router.push(`/balances/${businessId}/${row.techId}`)}
               end={
@@ -91,26 +87,4 @@ export function OwnerBalances({
   );
 }
 
-/** Loading, offline, refused or a failed read with no list; Try again where a read failed. */
-function NotReady({ message, onRetry }: { message: string; onRetry: (() => void) | null }) {
-  const styles = useStyles();
-  return (
-    <Card>
-      <View style={styles.state}>
-        <FormNote>{message}</FormNote>
-        {onRetry ? (
-          <Button variant="secondary" size="md" onPress={onRetry}>
-            {t("money.retry")}
-          </Button>
-        ) : null}
-      </View>
-    </Card>
-  );
-}
-
-const useStyles = themed((colors) => ({
-  block: { gap: tokens.space[4] },
-  state: { gap: tokens.space[3] },
-  small: { ...tokens.text.bodySmall, color: colors.text.tertiary },
-  amount: { ...tokens.text.display, fontVariant: ["tabular-nums"], color: colors.text.primary },
-}));
+const styles = StyleSheet.create({ block: { gap: tokens.space[4] } });

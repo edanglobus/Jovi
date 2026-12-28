@@ -90,7 +90,8 @@ function Loaded({
         {isEditing || shown ? (
           <>
             <PricedItems {...parts} />
-            <EstimateTotals view={view} />
+            {/* Before the first price there is nothing to add up. */}
+            {view.hasItems ? <EstimateTotals view={view} /> : null}
           </>
         ) : (
           <FormNote>{t("estimates.closedNone")}</FormNote>

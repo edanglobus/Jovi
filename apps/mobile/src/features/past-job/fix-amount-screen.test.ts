@@ -167,7 +167,7 @@ describe("Fix the amount", () => {
       amountCents: 22_000,
     });
     expect(page.parts("MoneyLines")[0]?.lines).toEqual([
-      expect.objectContaining({ label: "Mike Reyes's share (35%)", amount: "$63.01 → $77.03" }),
+      expect.objectContaining({ label: "Mike's share (35%)", amount: "$63.01 → $77.03" }),
       expect.objectContaining({ label: "You keep", amount: "$117.02 → $143.04" }),
     ]);
     expect(page.text()).toContain("Add a reason");
@@ -434,7 +434,7 @@ describe("Fix the amount", () => {
     expect(page.parts("AmountInput")[0]).toMatchObject({ label: "New price, before tax" });
     expect(page.parts("MoneyLines")[0]?.lines).toEqual([
       expect.objectContaining({ label: "Customer pays", amount: "$198.00 → $242.00" }),
-      expect.objectContaining({ label: "Mike Reyes's share (35%)" }),
+      expect.objectContaining({ label: "Mike's share (35%)" }),
       expect.objectContaining({ label: "You keep", amount: "$135.02 → $165.04" }),
     ]);
   });

@@ -6,6 +6,7 @@ import { FlatList, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
+import { useBusinessTimeZones } from "../../shell";
 import { LoadNote } from "../components/LoadNote";
 import { NothingNew } from "../components/NothingNew";
 import { NotificationsPage } from "../components/NotificationsPage";
@@ -14,7 +15,7 @@ import { useExportFile } from "../hooks/use-export-file";
 import { useNotifications } from "../hooks/use-notifications";
 import { exportOpenWords, exportTapAction, type InboxRow, inboxRows, tapAction } from "../inbox";
 
-// The phone's zone: the inbox spans businesses, so no one business zone fits.
+// When a notice came: the phone's zone, as the inbox spans businesses.
 const phoneZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 const titleLine = (state: string, count: number) => {
@@ -23,15 +24,23 @@ const titleLine = (state: string, count: number) => {
 };
 
 const rowLine = ({ subtitle, time, hint }: InboxRow) =>
-  [`${subtitle}, ${time}`, hint].filter(Boolean).join(" · ");
+  [subtitle, time, hint].filter(Boolean).join(" · ");
 
 export function InboxScreen() {
   const businesses = useSignedIn()?.businesses ?? {};
   const { bottom } = useSafeAreaInsets();
   const { query, list, view, markRead } = useNotifications();
   const zone = phoneZone();
+  const zones = useBusinessTimeZones([...new Set(list.map(({ businessId }) => businessId))]);
   const { exportReads, open } = useExportFile(list, zone);
-  const { rows, unreadCount } = inboxRows(list, new Date(), zone, exportReads);
+  const { rows, unreadCount } = inboxRows(
+    list,
+    new Date(),
+    zone,
+    exportReads,
+    Object.keys(businesses).length > 1,
+    zones,
+  );
   // A failed open shows its words once; the next tap clears them and tries again.
   const openWords = open.data ? exportOpenWords(open.data) : null;
 

@@ -1,5 +1,6 @@
 // Google Places API (New) adapter (ADR 0019). Tests pass a fake fetch; nothing here may log the
 // key, the typed text or an answer.
+import { countriesOf } from "./countries";
 import {
   type AddressSuggestionResult,
   type MapsFailReason,
@@ -107,7 +108,7 @@ export function createGoogleMapsProvider({ apiKey, fetch }: GoogleOptions): Maps
   }
 
   return {
-    async suggest({ text, sessionToken, kind, near }) {
+    async suggest({ text, sessionToken, kind, near, countries = countriesOf(null) }) {
       // B295: a business search asks for establishments, not street addresses.
       const types = kind === "business" ? { includedPrimaryTypes: ["establishment"] } : {};
       const answer = await call(`${base}/places:autocomplete`, {
@@ -116,7 +117,7 @@ export function createGoogleMapsProvider({ apiKey, fetch }: GoogleOptions): Maps
         body: JSON.stringify({
           input: text,
           sessionToken,
-          includedRegionCodes: ["us"],
+          includedRegionCodes: countries,
           ...types,
           ...nearPart(near),
         }),

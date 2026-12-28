@@ -33,6 +33,6 @@ describe("Removed person on the phone customer card", () => {
 
     const row = cardJobRow(job, "America/Chicago", new Date("2026-12-24T03:00:00.000Z"));
 
-    expect(row.line).toBe("Dec 14, Removed person, Done");
+    expect(row.line).toBe("Dec 14, Removed person");
   });
 });

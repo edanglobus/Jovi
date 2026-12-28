@@ -212,7 +212,11 @@ function readyView(data: TeamRead, businessId: string, now: Date, daysOff: DaysO
     techs:
       techs.length === 0
         ? null
-        : { title: t("team.list"), rows: techs.map((tech) => techRow(tech, businessId, daysOff)) },
+        : {
+            title: t("team.list"),
+            share: t("team.share"),
+            rows: techs.map((tech) => techRow(tech, businessId, daysOff)),
+          },
     empty: isEmpty
       ? { line: t("team.empty"), action: { label: t("team.invite.title"), href: form } }
       : null,

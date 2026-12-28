@@ -468,7 +468,7 @@ describe("archive page months", () => {
     const names = monthRows().map((row) => cells(row)[0]);
 
     expect(names).toEqual([
-      "December 2026",
+      "December 2026Not settled up",
       "November 2026",
       "October 2026",
       "September 2026",
@@ -516,7 +516,7 @@ describe("archive page rows", () => {
     const november = cells(monthRow("November 2026"));
 
     expect(november.slice(0, 4)).toEqual(["November 2026", "$18,420", "$9,870", "142"]);
-    expect(november).toContain("Closed");
+    expect(november).toHaveLength(6);
     expect(november).toContain("↑ 12%");
   });
 });
@@ -552,13 +552,13 @@ describe("archive page open a month", () => {
 });
 
 describe("archive page states", () => {
-  it('Given the months are loading with nothing held, when the page shows, then the loading state and "Calculating revenue…" show', async () => {
+  it('Given the months are loading with nothing held, when the page shows, then the loading state and "Adding up your numbers…" show', async () => {
     api.history = never;
 
     await open();
 
     expect(title()).toBe("History");
-    expect(shown()).toContain("Calculating revenue…");
+    expect(shown()).toContain("Adding up your numbers…");
     expect(document.querySelectorAll("[data-skeleton]").length).toBeGreaterThan(0);
   });
 
@@ -654,7 +654,7 @@ describe("archive page permissions", () => {
     const last = api.historyAsked.at(-1)?.query as Record<string, unknown> | undefined;
     expect(last?.businessId).toBe(B);
     expect(shown()).not.toContain("$18,420");
-    expect(shown()).toContain("Calculating revenue…");
+    expect(shown()).toContain("Adding up your numbers…");
   });
 
   it("Given the list answers 403, 404 or no business, then a 500, when the page shows, then the held months no longer show and the error state shows", async () => {
@@ -1215,7 +1215,7 @@ const emptyAnswer =
 
 const emptyTitle = () =>
   [...document.querySelectorAll("h2")].find(
-    (one) => words(one) === "No collected revenue in this period",
+    (one) => words(one) === "Nothing collected in this period",
   );
 
 describe("archive page empty state", () => {

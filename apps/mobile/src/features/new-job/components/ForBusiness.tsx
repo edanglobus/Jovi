@@ -1,6 +1,7 @@
 // Who a tech's job is for (B436, design/v4/tech-accounts/phone-add-job-pick.png): a card per business, the
 // picked one with Change, or the only one by name.
-import { Button, FormNote, GroupCard, ListRow, space, textStyles, themed } from "@jovi/ui";
+import { tokens } from "@jovi/shared";
+import { Button, FormNote, GroupCard, ListRow, space, themed } from "@jovi/ui";
 import { type ReactNode, useState } from "react";
 import { Text, View } from "react-native";
 import { t } from "../../../i18n";
@@ -93,6 +94,6 @@ function Part({
 
 const useStyles = themed((colors) => ({
   part: { gap: space.sm },
-  label: { ...textStyles.subhead, color: colors.legacy.inkMuted },
+  label: { ...tokens.text.label, color: colors.text.tertiary },
   start: { alignSelf: "flex-start" },
 }));

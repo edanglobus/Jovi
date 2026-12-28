@@ -4,7 +4,6 @@
 // Spec: agent-os/specs/2026-12-19-0026-on-the-way-email
 import { z } from "zod";
 import type { EmailCap } from "../../../platform/email-cap";
-import { escapeHtml } from "../../../platform/html";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
 import { TryLater } from "../../../platform/try-later";
@@ -104,7 +103,7 @@ export const sendOnTheWay =
           kind: "on_the_way",
           subject: line,
           text: `${line}.`,
-          html: `<p>${escapeHtml(line)}.</p>`,
+          html: { title: `${line}.`, body: "" },
           replyTo: await replyAddress(businessId),
           idempotencyKey: key,
         },

@@ -112,7 +112,7 @@ describe("the list", () => {
 
     expect(list.rows()).toHaveLength(60);
     expect(list.listItems()).toBe(60);
-    expect(list.words().filter((word) => word === "Lately")).toHaveLength(1);
+    expect(list.words().filter((word) => word === "Today and coming up")).toHaveLength(1);
   });
 
   // Spec: agent-os/specs/2026-12-24-0642-phone-last-screens-v4 (B354)
@@ -127,7 +127,7 @@ describe("the list", () => {
       isLast,
     }));
     expect(parts).toEqual([
-      { title: "Lately", isFirst: true, isLast: false },
+      { title: "Today and coming up", isFirst: true, isLast: false },
       { title: undefined, isFirst: false, isLast: true },
     ]);
     expect(list.rows().map((row) => row.title)).toEqual(["Maria Lopez", "Tom Becker"]);
@@ -163,14 +163,14 @@ describe("the list", () => {
     expect(list.rows().map((row) => row.line)).toEqual(["Lockout", undefined]);
   });
 
-  it('Given a customer with no name, then the title is the phone; the end reads "4 jobs" or "1 job"', async () => {
+  it('Given a customer with no name, then the title is the phone; the end reads "4 jobs", and nothing for one job', async () => {
     api.world.customers = [item({ name: null }), item({ id: TOM, pastJobCount: 1 })];
 
     const list = await open(ListRoute);
 
     expect(list.rows().map(({ title, end }) => [title, end])).toEqual([
       ["555-123-4567", "4 jobs"],
-      ["Maria Lopez", "1 job"],
+      ["Maria Lopez", undefined],
     ]);
   });
 
@@ -249,7 +249,7 @@ describe("the list", () => {
 
 // Spec: agent-os/specs/2026-12-24-0910-customers-last-served (B580, B600)
 describe("by who was served last", () => {
-  it('Given the customers list, when it is read or searched, then it is asked with `order: "last_job"` on every page, and the card\'s title is "Lately"', async () => {
+  it('Given the customers list, when it is read or searched, then it is asked with `order: "last_job"` on every page, and the card is titled once', async () => {
     const tom = item({ id: TOM, name: "Tom Becker" });
     api.routes.searchCustomers = (input) =>
       input.body?.cursor ? many([tom], 2) : many([item()], 2, "page-2");
@@ -269,7 +269,7 @@ describe("by who was served last", () => {
       { limit: 25, order: "last_job", q: "ma" },
       { limit: 25, order: "last_job", q: "ma", cursor: "page-2" },
     ]);
-    expect(titles).toEqual(["Lately", undefined]);
+    expect(titles).toEqual(["Today and coming up", undefined]);
   });
 
   it("Given a refused read of the list, the customer or the jobs, then it is the shared `Refused`, `customers-read.ts` has no copy, and no name stays in memory", () => {

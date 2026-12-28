@@ -102,12 +102,12 @@ export function BandText<Row extends object>({
     <span className="flex items-center justify-between gap-3">
       {note ? (
         // With no room the note goes under the title.
-        <span className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 wrap-anywhere">
+        <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2.5 wrap-anywhere">
           {name}
           <span className={end}>{note}</span>
         </span>
       ) : (
-        name
+        <span className="min-w-0 flex-1">{name}</span>
       )}
       {total ? <span className={end}>{total}</span> : null}
       {action ? (

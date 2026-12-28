@@ -5,7 +5,10 @@ import {
   type BusinessActions,
   type ClientListedNotification,
   EXPORT_KEEP_DAYS,
+  firstNameOf,
   isGoneCode,
+  listedJobWords,
+  namedNotice,
   type SavedExport,
 } from "@jovi/shared";
 import { t } from "../../i18n";
@@ -36,16 +39,32 @@ export function timeText(createdAt: string, now: Date): string {
 /** A row's words and whether it offers Download. */
 export type RowView = { title: string; line: string; download: boolean; hint?: string };
 
-/** A row of a category with no button: its words, then the job and business it is about. */
-export function plainRow(item: ClientListedNotification): RowView {
+function rowTitle(item: ClientListedNotification): string {
+  if (item.category === "job_added" && item.addedJob?.techName) {
+    return t("notifications.addedBy", { name: firstNameOf(item.addedJob.techName) });
+  }
+  const named = namedNotice(item);
+  if (named) return t(`notifications.named.${named.kind}`, { name: named.name });
+  return t(`notifications.says.${item.category}`);
+}
+
+/** A row with no button: what happened, then the job (its time by the business's clock), and the business for a person in several. */
+export function plainRow(
+  item: ClientListedNotification,
+  isInSeveral = false,
+  timeZone: string | null = null,
+): RowView {
+  const look = {
+    locale: LOCALE,
+    timeZone,
+    urgentWord: t("notifications.urgent"),
+  };
   const added = item.category === "job_added" ? item.addedJob : null;
   return {
-    title: added?.techName
-      ? t("notifications.addedBy", { name: added.techName })
-      : t(`notifications.category.${item.category}`),
-    line: item.jobTitle
-      ? t("notifications.jobLine", { job: item.jobTitle, business: item.businessName })
-      : item.businessName,
+    title: rowTitle(item),
+    line: [...listedJobWords(item, look), isInSeveral ? item.businessName : null]
+      .filter((words) => words)
+      .join(" · "),
     download: false,
     ...(added?.customerHasOpenJob && { hint: t("notifications.hasOpenJob") }),
   };

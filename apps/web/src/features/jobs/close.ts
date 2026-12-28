@@ -179,8 +179,12 @@ export function partsRow(parts: PartDraft[], techName: string): { title: string;
   };
 }
 
-export const partEach = (part: PartDraft, payer: string): string =>
-  t("jobs.close.partLine", { price: money(part.eachCents), name: payer });
+export const partEach = (part: PartDraft, payer: string | null): string => {
+  const price = money(part.eachCents);
+  return payer === null
+    ? t("jobs.close.partEach", { price })
+    : t("jobs.close.partLine", { price, name: payer });
+};
 
 /** "Close job · $140.73": what the customer pays, tax and all. Summed here: it shows before the preview. */
 export function sendLabel(draft: CloseDraft): string {

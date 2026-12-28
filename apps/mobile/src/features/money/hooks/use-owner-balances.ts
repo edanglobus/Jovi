@@ -5,13 +5,14 @@ import { codeOf, isRefused, orRefused } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useFocusEffect } from "expo-router";
 import { useCallback } from "react";
-import { api, useOffline, valueOrThrow } from "../../auth";
+import { api, useOffline, useSignedIn, valueOrThrow } from "../../auth";
 import { useBusinessTimeZone } from "../../shell";
 import { askBalances, balancesKey, balancesView } from "../owner-balances";
 import { savedView } from "../saved";
 
 export function useOwnerBalances(businessId: string, actions: readonly string[]) {
   const offline = useOffline();
+  const me = useSignedIn()?.userId;
   const timeZone = useBusinessTimeZone(businessId);
   const query = useQuery({
     queryKey: balancesKey(businessId),
@@ -34,7 +35,7 @@ export function useOwnerBalances(businessId: string, actions: readonly string[])
     balances: query.data,
     isPending: query.isPending,
     errorCode,
-    look: { actions, timeZone },
+    look: { actions, timeZone, me },
   });
   const balances = isRefused(query.data) ? undefined : query.data;
   const { saved, canSend } =

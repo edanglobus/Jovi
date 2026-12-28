@@ -1,4 +1,4 @@
-// Spec: agent-os/specs/2026-12-15-0715-web-money (Close week; B102). The confirm words and what
+// Spec: agent-os/specs/2026-12-15-0715-web-money (Settle up; B102). The confirm words and what
 // Confirm sends, one Idempotency-Key per confirm step, in plain logic.
 import { type ApiResult, closeSettlement, type Settlement } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
@@ -54,7 +54,7 @@ function setup(answers: Answer[]) {
 }
 
 describe("settle words", () => {
-  it('Given Dani owes $416.50, when Close week is pressed, then the drawer reads "Dani gives you $416.50" and "Confirm when the money is in your hand. This closes Dani\'s week and starts a new balance at $0."', () => {
+  it('Given Dani owes $416.50, when Settle up is pressed, then the drawer reads "Dani gives you $416.50" and "Confirm when the money is in your hand. This closes Dani\'s week and starts a new balance at $0."', () => {
     const words = settleDialog({ techName: "Dani", balanceCents: -41650 });
 
     expect(words.title).toBe("Dani gives you $416.50");
@@ -63,7 +63,7 @@ describe("settle words", () => {
     );
   });
 
-  it('Given the business owes Carlos $63.00, when Close week is pressed, then it reads "You give Carlos $63.00" and "Confirm when Carlos has the money. This closes Carlos\'s week and starts a new balance at $0."', () => {
+  it('Given the business owes Carlos $63.00, when Settle up is pressed, then it reads "You give Carlos $63.00" and "Confirm when Carlos has the money. This closes Carlos\'s week and starts a new balance at $0."', () => {
     const words = settleDialog({ techName: "Carlos", balanceCents: 6300 });
 
     expect(words.title).toBe("You give Carlos $63.00");
@@ -113,7 +113,7 @@ describe("settle flow", () => {
 
     const outcome = await flow.confirm();
 
-    expect(outcome).toEqual({ kind: "failed", text: "Couldn't complete settlement" });
+    expect(outcome).toEqual({ kind: "failed", text: "The settle-up didn't go through" });
     expect(reloads()).toBe(1);
   });
 

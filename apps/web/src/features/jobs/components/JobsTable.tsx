@@ -10,7 +10,7 @@ import {
   DataTableText,
   EmptyState,
 } from "@jovi/ui/web";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { t } from "../../../i18n";
 import { oneLine, useNow } from "../../ui";
 import type { DateFilter } from "../jobs";
@@ -129,7 +129,18 @@ export function JobsTable({
   // Ticks each minute: the words move on with no new ask.
   const now = useNow();
   const today = businessClock(now, timeZone).day;
-  const groups = useMemo(() => bandsOf(page, today), [page, today]);
+  const isNarrowed = onClearFilters !== null;
+  const [isDoneOpen, setDoneOpen] = useState(false);
+  const groups = useMemo(
+    () =>
+      bandsOf(
+        page,
+        today,
+        // Narrowed to find something: what is found shows.
+        isNarrowed ? null : { isOpen: isDoneOpen, onToggle: () => setDoneOpen(!isDoneOpen) },
+      ),
+    [page, today, isDoneOpen, isNarrowed],
+  );
   return (
     <DataTable
       label={t("jobs.title")}

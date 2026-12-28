@@ -22,7 +22,7 @@ describe("jobs export payment column", () => {
   it("given a job paid by each method, when jobs are exported, then the payment column has that method's shared word", () => {
     const jobs = paymentMethods.map(jobPaidBy);
 
-    const sheet = jobsSheet(jobs, new Map(), false);
+    const sheet = jobsSheet(jobs, new Map(), null);
 
     const column = sheet.columns.indexOf("Payment");
     expect(sheet.rows.map((row) => row[column])).toEqual(
@@ -43,7 +43,7 @@ describe("jobs export of an imported job", () => {
       imported: true,
     };
 
-    const [row] = jobsSheet([imported], new Map(), false).rows;
+    const [row] = jobsSheet([imported], new Map(), null).rows;
 
     expect([row?.[0], row?.[4], row?.[6]]).toEqual(["2023-03-01", "Mike Old", null]);
   });

@@ -31,6 +31,7 @@ infra/terraform/
 - Merge into `develop`: apply to **dev**. Merge into `main`: apply to **staging**, then **prod**.
   Each apply runs a plan job in `<env>-plan`, then an apply job in `<env>` that re-plans and stops
   if the changes differ. Plan output is never printed in full (it can hold secrets).
+- Before the first real business on **prod**: the gate in `agent-os/product/roadmap.md`
 - The API image is deployed by CI with `gcloud run deploy --image`; Terraform ignores only the
   image tag and the traffic split, and owns all other settings.
 

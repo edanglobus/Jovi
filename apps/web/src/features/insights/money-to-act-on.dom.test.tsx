@@ -129,15 +129,13 @@ describe("insights: unpaid card", () => {
     expect(says("Unpaid")).toBe("$820 is waiting");
   });
 
-  it('Given nothing unpaid, then the card says "Nobody owes you money", with no bar, rows or button', async () => {
+  it('Given nothing unpaid, then a line says "No customer owes you money." and there is no card', async () => {
     answer({ unpaid: unpaidOf(0) });
 
     await open();
 
-    expect(says("Unpaid")).toBe("Nobody owes you money");
-    expect(rowsOf("Unpaid")).toEqual([]);
-    expect(drawn(unpaidCard())).toEqual([]);
-    expect(controls(unpaidCard())).toEqual([]);
+    expect(unpaidCard()).toBeUndefined();
+    expect(shown()).toContain("No customer owes you money.");
   });
 
   it('Given the owner presses "See unpaid jobs", then Jobs opens on its Unpaid view', async () => {
@@ -200,14 +198,13 @@ describe("insights: estimates card", () => {
     ]);
   });
 
-  it('Given no sent estimate, then the card says "No estimates sent yet", with no squares or rows', async () => {
+  it('Given no sent estimate, then a line says "No estimates sent yet." and there is no card', async () => {
     answer({ estimates: estimatesOf(0, 0, 0) });
 
     await open();
 
-    expect(says("Estimates")).toBe("No estimates sent yet");
-    expect(rowsOf("Estimates")).toEqual([]);
-    expect(drawn(estimateCard())).toEqual([]);
+    expect(estimateCard()).toBeUndefined();
+    expect(shown()).toContain("No estimates sent yet.");
   });
 
   it('Given 1 of the last 4 estimates approved, then the card says "1 of your last 4 became a job"', async () => {
@@ -231,17 +228,18 @@ describe("insights: estimates card", () => {
   it("Given none is waiting, or no estimate was sent, then there is no button", async () => {
     await open();
     const withWaiting = controls(estimateCard()).length;
-    const without: number[] = [];
-    for (const estimates of [estimatesOf(6, 0, 4), estimatesOf(0, 0, 0)]) {
-      freshPage();
-      answer({ estimates });
-      await open();
-      expect(estimateCard()).toBeDefined();
-      without.push(controls(estimateCard()).length);
-    }
+    freshPage();
+    answer({ estimates: estimatesOf(6, 0, 4) });
+    await open();
+    const noneWaiting = [estimateCard() !== undefined, controls(estimateCard()).length];
+    freshPage();
+    answer({ estimates: estimatesOf(0, 0, 0) });
+
+    await open();
 
     expect(withWaiting).toBe(1);
-    expect(without).toEqual([0, 0]);
+    expect(noneWaiting).toEqual([true, 0]);
+    expect(followUp()).toBeUndefined();
   });
 
   it("Given Jobs shows another business, or the person has no `job.close` in this one, then there is no button", async () => {
@@ -293,12 +291,12 @@ describe("insights: both cards", () => {
 
     await open();
 
-    expect(shown()).toContain("No collected revenue in this period");
+    expect(shown()).toContain("Nothing collected in this period");
     expect(says("Unpaid")).toBe("$1,240 is waiting, $420 for over a month");
     // The empty words and the cards stand in one spaced column, as the cards of any month do.
     const row = unpaidCard()?.parentElement?.parentElement;
     const column = row?.parentElement;
-    expect(heard(column)).toContain("No collected revenue in this period");
+    expect(heard(column)).toContain("Nothing collected in this period");
     expect(column?.style.gap).toBe("var(--space-xl)");
   });
 

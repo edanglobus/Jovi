@@ -6,8 +6,8 @@ import { useIsFocused } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../auth";
 import { useAppActive } from "../../shell";
-import { refreshEvery, shownBusiness, shownDay, startPicks } from "../calendar";
-import { calendarState, holdsDay, type WeekAnswer, weekQuery } from "../calendar-read";
+import { firstDay, refreshEvery, shownBusiness, shownDay, startPicks } from "../calendar";
+import { calendarState, startsOn, type WeekAnswer, weekQuery } from "../calendar-read";
 
 const errorOf = (error: Error | null) => (error ? (codeOf(error) ?? "internal_error") : null);
 const goneOr = (answer: WeekAnswer | undefined, error: Error | null) =>
@@ -24,7 +24,7 @@ export function useCalendar(businesses: BusinessActions) {
   const appActive = useAppActive();
 
   const read = useQuery({
-    ...weekQuery(api, { businessId, day: shownDay(picks, new Date(), heldZone) }),
+    ...weekQuery(api, { businessId, from: firstDay(picks, new Date(), heldZone) }),
     refetchInterval: ({ state }) =>
       refreshEvery({ appActive, focused, errorCode: goneOr(state.data, state.error) }),
   });
@@ -46,8 +46,9 @@ export function useCalendar(businesses: BusinessActions) {
   // The now line moves with each read, also one that failed.
   const now = new Date(Math.max(dataUpdatedAt, errorUpdatedAt) || Date.now());
   const day = shownDay(picks, now, timeZone);
-  // The first read asks for the phone's week; the business can still be in another one.
-  const isOtherWeek = answer?.kind === "week" && !holdsDay(answer.week, day);
+  const from = firstDay(picks, now, timeZone);
+  // The first read asks from the phone's today; the business can still be in another day.
+  const isOtherWeek = answer?.kind === "week" && !startsOn(answer.week, from);
   const shownAnswer = isOtherWeek ? undefined : answer;
   const state = calendarState({
     isAllowed: businessId !== null,
@@ -64,6 +65,7 @@ export function useCalendar(businesses: BusinessActions) {
       week: shownAnswer?.kind === "week" ? shownAnswer.week : undefined,
       timeZone,
       day,
+      from,
       now,
       businessId,
     },

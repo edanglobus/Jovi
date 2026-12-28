@@ -6,20 +6,14 @@ import {
   type BoardJob,
   businessClock,
   type Calendar,
-  type CalendarJob,
   type Cents,
   DEFAULT_LOCALE,
   firstNameOf,
   formatDay,
   formatMoney,
   formatTime,
-  lateNote,
   mayDoNow,
-  paidCents,
-  type StatusDot,
   shiftDay,
-  statusDot,
-  statusWord,
   type TodayItem,
   type TodayTech,
   weekdayName,
@@ -27,19 +21,16 @@ import {
 import type { StatStripItem } from "@jovi/ui/web";
 import { personName, t } from "../../i18n";
 import type { SideJobs } from "../calendar";
-import { type CloseRights, closeShown, originalText } from "../jobs";
 import { offThroughText } from "../ui";
-import { elapsedText } from "./dashboard";
 
 const DOT = " · ";
-const MINUTE_MS = 60_000;
 const NOON = 12 * 60;
 const EVENING = 17 * 60;
 
-const joined = (parts: (string | null)[]) => parts.filter((part) => part !== null).join(DOT);
-const money = (cents: number) => formatMoney(cents as Cents);
-const dayOf = (at: string, timeZone: string) => businessClock(new Date(at), timeZone).day;
-const timeOf = (at: string, timeZone: string) =>
+export const joined = (parts: (string | null)[]) => parts.filter((part) => part !== null).join(DOT);
+export const money = (cents: number) => formatMoney(cents as Cents);
+export const dayOf = (at: string, timeZone: string) => businessClock(new Date(at), timeZone).day;
+export const timeOf = (at: string, timeZone: string) =>
   formatTime(at, { locale: DEFAULT_LOCALE, timeZone });
 
 /** By the business's clock, not the browser's. */
@@ -110,7 +101,7 @@ export function dayStats(board: Board): StatStripItem[] {
   ];
 }
 
-const typeAndNumber = (job: Pick<BoardJob, "number" | "jobType">): string =>
+export const typeAndNumber = (job: Pick<BoardJob, "number" | "jobType">): string =>
   t("dashboard.jobTitle", { type: job.jobType.name, number: job.number });
 
 /** "Kevin Brooks · Car key"; with no name, the job type and number. */
@@ -120,44 +111,6 @@ const jobTitle = (job: BoardJob): string =>
 export interface NeedText {
   title: string;
   line: string;
-  /** What can't wait: a late tech or a job with no tech. */
-  urgent: boolean;
-}
-
-type LateItem = Extract<TodayItem, { reason: "late" }>;
-
-function noTechLine(job: BoardJob, board: Board, now: Date): string {
-  return joined([
-    whenText(job, board, now),
-    t(`status.${statusWord(job.status)}`),
-    job.offeredTo > 0 ? t("dashboard.needsYou.offeredTo", { count: job.offeredTo }) : null,
-    job.urgent ? t("dashboard.needsYou.urgent") : null,
-  ]);
-}
-
-/** "Mike is 40 min late"; on the way before the start he is not late (B482). */
-function lateLine({ job, lateSince }: LateItem, now: Date): string {
-  const name = personName(job.techName);
-  // With no set time there is no start to wait for.
-  const start = job.scheduledAt ?? lateSince;
-  const note = lateNote({ status: job.status, start, lateSince }, now);
-  const since = note?.since ?? lateSince;
-  // From 1 min, as the Jobs table: the minute the start passes already says "1 min late".
-  const time = elapsedText(since, new Date(Math.max(now.getTime(), Date.parse(since) + MINUTE_MS)));
-  return note?.kind === "on_the_way"
-    ? joined([name, t("status.on_the_way_for", { time })])
-    : t("dashboard.needsYou.late", { name, time });
-}
-
-/** Its time, with its day when that is not today; with no set time, how long it waits. */
-function whenText(job: BoardJob, board: Board, now: Date): string {
-  if (!job.scheduledAt) {
-    return t("dashboard.needsYou.waiting", { time: elapsedText(job.since, now) });
-  }
-  const day = dayOf(job.scheduledAt, board.timeZone);
-  const time = timeOf(job.scheduledAt, board.timeZone);
-  if (day === board.day) return time;
-  return t("dashboard.needsYou.dayAndTime", { day: formatDay(day, DEFAULT_LOCALE), time });
 }
 
 const sinceText = (day: string, board: Board): string =>
@@ -179,36 +132,26 @@ function balanceText(item: Extract<TodayItem, { reason: "balance" }>, board: Boa
           day: formatDay(dayOf(item.settledAt, board.timeZone), DEFAULT_LOCALE),
         })
       : t("dashboard.needsYou.jobs", { count }),
-    urgent: false,
   };
 }
 
+/** What waits beside the day's jobs: a late job and one with no tech stand at their step instead. */
+export type NeedItem = Exclude<TodayItem, { reason: "late" | "no_tech" }>;
+export const needItems = ({ needsYou }: Board): NeedItem[] =>
+  needsYou.filter((item) => item.reason !== "late" && item.reason !== "no_tech");
+
 /** A Needs you row's title and line, by its reason. */
-export function needText(item: TodayItem, board: Board, now: Date): NeedText {
+export function needText(item: NeedItem, board: Board): NeedText {
   switch (item.reason) {
-    case "late":
-      return {
-        title: jobTitle(item.job),
-        line: lateLine(item, now),
-        urgent: true,
-      };
-    case "no_tech":
-      return {
-        title: jobTitle(item.job),
-        line: noTechLine(item.job, board, now),
-        urgent: true,
-      };
     case "not_closed":
       return {
         title: t("dashboard.needsYou.notClosed", { count: item.jobs }),
         line: joined([sinceText(item.sinceDay, board), item.techName]),
-        urgent: false,
       };
     case "question":
       return {
         title: t("dashboard.needsYou.question", { name: personName(item.techName) }),
         line: jobTitle(item.job),
-        urgent: false,
       };
     case "balance":
       return balanceText(item, board);
@@ -219,7 +162,6 @@ export function needText(item: TodayItem, board: Board, now: Date): NeedText {
 export const unpaidText = ({ invoices, totalCents }: NonNullable<Board["unpaid"]>): NeedText => ({
   title: t("dashboard.needsYou.unpaid", { count: invoices }),
   line: joined([money(totalCents), t("dashboard.needsYou.unpaidLine")]),
-  urgent: false,
 });
 
 /** Who looks at Today, for the rows they may do now. Display only. */
@@ -239,7 +181,7 @@ export interface NowJob {
   planned: string;
 }
 
-function nowJob(
+export function nowJob(
   job: Pick<BoardJob, "id" | "status" | "techId" | "techName">,
   start: string,
   { title, timeZone, rights }: { title: string; timeZone: string; rights: NowRights },
@@ -285,6 +227,14 @@ export function comingUpCard({ comingUp, day, timeZone }: Board, rights: NowRigh
 export const jobDay = (job: BoardJob, timeZone: string): string =>
   dayOf(job.scheduledAt ?? job.since, timeZone);
 
+/** How many jobs a tech still has today beside the one they are at. Null: none, or the day isn't read. */
+export function moreToday(tech: TodayTech, calendar: Calendar | null): string | null {
+  const count = (calendar?.jobs ?? []).filter(
+    (job) => job.techId === tech.id && job.status === "accepted" && job.id !== tech.now?.job.id,
+  ).length;
+  return count > 0 ? t("dashboard.techs.moreToday", { count }) : null;
+}
+
 /** Where a tech is, or until when they are free. A job now wins over being off. */
 export function techLine(tech: TodayTech, timeZone: string): string {
   if (tech.now) {
@@ -317,74 +267,4 @@ export function openableJobs(board: Board, calendar: Calendar | null): SideJobs 
   // Second: the calendar has no job number, and a job is found best by it.
   const others = (calendar?.jobs ?? []).filter((job) => !known.has(job.id));
   return { timeZone: board.timeZone, jobs: [...onBoard, ...others] };
-}
-
-/** A job that waits to be closed: the tech is there, or its time came and it still is not closed. */
-const waitsForClose = ({ status, start }: CalendarJob, can: CloseRights, now: Date): boolean =>
-  closeShown(status, can) && (status === "arrived" || Date.parse(start) <= now.getTime());
-
-export interface ScheduleRow {
-  id: string;
-  time: string;
-  title: string;
-  line: string;
-  status: string;
-  dot: StatusDot;
-  /** Null when no price is set. */
-  price: string | null;
-  /** Offers Close job on the row. */
-  canClose: boolean;
-  /** Offers Do it now: it starts later today. */
-  now: NowJob | null;
-}
-
-/** The calendar's jobs of the day, with the customer and paid amount from the board. */
-export function scheduleRows(
-  calendar: Calendar,
-  board: Board,
-  can: CloseRights,
-  now: Date,
-  rights: NowRights,
-): ScheduleRow[] {
-  const onBoard = new Map(
-    [...board.openNow, ...board.today, ...board.closed].map((job) => [job.id, job]),
-  );
-  return calendar.jobs.map((job) => {
-    const held = onBoard.get(job.id);
-    const row = scheduleRow(job, held, calendar);
-    const isLater = Date.parse(job.start) > now.getTime();
-    const techName = nameIn(calendar, job) ?? held?.techName ?? null;
-    const named = { ...job, techName };
-    const words = { title: row.title, timeZone: calendar.timeZone, rights };
-    return {
-      ...row,
-      canClose: waitsForClose(job, can, now),
-      now: isLater ? nowJob(named, job.start, words) : null,
-    };
-  });
-}
-
-const nameIn = ({ techs }: Calendar, { techId }: CalendarJob) =>
-  techs.find((tech) => tech.id === techId)?.name || undefined;
-
-function scheduleRow(
-  job: CalendarJob,
-  held: BoardJob | undefined,
-  calendar: Calendar,
-): Omit<ScheduleRow, "canClose" | "now"> {
-  const type = job.jobType.name;
-  const customer = held?.customerName ?? job.customerName;
-  const named = nameIn(calendar, job);
-  const tech = job.techId ? personName(named || held?.techName) : null;
-  const cents = job.status === "done" ? (held ? paidCents(held) : null) : job.quotedPriceCents;
-  return {
-    id: job.id,
-    time: timeOf(job.start, calendar.timeZone),
-    // The two reads can be a moment apart: a job not on the board yet shows its type alone.
-    title: customer ?? (held ? typeAndNumber(held) : type),
-    line: joined([customer ? type : null, tech, originalText(job, calendar.timeZone)]),
-    status: t(`status.${statusWord(job.status)}`),
-    dot: statusDot(job.status),
-    price: cents === null ? null : money(cents),
-  };
 }

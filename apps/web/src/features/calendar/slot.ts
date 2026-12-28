@@ -1,6 +1,12 @@
 // The Day grid's empty half hours, and one as New job gets it (B536).
 // Spec: agent-os/specs/2026-12-23-1932-calendar-empty-slot
-import { addDays, businessClock, businessTimeToUtc, type Calendar } from "@jovi/shared";
+import {
+  addDays,
+  businessClock,
+  businessTimeToUtc,
+  type Calendar,
+  freeHourFrom,
+} from "@jovi/shared";
 import type { NewJobSlot } from "../ui";
 import { gridHours } from "./calendar";
 
@@ -27,6 +33,20 @@ export function halfHoursAhead(
         businessClock(at, timeZone).minute === startMinute,
     )
     .map(({ startMinute, at }) => ({ startMinute, scheduledAt: at.toISOString() }));
+}
+
+/** Where a list of one day opens New job, as the phone app: 9 AM on a day ahead. */
+const FIRST_HOUR = 9;
+
+/** The next whole hour of the day shown that the picked tech is free; null when none is left. */
+export function nextFreeHour(calendar: Calendar, techId: string | null, now: Date): string | null {
+  const { from: day, jobs, timeZone } = calendar;
+  const today = businessClock(now, timeZone);
+  if (day < today.day) return null;
+  const next = day === today.day ? Math.floor(today.minute / 60) + 1 : FIRST_HOUR;
+  const theirs = techId === null ? [] : jobs.filter((job) => job.techId === techId);
+  const hour = freeHourFrom(next, theirs, day, timeZone);
+  return hour === null ? null : businessTimeToUtc(day, hour * 60, timeZone).toISOString();
 }
 
 /** The last day shown still has a half hour to book. */

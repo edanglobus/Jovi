@@ -28,6 +28,15 @@ describe("@jovi/ui/web StatStrip", () => {
     ]);
   });
 
+  it("Given a big amount in a narrow window, then it wraps and is never cut short", () => {
+    const out = renderToStaticMarkup(
+      <StatStrip items={[{ label: "Booked", value: "$100,594.99" }]} />,
+    );
+
+    expect(out).not.toContain("truncate");
+    expect(out).toContain("[overflow-wrap:anywhere]");
+  });
+
   it("Given `divided`, then the numbers have lines between them, with no bars", () => {
     const items = [{ label: "To call again", value: "6" }];
 
@@ -44,7 +53,7 @@ describe("@jovi/ui/web StatStrip", () => {
     const out = renderToStaticMarkup(<StatStrip items={[{ label: "Jobs today", value: "4" }]} />);
 
     expect(out).toContain("@container");
-    expect(out).toContain("@min-[280px]:grid-cols-2");
+    expect(out).toContain("@min-[300px]:grid-cols-2");
     expect(out).toContain("@min-[640px]:grid-flow-col");
   });
 });

@@ -1,19 +1,20 @@
 // Past job (B314, design 73:4165): a done job's header and read-only note, and its close photo
 // card with full size; B316 adds the Money and Timeline cards under it.
-import { radius, StateCard, space, textStyles, themed } from "@jovi/ui";
+import { FormNote, space } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { InvoiceCard } from "../../invoices";
-import { BackPage } from "../../shell";
+import { BackPage, ReadNote } from "../../shell";
 import { ThanksCard } from "../../thanks";
 import { ClosePhotoCard } from "../components/ClosePhotoCard";
 import { ImportedJob } from "../components/ImportedJob";
 import { MoneyCard } from "../components/MoneyCard";
 import { PhotoFullScreen } from "../components/PhotoFullScreen";
+import { QuestionCard } from "../components/QuestionCard";
 import { ReceiptCard } from "../components/ReceiptCard";
 import { TimelineCard } from "../components/TimelineCard";
 import { useClosePhotoLink } from "../hooks/use-close-photo-link";
@@ -32,7 +33,6 @@ import {
 import { fixAmountRoute } from "../routes";
 
 export function PastJobScreen({ businessId, jobId }: { businessId: string; jobId: string }) {
-  const styles = useStyles();
   const router = useRouter();
   const { bottom } = useSafeAreaInsets();
   const canFix = canFixAmount(useSignedIn()?.businesses[businessId]);
@@ -56,12 +56,11 @@ export function PastJobScreen({ businessId, jobId }: { businessId: string; jobId
     const card = pastJobStateCard(past.state === "ready" ? "loading" : past.state);
     return (
       <BackPage title={t("pastJob.name")} parent={parent}>
-        <StateCard
-          inline
-          tone={card.tone}
-          title={card.title}
-          body={card.body}
-          action={card.action ? { label: card.action.label, onPress: tryAgain } : null}
+        <ReadNote
+          text={card.title}
+          line={card.body ?? undefined}
+          isError={card.tone === "danger"}
+          retry={card.action ? { label: card.action.label, onPress: tryAgain } : undefined}
         />
       </BackPage>
     );
@@ -83,11 +82,8 @@ export function PastJobScreen({ businessId, jobId }: { businessId: string; jobId
   return (
     <BackPage title={header.title} subtitle={header.closedLine} parent={parent}>
       <ScrollView contentContainerStyle={{ gap: space.lg, paddingBottom: bottom + space.xxl }}>
-        {canFix ? null : (
-          <View style={styles.note}>
-            <Text style={styles.muted}>{header.note}</Text>
-          </View>
-        )}
+        {canFix ? null : <FormNote>{header.note}</FormNote>}
+        <QuestionCard businessId={businessId} jobId={jobId} />
         <ThanksCard businessId={businessId} job={job} timeZone={timeZone} />
         <ClosePhotoCard
           card={card}
@@ -115,8 +111,3 @@ export function PastJobScreen({ businessId, jobId }: { businessId: string; jobId
     </BackPage>
   );
 }
-
-const useStyles = themed((colors) => ({
-  muted: { ...textStyles.callout, color: colors.legacy.inkMuted },
-  note: { padding: space.lg, borderRadius: radius.lg, backgroundColor: colors.legacy.warm },
-}));

@@ -46,43 +46,37 @@ export interface ArchiveMonthRow {
   month: string;
   title: string;
   line: string;
-  pill: Settlement;
-  pillLabel: string;
+  /** What customers paid; for a tech, what they earned. */
+  amount: string;
 }
 
-/** "November" / "$18,420 · profit $9,870 · 142 jobs" (a tech: "earned $X", never profit). */
+/**
+ * "November", $18,420 and "142 jobs · you kept $9,870" (a tech: what they earned, and "$5,000 charged"). Only a
+ * month that is not settled up says so: most are.
+ */
 export function archiveMonthRow(m: HistoryMonth, scope: HistoryMonths["scope"]): ArchiveMonthRow {
-  const revenue = wholeDollars(m.revenueCents);
-  const line =
-    scope === "business"
-      ? t("archive.ownerLine", {
-          revenue,
-          profit:
-            m.businessProfitCents === null
-              ? t("archive.profitNotKnown")
-              : wholeDollars(m.businessProfitCents),
-          count: m.jobsDone,
-        })
-      : t("archive.techLine", {
-          revenue,
-          earned: wholeDollars(m.earningsCents ?? 0),
-          count: m.jobsDone,
-        });
+  const charged = wholeDollars(m.revenueCents);
+  const isOwn = scope === "own";
+  const kept =
+    m.businessProfitCents === null
+      ? t("archive.keptNotKnown")
+      : t("archive.kept", { amount: wholeDollars(m.businessProfitCents) });
   return {
     month: m.month,
     title: monthName(m.month),
-    line,
-    pill: m.settlement,
-    pillLabel: t(m.settlement === "open" ? "archive.open" : "archive.closed"),
+    line: [
+      t("archive.jobs", { count: m.jobsDone }),
+      isOwn ? t("archive.charged", { amount: charged }) : kept,
+      ...(m.settlement === "open" ? [t("archive.open")] : []),
+    ].join(" · "),
+    amount: isOwn ? wholeDollars(m.earningsCents ?? 0) : charged,
   };
 }
 
 export interface ArchiveSection {
   year: string;
-  /** "$94,920 revenue · 747 jobs so far". */
+  /** "$94,920 charged · 747 jobs". */
   line: string;
-  /** "2026 · $94,920 revenue · 747 jobs so far", for screen readers. */
-  title: string;
   months: ArchiveMonthRow[];
 }
 
@@ -90,11 +84,9 @@ export interface ArchiveSection {
 export function archiveSections(data: HistoryMonths): ArchiveSection[] {
   return data.years.map((y) => {
     const year = String(y.year);
-    const line = t("archive.year", { revenue: wholeDollars(y.revenueCents), count: y.jobsDone });
     return {
       year,
-      line,
-      title: `${year} · ${line}`,
+      line: t("archive.year", { revenue: wholeDollars(y.revenueCents), count: y.jobsDone }),
       months: data.months
         .filter((m) => m.month.startsWith(`${year}-`))
         .map((m) => archiveMonthRow(m, data.scope)),

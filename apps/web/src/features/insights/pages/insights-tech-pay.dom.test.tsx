@@ -359,7 +359,7 @@ describe("payroll card", () => {
 
     await open();
 
-    expect(["Jobs", "Revenue", "Parts paid back", "Tech share"].map(total)).toEqual([
+    expect(["Jobs", "Charged", "Parts paid back", "Tech share"].map(total)).toEqual([
       "7",
       "$1.00",
       "$2.00",

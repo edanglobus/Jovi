@@ -25,6 +25,7 @@ const columns: DataTableColumn<HistoryRow>[] = [
     id: "closed",
     header: t("money.column.closed"),
     width: 160,
+    minWidth: 104,
     cell: (row) => <DataTableText top={row.date} bottom={row.lines} />,
   },
   {
@@ -32,6 +33,7 @@ const columns: DataTableColumn<HistoryRow>[] = [
     header: t("money.column.amount"),
     align: "end",
     width: 180,
+    minWidth: 128,
     cell: (row) => <DataTableText top={row.amount} />,
   },
 ];

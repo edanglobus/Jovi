@@ -182,7 +182,7 @@ export function createMessagingModule(deps: {
     registerPushToken: registerPushToken({ pushTokens }),
     removePushToken: removePushToken({ pushTokens }),
     notifyOffers: notifyOffers({ notifications, ...deps }),
-    pushSaved: pushSaved(deps),
+    pushSaved: pushSaved({ notifications, ...deps }),
     prepareCustomerEmail: prepareCustomerEmail({
       emails,
       unsubscribeUrl,

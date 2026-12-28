@@ -4,11 +4,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   button,
-  card,
-  cardRows,
   cells,
+  compared,
   endPage,
-  holding,
   isSecondary,
   linkNamed,
   menuButtons,
@@ -21,10 +19,10 @@ import {
   press,
   radio,
   radios,
+  shown,
   startPage,
   tableRow,
   tableRows,
-  texts,
   title,
   url,
   words,
@@ -61,7 +59,7 @@ describe("history in v4", () => {
     expect(tableRows()).toHaveLength(4);
   });
 
-  it("Given a month's row, then it shows the same seven values, and a click opens `/insights?month=2026-11`", async () => {
+  it("Given a month's row, then it shows its six values, and a click opens `/insights?month=2026-11`", async () => {
     await open(HISTORY);
     const labels = [...document.querySelectorAll('th[scope="col"]')].map(words);
     const values = cells(tableRow("November 2026"));
@@ -70,22 +68,13 @@ describe("history in v4", () => {
 
     expect(labels).toEqual([
       "Month",
-      "Revenue",
-      "Profit",
+      "Charged",
+      "You kept",
       "Jobs",
-      "Settlement",
-      "Avg. ticket",
-      "vs prev.",
+      "Average job",
+      "vs month before",
     ]);
-    expect(values).toEqual([
-      "November 2026",
-      "$18,420",
-      "$9,870",
-      "142",
-      "Closed",
-      "$130",
-      "↑ 12%",
-    ]);
+    expect(values).toEqual(["November 2026", "$18,420", "$9,870", "142", "$130", "↑ 12%"]);
     expect([url(), title()]).toEqual(["/insights?month=2026-11", "Insights"]);
   });
 
@@ -105,43 +94,36 @@ describe("history in v4", () => {
 });
 
 describe("compare in v4", () => {
-  it("Given two months, then Compare shows the same three cards and five numbers, with the Difference green for good news and red for bad", async () => {
+  it("Given two months, then Compare shows one table with five numbers, with the Difference green for good news and red for bad", async () => {
     await open("/insights/compare?month=2026-11&with=2025-11");
 
-    const rows = (name: string) => cardRows(name).map(texts);
+    const rows = (name: string) => compared(name).map(([label, cell]) => [label, cell.textContent]);
     expect(rows("November 2026")).toEqual([
-      ["Revenue", "$18,420"],
-      ["Business profit", "$9,870"],
+      ["Charged", "$18,420"],
+      ["You kept", "$9,870"],
       ["Jobs", "142"],
-      ["Avg. ticket", "$130"],
-      ["Cancel rate", "4.2%"],
+      ["Average job", "$130"],
+      ["Canceled", "4.2%"],
     ]);
     expect(rows("November 2025")).toEqual([
-      ["Revenue", "$16,446"],
-      ["Business profit", "$9,870"],
+      ["Charged", "$16,446"],
+      ["You kept", "$9,870"],
       ["Jobs", "150"],
-      ["Avg. ticket", "—"],
-      ["Cancel rate", "5.9%"],
+      ["Average job", "—"],
+      ["Canceled", "5.9%"],
     ]);
     expect(rows("Difference")).toEqual([
-      ["Revenue", "+12%"],
-      ["Business profit", "Same"],
+      ["Charged", "+12%"],
+      ["You kept", "Same"],
       ["Jobs", "−8"],
-      ["Avg. ticket", "—"],
-      ["Cancel rate", "−1.7 pt"],
+      ["Average job", "—"],
+      ["Canceled", "−1.7 pt"],
     ]);
-    const lines = { "November 2026": "This year", "November 2025": "Last year" };
-    for (const [name, line] of Object.entries({
-      ...lines,
-      Difference: "November 2026 vs 2025",
-    })) {
-      expect(texts(card(name)), name).toContain(line);
-    }
-    const color = (name: string, text: string) => news(holding(text, card(name)));
-    expect(["+12%", "Same", "−8", "—", "−1.7 pt"].map((text) => color("Difference", text))).toEqual(
-      ["good", "none", "bad", "none", "good"],
-    );
-    expect(color("November 2026", "$18,420")).toBe("none");
+    expect(shown()).toContain("November 2026This year");
+    expect(shown()).toContain("November 2025Last year");
+    const colors = (name: string) => compared(name).map(([, cell]) => news(cell));
+    expect(colors("Difference")).toEqual(["good", "none", "bad", "none", "good"]);
+    expect(colors("November 2026")[0]).toBe("none");
   });
 
   it("Given Same month last year, Full year and both month menus, then each goes where it went before", async () => {

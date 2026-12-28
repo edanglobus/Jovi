@@ -204,7 +204,7 @@ describe("Canceled job and job page", () => {
       expect(red).toEqual(isRed ? [words] : []);
       expect(kit).toEqual([]);
       expect(api.asked("getJobWork")).toHaveLength(before + 1);
-      expect(page.words()).toContain("Lockout");
+      expect(page.has("HeadCard")).toBe(true);
     },
   );
 });

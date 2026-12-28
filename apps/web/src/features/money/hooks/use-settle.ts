@@ -1,4 +1,4 @@
-// Close week for one tech (B102): opens the confirm step, sends closeSettlement with one key per
+// Settle up for one tech (B102): opens the confirm step, sends closeSettlement with one key per
 // step, then reads the business's money again. The words and rules live in ../settle.ts.
 import type { Balance } from "@jovi/shared";
 import { useQueryClient } from "@tanstack/react-query";
@@ -28,7 +28,7 @@ type State = {
   missed: MissedSettle | null;
 };
 
-/** What the tech drawer shows of Close week. */
+/** What the tech drawer shows of Settle up. */
 export type SettleView = {
   /** The open confirm step: its tech and the words it opened with, else null. */
   confirming: { techId: string; words: SettleDialog } | null;

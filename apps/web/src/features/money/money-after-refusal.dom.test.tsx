@@ -109,7 +109,7 @@ const rowButton = (band: string) =>
     ?.querySelector<HTMLElement>("td button");
 const questionsLine = () =>
   [...host.querySelectorAll("button")].find((one) =>
-    /^\d+\+? questions? from (a )?technicians?$/.test(words(one)),
+    /^\d+\+? questions? from (a )?techs?$/.test(words(one)),
   );
 const asks = () => [...(dialog()?.querySelectorAll("[data-ask]") ?? [])];
 
@@ -127,7 +127,7 @@ describe("Money: a refusal, then a 500", () => {
     "Given Money is refused (%s), when the next read gets a 500, then no balance, line, settlement or question shows",
     async (code) => {
       const all = set("listBalances", "listLedgerEntries", "listSettlements", "listFixRequests");
-      const texts = ["$416.50", "$300.00", "$222.00", "1 question from a technician"];
+      const texts = ["$416.50", "$300.00", "$222.00", "1 question from a tech"];
       await open(<Page />);
       await press(rowButton("Settle up"));
       const held = texts.filter((text) => shown().includes(text));
@@ -147,7 +147,7 @@ describe("Money: a refusal, then a 500", () => {
       const seen = [];
       for (const [band, route, amount] of [
         ["Settle up", "listLedgerEntries", "$300.00"],
-        ["Settlement history", "getSettlement", "$99.00"],
+        ["Past settle-ups", "getSettlement", "$99.00"],
       ] as const) {
         Object.assign(api.answers, { ...answers(), getCalendar: undefined });
         startAppClient();
@@ -166,7 +166,7 @@ describe("Money: a refusal, then a 500", () => {
 
       expect(seen).toEqual([
         { band: "Settle up", held: true, stays: false, open: true },
-        { band: "Settlement history", held: true, stays: false, open: true },
+        { band: "Past settle-ups", held: true, stays: false, open: true },
       ]);
     },
   );

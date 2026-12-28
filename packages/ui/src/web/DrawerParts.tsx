@@ -6,6 +6,7 @@ import { Badge, type BadgeTone } from "./Badge";
 import { cn } from "./cn";
 import { Icon, type IconName } from "./Icon";
 import { ICON_BUTTON } from "./layer";
+import { Tooltip } from "./Tooltip";
 
 export type DrawerSectionProps = Omit<HTMLAttributes<HTMLElement>, "title"> & {
   /** Leave it out for a part with its own heading (a card); with nothing in it, it is not drawn. */
@@ -37,6 +38,33 @@ export function DrawerSection({ title, aside, children, className, ...props }: D
   );
 }
 
+/** The job's papers in one section: a button for each that can be made, a line for each that is. Hidden when empty. */
+export function DrawerPapers({ children }: { children: ReactNode }) {
+  return <DrawerSection className="flex flex-wrap items-center gap-3">{children}</DrawerSection>;
+}
+
+/** One of them. `title` names it for a screen reader. `isNew`: only its button, beside the next one. */
+export function DrawerPaper({
+  title,
+  isNew = false,
+  children,
+}: {
+  title: string;
+  isNew?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      aria-label={title}
+      className={
+        isNew ? undefined : "flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-2"
+      }
+    >
+      {children}
+    </section>
+  );
+}
+
 export type DrawerFact = {
   label: string;
   value: ReactNode;
@@ -54,18 +82,21 @@ export function DrawerFacts({ items }: { items: DrawerFact[] }) {
         <div key={label} className={cn("min-w-0 wrap-anywhere", wide && "col-span-2")}>
           <dt className="text-body-small text-text-tertiary">{label}</dt>{" "}
           <dd className="m-0 whitespace-pre-line text-body-small text-text-primary">
-            {value}
-            {copy ? (
-              <button
-                type="button"
-                aria-label={copy.label}
-                title={copy.label}
-                onClick={copy.onCopy}
-                className={cn(ICON_BUTTON, "-my-1.5 ms-1 align-middle text-text-link")}
-              >
-                <Icon name={copy.isDone ? "check" : "copy"} size={16} />
-              </button>
-            ) : null}
+            <span className={copy ? "flex items-start gap-1" : undefined}>
+              <span className="min-w-0">{value}</span>
+              {copy ? (
+                <Tooltip words={copy.label}>
+                  <button
+                    type="button"
+                    aria-label={copy.label}
+                    onClick={copy.onCopy}
+                    className={cn(ICON_BUTTON, "-my-1 shrink-0 text-text-link")}
+                  >
+                    <Icon name={copy.isDone ? "check" : "copy"} size={16} />
+                  </button>
+                </Tooltip>
+              ) : null}
+            </span>
           </dd>
         </div>
       ))}
@@ -174,6 +205,30 @@ export function DrawerLines({
   );
 }
 
+export type DrawerMoneyRow = { key: string; title: string; line: string; amount: string };
+
+/** Jobs or amounts, one under the other: what it is over a line about it, and the money at the end. */
+export function DrawerMoneyRows({ rows }: { rows: DrawerMoneyRow[] }) {
+  return (
+    <ul className="m-0 list-none p-0">
+      {rows.map(({ key, title, line, amount }) => (
+        <li
+          key={key}
+          className="m-0 flex items-center gap-4 border-0 border-solid border-border-default py-2.5 not-last:border-b"
+        >
+          <div className="min-w-0 flex-1 wrap-anywhere">
+            <p className="m-0 text-body-small font-[500] text-text-primary">{title}</p>{" "}
+            <p className="m-0 text-body-small text-text-tertiary">{line}</p>
+          </div>{" "}
+          <span className="text-body-small font-[500] whitespace-nowrap text-text-primary tabular-nums">
+            {amount}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export type DrawerStat = {
   label: string;
   value: string;
@@ -206,7 +261,8 @@ export type DrawerOpenRowProps = {
   title: string;
   line: string;
   amount?: string | undefined;
-  badge: { words: string; tone: BadgeTone; hollow?: boolean | undefined };
+  /** Left out when there is nothing to say: a done job shows its amount instead. */
+  badge?: { words: string; tone: BadgeTone; hollow?: boolean | undefined } | undefined;
   onOpen: () => void;
 };
 
@@ -227,9 +283,11 @@ export function DrawerOpenRow({ title, line, amount, badge, onOpen }: DrawerOpen
           {amount ? (
             <span className="font-[500] text-text-primary tabular-nums">{amount}</span>
           ) : null}{" "}
-          <Badge tone={badge.tone} hollow={badge.hollow}>
-            {badge.words}
-          </Badge>
+          {badge ? (
+            <Badge tone={badge.tone} hollow={badge.hollow}>
+              {badge.words}
+            </Badge>
+          ) : null}
         </span>
         <span aria-hidden="true" className="flex shrink-0 text-fg-icon">
           <Icon name="chevron-forward" size={16} />

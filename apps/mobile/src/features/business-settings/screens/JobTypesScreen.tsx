@@ -1,30 +1,20 @@
 // Job types (design 252:9257): each live job type with its price range and tech share; a tap opens its
 // sheet, and Add job type an empty one (B582). Words and rules come from ../job-types.ts.
 // Specs: agent-os/specs/2026-12-21-0230-job-type-tech-share-phone, 2026-12-26-1635-phone-job-types-edit
-import {
-  LegacyButton as Button,
-  Icon,
-  PressArea,
-  radius,
-  StateCard,
-  space,
-  textStyles,
-  themed,
-  useColors,
-} from "@jovi/ui";
+import { tokens } from "@jovi/shared";
+import { Button, EmptyRow, FormNote, GroupCard, ListRow } from "@jovi/ui";
 import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
-import { BackPage } from "../../shell";
+import { BackPage, ReadNote } from "../../shell";
 import { JobTypeSheet } from "../components/JobTypeSheet";
 import type { OpenedJobType } from "../hooks/use-job-type-sheet";
 import { useJobTypes } from "../hooks/use-job-types";
 import type { JobTypeRow, JobTypesView } from "../job-types";
 
 export function JobTypesScreen() {
-  const styles = useStyles();
   const { bottom } = useSafeAreaInsets();
   const params = useLocalSearchParams<{ businessId?: string }>();
   const businessId = params.businessId ?? "";
@@ -47,14 +37,14 @@ export function JobTypesScreen() {
       title={t("businessSettings.jobTypes.title")}
       parent={{ label: t("businessSettings.back"), href: `/business/${businessId}` }}
     >
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottom + space.xxl }]}>
+      <ScrollView
+        contentContainerStyle={{ gap: tokens.space[4], paddingBottom: bottom + tokens.space[6] }}
+      >
         <Body view={view} onRetry={list.retry} onOpen={openRow} />
         {isShown && list.canEdit ? (
-          <Button
-            variant="outline"
-            label={t("businessSettings.jobType.add")}
-            onPress={() => setOpen({ jobType: null, techPercent: null })}
-          />
+          <Button variant="secondary" onPress={() => setOpen({ jobType: null, techPercent: null })}>
+            {t("businessSettings.jobType.add")}
+          </Button>
         ) : null}
       </ScrollView>
       {open ? (
@@ -79,56 +69,38 @@ function Body({
   onRetry: () => void;
   onOpen: (row: JobTypeRow) => void;
 }) {
-  const colors = useColors();
-  const styles = useStyles();
-  if (view.kind === "loading") return <StateCard inline tone="neutral" title={view.title} />;
+  if (view.kind === "loading") return <ReadNote text={view.title} />;
   if (view.kind === "empty") {
-    return <StateCard inline tone="neutral" title={view.title} body={view.body} />;
-  }
-  if (view.kind === "error" || view.kind === "offline") {
     return (
-      <StateCard
-        inline
-        tone={view.kind === "offline" ? "warning" : "danger"}
-        title={view.title}
-        body={view.body}
-        action={{ label: view.action, onPress: onRetry }}
+      <GroupCard>
+        <EmptyRow icon="briefcase" title={view.title} body={view.body} />
+      </GroupCard>
+    );
+  }
+  if (view.kind !== "list") {
+    return (
+      <ReadNote
+        isError={view.kind === "error"}
+        text={view.title}
+        line={view.body}
+        retry={{ label: view.action, onPress: onRetry }}
       />
     );
   }
   return (
-    <View style={styles.card}>
-      {view.rows.map((row, i) => (
-        <PressArea
-          key={row.jobTypeId}
-          accessibilityRole="button"
-          accessibilityLabel={t("businessSettings.jobTypes.open", { name: row.name })}
-          onPress={() => onOpen(row)}
-          style={[styles.row, i > 0 && styles.line]}
-        >
-          <View style={styles.rowText}>
-            <Text style={styles.name}>{row.name}</Text>
-            <Text style={styles.detail}>{row.line}</Text>
-          </View>
-          <Icon name="chevron-forward" color={colors.legacy.ink} />
-        </PressArea>
-      ))}
-    </View>
+    <>
+      <GroupCard>
+        {view.rows.map((row) => (
+          <ListRow
+            key={row.jobTypeId}
+            onPress={() => onOpen(row)}
+            title={row.name}
+            {...(row.line && { line: row.line })}
+            accessibilityLabel={t("businessSettings.jobTypes.open", { name: row.name })}
+          />
+        ))}
+      </GroupCard>
+      <FormNote>{t("businessSettings.jobTypes.shareNote")}</FormNote>
+    </>
   );
 }
-
-const useStyles = themed((colors) => ({
-  content: { gap: space.xl },
-  card: {
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.legacy.separator,
-    backgroundColor: colors.legacy.surface,
-    overflow: "hidden",
-  },
-  row: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.lg },
-  rowText: { flex: 1, gap: space.xs },
-  line: { borderTopWidth: 1, borderTopColor: colors.legacy.separator },
-  name: { ...textStyles.body, color: colors.legacy.ink },
-  detail: { ...textStyles.callout, color: colors.legacy.inkMuted },
-}));

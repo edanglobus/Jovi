@@ -17,7 +17,7 @@ begin;
 -- The helpers below call functions the migration makes; check them when called.
 set local check_function_bodies = off;
 create extension if not exists pgtap with schema extensions;
-select plan(46);
+select plan(47);
 
 -- Short ids: u('a','10') is a user, 'b' business, 'c' customer, 'd' job type, 'e' job, 'f' role.
 create function pg_temp.u(kind text, n text) returns uuid language sql as $$
@@ -271,8 +271,8 @@ select is(
 );
 select is(
   pg_temp.last_job(pg_temp.s(biz => '7'), '71'),
-  '2031-12-15 10:00 Rekey',
-  'Given a customer with a done job starting Dec 11 (Lockout) and a canceled job starting Dec 15 (Rekey), when listed, then lastJob is the Dec 15 start with jobType "Rekey"'
+  '2031-12-11 10:00 Lockout',
+  'Given a customer with a done job starting Dec 11 (Lockout) and a canceled job starting Dec 15 (Rekey), when listed, then lastJob is the Dec 11 start with jobType "Lockout" (B891)'
 );
 select is(
   pg_temp.last_job(pg_temp.s(biz => '7'), '73') || ',' || pg_temp.last_job(pg_temp.s(biz => '1'), '11')
@@ -475,10 +475,10 @@ select is(
 
 -- B580: the list by last job (`by_last_job`). Spec: agent-os/specs/2026-12-24-0910-customers-last-served
 reset role;
--- Quin (20) owns businesses 8, 9 and 13 to 15, one per line, so no line sees another's customers.
+-- Quin (20) owns businesses 8, 9 and 13 to 16, one per line, so no line sees another's customers.
 insert into auth.users (id, phone, phone_confirmed_at) values (pg_temp.u('a', '20'), '+15550000020', now());
 insert into identity.users (id, phone, name) values (pg_temp.u('a', '20'), '+15550000020', 'Quin');
-select pg_temp.biz(n, 'Q' || n), pg_temp.mem(n, '20', '1') from (values ('8'), ('9'), ('13'), ('14'), ('15')) v(n);
+select pg_temp.biz(n, 'Q' || n), pg_temp.mem(n, '20', '1') from (values ('8'), ('9'), ('13'), ('14'), ('15'), ('16')) v(n);
 
 -- 8: 81 no job, 82 only a deleted job, 83 saved first with a live job between them.
 select pg_temp.cust('8', '1', '+15558000001', 'No Job', null, '2031-04-10 10:00Z'),
@@ -488,6 +488,7 @@ select pg_temp.job('821', '8', 'new', null, '2', '1 Q St', '2031-12-01 10:00Z');
 select pg_temp.job('831', '8', 'new', null, '3', '1 Q St', '2031-04-09 10:00Z');
 update jobs.jobs set deleted_at = now() where id = pg_temp.u('e', '821');
 -- 9: 91 booked for next week, 92 whose newest job is canceled, 93 saved yesterday with no job.
+-- 16: 161 saved first and with only a canceled job, planned after 162 was saved (B891).
 select pg_temp.cust('9', '1', '+15559000001', 'Booked', null, now() - interval '30 days', 1),
        pg_temp.cust('9', '2', '+15559000002', 'Canceled', null, now() - interval '30 days', 2),
        pg_temp.cust('9', '3', '+15559000003', 'Saved', null, now() - interval '1 day');
@@ -496,6 +497,11 @@ select pg_temp.job('921', '9', 'new', null, '2', '1 Q St', now() - interval '10 
 select pg_temp.job('922', '9', 'new', null, '2', '1 Q St', now() - interval '2 days');
 update jobs.jobs set status = 'canceled', closed_at = now() - interval '2 days', closed_by = pg_temp.u('a', '20'),
        cancel_reason = 'Customer called off' where id = pg_temp.u('e', '922');
+select pg_temp.cust('16', '1', '+15551600001', 'Called Off', null, '2031-01-01 10:00Z', 1),
+       pg_temp.cust('16', '2', '+15551600002', 'Saved Later', null, '2031-01-02 10:00Z');
+select pg_temp.job('1611', '16', 'new', null, '1', '1 Q St', '2031-10-10 10:00Z');
+update jobs.jobs set status = 'canceled', closed_at = '2031-01-03 10:00Z', closed_by = pg_temp.u('a', '20'),
+       cancel_reason = 'Customer called off' where id = pg_temp.u('e', '1611');
 -- 13: two Lopez and one other, saved in the opposite order of their last jobs.
 select pg_temp.cust('13', '1', '+15553000001', 'Lopez Ann', null, '2031-01-01 10:00Z', 1),
        pg_temp.cust('13', '2', '+15553000002', 'Lopez Bo', null, '2031-01-02 10:00Z', 1),
@@ -558,9 +564,17 @@ select is(
   pg_temp.ids(pg_temp.by_last_job('9')) || '|' || coalesce(
     (select bool_and((i ->> 'at')::timestamptz = (i #>> '{last_job,start}')::timestamptz)::text
        from jsonb_array_elements(pg_temp.by_last_job('9') -> 'items') i
-      where right(i ->> 'id', 2) in ('91', '92')), 'no rows'),
-  '91,93,92|true',
-  'Given a customer whose newest job is booked for next week or canceled, when asked by last job, then they stand at that job''s start, the one `lastJob` shows'
+      where right(i ->> 'id', 2) in ('91', '92')), 'no rows')
+    || '|' || coalesce((select (i #>> '{last_job,start}')::timestamptz < now() - interval '9 days'
+       from jsonb_array_elements(pg_temp.by_last_job('9') -> 'items') i
+      where right(i ->> 'id', 2) = '92')::text, 'no row'),
+  '91,93,92|true|true',
+  'Given a customer whose newest job is booked for next week, or canceled after an older one, when asked by last job, then they stand at their newest job that was not canceled, the one `lastJob` shows'
+);
+select is(
+  pg_temp.ids(pg_temp.by_last_job('16')) || '|' || coalesce(pg_temp.last_job(pg_temp.by_last_job('16'), '61'), '-'),
+  '62,61|null',
+  'Given a customer whose only job was canceled, when asked by last job, then they stand at the time they were saved, with `lastJob` null (B891)'
 );
 select is(
   pg_temp.ids(pg_temp.by_last_job('13', 'lopez')) || '|' || (pg_temp.by_last_job('13', 'lopez') ->> 'total'),

@@ -55,6 +55,34 @@ it("Given a done job, when Past job opens, then it has one Invoice card, for thi
   ]);
 });
 
+it("Given the tech asked to fix this job, when the owner opens it, then what they asked shows; another job's question does not, and a tech never asks", async () => {
+  const ask = { jobId: JOB, techName: "Dani", reason: "wrong_price", note: "It was $190" };
+  let items = [{ ...ask, jobId: "0193b6a0-7c00-7000-8000-0000000000c2" }, ask];
+  const routes = {
+    getJobDetail: () => good({ job }),
+    getBusinessTimeZone: () => good({ timeZone: "America/Chicago" }),
+    getJobClosePhoto: () => good({ photo: null }),
+    getJobMoney: () => good({ money: null }),
+    listFixRequests: () => good({ items, nextCursor: null }),
+  };
+  const openJob = () => open(() => jsx(PastJobScreen, { businessId: A, jobId: JOB }));
+  seen.businesses = { [A]: ["balance.view_all"] };
+  fakeRoutes(routes);
+  const asked = (await openJob()).text();
+  await leave();
+  items = items.slice(0, 1);
+  const others = (await openJob()).text();
+  await leave();
+  seen.businesses = { [A]: ["balance.view_own"] };
+  const calls = fakeRoutes(routes);
+  await openJob();
+
+  expect(asked).toContain("Dani has a question");
+  expect(asked).toContain("Wrong price: It was $190");
+  expect(others).not.toContain("has a question");
+  expect(calls.asked("listFixRequests")).toEqual([]);
+});
+
 it("Given a done job with a saved email, when the owner presses Send receipt, then one is sent and the card says when it went; without the key there is no card", async () => {
   const SENT_AT = "2026-12-22T20:10:00.000Z";
   let receipt = {
@@ -126,9 +154,9 @@ it("Given a job told $150 and closed at $220, then Money shows both, before tax 
 
   expect(both).toContain("Told $150, closed at $220");
   expect(both).not.toContain("before tax");
-  expect(taxed).toContain("How the $242 was split");
+  expect(taxed).toContain("$242.00");
   expect(taxed).toContain("Told $150, closed at $220, before tax");
-  expect(none).toContain("How the $220 was split");
+  expect(none).toContain("$220.00");
   expect(none).not.toContain("Told");
   expect(same).not.toContain("Told");
 });

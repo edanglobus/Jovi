@@ -16,6 +16,7 @@ export function SplitCard({
   onRetry: () => void;
 }) {
   const card = splitCard(view, techName);
+  if (card.kind === "none") return null;
   return (
     <Card aria-live="polite">
       {card.kind === "split" ? <MoneyLines lines={card.lines} note={card.note} /> : null}

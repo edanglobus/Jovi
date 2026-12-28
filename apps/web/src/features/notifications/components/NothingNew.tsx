@@ -10,7 +10,7 @@ export function NothingNew() {
     <>
       <EmptyState icon="bell" title={t("notifications.empty")} />
       {rows.length > 0 ? (
-        <div style={{ padding: "0 var(--space-lg) var(--space-lg)" }}>
+        <div className="px-4 pb-4">
           <GroupCard title={t("notifications.hear.title")}>
             {rows.map((row) => (
               <ListRow key={row.title} {...row} />

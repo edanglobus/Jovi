@@ -1,8 +1,9 @@
 import { Button, DateStepper, Segmented } from "@jovi/ui/web";
 import { t } from "../../../i18n";
+import { usePhoneWindow } from "../../shell";
 import type { CalendarView } from "../calendar";
 
-/** The day or week between its arrows, Today or This week, and the Day / Week switch. */
+/** The day or week between its arrows, Today, and the Day / Week switch. */
 export function Toolbar({
   view,
   title,
@@ -20,6 +21,17 @@ export function Toolbar({
   onView: (view: CalendarView) => void;
 }) {
   const week = view === "week";
+  const isPhone = usePhoneWindow();
+  const today = (
+    <Button
+      variant="secondary"
+      // Not `disabled`: a press takes it there, and the focus stays on it.
+      aria-disabled={onToday === null}
+      onClick={onToday ?? undefined}
+    >
+      {t("calendar.today")}
+    </Button>
+  );
   return (
     <div
       style={{
@@ -41,14 +53,7 @@ export function Toolbar({
           onPress: onAhead,
         }}
       />
-      <Button
-        variant="secondary"
-        // Not `disabled`: a press takes it there, and the focus stays on it.
-        aria-disabled={onToday === null}
-        onClick={onToday ?? undefined}
-      >
-        {t(week ? "calendar.thisWeek" : "calendar.today")}
-      </Button>
+      {isPhone ? null : today}
       <div style={{ marginInlineStart: "auto" }}>
         <Segmented
           label={t("calendar.switch")}
@@ -60,6 +65,8 @@ export function Toolbar({
           onValueChange={onView}
         />
       </div>
+      {/* On a line of its own, only when it does something: the switch stays where it is. */}
+      {isPhone && onToday ? today : null}
     </div>
   );
 }

@@ -90,10 +90,8 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
     pending !== null,
   );
   // As Give job back, it needs the server: not while a move or a close waits.
-  const onChangeTech = changeTechPress(
-    [pending !== null, saved.hideClose],
-    changeTechRoute(job, businessId, businesses),
-  );
+  const changeTech = changeTechRoute(job, businessId, businesses);
+  const onChangeTech = changeTechPress([pending !== null, saved.hideClose], changeTech);
   const notes = jobNotes(moved, saved.showSaved, linkFailed);
   const onStep = (to: NextStep["to"]) => {
     if (to === "close") router.push(closeRoute(businessId, jobId, "done"));
@@ -114,11 +112,12 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
       {pending ? (
         <AlertRow accessible icon="clock" title={pending.title} line={pending.body} />
       ) : null}
-      <JobHead work={work.data} status={status} onOpen={open} onDirections={directions} />
+      <JobHead work={work.data} status={status} />
       {/* A saved move or close is newer than the answer: then nobody is on the way any more. */}
       {customerNotTold && status === "on_the_way" && !saved.hideClose ? (
         <NotToldCard customer={customer} businessName={businessName} onOpen={open} />
       ) : null}
+      <JobWhere work={work.data} onOpen={open} onDirections={directions} />
       <NextTimeCard
         businessId={businessId}
         note={work.data.nextTimeNote}
@@ -126,21 +125,27 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
         onRemoved={() => void work.refetch()}
       />
       <JobDetails work={work.data} />
-      {businessName ? (
-        <GroupCard>
-          <ListRow title={businessName} avatar={businessName} />
-        </GroupCard>
-      ) : null}
+      <WhoseJob name={businessName} businesses={Object.keys(businesses).length} />
       <EstimateCard businessId={businessId} jobId={jobId} status={status} />
-      <JobWhere work={work.data} />
       <JobActions
         customerCanceled={customerCanceled}
         handBack={handBack}
+        isOffice={changeTech !== null}
         onChangeTech={onChangeTech}
         onCanceled={() => router.push(closeRoute(businessId, jobId, "canceled"))}
         onHandBack={() => router.push(handBackRoute(businessId, jobId))}
       />
     </DetailPage>
+  );
+}
+
+/** Only a person in several businesses needs to know whose job it is. */
+function WhoseJob({ name, businesses }: { name: string | null; businesses: number }) {
+  if (!name || businesses < 2) return null;
+  return (
+    <GroupCard>
+      <ListRow title={name} avatar={name} />
+    </GroupCard>
   );
 }
 

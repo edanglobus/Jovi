@@ -43,9 +43,21 @@ export function previewBody(
   });
 }
 
+/**
+ * Who has the money, and who paid for a part, is between a tech and the business. An owner on his own
+ * job is the business (B641), and the API keeps it all as the business's: then nobody asks.
+ */
+export const asksWhoPaid = (
+  view: PreviewView,
+  person: { isForTech: boolean; hasShare: boolean },
+): boolean =>
+  person.isForTech || person.hasShare || (view.kind === "ready" && !hasNoSplit(view.preview));
+
 export type SplitCard =
   | { kind: "split"; lines: MoneyLine[]; note: string }
   | { kind: "loading" }
+  /** Nothing to say before the price and how they paid. */
+  | { kind: "none" }
   | { kind: "message"; textKey: TextKey; retry: boolean };
 
 /** What the split card shows, in an owner's words with a tech's name. It never blocks Close job. */
@@ -59,7 +71,7 @@ export function splitCard(view: PreviewView, techName: string | null = null): Sp
     case "loading":
       return { kind: "loading" };
     case "waiting":
-      return { kind: "message", textKey: "close.preview.waiting", retry: false };
+      return { kind: "none" };
     case "failed":
       return { kind: "message", textKey: "close.preview.failed", retry: true };
     case "offline":

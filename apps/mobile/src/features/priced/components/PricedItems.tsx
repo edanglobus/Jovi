@@ -65,7 +65,8 @@ function Item({
 
 const PARTS = {
   text: { inputMode: "text", maxLength: estimateLimits.lineTextMaxChars },
-  quantity: { inputMode: "numeric" },
+  // Left blank it is 1 (checkPricedForm).
+  quantity: { inputMode: "numeric", placeholder: "1" },
   price: { inputMode: "decimal" },
 } as const;
 

@@ -157,7 +157,7 @@ describe("web Customers v4 rows", () => {
     await openPage("/customers");
 
     expect(cellsOf(pageRow("718-555-0142"))[0]).toEqual(["718-555-0142", "412 7th Ave"]);
-    expect(cellsOf(pageRow("New Caller"))).toEqual([["New Caller"], ["—"], ["0"], ["$0.00"]]);
+    expect(cellsOf(pageRow("New Caller"))).toEqual([["New Caller"], ["—"], ["0"], ["—"]]);
   });
 
   it('Given a long name or address, then it stays on one line cut with "…" and the whole text is in its title', async () => {
@@ -213,6 +213,16 @@ describe("web Customers v4 search and pages", () => {
     expect(withText().map((body) => body.q)).toEqual(["Mar"]);
     expect(sentTo("searchCustomers").at(-1)?.method).toBe("post");
     expect(url()).toBe("/customers");
+  });
+
+  it("Given customers of an import, whose last job was years ago, when the page opens, then it asks for the last served first, on every page and in a search", async () => {
+    answerForty();
+    await openPage("/customers");
+    await press(button(MORE));
+    await searchFor(SEARCH, "Mar", 260);
+
+    expect(asks().length).toBeGreaterThan(2);
+    expect(asks().map((body) => body.order)).toEqual(asks().map(() => "last_job"));
   });
 
   it('Given 25 customers of 40, then the footer reads "25 of 40 customers" with Show more customers; when pressed, then it asks once with `nextCursor`, the rows join under the held ones, and it reads "40 of 40 customers" with no button', async () => {

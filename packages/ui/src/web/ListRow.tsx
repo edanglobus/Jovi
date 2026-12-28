@@ -1,8 +1,7 @@
-// Web ListRow (design v4 web-today): one row of a GroupCard. A time and colored bar, or an avatar,
+// Web ListRow (design v4 web-today): one row of a GroupCard. A time or an avatar,
 // then title and line, then what sits at the end. Wraps when narrow.
 import type { ReactNode } from "react";
 import { Avatar } from "./Avatar";
-import { type BadgeTone, TONE_DOTS } from "./Badge";
 import { cn } from "./cn";
 import { NEWS_TONES, type NewsTone } from "./news";
 
@@ -15,8 +14,6 @@ export type ListRowProps = {
   tone?: ListRowTone;
   /** Before the title, like "9:00 AM". A row with a time has the smaller title. */
   time?: string;
-  /** The colored bar after the time. The status must also be said in words (`end`). */
-  bar?: BadgeTone;
   /** A person's name: their Avatar before the title. */
   avatar?: string;
   /** Badge or buttons. */
@@ -90,7 +87,6 @@ export function ListRow({
   line,
   tone = "neutral",
   time,
-  bar,
   avatar,
   end,
   amount,
@@ -110,15 +106,6 @@ export function ListRow({
         <span className="w-18 shrink-0 text-body-small text-text-secondary tabular-nums">
           {time}
         </span>
-      ) : null}
-      {bar ? (
-        <span
-          aria-hidden="true"
-          className={cn(
-            "h-9 w-[3px] shrink-0 rounded-full",
-            bar === "neutral" ? "bg-border-strong" : TONE_DOTS[bar],
-          )}
-        />
       ) : null}
       {/* The title already says the name. */}
       {avatar ? (

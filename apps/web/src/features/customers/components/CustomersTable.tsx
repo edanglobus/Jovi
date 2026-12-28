@@ -3,7 +3,7 @@ import { DataTable, type DataTableColumn, DataTableText } from "@jovi/ui/web";
 import type { ReactNode } from "react";
 import { t } from "../../../i18n";
 import { useNow } from "../../ui";
-import { cardLine, customerText, heldText, lastJobText, moneyText } from "../customers";
+import { cardLine, customerText, heldText, lastJobText, spentText } from "../customers";
 
 // Widths of the design (387:6005). Beside an open panel a narrow table keeps who and when.
 const columns = (timeZone: string, now: Date): DataTableColumn<CustomerListItem>[] => [
@@ -37,7 +37,7 @@ const columns = (timeZone: string, now: Date): DataTableColumn<CustomerListItem>
     width: 110,
     besideNeeds: "medium",
     outline: "line",
-    cell: (customer) => <DataTableText top={moneyText(customer.spentCents)} />,
+    cell: (customer) => <DataTableText top={spentText(customer.spentCents)} />,
   },
 ];
 
@@ -80,7 +80,7 @@ export function CustomersTable({
       }}
       card={(customer) => ({
         start: <DataTableText {...customerText(customer)} />,
-        end: <DataTableText top={moneyText(customer.spentCents)} />,
+        end: <DataTableText top={spentText(customer.spentCents)} />,
         note: cardLine(customer, timeZone, now),
       })}
       empty={empty}

@@ -32,6 +32,7 @@ import {
   moneyRows,
   pastJobCards,
   pastJobHeader,
+  pastJobName,
   pastJobState,
   pastJobStateCard,
   photoViewer,
@@ -97,22 +98,46 @@ const ready = (data: ClosePhoto | null, imageFailedFor: string | null = null) =>
 });
 
 describe("Past job header", () => {
-  it('Given a done job closed Nov 30 by Dani, when Past job shows, then the header reads "Nov 30 · closed by Dani", the title "AC service call #1042" and the read-only note shows', () => {
+  it('Given a done job closed Nov 30 by Dani, when Past job shows, then the header reads "Nov 30, 3:25 PM, closed by Dani", the title "AC service call #1042" and the read-only note shows', () => {
     const detail = job();
 
     const header = pastJobHeader(detail, ZONE);
 
     expect(header).toEqual({
-      closedLine: "Nov 30 · closed by Dani",
+      closedLine: "Nov 30, 3:25 PM, closed by Dani",
       title: "AC service call #1042",
       note: "Closed jobs can't be edited. Tell the owner if something is wrong.",
     });
   });
 
+  // Spec: agent-os/specs/2026-12-27-2100-job-pages (C1)
+  it("Given the customer can be seen, then they are the title, over the job and who closed it; with a phone and no name, the phone", () => {
+    const customer = {
+      id: "0193b6a0-7c00-7000-8000-0000000000c1",
+      name: "Maria Lopez",
+      phone: "+15555550100",
+      address: "4 Elm St",
+      notes: null,
+    };
+
+    const named = pastJobHeader(job({ customer }), ZONE);
+    const unnamed = pastJobHeader(job({ customer: { ...customer, name: null } }), ZONE);
+
+    expect(named).toMatchObject({
+      title: "Maria Lopez",
+      closedLine: "AC service call #1042 · Nov 30, 3:25 PM, closed by Dani",
+    });
+    expect(unnamed.title).toMatch(/555.*0100/);
+    expect(pastJobName(job({ customer }), ZONE)).toBe("Maria Lopez, AC service call #1042");
+    expect(pastJobName(job(), ZONE)).toBe("AC service call #1042");
+  });
+
   it("Given a job done before its planned day, then the header says both days (B627)", () => {
     const header = pastJobHeader({ ...job(), scheduledAt: "2026-12-03T18:00:00.000Z" }, ZONE);
 
-    expect(header.closedLine).toBe("Nov 30 · closed by Dani · Originally scheduled for Dec 3");
+    expect(header.closedLine).toBe(
+      "Nov 30, 3:25 PM, closed by Dani · Originally scheduled for Dec 3",
+    );
   });
 
   it("Given the job detail is loading or fails, when Past job shows, then the loading or error card shows with Try again", () => {
@@ -131,14 +156,14 @@ describe("Past job header", () => {
 });
 
 describe("Close photo card", () => {
-  it('Given a close photo taken at 15:18 in the business zone by Dani, when Past job shows, then the card reads "Close photo", "Taken by Dani at close · 3:18 PM" and "Tap to see it full size"', () => {
+  it('Given a close photo taken at 15:18 in the business zone by Dani, when Past job shows, then the card reads "Photo of the finished work", "Taken by Dani at close · 3:18 PM" and "Tap to see it full size"', () => {
     const answer = photo();
 
     const card = closePhotoCard(ready(answer), ZONE);
 
     expect(card).toEqual({
       kind: "photo",
-      title: "Close photo",
+      title: "Photo of the finished work",
       takenLine: "Taken by Dani at close · 3:18 PM",
       hint: "Tap to see it full size",
       url: answer.url,
@@ -321,7 +346,7 @@ const moneyRead = (
 const labels = (rows: { label: string }[]) => rows.map((row) => row.label);
 
 describe("Past job Money card (B316)", () => {
-  it('Given the $150 cash job above, when Past job shows, then the Money card reads "Money", "How the $150 was split", "Collected · cash $150.00", "Parts · paid by Dani -$25.00", "Dani\'s share (35%) $43.75" and "Bright Home\'s share (65%) $81.25"', () => {
+  it('Given the $150 cash job above, when Past job shows, then the Money card reads "Money", "Collected · cash $150.00", "Parts · paid by Dani -$25.00", "Dani\'s share (35%) $43.75" and "Bright Home\'s share (65%) $81.25"', () => {
     const answer = money();
 
     const card = moneyCard(moneyRead(answer));
@@ -329,12 +354,11 @@ describe("Past job Money card (B316)", () => {
     expect(card).toEqual({
       kind: "money",
       title: "Money",
-      subtitle: "How the $150 was split",
       rows: [
         { label: "Collected · cash", value: "$150.00" },
         { label: "Parts · paid by Dani", value: "-$25.00" },
         { label: "Dani's share (35%)", value: "$43.75" },
-        { label: "Bright Home's share (65%)", value: "$81.25" },
+        { label: "Your share (65%)", value: "$81.25" },
       ],
     });
   });
@@ -367,14 +391,12 @@ describe("Past job Money card (B316)", () => {
     const taxed = money({ ...parts, taxBasisPoints: 825, taxCents: 1238 });
     const rows = moneyRows(taxed);
 
-    expect(moneyCard(moneyRead(taxed))).toMatchObject({ subtitle: "How the $162.38 was split" });
-
     expect(rows.map(({ label, value }) => `${label} ${value}`)).toEqual([
       "Price $150.00",
       "Tax 8.25% $12.38",
       "Collected · cash $162.38",
       "Dani's share (35%) $52.50",
-      "Bright Home's share (65%) and the tax $109.88",
+      "Your share (65%), and the tax $109.88",
     ]);
     expect(moneyRows(money({ ...parts, taxBasisPoints: null, taxCents: 0 }))).toEqual(
       moneyRows(money(parts)),
@@ -391,11 +413,7 @@ describe("Past job Money card (B316)", () => {
 
     const rows = moneyRows(answer);
 
-    expect(labels(rows)).toEqual([
-      "Collected · cash",
-      "Dani's share (35%)",
-      "Bright Home's share (65%)",
-    ]);
+    expect(labels(rows)).toEqual(["Collected · cash", "Dani's share (35%)", "Your share (65%)"]);
   });
 
   it('Given each payment method (cash, card, check, Zelle, Venmo), when the card shows, then the collected row names it ("Collected · card")', () => {
@@ -410,6 +428,13 @@ describe("Past job Money card (B316)", () => {
       "Collected · Zelle",
       "Collected · Venmo",
     ]);
+  });
+
+  it("Given an owner did the job, then there is no share for a tech", () => {
+    const own = money({ techPercent: 0, techCutCents: 0, businessPercent: 100 });
+
+    expect(labels(moneyRows(own))).not.toContain("Dani's share (0%)");
+    expect(labels(moneyRows(own))).toContain("Your share (100%)");
   });
 
   it('Given `techName` is null, when the card shows, then the rows read "Tech\'s share (35%)" and "Parts · paid by the tech"', () => {
@@ -433,7 +458,7 @@ describe("Past job Money card (B316)", () => {
 
     expect(rows.slice(-2)).toEqual([
       { label: "Dani's share (35%)", value: "-$3.50" },
-      { label: "Bright Home's share (65%)", value: "-$6.50" },
+      { label: "Your share (65%)", value: "-$6.50" },
     ]);
   });
 
@@ -442,7 +467,7 @@ describe("Past job Money card (B316)", () => {
 
     const rows = moneyRows(answer);
 
-    expect(labels(rows)).toContain("Bright Home's share (70%)");
+    expect(labels(rows)).toContain("Your share (70%)");
   });
 
   it('Given the money call is loading, when Past job shows, then the Money card shows "Loading money" with no Try again', () => {
@@ -507,13 +532,12 @@ const fullTimeline: JobDetail["timeline"] = [
 ];
 
 describe("Past job Timeline card (B316)", () => {
-  it('Given a job created by Avi from Google, accepted by Dani, on the way, arrived and closed, when Past job shows, then the Timeline card reads "Timeline", "Status changes" and the lines "Created by Avi · Google", "Accepted by Dani", "On the way", "Arrived" and "Done", oldest first', () => {
+  it('Given a job created by Avi from Google, accepted by Dani, on the way, arrived and closed, when Past job shows, then the History card reads "History" and the lines "Created by Avi · Google", "Accepted by Dani", "On the way", "Arrived" and "Done", oldest first', () => {
     const detail = job({ leadSource: "google", timeline: fullTimeline });
 
     const card = timelineCard(detail, ZONE);
 
-    expect(card.title).toBe("Timeline");
-    expect(card.subtitle).toBe("Status changes");
+    expect(card.title).toBe("History");
     expect(labels(card.lines)).toEqual([
       "Created by Avi · Google",
       "Accepted by Dani",

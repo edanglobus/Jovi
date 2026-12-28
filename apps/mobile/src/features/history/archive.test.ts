@@ -49,14 +49,14 @@ describe("History screen", () => {
     expect(route).toEqual({ pathname: "/history" });
   });
 
-  it('given the months answer, when shown, then each year card reads "<year> · $<revenue> revenue · <jobs> jobs so far" and its months follow newest first', () => {
+  it("given the months answer, when shown, then each year card says what was charged and how many jobs, and its months follow newest first", () => {
     const data = answer();
 
     const sections = archiveSections(data);
 
-    expect(sections.map((s) => s.title)).toEqual([
-      "2026 · $94,920 revenue · 747 jobs so far",
-      "2025 · $12,100 revenue · 96 jobs so far",
+    expect(sections.map((s) => [s.year, s.line])).toEqual([
+      ["2026", "$94,920 charged · 747 jobs"],
+      ["2025", "$12,100 charged · 96 jobs"],
     ]);
     expect(sections.map((s) => s.months.map((m) => m.month))).toEqual([
       ["2026-11", "2026-10"],
@@ -64,30 +64,34 @@ describe("History screen", () => {
     ]);
   });
 
-  it('given an owner\'s month, when shown, then the row reads "<Month>" and "$18,420 · profit $9,870 · 142 jobs"', () => {
-    const owner = month();
+  it('given an owner\'s month, when shown, then the row reads "<Month>", $18,420 and "142 jobs · you kept $9,870"', () => {
+    const owner = month({ settlement: "closed" });
 
     const row = archiveMonthRow(owner, "business");
 
     expect(row.title).toBe("November");
-    expect(row.line).toBe("$18,420 · profit $9,870 · 142 jobs");
+    expect(row.line).toBe("142 jobs · you kept $9,870");
+    expect(row.amount).toBe("$18,420");
   });
 
   it("given a month with an imported job whose profit nobody knows, then it says so, never $0 (B856)", () => {
-    const row = archiveMonthRow(month({ businessProfitCents: null }), "business");
+    const row = archiveMonthRow(
+      month({ businessProfitCents: null, settlement: "closed" }),
+      "business",
+    );
 
-    expect(row.line).toBe("$18,420 · profit not known · 142 jobs");
+    expect(row.line).toBe("142 jobs · what you kept isn't known");
   });
 
-  it("given a month with settlement open or closed, when shown, then the row shows the Open or Closed pill", () => {
+  it("given a month with settlement open or closed, when shown, then only the open one says so", () => {
     const open = month({ settlement: "open" });
     const closed = month({ settlement: "closed" });
 
     const rows = [archiveMonthRow(open, "business"), archiveMonthRow(closed, "business")];
 
-    expect(rows.map((r) => [r.pill, r.pillLabel])).toEqual([
-      ["open", "Open"],
-      ["closed", "Closed"],
+    expect(rows.map(({ line }) => line.includes("not\u00a0settled\u00a0up"))).toEqual([
+      true,
+      false,
     ]);
   });
 
@@ -128,32 +132,33 @@ describe("History screen", () => {
 });
 
 describe("Month detail", () => {
-  it('given a month with settlement open, when Month detail shows, then the subtitle reads "Settlement open. Export sends exactly what you see."', () => {
+  it('given a month with settlement open, when Month detail shows, then the subtitle reads "Not settled up yet"', () => {
     const subtitle = monthDetailSubtitle("open");
 
-    expect(subtitle).toBe("Settlement open. Export sends exactly what you see.");
+    expect(subtitle).toBe("Not settled up yet");
   });
 
-  it('given a month with settlement closed, when Month detail shows, then the subtitle reads "Settlement closed. Export sends exactly what you see."', () => {
+  it('given a month with settlement closed, when Month detail shows, then the subtitle reads "Settled up"', () => {
     const subtitle = monthDetailSubtitle("closed");
 
-    expect(subtitle).toBe("Settlement closed. Export sends exactly what you see.");
+    expect(subtitle).toBe("Settled up");
   });
 });
 
 describe("History permissions", () => {
-  it('given a tech, when the History screen shows, then each month row shows "earned $X" and no profit', () => {
+  it("given a tech, when the History screen shows, then each month row shows what they earned and nothing kept", () => {
     const own = month({
       revenueCents: 500000,
       jobsDone: 12,
       businessProfitCents: null,
       earningsCents: 200000,
+      settlement: "closed",
     });
 
     const row = archiveMonthRow(own, "own");
 
-    expect(row.line).toContain("earned $2,000");
-    expect(row.line).not.toMatch(/profit/i);
+    expect(row.amount).toBe("$2,000");
+    expect(row.line).toBe("12 jobs · $5,000 charged");
   });
 });
 

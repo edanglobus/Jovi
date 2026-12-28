@@ -604,7 +604,7 @@ describe("the parts question", () => {
     await press(closeButton());
     const question = () =>
       [...document.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"]')].find(
-        (one) => words(one).includes("Are you sure?"),
+        (one) => words(one).includes("Parts cost more than the job"),
       ) ?? document.body;
     const before = isOff(named(question(), "Close anyway"));
     api.answers.getJobDetail = detailsOf([row], { status: "done" });
@@ -642,7 +642,7 @@ describe("the parts question", () => {
     await sendAnyway(15_000);
 
     expect(sent()).toMatchObject([YES]);
-    expect(words(document.body)).toContain("Are you sure?");
+    expect(words(document.body)).toContain("Parts cost more than the job");
   });
 });
 

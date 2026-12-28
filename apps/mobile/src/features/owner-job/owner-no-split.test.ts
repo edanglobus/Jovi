@@ -64,7 +64,7 @@ const team = () =>
 
 const olive = { techId: OLIVE, techName: "Olive" };
 const dani = { techId: DANI, techName: "Dani" };
-const nobody = { techId: null, techName: null };
+const nobody = { techId: null, techName: null, openOffers: [] };
 
 let api: ReturnType<typeof fakeRoutes>;
 
@@ -86,6 +86,7 @@ function give(
         createdAt: "2026-12-26T14:00:00.000Z",
         quotedPriceCents: 13_000,
         customer: null,
+        customFieldList: [],
         timeline: [],
         givenBack: null,
         jobPercent,

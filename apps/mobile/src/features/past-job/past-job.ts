@@ -5,13 +5,15 @@ import {
   type ApiClient,
   type ClosePhoto,
   dateTimeFormat,
+  type FixRequest,
   formatTime,
   getJobClosePhoto,
   type JobDetail,
   shownStart,
+  typedPhone,
   valueOrThrow,
 } from "@jovi/shared";
-import { t } from "../../i18n";
+import { personName, t } from "../../i18n";
 import type { MoneyCard } from "./past-job-money";
 
 // B316: the Money and Timeline cards live in their own file to keep this one short.
@@ -22,8 +24,17 @@ const LOCALE = "en-US";
 const dayOf = (at: string, timeZone: string) =>
   dateTimeFormat(LOCALE, { month: "short", day: "numeric", timeZone }).format(new Date(at));
 
+const dayTimeOf = (at: string, timeZone: string) =>
+  `${dayOf(at, timeZone)}, ${formatTime(at, { locale: LOCALE, timeZone })}`;
+
 const titleOf = (job: Pick<JobDetail, "jobType" | "number">) =>
   t("pastJob.title", { jobType: job.jobType.name, number: job.number });
+
+/** Which job, for a page that changes it: one customer can have two jobs. */
+export function pastJobName(job: JobDetail, timeZone: string): string {
+  const { title } = pastJobHeader(job, timeZone);
+  return title === titleOf(job) ? title : `${title}, ${titleOf(job)}`;
+}
 
 export interface PastJobHeader {
   closedLine: string;
@@ -31,7 +42,7 @@ export interface PastJobHeader {
   note: string;
 }
 
-/** Adds "Originally scheduled for Dec 27" when it was done on an earlier day (B627). */
+/** Adds "Originally scheduled for Dec 27" when it was done on another day (B627). */
 function withPlan(line: string, job: JobDetail, closedAt: string | null, timeZone: string): string {
   if (job.scheduledAt === null) return line;
   const { plannedStart } = shownStart(
@@ -46,13 +57,17 @@ function withPlan(line: string, job: JobDetail, closedAt: string | null, timeZon
 /** The close is the timeline entry that moved the job to done (the newest one). */
 export function pastJobHeader(job: JobDetail, timeZone: string): PastJobHeader {
   const close = job.timeline.findLast((entry) => entry.toStatus === "done");
-  const day = close ? dayOf(close.at, timeZone) : "";
+  const day = close ? dayTimeOf(close.at, timeZone) : "";
   const line = close?.byName
     ? t("pastJob.closedBy", { day, name: close.byName })
     : t("pastJob.closed", { day });
+  const closed = withPlan(line, job, close?.at ?? null, timeZone);
+  // Without customer.view, or once they are erased, the job names itself.
+  const { name, phone } = job.customer ?? {};
+  const who = name || (phone ? typedPhone(phone) : null);
   return {
-    closedLine: withPlan(line, job, close?.at ?? null, timeZone),
-    title: titleOf(job),
+    closedLine: who ? t("pastJob.jobAndLine", { job: titleOf(job), line: closed }) : closed,
+    title: who ?? titleOf(job),
     note: t("pastJob.readOnly"),
   };
 }
@@ -215,4 +230,18 @@ export function pastJobCards(cards: {
     "money",
     "timeline",
   ];
+}
+
+/** What the tech asked about this job ("Question a line"), or null. */
+export function openQuestionOf(
+  asks: readonly Pick<FixRequest, "jobId" | "techName" | "reason" | "note">[] | undefined,
+  jobId: string,
+): { title: string; text: string } | null {
+  const ask = asks?.find((one) => one.jobId === jobId);
+  if (!ask) return null;
+  const reason = t(`money.question.reason.${ask.reason}`);
+  return {
+    title: t("board.question", { name: personName(ask.techName) }),
+    text: ask.note ? t("pastJob.question", { reason, note: ask.note }) : reason,
+  };
 }

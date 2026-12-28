@@ -10,6 +10,8 @@
 - Every subagent sets `model:`. `opus` when it writes production code or guards security,
   `sonnet` for review and tests, `haiku` only to run commands and summarize (ADR 0017)
 - Borrowing from outside repos: take one piece, rewrite it to our standards, credit the source and
-  licence in the file. Never install a whole agent pack
+  licence in the file. Never install a whole agent pack.
+  Text kept close to its source goes in the skill's `reference/`, with `LICENSE` and `SOURCE.md` (version,
+  what we cut and why); our own `SKILL.md` says that our rules win
 - Do not edit `.claude/commands/agent-os/` (upstream). Extend with skills
 - When you change a skill or agent, say why in the PR

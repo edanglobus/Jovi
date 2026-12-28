@@ -126,9 +126,9 @@ describe("read again", () => {
   });
 });
 
-describe("the phone is in another week than the business", () => {
-  it("Given the phone is in another week than the business, when the first answer is the phone's week, then the page is still loading, not an empty day", () => {
-    // Sunday 11 PM in New York, Monday in Tokyo: the phone asked for the week after.
+describe("the phone is on another day than the business", () => {
+  it("Given the phone is on another day than the business, when the first answer starts on the phone's day, then the page is still loading, not an empty day", () => {
+    // Sunday 11 PM in New York, Monday in Tokyo: the phone asked from the day after.
     vi.setSystemTime("2026-12-21T04:00:00.000Z");
     phoneIn("Asia/Tokyo");
     seen.answer = undefined;
@@ -141,18 +141,19 @@ describe("the phone is in another week than the business", () => {
     expect(page.shown.week).toBeUndefined();
     expect(page.state).toBe("loading");
 
-    seen.answer = { kind: "week", week: week([], { from: "2026-12-14" }) };
+    seen.answer = { kind: "week", week: week([], { from: "2026-12-20" }) };
     const next = render();
-    expect(next.shown.week?.from).toBe("2026-12-14");
+    expect(next.shown.week?.from).toBe("2026-12-20");
     expect(next.state).toBe("ready");
   });
 
-  it("Given both are in one week, then the first answer shows at once", () => {
-    phoneIn("Asia/Tokyo");
+  it("Given both are on one day, then the first answer shows at once", () => {
+    phoneIn("America/Toronto");
+    seen.answer = { kind: "week", week: week([], { from: TODAY }) };
 
     const page = render();
 
-    expect(page.shown).toMatchObject({ day: TODAY, week: { from: "2026-12-21" } });
+    expect(page.shown).toMatchObject({ day: TODAY, from: TODAY, week: { from: TODAY } });
     expect(page.state).toBe("ready");
   });
 });

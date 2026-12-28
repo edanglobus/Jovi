@@ -24,6 +24,8 @@ export interface SuggestInput {
   kind?: PlaceKind | undefined;
   /** The closest to it come first (B626). */
   near?: { lat: number; lng: number } | undefined;
+  /** Only places in these (B884): lowercase codes, such as `us`. Not set: the US. */
+  countries?: readonly string[] | undefined;
 }
 
 export interface MapsProvider {

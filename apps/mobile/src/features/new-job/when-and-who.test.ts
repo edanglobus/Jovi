@@ -286,7 +286,7 @@ describe("Who gets it", () => {
 
     expect(cardOf(alone)).toMatchObject({ isAlone: true, everyone: null, rows: [] });
     expect(mainButton(alone).label).toBe("Take it myself");
-    expect(bandOf(office)?.text).toBe("Waits in Needs you");
+    expect(bandOf(office)?.text).toBe("Stays under Needs a tech");
   });
 
   it("Given nobody of two is free, then the card says so and can't be sent, and a busy one can be picked with a warning", () => {

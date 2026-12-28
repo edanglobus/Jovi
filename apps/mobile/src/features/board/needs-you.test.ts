@@ -2,14 +2,13 @@
 // the rows; this only words them.
 //
 // Assumed door (`./needs-you`): needsYouCard(board, { now, businessId, businesses, me }) gives
-//   { count, rows, more, empty }: `more` is the last line or null, `empty` the words with no rows or null
+//   { count, rows, more } or null with nothing: `more` is the last line or null
 //   row: { title, line, tone, button, job }; `job`: whose Job actions a tap opens, or null
 //   button: null or { label, name, url } (the phone's app) or { label, name, href } (a page);
 //   `name` is read aloud
-import type { BoardJob, TodayItem } from "@jovi/shared";
+import type { TodayItem } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { pastJobRoute } from "../past-job";
-import { whoTakesItRoute } from "../who-takes-it";
 import {
   A,
   at,
@@ -22,7 +21,6 @@ import {
   kevins,
   MIKE_PHONE,
   roles,
-  sarahs,
   viewOf,
   without,
 } from "./fake-board";
@@ -61,7 +59,9 @@ const balance: TodayItem = {
 
 async function cardOf(needsYou: TodayItem[], businesses = roles(), count = needsYou.length) {
   const { needsYouCard } = await load();
-  return needsYouCard(board({ needsYou, needsYouCount: count }), viewOf(businesses));
+  const card = needsYouCard(board({ needsYou, needsYouCount: count }), viewOf(businesses));
+  if (!card) throw new Error("no card");
+  return card;
 }
 async function rowOf(item: TodayItem, businesses = roles()) {
   const card = await cardOf([item], businesses);
@@ -69,80 +69,19 @@ async function rowOf(item: TodayItem, businesses = roles()) {
   if (!row) throw new Error("no row");
   return row;
 }
-const noTechLine = async (parts: Partial<BoardJob>) =>
-  (await rowOf({ reason: "no_tech", job: { ...kevins, ...parts } })).line;
 
 describe("Needs you", () => {
-  it("Given a job with no tech, a late tech, jobs not closed, a question and a balance, then each shows once, in the API's order, with the title, line and one button of shape.md", async () => {
+  it("Given jobs not closed, a question and a balance, then each shows once, in the API's order, with one button; a late job and one with no tech are at their step of the day instead", async () => {
     const card = await cardOf([late, noTech, notClosed, question, balance]);
 
     const shown = card.rows.map((row) => [row.title, row.line, row.tone, row.button?.label]);
 
     expect(shown).toEqual([
-      ["James Carter, Rekey", "Mike is 41 min late", "error", "Call Mike"],
-      ["Kevin Brooks, Car key", "3:00 PM, not sent to anyone yet", "warning", "Assign"],
       ["2 jobs not closed", "From yesterday, Mike", "neutral", "Review"],
       ["Dani has a question", "Sarah Miller, Lockout", "neutral", "Review"],
       ["Dani owes $310.00", "6 jobs since Fri, Dec 18", "neutral", "Settle up"],
     ]);
-  });
-
-  it('Given a late job, then the line says "Mike is 41 min late"; on the way before its start, how long on the way and not late', async () => {
-    const onTheWay: TodayItem = {
-      reason: "late",
-      job: { ...sarahs, scheduledAt: at("10:30") },
-      lateSince: at("08:36"),
-      techPhone: null,
-    };
-
-    const lines = [(await rowOf(late)).line, (await rowOf(onTheWay)).line];
-
-    expect(lines).toEqual(["Mike is 41 min late", "Dani, on the way for 1 h 5 min"]);
-  });
-
-  it("Given a late job, when Call Mike is pressed, then the phone's own app opens; with no phone there is no button", async () => {
-    const withPhone = await rowOf(late);
-    const noPhone = await rowOf({ ...late, techPhone: null });
-
-    expect(withPhone.button).toMatchObject({ label: "Call Mike", url: `tel:${MIKE_PHONE}` });
-    expect(noPhone.button).toBeNull();
-  });
-
-  it("Given a no tech job of today, then its line has the time; of another day, the day too; with no set time, how long it waits", async () => {
-    const lines = [
-      await noTechLine({}),
-      await noTechLine({ scheduledAt: at("15:00", "2026-12-21") }),
-      await noTechLine({ scheduledAt: null, since: at("09:29") }),
-    ];
-
-    expect(lines[0]).toBe("3:00 PM, not sent to anyone yet");
-    expect(lines[1]).toBe("Dec 21, 3:00 PM, not sent to anyone yet");
-    expect(lines[2]).toMatch(/12 min\b.*not sent to anyone yet/);
-  });
-
-  it("Given a no tech job that is urgent, sent to nobody, offered to 2 techs or passed by all, then its line says so", async () => {
-    const lines = [
-      await noTechLine({ urgent: true }),
-      await noTechLine({ status: "offered", offeredTo: 2 }),
-      await noTechLine({ status: "offered", offeredTo: 1 }),
-      await noTechLine({ status: "offered", offeredTo: 0 }),
-    ];
-
-    expect(lines).toEqual([
-      "3:00 PM, not sent to anyone yet, urgent",
-      "3:00 PM, no tech yet, offered to 2 techs",
-      "3:00 PM, no tech yet, offered to 1 tech",
-      "3:00 PM, no tech yet",
-    ]);
-  });
-
-  it('Given a no tech job, when Assign is pressed, then "Who should take it?" opens for it', async () => {
-    const row = await rowOf(noTech);
-
-    expect(row.button).toMatchObject({
-      label: "Assign",
-      href: whoTakesItRoute(kevins, A, roles()),
-    });
+    expect(card.count).toBe(3);
   });
 
   it('Given 2 jobs not closed since yesterday, all Mike\'s, then the row reads "2 jobs not closed", "From yesterday, Mike", and Review opens Jobs; from two techs, no name', async () => {
@@ -213,23 +152,28 @@ describe("Needs you", () => {
     }
   });
 
-  it('Given no rows, then the card says "You\'re all caught up" and there is no button', async () => {
-    const card = await cardOf([]);
+  it("Given nothing waits beside the day's jobs, then there is no card", async () => {
+    const { needsYouCard } = await load();
+    const needsYou = [late, noTech];
 
-    expect(card).toMatchObject({ rows: [], more: null, empty: "You're all caught up" });
+    expect(needsYouCard(board(), viewOf())).toBeNull();
+    expect(needsYouCard(board({ needsYou }), viewOf())).toBeNull();
   });
 
   it("Given needsYouCount 53 and 50 rows, then the count is 53 and a last line says 3 more", async () => {
-    const rows = Array.from({ length: 50 }, (_, index) => ({
-      ...noTech,
-      job: { ...kevins, id: `job-${index}` },
-    }));
+    const rows = Array.from({ length: 50 }, (_, index) => ({ ...balance, techId: `t-${index}` }));
 
     const card = await cardOf(rows, roles(), 53);
 
     expect(card.rows).toHaveLength(50);
     expect(String(card.count)).toBe("53");
     expect(card.more).toMatch(/\b3 more\b/);
+  });
+
+  it("Given 50 jobs with no tech and 3 rows the API doesn't list, then the card still says there are 3 more", async () => {
+    const card = await cardOf([noTech], roles(), 4);
+
+    expect(card).toMatchObject({ rows: [], count: 3, more: "3 more" });
   });
 });
 
@@ -245,7 +189,7 @@ describe("unpaid invoices", () => {
     const two = await cardWith({ unpaid: waiting });
     const one = await cardWith({ unpaid: { invoices: 1, totalCents: 10284 } });
 
-    expect(two.rows).toEqual([
+    expect(two?.rows).toEqual([
       {
         id: "unpaid",
         title: "2 unpaid invoices",
@@ -260,7 +204,7 @@ describe("unpaid invoices", () => {
         },
       },
     ]);
-    expect(one.rows[0]).toMatchObject({
+    expect(one?.rows[0]).toMatchObject({
       title: "1 unpaid invoice",
       line: "$102.84, sent over a week ago",
     });
@@ -269,17 +213,17 @@ describe("unpaid invoices", () => {
   it("Given other rows too, then it is the last one, the count adds it, and 3 more counts only the API's rows", async () => {
     const card = await cardWith({ needsYou: [late, balance], needsYouCount: 5, unpaid: waiting });
 
-    expect(card.rows.at(-1)?.id).toBe("unpaid");
-    expect([card.rows.length, card.count]).toEqual([3, 6]);
-    expect(card.more).toBe("3 more");
+    expect(card?.rows.at(-1)?.id).toBe("unpaid");
+    expect([card?.rows.length, card?.count]).toEqual([2, 5]);
+    expect(card?.more).toBe("3 more");
   });
 
-  it("Given `unpaid` is null, then there is no such row; given nothing else, the row shows and not caught up", async () => {
+  it("Given `unpaid` is null, then there is no such row; given nothing else, the row shows", async () => {
     const none = await cardWith({});
     const only = await cardWith({ unpaid: waiting });
 
-    expect(none).toMatchObject({ rows: [], count: 0, empty: "You're all caught up" });
-    expect(only).toMatchObject({ count: 1, empty: null });
+    expect(none).toBeNull();
+    expect(only).toMatchObject({ count: 1 });
   });
 
   it("Given a business that Jobs doesn't show, then its row has no Review", async () => {
@@ -287,32 +231,28 @@ describe("unpaid invoices", () => {
 
     const card = await cardWith({ unpaid: waiting }, isSecond);
 
-    expect(card.rows[0]).toMatchObject({ title: "2 unpaid invoices", button: null });
+    expect(card?.rows[0]).toMatchObject({ title: "2 unpaid invoices", button: null });
   });
 });
 
 describe("permissions", () => {
-  it("Given no job.assign, settlement.manage or job.cancel in that business, then no Assign, no Settle up and no Cancel job", async () => {
+  it("Given no settlement.manage or job.cancel in that business, then no Settle up and no Cancel job", async () => {
     const { jobActions } = await import("./job-actions");
     const { me } = viewOf();
-    const assign = await rowOf(noTech, without("job.assign"));
     const settle = await rowOf(balance, without("settlement.manage"));
 
     const sheet = jobActions(james, A, without("job.cancel"), me);
 
-    expect(assign.button).toBeNull();
     expect(settle.button).toBeNull();
     expect(sheet).toMatchObject({ cancel: null, open: { title: "Open the job" } });
   });
 });
 
 describe("a tap on a row", () => {
-  it("Given a late job or jobs not closed, when tapped, then Job actions opens; a person who may do neither there gets no tap", async () => {
-    const may = await rowOf(late);
+  it("Given jobs not closed, when tapped, then Job actions opens; a person who may do neither there gets no tap", async () => {
     const old = await rowOf(notClosed);
-    const mayNot = await rowOf(late, without("job.cancel", "team.manage"));
+    const mayNot = await rowOf(notClosed, without("job.cancel", "team.manage"));
 
-    expect(may.job).toEqual(james);
     expect(old.job).toEqual(notClosed.job);
     expect(mayNot.job).toBeNull();
   });

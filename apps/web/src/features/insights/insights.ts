@@ -93,6 +93,8 @@ export function difference(
       : kind === "rate"
         ? t("insights.points", { points: (Math.abs(diff) / 100).toFixed(1) })
         : show(kind, Math.abs(diff));
+  // "0%" and "0.0 pt" say nothing moved.
+  if (!/[1-9]/.test(amount)) return { amount: "", way: "same", news: "none" };
   const up = diff > 0;
   // A rise in cancel rate is bad news.
   const good = kind === "rate" ? !up : up;

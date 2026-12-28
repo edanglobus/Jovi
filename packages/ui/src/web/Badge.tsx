@@ -28,6 +28,19 @@ const TONE_RINGS: Record<BadgeTone, string> = {
   neutral: "border-status-neutral",
 };
 
+/** The dot alone, for a title that says the status itself. */
+export function StatusMark({ tone, hollow }: { tone: BadgeTone; hollow?: boolean | undefined }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "block size-1.5 shrink-0 rounded-full",
+        hollow ? `box-border border-[1.5px] border-solid ${TONE_RINGS[tone]}` : TONE_DOTS[tone],
+      )}
+    />
+  );
+}
+
 export function Badge({
   tone = "neutral",
   hollow = false,
@@ -43,13 +56,7 @@ export function Badge({
       )}
       {...props}
     >
-      <span
-        aria-hidden="true"
-        className={cn(
-          "size-1.5 shrink-0 rounded-full",
-          hollow ? `box-border border-[1.5px] border-solid ${TONE_RINGS[tone]}` : TONE_DOTS[tone],
-        )}
-      />
+      <StatusMark {...{ tone, hollow }} />
       {children}
     </span>
   );

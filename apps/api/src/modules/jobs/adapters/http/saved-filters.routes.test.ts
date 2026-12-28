@@ -7,7 +7,7 @@
 //   select jobs.list_saved_filters($1) as answer          $1 business uuid
 //     -> { outcome: "ok", saved_filters: [{ id, business_id, name, filters, updated_at }] }
 //        (the caller's own live sets, last changed first) | { outcome: "not_found" }
-//   select jobs.save_filters($1, $2, $3::jsonb) as answer $1 business uuid, $2 name, $3 filters
+//   select jobs.save_filters($1, $2, $3::text::jsonb) as answer $1 business uuid, $2 name, $3 filters
 //     -> { outcome: "ok", saved_filter: { id, business_id, name, filters, updated_at } }
 //        | { outcome: "not_found" } | { outcome: "too_many" }
 import type { ApiError, SavedFilter } from "@jovi/shared";

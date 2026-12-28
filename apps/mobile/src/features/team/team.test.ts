@@ -179,6 +179,7 @@ describe("techs", () => {
 
     const rows = view.techs?.rows.map(({ name, line, percent }) => [name, line, percent]);
     expect(view.techs?.title).toBe("Techs");
+    expect(view.techs?.share).toBe("Their share");
     expect(rows).toEqual([
       ["Dani Reyes", "512-555-0142", "35%"],
       ["Mike Tan", "512-555-0178", "35%"],

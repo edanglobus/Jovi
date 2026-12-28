@@ -1,12 +1,13 @@
-// The board's cards. What they say and where a tap leads is in ../needs-you.ts and ../techs.ts.
+// The board's cards. What they say and where a tap leads is in ../day-steps.ts,
+// ../needs-you.ts and ../techs.ts.
 import type { BoardJob } from "@jovi/shared";
 import { Button, EmptyRow, GroupCard, ListRow, OutlineRows } from "@jovi/ui";
 import type { Href } from "expo-router";
 import { t } from "../../../i18n";
 import { DoNowButton, type NowJob } from "../../do-now";
-import { CheckRow } from "../../shell";
+import type { canceledCard, doneCard, emptyDay, stepCards } from "../day-steps";
 import type { NeedButton, NeedRow, needsYouCard } from "../needs-you";
-import type { closedCard, comingUpCard, laterCard, techsCard } from "../techs";
+import type { comingUpCard, techsCard } from "../techs";
 
 type OnJob = (job: BoardJob) => void;
 type OnOpen = (href: Href) => void;
@@ -18,47 +19,91 @@ function tapOf({ job, href }: Pick<NeedRow, "job" | "href">, onJob: OnJob, onOpe
   return href ? () => onOpen(href) : undefined;
 }
 
-export function NeedsYou({
-  card,
-  onJob,
-  onOpen,
-  onButton,
-}: {
-  card: ReturnType<typeof needsYouCard>;
+/** What opens from a row. */
+interface Taps {
   onJob: OnJob;
   onOpen: OnOpen;
   onButton: (button: NeedButton) => void;
-}) {
-  const { count, rows, more, empty } = card;
+}
+
+function RowButton({ button, onButton }: { button: NeedButton } & Pick<Taps, "onButton">) {
   return (
-    <GroupCard
-      title={t("board.needsYou")}
-      count={count > 0 ? String(count) : undefined}
-      note={more ?? undefined}
+    <Button
+      size="sm"
+      variant="secondary"
+      icon={"url" in button ? "phone" : undefined}
+      aria-label={button.name}
+      onPress={() => onButton(button)}
     >
-      {empty ? <CheckRow title={empty} line={t("board.caughtUpBody")} /> : null}
+      {button.label}
+    </Button>
+  );
+}
+
+export function NeedsYou({
+  card: { count, rows, more },
+  onJob,
+  onOpen,
+  onButton,
+}: { card: NonNullable<ReturnType<typeof needsYouCard>> } & Taps) {
+  return (
+    <GroupCard title={t("board.needsYou")} count={String(count)} note={more ?? undefined}>
       {rows.map(({ button, ...row }) => (
         <ListRow
           key={row.id}
           title={row.title}
+          lead={row.lead}
+          line={row.line}
+          tone={row.tone}
+          onPress={tapOf(row, onJob, onOpen)}
+          end={button ? <RowButton button={button} onButton={onButton} /> : undefined}
+        />
+      ))}
+    </GroupCard>
+  );
+}
+
+/** One step of the day: "On the way", what it means, and the jobs that stand there. */
+export function Step({
+  card: { title, line, count, hasLate, rows },
+  onJob,
+  onOpen,
+  onButton,
+  onDoNow,
+}: { card: ReturnType<typeof stepCards>[number]; onDoNow: OnDoNow } & Taps) {
+  return (
+    <GroupCard title={title} line={line} count={count} isCountWarning={hasLate}>
+      {rows.map(({ button, now, ...row }) => (
+        <ListRow
+          key={row.id}
+          title={row.title}
+          lead={row.lead}
           line={row.line}
           tone={row.tone}
           onPress={tapOf(row, onJob, onOpen)}
           end={
             button ? (
-              <Button
-                size="sm"
-                variant="secondary"
-                icon={"url" in button ? "phone" : undefined}
-                aria-label={button.name}
-                onPress={() => onButton(button)}
-              >
-                {button.label}
-              </Button>
+              <RowButton button={button} onButton={onButton} />
+            ) : now ? (
+              <DoNowButton job={now} onPress={onDoNow} />
             ) : undefined
           }
         />
       ))}
+    </GroupCard>
+  );
+}
+
+/** A day with no job at all. */
+export function EmptyDay({
+  card: { title, line },
+}: {
+  card: NonNullable<ReturnType<typeof emptyDay>>;
+}) {
+  return (
+    <GroupCard title={t("board.jobs")}>
+      <EmptyRow icon={line ? "plus" : "briefcase"} title={title} body={line ?? undefined} />
+      <OutlineRows rows={2} />
     </GroupCard>
   );
 }
@@ -95,85 +140,49 @@ export function Techs({
   );
 }
 
-type Later = ReturnType<typeof laterCard>["rows"][number];
-
-function LaterRow({
-  title,
-  line,
-  job,
-  now,
-  onJob,
-  onDoNow,
-}: Later & { onJob: OnJob; onDoNow: OnDoNow }) {
-  return (
-    <ListRow
-      title={title}
-      line={line}
-      onPress={job ? () => onJob(job) : undefined}
-      end={now ? <DoNowButton job={now} onPress={onDoNow} /> : undefined}
-    />
-  );
-}
-
-export function RestOfToday({
-  card: { rows, empty },
-  onJob,
-  onDoNow,
-}: {
-  card: ReturnType<typeof laterCard>;
-  onJob: OnJob;
-  onDoNow: OnDoNow;
-}) {
-  if (empty && !empty.outline) return <GroupCard title={t("board.later")} note={empty.title} />;
-  return (
-    <GroupCard title={t("board.later")}>
-      {empty ? (
-        <EmptyRow
-          icon={empty.line ? "plus" : "briefcase"}
-          title={empty.title}
-          body={empty.line ?? undefined}
-        />
-      ) : null}
-      {empty ? <OutlineRows rows={2} /> : null}
-      {rows.map((row) => (
-        <LaterRow key={row.id} {...row} onJob={onJob} onDoNow={onDoNow} />
-      ))}
-    </GroupCard>
-  );
-}
-
 export function ComingUp({
   card: { count, rows, more },
   onJob,
+  onOpen,
   onDoNow,
 }: {
   card: NonNullable<ReturnType<typeof comingUpCard>>;
   onJob: OnJob;
+  onOpen: OnOpen;
   onDoNow: OnDoNow;
 }) {
   return (
     <GroupCard title={t("board.comingUp")} count={String(count)} note={more ?? undefined}>
       {rows.map((row) => (
-        <LaterRow key={row.id} {...row} onJob={onJob} onDoNow={onDoNow} />
+        <ListRow
+          key={row.id}
+          title={row.title}
+          lead={row.lead}
+          line={row.line}
+          onPress={tapOf({ job: row.job, href: null }, onJob, onOpen)}
+          end={row.now ? <DoNowButton job={row.now} onPress={onDoNow} /> : undefined}
+        />
       ))}
     </GroupCard>
   );
 }
 
-export function ClosedToday({
-  card: { amount, rows },
+/** Done, with the day's money on the band, or the canceled ones. */
+export function Closed({
+  card: { title, line, amount, rows },
   onOpen,
 }: {
-  card: NonNullable<ReturnType<typeof closedCard>>;
+  card: NonNullable<ReturnType<typeof doneCard>> | NonNullable<ReturnType<typeof canceledCard>>;
   onOpen: OnOpen;
 }) {
   return (
-    <GroupCard title={t("board.closed")} amount={amount}>
-      {rows.map(({ id, title, line, amount: paid, href }) => (
+    <GroupCard title={title} line={line} amount={amount}>
+      {rows.map(({ amount: paid, href, ...row }) => (
         <ListRow
-          key={id}
-          title={title}
-          line={line}
+          key={row.id}
+          title={row.title}
+          lead={row.lead}
+          line={row.line}
           amount={paid ?? undefined}
           onPress={href ? () => onOpen(href) : undefined}
         />

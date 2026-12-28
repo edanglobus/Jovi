@@ -110,8 +110,8 @@ export const exportCompare =
     const file = await deps.sheets.write({
       sheets: [
         summarySheet(ask, readA.current, readB.current),
-        { ...jobsSheet(listA.items, zones, false, withTax), name: `Jobs ${monthName(ask.month)}` },
-        { ...jobsSheet(listB.items, zones, false, withTax), name: `Jobs ${monthName(ask.with)}` },
+        { ...jobsSheet(listA.items, zones, null, withTax), name: `Jobs ${monthName(ask.month)}` },
+        { ...jobsSheet(listB.items, zones, null, withTax), name: `Jobs ${monthName(ask.with)}` },
       ],
     });
 

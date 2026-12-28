@@ -8,7 +8,7 @@
 import { formatMoney, usPhoneText } from "@jovi/shared";
 import { z } from "zod";
 import type { EmailCap } from "../../../platform/email-cap";
-import { escapeHtml } from "../../../platform/html";
+import { emailAmount, emailButton, emailLine, emailNote } from "../../../platform/email-html";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
 import {
@@ -53,16 +53,6 @@ interface Deps {
 const midSentence = (title: string) =>
   /^[A-Z][a-z]/.test(title) ? `${title[0]?.toLowerCase()}${title.slice(1)}` : title;
 
-// Mail apps read only inline styles. Colors are those of the design (packages/tokens).
-const look = {
-  words: "font-family:system-ui,sans-serif;color:#0E1B2B",
-  box: "background:#F7F6F3;border-radius:12px;padding:16px;margin:16px 0",
-  quiet: "color:#5A6270",
-  total: "font-size:32px;font-weight:700;color:#0E1B2B",
-  button:
-    "display:block;padding:14px 16px;border:1px solid #0E1B2B;border-radius:999px;color:#0E1B2B;font-weight:600;text-align:center;text-decoration:none",
-};
-
 /** How to ask, only by what the customer can use; null: nothing. */
 function questionsLine(phone: string | null, canReply: boolean) {
   const number = phone && usPhoneText(phone);
@@ -93,14 +83,15 @@ function bodyOf(
       `${button}: ${link}`,
       ...(questions ? [questions] : []),
     ].join("\n\n"),
-    html: [
-      `<div style="${look.words}"><p>${escapeHtml(hello)}</p><p>${escapeHtml(intro)}</p>`,
-      `<div style="${look.box}"><div style="${look.quiet}">${number}</div>`,
-      `<div style="${look.total}">${total}</div><div style="${look.quiet}">${validUntil}</div></div>`,
-      `<p><a href="${escapeHtml(link)}" style="${look.button}">${button}</a></p>`,
-      questions ? `<p>${escapeHtml(questions)}</p>` : "",
-      "</div>",
-    ].join(""),
+    html: {
+      title: hello,
+      body: [
+        emailLine(intro),
+        emailAmount(number, total, validUntil),
+        emailButton(button, link),
+        questions ? emailNote(questions) : "",
+      ].join(""),
+    },
   };
 }
 

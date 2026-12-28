@@ -180,7 +180,7 @@ describe("insights: customers who come back card", () => {
 
     await open("/insights");
 
-    expect(shown()).toContain("No collected revenue in this period");
+    expect(shown()).toContain("Nothing collected in this period");
     expect(says(CARD)).toBe("No jobs done to compare");
   });
 
@@ -306,7 +306,7 @@ describe("customers who come back: numbers", () => {
     expect(says("Kept from past customers")).toBe("−$120");
   });
 
-  it('Given 2299 basis points and `same`, then the title says "23 of 100 jobs are from past customers, same as November"; `more` and `fewer` say "more than" and "fewer than"; null says no month', async () => {
+  it('Given 2299 basis points and `same`, then the title says "23 of every 100 jobs are from past customers, same as November"; `more` and `fewer` say "more than" and "fewer than"; null says no month', async () => {
     const { newAndReturning } = returningValue();
     const said: string[] = [];
     for (const against of ["same", "more", "fewer", null] as const) {
@@ -322,10 +322,10 @@ describe("customers who come back: numbers", () => {
     }
 
     expect(said).toEqual([
-      "23 of 100 jobs are from past customers, same as November",
-      "23 of 100 jobs are from past customers, more than November",
-      "23 of 100 jobs are from past customers, fewer than November",
-      "23 of 100 jobs are from past customers",
+      "23 of every 100 jobs are from past customers, same as November",
+      "23 of every 100 jobs are from past customers, more than November",
+      "23 of every 100 jobs are from past customers, fewer than November",
+      "23 of every 100 jobs are from past customers",
     ]);
   });
 
@@ -418,7 +418,7 @@ describe("customers who come back: who and what", () => {
     ]);
   });
 
-  it('Given the top customer has 2 jobs, then the title says "Not enough jobs to compare yet" and the rows stay', async () => {
+  it("Given the top customer has 2 jobs, then nobody is named, only the topic shows, and the rows stay", async () => {
     const rows = (returningValue().bestCustomers?.rows ?? [])
       .slice(0, 2)
       .map((row) => ({ ...row, jobsDone: 2 }));
@@ -426,7 +426,7 @@ describe("customers who come back: who and what", () => {
 
     await open(PAGE);
 
-    expect(says(BEST)).toBe("Not enough jobs to compare yet");
+    expect(says(BEST)).toBe(BEST);
     expect(rowsOf(BEST).map((row) => row.slice(0, 2))).toEqual([
       ["Hill Country Rentals", "2"],
       ["Oak Hill Realty", "2"],

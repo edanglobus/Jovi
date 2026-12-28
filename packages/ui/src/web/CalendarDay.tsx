@@ -10,6 +10,7 @@ import {
   CalendarBlockView,
   HOUR_HEIGHT,
 } from "./CalendarBlock";
+import { Tooltip } from "./Tooltip";
 
 export type CalendarSlot = { startMinute: number; minutes: number; onPick: () => void };
 
@@ -50,8 +51,11 @@ const FOOT = 20;
 /** An hour this close to the now line would touch its words. */
 const NOW_ROOM_MINUTES = 18;
 /** Room for a status and Assign tech side by side. "Needs a tech" and three techs fit a 1280 px window. */
-const LANE_WIDTH = 216;
-const HOURS_WIDTH = 64;
+const COLUMN_WIDTH = 216;
+/** Side by side: a name and a dot, so two overlapping jobs hardly widen their column. */
+const LANE_WIDTH = 124;
+/** "12:02 PM" on the now line is the widest. */
+const HOURS_WIDTH = 72;
 /** Today opens this many hours before the current one. */
 const HOURS_BEFORE_NOW = 2;
 
@@ -125,7 +129,7 @@ export function CalendarDay({ label, fromHour, hours, now, columns }: CalendarDa
           {shownNow ? (
             <span
               style={{ insetBlockStart: HEAD_HEIGHT + topOf(shownNow.minute) }}
-              className="absolute end-1.5 -translate-y-1/2 rounded-full bg-text-primary px-1.5 text-[11px] leading-5 font-[600] whitespace-nowrap text-text-on-action tabular-nums"
+              className="absolute end-1 -translate-y-1/2 rounded-full bg-text-primary px-1.5 text-[11px] leading-5 font-[600] whitespace-nowrap text-text-on-action tabular-nums"
             >
               {shownNow.label}
             </span>
@@ -158,13 +162,13 @@ function Column({
       data-column={column.name}
       // No stop: it holds the focus of a pressed slot, so closing what that opened comes back here.
       tabIndex={-1}
-      style={{ minInlineSize: lanes * LANE_WIDTH }}
+      style={{ minInlineSize: Math.max(COLUMN_WIDTH, lanes * LANE_WIDTH) }}
       className="flex-1 border-0 border-s border-solid border-border-default outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-inset"
     >
       <div
         data-head=""
         style={{ blockSize: HEAD_HEIGHT }}
-        className="sticky top-0 z-[2] box-border flex items-center gap-3 border-0 border-b bg-bg-surface border-solid border-border-default px-4"
+        className="sticky top-0 z-[2] box-border flex items-center gap-2.5 border-0 border-b bg-bg-surface border-solid border-border-default px-3"
       >
         <CalendarHead name={column.name} line={column.line} isPerson={column.isPerson} />
       </div>
@@ -223,15 +227,14 @@ export function CalendarHead({
         </span>
       ) : null}
       <div className="min-w-0">
-        <p title={name} className="m-0 truncate text-[15px] leading-5 font-[600] text-text-primary">
-          {name}
-        </p>{" "}
-        <p
-          title={line}
-          className="m-0 truncate text-[13px] leading-[18px] font-[400] text-text-tertiary"
-        >
-          {line}
-        </p>
+        <Tooltip words={name} onlyIfCut>
+          <p className="m-0 truncate text-[15px] leading-5 font-[600] text-text-primary">{name}</p>
+        </Tooltip>{" "}
+        <Tooltip words={line} onlyIfCut>
+          <p className="m-0 truncate text-[13px] leading-[18px] font-[400] text-text-tertiary">
+            {line}
+          </p>
+        </Tooltip>
       </div>
     </>
   );

@@ -1,10 +1,9 @@
-// `/insights/compare`: Compare periods (design web reports-and-payroll, states from 07). Read only.
-import { Button } from "@jovi/ui/web";
+// `/insights/compare`: Compare months (design web reports-and-payroll, states from 07). Read only.
+import { Button, CompareTable } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { Banner, EmptyState, ErrorState, OfflineBanner, PageHeader, text } from "../../ui";
 import { type CompareCards, type CompareMonths, fullYearHref, sameMonthLastYear } from "../compare";
-import { CardsLoading, CardsRow } from "../components/CardsRow";
-import { CompareCard } from "../components/CompareCard";
+import { CardsLoading } from "../components/CardsRow";
 import { ExportButton } from "../components/ExportButton";
 import { ExportResult } from "../components/ExportResult";
 import { InsightsCrumb } from "../components/InsightsCrumb";
@@ -12,10 +11,34 @@ import { CalculatingLine } from "../components/Loading";
 import { MonthMenu } from "../components/MonthMenu";
 import { PageLink } from "../components/PageLink";
 import { type CompareMenu, useCompare } from "../hooks/use-compare";
-import type { ExportBanner, InsightsState } from "../insights";
+import { type ExportBanner, type InsightsState, newsTone } from "../insights";
 
-/** Under this a label and its number don't fit side by side. */
-const CARD_MIN_WIDTH = 300;
+/** The months in one table: a row per number, the difference at its end. */
+function MonthsTable({ cards: { a, b, difference, note } }: { cards: CompareCards }) {
+  return (
+    <CompareTable
+      label={difference.subtitle ?? difference.title}
+      columns={[
+        { id: "a", title: a.title, line: a.subtitle },
+        { id: "b", title: b.title, line: b.subtitle },
+        { id: "difference", title: difference.title },
+      ]}
+      rows={difference.rows.map(({ key, label, value, news }, at) => {
+        const tone = newsTone(news);
+        return {
+          id: key,
+          label,
+          cells: [
+            { text: a.rows[at]?.value ?? "" },
+            { text: b.rows[at]?.value ?? "" },
+            { text: value, ...(tone && { tone }) },
+          ],
+        };
+      })}
+      note={note}
+    />
+  );
+}
 
 type ChipProps = {
   months: CompareMonths;
@@ -138,16 +161,10 @@ export function ComparePanel({
         {state === "loading" ? (
           <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-lg)" }}>
             <CalculatingLine />
-            <CardsLoading kind="card" count={3} blockSize={320} minWidth={CARD_MIN_WIDTH} />
+            <CardsLoading kind="card" count={1} blockSize={320} />
           </div>
         ) : null}
-        {state !== "loading" && cards ? (
-          <CardsRow minWidth={CARD_MIN_WIDTH}>
-            <CompareCard card={cards.a} />
-            <CompareCard card={cards.b} />
-            <CompareCard card={cards.difference} />
-          </CardsRow>
-        ) : null}
+        {state !== "loading" && cards ? <MonthsTable cards={cards} /> : null}
       </div>
     </>
   );

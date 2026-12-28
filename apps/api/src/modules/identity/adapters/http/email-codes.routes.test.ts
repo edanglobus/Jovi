@@ -233,6 +233,18 @@ describe("Emailed codes (B132)", () => {
     expect(message?.text).toMatch(/expires in 10 minutes/i);
   });
 
+  // Spec: agent-os/specs/2026-12-27-2359-joining-and-customer-mail
+  it("Given a code email, then its html shows the code once, alone in its element, and how long it works", async () => {
+    const { askSignUpCode, email } = setup();
+
+    await askSignUpCode();
+
+    const { text = "", html = "" } = email.sent[0] ?? {};
+    const [code = "no code"] = /\d{6}/.exec(text) ?? [];
+    expect(html.split(`>${code}<`)).toHaveLength(2);
+    expect(html).toContain("expires in 10 minutes");
+  });
+
   it("Given a code older than 10 minutes, when it is typed, then the answer is `code_invalid` (choice 2)", async () => {
     const { askSignUpCode, signUp, lastCode } = setup();
     await askSignUpCode();

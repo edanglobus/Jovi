@@ -4,6 +4,7 @@ import { EXPORT_KEEP_DAYS, notificationCategorySchema, PRODUCT_NAME } from "@jov
 import { z } from "zod";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
+import { jobPushText } from "./job-push-text";
 import { offerPushText } from "./offer-push-text";
 import type { NotificationsRepo, PushPort, SavedNotification } from "./ports";
 
@@ -60,21 +61,36 @@ export const EXPORT_READY_PUSH_TEXT = {
 
 /**
  * NotificationSaved: one push for a row the database already saved and marked push. A bad payload
- * throws, so the outbox retries and finally reports it. A failed push is reported and not retried.
+ * throws, so the outbox retries and finally reports it. A failed push is reported and not retried;
+ * job facts that can't be read are reported, and the push goes out with its title alone (B886).
  * A kind this API does not know (rolled back past it, B527) has no words here: no push, and no retry.
  */
 export const pushSaved =
-  ({ push, logger, errorReporter }: Omit<SendDeps, "notifications">) =>
+  ({ notifications, push, logger, errorReporter }: SendDeps) =>
   async (event: { name: string; businessId: string; payload: unknown }) => {
     const { notificationId, userId, jobId, ...saved } = notificationSaved.parse(event.payload);
+    const report = (message: string, error: unknown) => {
+      logger.error(message, { error, eventName: event.name, notificationId });
+      errorReporter.capture(error, { eventName: event.name, notificationId });
+    };
     const kind = notificationCategorySchema.safeParse(saved.category);
     if (!kind.success) {
       logger.warn("push of an unknown kind dropped", { notificationId, category: saved.category });
       return;
     }
     const category = kind.data;
+    const jobText = async () => {
+      if (!jobId) return null;
+      try {
+        const job = await notifications.jobFacts(userId, notificationId);
+        return job && jobPushText(job, category);
+      } catch (error) {
+        report("job facts of a push not read", error);
+        return null;
+      }
+    };
     try {
-      const text = category === "export_ready" ? { ...EXPORT_READY_PUSH_TEXT } : null;
+      const text = category === "export_ready" ? { ...EXPORT_READY_PUSH_TEXT } : await jobText();
       await push.send({
         userId,
         businessId: event.businessId,
@@ -84,8 +100,7 @@ export const pushSaved =
         text,
       });
     } catch (error) {
-      logger.error("push failed", { error, eventName: event.name, notificationId });
-      errorReporter.capture(error, { eventName: event.name, notificationId });
+      report("push failed", error);
     }
   };
 

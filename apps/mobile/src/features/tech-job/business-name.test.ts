@@ -14,6 +14,8 @@ const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
 const NAME = "Bright Home Services";
 
 const seen = vi.hoisted(() => ({
+  /** The person works in another business too. */
+  several: true,
   actions: [] as string[],
   named: true,
   work: null as unknown,
@@ -51,7 +53,7 @@ vi.mock("../auth", () => ({
   api: { call: async () => ({ ok: false, error: { code: "service_unavailable", message: "" } }) },
   useSignedIn: () => ({
     userId: DANI,
-    businesses: { [B]: seen.actions },
+    businesses: { [B]: seen.actions, ...(seen.several && { other: seen.actions }) },
     businessesTruncated: false,
   }),
 }));
@@ -131,7 +133,7 @@ async function show(screen: typeof JobScreen | typeof CloseJobScreen) {
 beforeEach(async () => {
   vi.useFakeTimers();
   resetScreens();
-  Object.assign(seen, { actions: ["job.add_own", "job.close"], named: true, work });
+  Object.assign(seen, { actions: ["job.add_own", "job.close"], named: true, several: true, work });
   const { useQueryClient } = await import("@tanstack/react-query");
   const { workKeyFor } = await import("./moved-job");
   useQueryClient().setQueryData(workKeyFor(DANI, B, JOB), { value: work, saved: false });
@@ -141,6 +143,9 @@ describe("the business's name", () => {
   it("Given a business is picked, then its name is on the form, the button, the job and the close screen (parent): the job page", async () => {
     const page = await show(JobScreen);
     const named = page.words();
+    seen.several = false;
+    const alone = (await show(JobScreen)).words();
+    seen.several = true;
     seen.actions = ["job.create", "job.add_own", "job.close"];
     const own = (await show(JobScreen)).words();
     Object.assign(seen, { actions: ["job.add_own", "job.close"], named: false });
@@ -148,15 +153,20 @@ describe("the business's name", () => {
 
     expect(named).toContain(NAME);
     expect(own).not.toContain(NAME);
+    expect(alone).not.toContain(NAME);
     expect(unread).not.toContain(NAME);
   });
 
   it("Given a business is picked, then its name is on the form, the button, the job and the close screen (parent): the close screen", async () => {
     const named = (await show(CloseJobScreen)).words();
+    seen.several = false;
+    const alone = (await show(CloseJobScreen)).words();
+    seen.several = true;
     seen.named = false;
     const unread = (await show(CloseJobScreen)).words();
 
-    expect(named).toContain(`#1042, ${NAME}`);
-    expect(unread).toContain("#1042");
+    expect(named.some((word) => word === `Sarah Miller, #1042, ${NAME}`)).toBe(true);
+    expect(alone.join()).not.toContain(NAME);
+    expect(unread.join()).not.toContain(NAME);
   });
 });

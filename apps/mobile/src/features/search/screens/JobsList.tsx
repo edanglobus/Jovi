@@ -1,8 +1,10 @@
 // Jobs tab (design/v4/calendar-customers/phone-jobs.png, B505): the search box, the chips, then the
 // groups of the owner's jobs or a tech's own list. What it says and asks is in jobs-tab.ts and search.ts.
 // Rendered as TabScreen children, so the tab title stays the shell's.
+
 import type { BusinessActions } from "@jovi/shared";
-import { FilterChips, FormNote, space, textStyles, themed } from "@jovi/ui";
+import { tokens } from "@jovi/shared";
+import { FilterChips, FormNote, space, themed } from "@jovi/ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Linking, Platform, Text, View } from "react-native";
@@ -24,18 +26,20 @@ import { useSavedSets } from "../hooks/use-saved-sets";
 import {
   allowedFilters,
   applyPicks,
+  canCloseDone,
   isQuickChip,
   isQuiet,
   type JobRow,
+  type JobRowGroup,
   jobsChips,
   noFilters,
+  ownTotals,
   pressChip,
   type RowButton,
   type TabFilters,
   tableTotals,
 } from "../jobs-tab";
 import {
-  jobsLine,
   pickSet,
   pressSaveCurrent,
   pressShow,
@@ -183,9 +187,10 @@ function Jobs({
   );
 
   const groups = useJobGroups(jobs, { businessId, businesses, userId });
+  const { isClosed, toggle } = useDoneToday(groups, filters);
   let line: { jobs: string; total: string } | null = null;
   if (state === "ready" && jobs.table) line = tableTotals(jobs.table, filters);
-  else if (state === "ready" && jobs.own) line = jobsLine(jobs.own.totals, businessId);
+  else if (state === "ready" && jobs.own) line = ownTotals(jobs.own.totals, businessId, filters);
 
   return (
     <View style={styles.screen}>
@@ -240,14 +245,22 @@ function Jobs({
             <Text style={styles.muted}>{t("search.loadMore")}</Text>
           ) : undefined
         }
-        renderItem={({ item }) => <JobGroup group={item} onOpen={openRow} onButton={pressButton} />}
+        renderItem={({ item }) => (
+          <JobGroup
+            group={item}
+            isClosed={isClosed && item.isFinished === true}
+            onToggle={toggle}
+            onOpen={openRow}
+            onButton={pressButton}
+          />
+        )}
       />
       <PaidCheck businessId={businessId} paid={paid} />
       {ctx ? (
         <>
           <SavedSetsSheet
             open={setsOpen}
-            view={savedSetsView(sets.savedSets, filters.picks, sets.techs, saving)}
+            view={savedSetsView(sets.readSets, filters.picks, sets.techs, saving)}
             message={setsMessage}
             onPick={pick}
             onSave={() => void saveCurrent()}
@@ -281,6 +294,15 @@ function Jobs({
       ) : null}
     </View>
   );
+}
+
+/** Whether Done today is one line: as it starts, until the person presses. A search shows what it found. */
+function useDoneToday(groups: readonly JobRowGroup[], filters: TabFilters) {
+  const [picked, setPicked] = useState<boolean | null>(null);
+  const canClose = canCloseDone(groups, filters);
+  const isClosed = canClose && (picked ?? true);
+  const toggle = useCallback(() => setPicked(!isClosed), [isClosed]);
+  return { isClosed, toggle: canClose ? toggle : null };
 }
 
 function PaidCheck({
@@ -342,6 +364,6 @@ const useStyles = themed((colors) => ({
     justifyContent: "space-between",
     alignItems: "baseline",
   },
-  headline: { ...textStyles.headline, color: colors.legacy.ink },
-  muted: { ...textStyles.callout, color: colors.legacy.inkMuted },
+  headline: { ...tokens.text.body, fontWeight: "600", color: colors.text.primary },
+  muted: { ...tokens.text.bodySmall, color: colors.text.tertiary },
 }));

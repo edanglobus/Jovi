@@ -343,6 +343,7 @@ describe("receipt email", () => {
       "Dec 17, 2026",
       "$370.00 paid",
       `href="${link}"`,
+      "See your receipt",
       "412 7th St, Suite 2",
       "Austin, TX 78701",
       "You get this email because you gave your email to Lock Pros.",
@@ -352,7 +353,7 @@ describe("receipt email", () => {
       expect(at, part).toBeGreaterThanOrEqual(from);
       from = at + part.length;
     }
-    expect(html.endsWith(`<a href="${url}">Unsubscribe</a></p>`)).toBe(true);
+    expect(html.lastIndexOf("<a ")).toBe(html.lastIndexOf(`<a href="${url}"`));
   });
 
   it('Given that email, when its html is read, then a business or job type name with < > & " is escaped', async () => {
@@ -555,7 +556,7 @@ async function sentWith(facts: Record<string, unknown>, logoUrl = fakeLogoUrl) {
 }
 
 describe("The receipt email logo (B148)", () => {
-  it("Given the business has a logo, when the email is sent, then its html starts with the logo image and the business name", async () => {
+  it("Given the business has a logo, when the email is sent, then its html starts with the logo image and the business name, in the place of the initials", async () => {
     const without = await sentWith(sendFacts());
 
     const withLogo = await sentWith(sendFacts({ logoId: LOGO }));
@@ -563,8 +564,9 @@ describe("The receipt email logo (B148)", () => {
     const html = String(withLogo?.html);
     const plain = String(without?.html);
     expect(plain).not.toBe("undefined");
-    expect(html.endsWith(plain)).toBe(true);
-    const header = html.slice(0, html.length - plain.length);
+    const body = "Thanks for choosing Lock Pros.";
+    const header = html.slice(0, html.indexOf(body));
+    expect(html.slice(header.length)).toBe(plain.slice(plain.indexOf(body)));
     expect(logoImagesOf(header)).toEqual([
       expect.objectContaining({ src: fakeLogoUrl(BUSINESS, LOGO), alt: "" }),
     ]);

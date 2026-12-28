@@ -40,28 +40,15 @@ export function invitationKey(token: string | null): readonly ["invitation", num
 
 export const isInvitationKey = (key: readonly unknown[]): boolean => key[0] === "invitation";
 
-/** Two letters for the business tile: "Bright Home" -> "BH", "Keys" -> "KE". */
-export function initials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  const letters =
-    words.length > 1
-      ? `${words[0]?.[0] ?? ""}${words[1]?.[0] ?? ""}`
-      : (words[0] ?? "").slice(0, 2);
-  return letters.toUpperCase();
-}
-
 export type InvitationView =
   | { kind: "loading"; title: string }
   | { kind: "gone"; title: string; action: string }
   | { kind: "offline" | "failed"; title: string; body: string; action: string }
   | {
       kind: "loaded";
-      eyebrow: string;
       title: string;
-      initials: string;
-      card: string;
-      cardBody: string;
-      benefits: string[];
+      body: string;
+      benefits: { icon: "bell" | "wallet"; text: string }[];
       logIn: string;
       createAccount: string;
     };
@@ -81,12 +68,12 @@ export function invitationView(load: InvitationLoad): InvitationView {
   }
   return {
     kind: "loaded",
-    eyebrow: t("team.join.eyebrow"),
     title: t("team.join.title", { business: load.businessName }),
-    initials: initials(load.businessName),
-    card: t("team.join.card"),
-    cardBody: t("team.join.cardBody"),
-    benefits: [t("team.join.offers"), t("team.join.money")],
+    body: t("team.join.body"),
+    benefits: [
+      { icon: "bell", text: t("team.join.offers") },
+      { icon: "wallet", text: t("team.join.money") },
+    ],
     logIn: t("team.join.logIn"),
     createAccount: t("team.join.createAccount"),
   };
@@ -149,10 +136,8 @@ export function joinSheetView(read: { businessName: string; otherBusinesses: str
   return {
     phone: t("team.join.sheet.phone"),
     phoneHint: t("team.join.sheet.phoneHint"),
-    eyebrow: t("team.join.sheet.eyebrow"),
-    initials: initials(read.businessName),
     title: t("team.join.sheet.title", { business: read.businessName }),
-    body: t("team.join.sheet.body"),
+    body: t(read.otherBusinesses.length > 0 ? "team.join.sheet.body" : "team.join.sheet.bodyFirst"),
     rows,
     join: t("team.join.sheet.join"),
     notNow: t("team.join.sheet.notNow"),

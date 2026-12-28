@@ -2,7 +2,7 @@
 // the states, through a real query.
 //
 // Assumed door (`./calendar-read`):
-//   weekQuery(api, { businessId, day })   the options of the query; businessId null: nobody to ask for
+//   weekQuery(api, { businessId, from })   the options of the query; businessId null: nobody to ask for
 //   its data: { kind: "week", week } or { kind: "refused", code }
 //   calendarState({ isAllowed, isPending, answer, errorCode })
 //     "loading" | "failed" | "offline" | "refused" | "stale" | "ready"
@@ -14,16 +14,16 @@ import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import { calendarKey } from "./calendar";
 import { calendarState, pageParts, stateWords, weekQuery } from "./calendar-read";
-import { A, B, MONDAY, TODAY, week } from "./fake-week";
+import { A, B, TODAY, week } from "./fake-week";
 
 const good = { ok: true, value: week() };
 const failure = (code: string) => ({ ok: false, error: { code, message: "" } });
 const NO_ANSWER = failure("service_unavailable");
 
-type Ask = { businessId: string | null; day: string };
+type Ask = { businessId: string | null; from: string };
 
 /** A screen that reads: each `read` is one time it comes to the front. */
-function screen(answers: unknown[], ask: Ask = { businessId: A, day: TODAY }) {
+function screen(answers: unknown[], ask: Ask = { businessId: A, from: TODAY }) {
   const waiting = [...answers];
   const asked: unknown[] = [];
   const api = {
@@ -59,12 +59,12 @@ async function readAll(answers: unknown[]) {
 }
 
 describe("what is asked", () => {
-  it("Given a week, then it is asked from its Monday, seven days, with canceled jobs", async () => {
+  it("Given a week, then it is asked from its first day, seven days, with canceled jobs", async () => {
     const page = screen([good]);
 
     await page.read();
 
-    expect(page.asked).toEqual([{ businessId: A, from: MONDAY, days: 7, includeCanceled: "true" }]);
+    expect(page.asked).toEqual([{ businessId: A, from: TODAY, days: 7, includeCanceled: "true" }]);
   });
 
   it("Given another day of the week, when it is pressed, then nothing new is asked", async () => {
@@ -73,7 +73,8 @@ describe("what is asked", () => {
     await page.read();
     const before = page.asked.length;
 
-    page.show({ businessId: A, day: "2026-12-27" });
+    // The first of the seven days stays, so the read is the same.
+    page.show({ businessId: A, from: TODAY });
     await Promise.resolve();
 
     expect(page.asked).toHaveLength(before);
@@ -83,7 +84,7 @@ describe("what is asked", () => {
 
   it("Given another week, then it is a read of its own under the business's calendar key", () => {
     const api = {} as Pick<ApiClient, "call">;
-    const key = (businessId: string, day: string) => weekQuery(api, { businessId, day }).queryKey;
+    const key = (businessId: string, from: string) => weekQuery(api, { businessId, from }).queryKey;
 
     expect(key(A, "2026-12-29")).not.toEqual(key(A, TODAY));
     // Another feature that changes a job reads every week again by this prefix (B250).
@@ -95,19 +96,19 @@ describe("what is asked", () => {
     const page = screen([good, good]);
     await page.read();
 
-    page.show({ businessId: B, day: TODAY });
+    page.show({ businessId: B, from: TODAY });
     const meanwhile = page.now();
     await page.read();
 
     expect(meanwhile).toEqual({ state: "loading", held: "null" });
     expect(page.asked).toMatchObject([
-      { businessId: A, from: MONDAY },
-      { businessId: B, from: MONDAY },
+      { businessId: A, from: TODAY },
+      { businessId: B, from: TODAY },
     ]);
   });
 
   it("Given a tech without `job.view_all`, then `/calendar` asks nothing and says there is no access", async () => {
-    const page = screen([good], { businessId: null, day: TODAY });
+    const page = screen([good], { businessId: null, from: TODAY });
     const stop = page.subscribe();
     await Promise.resolve();
 
@@ -128,7 +129,7 @@ describe("what is asked", () => {
   });
 
   it("Given names and addresses, then they leave memory with the screen, and a return reads at once", () => {
-    const options = weekQuery({} as Pick<ApiClient, "call">, { businessId: A, day: TODAY });
+    const options = weekQuery({} as Pick<ApiClient, "call">, { businessId: A, from: TODAY });
 
     expect(options).toMatchObject({ gcTime: 0, staleTime: 0 });
   });
@@ -146,7 +147,10 @@ describe("states", () => {
       body: null,
       tryAgain: false,
     });
-    expect(stateWords("failed")).toMatchObject({ title: "Schedule couldn't load", tryAgain: true });
+    expect(stateWords("failed")).toMatchObject({
+      title: "Your calendar didn't load",
+      tryAgain: true,
+    });
     expect(stateWords("offline")).toMatchObject({ title: "You're offline", tryAgain: true });
     for (const state of ["loading", "failed", "offline"] as const) {
       expect(pageParts(state)).toContain("strip");

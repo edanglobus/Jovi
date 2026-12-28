@@ -109,30 +109,35 @@ describe("web Jobs v4 totals and groups", () => {
     expect(host.querySelector("dl")).toBeNull();
   });
 
-  it("Given the design's jobs, then the bands are Needs you, Rest of today and Yesterday, in the API's order, each with its count and money (\"3 jobs · $565.00\")", async () => {
+  it('Given the design\'s jobs, then the bands are Needs you, Still to do today, Done today and Yesterday, each with its count and money ("3 jobs · $565.00")', async () => {
     api.table = () => page(designJobs());
 
     await open(<JobsPage />);
 
     expect(bands()).toEqual([
       ["Needs you", "3 jobs · $565.00"],
-      ["Rest of today", "3 jobs · $555.00"],
+      ["Still to do today", "1 job · $130.00"],
+      ["Done today", "2 jobs · $425.00", "Show"],
       ["Yesterday", "2 jobs · $410.00"],
     ]);
     expect(rows().map((row) => cell(row, "job")[0])).toEqual([
       "Kevin Brooks",
       "Linda Park",
       "Grace Kim",
-      "James Carter",
-      "Sarah Miller",
       "Omar Haddad",
       "Tom Becker",
       "Ana Lopez",
     ]);
   });
 
-  it('Given no Needs you band, then today\'s band reads "Today"', async () => {
-    api.table = () => page([job(), canceledJob()]);
+  it('Given no Needs you band and not all of today read, then today\'s band reads "Today"', async () => {
+    api.table = () =>
+      page([job(), canceledJob()], {
+        groups: [
+          { day: "2026-12-22", jobs: 2, totalCents: 0 },
+          { day: "2026-12-21", jobs: 1, totalCents: 0 },
+        ],
+      });
 
     await open(<JobsPage />);
 
@@ -156,7 +161,7 @@ describe("web Jobs v4 totals and groups", () => {
     ]);
   });
 
-  it("Given a group cut by the page, when the next page loads, then its rows join the same band, shown once, with the API's numbers for the whole group", async () => {
+  it("Given a group cut by the page, when the next page loads, then its rows join the same band, shown once, with the numbers of the whole group", async () => {
     const [first, second, old] = [
       doneJob(),
       doneJob({ customerName: "Sarah Miller" }),
@@ -175,11 +180,58 @@ describe("web Jobs v4 totals and groups", () => {
     await press(button("Show older jobs"));
 
     expect(before).toEqual([["Today", "2 jobs · $480.00"]]);
-    expect(bands().map(([title]) => title)).toEqual(["Today", "Yesterday"]);
-    expect(bands()[0]).toEqual(["Today", "2 jobs · $480.00"]);
+    expect(bands().map(([title]) => title)).toEqual(["Done today", "Yesterday"]);
+    expect(bands()[0]).toEqual(["Done today", "2 jobs · $480.00", "Show"]);
+    await press(button("Show jobs done today"));
     const body = rowOf("James Carter").closest("tbody");
     expect(rowOf("Sarah Miller").closest("tbody")).toBe(body);
     expect(rowOf("Tom Becker").closest("tbody")).not.toBe(body);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-27-1930-calendar-and-jobs
+describe("web Jobs, today in its parts", () => {
+  const titles = () => bands().map(([title]) => title);
+
+  it("Given a tech on the way, then Now is over Still to do today", async () => {
+    api.table = () => page([job(), job({ customerName: "Rosa Diaz", status: "on_the_way" })]);
+
+    await open(<JobsPage />);
+
+    expect(titles()).toEqual(["Now", "Still to do today"]);
+    expect(rows().map((row) => cell(row, "job")[0])).toEqual(["Rosa Diaz", "Omar Haddad"]);
+  });
+
+  it("Given Done today, then it is one line; when Show is pressed, its jobs show; when Hide is pressed, they are away", async () => {
+    api.table = () => page(designJobs());
+    await open(<JobsPage />);
+    const closed = rows().length;
+
+    await press(button("Show jobs done today"));
+    const opened = rows().map((row) => cell(row, "job")[0]);
+    await press(button("Hide jobs done today"));
+
+    expect(closed).toBe(6);
+    expect(opened).toHaveLength(8);
+    expect(opened).toContain("James Carter");
+    expect(rows()).toHaveLength(6);
+  });
+
+  it("Given a canceled job among today's done ones, then the band says so", async () => {
+    api.table = () => page([doneJob(), job({ status: "canceled" })]);
+
+    await open(<JobsPage />);
+
+    expect(titles()).toEqual(["Done or canceled today"]);
+  });
+
+  it("Given only jobs done today, then they show and nothing hides them", async () => {
+    api.table = () => page([doneJob()]);
+
+    await open(<JobsPage />);
+
+    expect(bands()).toEqual([["Done today", "1 job · $240.00"]]);
+    expect(rows()).toHaveLength(1);
   });
 });
 
@@ -295,15 +347,16 @@ describe("web Jobs v4 rows", () => {
     expect(api.asked).toHaveLength(asked);
   });
 
-  it("Given a time that is another day in UTC or in the browser's zone, then the row shows the business's day and time", async () => {
+  it("Given a time that is another day in UTC or in the browser's zone, then the row shows the business's time, and its band the day", async () => {
     vi.stubEnv("TZ", "Asia/Tokyo");
     // 9:30 PM in Chicago is Dec 23 in UTC and in Tokyo; 11:30 PM on Dec 18 is Dec 19 there.
     const tonight = await showRow(job({ start: "2026-12-23T03:30:00.000Z" }));
     const today = cell(tonight, "when");
     const friday = await showRow(doneJob({ start: "2026-12-19T05:30:00.000Z" }));
 
-    expect(today).toEqual(["9:30 PM", "Today"]);
-    expect(cell(friday, "when")).toEqual(["11:30 PM", "Fri, Dec 18"]);
+    expect(today).toEqual(["9:30 PM"]);
+    expect(cell(friday, "when")).toEqual(["11:30 PM"]);
+    expect(bands()).toEqual([["Fri, Dec 18", "1 job · $240.00"]]);
   });
 
   // Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481).
@@ -334,10 +387,10 @@ describe("web Jobs v4 rows", () => {
     expect(closed).toEqual(["—"]);
   });
 
-  it('Given an open job with a quoted price, then "$150.00" over "Quote"; with none "—"; a done job its amount over "Paid", also $0.00; a canceled job "No charge"', async () => {
+  it('Given an open job with a quoted price, then "$150.00" alone; with none "—"; a done job its amount over "Paid", also $0.00; a canceled job "No charge"', async () => {
     const amountOf = async (one: Row) => cell(await showRow(one), "amount");
 
-    expect(await amountOf(kevin())).toEqual(["$150.00", "Quote"]);
+    expect(await amountOf(kevin())).toEqual(["$150.00"]);
     expect(await amountOf(kevin({ quotedPriceCents: null }))).toEqual(["—"]);
     expect(await amountOf(doneJob())).toEqual(["$240.00", "Paid"]);
     expect(await amountOf(doneJob({ amountCents: 0 }))).toEqual(["$0.00", "Paid"]);
@@ -433,7 +486,7 @@ describe("web Jobs v4 row buttons", () => {
 
     const actions = rows().map((row) => words(actionOf(row)));
 
-    expect(actions).toEqual(["Assign tech", "Call Carlos", "Mark paid", "", "", "", "", ""]);
+    expect(actions).toEqual(["Assign tech", "Call Carlos", "Mark paid", "", "", ""]);
   });
 });
 
@@ -500,6 +553,7 @@ describe("web Jobs v4 cards", () => {
     api.table = () => page(designJobs());
     setWindowWidth(899);
     await open(<JobsPage />);
+    await press(button("Show jobs done today"));
 
     const cards = [...host.querySelectorAll("section")].filter((one) => one.querySelector("li"));
     const kevins = lines(rowOf("Kevin Brooks"));
@@ -507,7 +561,8 @@ describe("web Jobs v4 cards", () => {
     expect(host.querySelector("table")).toBeNull();
     expect(cards.map((one) => one.getAttribute("aria-label"))).toEqual([
       "Needs you",
-      "Rest of today",
+      "Still to do today",
+      "Done today",
       "Yesterday",
     ]);
     for (const text of ["Car key · 88 Elm St", "$150.00", "3:00 PM · in 50 min", "Assign tech"]) {
@@ -568,7 +623,7 @@ describe("a done job's amount with tax", () => {
     );
 
     expect(done).toEqual(["$108.00", "Paid"]);
-    expect(open).toEqual(["$150.00", "Quote"]);
+    expect(open).toEqual(["$150.00"]);
     expect(unpaid).toEqual(["$102.60", "Unpaid"]);
   });
 

@@ -6,13 +6,22 @@
 //   dayTitle(view)    { title, line }
 //   weekStrip(view)   { day, weekday, date, count, isShown, isToday, label }[]; count null: nothing under it
 //   techChips(view)   { id, label, on }[] for FilterChips, "everyone" first
-//   dayRows(view)     { kind: "job", id, time, half, name, line, tone, look, dot, end, opens }
+//   dayRows(view, showsDone)   today's finished jobs are { kind: "done", words, isOpen } until showsDone, else { kind: "job", id, time, half, name, line, tone, look, dot, end, opens }
 //                     or { kind: "now", time }
 //   emptyDay(view)    null when the day has a job, else { note: { title, body } | null, hours: { label, slot }[] };
 //                     a slot is what `newJobParams` takes, null when it can't be pressed
 import type { CalendarJob } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { type DayView, dayRows, dayTitle, emptyDay, techChips, weekStrip } from "./day-list";
+import {
+  addSlot,
+  type DayView,
+  dayBoard,
+  dayRows,
+  dayTitle,
+  emptyDay,
+  techChips,
+  weekStrip,
+} from "./day-list";
 import {
   A,
   CARLOS,
@@ -38,6 +47,7 @@ const view = (parts: Partial<DayView> = {}): DayView => ({
   week: week(),
   timeZone: NY,
   day: TODAY,
+  from: TODAY,
   techId: null,
   now: NOW,
   businessId: A,
@@ -47,9 +57,15 @@ const view = (parts: Partial<DayView> = {}): DayView => ({
 });
 const ofJobs = (...jobs: CalendarJob[]) => view({ week: week(jobs) });
 
-/** The rows as names, with the now line in its place. */
+/** The rows as names, with the now line in its place; finished jobs are opened. */
+const nameOf = (row: ReturnType<typeof dayRows>[number]) => {
+  if (row.kind === "now") return row.time;
+  return row.kind === "done" ? null : row.name;
+};
 const order = (shown: DayView) =>
-  dayRows(shown).map((row) => (row.kind === "now" ? row.time : row.name));
+  dayRows(shown, true)
+    .map(nameOf)
+    .filter((name) => name !== null);
 /** The only job's card. */
 function card(only: CalendarJob, parts: Partial<DayView> = {}) {
   const [row] = dayRows({ ...ofJobs(only), ...parts }).filter((one) => one.kind === "job");
@@ -75,19 +91,19 @@ const wednesdays = job("d3", {
 const fullWeek = () => view({ week: week([...mondays, ...todaysJobs, wednesdays]) });
 
 describe("week strip and title", () => {
-  it("Given a week, then the strip has Monday to Sunday with each day's count, and nothing under a day with no jobs", () => {
+  it("Given a week, then the strip has seven days from the first one with each day's count, and nothing under a day with no jobs", () => {
     const strip = weekStrip(fullWeek());
 
     expect(strip.map((day) => `${day.weekday} ${day.date}`)).toEqual([
-      "Mon 21",
       "Tue 22",
       "Wed 23",
       "Thu 24",
       "Fri 25",
       "Sat 26",
       "Sun 27",
+      "Mon 28",
     ]);
-    expect(strip.map((day) => day.count)).toEqual(["2", "5", "1", null, null, null, null]);
+    expect(strip.map((day) => day.count)).toEqual(["5", "1", null, null, null, null, null]);
   });
 
   it('Given a day, then the title is its weekday and the line says "December 22, 5 jobs", "1 job" or "no jobs"', () => {
@@ -121,22 +137,22 @@ describe("week strip and title", () => {
 
     expect(order(shown)).toEqual(["Night Owl", "11:45 PM"]);
     expect(order({ ...shown, day: WEDNESDAY })).toEqual([]);
-    expect(strip.map((day) => day.count)).toEqual([null, "1", null, null, null, null, null]);
+    expect(strip.map((day) => day.count)).toEqual(["1", null, null, null, null, null, null]);
     expect(strip.filter((day) => day.isToday).map((day) => day.day)).toEqual([TODAY]);
   });
 
   it('Given a day in the strip, then it is read with its full date, "today" when it is, its count, and if it is the day shown', () => {
     const strip = weekStrip({ ...fullWeek(), day: WEDNESDAY });
 
-    expect(strip.slice(1, 4).map((day) => day.label)).toEqual([
+    expect(strip.slice(0, 3).map((day) => day.label)).toEqual([
       "Tuesday, December 22, today, 5 jobs",
       "Wednesday, December 23, 1 job",
       "Thursday, December 24, no jobs",
     ]);
     expect(strip.map((day) => day.isShown)).toEqual([
       false,
-      false,
       true,
+      false,
       false,
       false,
       false,
@@ -149,9 +165,9 @@ describe("week strip and title", () => {
 
     const strip = weekStrip(shown);
 
-    expect(strip.map((day) => day.date)).toEqual(["21", "22", "23", "24", "25", "26", "27"]);
+    expect(strip.map((day) => day.date)).toEqual(["22", "23", "24", "25", "26", "27", "28"]);
     expect(strip.map((day) => day.count)).toEqual(Array(7).fill(null));
-    expect(strip[1]?.label).toBe("Tuesday, December 22, today");
+    expect(strip[0]?.label).toBe("Tuesday, December 22, today");
     expect(dayTitle(shown)).toEqual({ title: "Tuesday", line: "December 22" });
   });
 });
@@ -200,7 +216,7 @@ describe("filter by tech", () => {
     const danis = { ...fullWeek(), techId: DANI };
 
     expect(dayTitle(danis).line).toBe("December 22, 2 jobs");
-    expect(counts(danis)).toEqual(["1", "2", null, null, null, null, null]);
+    expect(counts(danis)).toEqual(["2", null, null, null, null, null, null]);
     expect(chipLabels(danis)).toEqual(["Everyone", "Dani 2", "Mike 1", "Carlos 1"]);
     expect(chipsOn(danis)).toEqual(["Dani 2"]);
   });
@@ -216,11 +232,19 @@ describe("filter by tech", () => {
 
 describe("the day as a list", () => {
   it("Given today, when the list shows, then the now line sits between past and coming jobs; other days have none", () => {
-    const today = dayRows(fullWeek());
+    const today = dayRows(fullWeek(), true);
     const otherDay = dayRows({ ...fullWeek(), day: WEDNESDAY });
 
-    expect(today.map((row) => row.kind)).toEqual(["job", "job", "job", "now", "job", "job"]);
-    expect(today[3]).toEqual({ kind: "now", time: "2:10 PM" });
+    expect(today.map((row) => row.kind)).toEqual([
+      "done",
+      "job",
+      "job",
+      "job",
+      "now",
+      "job",
+      "job",
+    ]);
+    expect(today[4]).toEqual({ kind: "now", time: "2:10 PM" });
     expect(otherDay.map((row) => row.kind)).toEqual(["job"]);
   });
 
@@ -243,7 +267,7 @@ describe("the day as a list", () => {
   it("Given jobs of a day, then they are by start time, each with its time and AM or PM in the business time zone", () => {
     const mixed = ofJobs(omar, linda, james, kevin, sarah);
 
-    const times = dayRows(mixed).flatMap((row) =>
+    const times = dayRows(mixed, true).flatMap((row) =>
       row.kind === "job" ? [`${row.time} ${row.half}`] : [],
     );
 
@@ -268,15 +292,15 @@ describe("the day as a list", () => {
   });
 
   it.each([
-    ["accepted", "Rekey, Accepted"],
-    ["on_the_way", "Rekey, On the way"],
-    ["arrived", "Rekey, Arrived"],
-    ["done", "Rekey, Done"],
-    ["canceled", "Rekey, Canceled"],
+    ["accepted", "1 Main St", null],
+    ["on_the_way", "1 Main St", "On the way"],
+    ["arrived", "1 Main St", "Arrived"],
+    ["done", "1 Main St, Done", null],
+    ["canceled", "1 Main St, Canceled", null],
   ] as const)(
-    "Given any other job (%s), then the line says the job type and the status word: %s",
-    (status, line) => {
-      expect(card(job("d6", { status }))).toMatchObject({ line, tone: "neutral" });
+    "Given any other job (%s), then the card's line says the street: %s, and what goes on now on its own: %s",
+    (status, line, now) => {
+      expect(card(job("d6", { status }))).toMatchObject({ line, status: now, tone: "neutral" });
     },
   );
 
@@ -284,7 +308,7 @@ describe("the day as a list", () => {
     "Given a job with no tech (%s), then the line says Needs a tech as a warning, on a card of its own look",
     (status) => {
       expect(card({ ...kevin, status })).toMatchObject({
-        line: "Car key, Needs a tech",
+        line: "1 Main St, Needs a tech",
         tone: "warning",
         look: "needsTech",
       });
@@ -302,7 +326,7 @@ describe("the day as a list", () => {
   it("Given a job without a customer name, then the job type is its name, with the address in the line when there is one", () => {
     const noName = { ...omar, customerName: null };
 
-    expect(card(noName)).toMatchObject({ name: "Rekey", line: "1 Main St, Accepted" });
+    expect(card(noName)).toMatchObject({ name: "Rekey", line: "1 Main St" });
     expect(card({ ...noName, address: "" })).toMatchObject({ name: "Rekey", line: "Accepted" });
     expect(card({ ...kevin, customerName: null })).toMatchObject({
       name: "Car key",
@@ -365,7 +389,92 @@ describe("the day as a list", () => {
     const businesses = roles({ [A]: OWNER.filter((action) => action !== "job.assign") });
 
     expect(card(kevin, { businesses }).end).toBeNull();
-    expect(card(kevin, { businesses }).line).toBe("Car key, Needs a tech");
+    expect(card(kevin, { businesses }).line).toBe("1 Main St, Needs a tech");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-27-1930-calendar-and-jobs
+describe("finished jobs of today", () => {
+  const kinds = (shown: DayView, isOpen = false) => dayRows(shown, isOpen).map((row) => row.kind);
+
+  it("Given jobs still to do, then the finished ones are one line over them, and a press shows them in their place", () => {
+    expect(dayRows(view())[0]).toEqual({ kind: "done", words: "2 done", isOpen: false });
+    expect(kinds(view())).toEqual(["done", "job", "now", "job", "job"]);
+    expect(dayRows(view(), true)[0]).toMatchObject({ isOpen: true });
+    expect(order(view()).slice(0, 3)).toEqual(["James Carter", "Sarah Miller", "Linda Park"]);
+  });
+
+  it("Given only finished jobs, or another day, then they all show and there is no such line", () => {
+    const tomorrow = { ...view(), now: new Date("2026-12-23T19:10:00.000Z") };
+
+    expect(kinds(ofJobs(james, sarah))).toEqual(["job", "job", "now"]);
+    expect(kinds(tomorrow)).toEqual(["job", "job", "job", "job", "job"]);
+  });
+
+  it("Given a canceled job later today, then it stays after the now line", () => {
+    const later = { ...omar, status: "canceled" } as const;
+
+    expect(kinds(ofJobs(james, later, kevin))).toEqual(["done", "now", "job", "job"]);
+  });
+});
+
+describe("add a job", () => {
+  const startOf = (shown: DayView) => addSlot(shown)?.scheduledAt;
+
+  it("Given today, then it starts at the next whole hour, with the picked tech; on a day ahead at 9 AM", () => {
+    expect(addSlot(view({ techId: DANI }))).toEqual({
+      businessId: A,
+      scheduledAt: "2026-12-22T20:00:00.000Z",
+      tech: { id: DANI, name: "Dani" },
+    });
+    expect(startOf(view({ day: WEDNESDAY }))).toBe("2026-12-23T14:00:00.000Z");
+  });
+
+  it("Given the picked tech has a job then, then it starts at their first free hour; with everyone, at the next one", () => {
+    // 3:00 PM to 4:30 PM in New York.
+    const busy = job("c8", { start: "2026-12-22T20:00:00.000Z", minutes: 90 });
+
+    expect(startOf(view({ week: week([busy]), techId: DANI }))).toBe("2026-12-22T22:00:00.000Z");
+    expect(startOf(ofJobs(busy))).toBe("2026-12-22T20:00:00.000Z");
+  });
+
+  it("Given a past day, the last hour of today, or no `job.create`, then there is nothing to press", () => {
+    // 11:30 PM in New York.
+    const night = new Date("2026-12-23T04:30:00.000Z");
+
+    expect(addSlot(view({ day: "2026-12-21" }))).toBeNull();
+    expect(addSlot(view({ now: night }))).toBeNull();
+    expect(addSlot(view({ businesses: roles({ [A]: ["job.view_all"] }) }))).toBeNull();
+  });
+});
+
+// Spec: agent-os/specs/2026-12-27-1930-calendar-and-jobs
+describe("the techs' hours", () => {
+  it("Given a day, then each tech is a line read aloud with their jobs, under what needs a tech", () => {
+    const board = dayBoard(view({ techId: MIKE }));
+
+    expect(board?.hours[0]).toEqual({ text: "8 AM", at: 0 });
+    expect(board?.lines.map(({ label, isPicked }) => [label, isPicked])).toEqual([
+      ["No tech, 1 job", false],
+      ["Dani, 2 jobs", false],
+      ["Mike, 1 job", true],
+      ["Carlos, 1 job", false],
+    ]);
+  });
+
+  it("Given a tech off that day, then their line says so", () => {
+    const timeOff = [
+      { id: "0193b6a0-7c00-7000-8000-0000000000d1", userId: MIKE, firstDay: TODAY, lastDay: TODAY },
+    ];
+
+    const [mike] = dayBoard(view({ timeOff }))?.lines.filter((line) => line.techId === MIKE) ?? [];
+
+    expect(mike).toMatchObject({ isOff: true, label: "Mike, 1 job, Off" });
+  });
+
+  it("Given no week yet, or a day with no jobs, then there is none and the chips show", () => {
+    expect(dayBoard(view({ week: undefined }))).toBeNull();
+    expect(dayBoard(ofJobs())).toBeNull();
   });
 });
 

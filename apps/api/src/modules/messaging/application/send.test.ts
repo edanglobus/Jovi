@@ -224,9 +224,9 @@ const goodPayload = {
   category: "job_not_taken",
 };
 
-/** Messaging wired to a bus, with a push that can fail. No database call is expected. */
-function savedSetup({ pushFails = false } = {}) {
-  const db = createFakeDb(() => []);
+/** Messaging wired to a bus, with a push that can fail. `facts` answers what the notice says about its job. */
+function savedSetup({ pushFails = false, facts = (): unknown => null } = {}) {
+  const db = createFakeDb((text) => (text.includes("notice_facts") ? [{ answer: facts() }] : []));
   const pushed: Parameters<PushPort["send"]>[0][] = [];
   const errors: string[] = [];
   const warnings: unknown[] = [];
@@ -345,15 +345,60 @@ describe("A kind this API does not know (B527)", () => {
   });
 });
 
-// Spec: agent-os/specs/2026-12-18-2232-offer-push-area, B208.
+// Spec: agent-os/specs/2026-12-27-2050-notice-facts, B886.
 describe("NotificationSaved push text", () => {
-  it("given a NotificationSaved event (other categories), when it is pushed, then `text` is null", async () => {
-    const { bus, pushed } = savedSetup();
+  const facts = {
+    job_type: "Rekey",
+    area: "Austin",
+    scheduled_at: null,
+    urgent: false,
+    tech_first_name: "Dana",
+  };
+
+  it("Given a notice about a job, when it is pushed, then its line says which job, read as the person it goes to", async () => {
+    const { bus, pushed, db } = savedSetup({
+      facts: () => ({ time_zone: "America/New_York", facts }),
+    });
+
+    await bus.publish(saved(goodPayload));
+
+    expect(pushed[0]?.text).toEqual({ body: "Rekey · Austin · Dana" });
+    const read = db.calls.find((call) => call.text.includes("notice_facts"));
+    expect(read).toMatchObject({ params: [NOTE], userId: OLIVE });
+  });
+
+  it("Given a job the person may not see now, when the notice is pushed, then it has its title alone", async () => {
+    const { bus, pushed } = savedSetup({
+      facts: () => ({ time_zone: "America/New_York", facts: null }),
+    });
 
     await bus.publish(saved(goodPayload));
 
     expect(pushed).toHaveLength(1);
     expect(pushed[0]).toHaveProperty("text", null);
+  });
+
+  it("Given a notice about no job, when it is pushed, then no facts are asked", async () => {
+    const { bus, pushed, db } = savedSetup();
+
+    await bus.publish(saved({ ...goodPayload, jobId: null, category: "evening_summary" }));
+
+    expect(pushed[0]).toHaveProperty("text", null);
+    expect(db.calls).toEqual([]);
+  });
+
+  it("Given facts that can't be read, when the notice is pushed, then it has its title alone and the failure is reported", async () => {
+    const { bus, pushed, errors, reporter } = savedSetup({
+      facts: () => {
+        throw new Error("db down");
+      },
+    });
+
+    await bus.publish(saved(goodPayload));
+
+    expect(pushed[0]).toHaveProperty("text", null);
+    expect(errors).toEqual(["job facts of a push not read"]);
+    expect(reporter.captured).toHaveLength(1);
   });
 });
 

@@ -5505,7 +5505,9 @@ paths:
                                 - jobType
                               additionalProperties: false
                             - type: "null"
-                          description: The customer's newest live job in this business by start, any status; null when none
+                          description:
+                            The customer's newest live job in this business by start, canceled ones left out; null
+                            when none
                       required:
                         - id
                         - businessId
@@ -5705,7 +5707,9 @@ paths:
                               - jobType
                             additionalProperties: false
                           - type: "null"
-                        description: The customer's newest live job in this business by start, any status; null when none
+                        description:
+                          The customer's newest live job in this business by start, canceled ones left out; null
+                          when none
                       createdAt:
                         type: string
                         format: date-time
@@ -5963,7 +5967,9 @@ paths:
                               - jobType
                             additionalProperties: false
                           - type: "null"
-                        description: The customer's newest live job in this business by start, any status; null when none
+                        description:
+                          The customer's newest live job in this business by start, canceled ones left out; null
+                          when none
                       createdAt:
                         type: string
                         format: date-time
@@ -12542,7 +12548,7 @@ paths:
                               pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                               description: UTC. Count the minutes late from here
                             techPhone:
-                              description: Null without team.manage, or when none is saved
+                              description: Null without team.manage, when none is saved, or when the tech is the caller
                               type:
                                 - string
                                 - "null"
@@ -13074,7 +13080,7 @@ paths:
                             - string
                             - "null"
                         phone:
-                          description: Null without team.manage, or when none is saved
+                          description: Null without team.manage, when none is saved, or when the tech is the caller
                           type:
                             - string
                             - "null"
@@ -13405,6 +13411,11 @@ paths:
                           type: string
                           format: uuid
                           pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        number:
+                          description: Always sent; left out only by an API from before it
+                          type: integer
+                          minimum: 1001
+                          maximum: 9007199254740991
                         status:
                           type: string
                           enum:
@@ -13444,12 +13455,12 @@ paths:
                           format: date-time
                           pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           description:
-                            "UTC. The scheduled time, or when the job was made for a now job. A job done on an
-                            earlier business day than planned: when it was closed"
+                            "UTC. The scheduled time, or when the job was made for a now job. A done job: when it
+                            was closed"
                         plannedStart:
                           description:
-                            "UTC. Only on a job that was done on an earlier business day: the time it was planned
-                            for"
+                            "UTC. Only on a job that was done on another business day than planned: the time it was
+                            planned for"
                           type: string
                           format: date-time
                           pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
@@ -14204,12 +14215,12 @@ paths:
                           format: date-time
                           pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           description:
-                            "UTC. The scheduled time, or when the job was made for a now job. A job done on an
-                            earlier business day than planned: when it was closed"
+                            "UTC. The scheduled time, or when the job was made for a now job. A done job: when it
+                            was closed"
                         plannedStart:
                           description:
-                            "UTC. Only on a job that was done on an earlier business day: the time it was planned
-                            for"
+                            "UTC. Only on a job that was done on another business day than planned: the time it was
+                            planned for"
                           type: string
                           format: date-time
                           pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
@@ -14688,12 +14699,12 @@ paths:
                           format: date-time
                           pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           description:
-                            "UTC. The scheduled time, or when the job was made for a now job. A job done on an
-                            earlier business day than planned: when it was closed"
+                            "UTC. The scheduled time, or when the job was made for a now job. A done job: when it
+                            was closed"
                         plannedStart:
                           description:
-                            "UTC. Only on a job that was done on an earlier business day: the time it was planned
-                            for"
+                            "UTC. Only on a job that was done on another business day than planned: the time it was
+                            planned for"
                           type: string
                           format: date-time
                           pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
@@ -22914,6 +22925,41 @@ paths:
                             - type: integer
                               minimum: 0
                               maximum: 9007199254740991
+                            - type: "null"
+                        job:
+                          description:
+                            About the job, for the row's words; null as jobTitle is. Left out by an API before
+                            B886. Never the customer
+                          anyOf:
+                            - type: object
+                              properties:
+                                area:
+                                  description: The town, else the postal code. Never the street
+                                  type:
+                                    - string
+                                    - "null"
+                                scheduledAt:
+                                  anyOf:
+                                    - type: string
+                                      format: date-time
+                                      pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                    - type: "null"
+                                  description: UTC; null for a job for right away
+                                urgent:
+                                  type: boolean
+                                techFirstName:
+                                  description:
+                                    Whom it is about (who took the job, handed it back, added it, or whose job it is), only
+                                    for a caller who may see every job
+                                  type:
+                                    - string
+                                    - "null"
+                              required:
+                                - area
+                                - scheduledAt
+                                - urgent
+                                - techFirstName
+                              additionalProperties: false
                             - type: "null"
                         exportId:
                           anyOf:

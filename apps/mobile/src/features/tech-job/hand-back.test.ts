@@ -141,7 +141,7 @@ describe("handBackFlow", () => {
 
     expect(first).toEqual({
       kind: "failed",
-      text: "Couldn't give the job back. No change was confirmed.",
+      text: "That didn't go through",
     });
     expect(again.kind).toBe("given_back");
     expect(keysOf(sent)).toEqual(["key-1", "key-1"]);

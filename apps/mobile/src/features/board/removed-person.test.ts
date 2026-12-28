@@ -8,8 +8,7 @@ const erased = { techId: DANI, techName: null };
 
 describe("Removed person on the phone board", () => {
   it('Given a board job with Dani\'s tech id and a null name, when Olivia reads its lines and job actions, then they name "Removed person"', async () => {
-    const { needsYouCard } = await import("./needs-you");
-    const { laterCard } = await import("./techs");
+    const { stepCards } = await import("./day-steps");
     const late = {
       reason: "late",
       job: { ...james, ...erased },
@@ -17,24 +16,24 @@ describe("Removed person on the phone board", () => {
       techPhone: null,
     } as const;
 
-    const lateLine = needsYouCard(board({ needsYou: [late] }), viewOf()).rows[0]?.line;
-    const laterLine = laterCard(board({ today: [{ ...lindas, ...erased }] }), viewOf()).rows[0]
+    const lateLine = stepCards(board({ needsYou: [late] }), viewOf())[0]?.rows[0]?.line;
+    const laterLine = stepCards(board({ today: [{ ...lindas, ...erased }] }), viewOf())[0]?.rows[0]
       ?.line;
     const actions = jobActions(late.job, A, roles(), me);
 
     expect(lateLine).toBe("Removed person is 41 min late");
     expect(laterLine).toBe("1:30 PM, Removed person");
-    expect(actions?.title).toBe("Rekey · Removed person");
+    expect(actions?.status).toBe("Accepted, Removed person");
   });
 
   it("Given a board job with no tech id, when Olivia reads it, then it still shows its no-tech words", async () => {
-    const { needsYouCard } = await import("./needs-you");
+    const { stepCards } = await import("./day-steps");
     const noTech = { reason: "no_tech", job: kevins } as const;
 
-    const line = needsYouCard(board({ needsYou: [noTech] }), viewOf()).rows[0]?.line;
+    const line = stepCards(board({ needsYou: [noTech] }), viewOf())[0]?.rows[0]?.line;
     const actions = jobActions(kevins, A, roles(), me);
 
-    expect(line).toBe("3:00 PM, not sent to anyone yet");
-    expect(actions?.title).toBe("Car key");
+    expect(line).toBe("3:00 PM");
+    expect(actions?.status).toBe("Needs a tech");
   });
 });

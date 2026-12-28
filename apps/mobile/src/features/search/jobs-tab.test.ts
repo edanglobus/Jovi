@@ -22,6 +22,7 @@ import { jobRowRoute, type Me } from "../job-words";
 import {
   allowedFilters,
   applyPicks,
+  canCloseDone,
   emptyCard,
   isQuickChip,
   isQuiet,
@@ -29,7 +30,9 @@ import {
   jobsAsk,
   jobsChips,
   noFilters,
+  ownGroups,
   ownRows,
+  ownTotals,
   pressChip,
   type TabFilters,
   tableTotals,
@@ -157,12 +160,12 @@ const chipsOn = (on: TabFilters) =>
     .map((chip) => chip.label);
 
 describe("the list", () => {
-  it("Given jobs that need the owner, when Jobs opens, then they are on top with their one button, then the rest of today", () => {
+  it("Given jobs that need the owner, when Jobs opens, then they are on top with their one button, then what is still to do today", () => {
     const groups = jobGroups(page([noTech, late, job()]), view());
 
     expect(groups.map((group) => [group.title, group.count])).toEqual([
       ["Needs you", "2"],
-      ["Rest of today", "1"],
+      ["Still to do today", "1"],
     ]);
     expect(groups[0]?.rows.map((row) => row.button?.label)).toEqual(["Assign", "Call"]);
     expect(groups[1]?.rows.map((row) => row.button)).toEqual([null]);
@@ -181,6 +184,42 @@ describe("the list", () => {
       ["Sat, Dec 26", "32"],
       ["Yesterday", "33"],
     ]);
+  });
+
+  // Spec: agent-os/specs/2026-12-27-1930-calendar-and-jobs
+  it("Given today under way, then Now, Still to do today and Done or canceled today are groups with their own count, in this order", () => {
+    const items = [
+      job({ id: "first", status: "done", amountCents: 9500 }),
+      job({ id: "off", status: "canceled" }),
+      job({ id: "here", status: "arrived" }),
+      job({ id: "next" }),
+      job({ id: "driving", status: "on_the_way" }),
+      job({ id: "tomorrow", day: "2026-12-24" }),
+    ];
+
+    const groups = jobGroups(page(items), view());
+
+    expect(groups.map((group) => [group.title, group.count, group.isFinished])).toEqual([
+      ["Now", "2", false],
+      ["Still to do today", "1", false],
+      ["Done or canceled today", "2", true],
+      ["Tomorrow", "1", false],
+    ]);
+  });
+
+  it('Given only done jobs in it, then the group is "Done today"', () => {
+    const [group] = jobGroups(page([job({ status: "done" })]), view());
+
+    expect(group?.title).toBe("Done today");
+  });
+
+  it("Given Done today, then it starts closed, but not when it is all there is or the list is narrowed", () => {
+    const done = job({ id: "first", status: "done" });
+    const both = jobGroups(page([done, job()]), view());
+
+    expect(canCloseDone(both, noFilters())).toBe(true);
+    expect(canCloseDone(jobGroups(page([done]), view()), noFilters())).toBe(false);
+    expect(canCloseDone(both, filters({ q: "Ross" }))).toBe(false);
   });
 
   it("Given a group that runs over two pages, when the next page is read, then it is still one group and no job shows twice", () => {
@@ -227,15 +266,18 @@ describe("the list", () => {
     expect(row).toMatchObject({ line: "Dec 21, Mike didn't close it", tone: "warning" });
   });
 
-  it("Given any other job, then the line says time, tech and status word", () => {
+  it("Given any other job, then the line says time and tech, and the status word when its group does not", () => {
     const withTech = rowOf(job());
     const canceledNoTech = rowOf(job({ status: "canceled", techId: null, techName: null }));
 
-    expect(withTech).toMatchObject({ line: "5:15 PM, Dani, Accepted", tone: "neutral" });
+    expect(withTech).toMatchObject({ line: "5:15 PM, Dani", tone: "neutral" });
     expect(canceledNoTech.line).toBe("5:15 PM, Canceled");
+    expect(rowOf(job({ day: "2026-12-24" })).line).toBe("5:15 PM, Dani, Accepted");
+    expect(rowOf(job({ status: "arrived" })).line).toBe("5:15 PM, Dani, Arrived");
+    expect(rowOf(job({ status: "done" })).line).toBe("5:15 PM, Dani");
   });
 
-  it("Given any other job, then the end says Quote $130 when open, $185 when done and nothing when canceled or with no price", () => {
+  it("Given any other job, then the end says the told $130 when open, $185 when done and nothing when canceled or with no price", () => {
     const amounts = [
       job({ quotedPriceCents: 13000 }),
       job({ status: "done", amountCents: 18500 }),
@@ -243,7 +285,7 @@ describe("the list", () => {
       job(),
     ].map((item) => rowOf(item).amount);
 
-    expect(amounts).toEqual(["Quote $130", "$185", null, null]);
+    expect(amounts).toEqual(["$130", "$185", null, null]);
   });
 
   it("Given a price with cents, then the cents show: money is never rounded away", () => {
@@ -252,7 +294,7 @@ describe("the list", () => {
       job({ status: "done", amountCents: 18505 }),
     ].map((item) => rowOf(item).amount);
 
-    expect(amounts).toEqual(["Quote $129.50", "$185.05"]);
+    expect(amounts).toEqual(["$129.50", "$185.05"]);
   });
 
   it("Given a job without a customer name, then the title is the job type and number", () => {
@@ -524,7 +566,7 @@ describe("unpaid invoices", () => {
     const canceled = rowOf(job({ status: "canceled", unpaidInvoice: owes(9500) }));
 
     expect(open).toMatchObject({
-      line: "$95 not paid, 5:15 PM, Dani, Accepted",
+      line: "$95 not paid, 5:15 PM, Dani",
       tone: "warning",
       amount: null,
       button: { kind: "paid" },
@@ -555,7 +597,7 @@ describe("unpaid invoices", () => {
     const row = rowOf(job({ status: "done", amountCents: 9500 }));
 
     expect(row).toMatchObject({
-      line: "5:15 PM, Dani, Done",
+      line: "5:15 PM, Dani",
       tone: "neutral",
       amount: "$95",
       button: null,
@@ -679,6 +721,84 @@ describe("permissions", () => {
     expect(allowedFilters(tech, A, filters({ quick: "in_progress" })).quick).toBe("in_progress");
   });
 
+  // Spec: agent-os/specs/2026-12-27-1930-calendar-and-jobs
+  describe("a tech's own days", () => {
+    const at = (id: string, start: string, parts: Partial<JobListItem> = {}): JobListItem => ({
+      ...mine,
+      id,
+      start,
+      address: "14 Park Row, Springfield, NJ 07081",
+      ...parts,
+    });
+    // Newest first, as the API gives them. It is 3:00 PM on Wednesday, December 23.
+    const items = [
+      at("sat", "2026-12-26T16:00:00.000Z"),
+      at("tomorrow-late", "2026-12-24T20:00:00.000Z"),
+      at("tomorrow", "2026-12-24T16:00:00.000Z"),
+      at("evening", "2026-12-24T00:00:00.000Z"),
+      at("here", "2026-12-23T20:30:00.000Z", { status: "arrived" }),
+      at("closed", "2026-12-23T15:00:00.000Z", { status: "done", amountCents: 18500 }),
+      at("left-open", "2026-12-22T16:00:00.000Z"),
+      at("old", "2026-12-20T16:00:00.000Z", { status: "canceled" }),
+    ];
+    const own = { ...view(tech), timeZone: ctx.timeZone };
+    const groups = (some: readonly JobListItem[] = items, hasMore = false) =>
+      ownGroups(some, own, hasMore);
+
+    it("Given jobs of several days, then now is first, then today and the days ahead soonest first, then what is behind", () => {
+      expect(groups().map((group) => [group.title, group.rows.map((row) => row.id)])).toEqual([
+        ["Now", ["here"]],
+        ["Today", ["evening"]],
+        ["Tomorrow", ["tomorrow", "tomorrow-late"]],
+        ["Sat, Dec 26", ["sat"]],
+        ["Done today", ["closed"]],
+        ["Yesterday", ["left-open"]],
+        ["Sun, Dec 20", ["old"]],
+      ]);
+    });
+
+    it("Given a row, then an open one says the time and the street, and a job left open on a day before says so", () => {
+      const line = (id: string) =>
+        groups()
+          .flatMap((group) => group.rows)
+          .find((row) => row.id === id);
+
+      expect(line("evening")?.line).toBe("6:00 PM, 14 Park Row, Springfield");
+      expect(line("here")?.line).toBe("2:30 PM, 14 Park Row, Springfield, Arrived");
+      expect(line("closed")).toMatchObject({ line: "9:00 AM, Done", amount: "$185" });
+      expect(line("left-open")).toMatchObject({
+        line: "10:00 AM, not closed yet",
+        tone: "warning",
+      });
+    });
+
+    it("Given a job under way since a day before, then its row in Now says that day", () => {
+      const [now] = groups([at("since", "2026-12-20T16:00:00.000Z", { status: "arrived" })]);
+
+      expect(now?.title).toBe("Now");
+      expect(now?.rows[0]?.line).toBe("Dec 20, 10:00 AM, not closed yet");
+    });
+
+    it("Given the days ahead may not all be read, then it is one list, newest first; once a day before today is read, the days", () => {
+      const ahead = items.slice(0, 5);
+
+      expect(groups(ahead, true).map((group) => group.rows.length)).toEqual([5]);
+      expect(groups(ahead, true)[0]?.rows[0]?.line).toBe("Dec 26, 10:00 AM, Accepted");
+      expect(groups(ahead, false).length).toBe(4);
+      expect(groups(items, true).length).toBe(7);
+    });
+
+    it("Given nothing narrowed, then no count and total show; with a chip or a search they do", () => {
+      const totals = [{ businessId: A, jobs: 7, amountCents: 24500 }];
+
+      expect(ownTotals(totals, A, noFilters())).toBeNull();
+      expect(ownTotals(totals, A, filters({ q: "Ross" }))).toEqual({
+        jobs: "7 jobs",
+        total: "$245 total",
+      });
+    });
+  });
+
   it("Given a tech, when Jobs opens, then their rows have no groups, no Assign and no Call", () => {
     const done = { ...mine, id: "done", status: "done", amountCents: 18500 } as const;
 
@@ -686,7 +806,7 @@ describe("permissions", () => {
 
     expect(rows[0]).toMatchObject({
       title: "Omar Haddad, Rekey",
-      line: "Dec 10, 3:00 PM, Accepted",
+      line: "Dec 10, 3:00 PM, not closed yet",
       amount: null,
       button: null,
       opens: { pathname: "/job/[jobId]", params: { jobId: mine.id, businessId: A } },
@@ -701,7 +821,7 @@ describe("permissions", () => {
     const shared = rowOf(job({ ...early, needsYou: null }));
 
     expect(own?.line).toBe("Dec 10, 3:00 PM, Done, Originally Dec 13");
-    expect(shared?.line).toContain("Done, Originally Dec 13");
+    expect(shared?.line).toContain("Originally Dec 13");
   });
 
   it("Given `job.view_all` in business A only, when business B shows, then the tech's list shows", () => {
@@ -732,10 +852,11 @@ describe("Jobs tab: tax", () => {
     const open = job({ id: "open", quotedPriceCents: 13000, taxCents: null });
     const zone = { ...view(tech), timeZone: ctx.timeZone };
 
+    // Still to do is over Done today.
     const shared = jobGroups(page([done, older, open]), view()).flatMap((group) => group.rows);
     const own = ownRows([done, older, open], zone);
 
-    expect(shared.map((row) => row.amount)).toEqual(["$108.25", "$100", "Quote $130"]);
+    expect(shared.map((row) => row.amount)).toEqual(["$130", "$108.25", "$100"]);
     expect(own.map((row) => row.amount)).toEqual(["$108.25", "$100", null]);
   });
 });

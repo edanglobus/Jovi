@@ -130,7 +130,7 @@ describe("Close the job: the split", () => {
     expect(afterOlder.view).toEqual({ kind: "ready", preview: newest });
   });
 
-  it("Given no amount or no method yet, when the page shows, then no preview is asked and the card says the split shows after them", () => {
+  it("Given no amount or no method yet, when the page shows, then no preview is asked and no card stands empty", () => {
     const noAmount = pickMethod(emptyCloseForm(), "cash");
     const noMethod = { ...emptyCloseForm(), amountText: "200" };
 
@@ -140,8 +140,7 @@ describe("Close the job: the split", () => {
     expect(previewBody(businessId, noAmount, null)).toBeNull();
     expect(previewBody(businessId, noMethod, null)).toBeNull();
     expect(asked.ticket).toBeNull();
-    expect(card.kind).toBe("message");
-    expect(card.kind === "message" && t(card.textKey)).toMatch(/split shows after/i);
+    expect(card.kind).toBe("none");
   });
 
   it('Given the preview is loading, failed or the phone is offline, when the page shows, then the card shows loading, "The split couldn\'t load" with Try again, or "The split shows when you\'re back online", and Close job still works', () => {

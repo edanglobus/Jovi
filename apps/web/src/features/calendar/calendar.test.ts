@@ -5,6 +5,7 @@ import type { Calendar, CalendarJob } from "@jovi/shared";
 import { describe, expect, it, vi } from "vitest";
 import { dayView, weekView } from "./blocks";
 import {
+  askedDay,
   businessToday,
   CALENDAR_REFRESH_MS,
   calendarState,
@@ -12,6 +13,7 @@ import {
   dayTitle,
   gridHours,
   refreshEvery,
+  toolbarTitle,
   weekTitle,
 } from "./calendar";
 
@@ -187,5 +189,21 @@ describe("calendar week", () => {
   it("Given a week across two months, when Week shows, then the title names both", () => {
     expect(weekTitle("2025-12-08")).toBe("December 8 to 14");
     expect(weekTitle("2025-12-29")).toBe("December 29 to January 4");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-27-1930-calendar-and-jobs
+describe("the day asked for", () => {
+  it("Given it is another day where the business is, then its day is asked once its zone is known, and a picked day wins", () => {
+    const now = new Date("2026-12-23T03:00:00Z");
+
+    expect(askedDay(null, CHICAGO, now)).toBe("2026-12-22");
+    expect(askedDay(null, "Asia/Jerusalem", now)).toBe("2026-12-23");
+    expect(askedDay("2026-12-30", CHICAGO, now)).toBe("2026-12-30");
+  });
+
+  it("Given a phone's window, then the title is short", () => {
+    expect(toolbarTitle("day", "2026-12-27", true)).toBe("Sun, Dec 27");
+    expect(toolbarTitle("week", "2026-12-27", true)).toBe("Dec 27 to Jan 2");
   });
 });

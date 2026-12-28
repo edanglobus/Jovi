@@ -13,7 +13,7 @@ const link: CSSProperties = {
   marginBlockEnd: "var(--space-lg)",
 };
 
-/** "1 question from a technician" under the header (design); opens the questions drawer. */
+/** "1 question from a tech" under the header (design); opens the questions drawer. */
 export function QuestionsLine({
   count,
   more,

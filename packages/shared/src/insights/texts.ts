@@ -41,7 +41,6 @@ export const insightTexts = {
   "insights.byDay": "{value} by {day}",
   "insights.inMonth": "{value} in {month}",
   "insights.ofJobs": "{percent}% of jobs",
-  "insights.notEnoughJobs": "Not enough jobs to compare yet",
   "insights.noJobs": "No jobs done to compare",
   "insights.jobTypes": "Job types",
   "insights.jobType": "Job type",
@@ -51,6 +50,7 @@ export const insightTexts = {
   "insights.jobsEach": { one: "{count} job", other: "{count} jobs, {amount} each" },
   "insights.yourTechs": "Your techs",
   "insights.techMost": "{name} brought in the most. {other} has the biggest average job.",
+  "insights.techMostOnly": "{name} brought in the most",
   "insights.techMostBoth": "{name} brought in the most, with the biggest average job",
   "insights.oneTech": "{name} is the only tech with jobs done",
   "insights.whenNeeded": "When customers need you",
@@ -105,7 +105,7 @@ export const insightTexts = {
   "insights.everyJobCounts": "Every closed job counts. You see what you kept from the first one.",
   "insights.jobTypesToCome": "Which jobs bring the most",
   // Money to act on (B463, B593)
-  "insights.nothingUnpaid": "Nobody owes you money",
+  "insights.nothingUnpaid": "No customer owes you money",
   "insights.becameJobs": {
     one: "1 of your last {counted} became a job",
     other: "{count} of your last {counted} became jobs",
@@ -141,7 +141,7 @@ export const insightTexts = {
   },
   "insights.moreBooked": "{jobs}, and {more} more booked by {day}",
   "insights.newAndReturning": "New and returning",
-  "insights.shareFromPast": "{share} of 100 jobs are from past customers",
+  "insights.shareFromPast": "{share} of every 100 jobs are from past customers",
   "insights.shareAgainst.same": "{share}, same as {month}",
   "insights.shareAgainst.more": "{share}, more than {month}",
   "insights.shareAgainst.fewer": "{share}, fewer than {month}",

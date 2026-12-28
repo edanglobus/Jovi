@@ -128,8 +128,8 @@ const SCREENS = [
   {
     screen: "a tech's balance",
     openIt: openTech,
-    button: "Close week",
-    holds: ["Dani", "$310.00", ...LINES, "Close week"],
+    button: "Settle up",
+    holds: ["Dani", "$310.00", ...LINES, "Settle up"],
   },
 ];
 const NAMES = ["Dani", "$310.00"];
@@ -162,7 +162,7 @@ const button = (page: Page, name: string) =>
     .all()
     .find(
       ({ type, props, kids }) =>
-        ["Action", "Button", "LegacyButton"].includes(type) &&
+        ["Action", "Button", "TextLink"].includes(type) &&
         (props["aria-label"] === name || kids.includes(name)),
     )?.props;
 async function press(page: Page, name: string) {
@@ -259,7 +259,7 @@ describe("Money and a tech's balance", () => {
   it.each(SCREENS)(
     "Given a settle note that names a tech on $screen, when the balances are refused, then the note is gone",
     async ({ openIt, button: name }) => {
-      const NOTE = "Couldn't complete settlement with Dani";
+      const NOTE = "The settle-up with Dani didn't go through";
       const sent = held();
       api.routes.closeSettlement = sent.route;
       const page = await openIt();

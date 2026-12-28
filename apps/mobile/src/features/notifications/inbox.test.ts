@@ -55,10 +55,36 @@ describe("inboxRows", () => {
     expect(unreadCount).toBe(2);
   });
 
-  it('Given a notification with a job title, when its row is made, then the title is the category words, " · " and the job title (`notifications.rowTitle`)', () => {
+  // Spec: agent-os/specs/2026-12-27-2000-little-things (B5, B6)
+  it("Given what a tech did, when its row is made, then the title names them and the line says which job, at the business's time; a closed one ends with what was paid", () => {
+    const job = {
+      area: "Austin",
+      scheduledAt: "2026-12-28T21:00:00.000Z",
+      urgent: false,
+      techFirstName: "Dana",
+    };
+    const taken = note({ category: "job_taken", jobTitle: "Rekey", job });
+    const closed = {
+      ...taken,
+      category: "job_closed",
+      jobNumber: 1042,
+      amountCents: 22000,
+    } as const;
+
+    const { rows } = inboxRows([taken, note(closed)], NOW, ZONE, new Map(), false, {
+      [A]: "America/New_York",
+    });
+
+    expect(rows.map(({ title, subtitle }) => [title, subtitle])).toEqual([
+      ["Dana took the job", "Rekey · Austin · Dec 28, 4:00 PM"],
+      ["Dana finished a job", "Rekey · Austin · $220.00"],
+    ]);
+  });
+
+  it("Given a notification with a job title, when its row is made, then the title says what happened and the line under it the job", () => {
     const { rows } = inboxRows([note({ jobTitle: "Lockout" })], NOW, ZONE);
 
-    expect(rows[0]?.title).toBe(`${t("notifications.category.job_offer")} · Lockout`);
+    expect(rows[0]).toMatchObject({ title: "You have a new job offer", subtitle: "Lockout" });
   });
 
   // B218 (spec 2026-12-18-1600-job-closed-notice): the amount only for people with money rights.
@@ -92,28 +118,31 @@ describe("inboxRows", () => {
     expect(rows[0]?.title).toBe("Job #1042 closed");
   });
 
-  it('Given a `job_closed` row with no number, when the inbox builds rows, then the title is "Job closed"', () => {
+  it('Given a `job_closed` row with no number, when the inbox builds rows, then the title is "A job is done"', () => {
     const closed = note({ category: "job_closed", jobTitle: null, jobNumber: null });
 
     const { rows } = inboxRows([closed], NOW, ZONE);
 
-    expect(rows[0]?.title).toBe("Job closed");
+    expect(rows[0]?.title).toBe("A job is done");
   });
 
   it("Given a notification with no job title, when its row is made, then the title is the category words only", () => {
     const { rows } = inboxRows([note({ jobTitle: null })], NOW, ZONE);
 
-    expect(rows[0]?.title).toBe(t("notifications.category.job_offer"));
+    expect(rows[0]?.title).toBe(t("notifications.says.job_offer"));
   });
 
-  it("Given any notification, when its row is made, then the second line is its business name", () => {
-    const { rows } = inboxRows(
-      [note({ businessName: "Key Pro" }), note({ businessName: "Bob Locks", jobTitle: null })],
-      NOW,
-      ZONE,
-    );
+  it("Given any notification, when its row is made, then a person in several businesses reads which one it is from; in one, it isn't said", () => {
+    const list = [
+      note({ businessName: "Key Pro" }),
+      note({ businessName: "Bob Locks", jobTitle: null }),
+    ];
 
-    expect(rows.map((r) => r.subtitle)).toEqual(["Key Pro", "Bob Locks"]);
+    const several = inboxRows(list, NOW, ZONE, new Map(), true).rows;
+    const one = inboxRows(list, NOW, ZONE).rows;
+
+    expect(several.map((r) => r.subtitle)).toEqual(["Lockout · Key Pro", "Bob Locks"]);
+    expect(one.map((r) => r.subtitle)).toEqual(["Lockout", ""]);
   });
 
   it("Given a notification of each category, when its row is made, then its title is the category's words", () => {
@@ -138,26 +167,27 @@ describe("inboxRows", () => {
       ZONE,
     );
 
-    expect(rows.map((r) => r.title)).toEqual(
-      categories.map((c) => t(`notifications.category.${c}`)),
-    );
+    expect(rows.map((r) => r.title)).toEqual(categories.map((c) => t(`notifications.says.${c}`)));
   });
 
   // B435. Spec: agent-os/specs/2026-12-23-0032-tech-adds-job (the row's own words: B438)
   it("Given a job_added notification, when its row is made, then its title says a tech added a job", () => {
     const { rows } = inboxRows([note({ category: "job_added", jobTitle: null })], NOW, ZONE);
 
-    expect(rows[0]?.title).toBe("Job added by a tech");
+    expect(rows[0]?.title).toBe("A tech added a job");
   });
 
   // B451. Spec: agent-os/specs/2026-12-23-0321-invoice-email-failed
-  it('Given an `invoice_email_failed` notice, when the phone inbox shows it, then its title says "Invoice email failed" and a tap opens the job', () => {
+  it('Given an `invoice_email_failed` notice, when the phone inbox shows it, then its title says "An invoice didn\'t reach the customer" and a tap opens the job', () => {
     const failed = note({ category: "invoice_email_failed", businessId: B, jobTitle: "Rekey" });
 
     const { rows } = inboxRows([failed], NOW, ZONE);
     const action = tapAction(failed);
 
-    expect(rows[0]?.title).toBe("Invoice email failed · Rekey");
+    expect(rows[0]).toMatchObject({
+      title: "An invoice didn't reach the customer",
+      subtitle: "Rekey",
+    });
     expect(action).toEqual({
       markRead: true,
       open: { pathname: "/owner-job/[jobId]", params: { jobId: JOB, businessId: B } },
@@ -165,13 +195,16 @@ describe("inboxRows", () => {
   });
 
   // B532. Spec: agent-os/specs/2026-12-23-2155-estimate-email-failed
-  it('Given an `estimate_email_failed` notice, when it shows on the phone, then it says "Estimate email failed" and a tap opens the owner\'s job', () => {
+  it("Given an `estimate_email_failed` notice, when it shows on the phone, then it says \"An estimate didn't reach the customer\" and a tap opens the owner's job", () => {
     const failed = note({ category: "estimate_email_failed", businessId: B, jobTitle: "Rekey" });
 
     const { rows } = inboxRows([failed], NOW, ZONE);
     const action = tapAction(failed);
 
-    expect(rows[0]?.title).toBe("Estimate email failed · Rekey");
+    expect(rows[0]).toMatchObject({
+      title: "An estimate didn't reach the customer",
+      subtitle: "Rekey",
+    });
     expect(action).toEqual({
       markRead: true,
       open: { pathname: "/owner-job/[jobId]", params: { jobId: JOB, businessId: B } },
@@ -292,14 +325,14 @@ describe("tapAction", () => {
 // B333. Spec: agent-os/specs/2026-12-23-1332-estimate-approve-page (Notices)
 describe("estimate answers (B333)", () => {
   it.each([
-    ["estimate_approved", "Estimate approved"],
-    ["estimate_declined", "Estimate declined"],
+    ["estimate_approved", "The customer approved the estimate"],
+    ["estimate_declined", "The customer declined the estimate"],
   ] as const)(
-    'Given each kind on phone (%s), when its row shows, then it reads "%s" with the job and business, and no amount',
+    'Given each kind on phone (%s), when its row shows, then it reads "%s" with the job, and no amount',
     (category, words) => {
       const { rows } = inboxRows([note({ category, jobTitle: "Rekey" })], NOW, ZONE);
 
-      expect(rows[0]).toMatchObject({ title: `${words} · Rekey`, subtitle: "Key Pro" });
+      expect(rows[0]).toMatchObject({ title: words, subtitle: "Rekey" });
       expect(`${rows[0]?.title} ${rows[0]?.subtitle}`).not.toContain("$");
     },
   );
@@ -330,7 +363,7 @@ describe("fix request notices (B197)", () => {
   const fixRequested = "fix_requested" as ListedNotification["category"];
   const fixAnswered = "fix_answered" as ListedNotification["category"];
 
-  it('Given a `fix_requested` row, when it shows, then its title starts with "Fix requested"; a `fix_answered` row starts with "Fix answered"', () => {
+  it("Given a `fix_requested` row, when it shows, then it says a tech asked to check a job; a `fix_answered` row says the request has an answer", () => {
     const list = [
       note({ id: "n-1", category: fixRequested, jobTitle: "Car lockout" }),
       note({ id: "n-2", category: fixAnswered, jobTitle: null }),
@@ -338,8 +371,8 @@ describe("fix request notices (B197)", () => {
 
     const { rows } = inboxRows(list, NOW, ZONE);
 
-    expect(rows[0]?.title.startsWith("Fix requested")).toBe(true);
-    expect(rows[1]?.title.startsWith("Fix answered")).toBe(true);
+    expect(rows[0]?.title.startsWith("A tech asked you to check a job")).toBe(true);
+    expect(rows[1]?.title.startsWith("Your fix request has an answer")).toBe(true);
   });
 
   it("Given a `fix_answered` notification with a job, when the tech taps it, then it is marked read and opens `/question-line/[jobId]` with the job and business", () => {
@@ -395,10 +428,10 @@ describe("inboxState", () => {
 describe("offer canceled notices (B219)", () => {
   const offerCanceled = "offer_canceled" as ListedNotification["category"];
 
-  it('Given an `offer_canceled` row, when the inbox builds rows, then the title is "Job no longer available"', () => {
+  it('Given an `offer_canceled` row, when the inbox builds rows, then the title is "That job is no longer available"', () => {
     const { rows } = inboxRows([note({ category: offerCanceled, jobTitle: null })], NOW, ZONE);
 
-    expect(rows[0]?.title).toBe("Job no longer available");
+    expect(rows[0]?.title).toBe("That job is no longer available");
   });
 
   it("Given an `offer_canceled` row, when it is tapped, then it opens the offer screen for the job", () => {
@@ -410,13 +443,13 @@ describe("offer canceled notices (B219)", () => {
 
 // B262. Spec: agent-os/specs/2026-12-18-2330-new-device-login (Phone app)
 describe("new device login notices (B262)", () => {
-  it('Given a new_device_login row, when the center shows it, then its title is "New sign-in on another device" and a tap only marks it read', () => {
+  it('Given a new_device_login row, when the center shows it, then its title is "New log in on another device" and a tap only marks it read', () => {
     const row = note({ category: "new_device_login", jobId: null, jobTitle: null });
 
     const { rows } = inboxRows([row], NOW, ZONE);
     const tap = tapAction(row);
 
-    expect(rows[0]?.title).toBe("New sign-in on another device");
+    expect(rows[0]?.title).toBe("New log in on another device");
     expect(tap).toEqual({ markRead: true, open: null });
   });
 });

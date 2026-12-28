@@ -121,7 +121,7 @@ describe("the last old buttons of Notifications", () => {
 
     expect(sentTo("listNotifications")).toHaveLength(before + 1);
     expect(inDialog("Try again")).toBeUndefined();
-    expect(shown()).toContain("Your export is ready");
+    expect(shown()).toContain("Your Excel file is ready");
     expect(look).toBe("secondary");
   });
 });

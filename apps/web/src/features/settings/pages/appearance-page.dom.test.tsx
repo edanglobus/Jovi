@@ -103,17 +103,17 @@ describe("Look (B672)", () => {
     expect([onOther, look()]).toEqual(["dark", "dark"]);
   });
 
-  it("Given Same as computer is pressed on a computer set to dark, then the app is dark, and light when the computer turns light", async () => {
+  it("Given Same as device is pressed on a computer set to dark, then the app is dark, and light when the computer turns light", async () => {
     const { computer } = await open({ isDark: true });
     const before = look();
 
-    choice("Same as computer").click();
+    choice("Same as device").click();
     await becomes("dark");
     computer.turnDark(false);
     await becomes("light");
 
     expect(before).toBe("light");
-    expect(picked()).toEqual(["Same as computer"]);
+    expect(picked()).toEqual(["Same as device"]);
   });
 
   it("Given the browser refuses to save, when Dark is pressed, then it works until the page closes", async () => {
@@ -150,7 +150,7 @@ describe("Appearance page (B672)", () => {
       expect(location.pathname).toBe(PATH);
       expect(words(current)).toBe("Appearance");
       expect(words()).toContain(
-        "Only you see this, on this computer. Your customers and your team don't.",
+        "Only you see this, on this device. Your customers and your team don't.",
       );
     },
   );
@@ -161,7 +161,7 @@ describe("Appearance page (B672)", () => {
     const names = groups().map(nameOf);
 
     expect(names.filter((name) => name === "Look")).toHaveLength(1);
-    expect(radios().map(nameOf)).toEqual(["Light", "Dark", "Same as computer"]);
+    expect(radios().map(nameOf)).toEqual(["Light", "Dark", "Same as device"]);
     expect(picked()).toEqual(["Light"]);
   });
 

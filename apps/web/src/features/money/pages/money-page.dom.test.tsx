@@ -1,13 +1,13 @@
-// Spec: agent-os/specs/2026-12-15-0715-web-money (Tech drawer, Close week, History, States, Permissions).
+// Spec: agent-os/specs/2026-12-15-0715-web-money (Tech drawer, Settle up, History, States, Permissions).
 // The whole page with its hooks in happy-dom: what it asks the API and what it shows. No network:
 // getApi is a fake; the signed in person is a fake.
 // Spec: agent-os/specs/2026-12-22-2012-web-money-insights-v4 (part 1: the v4 page).
 // Assumed markup: the title is the page's <h1> ("Money"); the strip is a list of <dt> labels, each
-// followed by its value and optional line; "Settle up" and "Settlement history" are each the
+// followed by its value and optional line; "Settle up" and "Past settle-ups" are each the
 // DataTable with one band of that name (under 900 px, a <section> of that name with an <li> per
 // card); a row's first button is its open button; a tech's Settle up is a button named
 // "Settle up with <name>"; Look back is a card headed "Look back"; drawers are role="dialog";
-// "Close week", "Cancel", the confirm button ("Dani paid me ..." or "I paid ..."), "Show more"
+// "Settle up", "Cancel", the confirm button ("Dani paid me ..." or "I paid ..."), "Show more"
 // and "Try again" are buttons; loading shows [data-skeleton]; banners are the shared Banner.
 import {
   closeSettlement,
@@ -213,7 +213,7 @@ const tableRow = (name: string) =>
   rowsOf("Settle up").find((one) => read(one.querySelector("td")) === name);
 const cells = (name: string) => [...(tableRow(name)?.querySelectorAll("td") ?? [])].map(read);
 const rowNames = () => rowsOf("Settle up").map((one) => read(one.querySelector("td")));
-const settlementRows = () => rowsOf("Settlement history");
+const settlementRows = () => rowsOf("Past settle-ups");
 const settlementRow = (name: string) =>
   settlementRows().find((one) => read(one.querySelector("td")) === name);
 const openButton = (row: Element | undefined) => row?.querySelector("button") ?? undefined;
@@ -251,7 +251,7 @@ const openTech = async (name: string) =>
   press(tableRow(name)?.querySelector("button") ?? tableRow(name));
 const openConfirm = async (name: string) => {
   await openTech(name);
-  await press(inDialog("Close week"));
+  await press(inDialog("Settle up"));
 };
 const confirmButton = () =>
   buttons(dialog() ?? document.createElement("div")).find((one) =>
@@ -371,7 +371,7 @@ describe("money page who owes you", () => {
 
     await open();
 
-    const line = button("1 question from a technician");
+    const line = button("1 question from a tech");
     expect(isAbove(document.querySelector("h1") ?? undefined, line)).toBe(true);
     expect(isAbove(line, strip())).toBe(true);
   });
@@ -631,7 +631,7 @@ describe("money page settle up answers late", () => {
 
       const mike = words(dialog() ?? document.createElement("div"));
       expect(mike).toContain("Mike gives you $180.00");
-      expect(mike).not.toContain("Couldn't complete settlement");
+      expect(mike).not.toContain("The settle-up didn't go through");
       expect((confirmButton() as HTMLButtonElement | undefined)?.disabled).toBe(false);
       await press(confirmButton());
       expect(callsTo(closeSettlement).map((one) => one.input.body)).toEqual([
@@ -644,17 +644,17 @@ describe("money page settle up answers late", () => {
   it("Given Dani's step was closed while it sent, when it fails, then a banner on the page says so, names Dani, and its Settle up opens his step again", async () => {
     await open();
     const answerDani = await leaveDaniSending();
-    const before = banner("Couldn't complete settlement");
+    const before = banner("The settle-up didn't go through");
 
     await answerDani(failed("internal"));
 
-    const said = banner("Couldn't complete settlement");
+    const said = banner("The settle-up didn't go through");
     expect(before).toBeUndefined();
     expect(dialog()).toBeNull();
     expect(words(said ?? document.createElement("div"))).toContain("Dani owes you");
     await press(button("Settle up", said ?? document.createElement("div")));
     expect(words(dialog() ?? document.createElement("div"))).toContain("Dani gives you $416.50");
-    expect(banner("Couldn't complete settlement")).toBeUndefined();
+    expect(banner("The settle-up didn't go through")).toBeUndefined();
   });
 
   // Spec: agent-os/specs/2026-12-25-1831-time-limit-and-offline (B604)
@@ -665,9 +665,9 @@ describe("money page settle up answers late", () => {
 
     await answerDani(failed("service_unavailable"));
 
-    const unsure = "We can't tell if the settlement went through";
+    const unsure = "We can't tell if the settle-up went through";
     expect(words(banner(unsure) ?? document.createElement("div"))).toContain("Dani owes you");
-    expect(banner("Couldn't complete settlement")).toBeUndefined();
+    expect(banner("The settle-up didn't go through")).toBeUndefined();
     expect(callsTo(listBalances).length).toBeGreaterThan(before);
     api.balances = () => ok({ balances: [balance(DANI, "Dani", 0), ...WEEK.slice(1)] });
     await reload();
@@ -678,18 +678,18 @@ describe("money page settle up answers late", () => {
     await open();
     const answerDani = await leaveDaniSending();
     await answerDani(failed("internal"));
-    const before = banner("Couldn't complete settlement");
+    const before = banner("The settle-up didn't go through");
 
     api.balances = () => ok({ balances: [balance(DANI, "Dani", 0), ...WEEK.slice(1)] });
     await reload();
-    const atZero = banner("Couldn't complete settlement");
+    const atZero = banner("The settle-up didn't go through");
     api.balances = () => ok({ balances: [balance(DANI, "Dani", -5000), ...WEEK.slice(1)] });
     await reload();
 
     expect(before).toBeDefined();
     expect(atZero).toBeUndefined();
     expect(settleButton("Dani")).not.toBeNull();
-    expect(banner("Couldn't complete settlement")).toBeUndefined();
+    expect(banner("The settle-up didn't go through")).toBeUndefined();
   });
 
   it("Given Dani's step was opened again while the first still sends, when that one settles, then no step for $0.00 is left", async () => {
@@ -719,7 +719,7 @@ describe("money page settle up answers late", () => {
       await answerDani(value);
 
       expect(words(dialog() ?? document.createElement("div"))).toContain("Dani gives you $416.50");
-      expect(shown()).not.toContain("Couldn't complete settlement");
+      expect(shown()).not.toContain("The settle-up didn't go through");
     },
   );
 });
@@ -747,9 +747,9 @@ describe("money page tech drawer", () => {
     const text = words(dialog() as HTMLElement);
     expect(text).toContain("Repair");
     expect(text).toContain("Dec 5, 2026");
-    expect(text).toContain("−$300.00");
+    expect(text).toContain("$300.00");
     expect(text).toContain("Amount corrected");
-    expect(text).toContain("−$116.50");
+    expect(text).toContain("$116.50");
   });
 
   it("Given a next page, when Show more is pressed, then the next cursor is asked and the lines are added below", async () => {
@@ -769,19 +769,19 @@ describe("money page tech drawer", () => {
     expect(text.indexOf("Repair")).toBeLessThan(text.indexOf("Lockout"));
   });
 
-  it('Given Sara at $0 with no open lines, when her drawer opens, then it reads "All settled with Sara" and has no Close week', async () => {
+  it('Given Sara at $0 with no open lines, when her drawer opens, then it reads "All settled with Sara" and has no Settle up', async () => {
     api.lines = () => ok({ items: [], nextCursor: null });
     await open();
 
     await openTech("Sara");
 
     expect(words(dialog() as HTMLElement)).toContain("All settled with Sara");
-    expect(inDialog("Close week")).toBeUndefined();
+    expect(inDialog("Settle up")).toBeUndefined();
   });
 });
 
 describe("money page close week", () => {
-  it('Given Dani owes $416.50, when Close week is pressed, then the drawer reads "Dani gives you $416.50" and the body', async () => {
+  it('Given Dani owes $416.50, when Settle up is pressed, then the drawer reads "Dani gives you $416.50" and the body', async () => {
     await open();
 
     await openConfirm("Dani");
@@ -793,7 +793,7 @@ describe("money page close week", () => {
     );
   });
 
-  it('Given the business owes Carlos $63.00, when Close week is pressed, then it reads "You give Carlos $63.00" and the body', async () => {
+  it('Given the business owes Carlos $63.00, when Settle up is pressed, then it reads "You give Carlos $63.00" and the body', async () => {
     await open();
 
     await openConfirm("Carlos");
@@ -866,7 +866,7 @@ describe("money page close week", () => {
 
     await press(confirmButton());
 
-    expect(shown()).toContain("Couldn't complete settlement");
+    expect(shown()).toContain("The settle-up didn't go through");
     expect(inDialog("Try again")).toBeDefined();
   });
 
@@ -881,7 +881,7 @@ describe("money page close week", () => {
     expect(callsTo(closeSettlement)).toEqual([]);
   });
 
-  it('Given a reload failed and "Couldn\'t refresh" shows, when the confirm step shows, then Confirm and Settle up are off (Close week settles the live balance, not the held one)', async () => {
+  it('Given a reload failed and "Couldn\'t refresh" shows, when the confirm step shows, then Confirm and Settle up are off (Settle up settles the live balance, not the held one)', async () => {
     await open();
     await openConfirm("Dani");
     api.balances = () => failed("internal");
@@ -975,14 +975,14 @@ describe("money page settles the amount seen", () => {
     expect(callsTo(closeSettlement)).toHaveLength(1);
   });
 
-  it("Given a refused settlement, when Close week is pressed again, then the step has the new amount and Confirm sends it with a new Idempotency-Key", async () => {
+  it("Given a refused settlement, when Settle up is pressed again, then the step has the new amount and Confirm sends it with a new Idempotency-Key", async () => {
     refuse();
     await open();
     await openConfirm("Dani");
     await press(confirmButton());
     api.close = () => ok({ settlement: settlementOf(S1, DANI, -47000, 3) });
 
-    await press(inDialog("Close week"));
+    await press(inDialog("Settle up"));
     const step = dialogWords();
     await press(confirmButton());
 
@@ -1013,7 +1013,7 @@ describe("money page settles the amount seen", () => {
     expect(keys[1]).toBe(keys[0]);
   });
 
-  it("Given Dani's step was closed while it sent, when 409 `balance_changed` arrives, then the page's \"Couldn't complete settlement\" banner names Dani and another tech's open step is not touched", async () => {
+  it("Given Dani's step was closed while it sent, when 409 `balance_changed` arrives, then the page's \"The settle-up didn't go through\" banner names Dani and another tech's open step is not touched", async () => {
     await open();
     const answerDani = await leaveDaniSending();
     await press(settleButton("Mike"));
@@ -1022,7 +1022,7 @@ describe("money page settles the amount seen", () => {
     await answerDani(failed("balance_changed", 409));
 
     expect(
-      words(banner("Couldn't complete settlement") ?? document.createElement("div")),
+      words(banner("The settle-up didn't go through") ?? document.createElement("div")),
     ).toContain("Dani owes you");
     expect(cells("Dani")[3]).toBe("+$470.00");
     expect(dialogWords()).toContain("Mike gives you $180.00");
@@ -1040,7 +1040,7 @@ describe("money page settlement history", () => {
     expect(asked).toContainEqual({ businessId: A, techId: CARLOS, limit: 10 });
   });
 
-  it('Given settlements of two techs, then the band "Settlement history" has the 10 newest, newest first, last on the page', async () => {
+  it('Given settlements of two techs, then the band "Past settle-ups" has the 10 newest, newest first, last on the page', async () => {
     auth.businesses = { [A]: ANALYST };
     api.balances = () => ok({ balances: [WEEK[0], WEEK[2]] });
     let n = 0;
@@ -1071,8 +1071,8 @@ describe("money page settlement history", () => {
     expect(rows.map((one) => one[1]?.slice(0, 6))).toEqual(
       Array.from({ length: 10 }, (_, i) => `Nov ${29 - i}`),
     );
-    expect(isAbove(tableOf("Settle up"), tableOf("Settlement history"))).toBe(true);
-    expect(isAbove(link("/insights/history?from=money"), tableOf("Settlement history"))).toBe(true);
+    expect(isAbove(tableOf("Settle up"), tableOf("Past settle-ups"))).toBe(true);
+    expect(isAbove(link("/insights/history?from=money"), tableOf("Past settle-ups"))).toBe(true);
   });
 
   it('Given Dani\'s settlement of -41650 with 14 entries closed 2026-12-05, then its row reads "Dani", "Dec 5, 2026", "14 lines", "$416.50 received"; one of 6300 reads "$63.00 paid"', async () => {
@@ -1103,13 +1103,13 @@ describe("money page settlement history", () => {
     expect(clickedChanges).toEqual([]);
     expect([byKey?.tagName, byKey?.type, focused]).toEqual(["BUTTON", "button", true]);
     expect(callsTo(getSettlement).at(-1)?.input.params).toEqual({ settlementId: S2 });
-    expect(inDialog("Close week")).toBeUndefined();
+    expect(inDialog("Settle up")).toBeUndefined();
   });
 
   it('Given no settlement, or they are loading, then the card says "No settle-ups yet" or "Loading settle-ups…" under its title', async () => {
     api.settlements = () => ok({ items: [], nextCursor: null });
     await open();
-    const none = texts(sectionTitled("Settlement history"));
+    const none = texts(sectionTitled("Past settle-ups"));
     act(() => root.render(null));
     client.clear();
     api.settlements = never;
@@ -1117,12 +1117,12 @@ describe("money page settlement history", () => {
     await open();
 
     expect(none).toEqual([
-      "Settlement history",
+      "Past settle-ups",
       "No settle-ups yet",
       "Each one is saved here with its date and amount.",
     ]);
-    expect(texts(sectionTitled("Settlement history"))).toEqual([
-      "Settlement history",
+    expect(texts(sectionTitled("Past settle-ups"))).toEqual([
+      "Past settle-ups",
       "Loading settle-ups…",
     ]);
   });
@@ -1143,12 +1143,12 @@ describe("money page settlement history", () => {
     expect(settlementRows().map((one) => read(one.querySelector("td")))).toEqual(["Carlos"]);
   });
 
-  it("Given every tech's history failed, then the banner with Try again shows under the title Settlement history", async () => {
+  it("Given every tech's history failed, then the banner with Try again shows under the title Past settle-ups", async () => {
     api.settlements = () => failed("internal");
 
     await open();
 
-    const card = sectionTitled("Settlement history");
+    const card = sectionTitled("Past settle-ups");
     const shownBanner = banner("Couldn't load settle-ups");
     expect(card?.contains(shownBanner ?? null)).toBe(true);
     expect(button("Try again", card)).toBeDefined();
@@ -1166,13 +1166,13 @@ describe("money page settlement history", () => {
     expect(words(dialog() as HTMLElement)).toContain("$300.00");
   });
 
-  it("Given a settlement drawer, when it shows, then it has no Close week, no correction and no other button that changes anything (read-only)", async () => {
+  it("Given a settlement drawer, when it shows, then it has no Settle up, no correction and no other button that changes anything (read-only)", async () => {
     await open();
     await press(openButton(settlementRow("Dani")));
 
     const names = buttons(dialog() as HTMLElement).map(words);
 
-    expect(inDialog("Close week")).toBeUndefined();
+    expect(inDialog("Settle up")).toBeUndefined();
     expect(
       names.filter((one) => /close week|correct|mark as|settle|save|delete/i.test(one)),
     ).toEqual([]);
@@ -1292,7 +1292,7 @@ describe("money page v4 layout", () => {
     }
     expect(cardOf("Settle up", "Dani")?.contains(settleButton("Dani"))).toBe(true);
     expect(cardsOf("Settle up")).toHaveLength(4);
-    const closed = texts(cardOf("Settlement history", "Dani"));
+    const closed = texts(cardOf("Past settle-ups", "Dani"));
     for (const text of ["Dani", "$416.50 received", "Closed Dec 5, 2026 · 14 lines"]) {
       expect(closed).toContain(text);
     }
@@ -1399,14 +1399,14 @@ describe("money page permissions", () => {
     expect(api.calls).toEqual([]);
   });
 
-  it("Given a person with `balance.view_all` but not `settlement.manage`, when the page shows, then there is no Settle up and no Close week", async () => {
+  it("Given a person with `balance.view_all` but not `settlement.manage`, when the page shows, then there is no Settle up anywhere", async () => {
     auth.businesses = { [A]: VIEWER };
     await open();
 
     await openTech("Dani");
 
     expect(button("Settle up")).toBeUndefined();
-    expect(inDialog("Close week")).toBeUndefined();
+    expect(inDialog("Settle up")).toBeUndefined();
     expect(words(dialog() as HTMLElement)).toContain("Dani owes you");
   });
 
@@ -1443,7 +1443,7 @@ describe("money page permissions", () => {
     }
   });
 
-  it("Given no `settlement.manage`, then no row has Settle up, and the tech drawer no Close week", async () => {
+  it("Given no `settlement.manage`, then no row has Settle up, and the tech drawer no Settle up", async () => {
     auth.businesses = { [A]: VIEWER };
     await open();
 
@@ -1452,7 +1452,7 @@ describe("money page permissions", () => {
     expect(rowNames()).toEqual(["Dani", "Mike", "Carlos", "Sara"]);
     expect(settleButtons()).toEqual([]);
     expect(words(dialog() ?? document.createElement("div"))).toContain("Dani owes you");
-    expect(inDialog("Close week")).toBeUndefined();
+    expect(inDialog("Settle up")).toBeUndefined();
   });
 
   it('Given no business with `balance.view_all`, then "No access to money" shows and nothing is asked', async () => {
@@ -1511,8 +1511,8 @@ describe("money page permissions", () => {
       expect(shown(), code).not.toContain("$596.50");
       expect(shown(), code).not.toContain("$416.50");
       expect(sectionTitled("Look back"), code).toBeUndefined();
-      expect(sectionTitled("Settlement history"), code).toBeUndefined();
-      expect(tableOf("Settlement history"), code).toBeUndefined();
+      expect(sectionTitled("Past settle-ups"), code).toBeUndefined();
+      expect(tableOf("Past settle-ups"), code).toBeUndefined();
     }
   });
 });
