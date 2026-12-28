@@ -25,7 +25,9 @@ import {
   api,
   auth,
   button,
+  CARLOS_PHONE,
   DANI,
+  detailsOf,
   dialog,
   failed,
   host,
@@ -216,6 +218,8 @@ describe("Calendar in the new look: the day", () => {
 
   it("Given a job is pressed, then its panel opens; a free half hour starts a new job there", async () => {
     const newJob = vi.fn();
+    const rows = world.jobs.map(({ row }) => row);
+    api.answers.getJobDetail = detailsOf(rows, { techPhone: CARLOS_PHONE });
     await openCalendar(
       <NewJobOpener value={newJob}>
         <CalendarPage />
