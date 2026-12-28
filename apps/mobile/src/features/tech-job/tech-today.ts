@@ -17,7 +17,8 @@ import {
 import { queryOptions } from "@tanstack/react-query";
 import { t } from "../../i18n";
 import { nowJob } from "../do-now";
-import { commas, dayAhead, seesAll, spanText, spanWords, timeText } from "../job-words";
+import { seesAll } from "../job-routes";
+import { commas, dayAhead, spanText, spanWords, timeText } from "../job-words";
 import type { ScheduleState } from "../my-schedule";
 import { type MoveOrSave, pendingMove, type SavedAction, waitingFor } from "./close-outbox";
 import { type MeasureMiles, offerMiles } from "./offer";

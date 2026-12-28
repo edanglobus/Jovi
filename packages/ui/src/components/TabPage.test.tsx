@@ -20,6 +20,29 @@ const isBefore = (one: Element, other: Element) =>
   Boolean(one.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING);
 
 describe("@jovi/ui TabPage", () => {
+  // Spec: agent-os/specs/2026-12-28-1400-servlex-look (B902)
+  it("Given something across from the way back, then it is read after it and before the title", () => {
+    const view = mount(
+      <TabPage
+        title="Nina Patel"
+        topInset={0}
+        back={{ label: "Jobs", onPress: vi.fn() }}
+        backEnd={<Badge>#5101</Badge>}
+        subtitle="Chris is 25 min late"
+        isSubtitleLate
+      >
+        <Badge>{ROWS}</Badge>
+      </TabPage>,
+    );
+    expect(lines(view.host).slice(0, 4)).toEqual([
+      "Jobs",
+      "#5101",
+      "Nina Patel",
+      "Chris is 25 min late",
+    ]);
+    view.done();
+  });
+
   // Spec: agent-os/specs/2026-12-27-2100-job-pages (A4)
   it("Given a footer, then it stands after the content, with its button", () => {
     const onPress = vi.fn();

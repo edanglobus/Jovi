@@ -10951,6 +10951,18 @@ paths:
                           The job is on the way and no message about it went out to the customer; false when
                           customer is null
                         type: boolean
+                      lateSince:
+                        description: Since when the job is late, by the rule of Today; else null
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                      techPhone:
+                        description: E.164, of the tech who has the job; null when closed or without team.manage
+                        type:
+                          - string
+                          - "null"
                       receipt:
                         description: A done job's receipt; null on a job that is not done, and when customer is null
                         anyOf:
@@ -11354,6 +11366,28 @@ paths:
                           - isMine
                         additionalProperties: false
                       - type: "null"
+                  stepTimes:
+                    description:
+                      When the caller passed each step, oldest first, from when the job became theirs.
+                      Missing in a copy saved by an older app
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        to:
+                          type: string
+                          enum:
+                            - accepted
+                            - on_the_way
+                            - arrived
+                        at:
+                          type: string
+                          format: date-time
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      required:
+                        - to
+                        - at
+                      additionalProperties: false
                 required:
                   - job
                   - jobType

@@ -39,6 +39,7 @@ export { DisclosureRow, type DisclosureRowProps } from "./components/DisclosureR
 export { DonePage, type DonePageProps } from "./components/DonePage";
 export { EmptyRow, type EmptyRowProps } from "./components/EmptyRow";
 export { EmptyState, type EmptyStateProps } from "./components/EmptyState";
+export { type FactRow, FactRows, type FactRowsProps } from "./components/FactRows";
 export { type FilterChip, FilterChips, type FilterChipsProps } from "./components/FilterChips";
 export { FormNote, type FormNoteProps } from "./components/FormNote";
 export { FormPage, type FormPageProps } from "./components/FormPage";
@@ -57,6 +58,7 @@ export {
   HeatLegend,
   type HeatLegendProps,
 } from "./components/HeatGrid";
+export { type HistoryEvent, HistoryLine, type HistoryLineProps } from "./components/HistoryLine";
 export { Icon, type IconName, type IconProps } from "./components/Icon";
 export {
   IconButton,
@@ -131,6 +133,7 @@ export { TextField, type TextFieldProps } from "./components/TextField";
 export { TextLink, type TextLinkProps } from "./components/TextLink";
 export { TopFade } from "./components/TopFade";
 export { type PageInsets, WelcomePage, type WelcomePageProps } from "./components/WelcomePage";
+export { NewGroups } from "./group-look";
 export { type HapticKind, haptic } from "./haptic";
 export type { JobTypeIconName } from "./icons/job-type-names";
 export { type LookToShow, showLook, type ThemeColors, themed, useColors, useLook } from "./look";

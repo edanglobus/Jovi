@@ -11,7 +11,7 @@ import { Linking, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import type { NowJob } from "../../do-now";
-import type { Me } from "../../job-words";
+import type { Me } from "../../job-routes";
 import { canceledCard, doneCard, emptyDay, stepCards } from "../day-steps";
 import type { BoardRead } from "../hooks/use-board";
 import { type NeedButton, needsYouCard } from "../needs-you";

@@ -9,7 +9,7 @@ import type { NativeProps } from "../native-props";
 import { Avatar } from "./Avatar";
 import { Icon } from "./Icon";
 
-export type ListRowTone = "neutral" | "warning" | "error";
+export type ListRowTone = "neutral" | "good" | "warning" | "error";
 
 export type ListRowProps = Omit<NativeProps<ViewProps>, "children"> & {
   title: string;
@@ -18,7 +18,7 @@ export type ListRowProps = Omit<NativeProps<ViewProps>, "children"> & {
   /** The start of `title` that stands out ("Grace Kim" of "Grace Kim, Rekey"); the title stays on one line then. */
   lead?: string | undefined;
   line?: string;
-  /** The line's color: warning for what can't wait, error for what is late. */
+  /** The line's color: good for who is free first, warning for what can't wait, error for what is late. */
   tone?: ListRowTone;
   /** Before the title. */
   icon?: IconName | JobTypeIconName;
@@ -44,6 +44,7 @@ export type ListRowProps = Omit<NativeProps<ViewProps>, "children"> & {
 
 const LINE_TONES: Record<ListRowTone, string> = {
   neutral: "text-text-tertiary",
+  good: "text-status-success",
   warning: "text-status-warning",
   error: "text-status-danger",
 };

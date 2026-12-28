@@ -9,7 +9,7 @@ import {
   valueOrThrow,
 } from "@jovi/shared";
 import { queryOptions } from "@tanstack/react-query";
-import { seesAll } from "../job-words";
+import { seesAll } from "../job-routes";
 import { refreshEvery } from "./board";
 
 export const boardKey = (businessId: string) => ["board", businessId];

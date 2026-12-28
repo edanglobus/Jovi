@@ -1332,6 +1332,13 @@ export const getJobWork = defineRoute({
           "The job is on the way and no message about it went out to the customer. Always false on a job the caller added as a tech (B435). Missing in a copy saved by an older app",
         ),
       nextTimeNote,
+      // Spec: agent-os/specs/2026-12-28-1400-servlex-look (B903)
+      stepTimes: z
+        .array(z.object({ to: z.enum(activeJobStatuses), at: z.iso.datetime() }))
+        .optional()
+        .describe(
+          "When the caller passed each step, oldest first, from when the job became theirs. Missing in a copy saved by an older app",
+        ),
     }),
   },
   errors: [
@@ -1508,6 +1515,17 @@ export const jobDetailSchema = z.object({
     .describe(
       "The job is on the way and no message about it went out to the customer; false when customer is null",
     ),
+  // Spec: agent-os/specs/2026-12-28-1400-servlex-look (B902)
+  lateSince: z.iso
+    .datetime()
+    .nullable()
+    .optional()
+    .describe("Since when the job is late, by the rule of Today; else null"),
+  techPhone: z
+    .string()
+    .nullable()
+    .optional()
+    .describe("E.164, of the tech who has the job; null when closed or without team.manage"),
   // Spec: agent-os/specs/2026-12-26-0845-owner-sends-receipt (B717)
   receipt: receiptSchema
     .nullable()

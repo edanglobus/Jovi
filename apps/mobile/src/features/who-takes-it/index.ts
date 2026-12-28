@@ -3,6 +3,7 @@
 // vitest never loads React Native here.
 import { type ComponentProps, createElement } from "react";
 import type * as Toast from "./components/AssignedToast";
+import type * as WhoCan from "./components/WhoCanTake";
 import type * as Screen from "./screens/WhoTakesItScreen";
 
 export { changeTechRoute, whoTakesItRoute } from "./routes";
@@ -11,6 +12,12 @@ export { changeTechRoute, whoTakesItRoute } from "./routes";
 export function AssignedToast() {
   const { AssignedToast: toast } = require("./components/AssignedToast") as typeof Toast;
   return createElement(toast);
+}
+
+/** The same techs on the page of a job nobody has (B902); nothing for someone who may not give jobs. */
+export function WhoCanTake(props: ComponentProps<typeof WhoCan.WhoCanTake>) {
+  const { WhoCanTake: part } = require("./components/WhoCanTake") as typeof WhoCan;
+  return createElement(part, props);
 }
 
 export function WhoTakesItScreen(props: ComponentProps<typeof Screen.WhoTakesItScreen>) {

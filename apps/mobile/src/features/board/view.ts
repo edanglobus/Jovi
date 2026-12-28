@@ -1,6 +1,6 @@
 // What every card of the board needs to word itself, and whether a tap on a job leads anywhere.
 import type { BoardJob, BusinessActions, PermissionKey } from "@jovi/shared";
-import type { Me } from "../job-words";
+import type { Me } from "../job-routes";
 import { jobActions } from "./job-actions";
 
 export interface BoardView {

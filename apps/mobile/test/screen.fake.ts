@@ -340,8 +340,26 @@ const UI_PARTS = (
   "FilterChips FormNote FormPage FramePlayer GroupCard HeadCard Icon IconButton InfoRow Input InputRow " +
   "JobRow LegacyButton ListRow Logo MoneyLines MonthGrid MoreRow NoteBox Notice NumberColumns OfferRail OutlineRows PageFooter PagePicture " +
   "LoadingRows PageSection PasswordInput PeekOver PhoneInput PictureChoices ProgressBar QuickActions RunningChart Segmented ShareChoices SheetPage StartPage " +
-  "StateCard StatStrip StepGroup StepRow StepTiles TabBar TextField TextLink WelcomePage"
+  "StateCard StatStrip StepGroup StepLine StepRow StepTiles TabBar TextField TextLink WelcomePage"
 ).split(" ");
+
+/** The parts that take their rows and buttons as a list: each is on its own here, so a test can read and press it. */
+const listParts = {
+  NewGroups: ({ children }: Props) => children,
+  ActionTiles: ({ actions: tiles }: Props) =>
+    (tiles as Props[]).map((one) => host("ActionTile", one, null)),
+  FactRows: ({ rows }: Props) =>
+    (rows as (Props & { action?: Props; copy?: Props })[]).map(({ action: link, copy, ...row }) =>
+      host("FactRow", { ...row, onPress: copy?.onPress, accessibilityLabel: copy?.spoken }, [
+        copy?.done,
+        link && host("TextLink", { ...link, accessibilityLabel: link.spoken }, null),
+      ]),
+    ),
+  HistoryLine: ({ events }: Props) =>
+    (events as Props[]).map(({ title, time }) =>
+      host("HistoryEvent", { title, value: time }, null),
+    ),
+};
 
 /** On a tab the content takes the title, which the test reads from the props. */
 const tabPage = ({ children, ...page }: Props) =>
@@ -360,6 +378,7 @@ const THEME = {
 
 export const ui = () => ({
   ...Object.fromEntries(UI_PARTS.map((name) => [name, name])),
+  ...listParts,
   PressArea: "Pressable",
   TabPage: tabPage,
   TopFade: "TopFade",
@@ -589,7 +608,7 @@ const WORDS =
   "title titleEnd subtitle lead line body failed count label value amount error hint words";
 /** In the order the part shows them. */
 const OWN_ORDER: Record<string, string> = { AmountCard: "label amount line" };
-const SLOTS = ["start", "end", "action", "labelEnd", "footer", "picture", "children"];
+const SLOTS = ["backEnd", "start", "end", "action", "labelEnd", "footer", "picture", "children"];
 
 function walk(root: Root, value: unknown, path: string, used: Set<string>): Node[] {
   if (value === null || value === undefined || typeof value === "boolean") return [];

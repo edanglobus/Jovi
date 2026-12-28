@@ -142,5 +142,6 @@ const useLooks = themed((colors) => ({
 const useTones = themed((colors) => ({
   neutral: { color: colors.text.tertiary },
   warning: { color: colors.status.warning },
+  good: { color: colors.status.success },
   error: { color: colors.status.danger },
 }));

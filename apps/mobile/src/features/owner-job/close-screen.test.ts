@@ -39,6 +39,7 @@ vi.mock("../shell", async () => ({
   setWaitingCount: () => undefined,
   setUnsentSource: () => undefined,
 }));
+vi.mock("../appearance", () => ({ useIsNewLook: () => false }));
 vi.mock("../brand", () => ({ MascotCheer: "MascotCheer" }));
 vi.mock("react-native-safe-area-context", async () =>
   (await import("../../../test/screen.fake")).safeArea(),

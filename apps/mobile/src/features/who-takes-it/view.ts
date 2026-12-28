@@ -23,9 +23,11 @@ import type { SendState } from "./send";
 export interface TechRow {
   id: string;
   name: string;
+  /** In place of the name: "I'll take it". */
+  title?: string;
   /** "Free at 3:00 · 1 job today". */
   line: string;
-  tone: "neutral" | "warning";
+  tone: "neutral" | "warning" | "good";
   assign: {
     label: string;
     /** Read aloud: "Assign to Carlos Mendez". */
@@ -81,6 +83,8 @@ export interface ViewInput {
   canOpen: boolean;
   /** Opened with Change: a job someone has is moved, not "taken". */
   isChange?: boolean;
+  /** On the job's own page (B902): short words on the buttons, and the person's own row last. */
+  isInPage?: boolean;
 }
 
 const HOUR = 60;
@@ -271,7 +275,47 @@ function noteOf({ job, free }: WhoRead, selfId: string | null, isMove: boolean):
   return t(job.techId === selfId ? "whoTakesIt.moveNoteSelf" : "whoTakesIt.moveNote");
 }
 
-function listView(data: WhoRead, { send, selfId, now }: ViewInput): ListView {
+/** "I'll take it" stands last, and who is free first says so. */
+function pageRows(rows: TechRow[], data: WhoRead, selfId: string | null): TechRow[] {
+  const free = data.free.techs.filter(isFreeTech).map(({ id }) => id);
+  const own = rows.filter(({ id }) => id === selfId);
+  const others = rows.filter(({ id }) => id !== selfId);
+  return [
+    ...others.map((row, index) => ({
+      ...row,
+      ...(index === 0 &&
+        others.length > 1 &&
+        free.includes(row.id) && {
+          line: [t("jobPage.firstFree"), row.line].join(" · "),
+          tone: "good" as const,
+        }),
+      assign: row.assign && {
+        ...row.assign,
+        variant: "secondary" as const,
+        label: t("jobPage.give"),
+        spoken: t("jobPage.giveTo", { name: row.name }),
+      },
+    })),
+    ...own.map((row) => ({
+      ...row,
+      title: t("jobPage.me"),
+      assign: row.assign && {
+        ...row.assign,
+        variant: "secondary" as const,
+        label: t("jobPage.take"),
+        spoken: t("jobPage.takeIt"),
+      },
+    })),
+  ];
+}
+
+/** The first rows and always the last one, which is the person's own when they can take it. */
+export function shownRows(rows: TechRow[], most: number): TechRow[] {
+  if (rows.length <= most + 1) return rows;
+  return [...rows.slice(0, most - 1), ...rows.slice(-1)];
+}
+
+function listView(data: WhoRead, { send, selfId, now, isInPage }: ViewInput): ListView {
   const move = moveOf(data, send, selfId);
   const offer = move ? null : offerOf(data, send, selfId);
   return {
@@ -280,7 +324,7 @@ function listView(data: WhoRead, { send, selfId, now }: ViewInput): ListView {
     note: noteOf(data, selfId, move !== null),
     move,
     subtitle: subtitleOf(data, now),
-    rows: rowsOf(data, send, now),
+    rows: isInPage ? pageRows(rowsOf(data, send, now), data, selfId) : rowsOf(data, send, now),
     offer,
     noOffer: offer || move ? null : t("whoTakesIt.noOffer"),
     problem: send.failed

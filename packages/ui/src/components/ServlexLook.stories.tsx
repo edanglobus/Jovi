@@ -3,12 +3,21 @@
 import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
 import { type ReactNode, useEffect, useState } from "react";
 import { Appearance, Text, View } from "react-native";
+import { NewGroups } from "../group-look";
 import { showLook, useColors } from "../look";
 import { ActionTiles } from "./ActionTiles";
+import { Button } from "./Button";
 import { DayCard } from "./DayCard";
 import { DayNumbers } from "./DayNumbers";
+import { FactRows } from "./FactRows";
+import { GroupCard } from "./GroupCard";
+import { HistoryLine } from "./HistoryLine";
+import { InfoRow } from "./InfoRow";
 import { JobRow } from "./JobRow";
+import { ListRow } from "./ListRow";
 import { OfferRail, type RailCard } from "./OfferRail";
+import { PageFooter } from "./PageFooter";
+import { Segmented } from "./Segmented";
 import { StepGroup } from "./StepGroup";
 import { StepLine } from "./StepLine";
 import { StepTiles } from "./StepTiles";
@@ -257,6 +266,78 @@ export const JobPage: StoryObj = {
       {[0, 1, 2, 3, 4].map((passed) => (
         <StepLine key={passed} label={`${passed} of 4 steps`} steps={STEPS} passed={passed} />
       ))}
+    </Page>
+  ),
+};
+
+const FACTS = [
+  { key: "job", label: "Job", value: "Rekey #5101" },
+  {
+    key: "tech",
+    label: "Tech",
+    value: "Dana Fox",
+    action: { label: "Change", spoken: "Change the tech", onPress: nothing },
+  },
+  { key: "address", label: "Address", value: "1200 Barton Springs Rd, Austin, TX 78704" },
+  { key: "yours", label: "Your share would be", value: "$96.20", isTotal: true },
+];
+
+const EVENTS = [
+  { key: "4", title: "Dana arrived", time: "11:28 AM", color: "arrived" },
+  { key: "3", title: "Dana is on the way", time: "11:08 AM", color: "onTheWay" },
+  { key: "2", title: "Sam gave it to Dana", time: "10:52 AM", color: "accepted" },
+  { key: "1", title: "Sam added the job", time: "Dec 27, 6:40 PM", color: "needsTech" },
+] as const;
+
+function JobParts() {
+  const [tab, setTab] = useState("job");
+  return (
+    <NewGroups>
+      <Segmented
+        isRound
+        label="What to show"
+        options={[
+          { value: "job", label: "Job" },
+          { value: "money", label: "Money" },
+          { value: "parts", label: "Parts, photos" },
+          { value: "history", label: "History" },
+        ]}
+        value={tab}
+        onValueChange={setTab}
+      />
+      <GroupCard title="Who can take it" titleStep="needsTech">
+        <ListRow avatar="Dana Fox" title="Dana Fox" line="Free first · Free at 2:15" tone="good" />
+        <ListRow
+          avatar="Chris Romero"
+          title="Chris Romero"
+          line="Busy 2:00 to 3:00 PM"
+          tone="warning"
+        />
+      </GroupCard>
+      <FactRows rows={FACTS} />
+      <GroupCard title="Before you go in">
+        <InfoRow label="Note for the tech" value="Gate code 4410. The dog is friendly." />
+      </GroupCard>
+      <HistoryLine events={EVENTS} />
+      <PageFooter isFloating bottomInset={0}>
+        <Button>Close the job</Button>
+      </PageFooter>
+    </NewGroups>
+  );
+}
+
+export const JobPageParts: StoryObj = {
+  render: () => (
+    <Page>
+      <JobParts />
+    </Page>
+  ),
+};
+
+export const JobPagePartsDark: StoryObj = {
+  render: () => (
+    <Page look="dark">
+      <JobParts />
     </Page>
   ),
 };

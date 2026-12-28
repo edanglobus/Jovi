@@ -18,10 +18,11 @@ import {
 } from "@jovi/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { type Href, Redirect, useRouter } from "expo-router";
-import { type ReactNode, useState } from "react";
+import { type ComponentProps, type ReactNode, useState } from "react";
 import { Alert, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { useSignedIn } from "../../auth";
 import { CancelJobSheet, useCancelJob } from "../../cancel-job";
 import { EstimateCard } from "../../estimates";
@@ -32,6 +33,7 @@ import { pastJobRoute } from "../../past-job";
 import { BackPage, ReadNote } from "../../shell";
 import { changeTechRoute, whoTakesItRoute } from "../../who-takes-it";
 import { JobContact } from "../components/JobContact";
+import { OpenJobTabs } from "../components/OpenJobTabs";
 import { TechShareSheet } from "../components/TechShareSheet";
 import { useOwnerJob } from "../hooks/use-owner-job";
 import { jobNow } from "../job-now";
@@ -91,15 +93,48 @@ function OwnerJob({
   }
 
   return (
-    <OpenJob
+    <InItsLook
       job={job}
       share={share}
       holder={holder}
       timeZone={timeZone}
-      sheet={sheet}
-      onSheet={setSheet}
+      onShare={() => setSheet("open")}
       onCancel={() => cancel.open(job)}
       onNoteRemoved={owner.refetch}
+      sheet={
+        sheet === "open" ? (
+          <ShareSheet
+            businessId={businessId}
+            jobId={jobId}
+            saved={share}
+            onClose={() => setSheet("shut")}
+            onLeft={() => setSheet("left")}
+          />
+        ) : null
+      }
+    />
+  );
+}
+
+/** The two looks stand side by side until B920 (ADR 0028). */
+function InItsLook(props: ComponentProps<typeof OpenJobTabs>) {
+  return useIsNewLook() ? <OpenJobTabs {...props} /> : <OpenJob {...props} />;
+}
+
+/** A job that closed meanwhile has no share to change: back to where they came from. */
+function ShareSheet({
+  onLeft,
+  ...sheet
+}: Omit<ComponentProps<typeof TechShareSheet>, "onLeave"> & { onLeft: () => void }) {
+  const router = useRouter();
+  return (
+    <TechShareSheet
+      {...sheet}
+      onLeave={(text) => {
+        onLeft();
+        Alert.alert(text);
+        router.back();
+      }}
     />
   );
 }
@@ -161,7 +196,7 @@ function OpenJob({
   holder,
   timeZone,
   sheet,
-  onSheet,
+  onShare,
   onCancel,
   onNoteRemoved,
 }: {
@@ -169,8 +204,9 @@ function OpenJob({
   share: JobPercentPreview;
   holder: JobHolder;
   timeZone: string;
-  sheet: Sheet;
-  onSheet: (sheet: Sheet) => void;
+  /** The Tech share sheet, while it is open. */
+  sheet: ReactNode;
+  onShare: () => void;
   onCancel: () => void;
   onNoteRemoved: () => void;
 }) {
@@ -250,7 +286,7 @@ function OpenJob({
             ))}
           </GroupCard>
         ) : null}
-        <Money rows={view.rows} onShare={() => onSheet("open")} />
+        <Money rows={view.rows} onShare={onShare} />
         <EstimateCard businessId={businessId} jobId={jobId} status={job.status} />
         <InvoiceCard businessId={businessId} job={job} />
         {close && !close.isMain ? (
@@ -269,19 +305,7 @@ function OpenJob({
           </Button>
         ) : null}
       </ScrollView>
-      {sheet === "open" ? (
-        <TechShareSheet
-          businessId={businessId}
-          jobId={jobId}
-          saved={share}
-          onClose={() => onSheet("shut")}
-          onLeave={(text) => {
-            onSheet("left");
-            Alert.alert(text);
-            router.back();
-          }}
-        />
-      ) : null}
+      {sheet}
     </JobPage>
   );
 }
