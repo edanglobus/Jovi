@@ -1,6 +1,6 @@
 // The parts the pages with no login share: receipt (B126), estimate (B333) and a job's link (B654).
 // Tiny HTML, no script. The link token is never logged.
-import { PRODUCT_NAME, usPhoneText } from "@jovi/shared";
+import { initialsOf, PRODUCT_NAME, usPhoneText } from "@jovi/shared";
 import type { Context } from "hono";
 import { routePath } from "hono/route";
 import type { AppError } from "../errors";
@@ -54,17 +54,24 @@ export function seePage(c: Context<AppEnv>, path: string) {
   });
 }
 
+// The job link's pages have it too, with their own .sum and .small: ours stay inside .head and .row.
+// Colors from packages/tokens. Text a person typed may be one long word: it wraps, never widens.
 const style = [
-  "body{font-family:system-ui,sans-serif;max-width:32rem;margin:2rem auto;padding:0 1rem;color:#1f2933;background:#f6f7f9}",
+  "body{font-family:system-ui,sans-serif;max-width:32rem;margin:2rem auto;padding:0 1rem;color:#0E1B2B;background:#F7F6F3;overflow-wrap:anywhere}",
+  "h1{font-size:1.5rem;line-height:1.25;font-weight:600}",
   ".biz{display:flex;align-items:center;gap:.75rem}",
-  ".logo{width:3rem;height:3rem;border-radius:.5rem;object-fit:contain}",
-  ".badge{width:3rem;height:3rem;border-radius:50%;background:#1f2933;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600}",
-  ".name{font-weight:600;font-size:1.125rem}.muted{color:#52606d}",
-  ".paid{display:inline-block;background:#e3f4e8;color:#1e7b3a;border-radius:.5rem;padding:.4rem .75rem;margin:1rem 0 .5rem}",
-  ".card{background:#fff;border:1px solid #e4e7eb;border-radius:.75rem}",
-  ".row{display:flex;justify-content:space-between;padding:.9rem 1rem;border-top:1px solid #e4e7eb}",
+  ".logo{width:3rem;height:3rem;border-radius:.5rem;object-fit:contain;flex:none}",
+  ".badge{width:3rem;height:3rem;border-radius:.75rem;background:#0E1B2B;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600;flex:none}",
+  ".name{font-weight:600;font-size:1.125rem}.muted{color:#5A6270}.row .small{font-size:.875rem}",
+  ".card{background:#fff;border:1px solid #E6E3DC;border-radius:1rem;margin-top:1.25rem}",
+  ".head{padding:1.25rem 1rem}.head h1{font-size:1rem;font-weight:400;color:#3B4350;margin:0}.head p{margin:0}",
+  ".head .sum{font-size:2.25rem;font-weight:700;margin:.25rem 0}.paid{color:#0B7A55;font-weight:600}",
+  ".row{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.9rem 1rem;border-top:1px solid #E6E3DC}.row>:last-child{flex:none}",
   ".row:first-child{border-top:0}.total{font-weight:700}",
-  "footer{text-align:center;margin-top:3rem}",
+  "button{display:block;width:100%;min-height:3rem;margin-top:1rem;font:inherit;font-weight:600;color:#fff;background:#0E1B2B;border:1px solid #0E1B2B;border-radius:999px;cursor:pointer}",
+  "button.quiet{font-weight:500;color:#3B4350;background:none;border-color:#D6D2C9}",
+  "button:focus-visible{outline:3px solid #155EEF;outline-offset:2px}",
+  "footer{text-align:center;margin-top:2rem;font-size:.875rem}",
 ].join("");
 
 /** `extraStyle` is CSS we wrote, after the shared one. */
@@ -73,15 +80,6 @@ export const htmlPage = (title: string, body: string, extraStyle = "") => `<!doc
 <title>${escapeHtml(title)}</title>
 <style>${style}${extraStyle}</style>
 </head><body>${body}</body></html>`;
-
-/** "LP" for "Lock Pros": the first letter of the first two words. */
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => word[0]?.toUpperCase() ?? "")
-    .join("");
 
 export interface PageBusiness {
   name: string;
@@ -94,7 +92,7 @@ export interface PageBusiness {
 const mark = (business: PageBusiness, logoUrl: string | null) =>
   logoUrl
     ? `<img class="logo" src="${escapeHtml(logoUrl)}" alt="" width="48" height="48">`
-    : `<div class="badge" aria-hidden="true">${escapeHtml(initials(business.name))}</div>`;
+    : `<div class="badge" aria-hidden="true">${escapeHtml(initialsOf(business.name))}</div>`;
 
 /** `action` is HTML we wrote, at the end of the line: a Call link. */
 export function businessHeader(business: PageBusiness, logoUrl: string | null, action = "") {
@@ -106,13 +104,17 @@ export function businessHeader(business: PageBusiness, logoUrl: string | null, a
 
 export const poweredBy = `<footer class="muted">Powered by ${PRODUCT_NAME}</footer>`;
 
-/** A page body with only a title and one line, under the business when it may be named. */
+/**
+ * A page body with only a title and one line, under the business when it may be named. `form` is
+ * HTML we wrote.
+ */
 export const messageBody = (
   title: string,
   line: string,
   shown?: { business: PageBusiness; logoUrl: string | null },
+  form = "",
 ) =>
-  `${shown ? businessHeader(shown.business, shown.logoUrl) : ""}<h1>${escapeHtml(title)}</h1><p>${escapeHtml(line)}</p>${poweredBy}`;
+  `${shown ? businessHeader(shown.business, shown.logoUrl) : ""}<h1>${escapeHtml(title)}</h1><p>${escapeHtml(line)}</p>${form}${poweredBy}`;
 
 /** Empty when it is not a form post. */
 async function postedForm(c: Context<AppEnv>) {

@@ -10,7 +10,7 @@ import { LoadNote } from "../components/LoadNote";
 import { NotificationsPage } from "../components/NotificationsPage";
 import { OffBanner } from "../components/OffBanner";
 import { useNotificationSettings } from "../hooks/use-notification-settings";
-import { businessChips, firstBusiness, settingRows, visibleSettings } from "../settings";
+import { businessChips, firstBusiness, settingGroups, visibleSettings } from "../settings";
 
 export function SettingsScreen() {
   const businesses = useSignedIn()?.businesses ?? {};
@@ -53,24 +53,26 @@ function Switches({ businessId }: { businessId: string }) {
   return (
     <>
       {message ? <FormNote tone="error">{message}</FormNote> : null}
-      <GroupCard>
-        {settingRows(visibleSettings(settings, businesses, businessId)).map((row) => (
-          <ListRow
-            key={row.category}
-            title={row.title}
-            {...(row.note && { line: row.note })}
-            end={
-              <Switch
-                accessibilityLabel={row.title}
-                value={row.on}
-                disabled={row.disabled}
-                onValueChange={(on) => void change(row.category, on)}
-                trackColor={{ true: colors.status.success, false: colors.border.strong }}
-              />
-            }
-          />
-        ))}
-      </GroupCard>
+      {settingGroups(visibleSettings(settings, businesses, businessId)).map((group) => (
+        <GroupCard key={group.group} title={group.title}>
+          {group.rows.map((row) => (
+            <ListRow
+              key={row.category}
+              title={row.title}
+              {...(row.note && { line: row.note })}
+              end={
+                <Switch
+                  accessibilityLabel={row.title}
+                  value={row.on}
+                  disabled={row.disabled}
+                  onValueChange={(on) => void change(row.category, on)}
+                  trackColor={{ true: colors.status.success, false: colors.border.strong }}
+                />
+              }
+            />
+          ))}
+        </GroupCard>
+      ))}
     </>
   );
 }

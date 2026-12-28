@@ -17,6 +17,10 @@ const PUBLIC_API_URL = "https://api.example.com";
 const PRIVACY = `${PUBLIC_API_URL}/privacy`;
 const LAST_ADDRESS_LINE = "Austin, TX 78701";
 
+/** The address and the words of the last link. */
+const lastLink = (html: string) =>
+  [...html.matchAll(/<a href="([^"]*)"[^>]*>([^<]*)<\/a>/g)].at(-1)?.slice(1);
+
 const legal = LEGAL_PAGES as { areLive: boolean };
 const wasLive = legal.areLive;
 
@@ -84,7 +88,7 @@ function setup(links = { secret: SECRET, publicApiUrl: PUBLIC_API_URL }) {
       idempotencyKey: `${kind}-test`,
       subject: "Hello",
       text: "Hello Dana.",
-      html: "<p>Hello Dana.</p>",
+      html: { title: "Hello Dana.", body: "" },
     });
     if (answer.outcome !== "ready") throw new Error(`not sent: ${answer.reason}`);
     return answer.message;
@@ -112,7 +116,7 @@ describe("customer emails: Privacy (B325)", () => {
       expect(html.indexOf(`href="${PRIVACY}"`)).toBeGreaterThan(
         html.lastIndexOf(LAST_ADDRESS_LINE),
       );
-      expect(html.endsWith(`<a href="${unsubscribeUrl}">Unsubscribe</a></p>`)).toBe(true);
+      expect(lastLink(html)).toEqual([unsubscribeUrl, "Unsubscribe"]);
     },
   );
 

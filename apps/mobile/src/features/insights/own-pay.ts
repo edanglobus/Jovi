@@ -92,7 +92,8 @@ export const staleLine = (code: string | null): string | null =>
   code === null ? null : t(isOfflineCode(code) ? "myMonth.staleOffline" : "myMonth.stale");
 
 /** Whole dollars; never "-$0". */
-export const roundDollars = (cents: number): number => Math.round(cents / 100) || 0;
+export const roundDollars = (cents: number): number =>
+  Math.sign(cents) * Math.round(Math.abs(cents) / 100) || 0;
 const whole = new Intl.NumberFormat(DEFAULT_LOCALE, {
   style: "currency",
   currency: "USD",
@@ -146,9 +147,12 @@ export const sizeOf = (cents: number, biggest: number): number =>
 /** The title names something, or the topic is the title. */
 export const headOf = insightHead;
 
-/** "$260.00 less $55.00 parts, your 35%". */
+const noZeros = (cents: number) =>
+  formatMoney(cents as Cents, undefined, undefined, { trimZeroCents: true });
+
+/** "$260 less $55 parts, your 35%": in words, so no ".00". */
 export function payLine({ amountCents, partsCents, techPercent }: OwnJobPay): string {
   const key: TextKey = partsCents > 0 ? "myWeek.payParts" : "myWeek.pay";
-  const amounts = { amount: exact(amountCents), parts: exact(partsCents) };
+  const amounts = { amount: noZeros(amountCents), parts: noZeros(partsCents) };
   return t(key, { ...amounts, percent: techPercent });
 }

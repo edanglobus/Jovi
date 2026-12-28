@@ -2,7 +2,7 @@
 // Now is 9:00 PM, Tuesday Dec 22 2026 in Chicago, already Dec 23 in UTC.
 import type { TimeOff } from "@jovi/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { bad, fakeRoutes, good, leave, open, seen, start } from "../../../test/screen.fake";
+import { bad, fakeRoutes, good, leave, open, seen, settle, start } from "../../../test/screen.fake";
 import TeamRoute from "../../app/team/[businessId]";
 import TechRoute from "../../app/team/tech/[userId]";
 import { avi, BUSINESS, dani, mike, NOW, ZONE } from "./fake-team";
@@ -69,6 +69,18 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
+/** The big buttons under who and where: their labels, and a press of one. */
+const quick = (page: Awaited<ReturnType<typeof openTech>>) =>
+  page
+    .parts("QuickActions")
+    .flatMap((part) => part.actions as { label: string; onPress(): void }[]);
+const pressQuick = async (page: Awaited<ReturnType<typeof openTech>>, label: string) => {
+  quick(page)
+    .find((one) => one.label === label)
+    ?.onPress();
+  await settle();
+};
+
 describe("Team on the phone", () => {
   it("Given a tech who is off today, then their row says until when, and a press opens their page", async () => {
     timeOff = [days("2026-12-22", "2026-12-28"), days("2026-12-23", "2026-12-24", mike.userId)];
@@ -99,6 +111,34 @@ describe("a tech's page", () => {
     ]);
     expect(api.asked("setMemberNotes").map(({ body }) => body?.notes)).toEqual([`${NOTE}.`]);
     expect(seen.router.back).toHaveBeenCalledTimes(1);
+  });
+
+  // Spec: agent-os/specs/2026-12-27-2300-people-and-my-time
+  it("Given a tech with a phone, when Call and Text are pressed, then the phone's own apps open; with no phone there are none", async () => {
+    const page = await openTech();
+    await pressQuick(page, "Call");
+    await pressQuick(page, "Text");
+
+    expect(seen.openUrl.mock.calls.map(([url]) => String(url).split(":")[0])).toEqual([
+      "tel",
+      "sms",
+    ]);
+    await leave();
+    members = members.map((one) => ({ ...one, phone: null }));
+    const none = await openTech();
+    expect(none.words()).toContain("Dani Reyes");
+    expect(quick(none)).toEqual([]);
+  });
+
+  it("Given someone who sees every balance, when Money with Dani is pressed, then it opens; someone else has no such row", async () => {
+    const without = (await openTech()).canPress("Money with Dani");
+    await leave();
+    seen.businesses = { [BUSINESS]: ["team.manage", "job.view_all", "balance.view_all"] };
+    const page = await openTech();
+    await page.press("Money with Dani");
+
+    expect(without).toBe(false);
+    expect(seen.router.push).toHaveBeenCalledWith(`/balances/${BUSINESS}/${dani.userId}`);
   });
 
   it("Given nothing changed, then Save is off", async () => {
@@ -140,7 +180,7 @@ describe("a tech's page", () => {
   it("Given days off are being added, when Save is pressed, then the page stays with what was picked, and Save is off", async () => {
     const page = await openTech();
     await page.type("Private notes", NOTE);
-    await page.press("Add days off");
+    await page.press("Add");
     await page.type("First day off", "2026-12-28");
     await page.press("Save");
     await page.press("Save");
@@ -185,7 +225,7 @@ describe("a tech's page", () => {
   it("Given a first and a last day, when they are saved, then they are listed; when removed, then they are gone", async () => {
     const page = await openTech();
     const before = page.words();
-    await page.press("Add days off");
+    await page.press("Add");
     await page.type("First day off", "2026-12-28");
     const followed = page.field("Last day off")?.value;
     await page.type("Last day off", "2027-01-02");
@@ -207,7 +247,7 @@ describe("a tech's page", () => {
   it("Given days that overlap, then a line says so and what was picked stays", async () => {
     api.routes.addTimeOff = () => bad("time_off_overlaps", 409);
     const page = await openTech();
-    await page.press("Add days off");
+    await page.press("Add");
     await page.type("First day off", "2026-12-28");
     await page.press("Save days off");
 

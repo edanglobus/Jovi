@@ -36,3 +36,4 @@
 - [x] Given an item of an estimate or invoice with no quantity, when it is saved, then it is one of them (B888)
 - [x] Given an owner closes their own job on the web, then nobody is asked who has the money or who paid for a part, as on the phone (B889)
 - [x] Given a canceled job, then it is never a customer's last job: the list shows and orders by the newest one that was not canceled, and a customer with only canceled jobs stands at the time they were saved (B891). This replaces the canceled part of B105 and B580
+- [x] Given filters picked on the phone, when they are saved, then the list of saved sets has them; and a push that Expo took keeps its ticket, so a phone that is gone is forgotten (B892)

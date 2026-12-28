@@ -127,7 +127,7 @@ describe("insights: the month", () => {
     expect(cards.map(isPlain)).toEqual(cards.map((_, index) => index > 0));
   });
 
-  it('Given December 22, then the header reads "December 1 to 22, next to your months before it"; given all of November, "November 1 to 30, …"', async () => {
+  it('Given December 22, then the header reads "December 1 to 22"; given all of November, "November 1 to 30, …"', async () => {
     await open();
     const december = [title(), shown()];
     freshPage();
@@ -135,8 +135,8 @@ describe("insights: the month", () => {
     await open("/insights?month=2026-11");
 
     expect(december[0]).toBe("Insights");
-    expect(december[1]).toContain("December 1 to 22, next to your months before it");
-    expect(shown()).toContain("November 1 to 30, next to your months before it");
+    expect(december[1]).toContain("December 1 to 22");
+    expect(shown()).toContain("November 1 to 30");
   });
 
   it('Given 11 booked jobs with a price, then the card reads "About $11,755 by December 31, with the 11 jobs already booked"; given 1, "with the 1 job already booked"', async () => {
@@ -429,7 +429,7 @@ describe("insights: the cards", () => {
     leadSources: { ...leadSources, title },
   });
 
-  it("Given a title of `not_enough_jobs` or `no_jobs`, then the card says so and names nobody; given a null title, then only the topic shows", async () => {
+  it("Given a title of `no_jobs`, then the card says so and names nobody; given `not_enough_jobs` or a null title, then only the topic shows", async () => {
     const cards = ["Job types", "Your techs", HOURS, AREAS, SOURCES];
     answer(nothing({ kind: "not_enough_jobs" }));
     await open();
@@ -442,10 +442,7 @@ describe("insights: the cards", () => {
     await reload();
 
     const anybody = /Lockout|Safe opening|Dani|Carlos|Friday|Austin|Google/;
-    few.forEach((one, index) => {
-      expect(one, cards[index]).toMatch(/not enough|too few|more jobs/i);
-      expect(one).not.toMatch(anybody);
-    });
+    expect(few).toEqual(cards);
     none.forEach((one, index) => {
       expect(one, cards[index]).toMatch(/\bno\b.*\bjobs?\b/i);
       expect(one).not.toMatch(anybody);
@@ -873,7 +870,7 @@ describe("insights: month, states and layout", () => {
 
     // December's numbers never show while October loads.
     expect(waiting).not.toContain("$19,065");
-    expect(waiting).toContain("Calculating revenue…");
+    expect(waiting).toContain("Adding up your numbers…");
     expect(shownMonth()).toBe("November 2026");
     expect(number("Charged")?.[0]).toBe("$21,935");
     expect(shown()).not.toContain("$7,777");

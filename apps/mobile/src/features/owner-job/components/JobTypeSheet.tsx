@@ -4,9 +4,9 @@ import type { JobDetail } from "@jovi/shared";
 import { Button, GroupCard, ListRow } from "@jovi/ui";
 import { isOffline } from "../../auth";
 import { useJobTypes } from "../../new-job";
+import { BottomSheet } from "../../shell";
 import { jobTypeRows, jobTypeSheetWords, type PickedType } from "../edit-job";
 import { ownerJobStateCard } from "../owner-job";
-import { BottomSheet } from "./BottomSheet";
 import { JobStateNote } from "./JobStateNote";
 
 export function JobTypeSheet({

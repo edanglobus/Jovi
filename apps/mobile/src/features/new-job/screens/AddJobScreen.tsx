@@ -90,7 +90,7 @@ function Footer({ form }: { form: OwnJobForm }) {
 }
 
 const useStyles = themed((colors) => ({
-  screen: { flex: 1, backgroundColor: colors.legacy.background },
+  screen: { flex: 1, backgroundColor: colors.bg.page },
   // The gap between the parts of a SheetPage.
   fields: { gap: space.lg },
   locked: { pointerEvents: "none" },

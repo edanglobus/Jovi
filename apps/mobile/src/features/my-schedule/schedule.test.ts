@@ -7,13 +7,14 @@ import {
   businessChips,
   hasScheduleRow,
   refreshEvery,
-  reminderLine,
+  reminderNote,
   SCHEDULE_REFRESH_MS,
+  scheduleRow,
   scheduleState,
   scheduleView,
   statusPill,
-  subtitle,
   timeLabel,
+  todayLine,
 } from "./schedule";
 
 const KEY_PRO = "0193b6a0-7c00-7000-8000-00000000000a";
@@ -131,37 +132,48 @@ describe("timeLabel", () => {
 
 describe("statusPill", () => {
   // Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481): the word and the Badge's look.
-  it("Given accepted, on the way and arrived jobs, when the tech's schedule shows, then they say Accepted, On the way and Arrived", () => {
+  it("Given accepted, on the way and arrived jobs, when the tech's schedule shows, then an accepted one says nothing, the others On the way and Arrived", () => {
     const shown = (["accepted", "on_the_way", "arrived"] as const).map(statusPill);
 
     expect(shown).toEqual([
-      { tone: "neutral", label: "Accepted" },
+      null,
       { tone: "info", hollow: true, label: "On the way" },
       { tone: "info", label: "Arrived" },
     ]);
   });
 });
 
-describe("reminderLine", () => {
-  const settings = new Map<string, NotificationSetting[]>([[KEY_PRO, [reminderSetting(true)]]]);
+// Spec: agent-os/specs/2026-12-27-2300-people-and-my-time
+describe("reminderNote", () => {
+  const two = schedule({ businesses: [keyPro, bobLocks] });
+  const on = (...ids: string[]) =>
+    new Map(ids.map((id) => [id, [reminderSetting(true)]] as [string, NotificationSetting[]]));
+  const both = [job("c1"), job("c2", { businessId: BOB_LOCKS })];
 
-  it('given an accepted job with a scheduled time, when it shows, then "Reminder at <30 min before>" shows in the business zone', () => {
-    expect(reminderLine(job("c1"), "America/New_York", settings)).toMatch(/^Reminder at 1:30\sPM$/);
+  it("given accepted jobs with a time and the reminder on, or its settings not read yet, then it says once that one comes 30 minutes before", () => {
+    const words = "A reminder comes 30 minutes before each job.";
+
+    expect(reminderNote(two, both, on(KEY_PRO, BOB_LOCKS))).toBe(words);
+    expect(reminderNote(two, both, new Map())).toBe(words);
   });
 
-  it('given a "now" job, an on the way job, or a business where I turned job_reminder off, when it shows, then no reminder shows', () => {
+  it("given one business where I turned it off or whose settings are refused, then it names only the other", () => {
+    const off = on(KEY_PRO).set(BOB_LOCKS, [reminderSetting(false)]);
+    const refused = new Map<string, NotificationSetting[] | null>(on(KEY_PRO)).set(BOB_LOCKS, null);
+
+    const words = "A reminder comes 30 minutes before each job of Key Pro.";
+    expect(reminderNote(two, both, off)).toBe(words);
+    expect(reminderNote(two, both, refused)).toBe(words);
+  });
+
+  it('given only "now" jobs, jobs on the way or there, or a business where I turned it off, then there is no line', () => {
     const off = new Map([[KEY_PRO, [reminderSetting(false)]]]);
 
-    expect(reminderLine(job("c1", { scheduledAt: null }), "America/New_York", settings)).toBeNull();
-    expect(
-      reminderLine(job("c2", { status: "on_the_way" }), "America/New_York", settings),
-    ).toBeNull();
-    expect(reminderLine(job("c3", { status: "arrived" }), "America/New_York", settings)).toBeNull();
-    expect(reminderLine(job("c4"), "America/New_York", off)).toBeNull();
-  });
-
-  it("given the settings are not read yet, when a job shows, then the reminder shows (the default is on)", () => {
-    expect(reminderLine(job("c1"), "America/New_York", new Map())).not.toBeNull();
+    for (const parts of [{ scheduledAt: null }, { status: "on_the_way" }, { status: "arrived" }]) {
+      const jobs = [job("c1", parts as Partial<ScheduleJob>)];
+      expect(reminderNote(schedule(), jobs, on(KEY_PRO))).toBeNull();
+    }
+    expect(reminderNote(schedule(), [job("c4")], off)).toBeNull();
   });
 });
 
@@ -181,10 +193,44 @@ describe("businessChips", () => {
   });
 });
 
-describe("subtitle", () => {
-  it("given businesses, when My schedule shows, then the subtitle names their number and the reminder lead", () => {
-    expect(subtitle(2)).toBe("2 businesses · a reminder 30 min before each scheduled job");
-    expect(subtitle(1)).toBe("1 business · a reminder 30 min before each scheduled job");
+describe("todayLine", () => {
+  const tomorrow = { day: "2026-12-16", start: "2026-12-16T14:00:00.000Z" };
+  const line = (jobs: ScheduleJob[], at = "2026-12-15T15:00:00.000Z") =>
+    todayLine(schedule({ jobs }), new Date(at)).replace(/\u202f/g, " ");
+
+  it("given jobs today, then it says how many are to do and when the next one starts, never one of tomorrow", () => {
+    const early = job("c0", { status: "arrived", start: "2026-12-15T14:00:00.000Z" });
+
+    expect(line([early, job("c1"), job("c2", tomorrow)])).toBe("2 to do today, next at 2:00 PM");
+    expect(line([early, job("c2", tomorrow)])).toBe("1 to do today");
+    // Its time passed: "next" would send the tech to the past.
+    expect(line([job("c1")], "2026-12-15T20:00:00.000Z")).toBe("1 to do today");
+  });
+
+  it("given one business picked, then it counts only the jobs of that one, as the list does", () => {
+    const both = schedule({ jobs: [job("c1")] });
+    const text = (id: string) => todayLine(both, new Date("2026-12-15T15:00:00.000Z"), id);
+
+    expect(text(KEY_PRO).replace(/\u202f/g, " ")).toBe("1 to do today, next at 2:00 PM");
+    expect(text(BOB_LOCKS)).toBe("Nothing booked today");
+  });
+
+  it("given none today, then it says nothing is booked, not that the day is over", () => {
+    expect(line([])).toBe("Nothing booked today");
+    expect(line([job("c2", tomorrow)])).toBe("Nothing booked today");
+  });
+});
+
+describe("scheduleRow", () => {
+  it("given a job, then its time leads, over the address without state and zip, and the business only when asked for", () => {
+    const row = job("c1", { address: "14 Park Row, Springfield, NJ 07081" });
+    const plain = (shows: boolean) => {
+      const { title, line, lead } = scheduleRow(schedule(), row, shows);
+      return [lead, title, line].map((one) => one.replace(/\u202f/g, " "));
+    };
+
+    expect(plain(false)).toEqual(["2:00 PM", "2:00 PM, Car lockout", "14 Park Row, Springfield"]);
+    expect(plain(true)[2]).toBe("14 Park Row, Springfield\nKey Pro");
   });
 });
 

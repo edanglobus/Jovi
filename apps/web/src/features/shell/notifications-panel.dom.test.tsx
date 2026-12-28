@@ -282,7 +282,7 @@ describe("notifications panel", () => {
     expect(bell()?.getAttribute("aria-expanded")).toBe("false");
   });
 
-  it('WQ17. Given an `export_ready` row whose export is `ready` with 2,480 jobs and `expiresAt` Dec 28, when the panel shows, then the row reads "Your export is ready", "2,480 jobs · ready until Dec 28", its time ("Now", "2 h", "Dec 12"), an unread dot when `readAt` is null, and a Download button', async () => {
+  it('WQ17. Given an `export_ready` row whose export is `ready` with 2,480 jobs and `expiresAt` Dec 28, when the panel shows, then the row reads "Your Excel file is ready", "2,480 jobs · ready until Dec 28", its time ("Now", "2 h", "Dec 12"), an unread dot when `readAt` is null, and a Download button', async () => {
     api.list = page([
       row({ id: NOTE_1, exportId: EXPORT_1, createdAt: NOW }),
       row({ id: NOTE_2, exportId: EXPORT_2, createdAt: "2026-12-21T16:00:00.000Z" }),
@@ -298,7 +298,7 @@ describe("notifications panel", () => {
 
     const [now, twoHours, december] = rows();
     for (const one of [now, twoHours, december]) {
-      expect(words(one)).toContain("Your export is ready");
+      expect(words(one)).toContain("Your Excel file is ready");
       expect(words(one)).toContain("2,480 jobs · ready until Dec 28");
       expect(buttonIn(one, "Download")).toBeDefined();
     }
@@ -332,7 +332,7 @@ describe("notifications panel", () => {
     await openPanel();
     const asked = api.exportsAsked.length;
 
-    await press(buttonIn(rowWith("Your export is ready"), "Download"));
+    await press(buttonIn(rowWith("Your Excel file is ready"), "Download"));
 
     expect(asked).toBeGreaterThan(0);
     expect(api.exportsAsked.length).toBe(asked + 1);
@@ -346,9 +346,9 @@ describe("notifications panel", () => {
     await openPanel();
     api.getExport = () => failed("storage_unavailable");
 
-    await press(buttonIn(rowWith("Your export is ready"), "Download"));
+    await press(buttonIn(rowWith("Your Excel file is ready"), "Download"));
 
-    const shown = rowWith("Your export is ready");
+    const shown = rowWith("Your Excel file is ready");
     expect(words(shown)).toMatch(/couldn.t get the file/i);
     expect(buttonIn(shown, "Download")?.disabled).toBe(false);
     expect(clicks).toEqual([]);
@@ -455,7 +455,7 @@ describe("notifications panel download edges", () => {
         return answer;
       };
 
-      await press(buttonIn(rowWith("Your export is ready"), "Download"));
+      await press(buttonIn(rowWith("Your Excel file is ready"), "Download"));
 
       const shown = rowWith(title);
       expect(shown).toBeDefined();
@@ -471,21 +471,23 @@ describe("notifications panel download edges", () => {
     api.markRead = () => failed("internal");
     await openPanel();
 
-    await press(buttonIn(rowWith("Your export is ready"), "Download"));
+    await press(buttonIn(rowWith("Your Excel file is ready"), "Download"));
 
     expect(clicks).toEqual([{ href: FILE_URL, hidden: true }]);
     expect(warn).toHaveBeenCalledWith("notification mark read failed", { notificationId: NOTE_1 });
     expect(JSON.stringify(warn.mock.calls)).not.toContain(FILE_URL);
-    expect(rowWith("Your export is ready")?.querySelector('[aria-label="Unread"]')).not.toBeNull();
+    expect(
+      rowWith("Your Excel file is ready")?.querySelector('[aria-label="Unread"]'),
+    ).not.toBeNull();
   });
 
   it("WQ29. Given the row's export read and Download both fail, then \"We couldn't get the file\" shows once", async () => {
     api.getExport = () => failed("storage_unavailable");
     await openPanel();
 
-    await press(buttonIn(rowWith("Your export is ready"), "Download"));
+    await press(buttonIn(rowWith("Your Excel file is ready"), "Download"));
 
-    const shown = rowWith("Your export is ready");
+    const shown = rowWith("Your Excel file is ready");
     expect(words(shown).match(/couldn.t get the file/gi)).toHaveLength(1);
     expect(buttonIn(shown, "Download")?.disabled).toBe(false);
   });

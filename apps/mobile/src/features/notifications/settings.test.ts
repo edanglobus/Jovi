@@ -6,6 +6,7 @@ import {
   businessChips,
   changeAction,
   firstBusiness,
+  settingGroups,
   settingRows,
   settingsRequest,
   settingsState,
@@ -104,10 +105,13 @@ describe("estimate answers (B333)", () => {
     });
   });
 
-  it("Given both kinds, when their switches show, then they read Estimate approved and Estimate declined", () => {
+  it("Given both kinds, when their switches show, then they say what the customer did", () => {
     const rows = settingRows(withEstimates().filter((s) => s.audience === "everyone"));
 
-    expect(rows.map((row) => row.title)).toEqual(["Estimate approved", "Estimate declined"]);
+    expect(rows.map((row) => row.title)).toEqual([
+      "A customer approves an estimate",
+      "A customer declines an estimate",
+    ]);
   });
 });
 
@@ -127,6 +131,27 @@ describe("settingRows", () => {
     const [row] = settingRows(all().filter((s) => s.category === "job_reminder"));
 
     expect(row).toMatchObject({ on: true, disabled: false, note: null });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-27-2350-dashboard-and-insights
+describe("settingGroups", () => {
+  it("Given an owner who also takes jobs, then the switches stand under what they are about, each once", () => {
+    const groups = settingGroups(all());
+
+    expect(groups.map(({ title }) => title)).toEqual([
+      "Your jobs",
+      "Your team's jobs",
+      "Money",
+      "Estimates and invoices",
+    ]);
+    expect(groups.flatMap(({ rows }) => cats(rows)).sort()).toEqual([...TECH, ...OWNER].sort());
+  });
+
+  it("Given a tech, then no group without a switch shows", () => {
+    const groups = settingGroups(all().filter((s) => s.audience === "tech"));
+
+    expect(groups.map(({ title }) => title)).toEqual(["Your jobs", "Money"]);
   });
 });
 

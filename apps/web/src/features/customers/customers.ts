@@ -120,6 +120,10 @@ export function cardLine(customer: CustomerListItem, timeZone: string, now: Date
 
 export const moneyText = (cents: number): string => formatMoney(cents as Cents);
 
+/** What they paid so far; "—" with nothing yet, so the ones who paid stand out. */
+export const spentText = (cents: number): string =>
+  cents === 0 ? t("customers.none") : moneyText(cents);
+
 /** The pages read so far as one: every customer once, and the newest page's count and cursor. */
 export function heldPage(pages: readonly CustomerSearchPage[]): CustomerSearchPage | undefined {
   const last = pages.at(-1);
@@ -171,7 +175,6 @@ export function statsOf(
     {
       label: t("customers.drawer.spent"),
       value: moneyText(spentCents),
-      positive: spentCents > 0,
     },
     { label: t("customers.drawer.jobs"), value: String(jobs) },
     ...(last

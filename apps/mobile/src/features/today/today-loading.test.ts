@@ -114,13 +114,13 @@ afterEach(async () => {
 });
 
 describe("Today while it loads", () => {
-  it("Given a board not read yet, then Needs you and Your techs show with gray rows, and a screen reader hears one line", async () => {
+  it("Given a board not read yet, then Today's jobs and Your techs show with gray rows, and a screen reader hears one line", async () => {
     seen.businesses = { [A]: OWNER_WHO_WORKS };
     reads.boards = [board("loading")];
 
     const page = await open(TodayScreen);
 
-    expect(page.words()).toEqual(expect.arrayContaining(["Needs you", "Your techs"]));
+    expect(page.words()).toEqual(expect.arrayContaining(["Today's jobs", "Your techs"]));
     expect(page.parts("LoadingRows")).toHaveLength(2);
     expect(readAsOne(page.all())).toEqual([LOADING]);
     expect(page.canPress("Try again")).toBe(false);

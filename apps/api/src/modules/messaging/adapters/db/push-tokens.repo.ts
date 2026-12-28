@@ -40,7 +40,7 @@ export function createPushDevices(db: Db): PushDevices {
     // jsonb [{ id, token }]: the SQL finds each token's row and the notification's business.
     keepTickets: (notificationId, tickets) =>
       db.asSystem(async (query) => {
-        await query("select messaging.keep_push_tickets($1, $2::jsonb)", [
+        await query("select messaging.keep_push_tickets($1, $2::text::jsonb)", [
           notificationId,
           JSON.stringify(tickets.map(({ ticketId, token }) => ({ id: ticketId, token }))),
         ]);

@@ -4,8 +4,8 @@
 // `state` (InsightsState), `chips` (from `yearChips`), `rows` (from `archiveRows`), `onYear(year)`
 // and `onRetry()`. Assumed markup: the title is the page's <h1>; each month row has the table's
 // open button, named with its month; the settlement is a Badge.
-// B210 (agent-os/specs/2026-12-15-1630-archive-avg-ticket): an Avg. ticket column between
-// Settlement and vs prev.; the table's header cells are <th>.
+// B210 (agent-os/specs/2026-12-15-1630-archive-avg-ticket): an Average job column between
+// Settlement and vs month before; the table's header cells are <th>.
 // B211 (agent-os/specs/2026-12-15-1700-archive-export): props `showExport`, `exporting`,
 // `canExport`, `banner` (`ExportBanner` or null), `onExport()` and `onRetryExport()`; the header's
 // action is the B106 Export to Excel button when `showExport`.
@@ -119,37 +119,36 @@ const cutOnOneLine = (html: string, words: string) =>
   );
 
 describe("archive page avg. ticket", () => {
-  it("Given the table, when it shows, then the columns read Month, Revenue, Profit, Jobs, Settlement, Avg. ticket, vs prev. in that order", () => {
+  it("Given the table, when it shows, then the columns read Month, Charged, You kept, Jobs, Average job, vs month before in that order", () => {
     const page = htmlOf(<ArchivePanel {...props()} />);
 
     const found = headers(page);
 
     expect(found).toEqual([
       "Month",
-      "Revenue",
-      "Profit",
+      "Charged",
+      "You kept",
       "Jobs",
-      "Settlement",
-      "Avg. ticket",
-      "vs prev.",
+      "Average job",
+      "vs month before",
     ]);
   });
 
-  it('Given November 2026 with `averageCents` 12972, when its row shows, then Avg. ticket reads "$130"', () => {
+  it('Given November 2026 with `averageCents` 12972, when its row shows, then Average job reads "$130"', () => {
     const page = htmlOf(<ArchivePanel {...props()} />);
 
     const november = plain(tableRows(page)[1] ?? "");
 
-    expect(november).toContain("Closed $130");
+    expect(november).toContain("142 $130");
   });
 
-  it('Given a month with `averageCents` null, when its row shows, then Avg. ticket reads "—"', () => {
+  it('Given a month with `averageCents` null, when its row shows, then Average job reads "—"', () => {
     const months = [month("2026-12", { jobsDone: 0, averageCents: null }), month("2026-11")];
     const rows = archiveRows(months, 2026);
 
     const page = htmlOf(<ArchivePanel {...props({ rows })} />);
 
-    expect(plain(tableRows(page)[0] ?? "")).toContain("Closed — Same");
+    expect(plain(tableRows(page)[0] ?? "")).toContain("0 — Same");
   });
 
   it('Given a very large average, when its row shows, then the value stays on one line cut with "…"', () => {
@@ -163,26 +162,38 @@ describe("archive page avg. ticket", () => {
 });
 
 describe("archive page", () => {
-  it('Given the header, when it shows, then it reads "History" and "Every month since you started. Open a month to see its numbers and closed jobs."', () => {
+  it('Given the header, when it shows, then it reads "History" and "Every month since you started"', () => {
     const page = htmlOf(<ArchivePanel {...props()} />);
 
     const title = /<h1\b[^>]*>(.*?)<\/h1>/s.exec(page)?.[1] ?? "";
 
     expect(plain(title)).toBe("History");
-    expect(plain(page)).toContain(
-      "Every month since you started. Open a month to see its numbers and closed jobs.",
-    );
+    expect(plain(page)).toContain("Every month since you started");
   });
 
-  it("Given a month with `settlement` open, when its row shows, then it shows the Open pill; given closed, the Closed pill", () => {
+  it("Given a month with `settlement` open, when its row shows, then it says Not settled up; given closed, nothing, as most are", () => {
     const page = htmlOf(<ArchivePanel {...props()} />);
 
     const [december, november] = tableRows(page);
 
-    expect(badges(december ?? "").map((one) => one.words)).toEqual(["Open"]);
+    expect(badges(december ?? "").map((one) => one.words)).toEqual(["Not settled up"]);
     expect(badges(december ?? "")[0]?.dot).not.toContain("bg-status-success");
-    expect(badges(november ?? "").map((one) => one.words)).toEqual(["Closed"]);
-    expect(badges(november ?? "")[0]?.dot).toContain("bg-status-success");
+    expect(badges(november ?? "")).toEqual([]);
+  });
+
+  // Spec: agent-os/specs/2026-12-27-2350-dashboard-and-insights
+  it("Given every month imported, then it is said once under the table; given only some, on their rows", () => {
+    const months = (both: number) => [
+      month("2026-12", { importedJobs: 3 }),
+      month("2026-11", { importedJobs: both }),
+    ];
+    const all = plain(htmlOf(<ArchivePanel {...props({ rows: archiveRows(months(3), 2026) })} />));
+    const some = plain(htmlOf(<ArchivePanel {...props({ rows: archiveRows(months(0), 2026) })} />));
+
+    expect(all).toContain("All these months have jobs from your file.");
+    expect(all.match(/Imported/g)).toBeNull();
+    expect(some.match(/Imported/g)).toHaveLength(1);
+    expect(some).not.toContain("All these months");
   });
 
   it("Given the row of November 2026, when it is clicked, then `/insights?month=2026-11` opens", () => {
@@ -257,14 +268,14 @@ const emptyState = (html: string) => {
 };
 
 describe("archive page empty state", () => {
-  it('Given an empty answer, when the page shows, then "Nothing collected in this period" and "Revenue and pay are calculated from collected jobs." show with the chart icon', () => {
+  it('Given an empty answer, when the page shows, then "Nothing collected in this period" and "A month shows here once a job in it is closed." show with the chart icon', () => {
     const page = htmlOf(<ArchivePanel {...emptyProps()} />);
 
     const found = emptyState(page);
 
     expect(found).toEqual({
       title: "Nothing collected in this period",
-      body: "Revenue and pay are calculated from collected jobs.",
+      body: "A month shows here once a job in it is closed.",
       chart: true,
     });
   });
@@ -288,9 +299,7 @@ describe("archive page empty state", () => {
     const title = /<h1\b[^>]*>(.*?)<\/h1>/s.exec(withExport)?.[1] ?? "";
 
     expect(plain(title)).toBe("History");
-    expect(plain(withExport)).toContain(
-      "Every month since you started. Open a month to see its numbers and closed jobs.",
-    );
+    expect(plain(withExport)).toContain("Every month since you started");
     expect(emptyState(withExport).title).toBe("Nothing collected in this period");
     expect(buttonWords(withExport)).toContain("Export to Excel");
     expect(buttonWords(without)).not.toContain("Export to Excel");

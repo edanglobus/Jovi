@@ -2,10 +2,10 @@
 // features/cancel-job. Spec: agent-os/specs/2026-12-15-1805-cancel-taken-job-app
 import { type BoardJob, statusWord } from "@jovi/shared";
 import { personName, t } from "../../i18n";
-import { jobRowRoute, type Me } from "../job-words";
+import { commas, jobRowRoute, jobTitle, type Me } from "../job-words";
 
 /**
- * Job actions: "{job type} · {tech}", the status, then Open the job and Cancel job, each only when
+ * Job actions: the customer and the job type, the status and who has it, then Open the job and Cancel job, each only when
  * the person may (display only). Null when they may do neither: the row is no button.
  */
 export function jobActions(
@@ -19,10 +19,11 @@ export function jobActions(
   const mayCancel = actions.includes("job.cancel");
   if (!href && !mayCancel) return null;
   return {
-    title: job.techId
-      ? t("board.actions.title", { jobType: job.jobType.name, tech: personName(job.techName) })
-      : job.jobType.name,
-    status: t(`status.${statusWord(job.status)}`),
+    title: jobTitle(job),
+    status: commas([
+      t(`status.${statusWord(job.status)}`),
+      job.techId ? personName(job.techName) : null,
+    ]),
     open: href ? { title: t("board.actions.open"), href } : null,
     cancel: mayCancel
       ? { title: t("board.actions.cancel"), subtitle: t("board.actions.cancelHint") }

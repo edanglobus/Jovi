@@ -18,6 +18,8 @@ export type ArchiveRow = {
   revenue: string;
   profit: string;
   jobs: string;
+  /** "29 jobs" */
+  jobsLine: string;
   average: string;
   settlement: HistoryMonth["settlement"];
   /** Has jobs that came from an owner's file (B856). */
@@ -80,6 +82,7 @@ export const archiveRows = (months: HistoryMonth[], year: ArchiveYear): ArchiveR
       revenue: showNumber("money", one.revenueCents),
       profit: profitText(one.businessProfitCents),
       jobs: showNumber("count", one.jobsDone),
+      jobsLine: t("insights.jobsCount", { count: one.jobsDone }),
       average: showNumber("money", one.averageCents),
       settlement: one.settlement,
       isImported: (one.importedJobs ?? 0) > 0,
@@ -87,6 +90,17 @@ export const archiveRows = (months: HistoryMonth[], year: ArchiveYear): ArchiveR
       href: insightsHref(one.month),
     }))
     .filter((row) => year === "all" || row.month.startsWith(`${year}-`));
+
+/** Said once under the table when it is so for every month, else on the rows it is about. */
+export function importedMonths(rows: ArchiveRow[]): { rows: ArchiveRow[]; note: string | null } {
+  if (!rows.some((row) => row.isImported)) return { rows, note: null };
+  const note = t("insights.importedNote");
+  if (rows.length === 1 || !rows.every((row) => row.isImported)) return { rows, note };
+  return {
+    rows: rows.map((row) => ({ ...row, isImported: false })),
+    note: `${t("insights.importedAll")} ${note}`,
+  };
+}
 
 /**
  * The export ask (B211): the year's done and canceled jobs, its bounds in the business time zone;

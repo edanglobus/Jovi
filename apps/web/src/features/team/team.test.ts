@@ -5,7 +5,7 @@
 // - teamBusiness(businesses) -> the first business id with `team.manage`, or null
 // - teamRows(members) -> TeamRow[]: members only, in API order (B479: invites wait in their own table,
 //   waiting-invites.dom.test.tsx). TeamRow = { key, name, under, share, status } (B348) where under is
-//   the line under the name (null: none) and status is "Active" or "Disabled"
+//   the line under the name (null: none) and status is null or "Disabled"
 // The invite form checks moved to features/ui/invite.test.ts (B290).
 import type { BusinessActions, TeamMember } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
@@ -82,7 +82,7 @@ describe("team list", () => {
     expect(one).toMatchObject({
       name: "Dani Levi",
       under: "347-555-0101",
-      status: "Active",
+      status: null,
     });
     expect(two).toMatchObject({ name: "Sam Hill", status: "Disabled" });
     expect(boss).toMatchObject({ name: "Avi Cohen", under: "Owner · 718-555-0100" });

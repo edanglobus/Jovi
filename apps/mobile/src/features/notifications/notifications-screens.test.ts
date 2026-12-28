@@ -148,7 +148,7 @@ describe("the list", () => {
     const inbox = await open(InboxRoute);
 
     await inbox.press("You have a new job offer");
-    await inbox.press("Your export is ready");
+    await inbox.press("Your Excel file is ready");
 
     expect(api.asked("readNotification").map(({ params }) => params?.notificationId)).toEqual([
       idOf(1),
@@ -397,14 +397,14 @@ describe("the settings", () => {
     const settings = await open(SettingsRoute);
     const shown = settings.switches();
 
-    await settings.toggle("Job reminder", false);
+    await settings.toggle("Your next job is coming up", false);
 
     expect(shown).toEqual([
-      { label: "Job offer", on: true, disabled: true },
-      { label: "Job reminder", on: true, disabled: false },
-      { label: "Week closed", on: false, disabled: false },
+      { label: "A job is offered to you", on: true, disabled: true },
+      { label: "Your next job is coming up", on: true, disabled: false },
+      { label: "You were settled up", on: false, disabled: false },
     ]);
-    expect(settings.reads("Job offer", "Always on")).toBe(true);
+    expect(settings.reads("A job is offered to you", "Always on")).toBe(true);
     expect(api.asked("setNotificationSetting")).toEqual([
       { params: { category: "job_reminder" }, body: { businessId: A, enabled: false } },
     ]);
@@ -424,8 +424,8 @@ describe("the settings", () => {
     await two.pick("Business 2");
 
     expect(chips).toEqual(["Business 1", "Business 2"]);
-    expect(first).toEqual(["Job reminder"]);
-    expect(two.switches().map(({ label }) => label)).toEqual(["Week closed"]);
+    expect(first).toEqual(["Your next job is coming up"]);
+    expect(two.switches().map(({ label }) => label)).toEqual(["You were settled up"]);
     await leave();
     seen.businesses = { [A]: TECH };
     expect((await open(SettingsRoute)).chips()).toEqual([]);
@@ -526,7 +526,7 @@ describe("refused reads", () => {
       const save = held();
       api.routes.setNotificationSetting = save.route;
       const settings = await open(SettingsRoute);
-      await settings.toggle("Job reminder", false);
+      await settings.toggle("Your next job is coming up", false);
       api.routes.listNotificationSettings = () => bad("permission_denied", 403);
       await readAgain();
       const refused = settings.switches();

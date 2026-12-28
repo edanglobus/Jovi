@@ -170,13 +170,13 @@ describe("the job beside the list", () => {
   it("Given a phone and an address, then Call is `tel:`, Text is `sms:` and Map asks which map app; given none, then those links are not shown", async () => {
     await openJob(kevin());
     const hrefs = ["Call", "Text"].map((name) => link(name)?.getAttribute("href") ?? "");
-    const map = inDialog("Map");
+    const map = inDialog("Directions");
     const customer = { id: "0193b6a0-7c00-7000-8000-0000000000c1", name: "Kevin Brooks" };
     await openJob(kevin({ address: null }), {
       customer: { ...customer, phone: "", address: "", notes: null },
     });
 
-    const none = ["Call", "Text", "Map"].filter((name) => link(name) ?? inDialog(name));
+    const none = ["Call", "Text", "Directions"].filter((name) => link(name) ?? inDialog(name));
 
     expect(hrefs).toEqual([`tel:${PHONE}`, `sms:${PHONE}`]);
     expect(map?.getAttribute("aria-haspopup")).toBe("menu");

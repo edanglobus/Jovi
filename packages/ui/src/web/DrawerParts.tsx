@@ -261,7 +261,8 @@ export type DrawerOpenRowProps = {
   title: string;
   line: string;
   amount?: string | undefined;
-  badge: { words: string; tone: BadgeTone; hollow?: boolean | undefined };
+  /** Left out when there is nothing to say: a done job shows its amount instead. */
+  badge?: { words: string; tone: BadgeTone; hollow?: boolean | undefined } | undefined;
   onOpen: () => void;
 };
 
@@ -282,9 +283,11 @@ export function DrawerOpenRow({ title, line, amount, badge, onOpen }: DrawerOpen
           {amount ? (
             <span className="font-[500] text-text-primary tabular-nums">{amount}</span>
           ) : null}{" "}
-          <Badge tone={badge.tone} hollow={badge.hollow}>
-            {badge.words}
-          </Badge>
+          {badge ? (
+            <Badge tone={badge.tone} hollow={badge.hollow}>
+              {badge.words}
+            </Badge>
+          ) : null}
         </span>
         <span aria-hidden="true" className="flex shrink-0 text-fg-icon">
           <Icon name="chevron-forward" size={16} />

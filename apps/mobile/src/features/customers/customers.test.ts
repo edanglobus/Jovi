@@ -7,6 +7,7 @@ import {
   cardTimeZone,
   customerRow,
   customersScreenState,
+  listParts,
   newJobButtonLabel,
   searchTerm,
   showCustomersButton,
@@ -87,13 +88,13 @@ describe("cardJobRow", () => {
     );
     const canceled = cardJobRow(job({ status: "canceled" }), "America/Chicago", NOW);
 
-    expect(done).toMatchObject({ title: "Car lockout · #1001", line: "Dec 14, Mike, Done" });
+    expect(done).toMatchObject({ title: "Car lockout · #1001", line: "Dec 14, Mike" });
     expect(open.line).toBe("Dec 14, Needs a tech");
     expect(canceled.line).toBe("Dec 14, Mike, Canceled");
     // An imported job: the file's tech, who is no member here.
     expect(
       cardJobRow(job({ techId: null, techName: "Old Sam" }), "America/Chicago", NOW).line,
-    ).toBe("Dec 14, Old Sam, Done");
+    ).toBe("Dec 14, Old Sam");
   });
 
   it("Given a job done before its planned day, then its line says both days (B627)", () => {
@@ -103,7 +104,7 @@ describe("cardJobRow", () => {
       NOW,
     );
 
-    expect(row.line).toBe("Dec 14, Mike, Done, Originally Dec 17");
+    expect(row.line).toBe("Dec 14, Mike, Originally Dec 17");
   });
 
   // Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481). `dot` is the Badge's look.
@@ -202,13 +203,13 @@ describe("cardTimeZone", () => {
 const jobNumber = (n: number) => `#${n}`;
 
 describe("cardJobRow job number", () => {
-  it('Given a customer job 1851 on Dec 17 done by Dani, when the customer card lists it, then the row title is "Car lockout · #1851" and the line "Dec 17, Dani, Done"', () => {
+  it('Given a customer job 1851 on Dec 17 done by Dani, when the customer card lists it, then the row title is "Car lockout · #1851" and the line "Dec 17, Dani"', () => {
     const done = job({ number: 1851, techName: "Dani", start: "2026-12-17T16:00:00.000Z" });
 
     const row = cardJobRow(done, "America/Chicago", NOW);
 
     expect(row.title).toBe(`Car lockout · ${jobNumber(1851)}`);
-    expect(row.line).toBe("Dec 17, Dani, Done");
+    expect(row.line).toBe("Dec 17, Dani");
   });
 
   it('Given a customer job 1851 with no tech, when the customer card lists it, then the row line is "Dec 17, Needs a tech"', () => {
@@ -234,5 +235,59 @@ describe("the text of a customer search", () => {
     const sent = typed.map(searchTerm);
 
     expect(sent).toEqual(["Maria Lopez", "Maria", undefined, undefined]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-27-2300-people-and-my-time
+describe("listParts", () => {
+  const zones = { [KEY_PRO]: "America/Chicago" };
+  const on = (start: string | null) =>
+    item({ lastJob: start === null ? null : { start, jobType: "Lockout" } });
+  // 9 PM on Dec 23 in Chicago.
+  const tomorrow = on("2026-12-24T16:00:00.000Z");
+  const earlierToday = on("2026-12-23T14:00:00.000Z");
+  const yesterday = on("2026-12-22T16:00:00.000Z");
+
+  it('Given jobs tomorrow, earlier today and yesterday, then the first two are one card "Today and coming up" and the third its own card "Lately"', () => {
+    expect(listParts([tomorrow, earlierToday, yesterday], zones, NOW)).toEqual([
+      { title: "Today and coming up", isFirst: true, isLast: false },
+      { isFirst: false, isLast: true },
+      { title: "Lately", isFirst: true, isLast: true },
+    ]);
+  });
+
+  it('Given only old jobs, or a time zone that is not read yet, then all of it is one card "Lately"', () => {
+    const one = [
+      { title: "Lately", isFirst: true, isLast: false },
+      { isFirst: false, isLast: true },
+    ];
+
+    expect(listParts([yesterday, yesterday], zones, NOW)).toEqual(one);
+    expect(listParts([tomorrow, yesterday], {}, NOW)).toEqual(one);
+  });
+
+  it("Given a customer with no job among the coming ones, then the first card isn't cut there", () => {
+    const titles = listParts([tomorrow, on(null), earlierToday, yesterday], zones, NOW).map(
+      (part) => part.title,
+    );
+
+    expect(titles).toEqual(["Today and coming up", undefined, undefined, "Lately"]);
+  });
+
+  it("Given customers with no job, then they are among the coming ones only when one of those follows", () => {
+    const titles = (items: CustomerListItem[]) =>
+      listParts(items, zones, NOW).map((part) => part.title);
+
+    expect(titles([tomorrow, on(null), yesterday])).toEqual([
+      "Today and coming up",
+      "Lately",
+      undefined,
+    ]);
+    expect(titles([on(null), yesterday])).toEqual(["Lately", undefined]);
+    expect(titles([on(null), on(null)])).toEqual(["Lately", undefined]);
+  });
+
+  it("Given no customers, then there are no parts", () => {
+    expect(listParts([], zones, NOW)).toEqual([]);
   });
 });

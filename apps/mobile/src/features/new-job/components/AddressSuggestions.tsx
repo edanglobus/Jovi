@@ -1,6 +1,7 @@
 // The list under the New job address field (B82, design new-job-new-job-phone-first.png): the
 // customer's last address and properties first, then suggestions.
-import { radius, space, textStyles, themed } from "@jovi/ui";
+import { tokens } from "@jovi/shared";
+import { radius, space, themed } from "@jovi/ui";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { type AddressRow, suggestionText } from "../address-suggest";
@@ -43,12 +44,12 @@ const useStyles = themed((colors) => ({
   list: {
     borderRadius: radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.legacy.separator,
-    backgroundColor: colors.legacy.surface,
+    borderColor: colors.border.default,
+    backgroundColor: colors.bg.surface,
     overflow: "hidden",
   },
   row: { paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.xs },
-  pressed: { backgroundColor: colors.legacy.accentSoft },
-  text: { ...textStyles.body, color: colors.legacy.ink },
-  note: { ...textStyles.footnote, color: colors.legacy.inkMuted },
+  pressed: { backgroundColor: colors.bg.selected },
+  text: { ...tokens.text.body, color: colors.text.primary },
+  note: { ...tokens.text.bodySmall, color: colors.text.tertiary },
 }));

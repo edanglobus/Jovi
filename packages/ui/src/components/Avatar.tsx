@@ -1,5 +1,6 @@
 // Phone Avatar (Figma 287:36): initials on a soft tint, the same as the web's for a name.
-// The doors may not import each other, so the two rules are written again; a test compares them.
+// The doors may not import each other, so the tint rule is written again; a test compares them.
+import { initialsOf } from "@jovi/shared";
 import { Text, View, type ViewProps } from "react-native";
 import type { NativeProps } from "../native-props";
 
@@ -29,17 +30,6 @@ const TINTS: readonly Tint[] = [
   { box: "bg-status-warning-bg", text: "text-status-warning" },
 ];
 
-/** First letters of the first two words: "Dana Rosen" -> "DR". */
-function initials(name: string): string {
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((word) => Array.from(word)[0] ?? "")
-    .join("")
-    .toUpperCase();
-}
-
 function tintOf(name: string): Tint {
   let sum = 0;
   for (const char of name) sum += char.codePointAt(0) ?? 0;
@@ -59,7 +49,7 @@ export function Avatar({ name, size = "md", ...props }: AvatarProps) {
     >
       {/* The circle does not grow, so its letters don't either; the name is read aloud. */}
       <Text aria-hidden allowFontScaling={false} className={`font-sans ${shape.text} ${tint.text}`}>
-        {initials(name)}
+        {initialsOf(name)}
       </Text>
     </View>
   );

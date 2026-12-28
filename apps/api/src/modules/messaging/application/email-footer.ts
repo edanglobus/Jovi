@@ -43,8 +43,8 @@ export function htmlFooter(
   { unsubscribe, privacy }: FooterLinks,
 ) {
   const lines = [name, ...addressLines(address)].map(escapeHtml).join("<br>");
-  const legal = privacy
-    ? `${escapeHtml(sentWith(name))}<br><a href="${escapeHtml(privacy)}">Privacy</a> · `
-    : "";
-  return `<hr><p>${lines}</p><p>${escapeHtml(why(name))}<br>${legal}<a href="${escapeHtml(unsubscribe)}">Unsubscribe</a></p>`;
+  const link = (href: string, label: string) =>
+    `<a href="${escapeHtml(href)}" style="color:inherit">${label}</a>`;
+  const legal = privacy ? `${escapeHtml(sentWith(name))}<br>${link(privacy, "Privacy")} · ` : "";
+  return `<p style="margin:0 0 12px">${lines}</p><p style="margin:0">${escapeHtml(why(name))}<br>${legal}${link(unsubscribe, "Unsubscribe")}</p>`;
 }

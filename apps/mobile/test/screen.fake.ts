@@ -511,6 +511,9 @@ export async function shell() {
     ...handoff,
     ...alertRow,
     ...checkRow,
+    // The real one needs the phone's safe area, which is no part of a test here.
+    BottomSheet: ({ isOpen = true, action: link, footer, children, title, line }: Props) =>
+      isOpen ? host("BottomSheet", { title, body: line }, [action(link), children, footer]) : null,
     ...zone,
     ...active,
     useTabBarRoom: () => 0,

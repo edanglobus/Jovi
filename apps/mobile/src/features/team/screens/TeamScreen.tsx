@@ -1,9 +1,9 @@
 // Team, opened from Business settings (B480, design/v4/invite-tech/phone-team.png): who is waiting to join, then the techs.
 // ../team.ts says what shows; this draws it.
-import { Button, FormNote, GroupCard, ListRow, space, textStyles, themed } from "@jovi/ui";
+import { tokens } from "@jovi/shared";
+import { Button, FormNote, GroupCard, ListRow, space, themed } from "@jovi/ui";
 import { router } from "expo-router";
-import type { ReactNode } from "react";
-import { RefreshControl, ScrollView, Text, View } from "react-native";
+import { RefreshControl, ScrollView, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { BackPage } from "../../shell";
@@ -64,8 +64,12 @@ function Content({
   return (
     <>
       {offline ? <FormNote announce>{offline}</FormNote> : null}
-      {waiting ? <Section title={waiting.title}>{waiting.rows.map(waitingRow)}</Section> : null}
-      {techs ? <Section title={techs.title}>{techs.rows.map(techRow)}</Section> : null}
+      {waiting ? <GroupCard title={waiting.title}>{waiting.rows.map(waitingRow)}</GroupCard> : null}
+      {techs ? (
+        <GroupCard title={techs.title} count={techs.share}>
+          {techs.rows.map(techRow)}
+        </GroupCard>
+      ) : null}
       {empty ? (
         <>
           <Text style={styles.empty}>{empty.line}</Text>
@@ -73,18 +77,6 @@ function Content({
         </>
       ) : null}
     </>
-  );
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  const styles = useStyles();
-  return (
-    <View style={styles.section}>
-      <Text accessibilityRole="header" style={styles.sectionTitle}>
-        {title}
-      </Text>
-      <GroupCard>{children}</GroupCard>
-    </View>
   );
 }
 
@@ -124,8 +116,6 @@ function techRow({ id, avatar, name, line, percent, href }: TechRow) {
 }
 
 const useStyles = themed((colors) => ({
-  content: { gap: space.xl },
-  section: { gap: space.sm },
-  sectionTitle: { ...textStyles.subhead, color: colors.legacy.inkMuted },
-  empty: { ...textStyles.body, color: colors.legacy.inkMuted },
+  content: { gap: space.lg },
+  empty: { ...tokens.text.body, color: colors.text.tertiary },
 }));

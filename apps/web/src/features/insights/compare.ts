@@ -1,4 +1,4 @@
-// Compare periods on web (F12, F9, B190): two months side by side with a Difference card. The API
+// Compare months on web (F12, F9, B190): two months side by side with a Difference card. The API
 // decides every number (B26, one call per month); this reads the months from the URL search,
 // builds the cards and picks the page state.
 // Spec: agent-os/specs/2026-12-15-1050-compare-months
@@ -27,6 +27,8 @@ export type CompareCards = {
   a: CompareCard;
   b: CompareCard;
   difference: CompareCard<DifferenceRow>;
+  /** Why a difference is missing or looks bigger than it is. */
+  note: string | null;
 };
 
 /** The same month a year before (yyyy-mm). */
@@ -75,8 +77,22 @@ const differenceWords = (change: Difference | null) => {
   return t(change.way === "up" ? "insights.plus" : "insights.minus", { amount: change.amount });
 };
 
-/** Cards A, B and Difference, each with the five numbers in design order. */
-export function compareCards(a: CompareSide, b: CompareSide): CompareCards {
+/** "December 2026 isn't over yet. No jobs in December 2025." */
+function compareNote(sides: readonly CompareSide[], current: string | null): string | null {
+  const months = sides.filter((side, at) => sides.findIndex((s) => s.month === side.month) === at);
+  const said = months.flatMap(({ month, numbers }) => [
+    ...(month === current ? [t("insights.compareNotOver", { month: monthName(month) })] : []),
+    ...(numbers.jobsDone === 0 ? [t("insights.compareNoJobs", { month: monthName(month) })] : []),
+  ]);
+  return said.length > 0 ? said.join(" ") : null;
+}
+
+/** Months A, B and their difference, each with the five numbers in design order. `current`: the month that runs. */
+export function compareCards(
+  a: CompareSide,
+  b: CompareSide,
+  current: string | null = null,
+): CompareCards {
   const yearApart = b.month === sameMonthLastYear(a.month);
   const sameName = a.month.slice(5) === b.month.slice(5);
   const card = (side: CompareSide, subtitle: string | null): CompareCard => ({
@@ -93,6 +109,7 @@ export function compareCards(a: CompareSide, b: CompareSide): CompareCards {
     })),
   });
   return {
+    note: compareNote([a, b], current),
     a: card(a, yearApart ? t("insights.thisYear") : null),
     b: card(b, yearApart ? t("insights.lastYear") : null),
     difference: {

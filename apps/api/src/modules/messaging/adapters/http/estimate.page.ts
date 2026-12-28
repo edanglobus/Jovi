@@ -80,22 +80,12 @@ const text = {
   downOnAnswer: "Open the link again to see if your answer was saved.",
 };
 
-// Colors from packages/tokens. Text a person typed may be one long word: it wraps, never widens.
 const style = [
-  "body{color:#0E1B2B;background:#F7F6F3;overflow-wrap:anywhere}",
-  ".muted{color:#5A6270}.badge{background:#0E1B2B;border-radius:.75rem;flex:none}.logo{flex:none}",
-  ".head h1{font-size:1rem;font-weight:400;color:#3B4350;margin:0}",
-  ".card{border-color:#E6E3DC;border-radius:1rem;margin-top:1.25rem}.head{padding:1.25rem 1rem}",
-  ".sum{font-size:2.25rem;font-weight:700;margin:.25rem 0}",
-  ".row{border-color:#E6E3DC;gap:1rem;align-items:center}.row>:last-child{flex:none}",
   ".row.tax{padding-bottom:0}.row.total{border-top:0;font-size:1.125rem}",
-  ".item{font-weight:500}.small{font-size:.875rem}",
+  ".item{font-weight:500}",
   ".note{white-space:pre-line;color:#3B4350}",
   ".state{font-weight:600;font-size:1.125rem;margin:1.5rem 0 0}",
-  "button{display:block;width:100%;min-height:3rem;margin-top:1rem;font:inherit;font-weight:600;color:#0E1B2B;background:#fff;border:1px solid #0E1B2B;border-radius:999px;cursor:pointer}",
-  "button.quiet{font-weight:500;color:#3B4350;border-color:#D6D2C9}",
-  "button:focus-visible{outline:3px solid #155EEF;outline-offset:2px}",
-  "footer{margin-top:1.25rem;font-size:.875rem}",
+  "footer{margin-top:1.25rem}",
 ].join("");
 
 const page = (title: string, body: string) => htmlPage(title, body, style);

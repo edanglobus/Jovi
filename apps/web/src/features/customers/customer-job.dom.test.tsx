@@ -154,7 +154,7 @@ describe("a customer's job in the same panel", () => {
 
     expect(panelText()).toMatch(/Spent with you ?\$315\.00/);
     expect(jobRows("Jobs")[0]).toContain("$130.00");
-    expect(jobRows("Jobs")[0]).toContain("Done");
+    expect(jobRows("Jobs")[0]).not.toContain("Accepted");
     expect(sentTo("searchCustomers").length).toBeGreaterThan(before);
     expect(pageRow("Sarah Miller").textContent).toContain("$315.00");
   });

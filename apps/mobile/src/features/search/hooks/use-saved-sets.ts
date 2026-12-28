@@ -41,6 +41,8 @@ export function useSavedSets(ctx: SearchContext | null, actions: readonly string
   return {
     techs: techChoices(actions, calendar.data),
     savedSets: saved.data?.savedFilters ?? [],
+    /** null: not read yet, or the read failed. */
+    readSets: saved.data?.savedFilters ?? null,
     save,
   };
 }

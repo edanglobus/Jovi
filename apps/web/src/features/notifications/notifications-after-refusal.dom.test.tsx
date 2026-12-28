@@ -33,7 +33,7 @@ vi.mock("../../api", async () => (await import("../../../test/jobs-page.fake")).
 vi.mock("../auth", async () => (await import("../../../test/jobs-page.fake")).fakeAuth);
 
 const EXPORT = "0193b6a0-7c00-7000-8000-0000000000e1";
-const READY = "Your export is ready";
+const READY = "Your Excel file is ready";
 const GONE = "This file is no longer available";
 const FAILED = "We couldn't get the file. Try again.";
 

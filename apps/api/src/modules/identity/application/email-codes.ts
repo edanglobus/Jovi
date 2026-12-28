@@ -12,6 +12,7 @@ import {
 } from "@jovi/shared";
 import { EMAIL_CODES_PER_DAY } from "../../../platform/email-cap";
 import { emailFailReason, type SafeEmailFailReason } from "../../../platform/email-failure";
+import { emailCode, emailLine, emailNote, emailPage } from "../../../platform/email-html";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
 import { VendorCallInTransaction } from "../../../platform/outside-transaction";
@@ -101,27 +102,63 @@ function refusedBy(counts: EmailSendCounts, now: Date): EmailLimit | null {
 
 const minutes = EMAIL_CODE_TTL_SECONDS / 60;
 
+/** `after`: what stands under the code. The html shows the code alone in its element. */
+const codeEmail = (code: string, title: string, text: string, ...after: string[]) => ({
+  subject: `Your ${PRODUCT_NAME} code`,
+  text: [text, ...after].join("\n\n"),
+  html: fromUs(
+    title,
+    emailLine(`This code expires in ${minutes} minutes. Never share it.`) + emailCode(code),
+    after,
+  ),
+});
+
+const fromUs = (title: string, body: string, after: string[]) =>
+  emailPage({
+    from: { name: PRODUCT_NAME },
+    title,
+    body: body + after.map(emailNote).join(""),
+    footer: `Sent by ${PRODUCT_NAME}`,
+  });
+
+const already = `Someone asked to make a ${PRODUCT_NAME} account with this email. You already have an account: log in, or reset your password if you forgot it.`;
+const notYou = "If it was not you, you can ignore this email.";
+
 /** The emails. The subject never holds the code. */
 const emails = {
-  sign_up: (code: string) => ({
-    subject: `Your ${PRODUCT_NAME} code`,
-    text: `Your ${PRODUCT_NAME} code is ${code}. It expires in ${minutes} minutes.\n\nIf you did not ask for it, you can ignore this email.`,
-  }),
-  email_change: (code: string) => ({
-    subject: `Your ${PRODUCT_NAME} code`,
-    text: `Your ${PRODUCT_NAME} code to make this your login email is ${code}. It expires in ${minutes} minutes.\n\nIf you did not ask for it, you can ignore this email.`,
-  }),
-  password_reset: (code: string) => ({
-    subject: `Your ${PRODUCT_NAME} code`,
-    text: `Your ${PRODUCT_NAME} code to reset your password is ${code}. It expires in ${minutes} minutes.\n\nIf you did not ask for it, you can ignore this email: your password stays the same.`,
-  }),
-  account_delete: (code: string) => ({
-    subject: `Your ${PRODUCT_NAME} code`,
-    text: `Your ${PRODUCT_NAME} code to delete your account is ${code}. It expires in ${minutes} minutes. Never share this code.\n\nA business where you are the only owner closes too.\n\nIf you did not ask for it, someone may be logged in as you: change your password.`,
-  }),
+  sign_up: (code: string) =>
+    codeEmail(
+      code,
+      `Welcome to ${PRODUCT_NAME}`,
+      `Your ${PRODUCT_NAME} code is ${code}. It expires in ${minutes} minutes.`,
+      "If you did not ask for it, you can ignore this email.",
+    ),
+  email_change: (code: string) =>
+    codeEmail(
+      code,
+      "Make this your login email",
+      `Your ${PRODUCT_NAME} code to make this your login email is ${code}. It expires in ${minutes} minutes.`,
+      "If you did not ask for it, you can ignore this email.",
+    ),
+  password_reset: (code: string) =>
+    codeEmail(
+      code,
+      "Reset your password",
+      `Your ${PRODUCT_NAME} code to reset your password is ${code}. It expires in ${minutes} minutes.`,
+      "If you did not ask for it, you can ignore this email: your password stays the same.",
+    ),
+  account_delete: (code: string) =>
+    codeEmail(
+      code,
+      "Delete your account",
+      `Your ${PRODUCT_NAME} code to delete your account is ${code}. It expires in ${minutes} minutes. Never share this code.`,
+      "A business where you are the only owner closes too.",
+      "If you did not ask for it, someone may be logged in as you: change your password.",
+    ),
   alreadyAnAccount: () => ({
     subject: `Your ${PRODUCT_NAME} account`,
-    text: `Someone asked to make a ${PRODUCT_NAME} account with this email. You already have an account: log in, or reset your password if you forgot it.\n\nIf it was not you, you can ignore this email.`,
+    text: `${already}\n\n${notYou}`,
+    html: fromUs("You already have an account", emailLine(already), [notYou]),
   }),
 };
 

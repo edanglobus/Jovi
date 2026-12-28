@@ -151,7 +151,7 @@ describe("Job types screen", () => {
 
     expect(rowsOf(view)[0]).toMatchObject({
       name: "AC service call",
-      line: "$150–$250 · tech's own share",
+      line: "$150–$250",
     });
   });
 
@@ -167,19 +167,16 @@ describe("Job types screen", () => {
     expect(rowsOf(view)[0]?.line).toBe("$150–$250 · tech share 0%");
   });
 
-  it("Given a type with no price range, or not in the job types answer, when its row shows, then the line under the name has only the share part", () => {
+  it("Given a type with no price range, or not in the job types answer, when its row shows, then only its own share stands under the name, or nothing", () => {
     const noRange = [jobType(AC, "AC service call", null, null)];
 
     const withoutRange = jobTypesView(loaded(percents, noRange));
 
-    expect(rowsOf(withoutRange).map((row) => row.line)).toEqual([
-      "tech's own share",
-      "tech share 40%",
-    ]);
+    expect(rowsOf(withoutRange).map((row) => row.line)).toEqual([null, "tech share 40%"]);
   });
 
   // Spec: agent-os/specs/2026-12-26-1635-phone-job-types-edit (B582), "The list".
-  it('Given prices of $150 and $250, then "$150–$250"; only a lowest, "From $120"; only a highest, "Up to $250"; both $120, "$120"; none, only the share part', () => {
+  it('Given prices of $150 and $250, then "$150–$250"; only a lowest, "From $120"; only a highest, "Up to $250"; both $120, "$120"; none, no line', () => {
     const lineFor = (min: number | null, max: number | null) =>
       rowsOf(jobTypesView(loaded(percents, [jobType(AC, "AC service call", min, max)])))[0]?.line;
 
@@ -191,13 +188,7 @@ describe("Job types screen", () => {
       lineFor(null, null),
     ];
 
-    expect(lines).toEqual([
-      "$150–$250 · tech's own share",
-      "From $120 · tech's own share",
-      "Up to $250 · tech's own share",
-      "$120 · tech's own share",
-      "tech's own share",
-    ]);
+    expect(lines).toEqual(["$150–$250", "From $120", "Up to $250", "$120", null]);
   });
 
   it("Given the reads are loading, fail, or the phone is offline, when the screen shows, then the loading, error with retry, or offline state card shows, and retry asks both reads again", async () => {

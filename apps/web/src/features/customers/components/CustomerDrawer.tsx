@@ -151,7 +151,10 @@ function Jobs({
               title={job.jobType.name}
               line={jobRowLine(job, timeZone, now)}
               amount={doneAmount(job)}
-              badge={headStatus(job)}
+              // The money of a job says it is done: only another status is said.
+              badge={
+                job.status === "done" && job.amountCents !== null ? undefined : headStatus(job)
+              }
               onOpen={() => onOpenJob(job.id)}
             />
           ))}
@@ -207,7 +210,6 @@ export function CustomerDrawer({
       subject={customer.id}
       eyebrow={t("customers.drawer.eyebrow")}
       title={nameText(customer)}
-      facts={phoneText(phone)}
       links={<ContactLinks phone={phone} address={address} />}
       closeLabel={t("ui.close")}
       returnTo={returnTo}

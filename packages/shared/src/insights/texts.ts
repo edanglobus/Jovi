@@ -41,7 +41,6 @@ export const insightTexts = {
   "insights.byDay": "{value} by {day}",
   "insights.inMonth": "{value} in {month}",
   "insights.ofJobs": "{percent}% of jobs",
-  "insights.notEnoughJobs": "Not enough jobs to compare yet",
   "insights.noJobs": "No jobs done to compare",
   "insights.jobTypes": "Job types",
   "insights.jobType": "Job type",

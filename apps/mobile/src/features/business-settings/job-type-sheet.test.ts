@@ -210,7 +210,7 @@ describe("Change", () => {
     await sheet.save();
 
     expect(bodies("editJobType")).toEqual([{ businessId: A, priceMaxCents: null }]);
-    expect(lineOf(page, AC_NAME)).toMatch(/^From \$150 · /);
+    expect(lineOf(page, AC_NAME)).toMatch(/^From \$150$/);
   });
 
   it.each([AC_NAME, WATER_NAME])(
@@ -300,8 +300,8 @@ describe("Change", () => {
 
   // B299's "Save share" lines, on the one Save.
   it.each([
-    ["a custom share", AC_NAME, 5, [AC, 40], "$150–$250 · tech share 40%"],
-    [OWN, WATER_NAME, null, [WATER, null], "tech's own share"],
+    ["a custom share", AC_NAME, 5, [AC, 40], "tech share 40%"],
+    [OWN, WATER_NAME, null, [WATER, null], undefined],
   ] as const)(
     'Given only the share is changed, then one `setJobTypePercent` is sent and no `editJobType`; "Each tech\'s own share" sends null (%s)',
     async (_what, name, up, share, line) => {
@@ -322,7 +322,7 @@ describe("Change", () => {
       ]);
       expect(listReads()).toBeGreaterThan(before);
       expect(sheet.isOpen()).toBe(false);
-      expect(lineOf(page, name)).toBe(line);
+      expect(/tech share \d+%/.exec(lineOf(page, name) ?? "")?.[0]).toBe(line);
     },
   );
 

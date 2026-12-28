@@ -1111,6 +1111,7 @@ export {
 } from "./i18n/translator";
 // New record ids (B184).
 export { isUuid, isUuidV7, type RandomBytes, type UuidV7Deps, uuidv7 } from "./ids";
+export { initialsOf } from "./initials";
 // What Insights says and draws, the same in both apps (B461, moved down from the web).
 export {
   hasNoJobs,

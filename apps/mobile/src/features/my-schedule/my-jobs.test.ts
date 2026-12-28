@@ -7,7 +7,7 @@ import {
   earlierJobs,
   earlierJobsSearch,
   earlierQueryTiming,
-  reminderLine,
+  reminderNote,
   rowBusiness,
   rowOpen,
   SCHEDULE_REFRESH_MS,
@@ -155,7 +155,7 @@ describe("earlierJobs", () => {
     ]);
   });
 
-  it("given such a job, when it shows, then it has its time in the business zone, business name, job type, address and status pill, and no reminder line", () => {
+  it("given such a job, when it shows, then it has its time in the business zone, business name, job type, address, no pill as it is only accepted, and no reminder line", () => {
     const rows = [row("b2", { status: "accepted", start: "2026-12-14T19:00:00.000Z" })];
 
     const [earlier] = earlierJobs(schedule(), rows, ME);
@@ -169,8 +169,8 @@ describe("earlierJobs", () => {
     });
     expect(earlier.jobType.name).toBe("House lockout");
     expect(earlier.address).toBe("9 Elm St");
-    expect(statusPill(earlier.status)).toEqual({ tone: "neutral", label: "Accepted" });
-    expect(reminderLine(earlier, "America/New_York", new Map())).toBeNull();
+    expect(statusPill(earlier.status)).toBeNull();
+    expect(reminderNote(schedule(), [earlier], new Map())).toBeNull();
   });
 
   it("given earlier jobs on the way or arrived, when they show, then their status says On the way or Arrived", () => {
