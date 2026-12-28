@@ -1625,3 +1625,5 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-28 [ci] new pictures of stories made in a cloud session failed CI by 3% on text -> take `*-actual.png` of the failed run as the baseline, after looking at both
 - 2026-12-28 [git] all of a pre-push check passed and the push was still refused, 7 minutes lost -> after a merge run `git fetch --prune` before the push, not after it fails
 - 2026-12-28 [mobile] (B900) a page that says "nothing ahead" showed for a moment while the offers were read -> a store says `isRead`, and unknown is never counted as none
+- 2026-12-28 [api] (B923) `!== null` was true for a field an older database leaves out, so all money counted as paid -> test a `nullish` answer three ways: a value, null and left out
+- 2026-12-28 [ui] a story test said "Couldn't find story" for a new story: an old `http-server` on port 6007 served yesterday's build -> stop your own server before `pnpm test:visual`

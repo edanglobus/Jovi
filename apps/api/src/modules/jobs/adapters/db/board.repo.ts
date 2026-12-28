@@ -175,7 +175,7 @@ const boardAnswer = z
         ? b.closed.map((job) => ({ ...job, isUnpaid: b.owed_jobs?.includes(job.id) ?? false }))
         : b.closed,
       revenueCents: b.revenue_cents,
-      seesPaid: b.owed_jobs !== null,
+      seesPaid: Array.isArray(b.owed_jobs),
       needsYou: b.needs_you,
       needsYouCount: b.needs_you_count,
       unpaid: b.unpaid && { invoices: b.unpaid.invoices, totalCents: b.unpaid.total_cents },

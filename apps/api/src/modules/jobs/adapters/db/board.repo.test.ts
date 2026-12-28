@@ -152,7 +152,7 @@ describe("board repo", () => {
       ],
       closed: [expect.objectContaining({ status: "done", amountCents: 18000, taxCents: 1440 })],
       revenueCents: 19440,
-      seesPaid: true,
+      seesPaid: false,
       // Spec: agent-os/specs/2026-12-22-1807-today-api (B375).
       needsYou: [
         { reason: "late", job: row, lateSince: "2026-12-14T16:00:00.123Z", techPhone: null },
@@ -255,6 +255,18 @@ describe("board repo", () => {
       totals: { jobs: 0, done: 0, in_progress: 0, booked_cents: 0, techs_owe_cents: null },
       settle_up_on: "2026-12-18",
     },
+  });
+
+  it("given owed jobs in the answer, then who may see what is paid does; null or left out by an older database, then not", async () => {
+    const read = (owed: object) => {
+      const { answer } = answerWith(savedRow);
+      const db = createFakeDb(() => [{ answer: { ...answer, ...owed } }]);
+      return createBoardRepo(db).read(OLIVE, BUSINESS);
+    };
+
+    expect((await read({ owed_jobs: [] })).seesPaid).toBe(true);
+    expect((await read({ owed_jobs: null })).seesPaid).toBe(false);
+    expect((await read({})).seesPaid).toBe(false);
   });
 
   it("given the database answer, when the repo reads it, then customer_name becomes customerName", async () => {
