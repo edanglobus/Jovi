@@ -479,7 +479,14 @@ describe("today header and the day in one line", () => {
     world.board = () =>
       ok(
         today({
-          totals: { jobs: 4, done: 1, inProgress: 2, bookedCents: 89550, techsOweCents: 41650 },
+          totals: {
+            jobs: 4,
+            done: 1,
+            inProgress: 2,
+            bookedCents: 89550,
+            techsOweCents: 41650,
+            leftCents: null,
+          },
           revenueCents: 24025,
           // Two done today (one started yesterday, so not in totals), one canceled.
           closed: [
@@ -504,7 +511,14 @@ describe("today header and the day in one line", () => {
   });
 
   it('Given today is the settle-up day, then the line says "Settle-up day is today"', async () => {
-    const totals = { jobs: 0, done: 0, inProgress: 0, bookedCents: 0, techsOweCents: 41650 };
+    const totals = {
+      jobs: 0,
+      done: 0,
+      inProgress: 0,
+      bookedCents: 0,
+      techsOweCents: 41650,
+      leftCents: null,
+    };
     world.board = () => ok(today({ totals, settleUpOn: "2026-12-22" }));
 
     await open();
@@ -513,7 +527,7 @@ describe("today header and the day in one line", () => {
   });
 
   it("Given `techsOweCents` is null, then Techs owe you is not shown; given 0, then it shows $0.00", async () => {
-    const totals = { jobs: 1, done: 0, inProgress: 0, bookedCents: 5050 };
+    const totals = { jobs: 1, done: 0, inProgress: 0, bookedCents: 5050, leftCents: null };
     world.board = () => ok(today({ totals: { ...totals, techsOweCents: null } }));
     await open();
     const hidden = { booked: stat("Booked")?.[0], owe: stat("Techs owe you") };

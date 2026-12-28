@@ -982,7 +982,7 @@ select is(
         'jobs.edit_estimate(uuid,uuid,jsonb,timestamp with time zone)',
         'jobs.edit_job(uuid,uuid,jsonb,boolean)', 'jobs.edit_job_type(uuid,uuid,jsonb)',
         'jobs.estimate(uuid,uuid)', 'jobs.estimate_inbox(uuid,uuid)', -- B333
-        'jobs.free_techs(uuid,uuid)', 'jobs.give_thanks(uuid,uuid,text)', 'jobs.import_facts(uuid,text[],date,date)', 'jobs.job_detail(uuid,uuid)', 'jobs.job_estimate(uuid,uuid)', 'jobs.job_id_state(uuid,uuid)',
+        'jobs.free_techs(uuid,uuid)', 'jobs.give_thanks(uuid,uuid,text)', 'jobs.import_facts(uuid,text[],date,date)', 'jobs.job_detail(uuid,uuid)', 'jobs.job_estimate(uuid,uuid)', 'jobs.job_history(uuid,uuid)', 'jobs.job_id_state(uuid,uuid)',
         'jobs.job_money(uuid,uuid)',
         'jobs.job_percent_peek(uuid,uuid)',
         'jobs.job_thanks(uuid,uuid)', 'jobs.job_type_for_edit(uuid,uuid,uuid)',

@@ -43,6 +43,8 @@
   guessed back: never log or answer it
 - Notes for next time (B866): `jobs.next_time_note`, `jobs.leave_next_time_note`, `jobs.remove_next_time_note` (`jovi_api`, rights live)
   are the only way to `jobs.next_time_notes`. The place of a note is its job: same customer and `jobs.same_address_key`. A copy keeps none
+- The new look (B897, B901): `jobs.left_today` (granted to no one, read by `jobs.board`) answers what done jobs left and the percents of the open
+  ones: the API splits them, never SQL. `jobs.job_history` (`jovi_api`, job.view_all live) is the only door to `jobs.job_events` for the History tab, no GPS point
 - "Nice work" (B867): `jobs.job_thanks`, `jobs.give_thanks`, `jobs.my_thanks`, `jobs.thanks_seen` (`jovi_api`, rights live) are the
   only way to `jobs.thanks`. `jobs.erase_member_points` and `jobs.erase_customer_details` wipe the words
 - Canceled and deleted invoices (B591): the status `canceled` stays in the database: `documents.invoice_answer` answers it as

@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(22);
+select plan(23);
 
 create schema hot_test;
 
@@ -523,6 +523,18 @@ select is(
     join jobs.next_time_notes n on n.business_id = seen.business_id and n.job_id = seen.id
    where seen.business_id = md5('business 7')::uuid and seen.customer_id = md5('customer 7 12')::uuid
      and seen.deleted_at is null and n.deleted_at is null$q$)) x(q);
+
+-- B897: read with every open of Today (`jobs.left_today`).
+select is(
+  hot_test.reads($q$select j.id from jobs.jobs j
+   where j.business_id = md5('business 7')::uuid and j.deleted_at is null and j.status <> 'canceled'
+     and ((jobs.job_start(j.scheduled_at, j.created_at) >= date_trunc('day', now())
+           and jobs.job_start(j.scheduled_at, j.created_at) < date_trunc('day', now()) + interval '1 day')
+          or (j.status = 'done' and j.closed_at >= date_trunc('day', now())
+              and j.closed_at < date_trunc('day', now()) + interval '1 day'))$q$, 'jobs', 'jobs'),
+  '{jobs_business_closed_at,jobs_business_start}'::text[],
+  'Given seeded jobs, when the day''s money is planned, then it reads the day by start and by close, not every job'
+);
 
 select * from finish();
 rollback;

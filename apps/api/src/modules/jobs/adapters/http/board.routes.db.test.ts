@@ -78,6 +78,8 @@ describe("GET /v1/board: Today", () => {
     expect(board.openNow.map((job) => job.id)).toEqual([late]);
     expect(board.settleUpOn).toBe(board.day);
     expect(board.totals.techsOweCents).toBe(31000);
+    // The late job has no price yet (B897).
+    expect(board.totals.leftCents).toBe(0);
     expect(board.needsYouCount).toBe(2);
     expect(board.needsYou).toEqual([
       expect.objectContaining({

@@ -27,7 +27,7 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 - [ ] Given each job of the day, then it shows once, under its step, done last
 - [ ] Given more than three jobs in a step, then three show with "Show N more"
 - [ ] Given done and open jobs, then Booked, Paid so far and Left for you are whole cents that match the split, and an owner's own job counts whole
-- [ ] Given a job with no price, a price of zero, a loss from parts, and an odd cent, then Left for you follows the same rounding as the close
+- [x] Given a job with no price, a price of zero, a loss from parts, and an odd cent, then Left for you follows the same rounding as the close
 - [ ] Given no jobs ahead, when it is before 00:00 in the business's time zone, then Bax and the day's numbers show
 - [ ] Given no jobs ahead, when a job comes in for tonight, then Bax goes and the job shows
 - [ ] Given 00:00 passes while Today is open, then it shows the next day and its jobs
@@ -66,16 +66,16 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 - [ ] Given Close the job, then a sheet asks only how the customer paid, and "The amount was different" and Parts used open the rest
 - [ ] Given everything the close form of today can save, then the new close can save it too, also offline
 - [ ] Given a job is closed, then a full blue page says what is theirs, and a loss or zero is said plainly
-- [ ] Given History, then each step has who and when, and a person who left has no name
+- [x] Given History, then each step has who and when, and a person who left has no name
 - [ ] Given stock parts are not built, then no page names a van or stock
 
 ## Permissions
 
-- [ ] Given a tech, when they ask for `leftCents`, then it is null; when they ask for a job's history, then 403
+- [x] Given a tech, when they ask for `leftCents`, then the board is not theirs to read (403), and it is null for someone who sees every job but not the balances; when they ask for a job's history, then 403
 - [ ] Given a tech with no offer on a job, when they ask for the offer, its price or undo, then 404
 - [ ] Given a tech who had the offer but did not take the job, when they send undo, then 404 and nothing changes
 - [ ] Given an offer, then its price is only the price the customer was told, their own percent and what they keep, never another tech's percent
-- [ ] Given an owner of business A, when they ask for the history of a job of business B, then 404
+- [x] Given an owner of business A, when they ask for the history of a job of business B, then 404
 
 ## Out of scope
 

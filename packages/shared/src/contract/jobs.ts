@@ -1559,6 +1559,33 @@ export const getJobDetail = defineRoute({
   ],
 });
 
+// Spec: agent-os/specs/2026-12-28-1400-servlex-look (B901). Reads only, writes nothing.
+export const jobHistoryEventSchema = z.object({
+  at: z.iso.datetime(),
+  to: z.enum(jobStatuses).describe("The step the job came to; `new` is when it was added"),
+  byName: z
+    .string()
+    .nullable()
+    .describe("Who did it; null when no person did, or they are not in the business now"),
+});
+export type JobHistoryEvent = z.infer<typeof jobHistoryEventSchema>;
+
+export const getJobHistory = defineRoute({
+  id: "getJobHistory",
+  method: "get",
+  path: "/v1/jobs/{jobId}/history",
+  tag: "jobs",
+  summary:
+    "What happened to one job, step by step, newest first, at most 200. Never where someone was",
+  access: "job.view_all",
+  params: z.object({ jobId: z.uuid() }),
+  query: z.object({ businessId: z.uuid() }),
+  response: { status: 200, schema: z.object({ events: z.array(jobHistoryEventSchema) }) },
+  errors: [
+    { status: 404, code: "not_found", when: "The caller is not in the business, or no such job" },
+  ],
+});
+
 // Spec: agent-os/specs/2026-12-21-1030-past-job-full (B316). Reads only, writes nothing.
 /** A done job's saved money for Past job's Money card, as last closed or corrected. */
 export const jobMoneySchema = z.object({
@@ -1787,6 +1814,12 @@ const boardSchema = z.object({
         .int()
         .nullable()
         .describe("Null without both balance.view_all and balance.view_own"),
+      leftCents: z
+        .int()
+        .nullable()
+        .describe(
+          "What is left for the business of today's jobs, after the techs' part and the parts, before tax: done ones as closed, open ones by their price and the percent the close would use now; a job with no price counts 0. Below zero when parts cost more. Null as techsOweCents, and from an older API",
+        ),
     })
     .describe("Of jobs that start today, canceled ones left out; techs owe is of all time"),
   settleUpOn: z.iso.date().describe("The next settle-up date; today on that weekday (B195)"),
@@ -1804,8 +1837,11 @@ export const getBoard = defineRoute({
   response: {
     status: 200,
     schema: boardSchema,
-    // An API older than the app has no `unpaid` (B640) or `comingUp` (B761) yet.
+    // An API older than the app has no `unpaid` (B640), `comingUp` (B761) or `leftCents` (B897) yet.
     reads: boardSchema.extend({
+      totals: boardSchema.shape.totals.extend({
+        leftCents: boardSchema.shape.totals.shape.leftCents.default(null),
+      }),
       unpaid: boardSchema.shape.unpaid.default(null),
       comingUp: boardSchema.shape.comingUp.default({ jobs: [], count: 0 }),
     }),
@@ -2599,6 +2635,7 @@ export const jobRoutes = [
   markThanksSeen,
   getCanceledJob,
   getJobDetail,
+  getJobHistory,
   getJobMoney,
   getBoard,
   getCalendar,

@@ -1,6 +1,13 @@
 import { type Cents, type JobSplit, type Party, type SplitInput, splitJob } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { balanceChange, pickSplitPercent, splitClose, splitPartLines } from "./split";
+import {
+  balanceChange,
+  percentOf,
+  pickSplitPercent,
+  splitClose,
+  splitPartLines,
+  splitQuote,
+} from "./split";
 
 const c = (value: number) => value as Cents;
 
@@ -272,6 +279,52 @@ describe("splitClose with tax", () => {
   it("Given a close that says nothing about tax, null or 0, then there is no tax", () => {
     for (const taxBasisPoints of [undefined, null, 0]) {
       expect(close({ taxBasisPoints })[2]).toBe(0);
+    }
+  });
+});
+
+// Spec: agent-os/specs/2026-12-28-1400-servlex-look (B897)
+describe("splitQuote", () => {
+  it("Given parts of both payers, a shared tax and an odd cent, when an open job is split, then the business keeps what the close would leave it", () => {
+    const view = {
+      jobPercent: null,
+      jobTypePercent: 45,
+      techPercent: 35,
+      businessPercent: 40,
+      techOwns: false,
+      techSharesTax: true,
+    };
+    const part = { name: "Lock", quantity: 1 };
+
+    for (const amountCents of [20_001, 10_000, 3333, 0]) {
+      for (const techOwns of [false, true]) {
+        const closed = splitClose(
+          {
+            amountCents,
+            parts: [
+              { ...part, costCents: c(2501), paidBy: "business" },
+              { ...part, costCents: c(999), paidBy: "tech" },
+            ],
+            paymentMethod: "cash",
+            taxBasisPoints: 825,
+          },
+          { ...view, techOwns },
+        );
+        if (!closed.ok) throw new Error(closed.error);
+        const byBusiness = closed.value.parts
+          .filter((one) => one.paidBy === "business")
+          .reduce((sum, one) => sum + one.costCents, 0);
+
+        const open = splitQuote({
+          priceCents: amountCents,
+          partsCents: 3500,
+          techPercent: percentOf({ ...view, techOwns }),
+          taxBasisPoints: 825,
+          techSharesTax: true,
+        });
+
+        expect(open.businessKeepsCents).toBe(closed.value.businessShareCents - byBusiness);
+      }
     }
   });
 });
