@@ -1,0 +1,79 @@
+# Acceptance: the Servlex look
+
+Each line becomes one test with the same words. Stage 1 is written out here. A row of stages 2 to 4 adds its own file before it is built.
+
+## The switch (B893)
+
+- [ ] Given `EXPO_PUBLIC_NEW_LOOK` is not set or `off`, when either app opens, then every page looks as today and Appearance has no "New look"
+- [ ] Given `choice`, when a person turns "New look" on, then this device shows it at once and after a restart, and other devices don't change
+- [ ] Given `choice` and "New look" on, when the person turns it off, then today's pages are back and nothing they typed is lost
+- [ ] Given `on`, then everyone sees the new look and Appearance has no "New look"
+- [ ] Given another value, when an app starts, then it stops and names the variable, never the value
+- [ ] Given a page that is not rebuilt, when the new look is on, then it works as before in the new colors
+
+## Colors and parts (B894 to B896)
+
+- [ ] Given each step, then its color, its words and its icon come from one place for the phone and the web
+- [ ] Given every pair of text and background, in Light and Dark and over every picked background, then it passes AA
+- [ ] Given the day's jobs, when 0, some or all are done, then the logo line is empty, part drawn or whole, and a screen reader says "3 of 8 jobs done"
+- [ ] Given reduced motion, then nothing glides, glows or draws itself
+- [ ] Given the largest text size, then the blue card, the numbers and the tab bar stay readable and cut no button
+
+## Today, the owner (B897, B899, B904)
+
+- [ ] Given a late job, a job with no tech and a normal day, when Today opens, then the blue card says the late job; without it the job with no tech; else the next job
+- [ ] Given it is before noon and no job has started, then the card says good morning with the person's name
+- [ ] Given each job of the day, then it shows once, under its step, done last
+- [ ] Given more than three jobs in a step, then three show with "Show N more"
+- [ ] Given done and open jobs, then Booked, Paid so far and Left for you are whole cents that match the split, and an owner's own job counts whole
+- [ ] Given a job with no price, a price of zero, a loss from parts, and an odd cent, then Left for you follows the same rounding as the close
+- [ ] Given no jobs ahead, when it is before 00:00 in the business's time zone, then Bax and the day's numbers show
+- [ ] Given no jobs ahead, when a job comes in for tonight, then Bax goes and the job shows
+- [ ] Given 00:00 passes while Today is open, then it shows the next day and its jobs
+- [ ] Given a job from yesterday is not closed, when the next day starts, then it still shows under Needs you
+- [ ] Given a phone and a business in two time zones, then the day is the business's
+- [ ] Given a job is swiped on the phone, then Call customer, Call tech and Change tech show, and a screen reader has the same three as actions
+- [ ] Given a job with no phone saved for its tech, then Call tech is not there
+- [ ] Given a business with no techs, then "Who goes" and "Needs a tech" are nowhere
+- [ ] Given Today on the web, when a job is dropped on a name or a name is picked in its row, then the tech is changed as by Change tech, with the same overlap question
+- [ ] Given a drop fails, then the job goes back to its place and a sentence says why
+- [ ] Given loading, an error, no connection and two businesses, then each shows as today's page does
+
+## Today, the tech (B898, B900)
+
+- [ ] Given three offers, then they are side by side, the soonest first, with "1 of 3"
+- [ ] Given an offer with a price, then it says what the tech keeps "of $150"; with no price their percent and "no price yet"
+- [ ] Given an offer before accept, then no answer of the API and no screen has the street, the notes or the customer
+- [ ] Given an offer at the time of a job the tech has, then it says "You have another job at 2:15 PM" and the button says "Take both"
+- [ ] Given someone else took it, when the tech presses Take it, then it says so, with OK
+- [ ] Given Take it, when Undo is pressed within 5 seconds, then the offer is back for this tech and for the others who had it
+- [ ] Given the tech is already on the way, or 30 seconds passed, when undo is sent, then 409 `undo_too_late` and nothing changes
+- [ ] Given two techs, when one takes a job and undoes while the other accepts, then exactly one of them has it
+- [ ] Given I can't, when Undo is pressed within 5 seconds, then nothing was sent
+- [ ] Given I can't and the app closes before 5 seconds, then the no is sent the next time it opens
+- [ ] Given no connection, or not taking jobs, then no offers show and a sentence says why
+
+## The job page (B901 to B903, B905)
+
+- [ ] Given each step, then the line's dot is the next step and passed steps have their time
+- [ ] Given the owner's page, then it has Job, Money, Parts and photos, and History, and opens on Job
+- [ ] Given a job with no tech, then who can take it comes first, the first free on top and "I'll take it" last
+- [ ] Given the owner's own job, then it has On my way, I'm here and Close the job, and Money shows no split
+- [ ] Given the tech's page, then the address is the title, "Before you go in" stands above the details, and one button is the next step
+- [ ] Given Close the job, then a sheet asks only how the customer paid, and "The amount was different" and Parts used open the rest
+- [ ] Given everything the close form of today can save, then the new close can save it too, also offline
+- [ ] Given a job is closed, then a full blue page says what is theirs, and a loss or zero is said plainly
+- [ ] Given History, then each step has who and when, and a person who left has no name
+- [ ] Given stock parts are not built, then no page names a van or stock
+
+## Permissions
+
+- [ ] Given a tech, when they ask for `leftCents`, then it is null; when they ask for a job's history, then 403
+- [ ] Given a tech with no offer on a job, when they ask for the offer, its price or undo, then 404
+- [ ] Given an owner of business A, when they ask for the history of a job of business B, then 404
+
+## Out of scope
+
+- Which new sections to build (Inventory, Invoices, Price list, Expenses): the product owner's own answer, stage 5
+- Reviews from customers, live tracking, routes on a map
+- New words for what the app already names, and any change to money rules

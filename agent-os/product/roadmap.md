@@ -32,7 +32,7 @@ Production does not open to a real business until every row here is `done` in `b
 - **Production environment**: B880, start Edan's steps below early
 - **Data**: B868 to B873 (review, JSON, how long we keep it, health check, clean start, move the pilot)
 - **Speed**: B874 to B876, and the load test B205, never on dev while the pilot runs there
-- **UI**: B877 to B879, after the new look is finished (B355)
+- **UI**: B877 to B879, after the Servlex look is finished (B893 to B921)
 - **Safety**: backups B182, B231, B403, B404, and the phone app test B392
 
 The first version sends no texts (Edan, 2026-12-27): email and app notices only, texts stay in V1.

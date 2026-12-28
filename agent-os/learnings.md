@@ -1613,3 +1613,4 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-28 [ui] a picture behind a title looked fine in a small browser and "cut half of the screen" on a real iPhone -> a background fills the page and stays; look at a full-height phone, at the top, scrolled and at the end
 - 2026-12-28 [ui] cards that let a drawing through fail AA at 90% (small gray words over the darkest color) -> 92%, and the test in `@jovi/tokens` goes over every color of every drawing
 - 2026-12-28 [web] a class of `@jovi/ui`'s own CSS that reads tokens makes Tailwind write them all on `:root` again -> a `@custom-variant` there, plain CSS in the app
+- 2026-12-28 [design] a drawing can break a rule nobody was looking at (an offer showed the street, which a tech may not see before accepting) -> read `reference/v0-acceptance.md` for each screen before asking for a yes
