@@ -1,0 +1,147 @@
+// Phone JobRow (design/v4/servlex-look): one row of a StepGroup. Who or where, a line under it, then the
+// time or money over a word, or one small button.
+
+import type { StepColor } from "@jovi/shared";
+import { Text, useWindowDimensions, View, type ViewProps } from "react-native";
+import { useColors } from "../look";
+import { DimmingPressable } from "./PressArea";
+import { type SwipeAction, SwipeRow } from "./SwipeRow";
+
+export type JobRowProps = {
+  title: string;
+  line?: string | undefined;
+  /** At the end: "1:00 PM" or "$240", and under it who has it or the step's word. */
+  end?: { top?: string; under?: string; underColor?: StepColor | undefined } | undefined;
+  /** In place of `end`. `spoken` says what it is for: "Assign Nina Patel". */
+  action?: { label: string; spoken: string; onPress: () => void } | undefined;
+  onPress?: (() => void) | undefined;
+  /** Buttons behind the row, up to three: a swipe shows them, and a screen reader has them as actions. */
+  swipe?: readonly SwipeAction[];
+};
+
+/** The least room for the words beside the end, at normal text. */
+const WORDS = 150;
+
+function End({ top, under, underColor }: NonNullable<JobRowProps["end"]>) {
+  const { step, text } = useColors();
+  return (
+    <View className="ms-auto shrink-0 items-end">
+      {top ? (
+        <Text className="font-sans text-body tabular-nums text-text-primary">{top}</Text>
+      ) : null}
+      {under ? (
+        <Text
+          className="font-sans text-body-small"
+          style={{ color: underColor ? step[`${underColor}Text`] : text.tertiary }}
+        >
+          {under}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+type SpokenActions = Pick<ViewProps, "accessibilityActions" | "onAccessibilityAction">;
+
+/** VoiceOver finds actions only on what it stops at, so they go on the row's own button. */
+const spokenActions = (swipe: readonly SwipeAction[]): SpokenActions =>
+  swipe.length === 0
+    ? {}
+    : {
+        accessibilityActions: swipe.map(({ id, label }) => ({ name: id, label })),
+        onAccessibilityAction: ({ nativeEvent }) =>
+          swipe.find(({ id }) => id === nativeEvent.actionName)?.onPress(),
+      };
+
+export function JobRow({ swipe = [], ...row }: JobRowProps) {
+  return (
+    <SwipeRow actions={swipe}>
+      <Row {...row} spoken={spokenActions(swipe)} />
+    </SwipeRow>
+  );
+}
+
+function Row({
+  title,
+  line,
+  end,
+  action,
+  onPress,
+  spoken,
+}: Omit<JobRowProps, "swipe"> & { spoken: SpokenActions }) {
+  const { fontScale } = useWindowDimensions();
+  // With large text nothing is cut: the name goes on under itself.
+  const lines = fontScale > 1 ? undefined : 1;
+  const isOwnButton = Boolean(action && onPress);
+  // In a button of their own they stand in a column, where a basis would be their height.
+  const words = (
+    <View
+      className="min-w-0 shrink grow"
+      style={isOwnButton ? undefined : { flexBasis: WORDS * fontScale }}
+    >
+      <Text numberOfLines={lines} className="font-sans text-body font-[600] text-text-primary">
+        {title}
+      </Text>
+      {line ? (
+        <Text numberOfLines={lines} className="font-sans text-body-small text-text-tertiary">
+          {line}
+        </Text>
+      ) : null}
+    </View>
+  );
+  const inside = "min-h-15 flex-row flex-wrap items-center gap-x-3 px-4 py-2.5";
+  if (action) {
+    // A button inside a button can't be reached by VoiceOver, so they stand side by side.
+    return (
+      <View className={inside}>
+        {onPress ? (
+          <DimmingPressable
+            {...spoken}
+            role="button"
+            aria-label={[title, line].filter(Boolean).join(", ")}
+            onPress={onPress}
+            className="min-w-0 shrink grow"
+            style={{ flexBasis: WORDS * fontScale }}
+          >
+            {words}
+          </DimmingPressable>
+        ) : (
+          words
+        )}
+        <DimmingPressable
+          role="button"
+          aria-label={action.spoken}
+          onPress={action.onPress}
+          hitSlop={4}
+          className="ms-auto min-h-9 items-center justify-center rounded-full bg-bg-brand-selected px-4 py-2"
+        >
+          <Text className="font-sans text-label font-[600] text-text-link">{action.label}</Text>
+        </DimmingPressable>
+      </View>
+    );
+  }
+  const row = (
+    <>
+      {words}
+      {end ? <End {...end} /> : null}
+    </>
+  );
+  if (!onPress) {
+    return (
+      <View {...spoken} accessible className={inside}>
+        {row}
+      </View>
+    );
+  }
+  return (
+    <DimmingPressable
+      {...spoken}
+      role="button"
+      aria-label={[title, line, end?.top, end?.under].filter(Boolean).join(", ")}
+      onPress={onPress}
+      className={inside}
+    >
+      {row}
+    </DimmingPressable>
+  );
+}

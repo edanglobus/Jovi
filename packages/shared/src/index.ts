@@ -1192,6 +1192,7 @@ export {
   type JobStep,
   jobStep,
   STEP_LOOK,
+  type StepColor,
   stepTextKey,
   stepTexts,
 } from "./job-steps";

@@ -6,6 +6,8 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-28 [web] The words of the contract's docs (`summary`, `when`, `.describe`) were 20 KB of the web's first load,
+  so each new route made it heavier -> the web build cuts them (`apps/web/scripts/contract-without-docs.ts`)
 - 2026-12-28 [db] `assign_job` leaves an offer `accepted`, the same as the tech's own accept -> to know who took a job, read
   whose `jobs.job_events` row it is (`jobs.took_job`)
 - 2026-12-28 [web] One name of a big object (`tokens.text`, `tokens.font`) brings the whole object into the first load -> a

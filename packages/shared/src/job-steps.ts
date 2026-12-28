@@ -16,11 +16,20 @@ export const JOB_STEPS = [
 ] as const;
 export type JobStep = (typeof JOB_STEPS)[number];
 
+/** The name of a color in `step` of the tokens; `<color>Text` is for words. */
+export type StepColor =
+  | "late"
+  | "needsTech"
+  | "waiting"
+  | "accepted"
+  | "onTheWay"
+  | "arrived"
+  | "done";
+
 interface StepLook {
   /** A name in the icons of `@jovi/ui`. */
   icon: "clock" | "user" | "calendar" | "directions" | "map" | "check";
-  /** The cell's color in `step` of the tokens; `<color>Text` is for words. */
-  color: "late" | "needsTech" | "waiting" | "accepted" | "onTheWay" | "arrived" | "done";
+  color: StepColor;
 }
 
 export const STEP_LOOK: Record<JobStep, StepLook> = {
