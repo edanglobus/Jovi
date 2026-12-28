@@ -65,7 +65,7 @@ export function CalendarPage() {
   const { businessId, calendar, state, wasRefused, retry, today, isNow } = days;
   const slots = useSlots(businessId);
   const techsNow = useTechsNow(businessId, calendar !== undefined && view === "day" && isNow);
-  const { timeOff } = useTimeOff({ businessId, from: calendar?.from ?? null });
+  const { timeOff } = useTimeOff({ businessId, from: days.readFrom });
   // What names a job may not show then: it waits for a good read.
   const isHidden = wasRefused || state === "error";
   const { say } = useSentMessage(isHidden ? null : businessId);
@@ -159,12 +159,7 @@ export function CalendarPage() {
           title={t("calendar.title")}
           subtitle={calendar ? countLine(view, { calendar, now, look }) : NO_LINE}
         />
-        <Toolbar
-          {...days.toolbar}
-          view={view}
-          onToday={isNow ? null : days.onToday}
-          onView={setView}
-        />
+        <Toolbar {...days.toolbar} view={view} onToday={days.onToday} onView={setView} />
         <DayStrip strip={days.strip} onDay={days.onDay} />
         <StateBanner state={state} onRetry={retry} />
         {body()}

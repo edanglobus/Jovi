@@ -156,3 +156,6 @@ Merge the held PRs first: #1054 changes 30 files of the tech's job page, #1056 t
 - A tech's head keeps "2 jobs, free until 1:00", which the picture doesn't show
 - The legend under the Week went: each card says its step
 - A done job says "Done, 10:15 AM" and no start, as its block ends when it was closed
+- "Offered to 2 techs", "In 50 min" and "On the way for 20 min" went from the blocks: the panel says who was asked, Today says what is soon. With Assign gone from a block,
+  so is the dashed picture of where the job would land: the panel says who is free then
+- A canceled job shows, light, and is not counted: a day with nothing else is free

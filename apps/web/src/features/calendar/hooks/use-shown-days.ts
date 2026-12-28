@@ -46,7 +46,10 @@ export function useShownDays(input: {
     shown,
     today,
     isNow: shown === today,
-    onToday: () => setPicked(null),
+    /** Null: already there. In the new look today is the first of the seven: after midnight it is not. */
+    onToday: shown === today && (!isNewLook || from === today) ? null : () => setPicked(null),
+    /** The first day read, which stays while another day of the seven is pressed. */
+    readFrom: days?.from ?? null,
     /** A day of the seven: they stay as they are in the new look. */
     onDay: (next: string) => (isNewLook ? setPicked(pickDay(from, next, today)) : setDay(next)),
     /** The title and the arrows. */

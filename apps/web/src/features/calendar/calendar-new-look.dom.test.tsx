@@ -32,9 +32,11 @@ import {
   named,
   ok,
   press,
+  sentTo,
   setWindowWidth,
   shown,
   tearDown,
+  wait,
   words,
 } from "../../../test/jobs-page.fake";
 import { NewJobOpener } from "../ui";
@@ -55,6 +57,7 @@ beforeEach(() => {
 });
 afterEach(tearDown);
 
+const REFRESH = 15_000;
 const strip = () => [...host.querySelectorAll<HTMLElement>("[data-strip-day]")];
 const stripWords = () => strip().map(words);
 const stripDay = (date: string) => find(`[data-strip-day="2026-12-${date}"]`);
@@ -91,8 +94,11 @@ describe("Calendar in the new look: the seven days", () => {
     await openCalendar(<CalendarPage />);
     expect(find(`[data-job="${wed.row.id}"]`)).toBeNull();
     const asks = calendarAsks().length;
+    const daysOff = sentTo("listTimeOff").length;
 
     await press(stripDay("23"));
+    expect(sentTo("listTimeOff")).toHaveLength(daysOff);
+    expect(shown()).toContain("1 job on Wednesday, December 23.");
 
     expect(block(wed)).toBeTruthy();
     expect(find(`[data-job="${day.omar.row.id}"]`)).toBeNull();
@@ -117,6 +123,26 @@ describe("Calendar in the new look: the seven days", () => {
 
     await press(named(host, "Next 7 days"));
     expect(pickedDay()).toBe("2026-12-24");
+  });
+
+  it("Given a day with only a canceled job, then it is free", async () => {
+    await openCalendar(<CalendarPage />, [canceled({ start: "2026-12-23T16:00:00.000Z" })]);
+
+    expect(stripWords()[1]).toBe("Wed 23 Free");
+    await press(stripDay("23"));
+    expect(shown()).toContain("No jobs on Wednesday, December 23.");
+  });
+
+  it("Given tomorrow is picked when midnight comes, then Today still brings the seven days from the new today", async () => {
+    await openCalendar(<CalendarPage />);
+    await press(stripDay("23"));
+    vi.setSystemTime(new Date("2026-12-23T06:01:00.000Z"));
+    await wait(60_000);
+    expect(stripWords()[0]).toMatch(/^Tue 22/);
+
+    await press(button("Today"));
+
+    expect(stripWords()[0]).toMatch(/^Today 23/);
   });
 
   it("Given a job waits for an answer, then it says Waiting and does not need a tech", async () => {
@@ -178,6 +204,16 @@ describe("Calendar in the new look: the day", () => {
     );
   });
 
+  it("Given a short job that is done right before the next, then they stand side by side, as its words need an hour", async () => {
+    const start = "2026-12-22T17:00:00.000Z";
+    const short = { ...day.sarah, minutes: 30, row: { ...day.sarah.row, start } };
+    const next = jobOf({ id: "11111111-0000-4000-8000-000000000003", start }, 60);
+    await openCalendar(<CalendarPage />, [short, next]);
+
+    expect(block(short).getAttribute("data-lane")).toBe("0/2");
+    expect(block(next).getAttribute("data-lane")).toBe("1/2");
+  });
+
   it("Given a job is pressed, then its panel opens; a free half hour starts a new job there", async () => {
     const newJob = vi.fn();
     await openCalendar(
@@ -189,8 +225,15 @@ describe("Calendar in the new look: the day", () => {
     expect(newJob.mock.lastCall?.[1]).toMatchObject({ scheduledAt: "2026-12-23T00:00:00.000Z" });
 
     await openJob(day.omar);
-
     expect(words(dialog()?.querySelector("h2"))).toBe("Omar Haddad");
+    expect(words(dialog())).toContain("Change");
+
+    await openJob(day.linda);
+    expect(words(dialog())).toContain("Call Carlos");
+
+    await openJob(day.kevin);
+    expect(words(dialog()?.querySelector("h2"))).toBe("Kevin Brooks");
+    expect(words(dialog())).toContain("Who can take it");
   });
 });
 
@@ -204,6 +247,7 @@ describe("Calendar in the new look: the other views and states", () => {
 
     expect(weekRows()).toEqual(["No tech", "Mike Tan", "Carlos Mendez", "You"]);
     expect(words(weekRow("You"))).toContain("Omar Haddad 5:15 PM Accepted");
+    expect(fillOf(wed)).toContain("bg-step-accepted");
     expect(strip()).toEqual([]);
 
     await press(named(host, "Wed 23"));
@@ -220,24 +264,38 @@ describe("Calendar in the new look: the other views and states", () => {
     expect(strip()).toHaveLength(7);
     expect(words(block(day.omar))).toContain("Accepted");
     expect(block(day.omar).innerHTML).toContain("bg-step-accepted");
-    expect(host.querySelector('[role="group"] button[aria-label^="You"]')).not.toBeNull();
+    // The hours of the techs over the list, in the same colors.
+    const mine = host.querySelector('[role="group"] button[aria-label^="You"]');
+    expect(mine?.innerHTML).toContain("bg-step-accepted");
   });
 
-  it("Given the read fails or is refused, then the dates show and nothing says how full a day is", async () => {
-    api.answers.getCalendar = () => failed("not_found");
+  it("Given a good read is refused later, then the dates show and no day says how full it is any more", async () => {
     await openCalendar(<CalendarPage />);
+    expect(stripWords()[0]).toBe("Today 22 1 needs a tech");
+    api.answers.getCalendar = () => failed("not_found");
+    await wait(REFRESH);
 
     expect(shown()).toContain("Couldn't load the calendar");
     expect(stripWords()[0]).toBe("Today 22");
+    expect(shown()).not.toContain("Omar Haddad");
   });
 
-  it("Given no connection after a good read, then the held days stay under the banner", async () => {
+  it("Given another week loads, then its dates show, and how full a day is comes with the read", async () => {
+    await openCalendar(<CalendarPage />);
+    api.answers.getCalendar = () => new Promise(() => undefined);
+    await press(named(host, "Next 7 days"));
+
+    expect(stripWords()[0]).toBe("Tue 29");
+  });
+
+  it("Given no connection after a good read, then the held days and jobs stay under the banner", async () => {
     await openCalendar(<CalendarPage />);
     api.answers.getCalendar = () => failed("service_unavailable");
-    await press(named(host, "Next 7 days"));
-    await press(button("Today"));
+    await wait(REFRESH);
 
     expect(shown()).toContain("You're offline");
+    expect(stripWords()[0]).toBe("Today 22 1 needs a tech");
+    expect(block(day.omar)).toBeTruthy();
   });
 
   it("Given the look is off, then it is today's page and one day is asked", async () => {

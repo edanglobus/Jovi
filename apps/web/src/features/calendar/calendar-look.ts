@@ -35,6 +35,9 @@ export const shiftWeek = (
 /** Nobody was asked yet. A job that waits for an answer is not one of them, as on Today. */
 export const needsTech = (job: CalendarJob): boolean => job.status === "new";
 
+/** A canceled job shows, but it is no work. */
+export const isWork = ({ status }: CalendarJob): boolean => status !== "canceled";
+
 function dayWords(count: number, needs: number, isPast: boolean): string {
   if (needs > 0) return t("calendar.count.needTech", { count: needs });
   if (count > 0) return t("calendar.count.jobs", { count });
@@ -46,7 +49,7 @@ export function stripDays(from: string, today: string, week: Calendar | undefine
   const read = week?.from === from ? weekDays(week) : [];
   return weekHeads(from, today).map(({ day, weekday, date }, index) => {
     const head = { id: day, weekday, date };
-    const jobs = read[index]?.jobs;
+    const jobs = read[index]?.jobs.filter(isWork);
     if (!jobs) return { ...head, tone: "free" };
     const needs = jobs.filter(needsTech).length;
     const busy = jobs.length > 0 ? "busy" : "free";

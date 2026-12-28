@@ -503,6 +503,7 @@ export const en = {
   "calendar.count.today": "{jobs} today.",
   "calendar.count.nextDays": "{jobs} in the next 7 days.",
   "calendar.count.other": "{jobs}.",
+  "calendar.count.onDay": "{jobs} on {day}.",
   "calendar.count.needTech": { one: "{count} needs a tech", other: "{count} need a tech" },
   "calendar.count.late": { one: "{count} is late", other: "{count} are late" },
   // A tech's head on today's Day, after the number of jobs.

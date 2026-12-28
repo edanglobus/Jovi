@@ -38,6 +38,7 @@ import {
   type CalendarView,
   type DayColumn,
   dayColumns,
+  dayTitle,
   gridHours,
   hourLabel,
   lanes,
@@ -46,7 +47,7 @@ import {
   timeLabel,
   weekDays,
 } from "./calendar";
-import { type CalendarLook, lookColumns, needsTech, stepOf } from "./calendar-look";
+import { type CalendarLook, isWork, lookColumns, needsTech, stepOf } from "./calendar-look";
 import {
   freeHalfHours,
   type HalfHour,
@@ -222,11 +223,20 @@ function blocksOf(jobs: CalendarJob[], seen: Seen, actions: JobActions) {
   const blocks = jobs.map((job) => blockOf(job, seen, actions));
   const tall = jobs.map((job, index) => {
     const block = blocks[index];
-    return block ? { ...job, minutes: calendarBlockMinutes(block) } : job;
+    if (!block) return job;
+    const minutes = calendarBlockMinutes(block);
+    if (job.status !== "done") return { ...job, minutes };
+    // Drawn from its real start; `placeBlock` would count the taller block back from its close.
+    const start = new Date(Date.parse(job.start) - job.minutes * MINUTE_MS).toISOString();
+    return { ...job, status: "arrived" as const, start, minutes };
   });
   const placed = lanes(tall, from, timeZone);
   return blocks.map((block) => ({ ...block, lane: placed.get(block.id) ?? { lane: 0, of: 1 } }));
 }
+
+/** In the new look a canceled job is not counted, as in the week line. */
+const countOf = (jobs: CalendarJob[], { look }: Seen): number =>
+  (look ? jobs.filter(isWork) : jobs).length;
 
 /** "2 jobs", "No jobs" */
 const jobsText = (count: number): string =>
@@ -265,7 +275,7 @@ function offText({ techId }: DayColumn, { calendar, timeOff = [] }: Seen): strin
 
 function headLine(column: DayColumn, techsNow: TodayTech[] | undefined, seen: Seen): string {
   const tech = techsNow?.find((one) => one.id === column.techId);
-  const jobs = jobsText(column.jobs.length);
+  const jobs = jobsText(countOf(column.jobs, seen));
   const off = tech?.now ? null : offText(column, seen);
   if (off) return `${jobs}, ${off}`;
   return tech ? `${jobs}, ${techNowText(tech, seen)}` : jobs;
@@ -436,12 +446,18 @@ export const techOptions = ({ jobs, techs }: Calendar): { value: string; label: 
 ];
 
 /** "5 jobs today. 1 needs a tech, 1 is late."; the Week leaves out late, its cards say it. */
-export function countLine(view: CalendarView, { calendar, now, look }: Seen): string {
+export function countLine(view: CalendarView, seen: Seen): string {
+  const { calendar, now, look } = seen;
   const { from, jobs, timeZone } = calendar;
   const today = businessClock(now, timeZone).day;
   const ahead = view === "day" ? "today" : "nextDays";
   const which = from === today ? ahead : "other";
-  const count = t(`calendar.count.${which}`, { jobs: jobsText(jobs.length) });
+  const all = { jobs: jobsText(countOf(jobs, seen)) };
+  // The title over the week line is the seven days, so the picked one is named here.
+  const isNamed = look !== undefined && view === "day" && which === "other";
+  const count = isNamed
+    ? t("calendar.count.onDay", { ...all, day: dayTitle(from) })
+    : t(`calendar.count.${which}`, all);
   const isOpen = look
     ? needsTech
     : ({ status }: CalendarJob) => statusWord(status) === "needs_tech";
