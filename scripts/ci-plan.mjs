@@ -32,16 +32,20 @@ const RULES = [
     { packages: ["api", "shared", "web"], jobs: ["quality", "docker", "db"] },
   ],
   [/^apps\/api\//, { packages: ["api", "shared"], jobs: ["quality", "docker", "db"] }],
+  // The API's image ships the built web, so web and ui changes build it too.
   // The API's emails use the web's pictures.
-  [/^apps\/web\/public\//, { packages: ["web", "api"], jobs: ["quality"] }],
+  [/^apps\/web\/public\//, { packages: ["web", "api"], jobs: ["quality", "docker"] }],
   // The phone's Insights tests compare its words and sums with the web's.
   [
     /^apps\/web\/src\/(i18n|features\/insights)\//,
-    { packages: ["web", "mobile"], jobs: ["quality"] },
+    { packages: ["web", "mobile"], jobs: ["quality", "docker"] },
   ],
-  [/^apps\/web\//, { packages: ["web"], jobs: ["quality"] }],
+  [/^apps\/web\//, { packages: ["web"], jobs: ["quality", "docker"] }],
   [/^apps\/mobile\//, { packages: ["mobile", "ui", "shared"], jobs: ["quality"] }],
-  [/^packages\/ui\//, { packages: ["ui", "web", "mobile", "shared"], jobs: ["quality", "visual"] }],
+  [
+    /^packages\/ui\//,
+    { packages: ["ui", "web", "mobile", "shared"], jobs: ["quality", "docker", "visual"] },
+  ],
   [
     /^packages\/(shared|tokens)\//,
     { packages: PACKAGES, jobs: ["quality", "docker", "db", "visual"] },

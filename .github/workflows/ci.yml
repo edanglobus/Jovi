@@ -303,7 +303,7 @@ jobs:
     steps:
       - name: Open an issue, or add to the open one
         run: |
-          open="$(gh issue list --state open --search "in:title \"$TITLE\"" --json number --jq '.[0].number // empty')"
+          open="$(gh issue list --state open --author "app/github-actions" --search "in:title \"$TITLE\"" --json number --jq '.[0].number // empty')"
           if [ -n "$open" ]; then
             gh issue comment "$open" --body "Still red: $RUN_URL"
           else

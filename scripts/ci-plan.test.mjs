@@ -42,7 +42,10 @@ describe("the plan", () => {
   });
 
   it("Given a change in one app or package, when the plan is made, then its own tests and the tests of everything that uses or reads it run", () => {
-    assert.deepEqual(forPr("apps/web/src/start.ts"), { packages: ["web"], jobs: ["quality"] });
+    assert.deepEqual(forPr("apps/web/src/start.ts"), {
+      packages: ["web"],
+      jobs: ["quality", "docker"],
+    });
     assert.deepEqual(forPr("apps/mobile/src/a.ts"), {
       packages: ["shared", "ui", "mobile"],
       jobs: ["quality"],
@@ -53,7 +56,7 @@ describe("the plan", () => {
     });
     assert.deepEqual(forPr("packages/ui/src/a.tsx"), {
       packages: ["shared", "ui", "web", "mobile"],
-      jobs: ["quality", "visual"],
+      jobs: ["quality", "docker", "visual"],
     });
     assert.deepEqual(forPr("packages/tokens/src/theme.css").packages, PACKAGES);
     assert.deepEqual(forPr("packages/shared/src/index.ts").jobs, [
