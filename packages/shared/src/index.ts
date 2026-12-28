@@ -434,6 +434,8 @@ export {
   type TechFreeAt,
   takeBackJob,
   techFreeAtSchema,
+  UNDO_ACCEPT_SECONDS,
+  undoAccept,
 } from "./contract/dispatch";
 export {
   acceptJobLink,

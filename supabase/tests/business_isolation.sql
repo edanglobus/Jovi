@@ -883,6 +883,7 @@ select is(
         'dispatch.taken_pass(uuid,uuid)', -- B661
         'dispatch.techs_free_at(uuid,timestamp with time zone,integer)', -- B499
         'dispatch.unavailable_techs(uuid)',
+        'dispatch.undo_accept(uuid,uuid)', -- B898
         'dispatch.withdraw_ask(bytea,bytea)', -- B663
         'documents.cancel_invoice(uuid,uuid,timestamp with time zone)', -- B591
         'documents.canceled_invoice(uuid,uuid)', -- B591

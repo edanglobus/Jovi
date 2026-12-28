@@ -261,10 +261,17 @@ export interface BoardRepo {
   read(userId: string, businessId: string): Promise<BoardRead>;
 }
 
+/** What splits an open job with this price. */
+export type OpenMoney<Price extends number | null> = SplitView & {
+  priceCents: Price;
+  partsCents: number;
+  taxBasisPoints: number | null;
+};
+
 /** The day's money (B897): what done jobs left for the business, and what splits each open job with a price. */
 export interface DayMoney {
   doneCents: number;
-  open: (SplitView & { priceCents: number; partsCents: number; taxBasisPoints: number | null })[];
+  open: OpenMoney<number>[];
 }
 
 /** The board as saved. `leftToday` is null without both balance actions. */

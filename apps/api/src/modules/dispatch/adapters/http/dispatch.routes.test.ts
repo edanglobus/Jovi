@@ -70,6 +70,21 @@ const offerView = {
   area: "Brooklyn",
 };
 
+/** An offer of a database from before B898 says nothing about the money. */
+const noMoney = { priceCents: null, keepPercent: null, keepCents: null, usualKeep: null };
+const savedMoney = {
+  price_cents: 15000,
+  parts_cents: 0,
+  tax_basis_points: null,
+  job_percent: null,
+  job_type_percent: null,
+  tech_percent: 60,
+  business_percent: 40,
+  tech_owns: false,
+  tech_shares_tax: false,
+  usual: null,
+};
+
 const myOffers = [
   {
     ...offerView,
@@ -125,6 +140,10 @@ const answers: Record<string, (params: Params) => unknown> = {
   // B376: Ann has two open offers, in two businesses; the others have none.
   my_open_offers: (params) => (caller(params) === ANN ? myOffers : []),
   accept_offer: acceptAnswer,
+  undo_accept: (params: Params) =>
+    params[1] === JOB
+      ? { outcome: "undone", offer: { ...offerView, money: savedMoney } }
+      : { outcome: params[1] === ACCEPTED_JOB ? "too_late" : "not_found" },
   decline_offer: (params) => {
     if (params[1] === REFUSED_JOB) throw dbRefused();
     return { outcome: params[1] === ACCEPTED_JOB ? "answered" : "declined" };
@@ -341,6 +360,7 @@ describe("the tech's offer", () => {
         sentAt: "2026-12-14T00:20:00.123Z",
         state: "open",
         area: "Brooklyn",
+        ...noMoney,
       },
     });
   });
@@ -785,10 +805,14 @@ describe("GET /v1/jobs/{jobId}/offer area", () => {
       "businessId",
       "jobId",
       "jobType",
+      "keepCents",
+      "keepPercent",
+      "priceCents",
       "scheduledAt",
       "sentAt",
       "state",
       "urgent",
+      "usualKeep",
     ]);
     expect(text).not.toMatch(/7th Ave|Apt 3|40\.66|73\.98|street|unit|"lat"|"lng"/);
   });
@@ -1010,6 +1034,7 @@ describe("GET /v1/my-offers (B376)", () => {
       sentAt: "2026-12-14T00:20:00.123Z",
       state: "open",
       area: "Brooklyn",
+      ...noMoney,
     };
     expect(await response.json()).toEqual({
       offers: [first, { ...first, jobId: NO_OFFER_JOB, businessId: OTHER_BUSINESS, area: null }],
@@ -1035,5 +1060,31 @@ describe("GET /v1/my-offers (B376)", () => {
 
     expect(response.status).toBe(401);
     expect(db.calls).toHaveLength(0);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-28-1400-servlex-look (B898)
+describe("POST /v1/jobs/{jobId}/accept/undo", () => {
+  const undo = (job: string, who: string, body: unknown = inBusiness) =>
+    setup().call("POST", `/v1/jobs/${job}/accept/undo`, who, body);
+
+  it("Given Take it a moment ago, when undo is sent, then the offer is back, with what the tech keeps", async () => {
+    const response = await undo(JOB, "ann");
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      offer: { jobId: JOB, state: "open", priceCents: 15000, keepPercent: 60, keepCents: 9000 },
+    });
+  });
+
+  it("Given 30 seconds passed or the tech is on the way, then 409 undo_too_late", async () => {
+    const response = await undo(ACCEPTED_JOB, "ann");
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ error: { code: "undo_too_late" } });
+  });
+
+  it("Given a job the caller did not take, then 404", async () => {
+    expect((await undo(NO_OFFER_JOB, "ann")).status).toBe(404);
   });
 });

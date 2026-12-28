@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(23);
+select plan(24);
 
 create schema hot_test;
 
@@ -534,6 +534,16 @@ select is(
               and j.closed_at < date_trunc('day', now()) + interval '1 day'))$q$, 'jobs', 'jobs'),
   '{jobs_business_closed_at,jobs_business_start}'::text[],
   'Given seeded jobs, when the day''s money is planned, then it reads the day by start and by close, not every job'
+);
+
+-- B898: read for each open offer with no price (`jobs.offer_money`).
+select is(
+  hot_test.reads($q$select p.amount_cents from jobs.jobs p
+   where p.business_id = md5('business 7')::uuid and p.job_type_id = md5('job type 7')::uuid and p.status = 'done'
+     and p.deleted_at is null and p.closed_at >= now() - interval '1 year'
+   order by p.closed_at desc limit 20$q$, 'jobs', 'jobs'),
+  '{jobs_done_by_type}'::text[],
+  'Given seeded jobs, when the last done jobs of a type are planned, then they come by type and close time'
 );
 
 select * from finish();

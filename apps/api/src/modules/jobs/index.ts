@@ -92,7 +92,8 @@ import { giveThanks, listMyThanks, markThanksSeen } from "./application/thanks";
 import { undoOwnJob } from "./application/undo-own-job";
 import { partsAboveAmount } from "./domain/close-rules";
 
-export type { CloseMoney, CloseView } from "./application/ports";
+export { openMoneyOf, openMoneyRow } from "./adapters/db/open-money";
+export type { CloseMoney, CloseView, OpenMoney } from "./application/ports";
 export type { JobTypesRepo };
 export { closeMoneyJson, closeViewAnswer, jobRow, mountJobRoutes, partsAboveAmount };
 

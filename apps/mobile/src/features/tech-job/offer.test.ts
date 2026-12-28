@@ -26,6 +26,10 @@ const offer: OfferView = {
   sentAt: "2026-12-14T15:00:00.000Z",
   state: "open",
   area: null,
+  priceCents: null,
+  keepPercent: null,
+  keepCents: null,
+  usualKeep: null,
 };
 const zone = { locale: "en-US", timeZone: "America/New_York" };
 

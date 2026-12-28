@@ -45,11 +45,13 @@ The pilot runs on the look of today, and fixes for it must go out any day. So:
 - `GET /v1/board` (B897): `totals.leftCents`, whole cents or null. The business's part of the jobs that start today: done jobs with their saved
   split, open ones with the price before tax, their tech's percent and the parts typed so far. An owner's own job counts whole. A job with no price counts 0.
   Null without both `balance.view_all` and `balance.view_own`
-- `GET /v1/my-offers` and `GET /v1/jobs/{jobId}/offer` (B898): `priceCents` (null: no price yet), `keepPercent`, `keepCents` (null with no price). Rounded by
+- `GET /v1/my-offers` and `GET /v1/jobs/{jobId}/offer` (B898): `priceCents` (null: no price yet), `keepPercent`, `keepCents` (null with no price), and with no price
+  `usualKeep` (the middle half of the last 20 done jobs of this type in a year, times their percent, opened to the next $5; null under 5 jobs). Rounded by
   `packages/shared` split, as the close does. Still never the street, notes, answers or the customer
 - `POST /v1/jobs/{jobId}/accept/undo` (B898): `{ businessId }`, access `job.accept`, answers the offer, open again. The app offers it for 5 seconds, the API
   takes it until 30 seconds after the accept. 404 `not_found` (not the caller's job), 409 `undo_too_late` (time passed, or the job moved on).
-  Others who had the offer have it again. A repeat answers the same
+  Others who had the offer have it again, not one who said no or left. The office gets "gave a job back", as it was told the job was taken. Links sent to people
+  outside the business stay ended. A repeat answers the same
 - `GET /v1/jobs/{jobId}/history` (B901): access `job.view_all`, newest first: `{ at, to, byName }`, `byName` null when nobody or no longer known. No GPS point.
   404 `not_found`
 

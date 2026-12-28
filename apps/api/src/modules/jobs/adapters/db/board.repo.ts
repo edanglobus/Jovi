@@ -10,7 +10,8 @@ import {
 } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime as utc } from "../../../../platform/db";
-import type { BoardRead, BoardRepo, DayMoney } from "../../application/ports";
+import type { BoardRead, BoardRepo } from "../../application/ports";
+import { openMoneyOf, openMoneyRow } from "./open-money";
 
 const boardRow = z
   .object({
@@ -121,30 +122,6 @@ const techRow = z
     }),
   );
 
-const openMoneyRow = z
-  .object({
-    price_cents: z.int(),
-    parts_cents: z.int(),
-    tax_basis_points: z.int().nullable(),
-    job_percent: z.int().nullable(),
-    job_type_percent: z.int().nullable(),
-    tech_percent: z.int().nullable(),
-    business_percent: z.int().nullable(),
-    tech_owns: z.boolean(),
-    tech_shares_tax: z.boolean(),
-  })
-  .transform((r): DayMoney["open"][number] => ({
-    priceCents: r.price_cents,
-    partsCents: r.parts_cents,
-    taxBasisPoints: r.tax_basis_points,
-    jobPercent: r.job_percent,
-    jobTypePercent: r.job_type_percent,
-    techPercent: r.tech_percent,
-    businessPercent: r.business_percent,
-    techOwns: r.tech_owns,
-    techSharesTax: r.tech_shares_tax,
-  }));
-
 const boardAnswer = z
   .object({
     time_zone: z.string(),
@@ -168,7 +145,10 @@ const boardAnswer = z
     settle_up_on: z.iso.date(),
     // Left out by a database from before B897.
     left_today: z
-      .object({ done_cents: z.int(), open: z.array(openMoneyRow) })
+      .object({
+        done_cents: z.int(),
+        open: z.array(openMoneyRow.extend({ price_cents: z.int() }).transform(openMoneyOf)),
+      })
       .nullable()
       .default(null),
   })
