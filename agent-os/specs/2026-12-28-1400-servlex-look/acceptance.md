@@ -70,6 +70,8 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 
 - [ ] Given a tech, when they ask for `leftCents`, then it is null; when they ask for a job's history, then 403
 - [ ] Given a tech with no offer on a job, when they ask for the offer, its price or undo, then 404
+- [ ] Given a tech who had the offer but did not take the job, when they send undo, then 404 and nothing changes
+- [ ] Given an offer, then its price is only the price the customer was told, their own percent and what they keep, never another tech's percent
 - [ ] Given an owner of business A, when they ask for the history of a job of business B, then 404
 
 ## Out of scope
