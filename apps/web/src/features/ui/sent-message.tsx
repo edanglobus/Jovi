@@ -60,6 +60,8 @@ export type Sent = {
   what: string;
   /** The tech's full name. */
   tech: string;
+  /** The person gave it to themselves. */
+  isMine?: boolean;
   /** Opens the list of techs on this job; none: the message has no Change. */
   onChange?: (() => void) | undefined;
 };
@@ -86,7 +88,9 @@ export function useSentMessage(businessId: string | null, openJobId: string | nu
       if (!messages || sent.businessId !== current.current) return;
       const tech = firstNameOf(sent.tech) || personName(null);
       const message: ToastInput = {
-        title: t("ui.sentTo", { what: sent.what, tech }),
+        title: sent.isMine
+          ? t("ui.sentToMe", { what: sent.what })
+          : t("ui.sentTo", { what: sent.what, tech }),
         tone: "success",
         ...(onChange && { action: { label: t("ui.sentChange"), onPress: onChange } }),
       };

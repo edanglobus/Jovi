@@ -1,0 +1,133 @@
+// A job given to a tech straight from Today (B904): a name picked in its row, or the row dropped on a name.
+// The same calls, overlap question and failure words as the Assign drawer. The row moves only once the API
+// said yes, so a failed one is still where it was.
+import { type BoardJob, type FreeTech, type FreeTechs, waitsForTech } from "@jovi/shared";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { personName } from "../../../i18n";
+import { assignTech, moveTech, readFreeTechs } from "../../calendar";
+import { type LateAssign, useLateAssigns } from "../../jobs";
+import { codeOf } from "../api";
+import { typeAndNumber } from "../today";
+
+export interface GiveTo {
+  id: string;
+  name: string;
+}
+
+/** A job that has its tech now. */
+export interface Given {
+  businessId: string;
+  job: BoardJob;
+  to: GiveTo;
+}
+
+interface Give extends Given {
+  allowOverlap: boolean;
+}
+
+/** What is asked before it is sent. */
+export type GiveQuestion =
+  /** The tech who has it is already driving there. */
+  | { kind: "moving"; job: BoardJob; to: GiveTo }
+  | { kind: "busy"; job: BoardJob; to: GiveTo; tech: FreeTech; free: FreeTechs };
+
+export function useGiveJob(
+  /** Null while Today shows no jobs: every question goes away for good. */
+  businessId: string | null,
+  onGiven: (given: Given) => void,
+) {
+  const client = useQueryClient();
+  const [asked, setAsked] = useState<{ businessId: string; question: GiveQuestion } | null>(null);
+  const shown = asked?.businessId === businessId ? asked.question : null;
+  if (asked && !shown) setAsked(null);
+  const late = useLateAssigns(businessId, null);
+  // The business of now, for an answer that lands after another one was picked.
+  const current = useRef(businessId);
+  useEffect(() => {
+    current.current = businessId;
+    return () => {
+      current.current = null;
+    };
+  }, [businessId]);
+  // Set at once, before React shows it: two quick drops send one call.
+  const onItsWay = useRef(new Set<string>());
+  const [sending, setSending] = useState<ReadonlySet<string>>(new Set());
+  const mark = (jobId: string, isOn: boolean) => {
+    if (isOn) onItsWay.current.add(jobId);
+    else onItsWay.current.delete(jobId);
+    setSending(new Set(onItsWay.current));
+  };
+
+  const readAgain = () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: ["dashboard"] }),
+      client.invalidateQueries({ queryKey: ["jobs"] }),
+    ]);
+
+  const fail = ({ businessId: of, job }: Give, code: string | null) => {
+    const send: LateAssign = {
+      businessId: of,
+      jobId: job.id,
+      jobTitle: typeAndNumber(job),
+      isMove: !waitsForTech(job.status),
+    };
+    late.add({ code, send });
+    void readAgain();
+  };
+
+  const change = useMutation({
+    mutationFn: ({ businessId: of, job, to, allowOverlap }: Give) =>
+      (waitsForTech(job.status) ? assignTech : moveTech)(of, job.id, to.id, allowOverlap),
+    onSuccess: async (_answer, { businessId: of, job, to }) => {
+      if (of === current.current) onGiven({ businessId: of, job, to });
+      await readAgain();
+    },
+    onError: async (error, give) => {
+      const code = codeOf(error);
+      if (code !== "tech_busy") return fail(give, code);
+      try {
+        const free = await readFreeTechs(give.businessId, give.job.id);
+        const tech = free.techs.find(({ id }) => id === give.to.id);
+        if (!tech) return fail(give, code);
+        const { businessId: of, job, to } = give;
+        if (of === current.current) {
+          setAsked({ businessId: of, question: { kind: "busy", job, to, tech, free } });
+        }
+      } catch {
+        fail(give, code);
+      }
+    },
+    onSettled: (_answer, _error, { job }) => mark(job.id, false),
+  });
+
+  const send = (job: BoardJob, to: GiveTo, allowOverlap: boolean) => {
+    if (businessId === null || onItsWay.current.has(job.id)) return;
+    setAsked(null);
+    late.drop(job.id);
+    mark(job.id, true);
+    change.mutate({ businessId, job, to, allowOverlap });
+  };
+
+  return {
+    late: late.late,
+    /** The jobs whose new tech is being saved. */
+    sending,
+    question: shown,
+    onGive: (job: BoardJob, to: GiveTo) => {
+      if (businessId === null || job.techId === to.id || onItsWay.current.has(job.id)) return;
+      if (job.status === "on_the_way") {
+        setAsked({ businessId, question: { kind: "moving", job, to } });
+      } else send(job, to, false);
+    },
+    onSure: (question: GiveQuestion) => send(question.job, question.to, question.kind === "busy"),
+    onPickFree: (question: GiveQuestion, techId: string) => {
+      if (question.kind !== "busy") return;
+      const tech = question.free.techs.find(({ id }) => id === techId);
+      if (tech) send(question.job, { id: tech.id, name: personName(tech.name) }, false);
+    },
+    onKeep: () => setAsked(null),
+  };
+}
+
+export type GiveJob = ReturnType<typeof useGiveJob>;

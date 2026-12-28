@@ -1,0 +1,115 @@
+/* Today in the new look (B904). Its rows, card and names are parts of @jovi/ui/web; this only places them. */
+.today-day {
+  container: today / inline-size;
+  display: grid;
+  gap: var(--space-lg);
+}
+.today-columns {
+  display: grid;
+  gap: var(--space-xl);
+  align-items: start;
+}
+.today-jobs {
+  /* A row takes one line or two by the room it has, also beside an open panel. */
+  container-type: inline-size;
+  display: grid;
+  gap: var(--space-lg);
+  min-inline-size: 0;
+}
+.today-rows {
+  margin: 6px 0 0;
+  padding: 0;
+  border-block-start: 1px solid var(--color-border-default);
+}
+.today-side {
+  display: grid;
+  gap: var(--space-sm);
+  min-inline-size: 0;
+}
+.today-side > header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+.today-side h2,
+.today-quiet h2 {
+  margin: 0;
+  color: var(--color-text-primary);
+}
+.today-side h2 {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+.today-side > header span,
+.today-hours,
+.today-hint,
+.today-note p {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 18px;
+}
+.today-hours {
+  display: flex;
+  justify-content: space-between;
+  padding-inline: 14px;
+}
+.today-hint,
+.today-note p,
+.today-quiet p {
+  margin: 0;
+}
+.today-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+.today-quiet {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-lg);
+}
+.today-quiet > div {
+  display: grid;
+  gap: var(--space-xs);
+  justify-items: start;
+}
+.today-quiet h2 {
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 700;
+}
+.today-quiet p {
+  color: var(--color-text-secondary);
+  font-size: 15px;
+  line-height: 22px;
+}
+.today-quiet button {
+  margin-block-start: var(--space-sm);
+}
+/* Over a drawing the words need a plate. */
+[data-background]:not([data-background="clean"], [data-background="servlex"]) .today-columns > * {
+  padding: var(--space-lg);
+  border-radius: 16px;
+  background: var(--color-bg-card);
+}
+/* With a mouse it comes when its row is pointed at; touch has nothing to point with. */
+@media (hover: hover) {
+  .today-row:not(:hover, :focus-within) .today-now {
+    opacity: 0;
+  }
+}
+/* By the room of the page: an open panel takes the end of it. */
+@container today (min-width: 860px) {
+  .today-columns {
+    grid-template-columns: minmax(0, 1fr) 264px;
+  }
+}
+@media (forced-colors: active) {
+  .today-row:not(:hover, :focus-within) .today-now {
+    opacity: 1;
+  }
+}

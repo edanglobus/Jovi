@@ -98,6 +98,8 @@ Where a screen is in two sections, the later one in this list wins:
   picked background stays behind the cards. The pictures show the default, Clean, whose page color is new (`servlex` in `@jovi/tokens`)
 - **Dark** keeps its light blue main button with dark words, as every background has it. A few colors are a little darker or lighter than drawn, to pass AA
 - **Log in** has the full blue page and no Bax. This replaces `../bax/` web log in
+- **Web Today** (B904): "Needs you" stands before the jobs when something else waits, as on the phone. With no jobs ahead Bax stands over the done
+  jobs. "Left for you" is on the phone only. The step bar says "Waiting", its group "Waiting for an answer"
 - "What a customer said" needs reviews in the app, and there are none. It is left out until they exist
 - Inventory, Invoices, Price list, Expenses, My van and stock parts show the look only. They are not approved to build
 - The second batch shows a few things the app can't do yet: many jobs or invoices at once, and several kinds of work on the first day. They need the API

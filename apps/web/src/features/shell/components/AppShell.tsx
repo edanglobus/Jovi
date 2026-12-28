@@ -117,6 +117,7 @@ export function AppShell({
         />
       )}
       <main
+        className="shell-page"
         style={{
           flex: 1,
           minInlineSize: 0,

@@ -3,6 +3,8 @@
 import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
 import { type ReactNode, useState } from "react";
 import { DayCard } from "./DayCard";
+import { DayHours } from "./DayHours";
+import { JobLine } from "./JobLine";
 import { StepBar } from "./StepBar";
 import { StepCell } from "./StepCell";
 import { StepLine } from "./StepLine";
@@ -148,6 +150,82 @@ export const OwnerTodayDark: StoryObj = {
   render: () => (
     <Page look="dark">
       <Today />
+    </Page>
+  ),
+};
+
+const LINE = { line: "Lockout, 18 Linden Ave", price: "$150" };
+export const JobsAndHours: StoryObj = {
+  render: () => (
+    <Page>
+      <div style={{ display: "grid", gridTemplateColumns: "640px 1fr", gap: 24 }}>
+        {["640px", "340px"].map((width) => (
+          <ul
+            key={width}
+            style={{ containerType: "inline-size", inlineSize: width, margin: 0, padding: 0 }}
+          >
+            <JobLine
+              {...LINE}
+              time="2:15 PM"
+              title="Nina Patel"
+              who={
+                <TechCell
+                  tech={null}
+                  label="Assign"
+                  assign="Assign"
+                  choices={[]}
+                  onPick={nothing}
+                />
+              }
+              onOpen={nothing}
+            />
+            <JobLine
+              {...LINE}
+              time="11:45 AM"
+              title="Harbor Dental and Medical Associates"
+              mark="You"
+              cell={<StepCell color="late">1 h 25 min late</StepCell>}
+              onOpen={nothing}
+            />
+            <JobLine {...LINE} time="4:00 PM" title="Eva Lind" isMoving onOpen={nothing} />
+          </ul>
+        ))}
+        <DayHours
+          label="Your day"
+          fromHour={8}
+          hours={["8 AM", "9 AM", "10 AM", "11 AM"]}
+          nowMinute={600}
+          jobs={[
+            {
+              id: "a",
+              title: "Alice Wong",
+              startMinute: 485,
+              color: "done",
+              lane: { lane: 0, of: 1 },
+            },
+            {
+              id: "b",
+              title: "Tom Reed",
+              startMinute: 560,
+              color: "arrived",
+              lane: { lane: 0, of: 2 },
+            },
+            {
+              id: "c",
+              title: "Eva Lind",
+              startMinute: 570,
+              color: "accepted",
+              lane: { lane: 1, of: 2 },
+            },
+          ].map((job) => ({
+            ...job,
+            color: job.color as "done",
+            minutes: 60,
+            line: "Rekey, 9:20 AM",
+            onOpen: nothing,
+          }))}
+        />
+      </div>
     </Page>
   ),
 };

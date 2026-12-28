@@ -25,6 +25,7 @@ const world = vi.hoisted(() => ({
   started: undefined as unknown,
   liveJobs: undefined as unknown,
 }));
+vi.mock("../../config", () => ({ getConfig: () => ({}) }));
 vi.mock("../../api", () => ({
   getApi: () => ({
     call: async (route: { id: string }) => {
