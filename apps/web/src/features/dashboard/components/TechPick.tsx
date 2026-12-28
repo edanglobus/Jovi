@@ -2,7 +2,7 @@
 // changes all day.
 import { type Calendar, freeFirst, isFreeTech } from "@jovi/shared";
 import { Button, TechCell, type TechChoice } from "@jovi/ui/web";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { t } from "../../../i18n";
 import { readFreeTechs } from "../../calendar";
@@ -32,14 +32,20 @@ export function TechPick({
   onGive: (to: GiveTo) => void;
 }) {
   const [isOpen, setIsOpen] = useState(false);
+  const client = useQueryClient();
+  const queryKey = ["dashboard", "free-techs", businessId, job.id];
   const free = useQuery({
-    queryKey: ["dashboard", "free-techs", businessId, job.id],
+    queryKey,
     queryFn: () => readFreeTechs(businessId, job.id),
     enabled: isOpen,
     staleTime: 0,
-    // Tech names leave memory once the list closes.
     gcTime: 0,
   });
+  const onOpenChange = (next: boolean) => {
+    setIsOpen(next);
+    // Names leave memory with the list, and who was free a while ago is never shown again.
+    if (!next) client.removeQueries({ queryKey });
+  };
   if (!tech && !canGive) return null;
   if (worksAlone && me) {
     return (
@@ -84,9 +90,10 @@ export function TechPick({
       }
       assign={t("dashboard.needsYou.assign")}
       isFixed={!canGive}
+      isDisabled={isMoving}
       choices={free.isError ? [] : choices}
       {...(note && { note })}
-      onOpenChange={setIsOpen}
+      onOpenChange={onOpenChange}
       onPick={(id) => {
         const picked = techs.find((one) => one.id === id);
         if (picked) onGive({ id, name: picked.name });

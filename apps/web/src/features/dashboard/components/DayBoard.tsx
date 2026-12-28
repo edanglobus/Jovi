@@ -25,9 +25,11 @@ import {
   dayOfBoard,
   isAllDone,
   laterGroup,
+  type OwnStep,
 } from "../day-look";
 import "../day.css";
 import type { DashboardData } from "../hooks/use-dashboard";
+import { useFocusOnMoved } from "../hooks/use-focus-on-moved";
 import type { GiveJob, GiveTo } from "../hooks/use-give-job";
 import { useOwnStep } from "../hooks/use-own-step";
 import type { OpenTodayJob } from "../hooks/use-today-job";
@@ -73,14 +75,24 @@ export function DayBoard({
   const of = dayOfBoard(board, now, can);
   const { day } = of;
   const [picked, setPicked] = useState<DayStep | null>(null);
-  // Its last job moved on: all steps show again.
   const only = day.steps.some(({ step }) => step === picked) ? picked : null;
-  const [dragged, setDragged] = useState<DayRow | null>(null);
+  // Its last job moved on: all steps show again, also once a new job comes to it.
+  if (picked !== only) setPicked(only);
+  const [draggedId, setDraggedId] = useState<string | null>(null);
   const own = useOwnStep(businessId);
   const calendar = schedule.show === "ready" ? schedule.calendar : null;
   const groups = dayGroups(of, only);
   const later = only ? null : laterGroup(of);
-  const onGive = (row: DayRow, to: GiveTo) => give.onGive(row.job, to);
+  // As it is now: its tech can press On my way while it is held.
+  const dragged =
+    [...groups, ...(later ? [later] : [])]
+      .flatMap(({ rows }) => rows)
+      .find(({ job, canGive }) => canGive && job.id === draggedId)?.job ?? null;
+  const keepFocusOn = useFocusOnMoved(board);
+  const onGive = ({ job }: DayRow, to: GiveTo) => {
+    keepFocusOn(job.id);
+    give.onGive(job, to);
+  };
   const actions = {
     businessId,
     me,
@@ -90,14 +102,19 @@ export function DayBoard({
     isMoving: (jobId: string) => give.sending.has(jobId) || own.movingId === jobId,
     onOpenJob,
     onGive,
-    onStep: ({ job }: DayRow, { to }: { to: "close" | "on_the_way" | "arrived" }) =>
-      to === "close" ? onOpenJob(job.id, "close") : own.onStep(job, to),
+    onStep: ({ job }: DayRow, { to }: OwnStep) => {
+      if (to === "close") return onOpenJob(job.id, "close");
+      keepFocusOn(job.id);
+      own.onStep(job, to);
+    },
     onDoNow,
-    onDrag: setDragged,
+    onDrag: setDraggedId,
   };
+  const onTake = (job: BoardJob) =>
+    me ? give.onGive(job, { id: me, name: t("day.you") }) : onAssign(job);
   return (
     <div className="today-day">
-      {day.now.kind === "noJobs" ? null : <Head {...{ of, name, onAssign, onOpenJob }} />}
+      {day.now.kind === "noJobs" ? null : <Head {...{ of, name, onAssign, onTake, onOpenJob }} />}
       <div className="today-columns">
         <div className="today-jobs">
           {day.steps.length > 0 && !day.worksAlone ? (
@@ -116,7 +133,7 @@ export function DayBoard({
               // By what shows, so a step opened alone starts with all of its jobs.
               key={`${group.id} ${only ?? ""}`}
               group={group}
-              showsAll={groups.length === 1}
+              showsAll={only !== null || (group.id === "done" && groups.length === 1)}
               {...actions}
             />
           ))}
@@ -130,14 +147,14 @@ export function DayBoard({
             schedule={schedule}
             dragged={dragged}
             onDrop={(to) => {
-              if (dragged) onGive(dragged, to);
-              setDragged(null);
+              if (dragged) give.onGive(dragged, to);
+              setDraggedId(null);
             }}
             onRetry={data.retrySchedule}
           />
         )}
       </div>
-      <GiveCheck give={give} me={me} calendar={calendar} />
+      <GiveCheck give={give} me={me} calendar={calendar} onPickAnother={onAssign} />
     </div>
   );
 }
@@ -147,11 +164,14 @@ function Head({
   of,
   name,
   onAssign,
+  onTake,
   onOpenJob,
 }: {
   of: DayOfBoard;
   name: string | null;
   onAssign: (job: BoardJob) => void;
+  /** Nobody else can go, so nothing is asked. */
+  onTake: (job: BoardJob) => void;
   onOpenJob: OpenTodayJob;
 }) {
   const { title, line, act } = cardWords(of, name, false);
@@ -164,8 +184,10 @@ function Head({
     }
     if (one.kind === "assign") {
       if (!of.can.assign) return undefined;
-      const label = of.day.worksAlone ? t("day.take") : t("dashboard.needsYou.assign");
-      return { label, spoken: `${label} ${dayCustomer(job)}`, onPress: () => onAssign(job) };
+      const [label, onPress] = of.day.worksAlone
+        ? [t("day.take"), () => onTake(job)]
+        : [t("dashboard.needsYou.assign"), () => onAssign(job)];
+      return { label, spoken: `${label} ${dayCustomer(job)}`, onPress };
     }
     const label = t("day.open");
     return { label, spoken: `${label} ${dayCustomer(job)}`, onPress: () => onOpenJob(job.id) };

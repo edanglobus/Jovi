@@ -276,21 +276,27 @@ const team = () => host.querySelector<HTMLElement>('[aria-label="The team"]') as
 const teamCard = (name: string) =>
   [...team().children].find((one) => wordsOf(one.querySelector("p")) === name) as HTMLElement;
 const sent = (route: string) => api.calls.filter((one) => one.route === route);
+const mascot = () => host.querySelector(".today-quiet img, .today-quiet video, .today-quiet svg");
 const dialog = () => document.querySelector<HTMLElement>('[role="alertdialog"]');
 
+/** What the mouse holds, by its own kind of data. */
+const held = { types: [] as string[] };
 function dragEvent(type: string) {
   const event = new Event(type, { bubbles: true, cancelable: true });
-  Object.assign(event, { dataTransfer: { setData: vi.fn(), effectAllowed: "" } });
+  const setData = (kind: string) => {
+    held.types = [kind];
+  };
+  Object.assign(event, { dataTransfer: { setData, effectAllowed: "", types: held.types } });
   return event;
 }
 async function drag(customer: string, name: string) {
-  const held = row(customer);
-  await act(async () => held.dispatchEvent(dragEvent("dragstart")));
+  const line = row(customer);
+  await act(async () => line.dispatchEvent(dragEvent("dragstart")));
   const target = teamCard(name);
   await act(async () => target.dispatchEvent(dragEvent("dragenter")));
   const over = wordsOf(target);
   await act(async () => target.dispatchEvent(dragEvent("drop")));
-  await act(async () => held.dispatchEvent(dragEvent("dragend")));
+  await act(async () => line.dispatchEvent(dragEvent("dragend")));
   await settle();
   return over;
 }
@@ -389,6 +395,48 @@ describe("Today in the new look: the day", () => {
     expect(groups().map(({ title }) => title)).toEqual(["Needs a tech", "Done"]);
   });
 
+  it("Given only one step has jobs, then still three show, and an all done day shows them all", async () => {
+    world.jobs = ["Ann", "Bo", "Cy", "Di"].map((name) => job(name, "15:00"));
+    await open();
+    expect(groups()[0]?.jobs).toHaveLength(3);
+
+    world.jobs = world.jobs.map((one) => ({ ...one, status: "done", techId: CHRIS }));
+    await settle(12_000);
+    expect(groups()).toEqual([{ title: "Done", jobs: ["Ann", "Bo", "Cy", "Di"] }]);
+  });
+
+  it("Given a step shows alone and its last job moves on, then all show, also when a job comes to it later", async () => {
+    await open();
+    await press(pageButton("Needs a tech, 1 job"));
+    expect(groups()).toHaveLength(1);
+
+    const [first, ...rest] = world.jobs;
+    world.jobs = rest;
+    await settle(12_000);
+    world.jobs = [first as BoardJob, ...rest];
+    await settle(12_000);
+
+    expect(groups()).toHaveLength(5);
+  });
+
+  it("Given the morning, then it greets by name, and the button gives the first job that waits", async () => {
+    vi.setSystemTime(new Date(at("07:30")));
+    world.jobs = [nina(), grace()];
+    await open();
+
+    const words = wordsOf(host.querySelector(".today-day"));
+    expect(words).toContain("Good morning, Sam 2 jobs, 1 still needs a tech");
+    await press(pageButton("Assign Nina Patel"));
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+  });
+
+  it("Given nothing needs the owner, then the card says the next job", async () => {
+    world.jobs = [grace(), alice()];
+    await open();
+
+    expect(wordsOf(host)).toContain("Nothing needs you now Next is Grace Kim at 1:00 PM");
+  });
+
   it("Given no price and who may not see how it was paid, then neither is made up", async () => {
     world.jobs = [
       { ...nina(), quotedPriceCents: null },
@@ -442,13 +490,101 @@ describe("Today in the new look: my jobs", () => {
     expect(words).not.toMatch(/Needs a tech|My jobs|The team|Assign/);
     expect(words).toContain("Your day");
 
+    // The row's button and the blue card's do the same.
     await press(pageButton("Take it Nina Patel", row("Nina Patel")));
     expect(sent("assignJob")[0]?.input).toMatchObject({ body: { techId: ME } });
     expect(wordsOf(document.body)).toContain("Nina Patel is your job now");
   });
 });
 
+describe("Today in the new look: a business of one", () => {
+  it("Given the card's Take it, then the job is taken with no list to pick from", async () => {
+    world.techs = [tech(ME)];
+    world.jobs = [nina()];
+    await open();
+
+    await press(pageButton("Take it Nina Patel"));
+
+    expect(sent("getFreeTechs")).toHaveLength(0);
+    expect(wordsOf(document.body)).toContain("Nina Patel is your job now");
+    expect(sent("assignJob")[0]?.input).toMatchObject({ body: { techId: ME } });
+  });
+});
+
 describe("Today in the new look: giving a job", () => {
+  it("Given a job that has a tech, when another name is picked in its row, then it moves as Change tech does and the keyboard goes on from it", async () => {
+    world.assign = ({ body }) => {
+      world.jobs = world.jobs.map((one) =>
+        one.customerName === "Grace Kim"
+          ? { ...one, techId: body?.techId as string, techName: "Chris Lane" }
+          : one,
+      );
+      return ok({ job: {} });
+    };
+    await open();
+    await press(pageButton("Dana. Change the tech of Grace Kim"));
+    const chris = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((one) =>
+      wordsOf(one).includes("Chris Lane"),
+    );
+
+    await press(chris as HTMLElement);
+
+    expect(sent("takeBackJob")[0]?.input).toMatchObject({ body: { techId: CHRIS } });
+    expect(wordsOf(row("Grace Kim"))).toContain("Chris");
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it("Given a job on the way is dropped on a name, when Move it is pressed, then it moves", async () => {
+    await open();
+    await drag("Owen Clark", "Dana");
+
+    await press(pageButton("Move it"));
+
+    expect(sent("takeBackJob")[0]?.input).toMatchObject({ body: { techId: DANA } });
+  });
+
+  it("Given its tech sets off while the job is held, when it is dropped, then the question still comes", async () => {
+    await open();
+    const line = row("Grace Kim");
+    await act(async () => line.dispatchEvent(dragEvent("dragstart")));
+    world.jobs = world.jobs.map((one) =>
+      one.customerName === "Grace Kim" ? { ...one, status: "on_the_way" } : one,
+    );
+    await settle(12_000);
+
+    await act(async () => teamCard("Chris").dispatchEvent(dragEvent("drop")));
+    await settle();
+
+    expect(wordsOf(dialog())).toContain("Dana Stone is on the way");
+    expect(sent("takeBackJob")).toHaveLength(0);
+  });
+
+  it("Given a file is dropped on a name, then nothing is sent", async () => {
+    await open();
+    await act(async () => row("Nina Patel").dispatchEvent(dragEvent("dragstart")));
+    held.types = ["Files"];
+
+    await act(async () => teamCard("Chris").dispatchEvent(dragEvent("drop")));
+    await settle();
+
+    expect(sent("assignJob")).toHaveLength(0);
+  });
+
+  it("Given two jobs both clash, then both are asked, one after the other", async () => {
+    world.jobs = [nina(), job("Eva Lind", "14:30")];
+    world.assign = () => failed("tech_busy", 409);
+    world.free = [freeTech(DANA, { overlapMinutes: 20 })];
+    await open();
+    await drag("Nina Patel", "Dana");
+    // A slow answer can land while the first question is open.
+    await drag("Eva Lind", "Dana");
+    expect(sent("assignJob")).toHaveLength(2);
+
+    await press(pageButton("Pick another tech"));
+
+    expect(dialog()).not.toBeNull();
+  });
+
   it("Given a name is picked in the row, then the free ones come first, I'll take it last, and the job is sent", async () => {
     world.free = [
       freeTech(ME),
@@ -535,7 +671,7 @@ describe("Today in the new look: giving a job", () => {
     await drag("Nina Patel", "Chris");
 
     expect(groups()[0]).toEqual({ title: "Needs a tech", jobs: ["Nina Patel"] });
-    expect(wordsOf(host.querySelector('[role="alert"], [role="status"]'))).not.toBe("");
+    expect(wordsOf(host)).toMatch(/changed|couldn't/i);
     expect(wordsOf(document.body)).not.toContain("sent to Chris");
   });
 
@@ -561,6 +697,7 @@ describe("Today in the new look: a quiet day and trouble", () => {
     world.jobs = [alice()];
     await open();
     expect(wordsOf(host)).toContain("No jobs ahead, Sam");
+    expect(mascot()).not.toBeNull();
     expect(wordsOf(host)).toContain("1 of 1");
 
     world.jobs = [alice(), job("Late Night", "22:00")];
@@ -568,6 +705,7 @@ describe("Today in the new look: a quiet day and trouble", () => {
     await settle(12_000);
 
     expect(wordsOf(host)).not.toContain("No jobs ahead");
+    expect(mascot()).toBeNull();
     expect(row("Late Night")).toBeDefined();
   });
 
@@ -633,6 +771,21 @@ describe("Today in the new look: a quiet day and trouble", () => {
     world.calendar = null;
     await press(pageButton("Try again", team()));
     expect(wordsOf(team())).not.toContain("We couldn't load");
+  });
+
+  it("Given the day is loading, then it says so; a failed read has Try again; no connection keeps what showed", async () => {
+    world.board = () => failed("internal_error");
+    await open();
+    expect(host.querySelector(".today-day")).toBeNull();
+
+    world.board = null;
+    await press(pageButton("Try again"));
+    expect(row("Nina Patel")).toBeDefined();
+
+    world.board = () => failed("internal_error");
+    await settle(12_000);
+    expect(row("Nina Patel")).toBeDefined();
+    expect(wordsOf(host)).toContain("Couldn't refresh");
   });
 
   it.each([403, 404])(

@@ -142,7 +142,7 @@ function Day({
   isNewOwner: boolean;
 }) {
   return isNewLook ? (
-    <DayBoard {...day} name={firstNameOf(name) || null} />
+    <DayBoard key={day.businessId} {...day} name={firstNameOf(name) || null} />
   ) : (
     <TodayBody {...day} onFirstJob={isNewOwner ? day.onNewJob : null} />
   );

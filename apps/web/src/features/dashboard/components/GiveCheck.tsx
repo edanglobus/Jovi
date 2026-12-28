@@ -1,6 +1,6 @@
 // What is asked before a job of Today goes to a tech (B904): its tech is on the way there, or the new one
 // has another job then.
-import type { Calendar } from "@jovi/shared";
+import type { BoardJob, Calendar } from "@jovi/shared";
 import { personName, t } from "../../../i18n";
 import { anywayLabel, TechBusyDialog } from "../../calendar";
 import { busyText, PanelCheck } from "../../ui";
@@ -10,10 +10,13 @@ export function GiveCheck({
   give: { question, onSure, onPickFree, onKeep },
   me,
   calendar,
+  onPickAnother,
 }: {
   give: GiveJob;
   me: string | null;
   calendar: Calendar | null;
+  /** Opens the list of who can go. */
+  onPickAnother: (job: BoardJob) => void;
 }) {
   if (!question) return null;
   if (question.kind === "moving") {
@@ -44,7 +47,10 @@ export function GiveCheck({
       dialog={busyText({ tech, techs: free.techs, job: free, timeZone: free.timeZone, jobs })}
       anyway={anywayLabel(job.techId === null ? "assign" : "move", tech.name)}
       sending={false}
-      onPickAnother={onKeep}
+      onPickAnother={() => {
+        onKeep();
+        onPickAnother(job);
+      }}
       onPickFree={(techId) => onPickFree(question, techId)}
       onAnyway={() => onSure(question)}
     />

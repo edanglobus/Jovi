@@ -38,9 +38,14 @@ export function useGiveJob(
   onGiven: (given: Given) => void,
 ) {
   const client = useQueryClient();
-  const [asked, setAsked] = useState<{ businessId: string; question: GiveQuestion } | null>(null);
-  const shown = asked?.businessId === businessId ? asked.question : null;
-  if (asked && !shown) setAsked(null);
+  // One after the other: two jobs sent one after the other can both have a question.
+  const [asked, setAsked] = useState<{ businessId: string; question: GiveQuestion }[]>([]);
+  if (asked.some((one) => one.businessId !== businessId)) setAsked([]);
+  const shown = asked.find((one) => one.businessId === businessId)?.question ?? null;
+  const ask = (of: string, question: GiveQuestion) =>
+    setAsked((all) => [...all, { businessId: of, question }]);
+  const drop = (jobId: string) =>
+    setAsked((all) => all.filter(({ question }) => question.job.id !== jobId));
   const late = useLateAssigns(businessId, null);
   // The business of now, for an answer that lands after another one was picked.
   const current = useRef(businessId);
@@ -92,7 +97,7 @@ export function useGiveJob(
         if (!tech) return fail(give, code);
         const { businessId: of, job, to } = give;
         if (of === current.current) {
-          setAsked({ businessId: of, question: { kind: "busy", job, to, tech, free } });
+          ask(of, { kind: "busy", job, to, tech, free });
         }
       } catch {
         fail(give, code);
@@ -103,7 +108,7 @@ export function useGiveJob(
 
   const send = (job: BoardJob, to: GiveTo, allowOverlap: boolean) => {
     if (businessId === null || onItsWay.current.has(job.id)) return;
-    setAsked(null);
+    drop(job.id);
     late.drop(job.id);
     mark(job.id, true);
     change.mutate({ businessId, job, to, allowOverlap });
@@ -117,7 +122,7 @@ export function useGiveJob(
     onGive: (job: BoardJob, to: GiveTo) => {
       if (businessId === null || job.techId === to.id || onItsWay.current.has(job.id)) return;
       if (job.status === "on_the_way") {
-        setAsked({ businessId, question: { kind: "moving", job, to } });
+        ask(businessId, { kind: "moving", job, to });
       } else send(job, to, false);
     },
     onSure: (question: GiveQuestion) => send(question.job, question.to, question.kind === "busy"),
@@ -126,7 +131,7 @@ export function useGiveJob(
       const tech = question.free.techs.find(({ id }) => id === techId);
       if (tech) send(question.job, { id: tech.id, name: personName(tech.name) }, false);
     },
-    onKeep: () => setAsked(null),
+    onKeep: () => setAsked((all) => all.slice(1)),
   };
 }
 

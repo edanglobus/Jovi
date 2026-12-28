@@ -27,6 +27,8 @@ export type TechCellProps = {
   assign: string;
   /** The tech can't be changed any more: only words, no list. */
   isFixed?: boolean;
+  /** Another tech is being saved. */
+  isDisabled?: boolean;
   choices: readonly TechChoice[];
   onPick: (id: string) => void;
   /** Asks for the choices, which are read when the list opens. */
@@ -44,6 +46,7 @@ export function TechCell({
   label,
   assign,
   isFixed = false,
+  isDisabled = false,
   choices,
   onPick,
   onOpenChange,
@@ -68,6 +71,7 @@ export function TechCell({
   return (
     <Base.Root defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
       <Base.Trigger
+        disabled={isDisabled}
         // Who has it is what the button shows, so it is said too.
         aria-label={tech ? `${tech.shownName ?? tech.name}. ${label}` : label}
         className={
