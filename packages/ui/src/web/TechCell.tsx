@@ -25,7 +25,8 @@ export type TechCellProps = {
   label: string;
   /** On the button of a job with no tech: "Assign". */
   assign: string;
-  /** None: the tech can't be changed any more, so it is only words. */
+  /** The tech can't be changed any more: only words, no list. */
+  isFixed?: boolean;
   choices: readonly TechChoice[];
   onPick: (id: string) => void;
   /** Asks for the choices, which are read when the list opens. */
@@ -42,6 +43,7 @@ export function TechCell({
   tech,
   label,
   assign,
+  isFixed = false,
   choices,
   onPick,
   onOpenChange,
@@ -56,7 +58,7 @@ export function TechCell({
       <span className="truncate">{tech.shownName ?? tech.name}</span>
     </>
   ) : null;
-  if (tech && choices.length === 0 && !note) {
+  if (tech && isFixed) {
     return (
       <span className="flex min-w-0 items-center gap-2 font-sans text-body-small text-text-primary">
         {who}
@@ -66,7 +68,8 @@ export function TechCell({
   return (
     <Base.Root defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
       <Base.Trigger
-        aria-label={label}
+        // Who has it is what the button shows, so it is said too.
+        aria-label={tech ? `${tech.shownName ?? tech.name}. ${label}` : label}
         className={
           tech
             ? "m-0 flex h-8 max-w-full cursor-pointer items-center gap-2 rounded-full border-0 bg-transparent p-0 pe-2 font-sans text-body-small text-text-primary outline-none hover:bg-bg-selected focus-visible:ring-4 focus-visible:ring-focus-ring data-popup-open:bg-bg-selected"

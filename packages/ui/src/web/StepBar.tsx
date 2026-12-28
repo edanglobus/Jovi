@@ -2,7 +2,7 @@
 // shows only that step, a second press shows all again. It ends at the logo's dot.
 import type { StepColor } from "@jovi/shared";
 import { cn } from "./cn";
-import { STEP_FILL } from "./step-classes";
+import { STEP_FILL, STEP_WORDS } from "./step-classes";
 
 export type StepBarPart = {
   id: string;
@@ -41,9 +41,11 @@ export function StepBar({ label, parts, isDone = false, onPress }: StepBarProps)
           // The share of the day, with room for the words of a step with one job.
           style={{ flexGrow: count + 1 }}
           className={cn(
-            "m-0 min-h-8 cursor-pointer rounded-full border-0 px-3.5 text-start font-sans text-label leading-[18px] whitespace-nowrap text-step-on tabular-nums outline-none transition-opacity duration-150 motion-reduce:transition-none hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-link focus-visible:outline-solid",
-            STEP_FILL[color],
-            hasOne && !on && "opacity-55 hover:opacity-75",
+            "m-0 min-h-8 cursor-pointer rounded-full border-0 px-3.5 text-start font-sans text-label leading-[18px] whitespace-nowrap tabular-nums outline-none transition-opacity duration-150 motion-reduce:transition-none hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-link focus-visible:outline-solid",
+            // Others while one shows alone: still buttons, so their words stay easy to read.
+            hasOne && !on
+              ? ["bg-bg-surface ring-1 ring-border-default ring-inset", STEP_WORDS[color]]
+              : ["text-step-on", STEP_FILL[color]],
           )}
         >
           {part.label} {count}

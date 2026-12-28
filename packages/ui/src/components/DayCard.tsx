@@ -1,9 +1,10 @@
 // Phone DayCard (design/v4/servlex-look, Today): the one blue card. The logo is how much of the day is
 // done, the words are the one thing that matters now. Only on Today (the design's rule).
-import { useId } from "react";
+import { useId, useRef } from "react";
 import { Text, View } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { useColors } from "../look";
+import { useAnnounce } from "../use-announce";
 import { useRoomy } from "../use-roomy";
 import { LogoLine } from "./LogoLine";
 import { DimmingPressable } from "./PressArea";
@@ -40,6 +41,11 @@ function Blue() {
 
 export function DayCard({ progress, title, line, action }: DayCardProps) {
   const roomy = useRoomy();
+  // The words it opens with are read with the page; only a change is said on its own.
+  const opened = useRef(title);
+  const hasChanged = useRef(false);
+  if (title !== opened.current) hasChanged.current = true;
+  useAnnounce(hasChanged.current ? [title, line].filter(Boolean).join(". ") : undefined);
   return (
     <View
       className={`min-h-19 overflow-hidden rounded-[20px] bg-day-middle px-3.5 py-3 ${roomy ? "flex-row items-center gap-3" : "flex-col items-start gap-3"}`}
@@ -60,12 +66,13 @@ export function DayCard({ progress, title, line, action }: DayCardProps) {
           role="button"
           aria-label={action.spoken}
           onPress={action.onPress}
-          hitSlop={4}
-          className="min-h-9 items-center justify-center rounded-full bg-day-action px-4 py-2"
+          className="min-h-11 justify-center"
         >
-          <Text className="font-sans text-label font-[600] text-day-action-text">
-            {action.label}
-          </Text>
+          <View className="min-h-9 items-center justify-center rounded-full bg-day-action px-4 py-2">
+            <Text className="font-sans text-label font-[600] text-day-action-text">
+              {action.label}
+            </Text>
+          </View>
         </DimmingPressable>
       ) : null}
     </View>

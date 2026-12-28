@@ -71,6 +71,9 @@ describe("@jovi/ui/web StepBar", () => {
     expect(buttons(host).map((one) => one.getAttribute("aria-pressed"))).toEqual(["false", "true"]);
     expect(buttons(host).map((one) => one.textContent)).toEqual(["Needs a tech 2", "Done 2"]);
     expect(onPress.mock.calls).toEqual([["needs_tech"]]);
+    // The one not shown keeps its color as words on the card, never faded white (AA).
+    expect(buttons(host)[0]?.className).toContain("text-step-done-text");
+    expect(buttons(host)[0]?.className).not.toContain("text-step-on");
     done();
   });
 });
@@ -111,10 +114,12 @@ describe("@jovi/ui/web TeamDay and TechCell", () => {
     done();
   });
 
-  it("Given a job with no tech, then its button is Assign, read with the customer's name; given nobody else can take it, then the tech is only words", () => {
+  it("Given a job with no tech, then its button is Assign, read with the customer's name; given the tech is fixed, then the tech is only words", () => {
     const parts = { label: "Assign Nina Patel", assign: "Assign", choices: [], onPick: vi.fn() };
     const none = mount(<TechCell {...parts} tech={null} />);
-    const fixed = mount(<TechCell {...parts} tech={{ name: "Dana Stone", shownName: "Dana" }} />);
+    const fixed = mount(
+      <TechCell {...parts} isFixed tech={{ name: "Dana Stone", shownName: "Dana" }} />,
+    );
 
     expect(buttons(none.host).map((one) => [one.textContent, readAloud(one)])).toEqual([
       ["Assign", "Assign Nina Patel"],
@@ -123,6 +128,21 @@ describe("@jovi/ui/web TeamDay and TechCell", () => {
     expect(readAloud(fixed.host)).toBe("Dana");
     none.done();
     fixed.done();
+  });
+
+  it("Given a tech whose list is not read yet, then the button is there and says who has the job and what it does", () => {
+    const { host, done } = mount(
+      <TechCell
+        tech={{ name: "Dana Stone", shownName: "Dana" }}
+        label="Change the tech of Grace Kim"
+        assign="Assign"
+        choices={[]}
+        onPick={vi.fn()}
+      />,
+    );
+
+    expect(buttons(host).map(readAloud)).toEqual(["Dana. Change the tech of Grace Kim"]);
+    done();
   });
 
   it("Given the list of who can take it, when a person is picked, then their id comes back", async () => {

@@ -1,0 +1,80 @@
+// @vitest-environment happy-dom
+// Spec: agent-os/specs/2026-12-28-1400-servlex-look (Today, the owner): a row's swipe buttons are also a
+// screen reader's actions. The web has no such actions, so the fake says which element was given them.
+import type { ComponentProps, ComponentType } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { mount } from "../../testing/phone";
+import { JobRow } from "../index";
+
+type Spoken = {
+  role?: string;
+  accessible?: boolean;
+  accessibilityActions?: { name: string; label: string }[];
+  onAccessibilityAction?: (event: { nativeEvent: { actionName: string } }) => void;
+};
+const stops = vi.hoisted(() => ({ all: [] as Spoken[] }));
+
+vi.mock("../haptic", () => ({ haptic: vi.fn() }));
+vi.mock("react-native", async (load) => {
+  const real = await load<Record<string, ComponentType<Spoken>>>();
+  const watched = (name: string) => {
+    const Real = real[name] as ComponentType<Spoken>;
+    return function Watched(props: Spoken) {
+      if (props.accessibilityActions) stops.all.push(props);
+      return <Real {...props} />;
+    };
+  };
+  return { ...real, View: watched("View"), Pressable: watched("Pressable") };
+});
+
+beforeEach(() => {
+  stops.all.length = 0;
+});
+
+const none = () => undefined;
+const assign = { label: "Assign", spoken: "Assign Grace Kim", onPress: none };
+const rows: [string, Partial<ComponentProps<typeof JobRow>>][] = [
+  ["only words", {}],
+  ["that opens", { onPress: none }],
+  ["with a button", { action: assign }],
+  ["that opens and has a button", { action: assign, onPress: none }],
+];
+
+describe("JobRow's actions for a screen reader", () => {
+  it.each(rows)(
+    "Given a row %s with swipe buttons, then one stop has the same buttons as actions, and each runs its own",
+    (_name, row) => {
+      const call = vi.fn();
+      const change = vi.fn();
+      const view = mount(
+        <JobRow
+          {...row}
+          title="Grace Kim"
+          swipe={[
+            { id: "call", label: "Call customer", icon: "phone", onPress: call },
+            { id: "tech", label: "Change tech", icon: "user", onPress: change },
+          ]}
+        />,
+      );
+      const [stop, ...others] = stops.all;
+
+      stop?.onAccessibilityAction?.({ nativeEvent: { actionName: "tech" } });
+
+      expect(others).toEqual([]);
+      expect(stop?.role === "button" || stop?.accessible).toBe(true);
+      expect(stop?.accessibilityActions?.map(({ label }) => label)).toEqual([
+        "Call customer",
+        "Change tech",
+      ]);
+      expect([call.mock.calls.length, change.mock.calls.length]).toEqual([0, 1]);
+      view.done();
+    },
+  );
+
+  it("Given a row with no swipe buttons, then it has no actions", () => {
+    const view = mount(<JobRow title="Grace Kim" onPress={none} />);
+
+    expect(stops.all).toEqual([]);
+    view.done();
+  });
+});

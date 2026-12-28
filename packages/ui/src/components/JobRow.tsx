@@ -72,12 +72,11 @@ function Row({
   const { fontScale } = useWindowDimensions();
   // With large text nothing is cut: the name goes on under itself.
   const lines = fontScale > 1 ? undefined : 1;
-  const isOwnButton = Boolean(action && onPress);
-  // In a button of their own they stand in a column, where a basis would be their height.
+  // Beside a button they stand in a column of their own, where a basis would be their height.
   const words = (
     <View
       className="min-w-0 shrink grow"
-      style={isOwnButton ? undefined : { flexBasis: WORDS * fontScale }}
+      style={action ? undefined : { flexBasis: WORDS * fontScale }}
     >
       <Text numberOfLines={lines} className="font-sans text-body font-[600] text-text-primary">
         {title}
@@ -106,16 +105,24 @@ function Row({
             {words}
           </DimmingPressable>
         ) : (
-          words
+          <View
+            {...spoken}
+            accessible
+            className="min-w-0 shrink grow"
+            style={{ flexBasis: WORDS * fontScale }}
+          >
+            {words}
+          </View>
         )}
         <DimmingPressable
           role="button"
           aria-label={action.spoken}
           onPress={action.onPress}
-          hitSlop={4}
-          className="ms-auto min-h-9 items-center justify-center rounded-full bg-bg-brand-selected px-4 py-2"
+          className="ms-auto min-h-11 justify-center"
         >
-          <Text className="font-sans text-label font-[600] text-text-link">{action.label}</Text>
+          <View className="min-h-9 items-center justify-center rounded-full bg-bg-brand-selected px-4 py-2">
+            <Text className="font-sans text-label font-[600] text-text-link">{action.label}</Text>
+          </View>
         </DimmingPressable>
       </View>
     );
