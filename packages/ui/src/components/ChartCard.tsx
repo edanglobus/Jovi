@@ -60,7 +60,7 @@ export function ChartCard({ tint = false, amount = true, children, ...head }: Ch
   return (
     <View
       style={LINE_SHADOW}
-      className="gap-4 rounded-phone-card border border-border-default bg-bg-surface p-5"
+      className="gap-4 rounded-phone-card border border-border-default bg-bg-card p-5"
     >
       <Head {...head} />
       {children}

@@ -15,8 +15,8 @@ no React, no Node API outside `scripts/` and tests (`pnpm boundaries`).
   and `src/looks.ts` (phone: `colorsFor(look, background)`). Never edit these two either.
   `looks.css` starts with a light block, so a box marked `data-look="light"` is light in a dark page (B672)
 - v3 screens in Dark (B674): `legacyColorsFor(look, background)` gives the `legacy` colors, made from the v4 ones. `streetColors`:
-  the drawing behind the phone's Today (B676), no semantic colors
-- `src/scenes` (B780): six drawings for behind Today, as SVG text for web and phone: `drawScene`. A new one: its file, `SCENES`, the
+  the street behind the phone's tabs (B676), no semantic colors
+- `src/scenes` (B780): six drawings for behind the pages, as SVG text for web and phone: `drawScene`; `sceneGrounds` is the color under each. `bg/card` is `bg/surface`, 92% of it over a drawing: at 90% small words fail AA. A new one: its file, `SCENES`, the
   records in `draw-scene.ts`, `background.<name>` in the JSON, a name in both apps and in `apps/web/public/look.js`
 - The page color at the top of a tab page: web `var(--color-bg-top, var(--color-bg-page))` (Clean sets no
   `--color-bg-top`), phone `bg.top`. On all but Clean in Light, links, warnings and positive money fail AA there

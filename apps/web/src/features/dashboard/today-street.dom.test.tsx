@@ -1,14 +1,14 @@
 // Spec: agent-os/specs/2026-12-25-2235-backgrounds-dark-mode (Background, B673). The street behind
-// Today's header in the shell: never a second mascot, and what he does by the board and the clock.
-// No network: getApi is a fake that answers by route id. Sizes: test/street-layout.fake.ts.
+// Today in the shell: never a second mascot, and what he does by the board and the clock.
+// No network: getApi is a fake that answers by route id.
 import type { Board, GetStarted } from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { mascotsIn, streetIn } from "../../../test/background-pictures.fake";
 import { board, boardJob } from "../../../test/board.fake";
 import { createFakeLiveJobs } from "../../../test/live-jobs.fake";
-import { mascotsIn, streetIn, stubStreetLayout } from "../../../test/street-layout.fake";
 import { AppShell } from "../shell";
 import { DashboardPage } from ".";
 
@@ -82,7 +82,6 @@ async function open({
   started?: Answer | Promise<Answer>;
 }) {
   vi.useFakeTimers({ now });
-  stubStreetLayout();
   world.board = today;
   world.started = started;
   world.liveJobs = createFakeLiveJobs("live").liveJobs;
@@ -95,10 +94,12 @@ async function open({
       </QueryClientProvider>,
     ),
   );
+  // The drawing loads after the page.
+  await act(() => vi.dynamicImportSettled());
   for (let i = 0; i < 5; i += 1) await wait(5);
 }
 const main = () => host.querySelector("main") as HTMLElement;
-const MORNING = ["houses-morning", "sky-morning"];
+const MORNING = ["houses-morning"];
 
 beforeEach(() => {
   localStorage.setItem("jovi.background", "street");
@@ -195,7 +196,7 @@ describe("the street follows the day (B673)", () => {
     await wait(61_000);
 
     expect(before).toEqual([...MORNING, "wave"]);
-    expect(streetIn(main())).toEqual(["houses-evening", "sky-evening"]);
+    expect(streetIn(main())).toEqual(["houses-evening"]);
     expect(mascotsIn(main())).toEqual(["thumbs-up"]);
   });
 });

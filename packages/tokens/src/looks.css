@@ -11,6 +11,7 @@
   --color-text-placeholder: #9A9FA8;
   --color-bg-page: #F7F6F3;
   --color-bg-surface: #FFFFFF;
+  --color-bg-card: #FFFFFF;
   --color-bg-hover: #F7F6F3;
   --color-bg-selected: #F1EFEA;
   --color-bg-brand-subtle: #F5F8FF;
@@ -61,6 +62,7 @@
   --color-text-placeholder: #66758A;
   --color-bg-page: #0B1420;
   --color-bg-surface: #152132;
+  --color-bg-card: #152132;
   --color-bg-hover: #1A283B;
   --color-bg-selected: #1C2A3D;
   --color-bg-brand-subtle: #182A47;
@@ -104,6 +106,7 @@
   --color-bg-page: #F4F7FC;
   --color-bg-selected: #EBF1FA;
   --color-bg-hover: #F4F7FC;
+  --color-bg-card: #FFFFFFEB;
   --color-border-default: #DCE4F0;
 }
 
@@ -112,6 +115,7 @@
   --color-bg-page: #0B1424;
   --color-bg-selected: #1C2B44;
   --color-bg-hover: #1A2840;
+  --color-bg-card: #152132EB;
   --color-border-default: #2A3B56;
 }
 
@@ -145,6 +149,7 @@
   --color-bg-selected: #2A2722;
   --color-bg-hover: #262420;
   --color-bg-surface: #201E1A;
+  --color-bg-card: #201E1A;
   --color-border-default: #3B372F;
 }
 
@@ -162,6 +167,7 @@
   --color-bg-selected: #1D2D28;
   --color-bg-hover: #1A2925;
   --color-bg-surface: #16231F;
+  --color-bg-card: #16231F;
   --color-border-default: #2B3D37;
 }
 
@@ -170,6 +176,7 @@
   --color-bg-page: #F3F9F5;
   --color-bg-selected: #E7F3EC;
   --color-bg-hover: #F3F9F5;
+  --color-bg-card: #FFFFFFEB;
   --color-border-default: #D5E6DC;
 }
 
@@ -179,6 +186,7 @@
   --color-bg-selected: #1A2B30;
   --color-bg-hover: #17272C;
   --color-bg-surface: #142227;
+  --color-bg-card: #142227EB;
   --color-border-default: #293D43;
 }
 
@@ -187,6 +195,7 @@
   --color-bg-page: #FDF7F3;
   --color-bg-selected: #F9ECE4;
   --color-bg-hover: #FDF7F3;
+  --color-bg-card: #FFFFFFEB;
   --color-border-default: #EFDDD2;
 }
 
@@ -196,6 +205,7 @@
   --color-bg-selected: #2E2421;
   --color-bg-hover: #29201D;
   --color-bg-surface: #221A18;
+  --color-bg-card: #221A18EB;
   --color-border-default: #40332E;
 }
 
@@ -204,6 +214,7 @@
   --color-bg-page: #F8F6FD;
   --color-bg-selected: #EFEBFA;
   --color-bg-hover: #F8F6FD;
+  --color-bg-card: #FFFFFFEB;
   --color-border-default: #E2DCF1;
 }
 
@@ -213,6 +224,7 @@
   --color-bg-selected: #272139;
   --color-bg-hover: #221C33;
   --color-bg-surface: #1B172B;
+  --color-bg-card: #1B172BEB;
   --color-border-default: #393150;
 }
 
@@ -221,6 +233,7 @@
   --color-bg-page: #F2F9F9;
   --color-bg-selected: #E5F2F2;
   --color-bg-hover: #F2F9F9;
+  --color-bg-card: #FFFFFFEB;
   --color-border-default: #D3E5E5;
 }
 
@@ -230,6 +243,7 @@
   --color-bg-selected: #182B2F;
   --color-bg-hover: #16282C;
   --color-bg-surface: #112226;
+  --color-bg-card: #112226EB;
   --color-border-default: #273D42;
 }
 
@@ -238,6 +252,7 @@
   --color-bg-page: #F3F8FE;
   --color-bg-selected: #E7F0FB;
   --color-bg-hover: #F3F8FE;
+  --color-bg-card: #FFFFFFEB;
   --color-border-default: #D6E3F3;
 }
 
@@ -247,6 +262,7 @@
   --color-bg-selected: #1B2342;
   --color-bg-hover: #18203D;
   --color-bg-surface: #141B35;
+  --color-bg-card: #141B35EB;
   --color-border-default: #2B3455;
 }
 
@@ -255,6 +271,7 @@
   --color-bg-page: #FFFBF0;
   --color-bg-selected: #FBF3DD;
   --color-bg-hover: #FFFBF0;
+  --color-bg-card: #FFFFFFEB;
   --color-border-default: #EEE3C6;
 }
 
@@ -264,5 +281,6 @@
   --color-bg-selected: #1A264A;
   --color-bg-hover: #182243;
   --color-bg-surface: #131D3B;
+  --color-bg-card: #131D3BEB;
   --color-border-default: #2A3860;
 }

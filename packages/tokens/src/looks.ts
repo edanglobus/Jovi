@@ -15,6 +15,7 @@ export const looks = {
     "bg": {
       "page": "#0B1420",
       "surface": "#152132",
+      "card": "#152132",
       "hover": "#1A283B",
       "selected": "#1C2A3D",
       "brandSubtle": "#182A47",
@@ -74,7 +75,8 @@ export const looks = {
           "top": "#CFE0FF",
           "page": "#F4F7FC",
           "selected": "#EBF1FA",
-          "hover": "#F4F7FC"
+          "hover": "#F4F7FC",
+          "card": "#FFFFFFEB"
         },
         "border": {
           "default": "#DCE4F0"
@@ -85,7 +87,8 @@ export const looks = {
           "top": "#1B3A73",
           "page": "#0B1424",
           "selected": "#1C2B44",
-          "hover": "#1A2840"
+          "hover": "#1A2840",
+          "card": "#152132EB"
         },
         "border": {
           "default": "#2A3B56"
@@ -134,7 +137,8 @@ export const looks = {
           "page": "#14130F",
           "selected": "#2A2722",
           "hover": "#262420",
-          "surface": "#201E1A"
+          "surface": "#201E1A",
+          "card": "#201E1A"
         },
         "border": {
           "default": "#3B372F"
@@ -159,7 +163,8 @@ export const looks = {
           "page": "#0C1613",
           "selected": "#1D2D28",
           "hover": "#1A2925",
-          "surface": "#16231F"
+          "surface": "#16231F",
+          "card": "#16231F"
         },
         "border": {
           "default": "#2B3D37"
@@ -172,7 +177,8 @@ export const looks = {
           "top": "#BFE3FF",
           "page": "#F3F9F5",
           "selected": "#E7F3EC",
-          "hover": "#F3F9F5"
+          "hover": "#F3F9F5",
+          "card": "#FFFFFFEB"
         },
         "border": {
           "default": "#D5E6DC"
@@ -184,7 +190,8 @@ export const looks = {
           "page": "#0A1519",
           "selected": "#1A2B30",
           "hover": "#17272C",
-          "surface": "#142227"
+          "surface": "#142227",
+          "card": "#142227EB"
         },
         "border": {
           "default": "#293D43"
@@ -197,7 +204,8 @@ export const looks = {
           "top": "#FFD8C0",
           "page": "#FDF7F3",
           "selected": "#F9ECE4",
-          "hover": "#FDF7F3"
+          "hover": "#FDF7F3",
+          "card": "#FFFFFFEB"
         },
         "border": {
           "default": "#EFDDD2"
@@ -209,7 +217,8 @@ export const looks = {
           "page": "#16100E",
           "selected": "#2E2421",
           "hover": "#29201D",
-          "surface": "#221A18"
+          "surface": "#221A18",
+          "card": "#221A18EB"
         },
         "border": {
           "default": "#40332E"
@@ -222,7 +231,8 @@ export const looks = {
           "top": "#D5CCFF",
           "page": "#F8F6FD",
           "selected": "#EFEBFA",
-          "hover": "#F8F6FD"
+          "hover": "#F8F6FD",
+          "card": "#FFFFFFEB"
         },
         "border": {
           "default": "#E2DCF1"
@@ -234,7 +244,8 @@ export const looks = {
           "page": "#0F0C1C",
           "selected": "#272139",
           "hover": "#221C33",
-          "surface": "#1B172B"
+          "surface": "#1B172B",
+          "card": "#1B172BEB"
         },
         "border": {
           "default": "#393150"
@@ -247,7 +258,8 @@ export const looks = {
           "top": "#B4E6E4",
           "page": "#F2F9F9",
           "selected": "#E5F2F2",
-          "hover": "#F2F9F9"
+          "hover": "#F2F9F9",
+          "card": "#FFFFFFEB"
         },
         "border": {
           "default": "#D3E5E5"
@@ -259,7 +271,8 @@ export const looks = {
           "page": "#081518",
           "selected": "#182B2F",
           "hover": "#16282C",
-          "surface": "#112226"
+          "surface": "#112226",
+          "card": "#112226EB"
         },
         "border": {
           "default": "#273D42"
@@ -272,7 +285,8 @@ export const looks = {
           "top": "#A9D0FF",
           "page": "#F3F8FE",
           "selected": "#E7F0FB",
-          "hover": "#F3F8FE"
+          "hover": "#F3F8FE",
+          "card": "#FFFFFFEB"
         },
         "border": {
           "default": "#D6E3F3"
@@ -284,7 +298,8 @@ export const looks = {
           "page": "#0A0F22",
           "selected": "#1B2342",
           "hover": "#18203D",
-          "surface": "#141B35"
+          "surface": "#141B35",
+          "card": "#141B35EB"
         },
         "border": {
           "default": "#2B3455"
@@ -297,7 +312,8 @@ export const looks = {
           "top": "#FFDD7E",
           "page": "#FFFBF0",
           "selected": "#FBF3DD",
-          "hover": "#FFFBF0"
+          "hover": "#FFFBF0",
+          "card": "#FFFFFFEB"
         },
         "border": {
           "default": "#EEE3C6"
@@ -309,7 +325,8 @@ export const looks = {
           "page": "#0A1228",
           "selected": "#1A264A",
           "hover": "#182243",
-          "surface": "#131D3B"
+          "surface": "#131D3B",
+          "card": "#131D3BEB"
         },
         "border": {
           "default": "#2A3860"

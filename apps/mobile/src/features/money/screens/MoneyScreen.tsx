@@ -22,7 +22,7 @@ export function MoneyScreen() {
   const weekday = useSettleUpWeekday(settleDayBusiness(businesses));
   const parts = signedIn ? moneyParts(businesses) : [];
   return (
-    <TabScreen tab="money" scroll subtitle={settleDayLine(businesses, weekday) ?? undefined}>
+    <TabScreen tab="money" subtitle={settleDayLine(businesses, weekday) ?? undefined}>
       {parts.map((part) => {
         if (part.kind === "look_back") return <LookBack key="look_back" businesses={businesses} />;
         if (part.kind === "none") return <FormNote key="none">{t("money.none")}</FormNote>;

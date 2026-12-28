@@ -184,6 +184,8 @@ export async function react() {
       return [state, (action: unknown) => set((old: unknown) => reduce(old, action))];
     },
     useSyncExternalStore: (_subscribe: unknown, read: () => unknown) => read(),
+    // What the context was made with: the stand-in has no providers.
+    useContext: (context: { _currentValue: unknown }) => context._currentValue,
     useId: () => useState(`id-${Math.random()}`)[0],
     memo: (component: unknown) => component,
   };
@@ -338,8 +340,16 @@ const UI_PARTS = (
   "FilterChips FormNote FormPage FramePlayer GroupCard HeadCard Icon IconButton InfoRow Input InputRow " +
   "LegacyButton ListRow Logo MoneyLines MonthGrid MoreRow NoteBox Notice NumberColumns OutlineRows PageFooter PagePicture " +
   "LoadingRows PageSection PasswordInput PeekOver PhoneInput PictureChoices ProgressBar QuickActions RunningChart Segmented ShareChoices SheetPage StartPage " +
-  "StateCard StatStrip StepRow TabBar TabPage TextField TextLink WelcomePage"
+  "StateCard StatStrip StepRow TabBar TextField TextLink WelcomePage"
 ).split(" ");
+
+/** On a tab the content takes the title, which the test reads from the props. */
+const tabPage = ({ children, ...page }: Props) =>
+  host(
+    "TabPage",
+    page,
+    typeof children === "function" ? children({ title: null, onScroll: undefined }) : children,
+  );
 
 /** The colors of Light, as `useColors` gives them. */
 const THEME = {
@@ -351,6 +361,9 @@ const THEME = {
 export const ui = () => ({
   ...Object.fromEntries(UI_PARTS.map((name) => [name, name])),
   PressArea: "Pressable",
+  TabPage: tabPage,
+  TopFade: "TopFade",
+  useWordsBack: () => undefined,
   radius,
   space,
   textStyles,
@@ -517,6 +530,7 @@ export async function shell() {
     ...zone,
     ...active,
     useTabBarRoom: () => 0,
+    useTabHead: () => ({ head: null, onScroll: undefined, endRoom: 0 }),
     useLockedSheetInsets: () => ({ topInset: 0, bottomInset: 0 }),
     BackPage: backPage(pageBack.usePageBack as never),
     ReadNote: ({ text, line, isError, retry }: Props) =>

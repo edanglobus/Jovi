@@ -9,6 +9,7 @@ export function PageHeader({
   avatar,
   subtitle,
   actions,
+  isOneRow = false,
 }: {
   title: string;
   /** The way back, above the title. */
@@ -17,6 +18,8 @@ export function PageHeader({
   avatar?: string;
   subtitle?: string;
   actions?: ReactNode;
+  /** One short button and a short title: on a phone too they share the row. */
+  isOneRow?: boolean;
 }) {
   // Read with a Consumer, not a hook: node tests call hook-free pages as plain functions.
   return (
@@ -27,6 +30,7 @@ export function PageHeader({
           eyebrow={eyebrow}
           {...(avatar !== undefined && { avatar })}
           subtitle={subtitle}
+          isOneRow={isOneRow}
           actions={
             slot ? (
               <>

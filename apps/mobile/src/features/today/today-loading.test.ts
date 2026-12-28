@@ -29,7 +29,7 @@ vi.mock("../shell", async () => ({
   useBusinessNames: () => undefined,
 }));
 vi.mock("../new-job", () => ({ UnfinishedJobs: () => null }));
-vi.mock("../appearance", () => ({ useTodayPicture: () => undefined }));
+vi.mock("../appearance", () => ({ useDayOnPage: () => undefined }));
 vi.mock("../board", async () => ({
   ...(await vi.importActual<object>("../board/components/BusinessBoard")),
   boardBusinesses: () => reads.boards.map(({ businessId }) => businessId),

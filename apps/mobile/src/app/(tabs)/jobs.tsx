@@ -12,7 +12,7 @@ export default function JobsTab() {
   return (
     <TabScreen
       tab="jobs"
-      scroll={isInNone}
+      isList={!isInNone}
       titleAction={<CalendarButton onOpen={() => router.push(calendarRoute)} />}
     >
       {isInNone ? <JoinTeamCard /> : <JobsList />}

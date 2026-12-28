@@ -103,13 +103,19 @@ function SmallLayout({
 }) {
   return (
     <div className={cn("m-0 flex flex-col gap-3 overflow-y-auto font-sans", className)}>
-      {header}
-      {totals ? (
-        <p className="m-0 text-[13px] leading-5 text-text-tertiary tabular-nums">{totals.short}</p>
+      {header || totals ? (
+        <div className="flex flex-col gap-3 pictured:rounded-card pictured:bg-bg-card pictured:px-4 pictured:py-3">
+          {header}
+          {totals ? (
+            <p className="m-0 text-[13px] leading-5 text-text-tertiary tabular-nums">
+              {totals.short}
+            </p>
+          ) : null}
+        </div>
       ) : null}
       {children}
       {footer ? (
-        <div className="flex min-h-14 shrink-0 items-center justify-between gap-3 ps-3.5">
+        <div className="flex min-h-14 shrink-0 items-center justify-between gap-3 ps-3.5 pictured:rounded-card pictured:bg-bg-card">
           {footer}
         </div>
       ) : null}
@@ -154,7 +160,7 @@ function Frame({
   return (
     <div
       className={cn(
-        "m-0 box-border flex flex-col overflow-clip rounded-card border border-border-default bg-bg-surface",
+        "m-0 box-border flex flex-col overflow-clip rounded-card border border-border-default bg-bg-card",
         className,
       )}
     >

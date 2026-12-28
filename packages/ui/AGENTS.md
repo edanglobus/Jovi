@@ -73,14 +73,14 @@ Form pages (B450, `design/v4/login/phone-*.png`):
 
 The app's shell (B351, `design/v4/ux-review/phone-*.png`):
 
-| Name      | Props                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TabBar`  | `items` `{id, label, icon, count?: {value, words}}[]` (a `CountBadge` on the icon, `words` read aloud, B823), `active`, `onSelect(id)` (the open tab too), `action?` `{label, icon, onPress}` (round button), `bottomInset`                                                                                                                                                                                                 |
-| `TabPage` | `backdrop?` `(wordsEnd) => ({ picture, room })` (behind the title; `room` is what it needs under the words, B676, B881), `title`, `subtitle?`, `back?` `{label, onPress}` (above the title), `steps?` `{label, value, max}` (a flow's bar), `start?` (logo), `end?` (a button; beside the title when there is a `backdrop`), `topInset`, `children`; `back` with `start` (an avatar): a person's page, `subtitle` beside it |
+| Name      | Props                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TabBar`  | `items` `{id, label, icon, count?: {value, words}}[]` (a `CountBadge` on the icon, `words` read aloud, B823), `active`, `onSelect(id)` (the open tab too), `action?` `{label, icon, onPress}` (round button), `bottomInset`                                                                                                                                                                                                                             |
+| `TabPage` | `background?` `{picture, top}` (fills the screen, the page moves over it), `title`, `shortTitle?` (the small bar's name once the title is gone), `subtitle?`, `back?` `{label, onPress}` (above the title), `steps?` `{label, value, max}` (a flow's bar), `start?` (logo), `end?` (a button), `topInset`, `children` (or `({title, onScroll})` for a list that scrolls itself); `back` with `start` (an avatar): a person's page, `subtitle` beside it |
 
 `PictureChoices` (B675, `design/v4/backgrounds/phone-appearance.png`), the web's twin: `label`, `choices` `{value, label, picture}[]`,
 `picked`, `onPick`. `PagePicture` `look` (`device`: half and half), `background`, `scene?`: a small page in those colors. `TopFade`
-`from`, `to`, `height`: a color that runs into another.
+`from`, `to?` (none: clear), `height`: a color that runs into another. Words with no card on a background: `useWordsBack`.
 
 `SheetPage` (B377, `phone-assign-tech.png`): `title`, `titleEnd?` (a short state), `action?` `{label, onPress, disabled?}`
 (blue words across from the title), `subtitle?`, `lead?` (a sentence), `children`, `note?`, `footer?` (stays under what
@@ -359,7 +359,7 @@ Text props only, as the composites. The app can't style with classes (`styles.cs
   The title is the block's button and covers it; other buttons sit over it
   - `DateStepper` `title`, `back`, `forward` (`PeriodStep`); `DotLegend` `items` `{words, tone, hollow?}[]`
 - `NavSheet` (B415): `label`, `trigger`, `children` (an open `Sidebar`), `open?`, `defaultOpen?`, `onOpenChange?`:
-  the sidebar over the page on a phone. `PageHeader` puts its actions under the title below 600 px
+  the sidebar over the page on a phone. `PageHeader` puts its actions under the title below 600 px, or beside it with `isOneRow` (one short button)
 - `Sidebar` is `h-screen max-h-full`: in a story give the parent a height, else it is cut off
 
 ## Icons (B340)

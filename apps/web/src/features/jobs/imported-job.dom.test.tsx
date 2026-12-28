@@ -98,6 +98,8 @@ it("Given someone with import.run, then Jobs has Import, and nobody else sees it
   const link = () => document.querySelector('a[href^="/jobs/import"]');
   await openFresh(<JobsPage />);
   expect(words(link())).toBe("Import");
+  // In a phone's window too, in the title's row.
+  expect(link()?.closest("header")?.innerHTML).not.toContain("basis-full");
 
   auth.businesses = { [A]: OWNER };
   await openFresh(<JobsPage />);

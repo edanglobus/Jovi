@@ -1,10 +1,10 @@
 // Jobs tab (design/v4/calendar-customers/phone-jobs.png, B505): the search box, the chips, then the
 // groups of the owner's jobs or a tech's own list. What it says and asks is in jobs-tab.ts and search.ts.
-// Rendered as TabScreen children, so the tab title stays the shell's.
+// Rendered as TabScreen children: the list starts with the shell's title.
 
 import type { BusinessActions } from "@jovi/shared";
 import { tokens } from "@jovi/shared";
-import { FilterChips, FormNote, space, themed } from "@jovi/ui";
+import { FilterChips, FormNote, space, themed, useWordsBack } from "@jovi/ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Linking, Platform, Text, View } from "react-native";
@@ -12,7 +12,7 @@ import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { MarkPaidCheck, type PaidNote } from "../../invoices";
 import { jobsBusiness, UNPAID_VIEW } from "../../job-words";
-import { sheetHandoff, useTabBarRoom } from "../../shell";
+import { sheetHandoff, useTabHead } from "../../shell";
 import { FilterSheet } from "../components/FilterSheet";
 import { JobGroup } from "../components/JobGroup";
 import { ListState } from "../components/ListState";
@@ -53,7 +53,8 @@ import { createSearchBox } from "../search-box";
 export function JobsList() {
   const signedIn = useSignedIn();
   const businessId = signedIn ? jobsBusiness(signedIn.businesses) : null;
-  if (!signedIn || !businessId) return null;
+  const { head } = useTabHead();
+  if (!signedIn || !businessId) return <View style={{ paddingHorizontal: space.lg }}>{head}</View>;
   // Another person or business starts new: no search text or picks of the last one.
   return (
     <Jobs
@@ -77,7 +78,8 @@ function Jobs({
   const styles = useStyles();
   const actions = businesses[businessId] ?? [];
   const router = useRouter();
-  const room = useTabBarRoom();
+  const { head, onScroll, endRoom } = useTabHead();
+  const wordsBack = useWordsBack();
   const [typed, setTyped] = useState("");
   const [picked, setPicked] = useState<TabFilters>(noFilters);
   const filters = allowedFilters(businesses, businessId, picked);
@@ -196,39 +198,43 @@ function Jobs({
     <View style={styles.screen}>
       {/* One list for every state, so the search box keeps its keyboard while an answer loads. */}
       <FlatList
-        style={styles.list}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         data={groups}
         keyExtractor={(group) => group.id}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[styles.content, { paddingBottom: room + space.sm }]}
+        contentContainerStyle={[styles.content, { paddingBottom: endRoom }]}
         ListHeaderComponent={
-          isQuiet(state, typed, filters) ? undefined : (
-            <View style={styles.top}>
-              <SearchBox
-                value={typed}
-                onChange={(text) => {
-                  setTyped(text);
-                  paid.forget();
-                  box.type(text);
-                }}
-              />
-              {ctx ? (
-                <FilterChips
-                  label={t("search.chips")}
-                  chips={jobsChips(ctx, businesses, filters, jobs.table?.needsYouJobs)}
-                  onPress={(id) =>
-                    isQuickChip(id) ? setFilters(pressChip(id, filters)) : openSheet()
-                  }
+          <View style={styles.head}>
+            {head}
+            {isQuiet(state, typed, filters) ? null : (
+              <View style={styles.top}>
+                <SearchBox
+                  value={typed}
+                  onChange={(text) => {
+                    setTyped(text);
+                    paid.forget();
+                    box.type(text);
+                  }}
                 />
-              ) : null}
-              {/* Kept rows are of the old filters, and so are their count and total. */}
-              <UnderChips
-                callFailed={callFailed}
-                note={paid.note}
-                line={jobs.isHeld ? null : line}
-              />
-            </View>
-          )
+                {ctx ? (
+                  <FilterChips
+                    label={t("search.chips")}
+                    chips={jobsChips(ctx, businesses, filters, jobs.table?.needsYouJobs)}
+                    onPress={(id) =>
+                      isQuickChip(id) ? setFilters(pressChip(id, filters)) : openSheet()
+                    }
+                  />
+                ) : null}
+                {/* Kept rows are of the old filters, and so are their count and total. */}
+                <UnderChips
+                  callFailed={callFailed}
+                  note={paid.note}
+                  line={jobs.isHeld ? null : line}
+                />
+              </View>
+            )}
+          </View>
         }
         ListEmptyComponent={
           state === "ready" ? undefined : (
@@ -242,7 +248,7 @@ function Jobs({
         }}
         ListFooterComponent={
           jobs.list.isFetchingNextPage ? (
-            <Text style={styles.muted}>{t("search.loadMore")}</Text>
+            <Text style={[styles.muted, wordsBack]}>{t("search.loadMore")}</Text>
           ) : undefined
         }
         renderItem={({ item }) => (
@@ -334,6 +340,7 @@ function UnderChips({
   line: { jobs: string; total: string } | null;
 }) {
   const styles = useStyles();
+  const back = useWordsBack();
   return (
     <>
       {callFailed ? <FormNote tone="error">{t("search.callFailed")}</FormNote> : null}
@@ -343,7 +350,7 @@ function UnderChips({
         </FormNote>
       ) : null}
       {line ? (
-        <View style={styles.line}>
+        <View style={[styles.line, back]}>
           <Text style={styles.headline}>{line.jobs}</Text>
           <Text style={styles.muted}>{line.total}</Text>
         </View>
@@ -354,9 +361,8 @@ function UnderChips({
 
 const useStyles = themed((colors) => ({
   screen: { flex: 1 },
-  // Out to the page's edges, so the chips run off them and a card keeps its shadow.
-  list: { marginHorizontal: -space.lg },
   content: { gap: space.lg, paddingHorizontal: space.lg },
+  head: { gap: space.lg },
   top: { gap: space.md },
   line: {
     flexDirection: "row",

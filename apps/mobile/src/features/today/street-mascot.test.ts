@@ -7,7 +7,7 @@ import { TodayScreen } from "./screens/TodayScreen";
 
 const A = "0193b6a0-7c00-7000-8000-00000000000a";
 const today = vi.hoisted(() => ({
-  useTodayPicture: vi.fn(),
+  useDayOnPage: vi.fn(),
   mayShowGetStarted: false,
   boardState: "ready",
   offersProblem: null as string | null,
@@ -23,7 +23,7 @@ vi.mock("../shell", () => ({
   useBusinessNames: () => undefined,
 }));
 vi.mock("../new-job", () => ({ UnfinishedJobs: () => null }));
-vi.mock("../appearance", () => ({ useTodayPicture: today.useTodayPicture }));
+vi.mock("../appearance", () => ({ useDayOnPage: today.useDayOnPage }));
 vi.mock("../board", () => {
   const board = {
     day: "2026-12-22",
@@ -66,7 +66,7 @@ vi.mock("../tech-job", () => ({
 
 const told = async () => {
   await open(TodayScreen);
-  return today.useTodayPicture.mock.lastCall?.[0];
+  return today.useDayOnPage.mock.lastCall?.[0];
 };
 
 beforeEach(async () => {
@@ -81,11 +81,11 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-it("Given a day with one job left, when Today opens, then the street gets the phone's hour and the day's jobs", async () => {
+it("Given a day with one job left, when Today opens, then the picture behind the tabs is told the day's jobs", async () => {
   expect(await told()).toMatchObject({ jobs: { toDo: 1, closed: 2 }, hasMascot: false });
 });
 
-it("Given Get started shows or may soon, then the street is told he is already there", async () => {
+it("Given Get started shows or may soon, then the picture is told he is already there", async () => {
   today.mayShowGetStarted = true;
 
   expect(await told()).toMatchObject({ hasMascot: true });

@@ -5,7 +5,7 @@ import { TabScreen } from "../../features/shell";
 
 export default function MeTab() {
   return (
-    <TabScreen tab="me" scroll>
+    <TabScreen tab="me">
       <BusinessRows />
       <CustomersLink />
       <MeLinks />

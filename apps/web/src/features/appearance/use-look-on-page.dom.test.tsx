@@ -2,7 +2,7 @@
 // whole web app. The first paint, before the app runs, is in use-look-on-page.test.ts.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { A, OWNER_ACTIONS } from "../../../test/auth.fake";
-import { streetIn } from "../../../test/street-layout.fake";
+import { streetIn } from "../../../test/background-pictures.fake";
 import {
   background,
   close,
@@ -161,9 +161,9 @@ describe("The background on the page (B673)", () => {
     await hasBackground("clean");
   });
 
-  it("Given the street, when Today and then Jobs opens, then both have the street's colors and only Today has the picture", async () => {
+  it("Given the street, when Today and then Jobs opens, then both have the street behind them", async () => {
     await openSignedIn("/", keeps("street"));
-    await vi.waitFor(() => expect(streetIn()).toContain("sky-night"), PAGE_MS);
+    await vi.waitFor(() => expect(streetIn()).toContain("houses-night"), PAGE_MS);
     const onToday = background();
 
     document.querySelector<HTMLAnchorElement>('nav a[href="/jobs"]')?.click();
@@ -173,6 +173,6 @@ describe("The background on the page (B673)", () => {
     }, PAGE_MS);
 
     expect([onToday, background()]).toEqual(["street", "street"]);
-    expect(streetIn()).toEqual([]);
+    expect(streetIn()).toEqual(["houses-night"]);
   });
 });

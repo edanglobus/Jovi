@@ -84,8 +84,8 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   `routes/<section>.tsx` from `ComingSoonPage` to `lazyPage` over its page file
 - **Dark** (B672): colors only from tokens, and check a new part in Dark too. No shadow, veil or line made of `text/primary`
   without a `dark:` look: it turns white
-- **Top of a page** (B673): its top 260 px can have the color of a background. There `text/link`, `status/warning` and `text/quaternary` are too weak
-  with no card under them: use `text/primary`, `secondary` or `tertiary`; an inner page has a `Breadcrumb` (`JobBreadcrumb` for a job's page) of `features/ui`, in the header's `eyebrow`
+- **On the page itself** (B673): a page can have a colored background with a drawing. There `text/link`, `status/warning` and `text/quaternary` are too weak
+  with no card under them: use `text/primary`, `secondary` or `tertiary`; an inner page has a `Breadcrumb` (`JobBreadcrumb` for a job's page) of `features/ui`, in the header's `eyebrow`. Below the title, words need a card or the class `on-page`
 - **A message after an action** ("Lucy Hart sent to Chris", Change): `useSentMessage` of `features/ui`, over the web `Toast`; the shell's `Messages` is its place. In a test a toast is a `role="dialog"` too
 - **Components**: `features/ui` (door `index.ts`) holds `PageHeader`, `Drawer` (optional `eyebrow` line above the title),
   `Dialog` (centered check, `role="alertdialog"`), `Pill`, `EmptyState`, `LoadingState` (optional `label`), `ErrorState` (optional `title`, `body`), `Banner`/`OfflineBanner`,

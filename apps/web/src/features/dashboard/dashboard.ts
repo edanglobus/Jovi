@@ -98,15 +98,16 @@ export const bannerState = (state: DashboardState, schedule: ScheduleView): Dash
     : state;
 
 /**
- * The day's jobs for the street behind the title (B673): still to do, and done or canceled. Null while
+ * The day's jobs for the picture behind the page (B673): still to do, and done or canceled. Null while
  * they are not known, and by a banner: the mascot never stands beside an error.
  */
 export function streetJobs(
-  board: Board,
+  board: Board | undefined,
   state: DashboardState,
   schedule: ScheduleView,
 ): { toDo: number; closed: number } | null {
   const shown = bannerState(state, schedule);
+  if (!board) return null;
   if (shown !== "ready" && shown !== "empty") return null;
   const toDo = board.openNow.length + board.today.length;
   return { toDo, closed: board.closed.length };

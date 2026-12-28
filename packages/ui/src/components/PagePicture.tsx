@@ -9,7 +9,7 @@ export type PagePictureProps = {
   /** `device`: the first half in Light, the second in Dark. */
   look: Look | "device";
   background: Background;
-  /** Behind the title: the street. */
+  /** Behind all of it: the street. */
   scene?: ReactNode;
 };
 
@@ -40,11 +40,11 @@ function Page({ look, background, scene }: PagePictureProps & { look: Look }) {
     borderWidth: 1,
     borderRadius: 8,
     borderColor: border.default,
-    backgroundColor: bg.surface,
+    backgroundColor: bg.card,
   };
   return (
     <View style={{ ...FILL, backgroundColor: bg.page }}>
-      <TopFade from={bg.top} to={bg.page} height="60%" />
+      <TopFade from={bg.top} to={bg.page} height="100%" />
       {scene}
       <View style={{ ...FILL, paddingHorizontal: "9%", paddingTop: "17%" }}>
         <View style={title} />

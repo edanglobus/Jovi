@@ -1,6 +1,6 @@
 // Phone TabPage (design/v4/ux-review/phone-owner-today.png).
 import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
-import { View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { mark } from "../../testing/story-pictures";
 import { Avatar } from "./Avatar";
 import { Button } from "./Button";
@@ -57,10 +57,8 @@ export const LongTitle: StoryObj = {
   ),
 };
 
-const PICTURE = { position: "absolute", top: 0, bottom: 0, end: 0 } as const;
-
-/** Something at the end stands beside the title, and the picture starts after it. */
-export const WithPicture: StoryObj = {
+/** A tab over a background: the button at the row's end, the content over the picture. */
+export const WithBackground: StoryObj = {
   render: () => (
     <View style={FULL}>
       <TabPage
@@ -73,19 +71,28 @@ export const WithPicture: StoryObj = {
             Bell
           </Button>
         }
-        backdrop={(wordsEnd) => ({
-          room: 0,
-          picture:
-            wordsEnd === null ? null : (
-              <View testID="picture" style={{ ...PICTURE, start: wordsEnd }}>
-                <TopFade from="#9CC3FF" to="#DCE9FF" height={140} />
-              </View>
-            ),
-        })}
+        background={{
+          top: "#9CC3FF",
+          picture: <TopFade from="#9CC3FF" to="#DCE9FF" height="100%" />,
+        }}
       >
-        <GroupCard title="Later today">
-          <ListRow title="Grace Kim · Lock change" line="3:00 PM · Mike" />
-        </GroupCard>
+        {({ title, onScroll }) => (
+          <ScrollView
+            testID="scroll"
+            onScroll={onScroll}
+            scrollEventThrottle={16}
+            contentContainerStyle={{ gap: 16, paddingHorizontal: 16 }}
+          >
+            {title}
+            {["Now", "Later today", "Tomorrow", "Done today"].map((group) => (
+              <GroupCard key={group} title={group}>
+                <ListRow title="Grace Kim · Lock change" line="3:00 PM · Mike" />
+                <ListRow title="Linda Park · Rekey" line="4:30 PM · Carlos" />
+                <ListRow title="Owen Clark · House lockout" line="6:00 PM · Mike" />
+              </GroupCard>
+            ))}
+          </ScrollView>
+        )}
       </TabPage>
     </View>
   ),

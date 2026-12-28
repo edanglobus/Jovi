@@ -24,8 +24,8 @@ Before writing code that touches an Expo, EAS or React Native API:
 
 ## Shell (B351, `features/shell`)
 
-- The tab bar and its "+" float over every tab. A tab's content ends with free room under it: `TabScreen scroll` gives it, a
-  list that scrolls itself adds `useTabBarRoom()` to its `paddingBottom`
+- The tab bar and its "+" float over every tab. A tab's content ends with free room under it: `TabScreen` gives it. A
+  list that scrolls itself says `isList` and takes `useTabHead()`: `head` first in the list, `onScroll`, `endRoom` for its `paddingBottom`
 - Numbers (B823): `useNeedsYouCount` (`features/search`) is the red number on the Jobs tab, the same one as its Needs you chip; the
   bell on Today counts the new ones of the newest page of notices. Both keep still behind another page and in the background
 - A toast goes in `AboveTabBar` in `app/(tabs)/_layout.tsx`, so it shows on every tab
@@ -128,8 +128,9 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - Every color comes from `themed()` or `useColors()` of `@jovi/ui`, never from `tokens.color` (lint). Look at a new screen in Dark too
 - The look and background are this phone's own: two words in secure-store, kept after sign out, never sent. Log in and `/join` are
   always light and clean (`useLookOnPhone` in the root layout)
-- The street and the six scenes (B782) show on Today only. `useTodayPicture` says what, `MascotStreet` and `Scene` in `features/brand` draw. A new card on Today that shows the
-  mascot must count in `hasMascot` (`TodayScreen.tsx`), or there are two
+- The background fills the four tabs (`usePageBackground`), never a page under a tab. `MascotStreet` and `Scene` in `features/brand` draw it. Cards are
+  `bg.card`; words with no card use `useWordsBack` of `@jovi/ui`. The mascot stands on Today only: a new card there that shows him must
+  count in `hasMascot` (`TodayScreen.tsx`), or there are two
 - To see screens in Dark without a phone: agent-os/learnings.md, 2026-12-26 (B674)
 
 ## Customers (B507, `features/customers`)

@@ -2,7 +2,7 @@
 // the parts the person has. Which ones, in what order, is in ../today.ts.
 import { businessClock } from "@jovi/shared";
 import { useState } from "react";
-import { useTodayPicture } from "../../appearance";
+import { useDayOnPage } from "../../appearance";
 import { useOffline, useSignedIn } from "../../auth";
 import {
   BusinessBoard,
@@ -67,8 +67,7 @@ export function TodayScreen() {
   const quiet = quietEarned({ earned, day, offers: offers.count });
   const boardsRead = boards.map(({ board }) => board);
   const shown = shownParts({ offers, tech, boards, isOffline: useOffline() });
-  const backdrop = useTodayPicture({
-    hour: now.getHours(),
+  useDayOnPage({
     jobs: streetJobs({
       now,
       businesses,
@@ -139,8 +138,6 @@ export function TodayScreen() {
           schedule,
         })}
         notice={<BusinessesLeftOutNotice />}
-        scroll={parts.length > 0 || isInNone}
-        backdrop={backdrop}
       >
         {parts.length > 0 ? (
           <>

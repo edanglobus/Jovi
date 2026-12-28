@@ -45,7 +45,7 @@ vi.mock("../shell", async () => ({
 vi.mock("../me", async () => vi.importActual<object>("../me/hooks/use-my-name"));
 vi.mock("../insights", async () => vi.importActual<object>("../insights/hooks/use-earned-today"));
 vi.mock("../new-job", () => ({ UnfinishedJobs: () => null }));
-vi.mock("../appearance", () => ({ useTodayPicture: () => undefined }));
+vi.mock("../appearance", () => ({ useDayOnPage: () => undefined }));
 vi.mock("../board", () => ({
   boardBusinesses: () => reads.boards.map(({ businessId }) => businessId),
   useBoards: () => reads.boards,

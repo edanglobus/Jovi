@@ -58,7 +58,7 @@ describe("@jovi/ui/web LineItems", () => {
         <LineItems label="Items" labels={LABELS} rows={[row]} totals={[]} plain={plain} />,
       ).match(/<section[^>]*>/)?.[0];
 
-    expect(boxOf(false)).toMatch(/rounded-sheet.*bg-bg-surface/);
+    expect(boxOf(false)).toMatch(/rounded-sheet.*bg-bg-card/);
     expect(boxOf(true)).not.toMatch(/rounded|border-solid|bg-/);
   });
 });

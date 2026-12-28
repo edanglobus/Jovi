@@ -142,14 +142,9 @@ function JobsList(props: PanelProps) {
     <PageHeader
       title={t("jobs.title")}
       subtitle={t("jobs.subtitle")}
-      actions={
-        // A file of past jobs is on a computer: in a phone's window the list gets its room.
-        props.importHref === null ? undefined : (
-          <span className="jobs-import">
-            <ImportLink href={props.importHref} />
-          </span>
-        )
-      }
+      actions={props.importHref === null ? undefined : <ImportLink href={props.importHref} />}
+      // On a phone Import takes no room from the list.
+      isOneRow
     />
   );
   if (props.state === "no_access") {

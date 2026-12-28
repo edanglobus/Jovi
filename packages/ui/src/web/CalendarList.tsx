@@ -7,6 +7,9 @@ import { Badge } from "./Badge";
 import { BlockButton, type CalendarBlock, LOOKS, OPEN_BUTTON } from "./CalendarBlock";
 import { cn } from "./cn";
 
+/** Words beside the cards: only as large as they are. */
+const LINE = "pictured:w-fit pictured:rounded-[6px] pictured:bg-bg-card pictured:px-1.5";
+
 export type CalendarListJob = Pick<
   CalendarBlock,
   "id" | "title" | "line" | "look" | "late" | "note" | "button" | "onOpen"
@@ -52,7 +55,7 @@ function Day({ day: { title, empty, done, started, now, ahead } }: { day: Calend
   return (
     <section aria-label={title} className="flex flex-col gap-2">
       {title ? (
-        <h3 className="m-0 text-body font-[600] text-text-primary">
+        <h3 className={cn("m-0 text-body font-[600] text-text-primary", LINE)}>
           {title}
           {empty ? (
             <span className="ms-2 text-body-small font-[400] text-text-tertiary">{empty}</span>
@@ -70,12 +73,12 @@ function Day({ day: { title, empty, done, started, now, ahead } }: { day: Calend
         </button>
       ) : null}
       {empty && !title ? (
-        <p className="m-0 py-2 text-body-small text-text-tertiary">{empty}</p>
+        <p className={cn("m-0 py-2 text-body-small text-text-tertiary", LINE)}>{empty}</p>
       ) : null}
       <Jobs jobs={started} />
       {now ? (
         <div className="flex items-center gap-2 text-caption font-[600] text-text-primary tabular-nums">
-          {now}
+          <span className={LINE}>{now}</span>
           <span aria-hidden="true" className="h-px flex-1 bg-text-primary" />
         </div>
       ) : null}
@@ -101,7 +104,7 @@ function Job({ job }: { job: CalendarListJob }) {
   return (
     <li className="flex gap-3" data-job={job.id}>
       <span className="w-[62px] shrink-0 pt-3 text-end text-[13px] leading-5 font-[500] whitespace-nowrap text-text-secondary tabular-nums">
-        {time}
+        <span className={cn("inline-block", LINE)}>{time}</span>
       </span>
       <div
         className={cn(

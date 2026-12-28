@@ -115,7 +115,7 @@ export { StateCard, type StateCardProps, type StateCardTone } from "./components
 export { StatStrip, type StatStripItem, type StatStripProps } from "./components/StatStrip";
 export { StepRow, type StepRowProps } from "./components/StepRow";
 export { TabBar, type TabBarItem, type TabBarProps, tabBarRoom } from "./components/TabBar";
-export { TabPage, type TabPageProps } from "./components/TabPage";
+export { TabPage, type TabPageProps, type TitleInScroll } from "./components/TabPage";
 export { TextField, type TextFieldProps } from "./components/TextField";
 export { TextLink, type TextLinkProps } from "./components/TextLink";
 export { TopFade } from "./components/TopFade";
@@ -123,5 +123,6 @@ export { type PageInsets, WelcomePage, type WelcomePageProps } from "./component
 export { type HapticKind, haptic } from "./haptic";
 export type { JobTypeIconName } from "./icons/job-type-names";
 export { type LookToShow, showLook, type ThemeColors, themed, useColors, useLook } from "./look";
+export { useWordsBack } from "./on-picture";
 export { radius, space, textStyles, typography } from "./tokens";
 export { useRoomy } from "./use-roomy";

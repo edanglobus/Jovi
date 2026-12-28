@@ -72,6 +72,7 @@ export const tokens = {
       "bg": {
         "page": "#F7F6F3",
         "surface": "#FFFFFF",
+        "card": "#FFFFFF",
         "hover": "#F7F6F3",
         "selected": "#F1EFEA",
         "brandSubtle": "#F5F8FF",
