@@ -16,6 +16,7 @@ import type { Href } from "expo-router";
 import { t } from "../../i18n";
 import type { NowJob } from "../do-now";
 import { seesAll } from "../job-routes";
+import { type JobMove, nextStep, stepWords } from "../job-steps";
 import { commas, dayAhead, moneyText, spanWords, timeText } from "../job-words";
 import { jobRoute } from "./routes";
 import { type DayInput, type DayJob, dayJobs, isMoving, nowOf } from "./tech-today";
@@ -32,7 +33,8 @@ export type TechPress =
   | { href: Href }
   | { url: string }
   | { directionsTo: string }
-  | { startNow: NowJob };
+  | { startNow: NowJob }
+  | { move: JobMove };
 
 type Swipe = Pick<NonNullable<JobRowProps["swipe"]>[number], "id" | "label" | "icon"> & {
   press: TechPress;
@@ -42,6 +44,8 @@ export interface TechRow extends Pick<JobRowProps, "title" | "line" | "end"> {
   id: string;
   press: TechPress | null;
   swipe: Swipe[];
+  /** The one next step, on a swipe the other way. */
+  forward?: (Swipe & { color: StepColor }) | null;
 }
 
 export interface TechGroup {
@@ -68,6 +72,8 @@ interface Me {
   earned: Earned | null | undefined;
   /** Their first name. */
   name: string | null;
+  /** Jobs with a step still on this phone. */
+  waiting?: ReadonlySet<string>;
 }
 
 const customerOf = ({ id }: DayJob, { works }: DayInput) => works.get(id)?.customer;
@@ -132,10 +138,33 @@ const STEP: Partial<Record<JobStatus, StepColor>> = {
   arrived: "arrived",
 };
 
+/** Today the next step; a job of a later day can only be done now instead. */
+function forwardOf(job: DayJob, input: DayInput, { waiting }: Me): TechRow["forward"] {
+  const { id: jobId, businessId, address, day, status, today } = job;
+  if (waiting?.has(jobId)) return null;
+  if (day > today) {
+    const press = startNow(job, input);
+    return (
+      press && { id: "now", label: t("doNow.button"), icon: "clock", color: "accepted", press }
+    );
+  }
+  const step = nextStep(status);
+  if (step?.to !== "on_the_way") return null;
+  const press = { move: { businessId, jobId, to: step.to, address } };
+  return { id: "step", label: stepWords(step), icon: "directions", color: "onTheWay", press };
+}
+
+function startNow(job: DayJob, input: DayInput): { startNow: NowJob } | null {
+  if (Date.parse(job.start) <= input.now.getTime()) return null;
+  const name = customerOf(job, input)?.name ?? job.jobType.name;
+  const now = nowOf(job, name, input.businesses);
+  return now && { startNow: now };
+}
+
 function swipeOf(job: DayJob, input: DayInput): Swipe[] {
   const phone = customerOf(job, input)?.phone;
-  const now = nowOf(job, customerOf(job, input)?.name ?? job.jobType.name, input.businesses);
-  const isAhead = Date.parse(job.start) > input.now.getTime();
+  // On a later day it is the swipe the other way (forwardOf).
+  const now = job.day > job.today ? null : startNow(job, input);
   return [
     ...(phone
       ? [
@@ -153,13 +182,11 @@ function swipeOf(job: DayJob, input: DayInput): Swipe[] {
       icon: "directions",
       press: { directionsTo: job.address },
     },
-    ...(now && isAhead
-      ? [{ id: "now", label: t("doNow.button"), icon: "clock", press: { startNow: now } } as const]
-      : []),
+    ...(now ? [{ id: "now", label: t("doNow.button"), icon: "clock", press: now } as const] : []),
   ];
 }
 
-function rowOf(job: DayJob, input: DayInput): TechRow {
+function rowOf(job: DayJob, input: DayInput, me: Me): TechRow {
   const { id, address, jobType, start, scheduledAt, status, timeZone, day, today } = job;
   const time = scheduledAt === null ? t("techJob.now") : timeText(start, timeZone);
   const color = STEP[status];
@@ -177,6 +204,7 @@ function rowOf(job: DayJob, input: DayInput): TechRow {
           },
     press: { href: hrefOf(job) },
     swipe: swipeOf(job, input),
+    forward: forwardOf(job, input, me),
   };
 }
 
@@ -244,7 +272,7 @@ export function techDay(input: DayInput, me: Me) {
   const all = done + today.length;
   const isTomorrow = (job: DayJob) => job.day === addDays(job.today, 1);
   const ahead = jobs.filter((job) => job.day > job.today && !isMoving(job));
-  const rows = (some: DayJob[]) => some.map((job) => rowOf(job, input));
+  const rows = (some: DayJob[]) => some.map((job) => rowOf(job, input, me));
   const groups: TechGroup[] = [
     {
       id: "later",

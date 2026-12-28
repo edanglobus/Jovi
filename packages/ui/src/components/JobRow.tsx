@@ -5,10 +5,12 @@ import type { StepColor } from "@jovi/shared";
 import { Text, useWindowDimensions, View, type ViewProps } from "react-native";
 import { useColors } from "../look";
 import { DimmingPressable } from "./PressArea";
-import { type SwipeAction, SwipeRow } from "./SwipeRow";
+import { type SwipeAction, type SwipeForward, SwipeRow } from "./SwipeRow";
 
 export type JobRowProps = {
   title: string;
+  /** A small sign after the title: "You" on a job of the person who reads. */
+  mark?: string | undefined;
   line?: string | undefined;
   /** At the end: "1:00 PM" or "$240", and under it who has it or the step's word. */
   end?: { top?: string; under?: string; underColor?: StepColor | undefined } | undefined;
@@ -17,6 +19,11 @@ export type JobRowProps = {
   onPress?: (() => void) | undefined;
   /** Buttons behind the row, up to three: a swipe shows them, and a screen reader has them as actions. */
   swipe?: readonly SwipeAction[];
+  /** The one next step, on a swipe the other way. All the way does it. */
+  forward?: SwipeForward | undefined;
+  /** Opens and closes once by itself, to show that it can be swiped. */
+  isPeeking?: boolean | undefined;
+  onSwiped?: (() => void) | undefined;
 };
 
 /** The least room for the words beside the end, at normal text. */
@@ -53,22 +60,25 @@ const spokenActions = (swipe: readonly SwipeAction[]): SpokenActions =>
           swipe.find(({ id }) => id === nativeEvent.actionName)?.onPress(),
       };
 
-export function JobRow({ swipe = [], ...row }: JobRowProps) {
+export function JobRow({ swipe = [], forward, isPeeking, onSwiped, ...row }: JobRowProps) {
+  // The row's own button does the same step already.
+  const spoken = forward && !row.action ? [forward, ...swipe] : swipe;
   return (
-    <SwipeRow actions={swipe}>
-      <Row {...row} spoken={spokenActions(swipe)} />
+    <SwipeRow actions={swipe} {...{ forward, isPeeking, onSwiped }}>
+      <Row {...row} spoken={spokenActions(spoken)} />
     </SwipeRow>
   );
 }
 
 function Row({
   title,
+  mark,
   line,
   end,
   action,
   onPress,
   spoken,
-}: Omit<JobRowProps, "swipe"> & { spoken: SpokenActions }) {
+}: Omit<JobRowProps, "swipe" | "forward" | "isPeeking" | "onSwiped"> & { spoken: SpokenActions }) {
   const { fontScale } = useWindowDimensions();
   // With large text nothing is cut: the name goes on under itself.
   const lines = fontScale > 1 ? undefined : 1;
@@ -78,9 +88,19 @@ function Row({
       className="min-w-0 shrink grow"
       style={action ? undefined : { flexBasis: WORDS * fontScale }}
     >
-      <Text numberOfLines={lines} className="font-sans text-body font-[600] text-text-primary">
-        {title}
-      </Text>
+      <View className="flex-row items-center gap-2">
+        <Text
+          numberOfLines={lines}
+          className="shrink font-sans text-body font-[600] text-text-primary"
+        >
+          {title}
+        </Text>
+        {mark ? (
+          <View className="shrink-0 rounded-full bg-bg-brand-selected px-2 py-0.5">
+            <Text className="font-sans text-caption font-[600] text-text-link">{mark}</Text>
+          </View>
+        ) : null}
+      </View>
       {line ? (
         <Text numberOfLines={lines} className="font-sans text-body-small text-text-tertiary">
           {line}
@@ -97,7 +117,7 @@ function Row({
           <DimmingPressable
             {...spoken}
             role="button"
-            aria-label={[title, line].filter(Boolean).join(", ")}
+            aria-label={[title, mark, line].filter(Boolean).join(", ")}
             onPress={onPress}
             className="min-w-0 shrink grow"
             style={{ flexBasis: WORDS * fontScale }}
@@ -144,7 +164,7 @@ function Row({
     <DimmingPressable
       {...spoken}
       role="button"
-      aria-label={[title, line, end?.top, end?.under].filter(Boolean).join(", ")}
+      aria-label={[title, mark, line, end?.top, end?.under].filter(Boolean).join(", ")}
       onPress={onPress}
       className={inside}
     >

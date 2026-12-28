@@ -5,7 +5,7 @@ import { boardBusinesses, daysOf, useBoards, useMayShowGetStarted } from "../../
 import { useMyName } from "../../me";
 import { hasScheduleRow } from "../../my-schedule";
 import { useBusinessNames } from "../../shell";
-import { acceptsJobs, jobRoute, useTechDay } from "../../tech-job";
+import { acceptsJobs, jobRoute, useTechDay, useWaitingJobs } from "../../tech-job";
 import { shownParts, type TodayPart, todayParts } from "../today";
 import { useOffers } from "./use-offers";
 
@@ -13,7 +13,7 @@ export function useOwnerDay({ businesses, userId }: NonNullable<ReturnType<typeo
   const reads = useBoards(boardBusinesses(businesses));
   const names = useBusinessNames(userId, reads.length > 1);
   const tech = useTechDay(hasScheduleRow(businesses));
-  const days = daysOf(reads, { businesses, me: { userId, jobRoute } });
+  const days = daysOf(reads, { businesses, me: { userId, jobRoute }, waiting: useWaitingJobs() });
   const isDayQuiet = days.length === reads.length && days.every(({ day }) => day.isQuiet);
   const { offers, switches } = useOffers(acceptsJobs(businesses), tech, isDayQuiet);
   const { timeZone } = Intl.DateTimeFormat().resolvedOptions();

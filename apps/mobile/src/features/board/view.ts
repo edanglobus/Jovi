@@ -9,6 +9,8 @@ export interface BoardView {
   businessId: string;
   businesses: BusinessActions;
   me: Me;
+  /** Jobs whose move or close is still on this phone: where they stand is not known here. */
+  waiting?: ReadonlySet<string>;
 }
 
 export const may = ({ businesses, businessId }: BoardView, action: PermissionKey): boolean =>

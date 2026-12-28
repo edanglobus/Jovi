@@ -7,7 +7,7 @@ import { View } from "react-native";
 import { t } from "../../../i18n";
 import { useDayOnPage } from "../../appearance";
 import type { useSignedIn } from "../../auth";
-import { DaySteps } from "../../board";
+import { DaySteps, hasSwipes } from "../../board";
 import { DoNowDialog, type NowJob } from "../../do-now";
 import { MyScheduleRow } from "../../my-schedule";
 import { UnfinishedJobs } from "../../new-job";
@@ -21,9 +21,11 @@ import {
   TakingSwitches,
   type TechDay,
   type TechPress,
+  useJobMoves,
 } from "../../tech-job";
 import { MyThanks } from "../../thanks";
 import { NoJobsAhead } from "../components/NoJobsAhead";
+import { useSwipeHint } from "../hooks/use-swipe-hint";
 import { useTechDayLook } from "../hooks/use-tech-day-look";
 import { useTechPress } from "../hooks/use-tech-press";
 
@@ -37,7 +39,9 @@ export function TechDayScreen({
   const join = usePendingJoin();
   useAskAfterJoining(join.isOpen);
   const [doingNow, setDoingNow] = useState<NowJob | null>(null);
-  const { press, problem } = useTechPress(setDoingNow);
+  const { move, view: moveView } = useJobMoves();
+  const { press, problem } = useTechPress(setDoingNow, move);
+  const hint = useSwipeHint("techDay.swipeHint", day?.groups.some(hasSwipes) ?? false);
   // The mascot stands in the page here, so the picture behind it never has him.
   useDayOnPage({ jobs: null, hasMascot: isQuiet });
 
@@ -54,12 +58,13 @@ export function TechDayScreen({
         {shown.note ? <ReadNote {...shown.note} /> : null}
         {day ? <Head day={day} onPress={press} /> : null}
         {!day && shown.hasNextJobRead ? <NoDay tech={tech} /> : null}
+        {moveView}
         {problem ? <FormNote tone="error">{problem}</FormNote> : null}
         {isQuiet ? <NoJobsAhead name={name} line={t("techDay.quietLine")} hasMascot /> : null}
         <UnfinishedJobs />
         {accepts ? <OffersToTake offers={shown.offers} /> : null}
         <MyThanks timeZone={own.timeZone} />
-        {day ? <DaySteps groups={day.groups} onPress={press} /> : null}
+        {day ? <DaySteps groups={day.groups} onPress={press} hint={hint} /> : null}
         <TakingSwitches rows={own.switches} />
         <MyScheduleRow earlier={tech.earlier} />
       </TabScreen>

@@ -5,7 +5,7 @@ import { useOffline, type useSignedIn } from "../../auth";
 import { useEarnedToday } from "../../insights";
 import { useMyName } from "../../me";
 import { hasScheduleRow } from "../../my-schedule";
-import { acceptsJobs, techDay, useTechDay } from "../../tech-job";
+import { acceptsJobs, techDay, useTechDay, useWaitingJobs } from "../../tech-job";
 import { shownParts } from "../today";
 import { useOffers } from "./use-offers";
 
@@ -15,7 +15,8 @@ export function useTechDayLook({ businesses }: NonNullable<ReturnType<typeof use
   const now = new Date();
   const earned = useEarnedToday(hasScheduleRow(businesses), now);
   const name = firstNameOf(useMyName()) || null;
-  const day = tech.read && techDay(tech.read, { earned, name });
+  const waiting = useWaitingJobs();
+  const day = tech.read && techDay(tech.read, { earned, name, waiting });
   const { offers, switches } = useOffers(accepts, tech, day?.isQuiet === true);
   const isOffline = useOffline();
   const { timeZone } = Intl.DateTimeFormat().resolvedOptions();

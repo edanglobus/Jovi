@@ -3,7 +3,7 @@
 import type * as ReactNative from "react-native";
 import { describe, expect, it, vi } from "vitest";
 import { mount, press, readAloud } from "../testing/phone";
-import { restsOpen } from "./components/SwipeRow";
+import { restAfter, restsOpen } from "./components/SwipeRow";
 import { LOGO_LINE } from "./icons/logo-line";
 import {
   ActionTiles,
@@ -14,6 +14,7 @@ import {
   StepGroup,
   StepLine,
   StepTiles,
+  SwipeHint,
 } from "./index";
 
 vi.mock("./haptic", () => ({ haptic: vi.fn() }));
@@ -188,6 +189,60 @@ describe("StepGroup and JobRow", () => {
     { moved: 200, speed: -1, open: false },
   ])("Given the row moved $moved of 228 at speed $speed, then it rests open: $open", (one) => {
     expect(restsOpen(one.moved, one.speed, 228)).toBe(one.open);
+  });
+
+  it.each([
+    { moved: 130, speed: 0, rest: "actions" },
+    { moved: 300, speed: 2, rest: "actions" },
+    { moved: -50, speed: 0, rest: "forward" },
+    { moved: -150, speed: -2, rest: "forward" },
+    { moved: -230, speed: 0, rest: "run" },
+    { moved: -230, speed: 1, rest: "closed" },
+    { moved: -20, speed: 0, rest: "closed" },
+    { moved: 0, speed: 2, rest: "closed" },
+  ])(
+    "Given the row moved $moved of 390 at speed $speed (below zero is to the right), then: $rest",
+    (one) => {
+      expect(restAfter(one, { actions: 228, row: 390 })).toBe(one.rest);
+    },
+  );
+
+  it("Given a row with a next step, then it is silent behind the row, and a sign is read with the name", () => {
+    const go = vi.fn();
+    const view = mount(
+      <JobRow
+        title="Grace Kim"
+        mark="You"
+        onPress={vi.fn()}
+        forward={{
+          id: "go",
+          label: "On my way",
+          icon: "directions",
+          color: "onTheWay",
+          onPress: go,
+        }}
+      />,
+    );
+    press(buttons(view).find((one) => one.textContent === "On my way") as HTMLElement);
+
+    expect(go).not.toHaveBeenCalled();
+    expect(readAloud(view.host)).toBe("Grace Kim, You");
+    view.done();
+  });
+
+  it("Given the hint, then it says it in one line, with Got it", () => {
+    const done = vi.fn();
+    const view = mount(
+      <SwipeHint
+        words="Swipe a job to call or change it"
+        done={{ label: "Got it", onPress: done }}
+      />,
+    );
+    press(buttons(view)[0] as HTMLElement);
+
+    expect(view.host.textContent).toContain("Swipe a job to call or change it");
+    expect(done).toHaveBeenCalledTimes(1);
+    view.done();
   });
 });
 

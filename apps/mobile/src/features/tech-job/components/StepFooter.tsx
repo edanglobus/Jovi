@@ -1,7 +1,7 @@
 // The one button of a job a person does themselves, with what the last press answered over it (B903).
 import { Button, FormNote } from "@jovi/ui";
 import { t } from "../../../i18n";
-import { stepWords } from "../step-press";
+import { stepWords } from "../../job-steps";
 import type { NextStep } from "../work";
 import type { jobNotes } from "./JobActions";
 

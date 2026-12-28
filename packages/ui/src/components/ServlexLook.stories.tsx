@@ -24,6 +24,7 @@ import { Segmented } from "./Segmented";
 import { StepGroup } from "./StepGroup";
 import { StepLine } from "./StepLine";
 import { StepTiles } from "./StepTiles";
+import { SwipeHint } from "./SwipeHint";
 
 const meta: Meta = {
   title: "Phone/Servlex look",
@@ -168,6 +169,64 @@ export const OwnerTodayDark: StoryObj = {
   render: () => (
     <Page look="dark">
       <Today />
+    </Page>
+  ),
+};
+
+/** The owner's own jobs first, a sign on them elsewhere, and the hint (pictures 23 and 24). */
+function MyJobs() {
+  return (
+    <>
+      <StepGroup title="My jobs" end="2 left">
+        <JobRow
+          title="Grace Kim"
+          line="1:00 PM, 9 Meisel Ave"
+          onPress={nothing}
+          action={{ label: "On my way", spoken: "On my way to Grace Kim", onPress: nothing }}
+        />
+        <JobRow
+          title="Nina Patel"
+          line="Lockout, 18 Linden Ave"
+          end={{ top: "2:15 PM", under: "Accepted", underColor: "accepted" }}
+          onPress={nothing}
+        />
+      </StepGroup>
+      <SwipeHint
+        words="Swipe a job to call or change it"
+        done={{ label: "Got it", onPress: nothing }}
+      />
+      <StepGroup title="Done" color="done">
+        <JobRow
+          title="Alice Wong"
+          mark="You"
+          line="Lockout, 7 Tooker Ave"
+          end={{ top: "$150" }}
+          onPress={nothing}
+        />
+        <JobRow
+          title="Harbor Dental and Medical Associates"
+          mark="You"
+          line="Lockout, 20 Main St"
+          end={{ top: "$300" }}
+          onPress={nothing}
+        />
+      </StepGroup>
+    </>
+  );
+}
+
+export const OwnerJobs: StoryObj = {
+  render: () => (
+    <Page>
+      <MyJobs />
+    </Page>
+  ),
+};
+
+export const OwnerJobsDark: StoryObj = {
+  render: () => (
+    <Page look="dark">
+      <MyJobs />
     </Page>
   ),
 };

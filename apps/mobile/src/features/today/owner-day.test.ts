@@ -30,6 +30,7 @@ const read = vi.hoisted(() => ({
     refetch: () => undefined,
     rail: { toast: () => null },
   },
+  move: vi.fn(),
   isNewLook: true,
   isFirstDay: false,
   onPage: [] as { jobs: unknown; hasMascot: boolean }[],
@@ -70,7 +71,10 @@ vi.mock("../board/components/BoardJobActions", () => ({ BoardJobActions: () => n
 vi.mock("./screens/TechDayScreen", () => ({ TechDayScreen: () => "A tech's day" }));
 vi.mock("./screens/TodayScreen", () => ({ TodayScreen: () => "Today as it was" }));
 vi.mock("./components/WorkElsewhere", () => ({ WorkElsewhere: () => "Next job elsewhere" }));
-vi.mock("../do-now", () => ({ DoNowDialog: () => null }));
+vi.mock("../do-now", async () => ({
+  ...(await vi.importActual<object>("../do-now/now-job")),
+  DoNowDialog: () => "Do it now?",
+}));
 vi.mock("../notifications", () => ({
   NotificationsBell: () => null,
   useAskAfterJoining: () => undefined,
@@ -92,6 +96,8 @@ vi.mock("../tech-job", () => ({
   OfferToast: () => null,
   OutboxBar: () => null,
   TakingSwitches: () => null,
+  useJobMoves: () => ({ move: read.move, view: null }),
+  useWaitingJobs: () => new Set(),
   useTechDay: () => ({ day: undefined, earlier: undefined, problem: null, refetch: vi.fn() }),
   useOfferRail: () => read.offers,
   useTakingSwitches: () => [],
@@ -290,14 +296,34 @@ describe("more than one business, and reads that fail", () => {
 });
 
 describe("own jobs", () => {
-  it("Given the owner takes jobs, then their own shows as theirs, with offers over the jobs", async () => {
+  const here = job("e1", { techId: ME, status: "arrived" });
+  const both = () => {
     seen.businesses = { [A]: [...OWNER, ...TECH] };
+    read.boards = [show({ today: [lindas], openNow: [here] })];
+  };
+
+  it("Given the owner takes jobs, then their own come first, with offers over the jobs", async () => {
+    both();
     read.offers = { ...read.offers, count: 1 };
-    read.boards = [show({ openNow: [job("e1", { techId: ME, status: "arrived" })] })];
     const words = (await open(TodayPage)).words();
 
     expect(words).toContain("You're at Sarah Miller's");
-    expect(words).toContain("You");
-    expect(words.indexOf("Can you take this?")).toBeLessThan(words.indexOf("Sarah Miller"));
+    expect(words.indexOf("Can you take this?")).toBeLessThan(words.indexOf("My jobs"));
+    expect(words.indexOf("My jobs")).toBeLessThan(words.indexOf("Linda Park"));
+  });
+
+  it("Given the button of the first one, or a swipe, then the step is done from here; Do it now asks", async () => {
+    both();
+    const page = await open(TodayPage);
+
+    await page.press("Close the job");
+    expect(read.move).toHaveBeenCalledWith(
+      expect.objectContaining({ businessId: A, jobId: here.id, to: "close" }),
+    );
+    const linda = page.parts("JobRow").find(({ title }) => title === "Linda Park");
+    const forward = linda?.forward as { onPress: () => void } | undefined;
+    forward?.onPress();
+    await settle();
+    expect(page.words()).toContain("Do it now?");
   });
 });

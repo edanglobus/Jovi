@@ -16,12 +16,16 @@ import { type ReactNode, useState } from "react";
 import { Text, View } from "react-native";
 import { t } from "../../../i18n";
 import {
+  type DayAct,
+  type DayHint,
   type DayOfBoard,
   type DayPress,
   dayGroups,
   dayMoney,
   dayTiles,
+  hasSwipes,
   laterGroup,
+  myJobsGroup,
   type TileId,
 } from "../day-look";
 import { canceledCard } from "../day-steps";
@@ -36,6 +40,8 @@ export function DayBoard({
   read,
   of,
   name,
+  onAct,
+  hint,
   children,
 }: {
   read: BoardRead;
@@ -43,6 +49,10 @@ export function DayBoard({
   of: DayOfBoard | undefined;
   /** The business's name, when Today has two boards or more. */
   name: string | null;
+  /** The next step of a job, or Do it now: Today does it. */
+  onAct: (act: DayAct) => void;
+  /** Said once, on the first board with a job to swipe. */
+  hint: DayHint | null;
   /** Between the day's numbers and its jobs: what can't wait (offers). */
   children?: ReactNode;
 }) {
@@ -56,7 +66,7 @@ export function DayBoard({
         </Text>
       ) : null}
       {of ? (
-        <Day of={of}>{children}</Day>
+        <Day {...{ of, onAct, hint }}>{children}</Day>
       ) : (
         <>
           {children}
@@ -86,14 +96,21 @@ function Loading() {
   );
 }
 
-function Day({ of, children }: { of: DayOfBoard; children: ReactNode }) {
+type DayProps = Pick<Parameters<typeof DayBoard>[0], "onAct" | "hint"> & {
+  of: DayOfBoard;
+  children: ReactNode;
+};
+
+function Day({ of, onAct, hint, children }: DayProps) {
   const { board, day, view } = of;
   const [only, setOnly] = useState<TileId | null>(null);
   const [picked, setPicked] = useState<BoardJob[]>([]);
   const pick = (job: BoardJob) => setPicked(jobsBehind(job, board, view));
-  const { press, problem } = useDayPress(view.businessId, pick);
-  const groups = dayGroups(of, only);
+  const { press, problem } = useDayPress(view.businessId, pick, onAct);
+  const own = only ? null : myJobsGroup(of);
+  const groups = [...(own ? [own] : []), ...dayGroups(of, only)];
   const later = only ? null : laterGroup(of);
+  const isHintLater = !groups.some(hasSwipes);
   const hasDay = board.totals.jobs > 0 || day.steps.length > 0;
   return (
     <>
@@ -113,9 +130,11 @@ function Day({ of, children }: { of: DayOfBoard; children: ReactNode }) {
         </FormNote>
       ) : null}
       {only ? null : <NeedsYou of={of} onPress={press} />}
-      <DaySteps groups={groups} onPress={press} />
+      <DaySteps groups={groups} onPress={press} hint={isHintLater ? null : hint} />
       {only ? null : <Canceled of={of} onPress={press} />}
-      {later ? <DaySteps groups={[later]} onPress={press} /> : null}
+      {later ? (
+        <DaySteps groups={[later]} onPress={press} hint={isHintLater ? hint : null} />
+      ) : null}
       <BoardJobActions
         businessId={view.businessId}
         me={view.me}

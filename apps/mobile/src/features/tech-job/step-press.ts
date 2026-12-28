@@ -1,9 +1,8 @@
 // The one next step of a job a person does themselves, on the tech's page and on the owner's own job (B903).
 import { activeJobStatuses, type JobStatus } from "@jovi/shared";
-import { type TextKey, t } from "../../i18n";
 import type { jobCloseState } from "./close-outbox";
 import type { useJobWork } from "./hooks/use-job-work";
-import { jobButtons, type NextStep } from "./work";
+import { jobButtons } from "./work";
 
 type Moves = Pick<ReturnType<typeof useJobWork>, "pending">;
 
@@ -29,8 +28,3 @@ export function stepNow(input: {
   );
   return { status, step, customerCanceled };
 }
-
-const WORDS: Partial<Record<NextStep["to"], TextKey>> = { arrived: "jobPage.imHere" };
-
-/** The button's words in the new look. */
-export const stepWords = ({ to, label }: NextStep): string => t(WORDS[to] ?? label);

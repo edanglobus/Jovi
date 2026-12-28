@@ -39,13 +39,13 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 - [ ] Given Today on the web, when a job is dropped on a name or a name is picked in its row, then the tech is changed as by Change tech, with the same overlap question
 - [ ] Given a drop fails, then the job goes back to its place and a sentence says why
 - [ ] Given loading, an error, no connection and two businesses, then each shows as today's page does (phone done, B899)
-- [ ] Given the owner has jobs of their own today, then "My jobs" is the first group, with how many are left and the next step as a button, and those jobs are in no other group (B924; the web, B904)
-- [ ] Given the owner has no jobs of their own today, or works alone, then there is no My jobs group (B924)
-- [ ] Given one of their own jobs in another list, then it has a You sign that a screen reader says too (B924)
-- [ ] Given a job is swiped to the right, then its next step shows, and all the way does it as its button does, with the same questions first (B925)
-- [ ] Given a job is swiped to the left all the way, then nothing happens by itself (B925)
-- [ ] Given the first job that can be swiped, when Today opens for the first time, then it opens and closes once with the line "Swipe a job to call or change it"; after Got it or a first swipe it never comes back (B925)
-- [ ] Given reduced motion or a screen reader, then nothing moves by itself and the line still shows, once (B925)
+- [x] Given the owner has jobs of their own today, then "My jobs" is the first group, with how many are left and the next step as a button, and those jobs are in no other group (phone; the web, B904)
+- [x] Given the owner has no jobs of their own today, or works alone, then there is no My jobs group (B924)
+- [x] Given one of their own jobs in another list, then it has a You sign that a screen reader says too (B924)
+- [x] Given a job is swiped to the right, then its next step shows, and all the way does it as its button does, with the same questions first (B925)
+- [x] Given a job is swiped to the left all the way, then nothing happens by itself (B925)
+- [x] Given the first job that can be swiped, when Today opens for the first time, then it opens and closes once with the line "Swipe a job to call or change it"; after Got it or a first swipe it never comes back (B925)
+- [x] Given reduced motion or a screen reader, then nothing moves by itself and the line still shows, once (B925)
 
 ## Today, the tech (B898, B900)
 
