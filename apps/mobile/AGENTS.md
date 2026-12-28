@@ -90,7 +90,9 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - Reading every query again must not measure an offer again: its distance has `staleTime: "static"`, as the
   API allows 10 an hour. Invalidate only the keys a change touches
 - A new open job must be behind some row of the board (`open-jobs.ts`), or nobody can cancel it from the phone
-- An offer answered on Today is never kept to send later
+- A yes to an offer is never kept to send later: someone else may have the job by then. In the new look (B900) a no is kept on
+  the phone (`offer-rail.ts`), as it takes nothing from anyone: it goes with the next read that still has the same offer open,
+  so one that was answered on another phone, taken or sent again since is only forgotten
 - A tech's page with one thing on it (offer, message, failed read) uses `FullPage` in `tech-job/components`: long text scrolls (B642)
 
 ## Setup (B473, `features/set-up`)

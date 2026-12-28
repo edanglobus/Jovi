@@ -96,7 +96,7 @@ export function useOfferRail(
     cards: cards.map((card, index) => ({
       ...card,
       look: offerLook(card.offer, {
-        now: new Date(readAt),
+        now: new Date(),
         timeZone: zoneOf(card.offer),
         miles: miles[index] ?? null,
         busy,
