@@ -1,6 +1,6 @@
 // A throwaway database for API tests against real Postgres, run as a login copy of jovi_api.
 // Test code only: production code never imports it (spec 2026-12-14-2030-db-api-tests).
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { readBusinessesClaim } from "@jovi/shared";
@@ -17,6 +17,8 @@ const stubFile = join(repoRoot, "scripts/db/supabase-stub.sql");
 const migrationsDir = join(repoRoot, "supabase/migrations");
 // Roles are per cluster: runs started at once take turns at the migrations that create them.
 const SETUP_LOCK = 7_712_049;
+// Same search path as Supabase and scripts/db-test.sh.
+const SEARCH_PATH = '"$user", public, extensions';
 
 export interface TestDb {
   /** The throwaway database, `jovi_api_test_<random>`. */
@@ -91,6 +93,37 @@ function migrationFiles() {
     .map((file) => join(migrationsDir, file));
 }
 
+/**
+ * Runs every migration once into a database that test databases are copied from: a copy takes a
+ * tenth of the time. Its name holds a fingerprint of the files, so a changed migration makes a new
+ * one. Call under SETUP_LOCK, and never keep a connection to it: Postgres would refuse the copy.
+ */
+async function readyDatabase(cluster: postgres.Sql, url: string) {
+  const texts = [stubFile, ...migrationFiles()].map((file) => readFileSync(file, "utf8"));
+  const hash = createHash("sha256").update(JSON.stringify(texts)).digest("hex").slice(0, 12);
+  const name = `jovi_api_ready_${hash}`;
+  const found = await cluster<{ datname: string }[]>`
+    select datname from pg_database where datname ~ '^jovi_api_ready_'`;
+  if (found.some((row) => row.datname === name)) return name;
+
+  // Old fingerprints, and one a killed run left half done.
+  for (const { datname } of found) {
+    await cluster.unsafe(`drop database if exists ${datname} with (force)`);
+  }
+  const half = `${name}_half`;
+  await cluster.unsafe(`create database ${half}`);
+  await cluster.unsafe(`alter database ${half} set search_path = ${SEARCH_PATH}`);
+  const sql = postgres(url, { ...quiet, database: half, max: 1 });
+  try {
+    for (const text of texts) await sql.unsafe(text).simple();
+  } finally {
+    await sql.end({ timeout: 5 });
+  }
+  // The final name only once it is whole.
+  await cluster.unsafe(`alter database ${half} rename to ${name}`);
+  return name;
+}
+
 export interface TestDbOptions {
   /**
    * Holds back this migration (a file name prefix, e.g. its version) and every later one, so a
@@ -135,13 +168,16 @@ export async function startTestDb({ stopBefore }: TestDbOptions = {}): Promise<T
   };
 
   try {
-    await cluster.unsafe(`create database ${name}`);
-    // Same search path as Supabase and scripts/db-test.sh.
-    await cluster.unsafe(`alter database ${name} set search_path = "$user", public, extensions`);
     await cluster`select pg_advisory_lock(${SETUP_LOCK})`;
     try {
-      for (const file of [stubFile, ...migrationsNow]) {
-        await admin.unsafe(readFileSync(file, "utf8")).simple();
+      const ready = held.length === 0 ? await readyDatabase(cluster, url) : undefined;
+      await cluster.unsafe(`create database ${name}${ready ? ` template ${ready}` : ""}`);
+      // Database settings are not copied.
+      await cluster.unsafe(`alter database ${name} set search_path = ${SEARCH_PATH}`);
+      if (!ready) {
+        for (const file of [stubFile, ...migrationsNow]) {
+          await admin.unsafe(readFileSync(file, "utf8")).simple();
+        }
       }
       await cluster.begin(async (tx) => {
         // Keeps the plain password out of the server log, whatever the cluster logs.
