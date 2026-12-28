@@ -14,8 +14,8 @@ export type JobRowProps = {
   line?: string | undefined;
   /** At the end: "1:00 PM" or "$240", and under it who has it or the step's word. */
   end?: { top?: string; under?: string; underColor?: StepColor | undefined } | undefined;
-  /** In place of `end`. `spoken` says what it is for: "Assign Nina Patel". */
-  action?: { label: string; spoken: string; onPress: () => void } | undefined;
+  /** In place of `end`. `spoken` says what it is for: "Assign Nina Patel". `busy`: "Saving", while it can't be pressed. */
+  action?: { label: string; spoken: string; onPress: () => void; busy?: string } | undefined;
   onPress?: (() => void) | undefined;
   /** Buttons behind the row, up to three: a swipe shows them, and a screen reader has them as actions. */
   swipe?: readonly SwipeAction[];
@@ -136,12 +136,16 @@ function Row({
         )}
         <DimmingPressable
           role="button"
-          aria-label={action.spoken}
+          aria-label={action.busy ?? action.spoken}
+          aria-busy={action.busy !== undefined}
+          disabled={action.busy !== undefined}
           onPress={action.onPress}
           className="ms-auto min-h-11 justify-center"
         >
           <View className="min-h-9 items-center justify-center rounded-full bg-bg-brand-selected px-4 py-2">
-            <Text className="font-sans text-label font-[600] text-text-link">{action.label}</Text>
+            <Text className="font-sans text-label font-[600] text-text-link">
+              {action.busy ?? action.label}
+            </Text>
           </View>
         </DimmingPressable>
       </View>

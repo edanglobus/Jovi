@@ -11,19 +11,18 @@ const SHOWN = 3;
 type Steps<Press> = {
   groups: readonly DayGroup<Press>[];
   onPress: (press: Press) => void;
+  /** Drawn under the first group that can be swiped. */
   hint?: DayHint | null | undefined;
+  /** Any row was swiped, the hint here or not. */
+  onSwiped?: (() => void) | undefined;
+  /** The job whose step is on its way. */
+  movingId?: string | null;
 };
 
-export function DaySteps<Press = DayPress>({ groups, onPress, hint }: Steps<Press>) {
+export function DaySteps<Press = DayPress>({ groups, hint, ...row }: Steps<Press>) {
   const first = hint && groups.find(hasSwipes);
   return groups.map((group) => (
-    <Group
-      key={group.id}
-      group={group}
-      onPress={onPress}
-      hint={group === first ? hint : null}
-      onSwiped={hint?.onDone}
-    />
+    <Group key={group.id} group={group} hint={group === first ? hint : null} {...row} />
   ));
 }
 
@@ -34,12 +33,8 @@ function Group<Press>({
   onPress,
   hint,
   onSwiped,
-}: {
-  group: DayGroup<Press>;
-  onPress: (press: Press) => void;
-  hint: DayHint | null | undefined;
-  onSwiped: (() => void) | undefined;
-}) {
+  movingId,
+}: Omit<Steps<Press>, "groups"> & { group: DayGroup<Press> }) {
   const [showsAll, setShowsAll] = useState(false);
   const hidden = showsAll ? 0 : rows.length - SHOWN;
   const shown = hidden > 0 ? rows.slice(0, SHOWN) : rows;
@@ -61,6 +56,7 @@ function Group<Press>({
             key={row.id}
             row={row}
             onPress={onPress}
+            isMoving={row.id === movingId}
             isPeeking={index === 0 && hint?.isPeeking === true}
             onSwiped={onSwiped}
           />
@@ -76,10 +72,12 @@ function Group<Press>({
 function Row<Press>({
   row: { id: _, press, action, swipe, forward, ...words },
   onPress,
+  isMoving,
   ...hint
 }: {
   row: RowOf<Press>;
   onPress: (press: Press) => void;
+  isMoving: boolean;
   isPeeking: boolean;
   onSwiped: (() => void) | undefined;
 }) {
@@ -91,7 +89,10 @@ function Row<Press>({
     <JobRow
       {...words}
       {...hint}
-      action={action ? does(action) : undefined}
+      {...(isMoving && !action && { end: { ...words.end, under: t("working.saving") } })}
+      action={
+        action ? { ...does(action), ...(isMoving && { busy: t("working.saving") }) } : undefined
+      }
       onPress={press ? () => onPress(press) : undefined}
       swipe={swipe.map(does)}
       forward={forward ? does(forward) : undefined}

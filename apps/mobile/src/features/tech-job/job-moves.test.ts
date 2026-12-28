@@ -61,7 +61,7 @@ async function openMoves() {
     now.moves?.move(one);
     await settle();
   };
-  return { page, press };
+  return { page, press, movingId: () => now.moves?.movingId };
 }
 
 beforeEach(async () => {
@@ -86,12 +86,14 @@ describe("the next step in a list", () => {
   it("Given two presses before the first answer, then one move; after it, the next one goes", async () => {
     const answer = held();
     routes.routes.moveJobStatus = answer.route;
-    const { press } = await openMoves();
+    const { press, movingId } = await openMoves();
     await press(move);
     await press(move);
     expect(routes.asked("moveJobStatus")).toHaveLength(1);
+    expect(movingId()).toBe(job.id);
     answer.answer(good({ job: { ...job, status: "on_the_way" } }));
     await settle();
+    expect(movingId()).toBeNull();
     await press({ ...move, to: "arrived" as never });
     expect(routes.asked("moveJobStatus")).toHaveLength(2);
   });

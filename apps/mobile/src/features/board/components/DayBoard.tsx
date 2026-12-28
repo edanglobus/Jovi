@@ -42,6 +42,8 @@ export function DayBoard({
   name,
   onAct,
   hint,
+  onSwiped,
+  movingId,
   children,
 }: {
   read: BoardRead;
@@ -53,6 +55,9 @@ export function DayBoard({
   onAct: (act: DayAct) => void;
   /** Said once, on the first board with a job to swipe. */
   hint: DayHint | null;
+  onSwiped: (() => void) | undefined;
+  /** The job whose step is on its way. */
+  movingId: string | null;
   /** Between the day's numbers and its jobs: what can't wait (offers). */
   children?: ReactNode;
 }) {
@@ -66,7 +71,7 @@ export function DayBoard({
         </Text>
       ) : null}
       {of ? (
-        <Day {...{ of, onAct, hint }}>{children}</Day>
+        <Day {...{ of, onAct, hint, onSwiped, movingId }}>{children}</Day>
       ) : (
         <>
           {children}
@@ -96,12 +101,12 @@ function Loading() {
   );
 }
 
-type DayProps = Pick<Parameters<typeof DayBoard>[0], "onAct" | "hint"> & {
+type DayProps = Pick<Parameters<typeof DayBoard>[0], "onAct" | "hint" | "onSwiped" | "movingId"> & {
   of: DayOfBoard;
   children: ReactNode;
 };
 
-function Day({ of, onAct, hint, children }: DayProps) {
+function Day({ of, onAct, hint, children, ...row }: DayProps) {
   const { board, day, view } = of;
   const [only, setOnly] = useState<TileId | null>(null);
   const [picked, setPicked] = useState<BoardJob[]>([]);
@@ -130,10 +135,10 @@ function Day({ of, onAct, hint, children }: DayProps) {
         </FormNote>
       ) : null}
       {only ? null : <NeedsYou of={of} onPress={press} />}
-      <DaySteps groups={groups} onPress={press} hint={isHintLater ? null : hint} />
+      <DaySteps groups={groups} onPress={press} hint={isHintLater ? null : hint} {...row} />
       {only ? null : <Canceled of={of} onPress={press} />}
       {later ? (
-        <DaySteps groups={[later]} onPress={press} hint={isHintLater ? hint : null} />
+        <DaySteps groups={[later]} onPress={press} hint={isHintLater ? hint : null} {...row} />
       ) : null}
       <BoardJobActions
         businessId={view.businessId}

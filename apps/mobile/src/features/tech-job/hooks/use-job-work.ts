@@ -1,6 +1,14 @@
 // The tech's own active job and its one next step (F3). The API keeps the legal order. With no
 // network the move is saved and sent later, and the job shows from its saved copy (F15, B94).
-import { type JobStatus, type MovableStatus, moveJobStatus, type StatusPoint } from "@jovi/shared";
+import {
+  isRefused,
+  type JobStatus,
+  type MovableStatus,
+  moveJobStatus,
+  orRefused,
+  type StatusPoint,
+  unlessRefused,
+} from "@jovi/shared";
 import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { randomUUID } from "expo-crypto";
 import { useEffect, useState } from "react";
@@ -10,7 +18,7 @@ import { readSavedJobWork, scheduleKey, showMovedRow } from "../../my-schedule";
 import { useAppActive } from "../../shell";
 import { type MoveOrSave, moveOrSave, pendingMove, trySave } from "../close-outbox";
 import { jobWorkReadOptions } from "../job-details";
-import { keepHeld, showMovedJob, workKey, workKeyFor } from "../moved-job";
+import { type HeldWork, keepHeld, showMovedJob, workKey, workKeyFor } from "../moved-job";
 import { answerDenied, answerExplainer, type MovePlan, moveBody, planMove } from "../status-point";
 import { afterMove } from "../work";
 import { phoneLocation } from "./phone-location";
@@ -38,8 +46,8 @@ export function useJobWork(businessId: string, jobId: string, reads = true) {
     queryKey,
     queryFn: userId
       ? async () => {
-          const answer = await readSavedJobWork(userId, businessId, jobId);
-          return keepHeld(queryClient.getQueryData(queryKey), answer);
+          const answer = await orRefused(() => readSavedJobWork(userId, businessId, jobId));
+          return keepHeld(queryClient.getQueryData<HeldWork>(queryKey), answer);
         }
       : skipToken,
     // While the page is open, a 404 shows "gone" before any held data (../screen-state.ts).
@@ -49,8 +57,8 @@ export function useJobWork(businessId: string, jobId: string, reads = true) {
   });
 
   const { refetch } = read;
-  const isJustOnTheWay =
-    reads && moved?.kind === "moved" && read.data?.value.job.status === "on_the_way";
+  const work = unlessRefused(read.data)?.value;
+  const isJustOnTheWay = reads && moved?.kind === "moved" && work?.job.status === "on_the_way";
   useEffect(() => {
     if (!isJustOnTheWay) return;
     const timer = setTimeout(() => void refetch(), MESSAGE_TRIED_MS);
@@ -123,10 +131,12 @@ export function useJobWork(businessId: string, jobId: string, reads = true) {
     },
   };
 
-  const errorCode = read.error instanceof ApiFailure ? read.error.code : null;
+  // A held refusal says more than the read after it that got no answer.
+  const failure = read.error instanceof ApiFailure ? read.error.code : null;
+  const errorCode = isRefused(read.data) ? read.data.refused : failure;
   const pending = pendingMove(queue?.items ?? [], jobId);
   return {
-    work: { data: read.data?.value, isPending: read.isPending, refetch: read.refetch },
+    work: { data: work, isPending: read.isPending, refetch: read.refetch },
     /** The Job status Offline card while a move of this job waits; its status sets the next step. */
     pending,
     errorCode,

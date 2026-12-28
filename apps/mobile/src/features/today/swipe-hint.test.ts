@@ -46,6 +46,13 @@ describe("the swipe hint", () => {
     expect((await hintOf()).hint).toMatchObject({ isPeeking: false });
   });
 
+  it("Given the job closed again, then a job that takes its place doesn't open too, and the line stays", async () => {
+    const held = await hintOf();
+    await vi.advanceTimersByTimeAsync(3_000);
+    await settle();
+    expect(held.hint).toMatchObject({ isPeeking: false });
+  });
+
   it("Given Got it or a swipe, then it goes and never comes back", async () => {
     const held = await hintOf();
     held.hint?.onDone();

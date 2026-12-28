@@ -346,6 +346,7 @@ describe("my jobs", () => {
     const waits = { ...day, view: { ...day.view, waiting: new Set([coming.id]) } };
     const [row] = myJobsGroup(waits)?.rows ?? [];
     expect(row).toMatchObject({ forward: null, action: null, end: { under: "Accepted" } });
+    expect(row?.swipe.map(({ id }) => id)).toEqual(["customer"]);
   });
 });
 

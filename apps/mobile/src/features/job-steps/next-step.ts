@@ -26,6 +26,11 @@ const WORDS: Partial<Record<NextStep["to"], TextKey>> = { arrived: "jobPage.imHe
 /** The button's words in the new look. */
 export const stepWords = ({ to, label }: NextStep): string => t(WORDS[to] ?? label);
 
+/** If a step or a close of a job is still on this phone. */
+export interface WaitingJobs {
+  has(jobId: string): boolean;
+}
+
 /** A step pressed in a list, away from the job's page. */
 export interface JobMove {
   businessId: string;

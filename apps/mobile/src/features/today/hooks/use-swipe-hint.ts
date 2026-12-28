@@ -9,6 +9,9 @@ const KEY = "jovi.swipe-hint";
 const SEEN = "seen";
 const DONE = "done";
 
+/** The row is closed again by then: a row that takes its place must not open too. */
+const PEEK_MS = 3_000;
+
 const keep = (value: string) => void deviceStorage.setItem(KEY, value).catch(() => undefined);
 
 /** `isShown`: there is a job on the page to swipe. Null: nothing to say, or this phone can't remember that it was said. */
@@ -27,7 +30,10 @@ export function useSwipeHint(words: TextKey, isShown: boolean): DayHint | null {
 
   const isFirst = isShown && hint?.isPeeking === true;
   useEffect(() => {
-    if (isFirst) keep(SEEN);
+    if (!isFirst) return;
+    keep(SEEN);
+    const timer = setTimeout(() => setHint((now) => now && { isPeeking: false }), PEEK_MS);
+    return () => clearTimeout(timer);
   }, [isFirst]);
 
   const onDone = useCallback(() => {

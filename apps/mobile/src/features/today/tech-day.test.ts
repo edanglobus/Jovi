@@ -76,7 +76,7 @@ vi.mock("../tech-job", async () => ({
   ...(await vi.importActual<object>("../tech-job/tech-day")),
   OutboxBar: () => null,
   // The move itself: ../tech-job/job-moves.test.ts.
-  useJobMoves: () => ({ move: read.move, view: null }),
+  useJobMoves: () => ({ move: read.move, movingId: null, view: null }),
   useWaitingJobs: () => new Set(),
 }));
 vi.mock("./screens/OwnerDayScreen", () => ({ OwnerDayScreen: () => null }));

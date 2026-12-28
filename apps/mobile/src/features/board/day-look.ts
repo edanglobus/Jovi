@@ -318,8 +318,12 @@ export function dayMoney({ totals, revenueCents }: Board) {
 function swipeOf({ job, step, isMine }: DayJob, { board, day, view }: DayOfBoard): SwipeWords[] {
   const { businessId, businesses } = view;
   const phone = isMine ? null : board.techs.find(({ id }) => id === job.techId)?.phone;
+  // While a step waits on the phone the API still has the old one: nobody else can take the job over.
+  const isWaiting = isMine && view.waiting?.has(job.id);
   const change =
-    step === "done" || day.worksAlone ? null : changeTechRoute(job, businessId, businesses);
+    step === "done" || day.worksAlone || isWaiting
+      ? null
+      : changeTechRoute(job, businessId, businesses);
   return [
     ...(may(view, "customer.view") && (job.customerName !== null || job.address)
       ? [

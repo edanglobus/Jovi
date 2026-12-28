@@ -249,6 +249,9 @@ describe("an owner closes a tech's job on the phone", () => {
 
     expect(page.text()).toContain("This job changed. Nothing was saved from here.");
     expect(page.canPress("Back to the job")).toBe(true);
+    // Someone else's job now: the form and the customer are gone from the page.
+    expect(page.has("PaidCard") || page.has("Input")).toBe(false);
+    expect(page.parts("SheetPage")[0]?.subtitle).toBeUndefined();
   });
 
   it("Given no network, then the close waits on the phone with the tech's id, and Done goes back", async () => {

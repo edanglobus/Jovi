@@ -39,7 +39,7 @@ export function TechDayScreen({
   const join = usePendingJoin();
   useAskAfterJoining(join.isOpen);
   const [doingNow, setDoingNow] = useState<NowJob | null>(null);
-  const { move, view: moveView } = useJobMoves();
+  const { move, movingId, view: moveView } = useJobMoves();
   const { press, problem } = useTechPress(setDoingNow, move);
   const hint = useSwipeHint("techDay.swipeHint", day?.groups.some(hasSwipes) ?? false);
   // The mascot stands in the page here, so the picture behind it never has him.
@@ -64,7 +64,15 @@ export function TechDayScreen({
         <UnfinishedJobs />
         {accepts ? <OffersToTake offers={shown.offers} /> : null}
         <MyThanks timeZone={own.timeZone} />
-        {day ? <DaySteps groups={day.groups} onPress={press} hint={hint} /> : null}
+        {day ? (
+          <DaySteps
+            groups={day.groups}
+            onPress={press}
+            hint={hint}
+            onSwiped={hint?.onDone}
+            movingId={movingId}
+          />
+        ) : null}
         <TakingSwitches rows={own.switches} />
         <MyScheduleRow earlier={tech.earlier} />
       </TabScreen>

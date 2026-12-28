@@ -29,6 +29,8 @@ export function CloseForm({
   const insets = useCloseInsets();
   const isCanceled = mode === "canceled";
   const { number, customerName } = page;
+  // No more theirs to close: nothing of the customer stays on the page (8.6).
+  const isChanged = page.outcome?.kind === "changed";
   const which = [customerName, number === null ? null : `#${number}`, businessName]
     .filter(Boolean)
     .join(", ");
@@ -36,12 +38,12 @@ export function CloseForm({
     <>
       <SheetPage
         title={t(isCanceled ? "close.canceledTitle" : "close.title")}
-        {...(which && { subtitle: which })}
+        {...(which && !isChanged && { subtitle: which })}
         action={{ label: t("close.cancel"), onPress: onBack, disabled: page.sending }}
         footer={<Footer page={page} isCanceled={isCanceled} onBack={onBack} />}
         {...insets}
       >
-        {isCanceled ? <Reason page={page} /> : <Done page={page} />}
+        {isChanged ? null : isCanceled ? <Reason page={page} /> : <Done page={page} />}
       </SheetPage>
       <PartsConfirm page={page} />
     </>

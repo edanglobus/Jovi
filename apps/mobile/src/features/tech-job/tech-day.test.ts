@@ -192,6 +192,7 @@ describe("the day's jobs", () => {
     expect(second?.swipe.map(({ id }) => id)).toEqual(["directions"]);
     const waits = rows({ jobs: [today], waiting: new Set([today.id]) });
     expect(waits[0]?.forward).toBeNull();
+    expect(waits[0]?.swipe.map(({ id }) => id)).toEqual(["directions"]);
   });
 
   it("Given two jobs under way, then the older one is not lost", () => {

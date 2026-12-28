@@ -16,7 +16,7 @@ import type { Href } from "expo-router";
 import { t } from "../../i18n";
 import type { NowJob } from "../do-now";
 import { seesAll } from "../job-routes";
-import { type JobMove, nextStep, stepWords } from "../job-steps";
+import { type JobMove, nextStep, stepWords, type WaitingJobs } from "../job-steps";
 import { commas, dayAhead, moneyText, spanWords, timeText } from "../job-words";
 import { jobRoute } from "./routes";
 import { type DayInput, type DayJob, dayJobs, isMoving, nowOf } from "./tech-today";
@@ -73,7 +73,7 @@ interface Me {
   /** Their first name. */
   name: string | null;
   /** Jobs with a step still on this phone. */
-  waiting?: ReadonlySet<string>;
+  waiting?: WaitingJobs;
 }
 
 const customerOf = ({ id }: DayJob, { works }: DayInput) => works.get(id)?.customer;
@@ -161,10 +161,10 @@ function startNow(job: DayJob, input: DayInput): { startNow: NowJob } | null {
   return now && { startNow: now };
 }
 
-function swipeOf(job: DayJob, input: DayInput): Swipe[] {
+function swipeOf(job: DayJob, input: DayInput, { waiting }: Me): Swipe[] {
   const phone = customerOf(job, input)?.phone;
   // On a later day it is the swipe the other way (forwardOf).
-  const now = job.day > job.today ? null : startNow(job, input);
+  const now = job.day > job.today || waiting?.has(job.id) ? null : startNow(job, input);
   return [
     ...(phone
       ? [
@@ -203,7 +203,7 @@ function rowOf(job: DayJob, input: DayInput, me: Me): TechRow {
             ...(color && { underColor: color }),
           },
     press: { href: hrefOf(job) },
-    swipe: swipeOf(job, input),
+    swipe: swipeOf(job, input, me),
     forward: forwardOf(job, input, me),
   };
 }

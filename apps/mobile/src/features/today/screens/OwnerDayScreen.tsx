@@ -29,7 +29,7 @@ export function OwnerDayScreen({
   const join = usePendingJoin();
   useAskAfterJoining(join.isOpen);
   const [doingNow, setDoingNow] = useState<NowJob | null>(null);
-  const { move, view: moveView } = useJobMoves();
+  const { move, movingId, view: moveView } = useJobMoves();
   const onAct = (act: DayAct) => ("move" in act ? move(act.move) : setDoingNow(act.startNow));
   // The first board with a job to swipe says it, never two.
   const hinted = days.find(canSwipe)?.view.businessId;
@@ -67,6 +67,8 @@ export function OwnerDayScreen({
             name={own.nameOf(read.businessId)}
             onAct={onAct}
             hint={read.businessId === hinted ? hint : null}
+            onSwiped={hint?.onDone}
+            movingId={movingId}
           >
             {isOneBoard ? offerCards : null}
             <GetStartedCard businessId={read.businessId} />

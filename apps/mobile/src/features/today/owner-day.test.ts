@@ -31,6 +31,7 @@ const read = vi.hoisted(() => ({
     rail: { toast: () => null },
   },
   move: vi.fn(),
+  movingId: null as string | null,
   isNewLook: true,
   isFirstDay: false,
   onPage: [] as { jobs: unknown; hasMascot: boolean }[],
@@ -96,7 +97,7 @@ vi.mock("../tech-job", () => ({
   OfferToast: () => null,
   OutboxBar: () => null,
   TakingSwitches: () => null,
-  useJobMoves: () => ({ move: read.move, view: null }),
+  useJobMoves: () => ({ move: read.move, movingId: read.movingId, view: null }),
   useWaitingJobs: () => new Set(),
   useTechDay: () => ({ day: undefined, earlier: undefined, problem: null, refetch: vi.fn() }),
   useOfferRail: () => read.offers,
@@ -320,6 +321,10 @@ describe("own jobs", () => {
     expect(read.move).toHaveBeenCalledWith(
       expect.objectContaining({ businessId: A, jobId: here.id, to: "close" }),
     );
+    read.movingId = here.id;
+    await settle();
+    expect(page.parts("JobRow")[0]?.action).toMatchObject({ busy: "Saving" });
+    read.movingId = null;
     const linda = page.parts("JobRow").find(({ title }) => title === "Linda Park");
     const forward = linda?.forward as { onPress: () => void } | undefined;
     forward?.onPress();

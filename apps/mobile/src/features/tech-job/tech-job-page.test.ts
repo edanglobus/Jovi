@@ -166,6 +166,17 @@ describe("the tech's page", () => {
     );
   });
 
+  it("Given the job went to someone else, when the signal goes after that, then nothing of the customer comes back", async () => {
+    const { page, api } = await openJob();
+    api.routes.getJobWork = () => bad("not_found", 404);
+    await readAgain();
+    expect(page.text()).not.toMatch(/Lucy Hale|14 Park Row/);
+
+    api.routes.getJobWork = () => bad("service_unavailable");
+    await readAgain();
+    expect(page.text()).not.toMatch(/Lucy Hale|14 Park Row/);
+  });
+
   it("Given a move that waits on the phone, then the line and the button go on from it, and the page says it waits", async () => {
     outbox.items = [savedMove(row, "on_the_way")];
     const { page } = await openJob();

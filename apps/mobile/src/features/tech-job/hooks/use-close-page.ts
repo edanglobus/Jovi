@@ -1,7 +1,14 @@
 // Close the job on one page (B353): the form, the split the API works out, the photo, and what Close
 // job does. The rules are in ../close-form.ts and ../close-preview.ts; the send is use-close-job.ts.
 // Spec: agent-os/specs/2026-12-22-0900-ux-review
-import { cleanLines, type JobWork, type PaymentMethod, seesOwnOnly } from "@jovi/shared";
+import {
+  cleanLines,
+  type JobWork,
+  orRefused,
+  type PaymentMethod,
+  seesOwnOnly,
+  unlessRefused,
+} from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useSignedIn } from "../../auth";
@@ -23,7 +30,7 @@ import {
 import { hasPhotoRow } from "../close-photo";
 import { asksWhoPaid } from "../close-preview";
 import { jobWorkReadOptions } from "../job-details";
-import { workKeyFor } from "../moved-job";
+import { type HeldWork, workKeyFor } from "../moved-job";
 import type { SeenTech } from "../owner-split";
 import type { CloseMode } from "../routes";
 import { useCloseJob } from "./use-close-job";
@@ -179,14 +186,15 @@ function useOpenJob(input: {
   const { businessId, jobId, userId, needsJob } = input;
   const read = useQuery({
     queryKey: workKeyFor(userId ?? undefined, businessId, jobId),
-    queryFn: () => readSavedJobWork(userId ?? "", businessId, jobId),
+    queryFn: (): Promise<HeldWork> =>
+      orRefused(() => readSavedJobWork(userId ?? "", businessId, jobId)),
     ...jobWorkReadOptions,
     // What the job page holds is used as it is.
     staleTime: Number.POSITIVE_INFINITY,
     enabled: needsJob && userId !== null,
   });
   return {
-    work: read.data?.value ?? null,
+    work: unlessRefused(read.data)?.value ?? null,
     isReading: !read.data && read.isFetching && read.failureCount === 0,
   };
 }
