@@ -122,6 +122,8 @@ export function useGiveJob<Job extends GiveableJob>(
 
   return {
     late: late.late,
+    /** The job is open now: its own page says how it is. */
+    dropLate: late.drop,
     /** The jobs whose new tech is being saved. */
     sending,
     question: shown,

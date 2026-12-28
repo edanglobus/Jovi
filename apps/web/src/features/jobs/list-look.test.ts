@@ -133,7 +133,7 @@ describe("a line of the list", () => {
     expect(rowOf(job("Lucy Hale", "2026-12-28T19:00:00Z", { urgent: true }))).toMatchObject({
       time: "1:00 PM",
       title: "Lucy Hale",
-      line: "Lockout, 18 Linden Ave, Springfield, Urgent",
+      line: "Urgent, Lockout, 18 Linden Ave, Springfield",
       tech: { name: "Mike Reyes", shownName: "Mike" },
       canGive: true,
       step: { color: "accepted", words: "Accepted" },
@@ -220,6 +220,10 @@ describe("a line of the list", () => {
 
     expect(rowOf(mine).tech?.shownName).toBe("You");
     expect(rowOf(mine, { worksAlone: true })).toMatchObject({ tech: null, canGive: false });
+    // Who did it before still shows.
+    expect(rowOf(job("Tess", "2026-12-20T19:00:00Z", DONE), { worksAlone: true }).tech?.name).toBe(
+      "Mike Reyes",
+    );
     const open = job("Nina", "2026-12-28T20:15:00Z", NONE);
     expect(rowOf(open, { worksAlone: true }).canGive).toBe(true);
   });
@@ -259,6 +263,9 @@ describe("the pills over the list", () => {
 
     expect(mine).toEqual({ ...picked, view: "all", status: null, techIds: [ME] });
     expect(pillOf(mine, ME)).toBe("mine");
+    // Picked in Filters under Done it is a filter like any tech.
+    const doneByMe: JobFilters = { ...picked, view: null, status: "done", techIds: [ME] };
+    expect(withPill(doneByMe, "todo", ME).techIds).toEqual([ME]);
     // Another pill gives everyone's jobs back.
     expect(withPill(mine, "done", ME).techIds).toEqual([]);
     const words = (hasMine: boolean) =>

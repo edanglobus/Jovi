@@ -103,19 +103,21 @@ function centsOf(job: JobsTableRow): number | null {
 }
 
 function techOf(job: JobsTableRow, { me, worksAlone }: ListLook): PickRow["tech"] {
-  const name = worksAlone ? null : jobTechName(job);
-  if (name === null) return null;
+  const name = jobTechName(job);
   const isMe = job.techId !== null && job.techId === me;
+  // Alone, only who did it before is worth a name.
+  if (name === null || (worksAlone && isMe)) return null;
   return { name, shownName: isMe ? t("day.you") : firstNameOf(job.techName) || name };
 }
 
 function listRow(job: JobsTableRow, timeZone: string, look: ListLook): ListRow {
   const { customerName, jobType, address } = job;
   const line = [
+    // First: the end of a long line is cut.
+    job.urgent && !isClosed(job) ? t("jobs.urgent") : null,
     customerName ? jobType.name : null,
     address ? shortAddress(address) : null,
     originalText(job, timeZone),
-    job.urgent && !isClosed(job) ? t("jobs.urgent") : null,
   ]
     .filter(Boolean)
     .join(", ");
@@ -250,6 +252,15 @@ export function pillsOf(
   ];
 }
 
+/** The same in the Filters panel, with the views that have no pill. */
+export const filterViews = (): { value: ListPill; label: string }[] => [
+  ...(["todo", "done", "unpaid"] as const).map((value) => ({
+    value,
+    label: t(`jobs.list.pill.${value}`),
+  })),
+  ...OTHER_VIEWS.map((value) => ({ value, label: t(`jobs.view.${value}`) })),
+];
+
 /** What a pill shows; the dates, techs and payments picked in Filters stay. */
 export function withPill(filters: JobFilters, pill: ListPill, me: string | null): JobFilters {
   if (pill === pillOf(filters, me)) return filters;
@@ -257,7 +268,7 @@ export function withPill(filters: JobFilters, pill: ListPill, me: string | null)
     ...filters,
     view: "all",
     status: null,
-    techIds: isMine(filters, me) ? [] : filters.techIds,
+    techIds: pillOf(filters, me) === "mine" ? [] : filters.techIds,
   };
   if (pill === "mine") return { ...rest, techIds: me === null ? [] : [me] };
   if (pill === "todo") return { ...rest, view: null, status: "open" };
@@ -265,9 +276,6 @@ export function withPill(filters: JobFilters, pill: ListPill, me: string | null)
   return { ...rest, view: pill };
 }
 
-/** The filters that no pill says already, for the chips under them. */
-export const besidePills = (filters: JobFilters, me: string | null): JobFilters => ({
-  ...filters,
-  status: null,
-  techIds: pillOf(filters, me) === "mine" ? [] : filters.techIds,
-});
+/** True for a filter's chip that repeats the pill that is on. */
+export const isSaidByPill = (filters: JobFilters, me: string | null, chipId: string): boolean =>
+  chipId === "status" || (pillOf(filters, me) === "mine" && chipId === `tech-${me}`);

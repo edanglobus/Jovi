@@ -8,6 +8,7 @@ import {
   auth,
   CARLOS,
   DANI,
+  detailsOf,
   dialog,
   doneJob,
   failed,
@@ -17,6 +18,7 @@ import {
   job,
   kevin,
   linda,
+  MIKE,
   named,
   never,
   ok,
@@ -29,9 +31,11 @@ import {
   setUp,
   shown,
   tearDown,
+  tech,
   unpaidGrace,
   words,
 } from "../../../test/jobs-page.fake";
+import { Messages } from "../ui";
 import { JobsPage } from ".";
 
 vi.mock("../../api", async () => (await import("../../../test/jobs-page.fake")).fakeApi);
@@ -168,6 +172,37 @@ describe("Jobs in the new look", () => {
     expect(pills()).not.toContain("Canceled");
   });
 
+  it("Given a pill and a filter are on, when the filter's chip is removed, then the pill stays", async () => {
+    auth.userId = DANI;
+    await open(<JobsPage />);
+    for (const [name, kept] of [
+      ["To do", { statuses: ["new", "offered", "accepted", "on_the_way", "arrived"] }],
+      ["Mine", { techIds: [DANI] }],
+    ] as const) {
+      await press(pill(name));
+      await press(named(document, "Filters"));
+      await press(named(dialog() as HTMLElement, "This week"));
+      await press(named(dialog() as HTMLElement, "Close"));
+      expect(api.asked.at(-1)).toHaveProperty("from");
+      await press(named(document, "Remove This week"));
+
+      expect(pickedPill()).toBe(name);
+      expect(api.asked.at(-1)).toMatchObject(kept);
+      expect(api.asked.at(-1)).not.toHaveProperty("from");
+    }
+  });
+
+  it("Given Needs you or In progress is picked in Filters, then a pill names it", async () => {
+    await open(<JobsPage />);
+    for (const name of ["Needs you", "In progress"]) {
+      await press(named(document, "Filters"));
+      await press(named(dialog() as HTMLElement, name));
+      await press(named(dialog() as HTMLElement, "Close"));
+      expect(pickedPill()).toBe(name);
+    }
+    expect(api.asked.at(-1)?.statuses).toEqual(["on_the_way", "arrived"]);
+  });
+
   it("Given Not paid, then each line has Mark paid, which asks first; elsewhere it says Invoice sent", async () => {
     api.table = () => page([unpaidGrace()]);
     await open(<JobsPage />);
@@ -223,6 +258,74 @@ describe("Jobs in the new look: giving a job", () => {
     expect(sentTo("takeBackJob").map(({ input }) => input.body)).toEqual([
       { businessId: A, techId: DANI, allowOverlap: false },
     ]);
+  });
+
+  it("Given the picked tech has another job then, then the busy question comes first: another tech, a free one, or anyway", async () => {
+    api.answers.takeBackJob = ({ body }) =>
+      body?.techId === DANI && !body.allowOverlap ? failed("tech_busy") : ok({ job: {} });
+    api.answers.getFreeTechs = () =>
+      ok({
+        jobId: A,
+        timeZone: "America/Chicago",
+        start: "2026-12-22T23:15:00.000Z",
+        minutes: 60,
+        techs: [
+          tech(DANI, "Dani", {
+            overlapMinutes: 30,
+            clashes: [{ jobId: A, start: "2026-12-22T23:15:00.000Z", minutes: 60 }],
+          }),
+          tech(MIKE, "Mike"),
+        ],
+        job: { number: 1001, customerName: null, quotedPriceCents: null, offeredTo: 0 },
+      });
+    api.table = () => page([job({ techId: CARLOS, techName: "Carlos Mendez" })]);
+    await open(<JobsPage />);
+    const moves = () => sentTo("takeBackJob").map(({ input }) => input.body);
+    const change = async () => {
+      await press(named(lineOf("Omar Haddad"), "Carlos. Change the tech of Omar Haddad"));
+      await pick("Dani");
+    };
+    const question = () => document.querySelector<HTMLElement>('[role="alertdialog"]');
+
+    await change();
+    expect(words(question())).toContain("Dani");
+    expect(moves()).toEqual([{ businessId: A, techId: DANI, allowOverlap: false }]);
+    await press(named(question() as HTMLElement, "Pick another tech"));
+    expect(question()).toBeNull();
+    expect(moves()).toHaveLength(1);
+
+    await change();
+    await press(named(question() as HTMLElement, "Mike"));
+    expect(moves().at(-1)).toEqual({ businessId: A, techId: MIKE, allowOverlap: false });
+
+    await change();
+    await press(named(question() as HTMLElement, "Move to Dani anyway"));
+    expect(moves().at(-1)).toEqual({ businessId: A, techId: DANI, allowOverlap: true });
+  });
+
+  it("Given a job left the list with its new tech, when Change is pressed in the message, then it opens all the same", async () => {
+    auth.userId = DANI;
+    const mine = job();
+    api.answers.takeBackJob = () => {
+      api.table = (body) =>
+        page(body.techIds ? [] : [{ ...mine, techId: MIKE, techName: "Mike Tan" }]);
+      return ok({ job: {} });
+    };
+    api.answers.getJobDetail = detailsOf([{ ...mine, techId: MIKE, techName: "Mike Tan" }]);
+    api.table = () => page([mine]);
+    await open(
+      <Messages>
+        <JobsPage />
+      </Messages>,
+    );
+    await press(pill("Mine"));
+    await press(named(lineOf("Omar Haddad"), "You. Change the tech of Omar Haddad"));
+    await pick("Mike");
+    expect(shown()).toContain("Omar Haddad sent to Mike");
+
+    await press(named(document, "Change"));
+
+    expect(words(dialog()?.querySelector("h2"))).toBe("Omar Haddad");
   });
 
   it("Given the change fails, then the line is as it was and a sentence says why", async () => {
@@ -286,6 +389,22 @@ describe("Jobs in the new look: the other states", () => {
     expect(shown()).toContain("No jobs match these filters");
     await press(named(document, "Clear filters"));
     expect(titles()).toEqual(["Today1 job"]);
+  });
+
+  it("Given no connection, then the held jobs stay under a banner that says so", async () => {
+    await open(<JobsPage />);
+    api.table = () => failed("service_unavailable");
+    await press(pill("Done"));
+
+    expect(shown()).toContain("You're offline");
+  });
+
+  it("Given no jobs at all, then the page is the way to the first one, with nothing to filter", async () => {
+    api.table = () => page([], { allJobs: 0 });
+    await open(<JobsPage />);
+
+    expect(shown()).toContain("Your first job goes here");
+    expect(pills()).toEqual([]);
   });
 
   it("Given a 403 after the list showed, then no job, no question and no name of one is left", async () => {

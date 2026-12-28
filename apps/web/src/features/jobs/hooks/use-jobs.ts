@@ -85,13 +85,16 @@ type OpenPanelAsk = {
   list: JobsPages;
   selectedId: string | null;
   linkedJob: LinkedJob | null;
+  /** A job opened by name: the list may not hold it, as one a link opened. */
+  namedId: string | null;
 };
 
 /**
  * The one open job: of the list, or of the business its link names (B708). That one opens whatever the
  * list does, and nothing asks the list's business for it.
  */
-function useOpenPanel({ businessId, timeZone, list, selectedId, linkedJob }: OpenPanelAsk) {
+function useOpenPanel(ask: OpenPanelAsk) {
+  const { businessId, timeZone, list, selectedId, linkedJob, namedId } = ask;
   const linkBusiness = linkedJob?.business ?? businessId;
   const isOther =
     businessId !== null && linkBusiness !== businessId && selectedId === linkedJob?.job;
@@ -99,7 +102,8 @@ function useOpenPanel({ businessId, timeZone, list, selectedId, linkedJob }: Ope
 
   const openId = list.wasRefused || isOther ? null : selectedId;
   const listed = list.page?.items.find((job) => job.id === openId);
-  const own = useLinkedRow(businessId, listed || openId !== linkedJob?.job ? null : openId);
+  const isNamed = openId === linkedJob?.job || openId === namedId;
+  const own = useLinkedRow(businessId, listed || !isNamed ? null : openId);
   const panel = useJobPanel({
     businessId,
     selectedId: openId,
@@ -140,6 +144,7 @@ export function useJobs(
   // Set once older jobs were asked for past Last 7 days: how many rows page one then brings.
   const [firstLimit, setFirstLimit] = useState<number | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(linkedId);
+  const [namedId, setNamedId] = useState<string | null>(null);
   // Page one also closes the open row: it may not be on the new page.
   const toPageOne = useCallback(() => {
     setFirstLimit(null);
@@ -177,7 +182,7 @@ export function useJobs(
     },
   });
 
-  const open = useOpenPanel({ businessId, timeZone, list, selectedId, linkedJob });
+  const open = useOpenPanel({ businessId, timeZone, list, selectedId, linkedJob, namedId });
 
   const changeFilters = (next: JobFilters) => {
     setFilters(next);
@@ -213,6 +218,11 @@ export function useJobs(
     },
     onDropDrill: onLeaveUrl,
     onSelect: setSelectedId,
+    /** Opens a job that may have left the list. */
+    onOpenNamed: (id: string) => {
+      setNamedId(id);
+      setSelectedId(id);
+    },
     onCloseJob: () => setSelectedId(null),
     /** Assign tech in a row: the job's panel, where each tech has Assign (B374). */
     onAssign: setSelectedId,

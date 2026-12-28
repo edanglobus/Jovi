@@ -139,8 +139,9 @@ Merge the held PRs first: #1054 changes 30 files of the tech's job page, #1056 t
 - The API lists what needs the owner first, whatever its day. The page puts today's and later ones in their own day, as drawn, and keeps "Needs you" only for
   what an earlier day left. A day's number is left out while it can't be known from what is read
 - Done jobs of today show at the end of today, not behind Show: the line is short, and Not paid and How was it paid are read there
-- In progress, Needs you and Canceled have no pill: the days and the step cells say it. A link or Filters that asks for one gets a pill of its own while it is on
-- The Call button of a late job went to the job's panel, where it is the main button. The money of each day went: the foot has it for the whole list
+- In progress, Needs you and Canceled have no pill: the days and the step cells say it. They are in Filters, and one that is on, also from a link, gets a pill of its own
+- Call in a line went to the job's panel, where it is the main button of a job its tech has. The money of each day, the total and what is still to do went, as drawn:
+  the foot has what was paid and what is not. "In 50 min" and how long a tech drives went too: the time and the step are in the line, Today says what is soon
 - A tech is changed in the line, as on Today (`useGiveJob`, `TechPick`, `GiveCheck` now live in the jobs feature). The question about a busy tech
   says when, not with whom: this page doesn't read the calendar
 - Canceled is gray here: red is for what still needs somebody

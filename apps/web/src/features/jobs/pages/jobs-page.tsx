@@ -33,7 +33,7 @@ import {
   type JobsPageState,
   type QuickView,
 } from "../jobs";
-import { besidePills, pillOf } from "../list-look";
+import { filterViews, isSaidByPill, pillOf, withPill } from "../list-look";
 import { shownText } from "../table";
 
 type PanelProps = JobPanelView & {
@@ -190,12 +190,12 @@ function ListHead(props: PanelProps) {
   const shown = heldPage(props);
   const { look } = props;
   const chips = filterChips({
-    filters: look ? besidePills(props.filters, look.me) : props.filters,
+    filters: props.filters,
     techs: props.techs,
     onFilters: props.onFilters,
     drill: props.drillChip,
     onDropDrill: props.onDropDrill,
-  });
+  }).filter(({ id }) => !look || !isSaidByPill(props.filters, look.me, id));
   return (
     <div
       style={{
@@ -207,7 +207,11 @@ function ListHead(props: PanelProps) {
     >
       <Toolbar {...props} needsYouJobs={shown?.needsYouJobs ?? 0} />
       <FilterChips
-        note={shown && (!look || chips.length > 0) ? shownText(shown) : undefined}
+        note={
+          shown && (!look || chips.length > 0 || props.search.trim() !== "")
+            ? shownText(shown)
+            : undefined
+        }
         chips={chips}
         clear={
           chips.length > 0
@@ -218,6 +222,13 @@ function ListHead(props: PanelProps) {
     </div>
   );
 }
+
+/** One of the views at a time; pressed again it is off, as the other filters are. */
+const viewsOf = ({ filters, onFilters }: PanelProps, me: string | null) =>
+  filterViews().map(({ value, label }) => {
+    const isOn = pillOf(filters, me) === value;
+    return { label, isOn, onPress: () => onFilters(withPill(filters, isOn ? "all" : value, me)) };
+  });
 
 function JobsList(props: PanelProps) {
   const header = (
@@ -268,6 +279,7 @@ function JobsList(props: PanelProps) {
         open={props.filtersOpen}
         filters={props.filters}
         techs={props.techs}
+        {...(props.look && { views: viewsOf(props, props.look.me) })}
         count={shown?.totals.jobs ?? 0}
         onFilters={props.onFilters}
         onReset={props.onReset}
@@ -302,13 +314,18 @@ function JobsOfBusiness({ jobs }: { jobs: ReturnType<typeof useJobs> }) {
   // After a 403 or 404 nothing of the held jobs may show, a question about one either.
   const shownId = jobs.wasRefused || jobs.state === "error" ? null : jobs.businessId;
   const { say } = useSentMessage(shownId);
+  // Its new tech can take a job out of the list, as under Mine.
+  const onOpenGiven = (jobId: string) => {
+    give.dropLate(jobId);
+    jobs.onOpenNamed(jobId);
+  };
   const give = useGiveJob<JobsTableRow>(shownId, ({ businessId, job, to }) =>
     say({
       businessId,
       what: job.customerName ?? job.jobType.name,
       tech: to.name,
       isMine: to.id === me,
-      onChange: () => jobs.onSelect(job.id),
+      onChange: () => onOpenGiven(job.id),
     }),
   );
   /** Another list: what was said about the one before goes. */
@@ -325,6 +342,10 @@ function JobsOfBusiness({ jobs }: { jobs: ReturnType<typeof useJobs> }) {
         isNewLook && jobs.businessId !== null ? { businessId: jobs.businessId, me, give } : null
       }
       late={lateOnce(give.late, jobs.late)}
+      onSelect={(id) => {
+        give.dropLate(id);
+        jobs.onSelect(id);
+      }}
       markPaid={markPaid}
       onSearch={forgetThen(jobs.onSearch)}
       onDropDrill={forgetThen(jobs.onDropDrill)}

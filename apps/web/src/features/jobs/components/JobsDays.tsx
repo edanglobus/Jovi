@@ -45,6 +45,7 @@ export function JobsDays(props: JobsDaysProps) {
     keepFocusOn(job.id);
     give.onGive(job, to);
   };
+  const hasNames = !worksAlone || groups.some(({ rows }) => rows.some(({ tech }) => tech));
   const isEmpty = groups.length === 0;
   return (
     <section className="jobs-days" aria-label={t("jobs.title")}>
@@ -56,7 +57,7 @@ export function JobsDays(props: JobsDaysProps) {
             t("jobs.list.time"),
             t("jobs.list.customer"),
             t("jobs.list.job"),
-            worksAlone ? "" : t("jobs.list.tech"),
+            hasNames ? t("jobs.list.tech") : "",
             t("jobs.list.step"),
             t("jobs.list.price"),
             t("jobs.list.money"),
