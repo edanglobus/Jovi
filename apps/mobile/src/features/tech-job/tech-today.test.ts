@@ -27,7 +27,7 @@ import {
   scheduled,
   tech,
   workOf,
-} from "./fake-today";
+} from "../../../test/today.fake";
 import { jobRoute, offerRoute } from "./routes";
 import {
   answerDenied,

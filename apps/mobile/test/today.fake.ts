@@ -1,6 +1,6 @@
 // Data for the tests of a tech's Today. Now is 9:41 AM, Tuesday Dec 22 2026 in Chicago (UTC-6).
 import type { BusinessActions, JobWork, MySchedule, OfferView, ScheduleJob } from "@jovi/shared";
-import type { SavedClose, SavedMove } from "./close-outbox";
+import type { SavedClose, SavedMove } from "../src/features/tech-job/close-outbox";
 
 export const A = "0193b6a0-7c00-7000-8000-00000000000a";
 export const B = "0193b6a0-7c00-7000-8000-00000000000b";

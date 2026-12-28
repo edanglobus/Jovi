@@ -7,12 +7,12 @@ import { useDayOnPage } from "../../appearance";
 import type { useSignedIn } from "../../auth";
 import { DayBoard, DayHead, GetStartedCard } from "../../board";
 import { DoNowDialog, type NowJob } from "../../do-now";
-import { MyScheduleLink } from "../../my-schedule";
+import { MyScheduleRow } from "../../my-schedule";
 import { UnfinishedJobs } from "../../new-job";
 import { NotificationsBell, useAskAfterJoining } from "../../notifications";
 import { BusinessesLeftOutNotice, ReadNote, TabScreen } from "../../shell";
 import { PendingJoin, usePendingJoin } from "../../team";
-import { OfferCards, OutboxBar, TakingJobs } from "../../tech-job";
+import { OffersToTake, OfferToast, OutboxBar, TakingSwitches } from "../../tech-job";
 import { MyThanks } from "../../thanks";
 import { NoJobsAhead } from "../components/NoJobsAhead";
 import { WorkElsewhere } from "../components/WorkElsewhere";
@@ -30,7 +30,7 @@ export function OwnerDayScreen({
   const [doingNow, setDoingNow] = useState<NowJob | null>(null);
   // Under the day's numbers; with two businesses, over both.
   const isOneBoard = shown.boards.length === 1;
-  const offerCards = has("offers") ? <OfferCards offers={shown.offers} /> : null;
+  const offerCards = has("offers") ? <OffersToTake offers={shown.offers} /> : null;
   // The mascot stands in the page here, so the picture behind it never has him.
   useDayOnPage({ jobs: null, hasMascot: isQuiet || isFirstDay });
 
@@ -66,11 +66,10 @@ export function OwnerDayScreen({
         {worksElsewhere ? (
           <WorkElsewhere tech={tech} isRead={shown.hasNextJobRead} onDoNow={setDoingNow} />
         ) : null}
-        {has("waiting") ? (
-          <TakingJobs hasOffer={own.hasOffer} hasNextJob={Boolean(tech.day?.next) || !tech.day} />
-        ) : null}
-        {has("schedule") ? <MyScheduleLink earlier={tech.earlier} /> : null}
+        {has("waiting") ? <TakingSwitches rows={own.switches} /> : null}
+        {has("schedule") ? <MyScheduleRow earlier={tech.earlier} /> : null}
       </TabScreen>
+      <OfferToast rail={shown.offers.rail} />
       <PendingJoin {...join} />
       {doingNow ? <DoNowDialog job={doingNow} onClose={() => setDoingNow(null)} /> : null}
     </>

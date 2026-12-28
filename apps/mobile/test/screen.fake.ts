@@ -338,7 +338,7 @@ const UI_PARTS = (
   "AmountCard AmountInput Avatar CountBadge Badge BarList Button Card CardPart ChartCard Checkbox ChoiceChips ChoicePair CodeBoxes ColumnChart " +
   "CompareTable CopyRow CountRow DateStepper DayCard DayNumbers DetailPage Dialog DisclosureRow DonePage EmptyRow EmptyState " +
   "FilterChips FormNote FormPage FramePlayer GroupCard HeadCard Icon IconButton InfoRow Input InputRow " +
-  "JobRow LegacyButton ListRow Logo MoneyLines MonthGrid MoreRow NoteBox Notice NumberColumns OutlineRows PageFooter PagePicture " +
+  "JobRow LegacyButton ListRow Logo MoneyLines MonthGrid MoreRow NoteBox Notice NumberColumns OfferRail OutlineRows PageFooter PagePicture " +
   "LoadingRows PageSection PasswordInput PeekOver PhoneInput PictureChoices ProgressBar QuickActions RunningChart Segmented ShareChoices SheetPage StartPage " +
   "StateCard StatStrip StepGroup StepRow StepTiles TabBar TextField TextLink WelcomePage"
 ).split(" ");
@@ -516,6 +516,7 @@ export async function shell() {
   const refused = await vi.importActual<object>("../src/features/shell/refused-lists");
   const handoff = await vi.importActual<object>("../src/features/shell/sheet-handoff");
   const alertRow = await vi.importActual<object>("../src/features/shell/components/AlertRow");
+  const undoToast = await vi.importActual<object>("../src/features/shell/components/UndoToast");
   const checkRow = await vi.importActual<object>("../src/features/shell/components/CheckRow");
   return {
     ...back,
@@ -524,6 +525,7 @@ export async function shell() {
     ...handoff,
     ...alertRow,
     ...checkRow,
+    ...undoToast,
     // The real one needs the phone's safe area, which is no part of a test here.
     BottomSheet: ({ isOpen = true, action: link, footer, children, title, line }: Props) =>
       isOpen ? host("BottomSheet", { title, body: line }, [action(link), children, footer]) : null,

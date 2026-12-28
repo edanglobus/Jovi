@@ -14,8 +14,8 @@ import {
   settle,
   start,
 } from "../../../test/screen.fake";
+import { A, savedMove, scheduled, TECH, workOf } from "../../../test/today.fake";
 import type { SavedMove } from "./close-outbox";
-import { A, savedMove, scheduled, TECH, workOf } from "./fake-today";
 import { JobScreen } from "./screens/JobScreen";
 
 const outbox = vi.hoisted(() => ({ items: [] as unknown[] }));

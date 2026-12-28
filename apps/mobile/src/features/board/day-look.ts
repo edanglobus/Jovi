@@ -34,23 +34,26 @@ export type DayPress =
   | { job: BoardJob }
   | { callCustomerOf: string };
 
-type SwipeWords = Pick<NonNullable<JobRowProps["swipe"]>[number], "id" | "label" | "icon"> & {
-  press: DayPress;
+type SwipeWords<Press = DayPress> = Pick<
+  NonNullable<JobRowProps["swipe"]>[number],
+  "id" | "label" | "icon"
+> & {
+  press: Press;
 };
 
-export interface DayRow extends Pick<JobRowProps, "title" | "line" | "end"> {
+export interface DayRow<Press = DayPress> extends Pick<JobRowProps, "title" | "line" | "end"> {
   id: string;
-  action: { label: string; spoken: string; press: DayPress } | null;
-  press: DayPress | null;
-  swipe: SwipeWords[];
+  action?: { label: string; spoken: string; press: Press } | null;
+  press: Press | null;
+  swipe: SwipeWords<Press>[];
 }
 
-export interface DayGroup {
+export interface DayGroup<Press = DayPress> {
   id: string;
   title: string;
   color?: StepColor;
   end?: string;
-  rows: DayRow[];
+  rows: DayRow<Press>[];
 }
 
 /** A board, its day, and who reads it. */

@@ -15,9 +15,9 @@ import {
   settle,
   start,
 } from "../../../test/screen.fake";
+import { A, at, jobId, offer, scheduled, TECH, workOf } from "../../../test/today.fake";
 import { CanceledJob } from "./components/CanceledJob";
 import { JobHead } from "./components/JobHead";
-import { A, at, jobId, offer, scheduled, TECH, workOf } from "./fake-today";
 import { useTodayOffers } from "./hooks/use-today-offers";
 import { OfferScreen } from "./screens/OfferScreen";
 

@@ -15,9 +15,9 @@ import {
   settle,
   start,
 } from "../../../test/screen.fake";
+import { A, jobId, TECH } from "../../../test/today.fake";
 import { t } from "../../i18n";
 import { HandBackToast } from "./components/HandBackToast";
-import { A, jobId, TECH } from "./fake-today";
 import { HandBackScreen } from "./screens/HandBackScreen";
 
 vi.mock("react", async () => (await import("../../../test/screen.fake")).react());

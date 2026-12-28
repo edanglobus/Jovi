@@ -1623,3 +1623,5 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-28 [ui] buttons that wait behind a row showed as a thin blue line at the group's round corners -> draw nothing behind a row at rest (`opacity` from the row's place)
 - 2026-12-28 [mobile] the real phone pages were seen in a browser in minutes: Vite on react-native-web, `expo-*` stubs made from the names the app imports, and a fake `app-auth.ts` whose `api.call` answers from the route's schema -> do it for each new page, before the reviews
 - 2026-12-28 [ci] new pictures of stories made in a cloud session failed CI by 3% on text -> take `*-actual.png` of the failed run as the baseline, after looking at both
+- 2026-12-28 [git] all of a pre-push check passed and the push was still refused, 7 minutes lost -> after a merge run `git fetch --prune` before the push, not after it fails
+- 2026-12-28 [mobile] (B900) a page that says "nothing ahead" showed for a moment while the offers were read -> a store says `isRead`, and unknown is never counted as none

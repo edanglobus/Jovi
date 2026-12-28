@@ -26,20 +26,23 @@ function useWorks(jobs: readonly ScheduleJob[]): ReadonlyMap<string, JobWork | n
   });
 }
 
-/** `works` false: the person works no jobs, so nothing is asked. */
-export function useTechDay(works: boolean) {
+/** `isWorking` false: the person works no jobs, so nothing is asked. */
+export function useTechDay(isWorking: boolean) {
   const businesses = useSignedIn()?.businesses ?? {};
-  const { schedule, earlier, state } = useMySchedule(works);
+  const { schedule, earlier, state } = useMySchedule(isWorking);
   const saved = useCloseOutbox()?.items ?? [];
   const { data, readAt: now, refetch } = schedule;
   const input = data && { now, schedule: data, earlier, saved };
-  const read = useWorks(input ? jobsToRead(input) : []);
+  const works = useWorks(input ? jobsToRead(input) : []);
+  const read = input && { ...input, works, businesses };
   return {
+    /** What the day is made of, for the new look (../tech-day.ts). */
+    read,
     schedule: data,
     earlier,
     /** Undefined while the schedule is not read. */
-    day: input && techToday({ ...input, works: read, businesses }),
-    problem: works ? scheduleProblem({ state, hasData: data !== undefined }) : null,
+    day: read && techToday(read),
+    problem: isWorking ? scheduleProblem({ state, hasData: data !== undefined }) : null,
     refetch: () => void refetch(),
   };
 }

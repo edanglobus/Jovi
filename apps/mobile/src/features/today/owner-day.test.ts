@@ -23,7 +23,13 @@ import { TodayPage } from "./screens/TodayPage";
 const LINE = "New ones can still come in until midnight.";
 const read = vi.hoisted(() => ({
   boards: [] as { businessId: string; state: string; board: unknown; readAt: Date }[],
-  offers: { count: 0, cards: [] as unknown[], line: null, problem: null, refetch: () => undefined },
+  offers: {
+    count: 0,
+    cards: [] as unknown[],
+    problem: null,
+    refetch: () => undefined,
+    rail: { toast: () => null },
+  },
   isNewLook: true,
   isFirstDay: false,
   onPage: [] as { jobs: unknown; hasMascot: boolean }[],
@@ -61,6 +67,7 @@ vi.mock("../board", async () => ({
   GetStartedCard: () => null,
 }));
 vi.mock("../board/components/BoardJobActions", () => ({ BoardJobActions: () => null }));
+vi.mock("./screens/TechDayScreen", () => ({ TechDayScreen: () => "A tech's day" }));
 vi.mock("./screens/TodayScreen", () => ({ TodayScreen: () => "Today as it was" }));
 vi.mock("./components/WorkElsewhere", () => ({ WorkElsewhere: () => "Next job elsewhere" }));
 vi.mock("../do-now", () => ({ DoNowDialog: () => null }));
@@ -68,7 +75,10 @@ vi.mock("../notifications", () => ({
   NotificationsBell: () => null,
   useAskAfterJoining: () => undefined,
 }));
-vi.mock("../my-schedule", () => ({ hasScheduleRow: () => true, MyScheduleLink: () => null }));
+vi.mock("../my-schedule", () => ({
+  hasScheduleRow: (businesses: object) => Object.keys(businesses).length > 0,
+  MyScheduleRow: () => null,
+}));
 vi.mock("../me", () => ({ useMyName: () => "Noa Levi" }));
 vi.mock("../thanks", () => ({ MyThanks: () => null }));
 vi.mock("../team", () => ({
@@ -78,11 +88,13 @@ vi.mock("../team", () => ({
 vi.mock("../tech-job", () => ({
   acceptsJobs: () => true,
   jobRoute: () => null,
-  OfferCards: () => "Can you take this?",
+  OffersToTake: () => "Can you take this?",
+  OfferToast: () => null,
   OutboxBar: () => null,
-  TakingJobs: () => null,
+  TakingSwitches: () => null,
   useTechDay: () => ({ day: undefined, earlier: undefined, problem: null, refetch: vi.fn() }),
-  useTodayOffers: () => read.offers,
+  useOfferRail: () => read.offers,
+  useTakingSwitches: () => [],
 }));
 
 const techs = [tech(CARLOS, "Carlos")];
@@ -110,13 +122,20 @@ afterEach(async () => {
 });
 
 describe("the owner's Today in the new look", () => {
-  it("Given the look is off, or the person runs no business, then Today is as it was", async () => {
+  it("Given the look is off, or the person is in no business, then Today is as it was", async () => {
     read.isNewLook = false;
     expect((await open(TodayPage)).words()).toEqual(["Today as it was"]);
     await leave();
     read.isNewLook = true;
     read.boards = [];
+    seen.businesses = {};
     expect((await open(TodayPage)).words()).toEqual(["Today as it was"]);
+  });
+
+  it("Given a tech who runs no business, then their own page", async () => {
+    read.boards = [];
+    seen.businesses = { [A]: TECH };
+    expect((await open(TodayPage)).words()).toEqual(["A tech's day"]);
   });
 
   it("Given a day with jobs, then the date is the business's, the card leads, and Bax is not there", async () => {

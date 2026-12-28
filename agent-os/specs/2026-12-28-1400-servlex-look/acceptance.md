@@ -42,19 +42,19 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 
 ## Today, the tech (B898, B900)
 
-- [ ] Given three offers, then they are side by side, the soonest first, with "1 of 3"
-- [ ] Given an offer with a price, then it says what the tech keeps "of $150"; with no price their percent and "no price yet"
+- [x] Given three offers, then they are side by side, the soonest first, with "1 of 3"
+- [x] Given an offer with a price, then it says what the tech keeps "of $150"; with no price their percent and "no price yet"
 - [x] Given an offer before accept, then no answer of the API and no screen has the street, the notes or the customer
-- [ ] Given an offer at the time of a job the tech has, then it says "You have another job at 2:15 PM" and the button says "Take both"
-- [ ] Given someone else took it, when the tech presses Take it, then it says so, with OK
-- [ ] Given someone else took a job on the screen, then its card says "Taken" and leaves after 3 seconds, but not while a finger is on it
-- [ ] Given a job with no price yet, then the offer says the tech's percent and what this job type usually leaves, and no range without enough past jobs
-- [ ] Given Take it, when Undo is pressed within 5 seconds, then the offer is back for this tech and for the others who had it
+- [x] Given an offer at the time of a job the tech has, then it says "You have another job at 2:15 PM" and the button says "Take both"
+- [x] Given someone else took it, when the tech presses Take it, then it says so, with OK
+- [x] Given someone else took a job on the screen, then its card says "Taken" and leaves after 3 seconds, but not while a finger is on it
+- [x] Given a job with no price yet, then the offer says the tech's percent and what this job type usually leaves, and no range without enough past jobs
+- [x] Given Take it, when Undo is pressed within 5 seconds, then the offer is back for this tech and for the others who had it
 - [x] Given the tech is already on the way, or 30 seconds passed, when undo is sent, then 409 `undo_too_late` and nothing changes
 - [x] Given two techs, when one takes a job and undoes while the other accepts, then the other has it or it is open for both, never two techs and never none who can take it
-- [ ] Given I can't, when Undo is pressed within 5 seconds, then nothing was sent
-- [ ] Given I can't and the app closes before 5 seconds, then the no is sent the next time it opens
-- [ ] Given no connection, or not taking jobs, then no offers show and a sentence says why
+- [x] Given I can't, when Undo is pressed within 5 seconds, then nothing was sent
+- [x] Given I can't and the app closes before 5 seconds, then the no is sent the next time it opens
+- [x] Given no connection, or not taking jobs, then no offers show and a sentence says why
 
 ## The job page (B901 to B903, B905)
 

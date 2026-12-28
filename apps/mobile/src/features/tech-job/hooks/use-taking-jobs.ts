@@ -7,14 +7,14 @@ import { useState } from "react";
 import { t } from "../../../i18n";
 import { api, useSignedIn } from "../../auth";
 import { useAppActive, useBusinessNames } from "../../shell";
-import { availabilityFlow, availabilityOptions, takingRows } from "../taking-jobs";
+import { availabilityFlow, availabilityOptions, takingRows, takingSwitches } from "../taking-jobs";
 
 const acceptsIn = (businesses: BusinessActions): string[] =>
   Object.keys(businesses)
     .filter((id) => businesses[id]?.includes("job.accept"))
     .sort();
 
-export function useTakingJobs(now: { hasOffer: boolean; hasNextJob: boolean }) {
+function useAvailabilities() {
   const signedIn = useSignedIn();
   const userId = signedIn?.userId ?? "";
   const view = { focused: useIsFocused(), appActive: useAppActive() };
@@ -23,17 +23,20 @@ export function useTakingJobs(now: { hasOffer: boolean; hasNextJob: boolean }) {
   const reads = useQueries({
     queries: ids.map((businessId) => availabilityOptions(api, { userId, businessId }, view)),
   });
-  return takingRows(
-    ids.map((businessId, index) => ({
-      businessId,
-      name:
-        names?.find(({ id }) => id === businessId)?.name ??
-        t("money.businessNumber", { number: index + 1 }),
-      data: reads[index]?.data,
-    })),
-    now,
-  );
+  return ids.map((businessId, index) => ({
+    businessId,
+    name:
+      names?.find(({ id }) => id === businessId)?.name ??
+      t("money.businessNumber", { number: index + 1 }),
+    data: reads[index]?.data,
+  }));
 }
+
+export const useTakingJobs = (now: { hasOffer: boolean; hasNextJob: boolean }) =>
+  takingRows(useAvailabilities(), now);
+
+/** Every business's row in the new look (B900). */
+export const useTakingSwitches = (isQuiet: boolean) => takingSwitches(useAvailabilities(), isQuiet);
 
 /** One row's switch. */
 export function useTakingSwitch(businessId: string) {

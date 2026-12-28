@@ -17,8 +17,8 @@ import {
   settle,
   start,
 } from "../../../test/screen.fake";
+import { A, jobId, offer, TECH } from "../../../test/today.fake";
 import { en } from "../../i18n/en";
-import { A, jobId, offer, TECH } from "./fake-today";
 import { OfferScreen } from "./screens/OfferScreen";
 
 vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
