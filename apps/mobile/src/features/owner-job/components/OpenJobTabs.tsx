@@ -13,6 +13,7 @@ import { historyEvents, JobFrame, type JobTab, useContactTiles } from "../../job
 import { callTechLabel, moneyTab, SHARE, subtitleOf } from "../job-tabs";
 import { closeJobButton, editJobButton, type JobHolder, ownerJobView } from "../owner-job";
 import { JobTabContent } from "./JobTabContent";
+import { WhoTakes } from "./WhoTakes";
 
 type Props = {
   job: JobDetail;
@@ -61,6 +62,12 @@ export function OpenJobTabs({ job, share, holder, timeZone, sheet, ...on }: Prop
         callLabel: callTechLabel(job),
       })}
     >
+      <WhoTakes
+        job={job}
+        givenBack={view.givenBack}
+        businesses={businesses}
+        isShown={tab === "job"}
+      />
       <Content
         {...on}
         job={job}

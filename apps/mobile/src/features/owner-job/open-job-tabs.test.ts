@@ -2,7 +2,7 @@
 // page, its reads and who can take it run on the stand-in screen over a fake API.
 import { jsx } from "react/jsx-runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { bad, good, leave, open, seen, settle, start } from "../../../test/screen.fake";
+import { bad, good, held, leave, open, seen, settle, start } from "../../../test/screen.fake";
 import { A, DANI, JOB, job, NOW, waiting as noTech, ownerApi, preview } from "./fake-owner-job";
 import { OwnerJobScreen } from "./screens/OwnerJobScreen";
 
@@ -166,9 +166,30 @@ describe("the owner's open job", () => {
     expect(page.button("Offer to Dani")?.disabled).toBe(false);
   });
 
+  it("Given someone else took the job a moment before, then the page says so and reads the job again", async () => {
+    const { page, api } = await openJob(waiting, { assignJob: () => bad("job_not_open", 409) });
+    const before = api.asked("getJobDetail").length;
+    await page.pressIn("Dani Reyes", "Give");
+    expect(page.words()).toContain("This job was already taken.");
+    expect(page.rows().length).toBeGreaterThan(0);
+    expect(api.asked("getJobDetail").length).toBeGreaterThan(before);
+  });
+
+  it("Given an answer that comes while Money is open, then it is there when Job opens again", async () => {
+    const answer = held();
+    const { page, tab } = await openJob(waiting, { assignJob: answer.route });
+    await page.pressIn("Dani Reyes", "Give");
+    await tab("money");
+    answer.answer(bad("tech_busy", 409));
+    await settle();
+    await tab("job");
+    expect(page.canPress("Assign to Dani Reyes anyway")).toBe(true);
+  });
+
   it("Given a person who may not give jobs, then nobody is on the page to give it to", async () => {
     ownerApi(waiting);
-    seen.businesses = { [A]: ["job.view_all"] };
+    // The share's read needs team.manage, or the page is not theirs at all.
+    seen.businesses = { [A]: ["job.view_all", "team.manage"] };
     const page = await open(() => jsx(OwnerJobScreen, { businessId: A, jobId: JOB }));
     expect(page.words()).not.toContain("Who can take it");
   });
@@ -208,6 +229,16 @@ describe("the owner's open job", () => {
     expect(page.has("EstimateCard") && page.has("InvoiceCard")).toBe(true);
     await page.press("Change what the tech keeps");
     expect(page.has("BottomSheet")).toBe(true);
+  });
+
+  it("Given a tech who keeps nothing, then nothing goes off, with no minus", async () => {
+    const split = { ...preview.split, techCutCents: 0 };
+    const { tab, facts } = await openJob(
+      {},
+      { previewJobPercent: () => good({ preview: { ...preview, percent: 0, split } }) },
+    );
+    await tab("money");
+    expect(facts()).toContainEqual(["Dani keeps 0%", "$0.00"]);
   });
 
   it("Given no price yet, then Money says so and shows no split", async () => {

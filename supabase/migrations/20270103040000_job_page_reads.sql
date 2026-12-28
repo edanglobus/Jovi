@@ -24,11 +24,11 @@ grant execute on function jobs.job_now(uuid, uuid) to jovi_api;
 create function jobs.own_step_times(business uuid, job uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
   with mine as (
-    select j.business_id, j.id, coalesce(j.accepted_at, j.created_at) as since
+    select j.business_id, j.id, j.accepted_at as since
       from jobs.jobs j
      where j.id = own_step_times.job and j.business_id = own_step_times.business
        and j.deleted_at is null and j.tech_id = (select auth.uid())
-       and j.status in ('accepted', 'on_the_way', 'arrived')
+       and j.status in ('accepted', 'on_the_way', 'arrived') and j.accepted_at is not null
        and platform.can(own_step_times.business, 'job.update_status')
   ), passed as (
     select 'accepted' as step, m.since as at from mine m

@@ -309,10 +309,11 @@ function pageRows(rows: TechRow[], data: WhoRead, selfId: string | null): TechRo
   ];
 }
 
-/** The first rows and always the last one, which is the person's own when they can take it. */
+/** The first rows, and the person's own at the end when they can take it. */
 export function shownRows(rows: TechRow[], most: number): TechRow[] {
   if (rows.length <= most + 1) return rows;
-  return [...rows.slice(0, most - 1), ...rows.slice(-1)];
+  const own = rows.slice(-1).filter(({ title }) => title);
+  return [...rows.slice(0, most - own.length), ...own];
 }
 
 function listView(data: WhoRead, { send, selfId, now, isInPage }: ViewInput): ListView {
@@ -346,7 +347,7 @@ function listView(data: WhoRead, { send, selfId, now, isInPage }: ViewInput): Li
 }
 
 /** Why there is no list to pick from, or null. */
-function noList(data: WhoRead, send: SendState, isChange: boolean): MessageView | null {
+function noList(data: WhoRead, failed: string | null, isChange: boolean): MessageView | null {
   const { status, techName } = data.job;
   const close = t("whoTakesIt.close");
   if (status === "done" || status === "canceled") {
@@ -355,7 +356,7 @@ function noList(data: WhoRead, send: SendState, isChange: boolean): MessageView 
   // Opened with Change, a job someone has is what the sheet is for.
   if (isChange && isHeld(status)) return null;
   // The API said it is taken: the list goes at once, the name comes with the next read.
-  if (!waitsForTech(status) || send.failed === "job_not_open") {
+  if (!waitsForTech(status) || failed === "job_not_open") {
     const text = techName ? t("whoTakesIt.taken", { name: techName }) : t("whoTakesIt.takenNoName");
     return message("taken", text, close);
   }
@@ -363,9 +364,11 @@ function noList(data: WhoRead, send: SendState, isChange: boolean): MessageView 
 }
 
 export function whoTakesItView(input: ViewInput): ListView | MessageView {
-  const { read, send, canOpen, isChange = false } = input;
+  const { read, send, canOpen, isChange = false, isInPage = false } = input;
+  // On the page the list says what went wrong, and the read that follows says how the job is now.
+  const failed = isInPage ? null : send.failed;
   const close = t("whoTakesIt.close");
-  if (!canOpen || lostAccess(read.errorCode) || lostAccess(send.failed)) {
+  if (!canOpen || lostAccess(read.errorCode) || lostAccess(failed)) {
     return message("gone", t("whoTakesIt.gone"), close);
   }
   const { data } = read;
@@ -376,5 +379,5 @@ export function whoTakesItView(input: ViewInput): ListView | MessageView {
       ? message("offline", t("whoTakesIt.offline"), again)
       : message("failed", t("whoTakesIt.failed"), again);
   }
-  return noList(data, send, isChange) ?? listView(data, input);
+  return noList(data, failed, isChange) ?? listView(data, input);
 }

@@ -6,7 +6,7 @@ import type * as Toast from "./components/AssignedToast";
 import type * as WhoCan from "./components/WhoCanTake";
 import type * as Screen from "./screens/WhoTakesItScreen";
 
-export { changeTechRoute, whoTakesItRoute } from "./routes";
+export { canOpenWhoTakesIt, changeTechRoute, whoTakesItRoute } from "./routes";
 
 /** Over the tab bar: who a job was just sent to, with Change. */
 export function AssignedToast() {
@@ -14,7 +14,7 @@ export function AssignedToast() {
   return createElement(toast);
 }
 
-/** The same techs on the page of a job nobody has (B902); nothing for someone who may not give jobs. */
+/** The same techs on the page of a job nobody has (B902), for who may give jobs (`canOpenWhoTakesIt`). */
 export function WhoCanTake(props: ComponentProps<typeof WhoCan.WhoCanTake>) {
   const { WhoCanTake: part } = require("./components/WhoCanTake") as typeof WhoCan;
   return createElement(part, props);

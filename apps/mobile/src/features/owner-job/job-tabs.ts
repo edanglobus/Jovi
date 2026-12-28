@@ -138,10 +138,11 @@ export function moneyTab(job: JobDetail, share: JobPercentPreview, holder: JobHo
           ];
     return { rows, note: null };
   }
+  // From zero, so that nothing off is "$0.00" and not "-$0.00".
   const keepsRow = {
     key: SHARE,
     label: keeps(share),
-    value: split ? money(-split.techCutCents) : "",
+    value: split ? money(0 - split.techCutCents) : "",
   };
   if (!split) return { rows: [...told, keepsRow], note: t("jobPage.shareLater") };
   return {

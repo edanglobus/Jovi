@@ -129,7 +129,7 @@ describe("job detail repo (B692)", () => {
   });
 
   // Spec: agent-os/specs/2026-12-28-1400-servlex-look (B902)
-  it("Given a job that is late, when the repo reads it, then it says since when and the tech's phone; an older database says neither", async () => {
+  it("Given a job that is late, when the repo reads it, then it says since when and the tech's phone; a null answer gives neither", async () => {
     const type = {
       name: "Rekey",
       icon: "key",
@@ -147,6 +147,6 @@ describe("job detail repo (B692)", () => {
     expect(await read({ now })).toMatchObject({
       job: { lateSince: "2026-12-20T21:30:00.000Z", techPhone: "+12025550901" },
     });
-    expect(await read({})).toMatchObject({ job: { lateSince: null, techPhone: null } });
+    expect(await read({ now: null })).toMatchObject({ job: { lateSince: null, techPhone: null } });
   });
 });

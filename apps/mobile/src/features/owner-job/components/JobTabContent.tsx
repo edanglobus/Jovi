@@ -1,6 +1,6 @@
-// The first tab of the owner's open job (B902): who can take it or how far it is, then what, when, who, how much and
+// The first tab of the owner's open job (B902), under who can take it (./WhoTakes): how far it is, then what, when, who, how much and
 // where, what to know before going in, and at the end what is pressed once in a while.
-import { type BusinessActions, type JobDetail, waitsForTech } from "@jovi/shared";
+import type { BusinessActions, JobDetail } from "@jovi/shared";
 import {
   Button,
   type FactRow,
@@ -18,7 +18,7 @@ import { t } from "../../../i18n";
 import { DoNowDialog, type NowJob, nowJob } from "../../do-now";
 import { jobLine, stepTimes, useContactFacts } from "../../job-page";
 import { NextTimeCard } from "../../next-time-note";
-import { changeTechRoute, WhoCanTake } from "../../who-takes-it";
+import { changeTechRoute } from "../../who-takes-it";
 import { callTechLabel, jobFacts } from "../job-tabs";
 import { canCancelJob, editJobButton, type OwnerJobContext, type OwnerJobView } from "../owner-job";
 
@@ -41,12 +41,6 @@ export function JobTabContent(props: Props) {
   const line = jobLine(job.status, stepTimes(job.timeline), ctx);
   return (
     <>
-      {view.givenBack ? (
-        <GroupCard>
-          <InfoRow icon="undo" label={view.givenBack.title} value={view.givenBack.line} />
-        </GroupCard>
-      ) : null}
-      {waitsForTech(job.status) ? <WhoCanTake businessId={job.businessId} jobId={job.id} /> : null}
       {line ? <StepLine {...line} /> : null}
       <Facts {...props} />
       <BeforeYouGoIn know={view.know} edit={editJobButton(job, businesses)} job={job} />
