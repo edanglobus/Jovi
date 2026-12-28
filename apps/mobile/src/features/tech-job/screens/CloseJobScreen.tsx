@@ -4,6 +4,7 @@
 // 2026-12-14-2020-tech-offline, 2026-12-21-0230-close-photo, 2026-12-26-0500-phone-owner-close
 import { seesOwnOnly } from "@jovi/shared";
 import { useRouter } from "expo-router";
+import { useIsNewLook } from "../../appearance";
 import { useSignedIn } from "../../auth";
 import { closedSummary } from "../close-send";
 import { Closed, OwnerClosed, Saved } from "../components/CloseEnd";
@@ -12,15 +13,9 @@ import { useBusinessName } from "../hooks/use-business-name";
 import { type PageJob, useClosePage } from "../hooks/use-close-page";
 import { ownerClosedLines, type SeenTech } from "../owner-split";
 import type { CloseMode } from "../routes";
+import { CloseOwnJob } from "./CloseOwnJob";
 
-export function CloseJobScreen({
-  businessId,
-  jobId,
-  mode,
-  number = null,
-  job,
-  owner = null,
-}: {
+type Props = {
   businessId: string;
   jobId: string;
   mode: CloseMode;
@@ -29,13 +24,39 @@ export function CloseJobScreen({
   /** Its tax rate and told price, the same way (B720); not given: read here. */
   job?: PageJob;
   owner?: { tech: SeenTech; onLeave: () => void } | null;
-}) {
+};
+
+/** The two looks stand side by side until B920 (ADR 0028). */
+export function CloseJobScreen(props: Props) {
+  const { mode, owner, businessId } = props;
+  const isNewLook = useIsNewLook();
+  const businesses = useSignedIn()?.businesses ?? {};
+  const businessName = useBusinessName(businessId);
+  const shared = {
+    // Only a person in several businesses needs to know whose job it is.
+    businessName: Object.keys(businesses).length > 1 ? businessName : null,
+    hasShare: seesOwnOnly(businesses[businessId] ?? []),
+  };
+  if (isNewLook && mode === "done" && !owner) {
+    const { jobId, number = null, job } = props;
+    return <CloseOwnJob {...shared} {...{ businessId, jobId, number, job }} />;
+  }
+  return <CloseOnPage {...props} {...shared} />;
+}
+
+function CloseOnPage({
+  businessId,
+  jobId,
+  mode,
+  number = null,
+  job,
+  owner = null,
+  businessName,
+  hasShare,
+}: Props & { businessName: string | null; hasShare: boolean }) {
   const router = useRouter();
   const open = useClosePage(businessId, jobId, mode, owner?.tech ?? null, job);
   const page = { ...open, number: number ?? open.number };
-  const businessName = useBusinessName(businessId);
-  const businesses = useSignedIn()?.businesses ?? {};
-  const hasShare = seesOwnOnly(businesses[businessId] ?? []);
   const leave = owner?.onLeave ?? (() => router.dismissTo("/today"));
 
   if (page.outcome?.kind === "closed") {
@@ -64,7 +85,7 @@ export function CloseJobScreen({
     <CloseForm
       page={page}
       mode={mode}
-      businessName={Object.keys(businesses).length > 1 ? businessName : null}
+      businessName={businessName}
       onBack={owner?.onLeave ?? (() => router.back())}
     />
   );

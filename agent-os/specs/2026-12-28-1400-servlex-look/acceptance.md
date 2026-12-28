@@ -61,13 +61,13 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 - [x] Given each step, then the line's dot is the next step and passed steps have their time
 - [x] Given the owner's page, then it has Job, Money, Parts and photos, and History, and opens on Job
 - [x] Given a job with no tech, then who can take it comes first, the first free on top and "I'll take it" last
-- [ ] Given the owner's own job, then it has On my way, I'm here and Close the job, and Money shows no split
-- [ ] Given the tech's page, then the address is the title, "Before you go in" stands above the details, and one button is the next step
-- [ ] Given Close the job, then a sheet asks only how the customer paid, and "The amount was different" and Parts used open the rest
-- [ ] Given everything the close form of today can save, then the new close can save it too, also offline
-- [ ] Given a job is closed, then a full blue page says what is theirs, and a loss or zero is said plainly
+- [x] Given the owner's own job, then it has On my way, I'm here and Close the job, and Money shows no split
+- [x] Given the tech's page, then the address is the title, "Before you go in" stands above the details, and one button is the next step
+- [x] Given Close the job, then a sheet asks only how the customer paid, and "The amount was different" and Parts used open the rest
+- [x] Given everything the close form of today can save, then the new close can save it too, also offline
+- [x] Given a job is closed, then a full blue page says what is theirs, and a loss or zero is said plainly
 - [x] Given History, then each step has who and when, and a person who left has no name
-- [ ] Given stock parts are not built, then no page names a van or stock
+- [x] Given stock parts are not built, then no page names a van or stock
 
 ## Permissions
 

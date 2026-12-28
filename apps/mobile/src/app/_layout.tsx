@@ -6,7 +6,7 @@ import { Platform, Text, View } from "react-native";
 // Loads and checks the config at startup, so a bad build fails at once (config.md). On
 // purpose outside the ErrorBoundary: don't wrap it to "recover" from a wrong build.
 import "../config";
-import { isAlwaysLight, useLookOnPhone } from "../features/appearance";
+import { isAlwaysLight, useIsNewLook, useLookOnPhone } from "../features/appearance";
 import { useShellScreen } from "../features/auth";
 import { AppLogo, Mascot } from "../features/brand";
 // Its wipes of saved drafts must be there at app start, before New job is opened.
@@ -15,6 +15,7 @@ import { useOfferPresses, usePushTaps } from "../features/notifications";
 import {
   fullSheetOptions,
   lockedSheetOptions,
+  overPageOptions,
   QueryProvider,
   sheetOptions,
 } from "../features/shell";
@@ -28,6 +29,8 @@ export default function RootLayout() {
   useOfferPresses(useOpenOffer(screen === "tabs"));
   usePushTaps(screen === "tabs");
   useLookOnPhone(isAlwaysLight({ path: usePathname(), screen }));
+  // No drag to close: it would drop the typed amount and parts. Cancel does.
+  const closeOptions = useIsNewLook() ? overPageOptions : lockedSheetOptions(Platform.OS);
   const { bg } = useColors();
   const look = useLook();
   // The same picture as the start screen in app.json, so nothing jumps while the session loads.
@@ -60,12 +63,11 @@ export default function RootLayout() {
           <Stack.Screen name="who-takes-it/[jobId]" options={sheetOptions([0.6, 1])} />
           <Stack.Screen name="offer/[jobId]" />
           <Stack.Screen name="job/[jobId]" />
-          {/* No drag to close: it would drop the typed amount and parts. Cancel does. */}
-          <Stack.Screen name="close/[jobId]" options={lockedSheetOptions(Platform.OS)} />
+          <Stack.Screen name="close/[jobId]" options={closeOptions} />
           <Stack.Screen name="hand-back/[jobId]" />
           <Stack.Screen name="owner-job/[jobId]" />
           <Stack.Screen name="owner-job/edit/[jobId]" />
-          <Stack.Screen name="owner-job/close/[jobId]" options={lockedSheetOptions(Platform.OS)} />
+          <Stack.Screen name="owner-job/close/[jobId]" options={closeOptions} />
           <Stack.Screen name="estimate/[jobId]" />
           <Stack.Screen name="invoice/[jobId]" />
           <Stack.Screen name="past-job/[jobId]" />

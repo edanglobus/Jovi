@@ -1,11 +1,10 @@
 // Phone DayCard (design/v4/servlex-look, Today): the one blue card. The logo is how much of the day is
 // done, the words are the one thing that matters now. Only on Today (the design's rule).
-import { useId, useRef } from "react";
+import { useRef } from "react";
 import { Text, View } from "react-native";
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
-import { useColors } from "../look";
 import { useAnnounce } from "../use-announce";
 import { useRoomy } from "../use-roomy";
+import { DayBlue } from "./DayBlue";
 import { LogoLine } from "./LogoLine";
 import { DimmingPressable } from "./PressArea";
 
@@ -20,25 +19,6 @@ export type DayCardProps = {
 
 const LOGO = 46;
 
-function Blue() {
-  const { day } = useColors();
-  const id = useId();
-  return (
-    <View aria-hidden className="absolute inset-0" style={{ pointerEvents: "none" }}>
-      <Svg width="100%" height="100%">
-        <Defs>
-          <LinearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor={day.from} />
-            <Stop offset="0.45" stopColor={day.middle} />
-            <Stop offset="1" stopColor={day.to} />
-          </LinearGradient>
-        </Defs>
-        <Rect width="100%" height="100%" fill={`url(#${id})`} />
-      </Svg>
-    </View>
-  );
-}
-
 export function DayCard({ progress, title, line, action }: DayCardProps) {
   const roomy = useRoomy();
   // The words it opens with are read with the page; only a change is said on its own.
@@ -50,7 +30,7 @@ export function DayCard({ progress, title, line, action }: DayCardProps) {
     <View
       className={`min-h-19 overflow-hidden rounded-[20px] bg-day-middle px-3.5 py-3 ${roomy ? "flex-row items-center gap-3" : "flex-col items-start gap-3"}`}
     >
-      <Blue />
+      <DayBlue />
       <View className={`flex-row items-center gap-3 ${roomy ? "min-w-0 flex-1" : ""}`}>
         <View accessible role="img" aria-label={progress.label}>
           <LogoLine done={progress.done} all={progress.all} size={LOGO} />

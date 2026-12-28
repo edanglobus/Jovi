@@ -5,10 +5,10 @@ import { Button, Card, DonePage, FormNote, type MoneyLine, MoneyLines, SheetPage
 import type { ReactNode } from "react";
 import { t } from "../../../i18n";
 import { MascotCheer } from "../../brand";
-import { useLockedSheetInsets } from "../../shell";
 import type { CloseBody } from "../close-form";
 import { savedMoney } from "../close-outbox";
 import { type ClosedSummary, closedLines, savedLines } from "../close-send";
+import { useCloseInsets } from "../hooks/use-close-insets";
 import type { SavedState } from "../hooks/use-close-job";
 
 /** The mascot's size over the split. */
@@ -129,7 +129,7 @@ function Cheer({
   note?: ReactNode;
   onDone: () => void;
 }) {
-  const insets = useLockedSheetInsets();
+  const insets = useCloseInsets();
   return (
     <DonePage
       picture={<MascotCheer size={PICTURE} />}
@@ -168,7 +168,7 @@ function End({
   onDone: () => void;
   children: ReactNode;
 }) {
-  const insets = useLockedSheetInsets();
+  const insets = useCloseInsets();
   return (
     <SheetPage title={title} footer={<Button onPress={onDone}>{button}</Button>} {...insets}>
       {children}

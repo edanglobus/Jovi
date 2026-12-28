@@ -1631,3 +1631,4 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-28 [api] (B923) `!== null` was true for a field an older database leaves out, so all money counted as paid -> test a `nullish` answer three ways: a value, null and left out
 - 2026-12-28 [ui] a story test said "Couldn't find story" for a new story: an old `http-server` on port 6007 served yesterday's build -> stop your own server before `pnpm test:visual`
 - 2026-12-28 [mobile] (B902) a page test that mocks `../auth` and `../shell` fails with "No requireNativeModule export" once the page asks `useIsNewLook` -> mock `../appearance` too, `false` for the old page and `true` for the new one
+- 2026-12-28 [mobile] (B903) a page test showed the wrong page for one render: the stand-in `useQuery` left out `_optimisticResults`, so a read that starts was "not reading" -> the stand-in now does as the real hook

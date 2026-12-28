@@ -65,6 +65,7 @@ vi.mock("../my-schedule", () => ({
     refetch: () => undefined,
   }),
 }));
+vi.mock("expo-status-bar", () => ({ StatusBar: "StatusBar" }));
 vi.mock("expo-router", () => {
   const router = { back: () => undefined, canGoBack: () => true, push: () => undefined };
   return { useRouter: () => router, router, useIsFocused: () => true };

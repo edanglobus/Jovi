@@ -1,14 +1,15 @@
 // Close the job on one page (design/v4/ux-review/phone-close-job.png, B353), or why the customer
 // canceled (F4), in a sheet with its one button under it.
 import { type Cents, formatMoney, MAX_NEXT_TIME_NOTE, missingForClose } from "@jovi/shared";
-import { Button, Dialog, FormNote, GroupCard, Input, SheetPage } from "@jovi/ui";
+import { Button, FormNote, GroupCard, Input, SheetPage } from "@jovi/ui";
 import { errorMessage, t } from "../../../i18n";
-import { useLockedSheetInsets } from "../../shell";
 import { customerPays, emailProblem, isQuote } from "../close-form";
+import { useCloseInsets } from "../hooks/use-close-insets";
 import type { ClosePage } from "../hooks/use-close-page";
 import type { CloseMode } from "../routes";
 import { PhotoRow, photoWaitsNote } from "./ClosePhoto";
 import { PaidCard } from "./PaidCard";
+import { PartsConfirm } from "./PartsConfirm";
 import { PartsRow } from "./PartsRow";
 import { SplitCard } from "./SplitCard";
 import { TaxRow } from "./TaxRow";
@@ -25,7 +26,7 @@ export function CloseForm({
   businessName: string | null;
   onBack: () => void;
 }) {
-  const insets = useLockedSheetInsets();
+  const insets = useCloseInsets();
   const isCanceled = mode === "canceled";
   const { number, customerName } = page;
   const which = [customerName, number === null ? null : `#${number}`, businessName]
@@ -42,14 +43,7 @@ export function CloseForm({
       >
         {isCanceled ? <Reason page={page} /> : <Done page={page} />}
       </SheetPage>
-      <Dialog
-        visible={page.asksConfirm}
-        title={t("close.partsConfirmTitle")}
-        body={t("close.partsConfirmBody")}
-        main={{ label: t("close.partsConfirmYes"), onPress: () => page.onConfirm(true) }}
-        second={{ label: t("close.cancel"), onPress: () => page.onConfirm(false) }}
-        onClose={() => page.onConfirm(false)}
-      />
+      <PartsConfirm page={page} />
     </>
   );
 }

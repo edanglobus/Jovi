@@ -1,19 +1,21 @@
 // Close the job on one page (B353): the form, the split the API works out, the photo, and what Close
 // job does. The rules are in ../close-form.ts and ../close-preview.ts; the send is use-close-job.ts.
 // Spec: agent-os/specs/2026-12-22-0900-ux-review
-import { cleanLines, type JobWork, seesOwnOnly } from "@jovi/shared";
+import { cleanLines, type JobWork, type PaymentMethod, seesOwnOnly } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useSignedIn } from "../../auth";
 import { readSavedJobWork } from "../../my-schedule";
 import {
   type CloseChoice,
+  type CloseForm,
   canGoOn,
   closeBody,
   emailFrom,
   emptyCloseForm,
   nextAction,
   noPart,
+  pickMethod,
   type TypedPart,
   withQuote,
 } from "../close-form";
@@ -42,6 +44,8 @@ export function useClosePage(
   seen: SeenTech | null = null,
   /** The job's tax rate and told price, from the page that opened this one; undefined: read here. */
   pageJob?: PageJob,
+  /** Only how they paid is asked, and the answer closes the job (B903). */
+  isAsking = false,
 ) {
   const userId = useSignedIn()?.userId ?? null;
   const hasShare = useHasShare(businessId);
@@ -73,18 +77,19 @@ export function useClosePage(
     isJobReading: isReading,
     form: withQuote(form, priceTold),
   });
-  const preview = useClosePreview(businessId, jobId, filled, techId);
+  const preview = useClosePreview(businessId, jobId, toPreview(filled, isAsking), techId);
   const photo = useClosePhoto();
 
-  const sendClose = (confirmed: boolean) => {
+  const sendClose = (confirmed: boolean, done = filled) => {
     const choice: CloseChoice =
-      mode === "canceled" ? { kind: "canceled", reason } : { kind: "done", form: filled };
+      mode === "canceled" ? { kind: "canceled", reason } : { kind: "done", form: done };
     const body = closeBody(businessId, choice, confirmed, techId);
     if (!body) return;
     const withPhoto = hasPhotoRow(mode) ? photo.takeForClose() : null;
     send.mutate({ body, photo: withPhoto, onPhotoLost: photo.lost });
   };
   return {
+    isReading,
     number: work?.job.number ?? null,
     techName: seen?.name ?? null,
     asksWhoPaid: asksWhoPaid(preview.view, { isForTech: seen !== null, hasShare }),
@@ -128,6 +133,15 @@ export function useClosePage(
       } else if (action === "confirm") setAskConfirm(true);
       else sendClose(false);
     },
+    /** How they paid is the last answer: the job closes with it. */
+    onPaid: (method: PaymentMethod) => {
+      const paid = pickMethod(filled, method);
+      clearOutcome();
+      setForm((typed) => pickMethod(typed, method));
+      setAskedFor(paid.amountText);
+      if (nextAction(paid, part) === "confirm") setAskConfirm(true);
+      else sendClose(false, paid);
+    },
     onConfirm: (yes: boolean) => {
       setAskConfirm(false);
       clearOutcome();
@@ -141,6 +155,10 @@ const useHasShare = (businessId: string) =>
   seesOwnOnly(useSignedIn()?.businesses[businessId] ?? []);
 
 export type ClosePage = ReturnType<typeof useClosePage>;
+
+/** What they keep is the same however the customer paid, so it shows before the answer. */
+const toPreview = (form: CloseForm, isAsking: boolean) =>
+  isAsking ? pickMethod(form, "cash") : form;
 
 /** null: nobody set one; undefined: not known here, so the saved rate must not take its place. */
 const jobRateOf = (job: PageJob | undefined) => (job ? (job.taxBasisPoints ?? null) : undefined);

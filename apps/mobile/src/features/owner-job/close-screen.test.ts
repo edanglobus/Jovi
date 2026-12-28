@@ -26,6 +26,7 @@ vi.mock("@tanstack/react-query", async () =>
   (await import("../../../test/screen.fake")).reactQuery(),
 );
 vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui());
+vi.mock("expo-status-bar", () => ({ StatusBar: "StatusBar" }));
 vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
 vi.mock("expo-crypto", () => ({ randomUUID: () => "0193b6a0-7c00-7000-8000-0000000000ff" }));
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());

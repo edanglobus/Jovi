@@ -217,7 +217,8 @@ function useBase(Kind: unknown, options: unknown) {
   const Made = Kind as new (c: unknown, o: unknown) => Observer;
   const observer = useObserver(() => new Made(client(), defaulted));
   observer.setOptions(defaulted);
-  return observer.getOptimisticResult(defaulted);
+  // As the real hook: a read that starts now says so in the first render.
+  return observer.getOptimisticResult({ ...defaulted, _optimisticResults: "optimistic" });
 }
 
 export async function reactQuery() {
@@ -348,6 +349,14 @@ const listParts = {
   NewGroups: ({ children }: Props) => children,
   ActionTiles: ({ actions: tiles }: Props) =>
     (tiles as Props[]).map((one) => host("ActionTile", one, null)),
+  AnswerTiles: ({ answers, onAnswer, disabled }: Props) =>
+    (answers as { id: string; label: string }[]).map(({ id, label }) =>
+      host("Button", { disabled, onPress: () => (onAnswer as (id: string) => void)(id) }, label),
+    ),
+  BottomSheet: ({ children, close, ...sheet }: Props) =>
+    host("BottomSheet", sheet, [children, host("IconButton", close as Props, null)]),
+  BluePage: ({ action, ...page }: Props) =>
+    host("BluePage", page, host("Button", action as Props, null)),
   FactRows: ({ rows }: Props) =>
     (rows as (Props & { action?: Props; copy?: Props })[]).map(({ action: link, copy, ...row }) =>
       host("FactRow", { ...row, onPress: copy?.onPress, accessibilityLabel: copy?.spoken }, [

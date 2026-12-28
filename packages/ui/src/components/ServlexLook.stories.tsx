@@ -6,6 +6,9 @@ import { Appearance, Text, View } from "react-native";
 import { NewGroups } from "../group-look";
 import { showLook, useColors } from "../look";
 import { ActionTiles } from "./ActionTiles";
+import { AnswerTiles } from "./AnswerTiles";
+import { BluePage } from "./BluePage";
+import { BottomSheet } from "./BottomSheet";
 import { Button } from "./Button";
 import { DayCard } from "./DayCard";
 import { DayNumbers } from "./DayNumbers";
@@ -338,6 +341,54 @@ export const JobPagePartsDark: StoryObj = {
   render: () => (
     <Page look="dark">
       <JobParts />
+    </Page>
+  ),
+};
+
+const HOW = ["Cash", "Card", "Zelle", "Other"].map((label) => ({ id: label, label }));
+const NO_BARS = { top: 0, bottom: 0 };
+
+function JobCloses() {
+  return (
+    <>
+      <View className="h-[430px]">
+        <BottomSheet
+          title="How did Lucy pay $160?"
+          line="You keep $56.00"
+          close={{ label: "Cancel", onPress: nothing }}
+          insets={NO_BARS}
+        >
+          <AnswerTiles label="How they paid" answers={HOW} onAnswer={nothing} />
+          <GroupCard>
+            <ListRow title="Parts used" line="None" />
+          </GroupCard>
+        </BottomSheet>
+      </View>
+      <View className="h-[430px]">
+        <BluePage
+          title="$56.00"
+          line="is yours. The job is closed."
+          notes={["You give the business $104.00."]}
+          action={{ label: "Next job", onPress: nothing }}
+          insets={NO_BARS}
+        />
+      </View>
+    </>
+  );
+}
+
+export const JobClose: StoryObj = {
+  render: () => (
+    <Page>
+      <JobCloses />
+    </Page>
+  ),
+};
+
+export const JobCloseDark: StoryObj = {
+  render: () => (
+    <Page look="dark">
+      <JobCloses />
     </Page>
   ),
 };
