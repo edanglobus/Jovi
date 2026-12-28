@@ -62,7 +62,10 @@ function EstimatesCard({ money, earlier, canSeeJobs }: CardProps) {
 function NothingLine({ words }: { words: readonly string[] }) {
   if (words.length === 0) return null;
   return (
-    <p style={{ ...text("subhead"), margin: 0, color: "var(--color-ink-muted)" }}>
+    <p
+      className="on-page is-bare"
+      style={{ ...text("subhead"), margin: 0, color: "var(--color-ink-muted)" }}
+    >
       {words.map((one) => `${one}.`).join(" ")}
     </p>
   );

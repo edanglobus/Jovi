@@ -26,7 +26,7 @@ export function CompareTable({ label, columns, rows, note }: CompareTableProps) 
   return (
     <div
       className={cn(
-        "@container box-border overflow-clip rounded-sheet border border-solid border-border-default bg-bg-surface font-sans",
+        "@container box-border overflow-clip rounded-sheet border border-solid border-border-default bg-bg-card font-sans",
         LINE_SHADOW,
       )}
     >

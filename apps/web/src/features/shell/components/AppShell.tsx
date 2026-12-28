@@ -2,6 +2,7 @@ import type { BusinessActions } from "@jovi/shared";
 import { Button } from "@jovi/ui/web";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { t } from "../../../i18n";
+import { PageBackground } from "../../appearance";
 import { AppLogo } from "../../brand";
 import { type LateJob, loadNewJob, NewJobDrawer } from "../../new-job";
 import { NotificationsBell } from "../../notifications";
@@ -37,10 +38,6 @@ function NewJobButton(props: { pathname: string; phone: boolean; onClick: () => 
     </Button>
   );
 }
-
-/** A background's own color, fading into the page's (B673). Clean has none. It scrolls away. */
-const TOP_COLOR =
-  "linear-gradient(var(--color-bg-top, var(--color-bg-page)), var(--color-bg-page) 260px)";
 
 /**
  * The frame of every owner page (ADR 0016, v4 B344): sidebar, toolbar and the content area. On a
@@ -124,12 +121,15 @@ export function AppShell({
           flex: 1,
           minInlineSize: 0,
           padding: phone ? "var(--space-lg)" : "var(--space-xl)",
-          // The street of Today is placed from its top (B673).
+          // The background fills it.
           position: "relative",
-          background: TOP_COLOR,
         }}
       >
-        <div style={{ maxInlineSize: CONTENT_MAX_WIDTH, marginInline: "auto" }}>
+        <PageBackground isPhone={phone} />
+        {/* Placed, so it is over the background. No layer of its own: a page's drawer goes over the sidebar. */}
+        <div
+          style={{ position: "relative", maxInlineSize: CONTENT_MAX_WIDTH, marginInline: "auto" }}
+        >
           {account?.failed || lateJobs.length > 0 ? (
             // Sticky, so it shows on a scrolled page too.
             <div style={{ position: "sticky", insetBlockStart: "var(--space-md)", zIndex: 1 }}>
@@ -151,9 +151,6 @@ export function AppShell({
           {phone || headers === 0 ? (
             <div
               style={{
-                // Over the street of Today, which starts at the top of `<main>` (B673).
-                position: "relative",
-                zIndex: 1,
                 display: "flex",
                 alignItems: "center",
                 gap: "var(--space-sm)",

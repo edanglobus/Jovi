@@ -1,54 +1,23 @@
-import type { StreetScene } from "@jovi/shared";
-import type { CSSProperties, ReactNode } from "react";
-import { BehindTitle, SmallBehindTitle } from "./BehindTitle";
-import { pictures } from "./Mascot";
+import { type SceneSize, type StreetScene, streetColors } from "@jovi/shared";
+import { PagePicture } from "./PagePicture";
 import { streetPictures } from "./street-pictures";
-import "./street.css";
 
-/** From the first house to the street's end, and to the mascot's far side. */
-const SIZES = { width: 750, needs: 290 };
+/** The houses' file. `lead`: the hill before the first house. */
+const HOUSES = { width: 836, height: 134, lead: 86 };
+/** The part a page shows: all of it, or on a phone the first houses with him. */
+const SHOWS: Record<SceneSize, number> = { wide: 750, narrow: 330 };
+const MASCOT = { start: 159, size: 108, ground: 0.94 };
 
-/** The mascot's street behind a page's header (the `<header>` inside). */
-export function MascotStreet({ sky, pose, children }: StreetScene & { children: ReactNode }) {
+/** The mascot's street, behind all of the box it is in. */
+export function MascotStreet({ sky, pose, size }: StreetScene & { size: SceneSize }) {
   return (
-    <BehindTitle {...SIZES} picture={(place) => <Street sky={sky} pose={pose} place={place} />}>
-      {children}
-    </BehindTitle>
-  );
-}
-
-/** The same street, small, for the picture of a page. */
-export function SmallMascotStreet({ sky, pose }: StreetScene) {
-  return (
-    <SmallBehindTitle>
-      <Street sky={sky} pose={pose} place={{ start: "50%", isShort: false }} />
-    </SmallBehindTitle>
-  );
-}
-
-function Street({
-  sky,
-  pose,
-  place,
-}: StreetScene & {
-  place: { start: CSSProperties["insetInlineStart"]; isShort: boolean; under?: number } | null;
-}) {
-  return (
-    <>
-      <img className="street-sky" src={streetPictures[sky].sky} alt="" />
-      {place === null ? null : (
-        <span
-          className="street-houses"
-          style={{ insetInlineStart: place.start, scale: place.under }}
-        >
-          <img
-            className={place.isShort ? "fades-out" : undefined}
-            src={streetPictures[sky].houses}
-            alt=""
-          />
-          {pose ? <img className="street-mascot" src={pictures[pose]} alt="" /> : null}
-        </span>
-      )}
-    </>
+    <PagePicture
+      {...HOUSES}
+      sky={streetColors[sky].sky}
+      ground={streetColors[sky].ground}
+      src={streetPictures[sky]}
+      shows={SHOWS[size]}
+      mascot={pose ? { pose, ...MASCOT } : null}
+    />
   );
 }

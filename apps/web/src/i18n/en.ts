@@ -2533,8 +2533,7 @@ When you're done, tell me: how many jobs my file has, how many rows you wrote, t
   "settings.appearance.look.dark": "Dark",
   "settings.appearance.look.device": "Same as device",
   "settings.appearance.background": "Background",
-  "settings.appearance.backgroundLine":
-    "The pictures show on Today. The colors show on every page.",
+  "settings.appearance.backgroundLine": "It fills every page, behind your cards.",
   "settings.appearance.background.clean": "Clean",
   "settings.appearance.background.street": "{name}'s street",
   "settings.appearance.background.road": "The S road",

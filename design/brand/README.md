@@ -31,11 +31,11 @@ names him or a picture, so a change stays here:
    draws the files of the apps, the invite email and the phone notices (needs `cwebp`). `peek.webp` cut at another height: `MASCOT_PEEK` in `constants/mascot.ts`
 3. A pose that is new to an app: add it to `PICTURES` in the script, run it, then to `pictures` in that app's
    `features/brand/Mascot.tsx`. A whole new pose: `MASCOT_POSES` too
-4. His street behind Today (B673): `street-sky-*.svg` and `street-houses-*.svg` in `apps/web/src/features/brand/assets`, drawn from
-   `design/v4/backgrounds/scenes`. The sky stretches, its last 150 px fade into the page. The houses keep their size, the first one at x 426
+4. His street behind the pages (B673), with him on Today only: `street-houses-*.svg` in `apps/web/src/features/brand/assets`, drawn from
+   `design/v4/backgrounds/scenes`. The sky is a color that fills the page (`street-pictures.ts`), the houses stand at the bottom
    On the phone (B676) the same street is drawn in code: `apps/mobile/src/features/brand/Street.tsx`, its colors in
    `packages/tokens/src/street-colors.ts`
-5. He also stands in two scenes behind Today, The workshop (`lean`) and Up close (`peek`, B780): place and size are `sceneMascots` in
+5. He also stands in two scenes, on Today only, The workshop (`lean`) and Up close (`peek`, B780): place and size are `sceneMascots` in
    `packages/tokens/src/scenes/draw-scene.ts`. Look at both after a change of these poses
 6. His yellow: `bg/mascot` in `packages/tokens`
 

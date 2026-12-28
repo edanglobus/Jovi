@@ -135,7 +135,8 @@ export const en = {
   "appearance.background.sky": "Sky",
   "appearance.background.sand": "Sand",
   "appearance.background.sage": "Sage",
-  "appearance.onlyYou": "Only you see this, on this phone. The pictures show on Today.",
+  "appearance.onlyYou":
+    "Only you see this, on this phone. The background is on Today, Jobs, Money and Me.",
   // Me > Account (B44, "Account" since B324). Design: new-account-access-and-roles
   "me.login.title": "Account",
   "me.login.subtitle": `How you get into ${PRODUCT_NAME}. One login for every business you work with.`,

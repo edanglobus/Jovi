@@ -38,6 +38,7 @@ const dark: Colors = {
   "text/placeholder": "#66758A",
   "bg/page": "#0B1420",
   "bg/surface": "#152132",
+  "bg/card": "#152132",
   "bg/hover": "#1A283B",
   "bg/selected": "#1C2A3D",
   "bg/brand-subtle": "#182A47",
@@ -90,9 +91,22 @@ function changes(
     "bg/selected": selected,
     "bg/hover": hover,
     "border/default": border,
-    ...(surface && { "bg/surface": surface }),
+    ...(surface && { "bg/surface": surface, "bg/card": surface }),
   };
 }
+
+/** A drawing behind the page: 92% of the surface, so a little of it shows through a card. */
+const SEE_THROUGH: Background[] = [
+  "street",
+  "road",
+  "workshop",
+  "town",
+  "lights",
+  "kites",
+  "close",
+];
+const cardOn = (background: Background, surface: string): Colors =>
+  SEE_THROUGH.includes(background) ? { "bg/card": `${surface}EB` } : {};
 
 const skyLight = changes("#CFE0FF", "#F4F7FC", "#EBF1FA", "#F4F7FC", "#DCE4F0");
 const skyDark = changes("#1B3A73", "#0B1424", "#1C2B44", "#1A2840", "#2A3B56");
@@ -145,8 +159,10 @@ function expected(look: Look, background: Background): Colors {
   const light = Object.fromEntries(
     Object.keys(dark).map((name) => [name, vars[varName(name)] ?? ""]),
   );
-  const base = look === "dark" ? dark : { ...light, "text/on-mascot": "#0E1B2B" };
-  return { ...base, ...backgroundChanges[look][background] };
+  const base =
+    look === "dark" ? dark : { ...light, "text/on-mascot": "#0E1B2B", "bg/card": "#FFFFFF" };
+  const colors: Colors = { ...base, ...backgroundChanges[look][background] };
+  return { ...colors, ...cardOn(background, colors["bg/surface"] ?? "") };
 }
 
 /** colorsFor's { text: { onAction } } as { "text/on-action" }. */

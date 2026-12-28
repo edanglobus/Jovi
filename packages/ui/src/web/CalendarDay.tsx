@@ -94,7 +94,7 @@ export function CalendarDay({ label, fromHour, hours, now, columns }: CalendarDa
       // What takes the focus stops beside the hours and under the names, never behind them.
       style={{ scrollPaddingBlockStart: HEAD_HEIGHT, scrollPaddingInlineStart: HOURS_WIDTH }}
       // The page's title and toolbar are over it.
-      className="max-h-[max(400px,calc(100dvh-200px))] overflow-auto rounded-card border border-solid border-border-default bg-bg-surface font-sans"
+      className="max-h-[max(400px,calc(100dvh-200px))] overflow-auto rounded-card border border-solid border-border-default bg-bg-card font-sans"
     >
       <div className="relative flex min-w-fit">
         {shownNow ? (

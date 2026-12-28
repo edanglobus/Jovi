@@ -67,7 +67,7 @@ function CompareChips({ months, choices, menu, onMenu, onPick, onShow }: ChipPro
         onOpen={(open) => onMenu(open ? "a" : null)}
         onPick={(month) => onPick("a", month)}
       />
-      <span style={{ ...text("subhead"), color: "var(--color-ink-muted)" }}>
+      <span style={{ ...text("subhead"), color: "var(--color-text-secondary)" }}>
         {t("insights.vs")}
       </span>
       <MonthMenu

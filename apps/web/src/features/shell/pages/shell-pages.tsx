@@ -17,6 +17,7 @@ export function ComingSoonPage({ section }: { section: SectionKey }) {
 export function NotFoundPage() {
   return (
     <section
+      className="on-page"
       style={{
         display: "flex",
         flexDirection: "column",

@@ -32,7 +32,7 @@ export type LineItemsProps = {
   plain?: boolean;
 };
 
-const BOX = "overflow-clip rounded-sheet border border-solid border-border-default bg-bg-surface";
+const BOX = "overflow-clip rounded-sheet border border-solid border-border-default bg-bg-card";
 const BOX_PADDING = "px-4 @min-[560px]:px-5";
 const WIDE = "@min-[560px]:grid-cols-[minmax(0,1fr)_72px_112px_104px]";
 const WIDE_WITH_REMOVE = "@min-[560px]:grid-cols-[minmax(0,1fr)_72px_112px_96px_32px]";

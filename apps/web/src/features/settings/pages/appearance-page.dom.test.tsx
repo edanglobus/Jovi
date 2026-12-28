@@ -3,7 +3,7 @@
 import { BACKGROUND_CHOICES, type BusinessActions } from "@jovi/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { A, OWNER_ACTIONS } from "../../../../test/auth.fake";
-import { scenesIn } from "../../../../test/street-layout.fake";
+import { scenesIn } from "../../../../test/background-pictures.fake";
 import {
   background,
   close,
@@ -237,7 +237,7 @@ describe("Background (B673)", () => {
     await open();
 
     const said = words(document.querySelector("main"));
-    const line = "The pictures show on Today. The colors show on every page.";
+    const line = "It fills every page, behind your cards.";
     expect(groups().map(nameOf)).toEqual(["Look", "Background"]);
     expect(radios("Background").map(nameOf)).toEqual(NAMES);
     expect(picked("Background")).toEqual(["Clean"]);

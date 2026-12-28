@@ -10,8 +10,8 @@
 // phone-tabbar--right-to-left   as with-action, laid out right to left
 // phone-tabpage--full           title "Today", subtitle "4 jobs · $895 booked", `start` the collapsed
 //                               Logo "Servlex", `end` a Button "Saved sets", `topInset` 59
-// phone-tabpage--with-picture   title "Today", `end` a Button "Bell", `backdrop` a box "picture" from
-//                               `wordsEnd` to the screen's end
+// phone-tabpage--with-background   title "Today", `end` a Button "Bell", a `background`, and a scroll "scroll"
+//                               longer than the screen that has the title
 import { tokens } from "@jovi/tokens";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { box, open, rgb } from "./phone-page";
@@ -277,14 +277,14 @@ test.describe("TabPage", () => {
     await expect(name).toHaveCSS("font-size", "30px");
   });
 
-  test("Given a subtitle, then it is under the title in text/tertiary", async ({ page }) => {
+  test("Given a subtitle, then it is under the title in text/secondary", async ({ page }) => {
     await open(page, "phone-tabpage--full");
     const subtitle = page.getByText("4 jobs · $895 booked", { exact: true });
 
     const [above, under] = [await box(title(page)), await box(subtitle)];
 
     expect(under.y).toBeGreaterThanOrEqual(above.bottom - 1);
-    await expect(subtitle).toHaveCSS("color", rgb(text.tertiary));
+    await expect(subtitle).toHaveCSS("color", rgb(text.secondary));
   });
 
   test("Given start and end, then they are on the title's row, before and after it", async ({
@@ -304,18 +304,21 @@ test.describe("TabPage", () => {
     }
   });
 
-  // B823: a bell on the picture hid the mascot's face.
-  test("Given a picture, then the end stands beside the title and the picture starts after it", async ({
+  // Spec: agent-os/specs/2026-12-28-1000-full-page-backgrounds
+  test("Given a background, then the button is at the screen's end, and once the title is gone it is in a bar with the page's name", async ({
     page,
   }) => {
-    await open(page, "phone-tabpage--with-picture");
+    await open(page, "phone-tabpage--with-background");
+    const bell = page.getByRole("button", { name: "Bell", exact: true });
+    const atTop = await box(bell);
 
-    const words = await box(title(page));
-    const bell = await box(page.getByRole("button", { name: "Bell", exact: true }));
-    const picture = await box(page.getByTestId("picture"));
+    await page.getByTestId("scroll").evaluate((list) => list.scrollTo(0, 300));
+    await expect(bell).toHaveCount(2);
+    const inBar = await box(bell.first());
 
-    expect(bell.x - words.endX).toBeGreaterThanOrEqual(0);
-    expect(bell.x - words.endX).toBeLessThan(20);
-    expect(picture.x).toBeGreaterThanOrEqual(bell.endX - 1);
+    expect(atTop.endX).toBe(screen(page).width - 20);
+    expect(inBar.endX).toBe(atTop.endX);
+    expect(inBar.y).toBeGreaterThanOrEqual(59);
+    expect(inBar.bottom).toBeLessThanOrEqual(59 + 48);
   });
 });

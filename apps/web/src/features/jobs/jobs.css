@@ -12,9 +12,3 @@
   object-fit: contain;
   border-radius: var(--radius-md);
 }
-
-@media (max-width: 599.98px) {
-  .jobs-import {
-    display: none;
-  }
-}

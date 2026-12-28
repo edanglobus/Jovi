@@ -39,3 +39,14 @@ Each picture has the phone and the web, in Light and Dark. The drawings are code
 | `more/lights`   | B780, B781, B782 | Rooms light up as jobs close       |
 | `more/kites`    | B780, B781, B782 | No. In Dark: star pictures         |
 | `more/close`    | B780, B781, B782 | No                                 |
+
+## The whole page (approved 2026-12-28)
+
+Edan approved these: the background fills every main page and stays while the page scrolls. They win over the pictures above, where
+it stands by Today's title only. Rules: `agent-os/specs/2026-12-28-1000-full-page-backgrounds/shape.md`.
+
+| Picture                       | Shows                                                        |
+| ----------------------------- | ------------------------------------------------------------ |
+| `full-page/1-iphone`          | Today at the top, scrolled, at its end and in Dark, and Jobs |
+| `full-page/2-web`             | Today at the top, scrolled and in Dark, and Money            |
+| `full-page/3-all-backgrounds` | Every background                                             |

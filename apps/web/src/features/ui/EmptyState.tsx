@@ -16,6 +16,7 @@ export function EmptyState({
 }) {
   return (
     <section
+      className="on-page"
       style={{
         display: "flex",
         flexDirection: "column",

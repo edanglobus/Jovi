@@ -1610,3 +1610,6 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-27 [api] (B884) a business's saved `address_country` is always `US` (the apps write it) -> the country comes from its time zone, `countriesOf` in `integrations/maps/countries.ts`
 - 2026-12-28 [design] built screens go into Figma as real layers with `html_to_figma` (up to 20 `.cap` elements in one call): inline the CSS, put popovers last in their screen, and keep one screen's CSS apart from another's -> look at each section once after the import
 - 2026-12-28 [git] GitHub deletes the branch when a PR merges, so `--force-with-lease` answers "stale info" on the next push -> `git fetch --prune`, then a plain push
+- 2026-12-28 [ui] a picture behind a title looked fine in a small browser and "cut half of the screen" on a real iPhone -> a background fills the page and stays; look at a full-height phone, at the top, scrolled and at the end
+- 2026-12-28 [ui] cards that let a drawing through fail AA at 90% (small gray words over the darkest color) -> 92%, and the test in `@jovi/tokens` goes over every color of every drawing
+- 2026-12-28 [web] a class of `@jovi/ui`'s own CSS that reads tokens makes Tailwind write them all on `:root` again -> a `@custom-variant` there, plain CSS in the app

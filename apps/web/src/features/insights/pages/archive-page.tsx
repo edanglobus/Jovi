@@ -228,7 +228,10 @@ export function ArchivePanel({
             card={cardOf}
           />
           {importedNote ? (
-            <p style={{ ...text("subhead"), margin: 0, color: "var(--color-ink-muted)" }}>
+            <p
+              className="on-page is-bare"
+              style={{ ...text("subhead"), margin: 0, color: "var(--color-ink-muted)" }}
+            >
               {importedNote}
             </p>
           ) : null}

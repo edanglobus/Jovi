@@ -1,8 +1,8 @@
-// Spec: agent-os/specs/2026-12-26-1800-more-backgrounds (B780).
+// Specs: agent-os/specs/2026-12-26-1800-more-backgrounds (B780), 2026-12-28-1000-full-page-backgrounds.
 import { describe, expect, it } from "vitest";
 import { colorsFor } from "../colors-for";
 import { contrastRatio } from "../contrast";
-import { drawScene, sceneBox, sceneMascots, sceneNeeds, sceneSkies } from "./draw-scene";
+import { drawScene, sceneBox, sceneGrounds, sceneMascots, sceneSkies } from "./draw-scene";
 import { partsDone, SCENES, type SceneSize } from "./scene";
 
 const SIZES: SceneSize[] = ["wide", "narrow"];
@@ -17,14 +17,12 @@ describe("the scenes", () => {
   it.each(every)("Given $scene, $size in $look, then it is one whole drawing in its box", (one) => {
     const svg = drawScene({ ...one, ...DAY });
 
-    const { width, height, lead } = sceneBox(one.size);
+    const { width, height } = sceneBox(one.size);
     expect(svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" .*<\/svg>$/);
     expect(svg).toContain(`width="${width}" height="${height}"`);
     expect(svg).not.toMatch(/NaN|undefined|Infinity/);
     expect(count(svg, "<g")).toBe(count(svg, "</g>"));
-    // What must be free is part of the drawing.
-    expect(sceneNeeds[one.scene][one.size]).toBeLessThanOrEqual(width - lead);
-    // A phone draws it while Today opens: the wide one is the largest.
+    // A phone draws it while a page opens: the wide one is the largest.
     expect(svg.length).toBeLessThan(14_000);
   });
 
@@ -54,6 +52,57 @@ describe("the scenes", () => {
         expect(contrastRatio(text.primary, sky)).toBeGreaterThanOrEqual(4.5);
         expect(contrastRatio(text.secondary, sky)).toBeGreaterThanOrEqual(4.5);
       }
+    },
+  );
+});
+
+/** `part` of the first color over the second. */
+const over = (first: string, second: string, part: number) =>
+  `#${[1, 3, 5]
+    .map((at) => {
+      const [a, b] = [first, second].map((hex) => Number.parseInt(hex.slice(at, at + 2), 16));
+      return Math.round((a ?? 0) * part + (b ?? 0) * (1 - part))
+        .toString(16)
+        .padStart(2, "0");
+    })
+    .join("")}`;
+/** Of the mascot, a picture: his blues, his ink and his eyes. */
+const MASCOT_COLORS = ["#1A36B8", "#2F5BEA", "#0E1B2B", "#FFFFFF"];
+
+describe("words on a card over a drawing", () => {
+  it.each(SCENES.flatMap((scene) => LOOKS.map((look) => ({ scene, look }))))(
+    "Given $scene in $look, then every word on a card passes AA over each of its colors",
+    ({ scene, look }) => {
+      const { bg, text, status, money } = colorsFor(look, scene);
+      const drawn = SIZES.flatMap((size) => {
+        const svg = drawScene({ scene, size, look, share: 1, hasMascot: true });
+        return [...svg.matchAll(/#[0-9A-Fa-f]{6}/g)].map(([hex]) => hex);
+      });
+      const behind = new Set([
+        ...drawn,
+        ...MASCOT_COLORS,
+        ...sceneSkies[scene][look],
+        sceneGrounds[scene][look],
+      ]);
+      const words = [
+        text.primary,
+        text.secondary,
+        text.tertiary,
+        text.link,
+        status.warning,
+        status.danger,
+        money.positive,
+      ];
+      const solid = Number.parseInt(bg.card.slice(7), 16) / 255;
+
+      const worst = Math.min(
+        ...[...behind].flatMap((color) =>
+          words.map((word) => contrastRatio(word, over(bg.card, color, solid))),
+        ),
+      );
+
+      expect(solid).toBeLessThan(1);
+      expect(worst).toBeGreaterThanOrEqual(4.5);
     },
   );
 });
@@ -96,12 +145,12 @@ describe("what changes with the day", () => {
   );
 });
 
-// The drawing starts after its lead, 430 on the x of its parts.
-const START = 430;
+/** The page's end, on the x of the web's drawing. */
+const END = 1176;
 const ROOM = /<rect x="([\d.]+)"[^>]* width="([\d.]+)"[^>]* fill="#FFE7A3"/g;
 const GREEN_PIN = /translate\(([\d.]+) [\d.]+\)[^>]*><ellipse[^>]*><path[^>]* fill="#12A06E"/g;
 
-it("Given the first closed job, then what it changes on the web is in the part New job never hides", () => {
+it("Given the first closed job, then what it changes on the web is whole on the page", () => {
   const draw = (scene: "road" | "lights") =>
     drawScene({ scene, size: "wide", look: "light", share: 0.25, hasMascot: true });
 
@@ -110,8 +159,8 @@ it("Given the first closed job, then what it changes on the web is in the part N
 
   expect(rooms).toHaveLength(3);
   expect(pins).toHaveLength(1);
-  expect(Math.max(...rooms) - START).toBeLessThanOrEqual(sceneNeeds.lights.wide);
-  expect(Math.max(...pins) - START).toBeLessThan(sceneNeeds.road.wide);
+  expect(Math.max(...rooms)).toBeLessThan(END);
+  expect(Math.max(...pins)).toBeLessThan(END);
 });
 
 describe("the mascot in a scene", () => {
@@ -124,13 +173,14 @@ describe("the mascot in a scene", () => {
     expect(without).not.toContain("stroke-dasharray");
   });
 
-  it.each(["workshop", "close"] as const)("Given %s, then he stands in the free part", (scene) => {
+  it.each(["workshop", "close"] as const)("Given %s, then he stands on the page", (scene) => {
     for (const size of SIZES) {
       const { start, size: side } = sceneMascots[scene][size];
       const middle = start + side / 2;
+      const { width, lead } = sceneBox(size);
 
       expect(middle).toBeGreaterThan(0);
-      expect(middle).toBeLessThan(sceneNeeds[scene][size]);
+      expect(middle).toBeLessThan(width - lead);
     }
   });
 });

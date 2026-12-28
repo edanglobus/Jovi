@@ -16,8 +16,7 @@ import {
 } from "@jovi/ui";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
-import { SmallMascotStreet, SmallScene } from "../../brand";
-import { backOr } from "../../shell";
+import { MascotStreet, Scene } from "../../brand";
 import {
   backgroundStore,
   lookStore,
@@ -30,16 +29,18 @@ import { backgroundWords, lookWords } from "../words";
 const MORNING_HOUR = 9;
 /** A day under way, so a small scene shows what changes with it. */
 const PART_CLOSED = 0.5;
+/** The ground on a small page: as much of it as behind the tab bar on a real one. */
+const FOOT = 14;
 
 /** Me > Appearance (design/v4/backgrounds/phone-appearance.png). A press is on at once: no Save. */
-export function AppearanceScreen() {
+export function AppearanceScreen({ onBack }: { onBack: () => void }) {
   const insets = useSafeAreaInsets();
   const look = useLook();
   return (
     <DetailPage
       title={t("appearance.title")}
       backLabel={t("tabs.me")}
-      onBack={() => backOr("/me")}
+      onBack={onBack}
       insets={insets}
     >
       <PageSection title={t("appearance.look")}>
@@ -77,13 +78,15 @@ export function AppearanceScreen() {
   );
 }
 
-/** What this background has behind Today's title, small. A color alone has nothing. */
+/** What this background has behind a page, small. A color alone has nothing. */
 function SmallPicture({ of }: { of: BackgroundChoice }) {
   const look = useLook();
   if (of === "street") {
     const { sky } = streetScene({ look, hour: MORNING_HOUR, jobs: null });
-    return <SmallMascotStreet sky={sky} pose="wave" />;
+    return <MascotStreet sky={sky} pose="wave" foot={FOOT} />;
   }
   const scene = sceneOf(of);
-  return scene ? <SmallScene scene={scene} look={look} share={PART_CLOSED} hasMascot /> : null;
+  return scene ? (
+    <Scene scene={scene} look={look} share={PART_CLOSED} hasMascot size="narrow" foot={FOOT} />
+  ) : null;
 }

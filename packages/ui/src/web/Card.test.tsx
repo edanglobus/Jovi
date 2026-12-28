@@ -6,13 +6,7 @@ import { Card } from "./index";
 describe("@jovi/ui/web Card", () => {
   it("Given <Card>, then it is white, 1 px border-border-default, rounded-card, padding 16, and a className is merged (a later padding wins)", () => {
     const out = renderToStaticMarkup(<Card>Body</Card>);
-    for (const name of [
-      "bg-bg-surface",
-      "border",
-      "border-border-default",
-      "rounded-card",
-      "p-4",
-    ]) {
+    for (const name of ["bg-bg-card", "border", "border-border-default", "rounded-card", "p-4"]) {
       expect(out, name).toContain(name);
     }
     expect(out).toContain(">Body<");

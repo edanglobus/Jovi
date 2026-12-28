@@ -18,7 +18,7 @@ export type DataTableCardsProps<Row extends object> = {
 };
 
 const CARD =
-  "m-0 box-border shrink-0 overflow-clip rounded-card border border-border-default bg-bg-surface";
+  "m-0 box-border shrink-0 overflow-clip rounded-card border border-border-default bg-bg-card";
 
 export function DataTableCards<Row extends object>({
   label,

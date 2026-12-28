@@ -67,7 +67,7 @@ export function GroupCard({
     <View
       {...props}
       style={[LINE_SHADOW, style]}
-      className="overflow-hidden rounded-phone-card border border-border-default bg-bg-surface"
+      className="overflow-hidden rounded-phone-card border border-border-default bg-bg-card"
     >
       {title || action ? (
         <View

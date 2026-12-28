@@ -1,5 +1,5 @@
-// The pictures behind Today's title (spec 2026-12-26-1800-more-backgrounds): one drawing for the web and
-// the phone, as SVG text. Decoration, so their colors are their own and not semantic.
+// The pictures behind a page (specs 2026-12-26-1800-more-backgrounds, 2026-12-28-1000-full-page-backgrounds): one
+// drawing for the web and the phone, as SVG text. Decoration, so their colors are their own and not semantic.
 import type { Look } from "../colors-for";
 import { drawCloseScene } from "./close";
 import { drawKitesScene } from "./kites";
@@ -18,7 +18,7 @@ const DRAW: Record<Scene, (day: SceneDay) => string> = {
   close: drawCloseScene,
 };
 
-/** From top to bottom, behind the drawing. The bottom color runs on into `bg/page` under the first card. */
+/** From the page's top to where the drawing stands. */
 export const sceneSkies: Record<Scene, Record<Look, readonly [top: string, bottom: string]>> = {
   road: { light: ["#BFE3FF", "#FFF1D6"], dark: ["#071A2C", "#17405A"] },
   workshop: { light: ["#FFD8C0", "#FFE9DA"], dark: ["#2A1712", "#4A2A1E"] },
@@ -28,29 +28,26 @@ export const sceneSkies: Record<Scene, Record<Look, readonly [top: string, botto
   close: { light: ["#FFDD7E", "#FFF0C2"], dark: ["#0A1A4A", "#1E3F9E"] },
 };
 
-/** The drawing's box in px. `lead`: the part before the title's words end, for soft ground only. */
+/** The drawing's box in px. `lead`: its start, with soft ground only: out of the page. */
 export const sceneBox = (size: SceneSize) => {
   const { start, lead, end, ground } = FRAMES[size];
   return { width: end - start + lead, height: ground, lead };
 };
 
-/**
- * What must be free beside the words, from the drawing's start in px, or the scene is only its sky:
- * its main part is then never cut or under a button: he, or what the first closed job changes. The rest may
- * run on under the buttons.
- */
-export const sceneNeeds: Record<Scene, Record<SceneSize, number>> = {
-  road: { wide: 430, narrow: 158 },
-  workshop: { wide: 385, narrow: 158 },
-  town: { wide: 340, narrow: 158 },
-  lights: { wide: 420, narrow: 158 },
-  kites: { wide: 340, narrow: 158 },
-  close: { wide: 430, narrow: 158 },
+/** The color a drawing stands on, from its bottom to the screen's end. */
+export const sceneGrounds: Record<Scene, Record<Look, string>> = {
+  road: { light: "#9BD3B2", dark: "#103543" },
+  workshop: { light: "#FFE9DA", dark: "#4A2A1E" },
+  town: { light: "#E2D9FB", dark: "#1E1548" },
+  lights: { light: "#CDEDE6", dark: "#0F3039" },
+  kites: { light: "#FBFDFF", dark: "#203277" },
+  // He looks out from behind the screen's end.
+  close: { light: "#FFF0C2", dark: "#1E3F9E" },
 };
 
 /**
- * Where the mascot stands, in px from the drawing's start. `ground`: the part of his picture's height that
- * is at the first card. Only these scenes have him.
+ * Where the mascot stands, in px from the drawing's `lead`. `ground`: the part of his picture's height that
+ * is over the ground. Only these scenes have him.
  */
 export const sceneMascots = {
   workshop: {
@@ -59,7 +56,7 @@ export const sceneMascots = {
     wide: { start: 242, size: 136 },
     narrow: { start: 59, size: 100 },
   },
-  // Only from his handle to his eyes: the rest of him is behind the first card.
+  // Only from his handle to his eyes: the rest of him is under the page's end.
   close: {
     pose: "peek",
     ground: 0.452,

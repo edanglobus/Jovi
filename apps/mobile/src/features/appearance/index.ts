@@ -1,6 +1,8 @@
 // Door of the appearance feature (B675, B676): the look and the background this phone keeps, on every
-// page, Me > Appearance, and the picture on Today.
+// page, Me > Appearance, and the picture behind the tabs.
+
+export { useDayOnPage } from "./day-store";
 export { AppearanceScreen } from "./screens/AppearanceScreen";
 export { isAlwaysLight, useLookOnPhone } from "./use-look-on-phone";
-export { useTodayPicture } from "./use-today-picture";
+export { usePageBackground } from "./use-page-background";
 export { useLookWord } from "./words";

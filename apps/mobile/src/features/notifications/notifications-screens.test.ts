@@ -35,6 +35,7 @@ vi.mock("react-native-safe-area-context", async () =>
 vi.mock("@tanstack/react-query", async () =>
   (await import("../../../test/screen.fake")).reactQuery(),
 );
+vi.mock("../appearance", () => ({ usePageBackground: () => undefined }));
 vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui());
 vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
 vi.mock("expo-linking", async () => (await import("../../../test/screen.fake")).expoLinking());

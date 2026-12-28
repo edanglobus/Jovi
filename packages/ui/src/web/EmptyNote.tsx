@@ -12,7 +12,7 @@ export type EmptyNoteProps = {
 
 export function EmptyNote({ icon, title, body }: EmptyNoteProps) {
   return (
-    <section className="m-0 box-border flex items-center gap-3 rounded-card border border-solid border-border-default bg-bg-surface px-4 py-3 font-sans">
+    <section className="m-0 box-border flex items-center gap-3 rounded-card border border-solid border-border-default bg-bg-card px-4 py-3 font-sans">
       <span
         aria-hidden="true"
         className="flex size-9 shrink-0 items-center justify-center rounded-full bg-bg-selected text-text-primary"
