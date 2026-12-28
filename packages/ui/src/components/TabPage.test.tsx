@@ -57,6 +57,18 @@ describe("@jovi/ui TabPage", () => {
     view.done();
   });
 
+  // Spec: agent-os/specs/2026-12-28-1400-servlex-look (B899)
+  it("Given a line over the title, then it is read before it", () => {
+    const view = mount(
+      <TabPage title="Today" over="Monday, December 28" topInset={59}>
+        <Badge>{ROWS}</Badge>
+      </TabPage>,
+    );
+
+    expect(lines(view.host).slice(0, 2)).toEqual(["Monday, December 28", "Today"]);
+    view.done();
+  });
+
   it("Given a subtitle, then it is under the title; given none, then no empty line is drawn", () => {
     const page = (subtitle?: string) => (
       <TabPage title="Today" topInset={59} {...(subtitle ? { subtitle } : {})}>

@@ -1620,3 +1620,6 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-28 [ui] cards that let a drawing through fail AA at 90% (small gray words over the darkest color) -> 92%, and the test in `@jovi/tokens` goes over every color of every drawing
 - 2026-12-28 [web] a class of `@jovi/ui`'s own CSS that reads tokens makes Tailwind write them all on `:root` again -> a `@custom-variant` there, plain CSS in the app
 - 2026-12-28 [design] a drawing can break a rule nobody was looking at (an offer showed the street, which a tech may not see before accepting) -> read `reference/v0-acceptance.md` for each screen before asking for a yes
+- 2026-12-28 [ui] buttons that wait behind a row showed as a thin blue line at the group's round corners -> draw nothing behind a row at rest (`opacity` from the row's place)
+- 2026-12-28 [mobile] the real phone pages were seen in a browser in minutes: Vite on react-native-web, `expo-*` stubs made from the names the app imports, and a fake `app-auth.ts` whose `api.call` answers from the route's schema -> do it for each new page, before the reviews
+- 2026-12-28 [ci] new pictures of stories made in a cloud session failed CI by 3% on text -> take `*-actual.png` of the failed run as the baseline, after looking at both

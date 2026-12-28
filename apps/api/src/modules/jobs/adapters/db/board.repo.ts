@@ -1,10 +1,12 @@
 // Postgres side of BoardRepo: jobs.board (migration 20261214172000, number 20261215062200,
 // tech id 20261215084000, customer name 20261215160000, Today 20261222230000,
-// unpaid 20261224183000, coming up 20261227220000, tax 20261227231000, left 20270103000000).
+// unpaid 20261224183000, coming up 20261227220000, tax 20261227231000, left 20270103000000,
+// place, price and paid 20270103030000).
 import {
   type BoardJob,
   jobNumberSchema,
   jobStatuses,
+  paymentMethods,
   type TodayItem,
   type TodayTech,
 } from "@jovi/shared";
@@ -29,6 +31,11 @@ const boardRow = z
     amount_cents: z.int().nullable(),
     // Left out by a database from before B738.
     tax_cents: z.int().nullish(),
+    // Left out by a database from before B923.
+    address: z.string().nullish(),
+    quoted_price_cents: z.int().nullish(),
+    duration_minutes: z.int().optional(),
+    payment_method: z.enum(paymentMethods).nullish(),
   })
   .transform(
     (r): BoardJob => ({
@@ -45,6 +52,10 @@ const boardRow = z
       offeredTo: r.offered_to,
       amountCents: r.amount_cents,
       taxCents: r.tax_cents,
+      address: r.address,
+      quotedPriceCents: r.quoted_price_cents,
+      minutes: r.duration_minutes,
+      paymentMethod: r.payment_method,
     }),
   );
 
@@ -151,6 +162,8 @@ const boardAnswer = z
       })
       .nullable()
       .default(null),
+    // Left out by a database from before B923; null for someone who can't see invoices.
+    owed_jobs: z.array(z.uuid()).nullish(),
   })
   .transform(
     (b): BoardRead => ({
@@ -158,8 +171,11 @@ const boardAnswer = z
       day: b.day,
       openNow: b.open_now,
       today: b.today,
-      closed: b.closed,
+      closed: b.owed_jobs
+        ? b.closed.map((job) => ({ ...job, isUnpaid: b.owed_jobs?.includes(job.id) ?? false }))
+        : b.closed,
       revenueCents: b.revenue_cents,
+      seesPaid: b.owed_jobs !== null,
       needsYou: b.needs_you,
       needsYouCount: b.needs_you_count,
       unpaid: b.unpaid && { invoices: b.unpaid.invoices, totalCents: b.unpaid.total_cents },

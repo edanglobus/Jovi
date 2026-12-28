@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, formatDay, formatTime, weekdayName } from "./date";
+import { formatDate, formatDay, formatLongDay, formatTime, weekdayName } from "./date";
 
 // ICU puts a narrow no-break space before AM/PM; compare with plain spaces.
 const plain = (text: string) => text.replace(/\u202f/g, " ");
@@ -49,5 +49,11 @@ describe("formatDay and weekdayName (B195)", () => {
       "Monday",
       "Friday",
     ]);
+  });
+});
+
+describe("formatLongDay (B899)", () => {
+  it('Given Dec 28, 2026, when shown over a title, then it reads "Monday, December 28"', () => {
+    expect(formatLongDay("2026-12-28", "en-US")).toBe("Monday, December 28");
   });
 });

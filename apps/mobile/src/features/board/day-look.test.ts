@@ -1,0 +1,303 @@
+// Spec: agent-os/specs/2026-12-28-1400-servlex-look (Today, the owner, B899): what the new Today says and what a
+// press does. Data: apps/mobile/test/board.fake.ts, 9:41 AM on Tuesday, December 22 in Chicago.
+import type { Board, BoardJob } from "@jovi/shared";
+import { describe, expect, it } from "vitest";
+import {
+  A,
+  at,
+  B,
+  board,
+  CARLOS,
+  DANI,
+  job,
+  kevins,
+  lindas,
+  ME,
+  MIKE,
+  MIKE_PHONE,
+  me,
+  NOW,
+  OWNER,
+  roles,
+  sarahs,
+  TECH,
+  tech,
+  without,
+} from "../../../test/board.fake";
+import {
+  dayCard,
+  dayGroups,
+  dayMoney,
+  dayProgress,
+  daysOf,
+  dayTiles,
+  laterGroup,
+  mostUrgent,
+} from "./day-look";
+
+const plain = (text: string | undefined) => text?.replace(/\u202f/g, " ");
+const techs = [tech(CARLOS, "Carlos Diaz"), tech(MIKE, "Mike"), tech(DANI, "Dani")];
+const totals = board().totals;
+const done = job("d1", { status: "done", amountCents: 24_000 });
+const late = job("c2", {
+  customerName: "James Carter",
+  scheduledAt: at("09:00"),
+  techId: MIKE,
+  techName: "Mike",
+});
+const lateItem = {
+  reason: "late" as const,
+  job: late,
+  lateSince: at("09:15"),
+  techPhone: MIKE_PHONE,
+};
+const mine = (parts: Partial<BoardJob> = {}) =>
+  job("e1", { techId: ME, techName: "Noa", ...parts });
+
+function dayOf(parts: Partial<Board>, { businesses = roles(OWNER), now = NOW } = {}) {
+  const read = { businessId: A, readAt: now, board: board({ techs, ...parts }) };
+  const [of] = daysOf([read], { businesses, me });
+  if (!of) throw new Error("no day");
+  return of;
+}
+function cardOf(parts: Partial<Board>, more: Parameters<typeof dayOf>[1] = {}, name = "Noa") {
+  const { title, line, action } = dayCard(dayOf(parts, more), name);
+  return { title, line: plain(line), button: action?.label, press: action?.press };
+}
+
+describe("the blue card", () => {
+  it("Given a late job and one with no tech, then it says the late one and calls its tech", () => {
+    expect(cardOf({ needsYou: [lateItem], today: [kevins] })).toEqual({
+      title: "Mike is 26 min late",
+      line: "James Carter, 9:00 AM",
+      button: "Call",
+      press: { url: `tel:${MIKE_PHONE}` },
+    });
+  });
+
+  it("Given a late tech with no phone saved, then the button opens the job", () => {
+    const card = cardOf({ needsYou: [{ ...lateItem, techPhone: null }] });
+    expect(card.button).toBe("Open");
+    expect(card.press).toMatchObject({ href: { params: { jobId: late.id } } });
+  });
+
+  it("Given the owner is the one who is late, then it says so to them", () => {
+    const own = mine({ scheduledAt: at("09:00") });
+    const card = cardOf({ needsYou: [{ ...lateItem, job: own }] });
+    expect(card.title).toBe("You're 26 min late");
+    expect(card.button).toBe("Open");
+  });
+
+  it("Given a day that has started and a job with no tech, then it asks for a tech", () => {
+    expect(cardOf({ today: [kevins, sarahs] })).toMatchObject({
+      title: "1 job needs a tech",
+      line: "It is at 3:00 PM",
+      button: "Assign",
+    });
+  });
+
+  it("Given a job with no set time that waits, then it says how long", () => {
+    const waits = { ...kevins, scheduledAt: null, since: at("09:01") };
+    expect(cardOf({ today: [waits, sarahs] }).line).toBe("It has waited 40 min");
+  });
+
+  it("Given no job has started before noon, then it says good morning by name, and who needs a tech", () => {
+    expect(cardOf({ today: [kevins, lindas] })).toMatchObject({
+      title: "Good morning, Noa",
+      line: "2 jobs, 1 still needs a tech",
+      button: "Assign",
+    });
+    expect(dayCard(dayOf({ today: [lindas] }), null).title).toBe("Good morning");
+  });
+
+  it("Given their own job is under way, then it says where they are", () => {
+    expect(cardOf({ openNow: [mine({ status: "arrived" })] }).title).toBe(
+      "You're at Sarah Miller's",
+    );
+    expect(cardOf({ openNow: [mine({ status: "on_the_way" })] }).title).toBe(
+      "You're on the way to Sarah Miller",
+    );
+  });
+
+  it("Given nothing needs the owner, then it says the next job", () => {
+    const afternoon = { now: new Date(at("12:30")) };
+    expect(cardOf({ today: [lindas] }, afternoon)).toMatchObject({
+      title: "Nothing needs you now",
+      line: "Next is Linda Park at 1:30 PM",
+    });
+  });
+
+  it("Given jobs of yesterday not closed, then it says since when", () => {
+    const old = job("f1", { status: "arrived", scheduledAt: at("16:00", "2026-12-21") });
+    const card = cardOf({
+      needsYou: [
+        { reason: "not_closed", job: old, jobs: 2, sinceDay: "2026-12-21", techName: "Dani" },
+      ],
+    });
+    expect(card.title).toBe("2 jobs not closed");
+    expect(card.line).toBe("From yesterday");
+  });
+
+  it("Given all is done, then it says so with the day's money; given no jobs, how to add one", () => {
+    const all = { ...totals, jobs: 3, done: 3, bookedCents: 157_500 };
+    expect(cardOf({ closed: [done], totals: all })).toMatchObject({
+      title: "All 3 jobs are done",
+      line: "$1,575 booked today",
+    });
+    expect(cardOf({}).title).toBe("No jobs today");
+    expect(cardOf({}, { businesses: without("job.create") }).line).toBeUndefined();
+  });
+
+  it("Given two businesses, then the most urgent of both is said, and the logo counts both", () => {
+    const calm = board({ techs, closed: [done], totals: { ...totals, jobs: 1, done: 1 } });
+    const busy = board({ techs, needsYou: [lateItem], totals: { ...totals, jobs: 2 } });
+    const days = daysOf(
+      [
+        { businessId: A, readAt: NOW, board: calm },
+        { businessId: B, readAt: NOW, board: busy },
+      ],
+      { businesses: { [A]: OWNER, [B]: OWNER } as never, me },
+    );
+    expect(mostUrgent(days)?.view.businessId).toBe(B);
+    expect(dayProgress(days)).toEqual({ done: 1, all: 3, label: "1 of 3 jobs done" });
+  });
+});
+
+describe("the jobs by step", () => {
+  const day = () =>
+    dayOf({ needsYou: [lateItem], today: [kevins, lindas], openNow: [sarahs], closed: [done] });
+
+  it("Given a full day, then each job shows once, under its step, done last", () => {
+    const groups = dayGroups(day(), null);
+    expect(groups.map(({ title, rows }) => [title, rows.map(({ title }) => title)])).toEqual([
+      ["Needs a tech", ["Kevin Brooks"]],
+      ["Accepted", ["James Carter", "Linda Park"]],
+      ["On the way", ["Sarah Miller"]],
+      ["Done", ["Sarah Miller"]],
+    ]);
+  });
+
+  it("Given a late job, then its row says who and how late in the late color", () => {
+    const row = dayGroups(day(), null)[1]?.rows[0];
+    expect(row?.end).toMatchObject({ under: "Mike, 26 min late", underColor: "late" });
+  });
+
+  it("Given a tile is pressed, then only its jobs show", () => {
+    expect(dayGroups(day(), "comingUp").map(({ id }) => id)).toEqual(["accepted"]);
+    const tiles = dayTiles(day().day, "comingUp");
+    expect(tiles.map(({ label, count, on }) => [label, count, on])).toEqual([
+      ["Needs a tech", 1, false],
+      ["Under way", 1, false],
+      ["Coming up", 2, true],
+      ["Done", 1, false],
+    ]);
+  });
+
+  it("Given a swipe, then Call customer, Call tech and Change tech; no Call tech with no phone saved", () => {
+    const withPhone = techs.map((one) => (one.id === CARLOS ? { ...one, phone: MIKE_PHONE } : one));
+    const labels = (list: typeof techs) =>
+      dayGroups(dayOf({ today: [lindas], techs: list }), null)[0]?.rows[0]?.swipe.map(
+        ({ label }) => label,
+      );
+    expect(labels(withPhone)).toEqual(["Call customer", "Call tech", "Change tech"]);
+    expect(labels(techs)).toEqual(["Call customer", "Change tech"]);
+  });
+
+  it("Given a done job, then only its customer can be called", () => {
+    const row = dayGroups(dayOf({ closed: [done] }), null)[0]?.rows[0];
+    expect(row?.swipe).toEqual([
+      expect.objectContaining({ label: "Call customer", press: { callCustomerOf: done.id } }),
+    ]);
+    expect(row?.end).toEqual({ top: "$240", under: "Dani" });
+  });
+
+  it("Given someone who may not see customers, then Call customer is not there", () => {
+    const of = dayOf({ today: [lindas] }, { businesses: without("customer.view") });
+    expect(dayGroups(of, null)[0]?.rows[0]?.swipe.map(({ id }) => id)).not.toContain("customer");
+  });
+
+  it("Given a business of one, then nothing speaks of techs", () => {
+    const alone = roles([...OWNER, ...TECH]);
+    const of = dayOf(
+      { techs: [], today: [kevins, mine()], closed: [mine({ id: done.id, status: "done" })] },
+      { businesses: alone },
+    );
+    const groups = dayGroups(of, null);
+    const said = [
+      dayCard(of, "Noa").title,
+      ...dayTiles(of.day, null).map(({ label }) => label),
+      ...groups.flatMap(({ title, rows }) => [
+        title,
+        ...rows.flatMap(({ action, end, swipe }) => [
+          action?.label,
+          end?.under,
+          ...swipe.map(({ label }) => label),
+        ]),
+      ]),
+    ];
+    expect(said.join()).not.toMatch(/tech|Assign|You,/i);
+    expect(said).toContain("Not taken yet");
+  });
+});
+
+describe("the day's money", () => {
+  it("Given what is paid, then Paid so far is that and not what waits on an invoice", () => {
+    const day = { ...totals, bookedCents: 157_500, paidCents: 33_500, leftCents: 97_675 };
+    const money = dayMoney(board({ totals: day, revenueCents: 63_500 }));
+    expect(money.map(({ label, value }) => [label, value])).toEqual([
+      ["Booked", "$1,575"],
+      ["Paid so far", "$335"],
+      ["Left for you", "$976.75"],
+    ]);
+  });
+
+  it("Given someone who can't see invoices, then Paid so far is not said", () => {
+    const money = dayMoney(board({ totals: { ...totals, paidCents: null }, revenueCents: 63_500 }));
+    expect(money.map(({ label }) => label)).toEqual(["Booked"]);
+  });
+
+  it("Given an API from before paidCents or no right to balances, then it falls back and leaves out", () => {
+    expect(dayMoney(board({ revenueCents: 63_500 })).map(({ value }) => value)).toEqual([
+      "$0",
+      "$635",
+    ]);
+  });
+});
+
+describe("what a press opens", () => {
+  const pressOf = (one: BoardJob, businesses = roles([...OWNER, ...TECH])) =>
+    dayGroups(dayOf({ today: [one], closed: [done] }, { businesses }), null).find(
+      ({ rows }) => rows[0]?.id === one.id,
+    )?.rows[0]?.press;
+
+  it("Given the owner's own open job, then the page they work on it from; a tech's job, its own page", () => {
+    expect(pressOf(mine())).toEqual({ href: me.jobRoute(A, mine().id) });
+    expect(pressOf(lindas)).toMatchObject({ href: { pathname: "/owner-job/[jobId]" } });
+  });
+
+  it("Given someone who takes no jobs, then their own is as any other", () => {
+    expect(pressOf(mine(), roles(OWNER))).toMatchObject({
+      href: { pathname: "/owner-job/[jobId]" },
+    });
+  });
+});
+
+describe("later days", () => {
+  const tomorrow = job("a1", { scheduledAt: at("09:00", "2026-12-23") });
+  const friday = job("a2", { scheduledAt: at("09:00", "2026-12-25") });
+  const later = (jobs: BoardJob[], count = jobs.length) =>
+    laterGroup(dayOf({ comingUp: { jobs, count } }));
+
+  it("Given all of them are tomorrow, then the title says so and rows show only the time", () => {
+    const group = later([tomorrow]);
+    expect(group).toMatchObject({ title: "Tomorrow", end: "1 job" });
+    expect(plain(group?.rows[0]?.end?.top)).toBe("9:00 AM");
+  });
+
+  it("Given more days, then each row has its day; given none, then nothing", () => {
+    const group = later([tomorrow, friday], 7);
+    expect(group).toMatchObject({ title: "Coming up", end: "7 jobs" });
+    expect(group?.rows[1]?.end?.top).toContain("Dec 25");
+    expect(later([])).toBeNull();
+  });
+});

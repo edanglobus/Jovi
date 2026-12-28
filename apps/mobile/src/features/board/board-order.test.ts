@@ -1,9 +1,9 @@
 // Spec: agent-os/specs/2026-12-27-2350-dashboard-and-insights ("Today on the phone"): the order of an
 // owner's cards. The real board runs on the stand-in.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { A, at, board, james, job, kevins, lindas, OWNER, sarahs } from "../../../test/board.fake";
 import { leave, open, seen, start } from "../../../test/screen.fake";
 import { BusinessBoard } from "./components/BusinessBoard";
-import { A, at, board, james, job, kevins, lindas, OWNER, sarahs } from "./fake-board";
 
 vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
 vi.mock("react-native", async () => (await import("../../../test/screen.fake")).reactNative());

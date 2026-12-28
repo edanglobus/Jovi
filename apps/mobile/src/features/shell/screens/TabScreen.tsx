@@ -28,6 +28,7 @@ export function TabScreen({
   tab,
   title,
   subtitle,
+  over,
   titleAction,
   notice,
   isList = false,
@@ -37,6 +38,8 @@ export function TabScreen({
   /** In place of the tab's own name. */
   title?: string;
   subtitle?: string;
+  /** The small line above the title of the new look, which has no logo beside it. */
+  over?: string;
   titleAction?: ReactNode;
   notice?: ReactNode;
   isList?: boolean;
@@ -52,7 +55,8 @@ export function TabScreen({
       title={title ?? name}
       shortTitle={name}
       subtitle={subtitle}
-      start={tab === "today" ? <AppLogo collapsed /> : null}
+      over={over}
+      start={tab === "today" && !over ? <AppLogo collapsed /> : null}
       end={titleAction}
       topInset={top}
       background={background}

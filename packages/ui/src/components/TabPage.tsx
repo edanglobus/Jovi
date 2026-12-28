@@ -27,6 +27,8 @@ export type TabPageProps = {
   title: string;
   /** One line under the title; with `back` and `start` (a person's page) beside `start` too. */
   subtitle?: string;
+  /** A small line above the title, for the new look: "Monday, December 28". */
+  over?: string | undefined;
   /** The way back, above the title: "‹ Me". */
   back?: { label: string; onPress: () => void };
   /** How far a flow of a few steps is, above the title. `label` says it: "Step 1 of 2". */
@@ -114,6 +116,7 @@ export function TabPage({
 function Head({
   title,
   subtitle,
+  over,
   back,
   steps,
   start,
@@ -124,7 +127,10 @@ function Head({
   isOnPicture,
   onLayout,
   onNew,
-}: Pick<TabPageProps, "title" | "subtitle" | "back" | "steps" | "start" | "end" | "topInset"> & {
+}: Pick<
+  TabPageProps,
+  "title" | "subtitle" | "over" | "back" | "steps" | "start" | "end" | "topInset"
+> & {
   isMoving: boolean;
   /** Its button is in the small bar now. */
   isGone: boolean;
@@ -134,14 +140,9 @@ function Head({
   onNew: () => void;
 }) {
   useEffect(onNew, [onNew]);
-  const line = subtitle ? (
-    // Over a background it stands on that color, where the lighter gray is hard to read.
-    <Text
-      className={`font-sans text-body ${isOnPicture ? "text-text-secondary" : "text-text-tertiary"}`}
-    >
-      {subtitle}
-    </Text>
-  ) : null;
+  // Over a background a line stands on that color, where the lighter gray is hard to read.
+  const gray = isOnPicture ? "text-text-secondary" : "text-text-tertiary";
+  const line = subtitle ? <Text className={`font-sans text-body ${gray}`}>{subtitle}</Text> : null;
   const isPerson = Boolean(back && start);
   return (
     <View
@@ -155,6 +156,7 @@ function Head({
           <ProgressBar {...steps} steps />
         </View>
       ) : null}
+      {over ? <Text className={`font-sans text-body-small ${gray}`}>{over}</Text> : null}
       <View
         onLayout={onLayout}
         className={`min-h-11 flex-row items-center gap-3 ${back ? "flex-wrap" : ""}`}

@@ -20,6 +20,7 @@ const board: BoardRead = {
   totals: { jobs: 0, done: 0, inProgress: 0, bookedCents: 0, techsOweCents: null },
   settleUpOn: "2026-12-18",
   leftToday: null,
+  seesPaid: true,
 };
 
 describe("getBoard", () => {
@@ -33,10 +34,10 @@ describe("getBoard", () => {
         },
       },
     });
-    const { leftToday: _left, ...answer } = board;
+    const { leftToday: _left, seesPaid: _sees, ...answer } = board;
     expect(await read(OLIVE, BUSINESS)).toEqual({
       ...answer,
-      totals: { ...board.totals, leftCents: null },
+      totals: { ...board.totals, leftCents: null, paidCents: 0 },
     });
     expect(asked).toEqual([[OLIVE, BUSINESS]]);
   });
@@ -61,6 +62,32 @@ describe("getBoard", () => {
     expect(
       answer.needsYou.map((item) => (item.reason === "late" ? item.techPhone : "other")),
     ).toEqual([null, "+15125550100"]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-28-1400-servlex-look (B923)
+describe("what came in today", () => {
+  it("Given a done job whose invoice waits, then what was paid leaves out its price and its tax, and the revenue keeps them", async () => {
+    const done = (own: object) => ({ status: "done", amountCents: 10_000, taxCents: 800, ...own });
+    const read = {
+      ...board,
+      closed: [done({ isUnpaid: false }), done({ isUnpaid: true }), done({ taxCents: null })],
+      revenueCents: 31_600,
+    } as unknown as BoardRead;
+
+    const answer = await getBoard({ boards: { read: async () => read } })(OLIVE, BUSINESS);
+
+    expect(answer.totals.paidCents).toBe(20_800);
+    expect(answer.revenueCents).toBe(31_600);
+  });
+
+  it("Given someone who can't see invoices, then what was paid is not said, as it would be wrong", async () => {
+    const boards = { read: async () => ({ ...board, revenueCents: 31_600, seesPaid: false }) };
+
+    const answer = await getBoard({ boards })(OLIVE, BUSINESS);
+
+    expect(answer.totals.paidCents).toBeNull();
+    expect(answer).not.toHaveProperty("seesPaid");
   });
 });
 

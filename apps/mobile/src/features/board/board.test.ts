@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { A, B, me, roles, sarahs } from "../../../test/board.fake";
 import { BOARD_REFRESH_MS, boardBusinesses, boardState, refreshEvery } from "./board";
-import { A, B, me, roles, sarahs } from "./fake-board";
 import { jobActions } from "./job-actions";
 
 const C = "0193b6a0-7c00-7000-8000-00000000000c";

@@ -3,7 +3,7 @@
 -- jobs.board_at takes the moment, so day edges test without a clock.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(36);
+select plan(43);
 
 -- Olive owns Key Pro (New York). Ann and Dan are its techs, Dee its helper (B121: a custom role that
 -- sees every job but has no customer.view; dispatchers see customer details, spec 8.6). Bob owns Bob Locks (Chicago).
@@ -108,6 +108,7 @@ update jobs.jobs set deleted_at = now()
 update jobs.jobs set customer_id = '00000000-0000-0000-0000-0000000040f2' where id = '00000000-0000-0000-0000-0000000040da';
 update jobs.jobs set customer_id = '00000000-0000-0000-0000-0000000040f4' where id = '00000000-0000-0000-0000-0000000040d2';
 update customers.customers set deleted_at = now() where id = '00000000-0000-0000-0000-0000000040f4';
+update jobs.jobs set quoted_price_cents = 15000 where id = '00000000-0000-0000-0000-0000000040d4';
 grant usage on schema extensions to jovi_api;
 
 create function pg_temp.as_caller(person uuid) returns void language plpgsql as $$
@@ -184,8 +185,8 @@ select is((select r->'amount_cents' from b, jsonb_array_elements(board->'closed'
   'null'::jsonb, 'a canceled job carries no amount');
 select is((select r->'job_type' from b, jsonb_array_elements(board->'open_now') r where r->>'id' like '%d1'),
   '{"name": "Car lockout", "icon": "car"}'::jsonb, 'a row carries its job type name and icon');
-select ok((select not (r ? 'address') and not (r ? 'customer_id') from b, jsonb_array_elements(board->'open_now') r where r->>'id' like '%d1'),
-  'a row carries no address or customer');
+select ok((select r->'address' = 'null'::jsonb and not (r ? 'customer_id') from b, jsonb_array_elements(board->'open_now') r where r->>'id' like '%d1'),
+  'without customer.view a row carries no address, and never the customer''s id');
 
 -- Just after midnight New York (05:10 UTC on the 15th): yesterday's closes are gone, d5 is later today.
 select is(pg_temp.ids(jobs.board_at('00000000-0000-0000-0000-00000000400a', '2026-12-15 05:10Z'), 'closed'), '',
@@ -225,9 +226,24 @@ select is((select pg_temp.name_of(board, 'open_now', 'd2') from ob), 'null'::jso
   'a job whose customer was erased carries customer_name null');
 select ok((select pg_temp.ids(board, 'open_now') like '%d2%' from ob),
   'a job whose customer was erased stays on the board');
-select ok((select bool_and(not (r ?| array['phone', 'customer_phone', 'address', 'last_address']))
+select ok((select bool_and(not (r ?| array['phone', 'customer_phone', 'last_address']))
              from ob, jsonb_array_elements((board->'open_now') || (board->'today') || (board->'closed')) r),
-  'a board row carries no customer phone or address');
+  'a board row carries no customer phone');
+
+-- B923: where, the price told, how long and how it was paid. Spec: agent-os/specs/2026-12-28-1400-servlex-look
+create function pg_temp.of(board jsonb, list text, short text, field text) returns jsonb language sql as $$
+  select r->field from jsonb_array_elements(board->list) r where right(r->>'id', 2) = short
+$$;
+select is((select pg_temp.of(board, 'open_now', 'd1', 'address') from ob), '"1 Main St"'::jsonb,
+  'with customer.view a row says the address');
+select is((select pg_temp.of(board, 'open_now', 'd2', 'address') from ob), 'null'::jsonb,
+  'a job whose customer was erased has no address');
+select is((select array[pg_temp.of(board, 'open_now', 'd1', 'quoted_price_cents'), pg_temp.of(board, 'today', 'd4', 'quoted_price_cents')] from ob),
+  array['null'::jsonb, '15000'::jsonb], 'a row says the price the customer was told, null with none');
+select is((select pg_temp.of(board, 'open_now', 'd1', 'duration_minutes') from ob), '30'::jsonb,
+  'a row says how long the job takes');
+select is((select array[pg_temp.of(board, 'closed', 'd6', 'payment_method'), pg_temp.of(board, 'closed', 'd7', 'payment_method')] from ob),
+  array['"cash"'::jsonb, 'null'::jsonb], 'a done job says how it was paid, a canceled one does not');
 select ok(pg_temp.name_of(pg_temp.board_as('00000000-0000-0000-0000-0000000040b0', '00000000-0000-0000-0000-00000000400b', '2026-12-14 17:00Z'), 'open_now', 'db')
             = '"Derek Choi"'::jsonb
           and (select pg_temp.name_of(board, 'open_now', 'd1') from ob) = '"Derrick Cho"'::jsonb,
@@ -235,6 +251,10 @@ select ok(pg_temp.name_of(pg_temp.board_as('00000000-0000-0000-0000-0000000040b0
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000040a4');
 select ok(pg_temp.all_names_null(jobs.board('00000000-0000-0000-0000-00000000400a')),
   'a person with job.view_all but without customer.view sees every customer_name null');
+select ok((select bool_and(r->'address' = 'null'::jsonb) from jsonb_array_elements(jobs.board('00000000-0000-0000-0000-00000000400a')->'open_now') r),
+  'and every address null');
+select is(jobs.board('00000000-0000-0000-0000-00000000400a')->'owed_jobs', 'null'::jsonb,
+  'without job.close which jobs are paid is not said');
 reset role;
 update identity.role_permissions set deleted_at = now()
  where role_id = '00000000-0000-0000-0000-0000000040ad' and permission_key = 'customer.view';
