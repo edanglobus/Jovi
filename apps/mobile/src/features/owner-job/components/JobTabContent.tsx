@@ -1,22 +1,13 @@
 // The first tab of the owner's open job (B902), under who can take it (./WhoTakes): how far it is, then what, when, who, how much and
 // where, what to know before going in, and at the end what is pressed once in a while.
 import type { BusinessActions, JobDetail } from "@jovi/shared";
-import {
-  Button,
-  type FactRow,
-  FactRows,
-  GroupCard,
-  InfoRow,
-  ListRow,
-  StepLine,
-  TextLink,
-} from "@jovi/ui";
+import { Button, type FactRow, GroupCard, InfoRow, ListRow, StepLine, TextLink } from "@jovi/ui";
 import { type Href, useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 import { t } from "../../../i18n";
 import { DoNowDialog, type NowJob, nowJob } from "../../do-now";
-import { jobLine, stepTimes, useContactFacts } from "../../job-page";
+import { FactsToCopy, jobLine, stepTimes } from "../../job-page";
 import { NextTimeCard } from "../../next-time-note";
 import { changeTechRoute } from "../../who-takes-it";
 import { callTechLabel, jobFacts } from "../job-tabs";
@@ -59,7 +50,6 @@ function Facts({ job, view, ctx, me, businesses }: Props) {
   const router = useRouter();
   const [doingNow, setDoingNow] = useState<NowJob | null>(null);
   const { phone, address } = job.customer ?? {};
-  const contact = useContactFacts({ phone, address, all: view.contact?.all ?? null });
   const facts = jobFacts(job, ctx, me);
   const change = changeTechRoute(job, job.businessId, businesses);
   const now = nowOf(job, view.title, ctx, { me, businesses });
@@ -91,22 +81,10 @@ function Facts({ job, view, ctx, me, businesses }: Props) {
       : []),
     facts.price,
     ...(facts.tax ? [facts.tax] : []),
-    ...contact.rows,
   ];
   return (
     <>
-      <FactRows rows={rows} />
-      {contact.copyAll ? (
-        <Button
-          variant="tertiary"
-          size="sm"
-          icon={contact.copyAll.isDone ? "check" : "copy"}
-          aria-label={t("copy.allSpoken")}
-          onPress={contact.copyAll.onPress}
-        >
-          {contact.copyAll.label}
-        </Button>
-      ) : null}
+      <FactsToCopy rows={rows} phone={phone} address={address} all={view.contact?.all ?? null} />
       {doingNow ? <DoNowDialog job={doingNow} onClose={() => setDoingNow(null)} /> : null}
     </>
   );

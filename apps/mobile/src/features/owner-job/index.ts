@@ -8,6 +8,7 @@ import type * as EditScreen from "./screens/OwnerJobEditScreen";
 import type * as Screen from "./screens/OwnerJobScreen";
 
 // B273: Edit job (time and length); B311: its button on Owner job and the job type sheet.
+export type { OwnParts, OwnStep } from "./own-work";
 export { ownerJobCloseRoute, ownerJobEditRoute, ownerJobRoute } from "./routes";
 
 export function OwnerJobScreen(props: ComponentProps<typeof Screen.OwnerJobScreen>) {

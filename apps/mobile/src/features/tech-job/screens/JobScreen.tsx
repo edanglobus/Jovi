@@ -1,16 +1,19 @@
 // The tech's job page (B378, design/v4/ux-review/phone-tech-job.png): the steps, what to know, where, and
 // one next step fixed at the bottom. A move saved offline shows a notice and the next step from its
 // status (B94). A job the owner canceled shows the canceled view (B244).
+import { isGoneCode } from "@jovi/shared";
 import { DetailPage, GroupCard, ListRow } from "@jovi/ui";
 import { router, useRouter } from "expo-router";
-import { useState } from "react";
+import { type ReactElement, useState } from "react";
 import { Linking } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { useSignedIn } from "../../auth";
 import { EstimateCard } from "../../estimates";
 import { openDirections } from "../../map-apps";
 import { NextTimeCard } from "../../next-time-note";
+import { OwnerJobScreen } from "../../owner-job";
 import { AlertRow, usePageBack } from "../../shell";
 import { changeTechRoute } from "../../who-takes-it";
 import { askCanceled } from "../canceled";
@@ -23,7 +26,9 @@ import { JobWhere } from "../components/JobWhere";
 import { LocationDenied, LocationExplainer } from "../components/LocationViews";
 import { Message } from "../components/Message";
 import { NotToldCard } from "../components/NotToldCard";
+import { OwnJobWork } from "../components/OwnJobWork";
 import { StateView } from "../components/StateView";
+import { TechJobPage } from "../components/TechJobPage";
 import { useBusinessName } from "../hooks/use-business-name";
 import { useCanceledJob } from "../hooks/use-canceled-job";
 import { useCloseOutbox } from "../hooks/use-close-outbox";
@@ -33,7 +38,30 @@ import { screenState } from "../screen-state";
 import { phoneZone } from "../when";
 import { jobButtons, mayClose, type NextStep } from "../work";
 
-export function JobScreen({ businessId, jobId }: { businessId: string; jobId: string }) {
+type Props = { businessId: string; jobId: string };
+
+const own = { Work: OwnJobWork, Offline: OfflineJob };
+
+/** The owner's page of any open job, with the steps of the ones they do themselves (B903). */
+export function OwnerJobPage(props: Props) {
+  return <OwnerJobScreen {...props} own={own} />;
+}
+
+/** In the new look an owner has one page for every job, their own too (ADR 0028). */
+export function JobScreen(props: Props) {
+  const actions = useSignedIn()?.businesses[props.businessId] ?? [];
+  const isOwner = actions.includes("job.view_all") && actions.includes("team.manage");
+  return useIsNewLook() && isOwner ? <OwnerJobPage {...props} /> : <TechJob {...props} />;
+}
+
+/** The owner's reads need a connection; the copy a tech works from is on this phone. */
+function OfflineJob({ children, ...job }: Props & { children: ReactElement }) {
+  const { work, errorCode } = useJobWork(job.businessId, job.jobId);
+  return work.data && !isGoneCode(errorCode) ? <TechJob {...job} /> : children;
+}
+
+function TechJob({ businessId, jobId }: Props) {
+  const isNewLook = useIsNewLook();
   const { work, pending, errorCode, moveTo, moving, moved, location } = useJobWork(
     businessId,
     jobId,
@@ -97,6 +125,31 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
     if (to === "close") router.push(closeRoute(businessId, jobId, "done"));
     else moveTo(to);
   };
+  const actions = {
+    customerCanceled,
+    handBack,
+    isOffice: changeTech !== null,
+    onChangeTech,
+    onCanceled: () => router.push(closeRoute(businessId, jobId, "canceled")),
+    onHandBack: () => router.push(handBackRoute(businessId, jobId)),
+  };
+  // A saved move or close is newer than the answer: then nobody is on the way any more.
+  const isNotTold = Boolean(customerNotTold) && status === "on_the_way" && !saved.hideClose;
+  if (isNewLook) {
+    return (
+      <TechJobPage
+        work={work.data}
+        status={status}
+        pending={pending}
+        isNotTold={isNotTold}
+        businessName={businessName}
+        hasBusinesses={Object.keys(businesses).length > 1}
+        footer={{ notes, step, moving, onStep }}
+        actions={actions}
+        onNoteRemoved={() => void work.refetch()}
+      />
+    );
+  }
   return (
     <DetailPage
       title={t("techJob.number", { number: job.number })}
@@ -113,8 +166,7 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
         <AlertRow accessible icon="clock" title={pending.title} line={pending.body} />
       ) : null}
       <JobHead work={work.data} status={status} />
-      {/* A saved move or close is newer than the answer: then nobody is on the way any more. */}
-      {customerNotTold && status === "on_the_way" && !saved.hideClose ? (
+      {isNotTold ? (
         <NotToldCard customer={customer} businessName={businessName} onOpen={open} />
       ) : null}
       <JobWhere work={work.data} onOpen={open} onDirections={directions} />
@@ -127,14 +179,7 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
       <JobDetails work={work.data} />
       <WhoseJob name={businessName} businesses={Object.keys(businesses).length} />
       <EstimateCard businessId={businessId} jobId={jobId} status={status} />
-      <JobActions
-        customerCanceled={customerCanceled}
-        handBack={handBack}
-        isOffice={changeTech !== null}
-        onChangeTech={onChangeTech}
-        onCanceled={() => router.push(closeRoute(businessId, jobId, "canceled"))}
-        onHandBack={() => router.push(handBackRoute(businessId, jobId))}
-      />
+      <JobActions {...actions} />
     </DetailPage>
   );
 }

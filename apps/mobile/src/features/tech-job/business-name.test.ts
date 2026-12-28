@@ -49,6 +49,7 @@ vi.mock(
   "react-native-safe-area-context",
   async () => (await import("../../testing/fake-screen")).safeArea,
 );
+vi.mock("../appearance", () => ({ useIsNewLook: () => false }));
 vi.mock("../auth", () => ({
   api: { call: async () => ({ ok: false, error: { code: "service_unavailable", message: "" } }) },
   useSignedIn: () => ({

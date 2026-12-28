@@ -37,12 +37,14 @@ import { OpenJobTabs } from "../components/OpenJobTabs";
 import { TechShareSheet } from "../components/TechShareSheet";
 import { useOwnerJob } from "../hooks/use-owner-job";
 import { jobNow } from "../job-now";
+import type { OwnParts } from "../own-work";
 import {
   canCancelJob,
   closeJobButton,
   editJobButton,
   type JobHolder,
   type OwnerJobRow,
+  type OwnerJobState,
   type OwnerJobStateCard,
   ownerJobStateCard,
   ownerJobView,
@@ -51,13 +53,21 @@ import {
 /** "left": on the way back, where a Redirect would take the page behind this one. */
 type Sheet = "shut" | "open" | "left";
 
-export function OwnerJobScreen({ businessId, jobId }: { businessId: string; jobId: string }) {
+export function OwnerJobScreen({
+  businessId,
+  jobId,
+  own,
+}: {
+  businessId: string;
+  jobId: string;
+  own?: OwnParts;
+}) {
   const client = useQueryClient();
   // Every list that shows the job, and this page; the sheet doesn't wait for them.
   const cancel = useCancelJob(businessId, async () => void client.invalidateQueries());
   return (
     <>
-      <OwnerJob businessId={businessId} jobId={jobId} cancel={cancel} />
+      <OwnerJob businessId={businessId} jobId={jobId} cancel={cancel} own={own} />
       {/* Beside the page: the job reads again as canceled or done while the sheet says so. */}
       <CancelJobSheet cancel={cancel} />
     </>
@@ -68,9 +78,11 @@ function OwnerJob({
   businessId,
   jobId,
   cancel,
+  own,
 }: {
   businessId: string;
   jobId: string;
+  own: OwnParts | undefined;
   cancel: ReturnType<typeof useCancelJob>;
 }) {
   const owner = useOwnerJob(businessId, jobId);
@@ -85,15 +97,21 @@ function OwnerJob({
   }
   const isCanceled = job?.status === "canceled" && sheet === "shut";
   if (isCanceled || owner.state !== "ready" || !job || !share || !timeZone) {
-    const state = owner.state === "ready" ? "loading" : owner.state;
-    const card = ownerJobStateCard(isCanceled ? "canceled" : state);
+    const { state, refetch } = owner;
+    const why = { state, canceledLine: isCanceled ? cancel.line : null };
     return (
-      <NoJob card={isCanceled ? { ...card, body: cancel.line } : card} onRetry={owner.refetch} />
+      <NotShown
+        {...why}
+        {...{ businessId, jobId, own }}
+        isCanceled={isCanceled}
+        onRetry={refetch}
+      />
     );
   }
 
   return (
     <InItsLook
+      Work={own?.Work}
       job={job}
       share={share}
       holder={holder}
@@ -116,9 +134,57 @@ function OwnerJob({
   );
 }
 
+/** Why there is no job to show. */
+function NotShown({
+  state,
+  isCanceled,
+  canceledLine,
+  own,
+  onRetry,
+  ...job
+}: {
+  state: OwnerJobState;
+  isCanceled: boolean;
+  canceledLine: string | null;
+  own: OwnParts | undefined;
+  onRetry: () => void;
+  businessId: string;
+  jobId: string;
+}) {
+  if (isCanceled) {
+    const card = ownerJobStateCard("canceled");
+    return <NoJob card={{ ...card, body: canceledLine }} onRetry={onRetry} />;
+  }
+  const page = (
+    <NoJob card={ownerJobStateCard(state === "ready" ? "loading" : state)} onRetry={onRetry} />
+  );
+  if (state !== "offline") return page;
+  return (
+    <FromThisPhone {...job} Offline={own?.Offline}>
+      {page}
+    </FromThisPhone>
+  );
+}
+
+/** Their own job still opens with no connection (B903). */
+function FromThisPhone({
+  Offline,
+  ...job
+}: ComponentProps<OwnParts["Offline"]> & { Offline: OwnParts["Offline"] | undefined }) {
+  return useIsNewLook() && Offline ? <Offline {...job} /> : job.children;
+}
+
 /** The two looks stand side by side until B920 (ADR 0028). */
-function InItsLook(props: ComponentProps<typeof OpenJobTabs>) {
-  return useIsNewLook() ? <OpenJobTabs {...props} /> : <OpenJob {...props} />;
+function InItsLook({
+  Work,
+  ...page
+}: Omit<ComponentProps<typeof OpenJobTabs>, "own"> & { Work: OwnParts["Work"] | undefined }) {
+  const me = useSignedIn()?.userId;
+  const { job } = page;
+  if (!useIsNewLook()) return <OpenJob {...page} />;
+  if (!Work || job.techId === null || job.techId !== me)
+    return <OpenJobTabs {...page} own={null} />;
+  return <Work job={job}>{(step) => <OpenJobTabs {...page} own={step} />}</Work>;
 }
 
 /** A job that closed meanwhile has no share to change: back to where they came from. */

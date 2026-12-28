@@ -22,6 +22,6 @@ export { jobRoute } from "./routes";
 export { type PhotoToSave, savePhoto } from "./save-photo";
 export { CloseJobScreen } from "./screens/CloseJobScreen";
 export { HandBackScreen } from "./screens/HandBackScreen";
-export { JobScreen } from "./screens/JobScreen";
+export { JobScreen, OwnerJobPage } from "./screens/JobScreen";
 export { OfferScreen } from "./screens/OfferScreen";
 export { type TechDay, type TechPress, techDay } from "./tech-day";
