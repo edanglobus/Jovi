@@ -277,14 +277,14 @@ test.describe("TabPage", () => {
     await expect(name).toHaveCSS("font-size", "30px");
   });
 
-  test("Given a subtitle, then it is under the title in text/secondary", async ({ page }) => {
+  test("Given a subtitle, then it is under the title in text/tertiary", async ({ page }) => {
     await open(page, "phone-tabpage--full");
     const subtitle = page.getByText("4 jobs · $895 booked", { exact: true });
 
     const [above, under] = [await box(title(page)), await box(subtitle)];
 
     expect(under.y).toBeGreaterThanOrEqual(above.bottom - 1);
-    await expect(subtitle).toHaveCSS("color", rgb(text.secondary));
+    await expect(subtitle).toHaveCSS("color", rgb(text.tertiary));
   });
 
   test("Given start and end, then they are on the title's row, before and after it", async ({
@@ -313,8 +313,10 @@ test.describe("TabPage", () => {
     const atTop = await box(bell);
 
     await page.getByTestId("scroll").evaluate((list) => list.scrollTo(0, 300));
-    await expect(bell).toHaveCount(2);
-    const inBar = await box(bell.first());
+    // The one that went up with the title is not read out any more.
+    await expect(bell).toBeInViewport();
+    await expect(bell).toHaveCount(1);
+    const inBar = await box(bell);
 
     expect(atTop.endX).toBe(screen(page).width - 20);
     expect(inBar.endX).toBe(atTop.endX);

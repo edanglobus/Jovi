@@ -6,4 +6,4 @@
 - [x] Appearance's small pages, both apps
 - [x] Import on Jobs in a phone's window
 - [x] A look at every background in both looks; `design/v4/backgrounds/full-page`
-- [ ] Figma, after the merge
+- [x] Figma

@@ -43,7 +43,7 @@ Each picture has the phone and the web, in Light and Dark. The drawings are code
 ## The whole page (approved 2026-12-28)
 
 Edan approved these: the background fills every main page and stays while the page scrolls. They win over the pictures above, where
-it stands by Today's title only. Rules: `agent-os/specs/2026-12-28-1000-full-page-backgrounds/shape.md`.
+it stands by Today's title only. The built screens: Figma page "10 The app · release 2026-12-28", section 478:36. Rules: `agent-os/specs/2026-12-28-1000-full-page-backgrounds/shape.md`.
 
 | Picture                       | Shows                                                        |
 | ----------------------------- | ------------------------------------------------------------ |
