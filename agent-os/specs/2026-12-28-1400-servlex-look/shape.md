@@ -101,3 +101,18 @@ Merge the held PRs first: #1054 changes 30 files of the tech's job page, #1056 t
 - A job from a file keeps its page: it has no steps and no split
 - The owner's own job has its steps to press in B903, with the tech's page: the same buttons
 - Copy all stays under the facts; the address and the phone are copied by a press on their row
+
+## Small choices of B903
+
+- The answer to "How did Lucy pay $160?" closes the job, as drawn: no second button. Who has the money follows how they paid, as today (cash: the tech; card: the business). Parts that cost more than the job still ask first
+- The sheet has a second row, "Photo, note or email": without it nobody would look for them behind "The amount was different". Both rows and that link open the full form of today, so nothing is saved in two ways. Parts used opens it at the parts
+- No price told, or a tax rate that can't be read: the full form opens at once, because there is more to say than how they paid
+- What the tech keeps shows before the answer, because it is the same however the customer paid. Saved with no signal, "You give the business" shows only when the split was asked for the same payer
+- The blue page adds one line under what is yours: who gives whom, which the page of today says. A loss and zero have words, never a minus or a big $0.00
+- An owner who closes a tech's job, and "The customer canceled", keep the form and the short page of today: they have more to answer, and nothing is theirs
+- "Do it now" of a later job stays a swipe on Today and the owner's Time row
+- "Business stock" for who paid a part is now "The business": no page names stock before Inventory is built
+- A close that waits says "The close is saved on this phone", not "The job is closed". One the API refused says "The job is not closed", with no money on it
+- The question doesn't show the saved customer email, so it doesn't send it either (the API has it already). The full form shows it and sends it
+- While a move or a close waits on the phone, Change, Do it now, Close job and Cancel job leave the owner's own job: the API doesn't know yet where the job is
+- Android: the question stands over the job page. Whether TalkBack can still reach the page behind it is checked in B906

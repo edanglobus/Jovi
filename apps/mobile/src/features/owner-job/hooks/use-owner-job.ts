@@ -4,6 +4,7 @@
 import {
   getJobDetail,
   isOwners,
+  isRefused,
   listMembers,
   mayBeOwners,
   orRefused,
@@ -11,23 +12,29 @@ import {
   unlessRefused,
 } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
-import { api, isOffline, valueOrThrow } from "../../auth";
+import { api, isOffline, useSignedIn, valueOrThrow } from "../../auth";
+import { leaveSavedReads } from "../../my-schedule";
 import { businessTimeZoneQuery } from "../../shell";
 import { type JobHolder, type OwnerJobState, ownerJobState } from "../owner-job";
 
 export const ownerJobKey = (businessId: string, jobId: string) => ["ownerJob", businessId, jobId];
 
 export function useOwnerJob(businessId: string, jobId: string) {
+  const userId = useSignedIn()?.userId;
   // The page waits for this, so it is the small read the Jobs tab already made, not the month's numbers.
   const zone = useQuery(businessTimeZoneQuery(businessId));
   const detail = useQuery({
     queryKey: [...ownerJobKey(businessId, jobId), "detail"],
-    queryFn: () =>
-      orRefused(
+    queryFn: async () => {
+      const answer = await orRefused(
         async () =>
           valueOrThrow(await api.call(getJobDetail, { params: { jobId }, query: { businessId } }))
             .job,
-      ),
+      );
+      // Their own job was kept on the phone: a job that is not theirs to see leaves it too (8.6).
+      if (isRefused(answer) && userId) await leaveSavedReads(userId, businessId, jobId);
+      return answer;
+    },
   });
   const saved = useQuery({
     queryKey: [...ownerJobKey(businessId, jobId), "share"],
@@ -60,7 +67,8 @@ export function useOwnerJob(businessId: string, jobId: string) {
   const state: OwnerJobState = ownerJobState({
     isPending: zone.isPending || detail.isPending || saved.isPending,
     data: ready ? job : undefined,
-    offline: isOffline(failed),
+    // A held refusal is newer than no connection: the copy on the phone must not take its place.
+    offline: isOffline(failed) && !isRefused(detail.data),
   });
   return {
     state,

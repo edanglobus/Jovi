@@ -52,6 +52,23 @@ export function moneySummary(money: SplitMoney): Exclude<ClosedSummary, { kind: 
 
 type DoneBody = Extract<CloseBody, { result: "done" }>;
 
+/** The preview, when its split is of this close. Who has the money changes who gives whom, not what each keeps. */
+export function previewOf(body: DoneBody, view: PreviewView): ClosePreview | null {
+  if (view.kind !== "ready") return null;
+  const { preview } = view;
+  const sumOf = (parts: { costCents: number }[]) =>
+    parts.reduce((sum, { costCents }) => sum + costCents, 0);
+  const parts = body.parts ?? [];
+  const isOfThis =
+    preview.amountCents === body.amountCents &&
+    preview.partsCents === sumOf(parts) &&
+    (preview.taxBasisPoints ?? null) === (body.taxBasisPoints ?? null) &&
+    // An owner's own job is all the business's, whoever the body names as the payer (B641).
+    (hasNoSplit(preview) ||
+      preview.techPartsCents === sumOf(parts.filter(({ paidBy }) => paidBy === "tech")));
+  return isOfThis ? preview : null;
+}
+
 /**
  * What a close saved with no signal shows (never the app's own split): the preview's lines when it
  * is of this close, else only what the customer paid.
@@ -60,21 +77,9 @@ export function savedLines(
   body: DoneBody,
   view: PreviewView,
 ): { lines: MoneyLine[]; hasSplit: boolean } {
-  const preview = view.kind === "ready" ? view.preview : null;
-  const sumOf = (parts: { costCents: number }[]) =>
-    parts.reduce((sum, { costCents }) => sum + costCents, 0);
-  const parts = body.parts ?? [];
-  // An owner's own job is all the business's, whoever the body names as the payer (B641).
-  const isSamePayer = (one: ClosePreview) =>
-    hasNoSplit(one) ||
-    (one.techPartsCents === sumOf(parts.filter(({ paidBy }) => paidBy === "tech")) &&
-      one.paidTo === body.paidTo);
-  const isOfThis =
-    preview?.amountCents === body.amountCents &&
-    preview.partsCents === sumOf(parts) &&
-    (preview.taxBasisPoints ?? null) === (body.taxBasisPoints ?? null) &&
-    isSamePayer(preview);
-  if (preview && isOfThis) return { lines: closedLines(moneySummary(preview)), hasSplit: true };
+  const preview = previewOf(body, view);
+  if (preview && (hasNoSplit(preview) || preview.paidTo === body.paidTo))
+    return { lines: closedLines(moneySummary(preview)), hasSplit: true };
   const paid = withTax(body.amountCents, body.taxBasisPoints);
   return {
     lines: [{ key: "paid", label: t("close.paid"), amount: formatMoney(paid as Cents) }],
@@ -82,7 +87,7 @@ export function savedLines(
   };
 }
 
-const totalOf = ({ amountCents, taxCents = 0 }: Taxed) => (amountCents + taxCents) as Cents;
+export const totalOf = ({ amountCents, taxCents = 0 }: Taxed) => (amountCents + taxCents) as Cents;
 
 const taxLine = ({ taxBasisPoints, taxCents = 0 }: Taxed): MoneyLine => ({
   key: "tax",

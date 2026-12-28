@@ -25,6 +25,7 @@ import {
   without,
 } from "../../../test/board.fake";
 import {
+  canSwipe,
   dayCard,
   dayGroups,
   dayMoney,
@@ -33,6 +34,7 @@ import {
   dayTiles,
   laterGroup,
   mostUrgent,
+  myJobsGroup,
 } from "./day-look";
 
 const plain = (text: string | undefined) => text?.replace(/\u202f/g, " ");
@@ -266,9 +268,8 @@ describe("the day's money", () => {
 
 describe("what a press opens", () => {
   const pressOf = (one: BoardJob, businesses = roles([...OWNER, ...TECH])) =>
-    dayGroups(dayOf({ today: [one], closed: [done] }, { businesses }), null).find(
-      ({ rows }) => rows[0]?.id === one.id,
-    )?.rows[0]?.press;
+    dayGroups(dayOf({ today: [one], closed: [done] }, { businesses }), "comingUp")[0]?.rows[0]
+      ?.press;
 
   it("Given the owner's own open job, then the page they work on it from; a tech's job, its own page", () => {
     expect(pressOf(mine())).toEqual({ href: me.jobRoute(A, mine().id) });
@@ -279,6 +280,104 @@ describe("what a press opens", () => {
     expect(pressOf(mine(), roles(OWNER))).toMatchObject({
       href: { pathname: "/owner-job/[jobId]" },
     });
+  });
+});
+
+describe("my jobs", () => {
+  const both = roles([...OWNER, ...TECH]);
+  const coming = mine({ scheduledAt: at("13:00"), address: "9 Meisel Ave, Springfield, NJ 07081" });
+  const here = mine({ id: "0193b6a0-7c00-7000-8000-0000000000e2", status: "arrived" });
+  const of = (parts: Partial<Board>, businesses = both) => dayOf(parts, { businesses });
+
+  it("Given own jobs today, then they are first, the one they are at with its step as a button, and in no other group", () => {
+    const day = of({ today: [lindas, coming], openNow: [here, sarahs] });
+    const group = myJobsGroup(day);
+    expect(group).toMatchObject({ title: "My jobs", end: "2 left" });
+    const [first, second] = group?.rows ?? [];
+    expect(first).toMatchObject({
+      id: here.id,
+      action: {
+        label: "Close the job",
+        spoken: "Close the job Sarah Miller",
+        press: { move: { businessId: A, jobId: here.id, to: "close" } },
+      },
+    });
+    expect(second).toMatchObject({ id: coming.id, end: { under: "Accepted" }, action: null });
+    expect(plain(second?.end?.top)).toBe("1:00 PM");
+    const others = dayGroups(day, null).flatMap(({ rows }) => rows.map(({ id }) => id));
+    expect(others).toEqual([lindas.id, sarahs.id]);
+  });
+
+  it("Given the next one is not started, then its line has the time and the street, and the button sets off", () => {
+    const [first] = myJobsGroup(of({ today: [coming] }))?.rows ?? [];
+    expect(plain(first?.line)).toMatch(/^1:00 PM, 9 Meisel Ave/);
+    expect(first?.action).toMatchObject({
+      label: "On my way",
+      press: { move: { to: "on_the_way", address: coming.address } },
+    });
+  });
+
+  it("Given none of their own, or a business of one, then there is no such group and no sign", () => {
+    expect(myJobsGroup(of({ today: [lindas] }))).toBeNull();
+    const alone = of({ techs: [], today: [coming] });
+    expect(myJobsGroup(alone)).toBeNull();
+    const [row] = dayGroups(alone, null)[0]?.rows ?? [];
+    expect(row).toMatchObject({ id: coming.id, forward: { label: "On my way" } });
+    expect(row?.mark).toBeUndefined();
+  });
+
+  it("Given own jobs among everyone's, then each has the You sign, once", () => {
+    const tomorrow = mine({ scheduledAt: at("09:00", "2026-12-23") });
+    const day = of({
+      today: [coming],
+      closed: [mine({ id: done.id, status: "done", amountCents: 9_000 })],
+      comingUp: { jobs: [tomorrow, lindas], count: 2 },
+    });
+    const [closed] = dayGroups(day, "done")[0]?.rows ?? [];
+    expect(closed).toMatchObject({ mark: "You", end: { top: "$90" } });
+    expect(closed?.end?.under).toBeUndefined();
+    const [filtered] = dayGroups(day, "comingUp")[0]?.rows ?? [];
+    expect(filtered).toMatchObject({ id: coming.id, mark: "You" });
+    expect(laterGroup(day)?.rows.map(({ mark }) => mark)).toEqual(["You", undefined]);
+  });
+
+  it("Given a step still waits on the phone, then no other step is offered for that job", () => {
+    const day = of({ today: [coming] });
+    const waits = { ...day, view: { ...day.view, waiting: new Set([coming.id]) } };
+    const [row] = myJobsGroup(waits)?.rows ?? [];
+    expect(row).toMatchObject({ forward: null, action: null, end: { under: "Accepted" } });
+    expect(row?.swipe.map(({ id }) => id)).toEqual(["customer"]);
+  });
+});
+
+describe("the swipe to the next step", () => {
+  const forwardOf = (parts: Partial<Board>, businesses = roles()) =>
+    dayGroups(dayOf(parts, { businesses }), null)[0]?.rows[0]?.forward;
+
+  it("Given a job with no tech, then who can take it", () => {
+    expect(forwardOf({ today: [kevins] })).toMatchObject({
+      label: "Give it",
+      press: { href: { pathname: "/who-takes-it/[jobId]" } },
+    });
+  });
+
+  it("Given a tech's job still ahead, then Do it now asks first; under way, late or done, nothing", () => {
+    expect(forwardOf({ today: [lindas] })).toMatchObject({
+      label: "Do it now",
+      press: { startNow: { id: lindas.id, tech: { name: "Carlos" } } },
+    });
+    expect(forwardOf({ openNow: [sarahs] })).toBeNull();
+    expect(forwardOf({ needsYou: [lateItem] })).toBeNull();
+    expect(forwardOf({ closed: [done] })).toBeNull();
+  });
+
+  it("Given a job of a later day, then Do it now, and the day can be swiped; with no jobs it can't", () => {
+    const day = dayOf({
+      comingUp: { jobs: [job("a1", { scheduledAt: at("09:00", "2026-12-23") })], count: 1 },
+    });
+    expect(laterGroup(day)?.rows[0]?.forward?.label).toBe("Do it now");
+    expect(canSwipe(day)).toBe(true);
+    expect(canSwipe(dayOf({}))).toBe(false);
   });
 });
 

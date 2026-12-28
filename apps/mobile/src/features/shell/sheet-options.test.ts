@@ -1,6 +1,11 @@
 // Spec: agent-os/specs/2026-12-23-0038-phone-shell-v4 (Sheet and links)
 import { describe, expect, it } from "vitest";
-import { fullSheetOptions, lockedSheetOptions, sheetOptions } from "./sheet-options";
+import {
+  fullSheetOptions,
+  lockedSheetOptions,
+  overPageOptions,
+  sheetOptions,
+} from "./sheet-options";
 
 describe("sheetOptions", () => {
   it("Given heights, then `sheetOptions` is a `formSheet` with a grabber that uses them", () => {
@@ -30,5 +35,13 @@ describe("sheetOptions", () => {
       gestureEnabled: false,
     });
     expect(lockedSheetOptions("android")).toEqual({ presentation: "modal" });
+  });
+
+  it("Given a question over a page (B903), then the page under it shows, and no drag drops what was typed", () => {
+    expect(overPageOptions).toMatchObject({
+      presentation: "transparentModal",
+      gestureEnabled: false,
+      contentStyle: { backgroundColor: "transparent" },
+    });
   });
 });

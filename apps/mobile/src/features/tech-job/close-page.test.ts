@@ -35,9 +35,10 @@ describe("Close the job on one page", () => {
     const layout = read("../../app/_layout.tsx");
 
     expect(page).not.toMatch(/setForm\(emptyCloseForm/);
-    expect(layout).toMatch(
-      /name="close\/\[jobId\]"\s*options=\{lockedSheetOptions\(Platform\.OS\)\}/,
+    expect(layout).toContain(
+      "const closeOptions = useIsNewLook() ? overPageOptions : lockedSheetOptions(Platform.OS);",
     );
+    expect(layout).toContain('name="close/[jobId]" options={closeOptions}');
   });
 
   it("Given a part that waits when Close job is pressed, then its lines stay open while it is fixed and the note is next to the button", () => {

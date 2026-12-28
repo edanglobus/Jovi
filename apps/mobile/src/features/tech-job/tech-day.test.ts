@@ -26,6 +26,7 @@ interface Given {
   earned?: ReturnType<typeof made> | null | undefined;
   now?: Date;
   businesses?: typeof tech;
+  waiting?: Set<string>;
 }
 function day(given: Given = {}) {
   const { jobs = [], works = [], now = NOW, businesses = tech } = given;
@@ -38,7 +39,11 @@ function day(given: Given = {}) {
       works: new Map(works),
       businesses,
     },
-    { earned: "earned" in given ? given.earned : none, name: "Mike" },
+    {
+      earned: "earned" in given ? given.earned : none,
+      name: "Mike",
+      waiting: given.waiting ?? new Set(),
+    },
   );
 }
 const groups = (given: Given) =>
@@ -172,6 +177,22 @@ describe("the day's jobs", () => {
       end: { top: "2:15 PM", under: "Accepted", underColor: "accepted" },
     });
     expect(row?.swipe.map(({ id }) => id)).toEqual(["call", "directions", "now"]);
+  });
+
+  it("Given a swipe the other way, then On my way today, Do it now on a later day, never both ways", () => {
+    const today = scheduled("c2", "14:15");
+    const tomorrow = scheduled("c3", "08:30", { day: "2026-12-23" });
+    const rows = (given: Given) => day(given).groups.map((group) => group.rows[0]);
+    const [first, second] = rows({ jobs: [today, tomorrow] });
+    expect(first?.forward).toMatchObject({
+      label: "On my way",
+      press: { move: { jobId: today.id, to: "on_the_way", address: today.address } },
+    });
+    expect(second?.forward).toMatchObject({ label: "Do it now", press: { startNow: {} } });
+    expect(second?.swipe.map(({ id }) => id)).toEqual(["directions"]);
+    const waits = rows({ jobs: [today], waiting: new Set([today.id]) });
+    expect(waits[0]?.forward).toBeNull();
+    expect(waits[0]?.swipe.map(({ id }) => id)).toEqual(["directions"]);
   });
 
   it("Given two jobs under way, then the older one is not lost", () => {

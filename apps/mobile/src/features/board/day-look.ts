@@ -23,7 +23,9 @@ import {
 import type { DayCardProps, JobRowProps, StepTile } from "@jovi/ui";
 import type { Href } from "expo-router";
 import { personName, t } from "../../i18n";
+import { type NowJob, nowJob } from "../do-now";
 import { jobRowRoute } from "../job-routes";
+import { type JobMove, nextStep, stepWords } from "../job-steps";
 import { commas, dayText, moneyText, spanText, timeText } from "../job-words";
 import { changeTechRoute, whoTakesItRoute } from "../who-takes-it";
 import { type BoardView, may, tapJob } from "./view";
@@ -33,7 +35,11 @@ export type DayPress =
   | { url: string }
   | { href: Href }
   | { job: BoardJob }
-  | { callCustomerOf: string };
+  | { callCustomerOf: string }
+  | DayAct;
+
+/** What Today itself does, not the board: the next step of the person's own job, or Do it now. */
+export type DayAct = { move: JobMove } | { startNow: NowJob };
 
 type SwipeWords<Press = DayPress> = Pick<
   NonNullable<JobRowProps["swipe"]>[number],
@@ -42,11 +48,16 @@ type SwipeWords<Press = DayPress> = Pick<
   press: Press;
 };
 
-export interface DayRow<Press = DayPress> extends Pick<JobRowProps, "title" | "line" | "end"> {
+type ForwardWords<Press = DayPress> = SwipeWords<Press> & { color: StepColor };
+
+export interface DayRow<Press = DayPress>
+  extends Pick<JobRowProps, "title" | "mark" | "line" | "end"> {
   id: string;
   action?: { label: string; spoken: string; press: Press } | null;
   press: Press | null;
   swipe: SwipeWords<Press>[];
+  /** The one next step, on a swipe the other way. */
+  forward?: ForwardWords<Press> | null;
 }
 
 export interface DayGroup<Press = DayPress> {
@@ -67,7 +78,7 @@ export interface DayOfBoard {
 /** The boards that are read. A late minute counts from the read, so it moves with each one. */
 export const daysOf = (
   reads: readonly { board: Board | undefined; businessId: string; readAt: Date }[],
-  who: Pick<BoardView, "businesses" | "me">,
+  who: Pick<BoardView, "businesses" | "me" | "waiting">,
 ): DayOfBoard[] =>
   reads.flatMap(({ board, businessId, readAt: now }) =>
     board
@@ -307,8 +318,12 @@ export function dayMoney({ totals, revenueCents }: Board) {
 function swipeOf({ job, step, isMine }: DayJob, { board, day, view }: DayOfBoard): SwipeWords[] {
   const { businessId, businesses } = view;
   const phone = isMine ? null : board.techs.find(({ id }) => id === job.techId)?.phone;
+  // While a step waits on the phone the API still has the old one: nobody else can take the job over.
+  const isWaiting = isMine && view.waiting?.has(job.id);
   const change =
-    step === "done" || day.worksAlone ? null : changeTechRoute(job, businessId, businesses);
+    step === "done" || day.worksAlone || isWaiting
+      ? null
+      : changeTechRoute(job, businessId, businesses);
   return [
     ...(may(view, "customer.view") && (job.customerName !== null || job.address)
       ? [
@@ -343,6 +358,52 @@ function swipeOf({ job, step, isMine }: DayJob, { board, day, view }: DayOfBoard
   ];
 }
 
+/** The next step of a job the person does themselves; null while a move of it waits, or when it is not theirs to do. */
+function ownStep({ job, isMine }: DayJob, { view }: DayOfBoard): ForwardWords | null {
+  if (!isMine || view.waiting?.has(job.id)) return null;
+  const step = nextStep(job.status);
+  if (!step || !may(view, step.to === "close" ? "job.close" : "job.update_status")) return null;
+  const { id: jobId, address } = job;
+  return {
+    id: "step",
+    label: stepWords(step),
+    ...STEP_SIGN[step.to],
+    press: { move: { businessId: view.businessId, jobId, to: step.to, address: address ?? null } },
+  };
+}
+
+const STEP_SIGN = {
+  on_the_way: { icon: "directions", color: "onTheWay" },
+  arrived: { icon: "map", color: "arrived" },
+  close: { icon: "check", color: "done" },
+} as const satisfies Record<JobMove["to"], Pick<ForwardWords, "icon" | "color">>;
+
+/** Only a job that is planned for later can be done now instead. */
+function startNow({ job, step }: DayJob, { board, view }: DayOfBoard): ForwardWords | null {
+  const { businessId, businesses, me, now } = view;
+  const { scheduledAt } = job;
+  if (step !== "accepted" || view.waiting?.has(job.id)) return null;
+  if (scheduledAt === null || Date.parse(scheduledAt) <= now.getTime()) return null;
+  const one = nowJob(
+    { ...job, businessId, title: nameOf(job), start: scheduledAt },
+    { userId: me.userId, actions: businesses[businessId] ?? [], timeZone: board.timeZone },
+  );
+  const label = t("doNow.button");
+  return one && { id: "now", label, icon: "clock", color: "accepted", press: { startNow: one } };
+}
+
+function giveIt({ job }: DayJob, { day, view }: DayOfBoard): ForwardWords | null {
+  const href = whoTakesItRoute(job, view.businessId, view.businesses);
+  const label = t(day.worksAlone ? "day.take" : "day.giveIt");
+  return href && { id: "give", label, icon: "user", color: "needsTech", press: { href } };
+}
+
+/** To the right: the one next step of a job of today. */
+function forwardOf(one: DayJob, of: DayOfBoard): ForwardWords | null {
+  if (one.step === "needs_tech") return giveIt(one, of);
+  return one.isMine ? ownStep(one, of) : startNow(one, of);
+}
+
 /** "2:15 PM", its day too when that is not today; else since when it waits. */
 function timeOf(job: BoardJob, { day, timeZone }: Board): string | null {
   if (!job.scheduledAt) return null;
@@ -353,23 +414,29 @@ function timeOf(job: BoardJob, { day, timeZone }: Board): string | null {
   ]);
 }
 
-function endOf({ job, step, isMine, late }: DayJob, { board, day, view }: DayOfBoard) {
+function endOf({ job, step, isMine, late }: DayJob, { board, view }: DayOfBoard) {
   if (step === "done") {
     return {
       ...(job.amountCents !== null && { top: moneyText(job.amountCents) }),
-      ...(job.techId && !day.worksAlone && { under: isMine ? t("day.you") : techOf(job) }),
+      ...(job.techId && !isMine && { under: techOf(job) }),
     };
   }
   const top = timeOf(job, board) ?? undefined;
   const base = top ? { top } : {};
   if (step === "offered") return { ...base, under: t("day.sentTo", { count: job.offeredTo }) };
-  const name = isMine ? t("day.you") : techOf(job);
   if (late) {
     const time = spanText(late.since, view.now);
-    return { ...base, under: t("day.lateRow", { name, time }), underColor: "late" as const };
+    const under = isMine
+      ? t("day.lateBy", { time })
+      : t("day.lateRow", { name: techOf(job), time });
+    return { ...base, under, underColor: "late" as const };
   }
-  return day.worksAlone ? base : { ...base, under: name };
+  return isMine ? base : { ...base, under: techOf(job) };
 }
+
+/** In a list of everyone's jobs, the person sees at once which are theirs. */
+const signOf = ({ isMine }: DayJob, { day }: DayOfBoard) =>
+  isMine && !day.worksAlone ? { mark: t("day.you") } : {};
 
 function dayRow(one: DayJob, of: DayOfBoard): DayRow {
   const { job, step } = one;
@@ -379,6 +446,8 @@ function dayRow(one: DayJob, of: DayOfBoard): DayRow {
     title: nameOf(job),
     press: openPress(job, view),
     swipe: swipeOf(one, of),
+    forward: forwardOf(one, of),
+    ...signOf(one, of),
   };
   if (step !== "needs_tech") {
     return { ...base, line: typeAndPlace(job), end: endOf(one, of), action: null };
@@ -397,10 +466,85 @@ function dayRow(one: DayJob, of: DayOfBoard): DayRow {
   };
 }
 
-/** The jobs by step, or only those of the pressed tile. */
+const FURTHEST: readonly DayStep[] = ["arrived", "on_the_way", "accepted"];
+
+/** The open jobs of today the person does themselves, the one they are on first. Not in a business of one: all are theirs. */
+export function ownJobs({ steps, worksAlone }: OwnerDay): DayJob[] {
+  if (worksAlone) return [];
+  return FURTHEST.flatMap(
+    (step) => steps.find((one) => one.step === step)?.jobs.filter(({ isMine }) => isMine) ?? [],
+  );
+}
+
+/** "My jobs", over every other group: the first one has its next step as a button. Null with none. */
+export function myJobsGroup(of: DayOfBoard): DayGroup | null {
+  const { board, day, view } = of;
+  const jobs = ownJobs(day);
+  if (jobs.length === 0) return null;
+  return {
+    id: "mine",
+    title: t("day.myJobs"),
+    end: t("day.left", { count: jobs.length }),
+    rows: jobs.map((one, index) => {
+      const { job, step, late } = one;
+      const forward = ownStep(one, of);
+      const base = {
+        id: job.id,
+        title: nameOf(job),
+        press: openPress(job, view),
+        swipe: swipeOf(one, of),
+        forward,
+      };
+      const time = timeOf(job, board);
+      if (index === 0 && forward) {
+        const { label, press } = forward;
+        return {
+          ...base,
+          line: commas([time, job.address ? shortAddress(job.address) : job.jobType.name]),
+          action: { label, spoken: spokenFor(label, job), press },
+        };
+      }
+      const under = late
+        ? {
+            under: t("day.lateBy", { time: spanText(late.since, view.now) }),
+            underColor: "late" as const,
+          }
+        : { under: t(stepTextKey(step)), underColor: STEP_LOOK[step].color };
+      return {
+        ...base,
+        line: typeAndPlace(job),
+        end: { ...(time && { top: time }), ...under },
+        action: null,
+      };
+    }),
+  };
+}
+
+/** Said once under the first group with jobs to swipe (B925). */
+export interface DayHint {
+  words: string;
+  /** The first job opens and closes once by itself. */
+  isPeeking: boolean;
+  /** Got it, or any swipe. */
+  onDone: () => void;
+}
+
+export const hasSwipes = <Press>({ rows }: DayGroup<Press>): boolean =>
+  rows.some(({ swipe, forward }) => swipe.length > 0 || Boolean(forward));
+
+/** If a job of this day can be swiped. */
+export const canSwipe = (of: DayOfBoard): boolean =>
+  [myJobsGroup(of), ...dayGroups(of, null), laterGroup(of)].some(
+    (group) => group !== null && hasSwipes(group),
+  );
+
+/** The jobs by step, or only those of the pressed tile. `myJobsGroup` has the person's own open ones, unless a tile is pressed. */
 export function dayGroups(of: DayOfBoard, only: TileId | null): DayGroup[] {
   const shown: readonly DayStep[] | null = only && TILES[only];
+  const own = new Set(only ? [] : ownJobs(of.day));
   return of.day.steps
+    .map(({ step, jobs }) => ({ step, jobs: jobs.filter((one) => !own.has(one)) }))
+    .filter(({ jobs }) => jobs.length > 0)
     .filter(({ step }) => shown === null || shown.includes(step))
     .map(({ step, jobs }) => ({
       id: step,
@@ -413,7 +557,7 @@ export function dayGroups(of: DayOfBoard, only: TileId | null): DayGroup[] {
 
 /** Taken jobs of later days: "Tomorrow" when that is all of them. Null with none. */
 export function laterGroup(of: DayOfBoard): DayGroup | null {
-  const { board, day, view } = of;
+  const { board, view } = of;
   const { jobs, count } = board.comingUp;
   if (jobs.length === 0) return null;
   const tomorrow = addDays(board.day, 1);
@@ -427,17 +571,18 @@ export function laterGroup(of: DayOfBoard): DayGroup | null {
     rows: jobs.map((job) => {
       const isMine = job.techId === view.me.userId;
       const one: DayJob = { job, step: "accepted", isMine, late: null };
-      const under = isMine ? t("day.you") : techOf(job);
       const time = job.scheduledAt ? timeText(job.scheduledAt, board.timeZone) : undefined;
       const top = areAllTomorrow ? time : (timeOf(job, board) ?? undefined);
       return {
         id: job.id,
         title: nameOf(job),
         line: typeAndPlace(job),
-        end: { ...(top && { top }), ...(!day.worksAlone && { under }) },
+        end: { ...(top && { top }), ...(!isMine && { under: techOf(job) }) },
         press: openPress(job, view),
         action: null,
         swipe: swipeOf(one, of),
+        forward: startNow(one, of),
+        ...signOf(one, of),
       };
     }),
   };

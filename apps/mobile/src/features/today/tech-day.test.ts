@@ -22,6 +22,10 @@ vi.mock("@tanstack/react-query", async () =>
   (await import("../../../test/screen.fake")).reactQuery(),
 );
 vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
+vi.mock("react-native-safe-area-context", async () =>
+  (await import("../../../test/screen.fake")).safeArea(),
+);
+vi.mock("expo-crypto", async () => (await import("../../../test/screen.fake")).expoCrypto());
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
 vi.mock("../shell", async () => ({
   ...(await (await import("../../../test/screen.fake")).shell()),
@@ -48,6 +52,7 @@ vi.mock("../team", () => ({
 }));
 vi.mock("../board", async () => ({
   ...(await vi.importActual<object>("../board/components/DaySteps")),
+  ...(await vi.importActual<object>("../board/day-look")),
   boardBusinesses: () => [],
 }));
 vi.mock("../my-schedule", async () => ({
@@ -70,13 +75,16 @@ vi.mock("../tech-job", async () => ({
   ...(await vi.importActual<object>("../tech-job/offer")),
   ...(await vi.importActual<object>("../tech-job/tech-day")),
   OutboxBar: () => null,
+  // The move itself: ../tech-job/job-moves.test.ts.
+  useJobMoves: () => ({ move: read.move, movingId: null, view: null }),
+  useWaitingJobs: () => new Set(),
 }));
 vi.mock("./screens/OwnerDayScreen", () => ({ OwnerDayScreen: () => null }));
 vi.mock("./screens/TodayScreen", () => ({ TodayScreen: () => "Today as it was" }));
 
 // 9:41 AM, Tuesday Dec 22 2026 in Chicago.
 const { A, at, NOW, offer, schedule, scheduled, TECH } = await import("../../../test/today.fake");
-const read = vi.hoisted(() => ({ schedule: {} as unknown }));
+const read = vi.hoisted(() => ({ schedule: {} as unknown, move: vi.fn() }));
 const plan = (jobs: ReturnType<typeof scheduled>[], state = "ready") => ({
   schedule: { data: schedule(jobs), readAt: NOW, refetch: () => undefined },
   earlier: [],
@@ -190,5 +198,25 @@ describe("a tech's Today in the new look", () => {
       state: "failed",
     };
     expect((await open(TodayPage)).words()).toContain("We couldn't load your jobs.");
+  });
+
+  it("Given a job of today, then a swipe sets off to it, and the hint shows once under the first jobs", async () => {
+    const job = scheduled("d1", "14:00");
+    read.schedule = plan([job]);
+    const page = await open(TodayPage);
+
+    const row = page.parts("JobRow").find(({ title }) => title === job.address.split(", ")[0]);
+    const forward = row?.forward as { label: string; onPress: () => void } | undefined;
+    expect(forward?.label).toBe("On my way");
+    forward?.onPress();
+    expect(read.move).toHaveBeenCalledWith(
+      expect.objectContaining({ jobId: job.id, to: "on_the_way", address: job.address }),
+    );
+    expect(page.parts("SwipeHint")).toHaveLength(1);
+    expect(page.parts("SwipeHint")[0]?.words).toBe("Swipe a job for calls and directions");
+    const onSwiped = row?.onSwiped as (() => void) | undefined;
+    onSwiped?.();
+    await settle();
+    expect(page.has("SwipeHint")).toBe(false);
   });
 });

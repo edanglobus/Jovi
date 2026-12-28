@@ -217,7 +217,8 @@ function useBase(Kind: unknown, options: unknown) {
   const Made = Kind as new (c: unknown, o: unknown) => Observer;
   const observer = useObserver(() => new Made(client(), defaulted));
   observer.setOptions(defaulted);
-  return observer.getOptimisticResult(defaulted);
+  // As the real hook: a read that starts now says so in the first render.
+  return observer.getOptimisticResult({ ...defaulted, _optimisticResults: "optimistic" });
 }
 
 export async function reactQuery() {
@@ -340,7 +341,7 @@ const UI_PARTS = (
   "FilterChips FormNote FormPage FramePlayer GroupCard HeadCard Icon IconButton InfoRow Input InputRow " +
   "JobRow LegacyButton ListRow Logo MoneyLines MonthGrid MoreRow NoteBox Notice NumberColumns OfferRail OutlineRows PageFooter PagePicture " +
   "LoadingRows PageSection PasswordInput PeekOver PhoneInput PictureChoices ProgressBar QuickActions RunningChart Segmented ShareChoices SheetPage StartPage " +
-  "StateCard StatStrip StepGroup StepLine StepRow StepTiles TabBar TextField TextLink WelcomePage"
+  "StateCard StatStrip StepGroup StepLine StepRow StepTiles SwipeHint TabBar TextField TextLink WelcomePage"
 ).split(" ");
 
 /** The parts that take their rows and buttons as a list: each is on its own here, so a test can read and press it. */
@@ -348,6 +349,14 @@ const listParts = {
   NewGroups: ({ children }: Props) => children,
   ActionTiles: ({ actions: tiles }: Props) =>
     (tiles as Props[]).map((one) => host("ActionTile", one, null)),
+  AnswerTiles: ({ answers, onAnswer, disabled }: Props) =>
+    (answers as { id: string; label: string }[]).map(({ id, label }) =>
+      host("Button", { disabled, onPress: () => (onAnswer as (id: string) => void)(id) }, label),
+    ),
+  BottomSheet: ({ children, close, ...sheet }: Props) =>
+    host("BottomSheet", sheet, [children, host("IconButton", close as Props, null)]),
+  BluePage: ({ action, ...page }: Props) =>
+    host("BluePage", page, host("Button", action as Props, null)),
   FactRows: ({ rows }: Props) =>
     (rows as (Props & { action?: Props; copy?: Props })[]).map(({ action: link, copy, ...row }) =>
       host("FactRow", { ...row, onPress: copy?.onPress, accessibilityLabel: copy?.spoken }, [
@@ -553,6 +562,7 @@ export async function shell() {
     useTabBarRoom: () => 0,
     useTabHead: () => ({ head: null, onScroll: undefined, endRoom: 0 }),
     useLockedSheetInsets: () => ({ topInset: 0, bottomInset: 0 }),
+    useCloseInsets: () => ({ topInset: 0, bottomInset: 0 }),
     BackPage: backPage(pageBack.usePageBack as never),
     ReadNote: ({ text, line, isError, retry }: Props) =>
       host("ReadNote", { body: text, note: line, isError }, action(retry)),

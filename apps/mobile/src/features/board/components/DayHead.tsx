@@ -8,6 +8,8 @@ export function DayHead({ days, name }: { days: readonly DayOfBoard[]; name: str
   return first ? <Head first={first} days={days} name={name} /> : null;
 }
 
+const nothing = () => undefined;
+
 function Head({
   first,
   days,
@@ -17,8 +19,8 @@ function Head({
   days: readonly DayOfBoard[];
   name: string | null;
 }) {
-  // A job without a page of its own has no button here, so nothing asks for Job actions.
-  const { press, problem } = useDayPress(first.view.businessId, () => undefined);
+  // A job without a page of its own has no button here, and the card only opens, calls or assigns.
+  const { press, problem } = useDayPress(first.view.businessId, nothing, nothing);
   const { title, line, action } = dayCard(first, name);
   return (
     <>

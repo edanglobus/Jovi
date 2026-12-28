@@ -5,18 +5,19 @@ import { useState } from "react";
 import { t } from "../../../i18n";
 import { useDayOnPage } from "../../appearance";
 import type { useSignedIn } from "../../auth";
-import { DayBoard, DayHead, GetStartedCard } from "../../board";
+import { canSwipe, type DayAct, DayBoard, DayHead, GetStartedCard } from "../../board";
 import { DoNowDialog, type NowJob } from "../../do-now";
 import { MyScheduleRow } from "../../my-schedule";
 import { UnfinishedJobs } from "../../new-job";
 import { NotificationsBell, useAskAfterJoining } from "../../notifications";
 import { BusinessesLeftOutNotice, ReadNote, TabScreen } from "../../shell";
 import { PendingJoin, usePendingJoin } from "../../team";
-import { OffersToTake, OfferToast, OutboxBar, TakingSwitches } from "../../tech-job";
+import { OffersToTake, OfferToast, OutboxBar, TakingSwitches, useJobMoves } from "../../tech-job";
 import { MyThanks } from "../../thanks";
 import { NoJobsAhead } from "../components/NoJobsAhead";
 import { WorkElsewhere } from "../components/WorkElsewhere";
 import { useOwnerDay } from "../hooks/use-owner-day";
+import { useSwipeHint } from "../hooks/use-swipe-hint";
 
 export function OwnerDayScreen({
   signedIn,
@@ -28,6 +29,11 @@ export function OwnerDayScreen({
   const join = usePendingJoin();
   useAskAfterJoining(join.isOpen);
   const [doingNow, setDoingNow] = useState<NowJob | null>(null);
+  const { move, movingId, view: moveView } = useJobMoves();
+  const onAct = (act: DayAct) => ("move" in act ? move(act.move) : setDoingNow(act.startNow));
+  // The first board with a job to swipe says it, never two.
+  const hinted = days.find(canSwipe)?.view.businessId;
+  const hint = useSwipeHint("day.swipeHint", hinted !== undefined);
   // Under the day's numbers; with two businesses, over both.
   const isOneBoard = shown.boards.length === 1;
   const offerCards = has("offers") ? <OffersToTake offers={shown.offers} /> : null;
@@ -46,6 +52,7 @@ export function OwnerDayScreen({
         <OutboxBar />
         {shown.note ? <ReadNote {...shown.note} /> : null}
         <DayHead days={days} name={name} />
+        {moveView}
         {isQuiet ? (
           <NoJobsAhead name={name} line={t("day.quietLine")} hasMascot={!isFirstDay} />
         ) : null}
@@ -58,6 +65,10 @@ export function OwnerDayScreen({
             read={read}
             of={days.find(({ view }) => view.businessId === read.businessId)}
             name={own.nameOf(read.businessId)}
+            onAct={onAct}
+            hint={read.businessId === hinted ? hint : null}
+            onSwiped={hint?.onDone}
+            movingId={movingId}
           >
             {isOneBoard ? offerCards : null}
             <GetStartedCard businessId={read.businessId} />

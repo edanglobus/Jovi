@@ -20,10 +20,11 @@ import type { JobHolder, OwnerJobContext } from "./owner-job";
 /** A row and what its blue word does. */
 type Fact = Pick<FactRow, "key" | "label" | "value" | "isTotal">;
 
-/** Under the customer's name: who should be there by now, that nobody has it, or what and where. */
+/** Under the customer's name: who should be there by now (never the reader), that nobody has it, or what and where. */
 export function subtitleOf(
   job: JobDetail,
   ctx: OwnerJobContext,
+  me: string | null,
 ): { text: string; isLate: boolean } {
   if (waitsForTech(job.status)) {
     if (job.status === "new" && !job.declinedTechIds.length) {
@@ -42,7 +43,7 @@ export function subtitleOf(
     },
     ctx.now,
   );
-  if (late) return { text: late.line, isLate: late.tone === "error" };
+  if (late && job.techId !== me) return { text: late.line, isLate: late.tone === "error" };
   return { text: commas([job.jobType.name, job.customer?.address ?? null]), isLate: false };
 }
 

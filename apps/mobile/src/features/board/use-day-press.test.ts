@@ -18,10 +18,11 @@ vi.mock("../auth", () => ({
 }));
 
 const onJob = vi.fn();
+const onAct = vi.fn();
 async function pressed(what: DayPress) {
   const held: { does?: ReturnType<typeof useDayPress> } = {};
   const page = await open(() => {
-    held.does = useDayPress(A, onJob);
+    held.does = useDayPress(A, onJob, onAct);
     return held.does.problem;
   });
   held.does?.press(what);
@@ -63,5 +64,11 @@ describe("a press on Today", () => {
     expect(seen.router.push).toHaveBeenCalledWith("/jobs");
     await pressed({ job: kevins });
     expect(onJob).toHaveBeenCalledWith(kevins);
+  });
+
+  it("Given a next step or Do it now, then Today does it", async () => {
+    const move = { businessId: A, jobId: kevins.id, to: "arrived" as const, address: null };
+    await pressed({ move });
+    expect(onAct).toHaveBeenCalledWith({ move });
   });
 });

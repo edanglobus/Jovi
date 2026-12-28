@@ -1,25 +1,17 @@
 // The first tab of the owner's open job (B902), under who can take it (./WhoTakes): how far it is, then what, when, who, how much and
 // where, what to know before going in, and at the end what is pressed once in a while.
 import type { BusinessActions, JobDetail } from "@jovi/shared";
-import {
-  Button,
-  type FactRow,
-  FactRows,
-  GroupCard,
-  InfoRow,
-  ListRow,
-  StepLine,
-  TextLink,
-} from "@jovi/ui";
+import { Button, type FactRow, GroupCard, InfoRow, ListRow, StepLine, TextLink } from "@jovi/ui";
 import { type Href, useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 import { t } from "../../../i18n";
 import { DoNowDialog, type NowJob, nowJob } from "../../do-now";
-import { jobLine, stepTimes, useContactFacts } from "../../job-page";
+import { FactsToCopy, jobLine, stepTimes } from "../../job-page";
 import { NextTimeCard } from "../../next-time-note";
 import { changeTechRoute } from "../../who-takes-it";
 import { callTechLabel, jobFacts } from "../job-tabs";
+import type { OwnStep } from "../own-work";
 import { canCancelJob, editJobButton, type OwnerJobContext, type OwnerJobView } from "../owner-job";
 
 type Props = {
@@ -32,6 +24,8 @@ type Props = {
   closeEarly: { label: string; route: Href } | null;
   /** Once Close job is the main button. */
   callTech: (() => void) | null;
+  /** Their own job. Null: a tech does it, or nobody yet. */
+  own: OwnStep | null;
   onCancel: () => void;
   onNoteRemoved: () => void;
 };
@@ -55,14 +49,14 @@ export function JobTabContent(props: Props) {
   );
 }
 
-function Facts({ job, view, ctx, me, businesses }: Props) {
+function Facts({ job, view, ctx, me, businesses, own }: Props) {
+  const isWaiting = own?.isWaiting ?? false;
   const router = useRouter();
   const [doingNow, setDoingNow] = useState<NowJob | null>(null);
   const { phone, address } = job.customer ?? {};
-  const contact = useContactFacts({ phone, address, all: view.contact?.all ?? null });
   const facts = jobFacts(job, ctx, me);
-  const change = changeTechRoute(job, job.businessId, businesses);
-  const now = nowOf(job, view.title, ctx, { me, businesses });
+  const change = isWaiting ? null : changeTechRoute(job, job.businessId, businesses);
+  const now = isWaiting ? null : nowOf(job, view.title, ctx, { me, businesses });
   const rows: FactRow[] = [
     facts.job,
     {
@@ -91,22 +85,10 @@ function Facts({ job, view, ctx, me, businesses }: Props) {
       : []),
     facts.price,
     ...(facts.tax ? [facts.tax] : []),
-    ...contact.rows,
   ];
   return (
     <>
-      <FactRows rows={rows} />
-      {contact.copyAll ? (
-        <Button
-          variant="tertiary"
-          size="sm"
-          icon={contact.copyAll.isDone ? "check" : "copy"}
-          aria-label={t("copy.allSpoken")}
-          onPress={contact.copyAll.onPress}
-        >
-          {contact.copyAll.label}
-        </Button>
-      ) : null}
+      <FactsToCopy rows={rows} phone={phone} address={address} all={view.contact?.all ?? null} />
       {doingNow ? <DoNowDialog job={doingNow} onClose={() => setDoingNow(null)} /> : null}
     </>
   );
@@ -163,7 +145,7 @@ function BeforeYouGoIn({
   );
 }
 
-function LastButtons({ job, businesses, closeEarly, callTech, onCancel }: Props) {
+function LastButtons({ job, businesses, closeEarly, callTech, own, onCancel }: Props) {
   const router = useRouter();
   return (
     <View>
@@ -177,7 +159,12 @@ function LastButtons({ job, businesses, closeEarly, callTech, onCancel }: Props)
           {closeEarly.label}
         </Button>
       ) : null}
-      {canCancelJob(job, businesses) ? (
+      {own?.onCanceled ? (
+        <Button variant="tertiary" onPress={own.onCanceled}>
+          {t("techJob.customerCanceled")}
+        </Button>
+      ) : null}
+      {!own?.isWaiting && canCancelJob(job, businesses) ? (
         <Button variant="quietDestructive" onPress={onCancel}>
           {t("board.actions.cancel")}
         </Button>

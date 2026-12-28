@@ -10,9 +10,10 @@ import {
   startAttachmentUpload,
 } from "@jovi/shared";
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { api, deviceStorage, sessionStore, useSignedIn } from "../../auth";
+import type { WaitingJobs } from "../../job-steps";
 import { dropEarlierRow, leaveSavedReads } from "../../my-schedule";
 import { type PhotoDevice, photoDeviceFor, removeKeptPhotos } from "../../photos";
 import { onAccountWipe, setUnsentSource, setWaitingCount } from "../../shell";
@@ -152,6 +153,19 @@ export function useCloseOutbox(): {
     outbox ? outbox.snapshot : () => noItems,
   );
   return outbox ? { outbox, items, ready: outbox.isReady(), broken: outbox.brokenCount() } : null;
+}
+
+const NOT_KNOWN: WaitingJobs = { has: () => true };
+
+/**
+ * The jobs with a step or a close still on this phone: the board and the schedule show them where they were. Until the
+ * list was read any job may be one, as on the job page (`jobCloseState`).
+ */
+export function useWaitingJobs(): WaitingJobs {
+  const queue = useCloseOutbox();
+  const items = queue?.items ?? noItems;
+  const jobs = useMemo(() => new Set(items.map(({ jobId }) => jobId)), [items]);
+  return queue && !queue.ready ? NOT_KNOWN : jobs;
 }
 
 /** Runs the send rounds while the tabs are open (mounted once, in the tabs layout). */

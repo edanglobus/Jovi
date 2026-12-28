@@ -9,9 +9,10 @@ import {
   PageFooter,
   Segmented,
   TextLink,
+  themed,
 } from "@jovi/ui";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
-import { ScrollView, StyleSheet } from "react-native";
+import { ScrollView, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { BackPage } from "../../shell";
@@ -27,7 +28,7 @@ type Props = {
   isLate?: boolean;
   /** Across from the way back: Edit, or the job's number. */
   edit?: { label: string; onPress: () => void } | null;
-  backEnd?: ReactNode;
+  number?: number;
   tiles: readonly ActionTile[];
   /** A tile opened nothing: the phone has no app for it. */
   hasLinkFailed: boolean;
@@ -43,20 +44,21 @@ export function JobFrame({
   subtitle,
   isLate = false,
   edit,
-  backEnd,
+  number,
   tiles,
   hasLinkFailed,
   tabs,
   footer,
   children,
 }: Props) {
+  const styles = useStyles();
   const { bottom } = useSafeAreaInsets();
   const end = edit ? (
     <TextLink aria-label={edit.label} onPress={edit.onPress}>
       {t("jobPage.edit")}
     </TextLink>
-  ) : (
-    backEnd
+  ) : number === undefined ? undefined : (
+    <Text style={styles.number}>{t("jobPage.number", { number })}</Text>
   );
   return (
     <NewGroups>
@@ -100,4 +102,8 @@ export function JobFrame({
   );
 }
 
-const styles = StyleSheet.create({ fill: { flex: 1 }, content: { gap: tokens.space[3] } });
+const useStyles = themed((colors) => ({
+  fill: { flex: 1 },
+  content: { gap: tokens.space[3] },
+  number: { ...tokens.text.body, color: colors.text.tertiary },
+}));

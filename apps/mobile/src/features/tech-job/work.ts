@@ -5,28 +5,10 @@ import {
   type BusinessActions,
   type Job,
   type JobStatus,
-  type MovableStatus,
 } from "@jovi/shared";
-import type { TextKey } from "../../i18n";
+import { type NextStep, nextStep } from "../job-steps";
 
-export interface NextStep {
-  label: TextKey;
-  /** "close": the button opens the close screen (B19) instead of moving the status. */
-  to: MovableStatus | "close";
-}
-
-export function nextStep(status: JobStatus): NextStep | null {
-  switch (status) {
-    case "accepted":
-      return { label: "techJob.onMyWay", to: "on_the_way" };
-    case "on_the_way":
-      return { label: "techJob.arrived", to: "arrived" };
-    case "arrived":
-      return { label: "techJob.closeJob", to: "close" };
-    default:
-      return null;
-  }
-}
+export { type NextStep, nextStep };
 
 /** F4: the customer canceled is a way to close any active job. The tech has no cancel of their own (8.6). */
 export const canCloseAsCanceled = (status: JobStatus): boolean =>

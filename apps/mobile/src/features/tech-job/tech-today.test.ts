@@ -56,6 +56,12 @@ const read = (path: string) => {
   return fs.readFileSync(url, "utf8").replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "");
 };
 
+/** The card, with how it moves the job and what it asks about the phone's location: Today's lists use the same two. */
+const cardSource = () =>
+  ["components/NextJobCard.tsx", "hooks/use-move-there.ts", "components/LocationQuestions.tsx"]
+    .map((path) => read(`./${path}`))
+    .join("\n");
+
 const TIME_ZONE = "America/Chicago";
 const offerView = (miles: [string, number | null][] = []) => ({
   now: NOW,
@@ -296,7 +302,7 @@ describe("next job", () => {
       line: "Lockout, 10:30 AM, 12 Oak St",
       call: "tel:+15125550101",
     });
-    expect(read("./components/NextJobCard.tsx")).toContain("Linking.openURL(");
+    expect(cardSource()).toContain("Linking.openURL(");
   });
 
   it("Given the card's words are tapped, then the job page opens", async () => {
@@ -316,7 +322,7 @@ describe("next job", () => {
     expect(onTheWay.next?.step).toEqual({ label: "I've arrived", to: "arrived" });
     expect(closer.next?.step).toEqual({ label: "Close the job", to: "close" });
     expect(other.next).toMatchObject({ jobId: sarahs.id, step: null });
-    expect(read("./components/NextJobCard.tsx")).toMatch(/closeRoute\([^)]*"done"\)/);
+    expect(cardSource()).toMatch(/closeRoute\([^)]*"done"\)/);
   });
 
   it("Given a job that left the schedule or answers 404, then its name, phone and address leave the page", async () => {
@@ -340,7 +346,7 @@ describe("next job", () => {
 
     expect(none).toMatchObject({ next: null, later: [], empty: "Your next job shows here" });
     expect(some.empty).toBeNull();
-    expect(read("./components/NextJobCard.tsx")).toContain("<OutlineRows");
+    expect(cardSource()).toContain("<OutlineRows");
   });
 
   // B864. Spec: agent-os/specs/2026-12-27-1335-today-talks
@@ -359,7 +365,7 @@ describe("next job", () => {
 describe("On my way", () => {
   it("Given the next job, when On my way is tapped, then the status moves once and directions open", async () => {
     const { opensDirections } = await load();
-    const card = read("./components/NextJobCard.tsx");
+    const card = cardSource();
 
     const afterMove = opensDirections("on_the_way", { kind: "moved" });
     const afterArrived = opensDirections("arrived", { kind: "moved" });
@@ -379,7 +385,7 @@ describe("On my way", () => {
       ask: async () => "denied",
       current: async () => null,
     };
-    const card = read("./components/NextJobCard.tsx");
+    const card = cardSource();
 
     const first = await planMove("on_the_way", phone);
     const notNow = await answerExplainer("not_now", phone);

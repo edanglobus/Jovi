@@ -11,6 +11,7 @@ import { EstimateCard } from "../../estimates";
 import { InvoiceCard } from "../../invoices";
 import { historyEvents, JobFrame, type JobTab, useContactTiles } from "../../job-page";
 import { callTechLabel, moneyTab, SHARE, subtitleOf } from "../job-tabs";
+import type { OwnStep } from "../own-work";
 import { closeJobButton, editJobButton, type JobHolder, ownerJobView } from "../owner-job";
 import { JobTabContent } from "./JobTabContent";
 import { WhoTakes } from "./WhoTakes";
@@ -23,11 +24,14 @@ type Props = {
   onShare: () => void;
   onCancel: () => void;
   onNoteRemoved: () => void;
+  /** Their own job: its next step. Null: a tech does it, or nobody yet. */
+  own: OwnStep | null;
   /** The Tech share sheet, while it is open. */
   sheet: ReactElement | null;
 };
 
-export function OpenJobTabs({ job, share, holder, timeZone, sheet, ...on }: Props) {
+export function OpenJobTabs({ job: read, share, holder, timeZone, sheet, own, ...on }: Props) {
+  const job = own ? { ...read, status: own.status } : read;
   const router = useRouter();
   const [tab, setTab] = useState<JobTab>("job");
   const signedIn = useSignedIn();
@@ -35,7 +39,7 @@ export function OpenJobTabs({ job, share, holder, timeZone, sheet, ...on }: Prop
   const me = signedIn?.userId ?? null;
   const ctx = { timeZone, now: new Date() };
   const view = ownerJobView(job, share.followPercent, ctx, holder);
-  const subtitle = subtitleOf(job, ctx);
+  const subtitle = subtitleOf(job, ctx, me);
   const { phone, address } = job.customer ?? {};
   const contact = useContactTiles({ phone, address });
   const edit = editJobButton(job, businesses);
@@ -56,12 +60,17 @@ export function OpenJobTabs({ job, share, holder, timeZone, sheet, ...on }: Prop
       ]}
       hasLinkFailed={contact.hasFailed}
       tabs={{ open: tab, onOpen: setTab }}
-      footer={footerOf({
-        close: close?.isMain ? () => router.push(close.route) : null,
-        callTech,
-        callLabel: callTechLabel(job),
-      })}
+      footer={
+        own
+          ? own.footer
+          : footerOf({
+              close: close?.isMain ? () => router.push(close.route) : null,
+              callTech,
+              callLabel: callTechLabel(job),
+            })
+      }
     >
+      {own?.notice}
       <WhoTakes
         job={job}
         givenBack={view.givenBack}
@@ -77,7 +86,8 @@ export function OpenJobTabs({ job, share, holder, timeZone, sheet, ...on }: Prop
         ctx={ctx}
         me={me}
         businesses={businesses}
-        closeEarly={close && !close.isMain ? close : null}
+        closeEarly={earlyClose(close, own)}
+        own={own}
         callTech={close?.isMain ? callTech : null}
         tab={tab}
       />
@@ -85,6 +95,10 @@ export function OpenJobTabs({ job, share, holder, timeZone, sheet, ...on }: Prop
     </JobFrame>
   );
 }
+
+/** Before the tech is there the close waits at the end of the tab. */
+const earlyClose = (close: ReturnType<typeof closeJobButton>, own: OwnStep | null) =>
+  close && !close.isMain && !own?.isWaiting ? close : null;
 
 type ContentProps = Omit<ComponentProps<typeof JobTabContent>, "onCancel" | "onNoteRemoved"> &
   Omit<Props, "timeZone" | "sheet"> & { tab: JobTab };

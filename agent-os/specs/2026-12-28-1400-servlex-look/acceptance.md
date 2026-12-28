@@ -39,6 +39,13 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 - [ ] Given Today on the web, when a job is dropped on a name or a name is picked in its row, then the tech is changed as by Change tech, with the same overlap question
 - [ ] Given a drop fails, then the job goes back to its place and a sentence says why
 - [ ] Given loading, an error, no connection and two businesses, then each shows as today's page does (phone done, B899)
+- [x] Given the owner has jobs of their own today, then "My jobs" is the first group, with how many are left and the next step as a button, and those jobs are in no other group (phone; the web, B904)
+- [x] Given the owner has no jobs of their own today, or works alone, then there is no My jobs group (B924)
+- [x] Given one of their own jobs in another list, then it has a You sign that a screen reader says too (B924)
+- [x] Given a job is swiped to the right, then its next step shows, and all the way does it as its button does, with the same questions first (B925)
+- [x] Given a job is swiped to the left all the way, then nothing happens by itself (B925)
+- [x] Given the first job that can be swiped, when Today opens for the first time, then it opens and closes once with the line "Swipe a job to call or change it"; after Got it or a first swipe it never comes back (B925)
+- [x] Given reduced motion or a screen reader, then nothing moves by itself and the line still shows, once (B925)
 
 ## Today, the tech (B898, B900)
 
@@ -61,13 +68,13 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 - [x] Given each step, then the line's dot is the next step and passed steps have their time
 - [x] Given the owner's page, then it has Job, Money, Parts and photos, and History, and opens on Job
 - [x] Given a job with no tech, then who can take it comes first, the first free on top and "I'll take it" last
-- [ ] Given the owner's own job, then it has On my way, I'm here and Close the job, and Money shows no split
-- [ ] Given the tech's page, then the address is the title, "Before you go in" stands above the details, and one button is the next step
-- [ ] Given Close the job, then a sheet asks only how the customer paid, and "The amount was different" and Parts used open the rest
-- [ ] Given everything the close form of today can save, then the new close can save it too, also offline
-- [ ] Given a job is closed, then a full blue page says what is theirs, and a loss or zero is said plainly
+- [x] Given the owner's own job, then it has On my way, I'm here and Close the job, and Money shows no split
+- [x] Given the tech's page, then the address is the title, "Before you go in" stands above the details, and one button is the next step
+- [x] Given Close the job, then a sheet asks only how the customer paid, and "The amount was different" and Parts used open the rest
+- [x] Given everything the close form of today can save, then the new close can save it too, also offline
+- [x] Given a job is closed, then a full blue page says what is theirs, and a loss or zero is said plainly
 - [x] Given History, then each step has who and when, and a person who left has no name
-- [ ] Given stock parts are not built, then no page names a van or stock
+- [x] Given stock parts are not built, then no page names a van or stock
 
 ## Permissions
 

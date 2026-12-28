@@ -71,6 +71,26 @@ describe("JobRow's actions for a screen reader", () => {
     },
   );
 
+  it("Given a next step on a swipe, then it is the first action; with a button of its own it is said once", () => {
+    const forward = {
+      id: "go",
+      label: "On my way",
+      icon: "directions",
+      color: "onTheWay",
+      onPress: vi.fn(),
+    } as const;
+    const names = () => stops.all.at(-1)?.accessibilityActions?.map(({ label }) => label);
+    const swipe = [{ id: "call", label: "Call customer", icon: "phone", onPress: none }] as const;
+    const one = mount(<JobRow title="Grace Kim" onPress={none} {...{ forward, swipe }} />);
+    expect(names()).toEqual(["On my way", "Call customer"]);
+    one.done();
+    const two = mount(
+      <JobRow title="Grace Kim" onPress={none} action={assign} {...{ forward, swipe }} />,
+    );
+    expect(names()).toEqual(["Call customer"]);
+    two.done();
+  });
+
   it("Given a row with no swipe buttons, then it has no actions", () => {
     const view = mount(<JobRow title="Grace Kim" onPress={none} />);
 
