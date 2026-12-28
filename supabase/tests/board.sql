@@ -3,7 +3,7 @@
 -- jobs.board_at takes the moment, so day edges test without a clock.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(42);
+select plan(43);
 
 -- Olive owns Key Pro (New York). Ann and Dan are its techs, Dee its helper (B121: a custom role that
 -- sees every job but has no customer.view; dispatchers see customer details, spec 8.6). Bob owns Bob Locks (Chicago).
@@ -253,6 +253,8 @@ select ok(pg_temp.all_names_null(jobs.board('00000000-0000-0000-0000-00000000400
   'a person with job.view_all but without customer.view sees every customer_name null');
 select ok((select bool_and(r->'address' = 'null'::jsonb) from jsonb_array_elements(jobs.board('00000000-0000-0000-0000-00000000400a')->'open_now') r),
   'and every address null');
+select is(jobs.board('00000000-0000-0000-0000-00000000400a')->'owed_jobs', 'null'::jsonb,
+  'without job.close which jobs are paid is not said');
 reset role;
 update identity.role_permissions set deleted_at = now()
  where role_id = '00000000-0000-0000-0000-0000000040ad' and permission_key = 'customer.view';

@@ -1821,9 +1821,10 @@ const boardSchema = z.object({
         ),
       paidCents: z
         .int()
+        .nullable()
         .optional()
         .describe(
-          "revenueCents without the jobs whose invoice still waits. Left out by an API from before B923",
+          "revenueCents without the jobs whose invoice still waits. Null without job.close. Left out by an API from before B923",
         ),
       techsOweCents: z
         .int()

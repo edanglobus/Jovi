@@ -162,8 +162,8 @@ const boardAnswer = z
       })
       .nullable()
       .default(null),
-    // Left out by a database from before B923.
-    owed_jobs: z.array(z.uuid()).optional(),
+    // Left out by a database from before B923; null for someone who can't see invoices.
+    owed_jobs: z.array(z.uuid()).nullish(),
   })
   .transform(
     (b): BoardRead => ({
@@ -175,6 +175,7 @@ const boardAnswer = z
         ? b.closed.map((job) => ({ ...job, isUnpaid: b.owed_jobs?.includes(job.id) ?? false }))
         : b.closed,
       revenueCents: b.revenue_cents,
+      seesPaid: b.owed_jobs !== null,
       needsYou: b.needs_you,
       needsYouCount: b.needs_you_count,
       unpaid: b.unpaid && { invoices: b.unpaid.invoices, totalCents: b.unpaid.total_cents },

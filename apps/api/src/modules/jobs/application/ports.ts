@@ -278,6 +278,8 @@ export interface DayMoney {
 export interface BoardRead extends Omit<Board, "totals"> {
   totals: Omit<Board["totals"], "leftCents">;
   leftToday: DayMoney | null;
+  /** False without job.close: which jobs are paid is not known then. */
+  seesPaid: boolean;
 }
 
 export interface CalendarRepo {

@@ -20,6 +20,7 @@ const board: BoardRead = {
   totals: { jobs: 0, done: 0, inProgress: 0, bookedCents: 0, techsOweCents: null },
   settleUpOn: "2026-12-18",
   leftToday: null,
+  seesPaid: true,
 };
 
 describe("getBoard", () => {
@@ -33,7 +34,7 @@ describe("getBoard", () => {
         },
       },
     });
-    const { leftToday: _left, ...answer } = board;
+    const { leftToday: _left, seesPaid: _sees, ...answer } = board;
     expect(await read(OLIVE, BUSINESS)).toEqual({
       ...answer,
       totals: { ...board.totals, leftCents: null, paidCents: 0 },
@@ -78,6 +79,15 @@ describe("what came in today", () => {
 
     expect(answer.totals.paidCents).toBe(20_800);
     expect(answer.revenueCents).toBe(31_600);
+  });
+
+  it("Given someone who can't see invoices, then what was paid is not said, as it would be wrong", async () => {
+    const boards = { read: async () => ({ ...board, revenueCents: 31_600, seesPaid: false }) };
+
+    const answer = await getBoard({ boards })(OLIVE, BUSINESS);
+
+    expect(answer.totals.paidCents).toBeNull();
+    expect(answer).not.toHaveProperty("seesPaid");
   });
 });
 

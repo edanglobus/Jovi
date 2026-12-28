@@ -139,14 +139,15 @@ const pressOf = (button: NeedButton): DayPress =>
 /** What waits beside the day's jobs: not closed, a question, a balance, unpaid invoices. */
 function NeedsYou({ of: { board, view }, onPress }: Part) {
   const card = needsYouCard(board, view);
-  if (!card || card.rows.length === 0) return null;
+  if (!card || (card.rows.length === 0 && !card.more)) return null;
   return (
     <StepGroup title={t("board.needsYou")} color="needsTech" end={card.more ?? undefined}>
-      {card.rows.map(({ id, title, line, button }) => (
+      {card.rows.map(({ id, title, line, button, job, href }) => (
         <JobRow
           key={id}
           title={title}
           line={line}
+          onPress={job ? () => onPress({ job }) : href ? () => onPress({ href }) : undefined}
           action={
             button
               ? {

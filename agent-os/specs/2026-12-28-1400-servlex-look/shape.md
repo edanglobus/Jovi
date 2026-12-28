@@ -64,6 +64,8 @@ Merge the held PRs first: #1054 changes 30 files of the tech's job page, #1056 t
 - The blue card says the person's own job when it comes before the first job with no tech, as in `3-owner-does-jobs.webp`
 - Paid so far leaves out a job whose invoice still waits (`totals.paidCents`, B923); an older API sends none, then it is what was closed
 - No jobs ahead keeps the same three numbers (Booked, Paid so far, Left for you) as the rest of the day
+- A day with no job at all shows no numbers: three zeros say nothing
+- A person's own open job opens the page they work on it from (On my way, I'm here, Close), so there is no Next job card. B902 draws that page
 - Two businesses: one blue card with the most urgent thing of both, then each business's own counts and jobs
 - Needs you (not closed, a question, a balance, unpaid invoices) and canceled jobs stay as groups; "Your techs" is not on this page, as approved
 - The board never holds a customer's phone: it is read every few seconds. Call customer reads that one job when it is pressed

@@ -268,7 +268,8 @@ describe("GET /v1/board: unpaid invoices", () => {
       paymentMethod: "cash",
       isUnpaid: true,
     });
-    expect(seen).toMatchObject({ address: null, customerName: null, isUnpaid: false });
+    expect(seen).toMatchObject({ address: null, customerName: null });
+    expect(seen).not.toHaveProperty("isUnpaid");
     expect(paid?.isUnpaid).toBe(false);
   });
 

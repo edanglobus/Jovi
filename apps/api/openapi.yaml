@@ -13636,11 +13636,13 @@ paths:
                         description: Amounts of done jobs with their tax, plus quoted prices of open ones before tax
                       paidCents:
                         description:
-                          revenueCents without the jobs whose invoice still waits. Left out by an API from before
-                          B923
-                        type: integer
-                        minimum: -9007199254740991
-                        maximum: 9007199254740991
+                          revenueCents without the jobs whose invoice still waits. Null without job.close. Left
+                          out by an API from before B923
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
                       techsOweCents:
                         anyOf:
                           - type: integer

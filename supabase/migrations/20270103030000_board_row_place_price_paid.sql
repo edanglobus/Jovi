@@ -28,10 +28,13 @@ language sql stable set search_path = '' as $$
     'tax_cents', case when saved.status = 'done' then coalesce(saved.tax_cents, 0) end,
     'payment_method', case when saved.status = 'done' then saved.payment_method end)
   from (select case when platform.can(saved.business_id, 'customer.view')
-                    then customers.contact_by_id(saved.business_id, saved.customer_id) end as contact) seen
+                    then customers.contact_by_id(saved.business_id, saved.customer_id) end as contact
+        -- Kept apart, or Postgres would ask twice for each row.
+        offset 0) seen
 $$;
 
--- As 20270103000000, plus `owed_jobs`: the jobs closed today whose sent invoice is not paid (none without job.close).
+-- As 20270103000000, plus `owed_jobs`: the jobs closed today whose sent invoice is not paid; null without job.close, as
+-- nobody may tell then what is paid.
 create or replace function jobs.board(business uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -46,7 +49,8 @@ begin
     || jsonb_build_object('unpaid', jobs.unpaid_waiting(board.business, now()),
                           'coming_up', jobs.coming_up(board.business, now()),
                           'left_today', jobs.left_today(board.business, now()),
-                          'owed_jobs', case when jsonb_array_length(day_board -> 'closed') = 0 then '[]'::jsonb
+                          'owed_jobs', case when not platform.can(board.business, 'job.close') then null
+                            when jsonb_array_length(day_board -> 'closed') = 0 then '[]'::jsonb
                             else (select coalesce(jsonb_agg(u.job_id), '[]') from jobs.my_unpaid_invoices(board.business) u
                                    where u.job_id in (select (r ->> 'id')::uuid
                                                         from jsonb_array_elements(day_board -> 'closed') r)) end);

@@ -2,6 +2,7 @@
 // blue card, the four counts, the day's money, and the jobs by step. What matters most and where a job
 // stands is `ownerDay` of @jovi/shared. Spec: agent-os/specs/2026-12-28-1400-servlex-look
 import {
+  activeJobStatuses,
   addDays,
   type Board,
   type BoardJob,
@@ -92,9 +93,16 @@ function whenWords({ scheduledAt }: BoardJob, { day, timeZone }: Board): string 
 const typeAndPlace = ({ customerName, jobType, address }: BoardJob): string | undefined =>
   commas([customerName ? jobType.name : null, address ? shortAddress(address) : null]) || undefined;
 
+/** Jobs a person works on now open their page to work on: On my way, I'm here, Close. */
+const isWorkedOn = ({ status, techId }: BoardJob, view: BoardView) =>
+  techId === view.me.userId &&
+  may(view, "job.update_status") &&
+  activeJobStatuses.some((one) => one === status);
+
 /** The page a tap opens; with none, what the person may do with the job; else nothing. */
 function openPress(job: BoardJob, view: BoardView): DayPress | null {
   const { businesses, businessId, me } = view;
+  if (isWorkedOn(job, view)) return { href: me.jobRoute(businessId, job.id) };
   const href = jobRowRoute(job, businesses[businessId] ?? [], businessId, me);
   if (href) return { href };
   const tapped = tapJob(job, view);
@@ -280,12 +288,12 @@ export function dayTiles({ steps, worksAlone }: OwnerDay, only: TileId | null): 
   });
 }
 
-/** Booked, paid so far and left for the owner; the last only for who may see balances. */
+/** Booked, paid so far and left for the owner; the last two only for who may see them. */
 export function dayMoney({ totals, revenueCents }: Board) {
   const { bookedCents, leftCents, paidCents = revenueCents } = totals;
   return [
     { label: t("day.money.booked"), value: moneyText(bookedCents) },
-    { label: t("day.money.paid"), value: moneyText(paidCents) },
+    ...(paidCents === null ? [] : [{ label: t("day.money.paid"), value: moneyText(paidCents) }]),
     ...(leftCents === null
       ? []
       : [{ label: t("day.money.left"), value: moneyText(leftCents), isTheirs: true }]),
@@ -298,7 +306,7 @@ function swipeOf({ job, step, isMine }: DayJob, { board, day, view }: DayOfBoard
   const change =
     step === "done" || day.worksAlone ? null : changeTechRoute(job, businessId, businesses);
   return [
-    ...(may(view, "customer.view") && job.customerName !== null
+    ...(may(view, "customer.view") && (job.customerName !== null || job.address)
       ? [
           {
             id: "customer",

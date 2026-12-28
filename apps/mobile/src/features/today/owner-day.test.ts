@@ -210,6 +210,42 @@ describe("no jobs ahead", () => {
   });
 });
 
+describe("the business's day", () => {
+  it("Given a phone where it is another day, then the day over the title is the business's", async () => {
+    // 9:41 AM of the 22nd in Chicago is the 23rd in Auckland.
+    read.boards = [show({ timeZone: "Pacific/Auckland", day: "2026-12-23", today: [lindas] })];
+    expect((await open(TodayPage)).words()[0]).toBe("Wednesday, December 23");
+  });
+
+  it("Given 00:00 passes while Today is open, then the next read shows the next day, its jobs, and what is not closed", async () => {
+    read.boards = [show({ closed: [job("d1", { status: "done" })], openNow: [sarahs] })];
+    const page = await open(TodayPage);
+    expect(page.words()).toContain("On the way");
+
+    const notClosed = {
+      reason: "not_closed" as const,
+      job: sarahs,
+      jobs: 1,
+      sinceDay: "2026-12-22",
+      techName: "Dani",
+    };
+    read.boards = [
+      {
+        ...show({ day: "2026-12-23", needsYou: [notClosed], openNow: [sarahs] }),
+        readAt: new Date(at("00:01", "2026-12-23")),
+      },
+    ];
+    await settle();
+
+    expect(page.words()[0]).toBe("Wednesday, December 23");
+    expect(page.words()).toEqual(expect.arrayContaining(["Needs you", "1 job not closed"]));
+    expect(page.words()).not.toContain("Done");
+    expect(page.words()).not.toContain("On the way");
+    await page.press("1 job not closed");
+    expect(page.parts("JobRow")[0]?.onPress).toEqual(expect.any(Function));
+  });
+});
+
 describe("more than one business, and reads that fail", () => {
   it("Given two businesses, then one card, and each has its name and its own jobs", async () => {
     seen.businesses = { [A]: OWNER, [B]: OWNER };

@@ -251,11 +251,34 @@ describe("the day's money", () => {
     ]);
   });
 
+  it("Given someone who can't see invoices, then Paid so far is not said", () => {
+    const money = dayMoney(board({ totals: { ...totals, paidCents: null }, revenueCents: 63_500 }));
+    expect(money.map(({ label }) => label)).toEqual(["Booked"]);
+  });
+
   it("Given an API from before paidCents or no right to balances, then it falls back and leaves out", () => {
     expect(dayMoney(board({ revenueCents: 63_500 })).map(({ value }) => value)).toEqual([
       "$0",
       "$635",
     ]);
+  });
+});
+
+describe("what a press opens", () => {
+  const pressOf = (one: BoardJob, businesses = roles([...OWNER, ...TECH])) =>
+    dayGroups(dayOf({ today: [one], closed: [done] }, { businesses }), null).find(
+      ({ rows }) => rows[0]?.id === one.id,
+    )?.rows[0]?.press;
+
+  it("Given the owner's own open job, then the page they work on it from; a tech's job, its own page", () => {
+    expect(pressOf(mine())).toEqual({ href: me.jobRoute(A, mine().id) });
+    expect(pressOf(lindas)).toMatchObject({ href: { pathname: "/owner-job/[jobId]" } });
+  });
+
+  it("Given someone who takes no jobs, then their own is as any other", () => {
+    expect(pressOf(mine(), roles(OWNER))).toMatchObject({
+      href: { pathname: "/owner-job/[jobId]" },
+    });
   });
 });
 

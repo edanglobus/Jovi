@@ -23,10 +23,14 @@ const paidOf = ({ closed, revenueCents }: Pick<Board, "closed" | "revenueCents">
 export const getBoard =
   ({ boards }: { boards: BoardRepo }) =>
   async (userId: string, businessId: string): Promise<Board> => {
-    const { leftToday, totals, ...board } = await boards.read(userId, businessId);
+    const { leftToday, seesPaid, totals, ...board } = await boards.read(userId, businessId);
     return {
       ...board,
-      totals: { ...totals, leftCents: leftToday && leftOf(leftToday), paidCents: paidOf(board) },
+      totals: {
+        ...totals,
+        leftCents: leftToday && leftOf(leftToday),
+        paidCents: seesPaid ? paidOf(board) : null,
+      },
       needsYou: board.needsYou.map((item) =>
         item.reason === "late"
           ? { ...item, techPhone: phoneToCall(userId, item.job.techId, item.techPhone) }

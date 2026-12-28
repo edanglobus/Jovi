@@ -152,6 +152,7 @@ describe("board repo", () => {
       ],
       closed: [expect.objectContaining({ status: "done", amountCents: 18000, taxCents: 1440 })],
       revenueCents: 19440,
+      seesPaid: true,
       // Spec: agent-os/specs/2026-12-22-1807-today-api (B375).
       needsYou: [
         { reason: "late", job: row, lateSince: "2026-12-14T16:00:00.123Z", techPhone: null },
