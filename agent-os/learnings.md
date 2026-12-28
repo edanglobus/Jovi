@@ -1608,3 +1608,5 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-27 [ui] (B881) a drawing beside a title was hidden when there was no room, and nobody saw it: the checks looked for "no word over a drawing", never for "the drawing shows" -> for a thing a person picks, test that it is seen at 390 px
 - 2026-12-27 [db] (B883) a date filter on `jobs.shown_start` needs the same range on `job_start` or, for done jobs, `closed_at`, or it reads every job of the business
 - 2026-12-27 [api] (B884) a business's saved `address_country` is always `US` (the apps write it) -> the country comes from its time zone, `countriesOf` in `integrations/maps/countries.ts`
+- 2026-12-28 [design] built screens go into Figma as real layers with `html_to_figma` (up to 20 `.cap` elements in one call): inline the CSS, put popovers last in their screen, and keep one screen's CSS apart from another's -> look at each section once after the import
+- 2026-12-28 [git] GitHub deletes the branch when a PR merges, so `--force-with-lease` answers "stale info" on the next push -> `git fetch --prune`, then a plain push
