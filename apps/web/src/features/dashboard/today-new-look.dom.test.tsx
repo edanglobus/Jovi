@@ -14,6 +14,7 @@ import { DashboardPage } from ".";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const A = "0193b6a0-7c00-7000-8000-00000000000a";
+const B = "0193b6a0-7c00-7000-8000-00000000000b";
 const ME = "0193b6a0-7c00-7000-8000-0000000000d0";
 const CHRIS = "0193b6a0-7c00-7000-8000-0000000000d1";
 const DANA = "0193b6a0-7c00-7000-8000-0000000000d2";
@@ -223,10 +224,16 @@ const settle = async (ms = 5) => {
   }
 };
 
+let client: QueryClient;
 async function open(actions: readonly string[] = OWNER) {
   session.liveJobs = createFakeLiveJobs("live").liveJobs;
-  session.businesses = { [A]: actions };
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  await showBusiness(A, actions);
+}
+
+/** Today of this business, on the page that is open. */
+async function showBusiness(id: string, actions: readonly string[] = OWNER) {
+  session.businesses = { [id]: actions };
   act(() =>
     root.render(
       <QueryClientProvider client={client}>
@@ -583,6 +590,32 @@ describe("Today in the new look: giving a job", () => {
     await press(pageButton("Pick another tech"));
 
     expect(dialog()).not.toBeNull();
+  });
+
+  it("Given a job is dropped twice before the page can draw it, then one is sent", async () => {
+    await open();
+    await act(async () => row("Nina Patel").dispatchEvent(dragEvent("dragstart")));
+
+    await act(async () => {
+      teamCard("Dana").dispatchEvent(dragEvent("drop"));
+      teamCard("Chris").dispatchEvent(dragEvent("drop"));
+    });
+    await settle();
+
+    expect(sent("assignJob")).toHaveLength(1);
+  });
+
+  it("Given a question is open and the business is another one, then the question is gone", async () => {
+    world.jobs = [owen()];
+    await open();
+    await drag("Owen Clark", "Dana");
+    const before = dialog();
+
+    await showBusiness(B);
+    await showBusiness(A);
+
+    expect(before).not.toBeNull();
+    expect(dialog()).toBeNull();
   });
 
   it("Given a name is picked in the row, then the free ones come first, I'll take it last, and the job is sent", async () => {
