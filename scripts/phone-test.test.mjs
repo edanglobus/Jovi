@@ -89,11 +89,11 @@ describe("phone-test workflow", () => {
   it("Given a PR into develop, when CI runs, then the phone test runs; on other PRs only with the label phone-test", () => {
     assert.match(
       workflow,
-      /^on:\n {2}pull_request:\n(?: {4}#[^\n]*\n)* {4}types: \[opened, synchronize, reopened, labeled, edited\]/m,
+      /^on:\n {2}pull_request:\n(?: {4}#[^\n]*\n)* {4}types: \[opened, synchronize, reopened, ready_for_review, labeled, edited\]/m,
     );
     assert.match(
       workflow,
-      /github\.base_ref == 'develop' \|\|\s+contains\(github\.event\.pull_request\.labels\.\*\.name, 'phone-test'\)/,
+      /\(github\.base_ref == 'develop' && !github\.event\.pull_request\.draft\) \|\|\s+contains\(github\.event\.pull_request\.labels\.\*\.name, 'phone-test'\)/,
     );
     assert.match(workflow, /run: pnpm e2e:phone:build/);
     assert.match(workflow, /script: pnpm e2e:phone\n/);

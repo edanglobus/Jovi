@@ -1614,6 +1614,9 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-27 [ui] (B881) a drawing beside a title was hidden when there was no room, and nobody saw it: the checks looked for "no word over a drawing", never for "the drawing shows" -> for a thing a person picks, test that it is seen at 390 px
 - 2026-12-27 [db] (B883) a date filter on `jobs.shown_start` needs the same range on `job_start` or, for done jobs, `closed_at`, or it reads every job of the business
 - 2026-12-27 [api] (B884) a business's saved `address_country` is always `US` (the apps write it) -> the country comes from its time zone, `countriesOf` in `integrations/maps/countries.ts`
+- 2026-12-28 [ci] GitHub counts a job skipped by `if` as passed, and a job whose `needs` failed is skipped too -> require one last job with `if: always()` that compares results with the plan (`scripts/ci-gate.mjs`), never the jobs themselves
+- 2026-12-28 [ci] a private repo gets 2-CPU runners, a public one 4: some API unit tests took 58 s instead of 28 s -> count minutes for 2 CPUs
+- 2026-12-28 [test] tests read files of other packages (the phone's read the web's words), so `turbo --affected` alone would skip them -> add the reader in `scripts/ci-plan.mjs`
 - 2026-12-28 [design] built screens go into Figma as real layers with `html_to_figma` (up to 20 `.cap` elements in one call): inline the CSS, put popovers last in their screen, and keep one screen's CSS apart from another's -> look at each section once after the import
 - 2026-12-28 [git] GitHub deletes the branch when a PR merges, so `--force-with-lease` answers "stale info" on the next push -> `git fetch --prune`, then a plain push
 - 2026-12-28 [ui] a picture behind a title looked fine in a small browser and "cut half of the screen" on a real iPhone -> a background fills the page and stays; look at a full-height phone, at the top, scrolled and at the end

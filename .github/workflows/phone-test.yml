@@ -1,5 +1,5 @@
 # The real Android app on an emulator: a tech logs in and closes a job, on a local stack (B392).
-# On every PR into develop. Feature PRs skip it to stay fast; the label `phone-test` runs it there.
+# On every PR into develop, once it is not a draft. Feature PRs skip it to stay fast; the label `phone-test` runs it there.
 # No secret: every key and password is random per run. Not a required check.
 # Spec: agent-os/specs/2026-12-27-0000-phone-app-test.
 name: Phone test
@@ -7,7 +7,7 @@ name: Phone test
 on:
   pull_request:
     # edited: a PR moved to develop must not keep the skipped check of its old target.
-    types: [opened, synchronize, reopened, labeled, edited]
+    types: [opened, synchronize, reopened, ready_for_review, labeled, edited]
 
 concurrency:
   group: phone-test-${{ github.ref }}
@@ -20,7 +20,7 @@ jobs:
   phone:
     name: phone
     if: >-
-      github.base_ref == 'develop' ||
+      (github.base_ref == 'develop' && !github.event.pull_request.draft) ||
       contains(github.event.pull_request.labels.*.name, 'phone-test')
     # Pinned: the runner image ships a stopped Postgres, Java and the Android SDK.
     runs-on: ubuntu-24.04

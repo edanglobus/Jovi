@@ -9,6 +9,7 @@ name: Phone bundle
 on:
   pull_request:
     branches: [pre-develop]
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "apps/mobile/**"
       - "packages/**"
@@ -38,6 +39,8 @@ permissions:
 jobs:
   phone-bundle:
     name: phone-bundle
+    # Not on every push of work in progress.
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
