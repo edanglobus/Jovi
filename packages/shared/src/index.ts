@@ -434,6 +434,8 @@ export {
   type TechFreeAt,
   takeBackJob,
   techFreeAtSchema,
+  UNDO_ACCEPT_SECONDS,
+  undoAccept,
 } from "./contract/dispatch";
 export {
   acceptJobLink,
@@ -727,6 +729,7 @@ export {
   getCanceledJob,
   getFreeTechs,
   getJobDetail,
+  getJobHistory,
   getJobMoney,
   getJobWork,
   getMySchedule,
@@ -738,6 +741,7 @@ export {
   type JobDetail,
   type JobFilters,
   type JobGivenBack,
+  type JobHistoryEvent,
   type JobImported,
   type JobListItem,
   type JobMoney,
@@ -759,6 +763,7 @@ export {
   jobDetailSchema,
   jobFiltersSchema,
   jobGivenBackSchema,
+  jobHistoryEventSchema,
   jobImportedSchema,
   jobLengthMinutesSchema,
   jobListItemSchema,
@@ -1187,6 +1192,7 @@ export {
   type JobStep,
   jobStep,
   STEP_LOOK,
+  type StepColor,
   stepTextKey,
   stepTexts,
 } from "./job-steps";

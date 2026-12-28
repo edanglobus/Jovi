@@ -19,6 +19,7 @@ import {
 } from "./job-correction-preview.routes";
 import { type JobDetailRouteDeps, mountJobDetailRoutes } from "./job-detail.routes";
 import { type JobEditRouteDeps, mountJobEditRoutes } from "./job-edit.routes";
+import { type JobHistoryRouteDeps, mountJobHistoryRoutes } from "./job-history.routes";
 import { type JobImportRouteDeps, mountJobImportRoutes } from "./job-imports.routes";
 import { type JobMoneyRouteDeps, mountJobMoneyRoutes } from "./job-money.routes";
 import { type JobNowRouteDeps, mountJobNowRoutes } from "./job-now.routes";
@@ -56,6 +57,7 @@ export interface JobRouteDeps
     ThanksRouteDeps,
     CanceledJobRouteDeps,
     JobDetailRouteDeps,
+    JobHistoryRouteDeps,
     JobMoneyRouteDeps,
     BoardRouteDeps,
     CalendarRouteDeps,
@@ -91,6 +93,7 @@ export function mountJobRoutes(app: Hono<AppEnv>, deps: JobRouteDeps) {
   mountThanksRoutes(app, deps);
   mountCanceledJobRoutes(app, deps);
   mountJobDetailRoutes(app, deps);
+  mountJobHistoryRoutes(app, deps);
   mountJobMoneyRoutes(app, deps);
   mountBoardRoutes(app, deps);
   mountCalendarRoutes(app, deps);

@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
+import { contractWithoutDocs } from "./scripts/contract-without-docs";
 import { devConfigFromRootEnv } from "./scripts/dev-config";
 import { wordsWhereUsed } from "./scripts/words-where-used";
 
@@ -13,9 +14,11 @@ const commit = loadEnv("production", webDir, BUILD_ONLY).JOVI_BUILD_ONLY_COMMIT 
 export default defineConfig({
   // Dev only: /config.json from the root .env (scripts/dev-config.ts)
   // Build only: each word of en.ts loads with the code that names it (scripts/words-where-used.ts)
+  // Build only: the API contract without the words of its docs page (scripts/contract-without-docs.ts)
   // Tailwind v4 for @jovi/ui/web/styles.css (B341); the theme and classes live in packages/ui.
   plugins: [
     wordsWhereUsed(webDir),
+    contractWithoutDocs(webDir),
     tailwindcss(),
     react(),
     devConfigFromRootEnv(fileURLToPath(new URL("../..", import.meta.url))),

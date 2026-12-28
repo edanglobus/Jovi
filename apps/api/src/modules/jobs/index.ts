@@ -18,6 +18,7 @@ import { createJobCorrectRepo } from "./adapters/db/job-correct.repo";
 import { createJobCreateCheck, createJobIdCheck } from "./adapters/db/job-create-check.repo";
 import { createJobDetailRepo } from "./adapters/db/job-detail.repo";
 import { createJobEditRepo } from "./adapters/db/job-edit.repo";
+import { createJobHistoryRepo } from "./adapters/db/job-history.repo";
 import { createJobImportsRepo } from "./adapters/db/job-imports.repo";
 import { createJobMoneyRepo } from "./adapters/db/job-money.repo";
 import { createJobNowRepo } from "./adapters/db/job-now.repo";
@@ -64,6 +65,7 @@ import { getCalendar } from "./application/get-calendar";
 import { getCanceledJob } from "./application/get-canceled-job";
 import { getFreeTechs } from "./application/get-free-techs";
 import { getJobDetail } from "./application/get-job-detail";
+import { getJobHistory } from "./application/get-job-history";
 import { getJobMoney } from "./application/get-job-money";
 import { getMySchedule } from "./application/get-my-schedule";
 import { getWork } from "./application/get-work";
@@ -90,7 +92,8 @@ import { giveThanks, listMyThanks, markThanksSeen } from "./application/thanks";
 import { undoOwnJob } from "./application/undo-own-job";
 import { partsAboveAmount } from "./domain/close-rules";
 
-export type { CloseMoney, CloseView } from "./application/ports";
+export { openMoneyOf, openMoneyRow } from "./adapters/db/open-money";
+export type { CloseMoney, CloseView, OpenMoney } from "./application/ports";
 export type { JobTypesRepo };
 export { closeMoneyJson, closeViewAnswer, jobRow, mountJobRoutes, partsAboveAmount };
 
@@ -151,6 +154,7 @@ export function createJobsModule(deps: {
     getWork: getWork({ works: createJobWorkRepo(deps.db) }),
     getCanceledJob: getCanceledJob({ canceled: createCanceledJobRepo(deps.db) }),
     getJobDetail: getJobDetail({ details: createJobDetailRepo(deps.db) }),
+    getJobHistory: getJobHistory({ histories: createJobHistoryRepo(deps.db) }),
     getJobMoney: getJobMoney({ moneys: createJobMoneyRepo(deps.db) }),
     getBoard: getBoard({ boards: createBoardRepo(deps.db) }),
     getCalendar: getCalendar({ calendars: createCalendarRepo(deps.db) }),

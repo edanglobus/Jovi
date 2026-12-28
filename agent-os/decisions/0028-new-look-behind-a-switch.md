@@ -26,3 +26,6 @@ from `pre-develop`. On the phone a release is a store build, so a half-built pag
 - Both looks are in the app until the last row: the phone's bundle limit goes up for that time, and the web loads the new pages on demand
 - The tests of a page that has two looks run for both
 - A fix to an old page's layout may be needed twice. So the time between the first and the last row should be short
+
+After the setting goes back to `off`, a browser that showed the new look paints its page color once more, for the first moment of one load: `look.js` runs before
+the setting is read. The app then clears it.

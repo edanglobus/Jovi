@@ -583,7 +583,7 @@ describe("custom field list contract (B367)", () => {
 describe("getBoard contract", () => {
   // Spec: agent-os/specs/2026-12-25-2050-iphone-screens (B640)
   // Spec: agent-os/specs/2026-12-26-1930-today-shows-waiting-jobs (B761)
-  it("Given a board without `unpaid` and `comingUp` (an older API), when the client reads it, then the board is there, `unpaid` is null and `comingUp` is empty", async () => {
+  it("Given a board without `unpaid`, `comingUp` and `leftCents` (an older API), when the client reads it, then the board is there, `unpaid` and `leftCents` are null and `comingUp` is empty", async () => {
     const older = {
       timeZone: "America/New_York",
       day: "2026-12-25",
@@ -600,7 +600,12 @@ describe("getBoard contract", () => {
 
     const read = getBoard.response.reads.safeParse(older);
 
-    expect(read.data).toEqual({ ...older, unpaid: null, comingUp: { jobs: [], count: 0 } });
+    expect(read.data).toEqual({
+      ...older,
+      unpaid: null,
+      comingUp: { jobs: [], count: 0 },
+      totals: { ...older.totals, leftCents: null },
+    });
     expect(getBoard.response.schema.safeParse(older).success).toBe(false);
   });
 
@@ -695,7 +700,14 @@ describe("getBoard contract", () => {
       unpaid: null,
       comingUp: { jobs: [], count: 0 },
       techs: [],
-      totals: { jobs: 0, done: 0, inProgress: 0, bookedCents: 0, techsOweCents: null },
+      totals: {
+        jobs: 0,
+        done: 0,
+        inProgress: 0,
+        bookedCents: 0,
+        techsOweCents: null,
+        leftCents: null,
+      },
       settleUpOn: "2026-12-18",
     });
     expect(board.day).toBe("2026-12-14");
@@ -1290,7 +1302,14 @@ describe("unpaid beside Needs you on the board", () => {
     unpaid: { invoices: 2, totalCents: 19784 },
     comingUp: { jobs: [], count: 0 },
     techs: [],
-    totals: { jobs: 0, done: 0, inProgress: 0, bookedCents: 0, techsOweCents: null },
+    totals: {
+      jobs: 0,
+      done: 0,
+      inProgress: 0,
+      bookedCents: 0,
+      techsOweCents: null,
+      leftCents: null,
+    },
     settleUpOn: "2026-12-18",
   };
 

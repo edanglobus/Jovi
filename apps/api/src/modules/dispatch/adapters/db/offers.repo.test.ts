@@ -125,6 +125,7 @@ describe("offers repo", () => {
         sentAt: "2026-12-14T00:20:00.123Z",
         state: "open",
         area: "Brooklyn",
+        money: null,
       },
     });
     expect(db.calls[0]?.text).toContain("dispatch.offer_view($1, $2)");
@@ -173,6 +174,7 @@ describe("offers repo", () => {
         sentAt: "2026-12-14T00:20:00.123Z",
         state: "open",
         area: null,
+        money: null,
       },
     ]);
     expect(db.calls[0]?.text).toContain("dispatch.my_open_offers()");

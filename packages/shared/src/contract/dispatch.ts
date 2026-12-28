@@ -36,6 +36,32 @@ export const offerSchema = z.object({
   state: z.enum(offerStates),
 });
 
+/** What a tech keeps, before parts nobody typed yet. The split is the close's (B898). */
+const offerMoney = {
+  priceCents: z
+    .int()
+    .nullable()
+    .describe(
+      "What the customer was told, before tax. Null: no price yet, or the offer is not open",
+    ),
+  keepPercent: z
+    .int()
+    .nullable()
+    .describe(
+      "Your own percent of this job, 100 for an owner's own. Null when the offer is not open",
+    ),
+  keepCents: z
+    .int()
+    .nullable()
+    .describe("What is yours of the price, after the parts typed so far. Null with no price"),
+  usualKeep: z
+    .object({ fromCents: z.int(), toCents: z.int() })
+    .nullable()
+    .describe(
+      "With no price: what your percent usually leaves on this job type, opened to the next $5. Null with a price, or with fewer than 5 past jobs",
+    ),
+};
+
 /** What a tech sees before accepting (F2). Never the address, notes, custom fields or customer. */
 export const offerViewSchema = z.object({
   jobId: z.uuid(),
@@ -49,6 +75,15 @@ export const offerViewSchema = z.object({
     .string()
     .nullable()
     .describe("The job's city, else ZIP; null when the address was typed, not picked"),
+  ...offerMoney,
+});
+
+/** An API from before B898 says nothing about the money. */
+const offerViewReads = offerViewSchema.extend({
+  priceCents: offerMoney.priceCents.default(null),
+  keepPercent: offerMoney.keepPercent.default(null),
+  keepCents: offerMoney.keepCents.default(null),
+  usualKeep: offerMoney.usualKeep.default(null),
 });
 
 export type OfferView = z.infer<typeof offerViewSchema>;
@@ -184,11 +219,16 @@ export const getOffer = defineRoute({
   method: "get",
   path: "/v1/jobs/{jobId}/offer",
   tag: "dispatch",
-  summary: "The caller's offer for a job: job type, urgency and time only, until they accept",
+  summary:
+    "The caller's offer for a job: job type, urgency, time, town, price and what they keep. Never the street, the notes or the customer",
   access: "job.accept",
   params: jobParams,
   query: z.object({ businessId: z.uuid() }),
-  response: { status: 200, schema: z.object({ offer: offerViewSchema }) },
+  response: {
+    status: 200,
+    schema: z.object({ offer: offerViewSchema }),
+    reads: z.object({ offer: offerViewReads }),
+  },
   errors: [noOffer],
 });
 
@@ -210,7 +250,11 @@ export const listMyOffers = defineRoute({
   access: "signed_in",
   noBusinessCheck:
     "Reads across the caller's businesses; the database keeps only businesses where the caller holds job.accept, checked live, and only offers sent to them",
-  response: { status: 200, schema: z.object({ offers: z.array(offerViewSchema) }) },
+  response: {
+    status: 200,
+    schema: z.object({ offers: z.array(offerViewSchema) }),
+    reads: z.object({ offers: z.array(offerViewReads) }),
+  },
   errors: [],
 });
 
@@ -262,6 +306,38 @@ export const acceptOffer = defineRoute({
       status: 409,
       code: "job_taken",
       when: "Someone else accepted first, or the job was assigned",
+    },
+  ],
+});
+
+// Spec: agent-os/specs/2026-12-28-1400-servlex-look (B898)
+/** How long after the accept the API still takes an undo. The app shows Undo for a shorter time. */
+export const UNDO_ACCEPT_SECONDS = 30;
+
+export const undoAccept = defineRoute({
+  id: "undoAccept",
+  method: "post",
+  path: "/v1/jobs/{jobId}/accept/undo",
+  tag: "dispatch",
+  summary:
+    "Undo your accept, until 30 seconds after it: the offer is open again for you and the others who had it. The office is told. A repeat answers the same",
+  access: "job.accept",
+  params: jobParams,
+  body: z.object({ businessId: z.uuid() }),
+  response: {
+    status: 200,
+    schema: z.object({ offer: offerViewSchema }),
+  },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or did not take this job from an offer. An offer that is open already is answered as it is",
+    },
+    {
+      status: 409,
+      code: "undo_too_late",
+      when: "30 seconds passed, or the job moved on. Nothing changes; giving the job back still works",
     },
   ],
 });
@@ -533,6 +609,7 @@ export const dispatchRoutes = [
   listMyOffers,
   measureOfferDistance,
   acceptOffer,
+  undoAccept,
   declineOffer,
   getAvailability,
   setAvailability,

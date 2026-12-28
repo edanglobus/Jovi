@@ -9,6 +9,7 @@ import type {
 } from "@jovi/shared";
 import type { DomainEvent } from "../../../platform/events";
 import { type OutboxDeliverer, REQUEST_DELIVER_MAX } from "../../../platform/outbox";
+import { offerOf } from "./offer-money";
 import type { Offer, OffersRepo, SendOnce } from "./ports";
 
 /** Written to the outbox with the saved offers (B76). Listeners: messaging (job_offer push). */
@@ -18,6 +19,7 @@ export type DispatchError =
   | { code: "invalid"; problems: FieldProblem[] }
   | { code: "tech_busy"; busyJobIds: string[] }
   | { code: "not_found" | "job_not_open" | "no_techs" | "job_taken" | "offer_answered" }
+  | { code: "undo_too_late" }
   | { code: "idempotency_key_reused" };
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: DispatchError };
@@ -115,7 +117,7 @@ export const getOffer =
   ): Promise<Result<{ offer: OfferView }>> => {
     const found = await offers.view(userId, businessId, jobId);
     return found.outcome === "found"
-      ? { ok: true, value: { offer: found.offer } }
+      ? { ok: true, value: { offer: offerOf(found.offer) } }
       : fail("not_found");
   };
 
@@ -123,7 +125,7 @@ export const getOffer =
 export const listMyOffers =
   ({ offers }: { offers: Pick<OffersRepo, "listOpen"> }) =>
   async (userId: string): Promise<{ offers: OfferView[] }> => ({
-    offers: await offers.listOpen(userId),
+    offers: (await offers.listOpen(userId)).map(offerOf),
   });
 
 export const acceptOffer =
@@ -142,6 +144,27 @@ export const acceptOffer =
         return { ok: true, value: { job: answer.job, customer: answer.customer } };
       case "taken":
         return fail("job_taken");
+      case "not_found":
+        return fail("not_found");
+    }
+  };
+
+/** Undo right after Take it (B898). */
+export const undoAccept =
+  ({ offers, outbox }: { offers: OffersRepo; outbox: Pick<OutboxDeliverer, "deliverDue"> }) =>
+  async (
+    userId: string,
+    businessId: string,
+    jobId: string,
+  ): Promise<Result<{ offer: OfferView }>> => {
+    const answer = await offers.undoAccept(userId, businessId, jobId);
+    switch (answer.outcome) {
+      case "undone":
+        // The office was told it is taken: tell it now that it is not. deliverDue never throws.
+        await outbox.deliverDue(REQUEST_DELIVER_MAX);
+        return { ok: true, value: { offer: offerOf(answer.offer) } };
+      case "too_late":
+        return fail("undo_too_late");
       case "not_found":
         return fail("not_found");
     }

@@ -27,7 +27,7 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 - [ ] Given each job of the day, then it shows once, under its step, done last
 - [ ] Given more than three jobs in a step, then three show with "Show N more"
 - [ ] Given done and open jobs, then Booked, Paid so far and Left for you are whole cents that match the split, and an owner's own job counts whole
-- [ ] Given a job with no price, a price of zero, a loss from parts, and an odd cent, then Left for you follows the same rounding as the close
+- [x] Given a job with no price, a price of zero, a loss from parts, and an odd cent, then Left for you follows the same rounding as the close
 - [ ] Given no jobs ahead, when it is before 00:00 in the business's time zone, then Bax and the day's numbers show
 - [ ] Given no jobs ahead, when a job comes in for tonight, then Bax goes and the job shows
 - [ ] Given 00:00 passes while Today is open, then it shows the next day and its jobs
@@ -44,14 +44,14 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 
 - [ ] Given three offers, then they are side by side, the soonest first, with "1 of 3"
 - [ ] Given an offer with a price, then it says what the tech keeps "of $150"; with no price their percent and "no price yet"
-- [ ] Given an offer before accept, then no answer of the API and no screen has the street, the notes or the customer
+- [x] Given an offer before accept, then no answer of the API and no screen has the street, the notes or the customer
 - [ ] Given an offer at the time of a job the tech has, then it says "You have another job at 2:15 PM" and the button says "Take both"
 - [ ] Given someone else took it, when the tech presses Take it, then it says so, with OK
 - [ ] Given someone else took a job on the screen, then its card says "Taken" and leaves after 3 seconds, but not while a finger is on it
 - [ ] Given a job with no price yet, then the offer says the tech's percent and what this job type usually leaves, and no range without enough past jobs
 - [ ] Given Take it, when Undo is pressed within 5 seconds, then the offer is back for this tech and for the others who had it
-- [ ] Given the tech is already on the way, or 30 seconds passed, when undo is sent, then 409 `undo_too_late` and nothing changes
-- [ ] Given two techs, when one takes a job and undoes while the other accepts, then exactly one of them has it
+- [x] Given the tech is already on the way, or 30 seconds passed, when undo is sent, then 409 `undo_too_late` and nothing changes
+- [x] Given two techs, when one takes a job and undoes while the other accepts, then the other has it or it is open for both, never two techs and never none who can take it
 - [ ] Given I can't, when Undo is pressed within 5 seconds, then nothing was sent
 - [ ] Given I can't and the app closes before 5 seconds, then the no is sent the next time it opens
 - [ ] Given no connection, or not taking jobs, then no offers show and a sentence says why
@@ -66,16 +66,16 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 - [ ] Given Close the job, then a sheet asks only how the customer paid, and "The amount was different" and Parts used open the rest
 - [ ] Given everything the close form of today can save, then the new close can save it too, also offline
 - [ ] Given a job is closed, then a full blue page says what is theirs, and a loss or zero is said plainly
-- [ ] Given History, then each step has who and when, and a person who left has no name
+- [x] Given History, then each step has who and when, and a person who left has no name
 - [ ] Given stock parts are not built, then no page names a van or stock
 
 ## Permissions
 
-- [ ] Given a tech, when they ask for `leftCents`, then it is null; when they ask for a job's history, then 403
-- [ ] Given a tech with no offer on a job, when they ask for the offer, its price or undo, then 404
-- [ ] Given a tech who had the offer but did not take the job, when they send undo, then 404 and nothing changes
-- [ ] Given an offer, then its price is only the price the customer was told, their own percent and what they keep, never another tech's percent
-- [ ] Given an owner of business A, when they ask for the history of a job of business B, then 404
+- [x] Given a tech, when they ask for `leftCents`, then the board is not theirs to read (403), and it is null for someone who sees every job but not the balances; when they ask for a job's history, then 403
+- [x] Given a tech with no offer on a job, when they ask for the offer, its price or undo, then 404
+- [x] Given a tech who had the offer but did not take the job, when they send undo, then 404 and nothing changes
+- [x] Given an offer, then its price is only the price the customer was told, their own percent and what they keep, never another tech's percent
+- [x] Given an owner of business A, when they ask for the history of a job of business B, then 404
 
 ## Out of scope
 

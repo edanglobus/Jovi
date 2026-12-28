@@ -1,8 +1,7 @@
 // Postgres side of BoardRepo: jobs.board (migration 20261214172000, number 20261215062200,
 // tech id 20261215084000, customer name 20261215160000, Today 20261222230000,
-// unpaid 20261224183000, coming up 20261227220000, tax 20261227231000).
+// unpaid 20261224183000, coming up 20261227220000, tax 20261227231000, left 20270103000000).
 import {
-  type Board,
   type BoardJob,
   jobNumberSchema,
   jobStatuses,
@@ -11,7 +10,8 @@ import {
 } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime as utc } from "../../../../platform/db";
-import type { BoardRepo } from "../../application/ports";
+import type { BoardRead, BoardRepo } from "../../application/ports";
+import { openMoneyOf, openMoneyRow } from "./open-money";
 
 const boardRow = z
   .object({
@@ -143,9 +143,17 @@ const boardAnswer = z
       techs_owe_cents: z.int().nullable(),
     }),
     settle_up_on: z.iso.date(),
+    // Left out by a database from before B897.
+    left_today: z
+      .object({
+        done_cents: z.int(),
+        open: z.array(openMoneyRow.extend({ price_cents: z.int() }).transform(openMoneyOf)),
+      })
+      .nullable()
+      .default(null),
   })
   .transform(
-    (b): Board => ({
+    (b): BoardRead => ({
       timeZone: b.time_zone,
       day: b.day,
       openNow: b.open_now,
@@ -165,6 +173,7 @@ const boardAnswer = z
         techsOweCents: b.totals.techs_owe_cents,
       },
       settleUpOn: b.settle_up_on,
+      leftToday: b.left_today && { doneCents: b.left_today.done_cents, open: b.left_today.open },
     }),
   );
 

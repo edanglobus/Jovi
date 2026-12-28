@@ -117,12 +117,12 @@ insert into answers values ('one', dispatch.offer_view('00000000-0000-0000-0000-
 reset role;
 
 select is(
-  (select x - 'sent_at' || jsonb_build_object('sent_at', (x ->> 'sent_at')::timestamptz = '2031-01-06 12:00Z',
+  (select x - 'sent_at' - 'money' || jsonb_build_object('sent_at', (x ->> 'sent_at')::timestamptz = '2031-01-06 12:00Z',
                                               'scheduled_at', (x ->> 'scheduled_at')::timestamptz = '2031-01-06 22:00Z')
      from answers, jsonb_array_elements(answer) x where name = 'ann' and x ->> 'job_id' like '%c1'),
   jsonb_build_object('job_id', '00000000-0000-0000-0000-0000003760c1', 'business_id', '00000000-0000-0000-0000-00000037600a', 'job_type', '{"name": "Car lockout", "icon": "car"}'::jsonb,
                      'urgent', true, 'scheduled_at', true, 'sent_at', true, 'state', 'open', 'area', 'Brooklyn'),
-  'Given two open offers, then the API lists them with type, time, area and sent time, and no address, phone, customer name or price'
+  'Given two open offers, then the API lists them with type, time, area and sent time, and no address, phone or customer name (the price: offer_money_and_undo.sql)'
 );
 select is(
   (select string_agg(name || ' ' || jsonb_array_length(answer), ',' order by name desc)

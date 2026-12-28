@@ -1,5 +1,7 @@
 // Public API of @jovi/ui/web, the owner web's UI door (ADR 0022). Vendor code (shadcn on Base UI,
 // TanStack Table, Lucide) stays behind it; apps import only from here. Props: packages/ui/AGENTS.md.
+
+export type { StepColor } from "@jovi/shared";
 export { Avatar, type AvatarProps, type AvatarSize } from "./Avatar";
 export { Badge, type BadgeProps, type BadgeTone } from "./Badge";
 export { BarList, type BarListProps, type BarListRow } from "./BarList";
@@ -56,6 +58,7 @@ export { DataTable } from "./DataTable";
 export { DataTableText, type DataTableTextProps } from "./DataTableText";
 export { DatePicker, type DatePickerProps } from "./DatePicker";
 export { DateStepper, type DateStepperProps } from "./DateStepper";
+export { DayCard, type DayCardProps } from "./DayCard";
 export { Dialog, type DialogProps } from "./Dialog";
 export { DisclosureRow, type DisclosureRowProps } from "./DisclosureRow";
 export { DotLegend, type DotLegendProps } from "./DotLegend";
@@ -125,6 +128,7 @@ export { JobTypeIcon, type JobTypeIconName } from "./JobTypeIcon";
 export { type LineItem, LineItems, type LineItemsProps } from "./LineItems";
 export { ListRow, type ListRowProps, type ListRowTone } from "./ListRow";
 export { Logo, type LogoProps } from "./Logo";
+export { LogoLine, type LogoLineProps } from "./LogoLine";
 export { MatchList, type MatchListProps } from "./MatchList";
 export { Menu, type MenuItem, type MenuProps } from "./Menu";
 export { NavItem, type NavItemProps } from "./NavItem";
@@ -183,11 +187,17 @@ export { SidebarCard, type SidebarCardProps } from "./SidebarCard";
 export { SplitBar, type SplitBarProps } from "./SplitBar";
 export { SquareRow, type SquareRowProps } from "./SquareRow";
 export { StatStrip, type StatStripBar, type StatStripItem, type StatStripProps } from "./StatStrip";
+export { StepBar, type StepBarPart, type StepBarProps } from "./StepBar";
 export type { PeriodStep } from "./StepButton";
+export { StepCell, type StepCellProps } from "./StepCell";
+export { type LineStep, StepLine, type StepLineProps } from "./StepLine";
 export { StepPage, type StepPageBars, type StepPageProps } from "./StepPage";
 export { StepSection, type StepSectionProps } from "./StepSection";
 export { StepTile, type StepTileProps } from "./StepTile";
+export { StepTitle, type StepTitleProps } from "./StepTitle";
+export { TeamDay, type TeamDayBar, type TeamDayProps } from "./TeamDay";
 export { TechBoard, type TechBoardLine, type TechBoardProps } from "./TechBoard";
+export { TechCell, type TechCellProps, type TechChoice } from "./TechCell";
 export { Textarea, type TextareaProps } from "./Textarea";
 export { TextLink, type TextLinkProps } from "./TextLink";
 export { TextPage, type TextPageProps } from "./TextPage";

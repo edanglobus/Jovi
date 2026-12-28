@@ -24,6 +24,10 @@ export const offer = (end: string, parts: Partial<OfferView> = {}): OfferView =>
   sentAt: at("09:39"),
   state: "open",
   area: "Round Rock",
+  priceCents: null,
+  keepPercent: null,
+  keepCents: null,
+  usualKeep: null,
   ...parts,
 });
 

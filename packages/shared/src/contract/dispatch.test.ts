@@ -35,14 +35,52 @@ describe("dispatch contract", () => {
       sentAt: "2026-12-14T00:00:00.000Z",
       state: "open",
       area: "Brooklyn",
+      priceCents: 15000,
+      keepPercent: 60,
+      keepCents: 9000,
+      usualKeep: null,
       address: "1 Main St",
       notes: "gate 1234",
       customFields: { car: "Civic" },
       customer: { phone: "+15551234567" },
     });
     expect(Object.keys(view).sort()).toEqual(
-      ["area", "businessId", "jobId", "jobType", "scheduledAt", "sentAt", "state", "urgent"].sort(),
+      [
+        "area",
+        "businessId",
+        "jobId",
+        "jobType",
+        "scheduledAt",
+        "sentAt",
+        "state",
+        "urgent",
+        "priceCents",
+        "keepPercent",
+        "keepCents",
+        "usualKeep",
+      ].sort(),
     );
+  });
+
+  it("Given an offer from an older API with no money (B898), when the client reads it, then the money is null", () => {
+    const older = {
+      jobId: TECH,
+      businessId: BUSINESS,
+      jobType: { name: "Lockout", icon: "key" },
+      urgent: true,
+      scheduledAt: null,
+      sentAt: "2026-12-14T00:00:00.000Z",
+      state: "open",
+      area: "Brooklyn",
+    };
+    const noMoney = { priceCents: null, keepPercent: null, keepCents: null, usualKeep: null };
+
+    expect(getOffer.response.reads.parse({ offer: older })).toEqual({
+      offer: { ...older, ...noMoney },
+    });
+    expect(listMyOffers.response.reads.parse({ offers: [older] })).toEqual({
+      offers: [{ ...older, ...noMoney }],
+    });
   });
 
   it("given the API routes, when they are listed, then the five dispatch routes are there with their actions", () => {

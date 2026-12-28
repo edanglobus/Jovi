@@ -40,6 +40,7 @@ import {
   getOffer,
   listMyOffers,
   sendOffers,
+  undoAccept,
 } from "./application/offers";
 import { openLinks } from "./application/open-links";
 import { passedJobs } from "./application/passed-jobs";
@@ -83,6 +84,7 @@ export function createDispatchModule(deps: {
     listMyOffers: listMyOffers({ offers }),
     measureOfferDistance: measureOfferDistance({ offers }),
     acceptOffer: acceptOffer({ offers, outbox: deps.outbox }),
+    undoAccept: undoAccept({ offers, outbox: deps.outbox }),
     declineOffer: declineOffer({ offers }),
     getAvailability: getAvailability({ availability }),
     setAvailability: setAvailability({ availability }),
