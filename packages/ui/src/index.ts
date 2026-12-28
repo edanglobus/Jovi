@@ -89,6 +89,7 @@ export {
   NumberColumns,
   type NumberColumnsProps,
 } from "./components/NumberColumns";
+export { OfferRail, type OfferRailProps, type RailCard } from "./components/OfferRail";
 export { OutlineChart, type OutlineChartProps } from "./components/OutlineChart";
 export { OutlineRows, type OutlineRowsProps } from "./components/OutlineRows";
 export { PageFooter } from "./components/PageFooter";

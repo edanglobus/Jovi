@@ -6,7 +6,7 @@
 import type { ApiClient, ApiResult } from "@jovi/shared";
 import { environmentManager, QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ANN, DAN, offer } from "./fake-today";
+import { ANN, DAN, offer } from "../../../test/today.fake";
 
 const load = () => import("./offers-read");
 const wait = (ms = 5) => vi.advanceTimersByTimeAsync(ms);

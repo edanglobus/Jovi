@@ -5,6 +5,7 @@ export { boardKey } from "./board-read";
 export { BusinessBoard } from "./components/BusinessBoard";
 export { DayBoard } from "./components/DayBoard";
 export { DayHead } from "./components/DayHead";
+export { DaySteps } from "./components/DaySteps";
 export { GetStartedCard } from "./components/GetStartedCard";
 export { daysOf } from "./day-look";
 export { useBoards } from "./hooks/use-board";

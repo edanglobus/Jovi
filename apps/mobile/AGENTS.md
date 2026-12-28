@@ -77,6 +77,9 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 
 - Two pages until B920 (ADR 0028): `TodayPage` picks. The new one is `OwnerDayScreen` (B899): `use-owner-day.ts` reads,
   `ownerDay` of `@jovi/shared` says what matters most and each job's step, `features/board/day-look.ts` words it
+- The new Today of a tech is `TechDayScreen` (B900): `tech-job/tech-day.ts` words the day, `tech-job/offer-rail.ts` holds the
+  offers between press and answer (Undo, Taken, a no kept on the phone), for the owner's page too. Its words are in the
+  business's time zone. Test data of a tech's day: `test/today.fake.ts`
 - `today.ts` says which parts show and in which order. The owner's cards are in `features/board`, the tech's in `features/tech-job`
 - `features/job-words` has what Jobs and Today both say about a job (title, late line, money, which page a row opens): plain `.ts`
 - Two parts or more that can't load give one note with one Try again (`shownParts` in `today.ts`, B821): a new part
@@ -87,7 +90,9 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - Reading every query again must not measure an offer again: its distance has `staleTime: "static"`, as the
   API allows 10 an hour. Invalidate only the keys a change touches
 - A new open job must be behind some row of the board (`open-jobs.ts`), or nobody can cancel it from the phone
-- An offer answered on Today is never kept to send later
+- A yes to an offer is never kept to send later: someone else may have the job by then. In the new look (B900) a no is kept on
+  the phone (`offer-rail.ts`), as it takes nothing from anyone: it goes with the next read that still has the same offer open,
+  so one that was answered on another phone, taken or sent again since is only forgotten
 - A tech's page with one thing on it (offer, message, failed read) uses `FullPage` in `tech-job/components`: long text scrolls (B642)
 
 ## Setup (B473, `features/set-up`)

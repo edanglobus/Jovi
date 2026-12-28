@@ -4,11 +4,12 @@
 import type { StepColor } from "@jovi/shared";
 import { Children, isValidElement, type ReactNode } from "react";
 import { Text, View } from "react-native";
-import { useColors } from "../look";
+import { GroupTitle } from "./GroupTitle";
 import { DimmingPressable } from "./PressArea";
 
 export type StepGroupProps = {
-  title: string;
+  /** Left out: a card on its own, e.g. a setting. */
+  title?: string;
   /** Left out: black, for what is at no step ("Tomorrow"). */
   color?: StepColor | undefined;
   /** At the end of the title's line: "You made $33.25". */
@@ -20,23 +21,11 @@ export type StepGroupProps = {
 };
 
 export function StepGroup({ title, color, end, children, more }: StepGroupProps) {
-  const { step, text } = useColors();
   const rows = Children.toArray(children);
   const line = "ms-4 border-t border-border-default";
   return (
     <View className="gap-2">
-      <View className="flex-row flex-wrap items-baseline justify-between gap-x-3 px-1">
-        <Text
-          role="heading"
-          className="shrink font-sans text-title leading-[24px]"
-          style={{ color: color ? step[`${color}Text`] : text.primary }}
-        >
-          {title}
-        </Text>
-        {end ? (
-          <Text className="font-sans text-body-small tabular-nums text-text-secondary">{end}</Text>
-        ) : null}
-      </View>
+      {title ? <GroupTitle title={title} color={color} end={end} /> : null}
       <View className="overflow-hidden rounded-sheet bg-bg-card">
         {rows.map((row, index) => (
           <View key={isValidElement(row) ? row.key : String(row)}>

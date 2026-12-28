@@ -157,18 +157,19 @@ page wraps its cards in one `accessible` View with the loading words.
 
 Both doors, the same names where both have it. A `color` is a `StepColor` (`STEP_LOOK` of `@jovi/shared`), never a hex. The app words everything.
 
-| Name                         | Props                                                                                                                                                    |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DayCard`                    | `progress` `{label, done, all}`, `title`, `line?`, `action?` `{label, spoken?, onPress}`, web: `numbers?`. The blue card: **only on Today**              |
-| `LogoLine`                   | `done`, `all`, `size`: the logo as progress, white on blue, silent. Its path and length are in `src/icons/logo-line.ts`                                  |
-| `StepLine`                   | `label` (all that is read), `steps` `{label, color, time?}[]`, `passed`: a job's steps, the next one is the dot                                          |
-| `StepTiles` (phone)          | `label`, `tiles` `{id, label, count, spoken, icon, color, on?}[]`, `onPress(id)`: also a filter. The web's is `StepBar` (`parts`, `isDone?`)             |
-| `DayNumbers` (phone)         | `items` `{label, value, isTheirs?}[]`                                                                                                                    |
-| `StepGroup` (phone)          | `title`, `color?`, `end?`, `more?`, children `JobRow`s. The web has `StepTitle` over its own rows                                                        |
-| `JobRow` (phone)             | `title`, `line?`, `end?` `{top?, under?, underColor?}` or `action?`, `onPress?`, `swipe?` `{id, label, icon, onPress}[]` (a screen reader's actions too) |
-| `ActionTiles` (phone)        | `actions` `{label, icon, onPress}[]`: Directions, Call, Message, Photos on the page's color                                                              |
-| `StepCell`, `TechCell` (web) | A solid cell with its word; who has the job, with the list of who can take it (`choices`, `note?` while it loads)                                        |
-| `TeamDay` (web)              | One person's day beside the jobs: `name`, `line`, `bars`, `now`, `isOver?`, and `div` props for the drop                                                 |
+| Name                         | Props                                                                                                                                                                                 |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DayCard`                    | `progress` `{label, done, all}`, `title`, `line?`, `action?` `{label, spoken?, onPress}`, web: `numbers?`. The blue card: **only on Today**                                           |
+| `LogoLine`                   | `done`, `all`, `size`: the logo as progress, white on blue, silent. Its path and length are in `src/icons/logo-line.ts`                                                               |
+| `StepLine`                   | `label` (all that is read), `steps` `{label, color, time?}[]`, `passed`: a job's steps, the next one is the dot                                                                       |
+| `StepTiles` (phone)          | `label`, `tiles` `{id, label, count, spoken, icon, color, on?}[]`, `onPress(id)`: also a filter. The web's is `StepBar` (`parts`, `isDone?`)                                          |
+| `DayNumbers` (phone)         | `items` `{label, value, isTheirs?}[]`                                                                                                                                                 |
+| `StepGroup` (phone)          | `title?`, `color?`, `end?`, `more?`, children `JobRow`s. The web has `StepTitle` over its own rows                                                                                    |
+| `JobRow` (phone)             | `title`, `line?`, `end?` `{top?, under?, underColor?}` or `action?`, `onPress?`, `swipe?` `{id, label, icon, onPress}[]` (a screen reader's actions too)                              |
+| `OfferRail` (phone)          | `title`, `place(number, count)`, `cards` `RailCard[]` (`title`, `line?`, `amount?`, `note?`, `no`, `yes`, `taken?`, `onHold?`): the jobs a tech can take, side by side; none: nothing |
+| `ActionTiles` (phone)        | `actions` `{label, icon, onPress}[]`: Directions, Call, Message, Photos on the page's color                                                                                           |
+| `StepCell`, `TechCell` (web) | A solid cell with its word; who has the job, with the list of who can take it (`choices`, `note?` while it loads)                                                                     |
+| `TeamDay` (web)              | One person's day beside the jobs: `name`, `line`, `bars`, `now`, `isOver?`, and `div` props for the drop                                                                              |
 
 - React Native draws no `pathLength`: a line that fills needs its real length (`strokeDasharray`)
 - A story that turns the phone to Dark calls `showLook`, and sets `Appearance.setColorScheme` first: react-native-web has none

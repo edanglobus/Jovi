@@ -18,6 +18,7 @@ export { CheckRow } from "./components/CheckRow";
 export { EditPage } from "./components/EditPage";
 export { QueryProvider } from "./components/QueryProvider";
 export { ReadNote } from "./components/ReadNote";
+export { UndoToast } from "./components/UndoToast";
 export { accountWipe, onAccountWipe } from "./hooks/app-account-wipe";
 export { shareDeviceNow } from "./hooks/app-export-files";
 export { useAppActive } from "./hooks/use-app-active";

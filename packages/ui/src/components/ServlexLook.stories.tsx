@@ -8,6 +8,7 @@ import { ActionTiles } from "./ActionTiles";
 import { DayCard } from "./DayCard";
 import { DayNumbers } from "./DayNumbers";
 import { JobRow } from "./JobRow";
+import { OfferRail, type RailCard } from "./OfferRail";
 import { StepGroup } from "./StepGroup";
 import { StepLine } from "./StepLine";
 import { StepTiles } from "./StepTiles";
@@ -155,6 +156,66 @@ export const OwnerTodayDark: StoryObj = {
   render: () => (
     <Page look="dark">
       <Today />
+    </Page>
+  ),
+};
+
+const press = (label: string) => ({ label, spoken: label, onPress: nothing });
+const offer = (id: string, more: Partial<RailCard>): RailCard => ({
+  id,
+  title: "2:15 PM, lockout",
+  line: "1.2 miles, Springfield",
+  amount: { value: "$52.50", under: "of $150" },
+  no: press("I can't"),
+  yes: { ...press("Take it"), working: null },
+  ...more,
+});
+const taken = { word: "Taken", line: "Someone else said yes first." };
+const RAILS: RailCard[][] = [
+  [offer("a", {}), offer("b", { title: "2:45 PM, lock change" }), offer("c", {})],
+  [
+    offer("a", {
+      title: "2:45 PM, lock change",
+      line: "3.4 miles, North Plainfield Township",
+      amount: { value: "35%", under: "no price yet" },
+      note: { text: "Usually $77 to $112 for you", isWarning: false },
+    }),
+  ],
+  [
+    offer("a", {
+      note: { text: "You have another job at 2:15 PM", isWarning: true },
+      yes: { ...press("Take both"), working: null },
+    }),
+    offer("b", { taken: { ...taken, ok: press("OK") } }),
+  ],
+  [offer("a", { taken: { ...taken, goesIn: 3000, isHeld: true } }), offer("b", {})],
+  [offer("a", { problem: "No answer. Try again.", yes: { ...press("Take it"), working: null } })],
+];
+
+function Offers() {
+  return RAILS.map((cards, index) => (
+    <OfferRail
+      // biome-ignore lint/suspicious/noArrayIndexKey: the list never changes.
+      key={index}
+      title={cards.length > 1 ? "Can you take these?" : "Can you take this?"}
+      place={(number, count) => `${number} of ${count}`}
+      cards={cards}
+    />
+  ));
+}
+
+export const JobOffers: StoryObj = {
+  render: () => (
+    <Page>
+      <Offers />
+    </Page>
+  ),
+};
+
+export const JobOffersDark: StoryObj = {
+  render: () => (
+    <Page look="dark">
+      <Offers />
     </Page>
   ),
 };

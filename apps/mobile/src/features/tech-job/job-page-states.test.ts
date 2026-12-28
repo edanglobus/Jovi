@@ -18,7 +18,7 @@ import {
   settle,
   start,
 } from "../../../test/screen.fake";
-import { A, at, savedMove, scheduled, TECH, workOf } from "./fake-today";
+import { A, at, savedMove, scheduled, TECH, workOf } from "../../../test/today.fake";
 import { JobScreen } from "./screens/JobScreen";
 import type { PermissionStatus } from "./status-point";
 

@@ -3,7 +3,7 @@
 import { jsx } from "react/jsx-runtime";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { leave, open, seen, start } from "../../../test/screen.fake";
-import { A, scheduled, TECH, workOf } from "./fake-today";
+import { A, scheduled, TECH, workOf } from "../../../test/today.fake";
 import { JobScreen } from "./screens/JobScreen";
 
 const work = workOf(scheduled("c1", "17:15"), "Sarah Miller");

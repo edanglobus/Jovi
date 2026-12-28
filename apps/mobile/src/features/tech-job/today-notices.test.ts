@@ -5,11 +5,11 @@
 import { jsx } from "react/jsx-runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bad, fakeRoutes, good, leave, open, seen, start } from "../../../test/screen.fake";
+import { A, offer, savedClose, savedMove, scheduled, TECH } from "../../../test/today.fake";
 import type { SavedAction } from "./close-outbox";
 import { NextJob } from "./components/NextJobCard";
 import { OfferCards } from "./components/OfferCards";
 import { OutboxBar } from "./components/OutboxBar";
-import { A, offer, savedClose, savedMove, scheduled, TECH } from "./fake-today";
 import { useTodayOffers } from "./hooks/use-today-offers";
 import { scheduleProblem } from "./tech-today";
 

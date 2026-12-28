@@ -3,7 +3,7 @@
 import { jsx } from "react/jsx-runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeRoutes, good, leave, open, seen, settle, start } from "../../../test/screen.fake";
-import { A, scheduled, TECH, workOf } from "./fake-today";
+import { A, scheduled, TECH, workOf } from "../../../test/today.fake";
 import { JobScreen } from "./screens/JobScreen";
 
 const closes = vi.hoisted(() => ({ waits: false }));

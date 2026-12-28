@@ -70,3 +70,20 @@ Merge the held PRs first: #1054 changes 30 files of the tech's job page, #1056 t
 - Needs you (not closed, a question, a balance, unpaid invoices) and canceled jobs stay as groups; "Your techs" is not on this page, as approved
 - The board never holds a customer's phone: it is read every few seconds. Call customer reads that one job when it is pressed
 - The held PRs were not merged first: the new pages are new files, so those PRs' features come in when they merge
+
+## Small choices of B900
+
+- A yes that came too late: the card itself says "Taken. Someone else said yes first." with OK, no message over the page. A job that is taken while they look at it goes by itself
+- An offer that leaves the list for another reason (canceled, sent to nobody) only goes. The API is asked once why it left
+- The no waits 5 seconds and is kept on the phone. It is sent with the next read of the offers, and forgotten when the job was offered again since
+- No connection: the offline bar stands on top as on every tab, and "No new offers now. They show when you're back online." is in the offers' place
+- Take both counts an hour for the offer: it does not say how long the job takes
+- A yes that gets through while a no still waits sends that no at once: one toast, and the job they took says it
+- An owner who sends a new job and takes an offer within 5 seconds sees the job's message first, over the offer's Undo
+- A sooner offer that comes in while they look goes before the one in front, which stays where it is: nobody takes the wrong job
+- An offer's time is in the zone of its business when the schedule knows it, else the phone's
+- "Cash with you" on a quiet day is left out: no read has it (a balance is what is left between the two). It can come with the Money row
+- Done jobs show their type and time, not the address: a tech's contact with the customer ends at close
+- The next job's buttons (On my way, Call, Do it now) moved: Open leads to the job page, and a swipe on a later job has Call customer, Directions and Do it now. B902 and B903 put Do it now on the job page too
+- The numbers and the card leave out what is not known (pay that can't be read), and never count part of it
+- The owner's Today has the same offers and the same Taking jobs row

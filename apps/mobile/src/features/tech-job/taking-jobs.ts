@@ -75,6 +75,25 @@ export function takingRows(
   });
 }
 
+/** In the new look each business always has its row (B900). `isQuiet`: nothing left to do today. */
+export function takingSwitches(
+  reads: readonly AvailabilityRead[],
+  isQuiet: boolean,
+): (TakingRow & { line: string })[] {
+  return reads.flatMap(({ businessId, name, data }) => {
+    if (data === undefined || isRefused(data)) return [];
+    const on = data.available;
+    return [
+      {
+        businessId,
+        on,
+        title: reads.length > 1 ? t("techDay.takingFrom", { name }) : t("techDay.taking"),
+        line: t(!on ? "techDay.notTaking" : isQuiet ? "techDay.takingQuiet" : "techDay.takingLine"),
+      },
+    ];
+  });
+}
+
 export type SwitchOutcome =
   | { kind: "saved" }
   /** A press is already on its way. */

@@ -1,0 +1,116 @@
+// Today in the new look for someone who works jobs and runs no business (B900, design/v4/servlex-look/5-offers.webp):
+// where they are, the day in three numbers, the jobs they can take, then their own by day.
+import { DEFAULT_LOCALE, formatLongDay } from "@jovi/shared";
+import { DayCard, DayNumbers, FormNote, LoadingRows, StepGroup } from "@jovi/ui";
+import { useState } from "react";
+import { View } from "react-native";
+import { t } from "../../../i18n";
+import { useDayOnPage } from "../../appearance";
+import type { useSignedIn } from "../../auth";
+import { DaySteps } from "../../board";
+import { DoNowDialog, type NowJob } from "../../do-now";
+import { MyScheduleRow } from "../../my-schedule";
+import { UnfinishedJobs } from "../../new-job";
+import { NotificationsBell, useAskAfterJoining } from "../../notifications";
+import { BusinessesLeftOutNotice, ReadNote, TabScreen } from "../../shell";
+import { PendingJoin, usePendingJoin } from "../../team";
+import {
+  OffersToTake,
+  OfferToast,
+  OutboxBar,
+  TakingSwitches,
+  type TechDay,
+  type TechPress,
+} from "../../tech-job";
+import { MyThanks } from "../../thanks";
+import { NoJobsAhead } from "../components/NoJobsAhead";
+import { useTechDayLook } from "../hooks/use-tech-day-look";
+import { useTechPress } from "../hooks/use-tech-press";
+
+export function TechDayScreen({
+  signedIn,
+}: {
+  signedIn: NonNullable<ReturnType<typeof useSignedIn>>;
+}) {
+  const own = useTechDayLook(signedIn);
+  const { accepts, day, isQuiet, name, shown, tech } = own;
+  const join = usePendingJoin();
+  useAskAfterJoining(join.isOpen);
+  const [doingNow, setDoingNow] = useState<NowJob | null>(null);
+  const { press, problem } = useTechPress(setDoingNow);
+  // The mascot stands in the page here, so the picture behind it never has him.
+  useDayOnPage({ jobs: null, hasMascot: isQuiet });
+
+  return (
+    <>
+      <TabScreen
+        tab="today"
+        over={formatLongDay(own.today, DEFAULT_LOCALE)}
+        titleAction={<NotificationsBell />}
+        notice={<BusinessesLeftOutNotice />}
+      >
+        {/* Saved moves and closes the API refused (B28, B94) come before every part. */}
+        <OutboxBar />
+        {shown.note ? <ReadNote {...shown.note} /> : null}
+        {day ? <Head day={day} onPress={press} /> : null}
+        {!day && shown.hasNextJobRead ? <NoDay tech={tech} /> : null}
+        {problem ? <FormNote tone="error">{problem}</FormNote> : null}
+        {isQuiet ? <NoJobsAhead name={name} line={t("techDay.quietLine")} hasMascot /> : null}
+        <UnfinishedJobs />
+        {accepts ? <OffersToTake offers={shown.offers} /> : null}
+        <MyThanks timeZone={own.timeZone} />
+        {day ? <DaySteps groups={day.groups} onPress={press} /> : null}
+        <TakingSwitches rows={own.switches} />
+        <MyScheduleRow earlier={tech.earlier} />
+      </TabScreen>
+      <OfferToast rail={own.offers.rail} />
+      <PendingJoin {...join} />
+      {doingNow ? <DoNowDialog job={doingNow} onClose={() => setDoingNow(null)} /> : null}
+    </>
+  );
+}
+
+function Head({
+  day: { card, progress, numbers },
+  onPress,
+}: {
+  day: TechDay;
+  onPress: (press: TechPress) => void;
+}) {
+  const action = card?.action;
+  return (
+    <>
+      {card ? (
+        <DayCard
+          progress={progress}
+          title={card.title}
+          line={card.line}
+          action={
+            action
+              ? {
+                  label: action.label,
+                  spoken: action.spoken,
+                  onPress: () => onPress(action.press),
+                }
+              : undefined
+          }
+        />
+      ) : null}
+      {numbers.length > 0 ? <DayNumbers items={numbers} /> : null}
+    </>
+  );
+}
+
+/** The schedule is on its way, or can't be read. */
+function NoDay({ tech: { problem, refetch } }: Pick<ReturnType<typeof useTechDayLook>, "tech">) {
+  if (problem) {
+    return <ReadNote text={problem.title} retry={{ label: problem.action, onPress: refetch }} />;
+  }
+  return (
+    <View accessible aria-busy aria-label={t("techToday.loading")}>
+      <StepGroup title={t("techDay.later")}>
+        <LoadingRows rows={2} />
+      </StepGroup>
+    </View>
+  );
+}

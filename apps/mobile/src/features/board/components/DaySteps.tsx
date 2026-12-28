@@ -7,22 +7,19 @@ import type { DayGroup, DayPress } from "../day-look";
 /** As many jobs of a step show at once, so one busy step doesn't push the others out of sight. */
 const SHOWN = 3;
 
-export function DaySteps({
-  groups,
-  onPress,
-}: {
-  groups: readonly DayGroup[];
-  onPress: (press: DayPress) => void;
-}) {
+/** `Press`: what a press of this page's rows does; the owner's by default. */
+type Steps<Press> = { groups: readonly DayGroup<Press>[]; onPress: (press: Press) => void };
+
+export function DaySteps<Press = DayPress>({ groups, onPress }: Steps<Press>) {
   return groups.map((group) => <Group key={group.id} group={group} onPress={onPress} />);
 }
 
-function Group({
+function Group<Press>({
   group: { title, color, end, rows },
   onPress,
 }: {
-  group: DayGroup;
-  onPress: (press: DayPress) => void;
+  group: DayGroup<Press>;
+  onPress: (press: Press) => void;
 }) {
   const [showsAll, setShowsAll] = useState(false);
   const hidden = showsAll ? 0 : rows.length - SHOWN;
