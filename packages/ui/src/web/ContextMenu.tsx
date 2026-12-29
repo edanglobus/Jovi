@@ -23,7 +23,9 @@ export function ContextMenu({ label, items, onAsk, children }: ContextMenuProps)
         render={children}
         onTouchStart={(event) => event.preventBaseUIHandler()}
         onContextMenu={(event) => {
-          const to = onAsk(event.target as Element);
+          // A long press sends this too, on Android.
+          const isTouch = (event.nativeEvent as PointerEvent).pointerType === "touch";
+          const to = isTouch ? null : onAsk(event.target as Element);
           if (to) {
             back.current = to;
             picked.current = false;

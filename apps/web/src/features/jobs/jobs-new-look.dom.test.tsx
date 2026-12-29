@@ -424,8 +424,9 @@ describe("Jobs in the new look: giving a job", () => {
 describe("Jobs in the new look: the right button of the mouse", () => {
   const menu = () => document.querySelector<HTMLElement>('[role="menu"]');
   const labels = () => [...(menu()?.querySelectorAll('[role="menuitem"]') ?? [])].map(words);
-  const right = async (on: Element) => {
-    const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 });
+  const right = async (on: Element, pointerType = "mouse") => {
+    const init = { bubbles: true, cancelable: true, button: 2, pointerType };
+    const event = new PointerEvent("contextmenu", init);
     await act(async () => {
       on.dispatchEvent(event);
     });
@@ -465,12 +466,30 @@ describe("Jobs in the new look: the right button of the mouse", () => {
     expect(menu()).toBeNull();
   });
 
+  it("Given a long press of a finger, then the browser's own menu opens", async () => {
+    await open(<JobsPage />);
+    const event = await right(lineOf("Kevin Brooks"), "touch");
+
+    expect(event.defaultPrevented).toBe(false);
+    expect(menu()).toBeNull();
+  });
+
+  it("Given a list too narrow for boxes, then its menu has no Choose", async () => {
+    await open(<JobsPage />);
+    const line = lineOf("Kevin Brooks");
+    line.querySelector<HTMLElement>("[data-box]")?.style.setProperty("display", "none");
+    await right(line);
+
+    expect(labels()).toContain("Open");
+    expect(labels()).not.toContain("Choose");
+  });
+
   it("Given Cancel this job, then it asks about that one and cancels it", async () => {
     await open(<JobsPage />);
     await right(lineOf("Kevin Brooks"));
     await pick("Cancel this job");
     expect(words(question())).toContain("Cancel 1 job?");
-    expect(words(question())).toContain("Its tech gets a notice");
+    expect(words(question())).toContain("If a tech has it, they get a notice");
     await press(named(question() as HTMLElement, "Cancel 1 job"));
     await settle();
 

@@ -1036,7 +1036,7 @@ When you're done, tell me: how many jobs my file has, how many rows you wrote, t
   "jobs.choose.clear": "Clear",
   "jobs.choose.cancelTitle": { one: "Cancel {count} job?", other: "Cancel {count} jobs?" },
   "jobs.choose.cancelLine": {
-    one: "Its tech gets a notice with the reason. No money moves. The customer gets no message.",
+    one: "If a tech has it, they get a notice with the reason. No money moves. The customer gets no message.",
     other:
       "Techs who have one of them get a notice with the reason. No money moves. Customers get no message.",
   },

@@ -33,10 +33,10 @@ const pressTech = (jobId: string) => {
 const giveWords = ({ tech }: ListRow, worksAlone: boolean) =>
   worksAlone ? t("day.take") : t(tech ? "jobs.menu.changeTech" : "jobs.give.assign");
 
-function menuOf(row: ListRow, props: JobMenuProps): MenuItem[] {
+function menuOf(row: ListRow, props: JobMenuProps, hasBox: boolean): MenuItem[] {
   const { job, canGive } = row;
   const { address } = job;
-  const box = props.boxOf(row);
+  const box = hasBox ? props.boxOf(row) : null;
   const can = (isShown: boolean, item: MenuItem) => (isShown ? [item] : []);
   return [
     { label: t("jobs.menu.open"), icon: "briefcase", onSelect: () => props.onOpen(job.id) },
@@ -79,17 +79,21 @@ function menuOf(row: ListRow, props: JobMenuProps): MenuItem[] {
 }
 
 export function JobMenu({ children, ...props }: JobMenuProps & { children: ReactElement }) {
-  const [askedId, setAskedId] = useState<string | null>(null);
-  const row = props.rows.find(({ job }) => job.id === askedId);
+  // The row itself: it can leave the list while its menu is open.
+  const [asked, setAsked] = useState<{ row: ListRow; hasBox: boolean } | null>(null);
+  const row = props.rows.find(({ job }) => job.id === asked?.row.job.id) ?? asked?.row;
   return (
     <ContextMenu
       label={t("jobs.menu.label", { name: row?.title ?? "" })}
-      items={row ? menuOf(row, props) : []}
+      items={row ? menuOf(row, props, asked?.hasBox ?? false) : []}
       onAsk={(pressed) => {
         const line = pressed.closest("li");
-        const asked = props.rows.find(({ job }) => jobRowId(job.id) === line?.id);
-        if (!line || !asked) return null;
-        setAskedId(asked.job.id);
+        const pressedRow = props.rows.find(({ job }) => jobRowId(job.id) === line?.id);
+        if (!line || !pressedRow) return null;
+        // A narrow list has no boxes, so nothing to see or let go what is chosen with.
+        const box = line.querySelector("[data-box]");
+        const hasBox = box !== null && getComputedStyle(box).display !== "none";
+        setAsked({ row: pressedRow, hasBox });
         return line.querySelector<HTMLElement>('button:not([role="checkbox"])');
       }}
     >

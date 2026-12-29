@@ -282,6 +282,8 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 - [x] Given an open job, then its menu holds what its line can do, and Cancel stands last
 - [x] Given a done job, then nothing in its menu changes it
 - [x] Given a press beside the jobs, then the browser's own menu opens
+- [x] Given a long press of a finger, then the browser's own menu opens
+- [x] Given a list too narrow for boxes, then its menu has no Choose
 - [x] Given Cancel this job, then it asks about that one and cancels it
 - [x] Given the question is closed with Keep it, then the keyboard goes on from that job
 - [x] Given Copy the address, then it is copied and said; when the browser refuses, it says so
