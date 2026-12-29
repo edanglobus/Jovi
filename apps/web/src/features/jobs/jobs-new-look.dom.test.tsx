@@ -562,6 +562,36 @@ describe("Jobs in the new look: choosing several", () => {
     await vi.waitFor(() => expect(document.activeElement?.closest(".jobs-days")).not.toBeNull());
   });
 
+  it("Given every job of the list was canceled, then the keyboard still goes on from the list", async () => {
+    const gone = kevin();
+    api.table = () => page([gone]);
+    api.answers.cancelJob = () => {
+      api.table = () => page([doneJob()]);
+      return ok({ job: {}, techNotified: false });
+    };
+    await open(<JobsPage />);
+    await choose("Kevin Brooks");
+    await press(inBar("Cancel jobs"));
+    await press(named(question() as HTMLElement, "Cancel 1 job"));
+    await settle();
+
+    await vi.waitFor(() => expect(question()).toBeNull());
+    expect(box("Choose Kevin Brooks")).toBeNull();
+    expect(document.activeElement?.closest(".jobs-days")).not.toBeNull();
+  });
+
+  it("Given the list has not read again yet, then the canceled ones are not chosen any more", async () => {
+    const [one, other] = [kevin(), job()];
+    api.table = () => page([one, other]);
+    api.answers.cancelJob = () => ok({ job: {}, techNotified: false });
+    await open(<JobsPage />);
+    await choose("Kevin Brooks");
+    await press(inBar("Cancel jobs"));
+    await press(named(question() as HTMLElement, "Cancel 1 job"));
+
+    await vi.waitFor(() => expect(bar()).toBeNull());
+  });
+
   it("Given a chosen job is not in the next list, when the first list is back, then it is not chosen", async () => {
     const [one, other] = [kevin(), job()];
     api.table = (body) => page(body.unpaid ? [other] : [one, other]);

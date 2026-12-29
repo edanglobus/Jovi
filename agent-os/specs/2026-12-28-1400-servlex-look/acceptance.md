@@ -271,6 +271,8 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 - [x] Given one of them is refused, then only that one stays chosen, and the question says so
 - [x] Given a refused one leaves the list, as it was closed meanwhile, then the question still says so
 - [x] Given the canceled ones leave the list, then the keyboard goes on from the list
+- [x] Given every job of the list was canceled, then the keyboard still goes on from the list
+- [x] Given the list has not read again yet, then the canceled ones are not chosen any more
 - [x] Given a chosen job is not in the next list, when the first list is back, then it is not chosen
 - [x] Given jobs were given together, when one of them is given again on its own, then the message is about that one
 - [x] Given someone who may neither assign nor cancel, then no line has a box

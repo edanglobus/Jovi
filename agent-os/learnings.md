@@ -1646,3 +1646,4 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-29 [web] (B908) a customer shows one render before their address is filled in, so a focus moved in that render landed in a field that went away -> move the focus a moment later (`setTimeout` 0) when an effect still fills the form
 - 2026-12-29 [web] (B908) blocks of a day are drawn at least one line high, so what starts right after a short job is hidden under it -> `topUnder` in `@jovi/ui` draws the free spot below the block, not at the job's end
 - 2026-12-29 [web] (B911) offline a query waits (`fetchStatus` "paused") with `isLoading` and `isError` both false, so a search said "nothing fits" -> an empty state asks for `data`, or checks "paused" too
+- 2026-12-29 [web] (B927) a question that lived in the bar of the chosen jobs went away, with its error, as soon as the list read again -> hold a question about rows (and its call) in the page, with its own copy of the rows

@@ -72,7 +72,7 @@ export function JobsDays(props: JobsDaysProps) {
   const isOneOfMany = askedId !== undefined && together.has(askedId);
   const said = chosen.length > 0 ? t("jobs.choose.count", { count: chosen.length }) : "";
   return (
-    <section className="jobs-days" aria-label={t("jobs.title")}>
+    <section className="jobs-days" aria-label={t("jobs.title")} tabIndex={-1}>
       {isEmpty ? (
         <Nothing {...props} />
       ) : (
@@ -155,10 +155,16 @@ const focusOnBox = (jobId = "") =>
 
 /** The lines that are chosen. One that leaves the list, or is closed, is not chosen any more. */
 function useChosen(
-  { canAssign, canCancel, worksAlone, give }: JobsDaysProps,
+  { canAssign, canCancel, worksAlone, give, cancelMany: { canceled } }: JobsDaysProps,
   groups: readonly ListGroup[],
 ) {
   const [ids, setIds] = useState<ReadonlySet<string>>(new Set());
+  // Let go as soon as they are canceled, not when the list has read again.
+  const [seen, setSeen] = useState(canceled);
+  if (seen !== canceled) {
+    setSeen(canceled);
+    setIds(new Set([...ids].filter((id) => !canceled.has(id))));
+  }
   const canChoose = ({ job, canGive }: ListRow) =>
     !give.sending.has(job.id) &&
     ((canGive && !worksAlone) || cancelShown(job.status, canCancel && !job.imported));
@@ -166,7 +172,7 @@ function useChosen(
   const chosen = rows.filter(({ job }) => ids.has(job.id));
   const onChosen = (next: readonly ListRow[]) => setIds(new Set(next.map(({ job }) => job.id)));
   // Set during render: one that comes back later, as under another filter, is not chosen again by itself.
-  if (chosen.length !== ids.size) onChosen(chosen);
+  if (seen === canceled && chosen.length !== ids.size) onChosen(chosen);
   const has = (canAssign && !worksAlone) || canCancel;
   const boxOf = (row: ListRow): LineBox | null | undefined => {
     if (!has) return undefined;

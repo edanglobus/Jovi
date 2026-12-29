@@ -4,10 +4,11 @@ import { t } from "../../../i18n";
 import type { CancelJobsView } from "../hooks/use-cancel-jobs";
 import { CancelReasons } from "./CancelReasons";
 
-/** The first way back into the list: the box over it, else its first job. */
-const listStart = () =>
-  document.querySelector<HTMLElement>('.jobs-days [role="checkbox"]') ??
-  document.querySelector<HTMLElement>(".jobs-days button");
+/** The bar that asked goes when nothing is chosen any more. The list itself stays, whatever is left in it. */
+const backTo = (isDone: boolean) =>
+  isDone || !document.querySelector(`.jobs-days [aria-label="${t("jobs.choose.bar")}"]`)
+    ? document.querySelector<HTMLElement>(".jobs-days")
+    : null;
 
 export function CancelJobsCheck({ cancel }: { cancel: CancelJobsView }) {
   const count = cancel.jobs.length;
@@ -18,7 +19,7 @@ export function CancelJobsCheck({ cancel }: { cancel: CancelJobsView }) {
       onOpenChange={(next) => {
         if (!next) cancel.onClose();
       }}
-      returnTo={() => (cancel.isDone() ? listStart() : null)}
+      returnTo={() => backTo(cancel.isDone())}
       title={t("jobs.choose.cancelTitle", { count })}
       description={t("jobs.choose.cancelLine")}
       footer={

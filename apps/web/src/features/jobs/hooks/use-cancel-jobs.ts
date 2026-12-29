@@ -22,6 +22,8 @@ export function useCancelJobs(businessId: string | null, onCanceled: (count: num
   /** The jobs as they were when it was asked, then those that didn't go through. */
   const [jobs, setJobs] = useState<readonly JobToCancel[]>([]);
   const [hasFailed, setHasFailed] = useState(false);
+  /** Those of the last answer that are canceled now. */
+  const [canceled, setCanceled] = useState<ReadonlySet<string>>(new Set());
   const [sending, setSending] = useState(false);
   const inFlight = useRef(false);
   const isDone = useRef(false);
@@ -46,6 +48,7 @@ export function useCancelJobs(businessId: string | null, onCanceled: (count: num
     inFlight.current = false;
     isDone.current = failed.length === 0;
     setSending(false);
+    setCanceled(new Set(jobs.filter((one) => !failed.includes(one)).map(({ id }) => id)));
     if (failed.length === 0) setIsOpen(false);
     else {
       setJobs(failed);
@@ -61,6 +64,7 @@ export function useCancelJobs(businessId: string | null, onCanceled: (count: num
     jobs,
     sending,
     hasFailed,
+    canceled,
     /** They went through, so what opened the question goes away with them. */
     isDone: () => isDone.current,
     choice: form.choice,
