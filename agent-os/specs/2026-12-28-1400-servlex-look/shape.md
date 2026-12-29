@@ -179,3 +179,18 @@ Merge the held PRs first: #1054 changes 30 files of the tech's job page, #1056 t
 - A customer's two parts hold the jobs loaded so far, 25 at a time: an open job older than those shows after "Show more jobs"
 - A tech at one job and late to the next: the line names the one they are late to. Off today wins over a job's step, but not over late
 - Save share is in the footer of every tab, so a failed save is said over the tabs. With no connection the lines go back to the phone
+
+## Small choices of B908 (New job)
+
+- Who: an owner with a customer on the phone. The question: who can go, and when? The one action: a press on a free spot. What must not change: the draft,
+  the order of the calls, every refusal, and what the API gets
+- The form's rules are today's (`useNewJob`, `useWho`); only what is drawn is new. So the two looks can never send different jobs
+- A free spot is the first time a tech is free for as long as this job takes, on the quarter hour. A tech who is free this minute says "Free now", and the job
+  stays a job for now; any other spot is a job at that time. The picture shows 12:30 with "Now" picked: that would send a busy tech
+- A spot moves only by When and the job type, not by the last press, so two techs can be compared
+- Offers to several techs and to everyone free are not drawn, but owners use them daily: a press on names picks several, no press is everyone free
+- The main button keeps today's words: "Assign to Mike" is a job Mike gets at once, "Send to" is an offer
+- The price is a field, not a number with Change: a job type has a usual range, not one price. "From last time" for the note waits until the API reads it
+- Under 1000 px the day has no room beside the form: the list of today's form is there
+- In "Your day" the free hours that passed are not drawn: nothing can start there
+- The first setup's "add your first job" keeps today's form until its page is drawn (B930)

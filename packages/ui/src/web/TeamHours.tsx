@@ -1,0 +1,231 @@
+// Web TeamHours (design/v4/servlex-look/2-web-uses-its-width.webp): the day of each person side by side, to say who
+// goes and when. A free spot is one press; a name picks the person for the time that is asked for.
+import type { StepColor } from "@jovi/shared";
+import { Avatar } from "./Avatar";
+import { cn } from "./cn";
+import { Icon } from "./Icon";
+import { STEP_FILL, STEP_TINT } from "./step-classes";
+import { Tooltip } from "./Tooltip";
+
+type Placed = { startMinute: number; minutes: number };
+
+export type TeamHoursJob = Placed & {
+  id: string;
+  title: string;
+  /** "11:30 AM" */
+  line: string;
+  color: StepColor;
+  /** Done: a light one. */
+  isOver: boolean;
+  lane: { lane: number; of: number };
+};
+
+export type TeamHoursColumn = {
+  id: string;
+  /** "Mike", or "You". */
+  name: string;
+  fullName: string;
+  isPicked: boolean;
+  /** A press on the name. */
+  onName: () => void;
+  /** Why there is no spot: "Not taking offers". */
+  line?: string | undefined;
+  jobs: readonly TeamHoursJob[];
+  /** `words` are drawn, `label` is read aloud with whose it is. */
+  spot?: (Placed & { words: string; label: string; onPress: () => void }) | undefined;
+  /** The new job, where it lands. */
+  picked?: (Placed & { words: string }) | undefined;
+};
+
+export type TeamHoursProps = {
+  /** "Who goes?" */
+  label: string;
+  fromHour: number;
+  /** "8 AM" and on, the end of the last hour too. */
+  hours: readonly string[];
+  /** From the day's midnight; null: not in the hours shown. */
+  nowMinute: number | null;
+  columns: readonly TeamHoursColumn[];
+};
+
+const HOUR = 44;
+/** One line of words fits in it. */
+const LOWEST = 22;
+/** Two lines fit from here. */
+const TWO_LINES = 38;
+
+const BLOCK =
+  "absolute m-0 box-border overflow-hidden rounded-[10px] px-2 text-start font-sans text-caption";
+
+export function TeamHours({ label, fromHour, hours, nowMinute, columns }: TeamHoursProps) {
+  const topOf = (minute: number) => ((minute - fromHour * 60) / 60) * HOUR;
+  const boxOf = ({ startMinute, minutes }: Placed) => ({
+    insetBlockStart: topOf(startMinute) + 1,
+    blockSize: Math.max((minutes / 60) * HOUR - 2, LOWEST),
+  });
+  const height = (hours.length - 1) * HOUR + 12;
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a fieldset draws its own frame
+    <div role="group" aria-label={label} className="flex max-w-full overflow-x-auto font-sans">
+      <div
+        aria-hidden="true"
+        className="sticky start-0 z-[3] w-14 shrink-0 bg-bg-page"
+        style={{ paddingBlockStart: HEAD }}
+      >
+        <div className="relative" style={{ blockSize: height }}>
+          {hours.map((hour, index) => (
+            <span
+              key={hour}
+              style={{ insetBlockStart: index * HOUR }}
+              className={cn(
+                "absolute end-2.5 text-caption font-[400] whitespace-nowrap text-text-tertiary",
+                index === 0 ? "" : "-translate-y-1/2",
+              )}
+            >
+              {hour}
+            </span>
+          ))}
+        </div>
+      </div>
+      <div className="relative flex rounded-sheet">
+        {columns.map((column) => (
+          <Column key={column.id} {...{ column, height, boxOf }} />
+        ))}
+        {nowMinute === null ? null : (
+          <span
+            aria-hidden="true"
+            style={{ insetBlockStart: HEAD + topOf(nowMinute) }}
+            className="pointer-events-none absolute inset-x-0 z-0 h-0.5 rounded-full bg-text-primary"
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+const HEAD = 52;
+
+function Column({
+  column: { name, fullName, isPicked, onName, line, jobs, spot, picked },
+  height,
+  boxOf,
+}: {
+  column: TeamHoursColumn;
+  height: number;
+  boxOf: (placed: Placed) => { insetBlockStart: number; blockSize: number };
+}) {
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a fieldset draws its own frame
+    <div role="group" aria-label={name} className="w-[112px] shrink-0">
+      <div style={{ blockSize: HEAD }} className="px-1">
+        {/* biome-ignore lint/a11y/useSemanticElements: a native box can't hold the picture and the line */}
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={isPicked}
+          onClick={onName}
+          className={cn(
+            "m-0 box-border flex h-11 w-full cursor-pointer items-center gap-2 rounded-control border-0 bg-transparent px-1.5 text-start font-sans outline-none hover:bg-bg-selected focus-visible:ring-4 focus-visible:ring-focus-ring",
+            isPicked && "bg-bg-brand-selected hover:bg-bg-brand-selected",
+          )}
+        >
+          {isPicked ? (
+            <span
+              aria-hidden="true"
+              className="flex size-6 shrink-0 items-center justify-center rounded-full bg-action-primary text-text-on-action"
+            >
+              <Icon name="check" size={14} />
+            </span>
+          ) : (
+            <span aria-hidden="true" className="flex">
+              <Avatar name={fullName} size="sm" className="bg-bg-selected text-text-secondary" />
+            </span>
+          )}
+          <span className="min-w-0">
+            <span data-pick="" className="block truncate text-label text-text-primary">
+              {name}
+            </span>{" "}
+            {line ? (
+              <Tooltip words={line} onlyIfCut>
+                <span className="block truncate text-caption font-[400] text-text-secondary">
+                  {line}
+                </span>
+              </Tooltip>
+            ) : null}
+          </span>
+        </button>
+      </div>
+      <div
+        style={{
+          blockSize: height,
+          backgroundImage: `repeating-linear-gradient(to bottom, transparent 0 ${HOUR - 1}px, var(--color-border-default) ${HOUR - 1}px ${HOUR}px)`,
+        }}
+        className="relative bg-bg-surface"
+      >
+        <ul className="m-0 list-none p-0">
+          {jobs.map((job) => (
+            <Job key={job.id} job={job} box={boxOf(job)} />
+          ))}
+        </ul>
+        {spot ? (
+          <button
+            type="button"
+            aria-label={spot.label}
+            onClick={spot.onPress}
+            style={{ ...boxOf(spot), blockSize: LOWEST }}
+            className={cn(
+              BLOCK,
+              "inset-x-1 z-[2] flex cursor-pointer items-center justify-center border border-dashed border-text-link bg-bg-brand-selected text-text-link outline-none hover:border-solid focus-visible:ring-4 focus-visible:ring-focus-ring",
+            )}
+          >
+            <span className="truncate">{spot.words}</span>
+          </button>
+        ) : null}
+        {picked ? (
+          <div
+            data-picked=""
+            style={boxOf(picked)}
+            className={cn(
+              BLOCK,
+              "inset-x-1 z-[2] flex items-center bg-action-primary text-text-on-action",
+            )}
+          >
+            <span className="truncate">{picked.words}</span>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function Job({
+  job: { title, line, color, isOver, lane },
+  box,
+}: {
+  job: TeamHoursJob;
+  box: { insetBlockStart: number; blockSize: number };
+}) {
+  return (
+    <li
+      style={{
+        ...box,
+        insetInlineStart: `calc(${(lane.lane / lane.of) * 100}% + 4px)`,
+        inlineSize: `calc(${100 / lane.of}% - 8px)`,
+      }}
+      className={cn(
+        BLOCK,
+        "z-[1] py-0.5",
+        isOver
+          ? STEP_TINT[color === "done" ? "done" : "waiting"]
+          : cn(STEP_FILL[color], "text-step-on"),
+      )}
+    >
+      <Tooltip words={title} more={line}>
+        <span className="block truncate font-[600]">{title}</span>
+      </Tooltip>{" "}
+      <span className={cn("block truncate font-[400]", box.blockSize < TWO_LINES && "sr-only")}>
+        {line}
+      </span>
+    </li>
+  );
+}

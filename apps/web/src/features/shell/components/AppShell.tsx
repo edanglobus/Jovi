@@ -47,12 +47,15 @@ export function AppShell({
   pathname,
   businesses,
   account,
+  isNewLook = false,
   children,
 }: {
   pathname: string;
   businesses: BusinessActions;
   /** The account menu's log out (`useLogOut`); without it no menu shows. */
   account?: { logOut: () => void; failed: boolean };
+  /** For New job (B908); asked by the layout, so the frame needs no settings. */
+  isNewLook?: boolean;
   children: ReactNode;
 }) {
   const { collapsed, toggle, itemPicked } = useSidebarCollapsed();
@@ -190,6 +193,7 @@ export function AppShell({
           businesses={businesses}
           customer={newJob.customer}
           slot={newJob.slot}
+          isNewLook={isNewLook}
           onClose={closeNewJob}
           onLate={addLate}
         />

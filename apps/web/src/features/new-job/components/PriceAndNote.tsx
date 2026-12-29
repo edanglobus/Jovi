@@ -4,8 +4,12 @@ import { t } from "../../../i18n";
 import { usualPrice } from "../form";
 import type { NewJobForm } from "../hooks/use-new-job";
 
+/** What a tech keeps of it, for who may see that. */
+export const ShareLine = ({ form: { shareLine } }: { form: NewJobForm }) =>
+  shareLine === null ? null : <DrawerNote>{shareLine}</DrawerNote>;
+
 export function PriceAndNote({ form }: { form: NewJobForm }) {
-  const { draft, errors, jobType, shareLine } = form;
+  const { draft, errors, jobType } = form;
   const range = usualPrice(jobType);
   return (
     <>
@@ -22,7 +26,7 @@ export function PriceAndNote({ form }: { form: NewJobForm }) {
           error={errors.quotedPriceCents}
           errorPath="quotedPriceCents"
         />
-        {shareLine === null ? null : <DrawerNote>{shareLine}</DrawerNote>}
+        <ShareLine form={form} />
       </div>
       <div data-field="notes">
         <Textarea

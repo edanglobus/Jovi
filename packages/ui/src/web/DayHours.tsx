@@ -17,6 +17,15 @@ export type DayHoursJob = {
   onOpen: () => void;
 };
 
+/** Free hours: a press starts a job there. */
+export type DayHoursSpot = {
+  startMinute: number;
+  minutes: number;
+  /** "Free from 3:45 PM" */
+  words: string;
+  onPress: () => void;
+};
+
 export type DayHoursProps = {
   /** "Your day". */
   label: string;
@@ -26,13 +35,14 @@ export type DayHoursProps = {
   /** From the day's midnight; null: not in the hours shown. */
   nowMinute: number | null;
   jobs: readonly DayHoursJob[];
+  spots?: readonly DayHoursSpot[];
 };
 
 const HOUR = 52;
 /** A title and its line fit in it. */
 const LOWEST = 44;
 
-export function DayHours({ label, fromHour, hours, nowMinute, jobs }: DayHoursProps) {
+export function DayHours({ label, fromHour, hours, nowMinute, jobs, spots = [] }: DayHoursProps) {
   const topOf = (minute: number) => ((minute - fromHour * 60) / 60) * HOUR;
   return (
     <section
@@ -61,6 +71,21 @@ export function DayHours({ label, fromHour, hours, nowMinute, jobs }: DayHoursPr
         )}
       </div>
       <ul className="absolute start-14 end-0 top-2 m-0 list-none p-0">
+        {spots.map(({ startMinute, minutes, words, onPress }) => (
+          <li key={startMinute}>
+            <button
+              type="button"
+              onClick={onPress}
+              style={{
+                insetBlockStart: topOf(startMinute) + 1,
+                blockSize: (minutes / 60) * HOUR - 2,
+              }}
+              className="absolute inset-x-0 m-0 box-border flex cursor-pointer items-start overflow-hidden rounded-control border border-dashed border-border-strong bg-bg-page px-2.5 py-1.5 text-start font-sans text-caption font-[400] text-text-secondary outline-none hover:border-border-brand hover:bg-bg-brand-selected hover:text-text-link focus-visible:ring-4 focus-visible:ring-focus-ring"
+            >
+              <span className="truncate">{words}</span>
+            </button>
+          </li>
+        ))}
         {jobs.map(({ id, startMinute, minutes, title, line, color, lane, onOpen }) => (
           <li key={id}>
             <button

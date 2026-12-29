@@ -155,3 +155,25 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 - [x] Given something typed and not saved, when another tab is opened and closed again, then it is still there
 - [x] Given loading, an error, no connection, no access, no match and nobody yet, then each shows as today's page does
 - [x] Given the new look is off, then both are today's pages
+
+## New job on the web (B908)
+
+- [x] Given New job opens on a wide window, then it is a wide sheet in the middle: the form on one side, the team's day on the other
+- [x] Given "Who is it for?" is empty, then a press on it lists the latest customers; given a name, a number or a street is typed, then who fits it, with the typed part in blue, and Someone new last
+- [x] Given a customer is picked, then a card says their name, number and address, each with Change, and what they had before; Change on the customer goes back to the search
+- [x] Given Someone new is pressed, or a whole number that nobody has, then phone, name and address are fields, and what was typed is in the right one
+- [x] Given a person who may not see customers, then the three fields show at once
+- [x] Given When, then Now, today at 4:00 PM (while it is ahead), tomorrow at 8:00 AM and Other time are one press each; Other time asks a day and a time
+- [x] Given a job type, then the sheet says how long it takes and what it usually costs
+- [x] Given the day, then each tech has a column with their jobs in the step's color and "You" is last; each says the first time they are free for this job, from the time picked in When
+- [x] Given a free spot is pressed, then that tech and that time are picked, a solid block shows the job there, and the main button names the tech; "Free now" keeps the job for now
+- [x] Given a spot was pressed, then the free spots of the others stay where they were
+- [x] Given names are pressed, then the job is offered to all of them; given nothing is pressed, then to everyone free, as today
+- [x] Given a tech who takes no offers or is off, then their column says so and has no spot
+- [x] Given Decide who later is pressed, then the job waits with no tech; a second press takes it back
+- [x] Given tomorrow or another day is picked, then the day beside the form is that day
+- [x] Given a business with no techs, then there is no day and no "Who goes": the job is the owner's
+- [x] Given a narrow window or a day that can't be read, then who goes is picked from a list, as today
+- [x] Given a draft, a refusal, a busy tech, no connection, a customer with an open job and a tax rate, then each works as in today's form
+- [x] Given who works alone opens Today, then the free hours still ahead say "Free", "Free from 3:45 PM" or "Free all day", and a press starts a job at that time
+- [x] Given the new look is off, then New job is today's panel

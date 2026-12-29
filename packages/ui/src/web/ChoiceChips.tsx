@@ -4,6 +4,7 @@ import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
 import { useEffect, useId, useRef } from "react";
 import { cn } from "./cn";
+import { useIsCentered } from "./drawer-look";
 import { FieldLine } from "./FieldLine";
 
 export type Choice<T extends string> = { value: T; label: string };
@@ -18,12 +19,18 @@ export type ChoiceChipsProps<T extends string> = {
   /** The request field the error is about (`data-error` on its line). */
   errorPath?: string;
   disabled?: boolean;
+  /** Beside the label: "Takes about 30 min". */
+  aside?: string | undefined;
   /** A last chip that brings the rest of the choices ("More"). */
   more?: { label: string; onMore: () => void } | undefined;
 };
 
 const CHIP =
   "m-0 box-border inline-flex min-h-9 max-w-full cursor-pointer select-none items-center rounded-full border border-solid border-border-strong bg-bg-surface px-3.5 py-1.5 font-sans text-label font-[500] text-text-secondary outline-none hover:bg-bg-selected focus-visible:ring-4 focus-visible:ring-focus-ring";
+
+/** In the new look: white on gray, and the picked one is solid blue. */
+const PLAIN =
+  "border-transparent text-text-primary data-checked:border-transparent data-checked:bg-action-primary data-checked:hover:bg-action-primary data-checked:text-text-on-action";
 
 export function ChoiceChips<T extends string>({
   label,
@@ -33,8 +40,10 @@ export function ChoiceChips<T extends string>({
   error,
   errorPath,
   disabled = false,
+  aside,
   more,
 }: ChoiceChipsProps<T>) {
+  const isPlain = useIsCentered();
   const id = useId();
   const lineId = error ? `${id}-error` : undefined;
   const row = useRef<HTMLDivElement>(null);
@@ -51,6 +60,7 @@ export function ChoiceChips<T extends string>({
     <div className="flex flex-col gap-1.5 font-sans">
       <span id={id} className="text-label text-text-primary">
         {label}
+        {aside ? <span className="ms-2 font-[400] text-text-secondary">{aside}</span> : null}
       </span>
       <RadioGroup
         ref={row}
@@ -71,6 +81,7 @@ export function ChoiceChips<T extends string>({
             className={cn(
               CHIP,
               "data-checked:border-border-brand data-checked:bg-status-info-bg data-checked:text-text-link data-disabled:cursor-default data-disabled:opacity-50",
+              isPlain && PLAIN,
             )}
           >
             <span className="min-w-0 wrap-anywhere">{choice.label}</span>
@@ -84,7 +95,7 @@ export function ChoiceChips<T extends string>({
               before.current = choices.length;
               more.onMore();
             }}
-            className={CHIP}
+            className={cn(CHIP, isPlain && PLAIN)}
           >
             {more.label}
           </button>

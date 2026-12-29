@@ -1,0 +1,80 @@
+// The team's day beside the form (B908): a press on a free spot says who goes and when.
+import { shortName } from "@jovi/shared";
+import { DrawerNote, FormSideTitle, TeamHours } from "@jovi/ui/web";
+import { useQuery } from "@tanstack/react-query";
+import { t } from "../../../i18n";
+import { hourLabel, useVisible } from "../../ui";
+import { teamDayQuery } from "../api";
+import { draftLength } from "../form";
+import type { NewJobForm } from "../hooks/use-new-job";
+import type { WhenAsked } from "../hooks/use-when-asked";
+import { dayBeside, teamColumns, teamHours, USUAL_MINUTES } from "../team-day";
+import { dayName } from "../when-choices";
+import { withTechs, withWho } from "../who";
+import { WhoGetsIt } from "./WhoGetsIt";
+
+type Props = { form: NewJobForm; when: WhenAsked };
+
+/** What the choice does, else what to press. */
+function sayOf({ who }: NewJobForm): { text: string; isWarning: boolean } {
+  const { card } = who;
+  if (who.who !== "free" && card?.band) return card.band;
+  const hasSeveral = (who.others?.length ?? 0) > 1;
+  return { text: t(hasSeveral ? "newJob.day.several" : "newJob.day.press"), isWarning: false };
+}
+
+export function TeamToday({ form, when }: Props) {
+  const { businessId, draft, jobType, who, zone } = form;
+  const { now, asked, part } = when;
+  const visible = useVisible();
+  const shown =
+    zone.timeZone && who.others ? (when.openDay ?? dayBeside(part, now, zone.timeZone)) : null;
+  const query = teamDayQuery(businessId, shown);
+  const day = useQuery({ ...query, refetchInterval: visible ? query.refetchInterval : false });
+  // No board or no day: the list of today's form says who can go.
+  if (!who.others || zone.zone === "failed" || day.isError) return <WhoGetsIt form={form} />;
+  if (!day.data) return <DrawerNote role="status">{t("newJob.day.loading")}</DrawerNote>;
+
+  const { me } = who;
+  const name = draft.customerName.trim();
+  const view = {
+    calendar: day.data,
+    now,
+    others: who.others,
+    rows: who.card?.rows ?? [],
+    me: me && { ...me, isPicked: who.who === "me" },
+    asked,
+    part,
+    minutes: jobType ? draftLength(draft, jobType) : USUAL_MINUTES,
+    customer: name === "" ? null : shortName(name, [name]),
+  };
+  const columns = teamColumns(view, {
+    onName: (id) =>
+      form.setWho(id === me?.id ? withWho(who.who === "me" ? "free" : "me") : who.tapped(id)),
+    onSpot: (id, next) =>
+      form.update({
+        ...draft,
+        ...when.land(next),
+        ...(id === me?.id ? withWho("me") : withTechs([id])),
+      }),
+  });
+  const { from, to, now: minute } = teamHours(view, columns);
+  const say = sayOf(form);
+  return (
+    <div data-field="who">
+      <FormSideTitle
+        title={t("newJob.day.title")}
+        aside={dayName(day.data.from, now, day.data.timeZone)}
+        line={say.text}
+        isWarning={say.isWarning}
+      />
+      <TeamHours
+        label={t("newJob.day.title")}
+        fromHour={from}
+        hours={Array.from({ length: to - from + 1 }, (_, index) => hourLabel(from + index))}
+        nowMinute={minute}
+        columns={columns}
+      />
+    </div>
+  );
+}

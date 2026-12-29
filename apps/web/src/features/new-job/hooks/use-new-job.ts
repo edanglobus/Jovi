@@ -323,6 +323,8 @@ export function useNewJob({
 
   return {
     businessId,
+    /** `customer.view`: without it nobody is searched for. */
+    canLookup,
     draft,
     errors,
     refusals,

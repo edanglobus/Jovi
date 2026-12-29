@@ -26,7 +26,16 @@ function stateLine({ jobTypes }: NewJobForm): ReactElement | null {
   return jobTypes.data.length === 0 ? <DrawerNote>{t("newJob.typesEmpty")}</DrawerNote> : null;
 }
 
-export function JobTypeField({ form }: { form: NewJobForm }) {
+export function JobTypeField({
+  form,
+  label = t("newJob.jobType"),
+  aside,
+}: {
+  form: NewJobForm;
+  label?: string;
+  /** How long the picked one takes. */
+  aside?: string | undefined;
+}) {
   const { draft, errors, jobType, jobTypes } = form;
   const [showAll, setShowAll] = useState(false);
   const types = jobTypes.data ?? [];
@@ -36,12 +45,13 @@ export function JobTypeField({ form }: { form: NewJobForm }) {
     <>
       <div data-field="jobTypeId">
         {line !== null ? (
-          <DrawerField label={t("newJob.jobType")} error={errors.jobTypeId} errorPath="jobTypeId">
+          <DrawerField label={label} error={errors.jobTypeId} errorPath="jobTypeId">
             {line}
           </DrawerField>
         ) : (
           <ChoiceChips
-            label={t("newJob.jobType")}
+            label={label}
+            aside={aside}
             choices={shown.map((type) => ({ value: type.id, label: type.name }))}
             picked={draft.jobTypeId}
             onPick={form.setJobType}

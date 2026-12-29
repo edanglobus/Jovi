@@ -137,7 +137,14 @@ export function DayBoard({
           {later ? <DayJobs group={later} {...actions} /> : null}
         </div>
         {day.worksAlone ? (
-          <OwnDay of={of} schedule={schedule} onOpenJob={onOpenJob} onRetry={data.retrySchedule} />
+          <OwnDay
+            of={of}
+            schedule={schedule}
+            onOpenJob={onOpenJob}
+            slotFor={{ businessId, techId: me }}
+            canAdd={onNewJob !== null}
+            onRetry={data.retrySchedule}
+          />
         ) : (
           <DayTeam
             of={of}

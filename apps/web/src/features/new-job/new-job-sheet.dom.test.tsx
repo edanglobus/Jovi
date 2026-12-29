@@ -1,0 +1,508 @@
+// Spec: agent-os/specs/2026-12-28-1400-servlex-look (New job on the web, B908): the form beside the team's day, on
+// the real shell. What is sent for each choice is today's form (who-gets-it.dom.test.tsx, new-job-slot.dom.test.tsx).
+// Now is 9:00 AM, Friday Dec 18 2026, Chicago.
+import type { CalendarJob } from "@jovi/shared";
+import { act } from "react";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { board, boardJob } from "../../../test/board.fake";
+import { stubWindowWidth } from "../../../test/match-media.fake";
+import {
+  A,
+  api,
+  asked,
+  bodyOf,
+  button,
+  clean,
+  DANI,
+  defaults,
+  failed,
+  field,
+  freeAt,
+  input,
+  keepDraft,
+  ME,
+  MIKE,
+  mainButton,
+  maria,
+  never,
+  newLook,
+  OWNER,
+  ok,
+  open,
+  panel,
+  pick,
+  picked,
+  press,
+  pressButton,
+  pressMain,
+  render,
+  settle,
+  setUp,
+  shownIn,
+  tearDown,
+  tech,
+  text,
+  theJob,
+  type,
+  writes,
+} from "../../../test/new-job.fake";
+import { useOpenNewJob } from "../ui";
+import { loadNewJob } from "./index";
+
+vi.mock("../../api", async () => (await import("../../../test/new-job-api.fake")).apiModule);
+vi.mock("../auth", async () => (await import("../../../test/new-job-api.fake")).authModule);
+
+beforeAll(loadNewJob);
+beforeEach(() => {
+  setUp();
+  newLook.isOn = true;
+});
+afterEach(() => {
+  tearDown();
+  vi.unstubAllGlobals();
+});
+
+const at = (clock: string, day = "2026-12-18") =>
+  new Date(`${day}T${clock}:00-06:00`).toISOString();
+const job = (techId: string, name: string, clock: string, parts: Partial<CalendarJob> = {}) =>
+  ({
+    id: `0193b6a0-7c00-7000-8000-00000000${clock.replace(":", "")}`,
+    number: 1001,
+    status: "accepted",
+    urgent: false,
+    techId,
+    jobType: { name: "Rekey", icon: "key" },
+    address: "1 Main St",
+    start: at(clock),
+    minutes: 60,
+    quotedPriceCents: null,
+    offeredTo: 0,
+    customerName: name,
+    lateSince: null,
+    techPhone: null,
+    ...parts,
+  }) as CalendarJob;
+const dayWith = (...jobs: CalendarJob[]) => {
+  api.answers.getCalendar = ({ query }) =>
+    ok({
+      timeZone: "America/Chicago",
+      from: query?.from,
+      days: 1,
+      techs: [],
+      jobs: jobs.filter((one) => one.start.startsWith(String(query?.from))),
+    });
+};
+const found = (id: string, name: string | null, phone: string, lastAddress: string) => ({
+  id,
+  name,
+  company: null,
+  phone,
+  businessId: A,
+  pastJobCount: 2,
+  spentCents: 0,
+  lastJob: { start: at("08:00"), jobType: "Rekey" },
+  lastAddress,
+});
+
+const column = (name: string) =>
+  panel()?.querySelector<HTMLElement>(`[role="group"][aria-label="${name}"]`) ?? null;
+const columns = () =>
+  [...(field("who")?.querySelectorAll('[role="group"] [role="group"]') ?? [])].map((one) =>
+    one.getAttribute("aria-label"),
+  );
+const spots = () =>
+  [...(field("who")?.querySelectorAll<HTMLElement>("button:not([role])") ?? [])].map((one) =>
+    one.getAttribute("aria-label"),
+  );
+const landed = () => clean(field("who")?.querySelector("[data-picked]"));
+const options = () =>
+  [...(panel()?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])]
+    .filter((one) => one.closest("[hidden]") === null)
+    .map((one) => clean(one));
+const option = (start: string) =>
+  [...(panel()?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])].find((one) =>
+    clean(one).startsWith(start),
+  );
+const focusFind = () => act(async () => input("find")?.focus());
+const key = (name: string) =>
+  act(async () =>
+    input("find")?.dispatchEvent(
+      new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }),
+    ),
+  );
+/** A page that opens New job as the calendar does. */
+function Opener() {
+  const openNew = useOpenNewJob();
+  const slot = { businessId: A, scheduledAt: at("14:00"), techId: MIKE };
+  return (
+    <button type="button" data-from-slot onClick={() => openNew?.(undefined, slot)}>
+      Slot
+    </button>
+  );
+}
+async function fillRest() {
+  await type("find", "7185550142");
+  await type("address", "412 7th Ave");
+  await pick("jobTypeId", "Drain cleaning");
+}
+
+describe("New job in the new look: who it is for", () => {
+  it("Given nothing is typed, when the search is pressed, then the latest customers and Someone new are listed", async () => {
+    api.answers.searchCustomers = () =>
+      ok({
+        items: [found(maria.id, "Maria Lopez", maria.phone, "412 7th Ave, Brooklyn")],
+        nextCursor: null,
+        total: 1,
+      });
+    await open();
+    await focusFind();
+
+    expect(options()).toEqual(["Maria Lopez 718-555-0142 · 412 7th Ave · Rekey", "Someone new"]);
+    expect(input("phone")).toBeNull();
+  });
+
+  it("Given a name is typed, then who fits it shows with the typed part marked; a pick fills the card, and Change goes back", async () => {
+    api.answers.searchCustomers = ({ body }) =>
+      ok(
+        body?.q === "lop"
+          ? {
+              items: [found(maria.id, "Maria Lopez", maria.phone, "412 7th Ave, Brooklyn 11215")],
+              nextCursor: null,
+              total: 3,
+            }
+          : { items: [], nextCursor: null, total: 0 },
+      );
+    api.answers.lookupCustomer = () => ok({ customer: maria });
+    await open();
+    await focusFind();
+    await type("find", "lop");
+    await settle(100);
+
+    expect(clean(option("Maria")?.querySelector(".text-text-link"))).toBe("Lop");
+    expect(text()).toContain("2 more. Keep typing to find them.");
+    await press(option("Maria"));
+
+    expect(clean(field("customer"))).toContain("Maria Lopez 718-555-0142");
+    expect(clean(field("customer"))).toContain("412 7th Ave, Brooklyn 11215");
+    expect(text()).toContain("4 past jobs, last $185.00");
+    expect(input("find")).toBeNull();
+
+    await pressButton("Change the address");
+    expect(shownIn("address")).toBe("412 7th Ave, Brooklyn 11215");
+    await pressButton("Change the customer");
+    expect(shownIn("find")).toBe("");
+    expect(document.activeElement).toBe(input("find"));
+  });
+
+  it("Given the arrow keys, then they move, Enter picks, and Escape closes the list but not the form", async () => {
+    await open();
+    await focusFind();
+    await type("find", "Nora");
+    await settle(100);
+    await key("Escape");
+    expect(options()).toEqual([]);
+    expect(panel()).not.toBeNull();
+
+    await key("ArrowDown");
+    expect(input("find")?.getAttribute("aria-activedescendant")).toBe(option("Someone")?.id);
+    await key("Enter");
+    await settle();
+
+    expect(shownIn("customerName")).toBe("Nora");
+    expect(document.activeElement).toBe(input("phone"));
+  });
+
+  it.each([
+    ["718555", "phone", "718-555"],
+    ["12 Oak St", "address", "12 Oak St"],
+    ["Nora", "customerName", "Nora"],
+  ])("Given %s is typed and Someone new pressed, then it is in %s", async (typed, name, shown) => {
+    await open();
+    await focusFind();
+    await type("find", typed);
+    await press(option("Someone new"));
+
+    expect(shownIn(name)).toBe(shown);
+  });
+
+  it("Given a whole number nobody has, then the fields show with it and the focus goes on to the name", async () => {
+    await open();
+    await focusFind();
+    await type("find", "7185550142");
+
+    expect(shownIn("phone")).toBe("718-555-0142");
+    expect(document.activeElement).toBe(input("customerName"));
+    await pressButton("Search again");
+    expect(shownIn("find")).toBe("");
+  });
+
+  it("Given who may not see customers, then the three fields show at once and nothing is searched", async () => {
+    await open({ [A]: OWNER.filter((one) => one !== "customer.view") });
+
+    expect(input("find")).toBeNull();
+    expect([input("phone"), input("customerName"), input("address")]).not.toContain(null);
+    expect(button("Search again")).toBeUndefined();
+    expect(asked("searchCustomers")).toHaveLength(0);
+  });
+
+  it("Given a send with nothing typed, then the focus goes to the search, which says what is missing", async () => {
+    await open();
+    await pressMain();
+
+    expect(document.activeElement).toBe(input("find"));
+    expect(clean(panel()?.querySelector('[data-error="phone"]'))).not.toBe("");
+  });
+});
+
+describe("New job in the new look: when, what and how much", () => {
+  it("Given When, then the usual times are one press; Now takes the time back", async () => {
+    await open();
+    const choices = [...(field("when")?.querySelectorAll('[role="radio"]') ?? [])].map(clean);
+    expect(choices).toEqual(["Now", "Today, 4:00 PM", "Tomorrow, 8:00 AM", "Other time"]);
+    expect(picked("when")).toEqual(["Now"]);
+    await fillRest();
+    await pick("when", "Tomorrow");
+    await pressButton("Decide who later");
+    await pressMain();
+
+    expect(bodyOf("createJob")).toMatchObject({ scheduledAt: at("08:00", "2026-12-19") });
+  });
+
+  it("Given it is after 4 PM, then today is not offered", async () => {
+    vi.setSystemTime(new Date(at("16:30")));
+    await open();
+
+    expect(clean(field("when"))).not.toContain("4:00 PM");
+  });
+
+  it("Given Other time, then a day and a time are asked, and a send without them says so", async () => {
+    dayWith();
+    await open();
+    await fillRest();
+    await pick("when", "Other time");
+    expect(shownIn("day")).toBe("2026-12-18");
+    await pressMain();
+    expect(clean(field("when"))).toContain("Pick a time");
+    expect(writes()).toEqual([]);
+
+    await type("day", "2026-12-21");
+    expect(clean(field("who"))).toContain("Who goes? Mon, Dec 21");
+    expect(spots()[0]).toBe("Dani, free at 8:00 AM");
+    await type("time", "13:30");
+    expect(picked("when")).toEqual(["Other time"]);
+    await pressMain();
+    expect(bodyOf("createJob")).toMatchObject({ scheduledAt: at("13:30", "2026-12-21") });
+  });
+
+  it("Given a job type, then its length and usual price are said", async () => {
+    await open();
+    await pick("jobTypeId", "AC service call");
+
+    expect(clean(field("jobTypeId"))).toContain("Takes about 1 h");
+    expect(clean(field("quotedPriceCents"))).toContain("Usually $120 to $220");
+    expect(input("price")).not.toBeNull();
+    expect(field("notes")).not.toBeNull();
+  });
+});
+
+describe("New job in the new look: who goes", () => {
+  it("Given the day, then a column for each tech and You last, each with the first time they are free", async () => {
+    dayWith(
+      job(DANI, "Lucy Hale", "08:30", { status: "arrived" }),
+      job(MIKE, "Tom Reed", "09:30"),
+      job(MIKE, "Alice Wong", "07:00", { status: "done", start: at("08:00") }),
+    );
+    await open();
+
+    expect(columns()).toEqual(["Dani", "Mike", "You"]);
+    expect(clean(column("Mike"))).toContain("Tom Reed");
+    expect(spots()).toEqual(["Dani, free at 9:30 AM", "Mike, free at 10:30 AM", "You, free now"]);
+    expect(asked("getCalendar").at(-1)?.input.query).toMatchObject({ from: "2026-12-18", days: 1 });
+  });
+
+  it("Given a free spot is pressed, then that tech and time are picked, the job shows there, and the others' spots stay", async () => {
+    dayWith(job(DANI, "Lucy Hale", "08:30", { status: "arrived" }));
+    await open();
+    await fillRest();
+    await type("customerName", "Grace Kim");
+    await press(button("Dani, free at 9:30 AM"));
+
+    expect(picked("who")).toEqual(["Dani"]);
+    expect(landed()).toBe("Grace, 9:30");
+    expect(picked("when")).toEqual(["Today, 9:30 AM"]);
+    expect(spots()).toEqual(["Mike, free now", "You, free now"]);
+    expect(clean(mainButton())).toBe("Assign to Dani");
+    expect(text()).toContain("Goes straight to Dani");
+    await pressMain();
+
+    expect(writes()).toEqual(["createJob", "assignJob"]);
+    expect(bodyOf("createJob")).toMatchObject({ scheduledAt: at("09:30") });
+    expect(asked("assignJob")[0]?.input.body).toMatchObject({ techId: DANI });
+  });
+
+  it("Given Free now is pressed, then the job stays for now; You takes it", async () => {
+    await open();
+    await fillRest();
+    await press(button("Mike, free now"));
+    expect([picked("when"), picked("who"), landed()]).toEqual([["Now"], ["Mike"], "New, Now"]);
+
+    await press(button("You, free now"));
+    expect(picked("who")).toEqual(["You"]);
+    await pressMain();
+    expect(bodyOf("createJob")?.scheduledAt).toBeUndefined();
+    expect(asked("assignJob")[0]?.input.body).toMatchObject({ techId: ME });
+  });
+
+  it("Given the board says a tech is busy while the day has nothing, then they are not free now", async () => {
+    api.answers.getBoard = () =>
+      ok(
+        board({
+          techs: [
+            tech(DANI, "Dani Reyes", { available: false }),
+            tech(MIKE, "Mike Tan", {
+              now: { job: boardJob({ status: "arrived" }), start: at("07:00") },
+            }),
+          ],
+        }),
+      );
+    await open();
+
+    expect(spots()).toEqual(["Mike, free at 9:15 AM", "You, free now"]);
+    expect(clean(column("Dani"))).toContain("Not taking offers");
+  });
+
+  it("Given two names are pressed, then both are asked; pressed again, everyone free is", async () => {
+    await open();
+    await fillRest();
+    expect(text()).toContain("Press a free spot, or names to ask several.");
+    expect(clean(mainButton())).toBe("Send to 2 free techs");
+    await pick("who", "Dani");
+    await pick("who", "Mike");
+    expect(clean(mainButton())).toBe("Send to Dani and Mike");
+    expect(text()).toContain("First to accept takes it");
+    await pressMain();
+
+    expect(bodyOf("sendOffers")).toMatchObject({ techIds: [DANI, MIKE] });
+  });
+
+  it("Given Decide who later, then the job waits with no tech; a second press takes it back", async () => {
+    await open();
+    await fillRest();
+    await pressButton("Decide who later");
+    expect(clean(mainButton())).toBe("Create job");
+    expect(text()).toContain("Stays under Needs a tech");
+    await pressButton("Choose who goes now");
+    expect(clean(mainButton())).toBe("Send to 2 free techs");
+    await pressButton("Decide who later");
+    await pressMain();
+
+    expect(writes()).toEqual(["createJob"]);
+  });
+
+  it("Given tomorrow is picked, then the day beside the form is tomorrow, and spots start from that time", async () => {
+    dayWith(job(MIKE, "Tom Reed", "08:00", { start: at("08:00", "2026-12-19") }));
+    api.answers.listTechsFreeAt = () => freeAt({ techId: DANI }, { techId: MIKE, isFree: false });
+    await open();
+    await pick("jobTypeId", "Drain cleaning");
+    await pick("when", "Tomorrow");
+    await settle(100);
+
+    expect(clean(field("who"))).toContain("Who goes? Tomorrow");
+    expect(spots()).toEqual([
+      "Dani, free at 8:00 AM",
+      "Mike, free at 9:00 AM",
+      "You, free at 8:00 AM",
+    ]);
+  });
+
+  it("Given a busy tech is picked by name, then a warning says so before the send", async () => {
+    api.answers.getBoard = () =>
+      ok(
+        board({
+          techs: [
+            tech(DANI, "Dani Reyes"),
+            tech(MIKE, "Mike Tan", {
+              now: { job: boardJob({ status: "arrived" }), start: at("08:30") },
+            }),
+          ],
+        }),
+      );
+    await open();
+    await pick("who", "Mike");
+
+    expect(text()).toContain("Mike is busy now");
+  });
+
+  it("Given a business with no techs, then there is no day, and the job is the owner's", async () => {
+    api.answers.getBoard = () => ok(board({ techs: [tech(ME, "Sam Carter")] }));
+    await open();
+    await fillRest();
+
+    expect(field("who")).toBeNull();
+    expect(text()).not.toContain("Who goes");
+    expect(button("Decide who later")).toBeUndefined();
+    expect(clean(mainButton())).toBe("Take it myself");
+  });
+
+  it("Given a day that can't be read, then who goes is a list, as in today's form", async () => {
+    api.answers.getCalendar = () => failed("internal_error");
+    await open();
+    expect(clean(field("who"))).toContain("Who gets it");
+    expect(columns()).toEqual([]);
+    expect(button("Decide who later")).toBeDefined();
+  });
+
+  it("Given a window with no room for the day, then who goes is a list in the form", async () => {
+    stubWindowWidth(800);
+    await open();
+
+    expect(clean(field("who"))).toContain("Who gets it");
+    expect(columns()).toEqual([]);
+  });
+
+  it("Given the day is loading, then it says so and the job can still be sent", async () => {
+    api.answers.getCalendar = (input) => (asked("getCalendar").length > 1 ? never() : usual(input));
+    const usual = defaults().getCalendar as (input: unknown) => ReturnType<typeof ok>;
+    await open();
+    await fillRest();
+
+    expect(text()).toContain("Loading the day…");
+    await pressMain();
+    expect(writes()).toEqual(["createJob", "sendOffers"]);
+  });
+});
+
+describe("New job in the new look: what stays", () => {
+  it("Given a kept draft with a time, then it opens on it, and its spots are from that time", async () => {
+    keepDraft({ when: "scheduled", scheduledAt: at("13:30") });
+    await open();
+
+    expect(picked("when")).toEqual(["Today, 1:30 PM"]);
+    expect(shownIn("phone")).toBe("718-555-0142");
+    expect(spots()).toEqual([
+      "Dani, free at 1:30 PM",
+      "Mike, free at 1:30 PM",
+      "You, free at 1:30 PM",
+    ]);
+  });
+
+  it("Given a busy tech and Assign anyway, then it is asked as in today's form", async () => {
+    api.answers.assignJob = ({ body }) =>
+      body?.allowOverlap ? ok({ job: theJob, techNotified: true }) : failed("tech_busy");
+    await open();
+    await fillRest();
+    await press(button("Mike, free now"));
+    await pressMain();
+
+    const check = document.querySelector('[role="alertdialog"]');
+    expect(clean(check)).toContain("Mike");
+  });
+
+  it("Given a page opens it for a slot, then the tech and the time are picked", async () => {
+    await render({ [A]: OWNER }, <Opener />);
+    await press(document.querySelector<HTMLElement>("[data-from-slot]"));
+
+    expect(picked("when")).toEqual(["Today, 2:00 PM"]);
+    expect([picked("who"), landed()]).toEqual([["Mike"], "New, 2:00"]);
+  });
+});
