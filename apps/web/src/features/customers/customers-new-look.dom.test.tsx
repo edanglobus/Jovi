@@ -2,8 +2,9 @@
 // (test/people-api.fake.ts). 2:10 PM on Tuesday 2026-12-22 in Chicago.
 // Spec: agent-os/specs/2026-12-28-1400-servlex-look (Customers and Team on the web)
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { dialog, host, inDialog, section, words } from "../../../test/jobs-page.fake";
+import { auth, dialog, host, inDialog, section, words } from "../../../test/jobs-page.fake";
 import {
+  calm,
   customer,
   designJobs,
   jobRows,
@@ -17,6 +18,7 @@ import {
   sarahJob,
   searchFor,
   setUp,
+  shownPart,
   shownTab,
   stepWord,
   tab,
@@ -64,6 +66,21 @@ describe("the list", () => {
     expect(words(host)).toContain("Your first customer shows here");
     expect(words(host)).not.toContain("Latest");
   });
+});
+
+it("Given no match, a failed read or no access, then each shows as today's page does", async () => {
+  world.jobs = [];
+  await openPage("/customers");
+  world.customers = [];
+  await searchFor("Search name, company, phone or address", "zzz", 400);
+  await calm();
+  expect(words(host)).toContain("No customer matches");
+  world.fails.searchCustomers = "internal";
+  await openPage("/customers");
+  expect(words(host)).toContain("Customers couldn't load");
+  auth.businesses = {};
+  await openPage("/customers");
+  expect(words(host)).toContain("No access to customers");
 });
 
 describe("a customer", () => {
@@ -115,6 +132,19 @@ describe("a customer", () => {
     await press(tab("Good to know"));
     await pressRow("James Carter");
     expect(shownTab()).toBe("Jobs 0");
+    await pressRow("Sarah Miller");
+    expect(shownTab()).toBe("Jobs 4");
+  });
+
+  it("Given only an open job, then there is no Before; given a card that couldn't load, then Good to know says so", async () => {
+    world.jobs = [omar];
+    world.fails.getCustomer = "internal";
+    await openPage("/customers");
+    await pressRow("Sarah Miller");
+    expect(jobRows("Coming up")).toHaveLength(1);
+    expect(section("Before")).toBeFalsy();
+    await press(tab("Good to know"));
+    expect(words(shownPart())).toContain("Email and properties couldn't load");
   });
 
   it("Given their jobs can't be read, then Jobs says so with Try again, and Good to know still has the phone", async () => {

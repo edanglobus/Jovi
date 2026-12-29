@@ -176,3 +176,6 @@ Merge the held PRs first: #1054 changes 30 files of the tech's job page, #1056 t
 - Team reads the board of Today for the live line, once a minute while the page is seen. It is an extra: with no board the page is whole
 - A tech's Van tab waits for Inventory. Notes, access and erase are under More; the share is under Money
 - "Coming up" is every job still open, also one whose time has passed: it still needs somebody
+- A customer's two parts hold the jobs loaded so far, 25 at a time: an open job older than those shows after "Show more jobs"
+- A tech at one job and late to the next: the line names the one they are late to. Off today wins over a job's step, but not over late
+- Save share is in the footer of every tab, so a failed save is said over the tabs. With no connection the lines go back to the phone

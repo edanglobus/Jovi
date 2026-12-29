@@ -238,8 +238,9 @@ function JobParts({ jobs, timeZone, onOpenJob }: Shown) {
 type CustomerTab = "jobs" | "about";
 
 /** The new look's tabs; each customer opens on their jobs. */
-function useTabs(): (shown: Shown) => DrawerTabsProps {
+function useTabs(openId: string | undefined): (shown: Shown) => DrawerTabsProps {
   const [open, setOpen] = useState<{ id: string; tab: CustomerTab } | null>(null);
+  if (open && open.id !== openId) setOpen(null);
   return (shown) => {
     const { id, businessId } = shown.customer;
     const first = shown.jobs.pages[0];
@@ -275,7 +276,7 @@ export function CustomerDrawer({
   onClose,
 }: Props) {
   const openNewJob = useOpenNewJob();
-  const tabsOf = useTabs();
+  const tabsOf = useTabs(customer?.id);
   /** The card its edit started from: only that customer's form shows. */
   const [editing, setEditing] = useState<CustomerCard | null>(null);
   if (!customer || !jobs || timeZone === null) return null;

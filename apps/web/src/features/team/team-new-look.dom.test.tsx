@@ -2,19 +2,24 @@
 // (test/people-api.fake.ts). 2:10 PM on Tuesday 2026-12-22 in Chicago.
 // Spec: agent-os/specs/2026-12-28-1400-servlex-look (Customers and Team on the web)
 import type { Board, TodayTech } from "@jovi/shared";
+import { onlineManager } from "@tanstack/react-query";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { board, boardJob } from "../../../test/board.fake";
+import { ME } from "../../../test/close-job.fake";
 import { waitingInvite } from "../../../test/invites.fake";
 import {
   A,
   api,
   auth,
   DANI,
+  dialog,
   failed,
   host,
   inDialog,
+  lines,
   MIKE,
+  named,
   ok,
   section,
   sentTo,
@@ -22,6 +27,8 @@ import {
 } from "../../../test/jobs-page.fake";
 import {
   calm,
+  confirm,
+  EVERY,
   jobRows,
   member,
   mike,
@@ -31,6 +38,7 @@ import {
   panelText,
   press,
   pressRow,
+  searchFor,
   setUp,
   share,
   shownPart,
@@ -82,7 +90,11 @@ beforeEach(() => {
   look.setting = "on";
   setUp();
 });
-afterEach(tearDown);
+afterEach(() => {
+  vi.restoreAllMocks();
+  onlineManager.setOnline(true);
+  tearDown();
+});
 
 describe("the team", () => {
   it("Given techs at work, then each says where they are, with the step in its color, and late in red", async () => {
@@ -107,6 +119,55 @@ describe("the team", () => {
     expect(words(pageRow("Dani Reyes"))).toContain("Next at 3:00 PM");
     expect(words(pageRow("Mike Tan"))).toContain("Free now");
     expect(words(pageRow("Avi Cohen"))).toContain("Owner");
+  });
+
+  it("Given a tech at one job and late to the next, then the line names the one they are late to", async () => {
+    const lucy = theirs("arrived", DANI, "Lucy Hale");
+    const owen = theirs("accepted", DANI, "Owen Clark");
+    answerBoard({
+      openNow: [lucy, owen],
+      techs: [today(DANI, { now: { job: lucy, start: START } })],
+      needsYou: [{ reason: "late", job: owen, lateSince: START, techPhone: null }],
+      needsYouCount: 1,
+    });
+    await openPage("/team");
+    expect(words(pageRow("Dani Reyes"))).toContain("25 min late to Owen");
+    expect(words(pageRow("Dani Reyes"))).not.toContain("Lucy");
+  });
+
+  it("Given no connection, then no line says where a tech was before", async () => {
+    busyDay();
+    await openPage("/team");
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    await act(async () => {
+      onlineManager.setOnline(false);
+      window.dispatchEvent(new Event("offline"));
+    });
+    await calm();
+    expect(words(host)).not.toContain("Right now");
+    expect(words(pageRow("Dani Reyes"))).toContain("512-555-0142");
+  });
+
+  it("Given only the owner, then the page asks for the first tech and does not say where the owner is", async () => {
+    world.members[A] = (world.members[A] ?? []).filter(({ manages }) => manages);
+    answerBoard({ techs: [today(ME)] });
+    await openPage("/team");
+    expect(words(pageRow("Avi Cohen"))).toContain("512-555-0100");
+    expect(words(host)).not.toContain("Right now");
+    expect(words(host)).not.toContain("Free now");
+  });
+
+  it("Given a search with no match, a failed read or no access, then each shows as today's page does", async () => {
+    await openPage("/team");
+    await searchFor("Search name or phone", "zzz");
+    expect(words(host)).toContain("zzz");
+    expect(named(host, "Clear search")).toBeTruthy();
+    world.fails.listMembers = "internal";
+    await openPage("/team");
+    expect(named(host, "Try again")).toBeTruthy();
+    auth.businesses = { [A]: [] };
+    await openPage("/team");
+    expect(words(host)).not.toContain("Dani Reyes");
   });
 
   it("Given the board can't be read, then a line keeps the phone and nothing says it failed", async () => {
@@ -136,9 +197,33 @@ describe("the team", () => {
     ];
     answerBoard({ techs: [today(DANI, { available: false, offUntil: "2026-12-28" })] });
     await openPage("/team");
-    expect(words(pageRow("Dani Reyes"))).toContain("Dec 28");
+    expect(lines(pageRow("Dani Reyes"))[1]).toContain("Dec 28");
     expect(words(pageRow("Dani Reyes")).match(/Dec 28/g)).toHaveLength(1);
     expect(words(pageRow("Mike Tan"))).toContain("Disabled");
+  });
+
+  it("Given a tech who is off with a job they still hold, then Off is said, until when, and not the job's step", async () => {
+    world.timeOff = [
+      {
+        id: "0193b6a0-7c00-7000-8000-00000001222f",
+        userId: DANI,
+        firstDay: "2026-12-22",
+        lastDay: "2026-12-28",
+      },
+    ];
+    const job = theirs("accepted", DANI, "Owen Clark");
+    answerBoard({
+      openNow: [job],
+      techs: [
+        today(DANI, { now: { job, start: START }, available: false, offUntil: "2026-12-28" }),
+        today(MIKE, { available: false }),
+      ],
+    });
+    await openPage("/team");
+    expect(words(pageRow("Dani Reyes"))).toContain("Due at Owen Clark");
+    expect(words(pageRow("Dani Reyes"))).toContain("Dec 28");
+    expect(stepWord("Accepted")).toBeUndefined();
+    expect(words(pageRow("Mike Tan"))).toContain("Not taking jobs");
   });
 });
 
@@ -208,6 +293,32 @@ describe("a tech", () => {
     expect(sentTo("setMemberPercent")).toHaveLength(1);
   });
 
+  it("Given a share that couldn't be saved from another tab, then the reason is over the tabs", async () => {
+    world.fails.setMemberPercent = "internal";
+    await openPage("/team");
+    await pressRow("Dani Reyes");
+    await press(tab("Money"));
+    await share("Business default").press();
+    await press(tab("Jobs"));
+    await press(inDialog("Save share"));
+    const alerts = [...(dialog()?.querySelectorAll('[role="alert"]') ?? [])];
+    expect(alerts.map(words)).toEqual(["That didn't save. Try again."]);
+    expect(alerts[0]?.closest('[role="tabpanel"]')).toBeNull();
+  });
+
+  it("Given Turn off and then Erase in More, when each is confirmed, then it is sent as today", async () => {
+    auth.businesses = { [A]: [...EVERY, "team.erase"] };
+    await openPage("/team");
+    await pressRow("Dani Reyes");
+    await press(tab("More"));
+    await press(inDialog("Turn off"));
+    await press(named(confirm() ?? document.createElement("p"), "Turn off"));
+    expect(sentTo("disableMember")).toHaveLength(1);
+    await press(inDialog("Erase Dani's data"));
+    await press(named(confirm() ?? document.createElement("p"), "Erase for good"));
+    expect(sentTo("eraseMember")).toHaveLength(1);
+  });
+
   it("Given a note typed and not saved, when another tab is opened and closed, then it is still there", async () => {
     await openPage("/team");
     await pressRow("Dani Reyes");
@@ -235,6 +346,8 @@ describe("a tech", () => {
     await press(tab("More"));
     expect(words(section("Access"))).toContain("Turn back on");
     await pressRow("Mike Tan");
+    expect(shownTab()).toBe("Jobs");
+    await pressRow("Dani Reyes");
     expect(shownTab()).toBe("Jobs");
   });
 });

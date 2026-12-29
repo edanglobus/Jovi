@@ -32,7 +32,7 @@ import {
 } from "@jovi/shared";
 import type { DayCardProps, DayHoursJob, StepBarPart, TeamDayBar } from "@jovi/ui/web";
 import { personName, t } from "../../i18n";
-import { type CloseRights, closeShown, lateJobOf, spanSince, techLine } from "../jobs";
+import { type CloseRights, closeShown, lateJobOf, lateLine, spanSince, techLine } from "../jobs";
 import { type NowJob, type NowRights, nowJob, timeOf } from "./today";
 
 /** Which buttons the person gets. Display only: the API decides. */
@@ -379,13 +379,8 @@ function teamLine(
   isMe: boolean,
 ): { line: string; color?: StepColor } {
   const late = lateJobOf(day, tech.id);
-  if (late?.late) {
-    const words = {
-      time: spanSince(late.late.since, now),
-      name: firstNameOf(late.job.customerName) || late.job.jobType.name,
-    };
-    return { line: t("dashboard.day.lateTo", words), color: "late" };
-  }
+  const lateWords = late ? lateLine(late, now) : null;
+  if (lateWords) return { line: lateWords, color: "late" };
   const isFree = !tech.now && !tech.offUntil && !tech.freeUntil;
   if (isMe && isFree) return { line: t("dashboard.day.takeOne") };
   return { line: techLine(tech, board.timeZone) };

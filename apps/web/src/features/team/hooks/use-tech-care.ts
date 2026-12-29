@@ -11,6 +11,7 @@ import {
   saveDaysOff,
   saveNotes,
   teamKey,
+  techsNowKey,
 } from "../api";
 import {
   type DaysOffForm,
@@ -98,7 +99,11 @@ export function useDaysOff({ businessId, member, drafts, onRefused }: Input) {
   const [problems, setProblems] = useState<DaysOffProblems | null>(null);
   const name = firstName(member);
   // Awaited, so a button stays busy until the list is new.
-  const readAgain = () => client.invalidateQueries({ queryKey: teamKey(businessId) });
+  const readAgain = () => {
+    // The line that says where they are now (B915); nothing waits for it.
+    void client.invalidateQueries({ queryKey: techsNowKey(businessId) });
+    return client.invalidateQueries({ queryKey: teamKey(businessId) });
+  };
   const failedWith = (error: Error) => {
     if (isGoneCode(codeText(error))) onRefused(businessId);
   };

@@ -79,9 +79,11 @@ function memberRow(member: TeamMember, daysOff: DaysOff, techsNow: TechsNow): Te
     under: underName(member, phone, now?.line),
     share: shareText(member),
     status: off ? t("team.status.off") : member.active ? null : t("team.status.disabled"),
-    step: now?.step ?? null,
+    // Off, only being late still matters.
+    step: off && now?.step?.color !== "late" ? null : (now?.step ?? null),
     // Their line says it already.
-    offThrough: off && !now ? t("team.status.offThrough", { day: offDayText(off.lastDay) }) : null,
+    offThrough:
+      off && !now?.saysOff ? t("team.status.offThrough", { day: offDayText(off.lastDay) }) : null,
     active: member.active,
     opens: !member.manages,
   };

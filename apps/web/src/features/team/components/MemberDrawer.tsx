@@ -28,8 +28,20 @@ function Failed({ children }: { children: string | null }) {
   );
 }
 
+const SaveFailed = ({ view }: { view: MemberView }) => (
+  <Failed>{view.failed?.kind === "save" ? view.failed.reason : null}</Failed>
+);
+
 /** Business default or a whole percent only for this tech, with − and +. */
-function ShareSection({ view, name }: { view: MemberView; name: string }) {
+function ShareSection({
+  view,
+  name,
+  isNewLook = false,
+}: {
+  view: MemberView;
+  name: string;
+  isNewLook?: boolean;
+}) {
   const { choice, member, defaultPercent } = view;
   return (
     <DrawerSection title={t("team.member.share")} aside={t("team.member.shareOf")}>
@@ -52,7 +64,7 @@ function ShareSection({ view, name }: { view: MemberView; name: string }) {
       <div style={view.shareSaved ? { marginBlockStart: "var(--space-md)" } : undefined}>
         <DrawerNote role="status">{view.shareSaved ? t("team.member.saved") : null}</DrawerNote>
       </div>
-      <Failed>{view.failed?.kind === "save" ? view.failed.reason : null}</Failed>
+      {isNewLook ? null : <SaveFailed view={view} />}
     </DrawerSection>
   );
 }
@@ -153,7 +165,7 @@ function tabItems({ view, care, name }: TechProps): TabItem[] {
       content: (
         <>
           <BalanceSection balance={balance} name={name} settleHref={view.settleHref} />
-          <ShareSection view={view} name={name} />
+          <ShareSection view={view} name={name} isNewLook />
         </>
       ),
     },
@@ -178,8 +190,9 @@ function tabItems({ view, care, name }: TechProps): TabItem[] {
 }
 
 /** The new look's tabs; each tech opens on the first one. */
-function useTabs(): (tech: TechProps) => DrawerTabsProps {
+function useTabs(openId: string | undefined): (tech: TechProps) => DrawerTabsProps {
   const [open, setOpen] = useState<{ id: string | undefined; tab: string } | null>(null);
+  if (open && open.id !== openId) setOpen(null);
   return (tech) => {
     const id = tech.view.member?.userId;
     const items = tabItems(tech);
@@ -202,7 +215,7 @@ type MemberDrawerProps = {
 
 export function MemberDrawer({ view, care = null, isNewLook = false }: MemberDrawerProps) {
   const { member } = view;
-  const tabsOf = useTabs();
+  const tabsOf = useTabs(member?.userId);
   if (!member) return null;
   const name = firstName(member);
   const phone = phoneText(member.phone);
@@ -233,7 +246,8 @@ export function MemberDrawer({ view, care = null, isNewLook = false }: MemberDra
         footer={view.shareChanged ? <ShareFooter view={view} /> : undefined}
         footerNote={view.shareChanged ? t("team.member.notSaved") : undefined}
       >
-        {isNewLook ? null : <AllParts view={view} care={care} name={name} />}
+        {/* Save is in the footer of every tab, so why it failed is over all of them. */}
+        {isNewLook ? <SaveFailed view={view} /> : <AllParts view={view} care={care} name={name} />}
       </Drawer>
       {view.confirm.open ? <TurnOffDialog view={view} name={name} /> : null}
       {view.erase.open ? (

@@ -3,8 +3,10 @@
 import {
   type Board,
   type BoardJob,
+  type DayJob,
   DEFAULT_LOCALE,
   dayCustomer,
+  firstNameOf,
   formatTime,
   type OwnerDay,
   ownerDay,
@@ -43,7 +45,26 @@ export function techLine(tech: TodayTech, timeZone: string): string {
 export const lateJobOf = ({ steps }: OwnerDay, techId: string) =>
   steps.flatMap(({ jobs }) => jobs).find(({ late, job }) => late && job.techId === techId);
 
-export type TechNow = { line: string; step: { color: StepColor; words: string } | null };
+/** "25 min late to Owen" */
+export function lateLine({ late, job }: DayJob, now: Date): string | null {
+  if (!late) return null;
+  const name = firstNameOf(job.customerName) || job.jobType.name;
+  return t("dashboard.day.lateTo", { time: spanSince(late.since, now), name });
+}
+
+export type TechNow = {
+  line: string;
+  step: { color: StepColor; words: string } | null;
+  /** Their line says until when they are off. */
+  saysOff: boolean;
+};
+
+/** At one job and late to another: the line names the one they are late to. */
+function nowLine(tech: TodayTech, day: OwnerDay, timeZone: string, now: Date): string {
+  const late = lateJobOf(day, tech.id);
+  const words = late && late.job.id !== tech.now?.job.id ? lateLine(late, now) : null;
+  return words ?? techLine(tech, timeZone);
+}
 
 function stepOf(tech: TodayTech, day: OwnerDay, now: Date): TechNow["step"] {
   const late = lateJobOf(day, tech.id)?.late;
@@ -66,7 +87,11 @@ export function techsNow(board: Board, now: Date): ReadonlyMap<string, TechNow> 
   return new Map(
     board.techs.map((tech) => [
       tech.id,
-      { line: techLine(tech, board.timeZone), step: stepOf(tech, day, now) },
+      {
+        line: nowLine(tech, day, board.timeZone, now),
+        step: stepOf(tech, day, now),
+        saysOff: !tech.now && Boolean(tech.offUntil),
+      },
     ]),
   );
 }

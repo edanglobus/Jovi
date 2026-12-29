@@ -86,17 +86,19 @@ type Lists = { members: TeamMember[]; invites: PendingInvite[] };
 /** The lists, each only with who matches the search; one with no match is not drawn. */
 function Lists({ members, invites, ...props }: Omit<PanelProps, keyof Lists> & Lists) {
   const { search, now, invite, member, past, balances, daysOff } = props;
-  const { isNewLook = false, techsNow = null } = props;
+  const { isNewLook = false } = props;
   const pastMembers = past?.members ?? NO_ONE;
   const found = useMemo(
     () => searchTeam(search, { members, invites, past: pastMembers }),
     [search, members, invites, pastMembers],
   );
+  const isFirst = needsFirstTech(members, invites);
+  // The first day is about the first tech, not about where the owner is.
+  const techsNow = isFirst ? null : (props.techsNow ?? null);
   const rows = useMemo(
     () => teamRows(found.members, daysOff ?? undefined, techsNow),
     [found.members, daysOff, techsNow],
   );
-  const isFirst = needsFirstTech(members, invites);
   if (rows.length + found.invites.length + found.past.length === 0) {
     return (
       <EmptyState
@@ -132,7 +134,7 @@ function Lists({ members, invites, ...props }: Omit<PanelProps, keyof Lists> & L
           balances={balances}
           openId={member.member?.userId}
           onOpen={member.onOpen}
-          isLive={techsNow !== null && !isFirst}
+          isLive={techsNow !== null}
         />
       ) : null}
       {isNewLook ? waiting : null}

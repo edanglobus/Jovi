@@ -2,8 +2,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { type TechNow, techsNow } from "../../jobs";
-import { useVisible } from "../../ui";
-import { readBoard } from "../api";
+import { useOnline, useVisible } from "../../ui";
+import { readBoard, techsNowKey } from "../api";
 
 const READ_AGAIN_MS = 60_000;
 
@@ -13,9 +13,9 @@ export function useTechsNow(
   now: Date,
 ): ReadonlyMap<string, TechNow> | null {
   const isVisible = useVisible();
+  const isOnline = useOnline();
   const { data, isError } = useQuery({
-    // Under ["jobs"]: every job action reads it again.
-    queryKey: ["jobs", "techs-now", businessId],
+    queryKey: techsNowKey(businessId),
     queryFn: () => readBoard(businessId as string),
     enabled: businessId !== null,
     refetchInterval: isVisible ? READ_AGAIN_MS : false,
@@ -24,6 +24,6 @@ export function useTechsNow(
     gcTime: 0,
   });
   // An old answer would say a tech is where they no longer are.
-  const board = isError || businessId === null ? undefined : data;
+  const board = isError || !isOnline || businessId === null ? undefined : data;
   return useMemo(() => (board ? techsNow(board, now) : null), [board, now]);
 }

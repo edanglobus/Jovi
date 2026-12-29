@@ -62,6 +62,10 @@ export const stopInvite = async (businessId: string, inviteId: string) =>
 export const readBalances = async (businessId: string) =>
   valueOrThrow(await getApi().call(listBalances, { query: { businessId } }));
 
+/** Under ["jobs"]: every job action reads it again. */
+export const techsNowKey = (businessId: string | null) =>
+  ["jobs", "techs-now", businessId] as const;
+
 /** The board of Today: where each tech is now (B915), with `job.view_all`. */
 export const readBoard = async (businessId: string) =>
   valueOrThrow(await getApi().call(getBoard, { query: { businessId } }));
