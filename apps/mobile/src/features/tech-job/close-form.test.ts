@@ -22,6 +22,7 @@ import {
   partsTotals,
   pickHow,
   pickMethod,
+  pickNotPaid,
   pickPaidTo,
   priceCents,
   removePart,
@@ -165,6 +166,51 @@ describe("closeBody", () => {
   it("Given no payment method yet, when the body is built, then there is none to send", () => {
     const form = { ...emptyCloseForm(), amountText: "10" };
     expect(closeBody(businessId, { kind: "done", form }, false, null)).toBeNull();
+  });
+});
+
+// Spec: agent-os/specs/2026-12-29-1700-close-not-paid (B933)
+describe("not paid yet", () => {
+  const priced = { ...pickMethod(emptyCloseForm(), "cash"), amountText: "185", taxText: "8.25" };
+
+  it("Given it is picked, then how they paid is cleared, and an answer clears it again", () => {
+    const form = pickNotPaid(priced, true);
+    expect(form).toMatchObject({ notPaid: true, paymentMethod: null, other: false });
+    expect(howOf(form)).toBeNull();
+    expect(pickHow(form, "card")).toMatchObject({ notPaid: false, paymentMethod: "card" });
+    expect(pickHow(form, "other")).toMatchObject({ notPaid: false, other: true });
+    expect(pickNotPaid(form, false).notPaid).toBe(false);
+  });
+
+  it("Given a price, when the body is built, then it has the price and the tax, and no way they paid", () => {
+    const form = pickNotPaid(priced, true);
+    const body = closeBody(businessId, { kind: "done", form }, false, null);
+    expect(body).toEqual({
+      businessId,
+      result: "not_paid",
+      amountCents: 18500,
+      taxBasisPoints: 825,
+      parts: [],
+      confirmPartsAboveAmount: false,
+    });
+    expect(closeJob.body.safeParse(body).success).toBe(true);
+  });
+
+  it("Given no price, then it can still be closed, with no price in the body and no question about parts", () => {
+    const parts = [{ name: "Wire nuts", eachCents: 1820, count: 2, paidBy: "tech" as const }];
+    const form = pickNotPaid({ ...emptyCloseForm(), parts }, true);
+    expect(canGoOn(form)).toBe(true);
+    expect(nextAction(form, noPart())).toBe("send");
+    const body = closeBody(businessId, { kind: "done", form }, false, null);
+    expect(body).not.toHaveProperty("amountCents");
+    expect(closeJob.body.safeParse(body).success).toBe(true);
+    expect(canGoOn({ ...form, taxText: "x" })).toBe(false);
+    expect(canGoOn({ ...form, email: "dana@" })).toBe(false);
+  });
+
+  it("Given parts above the price, then it is asked about", () => {
+    const parts = [{ name: "Lock", eachCents: 20_000, count: 1, paidBy: "tech" as const }];
+    expect(nextAction(pickNotPaid({ ...priced, parts }, true), noPart())).toBe("confirm");
   });
 });
 

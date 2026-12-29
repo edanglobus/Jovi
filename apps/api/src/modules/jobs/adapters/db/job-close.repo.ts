@@ -1,7 +1,13 @@
 // Postgres side of JobCloseRepo: jobs.close_view and jobs.close_job, with the idempotency key in
 // the same transaction (migration 20261214040000), then jobs.save_customer_email (B124). A repeat
 // reads the closed job again: jobs.closed_job (20261223050000).
-import { closeResults, type JobClose, moneyParties, paymentMethods } from "@jovi/shared";
+import {
+  closeResults,
+  type JobClose,
+  moneyParties,
+  type PartLine,
+  paymentMethods,
+} from "@jovi/shared";
 import { z } from "zod";
 import { type Db, type Query, utcTime } from "../../../../platform/db";
 import { onceAsCaller, Refused } from "../../../../platform/idempotency";
@@ -13,7 +19,9 @@ import type {
   CloseRequest,
   CloseWrite,
   JobCloseRepo,
+  NotPaidClose,
 } from "../../application/ports";
+import { notPaidRow } from "./job-search.repo";
 import { jobRow, saveCustomerEmail } from "./jobs.repo";
 
 /** What jobs.close_view answers; the page of a job link reads the same core (B656). */
@@ -50,6 +58,7 @@ export const closeRow = z
     closed_at: utcTime,
     closed_by: z.uuid(),
     cancel_reason: z.string().nullable(),
+    not_paid: notPaidRow,
     money: z
       .object({
         amount_cents: z.int(),
@@ -79,6 +88,7 @@ export const closeRow = z
       closedAt: c.closed_at,
       closedBy: c.closed_by,
       cancelReason: c.cancel_reason,
+      notPaid: c.not_paid,
       money: c.money && {
         amountCents: c.money.amount_cents,
         taxBasisPoints: c.money.tax_basis_points,
@@ -101,9 +111,9 @@ export const closeRow = z
     }),
   );
 
-const closedAnswer = z.discriminatedUnion("outcome", [
+export const closedAnswer = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.literal("closed"), job: jobRow, close: closeRow }),
-  z.object({ outcome: z.enum(["not_found", "illegal"]) }),
+  z.object({ outcome: z.enum(["not_found", "illegal", "invoice_paid"]) }),
 ]);
 
 /** What jobs.closed_job and jobs.corrected_job answer: a closed job as the caller may see it now. */
@@ -124,16 +134,19 @@ export async function readClosedAgain(
   return { job: now.job, close: now.close };
 }
 
+const partsJson = (parts: PartLine[]) =>
+  parts.map((p) => ({
+    name: p.name,
+    quantity: p.quantity,
+    cost_cents: p.costCents,
+    paid_by: p.paidBy,
+  }));
+
 /** The money in the database's snake case, for jobs.close_job. */
 export const closeMoneyJson = (money: CloseMoney) =>
   JSON.stringify({
     amount_cents: money.amountCents,
-    parts: money.parts.map((p) => ({
-      name: p.name,
-      quantity: p.quantity,
-      cost_cents: p.costCents,
-      paid_by: p.paidBy,
-    })),
+    parts: partsJson(money.parts),
     payment_method: money.paymentMethod,
     paid_to: money.paidTo,
     tech_percent: money.techPercent,
@@ -146,8 +159,26 @@ export const closeMoneyJson = (money: CloseMoney) =>
     tech_shares_tax: money.techSharesTax,
   });
 
-const moneyOf = (write: CloseWrite) =>
-  write.result === "done" ? closeMoneyJson(write.money) : null;
+/** What was agreed, for jobs.close_job: it saves no money and writes no ledger move (B933). */
+const agreedJson = (agreed: NotPaidClose) =>
+  JSON.stringify({
+    not_paid: true,
+    price_cents: agreed.amountCents,
+    tax_basis_points: agreed.taxBasisPoints,
+    agreed_percent: agreed.techPercent,
+    agreed_shares_tax: agreed.techSharesTax,
+    tech_owns: agreed.techOwns,
+    parts: partsJson(agreed.parts),
+  });
+
+const moneyOf = (write: CloseWrite) => {
+  if (write.result === "customer_canceled") return null;
+  return write.result === "done" ? closeMoneyJson(write.money) : agreedJson(write.agreed);
+};
+
+/** For the database a not paid close is done: only its money differs. */
+const doneOrCanceled = (result: CloseRequest["result"]) =>
+  result === "customer_canceled" ? result : "done";
 
 /** A done close's customer email (B124), saved in the close's transaction. */
 async function saveCloseEmail(
@@ -156,13 +187,13 @@ async function saveCloseEmail(
   request: CloseRequest,
   write: CloseWrite,
 ) {
-  if (write.result !== "done" || !request.customerEmail) return;
+  if (write.result === "customer_canceled" || !request.customerEmail) return;
   await saveCustomerEmail(query, logger, request.businessId, request.jobId, request.customerEmail);
 }
 
 /** A done close's note for the next visit (B866), saved in the close's transaction. */
 async function saveNextTimeNote(query: Query, request: CloseRequest, write: CloseWrite) {
-  if (write.result !== "done" || !request.nextTimeNote) return;
+  if (write.result === "customer_canceled" || !request.nextTimeNote) return;
   await query("select jobs.leave_next_time_note($1, $2, $3)", [
     request.businessId,
     request.jobId,
@@ -170,7 +201,7 @@ async function saveNextTimeNote(query: Query, request: CloseRequest, write: Clos
   ]);
 }
 
-type CloseRefusal = "illegal" | "job_tech_changed";
+type CloseRefusal = "illegal" | "job_tech_changed" | "invoice_paid";
 
 export function createJobCloseRepo(db: Db, logger: Pick<Logger, "warn">): JobCloseRepo {
   return {
@@ -179,7 +210,7 @@ export function createJobCloseRepo(db: Db, logger: Pick<Logger, "warn">): JobClo
         work: async (query) => {
           const [read] = await query<{ answer: unknown }>(
             "select jobs.close_view($1, $2, $3) as answer",
-            [request.businessId, request.jobId, request.result],
+            [request.businessId, request.jobId, doneOrCanceled(request.result)],
           );
           const view = closeViewAnswer.parse(read?.answer);
           if (view.outcome !== "ready") throw new Refused(view.outcome);
@@ -193,7 +224,7 @@ export function createJobCloseRepo(db: Db, logger: Pick<Logger, "warn">): JobClo
             [
               request.businessId,
               request.jobId,
-              write.result,
+              doneOrCanceled(write.result),
               moneyOf(write),
               write.result === "customer_canceled" ? write.cancelReason : null,
             ],

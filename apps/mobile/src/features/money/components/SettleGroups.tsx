@@ -6,19 +6,19 @@ import { useState } from "react";
 import { Text, View } from "react-native";
 import { t } from "../../../i18n";
 import {
-  type InvoiceToPay,
   type SettleGroupView,
   type SettleJobView,
   type SettleLook,
   settleGroupView,
   settleJobView,
+  type ToPay,
 } from "../jobs-to-settle";
 
 type Acts = {
   /** False on a saved list: its buttons are off. */
   canSend: boolean;
   onSettleUp: (tech: NonNullable<SettleGroupView["settle"]>) => void;
-  onMarkPaid: (invoice: InvoiceToPay) => void;
+  onMarkPaid: (toPay: ToPay) => void;
   /** A tech's own page, for the jobs past what the API sends. */
   onTech: (techId: string) => void;
 };
@@ -104,20 +104,20 @@ function JobRow({
   onMarkPaid: Acts["onMarkPaid"];
 }) {
   const styles = useStyles();
-  const { title, line, isLate, amount, invoice } = job;
+  const { title, line, isLate, amount, toPay } = job;
   return (
     <ListRow
       title={title}
       line={line}
       tone={isLate ? "warning" : "neutral"}
       end={
-        invoice ? (
+        toPay ? (
           <Button
             variant="secondary"
             size="sm"
             aria-label={t("money.markPaid.for", { name: title })}
             disabled={!canSend}
-            onPress={() => onMarkPaid(invoice)}
+            onPress={() => onMarkPaid(toPay)}
           >
             {t("money.markPaid.button")}
           </Button>

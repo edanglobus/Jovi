@@ -79,16 +79,20 @@ export function partsTotals(parts: PartDraft[]) {
   };
 }
 
-/** F4: "Are you sure? The parts cost more than the job." The API checks it again. */
-export const needsPartsConfirm = (amountCents: number, parts: PartDraft[]): boolean =>
-  partsTotals(parts).totalCents > amountCents;
+/** F4: "Are you sure? The parts cost more than the job." The API checks it again.
+ * With no price yet it is asked at Mark paid. */
+export const needsPartsConfirm = (amountCents: number | null, parts: PartDraft[]): boolean =>
+  amountCents !== null && partsTotals(parts).totalCents > amountCents;
 
-/** What is still to fill in before a done close can go; `other`: Other is picked, not yet which one. */
+/** What is still to fill in before a done close can go; `other`: Other is picked, not yet which one.
+ * Not paid needs nothing, not even a price (B933). */
 export function missingForClose(form: {
   amount: string;
   paymentMethod: PaymentMethod | null;
   other: boolean;
+  notPaid?: boolean;
 }): "price" | "how" | "which" | "priceAndHow" | null {
+  if (form.notPaid) return null;
   const noPrice = form.amount.trim() === "";
   if (form.paymentMethod !== null) return noPrice ? "price" : null;
   if (noPrice) return "priceAndHow";
@@ -113,14 +117,24 @@ export interface DoneClose {
   nextTimeNote?: string;
 }
 
-/** Left out when there is none, so an older body and its key stay the same. */
-const seenTech = ({ techId }: DoneClose) => (techId === undefined ? {} : { techId });
+/** Closed now, and the customer pays later (B933): there is no way they paid, and maybe no price yet. */
+export interface NotPaidClose extends Omit<DoneClose, "amountCents" | "paymentMethod" | "paidTo"> {
+  amountCents: number | null;
+  paymentMethod: null;
+}
 
-const typedTax = ({ taxBasisPoints }: DoneClose) =>
+export type ClosePlan = DoneClose | NotPaidClose;
+
+type Extras = Pick<DoneClose, "taxBasisPoints" | "techId" | "nextTimeNote">;
+
+/** Left out when there is none, so an older body and its key stay the same. */
+const seenTech = ({ techId }: Extras) => (techId === undefined ? {} : { techId });
+
+const typedTax = ({ taxBasisPoints }: Extras) =>
   taxBasisPoints === undefined ? {} : { taxBasisPoints };
 
 /** Left out when blank, so a close without one has the same body and key as before. */
-const typedNote = ({ nextTimeNote }: DoneClose) => {
+const typedNote = ({ nextTimeNote }: Extras) => {
   const text = cleanLines(nextTimeNote ?? "");
   return text === "" ? {} : { nextTimeNote: text };
 };
@@ -157,6 +171,21 @@ export const doneCloseBody = (close: DoneClose, confirmPartsAboveAmount: boolean
   ...seenTech(close),
   ...typedNote(close),
 });
+
+/** The body for either way to close. */
+export const closeBody = (close: ClosePlan, confirmPartsAboveAmount: boolean): CloseBody =>
+  close.paymentMethod !== null
+    ? doneCloseBody(close, confirmPartsAboveAmount)
+    : {
+        businessId: close.businessId,
+        result: "not_paid",
+        ...(close.amountCents !== null && { amountCents: close.amountCents }),
+        parts: partLines(close.parts),
+        confirmPartsAboveAmount,
+        ...typedTax(close),
+        ...seenTech(close),
+        ...typedNote(close),
+      };
 
 export interface SentClose {
   key: string;

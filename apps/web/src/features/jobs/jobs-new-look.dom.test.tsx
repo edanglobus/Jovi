@@ -886,7 +886,7 @@ describe("Jobs in the new look: the other states", () => {
     await open(<JobsPage />);
     await press(pill("Not paid"));
 
-    expect(shown()).toContain("No unpaid jobs");
+    expect(shown()).toContain("Everyone has paid");
     expect(pictureOf(document)).toBe("done");
   });
 

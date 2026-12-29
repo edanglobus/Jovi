@@ -25,6 +25,7 @@ import { originalText } from "../jobs";
 import {
   firstBusinessWith,
   heldState,
+  owedText,
   type PageState,
   phoneText,
   type QueryView,
@@ -216,8 +217,9 @@ export function jobParts(rows: JobSearchRow[]): { ahead: JobSearchRow[]; before:
   };
 }
 
-/** What a done job was paid with its tax; an open one has no amount. */
+/** What a done job was paid with its tax, or what is still owed (B933); an open one has no amount. */
 export function doneAmount(job: JobListItem): string | undefined {
+  if (job.notPaid) return owedText(job.notPaid);
   const cents = job.status === "done" ? paidCents(job) : null;
   return cents === null ? undefined : moneyText(cents);
 }

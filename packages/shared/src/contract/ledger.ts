@@ -7,6 +7,7 @@ import {
   jobTechChanged,
   listedTax,
   moneyParties,
+  notPaidSchema,
   partLineInput,
   paymentMethods,
   seenTechId,
@@ -413,7 +414,7 @@ export const jobToSettleSchema = z.object({
   cents: z
     .int()
     .describe(
-      "In a tech group, the sum of the job's open entries (positive: the business owes the tech). In the customers group, the invoice total",
+      "In a tech group, the sum of the job's open entries (positive: the business owes the tech). In the customers group, the invoice total, else what the not paid job owes: 0 while it has no price",
     ),
   owes: z.enum(settleSides).nullable().describe("Who owes this amount; null when it is 0"),
   invoice: z
@@ -426,7 +427,15 @@ export const jobToSettleSchema = z.object({
       ),
     })
     .nullable()
-    .describe("The unpaid invoice, in the customers group only"),
+    .describe(
+      "The unpaid invoice, in the customers group only; null on a job closed as not paid with none",
+    ),
+  notPaid: notPaidSchema
+    .nullable()
+    .optional()
+    .describe(
+      "In the customers group, a job closed as not paid: markJobPaid pays it, and its invoice. Left out by an API from before it",
+    ),
 });
 export type JobToSettle = z.infer<typeof jobToSettleSchema>;
 
@@ -444,7 +453,7 @@ export const settleGroupSchema = z.object({
   jobs: z
     .array(jobToSettleSchema)
     .max(MAX_SETTLE_GROUP_JOBS)
-    .describe("Customers: oldest invoice first. A tech: newest job first"),
+    .describe("Customers: the one that waits longest first. A tech: newest job first"),
 });
 export type SettleGroup = z.infer<typeof settleGroupSchema>;
 

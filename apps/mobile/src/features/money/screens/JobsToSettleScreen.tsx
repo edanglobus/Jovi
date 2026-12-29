@@ -18,18 +18,14 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useOffline, useSignedIn } from "../../auth";
 import { MarkPaidCheck, type PaidNote } from "../../invoices";
+import { MarkJobPaid } from "../../not-paid";
 import { BackPage, ReadNote, useBusinessTimeZone } from "../../shell";
 import { SavedLine } from "../components/SavedLine";
 import { SettleConfirm } from "../components/SettleConfirm";
 import { SettleGroups } from "../components/SettleGroups";
 import { useJobsToSettle } from "../hooks/use-jobs-to-settle";
 import { useSettle } from "../hooks/use-settle";
-import {
-  type InvoiceToPay,
-  jobsToSettleKey,
-  type SettleLook,
-  toSettleView,
-} from "../jobs-to-settle";
+import { jobsToSettleKey, type SettleLook, type ToPay, toSettleView } from "../jobs-to-settle";
 
 export function JobsToSettleScreen() {
   const signedIn = useSignedIn();
@@ -94,10 +90,10 @@ function List({
   const [picked, setPicked] = useState<SettleListSide>("all");
   const settle = useSettle({ userId, businessId });
   const queryClient = useQueryClient();
-  const [toPay, setToPay] = useState<InvoiceToPay | null>(null);
+  const [toPay, setToPay] = useState<ToPay | null>(null);
   const [note, setNote] = useState<PaidNote | null>(null);
-  const showCheck = (invoice: InvoiceToPay | null, said: PaidNote | null = null) => {
-    setToPay(invoice);
+  const showCheck = (next: ToPay | null, said: PaidNote | null = null) => {
+    setToPay(next);
     setNote(said);
   };
   const sides = settleListSides(list);
@@ -140,10 +136,18 @@ function List({
         </>
       )}
       <SettleConfirm settle={settle} canSend={canSend} />
-      {toPay ? (
+      {toPay && "job" in toPay ? (
+        <MarkJobPaid
+          businessId={businessId}
+          job={toPay.job}
+          canSend={canSend}
+          onClose={(said) => showCheck(null, said)}
+        />
+      ) : null}
+      {toPay && "invoice" in toPay ? (
         <MarkPaidCheck
           businessId={businessId}
-          invoice={toPay}
+          invoice={toPay.invoice}
           canSend={canSend}
           onChanged={() =>
             void queryClient.invalidateQueries({ queryKey: jobsToSettleKey(businessId) })

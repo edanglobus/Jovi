@@ -1,4 +1,4 @@
-// Module: jobs. Create jobs, a tech's own add and its undo, address search for a new job, the owner's board and calendar, who is free for a job, the tech's own schedule, the job list and search, the owner's Jobs table, saved filter sets, change status, the tech's work view and canceled job view, the owner's job detail and a done job's money, edit, close and cancel jobs, correct amounts (and preview a correction), the owner's percent on one job, job types (list, add, edit, archive, and their tech percent), estimates (build, send, resend, revise, and the customer's decision, by link or marked by hand), import past jobs from a file and undo it. Publishes: JobCreated, JobStatusChanged, JobClosed, EstimateSent, EstimateDecided.
+// Module: jobs. Create jobs, a tech's own add and its undo, address search for a new job, the owner's board and calendar, who is free for a job, the tech's own schedule, the job list and search, the owner's Jobs table, saved filter sets, change status, the tech's work view and canceled job view, the owner's job detail and a done job's money, edit, close and cancel jobs, close one as not paid and mark it paid, correct amounts (and preview a correction), the owner's percent on one job, job types (list, add, edit, archive, and their tech percent), estimates (build, send, resend, revise, and the customer's decision, by link or marked by hand), import past jobs from a file and undo it. Publishes: JobCreated, JobStatusChanged, JobClosed, EstimateSent, EstimateDecided.
 // This file is the only public door into the module. Other modules import from here only.
 import type { CountedMaps } from "../../integrations/maps";
 import type { SpreadsheetReader } from "../../integrations/spreadsheet";
@@ -20,6 +20,7 @@ import { createJobDetailRepo } from "./adapters/db/job-detail.repo";
 import { createJobEditRepo } from "./adapters/db/job-edit.repo";
 import { createJobHistoryRepo } from "./adapters/db/job-history.repo";
 import { createJobImportsRepo } from "./adapters/db/job-imports.repo";
+import { createJobMarkPaidRepo } from "./adapters/db/job-mark-paid.repo";
 import { createJobMoneyRepo } from "./adapters/db/job-money.repo";
 import { createJobNowRepo } from "./adapters/db/job-now.repo";
 import { createJobPercentRepo } from "./adapters/db/job-percent.repo";
@@ -76,6 +77,7 @@ import {
   undoJobImport,
 } from "./application/import-jobs";
 import { listJobTypePercents } from "./application/list-job-type-percents";
+import { markJobPaid } from "./application/mark-paid";
 import { moveStatus } from "./application/move-status";
 import { createNearPoint } from "./application/near-point";
 import { placeLookup } from "./application/place-lookup";
@@ -142,6 +144,7 @@ export function createJobsModule(deps: {
     undoJobImport: undoJobImport({ imports }),
     moveStatus: moveStatus({ statuses: createJobStatusRepo(deps.db) }),
     closeJob: closeJob({ closes: createJobCloseRepo(deps.db, deps.logger), outbox: deps.outbox }),
+    markJobPaid: markJobPaid({ marks: createJobMarkPaidRepo(deps.db) }),
     correctJobAmount: correctJobAmount({ corrections: createJobCorrectRepo(deps.db) }),
     previewCorrection: previewCorrection({ previews: createCorrectionPreviewRepo(deps.db) }),
     cancelJob: cancelJob({ cancels: createJobCancelRepo(deps.db), outbox: deps.outbox }),

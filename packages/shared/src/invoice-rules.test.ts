@@ -57,6 +57,7 @@ describe("refusals", () => {
       invoice_not_paid: "notPaid",
       sent_as_paid: "sentAsPaid",
       // These say what to do and change nothing about the invoice.
+      job_not_paid: null,
       total_too_large: null,
       no_lines: null,
       no_customer_email: null,

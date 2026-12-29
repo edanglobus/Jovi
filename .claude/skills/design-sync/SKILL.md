@@ -11,6 +11,9 @@ Only approved mobile and web sections are synced; the design system is exported 
 
 Figma file `Zn91RbDfi7swH1Nbhb93Hk`. Export whole sections, never one call per screen.
 
+**Pages 02 Mobile and 03 Web were deleted on 2026-12-29** (Edan). Don't run the script below for them: with no sections it
+removes their folders here. New screens are on page `481:36`; their pictures go to `design/v4/<name>/` by hand.
+
 1. `create_session`, then `get_metadata` for pages 02 Mobile `15:158`, 03 Web `0:1` and
    01 Design System `10:196`. Big results are saved to a file: take the canvas XML out with `jq`
    and save it as `app.xml`, `web.xml`, `comp.xml` in a temp folder. Fetch metadata **after** the

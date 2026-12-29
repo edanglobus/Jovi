@@ -7,9 +7,10 @@ import { t } from "../../../i18n";
 import { MascotCheer } from "../../brand";
 import { useCloseInsets } from "../../shell";
 import type { CloseBody } from "../close-form";
-import { savedMoney } from "../close-outbox";
+import { savedMoney, savedOwed } from "../close-outbox";
 import { type ClosedSummary, closedLines, savedLines } from "../close-send";
 import type { SavedState } from "../hooks/use-close-job";
+import { notPaidLines, type WhoseJob } from "../not-paid";
 
 /** The mascot's size over the split. */
 const PICTURE = 240;
@@ -17,16 +18,25 @@ const PICTURE = 240;
 export function Closed({
   summary,
   number,
+  whose,
   onDone,
 }: {
   summary: ClosedSummary;
   number: number | null;
+  whose: WhoseJob;
   onDone: () => void;
 }) {
   if (summary.kind === "canceled") {
     return (
       <End title={t("close.canceledTitle")} button={t("close.done")} onDone={onDone}>
         <FormNote>{t("close.canceledDone")}</FormNote>
+      </End>
+    );
+  }
+  if (summary.kind === "not_paid") {
+    return (
+      <End title={t("close.notPaid.closed")} button={t("close.done")} onDone={onDone}>
+        <Lines lines={notPaidLines(summary.owedCents, whose)} />
       </End>
     );
   }
@@ -48,7 +58,7 @@ export function Saved({
   body,
   view,
   number,
-  isOwner,
+  whose,
   hasShare,
   state,
   onDone,
@@ -56,14 +66,14 @@ export function Saved({
   body: CloseBody;
   view: PreviewView;
   number: number | null;
-  isOwner: boolean;
+  whose: WhoseJob;
   /** Money shows this person their own part; an owner has none. */
   hasShare: boolean;
   state: SavedState;
   onDone: () => void;
 }) {
-  if (isOwner || body.result !== "done") {
-    return <SavedShort body={body} isOwner={isOwner} onDone={onDone} />;
+  if (whose.kind === "tech" || body.result !== "done") {
+    return <SavedShort body={body} whose={whose} onDone={onDone} />;
   }
   const { lines, hasSplit } = savedLines(body, view);
   return (
@@ -88,18 +98,18 @@ export function Saved({
 
 function SavedShort({
   body,
-  isOwner,
+  whose,
   onDone,
 }: {
   body: CloseBody;
-  isOwner: boolean;
+  whose: WhoseJob;
   onDone: () => void;
 }) {
   const money = savedMoney(body);
   return (
     <End
       title={t("close.savedTitle")}
-      button={t(isOwner ? "close.done" : "close.backToToday")}
+      button={t(whose.kind === "tech" ? "close.done" : "close.backToToday")}
       onDone={onDone}
     >
       {money ? (
@@ -110,10 +120,14 @@ function SavedShort({
           })}
         </FormNote>
       ) : null}
+      {body.result === "not_paid" ? <Lines lines={notPaidLines(savedOwed(body), whose)} /> : null}
       <FormNote announce>{t("close.savedBody")}</FormNote>
     </End>
   );
 }
+
+const Lines = ({ lines }: { lines: string[] }) =>
+  lines.map((line) => <FormNote key={line}>{line}</FormNote>);
 
 /** The mascot's cheer over the money lines, and Next job. */
 function Cheer({

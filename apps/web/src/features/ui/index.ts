@@ -121,6 +121,7 @@ export { phoneText } from "./phone";
 export {
   centsText,
   itemLabels,
+  owedText,
   pricedProblemText,
   pricedTotals,
   savedRows,

@@ -6,6 +6,7 @@ import { errorMessage, t } from "../../../i18n";
 import { useCloseInsets } from "../../shell";
 import { customerPays, emailProblem, isQuote } from "../close-form";
 import type { ClosePage } from "../hooks/use-close-page";
+import { notPaidHint, type WhoseJob } from "../not-paid";
 import type { CloseMode } from "../routes";
 import { PhotoRow, photoWaitsNote } from "./ClosePhoto";
 import { PaidCard } from "./PaidCard";
@@ -18,12 +19,14 @@ export function CloseForm({
   page,
   mode,
   businessName,
+  whose,
   onBack,
 }: {
   page: ClosePage;
   mode: CloseMode;
   /** For a person in several businesses (B436); null: they know which. */
   businessName: string | null;
+  whose: WhoseJob;
   onBack: () => void;
 }) {
   const insets = useCloseInsets();
@@ -43,14 +46,18 @@ export function CloseForm({
         footer={<Footer page={page} isCanceled={isCanceled} onBack={onBack} />}
         {...insets}
       >
-        {isChanged ? null : isCanceled ? <Reason page={page} /> : <Done page={page} />}
+        {isChanged ? null : isCanceled ? (
+          <Reason page={page} />
+        ) : (
+          <Done page={page} whose={whose} />
+        )}
       </SheetPage>
       <PartsConfirm page={page} />
     </>
   );
 }
 
-function Done({ page }: { page: ClosePage }) {
+function Done({ page, whose }: { page: ClosePage; whose: WhoseJob }) {
   const { filled, form, setForm, sending, preview, priceTold } = page;
   const waits = photoWaitsNote(page);
   return (
@@ -61,6 +68,7 @@ function Done({ page }: { page: ClosePage }) {
         isTold={isQuote(filled, priceTold)}
         techName={page.techName}
         asksWho={page.asksWhoPaid}
+        notPaidHint={notPaidHint(filled.amountText, whose)}
         disabled={sending}
         onChange={setForm}
       />
@@ -131,6 +139,12 @@ function Reason({ page }: { page: ClosePage }) {
   );
 }
 
+/** With no price, Not paid yet is the other way to close. */
+const missingText = (missing: NonNullable<ReturnType<typeof missingForClose>>): string =>
+  missing === "price" || missing === "priceAndHow"
+    ? t(`close.missing.orNotPaid.${missing}`)
+    : t(`close.missing.${missing}`);
+
 function Footer({
   page,
   isCanceled,
@@ -143,7 +157,11 @@ function Footer({
   const problem = problemOf(page);
   const { filled } = page;
   const amount = formatMoney(customerPays(filled) as Cents);
-  const label = filled.amountText ? t("close.sendAmount", { amount }) : t("close.send");
+  const label = filled.notPaid
+    ? t("close.sendNotPaid")
+    : filled.amountText
+      ? t("close.sendAmount", { amount })
+      : t("close.send");
   const missing = isCanceled ? null : missingForClose({ ...filled, amount: filled.amountText });
   return (
     <>
@@ -152,7 +170,7 @@ function Footer({
           {problem}
         </FormNote>
       ) : missing ? (
-        <FormNote align="center">{t(`close.missing.${missing}`)}</FormNote>
+        <FormNote align="center">{missingText(missing)}</FormNote>
       ) : null}
       {page.outcome?.kind === "changed" ? (
         <Button variant="secondary" onPress={onBack}>

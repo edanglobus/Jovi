@@ -48,3 +48,15 @@ describe("jobs export of an imported job", () => {
     expect([row?.[0], row?.[4], row?.[6]]).toEqual(["2023-03-01", "Mike Old", null]);
   });
 });
+
+// Spec: agent-os/specs/2026-12-29-1700-close-not-paid (B933)
+describe("jobs export of a job closed as not paid", () => {
+  it("Given a job closed as not paid with a price, when exported, then its payment says Not paid and it has no amount", () => {
+    const notPaid = { amountCents: 20_000, taxBasisPoints: 0, taxCents: 0, totalCents: 20_000 };
+    const job = { ...jobPaidBy("cash"), paymentMethod: null, amountCents: null, notPaid };
+
+    const [row] = jobsSheet([job], new Map(), null).rows;
+
+    expect([row?.[5], row?.[6], row?.[7]]).toEqual(["Done", "Not paid", null]);
+  });
+});

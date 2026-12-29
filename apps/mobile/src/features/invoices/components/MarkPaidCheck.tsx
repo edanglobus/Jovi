@@ -22,6 +22,14 @@ export interface MarkPaidCheckProps {
   onClose: (note: PaidNote | null) => void;
 }
 
+/** Null: nothing was refused. */
+function refusedText(code: string | null): string | null {
+  if (code === "job_not_paid") return t("invoices.jobNotPaid");
+  const refusal = invoiceRefusal(code);
+  // The page's words for not found point at the invoice, which a list doesn't show.
+  return refusal && t(refusal === "notFound" ? "invoices.payGone" : `invoices.refused.${refusal}`);
+}
+
 export function MarkPaidCheck({
   businessId,
   invoice,
@@ -63,12 +71,8 @@ export function MarkPaidCheck({
       return { text: t("invoices.markedPaid", { number }), isError: false };
     } catch (error) {
       const code = codeOf(error);
-      const refusal = invoiceRefusal(code);
-      if (refusal) {
-        // The page's words for not found point at the invoice, which a list doesn't show.
-        const text = t(refusal === "notFound" ? "invoices.payGone" : `invoices.refused.${refusal}`);
-        return { text, isError: true };
-      }
+      const text = refusedText(code);
+      if (text) return { text, isError: true };
       // No answer: it may be paid already.
       const isUnsure = code === null || code === "service_unavailable";
       setProblem(t(isUnsure ? "common.noAnswer" : "invoices.payFailed"));

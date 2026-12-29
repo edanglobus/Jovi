@@ -6,12 +6,31 @@ import {
   type JobListItem,
   jobNumberSchema,
   jobStatuses,
+  type NotPaid,
   paymentMethods,
   type UnpaidInvoice,
 } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime as utc } from "../../../../platform/db";
 import type { JobSearchRepo, JobSearchRows } from "../../application/ports";
+
+/** What jobs.not_paid answers (B933). Left out by a database from before it. */
+export const notPaidRow = z
+  .object({
+    amount_cents: z.int().nullable(),
+    tax_basis_points: z.int().nullable(),
+    tax_cents: z.int().nullable(),
+    total_cents: z.int().nullable(),
+  })
+  .transform(
+    (n): NotPaid => ({
+      amountCents: n.amount_cents,
+      taxBasisPoints: n.tax_basis_points,
+      taxCents: n.tax_cents,
+      totalCents: n.total_cents,
+    }),
+  )
+  .nullish();
 
 /** One row of jobs.list_row, the same in every job list. */
 export const listRow = z.object({
@@ -37,6 +56,7 @@ export const listRow = z.object({
     .object({ id: z.uuid(), number: z.int(), total_cents: z.int() })
     .transform((i): UnpaidInvoice => ({ id: i.id, number: i.number, totalCents: i.total_cents }))
     .nullable(),
+  not_paid: notPaidRow,
   // Left out by a database from before B661.
   is_copy: z.boolean().optional(),
   // Left out by a database from before B855.
@@ -62,6 +82,7 @@ export const listItem = (r: z.infer<typeof listRow>): JobListItem & { isCopy?: t
   taxCents: r.tax_cents,
   paymentMethod: r.payment_method,
   unpaidInvoice: r.unpaid_invoice,
+  notPaid: r.not_paid,
   ...(r.is_copy && { isCopy: true as const }),
   ...(r.imported && { imported: true }),
 });

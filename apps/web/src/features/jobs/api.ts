@@ -18,6 +18,7 @@ import {
   listJobTypes,
   listMembers,
   type MovableStatus,
+  markJobPaid,
   moveJobStatus,
   type PreviewBody,
   previewJobClose,
@@ -170,6 +171,13 @@ export const askClosePreview = (jobId: string, body: PreviewBody) =>
 /** Closes the job as done (B321): the same key and body again closes once. */
 export const closeTheJob = (jobId: string, body: CloseBody, idempotencyKey: string) =>
   getApi().call(closeJob, { params: { jobId }, body, idempotencyKey });
+
+/** The customer paid a job closed as not paid (B933). */
+export const sendJobPaid = async (
+  jobId: string,
+  body: CallInput<typeof markJobPaid>["body"],
+  idempotencyKey: string,
+) => valueOrThrow(await getApi().call(markJobPaid, { params: { jobId }, body, idempotencyKey }));
 
 /** An open job's tech share (B296): the saved job percent and what it follows. Writes nothing. */
 export const readJobShare = async (businessId: string, jobId: string) =>

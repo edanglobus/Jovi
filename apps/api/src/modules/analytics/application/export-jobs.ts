@@ -39,6 +39,14 @@ import { techSheet } from "./tech-summary";
 /** Rows per read of the list. */
 export const EXPORT_PAGE_SIZE = 1000;
 
+const NOT_PAID = "Not paid";
+
+/** How it was paid. A job closed as not paid is in the list, with no money in it yet (B933). */
+const paymentCell = ({ paymentMethod, notPaid }: ExportedJob) => {
+  if (paymentMethod !== null) return paymentMethodWords[paymentMethod];
+  return notPaid ? NOT_PAID : null;
+};
+
 /** An imported job has only its day: its file has no time (B855). */
 const startCell = (job: ExportedJob, zone: string) =>
   localTime(job.start, zone).slice(0, job.imported ? "yyyy-mm-dd".length : undefined);
@@ -71,7 +79,7 @@ export function jobsSheet(
     job.isCopy ? null : job.address,
     job.techId === null ? job.techName : (job.techName ?? REMOVED_PERSON),
     statusTexts[`status.${statusWord(job.status)}`],
-    job.paymentMethod === null ? null : paymentMethodWords[job.paymentMethod],
+    paymentCell(job),
     job.amountCents === null ? null : dollars(job.amountCents),
     ...tax.cells(job),
     ...(names ? [names.get(job.businessId) ?? job.businessId] : []),

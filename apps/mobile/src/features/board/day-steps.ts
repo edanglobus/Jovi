@@ -17,6 +17,7 @@ import { personName, t } from "../../i18n";
 import { type NowJob, nowJob } from "../do-now";
 import { jobRowRoute } from "../job-routes";
 import { commas, dayText, jobTitle, lateLine, moneyText, spanText, timeText } from "../job-words";
+import { owedAmount } from "../not-paid";
 import { whoTakesItRoute } from "../who-takes-it";
 import type { NeedButton } from "./needs-you";
 import { type BoardView, may, tapJob } from "./view";
@@ -184,7 +185,8 @@ function closedRow(job: BoardJob, { businessId, businesses, me }: BoardView) {
     title: jobTitle(job),
     lead: job.customerName ?? undefined,
     line: job.techId ? personName(job.techName) : undefined,
-    amount: isDone && job.amountCents !== null ? moneyText(job.amountCents) : null,
+    amount:
+      owedAmount(job) ?? (isDone && job.amountCents !== null ? moneyText(job.amountCents) : null),
     href: jobRowRoute(job, businesses[businessId] ?? [], businessId, me),
   };
 }

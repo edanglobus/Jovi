@@ -176,3 +176,32 @@ describe("jobs to settle: an unpaid invoice's own tax", () => {
     expect(said(seen)).toEqual(["Invoice 1042 · includes $5.00 tax", true]);
   });
 });
+
+// Spec: agent-os/specs/2026-12-29-1700-close-not-paid (B933)
+describe("jobs to settle: closed as not paid", () => {
+  const notPaid = { amountCents: 20_000, taxBasisPoints: 825, taxCents: 1650, totalCents: 21_650 };
+  const noPrice = { amountCents: null, taxBasisPoints: null, taxCents: null, totalCents: null };
+  const rowOf = (parts: Partial<JobToSettle>) =>
+    settleRow("customers", job({ owes: "customer", invoice: null, ...parts }), words);
+
+  it("Given one with a price and one without, then the amounts are what is owed over Not paid, and No price yet", () => {
+    expect(rowOf({ cents: 21_650, notPaid }).amount).toEqual({
+      top: "$216.50",
+      bottom: "Not paid",
+    });
+    expect(rowOf({ cents: 0, owes: null, notPaid: noPrice }).amount).toEqual({
+      top: "No price yet",
+      bottom: "Not paid",
+    });
+  });
+
+  it("Given its invoice was sent too, then the row names the invoice, and Mark paid is still the job's", () => {
+    const row = rowOf({ cents: 21_650, notPaid, ...waitingInvoice });
+
+    expect(row.amount).toEqual({ top: "$216.50", bottom: "Invoice 1042" });
+    expect(row.unpaidJob?.notPaid).toEqual(notPaid);
+  });
+});
+const waitingInvoice = {
+  invoice: { id: "0193b6a0-7c00-7000-8000-000000000901", number: 1042, days: 3 },
+};

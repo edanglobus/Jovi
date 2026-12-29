@@ -29,6 +29,7 @@ import { type NowJob, nowJob } from "../do-now";
 import { jobRowRoute } from "../job-routes";
 import { type JobMove, nextStep, stepWords } from "../job-steps";
 import { commas, dayText, moneyText, spanText, timeText } from "../job-words";
+import { owedAmount } from "../not-paid";
 import { changeTechRoute, whoTakesItRoute } from "../who-takes-it";
 import { type BoardView, may, tapJob } from "./view";
 
@@ -317,10 +318,16 @@ function timeOf(job: BoardJob, { day, timeZone }: Board): string | null {
   ]);
 }
 
+function doneMoney(job: BoardJob) {
+  const owed = owedAmount(job);
+  if (owed) return { top: owed };
+  return job.amountCents === null ? {} : { top: moneyText(job.amountCents) };
+}
+
 function endOf({ job, step, isMine, late }: DayJob, { board, view }: DayOfBoard) {
   if (step === "done") {
     return {
-      ...(job.amountCents !== null && { top: moneyText(job.amountCents) }),
+      ...doneMoney(job),
       ...(job.techId && !isMine && { under: techOf(job) }),
     };
   }

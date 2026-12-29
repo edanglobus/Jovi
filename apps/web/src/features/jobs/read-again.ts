@@ -2,7 +2,7 @@
 // balance. Read again when it lands: the panel it was sent from may be closed by then (B469).
 import type { QueryClient } from "@tanstack/react-query";
 
-export function readMoneyAgain(client: QueryClient, businessId: string): void {
+export function readMoneyAgain(client: QueryClient, businessId: string): Promise<unknown> {
   const changed = [
     ["jobs"],
     ["customers"],
@@ -10,5 +10,5 @@ export function readMoneyAgain(client: QueryClient, businessId: string): void {
     ["money", businessId, "balances"],
     ["insights", "balances", businessId],
   ];
-  for (const queryKey of changed) void client.invalidateQueries({ queryKey });
+  return Promise.all(changed.map((queryKey) => client.invalidateQueries({ queryKey })));
 }

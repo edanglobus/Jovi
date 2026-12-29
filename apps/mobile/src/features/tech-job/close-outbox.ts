@@ -688,12 +688,16 @@ export function pendingMove(
   };
 }
 
-/** What the customer paid in a saved close, for its card and Today's line; null for customer canceled. */
+/** What the customer paid in a saved close, for its card and Today's line; null: they paid nothing. */
 export function savedMoney(body: CloseBody): { amountCents: number; method: PaymentMethod } | null {
   return body.result === "done"
     ? { amountCents: withTax(body.amountCents, body.taxBasisPoints), method: body.paymentMethod }
     : null;
 }
+
+/** What they owe in a close saved as not paid (B933), tax too; null: no price yet. */
+export const savedOwed = (body: Extract<CloseBody, { result: "not_paid" }>): number | null =>
+  body.amountCents === undefined ? null : withTax(body.amountCents, body.taxBasisPoints);
 
 /** How many wait (the offline bar), and the refused ones with their reason (Today). */
 export function queueSummary(items: readonly SavedAction[]) {

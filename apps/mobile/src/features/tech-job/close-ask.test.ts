@@ -24,7 +24,7 @@ const ready = (parts?: Partial<ClosePreview>): PreviewView => ({
 /** An owner's own job, as the API answers it. */
 const OWNERS = { techPercent: 0, techCutCents: 0, techShareCents: 0, balanceChangeCents: 0 };
 const closed = (parts?: Partial<ClosePreview>) =>
-  closedWords({ result: "done", money: preview(parts) } as unknown as JobClose);
+  closedWords({ result: "done", money: preview(parts) } as unknown as JobClose, true);
 
 describe("the question", () => {
   const form = { ...emptyCloseForm(), amountText: "160" };
@@ -89,7 +89,26 @@ describe("a closed job", () => {
   });
 
   it("Given the customer canceled, then this page has no words for it", () => {
-    expect(closedWords({ result: "customer_canceled", money: null } as never)).toBeNull();
+    expect(closedWords({ result: "customer_canceled", money: null } as never, true)).toBeNull();
+  });
+
+  // Spec: agent-os/specs/2026-12-29-1700-close-not-paid (B933)
+  it("Given it closed as not paid, then it says what is still to get, and when their part is counted", () => {
+    const notPaid = (totalCents: number | null, hasShare = true) =>
+      closedWords({ result: "not_paid", money: null, notPaid: { totalCents } } as never, hasShare);
+    expect(notPaid(17_320)).toEqual({
+      title: "$173.20",
+      line: "to get from the customer. The job is closed.",
+      notes: ["Your part is counted when it's marked paid."],
+    });
+    expect(notPaid(17_320, false)?.notes).toEqual([
+      "It stays under Not paid until you mark it paid.",
+    ]);
+    expect(notPaid(null)).toEqual({
+      title: "The job is closed",
+      line: "The customer didn't pay yet.",
+      notes: ["You add the price when it's paid.", "Your part is counted when it's marked paid."],
+    });
   });
 });
 
@@ -117,6 +136,22 @@ describe("a close saved with no signal", () => {
     expect(savedWords(body(), ready(OWNERS), now)).toMatchObject({
       title: "$160.00",
       line: "came in. The close is saved on this phone.",
+    });
+  });
+
+  // Spec: agent-os/specs/2026-12-29-1700-close-not-paid (B933)
+  it("Given a close as not paid waits, then it says what is to get, and that it is sent later", () => {
+    const later = "Your part is counted when it's marked paid.";
+    const notPaid = { result: "not_paid", amountCents: 16_000, taxBasisPoints: 825 } as never;
+    expect(savedWords(notPaid, { kind: "waiting" }, now)).toEqual({
+      title: "$173.20",
+      line: "to get from the customer. The close is saved on this phone.",
+      notes: [later, WAITS],
+    });
+    expect(savedWords({ result: "not_paid" } as never, { kind: "waiting" }, now)).toEqual({
+      title: "Closed and saved",
+      line: "The customer didn't pay yet.",
+      notes: ["You add the price when it's paid.", later, WAITS],
     });
   });
 

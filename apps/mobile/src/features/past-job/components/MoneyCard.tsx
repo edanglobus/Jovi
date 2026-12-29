@@ -5,15 +5,27 @@ import { t } from "../../../i18n";
 import { ReadNote } from "../../shell";
 import type { MoneyCard as Card } from "../past-job";
 
+/** What is left to do with its money: mark it paid (B933), or fix the amount. */
+export interface ClosedAction {
+  label: string;
+  isMain: boolean;
+  onPress: () => void;
+}
+
+export const ActionButton = ({ action: { label, isMain, onPress } }: { action: ClosedAction }) => (
+  <Button variant={isMain ? "primary" : "secondary"} onPress={onPress}>
+    {label}
+  </Button>
+);
+
 export function MoneyCard({
   card,
   onRetry,
-  onFix,
+  action,
 }: {
   card: Card;
   onRetry: () => void;
-  /** null: this person can't change a closed job's amount. */
-  onFix: (() => void) | null;
+  action: ClosedAction | null;
 }) {
   if (card.kind === "loading") {
     return <GroupCard title={t("pastJob.money.title")} note={card.message} />;
@@ -39,11 +51,7 @@ export function MoneyCard({
             look: at === card.rows.length - 1 ? "neutral" : "quiet",
           }))}
         />
-        {onFix ? (
-          <Button variant="secondary" onPress={onFix}>
-            {t("pastJob.fix")}
-          </Button>
-        ) : null}
+        {action ? <ActionButton action={action} /> : null}
       </View>
     </GroupCard>
   );

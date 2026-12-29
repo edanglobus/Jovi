@@ -528,6 +528,11 @@ const action = (props: unknown) =>
 export const invoices = () =>
   vi.importActual<object>("../src/features/invoices/components/MarkPaidCheck");
 
+export const notPaid = async () => ({
+  ...(await vi.importActual<object>("../src/features/not-paid/mark-paid")),
+  ...(await vi.importActual<object>("../src/features/not-paid/components/MarkJobPaid")),
+});
+
 /** The frame of a page under a tab, with the real way back in it. */
 const backPage =
   (wayBack: (parent: unknown) => unknown) =>

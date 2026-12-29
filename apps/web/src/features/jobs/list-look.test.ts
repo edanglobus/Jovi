@@ -177,12 +177,30 @@ describe("a line of the list", () => {
     expect(rowOf(owed)).toMatchObject({
       price: "$300",
       paid: { color: "accepted", words: "Invoice sent" },
-      unpaid: null,
+      canMarkPaid: false,
     });
     expect(rowOf(owed, { isUnpaidOnly: true })).toMatchObject({
       paid: null,
-      unpaid: unpaidInvoice,
+      canMarkPaid: true,
     });
+  });
+
+  it("Given a job closed as not paid, then its line says Not paid with what is owed, or no price; under Not paid it has Mark paid", () => {
+    const notPaid = {
+      amountCents: 20_000,
+      taxBasisPoints: 825,
+      taxCents: 1650,
+      totalCents: 21_650,
+    };
+    const noPrice = { amountCents: null, taxBasisPoints: 825, taxCents: null, totalCents: null };
+    const closed = { ...DONE, amountCents: null, paymentMethod: null };
+    const priced = job("Harbor", "2026-12-28T15:30:00Z", { ...closed, notPaid });
+    const free = job("Oak", "2026-12-28T15:30:00Z", { ...closed, notPaid: noPrice });
+
+    const cell = { color: "waiting", words: "Not paid" };
+    expect(rowOf(priced)).toMatchObject({ price: "$216.50", paid: cell, canMarkPaid: false });
+    expect(rowOf(free)).toMatchObject({ price: "No price", paid: cell });
+    expect(rowOf(free, { isUnpaidOnly: true })).toMatchObject({ paid: null, canMarkPaid: true });
   });
 
   it("Given a canceled job, an estimate that waits, no price and a job from a file, then each says so and invents nothing", () => {

@@ -5,6 +5,7 @@ import {
   estimateLimits,
   formatMoney,
   type Invoice,
+  type NotPaid,
   type PricedFormField,
   type PricedFormProblem,
   taxPercentText,
@@ -12,6 +13,12 @@ import {
 import { t } from "../../i18n";
 
 export const centsText = (cents: number): string => formatMoney(cents as Cents);
+
+/** What the customer of a job closed as not paid owes (B933): "$216.50, not paid". */
+export const owedText = ({ totalCents }: NotPaid): string =>
+  totalCents === null
+    ? t("jobs.list.notPaid")
+    : t("jobs.list.notPaidAmount", { amount: centsText(totalCents) });
 
 /** The columns of the items, on a form and on paper. */
 export const itemLabels = () => ({

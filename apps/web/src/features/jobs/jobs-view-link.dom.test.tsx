@@ -114,7 +114,7 @@ describe("web Jobs from a link", () => {
     await openAt("/jobs?view=unpaid");
 
     expect(api.asked).toEqual([UNPAID]);
-    expect(pickedView()).toEqual(["Unpaid"]);
+    expect(pickedView()).toEqual(["Not paid"]);
   });
 
   it.each<[string, () => Promise<unknown>]>([
@@ -124,7 +124,7 @@ describe("web Jobs from a link", () => {
       // "Clear all" needs a chip, which the view alone is not. The date keeps the view and its URL.
       async () => {
         await filterBy("Last 7 days");
-        expect(pickedView()).toEqual(["Unpaid"]);
+        expect(pickedView()).toEqual(["Not paid"]);
         await press(button("Clear all"));
       },
     ],
@@ -134,7 +134,7 @@ describe("web Jobs from a link", () => {
     "Given it is open, when %s, then the URL is `/jobs` and Unpaid is no longer asked",
     async (_name, change) => {
       const page = await openAt("/jobs?view=unpaid");
-      expect(pickedView()).toEqual(["Unpaid"]);
+      expect(pickedView()).toEqual(["Not paid"]);
 
       await change();
 
@@ -151,7 +151,7 @@ describe("web Jobs from a link", () => {
 
     expect(page.url()).toBe("/jobs?view=unpaid");
     expect(lastAsk()).toEqual(UNPAID);
-    expect(pickedView()).toEqual(["Unpaid"]);
+    expect(pickedView()).toEqual(["Not paid"]);
   });
 
   // Holds today too: a guard for the line above.
@@ -233,7 +233,7 @@ describe("web Jobs whose estimate waits", () => {
     expect(month.ask).not.toHaveProperty("estimateWaiting");
     expect(month.chips).toEqual(["Done in November 2026"]);
     expect(lastAsk()).toEqual(UNPAID);
-    expect(pickedView()).toEqual(["Unpaid"]);
+    expect(pickedView()).toEqual(["Not paid"]);
   });
 
   it('Given a row with `waitingEstimateCents`, then its amount is that total over "Estimate", also when it has an unpaid invoice', async () => {

@@ -335,14 +335,26 @@ export interface CloseMoney {
   techSharesTax: boolean;
 }
 
+/** A close the customer did not pay yet (B933): what was agreed, kept for Mark paid. */
+export interface NotPaidClose {
+  /** Null: no price yet. */
+  amountCents: Cents | null;
+  parts: PartLine[];
+  taxBasisPoints: number | null;
+  techPercent: number;
+  techSharesTax: boolean;
+  techOwns: boolean;
+}
+
 export type CloseWrite =
+  | { result: "not_paid"; agreed: NotPaidClose }
   | { result: "done"; money: CloseMoney }
   | { result: "customer_canceled"; cancelReason: string };
 
 export interface CloseRequest {
   businessId: string;
   jobId: string;
-  result: CloseResult;
+  result: CloseResult | "not_paid";
   /** The Idempotency-Key and its request's hash. */
   key: string;
   requestHash: string;
@@ -362,7 +374,7 @@ export interface CloseAnswer {
 /** A `repeat` wrote nothing: its answer is the closed job as it is now (B407). */
 export type CloseOutcome =
   | { outcome: "closed" | "repeat"; answer: CloseAnswer }
-  | { outcome: "not_found" | "illegal" | "job_tech_changed" | "reused" };
+  | { outcome: "not_found" | "illegal" | "job_tech_changed" | "invoice_paid" | "reused" };
 
 export interface JobCloseRepo {
   /**
@@ -375,6 +387,30 @@ export interface JobCloseRepo {
     request: CloseRequest,
     decide: (view: CloseView) => CloseWrite,
   ): Promise<CloseOutcome>;
+}
+
+/** What Mark paid splits, read with the job locked: the rules and the parts of the close. */
+export interface MarkPaidView {
+  techPercent: number;
+  techSharesTax: boolean;
+  techOwns: boolean;
+  taxBasisPoints: number | null;
+  parts: PartLine[];
+}
+
+export interface JobMarkPaidRepo {
+  /**
+   * In one transaction: claims the key, locks the job, asks `decide` for the money, saves it with
+   * the tech's ledger move, and marks the job's sent invoice paid. A refusal keeps nothing.
+   */
+  markPaid(
+    userId: string,
+    request: { businessId: string; jobId: string; key: string; requestHash: string },
+    decide: (view: MarkPaidView) => CloseMoney | CorrectRefusal,
+  ): Promise<
+    | { outcome: "closed" | "repeat"; answer: CloseAnswer }
+    | { outcome: "not_found" | "illegal" | "reused" | "parts_above_amount_not_confirmed" }
+  >;
 }
 
 /** What a correction splits again, read with the job locked: the saved percent, payer, parts, tax. */

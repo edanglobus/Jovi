@@ -189,6 +189,7 @@ function titleOf({ job, held }: DayJob): string {
 
 const priceOf = ({ job, held }: DayJob, step: DayStep): number | null => {
   if (step !== "done") return job.quotedPriceCents;
+  if (held?.notPaid) return held.notPaid.totalCents;
   return held ? paidCents(held) : null;
 };
 

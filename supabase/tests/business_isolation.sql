@@ -5,7 +5,7 @@
 -- business_id (a person can be in many businesses); identity_rls.sql covers it.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(40);
+select plan(41);
 
 -- Helpers, gone at rollback. Security invoker: they run as the role that calls them.
 create schema isolation_test;
@@ -596,6 +596,11 @@ insert into jobs.next_time_notes (business_id, job_id, body, written_by)
 select j.business_id, j.id, 'Side gate sticks', j.created_by from jobs.jobs j
  where j.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
 
+-- jobs.unpaid_closes (B933): one row per job; no role reads it, only definer functions.
+insert into jobs.unpaid_closes (business_id, job_id, price_cents, tech_percent, tech_shares_tax, tech_owns)
+select j.business_id, j.id, 20000, 30, false, false from jobs.jobs j
+ where j.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
+
 -- jobs.thanks (B867): one row per job; no role reads it, only definer functions.
 insert into jobs.thanks (business_id, job_id, from_user, to_user, body)
 select j.business_id, j.id, j.created_by,
@@ -991,6 +996,7 @@ select is(
         'jobs.jobs_table(uuid,text,text[],uuid[],uuid[],uuid,text[],integer,integer,timestamp with time zone,timestamp with time zone,text[],integer[],integer[],timestamp with time zone,timestamp with time zone,boolean,timestamp with time zone,integer,integer,timestamp with time zone,uuid,integer,text[],timestamp with time zone,timestamp with time zone,boolean,boolean,integer,integer)', -- B594, B745
         'jobs.leave_next_time_note(uuid,uuid,text)', 'jobs.list_imports(uuid)', 'jobs.list_job_types(uuid)',
         'jobs.list_saved_filters(uuid)', 'jobs.load_trade_pack(uuid,text,jsonb)',
+        'jobs.mark_paid(uuid,uuid,jsonb)', 'jobs.mark_paid_view(uuid,uuid)', -- B933
         'jobs.move_status(uuid,uuid,text,double precision,double precision,double precision)',
         'jobs.my_schedule(date,integer)', 'jobs.my_thanks()', 'jobs.next_time_note(uuid,uuid)', 'jobs.own_step_times(uuid,uuid)', 'jobs.picked_place(uuid,text)',
         'jobs.remember_pick(uuid,text,jsonb)', 'jobs.remove_next_time_note(uuid,uuid)', 'jobs.resend_estimate(uuid,uuid)', -- B532
@@ -1169,6 +1175,11 @@ select is(
   (select array_agg(s.n is null) from isolation_test.rows_seen() s where s.tbl = 'jobs.next_time_notes'),
   array[true],
   'Given `jobs.next_time_notes` rows of business A and B, when an owner of A reads `jobs.next_time_notes`, then they see none'
+);
+select is(
+  (select array_agg(s.n is null) from isolation_test.rows_seen() s where s.tbl = 'jobs.unpaid_closes'),
+  array[true],
+  'Given `jobs.unpaid_closes` rows of business A and B, when an owner of A reads `jobs.unpaid_closes`, then they see none'
 );
 select is(
   (select array_agg(s.n is null) from isolation_test.rows_seen() s where s.tbl = 'jobs.thanks'),

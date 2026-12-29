@@ -156,7 +156,12 @@ function MoneyPart(props: Props) {
           <DrawerFacts items={[priceFact(job)]} />
         </DrawerSection>
       ) : (
-        <JobMoney job={row} detail={job} {...{ correction, share, timeZone }} />
+        <JobMoney
+          job={row}
+          detail={job}
+          me={props.userId ?? null}
+          {...{ correction, share, timeZone }}
+        />
       )}
       {receipt && receiptOf ? (
         <ReceiptPart
@@ -254,13 +259,14 @@ const Later = ({ title, note }: { title: string; note: string }) => (
 );
 
 /** What the parts cost is with the split, for who may see it. */
-function DoneParts({ closePhoto, correction }: Props) {
+function DoneParts({ job, closePhoto, correction }: Props) {
   const card = closePhoto?.card;
   const money =
     correction.shown && correction.preview.state === "ready" ? correction.preview : null;
   const cents = money?.preview.partsCents ?? null;
   return (
     <>
+      {job.notPaid ? <Later title={t("jobPage.parts")} note={t("jobPage.partsNotPaid")} /> : null}
       {cents === 0 ? <Later title={t("jobPage.parts")} note={t("jobPage.noParts")} /> : null}
       {cents ? (
         <DrawerSection>

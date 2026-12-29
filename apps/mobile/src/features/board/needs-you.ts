@@ -126,7 +126,11 @@ function unpaidRow({ invoices, totalCents }: NonNullable<Board["unpaid"]>, view:
   return {
     id: "unpaid",
     title,
-    line: t("board.unpaidLine", { amount: moneyText(totalCents) }),
+    // Jobs with no price yet have no money to say.
+    line:
+      totalCents === 0
+        ? t("board.unpaidNoPrice")
+        : t("board.unpaidLine", { amount: moneyText(totalCents) }),
     tone: "neutral" as const,
     job: null,
     href: null,

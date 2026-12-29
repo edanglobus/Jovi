@@ -178,35 +178,35 @@ describe("Needs you", () => {
 });
 
 // Spec: agent-os/specs/2026-12-26-0615-phone-unpaid (B590's phone half).
-describe("unpaid invoices", () => {
+describe("jobs not paid", () => {
   const waiting = { invoices: 2, totalCents: 81500 };
   const cardWith = async (parts: Parameters<typeof board>[0], businesses = roles()) => {
     const { needsYouCard } = await load();
     return needsYouCard(board(parts), viewOf(businesses));
   };
 
-  it("Given 2 waiting invoices of $815.00, then the row says so, in gray, and its Review opens Jobs with Unpaid on; one says 1 unpaid invoice", async () => {
+  it("Given 2 waiting invoices of $815.00, then the row says so, in gray, and its Review opens Jobs with Unpaid on; one says 1 job not paid", async () => {
     const two = await cardWith({ unpaid: waiting });
     const one = await cardWith({ unpaid: { invoices: 1, totalCents: 10284 } });
 
     expect(two?.rows).toEqual([
       {
         id: "unpaid",
-        title: "2 unpaid invoices",
-        line: "$815, sent over a week ago",
+        title: "2 jobs not paid",
+        line: "$815, for over a week",
         tone: "neutral",
         job: null,
         href: null,
         button: {
           label: "Review",
-          name: "Review: 2 unpaid invoices",
+          name: "Review: 2 jobs not paid",
           href: { pathname: "/jobs", params: { view: "unpaid" } },
         },
       },
     ]);
     expect(one?.rows[0]).toMatchObject({
-      title: "1 unpaid invoice",
-      line: "$102.84, sent over a week ago",
+      title: "1 job not paid",
+      line: "$102.84, for over a week",
     });
   });
 
@@ -226,12 +226,18 @@ describe("unpaid invoices", () => {
     expect(only).toMatchObject({ count: 1 });
   });
 
+  // Spec: agent-os/specs/2026-12-29-1700-close-not-paid (B933)
+  it("Given only jobs with no price yet, then it says no money", async () => {
+    const card = await cardWith({ unpaid: { invoices: 1, totalCents: 0 } });
+    expect(card?.rows[0]).toMatchObject({ title: "1 job not paid", line: "For over a week" });
+  });
+
   it("Given a business that Jobs doesn't show, then its row has no Review", async () => {
     const isSecond = { "0-first": roles()[A], [A]: roles()[A] } as ReturnType<typeof roles>;
 
     const card = await cardWith({ unpaid: waiting }, isSecond);
 
-    expect(card?.rows[0]).toMatchObject({ title: "2 unpaid invoices", button: null });
+    expect(card?.rows[0]).toMatchObject({ title: "2 jobs not paid", button: null });
   });
 });
 

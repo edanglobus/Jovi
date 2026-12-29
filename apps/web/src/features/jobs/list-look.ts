@@ -12,12 +12,12 @@ import {
   jobsDayText,
   jobsGroupKind,
   lateNote,
+  owedOn,
   paidCents,
   STEP_LOOK,
   type StepColor,
   shortAddress,
   statusWord,
-  type UnpaidInvoice,
 } from "@jovi/shared";
 import { t } from "../../i18n";
 import type { PickRow } from "./components/TechPick";
@@ -54,8 +54,8 @@ export interface ListRow extends PickRow {
   step: Cell;
   price: string | null;
   paid: Cell | null;
-  /** In place of `paid`: the invoice that Mark paid is for. */
-  unpaid: UnpaidInvoice | null;
+  /** In place of `paid`: Mark paid. */
+  canMarkPaid: boolean;
 }
 
 export interface ListGroup {
@@ -94,6 +94,7 @@ function paidCell(job: JobsTableRow): Cell | null {
     return { color: "waiting", words: t("jobs.amount.estimate") };
   }
   if (job.unpaidInvoice) return { color: "accepted", words: t("jobs.list.invoiceSent") };
+  if (job.notPaid) return { color: "waiting", words: t("jobs.list.notPaid") };
   if (job.status !== "done" || !job.paymentMethod) return null;
   return { color: "done", words: t(`jobs.list.paid.${job.paymentMethod}`) };
 }
@@ -101,7 +102,8 @@ function paidCell(job: JobsTableRow): Cell | null {
 /** What waits to be paid, else what was, else what was told. */
 function centsOf(job: JobsTableRow): number | null {
   if (job.waitingEstimateCents !== undefined) return job.waitingEstimateCents;
-  if (job.unpaidInvoice) return job.unpaidInvoice.totalCents;
+  const owed = owedOn(job);
+  if (owed) return owed.cents;
   if (job.status === "canceled") return null;
   return job.status === "done" ? paidCents(job) : job.quotedPriceCents;
 }
@@ -126,7 +128,7 @@ function listRow(job: JobsTableRow, timeZone: string, look: ListLook): ListRow {
     .filter(Boolean)
     .join(", ");
   const cents = centsOf(job);
-  const unpaid = look.isUnpaidOnly ? job.unpaidInvoice : null;
+  const canMarkPaid = look.isUnpaidOnly && owedOn(job) !== null;
   return {
     job,
     // The file of an imported job has a day and no time (B856).
@@ -141,9 +143,9 @@ function listRow(job: JobsTableRow, timeZone: string, look: ListLook): ListRow {
       CAN_CHANGE.includes(job.status) &&
       !(look.worksAlone && job.techId !== null),
     step: stepCell(job, look.now),
-    price: cents === null ? null : dayMoneyText(cents),
-    paid: unpaid ? null : paidCell(job),
-    unpaid,
+    price: cents === null ? (job.notPaid ? t("jobs.list.noPrice") : null) : dayMoneyText(cents),
+    paid: canMarkPaid ? null : paidCell(job),
+    canMarkPaid,
   };
 }
 

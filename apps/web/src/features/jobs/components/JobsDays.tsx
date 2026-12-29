@@ -1,6 +1,6 @@
 // Jobs in the new look (B910, design/v4/servlex-look/22-today-colors-web.webp): every job by day, one line
 // each, with its step and how it was paid as solid cells. ADR 0028: JobsTable stands beside it until B920.
-import type { JobsTablePage, JobsTableRow, UnpaidInvoice } from "@jovi/shared";
+import type { JobsTablePage, JobsTableRow } from "@jovi/shared";
 import {
   Button,
   EmptyState,
@@ -41,7 +41,7 @@ export interface JobsDaysProps {
   give: GiveJob<JobsTableRow>;
   selectedId: string | null;
   onSelect: (id: string) => void;
-  onMarkPaid: (invoice: UnpaidInvoice) => void;
+  onMarkPaid: (job: JobsTableRow) => void;
   /** One person got all of these. */
   onGiveMany: (jobs: readonly JobsTableRow[], to: GiveTo) => void;
   together: GivenTogether;
@@ -83,7 +83,7 @@ export function JobsDays(props: JobsDaysProps) {
       boxOf={boxOf}
       isCancelable={({ job }) => isCancelable(job, props)}
       onOpen={props.onSelect}
-      onMarkPaid={({ unpaid }) => unpaid && props.onMarkPaid(unpaid)}
+      onMarkPaid={({ job }) => props.onMarkPaid(job)}
       onCopyAddress={props.onCopyAddress}
       onCancel={({ job, title }) => cancelMany.onOpen([{ id: job.id, title }])}
     >
@@ -275,7 +275,7 @@ function Day({
 }
 
 function Line({ row, ...actions }: { row: ListRow } & RowActions) {
-  const { job, time, title, line, tech, canGive, step, price, paid, unpaid } = row;
+  const { job, time, title, line, tech, canGive, step, price, paid, canMarkPaid } = row;
   const isMoving = actions.give.sending.has(job.id) || actions.asking.isAsking(job.id);
   return (
     <JobListLine
@@ -305,12 +305,12 @@ function Line({ row, ...actions }: { row: ListRow } & RowActions) {
         ) : null
       }
       paid={
-        unpaid ? (
+        canMarkPaid ? (
           <Button
             variant="soft"
             size="sm"
             aria-label={t("jobs.button.markPaidFor", { name: title })}
-            onClick={() => actions.onMarkPaid(unpaid)}
+            onClick={() => actions.onMarkPaid(job)}
           >
             {t("jobs.button.markPaid")}
           </Button>

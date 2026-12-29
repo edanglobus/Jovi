@@ -1,10 +1,18 @@
 // Close the job, the first card (design/v4/ux-review/phone-close-job.png): the price, how they
 // paid, and who has the money now.
 import { tokens } from "@jovi/shared";
-import { AmountInput, Card, Segmented } from "@jovi/ui";
+import { AmountInput, Card, Checkbox, FormNote, Segmented } from "@jovi/ui";
 import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
-import { type CloseForm, howOf, pickHow, pickMethod, pickPaidTo, typedAmount } from "../close-form";
+import {
+  type CloseForm,
+  howOf,
+  pickHow,
+  pickMethod,
+  pickNotPaid,
+  pickPaidTo,
+  typedAmount,
+} from "../close-form";
 
 // Built on each render, so the words follow the locale (constants-and-text.md).
 const hows = () =>
@@ -28,6 +36,7 @@ export function PaidCard({
   isTold,
   techName,
   asksWho,
+  notPaidHint,
   disabled,
   onChange,
 }: {
@@ -38,6 +47,8 @@ export function PaidCard({
   /** The tech's, when an owner closes (B522); null: the tech closes. */
   techName: string | null;
   asksWho: boolean;
+  /** Under Not paid yet: what comes later. */
+  notPaidHint: string;
   disabled: boolean;
   onChange: (form: CloseForm) => void;
 }) {
@@ -82,6 +93,15 @@ export function PaidCard({
             onValueChange={(who) => onChange(pickPaidTo(form, who))}
           />
         ) : null}
+        <View>
+          <Checkbox
+            label={t("close.notPaid")}
+            checked={form.notPaid}
+            disabled={disabled}
+            onCheckedChange={(notPaid) => onChange(pickNotPaid(form, notPaid))}
+          />
+          {form.notPaid ? <FormNote announce>{notPaidHint}</FormNote> : null}
+        </View>
       </View>
     </Card>
   );

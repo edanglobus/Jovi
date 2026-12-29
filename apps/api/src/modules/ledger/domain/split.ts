@@ -144,6 +144,13 @@ export interface CloseSplit {
   techSharesTax: boolean;
 }
 
+/** An owner who does the job is the business: the parts they paid are the business's. */
+export const keptParts = (
+  parts: PartLine[],
+  { techOwns }: Pick<SplitView, "techOwns">,
+): PartLine[] =>
+  techOwns ? parts.map((part) => ({ ...part, paidBy: "business" as const })) : parts;
+
 /**
  * An owner who does the job is the business (B641): what they were paid and what they paid for parts
  * is kept as the business's, so their balance never moves, also when the amount is corrected later.
@@ -159,9 +166,7 @@ export function splitClose(
   },
   view: SplitView,
 ): Result<CloseSplit, SplitError> {
-  const parts = view.techOwns
-    ? input.parts.map((part) => ({ ...part, paidBy: "business" as const }))
-    : input.parts;
+  const parts = keptParts(input.parts, view);
   const paidTo = view.techOwns ? "business" : (input.paidTo ?? defaultPaidTo(input.paymentMethod));
   const techPercent = percentOf(view);
   const taxBasisPoints = input.taxBasisPoints ?? null;

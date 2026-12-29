@@ -77,7 +77,7 @@ describe("web Jobs v4 header, views and search", () => {
       "All jobs",
       "Needs you",
       "In progress",
-      "Unpaid",
+      "Not paid",
       "Canceled",
     ]);
   });

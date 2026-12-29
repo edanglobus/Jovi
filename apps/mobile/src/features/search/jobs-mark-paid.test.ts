@@ -352,10 +352,10 @@ describe("Review on Today", () => {
     await settle(1000);
 
     expect(first).toEqual({
-      on: ["Unpaid"],
+      on: ["Not paid"],
       ask: { businessId: A, withUnpaid: true, unpaid: true },
     });
     expect(between).toEqual(["All"]);
-    expect(chipsOn(page)).toEqual(["Unpaid"]);
+    expect(chipsOn(page)).toEqual(["Not paid"]);
   });
 });
