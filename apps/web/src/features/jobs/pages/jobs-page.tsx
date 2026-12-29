@@ -2,7 +2,7 @@ import "../jobs.css";
 import type { JobsTablePage, JobsTableRow } from "@jovi/shared";
 import { DRAWER_ROOM, FilterChips } from "@jovi/ui/web";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { t } from "../../../i18n";
 import { useUserId } from "../../auth";
 import { ImportLink } from "../../imports";
@@ -19,7 +19,7 @@ import { NoJobsYet } from "../components/NoJobsYet";
 import { LinkedJobBanner, StateBanner } from "../components/StateBanner";
 import { jobsPageDrill, type LinkedJob, linkedJob, linkedView, type PageDrill } from "../drill";
 import { filterChips } from "../filter-chips";
-import { type GiveJob, useGiveJob } from "../hooks/use-give-job";
+import { type GiveJob, type GiveTo, useGiveJob } from "../hooks/use-give-job";
 import type { JobPanelView } from "../hooks/use-job-panel";
 import { useJobs } from "../hooks/use-jobs";
 import type { JobsPages } from "../hooks/use-jobs-pages";
@@ -80,6 +80,9 @@ interface NewLook {
   businessId: string;
   me: string | null;
   give: GiveJob<JobsTableRow>;
+  onGiveMany: (jobs: readonly JobsTableRow[], to: GiveTo) => void;
+  isOneOfMany: (jobId: string) => boolean;
+  onCanceledMany: (count: number) => void;
 }
 
 type Techs = PanelProps["techs"];
@@ -113,6 +116,8 @@ function Body(props: PanelProps) {
           timeZone={props.timeZone}
           date={props.shownDate}
           canAssign={props.canAssign}
+          canCancel={props.canCancel}
+          techs={props.techs}
           worksAlone={worksAlone(props.techs, props.look.me)}
           selectedId={props.selectedId}
           onSelect={props.onSelect}
@@ -318,21 +323,34 @@ function JobsOfBusiness({ jobs }: { jobs: ReturnType<typeof useJobs> }) {
   const me = useUserId();
   // After a 403 or 404 nothing of the held jobs may show, a question about one either.
   const shownId = jobs.wasRefused || jobs.state === "error" ? null : jobs.businessId;
-  const { say } = useSentMessage(shownId);
+  const { say, sayDone } = useSentMessage(shownId);
+  const [manyIds, setManyIds] = useState<ReadonlySet<string>>(new Set());
+  // An answer runs what stood when its job was sent, before that render.
+  const many = useRef({ to: "", ids: manyIds, given: 0 });
   // Its new tech can take a job out of the list, as under Mine.
   const onOpenGiven = (jobId: string) => {
     give.dropLate(jobId);
     jobs.onOpenNamed(jobId);
   };
-  const give = useGiveJob<JobsTableRow>(shownId, ({ businessId, job, to }) =>
+  const give = useGiveJob<JobsTableRow>(shownId, ({ businessId, job, to }) => {
+    const isOfMany = many.current.to === to.id && many.current.ids.has(job.id);
+    if (isOfMany) many.current.given += 1;
+    const count = isOfMany ? many.current.given : 1;
     say({
       businessId,
-      what: job.customerName ?? job.jobType.name,
+      // The message counts on as each of the chosen jobs is given.
+      what: count > 1 ? t("jobs.choose.jobs", { count }) : (job.customerName ?? job.jobType.name),
       tech: to.name,
-      isMine: to.id === me,
-      onChange: () => onOpenGiven(job.id),
-    }),
-  );
+      isMine: to.id === me && count === 1,
+      onChange: count > 1 ? undefined : () => onOpenGiven(job.id),
+    });
+  });
+  const onGiveMany = (given: readonly JobsTableRow[], to: GiveTo) => {
+    const ids = new Set(given.map(({ id }) => id));
+    many.current = { to: to.id, ids, given: 0 };
+    setManyIds(ids);
+    for (const job of given) give.onGive(job, to);
+  };
   /** Another list: what was said about the one before goes. */
   const forgetThen =
     <Args extends unknown[]>(change: (...args: Args) => void) =>
@@ -344,7 +362,16 @@ function JobsOfBusiness({ jobs }: { jobs: ReturnType<typeof useJobs> }) {
     <JobsPanel
       {...jobs}
       look={
-        isNewLook && jobs.businessId !== null ? { businessId: jobs.businessId, me, give } : null
+        isNewLook && jobs.businessId !== null
+          ? {
+              businessId: jobs.businessId,
+              me,
+              give,
+              onGiveMany,
+              isOneOfMany: (id) => manyIds.size > 1 && manyIds.has(id),
+              onCanceledMany: (count) => sayDone(t("jobs.choose.canceled", { count })),
+            }
+          : null
       }
       late={lateOnce(give.late, jobs.late)}
       onSelect={(id) => {

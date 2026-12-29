@@ -11,15 +11,20 @@ export function GiveCheck<Job extends GiveableJob>({
   give: { question, onSure, onPickFree, onKeep },
   me,
   calendar,
+  isOneOfMany = false,
   onPickAnother,
 }: {
   give: GiveJob<Job>;
   me: string | null;
   calendar: Calendar | null;
+  /** Asked about one of several jobs, so it says which. */
+  isOneOfMany?: boolean;
   /** Opens the list of who can go. */
   onPickAnother: (job: Job) => void;
 }) {
   if (!question) return null;
+  const which = (words: string) =>
+    isOneOfMany ? t("jobs.choose.which", { job: nameOf(question.job), words }) : words;
   if (question.kind === "moving") {
     const { job, to } = question;
     const holder = personName(job.techName);
@@ -31,7 +36,7 @@ export function GiveCheck<Job extends GiveableJob>({
         title={
           isMine ? t("day.ownOnTheWay", { place: placeOf(job) }) : t("jobs.give.moving", words)
         }
-        description={t(bodyKey(isMine, to.id === me), words)}
+        description={which(t(bodyKey(isMine, to.id === me), words))}
         main="stay"
         stay={{
           label: isMine ? t("jobs.give.keepMine") : t("jobs.give.keep", words),
@@ -43,9 +48,10 @@ export function GiveCheck<Job extends GiveableJob>({
   }
   const { job, tech, free } = question;
   const jobs = calendar?.jobs ?? [];
+  const busy = busyText({ tech, techs: free.techs, job: free, timeZone: free.timeZone, jobs });
   return (
     <TechBusyDialog
-      dialog={busyText({ tech, techs: free.techs, job: free, timeZone: free.timeZone, jobs })}
+      dialog={{ ...busy, body: which(busy.body) }}
       anyway={anywayLabel(job.techId === null ? "assign" : "move", tech.name)}
       sending={false}
       onPickAnother={() => {
@@ -57,6 +63,10 @@ export function GiveCheck<Job extends GiveableJob>({
     />
   );
 }
+
+/** "Owen Clark, Lockout". */
+const nameOf = ({ customerName, jobType }: GiveQuestion["job"]) =>
+  [customerName, jobType.name].filter(Boolean).join(", ");
 
 const placeOf = ({ customerName, jobType }: GiveQuestion["job"]) => customerName ?? jobType.name;
 

@@ -72,7 +72,8 @@ export function Menu({
   // back to the button. Base UI gives it back after the action, and takes it from that dialog.
   const pick = (item: MenuItem) => {
     picked.current = true;
-    button.current?.focus();
+    // A button that sticks to the foot of the window is really at the end of its list: the page would jump there.
+    button.current?.focus({ preventScroll: true });
     item.onSelect?.();
   };
   return (

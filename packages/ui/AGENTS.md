@@ -224,6 +224,7 @@ Same names on the phone (B350, above). Each takes its native element's props too
 | `Badge`     | `tone` success \| warning \| error \| info \| neutral, `children` (dot + gray text, no fill)                                                                                                 |
 | `Input`     | `label` (required), `hideLabel?`, `icon?`, `size` md 40 \| lg 48, `hint?`, `error?`, `labelEnd?`, `start?` ("$"), `end?`, `align?` end (money), `errorPath?`                                 |
 | `Checkbox`  | `label` (required), `hideLabel?`, `checked?`, `defaultChecked?`, `onCheckedChange?`, `disabled?`, `indeterminate?`, `hint?`                                                                  |
+| `ChosenBar` | `count`, `label`, `actions` (`label`, `icon?`, `items?` or `onPress?`), `clear`: what can be done with the chosen lines of a list                                                            |
 | `Avatar`    | `name` (required, read aloud, gives initials and tint), `size` sm 24 \| md 32 \| lg 40                                                                                                       |
 | `Segmented` | `label` (required, names the group), `options` `{value, label}[]`, `value?` (`null`: none), `defaultValue?`, `onValueChange?`, `field?` (in a form: label shown, full width on a gray track) |
 | `Card`      | `div` props; white, 1 px line, radius 12, padding 16                                                                                                                                         |

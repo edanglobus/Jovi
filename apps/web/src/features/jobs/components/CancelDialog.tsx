@@ -1,10 +1,10 @@
 // Cancel this job? (B227, design jobs-cancel-job-reason 212:10356): the line under the title,
 // four reasons (Other opens a short text field), then Keep job (the safe choice) and Cancel job.
-import { Button, DrawerPicks, FormNote, Input } from "@jovi/ui/web";
+import { Button, FormNote } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { PanelCheck } from "../../ui";
-import { CANCEL_OTHER_MAX, type CancelChoice, cancelChoices } from "../cancel";
 import type { CancelView } from "../hooks/use-cancel";
+import { CancelReasons } from "./CancelReasons";
 
 export function CancelDialog({ cancel, line }: { cancel: CancelView; line: string }) {
   if (!cancel.open) return null;
@@ -21,22 +21,7 @@ export function CancelDialog({ cancel, line }: { cancel: CancelView; line: strin
         destructive: true,
       }}
     >
-      <DrawerPicks
-        label={t("jobs.cancel.reasons")}
-        items={cancelChoices().map(({ value, label }) => ({ id: value, name: label }))}
-        picked={cancel.choice}
-        onPick={(id) => cancel.onChoice(id as CancelChoice)}
-      />
-      {cancel.choice === "other" ? (
-        <Input
-          label={t("jobs.cancel.otherHint")}
-          hideLabel
-          placeholder={t("jobs.cancel.otherHint")}
-          maxLength={CANCEL_OTHER_MAX}
-          value={cancel.other}
-          onChange={(event) => cancel.onOther(event.target.value)}
-        />
-      ) : null}
+      <CancelReasons {...cancel} />
       {failure ? (
         <div
           style={{

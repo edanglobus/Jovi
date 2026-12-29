@@ -261,3 +261,12 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 - [x] Given no connection, then the gray line says it as before, and its button is white
 - [x] Given a job was given, then the message is dark in Light and light in Dark, with Change and a close on it
 - [x] Given the new look is off, then all of them are today's
+
+## Choose several jobs on the web (B927)
+
+- [x] Given open and closed jobs, then only an open one can be chosen, and the box over the list chooses them all; Clear lets go of them and the keyboard goes on from the list
+- [x] Given two jobs are chosen, when a name is picked under Give to, then each is sent on its own and one message counts them
+- [x] Given one of the chosen has a tech on the way, then the others go and it asks about that one by name
+- [x] Given two jobs are chosen, when they are canceled, then it asks once and each is canceled with the reason
+- [x] Given one of them is refused, then only that one stays chosen, and the question says so
+- [x] Given someone who may neither assign nor cancel, then no line has a box

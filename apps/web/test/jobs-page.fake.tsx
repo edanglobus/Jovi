@@ -648,7 +648,9 @@ const COLUMNS = { job: 0, when: 1, tech: 2, status: 3, amount: 4, action: 5 };
 /** The lines of one cell of a table row. */
 export const cell = (row: Element, column: keyof typeof COLUMNS) =>
   lines(row.querySelectorAll("td")[COLUMNS[column]]);
-export const openButton = (row: Element) => row.querySelector<HTMLButtonElement>("button");
+/** The way into the job, not the box the line is chosen with (B927). */
+export const openButton = (row: Element) =>
+  row.querySelector<HTMLButtonElement>('button:not([role="checkbox"])');
 /** Each band as [title, "3 jobs · $565.00"]. */
 export const bands = () =>
   [...host.querySelectorAll('tbody th[scope="rowgroup"]')].map((one) => lines(one));

@@ -1,16 +1,26 @@
 // Jobs in the new look (B910, design/v4/servlex-look/22-today-colors-web.webp): every job by day, one line
 // each, with its step and how it was paid as solid cells. ADR 0028: JobsTable stands beside it until B920.
 import type { JobsTablePage, JobsTableRow, UnpaidInvoice } from "@jovi/shared";
-import { Button, EmptyState, JobListHead, JobListLine, StepCell, StepTitle } from "@jovi/ui/web";
-import { useId } from "react";
+import {
+  Button,
+  EmptyState,
+  JobListHead,
+  JobListLine,
+  type LineBox,
+  StepCell,
+  StepTitle,
+} from "@jovi/ui/web";
+import { useId, useState } from "react";
 import { t } from "../../../i18n";
 import { objects } from "../../brand";
 import { useNow } from "../../ui";
+import { cancelShown } from "../cancel";
 import { jobRowId, useFocusOnMoved } from "../hooks/use-focus-on-moved";
 import type { GiveJob, GiveTo } from "../hooks/use-give-job";
 import type { JobsPages } from "../hooks/use-jobs-pages";
 import type { DateFilter } from "../jobs";
 import { footText, type ListGroup, type ListRow, listGroups } from "../list-look";
+import { ChosenJobs } from "./ChosenJobs";
 import { GiveCheck } from "./GiveCheck";
 import { TechPick } from "./TechPick";
 
@@ -21,11 +31,17 @@ export interface JobsDaysProps {
   date: DateFilter | null;
   me: string | null;
   canAssign: boolean;
+  canCancel: boolean;
+  techs: readonly GiveTo[];
   worksAlone: boolean;
   give: GiveJob<JobsTableRow>;
   selectedId: string | null;
   onSelect: (id: string) => void;
   onMarkPaid: (invoice: UnpaidInvoice) => void;
+  /** One person got all of these. */
+  onGiveMany: (jobs: readonly JobsTableRow[], to: GiveTo) => void;
+  isOneOfMany: (jobId: string) => boolean;
+  onCanceledMany: (count: number) => void;
   older: JobsPages["older"];
   /** The Not paid pill is on. */
   isUnpaidOnly: boolean;
@@ -48,6 +64,20 @@ export function JobsDays(props: JobsDaysProps) {
   };
   const hasNames = !worksAlone || groups.some(({ rows }) => rows.some(({ tech }) => tech));
   const isEmpty = groups.length === 0;
+  const { boxOf, allBox, chosen, onLeft } = useChosen(props, groups);
+  const onLeftFrom = (left: string[]) => {
+    const [first] = chosen;
+    // The bar goes, so the keyboard goes on from the list.
+    if (left.length === 0 && first) focusOnBox(first.job.id);
+    onLeft(left);
+  };
+  const askedId = give.question?.job.id;
+  const isOneOfMany = askedId !== undefined && props.isOneOfMany(askedId);
+  const onKeep = () => {
+    give.onKeep();
+    // The bar that gave it is gone. After the question: it gives the focus back to nothing.
+    if (isOneOfMany) requestAnimationFrame(() => focusOnBox(askedId));
+  };
   return (
     <section className="jobs-days" aria-label={t("jobs.title")}>
       {isEmpty ? (
@@ -63,10 +93,11 @@ export function JobsDays(props: JobsDaysProps) {
             t("jobs.list.price"),
             t("jobs.list.money"),
           ]}
+          box={allBox}
         />
       )}
       {groups.map((group) => (
-        <Day key={group.id} group={group} {...props} onGive={onGive} />
+        <Day key={group.id} group={group} {...props} onGive={onGive} boxOf={boxOf} />
       ))}
       {isEmpty && !older ? null : (
         <div className="jobs-foot">
@@ -74,15 +105,80 @@ export function JobsDays(props: JobsDaysProps) {
           {older ? <Older older={older} /> : null}
         </div>
       )}
+      {chosen.length > 0 ? (
+        <ChosenJobs
+          chosen={chosen}
+          techs={props.techs}
+          me={me}
+          businessId={props.businessId}
+          canCancel={props.canCancel}
+          onGive={(rows, to) => {
+            const [first] = rows;
+            if (first) keepFocusOn(first.job.id);
+            props.onGiveMany(
+              rows.map(({ job }) => job),
+              to,
+            );
+            // What can't move stays chosen, to do something else with.
+            onLeft(chosen.filter((row) => !rows.includes(row)).map(({ job }) => job.id));
+          }}
+          onLeft={onLeftFrom}
+          onCanceled={props.onCanceledMany}
+        />
+      ) : null}
       {/* No calendar here: the question says when the tech is busy, not with which job. */}
       <GiveCheck
-        give={give}
+        give={{ ...give, onKeep }}
         me={me}
         calendar={null}
+        isOneOfMany={isOneOfMany}
         onPickAnother={({ id }) => props.onSelect(id)}
       />
     </section>
   );
+}
+
+const focusOnBox = (jobId: string) =>
+  document
+    .getElementById(jobRowId(jobId))
+    ?.querySelector<HTMLElement>('[role="checkbox"]')
+    ?.focus();
+
+/** The lines that are chosen. One that leaves the list, or is closed, is not chosen any more. */
+function useChosen(
+  { canAssign, canCancel, worksAlone, give }: JobsDaysProps,
+  groups: readonly ListGroup[],
+) {
+  const [ids, setIds] = useState<ReadonlySet<string>>(new Set());
+  const canChoose = ({ job, canGive }: ListRow) =>
+    !give.sending.has(job.id) &&
+    ((canGive && !worksAlone) || cancelShown(job.status, canCancel && !job.imported));
+  const rows = groups.flatMap((group) => group.rows).filter(canChoose);
+  const chosen = rows.filter(({ job }) => ids.has(job.id));
+  const onLeft = (left: readonly string[]) => setIds(new Set(left));
+  const has = (canAssign && !worksAlone) || canCancel;
+  const boxOf = (row: ListRow): LineBox | null | undefined => {
+    if (!has) return undefined;
+    if (!canChoose(row)) return null;
+    const { job, title } = row;
+    return {
+      label: t("jobs.choose.one", { name: title }),
+      isOn: ids.has(job.id),
+      onChange: (isOn) =>
+        setIds((now) => new Set(isOn ? [...now, job.id] : [...now].filter((id) => id !== job.id))),
+    };
+  };
+  const allBox: LineBox | null | undefined = !has
+    ? undefined
+    : rows.length === 0
+      ? null
+      : {
+          label: t("jobs.choose.all"),
+          isOn: chosen.length === rows.length,
+          isMixed: chosen.length > 0 && chosen.length < rows.length,
+          onChange: (isOn) => onLeft(isOn ? rows.map(({ job }) => job.id) : []),
+        };
+  return { boxOf, allBox, chosen, onLeft };
 }
 
 /** Not `disabled` while it loads: the focus stays on it. */
@@ -118,6 +214,7 @@ function Nothing({ onlyUnpaid, onClearFilters }: JobsDaysProps) {
 
 type RowActions = Omit<JobsDaysProps, "page" | "older"> & {
   onGive: (row: ListRow, to: GiveTo) => void;
+  boxOf: (row: ListRow) => LineBox | null | undefined;
 };
 
 function Day({
@@ -145,6 +242,7 @@ function Line({ row, ...actions }: { row: ListRow } & RowActions) {
   return (
     <JobListLine
       id={jobRowId(job.id)}
+      box={actions.boxOf(row)}
       time={time}
       title={title}
       line={line}
