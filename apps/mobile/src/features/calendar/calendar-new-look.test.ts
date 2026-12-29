@@ -32,6 +32,7 @@ vi.mock("@tanstack/react-query", async () =>
 vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui());
 vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
+vi.mock("../brand", async () => (await import("../../../test/screen.fake")).brand());
 vi.mock("../shell", async () => ({
   ...(await (await import("../../../test/screen.fake")).shell()),
   useBusinessNames: () => ({}),
@@ -83,7 +84,7 @@ it("Given a job or an empty place is pressed, then the job opens, or New job on 
   });
 });
 
-it("Given another day is pressed, then its jobs show from the same read; a free one says what a press does", async () => {
+it("Given another day is pressed, then its jobs show from the same read; a free one has a van, no hours and New job on that day", async () => {
   jobs = [omar, job("d1", { start: "2026-12-23T16:00:00.000Z", customerName: "Ben Ross" })];
   const page = await openPage();
   const asked = api.asked("getCalendar").length;
@@ -91,7 +92,19 @@ it("Given another day is pressed, then its jobs show from the same read; a free 
   expect(page.words()).toContain("December 23, 1 job");
   expect(grid(page)?.columns.flatMap((one) => one.jobs.map(({ title }) => title))).toEqual(["Ben"]);
   await page.press("24");
-  expect(page.words()).toContain("Press a free time to add a job there.");
+  expect(grid(page)).toBeUndefined();
+  expect(page.parts("ThingCard")).toMatchObject([
+    {
+      thing: "van",
+      title: "A free day",
+      body: "Dani, Mike and Carlos have no jobs. Add one and it shows here.",
+    },
+  ]);
+  await page.press("New job");
+  expect(seen.router.push).toHaveBeenLastCalledWith({
+    pathname: "/new-job",
+    params: { businessId: A, scheduledAt: "2026-12-24T14:00:00.000Z" },
+  });
   expect(api.asked("getCalendar")).toHaveLength(asked);
 });
 
@@ -105,7 +118,7 @@ it("Given the read is refused or fails, then there are no hours and the page say
   api.routes.getCalendar = () => bad("internal_error", 500);
   const failed = await openPage();
   expect(grid(failed)).toBeUndefined();
-  expect(failed.words()).toContain("Your calendar didn't load");
+  expect(failed.parts("NotLoaded")).toMatchObject([{ title: "The calendar" }]);
   await leave();
   api.routes.getCalendar = () => bad("permission_denied", 403);
   const refused = await openPage();

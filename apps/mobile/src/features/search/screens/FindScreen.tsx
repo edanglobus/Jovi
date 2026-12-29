@@ -8,6 +8,7 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
+import { ThingCard } from "../../brand";
 import { BackPage } from "../../shell";
 import { jobRoute } from "../../tech-job";
 import { findCustomerRow, findJobRow, newJobFor } from "../find-look";
@@ -148,7 +149,15 @@ function Note({ find }: Read) {
     );
   }
   if (asked === null || isLooking || jobs.shown.length + customers.length > 0) return null;
-  return <FormNote announce>{t("find.nothing", { typed: typed.trim() })}</FormNote>;
+  return (
+    <View accessible aria-live="polite">
+      <ThingCard
+        thing="search"
+        title={t("find.nothingTitle", { typed: typed.trim() })}
+        body={t("find.nothingBody")}
+      />
+    </View>
+  );
 }
 
 function Group({ title, more, children }: { title: string; more: number; children: ReactNode }) {

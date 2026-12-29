@@ -11,6 +11,7 @@ import type { ReactNode } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { type TextKey, t } from "../../../i18n";
 import { useIsNewLook } from "../../appearance";
+import { NotLoaded } from "../../shell";
 
 export function PageFrame({
   title,
@@ -63,6 +64,10 @@ export function NotReady({
   words: Words;
   readAgain?: () => void;
 }) {
+  const isNewLook = useIsNewLook();
+  if (isNewLook && state === "failed" && readAgain) {
+    return <NotLoaded what={t("notLoaded.page")} onRetry={readAgain} />;
+  }
   const { tone, body } = LOOKS[state];
   const canRetry = state === "failed" || state === "offline";
   const title = state === "loading" || state === "failed" ? words[state] : t(`priced.${state}`);

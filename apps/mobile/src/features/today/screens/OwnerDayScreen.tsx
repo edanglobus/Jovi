@@ -18,6 +18,7 @@ import { PendingJoin, usePendingJoin } from "../../team";
 import { OffersToTake, OfferToast, OutboxBar, TakingSwitches, useJobMoves } from "../../tech-job";
 import { MyThanks } from "../../thanks";
 import { NoJobsAhead } from "../components/NoJobsAhead";
+import { NothingToday } from "../components/NothingToday";
 import { WorkElsewhere } from "../components/WorkElsewhere";
 import { useOwnerDay } from "../hooks/use-owner-day";
 import { useSwipeHint } from "../hooks/use-swipe-hint";
@@ -28,7 +29,7 @@ export function OwnerDayScreen({
   signedIn: NonNullable<ReturnType<typeof useSignedIn>>;
 }) {
   const own = useOwnerDay(signedIn);
-  const { days, has, isFirstDay, isQuiet, name, shown, tech, worksElsewhere } = own;
+  const { days, has, isQuiet, name, nothing, shown, tech, welcomes, worksElsewhere } = own;
   const join = usePendingJoin();
   useAskAfterJoining(join.isOpen);
   const [doingNow, setDoingNow] = useState<NowJob | null>(null);
@@ -41,7 +42,7 @@ export function OwnerDayScreen({
   const isOneBoard = shown.boards.length === 1;
   const offerCards = has("offers") ? <OffersToTake offers={shown.offers} /> : null;
   // The mascot stands in the page here, so the picture behind it never has him.
-  useDayOnPage({ jobs: null, hasMascot: isQuiet || isFirstDay });
+  useDayOnPage({ jobs: null, hasMascot: isQuiet });
 
   return (
     <>
@@ -59,10 +60,16 @@ export function OwnerDayScreen({
         {/* Saved moves and closes the API refused (B28, B94) come before every part. */}
         <OutboxBar />
         {shown.note ? <ReadNote {...shown.note} /> : null}
-        <DayHead days={days} name={name} />
+        {welcomes ? (
+          <GetStartedCard businessId={welcomes} welcome={{ name }} />
+        ) : nothing ? (
+          <NothingToday line={nothing.line} />
+        ) : (
+          <DayHead days={days} name={name} />
+        )}
         {moveView}
-        {isQuiet ? (
-          <NoJobsAhead name={name} line={t("day.quietLine")} hasMascot={!isFirstDay} />
+        {isQuiet && !welcomes && !nothing ? (
+          <NoJobsAhead name={name} line={t("day.quietLine")} />
         ) : null}
         <UnfinishedJobs />
         {isOneBoard ? null : offerCards}
@@ -79,7 +86,7 @@ export function OwnerDayScreen({
             movingId={movingId}
           >
             {isOneBoard ? offerCards : null}
-            <GetStartedCard businessId={read.businessId} />
+            {welcomes ? null : <GetStartedCard businessId={read.businessId} />}
           </DayBoard>
         ))}
         {worksElsewhere ? (

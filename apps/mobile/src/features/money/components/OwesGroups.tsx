@@ -5,7 +5,7 @@ import { FormNote, GroupCard, JobRow } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { View } from "react-native";
 import { t } from "../../../i18n";
-import { useBusinessTimeZone } from "../../shell";
+import { NotLoaded, useBusinessTimeZone } from "../../shell";
 import { useJobsToSettle } from "../hooks/use-jobs-to-settle";
 import { useOwnerBalances } from "../hooks/use-owner-balances";
 import { useSettle } from "../hooks/use-settle";
@@ -40,7 +40,11 @@ export function OwesGroups({
     return (
       <View style={BLOCK}>
         {name ? <FormNote>{name}</FormNote> : null}
-        <NotRead state={view.state} message={view.message} onRetry={retry} />
+        {view.state === "failed" ? (
+          <NotLoaded what={t("tabs.money")} tab="money" onRetry={retry} />
+        ) : (
+          <NotRead state={view.state} message={view.message} onRetry={retry} />
+        )}
       </View>
     );
   }

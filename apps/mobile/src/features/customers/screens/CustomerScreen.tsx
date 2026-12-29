@@ -89,7 +89,7 @@ function Customer({ businessId, customerId, businesses }: Ids & { businesses: Bu
   if (!customer) {
     return (
       <Page title={t("customers.one")}>
-        <CustomersNote state={state === "ready" ? "failed" : state} onRetry={readAgain} />
+        <CustomersNote isOne state={state === "ready" ? "failed" : state} onRetry={readAgain} />
       </Page>
     );
   }

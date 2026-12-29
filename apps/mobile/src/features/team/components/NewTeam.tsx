@@ -1,21 +1,14 @@
 // Team in the new look (B914, design/v4/servlex-look/8-the-business.webp): where each tech is now, who still has to join,
 // and one button at the bottom. Words in ../team-look.ts.
 import { tokens } from "@jovi/shared";
-import {
-  Button,
-  EmptyRow,
-  FormNote,
-  GroupCard,
-  JobRow,
-  LoadingRows,
-  NewGroups,
-  PageFooter,
-} from "@jovi/ui";
+import { Button, FormNote, GroupCard, JobRow, LoadingRows, NewGroups, PageFooter } from "@jovi/ui";
 import { router } from "expo-router";
 import { RefreshControl, ScrollView, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
-import { BackPage } from "../../shell";
+import { useOffline } from "../../auth";
+import { ThingCard } from "../../brand";
+import { BackPage, NotLoaded, ReadNote } from "../../shell";
 import { useTeam } from "../hooks/use-team";
 import { inviteHref, type TeamView } from "../team";
 import { type BoardRead, boardNow, teamNow, techLook, waitingLook } from "../team-look";
@@ -23,7 +16,7 @@ import { type BoardRead, boardNow, teamNow, techLook, waitingLook } from "../tea
 type Props = { businessId: string; read: BoardRead | undefined };
 
 export function NewTeam({ businessId, read }: Props) {
-  const { view, isReading, isPulled, pull, readAgain } = useTeam(businessId);
+  const { view, isPulled, pull, readAgain } = useTeam(businessId);
   const { bottom } = useSafeAreaInsets();
   const ready = view.kind === "ready" ? view : null;
   return (
@@ -52,7 +45,7 @@ export function NewTeam({ businessId, read }: Props) {
           {view.kind === "ready" ? (
             <Ready view={view} read={read} />
           ) : (
-            <NotReady view={view} isReading={isReading} onReadAgain={readAgain} />
+            <NotReady view={view} onReadAgain={readAgain} />
           )}
         </ScrollView>
       </BackPage>
@@ -95,9 +88,7 @@ function Ready({ view, read }: { view: ReadyView; read: BoardRead | undefined })
         </GroupCard>
       ) : null}
       {view.empty ? (
-        <GroupCard>
-          <EmptyRow icon="users" title={t("team.look.empty")} body={t("team.look.emptyBody")} />
-        </GroupCard>
+        <ThingCard thing="team" title={t("team.look.empty")} body={t("team.look.emptyBody")} />
       ) : null}
     </>
   );
@@ -105,13 +96,12 @@ function Ready({ view, read }: { view: ReadyView; read: BoardRead | undefined })
 
 function NotReady({
   view,
-  isReading,
   onReadAgain,
 }: {
   view: Exclude<TeamView, ReadyView>;
-  isReading: boolean;
   onReadAgain: () => void;
 }) {
+  const isOffline = useOffline();
   if (view.kind === "loading") {
     return (
       <GroupCard title={view.text}>
@@ -120,14 +110,8 @@ function NotReady({
     );
   }
   if (view.kind === "refused") return <FormNote announce>{view.text}</FormNote>;
-  return (
-    <>
-      <FormNote tone="error">{view.text}</FormNote>
-      <Button variant="secondary" loading={isReading} onPress={onReadAgain}>
-        {view.retry}
-      </Button>
-    </>
-  );
+  if (!isOffline) return <NotLoaded what={t("notLoaded.team")} onRetry={onReadAgain} />;
+  return <ReadNote text={view.text} retry={{ label: view.retry, onPress: onReadAgain }} />;
 }
 
 const styles = StyleSheet.create({

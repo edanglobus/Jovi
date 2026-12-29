@@ -339,7 +339,7 @@ const UI_PARTS = (
   "AmountCard AmountInput Avatar CountBadge Badge BarList Button Card CardPart ChartCard Checkbox ChoiceChips ChoicePair CodeBoxes ColumnChart " +
   "CompareTable CopyRow CountField CountRow DateStepper DayCard DayNumbers DetailPage Dialog DisclosureRow DonePage EmptyRow EmptyState " +
   "FilterChips FormNote FormPage FramePlayer GroupCard HeadCard Icon IconButton InfoRow Input InputRow " +
-  "JobRow LegacyButton ListRow Logo MoneyLines MonthGrid MoreRow NoteBox Notice NumberColumns OfferRail OutlineRows PageFooter PagePicture " +
+  "JobRow LegacyButton ListRow Logo MoneyLines MonthGrid MoreRow NoteBox Notice NumberColumns OfferRail OutlineRows PageFooter ProblemCard PaleBlue PagePicture " +
   "LoadingRows PageSection PasswordInput PeekOver PhoneInput PictureChoices ProgressBar QuickActions RunningChart Segmented ShareChoices SheetPage StartPage " +
   "StateCard StatStrip StepGroup StepLine StepRow StepTiles SwipeHint TabBar TextField TextLink WelcomePage"
 ).split(" ");
@@ -582,6 +582,8 @@ export async function shell() {
     BackPage: backPage(pageBack.usePageBack as never),
     ReadNote: ({ text, line, isError, retry }: Props) =>
       host("ReadNote", { body: text, note: line, isError }, action(retry)),
+    NotLoaded: ({ what, onRetry }: Props) =>
+      host("NotLoaded", { title: what }, action({ label: "Try again", onPress: onRetry })),
     EditPage: ({ save, problem, children, ...props }: Props) =>
       host("EditPage", props, [children, problem, action(save)]),
     TabScreen: (props: Props) =>
@@ -611,6 +613,13 @@ export async function search() {
     JobsList: () => null,
   };
 }
+
+/** The mascot and the 3D things, by name. */
+export const brand = () => ({
+  Mascot: "Mascot",
+  ThingCard: ({ thing, title, body, children }: Props) =>
+    host("ThingCard", { thing, title, body }, children),
+});
 
 export async function newJob() {
   return {
@@ -682,7 +691,15 @@ function walkComponent(
 }
 
 // The `action` of a sheet or a state card is words with a press; a group card's is an element.
-const TAKES_WORDS = ["SheetPage", "StateCard", "DayCard", "JobRow"];
+const TAKES_WORDS = [
+  "SheetPage",
+  "ThingCard",
+  "NotLoaded",
+  "ProblemCard",
+  "StateCard",
+  "DayCard",
+  "JobRow",
+];
 const slotsOf = (type: string) =>
   SLOTS.filter(
     (name) =>

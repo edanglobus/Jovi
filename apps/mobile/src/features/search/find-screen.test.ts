@@ -29,7 +29,7 @@ vi.mock("expo-linking", async () => (await import("../../../test/screen.fake")).
 vi.mock("expo-crypto", async () => (await import("../../../test/screen.fake")).expoCrypto());
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
 vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shell());
-vi.mock("../brand", () => ({ Mascot: "Mascot" }));
+vi.mock("../brand", async () => (await import("../../../test/screen.fake")).brand());
 vi.mock("../customers", async () => vi.importActual<object>("../customers/routes"));
 vi.mock("../new-job", async () => (await import("../../../test/screen.fake")).newJob());
 vi.mock("../tech-job", async () => vi.importActual<object>("../tech-job/routes"));
@@ -200,7 +200,13 @@ describe("Find on the phone", () => {
 
     await type(page, "zz");
 
-    expect(page.text()).toContain('Nothing fits "zz". Try a name, a phone number');
+    expect(page.parts("ThingCard")).toMatchObject([
+      {
+        thing: "search",
+        title: 'Nothing fits "zz"',
+        body: "Try a street, or the last digits of a phone.",
+      },
+    ]);
     expect(page.rows().map(({ title }) => title)).toEqual(["New job"]);
   });
 

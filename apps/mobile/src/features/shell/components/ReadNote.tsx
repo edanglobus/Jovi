@@ -1,7 +1,8 @@
 // What a page says in the place of what it could not read, or while it reads (B354).
 import { tokens } from "@jovi/shared";
-import { Button, FormNote } from "@jovi/ui";
+import { Button, FormNote, ProblemCard } from "@jovi/ui";
 import { StyleSheet, View } from "react-native";
+import { useIsNewLook } from "../../appearance";
 
 type Props = {
   text: string;
@@ -13,6 +14,11 @@ type Props = {
 };
 
 export function ReadNote({ text, line, isError = false, retry }: Props) {
+  const isNewLook = useIsNewLook();
+  // Only words while it reads: a line of its own is enough.
+  if (isNewLook && (line || retry)) {
+    return <ProblemCard isAnnounced title={text} body={line} action={retry} />;
+  }
   return (
     <View style={styles.note}>
       {/* Both lines are one stop for a screen reader, and both are read out. */}

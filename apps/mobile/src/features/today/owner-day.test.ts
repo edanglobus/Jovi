@@ -31,6 +31,7 @@ const read = vi.hoisted(() => ({
     rail: { toast: () => null },
   },
   move: vi.fn(),
+  newJob: vi.fn(),
   movingId: null as string | null,
   isNewLook: true,
   isFirstDay: false,
@@ -53,12 +54,18 @@ vi.mock("../shell", async () => ({
     { id: "0193b6a0-7c00-7000-8000-00000000000b", name: "Lone Star" },
   ],
 }));
-vi.mock("../new-job", () => ({ UnfinishedJobs: () => null }));
+vi.mock("../new-job", () => ({
+  UnfinishedJobs: () => null,
+  useNewJobAction: () => ({ creates: true, onPress: read.newJob }),
+}));
 vi.mock("../appearance", () => ({
   useIsNewLook: () => read.isNewLook,
   useDayOnPage: (day: { jobs: unknown; hasMascot: boolean }) => void read.onPage.push(day),
 }));
-vi.mock("../brand", () => ({ Mascot: () => "Bax" }));
+vi.mock("../brand", async () => ({
+  ...(await import("../../../test/screen.fake")).brand(),
+  Mascot: () => "Bax",
+}));
 vi.mock("../board", async () => ({
   ...(await vi.importActual<object>("../board/day-look")),
   ...(await vi.importActual<object>("../board/components/DayBoard")),
@@ -66,7 +73,8 @@ vi.mock("../board", async () => ({
   boardBusinesses: () => read.boards.map(({ businessId }) => businessId),
   useBoards: () => read.boards,
   useMayShowGetStarted: () => read.isFirstDay,
-  GetStartedCard: () => null,
+  GetStartedCard: ({ welcome }: { welcome?: { name: string } }) =>
+    welcome ? `Welcome, ${welcome.name}` : "First steps",
 }));
 vi.mock("../board/components/BoardJobActions", () => ({ BoardJobActions: () => null }));
 vi.mock("./screens/TechDayScreen", () => ({ TechDayScreen: () => "A tech's day" }));
@@ -224,17 +232,51 @@ describe("no jobs ahead", () => {
     expect(read.onPage.at(-1)?.hasMascot).toBe(true);
   });
 
-  it("Given an offer waits for an answer, or a first day, then he is not there twice or too early", async () => {
+  it("Given an offer waits for an answer, then he is not there too early", async () => {
     seen.businesses = { [A]: [...OWNER, ...TECH] };
     read.boards = [show({ closed: [done] })];
     read.offers = { ...read.offers, count: 1 };
     expect((await open(TodayPage)).words()).not.toContain("Bax");
-    await leave();
-    read.offers = { ...read.offers, count: 0 };
-    read.isFirstDay = true;
+  });
+
+  it("Given not one job today (B937), then a cup of coffee says when tomorrow starts and adds a job, with no blue card and no Bax", async () => {
+    const tomorrow = job("t1", { status: "accepted", scheduledAt: "2026-12-23T14:30:00.000Z" });
+    read.boards = [show({ comingUp: { jobs: [tomorrow], count: 1 } })];
     const page = await open(TodayPage);
-    expect(page.words()).toContain("No jobs ahead, Noa");
+
+    expect(page.parts("ThingCard")).toMatchObject([
+      {
+        thing: "done",
+        title: "Nothing today",
+        body: "The day is free. Tomorrow starts at 8:30\u00a0AM.",
+      },
+    ]);
+    expect(page.parts("DayCard")).toEqual([]);
     expect(page.words()).not.toContain("Bax");
+    await page.press("Add a job for today");
+    expect(read.newJob).toHaveBeenCalledOnce();
+    await leave();
+
+    read.boards = [show({})];
+    expect((await open(TodayPage)).parts("ThingCard")).toMatchObject([
+      { body: "The day is free." },
+    ]);
+  });
+
+  it("Given a new owner with no job today, then the first steps are the page; given jobs, then they stand in the day", async () => {
+    read.isFirstDay = true;
+    read.boards = [show({})];
+    const empty = await open(TodayPage);
+    expect(empty.words()).toContain("Welcome, Noa");
+    expect(empty.words()).not.toContain("First steps");
+    expect(empty.parts("ThingCard")).toEqual([]);
+    expect(empty.parts("DayCard")).toEqual([]);
+    await leave();
+
+    read.boards = [show({ today: [kevins] })];
+    const busy = await open(TodayPage);
+    expect(busy.words()).toContain("First steps");
+    expect(busy.parts("DayCard")).toHaveLength(1);
   });
 
   it("Given a second business is not read yet, then nothing says there are no jobs", async () => {

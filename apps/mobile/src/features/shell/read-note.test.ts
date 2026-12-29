@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { leave, open, start } from "../../../test/screen.fake";
 import { ReadNote } from "./components/ReadNote";
 
+vi.mock("../appearance", () => ({ useIsNewLook: () => false }));
 vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
 vi.mock("react-native", async () => (await import("../../../test/screen.fake")).reactNative());
 vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui());

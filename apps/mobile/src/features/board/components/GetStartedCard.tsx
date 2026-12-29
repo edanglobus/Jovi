@@ -3,13 +3,26 @@ import { tokens } from "@jovi/shared";
 import { Button, Card, IconButton, ProgressBar, StepRow, space, themed } from "@jovi/ui";
 import { type Href, router } from "expo-router";
 import { Text, View } from "react-native";
+import { useIsNewLook } from "../../appearance";
 import { MascotPeek } from "../../brand";
 import { useGetStarted } from "../hooks/use-get-started";
+import { FirstSteps } from "./FirstSteps";
 
-export function GetStartedCard({ businessId }: { businessId: string }) {
+export function GetStartedCard({
+  businessId,
+  welcome = null,
+}: {
+  businessId: string;
+  /** In the new look, on a day with nothing else yet: who is welcomed. */
+  welcome?: { name: string | null } | null;
+}) {
   const styles = useStyles();
+  const isNewLook = useIsNewLook();
   const { card, failed, hiding, hide } = useGetStarted(businessId);
   if (!card) return null;
+  if (isNewLook) {
+    return <FirstSteps {...{ card, welcome, failed }} onHide={hiding ? null : hide} />;
+  }
   return (
     <MascotPeek>
       <Card>

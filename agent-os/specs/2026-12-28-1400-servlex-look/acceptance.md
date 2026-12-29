@@ -490,6 +490,22 @@ Picture `32-estimates-invoices-team.webp`. With the new look on; what may be don
 - [x] Given an estimate or invoice was sent, answered or paid, then What happened says each with its day, the newest first
 - [x] Given the new look is off, then both pages are today's
 
+## Empty, first day and error pages on the phone (B937)
+
+Picture `11-empty-and-error.webp`; the 3D pictures and the words are the web's (B919). With the new look on.
+
+- [x] Given a business with no jobs, customers, techs or balances yet, then a card has a 3D picture over what comes there, with the one next step where there is one
+- [x] Given a filter or a search nothing fits, on Jobs, Customers or Find, then the picture is a torch, and what clears a filter is there as before
+- [x] Given nothing needs the owner, or everyone has paid, then the picture is a cup of coffee: good news
+- [x] Given a day without jobs in Calendar, then the picture is a van, and New job opens with that day while it is ahead
+- [x] Given Today with no job at all, then it says "Nothing today", when tomorrow starts, and a gray button adds a job; with jobs that are all done, it is the mascot as before
+- [x] Given a page that didn't load, then a barrier says "This one is on us", with Tell us (Help) and Try again; Money and Jobs also lead to the tabs that still work
+- [x] Given a part that didn't load, or no connection, then a white card says it, with Try again beside it, and no picture
+- [x] Given an address with no page, then it says nobody lives there, with the mascot before three doors, a way to Find and Go to Today
+- [x] Given a new owner's Today, then the blue card says how many small things are left, the mascot welcomes them by name, and each first step has its own button; a done one has a green check
+- [x] Given a screen reader, then no picture is read: the words say it all
+- [x] Given the new look is off, then every one of them is today's
+
 ## The iPhone version for the test (B906)
 
 - [x] Given a `testflight` build, then each person picks the new look on their own phone, and a store build stays on today's

@@ -7,6 +7,6 @@ export { DayBoard } from "./components/DayBoard";
 export { DayHead } from "./components/DayHead";
 export { DaySteps } from "./components/DaySteps";
 export { GetStartedCard } from "./components/GetStartedCard";
-export { canSwipe, type DayAct, type DayHint, daysOf, hasSwipes } from "./day-look";
+export { canSwipe, type DayAct, type DayHint, daysOf, hasSwipes, nothingToday } from "./day-look";
 export { useBoards } from "./hooks/use-board";
 export { useMayShowGetStarted } from "./hooks/use-get-started";
