@@ -22,7 +22,7 @@ const hows = () =>
   }));
 const others = () =>
   (["check", "venmo"] as const).map((value) => ({ value, label: t(`close.method.${value}`) }));
-const receivers = (techName: string | null) => [
+export const receivers = (techName: string | null) => [
   {
     value: "tech" as const,
     label: techName ? t("close.owner.hasIt", { name: techName }) : t("close.paidTo.tech"),
@@ -30,16 +30,7 @@ const receivers = (techName: string | null) => [
   { value: "business" as const, label: t("close.paidTo.business") },
 ];
 
-export function PaidCard({
-  form,
-  amountText,
-  isTold,
-  techName,
-  asksWho,
-  notPaidHint,
-  disabled,
-  onChange,
-}: {
+export interface PaidProps {
   form: CloseForm;
   /** The price told on the phone until one is typed. */
   amountText: string;
@@ -51,7 +42,18 @@ export function PaidCard({
   notPaidHint: string;
   disabled: boolean;
   onChange: (form: CloseForm) => void;
-}) {
+}
+
+export function PaidCard({
+  form,
+  amountText,
+  isTold,
+  techName,
+  asksWho,
+  notPaidHint,
+  disabled,
+  onChange,
+}: PaidProps) {
   const { paymentMethod } = form;
   const otherMethod = paymentMethod === "check" || paymentMethod === "venmo" ? paymentMethod : null;
   return (

@@ -17,6 +17,7 @@ import {
   type Refused,
   refusedOf,
   type SettleGroup,
+  type StepColor,
   valueOrThrow,
 } from "@jovi/shared";
 import { personName, t } from "../../i18n";
@@ -69,6 +70,8 @@ export function toSettleRow(list: JobsToSettle | Refused | undefined): {
 export type SettleGroupView = {
   id: string;
   title: string;
+  /** The title's color in the new look: red is not paid, orange is to pay, green is coming to the owner. */
+  titleStep: StepColor | undefined;
   /** Under the title: how many jobs since the last settle-up. */
   line: string | undefined;
   /** The customers' sum. A tech's is in the title. */
@@ -97,7 +100,14 @@ export function settleGroupView(
   const { techId, techName, totalCents: cents } = group;
   if (techId === null) {
     const title = t("money.toSettle.customersOwe");
-    return { id: group.kind, title, line: undefined, amount: money(cents), settle: null };
+    return {
+      id: group.kind,
+      title,
+      titleStep: "late",
+      line: undefined,
+      amount: money(cents),
+      settle: null,
+    };
   }
   const name = personName(techName);
   const first = firstNames(groups.filter((one) => one.techId !== null))(group);
@@ -112,6 +122,7 @@ export function settleGroupView(
   return {
     id: techId,
     title,
+    titleStep: cents < 0 ? "done" : cents > 0 ? "needsTech" : undefined,
     line: jobsLine(group, look.timeZone),
     amount: undefined,
     settle: canSettle

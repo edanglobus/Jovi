@@ -3,6 +3,7 @@
 // Specs: agent-os/specs/2026-12-22-0900-ux-review, 2026-12-14-1620-close-job-screens,
 // 2026-12-14-2020-tech-offline, 2026-12-21-0230-close-photo, 2026-12-26-0500-phone-owner-close
 import { seesOwnOnly } from "@jovi/shared";
+import { NewGroups } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { useIsNewLook } from "../../appearance";
 import { useSignedIn } from "../../auth";
@@ -40,9 +41,14 @@ export function CloseJobScreen(props: Props) {
   };
   if (isNewLook && mode === "done" && !owner) {
     const { jobId, number = null, job } = props;
-    return <CloseOwnJob {...shared} {...{ businessId, jobId, number, job }} />;
+    return (
+      <NewGroups>
+        <CloseOwnJob {...shared} {...{ businessId, jobId, number, job }} />
+      </NewGroups>
+    );
   }
-  return <CloseOnPage {...props} {...shared} />;
+  const page = <CloseOnPage {...props} {...shared} />;
+  return isNewLook ? <NewGroups>{page}</NewGroups> : page;
 }
 
 function CloseOnPage({

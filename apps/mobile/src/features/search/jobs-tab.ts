@@ -16,6 +16,7 @@ import {
   jobsGroupKind,
   jobsGroupViews,
   owedOn,
+  type StepColor,
   shortAddress,
   statusWord,
   type TodayPart,
@@ -37,6 +38,7 @@ import {
 } from "../job-words";
 import { owedText, toMarkPaid, type UnpaidJob } from "../not-paid";
 import { whoTakesItRoute } from "../who-takes-it";
+import { GROUP_COLORS, type RowLook, rowLook } from "./jobs-look";
 import {
   filtersChip,
   type JobsListState,
@@ -115,17 +117,30 @@ export function jobsChips(
       ? t("search.chip.needsYouCount", { count: needsYouJobs })
       : t("search.chip.needsYou"),
     on: quick === "needs_you",
+    color: "needsTech" as const,
   };
   // Canceled has its own chip already.
   const picked = pickChips(isCanceled ? { ...picks, status: null } : picks, ctx);
   return [
     { id: "all", label: t("search.chip.all"), on: quick === null && picks.status === null },
     ...(seesAll(actions) ? [needsYou] : []),
-    { id: "in_progress", label: t("search.chip.inProgress"), on: quick === "in_progress" },
+    {
+      id: "in_progress",
+      label: t("search.chip.inProgress"),
+      on: quick === "in_progress",
+      color: "arrived",
+    },
     ...(seesUnpaid(actions)
-      ? [{ id: "unpaid", label: t("search.chip.unpaid"), on: quick === "unpaid" }]
+      ? [
+          {
+            id: "unpaid",
+            label: t("search.chip.unpaid"),
+            on: quick === "unpaid",
+            color: "late" as const,
+          },
+        ]
       : []),
-    { id: "canceled", label: statusLabel("canceled"), on: isCanceled },
+    { id: "canceled", label: statusLabel("canceled"), on: isCanceled, color: "waiting" },
     ...picked.map((label, index) => ({ id: `pick-${index}`, label, on: true })),
     { id: "filters", label: filtersChip(picks), on: false },
   ];
@@ -187,6 +202,7 @@ export interface JobRow {
   amount: string | null;
   button: RowButton | null;
   opens: ReturnType<typeof jobRowRoute>;
+  look: RowLook;
 }
 
 export interface JobRowGroup {
@@ -194,6 +210,7 @@ export interface JobRowGroup {
   /** None on a tech's own list. */
   title?: string;
   count?: string;
+  color?: StepColor;
   /** Done today: it starts as one line, when there is something to do over it. */
   isFinished?: boolean;
   rows: JobRow[];
@@ -330,7 +347,34 @@ function tableRow(
     amount: job.needsYou || owedOn(job) ? null : amountOf(job),
     button: buttonOf(job, title, view),
     opens: opensOf(job, view),
+    look: rowLook(job, {
+      timeZone: page.timeZone,
+      tech: job.techId ? personName(job.techName) : (job.techName ?? ""),
+      day: null,
+      why: whyOf(job, page, view),
+      moved: originalText(job, page.timeZone),
+    }),
   };
+}
+
+/** After the work: "Rekey, not paid, no price yet". */
+const whyOwed = (cents: number | null) =>
+  cents === null ? t("search.line.noPriceYet") : owedText(cents);
+
+/** Why a row needs a look, for the new look: late and not paid are red, the rest orange. */
+function whyOf(job: JobsTableRow, page: JobsTablePage, { now }: View) {
+  const reason = needsYouLine(job, page, now);
+  const owed = owedOn(job);
+  const unpaid = owed && whyOwed(owed.cents);
+  if (reason) {
+    const color: StepColor = job.needsYou === "late" ? "late" : "needsTech";
+    return { text: commas([reason.line, unpaid]), color };
+  }
+  if (!unpaid) return null;
+  // Only Needs you holds jobs of any day.
+  const day =
+    job.needsYou === "unpaid" && job.day !== page.today ? dayText(job.start, page.timeZone) : null;
+  return { text: commas([unpaid, day]), color: "late" as const };
 }
 
 const GROUP_TITLES: Record<Exclude<JobsGroupKind, "other_day">, TextKey> = {
@@ -366,6 +410,12 @@ function groupTitle(
   return kind === "other_day" ? jobsDayText(day ?? today, today) : t(GROUP_TITLES[kind]);
 }
 
+function groupColor({ day, part }: JobsGroupView, today: string): StepColor {
+  if (part) return GROUP_COLORS[part];
+  if (day === null) return GROUP_COLORS.needs_you;
+  return day < today ? GROUP_COLORS.behind : GROUP_COLORS.ahead;
+}
+
 /** The groups in the API's order, today in its parts, with the count of the whole group. */
 export function jobGroups(page: JobsTablePage, view: View): JobRowGroup[] {
   const hasNeedsYou = page.groups.some((group) => group.day === null);
@@ -374,6 +424,7 @@ export function jobGroups(page: JobsTablePage, view: View): JobRowGroup[] {
     title: groupTitle(group, page.today, hasNeedsYou),
     count: String(group.jobs),
     isFinished: group.part === "done",
+    color: groupColor(group, page.today),
     rows: group.rows.map((job) => tableRow(job, page, view, group.part)),
   }));
 }
@@ -413,7 +464,25 @@ function ownRow(job: JobListItem, view: OwnView, isInDay: boolean): JobRow {
     amount: paidText(job),
     button: jobPayButton(job, title, view),
     opens: opensOf(job, view),
+    look: ownLook(job, timeZone, { isInDay, isLeftOpen }),
   };
+}
+
+/** The same in the new look. */
+function ownLook(
+  job: JobListItem,
+  timeZone: string,
+  { isInDay, isLeftOpen }: { isInDay: boolean; isLeftOpen: boolean },
+): RowLook {
+  const day = isInDay ? null : dayText(job.start, timeZone);
+  const when = commas([day, timeText(job.start, timeZone)]);
+  const unpaid = job.notPaid
+    ? { text: commas([whyOwed(job.notPaid.totalCents), day]), color: "late" as const }
+    : null;
+  const why = isLeftOpen
+    ? { text: t("search.line.ownNotClosed", { when }), color: "needsTech" as const }
+    : unpaid;
+  return rowLook(job, { timeZone, tech: null, day, why, moved: originalText(job, timeZone) });
 }
 
 /** A tech's own jobs, newest first: each line says its day. */
@@ -442,9 +511,15 @@ export function ownGroups(
     [addDays(today, 1)]: "search.group.tomorrow",
     [addDays(today, -1)]: "search.group.yesterday",
   };
-  const groupOf = (id: string, title: string, some: typeof all): JobRowGroup => ({
+  const groupOf = (
+    id: string,
+    title: string,
+    some: typeof all,
+    color: StepColor = id < today ? GROUP_COLORS.behind : GROUP_COLORS.ahead,
+  ): JobRowGroup => ({
     id,
     title,
+    color,
     // The band says the day; Now holds jobs of any day, so there a row says its own.
     rows: some.map(({ job, day }) => ownRow(job, view, id !== "now" || day === today)),
   });
@@ -462,9 +537,9 @@ export function ownGroups(
   const ahead = [...rest.filter(({ day }) => day > today), ...partOf("to_do")].reverse();
   const done = partOf("done");
   return [
-    groupOf("now", t("search.group.now"), now),
+    groupOf("now", t("search.group.now"), now, GROUP_COLORS.now),
     ...byDay(ahead),
-    groupOf("done", doneTitle(done.map(({ job }) => job)), done),
+    groupOf("done", doneTitle(done.map(({ job }) => job)), done, GROUP_COLORS.done),
     ...byDay(rest.filter(({ day }) => day < today)),
   ].filter(({ rows }) => rows.length > 0);
 }

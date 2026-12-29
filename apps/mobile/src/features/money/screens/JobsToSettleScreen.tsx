@@ -9,13 +9,14 @@ import {
   settleSideOf,
   tokens,
 } from "@jovi/shared";
-import { EmptyRow, FilterChips, FormNote, GroupCard } from "@jovi/ui";
+import { EmptyRow, FilterChips, FormNote, GroupCard, NewGroups } from "@jovi/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { useOffline, useSignedIn } from "../../auth";
 import { MarkPaidCheck, type PaidNote } from "../../invoices";
 import { MarkJobPaid } from "../../not-paid";
@@ -32,7 +33,8 @@ export function JobsToSettleScreen() {
   const { businessId = "" } = useLocalSearchParams<{ businessId?: string }>();
   const actions = signedIn?.businesses[businessId] ?? [];
   const { bottom } = useSafeAreaInsets();
-  return (
+  const isNewLook = useIsNewLook();
+  const page = (
     <BackPage
       title={t("money.toSettle.title")}
       subtitle={t("money.toSettle.subtitle")}
@@ -55,6 +57,7 @@ export function JobsToSettleScreen() {
       </ScrollView>
     </BackPage>
   );
+  return isNewLook ? <NewGroups>{page}</NewGroups> : page;
 }
 
 type Place = { userId: string; businessId: string };

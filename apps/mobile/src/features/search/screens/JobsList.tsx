@@ -4,11 +4,12 @@
 
 import type { BusinessActions } from "@jovi/shared";
 import { tokens } from "@jovi/shared";
-import { FilterChips, FormNote, space, themed, useWordsBack } from "@jovi/ui";
+import { FilterChips, FormNote, NewGroups, space, themed, useWordsBack } from "@jovi/ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Linking, Platform, Text, View } from "react-native";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { useSignedIn } from "../../auth";
 import { MarkPaidCheck, type PaidNote } from "../../invoices";
 import { jobsBusiness, UNPAID_VIEW } from "../../job-routes";
@@ -55,9 +56,10 @@ export function JobsList() {
   const signedIn = useSignedIn();
   const businessId = signedIn ? jobsBusiness(signedIn.businesses) : null;
   const { head } = useTabHead();
+  const isNewLook = useIsNewLook();
   if (!signedIn || !businessId) return <View style={{ paddingHorizontal: space.lg }}>{head}</View>;
   // Another person or business starts new: no search text or picks of the last one.
-  return (
+  const list = (
     <Jobs
       key={`${signedIn.userId}/${businessId}`}
       businessId={businessId}
@@ -65,6 +67,7 @@ export function JobsList() {
       businesses={signedIn.businesses}
     />
   );
+  return isNewLook ? <NewGroups>{list}</NewGroups> : list;
 }
 
 function Jobs({
@@ -255,6 +258,7 @@ function Jobs({
         renderItem={({ item }) => (
           <JobGroup
             group={item}
+            isUnpaid={filters.quick === "unpaid"}
             isClosed={isClosed && item.isFinished === true}
             onToggle={toggle}
             onOpen={openRow}

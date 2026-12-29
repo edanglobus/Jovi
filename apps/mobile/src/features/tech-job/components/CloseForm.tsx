@@ -3,6 +3,7 @@
 import { type Cents, formatMoney, MAX_NEXT_TIME_NOTE, missingForClose } from "@jovi/shared";
 import { Button, FormNote, GroupCard, Input, SheetPage } from "@jovi/ui";
 import { errorMessage, t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { useCloseInsets } from "../../shell";
 import { customerPays, emailProblem, isQuote } from "../close-form";
 import type { ClosePage } from "../hooks/use-close-page";
@@ -10,6 +11,7 @@ import { notPaidHint, type WhoseJob } from "../not-paid";
 import type { CloseMode } from "../routes";
 import { PhotoRow, photoWaitsNote } from "./ClosePhoto";
 import { PaidCard } from "./PaidCard";
+import { PaidPart } from "./PaidPart";
 import { PartsConfirm } from "./PartsConfirm";
 import { PartsRow } from "./PartsRow";
 import { SplitCard } from "./SplitCard";
@@ -60,9 +62,10 @@ export function CloseForm({
 function Done({ page, whose }: { page: ClosePage; whose: WhoseJob }) {
   const { filled, form, setForm, sending, preview, priceTold } = page;
   const waits = photoWaitsNote(page);
+  const Paid = useIsNewLook() ? PaidPart : PaidCard;
   return (
     <>
-      <PaidCard
+      <Paid
         form={form}
         amountText={filled.amountText}
         isTold={isQuote(filled, priceTold)}
@@ -97,6 +100,7 @@ function NextTime({ page }: { page: ClosePage }) {
       placeholder={t("close.nextTime.placeholder")}
       maxLength={MAX_NEXT_TIME_NOTE}
       multiline
+      isCard
       disabled={sending}
     />
   );
@@ -121,6 +125,7 @@ function Email({ page }: { page: ClosePage }) {
       autoCorrect={false}
       maxLength={254}
       ltr
+      isCard
     />
   );
 }
@@ -133,6 +138,7 @@ function Reason({ page }: { page: ClosePage }) {
       onChangeText={page.setReason}
       maxLength={300}
       multiline
+      isCard
       disabled={page.sending}
       {...(page.reasonNeeded && { error: t("close.reasonNeeded") })}
     />

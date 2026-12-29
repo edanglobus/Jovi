@@ -1762,6 +1762,7 @@ export const en = {
   "search.group.tomorrow": "Tomorrow",
   "search.group.yesterday": "Yesterday",
   "search.line.noTech": "{when}, no tech yet",
+  "search.line.noPriceYet": "not paid, no price yet",
   "search.line.late": "{tech} is {time} late",
   "search.line.onTheWay": "{tech}, on the way for {time}",
   "search.line.ownNotClosed": "{when}, not closed yet",

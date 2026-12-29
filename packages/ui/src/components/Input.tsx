@@ -2,6 +2,7 @@
 // names it (hide it, never drop it).
 import { type ComponentProps, type ReactNode, useState } from "react";
 import { type StyleProp, Text, TextInput, View, type ViewStyle } from "react-native";
+import { useNewGroups } from "../group-look";
 import type { IconName } from "../icons/names";
 import { useColors } from "../look";
 import type { NativeProps } from "../native-props";
@@ -33,6 +34,8 @@ export type InputProps = Omit<
   disabled?: boolean;
   /** Emails, phones and passwords read left to right in every language. */
   ltr?: boolean;
+  /** On a page of the Servlex look: a white field with no line until it is typed in, as its cards. */
+  isCard?: boolean;
   /** Layout only (margin, flex), on the whole field. */
   style?: StyleProp<ViewStyle>;
 };
@@ -40,9 +43,28 @@ export type InputProps = Omit<
 const TOP = { textAlignVertical: "top" } as const;
 const LTR = { direction: "ltr" } as const;
 
+/** The search box of the Servlex look: a quiet gray field with no line until it is typed in. */
+const QUIET = "border-transparent bg-bg-hover";
+const CARD = "border-transparent bg-bg-card";
+
 function lineOf(error: string | undefined, focused: boolean) {
   if (error) return "border-status-danger";
   return focused ? "border-border-brand" : "border-border-strong";
+}
+
+type Ground = {
+  focused: boolean;
+  error: string | undefined;
+  icon: IconName | undefined;
+  isCard: boolean;
+};
+
+/** The field's color and line. */
+function useGround({ focused, error, icon, isCard }: Ground): string {
+  const isResting = useNewGroups() && !focused && !error;
+  if (isResting && icon === "search") return QUIET;
+  if (isResting && isCard) return CARD;
+  return `bg-bg-surface ${lineOf(error, focused)}`;
 }
 
 export function Input({
@@ -57,6 +79,7 @@ export function Input({
   error,
   disabled = false,
   ltr = false,
+  isCard = false,
   multiline = false,
   style,
   accessibilityHint,
@@ -67,6 +90,7 @@ export function Input({
 }: InputProps) {
   const colors = useColors();
   const [focused, setFocused] = useState(false);
+  const ground = useGround({ focused, error, icon, isCard });
   useAnnounce(error);
   // React Native has no link from a field to its line, so the spoken hint says it.
   const spoken = [accessibilityHint, error ?? hint].filter(Boolean).join(". ");
@@ -83,7 +107,7 @@ export function Input({
       )}
       <View
         style={ltr ? LTR : undefined}
-        className={`min-h-12 flex-row rounded-card border bg-bg-surface ${lineOf(error, focused)} ${disabled ? "opacity-50" : "opacity-100"}`}
+        className={`min-h-12 flex-row rounded-card border ${ground} ${disabled ? "opacity-50" : "opacity-100"}`}
       >
         {icon ? (
           <View aria-hidden className="self-center ps-4">
