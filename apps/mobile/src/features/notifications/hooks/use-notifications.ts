@@ -57,5 +57,15 @@ export function useNotifications() {
     },
     [client],
   );
-  return { query, list, view, markRead };
+  /** What didn't go through still shows as new. */
+  const markAllRead = useCallback(
+    async (ids: readonly string[]) => {
+      await Promise.allSettled(
+        ids.map((notificationId) => api.call(readNotification, { params: { notificationId } })),
+      );
+      await client.invalidateQueries({ queryKey: KEY });
+    },
+    [client],
+  );
+  return { query, list, view, markRead, markAllRead };
 }

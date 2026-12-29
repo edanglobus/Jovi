@@ -1,9 +1,13 @@
-import type { ClientListedNotification } from "@jovi/shared";
+import {
+  type ClientListedNotification,
+  type NoticeMark,
+  noticeGroups,
+  noticeMark,
+} from "@jovi/shared";
 import { Button, NoticeGroup, NoticePanel, TextLink } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { useNow } from "../../ui";
 import { useNotifications } from "../hooks/use-notifications";
-import { markOf, noticeGroups } from "../notice-look";
 import { timeText } from "../notifications";
 import { NothingNew } from "./NothingNew";
 import { NotificationRow } from "./NotificationRow";
@@ -20,7 +24,7 @@ export function NotificationsPanel({
 }) {
   const { state, items, onRetry, readAll } = useNotifications(true);
   const now = useNow();
-  const row = (item: ClientListedNotification, mark?: ReturnType<typeof markOf>) => (
+  const row = (item: ClientListedNotification, mark?: NoticeMark) => (
     <NotificationRow
       key={item.id}
       item={item}
@@ -53,8 +57,8 @@ export function NotificationsPanel({
       {state === "ready" ? (
         isNewLook ? (
           noticeGroups(items, now).map((group) => (
-            <NoticeGroup key={group.key} title={group.title}>
-              {group.items.map((item) => row(item, markOf(item)))}
+            <NoticeGroup key={group.key} title={t(group.titleKey)}>
+              {group.items.map((item) => row(item, noticeMark(item)))}
             </NoticeGroup>
           ))
         ) : (

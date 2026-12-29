@@ -1,10 +1,11 @@
 // The notification center (B74): one list across businesses, newest first.
 import { tokens } from "@jovi/shared";
-import { Badge, CardPart, FormNote, ListRow } from "@jovi/ui";
+import { Badge, CardPart, FormNote, ListRow, TextLink } from "@jovi/ui";
 import { router } from "expo-router";
 import { FlatList, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { useSignedIn } from "../../auth";
 import { useBusinessTimeZones } from "../../shell";
 import { LoadNote } from "../components/LoadNote";
@@ -14,6 +15,7 @@ import { OffBanner } from "../components/OffBanner";
 import { useExportFile } from "../hooks/use-export-file";
 import { useNotifications } from "../hooks/use-notifications";
 import { exportOpenWords, exportTapAction, type InboxRow, inboxRows, tapAction } from "../inbox";
+import { noticeParts, noticeRow, onePart } from "../notice-look";
 
 // When a notice came: the phone's zone, as the inbox spans businesses.
 const phoneZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -29,13 +31,15 @@ const rowLine = ({ subtitle, time, hint }: InboxRow) =>
 export function InboxScreen() {
   const businesses = useSignedIn()?.businesses ?? {};
   const { bottom } = useSafeAreaInsets();
-  const { query, list, view, markRead } = useNotifications();
+  const { query, list, view, markRead, markAllRead } = useNotifications();
+  const isNewLook = useIsNewLook();
+  const now = new Date();
   const zone = phoneZone();
   const zones = useBusinessTimeZones([...new Set(list.map(({ businessId }) => businessId))]);
   const { exportReads, open } = useExportFile(list, zone);
   const { rows, unreadCount } = inboxRows(
     list,
-    new Date(),
+    now,
     zone,
     exportReads,
     Object.keys(businesses).length > 1,
@@ -63,17 +67,26 @@ export function InboxScreen() {
     };
   };
 
+  const news = list.filter(({ readAt }) => readAt === null).map(({ id }) => id);
+  const newLook = {
+    parent: { label: t("tabs.today"), href: "/" as const },
+    end:
+      news.length > 0 ? (
+        <TextLink onPress={() => void markAllRead(news)}>{t("notifications.readAll")}</TextLink>
+      ) : undefined,
+  };
   return (
     <NotificationsPage
       title={t("notifications.title")}
-      subtitle={titleLine(view.state, unreadCount)}
+      subtitle={isNewLook && unreadCount > 0 ? undefined : titleLine(view.state, unreadCount)}
+      {...(isNewLook && newLook)}
     >
       <OffBanner />
       {openWords ? <FormNote announce>{openWords}</FormNote> : null}
       <FlatList
         style={styles.list}
-        data={rows}
-        keyExtractor={(row) => row.id}
+        data={isNewLook ? noticeParts(rows, now) : onePart(rows)}
+        keyExtractor={({ row }) => row.id}
         contentContainerStyle={[styles.content, { paddingBottom: bottom + tokens.space[6] }]}
         ListEmptyComponent={
           <View style={styles.empty}>
@@ -86,15 +99,21 @@ export function InboxScreen() {
         onEndReached={() => {
           if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
         }}
-        renderItem={({ item, index }) => (
-          <CardPart isFirst={index === 0} isLast={index === rows.length - 1}>
-            <ListRow
-              title={item.title}
-              line={rowLine(item)}
-              end={item.unread ? <Badge tone="info">{t("notifications.new")}</Badge> : undefined}
-              onPress={pressOf(item)}
-            />
-          </CardPart>
+        renderItem={({ item: { row, ...part }, index }) => (
+          <View style={part.isFirst && index > 0 ? styles.nextGroup : undefined}>
+            <CardPart {...part}>
+              {isNewLook ? (
+                <ListRow {...noticeRow(row, part.time)} onPress={pressOf(row)} />
+              ) : (
+                <ListRow
+                  title={row.title}
+                  line={rowLine(row)}
+                  end={row.unread ? <Badge tone="info">{t("notifications.new")}</Badge> : undefined}
+                  onPress={pressOf(row)}
+                />
+              )}
+            </CardPart>
+          </View>
         )}
       />
     </NotificationsPage>
@@ -106,5 +125,6 @@ const styles = StyleSheet.create({
   list: { marginHorizontal: -tokens.space[4] },
   // No gap: it would cut the card between its rows.
   content: { paddingHorizontal: tokens.space[4] },
+  nextGroup: { marginTop: tokens.space[5] },
   empty: { gap: tokens.space[4] },
 });

@@ -1,13 +1,29 @@
-// The notices in the new look (B916, design/v4/servlex-look/14-web): their icon and color, and their groups by time.
+// The notices in the new look, on the web (B916) and the phone (B935): their icon and color, and their groups by time.
 // Spec: agent-os/specs/2026-12-28-1400-servlex-look
-import type { ClientListedNotification, StepColor } from "@jovi/shared";
-import { t } from "../../i18n";
-import type { IconName } from "../ui";
+import type { ClientListedNotification } from "./contract/messaging";
+import type { StepColor } from "./job-steps";
 
-type Mark = { icon: IconName; color: StepColor };
+/** Names in the icons of `@jovi/ui`. */
+type NoticeIcon =
+  | "bell"
+  | "briefcase"
+  | "calendar"
+  | "check"
+  | "clock"
+  | "download"
+  | "info"
+  | "list"
+  | "mail"
+  | "message"
+  | "plus"
+  | "undo"
+  | "user"
+  | "wallet"
+  | "x";
+export type NoticeMark = { icon: NoticeIcon; color: StepColor };
 
 /** Orange: somebody is needed. Red: something went wrong. Blue: taken or changed. Green: done. Gray: only to know. */
-const MARKS: Record<ClientListedNotification["category"], Mark> = {
+const MARKS: Record<ClientListedNotification["category"], NoticeMark> = {
   job_offer: { icon: "briefcase", color: "needsTech" },
   job_reminder: { icon: "clock", color: "waiting" },
   job_changed: { icon: "calendar", color: "accepted" },
@@ -31,37 +47,40 @@ const MARKS: Record<ClientListedNotification["category"], Mark> = {
   unknown: { icon: "bell", color: "waiting" },
 };
 
-export const markOf = ({ category }: ClientListedNotification): Mark => MARKS[category];
+export const noticeMark = ({ category }: Pick<ClientListedNotification, "category">): NoticeMark =>
+  MARKS[category];
 
 const HOUR_MS = 60 * 60_000;
 
-/** The day in the browser's zone, as the rows' own dates. */
+/** The day in the device's zone, as the rows' own dates. */
 const startOfDay = (at: Date, daysBack = 0) =>
   new Date(at.getFullYear(), at.getMonth(), at.getDate() - daysBack).getTime();
 
-export interface NoticesOfTime {
-  key: "now" | "today" | "yesterday" | "earlier";
-  title: string;
-  items: ClientListedNotification[];
-}
+/** Both apps spread these into their `en.ts`. */
+export const noticeTimeTexts = {
+  "notifications.now": "Now",
+  "notifications.today": "Today",
+  "notifications.yesterday": "Yesterday",
+  "notifications.earlier": "Earlier",
+} as const;
 
-/** Now is the last hour. Newest first stays, and a time with none is left out. */
-export function noticeGroups(
-  items: readonly ClientListedNotification[],
+const TIMES = ["now", "today", "yesterday", "earlier"] as const;
+export type NoticeTime = (typeof TIMES)[number];
+
+/** Now is the last hour. The order stays, and a time with none is left out. */
+export function noticeGroups<Notice extends { createdAt: string }>(
+  items: readonly Notice[],
   now: Date,
-): NoticesOfTime[] {
-  const keyOf = ({ createdAt }: ClientListedNotification): NoticesOfTime["key"] => {
+): { key: NoticeTime; titleKey: `notifications.${NoticeTime}`; items: Notice[] }[] {
+  const keyOf = ({ createdAt }: Notice): NoticeTime => {
     const at = Date.parse(createdAt);
     if (now.getTime() - at < HOUR_MS) return "now";
     if (at >= startOfDay(now)) return "today";
     return at >= startOfDay(now, 1) ? "yesterday" : "earlier";
   };
-  const groups: NoticesOfTime[] = [
-    { key: "now", title: t("notifications.now"), items: [] },
-    { key: "today", title: t("notifications.today"), items: [] },
-    { key: "yesterday", title: t("notifications.yesterday"), items: [] },
-    { key: "earlier", title: t("notifications.earlier"), items: [] },
-  ];
-  for (const item of items) groups.find(({ key }) => key === keyOf(item))?.items.push(item);
-  return groups.filter((group) => group.items.length > 0);
+  return TIMES.map((key) => ({
+    key,
+    titleKey: `notifications.${key}` as const,
+    items: items.filter((item) => keyOf(item) === key),
+  })).filter((group) => group.items.length > 0);
 }

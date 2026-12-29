@@ -8,9 +8,11 @@ import {
   BottomSheet,
   ChoiceChips,
   DayGrid,
+  DetailPage,
   FilterChips,
   IconButton,
   JobRow,
+  ListRow,
   MoneyLines,
   NewGroups,
   SheetPage,
@@ -229,5 +231,43 @@ describe("parts on a page of the Servlex look", () => {
     expect(opensAt(300, 100, 844)).toBe(0);
     expect(opensAt(300, 500, 844)).toBeCloseTo(546.8);
     expect(opensAt(300, null, 844)).toBe(0);
+  });
+
+  it("Given a DetailPage, then its one heading is the large title with its line, and the way back is a button", () => {
+    const onBack = vi.fn();
+    const view = mount(
+      <NewGroups>
+        <DetailPage title="Look" line="Only you" backLabel="Me" onBack={onBack} insets={INSETS}>
+          <ListRow title="Dark" />
+        </DetailPage>
+      </NewGroups>,
+    );
+
+    expect(view.one("heading").textContent).toBe("Look");
+    expect(view.host.textContent).toBe("MeLookOnly youDark");
+    press(view.one("button"));
+    expect(onBack).toHaveBeenCalledTimes(1);
+    view.done();
+  });
+
+  it("Given a row of news, then a new one is read as Unread first, and none has a chevron", () => {
+    const show = (isNew: boolean) =>
+      mount(
+        <ListRow
+          title="Dana closed a job"
+          icon="check"
+          iconColor="done"
+          news={{ isNew, word: "Unread" }}
+          onPress={vi.fn()}
+        />,
+      );
+    const fresh = show(true);
+    const read = show(false);
+
+    expect(readAloud(fresh.one("button"))).toBe("Unread, Dana closed a job");
+    expect(readAloud(read.one("button"))).toBe("Dana closed a job");
+    expect(fresh.host.querySelector(".lucide-chevron-right")).toBeNull();
+    fresh.done();
+    read.done();
   });
 });

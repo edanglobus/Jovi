@@ -1,7 +1,9 @@
 // Phone ListRow (design/v4/ux-review/phone-owner-today.png): one row of a GroupCard. An icon or an
 // avatar, title and line, then what sits at the end; the end moves under the title when narrow.
+import type { StepColor } from "@jovi/shared";
 import { type ReactNode, useState } from "react";
 import { Pressable, Text, useWindowDimensions, View, type ViewProps } from "react-native";
+import { useNewGroups } from "../group-look";
 import type { JobTypeIconName } from "../icons/job-type-names";
 import type { IconName } from "../icons/names";
 import { useColors } from "../look";
@@ -22,6 +24,8 @@ export type ListRowProps = Omit<NativeProps<ViewProps>, "children"> & {
   tone?: ListRowTone;
   /** Before the title. */
   icon?: IconName | JobTypeIconName;
+  /** The icon is white in a round of this color: what the row is about. */
+  iconColor?: StepColor | undefined;
   /** A person's name: their Avatar before the title. */
   avatar?: string;
   /** A small calendar page before the title ("FRI", "25"); `title` is read aloud. */
@@ -30,6 +34,8 @@ export type ListRowProps = Omit<NativeProps<ViewProps>, "children"> & {
   amount?: string;
   /** What a setting is now, gray, before the chevron ("Not set"). */
   value?: string;
+  /** For a list of news, whose rows have no chevron: a blue dot at the end, and the word it is read as. */
+  news?: { isNew: boolean; word: string };
   /** Badge or Button. */
   end?: ReactNode;
   /** Opens something. With `end`, only the start and the words are the button. */
@@ -89,12 +95,13 @@ function Part({ onPress, picked, checked, className, disabled, ...props }: PartP
 
 type StartProps = {
   icon: IconName | JobTypeIconName | undefined;
+  iconColor: StepColor | undefined;
   avatar: string | undefined;
   date: ListRowProps["date"];
 };
 
 /** The title already says the name of an icon or avatar; a date has its own words. */
-function Start({ icon, avatar, date }: StartProps) {
+function Start({ icon, iconColor, avatar, date }: StartProps) {
   const colors = useColors();
   if (date) {
     return (
@@ -113,6 +120,17 @@ function Start({ icon, avatar, date }: StartProps) {
     );
   }
   if (!icon && !avatar) return null;
+  if (icon && iconColor) {
+    return (
+      <View
+        aria-hidden
+        className="size-7 items-center justify-center rounded-full"
+        style={{ backgroundColor: colors.step[iconColor] }}
+      >
+        <Icon name={icon} size={16} color={colors.step.on} />
+      </View>
+    );
+  }
   return (
     <View aria-hidden>
       {avatar ? <Avatar name={avatar} size="lg" /> : null}
@@ -124,6 +142,7 @@ function Start({ icon, avatar, date }: StartProps) {
 type EndProps = {
   amount: string | undefined;
   value: string | undefined;
+  news: ListRowProps["news"];
   end: ReactNode;
   opens: boolean;
   picked: boolean;
@@ -142,12 +161,14 @@ function Circle({ on }: { on: boolean }) {
   );
 }
 
-function End({ amount, value, end, opens, picked, checked }: EndProps) {
+function End({ amount, value, news, end, opens, picked, checked }: EndProps) {
   const colors = useColors();
-  if (!amount && !value && !end && !opens && !picked && checked === undefined) return null;
+  if (!amount && !value && !news?.isNew && !end && !opens && !picked && checked === undefined)
+    return null;
   return (
     <View className="ms-auto shrink flex-row items-center gap-3 py-1 pe-4">
       {end}
+      {news?.isNew ? <View aria-hidden className="size-2 rounded-full bg-fg-brand" /> : null}
       {value ? (
         <Text className="shrink font-sans text-body text-text-tertiary">{value}</Text>
       ) : null}
@@ -174,7 +195,7 @@ function End({ amount, value, end, opens, picked, checked }: EndProps) {
 /** With large text the title goes on under itself: nothing is cut then. */
 function Title({ title, lead }: { title: string; lead: string | undefined }) {
   const { fontScale } = useWindowDimensions();
-  const look = "font-sans text-body font-[500] text-text-primary";
+  const look = `font-sans text-body ${useNewGroups() ? "font-[600]" : "font-[500]"} text-text-primary`;
   if (!lead || !title.startsWith(lead)) return <Text className={look}>{title}</Text>;
   return (
     <Text numberOfLines={fontScale > 1 ? undefined : 1} className={look}>
@@ -191,10 +212,12 @@ export function ListRow({
   line,
   tone = "neutral",
   icon,
+  iconColor,
   avatar,
   date,
   amount,
   value,
+  news,
   end,
   onPress,
   disabled = false,
@@ -221,7 +244,18 @@ export function ListRow({
       disabled={disabled}
       picked={picked}
       checked={checked}
-      aria-label={wholeRow ? spoken([spokenTitle, line, date?.title, amount, value]) : undefined}
+      aria-label={
+        wholeRow
+          ? spoken([
+              news?.isNew ? news.word : undefined,
+              spokenTitle,
+              line,
+              date?.title,
+              amount,
+              value,
+            ])
+          : undefined
+      }
       className="min-h-11 flex-row flex-wrap items-stretch"
     >
       <Part
@@ -231,7 +265,7 @@ export function ListRow({
         style={isTight ? { flexBasis: room } : undefined}
         className={`min-h-11 shrink grow flex-row items-center gap-3 px-4 py-[11px] ${isWide ? "basis-52" : "basis-40"}`}
       >
-        <Start icon={icon} avatar={avatar} date={date} />
+        <Start icon={icon} iconColor={iconColor} avatar={avatar} date={date} />
         <View className="min-w-0 flex-1">
           <Title title={title} lead={lead} />
           {line ? (
@@ -242,8 +276,9 @@ export function ListRow({
       <End
         amount={amount}
         value={value}
+        news={news}
         end={end}
-        opens={Boolean(wholeRow) && picked === undefined && checked === undefined}
+        opens={Boolean(wholeRow) && !news && picked === undefined && checked === undefined}
         picked={Boolean(picked)}
         checked={checked}
       />

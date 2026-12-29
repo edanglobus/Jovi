@@ -9,7 +9,7 @@ import {
   US_ZONES,
 } from "@jovi/shared";
 import { t } from "../../i18n";
-import { inviteHref } from "../team";
+import { inviteHref, phoneText, techCount } from "../team";
 import type { JobTypesLoad } from "./job-types";
 import { type Access, accessOf, type Businesses, type Read } from "./read";
 import { dayName } from "./settle-up-day";
@@ -67,10 +67,8 @@ function wordsOf<T>({ data, errorCode }: Read<T>, words: (data: T) => string | n
 const setWords = (value: unknown, words: string | null) =>
   value === null ? t("businessSettings.notSet") : words;
 
-function techsText(members: readonly TeamMember[]): string {
-  const count = members.filter((member) => member.active && !member.manages).length;
-  return count === 0 ? t("businessSettings.noTechs") : t("team.techs", { count });
-}
+const techsText = (members: readonly TeamMember[]): string =>
+  techCount(members) ?? t("businessSettings.noTechs");
 
 /** Who keeps the tax, in a row's few words and on its page. */
 export const taxKeeper = (techSharesTax: boolean): string =>
@@ -168,6 +166,42 @@ function allParts(businessId: string, { details, split, jobTypes, team }: Busine
       ],
     },
   ] satisfies { title: string; rows: { needs: (keyof Access)[]; [key: string]: unknown }[] }[];
+}
+
+/** What customers see is said under its name in the new look: the phone, the street, why reviews. */
+function linesOf({ details: { data } }: BusinessReads): Partial<Record<string, string>> {
+  if (data === undefined || isRefused(data)) return {};
+  return {
+    ...(data.phone && { [t("businessSettings.contact.title")]: phoneText(data.phone) }),
+    ...(data.address && { [t("businessSettings.address.title")]: data.address.street }),
+    [t("businessSettings.reviews.title")]: t("businessSettings.look.reviews"),
+  };
+}
+
+export type BusinessPart = {
+  title: string;
+  rows: {
+    label: string;
+    line?: string | undefined;
+    value: string | null;
+    href: BusinessHref | null;
+  }[];
+};
+type BusinessHref = Exclude<ReturnType<typeof allParts>[number]["rows"][number]["href"], null>;
+
+/** The new look (B935): the zone stands with techs and money, as in the picture. */
+export function businessLook(parts: readonly BusinessPart[], reads: BusinessReads): BusinessPart[] {
+  const lines = linesOf(reads);
+  const rowsOf = (part: "customers" | "work" | "people" | "region") =>
+    parts.find(({ title }) => title === t(`businessSettings.part.${part}`))?.rows ?? [];
+  return [
+    {
+      title: t("businessSettings.look.receipts"),
+      rows: rowsOf("customers").map((row) => ({ ...row, line: lines[row.label] })),
+    },
+    { title: t("businessSettings.look.money"), rows: [...rowsOf("work"), ...rowsOf("region")] },
+    { title: t("businessSettings.part.people"), rows: rowsOf("people") },
+  ].filter(({ rows }) => rows.length > 0);
 }
 
 /** What was read stays through a failed read again, with a line. */

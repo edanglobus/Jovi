@@ -1389,6 +1389,13 @@ export {
   newLookSetting,
 } from "./new-look";
 export { canRemoveNote, type NoteBy, noteBy } from "./next-time-note";
+export {
+  type NoticeMark,
+  type NoticeTime,
+  noticeGroups,
+  noticeMark,
+  noticeTimeTexts,
+} from "./notice-look";
 export { onTheWayText } from "./on-the-way-text";
 export {
   type MoneyHolder,

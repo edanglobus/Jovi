@@ -390,6 +390,21 @@ Picture `8-the-business.webp` ("Customers", "One customer", "Team"). One tech is
 - [x] Given Edit customer and Invite a tech, then they are today's sheets on the new ground
 - [x] Given the new look is off, then all of it is today's pages, and Team doesn't read the board
 
+## Me and settings on the phone (B935)
+
+Pictures `21-today-colors-phone.webp` ("Me", "Notifications", "Tech, me"), `8-the-business.webp` ("Your business", "What we tell you about", "Light and dark", "Help") and `33-account.webp` ("Your account"). Only what the app has: no Inventory, Price list or Van.
+
+- [x] Given Me, then the business stands first, then My schedule, Customers and Team with how many, then under the person's name Your account, Notifications, Look, Join a team and Help, each with a white icon in a color; Log out is a link
+- [x] Given a person who may not see customers or manage a team, or who manages several, then that row is not there
+- [x] Given the business page, then phone and street stand under their names, and the time zone is with techs and money
+- [x] Given the bell, then the notices stand under Now, Today, Yesterday and Earlier with their kind's icon, a blue dot on a new one, and Mark all read when there is one
+- [x] Given Notifications in Me, then it is what we tell them about, with today's switches
+- [x] Given Your account, then the saved email and username stand under their names, Download my data is a row, and Delete my account is a red link
+- [x] Given Look, then the choice of New look, Light, Dark, Same as phone and every background is there
+- [x] Given Help, then the questions come first, then Write to us, which opens the form, and the email
+- [x] Given a page to edit one thing (name, address, tech share, password), the first notifications ask or Delete my account, then it is on the gray page with white fields and cards, and works as before
+- [x] Given the new look is off, then all of it is today's pages
+
 ## Getting around the web, and pages that fit (B950)
 
 Edan, 2026-12-29: "the button of new job there is gray not like on Today", "make sure we have good navigation in the app", "fit good in the screen without scrolling if not needed". Pictures `14-web.webp`, `22-today-colors-web.webp` (the menu) and `19-compare-phone-and-browser.webp` (a phone's browser).

@@ -4,7 +4,7 @@ import { createContext, createElement, type ReactNode, useContext } from "react"
 
 const OpenGroups = createContext(false);
 
-export const NewGroups = ({ children }: { children: ReactNode }) =>
-  createElement(OpenGroups, { value: true }, children);
+export const NewGroups = ({ isOn = true, children }: { isOn?: boolean; children: ReactNode }) =>
+  createElement(OpenGroups, { value: isOn }, children);
 
 export const useNewGroups = (): boolean => useContext(OpenGroups);

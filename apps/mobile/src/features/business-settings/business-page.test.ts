@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mount, router } from "../../../testing/fake-react";
 import { en } from "../../i18n/en";
-import { businessRows } from "./business";
+import { businessLook, businessRows } from "./business";
 import {
   A,
   asked,
@@ -393,5 +393,26 @@ describe("The rows that moved from Me to Business settings", () => {
 
     expect(page.view.kind).toBe("refused");
     expect(page.rows).toEqual([]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-28-1400-servlex-look ("Me and settings on the phone", B935).
+describe("the new look", () => {
+  it("Given the page, then what customers see says what is saved under its name, and the zone stands with techs and money", async () => {
+    const screen = await open();
+    const parts = businessLook(screen.parts, screen.current.reads);
+
+    expect(parts.map(({ title }) => title)).toEqual([
+      "On receipts and invoices",
+      "Techs and money",
+      "People",
+    ]);
+    expect(parts[0]?.rows.map(({ line }) => line)).toEqual([
+      "512-555-0142",
+      "1910 Greenville Ave",
+      "We ask happy customers",
+    ]);
+    expect(parts[1]?.rows.at(-1)).toMatchObject({ label: "Time zone", value: "Central" });
+    expect(parts.flatMap(({ rows }) => rows)).toHaveLength(screen.rows.length);
   });
 });
