@@ -389,9 +389,10 @@ Edan, 2026-12-29, of Calendar in a wide window: "use the full size of the screen
 - [x] Given a day in Jobs or a step on Today, then a press on its title closes it and opens it again; the count stays, and a screen reader hears which it is
 - [x] Given Today, then a step shows all its jobs when the page still fits the window, else its first three and "Show more"; the team stays beside the jobs and scrolls by itself when it is long
 - [x] Given a job in Jobs, or a past settle-up, then only its step is a solid cell. How it was paid is only text beside the price: "Paid, cash", "Not paid" in red, "Invoice sent" in blue (Edan, 2026-12-29: "find different UI for the money status that won't be confusing with the step", then "do only text")
-- [x] Given Customers or Team, then the search is in the top, and the names of the columns stay under it
+- [x] Given Customers or Team, then the search is in the top, and from 1200 px the names of the columns stay under it
 - [x] Given Money in a wide window, then who owes whom stands beside the past settle-ups
-- [x] Given the new look is off, or a phone's window, then nothing changes
+- [x] Given a phone's window, then its layout stays; how a job was paid is only text there too
+- [x] Given the new look is off, then nothing changes
 
 ## The iPhone version for the test (B906)
 

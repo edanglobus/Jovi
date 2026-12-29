@@ -50,10 +50,11 @@
     }
   }
 }
-/* `--page-top` is the height of that top (PageHeader). What the keys move to never stops under it. */
+/* `--page-top` is the height of that top (PageHeader). What the keys move to never stops under it, or under
+   the names of a list's columns. Not `scroll-padding`: with it a press on the top's own search moved the page. */
 @media (width >= 600px) {
-  :root[data-new-look="on"] {
-    scroll-padding-block-start: var(--page-top, 0px);
+  [data-new-look="on"] main :where(a, button, input, select, textarea, [tabindex]):not(header *) {
+    scroll-margin-block-start: calc(var(--page-top, 0px) + 44px);
   }
 }
 

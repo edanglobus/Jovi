@@ -92,6 +92,7 @@ export function DayBoard({
   const groups = dayGroups(of, only);
   const later = only ? null : laterGroup(of);
   const fits = useDayFits(groups);
+  const laterFits = useDayFits(later ? [...groups, later] : groups);
   // As it is now: its tech can press On my way while it is held.
   const dragged =
     [...groups, ...(later ? [later] : [])]
@@ -152,7 +153,9 @@ export function DayBoard({
               {...actions}
             />
           ))}
-          {later ? <DayJobs group={later} isPhone={isPhone} {...actions} /> : null}
+          {later ? (
+            <DayJobs group={later} isPhone={isPhone} showsAll={laterFits} {...actions} />
+          ) : null}
         </div>
         {/* The phone app's Today is the jobs alone; where the team is stands in Calendar and Team. */}
         {isPhone ? null : day.worksAlone ? (

@@ -39,6 +39,11 @@
     max-block-size: calc(100dvh - var(--page-top, 0px) - 24px);
     overflow-y: auto;
   }
+
+  /* It scrolls by itself, so its columns' names stay at its own top. */
+  .money-past > * {
+    --page-top: 0px;
+  }
 }
 
 .money-open {

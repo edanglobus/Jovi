@@ -72,7 +72,10 @@ export function CalendarWeek({ label, days, rows, isPlain, isFull = false }: Cal
     <div
       className={cn(
         "box-border rounded-card border border-solid border-border-default bg-bg-card font-sans",
-        isFull ? "isolate max-h-full overflow-auto" : "overflow-x-auto",
+        // What the keys move to stops under the days (65 px) and beside the names.
+        isFull
+          ? "isolate max-h-full scroll-ps-[156px] scroll-pt-[65px] overflow-auto"
+          : "overflow-x-auto",
       )}
     >
       <table

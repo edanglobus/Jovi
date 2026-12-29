@@ -189,3 +189,17 @@ describe("a phone's window", () => {
     expect(bar()).toBeNull();
   });
 });
+
+// The whole window on the web (B952).
+describe("The new look in a wide window", () => {
+  const widest = () => host.querySelector<HTMLElement>("main > :last-child")?.style.maxInlineSize;
+
+  it("Given a wide window, then the page has all of it; the look before, or a phone, keeps its width", async () => {
+    await mount("/", { width: 1909 });
+    expect(widest()).toBe("none");
+    await mount("/", { width: 1909, isNewLook: false });
+    expect(widest()).toBe("1200px");
+    await mount("/", { width: 390 });
+    expect(widest()).toBe("1200px");
+  });
+});

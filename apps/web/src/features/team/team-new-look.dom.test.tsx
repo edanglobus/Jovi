@@ -114,6 +114,12 @@ describe("the team", () => {
     },
   );
 
+  it("Given the page opens, then its search is in its top (B952)", async () => {
+    await openPage("/team");
+    const top = host.querySelector("h1")?.closest("header");
+    expect(top?.querySelector('input[type="search"]')).not.toBeNull();
+  });
+
   it("Given techs at work, then each says where they are, with the step in its color, and late in red", async () => {
     busyDay();
     await openPage("/team");
