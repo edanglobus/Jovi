@@ -4,11 +4,9 @@ import { t } from "../../../i18n";
 import type { CancelJobsView } from "../hooks/use-cancel-jobs";
 import { CancelReasons } from "./CancelReasons";
 
-/** The bar that asked goes when nothing is chosen any more. The list itself stays, whatever is left in it. */
-const backTo = (isDone: boolean) =>
-  isDone || !document.querySelector(`.jobs-days [aria-label="${t("jobs.choose.bar")}"]`)
-    ? document.querySelector<HTMLElement>(".jobs-days")
-    : null;
+/** What asked goes when its jobs do. The list itself stays, whatever is left in it. */
+const backTo = (canReturn: boolean) =>
+  canReturn ? null : document.querySelector<HTMLElement>(".jobs-days");
 
 export function CancelJobsCheck({ cancel }: { cancel: CancelJobsView }) {
   const count = cancel.jobs.length;
@@ -19,13 +17,13 @@ export function CancelJobsCheck({ cancel }: { cancel: CancelJobsView }) {
       onOpenChange={(next) => {
         if (!next) cancel.onClose();
       }}
-      returnTo={() => backTo(cancel.isDone())}
+      returnTo={() => backTo(cancel.canReturn())}
       title={t("jobs.choose.cancelTitle", { count })}
-      description={t("jobs.choose.cancelLine")}
+      description={t("jobs.choose.cancelLine", { count })}
       footer={
         <>
           <Button variant="secondary" disabled={cancel.sending} onClick={cancel.onClose}>
-            {t("jobs.choose.keep")}
+            {t("jobs.choose.keep", { count })}
           </Button>
           <Button
             variant="destructive"

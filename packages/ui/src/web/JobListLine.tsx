@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { Checkbox } from "./Checkbox";
 import { cn } from "./cn";
 import { JobName } from "./JobName";
+import { Tooltip } from "./Tooltip";
 
 const COLUMNS =
   "@min-[840px]:grid-cols-[84px_minmax(0,1.1fr)_minmax(0,1.25fr)_132px_112px_80px_112px]";
@@ -97,10 +98,13 @@ export function JobListLine({
       {box === undefined ? null : <BoxCell box={box} />}
       <span className="whitespace-nowrap tabular-nums">{time}</span>
       <JobName title={title} isOpen={isOpen} onOpen={onOpen} />
-      <span className="order-2 col-start-2 min-w-0 truncate text-text-secondary @min-[840px]:order-none @min-[840px]:col-start-auto">
-        {line}
-      </span>
+      <Tooltip words={line ?? ""} onlyIfCut>
+        <span className="order-2 col-start-2 min-w-0 truncate text-text-secondary @min-[840px]:order-none @min-[840px]:col-start-auto">
+          {line}
+        </span>
+      </Tooltip>
       <span
+        data-who=""
         className={cn(
           "order-4 col-start-2 flex min-w-0 @min-[480px]:order-1 @min-[480px]:col-start-3 @min-[840px]:order-none @min-[840px]:col-start-auto",
           !who && "hidden @min-[840px]:flex",

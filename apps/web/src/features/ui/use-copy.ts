@@ -22,6 +22,7 @@ export function useCopy<Key extends string>() {
         () => true,
       );
     setLast({ key, isRefused });
+    return !isRefused;
   };
   return {
     /** The `key` that was just copied. */

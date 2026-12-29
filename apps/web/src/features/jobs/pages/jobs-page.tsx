@@ -8,7 +8,14 @@ import { useUserId } from "../../auth";
 import { ImportLink } from "../../imports";
 import { type MarkPaid, MarkPaidCheck, NoticeLine, useMarkPaid } from "../../invoices";
 import { useIsNewLook } from "../../new-look";
-import { EmptyState, ErrorState, LoadingState, PageHeader, useSentMessage } from "../../ui";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  PageHeader,
+  useCopy,
+  useSentMessage,
+} from "../../ui";
 import { CancelJobsCheck } from "../components/CancelJobsCheck";
 import { FilterDrawer } from "../components/FilterDrawer";
 import { JobPanel } from "../components/JobPanel";
@@ -86,6 +93,7 @@ interface NewLook {
   onGiveMany: (jobs: readonly JobsTableRow[], to: GiveTo) => void;
   together: GivenTogether;
   cancelMany: CancelJobsView;
+  onCopyAddress: (address: string) => void;
 }
 
 type Techs = PanelProps["techs"];
@@ -332,6 +340,11 @@ function JobsOfBusiness({ jobs }: { jobs: ReturnType<typeof useJobs> }) {
   const cancelMany = useCancelJobs(shownId, (count) =>
     sayDone(t("jobs.choose.canceled", { count })),
   );
+  const { copy } = useCopy();
+  const onCopyAddress = async (address: string) => {
+    if (await copy("address", address)) sayDone(t("jobs.copy.addressCopied"));
+    else sayDone(t("jobs.menu.notCopied"), "error");
+  };
   // Its new tech can take a job out of the list, as under Mine.
   const onOpenGiven = (jobId: string) => {
     give.dropLate(jobId);
@@ -380,6 +393,7 @@ function JobsOfBusiness({ jobs }: { jobs: ReturnType<typeof useJobs> }) {
               onGiveMany,
               together,
               cancelMany,
+              onCopyAddress: (address) => void onCopyAddress(address),
             }
           : null
       }

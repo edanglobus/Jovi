@@ -276,3 +276,14 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 - [x] Given a chosen job is not in the next list, when the first list is back, then it is not chosen
 - [x] Given jobs were given together, when one of them is given again on its own, then the message is about that one
 - [x] Given someone who may neither assign nor cancel, then no line has a box
+
+## The menu of the right mouse button on Jobs (B942)
+
+- [x] Given an open job, then its menu holds what its line can do, and Cancel stands last
+- [x] Given a done job, then nothing in its menu changes it
+- [x] Given a press beside the jobs, then the browser's own menu opens
+- [x] Given Cancel this job, then it asks about that one and cancels it
+- [x] Given the question is closed with Keep it, then the keyboard goes on from that job
+- [x] Given Copy the address, then it is copied and said; when the browser refuses, it says so
+- [x] Given Assign, then the list of techs of that job opens
+- [x] Given a name that is cut, when the mouse stays on it, then all of it shows

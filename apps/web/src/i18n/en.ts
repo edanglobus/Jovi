@@ -1019,6 +1019,12 @@ When you're done, tell me: how many jobs my file has, how many rows you wrote, t
   "jobs.give.keepMine": "Keep it",
   "jobs.give.move": "Move it",
   // Several jobs chosen in the list (B927).
+  "jobs.menu.label": "What to do with {name}",
+  "jobs.menu.open": "Open",
+  "jobs.menu.changeTech": "Change tech",
+  "jobs.menu.choose": "Choose",
+  "jobs.menu.notCopied": "Your browser didn't let us copy. Open the job and select the address.",
+  "jobs.menu.cancel": "Cancel this job",
   "jobs.choose.all": "Choose all open jobs",
   "jobs.choose.one": "Choose {name}",
   "jobs.choose.bar": "Chosen jobs",
@@ -1029,9 +1035,12 @@ When you're done, tell me: how many jobs my file has, how many rows you wrote, t
   "jobs.choose.cancel": "Cancel jobs",
   "jobs.choose.clear": "Clear",
   "jobs.choose.cancelTitle": { one: "Cancel {count} job?", other: "Cancel {count} jobs?" },
-  "jobs.choose.cancelLine":
-    "Techs who have one of them get a notice with the reason. No money moves. Customers get no message.",
-  "jobs.choose.keep": "Keep them",
+  "jobs.choose.cancelLine": {
+    one: "Its tech gets a notice with the reason. No money moves. The customer gets no message.",
+    other:
+      "Techs who have one of them get a notice with the reason. No money moves. Customers get no message.",
+  },
+  "jobs.choose.keep": { one: "Keep it", other: "Keep them" },
   "jobs.choose.cancelSend": { one: "Cancel {count} job", other: "Cancel {count} jobs" },
   "jobs.choose.cancelFailed": "Not canceled yet: {jobs}. Try again, or open the job to see why.",
   "jobs.choose.which": "{job}. {words}",

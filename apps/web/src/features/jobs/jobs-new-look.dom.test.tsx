@@ -3,6 +3,7 @@
 // Spec: agent-os/specs/2026-12-28-1400-servlex-look (Jobs on the web)
 
 import type { JobsTableRow } from "@jovi/shared";
+import { act } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   A,
@@ -420,6 +421,101 @@ describe("Jobs in the new look: giving a job", () => {
 });
 
 // B927: several jobs chosen in the list.
+describe("Jobs in the new look: the right button of the mouse", () => {
+  const menu = () => document.querySelector<HTMLElement>('[role="menu"]');
+  const labels = () => [...(menu()?.querySelectorAll('[role="menuitem"]') ?? [])].map(words);
+  const right = async (on: Element) => {
+    const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 });
+    await act(async () => {
+      on.dispatchEvent(event);
+    });
+    await settle();
+    return event;
+  };
+  const question = () => document.querySelector<HTMLElement>('[role="alertdialog"]');
+
+  beforeEach(() => {
+    auth.businesses = { [A]: [...PHONES, "job.cancel"] };
+    api.table = () => page([kevin(), doneJob(), job()]);
+    api.answers.cancelJob = () => ok({ job: {}, techNotified: true });
+  });
+
+  it("Given an open job, then its menu holds what its line can do, and Cancel stands last", async () => {
+    await open(<JobsPage />);
+    const event = await right(lineOf("Kevin Brooks"));
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(labels()).toEqual(["Open", "Assign", "Copy the address", "Choose", "Cancel this job"]);
+  });
+
+  it("Given a done job, then nothing in its menu changes it", async () => {
+    await open(<JobsPage />);
+    await right(lineOf("James Carter"));
+
+    expect(labels()).not.toContain("Cancel this job");
+    expect(labels()).not.toContain("Choose");
+    expect(labels()).not.toContain("Change tech");
+  });
+
+  it("Given a press beside the jobs, then the browser's own menu opens", async () => {
+    await open(<JobsPage />);
+    const event = await right(list());
+
+    expect(event.defaultPrevented).toBe(false);
+    expect(menu()).toBeNull();
+  });
+
+  it("Given Cancel this job, then it asks about that one and cancels it", async () => {
+    await open(<JobsPage />);
+    await right(lineOf("Kevin Brooks"));
+    await pick("Cancel this job");
+    expect(words(question())).toContain("Cancel 1 job?");
+    expect(words(question())).toContain("Its tech gets a notice");
+    await press(named(question() as HTMLElement, "Cancel 1 job"));
+    await settle();
+
+    expect(sentTo("cancelJob")).toHaveLength(1);
+  });
+
+  it("Given the question is closed with Keep it, then the keyboard goes on from that job", async () => {
+    await open(<JobsPage />);
+    await right(lineOf("Kevin Brooks"));
+    await pick("Cancel this job");
+    await press(named(question() as HTMLElement, "Keep it"));
+
+    await vi.waitFor(() => expect(words(document.activeElement)).toBe("Kevin Brooks"));
+  });
+
+  it("Given Copy the address, then it is copied and said; when the browser refuses, it says so", async () => {
+    const writeText = vi
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error("no"));
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText }, onLine: true });
+    await open(
+      <Messages>
+        <JobsPage />
+      </Messages>,
+    );
+    await right(lineOf("Kevin Brooks"));
+    await pick("Copy the address");
+    await vi.waitFor(() => expect(shown()).toContain("Address copied"));
+
+    await right(lineOf("Kevin Brooks"));
+    await pick("Copy the address");
+    await vi.waitFor(() => expect(shown()).toContain("Your browser didn't let us copy."));
+    vi.unstubAllGlobals();
+  });
+
+  it("Given Assign, then the list of techs of that job opens", async () => {
+    await open(<JobsPage />);
+    await right(lineOf("Kevin Brooks"));
+    await pick("Assign");
+
+    await vi.waitFor(() => expect(words(menu())).toContain("Mike"));
+  });
+});
+
 describe("Jobs in the new look: choosing several", () => {
   const boxes = () => [...list().querySelectorAll<HTMLElement>('li [role="checkbox"]')];
   const bar = () => document.querySelector<HTMLElement>('section[aria-label="Chosen jobs"]');
