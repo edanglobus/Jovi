@@ -985,6 +985,7 @@ When you're done, tell me: how many jobs my file has, how many rows you wrote, t
   "jobs.list.waiting": "Waiting",
   "jobs.list.invoiceSent": "Invoice sent",
   "jobs.list.notPaid": "Not paid",
+  "jobs.list.noPrice": "No price",
   "jobs.list.notPaidAmount": "{amount}, not paid",
   "jobs.list.paid.cash": "Paid, cash",
   "jobs.list.paid.card": "Paid, card",
@@ -1766,6 +1767,8 @@ When you're done, tell me: how many jobs my file has, how many rows you wrote, t
   "invoices.check.keepDraft": "Keep draft",
   "invoices.check.send": "Send invoice {number} for {total}?",
   "invoices.check.sendBody": "It's emailed to the customer as it is and can't be changed after.",
+  "invoices.problem.jobNotPaid":
+    "This job was closed as not paid. Press Mark paid on the job, and its invoice is paid too.",
   "invoices.problem.failed": "That didn't go through. Try again.",
   "invoices.problem.maybePaid": "Couldn't tell if it was marked paid. Check the invoice.",
   "invoices.problem.jobChanged": "This job changed. Check how the customer paid, then send it.",

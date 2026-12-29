@@ -143,7 +143,7 @@ function listRow(job: JobsTableRow, timeZone: string, look: ListLook): ListRow {
       CAN_CHANGE.includes(job.status) &&
       !(look.worksAlone && job.techId !== null),
     step: stepCell(job, look.now),
-    price: cents === null ? null : dayMoneyText(cents),
+    price: cents === null ? (job.notPaid ? t("jobs.list.noPrice") : null) : dayMoneyText(cents),
     paid: canMarkPaid ? null : paidCell(job),
     canMarkPaid,
   };

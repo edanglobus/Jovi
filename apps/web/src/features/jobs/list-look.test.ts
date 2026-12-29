@@ -199,7 +199,7 @@ describe("a line of the list", () => {
 
     const cell = { color: "waiting", words: "Not paid" };
     expect(rowOf(priced)).toMatchObject({ price: "$216.50", paid: cell, canMarkPaid: false });
-    expect(rowOf(free)).toMatchObject({ price: null, paid: cell });
+    expect(rowOf(free)).toMatchObject({ price: "No price", paid: cell });
     expect(rowOf(free, { isUnpaidOnly: true })).toMatchObject({ paid: null, canMarkPaid: true });
   });
 

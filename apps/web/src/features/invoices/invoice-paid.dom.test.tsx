@@ -85,6 +85,18 @@ describe("mark as paid and undo", () => {
     expect(words(cardOf("Payment"))).toContain("Zelle");
   });
 
+  // Spec: agent-os/specs/2026-12-29-1700-close-not-paid (B933)
+  it("Given a job closed as not paid, when its invoice is marked paid here, then the check says to do it on the job", async () => {
+    await openWith(InvoicePage, invoice());
+    server.answers.payInvoice = () => failed(409, "job_not_paid");
+    await press(button("Mark as paid"));
+    await pickWay("Cash");
+    await press(inCheck("Confirm"));
+
+    expect(words(check())).toContain("Press Mark paid on the job, and its invoice is paid too.");
+    expect(badge()).toBe("Unpaid");
+  });
+
   it("Given Confirm pressed twice, when the first is still running, then one request is sent", async () => {
     await openWith(InvoicePage, invoice());
     await press(button("Mark as paid"));
