@@ -103,7 +103,7 @@ const FIND = "Who is it for?";
 const REST = ["What is it?", "When?", "Price to say", "Who goes?", "Before you go in"];
 const restOf = (screen: Screen) => {
   const words = screen.words();
-  return REST.filter((one) => words.includes(one));
+  return words.filter((one) => REST.includes(one));
 };
 const rows = (screen: Screen) =>
   screen
@@ -220,6 +220,33 @@ describe("who is it for", () => {
     ]);
   });
 
+  it("Given a street typed letter by letter, then the space after its number stays, and Someone new has it whole", async () => {
+    const screen = await open();
+    found = [];
+
+    for (const letter of "64 Elm St") await screen.type(FIND, `${screen.value(FIND)}${letter}`);
+    await pause(screen);
+    await screen.press("Someone new");
+
+    expect(screen.value("Address")).toBe("64 Elm St");
+    expect(screen.nodes().find(({ props }) => props.autoFocus === true)?.props.label).toBe("Phone");
+  });
+
+  it("Given suggestions are open for a customer's address, when another customer is picked, then nothing of the first is left", async () => {
+    const screen = await open();
+    await screen.press("Ann Park");
+    await screen.type("Address", "9 m");
+    await pause(screen);
+    const during = restOf(screen);
+
+    await screen.press("Change");
+    await screen.press("Tom Becker");
+
+    expect(during).toEqual([]);
+    expect(rows(screen).map(([title]) => title)).not.toContain("9 Meisel Ave");
+    expect(restOf(screen)).toEqual(REST);
+  });
+
   it("Given a name and Someone new, then the name is in its field, and Search again goes back", async () => {
     const screen = await open();
     found = [];
@@ -312,6 +339,13 @@ describe("the rest", () => {
     expect(card?.props.count).toBe("Takes about 30 min");
     expect(screen.words()).toContain("$150");
     expect(screen.value("Price")).toBeUndefined();
+
+    const change = screen
+      .nodes()
+      .find(({ props }) => props["aria-label"] === "Change the price")?.props;
+    (change?.onPress as (() => void) | undefined)?.();
+    await screen.settle();
+    expect(screen.value("Price")).toBe("150");
   });
 
   it("Given a part is missing, then the one button says which; at the end it sends the job for the picked time", async () => {

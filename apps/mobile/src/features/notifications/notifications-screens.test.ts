@@ -693,6 +693,22 @@ describe("the new look", () => {
     ]);
   });
 
+  it("Given Mark all read and one of them does not go through, then the page says some are still new", async () => {
+    look.isNew = true;
+    list([notice(1), notice(2)]);
+    api.routes.readNotification = ({ params }) => {
+      if (params?.notificationId === idOf(2)) throw new Error("offline");
+      return good({});
+    };
+    const inbox = await open(InboxRoute);
+    const before = inbox.text();
+
+    await inbox.press("Mark all read");
+
+    expect(before).not.toContain("Some are still new");
+    expect(inbox.text()).toContain("Some are still new. Check your connection and try again.");
+  });
+
   it("Given nothing new, then Mark all read isn't there", async () => {
     look.isNew = true;
     list([notice(1, READ)]);

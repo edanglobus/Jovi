@@ -31,7 +31,7 @@ const rowLine = ({ subtitle, time, hint }: InboxRow) =>
 export function InboxScreen() {
   const businesses = useSignedIn()?.businesses ?? {};
   const { bottom } = useSafeAreaInsets();
-  const { query, list, view, markRead, markAllRead } = useNotifications();
+  const { query, list, view, markRead, markAllRead, didMarkFail } = useNotifications();
   const isNewLook = useIsNewLook();
   const now = new Date();
   const zone = phoneZone();
@@ -82,6 +82,7 @@ export function InboxScreen() {
       {...(isNewLook && newLook)}
     >
       <OffBanner />
+      {didMarkFail ? <FormNote tone="error">{t("notifications.readAllFailed")}</FormNote> : null}
       {openWords ? <FormNote announce>{openWords}</FormNote> : null}
       <FlatList
         style={styles.list}

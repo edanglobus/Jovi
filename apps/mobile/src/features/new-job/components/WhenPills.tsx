@@ -27,7 +27,9 @@ export function WhenPills({ form, draft }: { form: Fields; draft: NewJobDraft })
     if (value === "now") return form.pickNow();
     const at = choices.find((one) => one.value === value)?.at;
     if (at) {
-      form.edit((current) => ({ ...current, when: "scheduled", scheduledAt: at }), ["scheduledAt"]);
+      // The zone it was picked in: Add a job keeps the clock time when the business changes.
+      const picked = { when: "scheduled", scheduledAt: at, pickedZone: timeZone ?? null } as const;
+      form.edit((current) => ({ ...current, ...picked }), ["scheduledAt"]);
     } else if (value === "other") {
       setWasBlocked(timeZone === undefined);
       if (timeZone !== undefined) picker.open(draft, { when: "scheduled", timeZone });

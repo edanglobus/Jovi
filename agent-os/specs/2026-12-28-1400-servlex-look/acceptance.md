@@ -394,10 +394,10 @@ Picture `8-the-business.webp` ("Customers", "One customer", "Team"). One tech is
 
 Pictures `21-today-colors-phone.webp` ("Me", "Notifications", "Tech, me"), `8-the-business.webp` ("Your business", "What we tell you about", "Light and dark", "Help") and `33-account.webp` ("Your account"). Only what the app has: no Inventory, Price list or Van.
 
-- [x] Given Me, then the business stands first, then My schedule, Customers and Team with how many, then under the person's name Your account, Notifications, Look, Join a team and Help, each with a white icon in a color; Log out is a link
+- [x] Given Me, then the business stands first, then My schedule, Customers, and Team with how many techs, then under the person's name Your account, Notifications, Look, Join a team and Help, each with a white icon in a color; Log out is a link
 - [x] Given a person who may not see customers or manage a team, or who manages several, then that row is not there
 - [x] Given the business page, then phone and street stand under their names, and the time zone is with techs and money
-- [x] Given the bell, then the notices stand under Now, Today, Yesterday and Earlier with their kind's icon, a blue dot on a new one, and Mark all read when there is one
+- [x] Given the bell, then the notices stand under Now, Today, Yesterday and Earlier with their kind's icon, a blue dot on a new one, and Mark all read when there is one; when some did not go through, the page says so
 - [x] Given Notifications in Me, then it is what we tell them about, with today's switches
 - [x] Given Your account, then the saved email and username stand under their names, Download my data is a row, and Delete my account is a red link
 - [x] Given Look, then the choice of New look, Light, Dark, Same as phone and every background is there
@@ -460,7 +460,7 @@ Picture `1-smart-fields.webp`. With the new look on; the rules, the draft and wh
 - [x] Given When, then Now, today at 4:00 PM (while it is ahead), tomorrow at 8:00 AM and Other time are one press each; Other time opens the phone's picker
 - [x] Given a job type, then the page says how long it takes; given a price, then it is big, with Change
 - [x] Given a part is missing, then the one button at the end says which, and a press goes to it; Finish later is in the question after Cancel
-- [x] Given the new look is off, then New job and Add a job are today's
+- [x] Given the new look is off, then New job and Add a job are today's; only a job type with one price says "Usually $150", not "$150 to $150", in both looks
 
 ## The iPhone version for the test (B906)
 

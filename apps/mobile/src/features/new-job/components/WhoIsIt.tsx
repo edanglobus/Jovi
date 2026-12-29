@@ -11,7 +11,7 @@ import { customerTitle, findLine, latestThatFit, phoneFieldText } from "../custo
 import { type NewJobDraft, withStreet } from "../form";
 import type { NewJobForm } from "../hooks/use-new-job";
 import type { CustomerFields } from "./CustomerRows";
-import { AddressCard, NewCustomer } from "./NewCustomer";
+import { AddressCard, isPickingAddress, NewCustomer } from "./NewCustomer";
 
 type Props = { form: NewJobForm; draft: NewJobDraft; fields: CustomerFields };
 
@@ -41,6 +41,8 @@ export function useWhoPart(form: NewJobForm) {
     /** The fields came after the search, so the first empty one takes the keyboard. */
     isAsked: isNew,
     search: () => {
+      // Suggestions left open would keep the rest of the next customer's job closed.
+      form.addresses.close();
       form.clearCustomer();
       form.edit((current) => withStreet(current, ""), ["address"]);
       setNew(false);
@@ -77,7 +79,9 @@ function Search({ form, draft, onNew }: Omit<Props, "fields"> & { onNew: () => v
   const found = isAsked ? matches.shown : latestThatFit(latest, typed);
   const type = (text: string) => {
     const next = fieldOfTyped(text);
-    form.typePhone(next === "phone" ? phoneFieldText(text) : "");
+    // The space after a house number stays: "64 Elm St" is a number until its first letter.
+    const phone = text.endsWith(" ") ? text : phoneFieldText(text);
+    form.typePhone(next === "phone" ? phone : "");
     form.edit((current) => ({
       ...withStreet(current, next === "address" ? text : ""),
       customerName: next === "name" ? text : "",
@@ -136,7 +140,10 @@ function Known({ form, draft, fields, onChange }: Props & { onChange: () => void
   const [isChanging, setChanging] = useState(false);
   // None filled in means several to pick from, and a problem is said at the field.
   const isField =
-    isChanging || errors.address !== undefined || (customer !== null && draft.street === "");
+    isChanging ||
+    errors.address !== undefined ||
+    isPickingAddress(form) ||
+    (customer !== null && draft.street === "");
   // Once touched it stays a field: it must not go away under the person's hands.
   const kept = {
     ...form,

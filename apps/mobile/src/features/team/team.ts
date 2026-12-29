@@ -30,13 +30,13 @@ type Call = ApiClient["call"];
 export const canManageTeam = (businessId: string, businesses: BusinessActions): boolean =>
   businesses[businessId]?.includes("team.manage") ?? false;
 
-/** One key per business: every change of an invite reads it again. */
 /** "3 techs": who works now, without who manages. Null when there is none. */
 export function techCount(members: readonly TeamMember[]): string | null {
   const count = members.filter((member) => member.active && !member.manages).length;
   return count === 0 ? null : t("team.techs", { count });
 }
 
+/** One key per business: every change of an invite reads it again. */
 export const teamKey = (businessId: string) => ["team", businessId] as const;
 
 const inviteFactsKey = (businessId: string) => ["inviteFacts", businessId] as const;

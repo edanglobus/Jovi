@@ -1715,6 +1715,7 @@ export const en = {
   ...noticeTimeTexts,
   "notifications.isNew": "Unread",
   "notifications.readAll": "Mark all read",
+  "notifications.readAllFailed": "Some are still new. Check your connection and try again.",
   "notifications.settingsLine": "What we tell you about",
   "notifications.new": "New",
   "notifications.nothingNew": "Nothing new",
