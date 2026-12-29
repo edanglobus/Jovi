@@ -168,3 +168,11 @@ Merge the held PRs first: #1054 changes 30 files of the tech's job page, #1056 t
 - Insights holds more than its picture. It keeps every card, only the colors changed
 - Money is the picture: two groups, then past settle-ups. Expenses is not approved, so there are two tabs. "Settle-up day is Friday" is left out: the page doesn't read it
 - Kept though not drawn: Jobs to settle, questions from techs, techs with $0.00. Look back keeps its two links, as Money can't show what Insights reads
+
+## Small choices of B915 (Customers and Team)
+
+- Both keep their tables and columns: the pictures show less (no jobs count, share or balance), and an owner reads those there today
+- "Papers" and "Owes you" of a customer are left out until the API reads a customer's invoices; "Add a customer" too, as a customer is made with their job
+- Team reads the board of Today for the live line, once a minute while the page is seen. It is an extra: with no board the page is whole
+- A tech's Van tab waits for Inventory. Notes, access and erase are under More; the share is under Money
+- "Coming up" is every job still open, also one whose time has passed: it still needs somebody

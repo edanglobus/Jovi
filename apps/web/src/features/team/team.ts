@@ -17,6 +17,7 @@ import {
 } from "@jovi/shared";
 import type { DataTableTextProps } from "@jovi/ui/web";
 import { t } from "../../i18n";
+import type { TechNow } from "../jobs";
 import { type PageState, pageState, phoneText, viewAllBusiness } from "../ui";
 
 /** The business the page shows: the first by id with team.manage. Display only, the API decides. */
@@ -33,6 +34,8 @@ export type TeamRow = {
   status: string | null;
   /** "through Dec 28" for a tech who is off today (B624). */
   offThrough: string | null;
+  /** The step of the job they are on, or how late they are (B915). */
+  step: TechNow["step"];
   active: boolean;
   /** A tech's row opens the member drawer; those who manage have no action. */
   opens: boolean;
@@ -49,7 +52,11 @@ function shareText(member: TeamMember): string {
     : percentText(member.techPercent);
 }
 
-function underName(member: TeamMember, phone: string): string | null {
+/** `now`: where they are, in place of the phone (B915). */
+function underName(member: TeamMember, phone: string, now: string | undefined): string | null {
+  if (now !== undefined) {
+    return member.manages ? t("team.rolePhone", { role: member.roleName, phone: now }) : now;
+  }
   // A nameless member shows by phone once, in the name's place.
   const shown = member.name === null ? "" : phone;
   if (!member.manages) return shown || null;
@@ -58,26 +65,34 @@ function underName(member: TeamMember, phone: string): string | null {
 
 type DaysOff = { timeOff: TimeOff[] | undefined; today: string | null } | undefined;
 
-function memberRow(member: TeamMember, daysOff: DaysOff): TeamRow {
+type TechsNow = ReadonlyMap<string, TechNow> | null;
+
+function memberRow(member: TeamMember, daysOff: DaysOff, techsNow: TechsNow): TeamRow {
   const { timeOff = [], today = null } = daysOff ?? {};
   const off = member.active && today !== null ? offOn(timeOff, member.userId, today) : null;
   const phone = phoneText(member.phone);
+  const now = member.active ? techsNow?.get(member.userId) : undefined;
   return {
     key: member.userId,
     // A person who never gave a name shows by phone.
     name: member.name ?? phone,
-    under: underName(member, phone),
+    under: underName(member, phone, now?.line),
     share: shareText(member),
     status: off ? t("team.status.off") : member.active ? null : t("team.status.disabled"),
-    offThrough: off && t("team.status.offThrough", { day: offDayText(off.lastDay) }),
+    step: now?.step ?? null,
+    // Their line says it already.
+    offThrough: off && !now ? t("team.status.offThrough", { day: offDayText(off.lastDay) }) : null,
     active: member.active,
     opens: !member.manages,
   };
 }
 
 /** Members in API order. */
-export const teamRows = (members: TeamMember[], daysOff?: DaysOff): TeamRow[] =>
-  members.map((member) => memberRow(member, daysOff));
+export const teamRows = (
+  members: TeamMember[],
+  daysOff?: DaysOff,
+  techsNow: TechsNow = null,
+): TeamRow[] => members.map((member) => memberRow(member, daysOff, techsNow));
 
 export type WaitingRow = {
   invite: PendingInvite;

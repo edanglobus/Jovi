@@ -5,6 +5,7 @@ import {
   disableMember,
   enableMember,
   eraseMember,
+  getBoard,
   listBalances,
   listInvites,
   listMembers,
@@ -60,6 +61,10 @@ export const stopInvite = async (businessId: string, inviteId: string) =>
 /** Every tech with entries, with `balance.view_all` (B469). */
 export const readBalances = async (businessId: string) =>
   valueOrThrow(await getApi().call(listBalances, { query: { businessId } }));
+
+/** The board of Today: where each tech is now (B915), with `job.view_all`. */
+export const readBoard = async (businessId: string) =>
+  valueOrThrow(await getApi().call(getBoard, { query: { businessId } }));
 
 /** Most jobs of a day the tech panel lists (one page). */
 const TODAY_SHOWN = 25;

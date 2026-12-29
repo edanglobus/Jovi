@@ -1,0 +1,29 @@
+// Where each tech is now, from the board of Today (B915). An extra to the list: with no answer it says nothing.
+import { useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
+import { type TechNow, techsNow } from "../../jobs";
+import { useVisible } from "../../ui";
+import { readBoard } from "../api";
+
+const READ_AGAIN_MS = 60_000;
+
+/** null: not theirs to see (`businessId` null), not read yet, or it could not be. */
+export function useTechsNow(
+  businessId: string | null,
+  now: Date,
+): ReadonlyMap<string, TechNow> | null {
+  const isVisible = useVisible();
+  const { data, isError } = useQuery({
+    // Under ["jobs"]: every job action reads it again.
+    queryKey: ["jobs", "techs-now", businessId],
+    queryFn: () => readBoard(businessId as string),
+    enabled: businessId !== null,
+    refetchInterval: isVisible ? READ_AGAIN_MS : false,
+    staleTime: 0,
+    // Names leave memory with the page.
+    gcTime: 0,
+  });
+  // An old answer would say a tech is where they no longer are.
+  const board = isError || businessId === null ? undefined : data;
+  return useMemo(() => (board ? techsNow(board, now) : null), [board, now]);
+}

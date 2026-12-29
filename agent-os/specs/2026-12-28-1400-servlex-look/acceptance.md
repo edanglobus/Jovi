@@ -139,3 +139,19 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 - [x] Given loading, an error, no connection, old numbers, no access, a settle-up that failed and no techs, then each shows as today's page does
 - [x] Given Insights, then every card, number and link of today is there, in the new colors
 - [x] Given the new look is off, then both are today's pages
+
+## Customers and Team on the web (B915)
+
+- [x] Given Customers opens, then its rows stand under a blue Latest; given a search, then there is no title over what was found
+- [x] Given a customer is opened, then the numbers come first, then two tabs: Jobs with how many, and Good to know with the details, the properties and a card that couldn't load
+- [x] Given their jobs, then the open ones stand under a blue Coming up, the soonest first, and the others under a green Before; a part with none is not shown
+- [x] Given a job of theirs, then its step is in the step's color; a done one says its amount; a press opens it as today
+- [x] Given another customer is opened, then their panel starts on Jobs
+- [x] Given Team opens, then the techs stand under a green Right now, each with where they are now: at a customer, on the way, when the next job starts, free, or off
+- [x] Given a tech is late, then their line says how late, in red; given a tech at work, then their step is in its color
+- [x] Given the board can't be read or is not theirs to see, then a line keeps the phone, and nothing says it failed
+- [x] Given invites wait, then they stand under the team as Waiting to join, with Send again for one that expired
+- [x] Given a tech is opened, then tabs show Jobs, Money, Days off and More, only those the person may see; share, turn off, erase, notes and days off work as today
+- [x] Given something typed and not saved, when another tab is opened and closed again, then it is still there
+- [x] Given loading, an error, no connection, no access, no match and nobody yet, then each shows as today's page does
+- [x] Given the new look is off, then both are today's pages

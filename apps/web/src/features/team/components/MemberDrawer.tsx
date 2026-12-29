@@ -1,13 +1,22 @@
 // A tech beside the team in the shared side panel (B245, B469, design/v4/side-panel/web-team-member.png):
 // balance, today's jobs, tech share, access and erase. A job opens in the same place (`JobPanel`).
-import { Badge, Button, Drawer, DrawerNote, DrawerRow, DrawerSection } from "@jovi/ui/web";
-import type { ReactNode } from "react";
+import {
+  Badge,
+  Button,
+  Drawer,
+  DrawerNote,
+  DrawerRow,
+  DrawerSection,
+  type DrawerTabsProps,
+} from "@jovi/ui/web";
+import { type ReactNode, useState } from "react";
 import { t } from "../../../i18n";
 import { ContactLinks, phoneText, ShareChoices, text } from "../../ui";
 import type { MemberView } from "../hooks/use-member";
 import { firstName } from "../member";
 import { EraseDialog } from "./EraseDialog";
-import { BalanceSection, TodaySection } from "./TechFacts";
+import { type CareProps, DaysOffSection, NotesSection, TechCare } from "./TechCare";
+import { BalanceSection, JobsPart, TodaySection } from "./TechFacts";
 import { TurnOffDialog } from "./TurnOffDialog";
 
 function Failed({ children }: { children: string | null }) {
@@ -110,9 +119,90 @@ function ShareFooter({ view }: { view: MemberView }) {
   );
 }
 
-/** `care`: days off and notes, with reads and saves of their own. */
-export function MemberDrawer({ view, care }: { view: MemberView; care?: ReactNode }) {
+type TechProps = { view: MemberView; care: CareProps | null; name: string };
+
+/** Everything one under the other: the look of today. */
+function AllParts({ view, care, name }: TechProps) {
+  return (
+    <>
+      <BalanceSection balance={view.facts.balance} name={name} settleHref={view.settleHref} />
+      <TodaySection today={view.facts.today} onOpenJob={view.onOpenJob} />
+      <ShareSection view={view} name={name} />
+      {care ? <TechCare key={care.member.userId} {...care} /> : null}
+      <AccessSection view={view} name={name} />
+      <EraseSection view={view} name={name} />
+    </>
+  );
+}
+
+type TabItem = { value: string; label: string; content: ReactNode };
+
+/** Only the parts this person may see (design/v4/servlex-look/22-today-colors-web.webp). */
+function tabItems({ view, care, name }: TechProps): TabItem[] {
+  const { today, balance } = view.facts;
+  const daysOff = care?.read ? { ...care, read: care.read } : null;
+  const items: (TabItem | null)[] = [
+    today && {
+      value: "jobs",
+      label: t("team.tab.jobs"),
+      content: <JobsPart today={today} onOpenJob={view.onOpenJob} />,
+    },
+    {
+      value: "money",
+      label: t("team.tab.money"),
+      content: (
+        <>
+          <BalanceSection balance={balance} name={name} settleHref={view.settleHref} />
+          <ShareSection view={view} name={name} />
+        </>
+      ),
+    },
+    daysOff && {
+      value: "daysOff",
+      label: t("team.tab.daysOff"),
+      content: <DaysOffSection key={daysOff.member.userId} {...daysOff} />,
+    },
+    {
+      value: "more",
+      label: t("team.tab.more"),
+      content: (
+        <>
+          {care ? <NotesSection key={care.member.userId} {...care} /> : null}
+          <AccessSection view={view} name={name} />
+          <EraseSection view={view} name={name} />
+        </>
+      ),
+    },
+  ];
+  return items.filter((one) => one !== null);
+}
+
+/** The new look's tabs; each tech opens on the first one. */
+function useTabs(): (tech: TechProps) => DrawerTabsProps {
+  const [open, setOpen] = useState<{ id: string | undefined; tab: string } | null>(null);
+  return (tech) => {
+    const id = tech.view.member?.userId;
+    const items = tabItems(tech);
+    const shown = items.find(({ value }) => open?.id === id && value === open?.tab) ?? items[0];
+    return {
+      label: t("team.tabs"),
+      items,
+      value: shown?.value ?? "",
+      onValueChange: (tab) => setOpen({ id, tab }),
+    };
+  };
+}
+
+type MemberDrawerProps = {
+  view: MemberView;
+  /** Days off and notes, with reads and saves of their own. */
+  care?: CareProps | null;
+  isNewLook?: boolean;
+};
+
+export function MemberDrawer({ view, care = null, isNewLook = false }: MemberDrawerProps) {
   const { member } = view;
+  const tabsOf = useTabs();
   if (!member) return null;
   const name = firstName(member);
   const phone = phoneText(member.phone);
@@ -123,6 +213,8 @@ export function MemberDrawer({ view, care }: { view: MemberView; care?: ReactNod
         open
         modal={false}
         subject={member.userId}
+        isGrouped={isNewLook}
+        tabs={isNewLook ? tabsOf({ view, care, name }) : undefined}
         eyebrow={
           <Badge tone={member.active ? "success" : "neutral"}>
             {t(status, { role: member.roleName })}
@@ -130,7 +222,9 @@ export function MemberDrawer({ view, care }: { view: MemberView; care?: ReactNod
         }
         title={member.name ?? phone}
         facts={phone || undefined}
-        links={member.phone ? <ContactLinks phone={member.phone} /> : undefined}
+        links={
+          member.phone ? <ContactLinks phone={member.phone} isNewLook={isNewLook} /> : undefined
+        }
         closeLabel={t("ui.close")}
         returnTo={view.returnTo}
         onOpenChange={(open) => {
@@ -139,12 +233,7 @@ export function MemberDrawer({ view, care }: { view: MemberView; care?: ReactNod
         footer={view.shareChanged ? <ShareFooter view={view} /> : undefined}
         footerNote={view.shareChanged ? t("team.member.notSaved") : undefined}
       >
-        <BalanceSection balance={view.facts.balance} name={name} settleHref={view.settleHref} />
-        <TodaySection today={view.facts.today} onOpenJob={view.onOpenJob} />
-        <ShareSection view={view} name={name} />
-        {care}
-        <AccessSection view={view} name={name} />
-        <EraseSection view={view} name={name} />
+        {isNewLook ? null : <AllParts view={view} care={care} name={name} />}
       </Drawer>
       {view.confirm.open ? <TurnOffDialog view={view} name={name} /> : null}
       {view.erase.open ? (

@@ -2,9 +2,10 @@
 // tech's drawer: share, turn off, turn back on, and Past members with Erase (B305). The API decides who is on the team.
 import { businessClock, type PastMember, type PendingInvite, type TeamMember } from "@jovi/shared";
 import { Button, DRAWER_ROOM, EmptyRow, EmptyState } from "@jovi/ui/web";
-import { type ReactNode, useMemo } from "react";
+import { useMemo } from "react";
 import { t } from "../../../i18n";
-import { JobPanel, LateAssigns } from "../../jobs";
+import { useIsNewLook } from "../../appearance";
+import { JobPanel, LateAssigns, type TechNow } from "../../jobs";
 import {
   Banner,
   ErrorState,
@@ -21,7 +22,7 @@ import { InviteDrawer } from "../components/InviteDrawer";
 import { MemberDrawer } from "../components/MemberDrawer";
 import { PastMembers } from "../components/PastMembers";
 import { TeamTable } from "../components/TeamTable";
-import { TechCare, type TimeOffRead } from "../components/TechCare";
+import type { CareProps, TimeOffRead } from "../components/TechCare";
 import { WaitingTable } from "../components/WaitingTable";
 import { useCareDrafts } from "../hooks/use-care-drafts";
 import { type MemberView, useMember } from "../hooks/use-member";
@@ -29,6 +30,7 @@ import { type PastMembersView, usePastMembers } from "../hooks/use-past-members"
 import { useTeam } from "../hooks/use-team";
 import { type TeamInvitesView, useTeamInvites } from "../hooks/use-team-invites";
 import { useBalances } from "../hooks/use-tech-facts";
+import { useTechsNow } from "../hooks/use-techs-now";
 import {
   type BalancesView,
   needsFirstTech,
@@ -57,6 +59,9 @@ type PanelProps = {
   care?: ReturnType<typeof useCareDrafts>;
   past?: { members: PastMember[]; timeZone: string; view: PastMembersView };
   balances: BalancesView;
+  isNewLook?: boolean;
+  /** Where each tech is now, in the new look; null or left out: the rows keep their phones. */
+  techsNow?: ReadonlyMap<string, TechNow> | null;
   search: string;
   onSearch: (text: string) => void;
   onRetry: () => void;
@@ -81,12 +86,16 @@ type Lists = { members: TeamMember[]; invites: PendingInvite[] };
 /** The lists, each only with who matches the search; one with no match is not drawn. */
 function Lists({ members, invites, ...props }: Omit<PanelProps, keyof Lists> & Lists) {
   const { search, now, invite, member, past, balances, daysOff } = props;
+  const { isNewLook = false, techsNow = null } = props;
   const pastMembers = past?.members ?? NO_ONE;
   const found = useMemo(
     () => searchTeam(search, { members, invites, past: pastMembers }),
     [search, members, invites, pastMembers],
   );
-  const rows = teamRows(found.members, daysOff ?? undefined);
+  const rows = useMemo(
+    () => teamRows(found.members, daysOff ?? undefined, techsNow),
+    [found.members, daysOff, techsNow],
+  );
   const isFirst = needsFirstTech(members, invites);
   if (rows.length + found.invites.length + found.past.length === 0) {
     return (
@@ -101,16 +110,19 @@ function Lists({ members, invites, ...props }: Omit<PanelProps, keyof Lists> & L
       </EmptyState>
     );
   }
+  const waiting =
+    found.invites.length > 0 ? (
+      <WaitingTable
+        invites={found.invites}
+        now={now}
+        openId={invite.open?.invite?.id}
+        isNewLook={isNewLook}
+        onOpen={invite.onOpen}
+      />
+    ) : null;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-xl)" }}>
-      {found.invites.length > 0 ? (
-        <WaitingTable
-          invites={found.invites}
-          now={now}
-          openId={invite.open?.invite?.id}
-          onOpen={invite.onOpen}
-        />
-      ) : null}
+      {isNewLook ? null : waiting}
       {rows.length > 0 ? (
         <TeamTable
           rows={rows}
@@ -120,8 +132,10 @@ function Lists({ members, invites, ...props }: Omit<PanelProps, keyof Lists> & L
           balances={balances}
           openId={member.member?.userId}
           onOpen={member.onOpen}
+          isLive={techsNow !== null && !isFirst}
         />
       ) : null}
+      {isNewLook ? waiting : null}
       {past && found.past.length > 0 ? (
         <PastMembers members={found.past} timeZone={past.timeZone} view={past.view} />
       ) : null}
@@ -152,10 +166,18 @@ function Body(props: PanelProps) {
 }
 
 /** The open tech, or a job of theirs in the same place (B469). */
-function Panel({ view, care }: { view: MemberView; care: ReactNode }) {
+function Panel({
+  view,
+  care,
+  isNewLook,
+}: {
+  view: MemberView;
+  care: CareProps | null;
+  isNewLook: boolean;
+}) {
   const { member, openJobId, facts } = view;
   if (!member || openJobId === null || facts.timeZone === null) {
-    return <MemberDrawer view={view} care={care} />;
+    return <MemberDrawer view={view} care={care} isNewLook={isNewLook} />;
   }
   return (
     <JobPanel
@@ -180,16 +202,9 @@ export function TeamPanel(props: PanelProps) {
   }
   const { member, daysOff = null, businessId } = props;
   const care =
-    member.member && props.care && businessId ? (
-      <TechCare
-        key={member.member.userId}
-        businessId={businessId}
-        member={member.member}
-        read={daysOff}
-        drafts={props.care.drafts}
-        onRefused={props.care.onRefused}
-      />
-    ) : null;
+    member.member && props.care && businessId
+      ? { businessId, member: member.member, read: daysOff, ...props.care }
+      : null;
   const isOpen = member.member !== null;
   return (
     <>
@@ -216,7 +231,7 @@ export function TeamPanel(props: PanelProps) {
         <PageSearch value={props.search} label={t("team.search")} onChange={props.onSearch} />
         <Body {...props} />
       </div>
-      <Panel view={member} care={care} />
+      <Panel view={member} care={care} isNewLook={props.isNewLook ?? false} />
       {props.invite.open ? <InviteDrawer open={props.invite.open} view={props.invite} /> : null}
     </>
   );
@@ -269,6 +284,8 @@ export function TeamPage() {
         timeZone: zone.timeZone,
       }
     : null;
+  const isNewLook = useIsNewLook();
+  const techsNow = useTechsNow(isNewLook && canSeeOff ? team.businessId : null, now);
   const care = useCareDrafts({
     businessId: team.businessId,
     isRefused: team.isRefused,
@@ -290,6 +307,8 @@ export function TeamPage() {
       member={member}
       past={timeZone === null ? undefined : { members: pastMembers, timeZone, view: pastView }}
       balances={balances}
+      isNewLook={isNewLook}
+      techsNow={techsNow}
       search={team.search}
       onSearch={team.onSearch}
       onRetry={team.onRetry}

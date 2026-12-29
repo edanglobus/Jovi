@@ -1,6 +1,7 @@
 import type { CustomerCard, CustomerSearchPage } from "@jovi/shared";
 import { Button, DRAWER_ROOM, EmptyRow, EmptyState } from "@jovi/ui/web";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { JobPanel, type JobPanelView, LateAssigns } from "../../jobs";
 import {
   Banner,
@@ -53,6 +54,7 @@ type PanelProps = {
   /** Asks for the page after the held ones. */
   onMore: () => void;
   isLoadingMore?: boolean;
+  isNewLook?: boolean;
   onRetry: () => void;
 };
 
@@ -130,6 +132,8 @@ function Body(props: PanelProps & { openId: string | undefined }) {
         isLoadingMore={props.isLoadingMore ?? false}
         onMore={props.onMore}
         outline={props.isNew ?? false}
+        isNewLook={props.isNewLook ?? false}
+        isFound={Boolean(searchText(props.search))}
         empty={<NoRows {...props} />}
       />
     </>
@@ -195,6 +199,7 @@ export function CustomersPanel(props: PanelProps) {
           canAddJob={props.canAddJob}
           onOpenJob={props.onOpenJob}
           returnTo={props.returnTo}
+          isNewLook={props.isNewLook ?? false}
           onClose={props.onCloseCustomer}
         />
       )}
@@ -204,5 +209,5 @@ export function CustomersPanel(props: PanelProps) {
 
 /** `/customers`: the business's customers, searched and paged on the server (F8, F10). */
 export function CustomersPage() {
-  return <CustomersPanel {...useCustomers()} />;
+  return <CustomersPanel {...useCustomers()} isNewLook={useIsNewLook()} />;
 }

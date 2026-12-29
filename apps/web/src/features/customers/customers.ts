@@ -12,6 +12,7 @@ import {
   customerListName,
   DEFAULT_LOCALE,
   formatMoney,
+  isJobOpen,
   type JobListItem,
   type JobSearch,
   type JobSearchPage,
@@ -205,6 +206,15 @@ export const jobRowLine = (job: JobSearchRow, timeZone: string, now: Date): stri
 /** The same jobs with no notes: once the customer themselves is refused. */
 export const withoutNotes = (pages: JobSearchPage[]): JobSearchPage[] =>
   pages.map((page) => ({ ...page, items: page.items.map((job) => ({ ...job, notes: null })) }));
+
+/** The loaded jobs in two parts: what is still open, the soonest first, and the rest as they came. */
+export function jobParts(rows: JobSearchRow[]): { ahead: JobSearchRow[]; before: JobSearchRow[] } {
+  const ahead = rows.filter(({ status }) => isJobOpen(status));
+  return {
+    ahead: ahead.sort((one, other) => Date.parse(one.start) - Date.parse(other.start)),
+    before: rows.filter(({ status }) => !isJobOpen(status)),
+  };
+}
 
 /** What a done job was paid with its tax; an open one has no amount. */
 export function doneAmount(job: JobListItem): string | undefined {

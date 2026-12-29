@@ -1,5 +1,6 @@
 // What a Drawer's body is made of (design/v4/side-panel): sections with a line under each, facts in
 // two columns, and rows of people. The app can't style with classes, so the looks live here.
+import type { StepColor } from "@jovi/shared";
 import type { HTMLAttributes, ReactNode } from "react";
 import { Avatar } from "./Avatar";
 import { Badge, type BadgeTone } from "./Badge";
@@ -7,19 +8,27 @@ import { cn } from "./cn";
 import { DRAWER_CARD, useIsGrouped } from "./drawer-look";
 import { Icon, type IconName } from "./Icon";
 import { ICON_BUTTON } from "./layer";
+import { StepWord } from "./StepWord";
+import { STEP_WORDS } from "./step-classes";
 import { Tooltip } from "./Tooltip";
 
 export type DrawerSectionProps = Omit<HTMLAttributes<HTMLElement>, "title"> & {
   /** Leave it out for a part with its own heading (a card); with nothing in it, it is not drawn. */
   title?: string;
+  /** The title in a step's color (design/v4/servlex-look). */
+  titleStep?: StepColor;
   /** At the end of the title's line ("At 3:00 PM"). */
   aside?: ReactNode;
   /** In the new look: no card around it, as it has its own (a banner, a step line). */
   isBare?: boolean;
 };
 
+const titleLook = (step: StepColor | undefined) =>
+  cn("m-0 text-body font-[600]", step ? STEP_WORDS[step] : "text-text-primary");
+
 function GroupedSection({
   title,
+  titleStep,
   aside,
   isBare,
   children,
@@ -31,7 +40,7 @@ function GroupedSection({
     <Part {...props} className="mx-0 mt-0 mb-4 has-[>[data-card]:empty]:hidden">
       {title === undefined && !aside ? null : (
         <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3">
-          <h3 className="m-0 text-body font-[600] text-text-primary">{title}</h3>{" "}
+          <h3 className={titleLook(titleStep)}>{title}</h3>{" "}
           {aside ? <span className="text-body-small text-text-tertiary">{aside}</span> : null}
         </div>
       )}
@@ -52,6 +61,7 @@ export function DrawerSection(props: DrawerSectionProps) {
 
 function LinedSection({
   title,
+  titleStep,
   aside,
   isBare: _,
   children,
@@ -72,7 +82,7 @@ function LinedSection({
   return (
     <section {...props} className={look}>
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3">
-        <h3 className="m-0 text-body font-[600] text-text-primary">{title}</h3>{" "}
+        <h3 className={titleLook(titleStep)}>{title}</h3>{" "}
         {aside ? <span className="text-body-small text-text-tertiary">{aside}</span> : null}
       </div>
       {children}
@@ -357,17 +367,24 @@ export type DrawerOpenRowProps = {
   amount?: string | undefined;
   /** Left out when there is nothing to say: a done job shows its amount instead. */
   badge?: { words: string; tone: BadgeTone; hollow?: boolean | undefined } | undefined;
+  /** In the new look, in place of `badge`: its step in words of the step's color. */
+  step?: { color: StepColor; words: string } | undefined;
   onOpen: () => void;
 };
 
 /** A row that opens what it names (a job), all of it one button; in a list (`DrawerPeople`). */
-export function DrawerOpenRow({ title, line, amount, badge, onOpen }: DrawerOpenRowProps) {
+export function DrawerOpenRow({ title, line, amount, badge, step, onOpen }: DrawerOpenRowProps) {
+  const isGrouped = useIsGrouped();
   return (
     <li className="m-0 border-0 border-solid border-border-default not-last:border-b">
       <button
         type="button"
         onClick={onOpen}
-        className="m-0 box-border flex w-full cursor-pointer items-center gap-3 rounded-badge border-0 bg-transparent px-0 py-2.5 text-start font-sans text-body-small outline-none hover:bg-bg-hover focus-visible:ring-4 focus-visible:ring-focus-ring"
+        className={cn(
+          "m-0 box-border flex w-full cursor-pointer items-center gap-3 rounded-badge border-0 bg-transparent px-0 py-2.5 text-start font-sans text-body-small outline-none focus-visible:ring-4 focus-visible:ring-focus-ring",
+          // The gray card it lies in has the other look's hover color.
+          isGrouped ? "hover:bg-bg-selected" : "hover:bg-bg-hover",
+        )}
       >
         <span className="min-w-0 flex-1 wrap-anywhere">
           <span className="block font-[500] text-text-primary">{title}</span>{" "}
@@ -382,6 +399,7 @@ export function DrawerOpenRow({ title, line, amount, badge, onOpen }: DrawerOpen
               {badge.words}
             </Badge>
           ) : null}
+          {step ? <StepWord color={step.color}>{step.words}</StepWord> : null}
         </span>
         <span aria-hidden="true" className="flex shrink-0 text-fg-icon">
           <Icon name="chevron-forward" size={16} />

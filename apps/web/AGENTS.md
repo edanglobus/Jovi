@@ -308,6 +308,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   A job's notes stand under its line as the API sends them (B650, they can hold a gate code): a refused jobs read drops every
   page, a refused `getCustomer` hides the notes until it answers again (`withoutNotes`)
   Nobody yet (B560): heads, `FirstCustomer` and outline rows, no search box; no match keeps both and adds Clear search.
+  New look (B915): Latest over the rows, the panel has Jobs and Good to know.
 - `src/features/imports/` (B856, design/v4/import-jobs): `/jobs/import`, past jobs from Excel or CSV. The API reads the
   file again on every change and decides; the page holds no rule. An old answer is dropped (`turn`), one yes has one id.
   `left-out-file.ts` guards cells a sheet would run. Template: `pnpm --filter @jovi/api import-template`. A job with
@@ -437,6 +438,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   (plain props) through `hooks/use-past-members.ts`; once erased its button goes, so the focus goes to the open panel (`openDrawer`)
   or else the page's title (`pageHeading`)
   Only the owner, no invite out (B560): the table's `next` row invites the first tech.
+  New look (B915): where each tech is now comes from `techsNow` of the jobs feature (`/v1/board`), the panel has tabs.
 - `src/features/brand/`: `AppLogo`, icon and name (`collapsed`: the icon alone). Every logo on the web is
   this one; its own feature, so auth can use it with no cycle through `ui`
 - `src/features/ui/`: web components (the old `Button`, which no feature imports now (B588; use the one of `@jovi/ui/web`), `PageHeader`, `PanelCheck` (a check over a side panel: the `@jovi/ui/web` `Dialog` with `stay`, the way back, `go`, the way on, and `main`, which of them is the main button, B549; its focus is `useOpenerFocus`: back to the opener, or the panel when that is off or gone), `TextField`, `Pill`, states, banners,

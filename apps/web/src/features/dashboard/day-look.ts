@@ -32,8 +32,7 @@ import {
 } from "@jovi/shared";
 import type { DayCardProps, DayHoursJob, StepBarPart, TeamDayBar } from "@jovi/ui/web";
 import { personName, t } from "../../i18n";
-import { type CloseRights, closeShown, spanSince } from "../jobs";
-import { offThroughText } from "../ui";
+import { type CloseRights, closeShown, lateJobOf, spanSince, techLine } from "../jobs";
 import { type NowJob, type NowRights, nowJob, timeOf } from "./today";
 
 /** Which buttons the person gets. Display only: the API decides. */
@@ -374,19 +373,12 @@ export function nowPercent(
   return minute === null ? null : percentOf(minute, hours);
 }
 
-const possessive = (job: BoardJob) =>
-  job.customerName
-    ? t("dashboard.day.atName", { name: job.customerName })
-    : t("dashboard.day.at", { place: job.jobType.name });
-
 function teamLine(
   tech: TodayTech,
   { board, day, now }: DayOfBoard,
   isMe: boolean,
 ): { line: string; color?: StepColor } {
-  const late = day.steps
-    .flatMap(({ jobs }) => jobs)
-    .find((one) => one.late !== null && one.job.techId === tech.id);
+  const late = lateJobOf(day, tech.id);
   if (late?.late) {
     const words = {
       time: spanSince(late.late.since, now),
@@ -394,21 +386,9 @@ function teamLine(
     };
     return { line: t("dashboard.day.lateTo", words), color: "late" };
   }
-  const job = tech.now?.job;
-  if (job?.status === "arrived") return { line: possessive(job) };
-  if (job?.status === "on_the_way") {
-    return { line: t("dashboard.techs.onTheWay", { place: dayCustomer(job) }) };
-  }
-  // Its time has come and they have not set off.
-  if (job) return { line: t("dashboard.techs.dueAt", { place: dayCustomer(job) }) };
-  if (tech.offUntil) return { line: offThroughText(tech.offUntil) };
-  if (tech.freeUntil) {
-    return {
-      line: t("dashboard.day.nextAt", { time: timeOf(tech.freeUntil, board.timeZone) }),
-    };
-  }
-  if (isMe) return { line: t("dashboard.day.takeOne") };
-  return { line: t(tech.available ? "dashboard.techs.freeNow" : "dashboard.techs.off") };
+  const isFree = !tech.now && !tech.offUntil && !tech.freeUntil;
+  if (isMe && isFree) return { line: t("dashboard.day.takeOne") };
+  return { line: techLine(tech, board.timeZone) };
 }
 
 /** Everyone who takes jobs, the reader last, each with their day as pieces of one line. */

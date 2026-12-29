@@ -208,6 +208,7 @@ export { StepPage, type StepPageBars, type StepPageProps } from "./StepPage";
 export { StepSection, type StepSectionProps } from "./StepSection";
 export { StepTile, type StepTileProps } from "./StepTile";
 export { StepTitle, type StepTitleProps } from "./StepTitle";
+export { StepWord, type StepWordProps } from "./StepWord";
 export { TeamDay, type TeamDayBar, type TeamDayProps } from "./TeamDay";
 export { TechBoard, type TechBoardLine, type TechBoardProps } from "./TechBoard";
 export { TechCell, type TechCellProps, type TechChoice } from "./TechCell";
