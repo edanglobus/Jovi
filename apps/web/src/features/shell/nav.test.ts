@@ -3,6 +3,7 @@ import type { BusinessActions } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { t } from "../../i18n";
 import { activeSection, menuPath, NAV_SECTIONS, toggleCollapsed, visibleSections } from ".";
+import { groupedSections, tabSections } from "./nav";
 
 const A = "0193b6a0-7c00-7000-8000-00000000000a";
 const B = "0193b6a0-7c00-7000-8000-00000000000b";
@@ -143,5 +144,30 @@ describe("menuPath", () => {
   it("Given another page, then `from` changes nothing", () => {
     expect(menuPath("/insights", { from: "money" })).toBe("/insights");
     expect(menuPath("/jobs", {})).toBe("/jobs");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-28-1400-servlex-look ("Getting around the web", B950)
+describe("the menu of the new look", () => {
+  const keys = (businesses: BusinessActions) =>
+    groupedSections(visibleSections(businesses)).map((group) => group.map(({ key }) => key));
+
+  it("Given an owner, then the pages stand in three groups and Settings in none", () => {
+    expect(keys(OWNER_ALL)).toEqual([
+      ["today", "calendar", "jobs", "customers"],
+      ["money", "insights"],
+      ["team"],
+    ]);
+  });
+
+  it("Given a person who may see jobs alone, then a group with no page is left out", () => {
+    const groups = keys({ [A]: ["job.view_all"] });
+    expect(groups.every((group) => group.length > 0)).toBe(true);
+    expect(groups.flat()).not.toContain("money");
+  });
+
+  it("Given a phone's bar, then it has Today, Jobs and Money, and only those the person may open", () => {
+    expect(tabSections(OWNER_ALL).map(({ key }) => key)).toEqual(["today", "jobs", "money"]);
+    expect(tabSections({ [A]: ["job.view_all"] }).map(({ key }) => key)).toEqual(["today", "jobs"]);
   });
 });

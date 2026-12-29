@@ -75,6 +75,11 @@ const session = vi.hoisted(() => {
     },
   };
 });
+const look = vi.hoisted(() => ({ isNew: false }));
+vi.mock("../new-look", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../new-look")>()),
+  useIsNewLook: () => look.isNew,
+}));
 vi.mock("../auth", async () => {
   const { useSyncExternalStore } = await import("react");
   return {
@@ -913,5 +918,43 @@ describe("get started: permissions", () => {
 
     expect(card()).toBeDefined();
     expect(sectionWith("Today's jobs")).toBeDefined();
+  });
+});
+
+// Spec: agent-os/specs/2026-12-28-1400-servlex-look ("Getting around the web", B950)
+describe("Get started in the new look", () => {
+  beforeEach(() => {
+    look.isNew = true;
+  });
+  afterEach(() => {
+    look.isNew = false;
+  });
+
+  it("Given a business with a job, then it is one line: how many are done, the next step with Start, and Hide", async () => {
+    world.started = () => ok(checklist(THREE_DONE));
+    await open();
+
+    expect(steps()).toHaveLength(0);
+    expect(words(card())).toContain("3 of 5 done. Next: Close a job");
+    expect(control(card(), "Start: Close a job")?.getAttribute("href")).toBe("/jobs");
+    await press(hide());
+    expect(callsOf("hideGetStarted")).toHaveLength(1);
+    expect(card()).toBeUndefined();
+  });
+
+  it("Given Hide fails, then the line says so and stays", async () => {
+    world.started = () => ok(checklist(THREE_DONE));
+    world.hide = () => failed("internal");
+    await open();
+    await press(hide());
+
+    expect(words(card())).toContain(HIDE_FAILED);
+  });
+
+  it("Given no job yet, then it is the day's card with every step", async () => {
+    world.started = () => ok(checklist(TWO_DONE));
+    await open();
+
+    expect(steps()).toHaveLength(TITLES.length);
   });
 });

@@ -1,4 +1,10 @@
-import { type Board, type BoardJob, type CalendarJob, firstNameOf } from "@jovi/shared";
+import {
+  type Board,
+  type BoardJob,
+  type CalendarJob,
+  firstNameOf,
+  type GetStarted,
+} from "@jovi/shared";
 import { DRAWER_ROOM, StatStrip } from "@jovi/ui/web";
 import { useQuery } from "@tanstack/react-query";
 import type { ComponentProps, CSSProperties } from "react";
@@ -24,11 +30,11 @@ import { ComingUp } from "../components/ComingUp";
 import { DayBoard } from "../components/DayBoard";
 import { DaySteps } from "../components/DaySteps";
 import { DoNowCheck } from "../components/DoNow";
-import { GetStartedCard } from "../components/GetStartedCard";
+import { GetStartedCard, GetStartedLine } from "../components/GetStartedCard";
 import { NeedsYou } from "../components/NeedsYou";
 import { YourTechs } from "../components/YourTechs";
 import { bannerState, streetJobs } from "../dashboard";
-import { stepOpens } from "../get-started";
+import { hasFirstJob, stepOpens } from "../get-started";
 import { useAssigning } from "../hooks/use-assigning";
 import { type DashboardData, useDashboard } from "../hooks/use-dashboard";
 import { useDoNow } from "../hooks/use-do-now";
@@ -148,6 +154,20 @@ function Day({
   );
 }
 
+/** Get started as the day's card, or as one line over the day (B950). */
+function Checklist({
+  isOneLine,
+  ...props
+}: ComponentProps<typeof GetStartedCard> & { isOneLine: boolean }) {
+  return isOneLine ? <GetStartedLine {...props} /> : <GetStartedCard {...props} />;
+}
+
+/** `hasCard`: the big card shows or may still come, so Bax waits. */
+function checklistRoom(started: GetStarted | null, isWaiting: boolean, isNewLook: boolean) {
+  const isOneLine = isNewLook && started !== null && hasFirstJob(started);
+  return { isOneLine, hasCard: isWaiting || (started !== null && !isOneLine) };
+}
+
 /** What shows when there is no board to show. */
 function NoBoard({ data }: { data: DashboardData }) {
   if (data.state === "loading") return <LoadingState hasDayCard />;
@@ -203,7 +223,7 @@ export function DashboardPage() {
       onAssign({ ...job, status: "accepted", techId: to.id, techName: to.name });
     say({ ...sentOf(given, data.can.now.userId), onChange });
   });
-  const hasCard = isWaiting || started !== null;
+  const { isOneLine, hasCard } = checklistRoom(started, isWaiting, isNewLook);
   const street = streetJobs(board, data.state, data.schedule);
   // In the new look he stands in the page, so the picture behind it never has him.
   useDayOnPage(isNewLook ? { jobs: null, hasMascot: true } : { jobs: street, hasMascot: hasCard });
@@ -230,8 +250,9 @@ export function DashboardPage() {
   };
   const newJob = () => openNewJob?.();
   const card = started ? (
-    <GetStartedCard
+    <Checklist
       key={businessId}
+      isOneLine={isOneLine}
       businessId={businessId}
       started={started}
       opensOf={(key) => {

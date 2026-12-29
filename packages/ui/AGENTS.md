@@ -407,8 +407,11 @@ Text props only, as the composites. The app can't style with classes (`styles.cs
   `slots` `{startMinute, minutes, onPick}` (B536) are free spans under the blocks, for the mouse only: the page needs a button for the same
   The title is the block's button and covers it; other buttons sit over it
   - `DateStepper` `title`, `back`, `forward` (`PeriodStep`); `DotLegend` `items` `{words, tone, hollow?}[]`
+- `TabBar` (B950): `label`, `children` (`TabBarLink`, `TabBarButton`), `action?` (the round button): the bar at the foot of a phone's
+  window. The page keeps `TAB_BAR_ROOM` free at its end
 - `NavSheet` (B415): `label`, `trigger`, `children` (an open `Sidebar`), `open?`, `defaultOpen?`, `onOpenChange?`:
-  the sidebar over the page on a phone. `PageHeader` puts its actions under the title below 600 px, or beside it with `isOneRow` (one short button)
+  the sidebar over the page on a phone. `PageHeader` puts its actions under the title below 600 px, or beside it with `isOneRow` (one short button);
+  `corner` (the bell) stays beside the title
 - `Sidebar` is `h-screen max-h-full`: in a story give the parent a height, else it is cut off
 
 ## Icons (B340)

@@ -859,6 +859,7 @@ stays ready to release. Edan, 2026-12-28: the web pages go first (B905, B910, B9
 | B947 | A tech's Today on the phone lists the jobs they closed as not paid under Done, with no pay yet                                                   | UI, F4       | B933                                 | ready   | Needs the answer of own earnings           |
 | B948 | Phone Jobs, Close the job with another amount, Mark paid, Jobs to settle and every small sheet in the new look                                   | UI, F10, F4  | B933                                 | done    | Edan asked 2026-12-29, before B906         |
 | B949 | Phone My schedule of a tech in the new look (the days of the Calendar, B909)                                                                     | UI, F11      | B909                                 | ready   |                                            |
+| B950 | Web in the new look: New job blue on every page, the menu in groups, a bar at the foot on a phone, pages that fit the window                     | UI           | B904                                 | done    | Edan asked 2026-12-29                      |
 | B920 | The new look is on for everyone: delete the old pages, their parts and the setting, lower the bundle limit, new test pictures, one design folder | UI           | B907 to B919, B921                   | blocked | Takes over what is left of B355            |
 
 Rules for editing this file:

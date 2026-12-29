@@ -26,35 +26,60 @@ export type StepBarProps = {
   onPress: (id: string) => void;
 };
 
+function Part({
+  part: { id, label, count, spoken, color, on = false },
+  isQuiet,
+  onPress,
+}: {
+  part: StepBarPart;
+  /** Another one shows alone: still a button, so its words stay easy to read. */
+  isQuiet: boolean;
+  onPress: (id: string) => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={spoken}
+      aria-pressed={on}
+      onClick={() => onPress(id)}
+      // The share of the day, with room for the words of a step with one job.
+      style={{ flexGrow: count + 1 }}
+      className={cn(
+        "m-0 min-h-8 cursor-pointer rounded-full border-0 px-3.5 text-start font-sans text-label leading-[18px] whitespace-nowrap tabular-nums outline-none transition-opacity duration-150 motion-reduce:transition-none hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-link focus-visible:outline-solid",
+        isQuiet
+          ? ["bg-bg-surface ring-1 ring-border-default ring-inset", STEP_WORDS[color]]
+          : ["text-step-on", STEP_FILL[color]],
+      )}
+    >
+      {label} {count}
+    </button>
+  );
+}
+
 export function StepBar({ label, parts, isDone = false, onPress }: StepBarProps) {
   const hasOne = parts.some((part) => part.on);
+  const last = parts.at(-1);
+  const draw = (part: StepBarPart) => (
+    <Part key={part.id} part={part} isQuiet={hasOne && !part.on} onPress={onPress} />
+  );
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset is for form fields
     <div role="group" aria-label={label} className="flex flex-wrap items-center gap-1.5 font-sans">
-      {parts.map(({ id, count, spoken, color, on = false, ...part }) => (
-        <button
-          key={id}
-          type="button"
-          aria-label={spoken}
-          aria-pressed={on}
-          onClick={() => onPress(id)}
-          // The share of the day, with room for the words of a step with one job.
-          style={{ flexGrow: count + 1 }}
-          className={cn(
-            "m-0 min-h-8 cursor-pointer rounded-full border-0 px-3.5 text-start font-sans text-label leading-[18px] whitespace-nowrap tabular-nums outline-none transition-opacity duration-150 motion-reduce:transition-none hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-link focus-visible:outline-solid",
-            // Others while one shows alone: still buttons, so their words stay easy to read.
-            hasOne && !on
-              ? ["bg-bg-surface ring-1 ring-border-default ring-inset", STEP_WORDS[color]]
-              : ["text-step-on", STEP_FILL[color]],
-          )}
-        >
-          {part.label} {count}
-        </button>
-      ))}
+      {parts.slice(0, -1).map(draw)}
+      {/* The dot stays with the last step, so it is never alone on a line of its own. */}
       <span
-        aria-hidden="true"
-        className={cn("size-3.5 shrink-0 rounded-full", isDone ? "bg-step-done" : "bg-bg-selected")}
-      />
+        className="flex min-w-0 items-center gap-1.5"
+        style={{ flexGrow: (last?.count ?? 0) + 1 }}
+      >
+        {last ? draw(last) : null}
+        <span
+          aria-hidden="true"
+          className={cn(
+            "size-3.5 shrink-0 rounded-full",
+            isDone ? "bg-step-done" : "bg-bg-selected",
+          )}
+        />
+      </span>
     </div>
   );
 }

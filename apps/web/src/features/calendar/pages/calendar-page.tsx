@@ -137,7 +137,8 @@ export function CalendarPage() {
     );
     if (!canAdd) return grid;
     return (
-      <div style={{ display: "grid", gap: "var(--space-lg)" }}>
+      // The grid gives the note its room, so the page still fits the window.
+      <div style={{ display: "grid", gap: "var(--space-lg)", ["--over-grid" as string]: "80px" }}>
         <EmptyNote
           icon="calendar"
           title={t("calendar.free")}

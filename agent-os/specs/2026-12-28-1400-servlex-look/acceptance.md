@@ -353,6 +353,18 @@ Picture `6-jobs.webp`, "Calendar". Edan, 2026-12-29: "After you finish continue"
 - [x] Given loading, an error, no connection and a refused read, then each shows as today's page does
 - [x] Given the new look is off, then Calendar is today's page
 
+## Getting around the web, and pages that fit (B950)
+
+Edan, 2026-12-29: "the button of new job there is gray not like on Today", "make sure we have good navigation in the app", "fit good in the screen without scrolling if not needed". Pictures `14-web.webp`, `22-today-colors-web.webp` (the menu) and `19-compare-phone-and-browser.webp` (a phone's browser).
+
+- [x] Given any page of the owner's web, then New job is blue; on Team, Invite a tech stands beside it in gray
+- [x] Given the menu, then its pages stand in three groups (Today, Calendar, Jobs, Customers; Money, Insights; Team), and the open page is blue
+- [x] Given a phone's window, then Today, Jobs, Money and More stand in a bar at the foot of the page, with a round New job beside it when the person may add one; More opens the whole menu and is blue on the pages that are only there
+- [x] Given a phone's window, then there is no menu button and no New job at the top, only the bell beside the title; the end of the page is never under the bar
+- [x] Given Get started on a business that has a job, then it is one line: how many are done, the next step with Start, and Hide; before the first job it is today's card
+- [x] Given a window of 720 px and more, then Calendar's hours scroll in their own box and the page does not
+- [x] Given the new look is off, then all of it is as before
+
 ## The iPhone version for the test (B906)
 
 - [x] Given a `testflight` build, then each person picks the new look on their own phone, and a store build stays on today's

@@ -51,7 +51,13 @@ export function DayJobs({
         ))}
       </ul>
       {hidden > 0 ? (
-        <Button variant="tertiary" size="sm" onClick={() => setIsOpen(true)}>
+        <Button
+          variant="tertiary"
+          size="sm"
+          // Its words start where the rows do.
+          style={{ marginInlineStart: "-15px" }}
+          onClick={() => setIsOpen(true)}
+        >
           {t("day.showMore", { count: hidden })}
         </Button>
       ) : null}

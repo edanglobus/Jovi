@@ -62,6 +62,23 @@ describe("@jovi/ui/web DayCard", () => {
 });
 
 describe("@jovi/ui/web StepBar", () => {
+  it("Given a narrow window, then the dot stays on the line of the last step", () => {
+    const part = { color: "done", count: 2, spoken: "2 jobs" } as const;
+    const { host, done } = mount(
+      <StepBar
+        label="Show only one step"
+        onPress={() => undefined}
+        parts={[
+          { ...part, id: "needs_tech", label: "Needs a tech" },
+          { ...part, id: "done", label: "Done" },
+        ]}
+      />,
+    );
+    const dot = host.querySelector(".size-3\\.5");
+    expect(dot?.parentElement?.querySelector("button")?.textContent).toBe("Done 2");
+    done();
+  });
+
   it("Given one step shows alone, then only it is pressed, and a press gives the step's id", () => {
     const onPress = vi.fn();
     const part = { color: "done", count: 2 } as const;

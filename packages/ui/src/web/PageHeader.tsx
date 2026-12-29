@@ -19,6 +19,8 @@ export type PageHeaderProps = {
   actions?: ReactNode;
   /** One short button and a short title: on a phone too they share the row. */
   isOneRow?: boolean;
+  /** A phone's window: a small round button that stays beside the title, whatever is under it (the bell). */
+  corner?: ReactNode;
 };
 
 export function PageHeader({
@@ -29,6 +31,7 @@ export function PageHeader({
   subtitle,
   actions,
   isOneRow = false,
+  corner,
 }: PageHeaderProps) {
   // Not a tab stop: it only takes the focus when a dialog gives it (`pageHeading`).
   const heading = (
@@ -49,30 +52,43 @@ export function PageHeader({
       {subtitle ? <p className="m-0 text-body-small text-text-secondary">{subtitle}</p> : null}
     </>
   );
+  const isAlone = !isOneRow && !corner;
+  const top = (
+    <div
+      className={cn(
+        "flex min-w-0 flex-[1_1_200px] flex-col gap-1",
+        isAlone && "max-[600px]:basis-full",
+      )}
+    >
+      {eyebrow ? <div className="text-body-small text-text-secondary">{eyebrow}</div> : null}
+      {avatar ? (
+        <div className="mt-1 flex items-center gap-4">
+          {/* The title already says the name. */}
+          <span aria-hidden="true" className="flex">
+            <Avatar name={avatar} className="size-15 text-title" />
+          </span>
+          <div className="min-w-0 wrap-anywhere">{named}</div>
+        </div>
+      ) : (
+        named
+      )}
+    </div>
+  );
+  const buttons = actions ? (
+    <div className="flex max-w-full flex-wrap items-center gap-3">{actions}</div>
+  ) : null;
   return (
     <header className="m-0 mb-8 box-border flex flex-wrap items-start justify-between gap-4 font-sans">
-      <div
-        className={cn(
-          "flex min-w-0 flex-[1_1_200px] flex-col gap-1",
-          !isOneRow && "max-[600px]:basis-full",
-        )}
-      >
-        {eyebrow ? <div className="text-body-small text-text-secondary">{eyebrow}</div> : null}
-        {avatar ? (
-          <div className="mt-1 flex items-center gap-4">
-            {/* The title already says the name. */}
-            <span aria-hidden="true" className="flex">
-              <Avatar name={avatar} className="size-15 text-title" />
-            </span>
-            <div className="min-w-0 wrap-anywhere">{named}</div>
-          </div>
-        ) : (
-          named
-        )}
-      </div>
-      {actions ? (
-        <div className="flex max-w-full flex-wrap items-center gap-3">{actions}</div>
-      ) : null}
+      {corner ? (
+        <div className="flex basis-full items-start gap-3">
+          {top}
+          {isOneRow ? buttons : null}
+          {corner}
+        </div>
+      ) : (
+        top
+      )}
+      {corner && isOneRow ? null : buttons}
     </header>
   );
 }

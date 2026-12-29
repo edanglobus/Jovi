@@ -81,6 +81,15 @@ describe("CalendarDay opens at the current time", () => {
     expect(box().scrollTop).toBe(atNow);
   });
 
+  it("Given the new look, then the hours scroll in a box as high as the window has room for", () => {
+    show(TODAY);
+
+    expect(box().className).toContain(
+      "look:max-h-[max(360px,calc(100dvh-264px-var(--over-grid,0px)))]",
+    );
+    expect(box().className).toContain("overflow-auto");
+  });
+
   it("Given a day scrolled down, then the names stay in view", () => {
     show(TODAY);
 

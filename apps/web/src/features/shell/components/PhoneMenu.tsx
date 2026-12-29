@@ -1,20 +1,25 @@
 import type { BusinessActions } from "@jovi/shared";
 import { Button, NavSheet } from "@jovi/ui/web";
-import { useState } from "react";
+import { type ReactElement, useState } from "react";
 import { t } from "../../../i18n";
 import { WebSidebar } from "./WebSidebar";
 
-/** On a phone (B415): the toolbar's menu button, and the whole sidebar over the page. */
+/** On a phone (B415): the menu button, and the whole sidebar over the page. */
 export function PhoneMenu({
   pathname,
   businesses,
   onFind,
   onLogOut,
+  trigger = <Button variant="secondary" icon="menu" aria-label={t("nav.openMenu")} />,
+  isNewLook = false,
 }: {
   pathname: string;
   businesses: BusinessActions;
   onFind?: (() => void) | undefined;
-  onLogOut?: () => void;
+  onLogOut?: (() => void) | undefined;
+  /** What opens it: a button. */
+  trigger?: ReactElement;
+  isNewLook?: boolean;
 }) {
   // Its own state, so it never changes what the wide or narrow sidebar remembers.
   const [open, setOpen] = useState(false);
@@ -27,12 +32,7 @@ export function PhoneMenu({
       }
     : undefined;
   return (
-    <NavSheet
-      label={t("nav.menu")}
-      open={open}
-      onOpenChange={setOpen}
-      trigger={<Button variant="secondary" icon="menu" aria-label={t("nav.openMenu")} />}
-    >
+    <NavSheet label={t("nav.menu")} open={open} onOpenChange={setOpen} trigger={trigger}>
       <WebSidebar
         pathname={pathname}
         businesses={businesses}
@@ -42,6 +42,7 @@ export function PhoneMenu({
         onItemPicked={close}
         onFind={onFind}
         onLogOut={logOut}
+        isNewLook={isNewLook}
       />
     </NavSheet>
   );

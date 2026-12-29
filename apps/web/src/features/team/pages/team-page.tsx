@@ -251,7 +251,12 @@ export function TeamPanel(props: PanelProps) {
           title={t("team.title")}
           subtitle={t("team.subtitle")}
           actions={
-            <Button icon="plus" onClick={props.invite.onNew}>
+            <Button
+              // In the new look New job beside it is the blue one.
+              variant={props.isNewLook ? "secondary" : "primary"}
+              icon="plus"
+              onClick={props.invite.onNew}
+            >
               {t("team.inviteTech")}
             </Button>
           }
