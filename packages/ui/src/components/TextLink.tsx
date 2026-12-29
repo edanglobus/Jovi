@@ -27,7 +27,7 @@ export function TextLink({ children, tone = "link", ...props }: TextLinkProps) {
     <Pressable role="button" {...props} className="-mx-2 -my-3 min-h-11 justify-center px-2">
       {({ pressed }) => (
         <Text
-          className={`font-sans text-label font-[500] ${TONES[tone]} ${pressed ? "opacity-50" : "opacity-100"}`}
+          className={`font-sans text-label font-[500] ${TONES[tone]} ${pressed || props.disabled ? "opacity-50" : "opacity-100"}`}
         >
           {children}
         </Text>

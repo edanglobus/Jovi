@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { Text, View } from "react-native";
 import { WhiteCard } from "../group-look";
+import { useAnnounce } from "../use-announce";
 import { PaleBlue } from "./PaleBlue";
 
 export type PictureCardProps = {
@@ -13,9 +14,18 @@ export type PictureCardProps = {
   body?: string | undefined;
   /** The Button, or two side by side in a row. */
   children?: ReactNode;
+  /** Read aloud when it appears: it came in the place of something. */
+  isAnnounced?: boolean;
 };
 
-export function PictureCard({ picture, title, body, children }: PictureCardProps) {
+export function PictureCard({
+  picture,
+  title,
+  body,
+  children,
+  isAnnounced = false,
+}: PictureCardProps) {
+  useAnnounce(isAnnounced ? [title, body].filter(Boolean).join(". ") : undefined);
   return (
     <View className="overflow-hidden rounded-sheet bg-bg-card">
       {/* No room under it: the shadow in the picture ends at the edge. */}

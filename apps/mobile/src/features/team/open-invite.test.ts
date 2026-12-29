@@ -167,6 +167,14 @@ describe("an invite in the new look", () => {
     },
   );
 
+  it("Given a person in another business, then it is named, and their role is not", async () => {
+    seen.businesses = { [A]: ["team.manage"] };
+    api.routes.listMyBusinesses = () => good({ businesses: [{ id: A, name: "Coast Locks" }] });
+    const text = (await open(JoinRoute)).text();
+    expect(text).toContain("Coast Locks");
+    expect(text).not.toContain("Technician");
+  });
+
   it("Given Join the team is pressed, then it joins with the token of the link", async () => {
     const page = await open(JoinRoute);
     await page.press("Join the team");

@@ -360,9 +360,10 @@ function whoIsFree(view: DayView): string {
   const techs = view.week?.techs ?? [];
   const picked = pickedTech(view);
   const names = shortNames(techs);
-  const [one, two, three, more] = (picked ? [picked] : techs).map(
-    (tech) => names.get(tech.id) || nameOf(tech.name),
-  );
+  const asked = picked ? [picked] : techs;
+  const atWork = asked.filter(({ id }) => offOn(view.timeOff ?? [], id, view.day) === null);
+  if (asked.length > 0 && atWork.length === 0) return offText(view) ?? t("calendar.freeDayOff");
+  const [one, two, three, more] = atWork.map((tech) => names.get(tech.id) || nameOf(tech.name));
   if (!one || more) return t("calendar.freeDayAll");
   if (!two) return t("calendar.freeDayOne", { name: one });
   if (!three) return t("calendar.freeDayTwo", { one, two });

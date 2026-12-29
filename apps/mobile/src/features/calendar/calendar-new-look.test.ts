@@ -37,7 +37,8 @@ vi.mock("../shell", async () => ({
   ...(await (await import("../../../test/screen.fake")).shell()),
   useBusinessNames: () => ({}),
 }));
-vi.mock("../team", () => ({ useTimeOff: () => ({ timeOff: [] }) }));
+let timeOff: { userId: string; firstDay: string; lastDay: string }[] = [];
+vi.mock("../team", () => ({ useTimeOff: () => ({ timeOff }) }));
 vi.mock("../who-takes-it", () => ({ whoTakesItRoute: () => null }));
 
 let jobs = todaysJobs;
@@ -106,6 +107,17 @@ it("Given another day is pressed, then its jobs show from the same read; a free 
     params: { businessId: A, scheduledAt: "2026-12-24T14:00:00.000Z" },
   });
   expect(api.asked("getCalendar")).toHaveLength(asked);
+});
+
+it("Given a free day with techs who are off, then only who works is named, and nobody when all are off", async () => {
+  const off = (userId: string) => ({ userId, firstDay: "2026-12-24", lastDay: "2026-12-24" });
+  timeOff = [off(DANI)];
+  const page = await openPage();
+  await page.press("24");
+  expect(page.parts("ThingCard")).toMatchObject([
+    { body: "Mike and Carlos have no jobs. Add one and it shows here." },
+  ]);
+  timeOff = [];
 });
 
 it("Given the read is refused or fails, then there are no hours and the page says why", async () => {

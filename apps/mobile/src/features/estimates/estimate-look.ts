@@ -55,7 +55,15 @@ export function stepsOf(estimate: Estimate, timeZone: string) {
   }
   if (steps.length === 0) return null;
   const passed = steps.length;
-  if (!answer) steps.push({ label: t("estimates.look.theirAnswer"), color: "waiting" });
+  if (!answer) {
+    steps.push({
+      label: t("estimates.look.theirAnswer"),
+      color: "waiting",
+      time: validUntil
+        ? t("estimates.look.goodUntil", { day: shortDay(validUntil, timeZone) })
+        : undefined,
+    });
+  }
   const label = steps.map((step) => [step.label, step.time].filter(Boolean).join(" ")).join(", ");
   return { label, steps, passed };
 }

@@ -3,6 +3,7 @@ import { tokens } from "@jovi/shared";
 import { Button, FormNote, ProblemCard } from "@jovi/ui";
 import { StyleSheet, View } from "react-native";
 import { useIsNewLook } from "../../appearance";
+import { NotLoaded } from "./NotLoaded";
 
 type Props = {
   text: string;
@@ -10,11 +11,14 @@ type Props = {
   line?: string | undefined;
   /** Red. No connection is not an error. */
   isError?: boolean;
+  /** It stands for the whole page: the new look then has the picture, and a way to tell us. */
+  isPage?: boolean;
   retry?: { label: string; onPress: () => void } | undefined;
 };
 
-export function ReadNote({ text, line, isError = false, retry }: Props) {
+export function ReadNote({ text, line, isError = false, isPage = false, retry }: Props) {
   const isNewLook = useIsNewLook();
+  if (isNewLook && isPage && isError && retry) return <NotLoaded onRetry={retry.onPress} />;
   // Only words while it reads: a line of its own is enough.
   if (isNewLook && (line || retry)) {
     return <ProblemCard isAnnounced title={text} body={line} action={retry} />;

@@ -81,9 +81,33 @@ describe("a part that didn't load", () => {
   });
 });
 
+const Lost = () => jsx(NotFoundScreen, { mayFind: true });
+
+describe("a whole page that didn't load", () => {
+  const retry = { label: "Try again", onPress: () => undefined };
+  const props = { text: "Couldn't load", isPage: true, retry };
+
+  it("Given it is on us, then the picture says so; with no connection it is a line", async () => {
+    const page = await open(() => jsx(ReadNote, { ...props, isError: true }));
+    expect(page.parts("ThingCard")).toMatchObject([
+      { title: "This one is on us", isAnnounced: true },
+    ]);
+    await leave();
+    const offline = await open(() => jsx(ReadNote, props));
+    expect(offline.parts("ThingCard")).toEqual([]);
+  });
+
+  it("Given the new look is off, then it is the line of before", async () => {
+    look.isNew = false;
+    const page = await open(() => jsx(ReadNote, { ...props, isError: true }));
+    expect(page.words()).toContain("Couldn't load");
+    expect(page.parts("ThingCard")).toEqual([]);
+  });
+});
+
 describe("an address with no page", () => {
   it("Given it is opened signed in, then it says nobody lives there, with Go to Today and Find", async () => {
-    const page = await open(NotFoundScreen);
+    const page = await open(Lost);
     expect(page.words()).toContain("Nobody lives at this address");
     await page.press("Find a job or a customer");
     expect(seen.router.replace).toHaveBeenLastCalledWith("/find");
@@ -91,15 +115,20 @@ describe("an address with no page", () => {
     expect(seen.router.replace).toHaveBeenLastCalledWith("/");
   });
 
+  it("Given a person who sees no jobs or customers, then there is no way to Find", async () => {
+    const page = await open(() => jsx(NotFoundScreen, { mayFind: false }));
+    expect(page.canPress("Find a job or a customer")).toBe(false);
+  });
+
   it("Given nobody is signed in, then it leads to the start only", async () => {
     look.screen = "welcome";
-    const page = await open(NotFoundScreen);
+    const page = await open(Lost);
     expect(page.canPress("Find a job or a customer")).toBe(false);
     expect(page.canPress("Go to the start")).toBe(true);
   });
 
   it("Given the new look is off, then it is the page of before", async () => {
     look.isNew = false;
-    expect((await open(NotFoundScreen)).words()).toEqual(["Unmatched Route"]);
+    expect((await open(Lost)).words()).toEqual(["Unmatched Route"]);
   });
 });

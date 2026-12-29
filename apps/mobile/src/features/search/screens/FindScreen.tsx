@@ -66,7 +66,7 @@ function Find({
       />
       <Jobs find={find} businesses={businesses} userId={userId} />
       <Customers find={find} customerRoute={customerRoute} />
-      <Note find={find} />
+      <Note find={find} mayAdd={newJob !== null} />
       {newJob ? (
         <GroupCard title={t("find.actions")}>
           <ListRow
@@ -136,13 +136,13 @@ function Customers({ find, customerRoute }: Read & Pick<Props, "customerRoute">)
 }
 
 /** Nothing fits, or a read that failed. */
-function Note({ find }: Read) {
+function Note({ find, mayAdd }: Read & { mayAdd: boolean }) {
   const { asked, isLooking, problem, jobs, customers, typed } = find;
   if (problem) {
     return (
       <View style={styles.problem}>
         <FormNote tone="error">
-          {t(problem === "offline" ? "find.offline" : "find.failed")}
+          {t(problem !== "offline" ? "find.failed" : mayAdd ? "find.offline" : "find.offlineOnly")}
         </FormNote>
         <TextLink onPress={find.retry}>{t("find.again")}</TextLink>
       </View>

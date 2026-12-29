@@ -5,6 +5,7 @@
 
 export { FindButton } from "./components/FindButton";
 export { SearchBox } from "./components/SearchBox";
+export { canFind } from "./find-look";
 export { useNeedsYouCount } from "./hooks/use-needs-you-count";
 export { jobsSearchKey } from "./jobs-read";
 export { FindScreen } from "./screens/FindScreen";

@@ -188,6 +188,11 @@ describe("the owner's Today in the new look", () => {
     expect(seen.router.push).toHaveBeenLastCalledWith("/find");
   });
 
+  it("Given a person who sees no jobs of others and no customers, then there is no search", async () => {
+    seen.businesses = { [A]: ["job.accept"] };
+    expect((await open(TodayPage)).canPress("Find")).toBe(false);
+  });
+
   it("Given four jobs at one step, then three show, and the button shows the rest", async () => {
     const jobs = ["11", "12", "13", "14"].map((end, index) =>
       job(end, { customerName: `Customer ${index + 1}`, scheduledAt: at(`1${index + 2}:00`) }),

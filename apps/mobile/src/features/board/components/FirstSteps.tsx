@@ -77,7 +77,7 @@ function Welcome({ name, steps, spoken }: { name: string | null; steps: Steps; s
           <Text style={styles.title}>
             {name ? t("firstDay.welcomeName", { name }) : t("firstDay.welcome")}
           </Text>
-          <Text style={styles.line}>{t("firstDay.bax", { count })}</Text>
+          <Text style={styles.line}>{t("firstDay.mascot", { count })}</Text>
         </View>
         <Mascot pose="wave" size={MASCOT} />
       </View>

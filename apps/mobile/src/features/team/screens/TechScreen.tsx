@@ -42,7 +42,7 @@ export function TechScreen({ businessId, userId, today, balanceOf = null }: Scre
         : undefined;
     return (
       <Note back={back}>
-        <ReadNote text={opened.text} isError={opened.kind === "failed"} retry={retry} />
+        <ReadNote isPage text={opened.text} isError={opened.kind === "failed"} retry={retry} />
       </Note>
     );
   }

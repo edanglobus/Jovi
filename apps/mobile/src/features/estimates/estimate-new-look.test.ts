@@ -146,7 +146,7 @@ describe("a sent one", () => {
     expect(page.parts("AmountCard")[0]?.amount).toBe("$469.81");
     expect(page.parts("StepLine")[0]).toMatchObject({
       passed: 1,
-      label: "Sent Dec 22, Their answer",
+      label: "Sent Dec 22, Their answer Good until Jan 21, 2027",
     });
     expect(page.rows().slice(0, 4)).toMatchObject([
       { title: "Rekey cylinder", line: "2 × $45.00", end: "$90.00" },

@@ -9,11 +9,12 @@ import { useShellScreen } from "../../auth";
 import { LostDoors } from "../../brand";
 import { BackPage } from "../components/BackPage";
 
-export function NotFoundScreen() {
-  return useIsNewLook() ? <Lost /> : <Unmatched />;
+/** `mayFind`: this person sees jobs or customers. */
+export function NotFoundScreen({ mayFind }: { mayFind: boolean }) {
+  return useIsNewLook() ? <Lost mayFind={mayFind} /> : <Unmatched />;
 }
 
-function Lost() {
+function Lost({ mayFind }: { mayFind: boolean }) {
   const router = useRouter();
   const { bottom } = useSafeAreaInsets();
   const isSignedIn = useShellScreen() === "tabs";
@@ -35,7 +36,7 @@ function Lost() {
       >
         <ScrollView style={styles.scroll} contentContainerStyle={styles.page}>
           <LostDoors />
-          {isSignedIn ? (
+          {isSignedIn && mayFind ? (
             <View style={styles.find}>
               <TextLink onPress={() => router.replace("/find")}>{t("notFound.find")}</TextLink>
             </View>

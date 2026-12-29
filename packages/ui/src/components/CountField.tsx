@@ -1,6 +1,6 @@
 // Phone CountField (design/v4/servlex-look 32, "Add an item"): how many, as a row of a GroupCard. One less and one
 // more, or typed between them.
-import { Text, TextInput, View } from "react-native";
+import { Text, TextInput, useWindowDimensions, View } from "react-native";
 import { useColors } from "../look";
 import { Icon } from "./Icon";
 import { DimmingPressable } from "./PressArea";
@@ -21,6 +21,8 @@ export type CountFieldProps = {
   error?: string | undefined;
 };
 
+/** Three digits; it grows with the text. */
+const WIDTH = 44;
 const CENTER = { textAlign: "center", fontVariant: ["tabular-nums"] } as const;
 
 export function CountField({
@@ -34,6 +36,7 @@ export function CountField({
   error,
 }: CountFieldProps) {
   const { text } = useColors();
+  const { fontScale } = useWindowDimensions();
   return (
     <View className="min-h-14 flex-row flex-wrap items-center gap-x-3 px-4 py-1.5">
       <View className="min-w-0 shrink grow">
@@ -63,8 +66,8 @@ export function CountField({
           inputMode="numeric"
           selectTextOnFocus
           maxLength={6}
-          style={CENTER}
-          className="min-h-11 w-11 p-0 font-sans text-[16px] font-[600] text-text-primary"
+          style={[CENTER, { width: WIDTH * Math.max(1, fontScale) }]}
+          className="min-h-11 p-0 font-sans text-[16px] font-[600] text-text-primary"
         />
         <By {...more} icon="plus" />
       </View>

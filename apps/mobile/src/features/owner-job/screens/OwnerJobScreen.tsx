@@ -220,6 +220,7 @@ function NoJob({ card, onRetry }: { card: OwnerJobStateCard; onRetry: () => void
     <JobPage title={card.title}>
       {card.body ? (
         <ReadNote
+          isPage
           text={card.body}
           isError={card.tone === "danger"}
           retry={card.action ? { label: card.action.label, onPress: onRetry } : undefined}

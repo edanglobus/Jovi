@@ -1,12 +1,12 @@
 import { BlueWelcome, Button, WelcomePage } from "@jovi/ui";
 import { useRouter } from "expo-router";
-import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { config } from "../../../config";
 import { t } from "../../../i18n";
 import { useIsNewLook } from "../../appearance";
 import { AppLogo, MascotWithApp } from "../../brand";
 import { LegalLinks } from "../components/LegalLinks";
+import { LightClock } from "../components/LightClock";
 import { welcomeButtons } from "../welcome";
 
 export function WelcomeScreen() {
@@ -24,7 +24,7 @@ function BluePage() {
   ] as const;
   return (
     <>
-      <StatusBar style="light" />
+      <LightClock />
       <BlueWelcome
         name={t("app.name")}
         title={t("auth.welcome.title")}

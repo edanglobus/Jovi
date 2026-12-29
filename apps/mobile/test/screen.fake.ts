@@ -589,8 +589,8 @@ export async function shell() {
     BackPage: backPage(pageBack.usePageBack as never),
     ReadNote: ({ text, line, isError, retry }: Props) =>
       host("ReadNote", { body: text, note: line, isError }, action(retry)),
-    NotLoaded: ({ what, onRetry }: Props) =>
-      host("NotLoaded", { title: what }, action({ label: "Try again", onPress: onRetry })),
+    NotLoaded: ({ what, onRetry, tab }: Props) =>
+      host("NotLoaded", { title: what, tab }, action({ label: "Try again", onPress: onRetry })),
     EditPage: ({ save, problem, children, ...props }: Props) =>
       host("EditPage", props, [children, problem, action(save)]),
     TabScreen: (props: Props) =>
@@ -624,8 +624,8 @@ export async function search() {
 /** The mascot and the 3D things, by name. */
 export const brand = () => ({
   Mascot: "Mascot",
-  ThingCard: ({ thing, title, body, children }: Props) =>
-    host("ThingCard", { thing, title, body }, children),
+  ThingCard: ({ thing, title, body, children, isAnnounced }: Props) =>
+    host("ThingCard", { thing, title, body, isAnnounced }, children),
 });
 
 export async function newJob() {

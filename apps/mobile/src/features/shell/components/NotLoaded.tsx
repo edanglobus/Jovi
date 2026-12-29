@@ -9,12 +9,12 @@ import { ThingCard } from "../../brand";
 import { APP_TABS, type AppTab } from "../tabs";
 
 export function NotLoaded({
-  what,
+  what = t("notLoaded.page"),
   onRetry,
   tab,
 }: {
   /** What the page is of: "Money", "Your jobs". */
-  what: string;
+  what?: string;
   onRetry: () => void;
   /** The tab this is, for the ways to the others; not on a page over the tabs. */
   tab?: AppTab;
@@ -23,7 +23,12 @@ export function NotLoaded({
   return (
     <NewGroups>
       <View style={styles.page}>
-        <ThingCard thing="works" title={t("notLoaded.title")} body={t("notLoaded.body", { what })}>
+        <ThingCard
+          isAnnounced
+          thing="works"
+          title={t("notLoaded.title")}
+          body={t("notLoaded.body", { what })}
+        >
           <View style={styles.buttons}>
             <View style={styles.button}>
               <Button variant="secondary" onPress={() => router.push("/help")}>

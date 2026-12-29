@@ -1,6 +1,6 @@
 // Spec: agent-os/specs/2026-12-28-1400-servlex-look (B938): Welcome, log in and create an account.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fakeRoutes, leave, open, start } from "../../../test/screen.fake";
+import { fakeRoutes, leave, open, seen as phone, start } from "../../../test/screen.fake";
 import { CreateAccountScreen } from "./screens/CreateAccountScreen";
 import { LogInScreen } from "./screens/LogInScreen";
 import { WelcomeScreen } from "./screens/WelcomeScreen";
@@ -52,6 +52,15 @@ describe("the first pages", () => {
     const text = await wordsOf(WelcomeScreen, true);
     expect(text).toContain("Create an account");
     expect(text.indexOf("Create an account")).toBeLessThan(text.indexOf("Log in"));
+  });
+
+  it("Given Welcome is under another page, then the clock of the phone is not white", async () => {
+    seen.isNewLook = true;
+    expect((await open(WelcomeScreen)).parts("StatusBar")).toMatchObject([{ style: "light" }]);
+    await leave();
+    phone.focused = false;
+    expect((await open(WelcomeScreen)).parts("StatusBar")).toEqual([]);
+    phone.focused = true;
   });
 
   it.each([true, false])(

@@ -65,6 +65,7 @@ export function PastJobScreen({ businessId, jobId }: { businessId: string; jobId
     return (
       <BackPage title={t("pastJob.name")} parent={PARENT}>
         <ReadNote
+          isPage
           text={card.title}
           line={card.body ?? undefined}
           isError={card.tone === "danger"}
