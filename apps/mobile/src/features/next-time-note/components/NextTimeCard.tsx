@@ -51,6 +51,7 @@ export function NextTimeCard({
         failed={remove.hasFailed ? t("nextTime.failed") : null}
         main={{
           label: t("nextTime.remove"),
+          danger: true,
           onPress: remove.onRemove,
           loading: remove.isRemoving,
         }}

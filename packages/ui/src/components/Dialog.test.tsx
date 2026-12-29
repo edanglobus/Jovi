@@ -4,7 +4,7 @@
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { mount } from "../../testing/phone";
-import { Dialog } from "../index";
+import { Dialog, QuestionsBelow } from "../index";
 
 vi.mock("../haptic", () => ({ haptic: vi.fn() }));
 
@@ -89,4 +89,37 @@ describe("@jovi/ui Dialog", () => {
     expect(main?.onPress).not.toHaveBeenCalled();
     view.done();
   });
+
+  // Spec: agent-os/specs/2026-12-28-1400-servlex-look (B939)
+  it.each([false, true])(
+    "Given the Servlex look and a second way that is danger: %s, then the safe one is over the red one, there is no mark, and the X changes nothing",
+    (danger) => {
+      const [onMain, onSecond, onClose] = [vi.fn(), vi.fn(), vi.fn()];
+      const view = mount(
+        <QuestionsBelow isOn insets={{ top: 0, bottom: 0 }} closeLabel="Close">
+          <Dialog
+            inline
+            visible
+            title="Leave this job?"
+            body="Nothing was sent."
+            failed="Didn't work"
+            main={{ label: "Finish later", onPress: onMain }}
+            second={{ label: "Throw it away", onPress: onSecond, danger }}
+            last={{ label: "Stay", onPress: onClose }}
+            onClose={onClose}
+          />
+        </QuestionsBelow>,
+      );
+      const ways = danger ? ["Stay", "Throw it away"] : ["Throw it away", "Stay"];
+      const buttons = view.all("button").filter((one) => one.textContent);
+
+      expect(buttons.map((one) => one.textContent)).toEqual(["Finish later", ...ways]);
+      expect(view.host.textContent).toContain("Leave this job?Nothing was sent.Didn't work");
+      expect(view.host.textContent).not.toContain("!");
+      view.host.querySelector<HTMLElement>('[aria-label="Close"]')?.click();
+      expect(onClose).toHaveBeenCalledOnce();
+      expect([onMain, onSecond].flatMap((one) => one.mock.calls)).toEqual([]);
+      view.done();
+    },
+  );
 });

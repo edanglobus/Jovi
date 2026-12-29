@@ -127,6 +127,7 @@ function matchRows({ matches, pickCustomer }: Finder): ReactElement[] {
       title={customerTitle(customer)}
       line={matchLine(customer)}
       picked={false}
+      isFound
       onPress={() => pickCustomer(customer)}
     />
   ));
@@ -200,6 +201,7 @@ function Address(props: AddressProps) {
           title={title}
           {...(line && { line })}
           picked={false}
+          isFound
           onPress={() => void addresses.pick(row)}
         />
       ))}

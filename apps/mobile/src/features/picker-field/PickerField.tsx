@@ -1,13 +1,13 @@
 // A day or time field (Edit job, B273; a tech's days off, B624): a box that opens the phone's own picker.
 // Its Date carries the business's wall time (features/job-time), never the phone's zone.
 import { tokens } from "@jovi/shared";
-import { Button, PressArea, radius, space, themed, useLook } from "@jovi/ui";
+import { Button, ListRow, PressArea, radius, space, themed, useLook, WhiteCard } from "@jovi/ui";
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { useState } from "react";
 import { Modal, Platform, Text, View } from "react-native";
 import { t } from "../../i18n";
 
-export function PickerField(props: {
+type Props = {
   label: string;
   text: string;
   mode: "date" | "time";
@@ -17,10 +17,14 @@ export function PickerField(props: {
   /** The first one that can be picked; left out: any. */
   minimum?: Date;
   onPick: (picked: Date) => void;
-}) {
+  /** A row of a card in the new look: its value is a gray pill at the end. */
+  isRow?: boolean;
+};
+
+export function PickerField(props: Props) {
   const styles = useStyles();
   const look = useLook();
-  const { label, text, mode, value, error, minimum, onPick } = props;
+  const { label, text, mode, value, error, minimum, onPick, isRow = false } = props;
   const [iosValue, setIosValue] = useState<Date | null>(null);
 
   const open = () => {
@@ -37,17 +41,23 @@ export function PickerField(props: {
   };
 
   return (
-    <View style={styles.wrap}>
-      <Text style={styles.label}>{label}</Text>
-      <PressArea
-        accessibilityRole="button"
-        accessibilityLabel={`${label}, ${text}`}
-        onPress={open}
-        style={[styles.box, error ? styles.boxError : null]}
-      >
-        <Text style={styles.value}>{text}</Text>
-      </PressArea>
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+    <View style={isRow ? null : styles.wrap}>
+      {isRow ? (
+        <PillRow {...{ label, text, error }} onPress={open} />
+      ) : (
+        <>
+          <Text style={styles.label}>{label}</Text>
+          <PressArea
+            accessibilityRole="button"
+            accessibilityLabel={`${label}, ${text}`}
+            onPress={open}
+            style={[styles.box, error ? styles.boxError : null]}
+          >
+            <Text style={styles.value}>{text}</Text>
+          </PressArea>
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+        </>
+      )}
       {iosValue ? (
         <Modal
           animationType="slide"
@@ -81,6 +91,33 @@ export function PickerField(props: {
         </Modal>
       ) : null}
     </View>
+  );
+}
+
+/** "Starts", and what it is now in a gray pill that changes it. */
+export function PillRow({
+  label,
+  text,
+  error = null,
+  onPress,
+}: {
+  label: string;
+  text: string;
+  error?: string | null;
+  onPress: () => void;
+}) {
+  return (
+    <ListRow
+      title={label}
+      {...(error && { line: error, tone: "error" as const })}
+      end={
+        <WhiteCard>
+          <Button variant="secondary" size="sm" aria-label={`${label}, ${text}`} onPress={onPress}>
+            {text}
+          </Button>
+        </WhiteCard>
+      }
+    />
   );
 }
 

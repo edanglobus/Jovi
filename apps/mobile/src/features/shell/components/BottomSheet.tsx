@@ -31,43 +31,50 @@ export function BottomSheet(props: Props) {
   return useIsNewLook() ? <NewSheet {...props} /> : <OldSheet {...props} />;
 }
 
-function NewSheet({
-  title,
-  line,
-  action,
-  closeLabel,
-  isOpen = true,
-  isBusy = false,
-  onClose,
-  onDismiss,
-  footer,
-  children,
-}: Props) {
-  const { top, bottom } = useSafeAreaInsets();
-  const close = () => {
-    if (!isBusy) onClose();
-  };
+function NewSheet({ isOpen = true, onDismiss, ...sheet }: Props) {
   return (
     <Modal
       visible={isOpen}
       transparent
       animationType="fade"
-      onRequestClose={close}
+      onRequestClose={closeOf(sheet)}
       {...(onDismiss && { onDismiss })}
     >
-      <NewGroups>
-        <UiSheet
-          title={title}
-          line={line ?? undefined}
-          action={action}
-          close={{ label: closeLabel, onPress: close, disabled: isBusy }}
-          insets={{ top, bottom }}
-          footer={footer}
-        >
-          {children}
-        </UiSheet>
-      </NewGroups>
+      <OverPageSheet {...sheet} />
     </Modal>
+  );
+}
+
+const closeOf =
+  ({ isBusy, onClose }: Pick<Props, "isBusy" | "onClose">) =>
+  () => {
+    if (!isBusy) onClose();
+  };
+
+/** The sheet of a route that shows the page under it (`overPageOptions`), in the new look. */
+export function OverPageSheet({
+  title,
+  line,
+  action,
+  closeLabel,
+  footer,
+  children,
+  ...way
+}: Omit<Props, "isOpen" | "onDismiss">) {
+  const { top, bottom } = useSafeAreaInsets();
+  return (
+    <NewGroups>
+      <UiSheet
+        title={title}
+        line={line ?? undefined}
+        action={action}
+        close={{ label: closeLabel, onPress: closeOf(way), disabled: way.isBusy ?? false }}
+        insets={{ top, bottom }}
+        footer={footer}
+      >
+        {children}
+      </UiSheet>
+    </NewGroups>
   );
 }
 

@@ -401,6 +401,7 @@ export const ui = () => ({
   TopFade: "TopFade",
   useWordsBack: () => undefined,
   radius,
+  PHOTO_STAGE: { back: "", words: "" },
   space,
   textStyles,
   typography,
@@ -587,6 +588,14 @@ export async function shell() {
     useLockedSheetInsets: () => ({ topInset: 0, bottomInset: 0 }),
     useCloseInsets: () => ({ topInset: 0, bottomInset: 0 }),
     BackPage: backPage(pageBack.usePageBack as never),
+    PhotoPage: (props: Props) => host("PhotoPage", props, null),
+    NoteRow: (props: Props) => host("InputRow", props, null),
+    OverPageSheet: ({ title, line, closeLabel, isBusy, onClose, children, footer }: Props) =>
+      host("BottomSheet", { title, body: line }, [
+        host("IconButton", { label: closeLabel, disabled: isBusy, onPress: onClose }, null),
+        children,
+        footer,
+      ]),
     ReadNote: ({ text, line, isError, retry }: Props) =>
       host("ReadNote", { body: text, note: line, isError }, action(retry)),
     NotLoaded: ({ what, onRetry, tab }: Props) =>
@@ -599,6 +608,8 @@ export async function shell() {
 }
 
 export const pickerField = () => ({
+  PillRow: ({ label, text, onPress }: Props) =>
+    host("Button", { label, value: text, onPress }, null),
   /** Typed as "2026-12-28"; the real one opens the phone's picker. */
   PickerField: ({ label, text, error, onPick }: Props) =>
     host(

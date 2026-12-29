@@ -4,9 +4,11 @@ import { fakeRoutes, good, leave, open, seen, start } from "../../../test/screen
 import { JobExtras } from "./components/JobExtras";
 import { OwnerJobEditScreen } from "./screens/OwnerJobEditScreen";
 
+const look = vi.hoisted(() => ({ isNew: false }));
 const pick = vi.hoisted(() => ({
   onPick: (_: { street: string; placeId: string | null }): void => undefined,
 }));
+vi.mock("../appearance", () => ({ useIsNewLook: () => look.isNew }));
 vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
 vi.mock("react-native", async () => (await import("../../../test/screen.fake")).reactNative());
 vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui());
@@ -24,7 +26,7 @@ vi.mock("../calendar", () => ({ calendarKey: (businessId: string) => ["calendar"
 vi.mock("./components/JobTypeSheet", () => ({ JobTypeSheet: () => null }));
 vi.mock("../new-job", () => ({
   CustomFieldInput: () => null,
-  LengthChips: () => null,
+  LengthChips: "LengthChips",
   useJobTypes: () => ({ data: [] }),
   AddressSuggestions: () => null,
   useAddressSuggestions: (input: typeof pick) => {
@@ -58,6 +60,7 @@ const show = (parts: Partial<typeof extras> = {}, fieldErrors = {}) =>
 beforeEach(async () => {
   await start("2026-12-20T15:41:00.000Z");
   onEdit.mockClear();
+  look.isNew = false;
 });
 afterEach(async () => {
   await leave();
@@ -154,6 +157,23 @@ describe("Edit job on the phone, the whole page", () => {
       },
     ]);
     expect(seen.router.back).toHaveBeenCalled();
+  });
+
+  // Spec: agent-os/specs/2026-12-28-1400-servlex-look (B939)
+  it("Given the new look, then where it is comes first, the day, the start and the length are rows of When?, and Takes opens the choices", async () => {
+    look.isNew = true;
+    const { api, page } = await openPage(() => good({ job: {}, techNotified: false }));
+    const words = page.words();
+    expect(words.indexOf("412 Elm St")).toBeLessThan(words.indexOf("What is it?"));
+    expect(page.field("Day")).toBeDefined();
+    expect(page.field("Starts")).toBeDefined();
+    expect(page.has("LengthChips")).toBe(false);
+    await page.press("Takes");
+    expect(page.has("LengthChips")).toBe(true);
+
+    await page.type("Before you go in", "Dog");
+    await page.press("Save changes");
+    expect(api.asked("editJob")[0]?.body).toMatchObject({ notes: "Dog" });
   });
 
   it("Given the API refuses the address, the price and the notes, then its words show under each", async () => {

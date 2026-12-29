@@ -23,6 +23,7 @@ export const en = {
   // A row with the person's id but no name: erased in the business (B232, B283).
   "person.removed": "Removed person",
 
+  "common.close": "Close",
   "common.back": "Back",
   "phone.country": "Country code",
   "phone.country.search": "Search by country or code",
@@ -801,6 +802,10 @@ export const en = {
   "thanks.noName": "your tech",
   "thanks.plain": "Nice work",
   "thanks.write": "Write to {name}",
+  "thanks.quick": "Quick words",
+  "thanks.quick.thanks": "Thank you",
+  "thanks.quick.happy": "The customer was happy",
+  "thanks.yourWords": "Your words",
   "thanks.field": "Your words to {name}",
   "thanks.placeholder": "Nice work on that one. Thank you.",
   "thanks.send": "Send",
@@ -1113,6 +1118,9 @@ export const en = {
   "money.lookBack": "Look back",
   // "Question a line" (B69). Design: earnings-settle-up-dispute-a-line
   "money.question.title": "Question a line",
+  "money.question.ask": "What is wrong here?",
+  "money.question.about": "{line}, closed at {amount}. {mine}.",
+  "money.question.shouldBe": "What should it be?",
   "money.question.header": "Settle-up · {business}",
   "money.question.line": "#{number} · {type}",
   "money.question.detail": "{amount}, your {percent}%",
@@ -2115,6 +2123,8 @@ export const en = {
   "pastJob.full.close": "Close",
   "pastJob.full.caption": "Close photo · {name} · {when}",
   "pastJob.full.captionNoName": "Close photo · {when}",
+  "pastJob.full.taken": "{name} took it {when}",
+  "pastJob.full.takenNoName": "Taken {when}",
   "pastJob.full.hint": "Pinch to zoom",
   "pastJob.money.title": "Money",
   "pastJob.money.told": "Told {told}, closed at {closed}",
@@ -2171,6 +2181,10 @@ export const en = {
   "ownerJob.share.failed": "The share wasn't saved. Try again.",
   "ownerJob.editJob": "Edit job",
   "ownerJob.closeJob": "Close job",
+  // Edit job in the new look (B939)
+  "ownerJob.edit.day": "Day",
+  "ownerJob.edit.starts": "Starts",
+  "ownerJob.edit.takes": "Takes",
   "ownerJob.edit.title": "Edit job",
   "ownerJob.edit.cancel": "Cancel",
   "ownerJob.edit.header": "#{number}",

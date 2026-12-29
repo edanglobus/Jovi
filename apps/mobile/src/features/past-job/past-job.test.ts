@@ -279,6 +279,7 @@ describe("Close photo full size", () => {
       close: "Close",
       title: "AC service call #1042",
       caption: "Close photo · Dani · Nov 30, 3:18 PM",
+      taken: "Dani took it Nov 30, 3:18 PM",
       hint: "Pinch to zoom",
       url: card.kind === "photo" ? card.url : "card has no photo",
     });

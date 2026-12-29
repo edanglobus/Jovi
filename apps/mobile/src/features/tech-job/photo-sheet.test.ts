@@ -15,8 +15,11 @@ vi.mock("react-native", async () => (await import("../../../test/screen.fake")).
 vi.mock("react-native-safe-area-context", async () =>
   (await import("../../../test/screen.fake")).safeArea(),
 );
+vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
 vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui());
 vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shell());
+const look = vi.hoisted(() => ({ isNew: false }));
+vi.mock("../appearance", () => ({ useIsNewLook: () => look.isNew }));
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
 
 const URI = "file://photos/one.jpg";
@@ -71,6 +74,7 @@ const pressCancel = async (page: Page) => {
 beforeEach(() => start("2026-12-22T15:41:00.000Z"));
 afterEach(async () => {
   Platform.OS = "ios";
+  look.isNew = false;
   await leave();
   vi.useRealTimers();
 });
@@ -176,4 +180,20 @@ describe("Photo sheets", () => {
       expect(kit).toEqual([]);
     },
   );
+});
+
+// Spec: agent-os/specs/2026-12-28-1400-servlex-look (B939)
+it("Given the new look, then the added photo opens on the black page, named, and its X closes it", async () => {
+  look.isNew = true;
+  const { page } = await openRow(added);
+  await page.press("Photo added");
+  expect(page.parts("PhotoPage")[0]).toMatchObject({
+    uri: URI,
+    title: "Photo of the finished work",
+    closeLabel: "Close",
+  });
+  const close = page.parts("PhotoPage")[0]?.onClose as () => void;
+  close();
+  await settle();
+  expect(page.has("PhotoPage")).toBe(false);
 });

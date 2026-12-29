@@ -47,6 +47,8 @@ function lineAmount(cents: number): string {
 
 export type QuestionScreen = {
   header: string;
+  /** The job in one sentence, under the title of the new look's sheet. */
+  about: string;
   title: string;
   detail: string;
   amount: string;
@@ -72,6 +74,11 @@ export function questionScreen(input: {
       : t("money.question.sendTo", { name: owner });
   return {
     header: t("money.question.header", { business: line.businessName }),
+    about: t("money.question.about", {
+      line: `${line.jobTypeName} #${line.jobNumber}`,
+      amount: formatMoney(line.amountCents as Cents),
+      mine: lineAmount(line.lineCents),
+    }),
     title: t("money.question.line", { number: line.jobNumber, type: line.jobTypeName }),
     detail: t("money.question.detail", {
       percent: line.techPercent,

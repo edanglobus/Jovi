@@ -36,7 +36,7 @@ describe("Close the job on one page", () => {
 
     expect(page).not.toMatch(/setForm\(emptyCloseForm/);
     expect(layout).toContain(
-      "const closeOptions = useIsNewLook() ? overPageOptions : lockedSheetOptions(Platform.OS);",
+      "const closeOptions = isNewLook ? overPageOptions : lockedSheetOptions(Platform.OS);",
     );
     expect(layout).toContain('name="close/[jobId]" options={closeOptions}');
   });

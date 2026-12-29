@@ -14,6 +14,8 @@ vi.mock("@tanstack/react-query", async () =>
 );
 vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui());
 vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
+const look = vi.hoisted(() => ({ isNew: false }));
+vi.mock("../appearance", () => ({ useIsNewLook: () => look.isNew }));
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
 vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shell());
 
@@ -31,6 +33,7 @@ const SENT: NonNullable<JobThanks["sent"]> = {
 
 beforeEach(() => start("2026-12-27T17:00:00.000Z"));
 afterEach(async () => {
+  look.isNew = false;
   await leave();
   vi.useRealTimers();
 });
@@ -82,6 +85,24 @@ describe("the owner's card", () => {
 
     expect(bodies(calls)).toEqual([{ businessId: A, text: "Thank you, Mike." }]);
     expect(card.parts("InfoRow")[0]?.value).toBe("“Thank you, Mike.”");
+  });
+
+  // Spec: agent-os/specs/2026-12-28-1400-servlex-look (B939)
+  it("Given the new look, then writing opens a sheet whose quick words fill the field, and it sends the field", async () => {
+    look.isNew = true;
+    const { calls, card } = await openCard(NONE);
+    expect(card.has("BottomSheet")).toBe(false);
+    await card.press("Write to Mike");
+    expect(card.parts("BottomSheet")[0]?.title).toBe("Say something to Mike");
+    expect(card.button("Send")?.disabled).toBe(true);
+
+    await card.pick("The customer was happy");
+    expect(card.parts("InputRow")[0]?.value).toBe("The customer was happy");
+    await card.press("Send");
+    await settle();
+
+    expect(bodies(calls)).toEqual([{ businessId: A, text: "The customer was happy" }]);
+    expect(card.has("BottomSheet")).toBe(false);
   });
 
   it("Given it fails, then the buttons stay and it says so; when another was sent first, it doesn't", async () => {

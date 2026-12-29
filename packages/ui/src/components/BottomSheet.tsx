@@ -2,6 +2,7 @@
 // about. It fills a route that shows the page under it; a press beside it or on the X closes it.
 import type { ReactElement, ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { WhiteCard } from "../group-look";
 import { SHADE } from "../look";
 import { IconButton } from "./IconButton";
 import { TextLink } from "./TextLink";
@@ -78,12 +79,13 @@ export function BottomSheet({
                 onPress={close.onPress}
               />
             </View>
-            {children}
+            {/* The sheet is gray: a second button is gray on it with no line. */}
+            <WhiteCard>{children}</WhiteCard>
           </View>
         </ScrollView>
         {footer ? (
           <View className="gap-2 px-4 pt-2" style={{ paddingBottom: insets.bottom + END }}>
-            {footer}
+            <WhiteCard>{footer}</WhiteCard>
           </View>
         ) : null}
       </View>

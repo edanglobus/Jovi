@@ -1,40 +1,22 @@
 // Figma "Components · Messages & Overlays" (node 62:842, Type=Confirm): the centered warning
-// dialog over a dimmed screen. The screen picks the words and handlers; this draws them.
-import type { ReactNode } from "react";
+// dialog over a dimmed screen. In the Servlex look it is a sheet from the bottom (QuestionSheet). The screen picks the words and handlers; this draws them.
 import { Modal, ScrollView, StyleSheet, Text, View } from "react-native";
+import type { DialogAction, DialogProps } from "../dialog-props";
+import { useQuestionRoom } from "../group-look";
 import { SHADE, themed } from "../look";
 import { radius, space, textStyles } from "../tokens";
 import { LegacyButton as Button } from "./LegacyButton";
 import { DimmingPressable } from "./PressArea";
+import { QuestionSheet } from "./QuestionSheet";
 
-export interface DialogAction {
-  label: string;
-  onPress: () => void;
-  loading?: boolean;
-  disabled?: boolean;
+export type { DialogAction, DialogProps };
+
+export function Dialog(props: DialogProps) {
+  const room = useQuestionRoom();
+  return room ? <QuestionSheet {...props} room={room} /> : <Centered {...props} />;
 }
 
-export interface DialogProps {
-  visible: boolean;
-  title: string;
-  body: string;
-  /** What the person picks before the main button (ChoiceChips), under the body. */
-  children?: ReactNode;
-  /** A failed try, in red under the body (Settle "Couldn't complete settlement"). */
-  failed?: string | null;
-  /** The accent button. */
-  main: DialogAction;
-  /** None when there is nothing to choose. Ghost button, or red text when `danger` (sign out "drop them"). */
-  second?: (DialogAction & { danger?: boolean }) | undefined;
-  /** Under them, when a third way out is needed ("Stay"): does nothing but close. */
-  last?: DialogAction | undefined;
-  /** Android back button: the screen's safe choice. */
-  onClose: () => void;
-  /** Story only: the card without the Modal. */
-  inline?: boolean;
-}
-
-export function Dialog({ visible, onClose, inline = false, ...card }: DialogProps) {
+function Centered({ visible, onClose, inline = false, ...card }: DialogProps) {
   const styles = useStyles();
   if (inline) return <Card {...card} />;
   return (

@@ -6,13 +6,15 @@ import { type ComponentProps, useState } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
-import { ReadNote } from "../../shell";
+import { useIsNewLook } from "../../appearance";
+import { NoteRow, OverPageSheet, ReadNote } from "../../shell";
 import { HAND_BACK_REASONS, type HandBackChoice, noteMaxLength } from "../hand-back";
 import { useHandBack } from "../hooks/use-hand-back";
 
 export function HandBackScreen({ businessId, jobId }: { businessId: string; jobId: string }) {
   const { give, keep, sending, outcome, clearOutcome } = useHandBack(businessId, jobId);
   const { top, bottom } = useSafeAreaInsets();
+  const isNewLook = useIsNewLook();
   const [choice, setChoice] = useState<HandBackChoice | null>(null);
   const [note, setNote] = useState("");
   const send = () => void give(choice, note);
@@ -21,23 +23,51 @@ export function HandBackScreen({ businessId, jobId }: { businessId: string; jobI
     if (outcome?.kind === "empty" || outcome?.kind === "needs_note") clearOutcome();
   };
 
+  const answers = (
+    <>
+      <Answer outcome={outcome} sending={sending} />
+      <Actions
+        outcome={outcome}
+        sending={sending}
+        canSend={choice !== null}
+        onSend={send}
+        onKeep={keep}
+      />
+    </>
+  );
+  const reasons = HAND_BACK_REASONS.map(({ value, label }) => (
+    <ListRow key={value} title={t(label)} picked={choice === value} onPress={() => pick(value)} />
+  ));
+  const why = {
+    label: t("techJob.handBack.note"),
+    value: note,
+    onChangeText: setNote,
+    maxLength: noteMaxLength(choice),
+    ...(outcome?.kind === "needs_note" && { error: t("techJob.handBack.noteNeeded") }),
+  };
+  if (isNewLook) {
+    return (
+      <OverPageSheet
+        title={t("techJob.handBack.title")}
+        line={t("techJob.handBack.who")}
+        closeLabel={t("techJob.handBack.keep")}
+        isBusy={sending}
+        onClose={keep}
+        footer={answers}
+      >
+        <GroupCard role="radiogroup" aria-label={t("techJob.handBack.reasons")}>
+          {reasons}
+        </GroupCard>
+        <NoteRow {...why} readOnly={sending} />
+      </OverPageSheet>
+    );
+  }
   return (
     <SheetPage
       title={t("techJob.handBack.heading")}
       topInset={top}
       bottomInset={bottom}
-      footer={
-        <>
-          <Answer outcome={outcome} sending={sending} />
-          <Actions
-            outcome={outcome}
-            sending={sending}
-            canSend={choice !== null}
-            onSend={send}
-            onKeep={keep}
-          />
-        </>
-      }
+      footer={answers}
     >
       <GroupCard
         role="radiogroup"
@@ -45,24 +75,9 @@ export function HandBackScreen({ businessId, jobId }: { businessId: string; jobI
         title={t("techJob.handBack.title")}
         line={t("techJob.handBack.who")}
       >
-        {HAND_BACK_REASONS.map(({ value, label }) => (
-          <ListRow
-            key={value}
-            title={t(label)}
-            picked={choice === value}
-            onPress={() => pick(value)}
-          />
-        ))}
+        {reasons}
       </GroupCard>
-      <Input
-        label={t("techJob.handBack.note")}
-        value={note}
-        onChangeText={setNote}
-        multiline
-        maxLength={noteMaxLength(choice)}
-        disabled={sending}
-        {...(outcome?.kind === "needs_note" && { error: t("techJob.handBack.noteNeeded") })}
-      />
+      <Input {...why} multiline disabled={sending} />
     </SheetPage>
   );
 }
@@ -83,6 +98,7 @@ function Actions({
   onSend: () => void;
   onKeep: () => void;
 }) {
+  const isNewLook = useIsNewLook();
   const again =
     outcome?.kind === "failed"
       ? t("techJob.retry")
@@ -96,8 +112,9 @@ function Actions({
           {again}
         </Button>
       ) : (
+        // The job goes to another tech: nothing is lost, so the new look has it blue.
         <Button
-          variant="destructive"
+          variant={isNewLook ? "primary" : "destructive"}
           loading={sending}
           disabled={!canSend && outcome?.kind === "empty"}
           onPress={onSend}

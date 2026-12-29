@@ -21,8 +21,11 @@ import { shareLabel } from "./past-job-money";
 
 const money = (cents: number) => formatMoney(cents as Cents);
 
-const change = (before: number, after: number) =>
-  t("pastJob.fix.change", { before: money(before), after: money(after) });
+/** In one line, and as two amounts for the look that strikes the old one through. */
+function changed(from: number, to: number) {
+  const change = { before: money(from), after: money(to) };
+  return { amount: t("pastJob.fix.change", change), change };
+}
 
 /** The new price in cents; null while it is empty or the one the job closed at. */
 export function newCents(text: string, preview: CorrectionPreview): number | null {
@@ -51,18 +54,18 @@ export function splitLines(
           {
             key: "pays",
             label: t("close.customerPays"),
-            amount: change(now.amountCents + taxNow, after.amountCents + taxAfter),
+            ...changed(now.amountCents + taxNow, after.amountCents + taxAfter),
             look: "quiet" as const,
           },
         ]),
     ...(hasTechShare(preview)
-      ? [{ key: "tech", label: share, amount: change(now.techShareCents, after.techShareCents) }]
+      ? [{ key: "tech", label: share, ...changed(now.techShareCents, after.techShareCents) }]
       : []),
     {
       key: "you",
       label: t("close.youKeep"),
       // The tax is in the business's side: it keeps it, or hands it over.
-      amount: change(now.businessKeepsCents + taxNow, after.businessKeepsCents + taxAfter),
+      ...changed(now.businessKeepsCents + taxNow, after.businessKeepsCents + taxAfter),
       ...(after.businessKeepsCents >= 0 && { look: "positive" as const }),
     },
   ];

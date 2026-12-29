@@ -5,6 +5,7 @@ import { Button, Dialog, FormNote, Input, ShareChoices, SheetPage, TextLink } fr
 import { Modal, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { type OpenedJobType, useJobTypeSheet } from "../hooks/use-job-type-sheet";
 import type { JobTypesList } from "../hooks/use-job-types";
 import { codeText, stopBody } from "../job-types";
@@ -108,8 +109,20 @@ function Fields({ sheet: { typed, lines, busy, type } }: { sheet: Sheet }) {
 
 function StopOffering({ sheet }: { sheet: Sheet }) {
   const { jobType, stopCheck, busy } = sheet;
+  const isNewLook = useIsNewLook();
   if (!jobType) return null;
   const failure = stopCheck?.failure;
+  const keep = {
+    label: t("businessSettings.jobType.keep"),
+    onPress: sheet.keep,
+    disabled: busy,
+  };
+  const stop = {
+    label: t("businessSettings.jobType.stopConfirm"),
+    danger: true,
+    loading: busy,
+    onPress: sheet.stop,
+  };
   return (
     <View style={styles.stop}>
       <TextLink tone="danger" disabled={busy} onPress={sheet.askStop}>
@@ -121,13 +134,7 @@ function StopOffering({ sheet }: { sheet: Sheet }) {
         title={t("businessSettings.jobType.stopTitle", { name: jobType.name })}
         body={stopBody(jobType)}
         failed={failure ? codeText(failure) : null}
-        main={{ label: t("businessSettings.jobType.keep"), onPress: sheet.keep, disabled: busy }}
-        second={{
-          label: t("businessSettings.jobType.stopConfirm"),
-          danger: true,
-          loading: busy,
-          onPress: sheet.stop,
-        }}
+        {...(isNewLook ? { main: stop, second: keep } : { main: keep, second: stop })}
         onClose={sheet.keep}
       />
     </View>
