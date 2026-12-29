@@ -1,7 +1,7 @@
 import { ButtonLink, PageHeader as PageCardHeader } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import { useIsNewLook } from "../../appearance";
 import { LostScene } from "../../brand";
+import { useIsNewLook } from "../../new-look";
 import { AppLink, buttonStyle, EmptyState, PageHeader, text } from "../../ui";
 import { NAV_SECTIONS, type SectionKey } from "../nav";
 

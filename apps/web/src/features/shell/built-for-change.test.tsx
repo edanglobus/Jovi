@@ -14,8 +14,8 @@ import { AppShell, ComingSoonPage, NAV_SECTIONS, NotFoundPage } from ".";
 
 /** The page's hook reads the browser. */
 const look = vi.hoisted(() => ({ isNew: false }));
-vi.mock("../appearance", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../appearance")>()),
+vi.mock("../new-look", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../new-look")>()),
   useIsNewLook: () => look.isNew,
 }));
 

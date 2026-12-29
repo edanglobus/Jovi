@@ -4,9 +4,9 @@ import { businessClock, type PastMember, type PendingInvite, type TeamMember } f
 import { Button, DRAWER_ROOM, EmptyRow, EmptyState } from "@jovi/ui/web";
 import { type ReactNode, useMemo } from "react";
 import { t } from "../../../i18n";
-import { useIsNewLook } from "../../appearance";
 import { objects } from "../../brand";
 import { JobPanel, LateAssigns, type TechNow } from "../../jobs";
+import { useIsNewLook } from "../../new-look";
 import {
   Banner,
   ErrorState,

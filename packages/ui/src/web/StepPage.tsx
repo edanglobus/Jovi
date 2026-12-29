@@ -37,7 +37,7 @@ function Bars({ step, stepCount }: Pick<StepBars, "step" | "stepCount">) {
           data-step={bar <= step ? "done" : "open"}
           className={cn(
             "h-1 flex-1 rounded-full",
-            bar <= step ? "bg-text-primary" : "bg-border-default",
+            bar <= step ? "bg-text-primary look:bg-step-accepted" : "bg-border-default",
           )}
         />
       ))}

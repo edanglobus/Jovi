@@ -2,8 +2,8 @@
 import { helpQuestions } from "@jovi/shared";
 import { DisclosureRow, GroupCard } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import { useIsNewLook } from "../../appearance";
 import { useBusinesses } from "../../auth";
+import { useIsNewLook } from "../../new-look";
 import { AboutCard } from "../components/AboutCard";
 import { ContactCard } from "../components/ContactCard";
 import { SettingsHeader } from "../components/SettingsHeader";

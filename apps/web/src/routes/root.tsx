@@ -1,7 +1,8 @@
 import { createRootRoute, Outlet } from "@tanstack/react-router";
 import { type ComponentType, Suspense } from "react";
-import { useLookOnPage, useNewLookOnPage } from "../features/appearance";
+import { useLookOnPage } from "../features/appearance";
 import { AuthGate, useIsLightPage } from "../features/auth";
+import { useNewLookOnPage } from "../features/new-look";
 import { LoadingState } from "../features/ui";
 import { lazyPage } from "../lazy-page";
 

@@ -4,7 +4,7 @@ import { DRAWER_ROOM } from "@jovi/ui/web";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import type { ReactElement } from "react";
 import { personName, t } from "../../../i18n";
-import { useIsNewLook } from "../../appearance";
+import { useIsNewLook } from "../../new-look";
 import { Banner, EmptyState, ErrorState, LoadingState, OfflineBanner, PageHeader } from "../../ui";
 import { LookBack } from "../components/LookBack";
 import { NewMoneyBody } from "../components/NewMoneyBody";

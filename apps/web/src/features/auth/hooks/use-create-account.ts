@@ -1,4 +1,4 @@
-import { codeDigits, type SignUpForm } from "@jovi/shared";
+import { codeDigits, type SignUpForm, SMS_CODE_LENGTH } from "@jovi/shared";
 import { useState } from "react";
 import {
   askCode,
@@ -12,8 +12,11 @@ import { useOnce } from "./use-once";
 
 const EMPTY_FORM: SignUpForm = { name: "", email: "", phone: "", password: "" };
 
-/** The create account page's state (B275). When a session is kept the gate moves to setup. */
-export function useCreateAccount() {
+/**
+ * The create account page's state (B275). When a session is kept the gate moves to setup.
+ * `goesOn`: the last digit of the code sends it (the new look).
+ */
+export function useCreateAccount({ goesOn }: { goesOn: boolean }) {
   const [step, setStep] = useState<SignUpStep>(firstSignUpStep);
   const [form, setForm] = useState<SignUpForm>(EMPTY_FORM);
   const { busy, once } = useOnce();
@@ -38,8 +41,13 @@ export function useCreateAccount() {
       setStep(await createAccount(publicApi(), getWebAuth().adopter, current));
     });
 
-  const changeCode = (current: SignUpCodeStep, typed: string) =>
-    setStep({ ...current, digits: codeDigits(typed).digits, codeError: false, error: null });
+  const changeCode = (current: SignUpCodeStep, typed: string) => {
+    const next = { ...current, digits: codeDigits(typed).digits, codeError: false, error: null };
+    setStep(next);
+    const isWhole = ({ digits }: SignUpCodeStep) => digits.length === SMS_CODE_LENGTH;
+    // Only the last digit sends it: a whole code that is still there after a problem waits for the button.
+    if (goesOn && isWhole(next) && !isWhole(current)) void finish(next);
+  };
 
   return {
     step,

@@ -1,6 +1,6 @@
 import { Outlet, useRouter, useRouterState } from "@tanstack/react-router";
-import { useIsNewLook } from "../../appearance";
 import { useBusinesses, useLogOut } from "../../auth";
+import { useIsNewLook } from "../../new-look";
 import { LinkProvider, Messages, RouterLink } from "../../ui";
 import { menuPath } from "../nav";
 import { AppShell } from "./AppShell";

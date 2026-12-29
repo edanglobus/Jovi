@@ -1,6 +1,6 @@
 import { useLayoutEffect, useSyncExternalStore } from "react";
+import { useIsNewLook } from "../new-look";
 import { getBackgroundStore, getLookStore } from "./look-store";
-import { useIsNewLook } from "./new-look";
 
 /**
  * Writes the look and the background on `<html>` before the paint. `isLightPage`: this page is light

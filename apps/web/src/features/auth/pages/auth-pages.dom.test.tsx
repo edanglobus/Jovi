@@ -37,6 +37,31 @@ async function openLogIn() {
   return { ...browser, auth };
 }
 
+// B917, spec 2026-12-28-1400-servlex-look (Log in and the first day on the web)
+describe("the picture beside the form", () => {
+  const openWith = async (setting: string) => {
+    stubBrowser();
+    const { auth } = await loadPage({ ...STAY_LOGGED_IN, EXPO_PUBLIC_NEW_LOOK: setting });
+    act(() => root.render(<auth.LogInPage />));
+    return host.textContent ?? "";
+  };
+
+  it("Given the new look, then the logo is on blue with what the app is for, and no mascot", async () => {
+    const words = await openWith("on");
+
+    expect(words).toContain("Your day, sorted");
+    expect(words).toContain("Welcome back");
+    expect(host.querySelector('img[src*="mascot"]')).toBeNull();
+  });
+
+  it("Given today's look, then the mascot is there", async () => {
+    const words = await openWith("off");
+
+    expect(words).not.toContain("Your day, sorted");
+    expect(host.querySelector('img[src*="mascot"]')).not.toBeNull();
+  });
+});
+
 describe("stay logged in checkbox", () => {
   it("Given the log in page opened again after a log out, when it shows, then the checkbox is unchecked again", async () => {
     const { auth } = await openLogIn();

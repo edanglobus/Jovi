@@ -1,9 +1,9 @@
 import type { CustomerCard, CustomerSearchPage } from "@jovi/shared";
 import { Button, DRAWER_ROOM, EmptyRow, EmptyState } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import { useIsNewLook } from "../../appearance";
 import { objects } from "../../brand";
 import { JobPanel, type JobPanelView, LateAssigns } from "../../jobs";
+import { useIsNewLook } from "../../new-look";
 import {
   Banner,
   ErrorState,

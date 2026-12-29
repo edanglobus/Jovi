@@ -1,7 +1,7 @@
 import { Button, EmptyState as EmptyCard } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import { useIsNewLook } from "../../appearance";
 import { objects } from "../../brand";
+import { useIsNewLook } from "../../new-look";
 import { EmptyState } from "../../ui";
 
 /** No job was closed in the month that is picked; `onChange` picks another. */

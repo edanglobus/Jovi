@@ -230,3 +230,11 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 - [x] Given a narrow window, then the picture stands over the words
 - [x] Given a screen reader, then no picture is read: the words say it all
 - [x] Given the new look is off, then every one of them is today's and no picture is loaded
+
+## Log in and the first day on the web (B917)
+
+- [x] Given log in, create an account, the code or a new password, then the form stands beside a blue panel with the whole logo and "Your day, sorted"; in a narrow window the form is alone
+- [x] Given the emailed code of a new account, when its last digit is typed or pasted, then it goes on by itself, once. A wrong code clears the boxes and the next one goes on the same way; after another problem (no connection, too many tries) the code stays and waits for the button
+- [x] Given a code is being checked, then Edit waits too, so a late answer never lands on the form
+- [x] Given a setup step, then its bars are blue and what it shows (the phone, the receipt) stands on the blue panel
+- [x] Given the new look is off, then every one of them is today's

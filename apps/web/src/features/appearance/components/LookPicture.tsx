@@ -1,5 +1,5 @@
 import type { Look } from "@jovi/shared";
-import { useIsNewLook } from "../new-look";
+import { useIsNewLook } from "../../new-look";
 import { PageLines } from "./PageLines";
 
 /** The page of the new look with no drawing. */

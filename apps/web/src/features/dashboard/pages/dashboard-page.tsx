@@ -3,10 +3,11 @@ import { DRAWER_ROOM, StatStrip } from "@jovi/ui/web";
 import { useQuery } from "@tanstack/react-query";
 import type { ComponentProps, CSSProperties } from "react";
 import { t } from "../../../i18n";
-import { useDayOnPage, useIsNewLook } from "../../appearance";
+import { useDayOnPage } from "../../appearance";
 import { useBusinesses } from "../../auth";
 import { AssignJob, dayTitle, JobSide } from "../../calendar";
 import { type Given, LateAssigns, lateOnce, useGiveJob } from "../../jobs";
+import { useIsNewLook } from "../../new-look";
 import {
   Banner,
   EmptyState,

@@ -1,6 +1,6 @@
 import { type BackgroundChoice, type Look, sceneOf, streetScene } from "@jovi/shared";
 import { MascotStreet, Scene } from "../../brand";
-import { useIsNewLook } from "../new-look";
+import { useIsNewLook } from "../../new-look";
 import { NEW_LOOK } from "./LookPicture";
 import { PageLines } from "./PageLines";
 

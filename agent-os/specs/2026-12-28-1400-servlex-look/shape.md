@@ -233,3 +233,12 @@ Merge the held PRs first: #1054 changes 30 files of the tech's job page, #1056 t
 - The page not found keeps "or the page was moved": a job is never deleted, only canceled
 - "Find a job or a customer" on the page not found is the menu's Find; no second button for it
 - The phone's pages are a row of their own (B937), after the iPhone test
+
+## Small choices of B917 (Log in and the first day on the web)
+
+- Who: an owner who comes in the morning, or one on the first day. The question: is this the right place, and how do I get in? What must not change: who gets in, the checks, the limits and the words of the errors
+- The setup keeps its steps, one kind of work and the title over the picture. The drawn two steps with several kinds of work need a change in what the API makes from them, and Edan asked for colors and style only
+- Bax leaves these pages in the new look, as the picture says; the setup never had him
+- "Forgot password?" and the fields stay: the phone number is optional and useful to the team
+- The button stays under the code for a try that failed. A new password's code has no such step: the password comes after it
+- The page an invite opens keeps its cards. Its phone version and the phone's pages are a row of their own (B938), after the iPhone test

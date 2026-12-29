@@ -21,6 +21,8 @@ export const en = {
   // Log in (B97), by email or username and password (B134). Forgot password words as the phone (B132).
   // Beside every log in and create account page (B449).
   "auth.preview.title": "See what needs you, then get on with the day.",
+  "auth.promise.title": "Your day, sorted",
+  "auth.promise.body": "Jobs, techs and money in one place.",
   "logIn.title": "Welcome back",
   "logIn.subtitle": "Log in to see where the day stands.",
   "logIn.password.name": "Email or username",
@@ -88,6 +90,7 @@ export const en = {
   "signUp.code.title": "Enter the code",
   "signUp.code.sentTo": "Sent to {email} ·",
   "signUp.code.edit": "Edit",
+  "signUp.code.goesOn": "It goes on by itself after the last digit.",
   "signUp.code.submit": "Create account",
 
   // Business setup (B322, design/v4/onboarding): the trade, then the business.
