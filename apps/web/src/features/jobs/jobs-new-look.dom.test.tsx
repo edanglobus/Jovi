@@ -466,6 +466,25 @@ describe("Jobs in the new look: the right button of the mouse", () => {
     expect(menu()).toBeNull();
   });
 
+  it("Given a job with a tech, then Change tech opens the list of who else can go", async () => {
+    await open(<JobsPage />);
+    await right(lineOf("Omar Haddad"));
+    await pick("Change tech");
+
+    await vi.waitFor(() => expect(words(menu())).toContain("Mike"));
+  });
+
+  it("Given an invoice nobody paid, then Mark paid asks how it was paid", async () => {
+    api.table = () => page([unpaidGrace()]);
+    await open(<JobsPage />);
+    await press(pill("Not paid"));
+    await right(lineOf("Grace Kim"));
+    await pick("Mark paid");
+
+    expect(document.querySelector('[role="alertdialog"], [role="dialog"]')).not.toBeNull();
+    expect(sentTo("markInvoicePaid")).toHaveLength(0);
+  });
+
   it("Given a long press of a finger, then the browser's own menu opens", async () => {
     await open(<JobsPage />);
     const event = await right(lineOf("Kevin Brooks"), "touch");
