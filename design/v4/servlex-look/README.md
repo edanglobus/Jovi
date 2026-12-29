@@ -117,6 +117,7 @@ Where a screen is in two sections, the later one in this list wins:
   Mark paid, so its money is in the red line and not at the end. "Not yet" is "Not paid yet", and Venmo is there too
 - **Phone Calendar** (B909): the arrows for other weeks and Today stay at the end of the title. A press on an empty place starts New job there, and
   Add a job stands under the hours. With more techs than fit the columns move to the side. A tech's own days stay in My schedule (B949)
+- **Phone Customers and Team** (B914): the third number of a customer is Last job, as the API does not say what they owe. No Papers and no Van tab yet
 - **Phone Money** (B912): no Expenses tab until Edan approves it. A job in a settle-up has its number, not its address, which that read does not
   have; "Customers paid" stands for what the picture calls "Mike took in cash", as some of it may have gone to the business. My month and Insights
   keep today's cards in the new colors

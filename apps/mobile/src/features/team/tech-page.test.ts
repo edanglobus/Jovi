@@ -7,6 +7,12 @@ import TeamRoute from "../../app/team/[businessId]";
 import TechRoute from "../../app/team/tech/[userId]";
 import { avi, BUSINESS, dani, mike, NOW, ZONE } from "./fake-team";
 
+vi.mock("../appearance", () => ({ useIsNewLook: () => false }));
+// Their doors bring screens, which don't load in node.
+vi.mock("./components/NewTech", () => ({ NewTech: () => null }));
+vi.mock("./components/NewTeam", () => ({ NewTeam: () => null }));
+vi.mock("../board", () => ({ useBoards: () => [] }));
+vi.mock("../tech-job", () => ({ jobRoute: () => "/job" }));
 vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
 vi.mock("react-native", async () => (await import("../../../test/screen.fake")).reactNative());
 vi.mock("react-native-safe-area-context", async () =>

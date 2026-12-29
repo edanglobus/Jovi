@@ -5,9 +5,11 @@ import { Input, ShareChoices } from "@jovi/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useRef, useState } from "react";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { api, useSignedIn } from "../../auth";
 import { backOr, EditPage, ReadNote } from "../../shell";
 import { DaysOff } from "../components/DaysOff";
+import { NewTech, type TechToday } from "../components/NewTech";
 import { TechReach } from "../components/TechReach";
 import { useDaysOffNow, useMinute, useTeamRead } from "../hooks/use-team";
 import { useDaysOff, useTech } from "../hooks/use-tech";
@@ -15,8 +17,12 @@ import { inviteFactsOptions, memberName, openedMember, teamKey } from "../team";
 import { shareView } from "../tech";
 
 type Ids = { businessId: string; userId: string };
+type ScreenProps = Ids & {
+  /** Their jobs of today, for the new look only. */
+  today?: TechToday | undefined;
+};
 
-export function TechScreen({ businessId, userId }: Ids) {
+export function TechScreen({ businessId, userId, today }: ScreenProps) {
   const client = useQueryClient();
   const { canOpen, read, readAgain } = useTeamRead(businessId);
   // A save that was refused: the names go, also when a read behind still answers.
@@ -41,7 +47,7 @@ export function TechScreen({ businessId, userId }: Ids) {
     setIsRefused(true);
     void client.resetQueries({ queryKey: teamKey(businessId) });
   };
-  return <Opened businessId={businessId} member={opened.member} back={back} onRefused={refuse} />;
+  return <Opened {...{ businessId, today, back }} member={opened.member} onRefused={refuse} />;
 }
 
 type Back = { label: string; onPress: () => void };
@@ -57,8 +63,9 @@ function Opened(props: {
   member: TeamMember;
   back: Back;
   onRefused: () => void;
+  today: TechToday | undefined;
 }) {
-  const { businessId, member, back, onRefused } = props;
+  const { businessId, member, back, onRefused, today } = props;
   const facts = useQuery(inviteFactsOptions({ call: api.call, businessId, canOpen: true }));
   const defaultPercent =
     facts.data && "defaultPercent" in facts.data ? facts.data.defaultPercent : null;
@@ -72,6 +79,13 @@ function Opened(props: {
   };
   const tech = useTech({ businessId, member, defaultPercent, onRefused, onSaved });
   const actions = useSignedIn()?.businesses[businessId] ?? [];
+  const seesMoney = actions.includes("balance.view_all");
+  const share = shareView(member, tech.form, defaultPercent);
+  if (useIsNewLook()) {
+    return (
+      <NewTech {...{ businessId, member, back, tech, share, daysOff, edit, seesMoney, today }} />
+    );
+  }
   return (
     <EditPage
       back={back}
@@ -84,16 +98,8 @@ function Opened(props: {
         onPress: () => void tech.save(),
       }}
     >
-      <TechReach
-        businessId={businessId}
-        member={member}
-        seesMoney={actions.includes("balance.view_all")}
-      />
-      <ShareChoices
-        {...shareView(member, tech.form, defaultPercent)}
-        onPick={tech.onPick}
-        onStep={tech.onStep}
-      />
+      <TechReach businessId={businessId} member={member} seesMoney={seesMoney} />
+      <ShareChoices {...share} onPick={tech.onPick} onStep={tech.onStep} />
       <DaysOff member={member} read={daysOff} edit={edit} />
       <Input
         label={t("team.notes")}

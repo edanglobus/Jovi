@@ -5,8 +5,15 @@ import { t } from "../../../i18n";
 import type { CustomersState } from "../customers";
 import { RetryLine } from "./RetryLine";
 
-export function JobsNote({ state, onRetry }: { state: CustomersState; onRetry: () => void }) {
-  const title = t("customers.jobsTitle");
+type Props = {
+  state: CustomersState;
+  onRetry: () => void;
+  /** In a tab that says Jobs already. */
+  isInTab?: boolean;
+};
+
+export function JobsNote({ state, onRetry, isInTab = false }: Props) {
+  const title = isInTab ? undefined : t("customers.jobsTitle");
   if (state === "loading") return <GroupCard title={title} note={t("customers.jobsLoading")} />;
   if (state === "ready") return <GroupCard title={title} note={t("customers.noJobs")} />;
   return (

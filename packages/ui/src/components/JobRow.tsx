@@ -18,6 +18,8 @@ export type JobRowProps = {
   line?: string | undefined;
   /** The line in the color of its step: what is late or not paid is red. */
   lineColor?: StepColor | undefined;
+  /** What was written down about it, under the line: two lines at most. */
+  note?: string | undefined;
   /** At the end: "1:00 PM" or "$240", and under it who has it or the step's word. */
   end?:
     | {
@@ -108,7 +110,8 @@ function Words({
   mark,
   line,
   lineColor,
-}: Pick<JobRowProps, "title" | "mark" | "line" | "lineColor">) {
+  note,
+}: Pick<JobRowProps, "title" | "mark" | "line" | "lineColor" | "note">) {
   const { fontScale } = useWindowDimensions();
   const { step } = useColors();
   // With large text nothing is cut: the name goes on under itself.
@@ -137,6 +140,11 @@ function Words({
           {line}
         </Text>
       ) : null}
+      {note ? (
+        <Text numberOfLines={lines && 2} className="font-sans text-body-small text-text-secondary">
+          {note}
+        </Text>
+      ) : null}
     </>
   );
 }
@@ -146,7 +154,7 @@ function Start({
   avatar,
   hasAction,
   ...words
-}: Pick<JobRowProps, "avatar" | "title" | "mark" | "line" | "lineColor"> & {
+}: Pick<JobRowProps, "avatar" | "title" | "mark" | "line" | "lineColor" | "note"> & {
   hasAction: boolean;
 }) {
   const { fontScale } = useWindowDimensions();
@@ -176,6 +184,7 @@ function Row({
   mark,
   line,
   lineColor,
+  note,
   end,
   hasArrow = false,
   action,
@@ -183,7 +192,7 @@ function Row({
   spoken,
 }: Omit<JobRowProps, "swipe" | "forward" | "isPeeking" | "onSwiped"> & { spoken: SpokenActions }) {
   const { fontScale } = useWindowDimensions();
-  const words = <Start {...{ title, avatar, mark, line, lineColor }} hasAction={!!action} />;
+  const words = <Start {...{ title, avatar, mark, line, lineColor, note }} hasAction={!!action} />;
   const inside = "min-h-15 flex-row flex-wrap content-center items-center gap-x-3 px-4 py-2.5";
   if (action) {
     // A button inside a button can't be reached by VoiceOver, so they stand side by side.
@@ -193,7 +202,7 @@ function Row({
           <DimmingPressable
             {...spoken}
             role="button"
-            aria-label={[title, mark, line, amount].filter(Boolean).join(", ")}
+            aria-label={[title, mark, line, note, amount].filter(Boolean).join(", ")}
             onPress={onPress}
             className="min-w-0 shrink grow"
             style={{ flexBasis: WORDS * fontScale }}
@@ -254,7 +263,7 @@ function Row({
     <DimmingPressable
       {...spoken}
       role="button"
-      aria-label={[title, mark, line, end?.top, end?.under].filter(Boolean).join(", ")}
+      aria-label={[title, mark, line, note, end?.top, end?.under].filter(Boolean).join(", ")}
       onPress={onPress}
       className={inside}
     >

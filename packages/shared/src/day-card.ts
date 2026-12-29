@@ -78,6 +78,15 @@ export const dayTexts = {
   "day.notClosed": { one: "{count} job not closed", other: "{count} jobs not closed" },
   "day.fromYesterday": "From yesterday",
   "day.fromDay": "From {day}",
+  "day.tech.atName": "At {name}'s",
+  "day.tech.at": "At {place}",
+  "day.tech.onTheWay": "On the way to {place}",
+  "day.tech.dueAt": "Due at {place}",
+  "day.tech.nextAt": "Next at {time}",
+  "day.tech.freeNow": "Free now",
+  "day.tech.off": "Not taking jobs",
+  "day.tech.offThrough": "Off through {day}",
+  "day.tech.lateTo": "{time} late to {name}",
 } satisfies Record<string, TextEntry>;
 
 export type DayTextKey = keyof typeof dayTexts;

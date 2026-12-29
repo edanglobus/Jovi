@@ -6,6 +6,9 @@ import CustomerRoute from "../../app/customers/[customerId]";
 import ListRoute from "../../app/customers/index";
 import { A, B, bad, card, fakeApi, good, MARIA, NOW, never, OWNER } from "./fake-customers";
 
+vi.mock("../appearance", () => ({ useIsNewLook: () => false }));
+// Its doors bring screens, which don't load in node.
+vi.mock("./components/NewCustomer", () => ({ NewCustomer: () => null }));
 vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
 vi.mock("react-native", async () => (await import("../../../test/screen.fake")).reactNative());
 vi.mock("react-native-safe-area-context", async () =>

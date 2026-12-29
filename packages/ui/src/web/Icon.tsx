@@ -37,6 +37,7 @@ import Sparkles from "lucide-react/icons/sparkles";
 import TriangleExclamationPoint from "lucide-react/icons/triangle-exclamation-point";
 import Undo2 from "lucide-react/icons/undo-2";
 import User from "lucide-react/icons/user";
+import UserPlus from "lucide-react/icons/user-plus";
 import Users from "lucide-react/icons/users";
 import Wallet from "lucide-react/icons/wallet";
 import WifiOff from "lucide-react/icons/wifi-off";
@@ -50,6 +51,7 @@ const GLYPHS: Record<IconName, LucideIcon> = {
   calendar: Calendar,
   list: List,
   "list-checks": ListChecks,
+  "user-plus": UserPlus,
   users: Users,
   user: User,
   wallet: Wallet,

@@ -36,7 +36,7 @@ export const showCustomersButton = (businesses: Businesses): boolean =>
 export const phoneText = (phone: string): string => usPhoneText(phone);
 
 /** "$680", and "$225.50" when there are cents. */
-const money = (cents: number): string =>
+export const money = (cents: number): string =>
   formatMoney(cents as Cents, DEFAULT_LOCALE, "USD", { trimZeroCents: true });
 
 type DayWord = "today" | "yesterday" | "date";

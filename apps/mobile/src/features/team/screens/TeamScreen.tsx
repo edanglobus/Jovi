@@ -6,11 +6,28 @@ import { router } from "expo-router";
 import { RefreshControl, ScrollView, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { BackPage } from "../../shell";
+import { NewTeam } from "../components/NewTeam";
 import { useTeam } from "../hooks/use-team";
 import type { TeamView, TechRow, WaitingRow } from "../team";
+import type { BoardRead } from "../team-look";
 
-export function TeamScreen({ businessId }: { businessId: string }) {
+type Props = {
+  businessId: string;
+  /** The board of the business, for the new look only. */
+  board?: BoardRead | undefined;
+};
+
+export function TeamScreen({ businessId, board }: Props) {
+  return useIsNewLook() ? (
+    <NewTeam businessId={businessId} read={board} />
+  ) : (
+    <Team businessId={businessId} />
+  );
+}
+
+function Team({ businessId }: { businessId: string }) {
   const styles = useStyles();
   const { view, isReading, isPulled, pull, readAgain } = useTeam(businessId);
   const { bottom } = useSafeAreaInsets();

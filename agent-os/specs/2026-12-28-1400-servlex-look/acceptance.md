@@ -372,6 +372,24 @@ Pictures `21-today-colors-phone.webp` ("Money", "Tech, money", "Tech, my month")
 - [x] Given one settle-up, then the title says who paid whom, under it the days and who closed it, then the amount, how it adds up, and the jobs with their total; the lines have a minus only when they add up to the amount
 - [x] Given the new look is off, then all of it is today's pages
 
+## Customers and Team on the phone (B914)
+
+Picture `8-the-business.webp` ("Customers", "One customer", "Team"). One tech is not drawn: it has the parts of the web's (B915).
+
+- [x] Given Customers, then how many stand under the title, the rows under a blue Latest, and each says the last job with its day in words and what they paid so far; given a search, then there is no title over what was found
+- [x] Given a person who may create jobs, then a round "+" beside the title starts one: a customer is saved with their job
+- [x] Given one customer, then the address and since when stand under the name, then Directions, Call and Message, three numbers, and two tabs: Jobs with how many, and Good to know
+- [x] Given their jobs, then the open ones stand under a blue Coming up, the soonest first, the others under a green Before; not paid is red, a note is under its job, and a press opens the job as on Jobs
+- [x] Given Good to know, then phone and address are copied by a press, then the company, the email and the properties
+- [x] Given Team, then the techs stand under Right now, each with where they are and their step in its color; late is red, and a tech at a customer with other jobs today says how many
+- [x] Given the board can't be read, then a tech's line keeps the phone or the days off, and nothing says it failed
+- [x] Given invites wait, then each says how long its link works, with Send again; an expired one says so in orange
+- [x] Given one tech, then Call and Message, and tabs: Jobs (of today), Money (the balance and the share), Days off and More (phone and notes), only those the person may see
+- [x] Given a share or notes typed and another tab opened, then they are still there, and Save is there on every tab
+- [x] Given loading, an error, no connection, no access, no match and nobody yet, then each shows as today's page does
+- [x] Given Edit customer and Invite a tech, then they are today's sheets on the new ground
+- [x] Given the new look is off, then all of it is today's pages, and Team doesn't read the board
+
 ## Getting around the web, and pages that fit (B950)
 
 Edan, 2026-12-29: "the button of new job there is gray not like on Today", "make sure we have good navigation in the app", "fit good in the screen without scrolling if not needed". Pictures `14-web.webp`, `22-today-colors-web.webp` (the menu) and `19-compare-phone-and-browser.webp` (a phone's browser).

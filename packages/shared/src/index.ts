@@ -1499,6 +1499,7 @@ export {
 } from "./status-words";
 export { isAlreadyStored } from "./storage-answer";
 export { paidCents, taxOf, taxRateOfText, taxRateText } from "./tax";
+export { type TechNow, techLateJob, techLateLine, techNowLine, techsNow } from "./tech-now";
 export { thanksChanged } from "./thanks";
 export { offDayText, offOn, offWithin } from "./time-off";
 export {

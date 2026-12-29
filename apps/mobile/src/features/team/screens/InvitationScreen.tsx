@@ -3,11 +3,12 @@
 // business and offers log in or create account, keeping the token in memory. Signed in: the Join
 // sheet. No inviter name or percent (#539). Words come from ../join-invite.ts.
 import { tokens } from "@jovi/shared";
-import { Button, GroupCard, ListRow, SheetPage } from "@jovi/ui";
+import { Button, GroupCard, ListRow, NewGroups, SheetPage } from "@jovi/ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useIsNewLook } from "../../appearance";
 import { useSignedIn } from "../../auth";
 import { ReadNote } from "../../shell";
 import { JoinPage } from "../components/JoinSheet";
@@ -16,6 +17,16 @@ import { useInvitation, useOpenedInviteToken } from "../hooks/use-join-invite";
 import { inviteTokens, notNow, startSignIn } from "../join-invite";
 
 export function InvitationScreen() {
+  return useIsNewLook() ? (
+    <NewGroups>
+      <Invitation />
+    </NewGroups>
+  ) : (
+    <Invitation />
+  );
+}
+
+function Invitation() {
   const router = useRouter();
   const signedIn = useSignedIn();
   // The phone keeps the last link, so Join a team never looks at it. The pasted token stays here.

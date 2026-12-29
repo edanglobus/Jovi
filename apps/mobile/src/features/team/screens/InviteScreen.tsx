@@ -1,8 +1,9 @@
 // The route's inside for the invite sheet (B480): who may open it, and the waiting invite the address
 // names. With no team.manage in this business nothing is asked.
-import { Button, FormNote, SheetPage } from "@jovi/ui";
+import { Button, FormNote, NewGroups, SheetPage } from "@jovi/ui";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { useSignedIn } from "../../auth";
 import { InviteSheet } from "../components/InviteSheet";
 import { backToMe, useOpenedInvite } from "../hooks/use-invite";
@@ -14,7 +15,12 @@ type Props = {
   inviteId: string | null;
 };
 
-export function InviteScreen({ businessId, inviteId }: Props) {
+export function InviteScreen(props: Props) {
+  const page = <Invite {...props} />;
+  return useIsNewLook() ? <NewGroups>{page}</NewGroups> : page;
+}
+
+function Invite({ businessId, inviteId }: Props) {
   const signedIn = useSignedIn();
   if (!signedIn || !canManageTeam(businessId, signedIn.businesses)) {
     return <Message text={t("team.refused")} />;

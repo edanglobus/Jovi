@@ -44,6 +44,7 @@ const NAMES = [
   "list",
   "list-checks",
   "users",
+  "user-plus",
   "user",
   "wallet",
   "chart",
