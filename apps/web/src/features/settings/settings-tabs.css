@@ -32,9 +32,33 @@
   box-shadow: 0 0 0 4px var(--color-focus-ring);
 }
 
+/* The new look (B916, design/v4/servlex-look/14-web): one gray pill, the picked tab a white one in it. */
+[data-new-look="on"] .settings-tabs {
+  inline-size: fit-content;
+  padding: 3px;
+  border-radius: 20px;
+  background: var(--color-bg-selected);
+}
+
+[data-new-look="on"] .settings-tabs a {
+  padding: 6px 14px;
+  border-radius: 999px;
+}
+
+[data-new-look="on"] .settings-tabs a[aria-current="page"] {
+  background: var(--color-bg-surface);
+  font-weight: 600;
+}
+
 /* A phone: narrower tabs. All five take two lines (B672). */
 @media (width < 600px) {
   .settings-tabs a {
+    padding-inline: 12px;
+  }
+}
+
+@media (width < 600px) {
+  [data-new-look="on"] .settings-tabs a {
     padding-inline: 12px;
   }
 }

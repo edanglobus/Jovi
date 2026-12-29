@@ -270,6 +270,8 @@ Same names on the phone (B350, above). Each takes its native element's props too
 
 - `PictureChoices` (B672): radio pictures with a name under each: `label`, `choices` (`value`, `label`, `picture`: hidden from
   screen readers), `picked`, `onPick`
+- `NoticePanel` holds the bell's `NoticeRow`s; in the new look `NoticeGroup` (`title`) groups them by time and
+  a row's `mark` (`icon`, step `color`) says its kind, its new dot at the end
 - `NoticePage` (`note?`, `children`) with `NoticeCard` (`title`, `heading?` page \| section, `mark?`,
   `body?`, `steps?`, `wideHint?`, `children` buttons): a page opened from a link, no log in (B478)
 - `TextPage` (`logo`, `title`, `note?`, `children`, `foot?`): a long text, 680 px wide at most; lays out the h2,

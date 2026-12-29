@@ -42,6 +42,27 @@
   margin-block-start: 20px;
 }
 
+/* The new look with no drawing behind the page (B916): the title stands on it, the choices are in the gray card. */
+[data-background="servlex"] > * .appearance-card {
+  border: none;
+  background: none;
+}
+
+[data-background="servlex"] > * .appearance-card > :last-child {
+  border-radius: 20px;
+  background: var(--card-fill);
+}
+
+[data-background="servlex"] > * .appearance-head {
+  padding: 0 0 8px;
+  border: none;
+}
+
+[data-background="servlex"] > * .appearance-head h2 {
+  font-size: 14px;
+  line-height: 20px;
+}
+
 /* The small pages: every size is a share of the picture, so they shrink with it. */
 .look-picture {
   position: relative;
@@ -65,7 +86,7 @@
 
 /* These have no top color, and must not take the page's. */
 .look-page:not([data-background]),
-.look-page[data-background="clean"] {
+.look-page:is([data-background="clean"], [data-background="servlex"]) {
   --color-bg-top: initial;
 }
 

@@ -1,9 +1,11 @@
 // Web NoticePanel (design 254:12789): the bell with how many are new, the panel under it and its rows.
+import type { StepColor } from "@jovi/shared";
 import { cloneElement, type ReactElement, type ReactNode, type Ref, useId } from "react";
 import { Button } from "./Button";
 import { cn } from "./cn";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 import { FLOAT_SHADOW, ICON_BUTTON } from "./layer";
+import { STEP_FILL } from "./step-classes";
 
 const MOST = 9;
 
@@ -99,13 +101,15 @@ export type NoticeRowProps = {
   time: string;
   /** Read aloud when it is new; left out: read. */
   news?: string | undefined;
+  /** What kind it is, in a step's color (new look): the dot of a new one moves to the end. */
+  mark?: { icon: IconName; color: StepColor } | undefined;
   /** The app's router link: the whole row opens its place. */
   link?: ReactElement<{ className?: string; children?: ReactNode }> | undefined;
   /** Under the words, as Download. */
   children?: ReactNode;
 };
 
-export function NoticeRow({ title, line, hint, time, news, link, children }: NoticeRowProps) {
+export function NoticeRow({ title, line, hint, time, news, mark, link, children }: NoticeRowProps) {
   const isNew = news !== undefined;
   const words = (
     <>
@@ -118,18 +122,10 @@ export function NoticeRow({ title, line, hint, time, news, link, children }: Not
     <li
       className={cn(
         "relative flex items-start gap-3 border-0 border-b border-solid border-border-default px-4 py-3 last:border-b-0",
-        link && "hover:bg-bg-hover",
+        link && (mark ? "hover:bg-bg-selected" : "hover:bg-bg-hover"),
       )}
     >
-      {isNew ? (
-        <span
-          role="img"
-          aria-label={news}
-          className="mt-1.5 size-2 shrink-0 rounded-full bg-fg-brand"
-        />
-      ) : (
-        <span aria-hidden="true" className="size-2 shrink-0" />
-      )}
+      {mark ? <Mark {...mark} /> : <Dot news={news} />}
       <div className="min-w-0 flex-1 wrap-anywhere">
         {link
           ? cloneElement(link, {
@@ -141,6 +137,47 @@ export function NoticeRow({ title, line, hint, time, news, link, children }: Not
         {children}
       </div>
       <span className="shrink-0 text-body-small text-text-tertiary tabular-nums">{time}</span>
+      {mark ? <Dot news={news} /> : null}
     </li>
+  );
+}
+
+/** Its room is there for a read one too, so the words keep their line. */
+function Dot({ news }: Pick<NoticeRowProps, "news">) {
+  return news === undefined ? (
+    <span aria-hidden="true" className="size-2 shrink-0" />
+  ) : (
+    <span
+      role="img"
+      aria-label={news}
+      className="mt-1.5 size-2 shrink-0 rounded-full bg-fg-brand"
+    />
+  );
+}
+
+function Mark({ icon, color }: NonNullable<NoticeRowProps["mark"]>) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full text-step-on",
+        STEP_FILL[color],
+      )}
+    >
+      <Icon name={icon} size={16} />
+    </span>
+  );
+}
+
+/** Notices of one time, "Today", in a gray group (new look). */
+export function NoticeGroup({ title, children }: { title: string; children: ReactNode }) {
+  const titleId = useId();
+  return (
+    <section aria-labelledby={titleId} className="px-3 pt-3 last:pb-3">
+      <h3 id={titleId} className="m-0 px-1 pb-1.5 text-label text-text-primary">
+        {title}
+      </h3>
+      <ul className="m-0 list-none overflow-clip rounded-sheet bg-bg-hover p-0">{children}</ul>
+    </section>
   );
 }

@@ -1,5 +1,7 @@
 import { type BackgroundChoice, type Look, sceneOf, streetScene } from "@jovi/shared";
 import { MascotStreet, Scene } from "../../brand";
+import { useIsNewLook } from "../new-look";
+import { NEW_LOOK } from "./LookPicture";
 import { PageLines } from "./PageLines";
 
 /** The small street is the morning's: the one most people see first. */
@@ -15,10 +17,16 @@ export function BackgroundPicture({
   look: Look;
   background: BackgroundChoice;
 }) {
+  const isNewLook = useIsNewLook();
   const scene = sceneOf(background);
   return (
     <span className="look-picture">
-      <span className="look-page" data-look={look} data-background={background}>
+      <span
+        className="look-page"
+        data-look={look}
+        data-background={background}
+        {...(isNewLook && background === "clean" && NEW_LOOK)}
+      >
         {background === "street" ? (
           <MascotStreet
             sky={streetScene({ look, hour: MORNING_HOUR, jobs: null }).sky}

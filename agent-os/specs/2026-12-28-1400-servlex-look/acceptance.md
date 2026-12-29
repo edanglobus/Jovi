@@ -198,3 +198,15 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 - [x] Given a person who may not see jobs or customers, then those are not asked for
 - [x] Given the text typed, then it is never in the page's address, and is forgotten when Find closes
 - [x] Given the new look is off, then there is no Find and the keys do nothing
+
+## Settings and notifications on the web (B916)
+
+- [x] Given Settings, then its tabs are one gray pill and the page that is open is a white pill in it
+- [x] Given Business, then each row has its name over what is saved, with its Edit at the end; an open row's fields take the whole width
+- [x] Given no drawing behind the page, then the titles of Business, Appearance and Help stand on it and only what is under them is in a gray group; job types lie on the page, as the table in Jobs
+- [x] Given a drawing, then the cards stay on it, white in Light, as on every page
+- [x] Given Appearance, then the small pages of Light, Dark, Same as device and Clean have the new look's colors, and no drawing shows through them
+- [x] Given Help, then Contact us is a gray group as the others, and works as before
+- [x] Given the bell is pressed, then the notices stand under Now (the last hour), Today, Yesterday and Earlier; a time with none is not there
+- [x] Given a notice, then an icon in a step's color says what kind it is, and a blue dot at the end that it is new; a screen reader hears "Unread"
+- [x] Given the new look is off, then Settings and the notices are today's

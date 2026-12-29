@@ -158,6 +158,7 @@ export {
 export {
   NoticeBell,
   type NoticeBellProps,
+  NoticeGroup,
   NoticePanel,
   type NoticePanelProps,
   NoticeRow,

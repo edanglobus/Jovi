@@ -105,7 +105,7 @@ export function AppShell({
       {canCreate ? (
         <NewJobButton pathname={pathname} phone={phone} onClick={() => openNewJob()} />
       ) : null}
-      <NotificationsBell />
+      <NotificationsBell isNewLook={isNewLook} />
     </>
   );
   return (

@@ -74,12 +74,16 @@ vi.mock("../../auth", () => ({
   getWebAuth: () => ({ sessionRun: { current: () => auth.run, subscribe: () => () => undefined } }),
   logOut: async () => undefined,
 }));
-const config = vi.hoisted(() => ({ supportEmail: undefined as string | undefined }));
+const config = vi.hoisted(() => ({
+  supportEmail: undefined as string | undefined,
+  newLook: "off",
+}));
 vi.mock("../../../config", () => ({
   getConfig: () => ({
     EXPO_PUBLIC_APP_ENV: "local",
     EXPO_PUBLIC_API_URL: "https://api.example.com",
     EXPO_PUBLIC_SUPPORT_EMAIL: config.supportEmail,
+    EXPO_PUBLIC_NEW_LOOK: config.newLook,
   }),
 }));
 const legal = vi.hoisted(() => ({
@@ -208,6 +212,7 @@ beforeEach(() => {
   auth.userId = "user-avi";
   auth.run = 0;
   config.supportEmail = SUPPORT;
+  config.newLook = "off";
   legal.pages.areLive = false;
   calls = [];
   answers = [];
@@ -589,5 +594,19 @@ describe("Looks (B328)", () => {
     expect(folds).toMatch(/auto-fit[^;]*min\(\d+px, 100%\)|@min-\[\d+px\]:/);
     expect(shown().indexOf("How do I invite a tech?")).toBeLessThan(shown().indexOf("Email us"));
     expect(shown().indexOf("Email us")).toBeLessThan(shown().indexOf("1.0.0"));
+  });
+
+  // Spec: agent-os/specs/2026-12-28-1400-servlex-look (B916).
+  it("Given the new look, then Contact us is a group as the others, and still sends", async () => {
+    config.newLook = "on";
+    await show();
+
+    const group = field().closest("section");
+    await type("The map is slow");
+    await press(sendButton());
+
+    expect(group?.querySelector("h2")?.textContent).toBe("Contact us");
+    expect(group?.querySelector("ul")?.contains(field())).toBe(true);
+    expect(calls.map(({ id }) => id)).toEqual(["sendFeedback"]);
   });
 });

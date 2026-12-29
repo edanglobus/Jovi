@@ -206,3 +206,13 @@ Merge the held PRs first: #1054 changes 30 files of the tech's job page, #1056 t
 - The row is marked from the start, so typing and Enter is enough. While it looks Enter waits, else a fast hand opens New job in place of the job
 - Actions are New job and the pages. More of them (add an expense, invite a tech) when their pages can be opened by a link
 - The phone's Find is a row of its own (B934), with the other phone pages after the iPhone test
+
+## Small choices of B916 (Settings and notifications on the web)
+
+- Who: an owner who changes one thing and leaves. The question: what is saved now? The one action: Edit beside it. What must not change: tabs, order, words and what a row saves
+- The picture's tab names (You, Look) are not taken: Edan asked for colors and style only, and the words are the phone's too
+- What customers see stays white in Dark: it is their paper
+- A notice's color is what it asks: orange somebody is needed, red something is late or failed, blue taken or changed, green done, gray only to know. The words say it as well
+- Now is the last hour, also over midnight
+- My account needed nothing: it is made of the shared cards
+- The phone's pages are a row of their own (B935), after the iPhone test
