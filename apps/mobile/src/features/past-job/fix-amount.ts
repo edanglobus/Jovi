@@ -23,8 +23,9 @@ const money = (cents: number) => formatMoney(cents as Cents);
 
 /** In one line, and as two amounts for the look that strikes the old one through. */
 function changed(from: number, to: number) {
-  const change = { before: money(from), after: money(to) };
-  return { amount: t("pastJob.fix.change", change), change };
+  const both = { before: money(from), after: money(to) };
+  const change = { ...both, read: t("pastJob.fix.changeRead", both) };
+  return { amount: t("pastJob.fix.change", both), change };
 }
 
 /** The new price in cents; null while it is empty or the one the job closed at. */

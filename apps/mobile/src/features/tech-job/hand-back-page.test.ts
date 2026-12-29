@@ -86,6 +86,17 @@ describe("Hand back in the new look", () => {
     await page.press(GIVE);
     expect(sent()[0]?.body.reason).toBe(VEHICLE);
   });
+
+  it("Given the X is pressed, then the job is kept and nothing is sent", async () => {
+    look.isNew = true;
+    const { page, sent } = await openHandBack();
+    const [x] = page.parts("IconButton") as unknown as [{ label: string; onPress: () => void }];
+    expect(x.label).toBe(KEEP);
+    x.onPress();
+    await settle();
+    expect(seen.router.back).toHaveBeenCalledOnce();
+    expect(sent()).toEqual([]);
+  });
 });
 
 describe("Hand back", () => {

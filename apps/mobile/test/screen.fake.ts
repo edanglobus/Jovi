@@ -291,6 +291,7 @@ export const reactNative = () => ({
     ]);
   },
   StyleSheet: { create: <T>(styles: T) => styles, flatten: (s: unknown) => s, hairlineWidth: 1 },
+  BackHandler: { addEventListener: () => ({ remove: () => undefined }) },
   Platform: { OS: "ios", select: (o: Props) => o.ios ?? o.default },
   Linking: {
     openURL: (url: string) => seen.openUrl(url),

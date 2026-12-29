@@ -99,11 +99,14 @@ export function PillRow({
   label,
   text,
   error = null,
+  isOpen,
   onPress,
 }: {
   label: string;
   text: string;
   error?: string | null;
+  /** The choices it opens are under the card. */
+  isOpen?: boolean;
   onPress: () => void;
 }) {
   return (
@@ -112,7 +115,13 @@ export function PillRow({
       {...(error && { line: error, tone: "error" as const })}
       end={
         <WhiteCard>
-          <Button variant="secondary" size="sm" aria-label={`${label}, ${text}`} onPress={onPress}>
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-label={`${label}, ${text}`}
+            {...(isOpen !== undefined && { "aria-expanded": isOpen })}
+            onPress={onPress}
+          >
             {text}
           </Button>
         </WhiteCard>

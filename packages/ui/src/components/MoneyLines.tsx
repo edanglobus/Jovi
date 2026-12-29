@@ -7,8 +7,8 @@ export type MoneyLine = {
   key: string;
   label: string;
   amount: string;
-  /** What it was and what it is now, which `amount` says in one line: the old one is struck through. */
-  change?: { before: string; after: string };
+  /** What it was and what it is now, which `amount` says in one line: the old one is struck through, `read` is for a screen reader. */
+  change?: { before: string; after: string; read: string };
   /** `quiet`: smaller, for what adds up to the line after it. */
   look?: "neutral" | "positive" | "quiet";
 };
@@ -44,7 +44,7 @@ export function MoneyLines({ lines, note }: MoneyLinesProps) {
         <View
           key={key}
           accessible
-          {...(isNew && change && { "aria-label": `${label}, ${amount}` })}
+          {...(isNew && change && { "aria-label": `${label}, ${change.read}` })}
           className={`flex-row flex-wrap items-baseline justify-between gap-x-4 ${isNew && index > 0 ? line : ""}`}
         >
           <Text className={`font-sans text-body ${lookOf(index).label}`}>{label}</Text>

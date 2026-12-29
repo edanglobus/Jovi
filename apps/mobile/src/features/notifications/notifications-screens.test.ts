@@ -27,6 +27,7 @@ import SettingsRoute from "../../app/notifications/settings";
 import { expoPushDevice } from "./expo-push-device";
 import type { FakePushDevice } from "./fake-push-device";
 
+vi.mock("expo-status-bar", () => ({ StatusBar: "StatusBar" }));
 vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
 vi.mock("react-native", async () => (await import("../../../test/screen.fake")).reactNative());
 vi.mock("react-native-safe-area-context", async () =>

@@ -2,8 +2,8 @@
 // scrolls when that is a lot. A route that opens as a sheet is a SheetPage instead.
 import { tokens } from "@jovi/shared";
 import { FormNote, NewGroups, TextLink, themed, BottomSheet as UiSheet } from "@jovi/ui";
-import type { ReactElement, ReactNode } from "react";
-import { Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { type ReactElement, type ReactNode, useEffect } from "react";
+import { BackHandler, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useIsNewLook } from "../../appearance";
 
@@ -62,13 +62,20 @@ export function OverPageSheet({
   ...way
 }: Omit<Props, "isOpen" | "onDismiss">) {
   const { top, bottom } = useSafeAreaInsets();
+  const isBusy = way.isBusy ?? false;
+  // Android's back would leave the route while it is on its way, and its answer goes back once more.
+  useEffect(() => {
+    if (!isBusy) return;
+    const held = BackHandler.addEventListener("hardwareBackPress", () => true);
+    return () => held.remove();
+  }, [isBusy]);
   return (
     <NewGroups>
       <UiSheet
         title={title}
         line={line ?? undefined}
         action={action}
-        close={{ label: closeLabel, onPress: closeOf(way), disabled: way.isBusy ?? false }}
+        close={{ label: closeLabel, onPress: closeOf(way), disabled: isBusy }}
         insets={{ top, bottom }}
         footer={footer}
       >

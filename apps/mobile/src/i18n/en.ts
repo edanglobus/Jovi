@@ -2083,6 +2083,7 @@ export const en = {
   "pastJob.fix.price": "New price",
   "pastJob.fix.priceBeforeTax": "New price, before tax",
   "pastJob.fix.closedAt": "It closed at {amount}",
+  "pastJob.fix.changeRead": "it was {before}, now {after}",
   "pastJob.fix.change": "{before} → {after}",
   "pastJob.fix.reason": "Reason",
   "pastJob.fix.techSees": "{name} sees this reason.",

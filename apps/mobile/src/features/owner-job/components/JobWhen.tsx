@@ -58,6 +58,7 @@ export function JobWhen({ form, view, shownAt }: Props) {
         <PillRow
           label={t("ownerJob.edit.takes")}
           text={lengthText(minutes)}
+          isOpen={isChoosing || problem !== null}
           onPress={() => setChoosing(!isChoosing)}
         />
       </GroupCard>
