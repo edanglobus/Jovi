@@ -1,4 +1,5 @@
 import { Outlet, useRouterState } from "@tanstack/react-router";
+import { useIsNewLook } from "../../appearance";
 import { useBusinesses, useLogOut } from "../../auth";
 import { LinkProvider, Messages, RouterLink } from "../../ui";
 import { menuPath } from "../nav";
@@ -11,10 +12,16 @@ export function ShellLayout() {
   });
   const businesses = useBusinesses();
   const account = useLogOut();
+  const isNewLook = useIsNewLook();
   return (
     <LinkProvider value={RouterLink}>
       <Messages>
-        <AppShell pathname={pathname} businesses={businesses} account={account}>
+        <AppShell
+          pathname={pathname}
+          businesses={businesses}
+          account={account}
+          isNewLook={isNewLook}
+        >
           <Outlet />
         </AppShell>
       </Messages>

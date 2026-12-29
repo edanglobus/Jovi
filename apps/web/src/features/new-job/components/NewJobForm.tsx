@@ -13,6 +13,7 @@ import { JobTypeField } from "./JobTypeField";
 import { LatestCustomers } from "./LatestCustomers";
 import { MorePart } from "./MorePart";
 import { footerLine, NewJobFooter } from "./NewJobFooter";
+import { LaterLink, NewJobSheet } from "./NewJobSheet";
 import { PriceAndNote } from "./PriceAndNote";
 import { WhenField } from "./WhenField";
 import { WhoGetsIt } from "./WhoGetsIt";
@@ -45,6 +46,8 @@ type Props = {
   /** Opened from an empty slot of the calendar: its time and tech are filled in. */
   slot?: NewJobSlot | undefined;
   onClose: () => void;
+  /** The new look (B908). */
+  isNewLook?: boolean | undefined;
   /** The page says it: this form went before its send ended (B519). */
   onLate: (late: LateJob) => void;
 };
@@ -55,7 +58,24 @@ export function NewJobForm(props: Props) {
   return <BusinessForm key={businessId} {...props} />;
 }
 
-function BusinessForm({ businesses, customer, slot, onClose, onLate }: Props) {
+function Rows({ form }: { form: Form }) {
+  return (
+    <DrawerFields>
+      <LatestCustomers form={form} />
+      <PhoneAndName form={form} />
+      <Matches form={form} by="person" />
+      <Address form={form} />
+      <Matches form={form} by="address" />
+      <JobTypeField form={form} />
+      <WhenField form={form} />
+      <WhoGetsIt form={form} />
+      <PriceAndNote form={form} />
+      <MorePart form={form} />
+    </DrawerFields>
+  );
+}
+
+function BusinessForm({ businesses, customer, slot, isNewLook = false, onClose, onLate }: Props) {
   // Closed first, then taken away: the panel gives the focus back only when it closes.
   const [open, setOpen] = useState(true);
   useEffect(() => {
@@ -71,6 +91,8 @@ function BusinessForm({ businesses, customer, slot, onClose, onLate }: Props) {
       }}
       title={t("newJob.title")}
       closeLabel={t("newJob.close")}
+      isCentered={isNewLook}
+      footerStart={isNewLook ? <LaterLink form={form} /> : null}
       footerNote={footerLine(form)}
       footer={<NewJobFooter form={form} />}
     >
@@ -84,18 +106,7 @@ function BusinessForm({ businesses, customer, slot, onClose, onLate }: Props) {
             body={t("newJob.openJob.body")}
           />
         ) : null}
-        <DrawerFields>
-          <LatestCustomers form={form} />
-          <PhoneAndName form={form} />
-          <Matches form={form} by="person" />
-          <Address form={form} />
-          <Matches form={form} by="address" />
-          <JobTypeField form={form} />
-          <WhenField form={form} />
-          <WhoGetsIt form={form} />
-          <PriceAndNote form={form} />
-          <MorePart form={form} />
-        </DrawerFields>
+        {isNewLook ? <NewJobSheet form={form} /> : <Rows form={form} />}
       </div>
     </Drawer>
   );

@@ -19,6 +19,7 @@ import {
   dayTypeAndPlace,
   firstNameOf,
   formatDate,
+  freeSpans,
   lanes,
   type MovableStatus,
   nowLine,
@@ -30,9 +31,16 @@ import {
   stepTextKey,
   type TodayTech,
 } from "@jovi/shared";
-import type { DayCardProps, DayHoursJob, StepBarPart, TeamDayBar } from "@jovi/ui/web";
+import type {
+  DayCardProps,
+  DayHoursJob,
+  DayHoursSpot,
+  StepBarPart,
+  TeamDayBar,
+} from "@jovi/ui/web";
 import { personName, t } from "../../i18n";
 import { type CloseRights, closeShown, lateJobOf, lateLine, spanSince, techLine } from "../jobs";
+import { timeLabel } from "../ui";
 import { type NowJob, type NowRights, nowJob, timeOf } from "./today";
 
 /** Which buttons the person gets. Display only: the API decides. */
@@ -424,6 +432,27 @@ function barColor(status: BoardJob["status"]): StepColor {
     return STEP_LOOK[status].color;
   }
   return status === "done" ? "done" : "needsTech";
+}
+
+/** The free hours still ahead of who works alone; a press starts a job there (B908). */
+export function ownFreeHours(
+  { board, now }: DayOfBoard,
+  calendar: Calendar,
+  hours: { from: number; to: number },
+): Omit<DayHoursSpot, "onPress">[] {
+  const { day, timeZone } = board;
+  const spans = freeSpans(
+    { jobs: calendar.jobs, day, timeZone, now },
+    hours.from * 60,
+    hours.to * 60,
+  );
+  const hasJobs = calendar.jobs.some(({ status }) => status !== "canceled");
+  return spans.map((span) => {
+    const isLast = span.startMinute + span.minutes === hours.to * 60;
+    const from = t("calendar.assign.freeFrom", { time: timeLabel(span.startMinute) });
+    const last = hasJobs ? from : t("calendar.assign.freeAllDay");
+    return { ...span, words: isLast ? last : t("calendar.assign.free") };
+  });
 }
 
 /** The day by the hour, for a business of one. */

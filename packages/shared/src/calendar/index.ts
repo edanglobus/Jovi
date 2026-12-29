@@ -7,6 +7,7 @@ export {
   type CalendarView,
   calendarRequest,
   lanes,
+  MINUTES_PER_DAY,
   nextSettleUpOn,
   nowLine,
   placeBlock,
@@ -16,6 +17,7 @@ export {
   weekDays,
   weekStart,
 } from "./calendar";
+export { firstFreeMinute, freeSpans, type PersonDay, type Span } from "./free-time";
 export {
   type DayBar,
   freeHourFrom,

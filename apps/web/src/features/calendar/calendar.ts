@@ -112,13 +112,6 @@ export const weekHeads = (from: string, today: string): WeekHead[] =>
     };
   });
 
-/** "5:15", no AM / PM: a tech's head ("free until 5:15"). */
-export const shortTime = (minute: number): string =>
-  t("calendar.timeShort", {
-    hour: Math.floor(minute / 60) % 12 === 0 ? 12 : Math.floor(minute / 60) % 12,
-    minute: String(minute % 60).padStart(2, "0"),
-  });
-
 /**
  * The first day the toolbar shows and moves from: the held calendar's, else the asked day (the
  * toolbar stays on a load error).
@@ -142,14 +135,8 @@ export const toolbarTitle = (view: CalendarView, shown: string, isShort = false)
   return view === "week" ? weekTitle(shown) : dayTitle(shown);
 };
 
-/** "8 AM", "12 PM" for the hour rail. */
-export const hourLabel = (hour: number): string =>
-  t(hour % 24 < 12 ? "calendar.hourAm" : "calendar.hourPm", {
-    hour: hour % 12 === 0 ? 12 : hour % 12,
-  });
-
-/** "2:40 PM" for the now line: the shared assign time (B263). */
-export { timeLabel } from "../ui";
+/** "2:40 PM" for the now line, "8 AM" for the hour rail: shared with New job (B263, B908). */
+export { hourLabel, shortTime, timeLabel } from "../ui";
 
 /** The day asked for: the picked one, else today where the business is, once that is known. */
 export const askedDay = (picked: string | null, zone: string | null, now: Date): string =>

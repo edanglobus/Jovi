@@ -6,7 +6,7 @@ import { dateTimeFormat } from "../format/kept-formats";
 
 export type CalendarView = "day" | "week";
 
-const MINUTES_PER_DAY = 24 * 60;
+export const MINUTES_PER_DAY = 24 * 60;
 const DAY_MS = 86_400_000;
 
 /**

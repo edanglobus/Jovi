@@ -398,6 +398,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   - Who gets it: `whoCard` draws `PickCard`; `settledPick` is what the picks mean now (a tech who left, nobody free)
   - `NewJobForm.tsx` is a file of its own: the shell asks for it 1.5 s after it shows
     (`components/NewJobLoader.tsx`). A test that opens New job needs `beforeAll(loadNewJob)`
+  - New look (B908, `isNewLook` from `ShellLayout`): `NewJobSheet` draws the same `useNewJob` and `useWho` as one search (`WhoIsIt`),
+    times to press (`WhenChoices`) and the team's day beside them (`TeamToday`, said by `team-day.ts`). Under 1000 px, or
+    when the day can't be read, `PickCard` is there. A rule goes in the hooks, so both looks send the same job
   - Who is free (B501): one `sendOffers`, the API skips who can't get it. Now: the ids on screen with
     `only: taking_offers`; a later time: the ids `listTechsFreeAt` said with `only: free` (B499), or no ids
     while it is not known; no board: neither. `use-who.ts` asks once time and length rest 250 ms and shows only

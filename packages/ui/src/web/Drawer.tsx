@@ -7,7 +7,7 @@ import { Button } from "./Button";
 import { ButtonLink } from "./ButtonLink";
 import { cn } from "./cn";
 import { DrawerTabs, type DrawerTabsProps } from "./DrawerTabs";
-import { GroupedDrawer } from "./drawer-look";
+import { CenteredDrawer, GroupedDrawer } from "./drawer-look";
 import { Icon, type IconName } from "./Icon";
 import { FLOAT_SHADOW, ICON_BUTTON, SCRIM } from "./layer";
 import { Menu } from "./Menu";
@@ -68,6 +68,8 @@ export type DrawerProps = {
   trigger?: ReactElement;
   /** The new look: gray cards with no line between the parts (B905). */
   isGrouped?: boolean;
+  /** In the middle of the window, for a form with something beside it (`FormSides`): New job (B908). */
+  isCentered?: boolean;
   /** Under `children`, which then is what every tab needs to see (a failed send). */
   tabs?: DrawerTabsProps | undefined;
   children?: ReactNode;
@@ -80,8 +82,20 @@ export type DrawerProps = {
   footer?: ReactNode;
   /** What the last save or send said, read out, before `footer`. A long one takes its own line. */
   footerNote?: string | null;
+  /** At the start of the footer, a quiet way out (`TextLink`). */
+  footerStart?: ReactNode;
   className?: string;
 };
+
+const SIDE_PLACE =
+  "inset-y-0 end-0 w-[560px] border-0 border-s border-solid border-border-default bg-bg-surface transition-transform duration-[350ms] ease-[cubic-bezier(0.32,0.72,0,1)] data-starting-style:translate-x-full data-ending-style:translate-x-full max-[600px]:border-s-0 rtl:data-starting-style:-translate-x-full rtl:data-ending-style:-translate-x-full";
+
+/** As wide as what is in it, on the gray of the page so its fields stand out. */
+const CENTER_PLACE =
+  "inset-0 m-auto h-fit max-h-[calc(100dvh-48px)] w-fit max-w-[calc(100vw-48px)] overflow-clip rounded-sheet border-0 border-solid border-border-strong bg-bg-page dark:border max-[600px]:border-0 transition-[opacity,scale] duration-200 data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 max-[600px]:m-0 max-[600px]:h-full max-[600px]:max-h-full max-[600px]:max-w-full max-[600px]:rounded-none";
+
+const placeOf = (isCentered: boolean) => (isCentered ? CENTER_PLACE : SIDE_PLACE);
+const headLook = (isPlain: boolean) => (isPlain ? "pb-1" : "border-b pb-5");
 
 /** Another subject beside the page: the focus goes in again, and back to its own opener. */
 function useOpener(subject: string, isClosed: boolean, startAt?: () => HTMLElement | null) {
@@ -134,6 +148,7 @@ export function Drawer({
   onOpenChange,
   trigger,
   isGrouped = false,
+  isCentered = false,
   tabs,
   children,
   main,
@@ -141,6 +156,7 @@ export function Drawer({
   moreLabel,
   footer,
   footerNote,
+  footerStart,
   className,
 }: DrawerProps) {
   const wide = useMedia(BESIDE);
@@ -174,13 +190,13 @@ export function Drawer({
           finalFocus={() => returnTo?.() ?? goBackTo()}
           {...(beside ? { role: "region" } : { "aria-modal": true })}
           className={cn(
-            "fixed inset-y-0 end-0 z-50 m-0 box-border flex w-[560px] max-w-full flex-col border-0 border-s border-solid border-border-default bg-bg-surface font-sans text-text-primary outline-none max-[600px]:w-full max-[600px]:border-s-0",
-            "transition-transform duration-[350ms] ease-[cubic-bezier(0.32,0.72,0,1)] data-starting-style:translate-x-full data-ending-style:translate-x-full rtl:data-starting-style:-translate-x-full rtl:data-ending-style:-translate-x-full motion-reduce:transition-none",
+            "fixed z-50 m-0 box-border flex max-w-full flex-col font-sans text-text-primary outline-none max-[600px]:w-full motion-reduce:transition-none",
+            placeOf(isCentered),
             !beside && FLOAT_SHADOW,
             className,
           )}
         >
-          <div className={isGrouped ? cn(HEAD, "pb-1") : cn(HEAD, "border-b pb-5")}>
+          <div className={cn(HEAD, headLook(isGrouped || isCentered))}>
             <div className="flex min-w-0 flex-1 flex-col items-start wrap-anywhere">
               {back ? <WayBack {...back} /> : null}
               {eyebrow ? (
@@ -200,19 +216,35 @@ export function Drawer({
             key={subject}
             className="min-h-0 flex-1 overflow-y-auto px-6 py-4 text-body-small max-[600px]:px-4"
           >
-            <GroupedDrawer value={isGrouped}>
-              {children}
-              <Tabs tabs={tabs} />
-            </GroupedDrawer>
+            <CenteredDrawer value={isCentered}>
+              <GroupedDrawer value={isGrouped}>
+                {children}
+                <Tabs tabs={tabs} />
+              </GroupedDrawer>
+            </CenteredDrawer>
           </div>
-          {buttons ? (
-            <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-0 border-t border-solid border-border-default px-6 py-3.5 max-[600px]:px-4">
-              <NoteAndButtons note={footerNote}>{buttons}</NoteAndButtons>
-            </footer>
-          ) : null}
+          <Foot {...{ buttons, footerStart, footerNote }} />
         </Base.Popup>
       </Base.Portal>
     </Base.Root>
+  );
+}
+
+function Foot({
+  buttons,
+  footerStart,
+  footerNote,
+}: {
+  buttons: ReactNode;
+  footerStart: ReactNode;
+  footerNote: string | null | undefined;
+}) {
+  if (!buttons) return null;
+  return (
+    <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-0 border-t border-solid border-border-default px-6 py-3.5 max-[600px]:px-4">
+      {footerStart}
+      <NoteAndButtons note={footerNote}>{buttons}</NoteAndButtons>
+    </footer>
   );
 }
 

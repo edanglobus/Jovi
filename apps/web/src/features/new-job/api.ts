@@ -4,6 +4,7 @@ import {
   type CustomerAsk,
   getBoard,
   getBusinessSplit,
+  getCalendar,
   HELD_READ_MS,
   LATEST_CUSTOMERS,
   listJobTypes,
@@ -56,6 +57,20 @@ export const techsQuery = (businessId: string) => ({
   },
   refetchInterval: TECHS_REFRESH_MS,
 });
+
+/** The team's day beside the form (B908). Under "jobs", so a change of any job asks again. */
+export const teamDayQuery = (businessId: string, day: string | null) =>
+  queryOptions({
+    queryKey: ["jobs", "newJobDay", businessId, day] as const,
+    queryFn:
+      day === null
+        ? skipToken
+        : async () =>
+            valueOrThrow(
+              await getApi().call(getCalendar, { query: { businessId, from: day, days: 1 } }),
+            ),
+    refetchInterval: TECHS_REFRESH_MS,
+  });
 
 /** Who is free at the chosen time (B499). Never kept: another look at the same time asks again. */
 export const freeAtQuery = (businessId: string, asked: { start: string; minutes: number } | null) =>

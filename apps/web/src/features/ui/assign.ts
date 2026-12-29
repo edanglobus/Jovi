@@ -28,6 +28,19 @@ export function timeLabel(minute: number): string {
 export const timeText = (at: Date, timeZone: string): string =>
   timeLabel(businessClock(at, timeZone).minute);
 
+/** "8 AM", "12 PM" for the hour rail. */
+export const hourLabel = (hour: number): string =>
+  t(hour % 24 < 12 ? "calendar.hourAm" : "calendar.hourPm", {
+    hour: hour % 12 === 0 ? 12 : hour % 12,
+  });
+
+/** "5:15", no AM / PM: a tech's head ("free until 5:15"). */
+export const shortTime = (minute: number): string =>
+  t("calendar.timeShort", {
+    hour: Math.floor(minute / 60) % 12 === 0 ? 12 : Math.floor(minute / 60) % 12,
+    minute: String(minute % 60).padStart(2, "0"),
+  });
+
 /** "4:30–5:30 PM"; both periods when they differ ("11:30 AM–12:30 PM"). */
 export function rangeText(start: string, minutes: number, timeZone: string): string {
   const from = new Date(start);

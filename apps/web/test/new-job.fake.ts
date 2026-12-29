@@ -24,6 +24,9 @@ export const writes = () =>
     .map((one) => one.route)
     .filter((route) => ["createJob", "sendOffers", "assignJob"].includes(route));
 
+/** The new look (B908); off again after each `setUp`. */
+export const newLook = { isOn: false };
+
 let host: HTMLElement;
 let root: Root;
 export let client: QueryClient;
@@ -54,6 +57,7 @@ export function setUp() {
   api.answers = defaults();
   api.off = [OFF];
   auth.userId = ME;
+  newLook.isOn = false;
   sessionStorage.clear();
   newClient = plainClient;
   client = newClient();
@@ -79,7 +83,11 @@ export async function render(
       createElement(
         QueryClientProvider,
         { client },
-        createElement(AppShell, { pathname: "/", businesses: shown.businesses } as never, page),
+        createElement(
+          AppShell,
+          { pathname: "/", businesses: shown.businesses, isNewLook: newLook.isOn } as never,
+          page,
+        ),
       ),
     ),
   );
