@@ -21,6 +21,24 @@
   --card-fill: var(--color-bg-hover);
 }
 
+/* SideCard: there its title stands on the page, as a GroupCard's, and only what is under it is gray. */
+[data-background="servlex"] .side-card {
+  padding: 0;
+  border: none;
+  background: none;
+}
+
+[data-background="servlex"] .side-card > h2 {
+  --text-headline-font-size: 14px;
+  line-height: 20px;
+}
+
+[data-background="servlex"] .side-card > :last-child {
+  padding: 16px;
+  border-radius: 20px;
+  background: var(--card-fill);
+}
+
 /* LoadingState */
 .loading-state {
   display: grid;

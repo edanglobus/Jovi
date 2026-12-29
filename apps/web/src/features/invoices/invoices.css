@@ -1,0 +1,47 @@
+/* The new look (B930, design/v4/servlex-look/36-questions-and-side-panels-web). Colors only from @jovi/tokens. */
+
+/* What the customer has: a sheet of paper on the page, not one more gray group. */
+[data-background="servlex"] .invoice-paper {
+  border-color: var(--color-border-default);
+  background: var(--color-bg-surface);
+  box-shadow: 0 12px 24px -16px rgb(17 19 24 / 24%);
+}
+
+/* What happened: a dot in a step's color, and a line down to what came before it. */
+[data-new-look="on"] .invoice-event {
+  position: relative;
+  padding-inline-start: 22px;
+}
+
+[data-new-look="on"] .invoice-event::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 6px;
+  inset-inline-start: 0;
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  background: var(--color-step-waiting);
+}
+
+[data-new-look="on"] .invoice-event:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset-block: 18px -14px;
+  inset-inline-start: 3px;
+  inline-size: 2px;
+  border-radius: 1px;
+  background: var(--color-border-default);
+}
+
+[data-new-look="on"] .invoice-event[data-step="accepted"]::before {
+  background: var(--color-step-accepted);
+}
+
+[data-new-look="on"] .invoice-event[data-step="done"]::before {
+  background: var(--color-step-done);
+}
+
+[data-new-look="on"] .invoice-event[data-step="late"]::before {
+  background: var(--color-step-late);
+}

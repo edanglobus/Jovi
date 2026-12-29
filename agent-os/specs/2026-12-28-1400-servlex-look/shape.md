@@ -216,3 +216,10 @@ Merge the held PRs first: #1054 changes 30 files of the tech's job page, #1056 t
 - Now is the last hour, also over midnight
 - My account needed nothing: it is made of the shared cards
 - The phone's pages are a row of their own (B935), after the iPhone test
+
+## Small choices of B930 (Estimates and invoices on the web)
+
+- Who: an owner who sends a price or asks if it was paid. The question: what is it, and was it paid? What must not change: fields, words, order of the buttons and what each one does
+- Edan asked for colors and style only, so the picture's list of invoices, "They paid me" and the customer's view beside the form are not built: the list is a new section Edan has not chosen
+- An estimate has no paper on this page today, so it stays a table
+- The phone's pages are a row of their own (B936), after the iPhone test

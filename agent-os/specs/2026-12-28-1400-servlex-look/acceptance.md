@@ -210,3 +210,11 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 - [x] Given the bell is pressed, then the notices stand under Now (the last hour), Today, Yesterday and Earlier; a time with none is not there
 - [x] Given a notice, then an icon in a step's color says what kind it is, and a blue dot at the end that it is new; a screen reader hears "Unread"
 - [x] Given the new look is off, then Settings and the notices are today's
+
+## Estimates and invoices on the web (B930)
+
+- [x] Given a job's estimate or invoice with no drawing behind the page, then the titles beside it (Send to, Options, Payment, History) stand on the page and what is under them is a gray group
+- [x] Given an invoice that was made or sent, then it is a white sheet on the page, as the receipt in Settings; in Dark it is a dark one
+- [x] Given History, then each line has a dot in the color of what happened: sent blue, failed red, paid green, made or canceled gray
+- [x] Given a drawing, then the cards stay on it
+- [x] Given the new look is off, then both pages are today's

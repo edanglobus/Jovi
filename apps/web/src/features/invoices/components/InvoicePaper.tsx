@@ -15,7 +15,7 @@ export function InvoicePaper({ invoice, timeZone }: { invoice: Invoice; timeZone
   const phone = phoneText(from.phone);
   const closing = [note, phone && t("invoices.questions", { phone })].filter(Boolean);
   return (
-    <Card style={{ padding: "clamp(20px, 4vw, 40px)" }}>
+    <Card className="invoice-paper" style={{ padding: "clamp(20px, 4vw, 40px)" }}>
       <div
         style={{
           display: "flex",
