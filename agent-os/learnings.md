@@ -1642,3 +1642,4 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-28 [web] (B905) buttons that are `disabled` for a moment when a dialog opens lose the first focus to a link under them -> `aria-disabled` while something is read
 - 2026-12-28 [web] (B910) a press in a list that opens from a line (a portal) reaches the line's own `onClick` in React, though it is not inside it in the page -> `currentTarget.contains(target)` before a line acts on a press
 - 2026-12-29 [web] (B913) `listBalances` has more than `Balance` (`jobs`, `settledAt`), and a function typed with the smaller type drops them -> make such a helper generic (`balanceTotals<One extends Balance>`), don't read the list again
+- 2026-12-29 [web] (B915) `CustomersPanel` and `TeamPanel` render in node tests with no config loaded, so a `useIsNewLook()` inside them fails there -> the page asks for the look once and passes `isNewLook` down

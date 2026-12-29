@@ -17,7 +17,7 @@ export type TimeOffRead = {
   today: string | null;
 };
 
-type CareProps = {
+export type CareProps = {
   businessId: string;
   member: TeamMember;
   /** null: they may not see who is off, so the days off are left out. */
@@ -114,7 +114,7 @@ function DaysOffNote({ view, days, name }: { view: DaysOffView; days: TimeOff[];
   );
 }
 
-function DaysOffSection({ read, ...input }: CareProps & { read: TimeOffRead }) {
+export function DaysOffSection({ read, ...input }: CareProps & { read: TimeOffRead }) {
   const { member } = input;
   const view = useDaysOff(input);
   if (read.isFailed) {
@@ -158,7 +158,7 @@ function DaysOffSection({ read, ...input }: CareProps & { read: TimeOffRead }) {
   );
 }
 
-function NotesSection(props: Omit<CareProps, "read">) {
+export function NotesSection(props: Omit<CareProps, "read">) {
   const view = useNotes(props);
   return (
     <DrawerSection>
@@ -197,7 +197,7 @@ function NotesSection(props: Omit<CareProps, "read">) {
   );
 }
 
-/** Give it the tech's id as `key`: what is typed belongs to one tech. */
+/** Give this, or each of its parts, the tech's id as `key`: what is typed belongs to one tech. */
 export const TechCare = ({ read, ...props }: CareProps) => (
   <>
     {read ? <DaysOffSection {...props} read={read} /> : null}

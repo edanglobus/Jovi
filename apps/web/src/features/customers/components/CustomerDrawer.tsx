@@ -1,6 +1,6 @@
 // The customer beside the table in the shared side panel (B469, design/v4/side-panel/web-customer.png):
 // what they spent, how to reach them and every job. A job opens in the same place (`JobPanel`).
-import { type CustomerCard, callUrl } from "@jovi/shared";
+import { type CustomerCard, callUrl, type JobSearchRow } from "@jovi/shared";
 import {
   Button,
   Drawer,
@@ -12,16 +12,19 @@ import {
   DrawerRow,
   DrawerSection,
   DrawerStats,
+  type DrawerTabsProps,
   TextLink,
 } from "@jovi/ui/web";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { personName, t } from "../../../i18n";
-import { headStatus } from "../../jobs";
+import { headStatus, stepCell } from "../../jobs";
 import { ContactLinks, phoneText, useNow, useOpenNewJob } from "../../ui";
 import {
   type DrawerCustomer,
   doneAmount,
+  jobParts,
   jobRowLine,
+  jobTotals,
   nameText,
   newJobText,
   statsOf,
@@ -43,6 +46,7 @@ type Props = {
   canAddJob?: boolean;
   onOpenJob?: (jobId: string) => void;
   returnTo?: () => HTMLElement | null;
+  isNewLook?: boolean;
   onClose: () => void;
 };
 
@@ -113,16 +117,46 @@ function Properties({ properties }: Pick<CustomerCard, "properties">) {
   );
 }
 
-function Jobs({
-  jobs,
+function JobRows({
+  rows,
   timeZone,
+  isNewLook = false,
   onOpenJob,
 }: {
-  jobs: CustomerJobsView;
+  rows: JobSearchRow[];
   timeZone: string;
+  isNewLook?: boolean;
   onOpenJob: (jobId: string) => void;
 }) {
   const now = useNow();
+  /** The money of a job says it is done: only another status is said. */
+  const status = (job: JobSearchRow) => {
+    if (job.status === "done" && job.amountCents !== null) return {};
+    return isNewLook
+      ? { step: stepCell({ ...job, lateSince: null }, now) }
+      : { badge: headStatus(job) };
+  };
+  return (
+    // The notes keep their line breaks.
+    <div className="whitespace-pre-line">
+      <DrawerPeople>
+        {rows.map((job) => (
+          <DrawerOpenRow
+            key={job.id}
+            title={job.jobType.name}
+            line={jobRowLine(job, timeZone, now)}
+            amount={doneAmount(job)}
+            {...status(job)}
+            onOpen={() => onOpenJob(job.id)}
+          />
+        ))}
+      </DrawerPeople>
+    </div>
+  );
+}
+
+/** Around the rows: loading, a failure, none, and the way to more. */
+function Jobs({ jobs, children }: { jobs: CustomerJobsView; children: ReactNode }) {
   if (jobs.state === "loading") {
     return <DrawerNote role="status">{t("customers.drawer.loading")}</DrawerNote>;
   }
@@ -133,8 +167,7 @@ function Jobs({
       </DrawerNote>
     );
   }
-  const rows = jobs.pages.flatMap((page) => page.items);
-  if (rows.length === 0) return <DrawerNote>{t("customers.drawer.noJobs")}</DrawerNote>;
+  if (rowsOf(jobs).length === 0) return <DrawerNote>{t("customers.drawer.noJobs")}</DrawerNote>;
   return (
     <>
       {jobs.state === "stale" ? (
@@ -142,24 +175,7 @@ function Jobs({
           {t("customers.stale")}
         </DrawerNote>
       ) : null}
-      {/* The notes keep their line breaks. */}
-      <div className="whitespace-pre-line">
-        <DrawerPeople>
-          {rows.map((job) => (
-            <DrawerOpenRow
-              key={job.id}
-              title={job.jobType.name}
-              line={jobRowLine(job, timeZone, now)}
-              amount={doneAmount(job)}
-              // The money of a job says it is done: only another status is said.
-              badge={
-                job.status === "done" && job.amountCents !== null ? undefined : headStatus(job)
-              }
-              onOpen={() => onOpenJob(job.id)}
-            />
-          ))}
-        </DrawerPeople>
-      </div>
+      {children}
       {jobs.state === "more_failed" ? (
         <DrawerNote role="alert" action={retry(jobs.onMore)}>
           {t("customers.drawer.moreError")}
@@ -169,6 +185,81 @@ function Jobs({
       ) : null}
     </>
   );
+}
+
+const rowsOf = (jobs: CustomerJobsView) => jobs.pages.flatMap((page) => page.items);
+
+type Shown = {
+  customer: DrawerCustomer;
+  jobs: CustomerJobsView;
+  timeZone: string;
+  card: CustomerCard | undefined;
+  onRetryCard: (() => void) | undefined;
+  onOpenJob: (jobId: string) => void;
+};
+
+/** Who they are: how to reach them, their places, and a card that couldn't load. */
+function About({ customer, card, onRetryCard }: Shown) {
+  return (
+    <>
+      <Details customer={customer} card={card} />
+      {onRetryCard ? (
+        <DrawerSection>
+          <DrawerNote role="alert" action={retry(onRetryCard)}>
+            {t("customers.drawer.cardError")}
+          </DrawerNote>
+        </DrawerSection>
+      ) : null}
+      <Properties properties={card?.properties ?? []} />
+    </>
+  );
+}
+
+/** What is still open first, then what was done (design/v4/servlex-look/22-today-colors-web.webp). */
+function JobParts({ jobs, timeZone, onOpenJob }: Shown) {
+  const { ahead, before } = jobParts(rowsOf(jobs));
+  const parts = [
+    { title: t("customers.drawer.comingUp"), titleStep: "accepted", rows: ahead },
+    { title: t("customers.drawer.before"), titleStep: "done", rows: before },
+  ] as const;
+  return (
+    <Jobs jobs={jobs}>
+      {parts.map(({ title, titleStep, rows }) =>
+        rows.length > 0 ? (
+          <DrawerSection key={title} title={title} titleStep={titleStep}>
+            <JobRows rows={rows} isNewLook {...{ timeZone, onOpenJob }} />
+          </DrawerSection>
+        ) : null,
+      )}
+    </Jobs>
+  );
+}
+
+type CustomerTab = "jobs" | "about";
+
+/** The new look's tabs; each customer opens on their jobs. */
+function useTabs(openId: string | undefined): (shown: Shown) => DrawerTabsProps {
+  const [open, setOpen] = useState<{ id: string; tab: CustomerTab } | null>(null);
+  if (open && open.id !== openId) setOpen(null);
+  return (shown) => {
+    const { id, businessId } = shown.customer;
+    const first = shown.jobs.pages[0];
+    return {
+      label: t("customers.tabs"),
+      items: [
+        {
+          value: "jobs",
+          label: first
+            ? t("customers.tab.jobs", { count: jobTotals(first, businessId).jobs })
+            : t("customers.drawer.jobs"),
+          content: <JobParts {...shown} />,
+        },
+        { value: "about", label: t("customers.tab.about"), content: <About {...shown} /> },
+      ] satisfies { value: CustomerTab; label: string; content: ReactNode }[],
+      value: open?.id === id ? open.tab : "jobs",
+      onValueChange: (tab) => setOpen({ id, tab: tab as CustomerTab }),
+    };
+  };
 }
 
 export function CustomerDrawer({
@@ -181,9 +272,11 @@ export function CustomerDrawer({
   canAddJob = false,
   onOpenJob = () => undefined,
   returnTo,
+  isNewLook = false,
   onClose,
 }: Props) {
   const openNewJob = useOpenNewJob();
+  const tabsOf = useTabs(customer?.id);
   /** The card its edit started from: only that customer's form shows. */
   const [editing, setEditing] = useState<CustomerCard | null>(null);
   if (!customer || !jobs || timeZone === null) return null;
@@ -203,14 +296,17 @@ export function CustomerDrawer({
   }
   const { businessId, phone, name, lastAddress: address } = customer;
   const newJob = canAddJob ? openNewJob : null;
+  const shown = { customer, jobs, timeZone, card, onRetryCard, onOpenJob };
   return (
     <Drawer
       open
       modal={false}
       subject={customer.id}
+      isGrouped={isNewLook}
+      tabs={isNewLook ? tabsOf(shown) : undefined}
       eyebrow={t("customers.drawer.eyebrow")}
       title={nameText(customer)}
-      links={<ContactLinks phone={phone} address={address} />}
+      links={<ContactLinks phone={phone} address={address} isNewLook={isNewLook} />}
       closeLabel={t("ui.close")}
       returnTo={returnTo}
       onOpenChange={(open) => {
@@ -243,21 +339,19 @@ export function CustomerDrawer({
       }
     >
       <Numbers jobs={jobs} businessId={businessId} timeZone={timeZone} />
-      <Details customer={customer} card={card} />
-      {onRetryCard ? (
-        <DrawerSection>
-          <DrawerNote role="alert" action={retry(onRetryCard)}>
-            {t("customers.drawer.cardError")}
-          </DrawerNote>
-        </DrawerSection>
-      ) : null}
-      <Properties properties={card?.properties ?? []} />
-      <DrawerSection
-        title={t("customers.drawer.jobs")}
-        aside={jobs.pages.length > 0 ? t("customers.drawer.newest") : undefined}
-      >
-        <Jobs jobs={jobs} timeZone={timeZone} onOpenJob={onOpenJob} />
-      </DrawerSection>
+      {isNewLook ? null : (
+        <>
+          <About {...shown} />
+          <DrawerSection
+            title={t("customers.drawer.jobs")}
+            aside={jobs.pages.length > 0 ? t("customers.drawer.newest") : undefined}
+          >
+            <Jobs jobs={jobs}>
+              <JobRows rows={rowsOf(jobs)} timeZone={timeZone} onOpenJob={onOpenJob} />
+            </Jobs>
+          </DrawerSection>
+        </>
+      )}
     </Drawer>
   );
 }

@@ -217,3 +217,18 @@ export function share(name: string) {
       found.getAttribute("aria-disabled") === "true",
   };
 }
+
+/** The panel's tabs in the new look (B915), from the first; none in the look of today. */
+const tabs = () => [...(dialog()?.querySelectorAll<HTMLElement>('[role="tab"]') ?? [])];
+export const tabNames = () => tabs().map(words);
+export const tab = (name: string) => tabs().find((one) => words(one) === name);
+export const shownTab = () =>
+  words(tabs().find((one) => one.getAttribute("aria-selected") === "true"));
+/** The part of the panel the shown tab holds. */
+export const shownPart = () =>
+  dialog()?.querySelector<HTMLElement>('[role="tabpanel"]:not([hidden])') ?? null;
+/** The colored word of a step, in the page or its panel. */
+export const stepWord = (name: string) =>
+  [...document.querySelectorAll<HTMLElement>('span[class*="text-step-"]')].find(
+    (one) => words(one) === name,
+  );
