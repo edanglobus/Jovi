@@ -32,6 +32,7 @@ export {
 } from "./components/CompareTable";
 export { CopyRow, type CopyRowProps } from "./components/CopyRow";
 export { CountBadge } from "./components/CountBadge";
+export { CountField, type CountFieldProps } from "./components/CountField";
 export { CountRow, type CountRowProps } from "./components/CountRow";
 export { type DateStep, DateStepper, type DateStepperProps } from "./components/DateStepper";
 export { DayCard, type DayCardProps } from "./components/DayCard";

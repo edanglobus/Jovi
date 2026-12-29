@@ -1,16 +1,24 @@
 // The frame of an estimate or invoice page, and what it says while it can't show one (B485).
-import { DetailPage, StateCard, type StateCardTone } from "@jovi/ui";
+import {
+  DetailPage,
+  type DetailPageProps,
+  NewGroups,
+  StateCard,
+  type StateCardTone,
+} from "@jovi/ui";
 import { useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { type TextKey, t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 
 export function PageFrame({
   title,
   backLabel = t("common.back"),
   footer,
   children,
-}: {
+  ...look
+}: Pick<DetailPageProps, "line" | "isLineLate" | "backEnd"> & {
   title: string;
   backLabel?: string | undefined;
   footer?: ReactNode;
@@ -18,8 +26,9 @@ export function PageFrame({
 }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  return (
+  const page = (
     <DetailPage
+      {...look}
       title={title}
       onBack={() => (router.canGoBack() ? router.back() : router.replace("/today"))}
       backLabel={backLabel}
@@ -29,6 +38,7 @@ export function PageFrame({
       {children}
     </DetailPage>
   );
+  return useIsNewLook() ? <NewGroups>{page}</NewGroups> : page;
 }
 
 export type NotReadyState = "loading" | "failed" | "offline" | "noJob" | "noAccess";

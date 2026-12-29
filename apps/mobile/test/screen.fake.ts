@@ -337,7 +337,7 @@ const part = (value: unknown) => (typeof value === "function" ? (value as () => 
 
 const UI_PARTS = (
   "AmountCard AmountInput Avatar CountBadge Badge BarList Button Card CardPart ChartCard Checkbox ChoiceChips ChoicePair CodeBoxes ColumnChart " +
-  "CompareTable CopyRow CountRow DateStepper DayCard DayNumbers DetailPage Dialog DisclosureRow DonePage EmptyRow EmptyState " +
+  "CompareTable CopyRow CountField CountRow DateStepper DayCard DayNumbers DetailPage Dialog DisclosureRow DonePage EmptyRow EmptyState " +
   "FilterChips FormNote FormPage FramePlayer GroupCard HeadCard Icon IconButton InfoRow Input InputRow " +
   "JobRow LegacyButton ListRow Logo MoneyLines MonthGrid MoreRow NoteBox Notice NumberColumns OfferRail OutlineRows PageFooter PagePicture " +
   "LoadingRows PageSection PasswordInput PeekOver PhoneInput PictureChoices ProgressBar QuickActions RunningChart Segmented ShareChoices SheetPage StartPage " +
@@ -561,8 +561,18 @@ export async function shell() {
     ...checkRow,
     ...undoToast,
     // The real one needs the phone's safe area, which is no part of a test here.
-    BottomSheet: ({ isOpen = true, action: link, footer, children, title, line }: Props) =>
-      isOpen ? host("BottomSheet", { title, body: line }, [action(link), children, footer]) : null,
+    BottomSheet: ({
+      isOpen = true,
+      action: link,
+      footer,
+      children,
+      title,
+      line,
+      onClose,
+    }: Props) =>
+      isOpen
+        ? host("BottomSheet", { title, body: line, onClose }, [action(link), children, footer])
+        : null,
     ...zone,
     ...active,
     useTabBarRoom: () => 0,
@@ -757,7 +767,7 @@ function redWords({ type, props, kids }: Exclude<Node, string>): string[] {
   return isRed ? wordsOf(kids) : [];
 }
 
-const FIELDS = ["Input", "InputRow", "PasswordInput", "PhoneInput", "TextField"];
+const FIELDS = ["CountField", "Input", "InputRow", "PasswordInput", "PhoneInput", "TextField"];
 const OLD = ["LegacyButton", "StateCard", "Notice", "TextField"];
 
 export type Page = ReturnType<typeof page>;

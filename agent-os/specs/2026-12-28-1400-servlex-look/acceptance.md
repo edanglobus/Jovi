@@ -476,6 +476,20 @@ Picture `1-smart-fields.webp` ("Finding anything"). The same rules as on the web
 - [x] Given a person who may not see customers or add a job, then those are not asked for or shown
 - [x] Given the new look is off, then nothing leads to Find
 
+## Estimates and invoices on the phone (B936)
+
+Picture `32-estimates-invoices-team.webp`. With the new look on; what may be done, the checks and what is sent are today's (specs phone-estimates, phone-invoices). Not in the app, so not drawn: a search of parts, "See what Holly sees", days late (a bill is due when it comes) and another day of paying.
+
+- [x] Given a draft, then the page says who it is for, with Save draft at the top, the items, Before tax, Tax and Total, what goes with it, and one blue button that sends it to them
+- [x] Given Add an item or an item is pressed, then a sheet asks what it is, how many and the price for one, and its button says what the line comes to; closed with nothing typed, no item is left
+- [x] Given a new estimate opens, then no sheet covers it
+- [x] Given a sent estimate, then their name is the title, with the big amount, how far it is (Sent, then their answer), the items with the tax, what can be done as rows, and Call as the blue button
+- [x] Given "Sarah said yes" or "said no" is pressed, then a sheet with the amount asks how they told you, and a press is the answer; a failed try stays open and says why
+- [x] Given an invoice, then their name is the title, under it its number and "not paid yet" in red or the day it was paid, the big amount, the lines with To pay, and Send it again, Call, Save as a PDF and Make a new version as rows
+- [x] Given They paid me, here or on a list, then a sheet asks how they paid with one press a way, and says that it charges nobody
+- [x] Given an estimate or invoice was sent, answered or paid, then What happened says each with its day, the newest first
+- [x] Given the new look is off, then both pages are today's
+
 ## The iPhone version for the test (B906)
 
 - [x] Given a `testflight` build, then each person picks the new look on their own phone, and a store build stays on today's

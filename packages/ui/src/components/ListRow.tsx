@@ -45,6 +45,8 @@ export type ListRowProps = Omit<NativeProps<ViewProps>, "children"> & {
   onPress?: () => void;
   /** `onPress` is off for now (a call is on its way). */
   disabled?: boolean;
+  /** A press opens a sheet over this page, not another page: no chevron. */
+  isInPlace?: boolean;
   /** One choice of a list: the row is a radio, with a check when it is picked. No `end` then. */
   picked?: boolean;
   /** One of several that may be on together: the row is a checkbox, with a circle at the end. No `end` then. */
@@ -250,6 +252,7 @@ export function ListRow({
   end,
   onPress,
   disabled = false,
+  isInPlace = false,
   picked,
   checked,
   ...props
@@ -302,7 +305,9 @@ export function ListRow({
         value={value}
         news={news}
         end={end}
-        opens={Boolean(wholeRow) && !news && picked === undefined && checked === undefined}
+        opens={
+          Boolean(wholeRow) && !isInPlace && !news && picked === undefined && checked === undefined
+        }
         picked={Boolean(picked)}
         checked={checked}
       />

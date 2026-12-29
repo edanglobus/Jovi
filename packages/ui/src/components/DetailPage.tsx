@@ -14,6 +14,10 @@ export type DetailPageProps = {
   title: string;
   /** Under the title, in the Servlex look only. */
   line?: string | undefined;
+  /** In the Servlex look only: red words under the title ("Not paid yet"). */
+  isLineLate?: boolean;
+  /** In the Servlex look only: across from the way back (a TextLink). */
+  backEnd?: ReactNode;
   onBack: () => void;
   backLabel: string;
   /** Scrolls. */
@@ -24,14 +28,20 @@ export type DetailPageProps = {
   insets: PageInsets;
 };
 
-export function DetailPage({ line, ...props }: DetailPageProps) {
-  return useNewGroups() ? <NewDetailPage {...props} line={line} /> : <OldDetailPage {...props} />;
+export function DetailPage({ line, isLineLate = false, backEnd, ...props }: DetailPageProps) {
+  const extra = { line, isLineLate, backEnd };
+  return useNewGroups() ? <NewDetailPage {...props} {...extra} /> : <OldDetailPage {...props} />;
 }
+
+/** What scrolls ends over the part that fades under the floating button. */
+const FADE_ROOM = 8;
 
 /** In the Servlex look its title is large, as on every page. */
 function NewDetailPage({
   title,
   line,
+  isLineLate = false,
+  backEnd,
   onBack,
   backLabel,
   children,
@@ -43,15 +53,23 @@ function NewDetailPage({
     <TabPage
       title={title}
       {...(line && { subtitle: line })}
+      isSubtitleLate={isLineLate}
       back={{ label: backLabel, onPress: onBack }}
+      backEnd={backEnd}
       topInset={insets.top}
-      footer={hasFooter ? <PageFooter bottomInset={insets.bottom}>{footer}</PageFooter> : undefined}
+      footer={
+        hasFooter ? (
+          <PageFooter isFloating bottomInset={insets.bottom}>
+            {footer}
+          </PageFooter>
+        ) : undefined
+      }
     >
       <ScrollView
         className="flex-1"
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingBottom: footerRoom(hasFooter ? 0 : insets.bottom) }}
+        contentContainerStyle={{ paddingBottom: footerRoom(hasFooter ? FADE_ROOM : insets.bottom) }}
       >
         <View className="gap-4">{children}</View>
       </ScrollView>
@@ -66,7 +84,7 @@ function OldDetailPage({
   children,
   footer,
   insets,
-}: Omit<DetailPageProps, "line">) {
+}: Omit<DetailPageProps, "line" | "isLineLate" | "backEnd">) {
   const colors = useColors();
   // Centered between two equal sides; with large text the sides keep the width they need.
   const side = useRoomy() ? "flex-1" : "flex-none";
