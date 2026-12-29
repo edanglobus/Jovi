@@ -21,12 +21,17 @@ import { EditPage, ReadNote } from "../../shell";
 import type { useTech } from "../hooks/use-tech";
 import { firstName } from "../invite-view";
 import { memberName } from "../team";
-import { type BoardRead, boardNow, teamNow, techJobs } from "../team-look";
+import {
+  type BalanceOf,
+  type BoardRead,
+  boardNow,
+  type TechTab,
+  teamNow,
+  techJobs,
+  techTabs,
+} from "../team-look";
 import type { shareView } from "../tech";
 import { DaysOff } from "./DaysOff";
-
-const TABS = ["jobs", "money", "daysOff", "more"] as const;
-type Tab = (typeof TABS)[number];
 
 /** Given by the route: Today and a job's page lead back to this feature. */
 export type TechToday = {
@@ -45,16 +50,15 @@ type Props = {
   edit: ComponentProps<typeof DaysOff>["edit"];
   /** The person sees every balance of this business. */
   seesMoney: boolean;
+  balanceOf: BalanceOf;
   /** Left out for a person who may not see every job. */
   today: TechToday | undefined;
 };
 
 export function NewTech(props: Props) {
   const { member, back, tech, daysOff, edit, today } = props;
-  const tabs = TABS.filter(
-    (tab) => (tab !== "jobs" || today) && (tab !== "daysOff" || daysOff.canRead),
-  );
-  const [picked, setPicked] = useState<Tab | null>(null);
+  const tabs = techTabs({ jobs: today !== undefined, daysOff: daysOff.canRead });
+  const [picked, setPicked] = useState<TechTab | null>(null);
   const tab = picked ?? tabs[0] ?? "more";
   const live = teamNow(boardNow(today?.read)).get(member.userId);
   const { tiles, hasFailed } = useContactTiles({ phone: member.phone, address: null });
@@ -114,13 +118,16 @@ function Jobs({ read, jobRouteFor, userId }: TechToday & { userId: string }) {
   );
 }
 
-function Money({ businessId, member, share, tech, seesMoney }: Props) {
+function Money({ businessId, member, share, tech, seesMoney, balanceOf }: Props) {
   return (
     <>
       {seesMoney ? (
         <GroupCard>
           <ListRow
-            title={t("team.tech.money", { name: firstName(memberName(member)) })}
+            title={
+              balanceOf?.({ techId: member.userId, techName: member.name }) ??
+              t("team.tech.money", { name: firstName(memberName(member)) })
+            }
             line={t("team.tech.moneyLine")}
             onPress={() => router.push(`/balances/${businessId}/${member.userId}`)}
           />

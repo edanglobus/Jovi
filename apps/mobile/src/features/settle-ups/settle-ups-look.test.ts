@@ -15,7 +15,7 @@ const settleUp = (id: string, techName: string, amountCents: number, jobs = 5): 
     jobs,
     firstMoveAt: "2026-12-13T18:00:00.000Z",
     closedAt: "2026-12-19T18:00:00.000Z",
-    closedBy: null,
+    closedBy: "sam",
   }) as unknown as SettleUp;
 
 describe("Settle-ups", () => {
@@ -119,6 +119,17 @@ describe("One settle-up", () => {
       );
     expect(of("Mike Reyes", 0).title).toBe("Mike, all settled");
     expect(of(null, -100).title).toMatch(/^.+ paid you$/);
+  });
+
+  it("Given it was closed by a deleted person, then it still says so; by nobody, then only the days", () => {
+    const by = (closedBy: string | null) =>
+      settleUpPage(
+        { ...detail, closedByName: null, settleUp: { ...detail.settleUp, closedBy } },
+        NOW,
+        owner,
+      ).subtitle;
+    expect(by("someone")).toMatch(/^Dec 13 to 19, closed by .+/);
+    expect(by(null)).toBe("Dec 13 to 19");
   });
 
   it("Given a job, then its kind and number stand over its day and how it was paid", () => {

@@ -41,6 +41,9 @@ const tools = ({ readAt }: BoardNow) => ({
   span: ((since: string) => spanText(since, readAt)) satisfies DayTools["span"],
 });
 
+/** A tech's balance in words, given by the route; null until it is read, or for who may not see it. */
+export type BalanceOf = ((tech: { techId: string; techName: string | null }) => string) | null;
+
 type RowWords = Pick<JobRowProps, "title" | "avatar" | "line" | "end">;
 
 const jobsOf = (userId: string, now: BoardNow): DayJob[] =>
@@ -110,6 +113,13 @@ function jobLook({ job, step, late }: DayJob, now: BoardNow) {
     } satisfies RowWords,
   };
 }
+
+const TECH_TABS = ["jobs", "money", "daysOff", "more"] as const;
+export type TechTab = (typeof TECH_TABS)[number];
+
+/** The parts of one tech's page the person may see. */
+export const techTabs = (sees: { jobs: boolean; daysOff: boolean }): TechTab[] =>
+  TECH_TABS.filter((tab) => (tab !== "jobs" || sees.jobs) && (tab !== "daysOff" || sees.daysOff));
 
 const isDone = ({ step }: DayJob) => step === "done";
 

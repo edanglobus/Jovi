@@ -97,9 +97,13 @@ export function settleUpPage(detail: SettleUpDetail, now: Date, view: SettleUpVi
   const less = (cents: number) => `${addsUp && cents > 0 ? "−" : ""}${money(cents)}`;
   return {
     title,
-    subtitle: closedByName
-      ? t("settleUps.look.closedBy", { period, name: closedByName.split(" ")[0] ?? closedByName })
-      : period,
+    subtitle:
+      settleUp.closedBy === null
+        ? period
+        : t("settleUps.look.closedBy", {
+            period,
+            name: closedByName?.split(" ")[0] || personName(closedByName),
+          }),
     amount: money(amountCents),
     lines: [
       { key: "collected", label: t("settleUps.look.collected"), amount: money(collectedCents) },

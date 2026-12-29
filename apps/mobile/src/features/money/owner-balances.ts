@@ -126,6 +126,14 @@ export function balanceRows(balances: readonly ListedBalance[], look?: BalancesL
   });
 }
 
+/** "Dani owes $310": one tech's balance on their own page (B914). Who has no money yet is settled. */
+export function techMoneyTitle(balances: readonly ListedBalance[], tech: Named): string {
+  const cents = balances.find(({ techId }) => techId === tech.techId)?.balanceCents ?? 0;
+  const known = balances.some(({ techId }) => techId === tech.techId);
+  const name = firstNames(known ? balances : [...balances, tech])(tech);
+  return rowTitle(cents, name, inWords(cents));
+}
+
 export type OwesRow = {
   techId: string;
   /** In full, for the picture. */

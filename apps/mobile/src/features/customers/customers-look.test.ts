@@ -120,6 +120,11 @@ describe("one customer", () => {
     expect(endOf({ status: "canceled", quotedPriceCents: 9000 })).toEqual({ under: "Canceled" });
   });
 
+  it("Given a job of tomorrow, then it says that and not its date", () => {
+    const row = customerJobLook(job(1, { status: "accepted", start: at("2026-12-24") }), ZONE, NOW);
+    expect(row.line).toMatch(/^Tomorrow, /);
+  });
+
   it("Given notes, then they are under the line", () => {
     expect(customerJobLook(job(1, { notes: "Side door" }), ZONE, NOW).note).toBe("Side door");
   });

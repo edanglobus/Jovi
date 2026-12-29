@@ -384,7 +384,7 @@ Picture `8-the-business.webp` ("Customers", "One customer", "Team"). One tech is
 - [x] Given Team, then the techs stand under Right now, each with where they are and their step in its color; late is red, and a tech at a customer with other jobs today says how many
 - [x] Given the board can't be read, then a tech's line keeps the phone or the days off, and nothing says it failed
 - [x] Given invites wait, then each says how long its link works, with Send again; an expired one says so in orange
-- [x] Given one tech, then Call and Message, and tabs: Jobs (of today), Money (the balance and the share), Days off and More (phone and notes), only those the person may see
+- [x] Given one tech, then Call and Message, and tabs: Jobs (of today), Money (who owes whom and how much, and the share), Days off and More (phone and notes), only those the person may see
 - [x] Given a share or notes typed and another tab opened, then they are still there, and Save is there on every tab
 - [x] Given loading, an error, no connection, no access, no match and nobody yet, then each shows as today's page does
 - [x] Given Edit customer and Invite a tech, then they are today's sheets on the new ground

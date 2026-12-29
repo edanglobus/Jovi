@@ -158,9 +158,13 @@ export function customerJobs(jobs: readonly JobSearchRow[]): CustomerJob[] {
   ];
 }
 
-const JUST_BEFORE: Record<number, "customers.today" | "customers.yesterday"> = {
+const JUST_BEFORE: Record<
+  number,
+  "customers.today" | "customers.yesterday" | "customers.look.tomorrowDay"
+> = {
   [-1]: "customers.yesterday",
   0: "customers.today",
+  1: "customers.look.tomorrowDay",
 };
 
 /** First name of a tech; an imported job has only the name of the file. */

@@ -12,6 +12,7 @@ vi.mock("../appearance", () => ({ useIsNewLook: () => false }));
 vi.mock("./components/NewTech", () => ({ NewTech: () => null }));
 vi.mock("./components/NewTeam", () => ({ NewTeam: () => null }));
 vi.mock("../board", () => ({ useBoards: () => [] }));
+vi.mock("../money", () => ({ useTechMoney: () => null }));
 vi.mock("../tech-job", () => ({ jobRoute: () => "/job" }));
 vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
 vi.mock("react-native", async () => (await import("../../../test/screen.fake")).reactNative());

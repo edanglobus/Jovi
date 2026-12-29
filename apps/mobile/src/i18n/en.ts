@@ -1724,6 +1724,7 @@ export const en = {
   "customers.lineYesterday": "{type}, yesterday",
   "customers.look.latest": "Latest",
   "customers.look.paidSoFar": "The amount is what they paid you so far.",
+  "customers.look.tomorrowDay": "Tomorrow",
   "customers.look.tomorrow": "{type}, tomorrow",
   "customers.look.onDay": "{type}, on {day}",
   "customers.look.since": "With you since {month}.",

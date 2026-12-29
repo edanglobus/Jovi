@@ -4,7 +4,7 @@ import type { Board, BoardJob, TodayTech } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { BUSINESS, luisInvite, member, NOW, tomInvite, ZONE } from "./fake-team";
 import { teamView } from "./team";
-import { teamNow, techJobs, techLook, waitingLook } from "./team-look";
+import { teamNow, techJobs, techLook, techTabs, waitingLook } from "./team-look";
 
 const DANI = member(1);
 const job = (customerName: string, status: BoardJob["status"], scheduledAt: string): BoardJob => ({
@@ -74,6 +74,11 @@ describe("Team", () => {
     expect(techLook(rows().row, teamNow(null)).end).toBeUndefined();
   });
 
+  it("Given no board and a tech off today, then the line keeps the days off", () => {
+    const off = { ...rows().row, line: "Off until Friday" };
+    expect(techLook(off, teamNow(null))).toMatchObject({ line: "Off until Friday" });
+  });
+
   it("Given a tech who is turned off, then the row says that, not where they are", () => {
     expect(techLook(rows({ active: false }).row, teamNow(now)).line).toMatch(/^Turned off/);
   });
@@ -95,6 +100,11 @@ describe("Team", () => {
 });
 
 describe("one tech", () => {
+  it("Given a person who may not see every job or the days off, then those parts are not there", () => {
+    expect(techTabs({ jobs: true, daysOff: true })).toEqual(["jobs", "money", "daysOff", "more"]);
+    expect(techTabs({ jobs: false, daysOff: false })).toEqual(["money", "more"]);
+  });
+
   it("Given their jobs of today, then the open ones come by their time and the done ones last", () => {
     const jobs = techJobs(DANI.userId, {
       board: { ...board, today: [grace], openNow: [lucy] },

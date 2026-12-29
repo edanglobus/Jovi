@@ -14,15 +14,18 @@ import { TechReach } from "../components/TechReach";
 import { useDaysOffNow, useMinute, useTeamRead } from "../hooks/use-team";
 import { useDaysOff, useTech } from "../hooks/use-tech";
 import { inviteFactsOptions, memberName, openedMember, teamKey } from "../team";
+import type { BalanceOf } from "../team-look";
 import { shareView } from "../tech";
 
 type Ids = { businessId: string; userId: string };
 type ScreenProps = Ids & {
+  /** Their balance, for the new look only. */
+  balanceOf?: BalanceOf;
   /** Their jobs of today, for the new look only. */
   today?: TechToday | undefined;
 };
 
-export function TechScreen({ businessId, userId, today }: ScreenProps) {
+export function TechScreen({ businessId, userId, today, balanceOf = null }: ScreenProps) {
   const client = useQueryClient();
   const { canOpen, read, readAgain } = useTeamRead(businessId);
   // A save that was refused: the names go, also when a read behind still answers.
@@ -47,7 +50,9 @@ export function TechScreen({ businessId, userId, today }: ScreenProps) {
     setIsRefused(true);
     void client.resetQueries({ queryKey: teamKey(businessId) });
   };
-  return <Opened {...{ businessId, today, back }} member={opened.member} onRefused={refuse} />;
+  return (
+    <Opened {...{ businessId, today, balanceOf, back }} member={opened.member} onRefused={refuse} />
+  );
 }
 
 type Back = { label: string; onPress: () => void };
@@ -64,8 +69,9 @@ function Opened(props: {
   back: Back;
   onRefused: () => void;
   today: TechToday | undefined;
+  balanceOf: BalanceOf;
 }) {
-  const { businessId, member, back, onRefused, today } = props;
+  const { businessId, member, back, onRefused, today, balanceOf } = props;
   const facts = useQuery(inviteFactsOptions({ call: api.call, businessId, canOpen: true }));
   const defaultPercent =
     facts.data && "defaultPercent" in facts.data ? facts.data.defaultPercent : null;
@@ -83,7 +89,9 @@ function Opened(props: {
   const share = shareView(member, tech.form, defaultPercent);
   if (useIsNewLook()) {
     return (
-      <NewTech {...{ businessId, member, back, tech, share, daysOff, edit, seesMoney, today }} />
+      <NewTech
+        {...{ businessId, member, back, tech, share, daysOff, edit, seesMoney, balanceOf, today }}
+      />
     );
   }
   return (
