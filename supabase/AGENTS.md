@@ -41,6 +41,8 @@
 - Invoice email limits (B455): `documents.invoice_inbox` (`jovi_api`, rights as `documents.invoice`)
   answers a hash of the address a sent invoice went to, for the count per address. The hash can be
   guessed back: never log or answer it
+- Not paid (B933): a done job with no `amount_cents` waits in `jobs.unpaid_closes`; `jobs.mark_paid_view` and `jobs.mark_paid` (`jovi_api`,
+  job.close live) fill its money once. A read that sums done jobs asks `amount_cents is not null`; what is owed is `jobs.not_paid`
 - Notes for next time (B866): `jobs.next_time_note`, `jobs.leave_next_time_note`, `jobs.remove_next_time_note` (`jovi_api`, rights live)
   are the only way to `jobs.next_time_notes`. The place of a note is its job: same customer and `jobs.same_address_key`. A copy keeps none
 - The new look (B897, B901): `jobs.left_today` (granted to no one, read by `jobs.board`) answers what done jobs left and the percents of the open

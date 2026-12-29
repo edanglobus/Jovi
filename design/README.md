@@ -4,6 +4,9 @@
 > `v4/app-2026-12-28/` is the app as released, for fixes until a page is rebuilt (rows B893 to B921). The folders below show the
 > older v3 look.
 
+> **Figma since 2026-12-29** holds only the Servlex look: page "02 Servlex look" (481:36). Edan had the older screens deleted, so
+> their node links here open nothing; the pictures in this folder and the Figma version "Before deleting the old screens" have them.
+
 The picture of every screen, exported from the Figma file
 (https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk). **Look here first** when a task touches a
 screen; read the Figma node for exact values. Last full sync: 2026-12-13 (all mobile and web

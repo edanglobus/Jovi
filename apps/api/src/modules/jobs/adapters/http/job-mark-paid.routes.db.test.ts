@@ -97,17 +97,17 @@ async function newJob(s: Shop) {
   return jobId;
 }
 
-/** A job of Ann's, arrived. */
-async function arrivedJob(s: Shop) {
+/** A job of Ann's, or of the one given, arrived. */
+async function arrivedJob(s: Shop, tech = s.ann) {
   const jobId = await newJob(s);
   const assigned = await post(s.owner.app, s.owner.bearer, `/v1/jobs/${jobId}/assign`, {
     businessId: s.businessId,
-    techId: s.ann.userId,
+    techId: tech.userId,
     allowOverlap: true,
   });
   expect(assigned.status, await assigned.clone().text()).toBe(200);
   for (const status of ["on_the_way", "arrived"]) {
-    const moved = await post(s.ann.app, s.ann.bearer, `/v1/jobs/${jobId}/status`, {
+    const moved = await post(tech.app, tech.bearer, `/v1/jobs/${jobId}/status`, {
       businessId: s.businessId,
       status,
     });
@@ -192,8 +192,6 @@ describe("close a job as not paid", () => {
     const close = await closeOf(await closeNotPaid(s, s.ann, jobId, { parts }));
     expect(close.notPaid).toMatchObject({ amountCents: null, totalCents: null });
 
-    // The part comes back first: 30% of the $50 left, and the $50.
-    await setPercent(s, 30);
     const paid = await markPaid(s, s.owner, jobId, { amountCents: 4000, paymentMethod: "card" });
     expect(await codeOf(paid)).toBe("parts_above_amount_not_confirmed");
   });
@@ -232,6 +230,22 @@ describe("close a job as not paid", () => {
   });
 });
 
+describe("a job that can't be closed as not paid", () => {
+  it("Given a new and a canceled job, when they are closed as not paid, then 409 `illegal_status_change`", async () => {
+    const s = await shop();
+    const jobId = await newJob(s);
+    const body = { amountCents: 20_000 };
+    const early = await closeNotPaid(s, s.owner, jobId, body);
+    expect([early.status, await codeOf(early)]).toEqual([409, "illegal_status_change"]);
+
+    const cancel = { businessId: s.businessId, reason: "Customer found keys" };
+    const canceled = await post(s.owner.app, s.owner.bearer, `/v1/jobs/${jobId}/cancel`, cancel);
+    expect(canceled.status, await canceled.clone().text()).toBe(200);
+    const late = await closeNotPaid(s, s.owner, jobId, body);
+    expect([late.status, await codeOf(late)]).toEqual([409, "illegal_status_change"]);
+  });
+});
+
 describe("mark a job paid", () => {
   it("Given a job closed not paid at $200 at 30%, when the percent changes and Ann marks it paid in cash she has, then the percent of the close is used and one move of -$140 is hers", async () => {
     const s = await shop();
@@ -267,7 +281,7 @@ describe("mark a job paid", () => {
     expect(await moves(jobId)).toEqual([4500]);
   });
 
-  it("Given a job closed as paid, or marked paid already, when it is marked paid, then 409; two at once: the second gets 409 and there is one move", async () => {
+  it("Given a job not closed, or marked paid already, when it is marked paid, then 409; two at once: the second gets 409 and there is one move", async () => {
     const s = await shop();
     const jobId = await arrivedJob(s);
     const early = await markPaid(s, s.ann, jobId, { amountCents: 100, paymentMethod: "cash" });
@@ -282,6 +296,54 @@ describe("mark a job paid", () => {
 
     expect([first.status, second.status]).toEqual([200, 409]);
     expect(await moves(jobId)).toHaveLength(1);
+  });
+
+  it("Given a job closed as paid, when it is marked paid, then 409 `illegal_status_change` and its one move stays", async () => {
+    const s = await shop();
+    await setPercent(s, 30);
+    const jobId = await arrivedJob(s);
+    const body = { amountCents: 20_000, paymentMethod: "cash" };
+    const close = { businessId: s.businessId, result: "done", ...body };
+    await closeOf(
+      await post(s.ann.app, s.ann.bearer, `/v1/jobs/${jobId}/close`, close, randomUUID()),
+    );
+
+    const refused = await markPaid(s, s.ann, jobId, body);
+
+    expect([refused.status, await codeOf(refused)]).toEqual([409, "illegal_status_change"]);
+    expect(await moves(jobId)).toEqual([-14_000]);
+  });
+
+  it("Given a part Ann paid, when her job is marked paid by card, then she gets it back first, and the job stays on the day it was closed", async () => {
+    const s = await shop();
+    await setPercent(s, 30);
+    const jobId = await arrivedJob(s);
+    const parts = [{ name: "Lock", quantity: 1, costCents: 5000, paidBy: "tech" }];
+    const closed = await closeOf(
+      await closeNotPaid(s, s.ann, jobId, { amountCents: 20_000, parts }),
+    );
+
+    const paid = await closeOf(
+      await markPaid(s, s.owner, jobId, { amountCents: 20_000, paymentMethod: "card" }),
+    );
+
+    // $50 back, then 30% of the $150 left.
+    expect(paid.money).toMatchObject({ partsCents: 5000, techShareCents: 9500 });
+    expect(paid.closedAt).toBe(closed.closedAt);
+    expect(await moves(jobId)).toEqual([9500]);
+  });
+
+  it("Given an owner's own job closed as not paid, when they mark it paid, then no money moves", async () => {
+    const s = await shop();
+    const jobId = await arrivedJob(s, s.owner);
+    await closeOf(await closeNotPaid(s, s.owner, jobId, { amountCents: 20_000 }));
+
+    const paid = await closeOf(
+      await markPaid(s, s.owner, jobId, { amountCents: 20_000, paymentMethod: "cash" }),
+    );
+
+    expect(paid.money).toMatchObject({ amountCents: 20_000 });
+    expect(await moves(jobId)).toEqual([0]);
   });
 
   it("Given another business's owner, when they mark the job paid, then 404", async () => {
