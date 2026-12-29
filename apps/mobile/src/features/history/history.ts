@@ -27,6 +27,7 @@ import {
 import { personName, t } from "../../i18n";
 import { jobsBusiness } from "../job-routes";
 import { originalText } from "../job-words";
+import { owedAmount } from "../not-paid";
 import { pastJobRoute } from "../past-job";
 import type { ShareDevice } from "../shell";
 
@@ -137,7 +138,7 @@ export function historyRow(item: JobListItem, timeZone: string): HistoryRow {
     ]
       .filter((part) => part !== null)
       .join(" · "),
-    amount: item.amountCents === null ? "" : wholeDollars(item.amountCents),
+    amount: owedAmount(item) ?? (item.amountCents === null ? "" : wholeDollars(item.amountCents)),
   };
 }
 

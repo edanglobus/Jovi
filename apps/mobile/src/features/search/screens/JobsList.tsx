@@ -12,6 +12,7 @@ import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { MarkPaidCheck, type PaidNote } from "../../invoices";
 import { jobsBusiness, UNPAID_VIEW } from "../../job-routes";
+import { MarkJobPaid } from "../../not-paid";
 import { sheetHandoff, useTabHead } from "../../shell";
 import { FilterSheet } from "../components/FilterSheet";
 import { JobGroup } from "../components/JobGroup";
@@ -175,7 +176,7 @@ function Jobs({
   const pressButton = useCallback(
     (button: RowButton) => {
       setCallFailed(false);
-      if (button.kind === "paid") showPaid(button.invoice);
+      if (button.kind === "paid") showPaid(button.toPay);
       else if (button.kind === "assign") router.push(button.route);
       else Linking.openURL(button.url).catch(() => setCallFailed(true));
     },
@@ -318,14 +319,17 @@ function PaidCheck({
   businessId: string;
   paid: ReturnType<typeof usePaidCheck>;
 }) {
-  if (!paid.invoice) return null;
-  return (
-    <MarkPaidCheck
-      businessId={businessId}
-      invoice={paid.invoice}
-      canSend
-      onClose={(said) => paid.show(null, said)}
-    />
+  const { toPay } = paid;
+  if (!toPay) return null;
+  const shared = {
+    businessId,
+    canSend: true,
+    onClose: (said: PaidNote | null) => paid.show(null, said),
+  };
+  return "job" in toPay ? (
+    <MarkJobPaid {...shared} job={toPay.job} />
+  ) : (
+    <MarkPaidCheck {...shared} invoice={toPay.invoice} />
   );
 }
 

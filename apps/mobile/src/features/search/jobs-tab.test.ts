@@ -548,7 +548,7 @@ describe("unpaid invoices", () => {
         kind: "paid",
         label: "Mark paid",
         name: "Mark paid for Grace Kim, Lock change",
-        invoice: owes(9500),
+        toPay: { invoice: owes(9500) },
       },
     });
     expect(today.line).toBe("$95 not paid, 10:00 AM");

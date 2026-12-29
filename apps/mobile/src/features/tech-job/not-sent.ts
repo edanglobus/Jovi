@@ -20,7 +20,7 @@ export function notSentText(action: SavedAction, userId: string | null): string 
         method: t(`close.method.${money.method}`),
         amount: formatMoney(money.amountCents as Cents),
       })
-    : t("close.canceledTitle");
+    : t(action.body.result === "not_paid" ? "close.notPaid" : "close.canceledTitle");
   return t("outbox.notSent", { what, reason });
 }
 

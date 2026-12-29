@@ -80,7 +80,7 @@ describe("Close the job on one page", () => {
       money: { amountCents: 14000, techPercent: 0, techShareCents: 0, balanceChangeCents: 0 },
     } as JobClose);
 
-    const lines = summary.kind === "canceled" ? [] : closedLines(summary);
+    const lines = summary.kind === "no_split" ? closedLines(summary) : [];
 
     expect(lines.map(({ label, amount }) => `${label} ${amount}`)).toEqual([
       "Customer paid $140.00",

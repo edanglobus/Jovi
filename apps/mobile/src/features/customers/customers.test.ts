@@ -97,6 +97,14 @@ describe("cardJobRow", () => {
     ).toBe("Dec 14, Old Sam");
   });
 
+  // Spec: agent-os/specs/2026-12-29-1700-close-not-paid (B933)
+  it("Given a job closed as not paid, then it says what is owed in place of what was paid", () => {
+    const notPaid = { amountCents: 16_000, taxBasisPoints: null, taxCents: 0, totalCents: 16_000 };
+    const row = cardJobRow(job({ amountCents: null, notPaid }), "America/Chicago", NOW);
+
+    expect(row).toMatchObject({ line: "Dec 14, Mike", amount: "$160 not paid" });
+  });
+
   it("Given a job done before its planned day, then its line says both days (B627)", () => {
     const row = cardJobRow(
       job({ status: "done", plannedStart: "2026-12-17T21:00:00.000Z" }),

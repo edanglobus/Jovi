@@ -1,6 +1,16 @@
 // Mark paid on a job closed as not paid (B933), from its row or its panel: one window for both. The jobs and the
 // money it changed are read again after it (../read-again.ts).
-import { type PaymentMethod, pickMethod, pickPaidTo } from "@jovi/shared";
+import {
+  isPaidElsewhere,
+  missingForPaid,
+  type PaidDraft,
+  type PaymentMethod,
+  paidBody,
+  paidTotal,
+  pickMethod,
+  pickPaidTo,
+  startPaid,
+} from "@jovi/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type RefObject, useState } from "react";
 import { t } from "../../../i18n";
@@ -8,16 +18,7 @@ import { useFocusBack } from "../../invoices";
 import { myBusinessesQuery, useActionKeys, useOneAction, useOnline } from "../../ui";
 import { sendJobPaid } from "../api";
 import { techFirstName } from "../jobs";
-import {
-  isPaidElsewhere,
-  missingForPaid,
-  type PaidDraft,
-  paidBody,
-  paidProblem,
-  paidTotal,
-  startPaid,
-  type UnpaidJob,
-} from "../mark-paid";
+import { paidProblem, type UnpaidJob } from "../mark-paid";
 import { readMoneyAgain } from "../read-again";
 import { isOwnersOwn } from "./use-close-job";
 

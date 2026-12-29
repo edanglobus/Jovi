@@ -124,6 +124,45 @@ describe("Close the job", () => {
     expect(seen.router.dismissTo).toHaveBeenCalledWith("/today");
   });
 
+  // Spec: agent-os/specs/2026-12-29-1700-close-not-paid (B933)
+  const closedNotPaid = (totalCents: number | null) => () =>
+    good({
+      close: { jobId: row.id, result: "not_paid", money: null, notPaid: { totalCents } },
+    });
+
+  it("Given Not paid yet, then the job closes with the price told, and the page says what is to get", async () => {
+    const { page, api } = await openClose({ closeJob: closedNotPaid(16_000) });
+    await page.press("Not paid yet");
+    expect(api.asked("closeJob")).toHaveLength(1);
+    expect(api.asked("closeJob")[0]?.body).toMatchObject({
+      result: "not_paid",
+      amountCents: 16_000,
+    });
+    expect(page.parts("BluePage")).toEqual([
+      expect.objectContaining({
+        title: "$160.00",
+        line: "to get from the customer. The job is closed.",
+      }),
+    ]);
+  });
+
+  it("Given no price, then only Not paid yet closes it, and it says the price comes later", async () => {
+    const { page, api } = await openClose(
+      { closeJob: closedNotPaid(null) },
+      { quotedPriceCents: null },
+    );
+    expect(page.button("Close job")).toMatchObject({ disabled: true });
+    const [box] = page.parts("Checkbox") as [{ onCheckedChange: unknown }];
+    expect(box).toMatchObject({ label: "Not paid yet", checked: false });
+    (box.onCheckedChange as (on: boolean) => void)(true);
+    await settle();
+    expect(page.words()).toContain("You add the price when it's paid.");
+    expect(page.words()).not.toContain("Who has the money?");
+    await page.press("Close, not paid");
+    expect(api.asked("closeJob")[0]?.body).toMatchObject({ result: "not_paid", parts: [] });
+    expect(page.parts("BluePage")[0]).toMatchObject({ line: "The customer didn't pay yet." });
+  });
+
   it("Given Other, then it asks which one, and Back returns", async () => {
     const { page, api } = await openClose();
     await page.press("Other");

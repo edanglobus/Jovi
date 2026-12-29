@@ -235,6 +235,18 @@ describe("Done and canceled", () => {
     });
   });
 
+  // Spec: agent-os/specs/2026-12-29-1700-close-not-paid (B933)
+  it("Given a job closed today as not paid, then its row says what is owed", () => {
+    const notPaid = { amountCents: 16_000, taxBasisPoints: null, taxCents: 0, totalCents: 16_000 };
+    const row = (parts: Partial<BoardJob>) =>
+      doneCard(
+        board({ closed: [{ ...james, status: "done", amountCents: null, ...parts }] }),
+        viewOf(),
+      )?.rows[0]?.amount;
+    expect(row({ notPaid })).toBe("$160 not paid");
+    expect(row({ notPaid: { ...notPaid, totalCents: null } })).toBe("Not paid yet");
+  });
+
   it("Given none, then no card", () => {
     expect([doneCard(board(), viewOf()), canceledCard(board(), viewOf())]).toEqual([null, null]);
   });

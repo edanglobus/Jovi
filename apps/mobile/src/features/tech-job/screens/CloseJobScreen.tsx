@@ -11,6 +11,7 @@ import { Closed, OwnerClosed, Saved } from "../components/CloseEnd";
 import { CloseForm } from "../components/CloseForm";
 import { useBusinessName } from "../hooks/use-business-name";
 import { type PageJob, useClosePage } from "../hooks/use-close-page";
+import { whoseJob } from "../not-paid";
 import { ownerClosedLines, type SeenTech } from "../owner-split";
 import type { CloseMode } from "../routes";
 import { CloseOwnJob } from "./CloseOwnJob";
@@ -57,14 +58,15 @@ function CloseOnPage({
   const router = useRouter();
   const open = useClosePage(businessId, jobId, mode, owner?.tech ?? null, job);
   const page = { ...open, number: number ?? open.number };
+  const whose = whoseJob(owner?.tech.name ?? null, hasShare);
   const leave = owner?.onLeave ?? (() => router.dismissTo("/today"));
 
   if (page.outcome?.kind === "closed") {
     const { close } = page.outcome;
-    return owner ? (
+    return owner && close.money ? (
       <OwnerClosed lines={ownerClosedLines(close, owner.tech.name)} onDone={leave} />
     ) : (
-      <Closed summary={closedSummary(close)} number={page.number} onDone={leave} />
+      <Closed summary={closedSummary(close)} number={page.number} whose={whose} onDone={leave} />
     );
   }
   // Saved with no network, or opened again while it waits: no second close can start (F15).
@@ -74,7 +76,7 @@ function CloseOnPage({
         body={page.savedBody}
         view={page.preview.view}
         number={page.number}
-        isOwner={owner !== null}
+        whose={whose}
         hasShare={hasShare}
         state={page.savedState}
         onDone={leave}
@@ -86,6 +88,7 @@ function CloseOnPage({
       page={page}
       mode={mode}
       businessName={businessName}
+      whose={whose}
       onBack={owner?.onLeave ?? (() => router.back())}
     />
   );

@@ -1,13 +1,12 @@
 // Everything the open job's panel reads and does: its detail, money, tech share, who can take it,
 // close, cancel, edit and resend. Any page can open a job with it (Jobs, Customers, Team, B469).
-import type { JobListItem } from "@jovi/shared";
+import { type JobListItem, markPaidShown } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useBusinesses, useUserId } from "../../auth";
 import { useIsNewLook } from "../../new-look";
 import { myBusinessesQuery } from "../../ui";
 import { chooseTechShown, holderOf, mayMove } from "../assign";
-import { markPaidShown } from "../mark-paid";
 import { type CancelView, useCancel } from "./use-cancel";
 import { type ChooseTechView, useChooseTech } from "./use-choose-tech";
 import { useCloseJob } from "./use-close-job";

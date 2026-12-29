@@ -5,10 +5,10 @@ import {
   typedCents as amountCents,
   type Cents,
   type CloseBody,
+  type ClosePlan,
   centsAsTyped,
   cleanLines,
   customerEmailSchema,
-  doneCloseBody,
   MAX_CLOSE_CENTS,
   type MethodPick,
   type MoneyParty,
@@ -17,6 +17,7 @@ import {
   type PartDraft,
   type PaymentMethod,
   pickMethod,
+  closeBody as sharedCloseBody,
   taxOf,
   taxRateOfText,
 } from "@jovi/shared";
@@ -47,6 +48,8 @@ export interface CloseForm extends MethodPick {
   amountTyped: boolean;
   /** Tax in percent as typed (B720); null: not touched, the job's or the business's rate shows. */
   taxText: string | null;
+  /** The customer pays later (B933): no way they paid, and maybe no price yet. */
+  notPaid: boolean;
   /** Other is open and shows Check and Venmo. */
   other: boolean;
   parts: PartDraft[];
@@ -63,6 +66,7 @@ export const emptyCloseForm = (): CloseForm => ({
   paymentMethod: null,
   paidTo: "tech",
   paidToByHand: false,
+  notPaid: false,
   other: false,
   parts: [],
   email: "",
@@ -112,10 +116,9 @@ export const doneParts = (form: CloseForm) => ({
   ...taxPart(form),
 });
 
-/** A done close can send only with an amount, a method, a right tax and no bad email: never a silent no-op. */
+/** A close can send only with an amount and a method, or as not paid, a right tax and no bad email: never a silent no-op. */
 export const canGoOn = (form: CloseForm): boolean =>
-  form.amountText !== "" &&
-  form.paymentMethod !== null &&
+  (form.notPaid || (form.amountText !== "" && form.paymentMethod !== null)) &&
   !taxInvalid(form) &&
   emailProblem(form.email) === null;
 
@@ -125,15 +128,27 @@ export type How = "cash" | "card" | "zelle" | "other";
 export const howOf = ({ other, paymentMethod }: CloseForm): How | null =>
   other ? "other" : (paymentMethod as Exclude<How, "other"> | null);
 
-/** Other clears the method until Check or Venmo is picked. */
+/** Other clears the method until Check or Venmo is picked. Any answer means they paid. */
 export function pickHow(form: CloseForm, how: How): CloseForm {
-  if (how !== "other") return { ...pickMethod(form, how), other: false };
-  return form.other ? form : { ...form, other: true, paymentMethod: null };
+  if (how !== "other") return { ...pickMethod(form, how), other: false, notPaid: false };
+  return form.other ? form : { ...form, other: true, notPaid: false, paymentMethod: null };
 }
+
+/** Not paid yet clears how they paid, as nobody did. */
+export const pickNotPaid = (form: CloseForm, notPaid: boolean): CloseForm => ({
+  ...form,
+  notPaid,
+  ...(notPaid && { other: false, paymentMethod: null }),
+});
+
+/** The price of a close: null when it is not paid and has none yet. */
+const priceOf = ({ amountText, notPaid }: CloseForm): number | null =>
+  notPaid && amountText === "" ? null : amountCents(amountText);
 
 /** The one answer of the question sheet, as the full form would hold it if it opens after all. */
 export const answeredWith = (form: CloseForm, method: PaymentMethod): CloseForm => ({
   ...pickMethod(form, method),
+  notPaid: false,
   other: method === "check" || method === "venmo",
 });
 
@@ -155,7 +170,7 @@ export const isPartTyped = (part: TypedPart): boolean =>
 /** What Close job does: a part that is typed but not added first, then the F4 question, then send. */
 export function nextAction(form: CloseForm, part: TypedPart): "part_waits" | "confirm" | "send" {
   if (isPartTyped(part)) return "part_waits";
-  return needsPartsConfirm(amountCents(form.amountText), form.parts) ? "confirm" : "send";
+  return needsPartsConfirm(priceOf(form), form.parts) ? "confirm" : "send";
 }
 
 export type CloseChoice = { kind: "done"; form: CloseForm } | { kind: "canceled"; reason: string };
@@ -165,6 +180,17 @@ export type CloseChoice = { kind: "done"; form: CloseForm } | { kind: "canceled"
  * job is someone else's by then. Null is signed out only, and leaves the field out.
  */
 export const ownId = (userId: string | null) => (userId === null ? {} : { techId: userId });
+
+/** Null while how they paid is missing, or the tax can't be read. */
+function planOf(businessId: string, form: CloseForm, userId: string | null): ClosePlan | null {
+  if (taxInvalid(form)) return null;
+  const { parts, paymentMethod, notPaid, nextTime: nextTimeNote } = form;
+  const all = { businessId, ...ownId(userId), nextTimeNote };
+  if (notPaid) {
+    return { ...all, amountCents: priceOf(form), parts, paymentMethod: null, ...taxPart(form) };
+  }
+  return paymentMethod && { ...all, paymentMethod, ...doneParts(form) };
+}
 
 /** The body for Close job, or null while something it needs is missing. */
 export function closeBody(
@@ -180,18 +206,11 @@ export function closeBody(
       : null;
   }
   const { form } = choice;
-  if (!form.paymentMethod || taxInvalid(form) || emailProblem(form.email)) return null;
+  const close = planOf(businessId, form, userId);
+  if (!close || emailProblem(form.email)) return null;
   const email = customerEmailSchema.safeParse(form.email);
-  const { paymentMethod } = form;
-  const done = {
-    businessId,
-    paymentMethod,
-    ...doneParts(form),
-    ...ownId(userId),
-    nextTimeNote: form.nextTime,
-  };
   return {
-    ...doneCloseBody(done, confirmPartsAboveAmount),
+    ...sharedCloseBody(close, confirmPartsAboveAmount),
     ...(email.success ? { customerEmail: email.data } : {}),
   };
 }

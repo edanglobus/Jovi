@@ -15,6 +15,7 @@ import {
   jobsDayText,
   jobsGroupKind,
   jobsGroupViews,
+  owedOn,
   shortAddress,
   statusWord,
   type TodayPart,
@@ -34,6 +35,7 @@ import {
   originalText,
   timeText,
 } from "../job-words";
+import { owedText, toMarkPaid, type UnpaidJob } from "../not-paid";
 import { whoTakesItRoute } from "../who-takes-it";
 import {
   filtersChip,
@@ -170,7 +172,10 @@ export type RowButton =
       route: NonNullable<ReturnType<typeof whoTakesItRoute>>;
     }
   | { kind: "call"; label: string; name: string; url: string }
-  | { kind: "paid"; label: string; name: string; invoice: UnpaidInvoice };
+  | { kind: "paid"; label: string; name: string; toPay: ToPay };
+
+/** What Mark paid is about: a job closed as not paid (B933), else its sent invoice. */
+export type ToPay = { job: UnpaidJob } | { invoice: UnpaidInvoice };
 
 export interface JobRow {
   id: string;
@@ -224,17 +229,17 @@ function needsYouLine(
   return needsYou === "late" ? lateLine({ ...job, tech }, now) : null;
 }
 
-/** What a row says; with an unpaid invoice, its money too. */
+/** What a row says; what is not paid, with its money too. */
 function lineOf(
   job: JobsTableRow,
   page: JobsTablePage,
   { now }: View,
   part: TodayPart | null,
 ): Pick<JobRow, "line" | "tone"> {
-  const { start, needsYou, unpaidInvoice, status } = job;
+  const { start, needsYou, status } = job;
   const { timeZone } = page;
-  const amount = unpaidInvoice && moneyText(unpaidInvoice.totalCents);
-  const unpaid = amount && t("search.line.unpaid", { amount });
+  const owed = owedOn(job);
+  const unpaid = owed && owedText(owed.cents);
   const reason = needsYouLine(job, page, now);
   if (reason) return { ...reason, line: commas([reason.line, unpaid]) };
   if (needsYou === "unpaid") {
@@ -258,15 +263,27 @@ const isSaidByPart = (status: JobStatus, part: TodayPart | null) =>
 
 /** What its reason asks for, else Mark paid when the customer still owes. */
 const buttonOf = (job: JobsTableRow, title: string, view: View): RowButton | null =>
-  reasonButton(job, title, view) ?? payButton(job, title);
+  reasonButton(job, title, view) ?? payButton(job, title, view);
 
-const payButton = ({ unpaidInvoice }: JobsTableRow, title: string): RowButton | null =>
-  unpaidInvoice && {
-    kind: "paid",
-    label: t("search.markPaid"),
-    name: t("search.markPaidFor", { job: title }),
-    invoice: unpaidInvoice,
-  };
+const paidButton = (toPay: ToPay, title: string): RowButton => ({
+  kind: "paid",
+  label: t("search.markPaid"),
+  name: t("search.markPaidFor", { job: title }),
+  toPay,
+});
+
+/** Closed as not paid: the job is paid, and its invoice with it. */
+function payButton(job: JobsTableRow, title: string, view: View): RowButton | null {
+  const button = jobPayButton(job, title, view);
+  if (button || !job.unpaidInvoice) return button;
+  return paidButton({ invoice: job.unpaidInvoice }, title);
+}
+
+function jobPayButton(job: JobListItem, title: string, view: View): RowButton | null {
+  const { businesses, businessId, me } = view;
+  const unpaid = toMarkPaid(job, actionsIn(businesses, businessId), me.userId);
+  return unpaid && paidButton({ job: unpaid }, title);
+}
 
 function reasonButton(job: JobsTableRow, title: string, view: View): RowButton | null {
   if (job.needsYou === "no_tech") {
@@ -310,7 +327,7 @@ function tableRow(
     title,
     lead: job.customerName,
     ...lineOf(job, page, view, part),
-    amount: job.needsYou || job.unpaidInvoice ? null : amountOf(job),
+    amount: job.needsYou || owedOn(job) ? null : amountOf(job),
     button: buttonOf(job, title, view),
     opens: opensOf(job, view),
   };
@@ -363,6 +380,10 @@ export function jobGroups(page: JobsTablePage, view: View): JobRowGroup[] {
 
 type OwnView = View & { timeZone: string };
 
+/** Closed as not paid: what the customer still owes. */
+const ownOwed = ({ notPaid }: JobListItem): string | null =>
+  notPaid ? owedText(notPaid.totalCents) : null;
+
 /** A tech's own row; its group's title says the day when it is in one. */
 function ownRow(job: JobListItem, view: OwnView, isInDay: boolean): JobRow {
   const { timeZone } = view;
@@ -371,24 +392,26 @@ function ownRow(job: JobListItem, view: OwnView, isInDay: boolean): JobRow {
   const isLeftOpen = isOpen && day < businessClock(view.now, timeZone).day;
   const time = timeText(job.start, timeZone);
   const status = job.status === "accepted" && isInDay ? null : statusText(job.status);
+  const title = jobTitle(job);
   return {
     id: job.id,
-    title: jobTitle(job),
+    title,
     lead: job.customerName,
     line: isLeftOpen
       ? t("search.line.ownNotClosed", {
           when: isInDay ? time : commas([dayText(job.start, timeZone), time]),
         })
       : commas([
+          ownOwed(job),
           isInDay ? null : dayText(job.start, timeZone),
           time,
           isInDay && isOpen && job.address ? shortAddress(job.address) : null,
           status,
           originalText(job, timeZone),
         ]),
-    tone: isLeftOpen ? "warning" : "neutral",
+    tone: isLeftOpen || ownOwed(job) ? "warning" : "neutral",
     amount: paidText(job),
-    button: null,
+    button: jobPayButton(job, title, view),
     opens: opensOf(job, view),
   };
 }

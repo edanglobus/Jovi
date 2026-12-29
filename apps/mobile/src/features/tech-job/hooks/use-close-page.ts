@@ -24,6 +24,7 @@ import {
   nextAction,
   noPart,
   pickMethod,
+  pickNotPaid,
   type TypedPart,
   withQuote,
 } from "../close-form";
@@ -98,6 +99,14 @@ export function useClosePage(
     const withPhoto = hasPhotoRow(mode) ? photo.takeForClose() : null;
     send.mutate({ body, photo: withPhoto, onPhotoLost: photo.lost });
   };
+  const onAnswer = (answer: (form: CloseForm) => CloseForm) => {
+    const answered = answer(filled);
+    clearOutcome();
+    setForm(answer);
+    setAskedFor(answered.amountText);
+    if (nextAction(answered, part) === "confirm") setAskConfirm(true);
+    else sendClose(false, answered);
+  };
   return {
     isReading,
     number: work?.job.number ?? null,
@@ -144,14 +153,8 @@ export function useClosePage(
       else sendClose(false);
     },
     /** How they paid is the last answer: the job closes with it. */
-    onPaid: (method: PaymentMethod) => {
-      const paid = answeredWith(filled, method);
-      clearOutcome();
-      setForm((typed) => answeredWith(typed, method));
-      setAskedFor(paid.amountText);
-      if (nextAction(paid, part) === "confirm") setAskConfirm(true);
-      else sendClose(false, paid);
-    },
+    onPaid: (method: PaymentMethod) => onAnswer((asked) => answeredWith(asked, method)),
+    onNotPaid: () => onAnswer((asked) => pickNotPaid(asked, true)),
     onConfirm: (yes: boolean) => {
       setAskConfirm(false);
       clearOutcome();

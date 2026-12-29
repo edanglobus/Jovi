@@ -53,6 +53,15 @@ export function CloseSheet({
       >
         <Problem outcome={outcome} />
         <HowPaid page={page} isBusy={isBusy} />
+        <Button
+          variant="secondary"
+          loading={sending && page.form.notPaid}
+          loadingLabel={t("close.sending")}
+          disabled={isBusy}
+          onPress={page.onNotPaid}
+        >
+          {t("close.notPaid")}
+        </Button>
         <GroupCard>
           <ListRow
             title={t("close.ask.partsUsed")}

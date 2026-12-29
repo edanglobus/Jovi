@@ -11,6 +11,7 @@ import {
   getJobMoney,
   type JobDetail,
   type JobMoney,
+  type NotPaid,
   taxPercentText,
   toldAndClosed,
   valueOrThrow,
@@ -127,6 +128,34 @@ export function moneyCard(
     return { kind: "failed", message: t("pastJob.money.failed"), retry: t("pastJob.retry") };
   }
   return { kind: "loading", message: t("pastJob.money.loading") };
+}
+
+/** A job closed as not paid (B933): what the customer owes, with the tax, and no split yet. */
+export function owedCard({
+  amountCents,
+  taxBasisPoints,
+  taxCents,
+  totalCents,
+}: NotPaid): MoneyCard {
+  const title = t("pastJob.money.title");
+  if (amountCents === null) {
+    return {
+      kind: "money",
+      title,
+      rows: [{ label: t("newJob.price"), value: t("notPaid.noPrice") }],
+    };
+  }
+  const tax = taxCents
+    ? [
+        { label: t("newJob.price"), value: money(amountCents) },
+        {
+          label: t("priced.taxRate", { rate: taxPercentText(taxBasisPoints ?? 0) }),
+          value: money(taxCents),
+        },
+      ]
+    : [];
+  const owed = { label: t("notPaid.owes"), value: money(totalCents ?? amountCents) };
+  return { kind: "money", title, rows: [...tax, owed] };
 }
 
 export interface TimelineLine {

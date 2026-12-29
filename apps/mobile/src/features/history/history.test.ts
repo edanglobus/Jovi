@@ -111,6 +111,17 @@ describe("history list", () => {
     });
   });
 
+  // Spec: agent-os/specs/2026-12-29-1700-close-not-paid (B933)
+  it("Given a job closed as not paid, then its amount says so", () => {
+    const notPaid = { amountCents: 16_000, taxBasisPoints: null, taxCents: 0, totalCents: 16_000 };
+    const row = historyRow(
+      { ...(page().items[0] as JobListItem), amountCents: null, notPaid },
+      ctx.timeZone,
+    );
+
+    expect(row.amount).toBe("$160 not paid");
+  });
+
   it("Given a job done before its planned day, then its row says both days (B627)", () => {
     const early = { ...(page().items[0] as JobListItem), plannedStart: "2026-11-17T18:00:00.000Z" };
 

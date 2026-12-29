@@ -13,6 +13,7 @@ import {
 import type { MoneyLine } from "@jovi/ui";
 import { t } from "../../i18n";
 import { type CloseBody, withTax } from "./close-form";
+import { owedOf } from "./not-paid";
 
 export { type CloseOutcome, closeOutcome } from "@jovi/shared";
 
@@ -24,6 +25,8 @@ export type Taxed = Pick<ClosePreview, "amountCents" | "taxBasisPoints" | "taxCe
 export type ClosedSummary =
   | { kind: "no_split"; paid: Taxed }
   | { kind: "done"; paid: Taxed; keepCents: Cents; move: BalanceMove }
+  /** Closed, and the customer pays later (B933); null: no price yet. */
+  | { kind: "not_paid"; owedCents: number | null }
   | { kind: "canceled" };
 
 /** Signed ledger cents (positive: the business owes the tech) as words to show. */
@@ -34,13 +37,17 @@ export function balanceMove(cents: number): BalanceMove {
 }
 
 export function closedSummary(close: JobClose): ClosedSummary {
-  return close.money ? moneySummary(close.money) : { kind: "canceled" };
+  if (close.money) return moneySummary(close.money);
+  const owedCents = owedOf(close);
+  return owedCents === undefined ? { kind: "canceled" } : { kind: "not_paid", owedCents };
 }
 
 type SplitMoney = Taxed & Parameters<typeof hasNoSplit>[0] & Pick<ClosePreview, "techShareCents">;
 
 /** The API's split in words: of a close, or of the preview it answered before the signal went. */
-export function moneySummary(money: SplitMoney): Exclude<ClosedSummary, { kind: "canceled" }> {
+type PaidSummary = Extract<ClosedSummary, { kind: "no_split" | "done" }>;
+
+export function moneySummary(money: SplitMoney): PaidSummary {
   if (hasNoSplit(money)) return { kind: "no_split", paid: money };
   return {
     kind: "done",
@@ -143,7 +150,7 @@ export const noSplitLine = (paid: Taxed): MoneyLine => ({
   look: "positive",
 });
 
-export const closedLines = (summary: Exclude<ClosedSummary, { kind: "canceled" }>): MoneyLine[] => [
+export const closedLines = (summary: PaidSummary): MoneyLine[] => [
   ...paidLines(summary.paid),
   ...(summary.kind === "no_split"
     ? [noSplitLine(summary.paid)]
