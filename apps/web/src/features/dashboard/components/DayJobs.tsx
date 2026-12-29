@@ -25,6 +25,7 @@ export interface DayJobActions {
   isMoving: (jobId: string) => boolean;
   onOpenJob: OpenTodayJob;
   onGive: (row: DayRow, to: GiveTo) => void;
+  onAsk: (row: DayRow, techIds: string[]) => void;
   onStep: (row: DayRow, step: OwnStep) => void;
   onDoNow: (job: NowJob) => void;
   /** Held by the mouse; null once it is let go. */
@@ -95,6 +96,7 @@ function Row({ row, ...actions }: { row: DayRow } & DayJobActions) {
             timeZone={actions.timeZone}
             calendar={actions.calendar}
             onGive={(to) => actions.onGive(row, to)}
+            onAsk={(techIds) => actions.onAsk(row, techIds)}
           />
         )
       }

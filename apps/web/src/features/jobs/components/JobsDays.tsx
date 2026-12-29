@@ -15,6 +15,7 @@ import { t } from "../../../i18n";
 import { objects } from "../../brand";
 import { useNow } from "../../ui";
 import { cancelShown } from "../cancel";
+import type { AskTechs } from "../hooks/use-ask-techs";
 import type { CancelJobsView } from "../hooks/use-cancel-jobs";
 import { jobRowId, useFocusOnMoved } from "../hooks/use-focus-on-moved";
 import type { GiveJob, GiveTo } from "../hooks/use-give-job";
@@ -45,6 +46,7 @@ export interface JobsDaysProps {
   onGiveMany: (jobs: readonly JobsTableRow[], to: GiveTo) => void;
   together: GivenTogether;
   cancelMany: CancelJobsView;
+  asking: AskTechs;
   onCopyAddress: (address: string) => void;
   older: JobsPages["older"];
   /** The Not paid pill is on. */
@@ -274,7 +276,7 @@ function Day({
 
 function Line({ row, ...actions }: { row: ListRow } & RowActions) {
   const { job, time, title, line, tech, canGive, step, price, paid, unpaid } = row;
-  const isMoving = actions.give.sending.has(job.id);
+  const isMoving = actions.give.sending.has(job.id) || actions.asking.isAsking(job.id);
   return (
     <JobListLine
       id={jobRowId(job.id)}
@@ -298,6 +300,7 @@ function Line({ row, ...actions }: { row: ListRow } & RowActions) {
             calendar={null}
             isMoving={isMoving}
             onGive={(to) => actions.onGive(row, to)}
+            onAsk={(techIds) => actions.asking.onAsk(job.id, title, techIds)}
           />
         ) : null
       }

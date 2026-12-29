@@ -284,8 +284,20 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 - [x] Given a press beside the jobs, then the browser's own menu opens
 - [x] Given a long press of a finger, then the browser's own menu opens
 - [x] Given a list too narrow for boxes, then its menu has no Choose
+- [x] Given a job with a tech, then Change tech opens the list of who else can go
+- [x] Given an invoice nobody paid, then Mark paid asks how it was paid
 - [x] Given Cancel this job, then it asks about that one and cancels it
 - [x] Given the question is closed with Keep it, then the keyboard goes on from that job
 - [x] Given Copy the address, then it is copied and said; when the browser refuses, it says so
 - [x] Given Assign, then the list of techs of that job opens
 - [x] Given a name that is cut, when the mouse stays on it, then all of it shows
+
+## Ask several techs from a line (B944)
+
+- [x] Given two names are picked, then both are asked at once and one message says how many
+- [x] Given someone took the job meanwhile, then it says that nobody was asked and why
+- [x] Given no answer, another job asked, then the first again, then the first has the same key
+- [x] Given the API asked none of them, then it doesn't say that it worked
+- [x] Given the business is changed before the answer, then the other business hears nothing of it
+- [x] Given a job that has its tech, then its list has no Ask several
+- [x] Given two are asked from the row of Today, then both get the offer and nobody is given the job
