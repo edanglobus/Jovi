@@ -429,6 +429,6 @@ ol.import-lines {
   background: none;
 }
 
-[data-background="servlex"] .import-column:not([data-level="error"]) {
+[data-background="servlex"] .import-column {
   padding-inline: 8px;
 }
