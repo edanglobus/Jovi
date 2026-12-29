@@ -9,6 +9,7 @@ import { createLogger } from "../../../platform/logger";
 import { createFakeErrorReporter } from "../../../platform/monitoring";
 import { createTestEmailCap, createTestUses } from "../../../platform/testing";
 import { createMessagingModule, readUnsubscribeToken } from "../index";
+import { composeCustomerEmail } from "./customer-email";
 
 const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
@@ -280,6 +281,40 @@ describe("prepareCustomerEmail: kind on_the_way (B128)", () => {
     });
 
     expect(answer).toEqual({ outcome: "skipped", reason: "suppressed" });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-28-1400-servlex-look (B940)
+describe("composeCustomerEmail: how to ask", () => {
+  const messageFor = (phone: string | null, replyTo: string | null) =>
+    readyMessage(
+      composeCustomerEmail(
+        { name: "Key Pro", address: fullAddress, suppressed: false, phone },
+        { ...receipt, html: { body: "" }, replyTo },
+        { unsubscribeUrl: () => "https://x.test/stop", webAddress: null },
+      ),
+    );
+
+  it.each([
+    ["both", "+15125550100", "o@x.test", "Questions? Reply to this email or call 512-555-0100."],
+    ["only an address", null, "o@x.test", "Questions? Reply to this email."],
+    ["only a phone", "+15125550100", null, "Questions? Call 512-555-0100."],
+  ])(
+    "Given a business with %s, then the text and the html say it before the address",
+    (_what, phone, replyTo, words) => {
+      const { text, html = "" } = messageFor(phone, replyTo);
+
+      for (const part of [text, html]) {
+        expect(part).toContain(words);
+        expect(part.indexOf(words)).toBeLessThan(part.indexOf("412 7th St"));
+      }
+    },
+  );
+
+  it("Given neither, then there is no Questions line", () => {
+    const { text, html } = messageFor(null, null);
+
+    expect(`${text} ${html}`).not.toContain("Questions?");
   });
 });
 

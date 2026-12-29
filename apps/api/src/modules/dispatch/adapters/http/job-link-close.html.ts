@@ -14,6 +14,7 @@ import {
   taxRateOfText,
   taxRateText,
 } from "@jovi/shared";
+import { look } from "../../../../platform/customer-look";
 import { escapeHtml } from "../../../../platform/html";
 import {
   type CloseAsk,
@@ -104,17 +105,17 @@ const methodOrder = everyMethod(["cash", "card", "zelle", "check", "venmo"]);
 // Amounts and words stay whole: an amount with no room beside the longest word goes under it.
 const style = [
   ".form{display:grid;gap:.75rem}.form .card{display:grid;gap:1.125rem}.form .card>div{min-width:0}",
-  ".form label,.ask{font-size:.9375rem;font-weight:500;color:#3B4350}.form .muted{font-size:.9375rem;line-height:1.4;margin-top:.5rem}.form .error{margin-top:.5rem}",
+  `.form label,.ask{font-size:.9375rem;font-weight:500;color:${look.words}}.form .muted{font-size:.9375rem;line-height:1.4;margin-top:.5rem}.form .error{margin-top:.5rem}`,
   ".form input{margin-top:.5rem;font-size:1.0625rem;font-weight:400;letter-spacing:normal;height:3rem}.form input.big{font-size:1.75rem;font-weight:600;height:3.75rem}.form input::placeholder{color:#6F7682;font-weight:400;opacity:1}",
-  ".switch{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.125rem;margin-top:.5rem;padding:.1875rem;background:#F1EFEA;border:1px solid #E6E3DC;border-radius:.875rem}.switch.two{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}",
+  `.switch{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.125rem;margin-top:.5rem;padding:.1875rem;background:${look.ground};border:1px solid ${look.line};border-radius:.875rem}.switch.two{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}`,
   "[aria-invalid] .switch{border-color:#B42318}",
   ".switch label{position:relative;display:grid;cursor:pointer}.switch span{display:flex;align-items:center;justify-content:center;min-height:2.75rem;padding:.25rem;border-radius:.6875rem;text-align:center;line-height:1.25;overflow-wrap:break-word}",
   ".form .switch input{position:absolute;inset:0;width:100%;height:100%;margin:0;appearance:none;border:0;background:none;box-shadow:none;cursor:pointer}",
-  ".switch input:checked+span{background:#fff;color:#0E1B2B;font-weight:600;box-shadow:0 1px 3px #0E1B2B40}.switch input:focus-visible+span{outline:3px solid #155EEF;outline-offset:1px}",
+  `.switch input:checked+span{background:#fff;color:${look.ink};font-weight:600;box-shadow:0 1px 3px ${look.ink}40}.switch input:focus-visible+span{outline:3px solid #155EEF;outline-offset:1px}`,
   "button.back{width:auto;padding:0;font-weight:400;background:none;border-radius:.25rem}",
-  ".sum{margin:0;padding:.25rem 1.25rem}.sum div{display:flex;flex-wrap:wrap;align-items:center;gap:.125rem .75rem;padding:.75rem 0}.sum div+div{border-top:1px solid #E6E3DC}",
-  ".sum dt{flex:1 1 min-content;min-width:0;overflow-wrap:break-word;color:#5A6270}.sum dd{flex:none;margin:0 0 0 auto;font-weight:500}",
-  ".keeps{padding:0 1.25rem}.keeps dt{font-size:1.125rem;color:#0E1B2B}.keeps dd{font-size:1.625rem;font-weight:600;letter-spacing:-.01em}.keeps div:first-child dd{color:#0B7A55}",
+  `.sum{margin:0;padding:.25rem 1.25rem}.sum div{display:flex;flex-wrap:wrap;align-items:center;gap:.125rem .75rem;padding:.75rem 0}.sum div+div{border-top:1px solid ${look.line}}`,
+  `.sum dt{flex:1 1 min-content;min-width:0;overflow-wrap:break-word;color:${look.quiet}}.sum dd{flex:none;margin:0 0 0 auto;font-weight:500}`,
+  `.keeps{padding:0 1.25rem}.keeps dt{font-size:1.125rem;color:${look.ink}}.keeps dd{font-size:1.625rem;font-weight:600;letter-spacing:-.01em}.keeps div:first-child dd{color:#0B7A55}`,
   ".alert{padding:.875rem 1rem;border-radius:1rem;background:#FEF3F2;color:#B42318;font-weight:500;line-height:1.4}",
   ".closed{padding:0;border-color:#BFE5D5}.closed .top{background:#E6F4EE}.closed .when{display:flex;align-items:center;gap:.5rem;color:#0B7A55;font-weight:600}",
   ".closed h1{margin:.75rem 0 0;font-size:1.125rem;font-weight:500;line-height:1.3;letter-spacing:0}.closed h1 b{display:block;font-size:2.875rem;font-weight:600;line-height:1.15;letter-spacing:-.02em}",

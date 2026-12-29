@@ -11,6 +11,7 @@ import {
   smsUrl,
   taxPercentText,
 } from "@jovi/shared";
+import { look } from "../../../../platform/customer-look";
 import { escapeHtml } from "../../../../platform/html";
 import { giveBackWords } from "../../application/job-link-page";
 import type { HeldJob } from "../../application/ports";
@@ -66,15 +67,15 @@ const text = {
 };
 
 const style = [
-  ".steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.375rem;list-style:none;margin:0 0 1.5rem;padding:0;font-size:.8125rem;color:#5A6270}",
-  ".steps li{border-top:4px solid #E6E3DC;padding-top:.5rem;overflow-wrap:break-word}.steps .on{border-color:#155EEF}.steps [aria-current]{color:#0E1B2B;font-weight:500}",
+  `.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.375rem;list-style:none;margin:0 0 1.5rem;padding:0;font-size:.8125rem;color:${look.quiet}}`,
+  `.steps li{border-top:4px solid ${look.line};padding-top:.5rem;overflow-wrap:break-word}.steps .on{border-color:#155EEF}.steps [aria-current]{color:${look.ink};font-weight:500}`,
   ".job h1{font-size:1.75rem}.job>.muted{margin-top:.25rem}",
   ".ways{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;margin-top:1.25rem}",
   ".ways a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.375rem;min-height:4.25rem;padding:.5rem .25rem;border-radius:1rem;background:#EFF4FF;color:#155EEF;font-size:.9375rem;font-weight:500;text-align:center;text-decoration:none}",
-  ".rows{padding:0}.rows .fact{align-items:flex-start;padding:.875rem 1rem}.rows svg{margin-top:.125rem;color:#5A6270}.rows .muted{display:block}.lines b{white-space:pre-line}",
-  "a.quiet{display:flex;align-items:center;justify-content:center;min-height:2.75rem;margin-top:.25rem;color:#3B4350;font-weight:500;text-decoration:none}",
-  ".pick{padding:0}.pick label{display:flex;align-items:center;gap:.75rem;min-height:3.375rem;padding:.875rem 1rem;font-weight:500;cursor:pointer}.pick label+label{border-top:1px solid #E6E3DC}.pick span{flex:1;min-width:0}",
-  ".pick input{appearance:none;flex:none;width:1.375rem;height:1.375rem;margin:0;padding:0;border:2px solid #6F7682;border-radius:50%;cursor:pointer}.pick input:checked{border:.4375rem solid #0E1B2B}",
+  `.rows{padding:0}.rows .fact{align-items:flex-start;padding:.875rem 1rem}.rows svg{margin-top:.125rem;color:${look.quiet}}.rows .muted{display:block}.lines b{white-space:pre-line}`,
+  `a.quiet{display:flex;align-items:center;justify-content:center;min-height:2.75rem;margin-top:.25rem;color:${look.words};font-weight:500;text-decoration:none}`,
+  `.pick{padding:0}.pick label{display:flex;align-items:center;gap:.75rem;min-height:3.375rem;padding:.875rem 1rem;font-weight:500;cursor:pointer}.pick label+label{border-top:1px solid ${look.line}}.pick span{flex:1;min-width:0}`,
+  `.pick input{appearance:none;flex:none;width:1.375rem;height:1.375rem;margin:0;padding:0;border:2px solid #6F7682;border-radius:50%;cursor:pointer}.pick input:checked{border:.4375rem solid ${look.ink}}`,
   ".why .error{margin-top:.5rem}",
   // "Accepted" and "Directions" stay whole on the smallest phone.
   "@media(max-width:22.5rem){.job{padding:1rem}.steps{gap:.25rem;font-size:.75rem}.ways a{padding:.5rem 0;font-size:.875rem}}",

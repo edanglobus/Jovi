@@ -148,7 +148,7 @@ function badTokens() {
 }
 
 describe("receipt page", () => {
-  it(`Given a receipt token of a done job paid in cash, when GET /r/{token} is opened, then it answers 200 HTML with the business initials, name and phone, "Paid" and the close time in the business's time zone, "Receipt R-<job number>", the job type and amount, "Total paid", "Paid in cash" and "Powered by ${PRODUCT_NAME}"`, async () => {
+  it(`Given a receipt token of a done job paid in cash, when GET /r/{token} is opened, then it answers 200 HTML with the business initials, name and phone, "Paid in cash" and the close time in the business's time zone, "Receipt R-<job number>", the job type and amount, and "Sent with ${PRODUCT_NAME}"`, async () => {
     const { app } = setup();
 
     const { response, html } = await open(app, goodToken());
@@ -165,12 +165,11 @@ describe("receipt page", () => {
     expect(shown).toContain("Receipt R-1042");
     expect(shown).toContain("Lockout");
     expect(shown).toContain("$370.00");
-    expect(shown).toContain("Total paid");
     expect(shown).toContain("Paid in cash");
-    expect(shown).toContain(`Powered by ${PRODUCT_NAME}`);
+    expect(shown).toContain(`Sent with ${PRODUCT_NAME}`);
   });
 
-  it('Given a customer "Maria Garcia" and a tech "Dani Rosen", when the page is shown, then it says "Maria G." with the job address and "Technician: Dani R."', async () => {
+  it('Given a customer "Maria Garcia" and a tech "Dani Rosen", when the page is shown, then it says "Maria G." with the job address and "Done by Dani R."', async () => {
     const { app } = setup();
 
     const { html } = await open(app, goodToken());
@@ -178,7 +177,7 @@ describe("receipt page", () => {
     const shown = shownText(html);
     expect(shown).toContain("Maria G.");
     expect(shown).toContain("412 7th Ave, Park Slope");
-    expect(shown).toContain("Technician: Dani R.");
+    expect(shown).toMatch(/Done by\s*Dani R\./);
     expect(html).not.toContain("Garcia");
     expect(html).not.toContain("Rosen");
   });
@@ -190,12 +189,11 @@ describe("receipt page", () => {
 
     const shown = shownText(html);
     expect(response.status).toBe(200);
-    expect(shown).not.toContain("Technician");
+    expect(shown).not.toContain("Done by");
     expect(shown).not.toContain("null");
     expect(shown).not.toContain("undefined");
     expect(shown).toContain("412 7th Ave, Park Slope");
     expect(shown).toContain("Receipt R-1042");
-    expect(shown).toContain("Total paid");
   });
 
   it.each([
@@ -257,7 +255,7 @@ describe("receipt page", () => {
   });
 
   // Spec: agent-os/specs/2026-12-26-0900-tax-on-top (B718)
-  it("Given a taxed receipt, then the page shows the price, the tax with its rate and the total paid; without tax there is no tax line", async () => {
+  it("Given a taxed receipt, then the page shows the price, the tax with its rate and the total paid; without tax there is neither a tax line nor the total again", async () => {
     const taxed = setup({ answer: found({ taxBasisPoints: 825, taxCents: 3053 }) });
     const plain = setup({ answer: found({}) });
 
@@ -265,18 +263,35 @@ describe("receipt page", () => {
 
     expect(text).toContain("$370.00");
     expect(text).toMatch(/Tax 8\.25%\s*\$30\.53/);
-    expect(text).toMatch(/Total paid\s*\$400\.53/);
-    expect(shownText((await open(plain.app, goodToken())).html)).not.toContain("Tax");
+    expect(text).toMatch(/Lockout\s*\$370\.00\s*Tax[\s\S]*Total paid\s*\$400\.53\s*Done by/);
+    expect(shownText((await open(plain.app, goodToken())).html)).not.toMatch(/Tax|Total/);
   });
 
-  it("Given the receipt page, then the total and when it was paid come first, then the job, the total again and how", async () => {
+  it("Given a receipt, then who it is for, the total and how and when it was paid come first, then the job, who did it and where (B918)", async () => {
     const { app } = setup();
 
     const text = shownText((await open(app, goodToken())).html);
 
     expect(text).toMatch(
-      /R-1042\s*\$370\.00\s*\S*\s*Paid · Dec 17, 3:04 PM\s*Lockout[\s\S]*Total paid\s*\$370\.00\s*Paid in cash/,
+      /R-1042 for Maria G\.\s*\$370\.00\s*Paid in cash, Dec 17, 3:04 PM\s*Lockout\s*\$370\.00\s*Done by\s*Dani R\.\s*Address\s*412 7th Ave/,
     );
+  });
+
+  it("Given a business with a phone, then the receipt says whom to call when something is not right; with no phone it does not (B918)", async () => {
+    const bare = setup({ answer: found({ business: { name: "Lock Pros", phone: null } }) });
+
+    const { html } = await open(setup().app, goodToken());
+
+    expect(shownText(html)).toContain("Something not right?");
+    expect(html).toContain('href="tel:+15125550100"');
+    const quiet = (await open(bare.app, goodToken())).html;
+    expect(quiet).not.toMatch(/Something not right|tel:/);
+  });
+
+  it("Given the receipt page, then it has no blue: the business's page, not ours (B918)", async () => {
+    const { html } = await open(setup().app, goodToken());
+
+    expect(html).not.toMatch(/#155EEF|#1D63ED|#E8F0FF/i);
   });
 
   it('Given names or an address with < > & ", when the page is shown, then they are escaped', async () => {
@@ -309,7 +324,7 @@ describe("receipt page", () => {
     expect(shown).toContain("This link has expired");
     expect(shown).toContain("Lock Pros");
     expect(showsPhone(html)).toBe(true);
-    for (const hidden of ["412 7th", "Technician", "Dani", "Maria", "$", "Total paid", "R-1042"]) {
+    for (const hidden of ["412 7th", "Done by", "Dani", "Maria", "$", "Total paid", "R-1042"]) {
       expect(shown, hidden).not.toContain(hidden);
     }
   });

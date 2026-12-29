@@ -301,3 +301,18 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 - [x] Given the business is changed before the answer, then the other business hears nothing of it
 - [x] Given a job that has its tech, then its list has no Ask several
 - [x] Given two are asked from the row of Today, then both get the offer and nobody is given the job
+
+## What a customer opens (B918)
+
+- [x] Given a receipt, then who it is for, the total and how and when it was paid come first, then the job, the tax, who did it and where
+- [x] Given a business with a phone, then a receipt says whom to call when something is not right; with no phone it does not
+- [x] Given an open estimate, then its buttons are "Yes, do it" and "No, thank you", and it says what yes means
+- [x] Given an approved estimate, then it thanks the customer by first name and says the answer with its day
+- [x] Given any of these pages, then it has no blue
+
+## Emails (B940)
+
+- [x] Given an estimate, a receipt or an invoice, then its amount stands large, with one quiet line under it
+- [x] Given a business a customer can answer, then every customer email says "Reply to this email"; an estimate and an invoice also give the phone; with neither, nothing
+- [x] Given a customer email, then its address, why it came and Unsubscribe are in the same card, Unsubscribe last
+- [x] Given an invite, then it greets by first name, has no picture, and says neither who invited nor the percent

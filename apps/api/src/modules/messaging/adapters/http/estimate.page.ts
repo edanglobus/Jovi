@@ -1,8 +1,8 @@
 // The estimate page (B333): GET and POST /e/{token}, tiny HTML, no login, outside /v1. GET shows
 // the version and changes nothing, as mail scanners open links; only the POST of a button decides.
-// Layout from design/v4/v0-release/customer-approve-estimate.png. The API never logs the
+// Layout from design/v4/servlex-look/10-log-in-and-customer-pages.webp. The API never logs the
 // token: its access log keeps the route pattern only.
-// Spec: agent-os/specs/2026-12-23-1332-estimate-approve-page
+// Specs: agent-os/specs/2026-12-23-1332-estimate-approve-page, 2026-12-28-1400-servlex-look (B918)
 import {
   answerEstimate as answerEstimateRoute,
   type EstimateDecision,
@@ -17,6 +17,7 @@ import {
 } from "@jovi/shared";
 import type { Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { look } from "../../../../platform/customer-look";
 import { escapeHtml } from "../../../../platform/html";
 import {
   type AppEnv,
@@ -53,25 +54,26 @@ const text = {
   number: (number: number) => `Estimate E-${number}`,
   heading: (number: number, customer: string | null) =>
     customer ? `Estimate E-${number} for ${customer}` : `Estimate E-${number}`,
-  validUntil: (day: string) => `valid until ${day}`,
+  goodUntil: (day: string) => `This price is good until ${day}.`,
   tax: (rate: string) => `Tax ${rate}`,
   total: "Total",
-  approve: "Approve estimate",
-  decline: "Decline",
+  approve: "Yes, do it",
+  decline: "No, thank you",
   agree: (name: string) =>
-    `By approving you agree to this price. ${name} will contact you to book a time.`,
+    `By saying yes you agree to this price. ${name} will contact you to book a time.`,
   sentWith: `Sent with ${PRODUCT_NAME}.`,
   answered: { approved: "Estimate approved", declined: "Estimate declined" } satisfies Record<
     EstimateDecision,
     string
   >,
+  thanks: (firstName: string | undefined) => (firstName ? `Thank you, ${firstName}` : "Thank you"),
   changedMind: (phone: string) => `Changed your mind? Call ${phone}`,
   closedTitle: "This estimate is not open anymore",
   closed: "Call the business for a new one, or open the link in their latest email.",
   badTitle: "This link does not work",
   bad: "Open the link from the latest email, or call the business.",
   noAnswerTitle: "We did not get your answer",
-  noAnswer: "Nothing changed. Open the link from the email again and press Approve or Decline.",
+  noAnswer: "Nothing changed. Open the link from the email again and press one of the two buttons.",
   tooBigTitle: "This request is too large",
   tooBig: "Nothing changed. Open the link from the email again.",
   downTitle: "Try again in a minute",
@@ -81,10 +83,10 @@ const text = {
 };
 
 const style = [
-  ".row.tax{padding-bottom:0}.row.total{border-top:0;font-size:1.125rem}",
-  ".item{font-weight:500}",
-  ".note{white-space:pre-line;color:#3B4350}",
-  ".state{font-weight:600;font-size:1.125rem;margin:1.5rem 0 0}",
+  ".row.tax+.row.total{border-top:0;padding-top:0}",
+  `.note{white-space:pre-line;color:${look.words};padding:0 .25rem}`,
+  ".thanks{font-size:1.75rem;line-height:1.2;font-weight:700;letter-spacing:-.02em;margin:1.5rem .25rem 0}",
+  ".state{font-weight:600;font-size:1.0625rem;margin:1.25rem .25rem 0}.thanks+.state{margin-top:.375rem}.state+.muted{margin:.25rem .25rem 0}",
   "footer{margin-top:1.25rem}",
 ].join("");
 
@@ -104,7 +106,7 @@ const row = (left: string, right: string, kind = "") =>
 function linesHtml(facts: Found) {
   const items = facts.lines.map((line) =>
     row(
-      `<div class="item">${escapeHtml(line.text)}</div><div class="muted small">${line.quantity} × ${formatMoney(line.unitCents)}</div>`,
+      `<div>${escapeHtml(line.text)}</div><div class="muted small">${line.quantity} × ${formatMoney(line.unitCents)}</div>`,
       formatMoney(line.totalCents),
     ),
   );
@@ -121,24 +123,27 @@ function linesHtml(facts: Found) {
 
 /** The two buttons, while the version can be decided. No action: it posts to this same link. */
 const answerForm = (name: string) =>
-  `<form method="post"><button type="submit" name="decision" value="approved">&#10003; ${text.approve}</button><button type="submit" name="decision" value="declined" class="quiet">${text.decline}</button></form><footer class="muted">${escapeHtml(text.agree(name))} ${text.sentWith}</footer>`;
+  `<form method="post"><button type="submit" name="decision" value="approved">${text.approve}</button><button type="submit" name="decision" value="declined" class="quiet">${text.decline}</button></form><footer class="muted">${escapeHtml(text.agree(name))} ${text.sentWith}</footer>`;
 
-function answeredHtml({ status, decidedAt, timeZone, business }: Found) {
+function answeredHtml({ status, decidedAt, timeZone, business, customerName }: Found) {
   if (status === "sent") return "";
   const day = decidedAt ? ` · ${dayText(decidedAt, timeZone)}` : "";
   const changedMind =
     status === "declined" && business.phone
       ? `<p class="muted">${escapeHtml(text.changedMind(usPhoneText(business.phone)))}</p>`
       : "";
-  return `<p class="state" role="status">${text.answered[status]}${day}</p>${changedMind}`;
+  const firstName = customerName?.trim().split(/\s+/)[0];
+  const thanks =
+    status === "approved" ? `<p class="thanks">${escapeHtml(text.thanks(firstName))}</p>` : "";
+  return `${thanks}<p class="state" role="status">${text.answered[status]}${day}</p>${changedMind}`;
 }
 
 function estimateHtml(facts: Found) {
   const { business, status, customerName, number, timeZone } = facts;
   const isOpen = status === "sent";
-  const about = isOpen
-    ? `${facts.title} · ${text.validUntil(dayText(facts.validUntil, timeZone))}`
-    : facts.title;
+  const goodUntil = isOpen
+    ? `<div class="muted">${escapeHtml(text.goodUntil(dayText(facts.validUntil, timeZone)))}</div>`
+    : "";
   return page(
     isOpen ? text.number(number) : text.answered[status],
     [
@@ -146,7 +151,7 @@ function estimateHtml(facts: Found) {
       businessHeader(business, facts.logoUrl),
       answeredHtml(facts),
       `<div class="card head"><h1>${escapeHtml(text.heading(number, customerName))}</h1>`,
-      `<div class="sum">${formatMoney(facts.totalCents)}</div><div class="muted">${escapeHtml(about)}</div></div>`,
+      `<div class="sum">${formatMoney(facts.totalCents)}</div><div>${escapeHtml(facts.title)}</div>${goodUntil}</div>`,
       linesHtml(facts),
       facts.note ? `<p class="note">“${escapeHtml(facts.note)}”</p>` : "",
       isOpen ? answerForm(business.name) : `<footer class="muted">${text.sentWith}</footer>`,

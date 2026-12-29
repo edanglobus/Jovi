@@ -2681,9 +2681,10 @@ describe("the paid copy of an invoice", () => {
     expect(world.invoiceMails()).toHaveLength(2);
     const [first, again] = world.invoiceMails();
     for (const body of [again?.text, again?.html]) {
-      expect(body).toContain("$97.43 paid. Thank you.");
+      expect(body).toContain("$97.43");
+      expect(body).toMatch(/paid\. Thank you\./i);
       expect(body).toContain("The PDF is attached.");
-      expect(body).not.toContain("due on receipt");
+      expect(body).not.toMatch(/due on receipt/i);
     }
     expect(again?.attachments).toEqual(first?.attachments);
   });

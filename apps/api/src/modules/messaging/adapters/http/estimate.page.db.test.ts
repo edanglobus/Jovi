@@ -915,8 +915,8 @@ function expectClosed({ status, html }: Page) {
 }
 function expectOpen({ status, html }: Page) {
   expect(status, html).toBe(200);
-  expect(html).toContain("Approve estimate");
-  expect(html).toContain("Decline");
+  expect(html).toContain("Yes, do it");
+  expect(html).toContain("No, thank you");
 }
 const runDue = async (world: World) => {
   await db.admin`

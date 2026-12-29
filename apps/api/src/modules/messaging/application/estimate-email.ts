@@ -5,10 +5,10 @@
 // the database, which marks a failed one and tells the owner (B532).
 // Specs: agent-os/specs/2026-12-23-1332-estimate-approve-page, 2026-12-23-2155-estimate-email-failed,
 // 2026-12-25-1901-email-waits-for-tomorrow
-import { formatMoney, usPhoneText } from "@jovi/shared";
+import { formatMoney } from "@jovi/shared";
 import { z } from "zod";
 import type { EmailCap } from "../../../platform/email-cap";
-import { emailAmount, emailButton, emailLine, emailNote } from "../../../platform/email-html";
+import { emailAmount, emailButton, emailLine } from "../../../platform/email-html";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
 import {
@@ -53,43 +53,24 @@ interface Deps {
 const midSentence = (title: string) =>
   /^[A-Z][a-z]/.test(title) ? `${title[0]?.toLowerCase()}${title.slice(1)}` : title;
 
-/** How to ask, only by what the customer can use; null: nothing. */
-function questionsLine(phone: string | null, canReply: boolean) {
-  const number = phone && usPhoneText(phone);
-  if (canReply) return `Questions? Reply to this email${number ? ` or call ${number}` : ""}.`;
-  return number ? `Questions? Call ${number}.` : null;
-}
-
 /** The words, once as text and once as HTML. */
-function bodyOf(
-  facts: Extract<EstimateEmailFacts, { outcome: "send" }>,
-  link: string,
-  canReply: boolean,
-) {
+function bodyOf(facts: Extract<EstimateEmailFacts, { outcome: "send" }>, link: string) {
   const firstName = facts.customerName?.trim().split(/\s+/)[0];
   const hello = firstName ? `Hi ${firstName},` : "Hi,";
   const street = facts.jobAddress.split(",")[0]?.trim();
-  const intro = `Here is your estimate for the ${midSentence(facts.title)} at ${street}. Tap below to see the items and approve it.`;
+  const intro = `Here is your estimate for the ${midSentence(facts.title)} at ${street}.`;
   const number = `Estimate E-${facts.number}`;
   const total = formatMoney(facts.totalCents);
-  const validUntil = `Valid until ${receiptDate(facts.validUntil, facts.timeZone)}`;
-  const button = "View and approve";
-  const questions = questionsLine(facts.phone, canReply);
+  const validUntil = `Good until ${receiptDate(facts.validUntil, facts.timeZone)}`;
+  const button = "See it and say yes";
   return {
-    text: [
-      hello,
-      intro,
-      [number, total, validUntil].join("\n"),
-      `${button}: ${link}`,
-      ...(questions ? [questions] : []),
-    ].join("\n\n"),
+    text: [hello, intro, [number, total, validUntil].join("\n"), `${button}: ${link}`].join("\n\n"),
     html: {
-      title: hello,
       body: [
+        emailLine(hello),
         emailLine(intro),
-        emailAmount(number, total, validUntil),
+        emailAmount(total, `${number} · ${validUntil}`),
         emailButton(button, link),
-        questions ? emailNote(questions) : "",
       ].join(""),
     },
   };
@@ -134,7 +115,6 @@ export const sendEstimateEmail =
     }
     const key =
       emailId === null ? `estimate-${estimateId}` : sendKey("estimate", emailId, facts.inbox);
-    const replyTo = await replyAddress(businessId);
     const prepared = composeCustomerEmail(
       facts,
       {
@@ -142,8 +122,8 @@ export const sendEstimateEmail =
         to: facts.to,
         kind: "estimate",
         subject: `Your estimate from ${facts.name}: ${formatMoney(facts.totalCents)}`,
-        ...bodyOf(facts, estimateUrl(businessId, estimateId, facts.inbox), replyTo !== null),
-        replyTo,
+        ...bodyOf(facts, estimateUrl(businessId, estimateId, facts.inbox)),
+        replyTo: await replyAddress(businessId),
         idempotencyKey: key,
       },
       { unsubscribeUrl, logoUrl, webAddress },
