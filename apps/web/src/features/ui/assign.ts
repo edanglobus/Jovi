@@ -3,9 +3,12 @@
 // Words keep their `calendar.assign.*` keys.
 // Spec: agent-os/specs/2026-12-18-2131-shared-assign-helpers
 import {
+  addDays,
   businessClock,
   type CalendarJob,
+  DEFAULT_LOCALE,
   type FreeTech,
+  formatDay,
   isFreeTech,
   isGoneCode,
 } from "@jovi/shared";
@@ -221,4 +224,12 @@ export function failureView<Send>(
     reason: assignErrorReason(code),
     onRetry: isNetworkFailure(code) ? () => retry(send) : undefined,
   };
+}
+
+/** "Today", "Tomorrow", "Fri, Jan 1". */
+export function dayName(day: string, now: Date, timeZone: string): string {
+  const today = businessClock(now, timeZone).day;
+  if (day === today) return t("jobs.band.today");
+  if (day === addDays(today, 1)) return t("jobs.band.tomorrow");
+  return formatDay(day, DEFAULT_LOCALE);
 }

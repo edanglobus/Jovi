@@ -177,3 +177,23 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 - [x] Given a draft, a refusal, a busy tech, no connection, a customer with an open job and a tax rate, then each works as in today's form
 - [x] Given who works alone opens Today, then the free hours still ahead say "Free", "Free from 3:45 PM" or "Free all day", and a press starts a job at that time
 - [x] Given the new look is off, then New job is today's panel
+
+## Find on the web (B911)
+
+- [x] Given the sidebar, then Find is its first line with its keys (⌘K on a Mac, Ctrl K elsewhere); on a phone's window it is in the menu
+- [x] Given a press on Find or its keys, then one field opens over the page with the focus in it; the keys again or Escape close it, and the focus goes back
+- [x] Given another dialog is open, then the keys do nothing
+- [x] Given nothing is typed, then New job and the pages the person may open show
+- [x] Given two letters or more, then the jobs that fit show with their time and step, and the customers that fit with their number, street and last job; the typed part is blue
+- [x] Given both open and closed jobs fit, then the open ones come first
+- [x] Given a phone number typed in any way, then its digits are what is looked for
+- [x] Given more fit than show, then it says how many and to keep typing
+- [x] Given a customer fits, then "New job for" the first of them is there; it opens New job with them in it
+- [x] Given a page's name is typed, then that page is there too, the pages of Settings as well
+- [x] Given the arrow keys, then they move over every group; Enter opens what is marked, at first the first one; while it still looks, Enter waits
+- [x] Given a job or a customer is picked, then its panel opens on its page
+- [x] Given nothing fits, then it says so and what can be typed
+- [x] Given one of the two reads fails, then the other shows, with a line and Try again
+- [x] Given a person who may not see jobs or customers, then those are not asked for
+- [x] Given the text typed, then it is never in the page's address, and is forgotten when Find closes
+- [x] Given the new look is off, then there is no Find and the keys do nothing

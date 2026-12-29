@@ -3,13 +3,12 @@ import { shortName } from "@jovi/shared";
 import { DrawerNote, FormSideTitle, TeamHours } from "@jovi/ui/web";
 import { useQuery } from "@tanstack/react-query";
 import { t } from "../../../i18n";
-import { hourLabel, useVisible } from "../../ui";
+import { dayName, hourLabel, useVisible } from "../../ui";
 import { teamDayQuery } from "../api";
 import { draftLength } from "../form";
 import type { NewJobForm } from "../hooks/use-new-job";
 import type { WhenAsked } from "../hooks/use-when-asked";
 import { dayBeside, teamColumns, teamHours, USUAL_MINUTES } from "../team-day";
-import { dayName } from "../when-choices";
 import { withTechs, withWho } from "../who";
 import { WhoGetsIt } from "./WhoGetsIt";
 

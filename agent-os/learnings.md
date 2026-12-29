@@ -1645,3 +1645,4 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-29 [web] (B915) `CustomersPanel` and `TeamPanel` render in node tests with no config loaded, so a `useIsNewLook()` inside them fails there -> the page asks for the look once and passes `isNewLook` down
 - 2026-12-29 [web] (B908) a customer shows one render before their address is filled in, so a focus moved in that render landed in a field that went away -> move the focus a moment later (`setTimeout` 0) when an effect still fills the form
 - 2026-12-29 [web] (B908) blocks of a day are drawn at least one line high, so what starts right after a short job is hidden under it -> `topUnder` in `@jovi/ui` draws the free spot below the block, not at the job's end
+- 2026-12-29 [web] (B911) offline a query waits (`fetchStatus` "paused") with `isLoading` and `isError` both false, so a search said "nothing fits" -> an empty state asks for `data`, or checks "paused" too

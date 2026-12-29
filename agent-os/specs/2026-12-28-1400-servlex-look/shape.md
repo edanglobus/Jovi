@@ -196,3 +196,13 @@ Merge the held PRs first: #1054 changes 30 files of the tech's job page, #1056 t
 - A number from abroad can be whole before its end, so its fields come after a short pause. The fields stay once they came
 - Late at night a job may end after midnight, so "Free now" is there at 11:30 PM
 - The first setup's "add your first job" keeps today's form until its page is drawn (B930)
+
+## Small choices of B911 (Find on the web)
+
+- Who: an owner with a customer on the phone. The question: which job or customer is this? The one action: type and press Enter. What must not change: who may see what
+- It reads what the lists read (`searchJobs`, `searchCustomers`), so it finds what they find. No new API
+- One business is asked, the one Jobs shows, so a row never opens on the wrong business
+- Open jobs before closed ones: a call is almost always about a job that is still on
+- The row is marked from the start, so typing and Enter is enough. While it looks Enter waits, else a fast hand opens New job in place of the job
+- Actions are New job and the pages. More of them (add an expense, invite a tech) when their pages can be opened by a link
+- The phone's Find is a row of its own (B934), with the other phone pages after the iPhone test

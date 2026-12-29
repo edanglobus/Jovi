@@ -15,6 +15,7 @@ import {
   type NewJobSlot,
   PageToolbar,
 } from "../../ui";
+import { useFind } from "../hooks/use-find";
 import { usePhoneWindow } from "../hooks/use-narrow-window";
 import { useSidebarCollapsed } from "../hooks/use-sidebar-collapsed";
 import { useTabTitle } from "../hooks/use-tab-title";
@@ -48,6 +49,7 @@ export function AppShell({
   businesses,
   account,
   isNewLook = false,
+  onGo,
   children,
 }: {
   pathname: string;
@@ -56,6 +58,8 @@ export function AppShell({
   account?: { logOut: () => void; failed: boolean };
   /** For New job (B908); asked by the layout, so the frame needs no settings. */
   isNewLook?: boolean;
+  /** Opens an address of the app; without it there is no Find (B911). */
+  onGo?: ((href: string) => void) | undefined;
   children: ReactNode;
 }) {
   const { collapsed, toggle, itemPicked } = useSidebarCollapsed();
@@ -89,6 +93,11 @@ export function AppShell({
     const timer = setTimeout(() => void loadNewJob().catch(() => undefined), NEW_JOB_LOAD_MS);
     return () => clearTimeout(timer);
   }, [canCreate]);
+  const { openFind, find } = useFind({
+    businesses,
+    onGo: isNewLook ? onGo : undefined,
+    onNewJob: canCreate ? openNewJob : null,
+  });
   useTabTitle(pathname);
   // New job and the bell, on the page's title line (design v4 327:2679).
   const toolbar = (
@@ -116,6 +125,7 @@ export function AppShell({
           collapsed={collapsed}
           onToggle={toggle}
           onItemPicked={itemPicked}
+          onFind={openFind}
           onLogOut={account?.logOut}
         />
       )}
@@ -174,6 +184,7 @@ export function AppShell({
                     <PhoneMenu
                       pathname={pathname}
                       businesses={businesses}
+                      onFind={openFind}
                       onLogOut={account?.logOut}
                     />
                     <AppLogo collapsed />
@@ -188,6 +199,7 @@ export function AppShell({
           </PageToolbar>
         </div>
       </main>
+      {find}
       {newJob ? (
         <NewJobDrawer
           businesses={businesses}
