@@ -446,6 +446,22 @@ Edan, 2026-12-29, of Calendar in a wide window: "use the full size of the screen
 - [x] Given a phone's window, then its layout stays; how a job was paid is only text there too
 - [x] Given the new look is off, then nothing changes
 
+## New job on the phone (B907)
+
+Picture `1-smart-fields.webp`. With the new look on; the rules, the draft and what is sent are today's.
+
+- [x] Given New job opens, then there is one field, "Phone, name or address", and under it the latest customers with their addresses; nothing else is asked yet
+- [x] Given a number, a name or a street is typed, then who fits it shows with the typed part in blue, and Someone new last; with too little typed, the latest ones that fit
+- [x] Given a customer is pressed, then a card says their name, number and address, each with Change, and under it what they had before; then What is it, When, Price to say, Who goes and Before you go in
+- [x] Given Change on the customer, then the search is back, empty; given Change on the address, a customer with several, or a problem with it, then it is a field
+- [x] Given Someone new is pressed, or a whole number that nobody has, then phone, name and address are fields, what was typed is in the right one, and the first empty one has the keyboard; Search again goes back
+- [x] Given an address is typed for someone new, then the ones that fit show in a card under the fields with "Use it as I wrote it" last, and nothing else until one is picked
+- [x] Given a person who may not see customers, or a tech's Add a job, then the three fields show at once
+- [x] Given When, then Now, today at 4:00 PM (while it is ahead), tomorrow at 8:00 AM and Other time are one press each; Other time opens the phone's picker
+- [x] Given a job type, then the page says how long it takes; given a price, then it is big, with Change
+- [x] Given a part is missing, then the one button at the end says which, and a press goes to it; Finish later is in the question after Cancel
+- [x] Given the new look is off, then New job and Add a job are today's
+
 ## The iPhone version for the test (B906)
 
 - [x] Given a `testflight` build, then each person picks the new look on their own phone, and a store build stays on today's

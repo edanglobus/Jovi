@@ -29,11 +29,11 @@ export const onePart = (rows: readonly InboxRow[]): NoticePart[] =>
 
 export function noticeParts(rows: readonly InboxRow[], now: Date): NoticePart[] {
   const withTime = rows.map((row) => ({ row, createdAt: row.notification.createdAt }));
-  return noticeGroups(withTime, now).flatMap(({ key, titleKey, items }) =>
+  return noticeGroups(withTime, now).flatMap(({ key, items }) =>
     onePart(items.map(({ row }) => row)).map((part) => ({
       ...part,
       time: key,
-      ...(part.isFirst && { title: t(titleKey), titleStep: TITLE_STEPS[key] }),
+      ...(part.isFirst && { title: t(`notifications.${key}`), titleStep: TITLE_STEPS[key] }),
     })),
   );
 }

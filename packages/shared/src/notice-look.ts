@@ -71,7 +71,7 @@ export type NoticeTime = (typeof TIMES)[number];
 export function noticeGroups<Notice extends { createdAt: string }>(
   items: readonly Notice[],
   now: Date,
-): { key: NoticeTime; titleKey: `notifications.${NoticeTime}`; items: Notice[] }[] {
+): { key: NoticeTime; items: Notice[] }[] {
   const keyOf = ({ createdAt }: Notice): NoticeTime => {
     const at = Date.parse(createdAt);
     if (now.getTime() - at < HOUR_MS) return "now";
@@ -80,7 +80,6 @@ export function noticeGroups<Notice extends { createdAt: string }>(
   };
   return TIMES.map((key) => ({
     key,
-    titleKey: `notifications.${key}` as const,
     items: items.filter((item) => keyOf(item) === key),
   })).filter((group) => group.items.length > 0);
 }

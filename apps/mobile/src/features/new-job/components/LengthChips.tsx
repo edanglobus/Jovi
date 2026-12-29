@@ -51,6 +51,7 @@ export function LengthChips({
       />
       {otherOpen ? (
         <Input
+          isCard
           label={t("newJob.length.otherField")}
           value={otherTapped ? typed : String(minutes)}
           onChangeText={(value) => {

@@ -69,6 +69,8 @@ export function useAddressSuggestions(input: {
       setOpen(true);
       search.type(text);
     },
+    /** What is typed stays as it is, with no list under it. */
+    close: () => setOpen(false),
     pick: async (row: AddressRow) => {
       setOpen(false);
       await search.pick(row, onPick);

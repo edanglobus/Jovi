@@ -1,6 +1,6 @@
 // Phone ListRow (design/v4/ux-review/phone-owner-today.png): one row of a GroupCard. An icon or an
 // avatar, title and line, then what sits at the end; the end moves under the title when narrow.
-import type { StepColor } from "@jovi/shared";
+import { foundPart, type StepColor } from "@jovi/shared";
 import { type ReactNode, useState } from "react";
 import { Pressable, Text, useWindowDimensions, View, type ViewProps } from "react-native";
 import { useNewGroups } from "../group-look";
@@ -20,6 +20,8 @@ export type ListRowProps = Omit<NativeProps<ViewProps>, "children"> & {
   /** The start of `title` that stands out ("Grace Kim" of "Grace Kim, Rekey"); the title stays on one line then. */
   lead?: string | undefined;
   line?: string;
+  /** What was typed to find this row: that part is blue in the title, else in the line. */
+  typed?: string | undefined;
   /** The line's color: good for who is free first, warning for what can't wait, error for what is late. */
   tone?: ListRowTone;
   /** Before the title. */
@@ -192,11 +194,32 @@ function End({ amount, value, news, end, opens, picked, checked }: EndProps) {
   );
 }
 
+/** Words with the typed part in blue; `typed` undefined: plain words. */
+function Found({ text, typed }: { text: string; typed: string | undefined }) {
+  const part = typed ? foundPart(text, typed) : null;
+  if (!part) return text;
+  return (
+    <>
+      {text.slice(0, part.start)}
+      <Text className="font-[600] text-text-link">{text.slice(part.start, part.end)}</Text>
+      {text.slice(part.end)}
+    </>
+  );
+}
+
+type TitleProps = { title: string; lead: string | undefined; typed: string | undefined };
+
 /** With large text the title goes on under itself: nothing is cut then. */
-function Title({ title, lead }: { title: string; lead: string | undefined }) {
+function Title({ title, lead, typed }: TitleProps) {
   const { fontScale } = useWindowDimensions();
   const look = `font-sans text-body ${useNewGroups() ? "font-[600]" : "font-[500]"} text-text-primary`;
-  if (!lead || !title.startsWith(lead)) return <Text className={look}>{title}</Text>;
+  if (!lead || !title.startsWith(lead)) {
+    return (
+      <Text className={look}>
+        <Found text={title} typed={typed} />
+      </Text>
+    );
+  }
   return (
     <Text numberOfLines={fontScale > 1 ? undefined : 1} className={look}>
       {lead}
@@ -205,11 +228,29 @@ function Title({ title, lead }: { title: string; lead: string | undefined }) {
   );
 }
 
+type WordsProps = TitleProps & { line: string | undefined; tone: ListRowTone };
+
+function Words({ line, tone, ...title }: WordsProps) {
+  const { typed } = title;
+  const isInTitle = Boolean(typed && foundPart(title.title, typed));
+  return (
+    <View className="min-w-0 flex-1">
+      <Title {...title} />
+      {line ? (
+        <Text className={`font-sans text-body-small ${LINE_TONES[tone]}`}>
+          <Found text={line} typed={isInTitle ? undefined : typed} />
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
 export function ListRow({
   title,
   spokenTitle = title,
   lead,
   line,
+  typed,
   tone = "neutral",
   icon,
   iconColor,
@@ -266,12 +307,7 @@ export function ListRow({
         className={`min-h-11 shrink grow flex-row items-center gap-3 px-4 py-[11px] ${isWide ? "basis-52" : "basis-40"}`}
       >
         <Start icon={icon} iconColor={iconColor} avatar={avatar} date={date} />
-        <View className="min-w-0 flex-1">
-          <Title title={title} lead={lead} />
-          {line ? (
-            <Text className={`font-sans text-body-small ${LINE_TONES[tone]}`}>{line}</Text>
-          ) : null}
-        </View>
+        <Words title={title} lead={lead} line={line} typed={typed} tone={tone} />
       </Part>
       <End
         amount={amount}

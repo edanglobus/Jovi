@@ -36,6 +36,7 @@ export function MorePart({
     >
       {isOwn ? (
         <Input
+          isCard
           label={t("newJob.price")}
           value={draft.price}
           onChangeText={(value) => form.update("price", value)}
@@ -46,6 +47,7 @@ export function MorePart({
         />
       ) : (
         <Input
+          isCard
           label={t("priced.tax")}
           placeholder={t("priced.noTax")}
           value={draft.tax ?? taxRateText(savedRate)}
@@ -66,12 +68,14 @@ export function MorePart({
         />
       ) : null}
       <Input
+        isCard
         label={t("newJob.aptNote")}
         placeholder={t("newJob.aptNote.placeholder")}
         value={draft.aptNote}
         onChangeText={(value) => form.update("aptNote", value)}
       />
       <Input
+        isCard
         label={t("newJob.email.label")}
         hint={t("newJob.email.hint")}
         placeholder={t("newJob.email.placeholder")}

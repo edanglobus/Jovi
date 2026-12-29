@@ -313,7 +313,7 @@ export const moreLabel = (draft: NewJobDraft, isOwn = false): string => {
   return t(isOwn ? "addJob.more.add" : "newJob.more.add");
 };
 
-/** "$120 to $220", or "" when the job type has no range. */
+/** "$120 to $220", "$150" for one price, or "" when the job type has no range. */
 function priceRange(
   jobType: JobType | undefined,
   key: "newJob.price.usual" | "newJob.price.range",
@@ -321,7 +321,9 @@ function priceRange(
   if (!jobType || jobType.priceMinCents === null || jobType.priceMaxCents === null) return "";
   const money = (cents: number) =>
     formatMoney(cents as Cents, undefined, undefined, { trimZeroCents: true });
-  return t(key, { min: money(jobType.priceMinCents), max: money(jobType.priceMaxCents) });
+  const [min, max] = [money(jobType.priceMinCents), money(jobType.priceMaxCents)];
+  if (min === max) return key === "newJob.price.usual" ? t("newJob.price.usualOne", { min }) : min;
+  return t(key, { min, max });
 }
 
 /** "Usually $120 to $220", said with Price. */

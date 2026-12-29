@@ -7,8 +7,8 @@ const NOW = new Date(2026, 11, 29, 14, 0);
 const notice = (id: string, at: Date, category = "job_taken") =>
   ({ id, category, createdAt: at.toISOString() }) as ClientListedNotification;
 const told = (notices: ClientListedNotification[], now = NOW) =>
-  noticeGroups(notices, now).map(({ titleKey, items }) => [
-    noticeTimeTexts[titleKey],
+  noticeGroups(notices, now).map(({ key, items }) => [
+    noticeTimeTexts[`notifications.${key}`],
     ...items.map(({ id }) => id),
   ]);
 

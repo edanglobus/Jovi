@@ -57,7 +57,7 @@ export function NotificationsPanel({
       {state === "ready" ? (
         isNewLook ? (
           noticeGroups(items, now).map((group) => (
-            <NoticeGroup key={group.key} title={t(group.titleKey)}>
+            <NoticeGroup key={group.key} title={t(`notifications.${group.key}`)}>
               {group.items.map((item) => row(item, noticeMark(item)))}
             </NoticeGroup>
           ))
