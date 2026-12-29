@@ -159,8 +159,8 @@ describe("Close the job", () => {
     expect(ways.choices.map(({ label }) => label)).toEqual([
       "Cash",
       "Card",
-      "Check",
       "Zelle",
+      "Check",
       "Venmo",
       "Not paid yet",
     ]);
@@ -169,6 +169,16 @@ describe("Close the job", () => {
     await page.press("Close, not paid");
     expect(api.asked("closeJob")[0]?.body).toMatchObject({ result: "not_paid", parts: [] });
     expect(page.parts("BluePage")[0]).toMatchObject({ line: "The customer didn't pay yet." });
+  });
+
+  it("Given another price is typed, then the one told on the phone stays under it", async () => {
+    const { page } = await openClose();
+    await page.press("The amount was different");
+    expect(page.words()).not.toContain("The price told was $160.");
+    const [price] = page.parts("AmountInput") as [{ onChangeText: unknown }];
+    (price.onChangeText as (text: string) => void)("$180");
+    await settle();
+    expect(page.words()).toContain("The price told was $160.");
   });
 
   it("Given Other, then it asks which one, and Back returns", async () => {

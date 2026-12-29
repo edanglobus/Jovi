@@ -51,7 +51,7 @@ vi.mock("../shell", async () => ({
 // The door loads its parts with `require`, which the stand-ins don't reach.
 vi.mock("../do-now", () => vi.importActual("../do-now/components/DoNow"));
 vi.mock("../new-job", () => ({ UnfinishedJobs: () => null }));
-vi.mock("../appearance", () => ({ useDayOnPage: () => undefined }));
+vi.mock("../appearance", () => ({ useDayOnPage: () => undefined, useIsNewLook: () => false }));
 vi.mock("../set-up", () => ({ StartBusinessCard: () => null }));
 vi.mock("../my-schedule", () => ({ hasScheduleRow: () => true, MyScheduleLink: () => null }));
 vi.mock("../team", () => ({

@@ -53,7 +53,10 @@ export function BottomSheet({
           <View className="gap-3 px-4 pt-4">
             <View className="flex-row items-start gap-3">
               <View className="min-w-0 flex-1 gap-0.5 pt-1">
-                <Text role="heading" className="font-sans text-heading-2 text-text-primary">
+                <Text
+                  role="heading"
+                  className="font-sans text-title text-[20px] leading-[26px] text-text-primary"
+                >
                   {title}
                 </Text>
                 {line ? (
@@ -68,6 +71,8 @@ export function BottomSheet({
               </View>
               <IconButton
                 icon="x"
+                look="quiet"
+                size={32}
                 accessibilityLabel={close.label}
                 disabled={close.disabled ?? false}
                 onPress={close.onPress}

@@ -1,5 +1,5 @@
 // Phone StepGroup (design/v4/servlex-look): a title in the color of its step, then its rows in one card
-// with lines that start at the words. Its rows are JobRows.
+// with lines as wide as the words. Its rows are JobRows.
 
 import type { StepColor } from "@jovi/shared";
 import { Children, isValidElement, type ReactNode } from "react";
@@ -22,7 +22,7 @@ export type StepGroupProps = {
 
 export function StepGroup({ title, color, end, children, more }: StepGroupProps) {
   const rows = Children.toArray(children);
-  const line = "ms-4 border-t border-border-default";
+  const line = "mx-4 border-t border-border-default";
   return (
     <View className="gap-2">
       {title ? <GroupTitle title={title} color={color} end={end} /> : null}

@@ -23,7 +23,7 @@ interface Said {
   /** Its day, when the group's title doesn't say it. */
   day: string | null;
   /** Why it needs a look, in the words of the row before the new look; null: nothing. */
-  why: { text: string; color: StepColor } | null;
+  why: { text: string; color: StepColor | undefined } | null;
   /** "Originally Dec 13" of a moved job (B627). */
   moved: string | null;
 }

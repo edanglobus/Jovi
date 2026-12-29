@@ -22,6 +22,7 @@ export function ChoiceChips<T extends string>({
   disabled = false,
   more,
   oneLine = false,
+  hideLabel = false,
 }: {
   label: string;
   choices: readonly Choice<T>[];
@@ -34,15 +35,19 @@ export function ChoiceChips<T extends string>({
   more?: { label: string; onMore: () => void } | undefined;
   /** One line that moves sideways, out to the page's edges (names can be many and long). */
   oneLine?: boolean;
+  /** Keeps the label for screen readers only: what stands over the chips says it already. */
+  hideLabel?: boolean;
 }) {
   const isNew = useNewGroups();
   return (
     <View role="radiogroup" aria-label={label} className="gap-1.5">
-      <Text
-        className={`font-sans text-label font-[500] text-text-secondary ${isNew ? "px-1" : ""}`}
-      >
-        {label}
-      </Text>
+      {hideLabel ? null : (
+        <Text
+          className={`font-sans ${isNew ? "px-1 text-title leading-[24px] text-text-primary" : "text-label font-[500] text-text-secondary"}`}
+        >
+          {label}
+        </Text>
+      )}
       {/* The chips are 40 high in a 44 target, so the rows keep 8 between them. */}
       <Line isOne={oneLine}>
         {choices.map((choice) => {

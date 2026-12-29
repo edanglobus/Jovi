@@ -106,6 +106,8 @@ Where a screen is in two sections, the later one in this list wins:
   the customer, who added it, the business's own fields. A closed job of the owner's own has the blue card over the tabs, not a page
 - **Web Jobs** (B910): "Needs you" stands first when a job of an earlier day is left (late, no tech, not closed, not paid). Filters stays beside the
   search: dates, techs, payments. The line under the list says how many jobs and what was paid. Under Not paid each line has Mark paid. Import stays
+- **Phone Jobs** (B948): the pills are as drawn, then Filters. Today stands in its parts (Needs you, Now, Still to do today, Done today). Under Not paid each line has
+  Mark paid, so its money is in the red line and not at the end. "Not yet" is "Not paid yet", and Venmo is there too
 - **Web Calendar** (B932): the arrows, Today and Day / Week stay over the seven days. The Week has the same solid jobs, a tech's head says when they are free.
   In a phone's window the list and the hours of the techs stay, in the same colors
 - **Customer pages and emails** (B918, B940): there is no invoice page and no receipt PDF, so "How to pay" and "Save the receipt" are not there. Some

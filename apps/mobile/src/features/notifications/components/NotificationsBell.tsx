@@ -4,6 +4,7 @@ import { CountBadge, IconButton, themed } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { View } from "react-native";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { useSignedIn } from "../../auth";
 import { useUnread } from "../hooks/use-unread";
 
@@ -15,10 +16,11 @@ function Bell() {
   const styles = useStyles();
   const router = useRouter();
   const unread = useUnread();
+  const isNewLook = useIsNewLook();
   return (
-    <View style={styles.round}>
+    <View style={isNewLook ? undefined : styles.round}>
       <IconButton
-        look="bare"
+        look={isNewLook ? "round" : "bare"}
         size={44}
         icon="bell"
         accessibilityLabel={

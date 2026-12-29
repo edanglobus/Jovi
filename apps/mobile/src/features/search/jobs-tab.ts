@@ -49,6 +49,7 @@ import {
   type SearchContext,
   type SearchPicks,
   type StateWords,
+  type StatusPick,
   stateCard,
   statusLabel,
 } from "./search";
@@ -66,14 +67,20 @@ const isNarrowed = ({ quick, picks, q }: TabFilters) =>
   quick !== null || q.trim() !== "" || Object.values(picks).some((pick) => pick !== null);
 
 /** All, Needs you, In progress, Unpaid and Canceled are one choice; any other chip opens the filter sheet. */
-const QUICK_CHIPS = ["all", "needs_you", "in_progress", "unpaid", "canceled"];
+const QUICK_CHIPS = ["all", "needs_you", "in_progress", "unpaid", "canceled", "to_do", "done"];
+/** A chip that is a status of the sheet. */
+const CHIP_STATUS: Record<string, StatusPick | undefined> = {
+  to_do: "open",
+  done: "done",
+  canceled: "canceled",
+};
 export const isQuickChip = (id: string) => QUICK_CHIPS.includes(id);
 
 export function pressChip(id: string, filters: TabFilters): TabFilters {
   return {
     ...filters,
     quick: id === "needs_you" || id === "in_progress" || id === "unpaid" ? id : null,
-    picks: { ...filters.picks, status: id === "canceled" ? "canceled" : null },
+    picks: { ...filters.picks, status: CHIP_STATUS[id] ?? null },
   };
 }
 
@@ -146,6 +153,31 @@ export function jobsChips(
   ];
 }
 
+/** The new look (design/v4/servlex-look 21): All, To do, Done and Not paid fit side by side. What needs you is the list's first group. */
+export function newJobsChips(
+  ctx: SearchContext,
+  businesses: BusinessActions,
+  { quick, picks }: TabFilters,
+): FilterChip[] {
+  const { status } = picks;
+  const isCanceled = status === "canceled";
+  const unpaid: FilterChip = {
+    id: "unpaid",
+    label: t("search.chip.unpaid"),
+    on: quick === "unpaid",
+    color: "late",
+  };
+  const picked = pickChips(isCanceled ? picks : { ...picks, status: null }, ctx);
+  return [
+    { id: "all", label: t("search.chip.all"), on: quick === null && status === null },
+    { id: "to_do", label: t("search.chip.toDo"), on: status === "open" },
+    { id: "done", label: statusLabel("done"), on: status === "done", color: "done" },
+    ...(seesUnpaid(actionsIn(businesses, ctx.businessId)) ? [unpaid] : []),
+    ...picked.map((label, index) => ({ id: `pick-${index}`, label, on: true })),
+    { id: "filters", label: filtersChip(picks), on: false },
+  ];
+}
+
 /** What every ask of the table has: with it, unpaid jobs need you too. */
 const IN_TABLE = { withUnpaid: true } as const;
 
@@ -211,6 +243,8 @@ export interface JobRowGroup {
   title?: string;
   count?: string;
   color?: StepColor;
+  /** At the end of its title in the new look, in place of how many: "$396.50". */
+  end?: string;
   /** Done today: it starts as one line, when there is something to do over it. */
   isFinished?: boolean;
   rows: JobRow[];
@@ -361,14 +395,19 @@ function tableRow(
 const whyOwed = (cents: number | null) =>
   cents === null ? t("search.line.noPriceYet") : owedText(cents);
 
-/** Why a row needs a look, for the new look: late and not paid are red, the rest orange. */
+/** With no tech the button says it all, so the line is quiet, as drawn. */
+const whyColor = (needsYou: JobsTableRow["needsYou"]): StepColor | undefined => {
+  if (needsYou === "no_tech") return undefined;
+  return needsYou === "late" ? "late" : "needsTech";
+};
+
+/** Why a row needs a look, for the new look: late and not paid are red. */
 function whyOf(job: JobsTableRow, page: JobsTablePage, { now }: View) {
   const reason = needsYouLine(job, page, now);
   const owed = owedOn(job);
   const unpaid = owed && whyOwed(owed.cents);
   if (reason) {
-    const color: StepColor = job.needsYou === "late" ? "late" : "needsTech";
-    return { text: commas([reason.line, unpaid]), color };
+    return { text: commas([reason.line, unpaid]), color: whyColor(job.needsYou) };
   }
   if (!unpaid) return null;
   // Only Needs you holds jobs of any day.
@@ -427,6 +466,32 @@ export function jobGroups(page: JobsTablePage, view: View): JobRowGroup[] {
     color: groupColor(group, page.today),
     rows: group.rows.map((job) => tableRow(job, page, view, group.part)),
   }));
+}
+
+/** The Not paid list of the new look: one red group with its sum, and in each line the money and its day. */
+export function unpaidGroup(page: JobsTablePage, view: View): JobRowGroup[] {
+  const { today, timeZone, totals } = page;
+  const rows = jobsGroupViews(page).flatMap((group) => group.rows);
+  if (rows.length === 0) return [];
+  return [
+    {
+      id: "unpaid",
+      title: t("search.chip.unpaid"),
+      color: GROUP_COLORS.unpaid,
+      end: moneyText(totals.unpaidCents),
+      rows: rows.map((job) => {
+        const cents = owedOn(job)?.cents ?? null;
+        const money = cents === null ? t("search.line.noPrice") : moneyText(cents);
+        const day = job.day === today ? null : dayText(job.start, timeZone);
+        const row = tableRow(job, page, view, null);
+        const why = { text: commas([money, day]), color: GROUP_COLORS.unpaid };
+        return {
+          ...row,
+          look: rowLook(job, { timeZone, tech: null, day: null, moved: null, why }),
+        };
+      }),
+    },
+  ];
 }
 
 type OwnView = View & { timeZone: string };

@@ -44,7 +44,7 @@ const TOP = { textAlignVertical: "top" } as const;
 const LTR = { direction: "ltr" } as const;
 
 /** The search box of the Servlex look: a quiet gray field with no line until it is typed in. */
-const QUIET = "border-transparent bg-bg-hover";
+const QUIET = "border-transparent bg-bg-selected";
 const CARD = "border-transparent bg-bg-card";
 
 function lineOf(error: string | undefined, focused: boolean) {
@@ -91,6 +91,7 @@ export function Input({
   const colors = useColors();
   const [focused, setFocused] = useState(false);
   const ground = useGround({ focused, error, icon, isCard });
+  const height = useNewGroups() && icon === "search" ? "min-h-11" : "min-h-12";
   useAnnounce(error);
   // React Native has no link from a field to its line, so the spoken hint says it.
   const spoken = [accessibilityHint, error ?? hint].filter(Boolean).join(". ");
@@ -107,7 +108,7 @@ export function Input({
       )}
       <View
         style={ltr ? LTR : undefined}
-        className={`min-h-12 flex-row rounded-card border ${ground} ${disabled ? "opacity-50" : "opacity-100"}`}
+        className={`${height} flex-row rounded-card border ${ground} ${disabled ? "opacity-50" : "opacity-100"}`}
       >
         {icon ? (
           <View aria-hidden className="self-center ps-4">

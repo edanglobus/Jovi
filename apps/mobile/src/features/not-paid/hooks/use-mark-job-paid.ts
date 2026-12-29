@@ -46,7 +46,8 @@ export function useMarkJobPaid({ businessId, job, asksWho, onClose }: Input) {
     };
   }, []);
 
-  const body = paidBody(businessId, draft, { who: asksWho });
+  const bodyOf = (from: PaidDraft) => paidBody(businessId, from, { who: asksWho });
+  const body = bodyOf(draft);
 
   /** What the list says; null: the sheet stays open and says why. */
   async function send(full: MarkPaidBody): Promise<PaidNote | null> {
@@ -71,13 +72,14 @@ export function useMarkJobPaid({ businessId, job, asksWho, onClose }: Input) {
     }
   }
 
-  async function press(confirmPartsAboveAmount: boolean) {
-    if (body === null || running.current) return;
+  async function press(confirmPartsAboveAmount: boolean, from = draft) {
+    const full = bodyOf(from);
+    if (full === null || running.current) return;
     running.current = true;
     setBusy(true);
     setProblem(null);
     setAsksParts(false);
-    const note = await send({ ...body, confirmPartsAboveAmount });
+    const note = await send({ ...full, confirmPartsAboveAmount });
     running.current = false;
     setBusy(false);
     if (note && isShown.current) onClose(note);
@@ -98,6 +100,11 @@ export function useMarkJobPaid({ businessId, job, asksWho, onClose }: Input) {
     missing: missingForPaid(draft),
     canSend: body !== null && !busy,
     onSend: () => void press(false),
+    /** An answer that is sent at once. */
+    onAnswer: (next: PaidDraft) => {
+      setDraft(next);
+      void press(false, next);
+    },
     onSendAnyway: () => void press(true),
     onKeepTyping: () => setAsksParts(false),
     // An answer on its way decides what shows.

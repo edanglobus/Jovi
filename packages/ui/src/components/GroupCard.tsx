@@ -68,7 +68,7 @@ type OpenProps = { [Key in HeadKey]: GroupCardProps[Key] | undefined } & {
   rest: NativeProps<ViewProps>;
 };
 
-/** On a page of the Servlex look: the title over the card, and lines that start at the words. */
+/** On a page of the Servlex look: the title over the card, and lines as wide as the words. */
 function OpenGroup({
   title,
   titleStep,
@@ -111,7 +111,7 @@ function OpenGroup({
         <View className="overflow-hidden rounded-sheet bg-bg-card">
           {rows.map((row, index) => (
             <View key={isValidElement(row) ? row.key : String(row)}>
-              {index > 0 ? <View className="ms-4 border-t border-border-default" /> : null}
+              {index > 0 ? <View className="mx-4 border-t border-border-default" /> : null}
               {row}
             </View>
           ))}

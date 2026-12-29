@@ -4,6 +4,7 @@ import { type Cents, formatMoney, MAX_NEXT_TIME_NOTE, missingForClose } from "@j
 import { Button, FormNote, GroupCard, Input, SheetPage } from "@jovi/ui";
 import { errorMessage, t } from "../../../i18n";
 import { useIsNewLook } from "../../appearance";
+import { moneyText } from "../../job-words";
 import { useCloseInsets } from "../../shell";
 import { customerPays, emailProblem, isQuote } from "../close-form";
 import type { ClosePage } from "../hooks/use-close-page";
@@ -63,12 +64,14 @@ function Done({ page, whose }: { page: ClosePage; whose: WhoseJob }) {
   const { filled, form, setForm, sending, preview, priceTold } = page;
   const waits = photoWaitsNote(page);
   const Paid = useIsNewLook() ? PaidPart : PaidCard;
+  const isTold = isQuote(filled, priceTold);
   return (
     <>
       <Paid
         form={form}
         amountText={filled.amountText}
-        isTold={isQuote(filled, priceTold)}
+        isTold={isTold}
+        told={isTold || priceTold === null ? null : moneyText(priceTold)}
         techName={page.techName}
         asksWho={page.asksWhoPaid}
         notPaidHint={notPaidHint(filled.amountText, whose)}
@@ -161,6 +164,7 @@ function Footer({
   onBack: () => void;
 }) {
   const problem = problemOf(page);
+  const isNewLook = useIsNewLook();
   const { filled } = page;
   const amount = formatMoney(customerPays(filled) as Cents);
   const label = filled.notPaid
@@ -184,7 +188,7 @@ function Footer({
         </Button>
       ) : (
         <Button
-          icon="check"
+          {...(!isNewLook && { icon: "check" as const })}
           loading={page.sending}
           loadingLabel={t(isCanceled ? "close.sendingCanceled" : "close.sending")}
           disabled={!page.canSend}

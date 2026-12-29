@@ -2,7 +2,17 @@
 // a fake API. The list before it: jobs-screen.test.ts, jobs-not-paid.test.ts.
 import type { JobsTableRow } from "@jovi/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fakeRoutes, good, leave, open, seen, start } from "../../../test/screen.fake";
+import {
+  bad,
+  fakeRoutes,
+  good,
+  held,
+  leave,
+  open,
+  seen,
+  settle,
+  start,
+} from "../../../test/screen.fake";
 import { JobsList } from "./screens/JobsList";
 
 vi.mock("../appearance", () => ({ useIsNewLook: () => true }));
@@ -121,11 +131,12 @@ const done: JobsTableRow = {
 };
 
 let rows: JobsTableRow[];
+let api: ReturnType<typeof fakeRoutes>;
 beforeEach(async () => {
   await start("2026-12-22T20:10:00.000Z");
   seen.businesses = { [A]: OWNER };
   rows = [notPaid, noTech, arrived, done];
-  fakeRoutes({
+  api = fakeRoutes({
     getBusinessTimeZone: () => good({ timeZone: "America/Chicago" }),
     searchJobsTable: () => table(rows),
     searchJobs: () => good({ items: rows, nextCursor: null, totals: [] }),
@@ -146,6 +157,7 @@ describe("Jobs in the new look", () => {
   it("Given jobs at several steps, then each group has the color of what it holds and each row its step's word", async () => {
     const page = await open(JobsList);
 
+    expect(groups(page)[0]).toEqual(["Needs you", "needsTech"]);
     expect(groups(page)).toEqual(
       expect.arrayContaining([
         ["Needs you", "needsTech"],
@@ -173,11 +185,13 @@ describe("Jobs in the new look", () => {
     expect(rowOf(next, "Grace Kim")?.line).toBe("Lock change, not paid, no price yet, Dec 19");
   });
 
-  it("Given a job with no tech, then its line is orange", async () => {
+  it("Given a job with no tech, then its line is quiet: the button says it", async () => {
+    seen.businesses = { [A]: [...OWNER, "job.assign"] };
     const page = await open(JobsList);
     expect(rowOf(page, "Nina Patel")).toMatchObject({
       line: "Lock change, 3:00 PM, no tech yet",
-      lineColor: "needsTech",
+      lineColor: undefined,
+      action: { label: "Assign" },
     });
   });
 
@@ -188,8 +202,16 @@ describe("Jobs in the new look", () => {
     expect(rowOf(page, "Tom Reed")).toMatchObject({ end: { top: "$140", under: "Done" } });
   });
 
-  it("Given Not paid is pressed, then its pill and every title are red", async () => {
-    rows = [{ ...notPaid, needsYou: null, day: TODAY }];
+  it("Given Not paid is pressed, then its pill is red and one red group has the sum, the money and its day in each line", async () => {
+    rows = [
+      { ...notPaid, needsYou: null, day: TODAY },
+      {
+        ...noPrice,
+        id: `${notPaid.id.slice(0, -1)}9`,
+        customerName: "Omar Haddad",
+        needsYou: null,
+      },
+    ];
     const page = await open(JobsList);
     const chips = () =>
       page.parts("FilterChips")[0] as unknown as {
@@ -200,7 +222,31 @@ describe("Jobs in the new look", () => {
       on: true,
       color: "late",
     });
-    expect(groups(page).map(([, color]) => color)).toEqual(["late"]);
+    expect(page.parts("StepGroup")).toHaveLength(1);
+    expect(page.parts("StepGroup")[0]).toMatchObject({
+      title: "Not paid",
+      color: "late",
+      end: "$102.84",
+    });
+    expect(rowOf(page, "Grace Kim")).toMatchObject({
+      line: "Lock change, $102.84",
+      lineColor: "late",
+      action: { label: "Mark paid" },
+    });
+    expect(rowOf(page, "Omar Haddad")?.line).toBe("Lock change, no price yet, Dec 19");
+  });
+
+  it("Given a slow answer to Not paid, then the rows before it never stand under a red Not paid title", async () => {
+    const page = await open(JobsList);
+    const wait = held();
+    const answer = api.routes.searchJobsTable;
+    api.routes.searchJobsTable = wait.route;
+    await page.pick("Not paid");
+    expect(page.parts("StepGroup").map(({ title }) => title)).not.toContain("Not paid");
+    rows = [{ ...notPaid, needsYou: null, day: TODAY }];
+    wait.answer(answer?.({}));
+    await settle();
+    expect(groups(page)).toEqual([["Not paid", "late"]]);
   });
 
   it("Given a tech, then their own rows say the place, and a job they closed as not paid is red", async () => {
@@ -242,5 +288,103 @@ describe("Jobs in the new look", () => {
     await page.press("Mark paid");
     expect(page.parts("BottomSheet")).toHaveLength(1);
     expect(page.canPress("Cancel")).toBe(false);
+  });
+
+  it("Given Jobs opens, then All, To do, Done and Not paid stand first, and To do and Done ask for their jobs", async () => {
+    const page = await open(JobsList);
+    expect(page.chips()).toEqual(["All", "To do", "Done", "Not paid", "Filters"]);
+    const lastAsk = () => api.asked("searchJobsTable").at(-1)?.body;
+
+    await page.pick("Done");
+    expect(lastAsk()).toMatchObject({ statuses: ["done"] });
+    await page.pick("To do");
+    expect(lastAsk()?.statuses).toEqual(expect.arrayContaining(["new", "accepted", "arrived"]));
+    expect(lastAsk()?.statuses).not.toContain("done");
+    await page.pick("All");
+    expect(lastAsk()).not.toHaveProperty("statuses");
+  });
+
+  describe("Mark paid", () => {
+    const sent = () => api.asked("markJobPaid").map(({ body }) => body);
+    beforeEach(() => {
+      rows = [notPaid];
+      api.routes.markJobPaid = () => good({ close: { result: "done" } });
+    });
+
+    it("Given a card, then one press is the answer: the business has that money", async () => {
+      const page = await open(JobsList);
+      await page.press("Mark paid");
+      expect(page.parts("BottomSheet")[0]).toMatchObject({ title: "How did Grace pay $102.84?" });
+      await page.press("Card");
+      expect(sent()).toEqual([
+        expect.objectContaining({ amountCents: 9500, paymentMethod: "card", paidTo: "business" }),
+      ]);
+      expect(page.parts("BottomSheet")).toEqual([]);
+    });
+
+    it("Given cash, then it asks who has it before anything is sent, and Back changes the answer", async () => {
+      const page = await open(JobsList);
+      await page.press("Mark paid");
+      await page.press("Cash");
+      expect(page.words()).toContain("Who has the money?");
+      expect(sent()).toEqual([]);
+      await page.press("Back");
+      await page.press("Cash");
+      await page.press("Dani has it");
+      expect(sent()).toEqual([expect.objectContaining({ paymentMethod: "cash", paidTo: "tech" })]);
+    });
+
+    it("Given a try that failed, then the next answer asks again who has the money", async () => {
+      api.routes.markJobPaid = () => bad("service_unavailable");
+      const page = await open(JobsList);
+      await page.press("Mark paid");
+      await page.press("Cash");
+      await page.press("The business has it");
+      await page.press("Back");
+      await page.press("Cash");
+      expect(sent()).toHaveLength(1);
+      expect(page.words()).toContain("Who has the money?");
+    });
+
+    it("Given another amount, then the price can be typed and is what is sent", async () => {
+      const page = await open(JobsList);
+      await page.press("Mark paid");
+      await page.press("The amount was different");
+      const [price] = page.parts("AmountInput") as [{ onChangeText: unknown }];
+      (price.onChangeText as (text: string) => void)("$80");
+      await settle();
+      await page.pick("Card");
+      await page.press("Mark paid · $86.60");
+      expect(sent()).toEqual([expect.objectContaining({ amountCents: 8000 })]);
+    });
+
+    it("Given no price yet, then the price is asked first", async () => {
+      rows = [noPrice];
+      const page = await open(JobsList);
+      await page.press("Mark paid");
+      expect(page.parts("AmountInput")).toHaveLength(1);
+    });
+
+    it("Given the parts cost more, then it asks once more; given no answer, it says so and can go again with the same key", async () => {
+      api.routes.markJobPaid = ({ body }) =>
+        body?.confirmPartsAboveAmount
+          ? bad("service_unavailable")
+          : bad("parts_above_amount_not_confirmed", 409);
+      const page = await open(JobsList);
+      await page.press("Mark paid");
+      await page.press("Card");
+      await page.press("Mark paid anyway");
+      expect(sent().map((body) => body?.confirmPartsAboveAmount)).toEqual([false, true]);
+      expect(page.words()).toContain(
+        "We can't tell if this worked. Check your connection and try again.",
+      );
+      api.routes.markJobPaid = () => bad("service_unavailable");
+      await page.press("Card");
+      await page.press("Card");
+      const keys = api
+        .asked("markJobPaid")
+        .map((one) => (one as { idempotencyKey?: string }).idempotencyKey);
+      expect(keys.at(-1)).toBe(keys.at(-2));
+    });
   });
 });

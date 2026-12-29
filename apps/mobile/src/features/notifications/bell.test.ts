@@ -16,6 +16,7 @@ import {
 } from "../../../test/screen.fake";
 import { NotificationsBell } from "./components/NotificationsBell";
 
+vi.mock("../appearance", () => ({ useIsNewLook: () => false }));
 vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
 vi.mock("react-native", async () => (await import("../../../test/screen.fake")).reactNative());
 vi.mock("@tanstack/react-query", async () =>

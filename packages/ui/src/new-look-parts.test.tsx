@@ -3,7 +3,16 @@
 // form on a page of the Servlex look. How they work before it: their own tests.
 import { describe, expect, it, vi } from "vitest";
 import { mount, press, readAloud } from "../testing/phone";
-import { BottomSheet, ChoiceChips, FilterChips, JobRow, NewGroups, SheetPage } from "./index";
+import {
+  BottomSheet,
+  ChoiceChips,
+  FilterChips,
+  IconButton,
+  JobRow,
+  MoneyLines,
+  NewGroups,
+  SheetPage,
+} from "./index";
 
 vi.mock("./haptic", () => ({ haptic: vi.fn() }));
 
@@ -103,6 +112,63 @@ describe("parts on a page of the Servlex look", () => {
     press(view.all("button")[0] as HTMLElement);
 
     expect(onPress).not.toHaveBeenCalled();
+    view.done();
+  });
+
+  it("Given a choice the page has already asked, then its label is not drawn and still names it", () => {
+    const view = mount(
+      <NewGroups>
+        <ChoiceChips
+          label="How did they pay?"
+          hideLabel
+          choices={[{ value: "cash", label: "Cash" }]}
+          picked={null}
+          onPick={vi.fn()}
+        />
+      </NewGroups>,
+    );
+    expect(view.host.textContent).toBe("Cash");
+    expect(view.one("radiogroup").getAttribute("aria-label")).toBe("How did they pay?");
+    view.done();
+  });
+
+  it("Given money lines, then each is said with its amount, in order, and the note comes last", () => {
+    const view = mount(
+      <NewGroups>
+        <MoneyLines
+          lines={[
+            { key: "tax", label: "Tax", amount: "$1" },
+            { key: "mine", label: "You keep", amount: "$2", look: "positive" },
+            { key: "give", label: "You give", amount: "$3" },
+          ]}
+          note="35%: $2"
+        />
+      </NewGroups>,
+    );
+    expect(view.host.textContent).toBe("Tax$1You keep$2You give$335%: $2");
+    view.done();
+  });
+
+  it("Given the round and the quiet button, then both can be pressed by their name", () => {
+    const onPress = vi.fn();
+    const view = mount(
+      <>
+        <IconButton
+          look="round"
+          icon="calendar"
+          accessibilityLabel="Open the calendar"
+          onPress={onPress}
+        />
+        <IconButton look="quiet" size={32} icon="x" accessibilityLabel="Close" onPress={onPress} />
+      </>,
+    );
+    const buttons = view.all("button");
+    expect(buttons.map((one) => one.getAttribute("aria-label"))).toEqual([
+      "Open the calendar",
+      "Close",
+    ]);
+    for (const one of buttons) press(one as HTMLElement);
+    expect(onPress).toHaveBeenCalledTimes(2);
     view.done();
   });
 });
