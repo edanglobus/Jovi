@@ -42,6 +42,7 @@ export function TeamToday({ form, when }: Props) {
     now,
     others: who.others,
     rows: who.card?.rows ?? [],
+    busyNow: who.busyNow,
     me: me && { ...me, isPicked: who.who === "me" },
     asked,
     part,

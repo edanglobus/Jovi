@@ -2,6 +2,7 @@
 // of one. Each job is as long as it takes, in its step's color. Two at the same time share the width.
 import type { StepColor } from "@jovi/shared";
 import { cn } from "./cn";
+import { topUnder } from "./day-place";
 import { STEP_FILL } from "./step-classes";
 
 export type DayHoursJob = {
@@ -41,9 +42,18 @@ export type DayHoursProps = {
 const HOUR = 52;
 /** A title and its line fit in it. */
 const LOWEST = 44;
+/** One line of words. */
+const LINE = 22;
 
 export function DayHours({ label, fromHour, hours, nowMinute, jobs, spots = [] }: DayHoursProps) {
   const topOf = (minute: number) => ((minute - fromHour * 60) / 60) * HOUR;
+  const shownSpots = spots
+    .map((spot) => {
+      const top = topUnder(spot.startMinute, jobs, { topOf, hour: HOUR, lowest: LOWEST });
+      return { ...spot, top, height: topOf(spot.startMinute + spot.minutes) - top - 2 };
+    })
+    // Too thin for its words, beside a short job.
+    .filter(({ height }) => height >= LINE);
   return (
     <section
       aria-label={label}
@@ -71,16 +81,16 @@ export function DayHours({ label, fromHour, hours, nowMinute, jobs, spots = [] }
         )}
       </div>
       <ul className="absolute start-14 end-0 top-2 m-0 list-none p-0">
-        {spots.map(({ startMinute, minutes, words, onPress }) => (
+        {shownSpots.map(({ startMinute, top, height, words, onPress }) => (
           <li key={startMinute}>
             <button
               type="button"
               onClick={onPress}
               style={{
-                insetBlockStart: topOf(startMinute) + 1,
-                blockSize: (minutes / 60) * HOUR - 2,
+                insetBlockStart: top + 1,
+                blockSize: height,
               }}
-              className="absolute inset-x-0 m-0 box-border flex cursor-pointer items-start overflow-hidden rounded-control border border-dashed border-border-strong bg-bg-page px-2.5 py-1.5 text-start font-sans text-caption font-[400] text-text-secondary outline-none hover:border-border-brand hover:bg-bg-brand-selected hover:text-text-link focus-visible:ring-4 focus-visible:ring-focus-ring"
+              className="absolute inset-x-0 m-0 box-border flex cursor-pointer items-start overflow-hidden rounded-control border border-dashed border-border-strong bg-bg-page px-2.5 py-0.5 text-start font-sans text-caption font-[400] text-text-secondary outline-none hover:border-border-brand hover:bg-bg-brand-selected hover:text-text-link focus-visible:ring-4 focus-visible:ring-focus-ring"
             >
               <span className="truncate">{words}</span>
             </button>

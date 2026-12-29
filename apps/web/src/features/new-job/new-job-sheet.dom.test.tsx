@@ -194,6 +194,46 @@ describe("New job in the new look: who it is for", () => {
     expect(document.activeElement).toBe(input("find"));
   });
 
+  it.each([
+    ["718555", "718-555"],
+    ["412 7", "412 7"],
+  ])(
+    "Given a number or a street is typed (%s), then its part of the line is marked",
+    async (typed, marked) => {
+      api.answers.searchCustomers = () =>
+        ok({
+          items: [found(maria.id, "Maria Lopez", maria.phone, "412 7th Ave, Brooklyn 11215")],
+          nextCursor: null,
+          total: 1,
+        });
+      await open();
+      await focusFind();
+      await type("find", typed);
+      await settle(100);
+
+      expect(clean(option("Maria")?.querySelector(".text-text-link"))).toBe(marked);
+    },
+  );
+
+  it("Given a number nobody has, when a digit of it goes, then the fields and what is in them stay", async () => {
+    await open();
+    await type("find", "7185550142");
+    await type("customerName", "Grace Kim");
+    await type("phone", "718555014");
+
+    expect(input("find")).toBeNull();
+    expect(shownIn("customerName")).toBe("Grace Kim");
+  });
+
+  it("Given the number is still being looked up, then the search stays, so nothing typed is lost", async () => {
+    api.answers.lookupCustomer = () => never();
+    await open();
+    await type("find", "7185550142");
+
+    expect(input("find")).not.toBeNull();
+    expect(input("customerName")).toBeNull();
+  });
+
   it("Given the arrow keys, then they move, Enter picks, and Escape closes the list but not the form", async () => {
     await open();
     await focusFind();
@@ -371,6 +411,47 @@ describe("New job in the new look: who goes", () => {
     expect(clean(column("Dani"))).toContain("Not taking offers");
   });
 
+  it("Given a later spot is pressed, then a tech the board says is busy is still not free now", async () => {
+    dayWith(job(DANI, "Lucy Hale", "08:30", { status: "arrived" }));
+    api.answers.getBoard = () =>
+      ok(
+        board({
+          techs: [
+            tech(DANI, "Dani Reyes"),
+            tech(MIKE, "Mike Tan", {
+              now: { job: boardJob({ status: "arrived" }), start: at("07:00") },
+            }),
+          ],
+        }),
+      );
+    await open();
+    await press(button("Dani, free at 9:30 AM"));
+
+    expect(spots()).toEqual(["Mike, free at 9:15 AM", "You, free now"]);
+  });
+
+  it("Given it is almost midnight, then who has no job is still free now", async () => {
+    vi.setSystemTime(new Date(at("23:30")));
+    await open();
+
+    expect(spots()).toEqual(["Dani, free now", "Mike, free now", "You, free now"]);
+  });
+
+  it("Given a wide window, then the form and the day are beside each other, and each job has its step's color", async () => {
+    dayWith(job(DANI, "Lucy Hale", "08:30", { status: "arrived" }), job(MIKE, "Tom Reed", "10:30"));
+    await open();
+
+    const [main, side] = [field("jobTypeId"), field("who")];
+    expect(main?.contains(side ?? null)).toBe(false);
+    expect(panel()?.className).toContain("m-auto");
+    expect(side?.closest(".sticky")).not.toBeNull();
+    const fill = (name: string) => column(name)?.querySelector("li")?.className;
+    expect([fill("Dani"), fill("Mike")]).toEqual([
+      expect.stringContaining("bg-step-arrived"),
+      expect.stringContaining("bg-step-accepted"),
+    ]);
+  });
+
   it("Given two names are pressed, then both are asked; pressed again, everyone free is", async () => {
     await open();
     await fillRest();
@@ -496,6 +577,33 @@ describe("New job in the new look: what stays", () => {
 
     const check = document.querySelector('[role="alertdialog"]');
     expect(clean(check)).toContain("Mike");
+  });
+
+  it("Given a customer with an open job, then it warns and Create anyway sends the same job", async () => {
+    api.answers.createJob = ({ body }) =>
+      body?.allowOpenJob ? ok({ job: theJob, customer: null }) : failed("open_job_exists");
+    await open();
+    await fillRest();
+    await pressMain();
+    expect(text()).toContain("already has an open job");
+    await pressButton("Create anyway");
+
+    const ids = asked("createJob").map(({ input }) => input.body?.id);
+    expect(ids).toHaveLength(2);
+    expect(new Set(ids).size).toBe(1);
+  });
+
+  it.each([
+    ["service_unavailable", "No connection. Your draft is saved; try again soon."],
+    ["internal_error", "We couldn't create the job"],
+  ])("Given the send fails (%s), then it says so and the draft stays", async (code, words) => {
+    api.answers.createJob = () => failed(code);
+    await open();
+    await fillRest();
+    await pressMain();
+
+    expect(text()).toContain(words);
+    expect(shownIn("address")).toBe("412 7th Ave");
   });
 
   it("Given a page opens it for a slot, then the tech and the time are picked", async () => {

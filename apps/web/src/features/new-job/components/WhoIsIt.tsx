@@ -147,14 +147,24 @@ function useFocusKept(part: string) {
   return box;
 }
 
+/** A number from abroad can be whole before it is typed to its end, so the fields wait for a pause. */
+const PAUSE_MS = 1200;
+
 export function WhoIsIt({ form }: Props) {
-  const { draft, customer, canLookup } = form;
+  const { draft, customer, canLookup, isLooking } = form;
   const typed = [draft.phone, draft.customerName, draft.address].filter((text) => text !== "");
   const [isNew, setNew] = useState(typed.length > 1);
   // Theirs are read by the number: without a name the card would have nothing to say.
   const known = customer?.name ? customer : null;
-  const isWhole = lookupPhone(draft.phone) !== null;
-  const part = known ? "known" : isNew || isWhole || !canLookup ? "fields" : "find";
+  const { phone } = draft;
+  // A whole number that nobody has: the fields come, and stay when a digit of it goes.
+  const isNobodys = !known && !isNew && !isLooking && lookupPhone(phone) !== null;
+  useEffect(() => {
+    if (!isNobodys) return;
+    const timer = setTimeout(() => setNew(true), phone.startsWith("+") ? PAUSE_MS : 0);
+    return () => clearTimeout(timer);
+  }, [isNobodys, phone]);
+  const part = known ? "known" : isNew || !canLookup ? "fields" : "find";
   const box = useFocusKept(part);
   const search = () => {
     form.clearCustomer();

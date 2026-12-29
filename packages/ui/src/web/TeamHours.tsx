@@ -3,6 +3,7 @@
 import type { StepColor } from "@jovi/shared";
 import { Avatar } from "./Avatar";
 import { cn } from "./cn";
+import { topUnder } from "./day-place";
 import { Icon } from "./Icon";
 import { STEP_FILL, STEP_TINT } from "./step-classes";
 import { Tooltip } from "./Tooltip";
@@ -89,7 +90,7 @@ export function TeamHours({ label, fromHour, hours, nowMinute, columns }: TeamHo
       </div>
       <div className="relative flex rounded-sheet">
         {columns.map((column) => (
-          <Column key={column.id} {...{ column, height, boxOf }} />
+          <Column key={column.id} {...{ column, height, topOf, boxOf }} />
         ))}
         {nowMinute === null ? null : (
           <span
@@ -108,12 +109,16 @@ const HEAD = 52;
 function Column({
   column: { name, fullName, isPicked, onName, line, jobs, spot, picked },
   height,
+  topOf,
   boxOf,
 }: {
   column: TeamHoursColumn;
   height: number;
+  topOf: (minute: number) => number;
   boxOf: (placed: Placed) => { insetBlockStart: number; blockSize: number };
 }) {
+  const topFor = (minute: number) =>
+    topUnder(minute, jobs, { topOf, hour: HOUR, lowest: LOWEST }) + 1;
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset draws its own frame
     <div role="group" aria-label={name} className="w-[112px] shrink-0">
@@ -172,7 +177,7 @@ function Column({
             type="button"
             aria-label={spot.label}
             onClick={spot.onPress}
-            style={{ ...boxOf(spot), blockSize: LOWEST }}
+            style={{ insetBlockStart: topFor(spot.startMinute), blockSize: LOWEST }}
             className={cn(
               BLOCK,
               "inset-x-1 z-[2] flex cursor-pointer items-center justify-center border border-dashed border-text-link bg-bg-brand-selected text-text-link outline-none hover:border-solid focus-visible:ring-4 focus-visible:ring-focus-ring",
@@ -184,7 +189,7 @@ function Column({
         {picked ? (
           <div
             data-picked=""
-            style={boxOf(picked)}
+            style={{ ...boxOf(picked), insetBlockStart: topFor(picked.startMinute) }}
             className={cn(
               BLOCK,
               "inset-x-1 z-[2] flex items-center bg-action-primary text-text-on-action",

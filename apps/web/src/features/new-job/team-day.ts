@@ -9,13 +9,13 @@ import {
   firstFreeMinute,
   lanes,
   lateNote,
+  MINUTES_PER_DAY,
   nowLine,
   placeBlock,
   STEP_LOOK,
   type StepColor,
   shortNames,
   statusWord,
-  type TechState,
   type TodayTech,
 } from "@jovi/shared";
 import type { TeamHoursColumn, TeamHoursJob } from "@jovi/ui/web";
@@ -38,6 +38,8 @@ export interface TeamDayView {
   others: readonly TodayTech[];
   /** As the list says them: picked, off or busy. */
   rows: readonly TechRow[];
+  /** On a job this minute, by the board. A later time picked by a spot doesn't change it. */
+  busyNow: readonly string[];
   /** The caller, when they may take the job; null: no column. */
   me: { id: string; name: string | null; isPicked: boolean } | null;
   /** From here on a free time is looked for: what When says, not what a spot changed. */
@@ -95,15 +97,15 @@ function jobsOf({ calendar, now }: TeamDayView, id: string): TeamHoursJob[] {
 }
 
 /** The first time they can go; null: none left that day. */
-function spotOf(view: TeamDayView, id: string, state: TechState | undefined) {
-  const { calendar, asked, minutes, now } = view;
+function spotOf(view: TeamDayView, id: string) {
+  const { calendar, asked, minutes, now, busyNow } = view;
   const { from: day, timeZone } = calendar;
   const from = askedMinute(view);
   const person = { jobs: calendar.jobs.filter((job) => job.techId === id), day, timeZone, now };
   const isNow = asked.when === "now" && minuteOf(view, asked) !== null;
   let minute = firstFreeMinute(person, from, minutes);
   // The board knows what the day doesn't show, as a job from yesterday.
-  if (isNow && minute === from && state === "busy")
+  if (isNow && minute === from && busyNow.includes(id))
     minute = firstFreeMinute(person, nextQuarter(from), minutes);
   if (minute === null) return null;
   if (isNow && minute === from) return { minute, part: NOW_PART, isNow };
@@ -130,9 +132,10 @@ type Person = {
 
 function columnOf(view: TeamDayView, person: Person, actions: TeamDayActions): TeamHoursColumn {
   const { id, name, fullName, isPicked, row } = person;
-  const { minutes, part } = view;
+  const { part } = view;
+  const lengthFrom = (minute: number) => Math.min(view.minutes, MINUTES_PER_DAY - minute);
   const isOff = row?.state === "off";
-  const spot = isOff ? null : spotOf(view, id, row?.state);
+  const spot = isOff ? null : spotOf(view, id);
   const lands = isPicked ? minuteOf(view, part) : null;
   // The job is there already.
   const isSpotTaken = lands !== null && spot?.minute === lands;
@@ -150,7 +153,7 @@ function columnOf(view: TeamDayView, person: Person, actions: TeamDayActions): T
       !isSpotTaken && {
         spot: {
           startMinute: spot.minute,
-          minutes,
+          minutes: lengthFrom(spot.minute),
           words: spot.isNow ? t("newJob.spot.now") : t("newJob.spot.at", { time }),
           label: spot.isNow
             ? t("newJob.spot.nowName", { name })
@@ -161,7 +164,7 @@ function columnOf(view: TeamDayView, person: Person, actions: TeamDayActions): T
     ...(lands !== null && {
       picked: {
         startMinute: lands,
-        minutes,
+        minutes: lengthFrom(lands),
         words: t("newJob.spot.picked", {
           name: view.customer ?? t("newJob.spot.new"),
           time: part.when === "now" ? t("newJob.when.now") : shortTime(lands),

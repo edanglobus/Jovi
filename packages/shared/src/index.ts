@@ -120,6 +120,7 @@ export {
   freeHourFrom,
   freeSpans,
   lanes,
+  MINUTES_PER_DAY,
   monthBounds,
   monthChoices,
   nextSettleUpOn,

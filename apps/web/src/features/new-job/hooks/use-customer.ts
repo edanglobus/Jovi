@@ -74,5 +74,6 @@ export function useCustomer({
     if (kept) saveDraft(sessionStorage, userId, businessId, withoutFilled(kept));
   }, [forgotten, userId, businessId]);
 
-  return customer;
+  // Not while offline: then there is no answer to wait for.
+  return { customer, isLooking: lookup.isLoading };
 }

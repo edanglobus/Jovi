@@ -39,13 +39,13 @@ function busyOf({ jobs, day, timeZone, now }: PersonDay): { start: number; end: 
     .sort((a, b) => a.start - b.start);
 }
 
-/** The first minute from `from` that `minutes` fit between their jobs; null when the day has none left. */
+/** The first minute from `from` that `minutes` fit between their jobs; null when the day has none left. A late one may end after midnight. */
 export function firstFreeMinute(person: PersonDay, from: number, minutes: number): number | null {
   let at = from;
   for (const { start, end } of busyOf(person)) {
     if (start < at + minutes && end > at) at = nextStep(end);
   }
-  return at + minutes <= MINUTES_PER_DAY ? at : null;
+  return at < MINUTES_PER_DAY ? at : null;
 }
 
 /** Their free hours between `from` and `to`, none that has passed. */

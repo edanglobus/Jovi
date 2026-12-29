@@ -192,5 +192,7 @@ Merge the held PRs first: #1054 changes 30 files of the tech's job page, #1056 t
 - The main button keeps today's words: "Assign to Mike" is a job Mike gets at once, "Send to" is an offer
 - The price is a field, not a number with Change: a job type has a usual range, not one price. "From last time" for the note waits until the API reads it
 - Under 1000 px the day has no room beside the form: the list of today's form is there
-- In "Your day" the free hours that passed are not drawn: nothing can start there
+- In "Your day" the free hours that passed are not drawn: nothing can start there. A gap too thin for a word, beside a short job, isn't either
+- A number from abroad can be whole before its end, so its fields come after a short pause. The fields stay once they came
+- Late at night a job may end after midnight, so "Free now" is there at 11:30 PM
 - The first setup's "add your first job" keeps today's form until its page is drawn (B930)

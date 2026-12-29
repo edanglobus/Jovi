@@ -58,8 +58,9 @@ describe("firstFreeMinute", () => {
     );
   });
 
-  it("Given no room before midnight, then none", () => {
-    expect(firstFreeMinute(person([job(22, 0, 100)]), at(21, 45), 30)).toBeNull();
+  it("Given it is late, then a job may end after midnight; busy until midnight, then none", () => {
+    expect(firstFreeMinute(person([job(22, 0, 130)]), at(21, 45), 30)).toBeNull();
+    expect(firstFreeMinute(person([job(22, 0, 100)]), at(21, 45), 30)).toBe(at(23, 45));
     expect(firstFreeMinute(person([]), at(23, 30), 30)).toBe(at(23, 30));
   });
 });

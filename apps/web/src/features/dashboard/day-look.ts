@@ -446,11 +446,11 @@ export function ownFreeHours(
     hours.from * 60,
     hours.to * 60,
   );
-  const ahead = calendar.jobs.some(({ status }) => status !== "done" && status !== "canceled");
+  const hasJobs = calendar.jobs.some(({ status }) => status !== "canceled");
   return spans.map((span) => {
     const isLast = span.startMinute + span.minutes === hours.to * 60;
     const from = t("calendar.assign.freeFrom", { time: timeLabel(span.startMinute) });
-    const last = ahead ? from : t("calendar.assign.freeAllDay");
+    const last = hasJobs ? from : t("calendar.assign.freeAllDay");
     return { ...span, words: isLast ? last : t("calendar.assign.free") };
   });
 }

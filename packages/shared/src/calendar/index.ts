@@ -7,6 +7,7 @@ export {
   type CalendarView,
   calendarRequest,
   lanes,
+  MINUTES_PER_DAY,
   nextSettleUpOn,
   nowLine,
   placeBlock,
