@@ -14,7 +14,14 @@ import { Button, DayCard, FormNote, StepBar } from "@jovi/ui/web";
 import { useState } from "react";
 import { personName, t } from "../../../i18n";
 import { Mascot } from "../../brand";
-import { GiveCheck, type GiveJob, type GiveTo, useFocusOnMoved, useOwnStep } from "../../jobs";
+import {
+  type AskTechs,
+  GiveCheck,
+  type GiveJob,
+  type GiveTo,
+  useFocusOnMoved,
+  useOwnStep,
+} from "../../jobs";
 import {
   barParts,
   cardNumbers,
@@ -46,6 +53,7 @@ export function DayBoard({
   now,
   name,
   give,
+  asking,
   hasMascot,
   onAssign,
   onOpenJob,
@@ -59,6 +67,7 @@ export function DayBoard({
   /** The first name of who reads it. */
   name: string | null;
   give: GiveJob<BoardJob>;
+  asking: AskTechs;
   /** False when another card shows him: never two on a page. */
   hasMascot: boolean;
   onAssign: (job: BoardJob) => void;
@@ -96,9 +105,14 @@ export function DayBoard({
     worksAlone: day.worksAlone,
     timeZone: board.timeZone,
     calendar,
-    isMoving: (jobId: string) => give.sending.has(jobId) || own.movingId === jobId,
+    isMoving: (jobId: string) =>
+      give.sending.has(jobId) || asking.isAsking(jobId) || own.movingId === jobId,
     onOpenJob,
     onGive,
+    onAsk: ({ job, title }: DayRow, techIds: string[]) => {
+      keepFocusOn(job.id);
+      asking.onAsk(job.id, title, techIds);
+    },
     onStep: ({ job }: DayRow, { to }: OwnStep) => {
       if (to === "close") return onOpenJob(job.id, "close");
       keepFocusOn(job.id);

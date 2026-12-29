@@ -1,6 +1,7 @@
 // Web TechCell (design/v4/servlex-look): who has the job, in its row. A press opens who else can take it,
 // the first free one on top. With no tech yet it is one small button.
 import { Menu as Base } from "@base-ui/react/menu";
+import { useEffect, useRef, useState } from "react";
 import { Avatar } from "./Avatar";
 import { buttonClasses } from "./Button";
 import { cn } from "./cn";
@@ -16,6 +17,19 @@ export type TechChoice = {
   line: string;
   /** Green, at the end: "Free first". */
   mark?: string;
+};
+
+/** More than one can be asked: the list then has boxes. */
+export type AskSeveral = {
+  /** The way there, under the names: "Ask several". */
+  label: string;
+  title: string;
+  line: string;
+  /** Who can be asked; the way there shows from two on. */
+  ids: readonly string[];
+  /** On the button: "Ask 2 techs"; with 0 what to do first. */
+  send: (count: number) => string;
+  onSend: (ids: string[]) => void;
 };
 
 export type TechCellProps = {
@@ -35,11 +49,106 @@ export type TechCellProps = {
   onOpenChange?: (open: boolean) => void;
   /** In place of the choices while they are on their way, or when there are none. */
   note?: string;
+  several?: AskSeveral;
   defaultOpen?: boolean;
 };
 
 const ITEM =
   "flex cursor-pointer select-none items-center gap-2.5 rounded-control px-2.5 py-2 outline-none data-highlighted:bg-bg-selected";
+
+const Choice = ({ name, title = name, line, mark }: TechChoice) => (
+  <>
+    <span className="min-w-0 flex-1">
+      <span className="block truncate text-label text-text-primary">{title}</span>
+      <span className="block text-caption font-[400] text-text-secondary">{line}</span>
+    </span>
+    {mark ? (
+      <span className="shrink-0 text-caption font-[600] text-step-done-text">{mark}</span>
+    ) : null}
+  </>
+);
+
+/** As Checkbox looks; the item around it is what is pressed and read. */
+const Box = ({ isOn }: { isOn: boolean }) => (
+  <span
+    aria-hidden="true"
+    className={cn(
+      "box-border flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-solid bg-bg-surface text-text-on-action",
+      isOn ? "border-fg-brand bg-fg-brand" : "border-border-strong",
+    )}
+  >
+    {isOn ? <Icon name="check" size={12} /> : null}
+  </span>
+);
+
+/** The names with a box each. */
+function Boxes({
+  several: { title, line, ids },
+  choices,
+  asked,
+  onAsked,
+}: {
+  several: AskSeveral;
+  choices: readonly TechChoice[];
+  asked: readonly string[];
+  onAsked: (ids: string[]) => void;
+}) {
+  const group = useRef<HTMLDivElement>(null);
+  // The keyboard starts at the first name: the way here stands at another place of the list now.
+  useEffect(() => {
+    group.current?.querySelector<HTMLElement>('[role="menuitemcheckbox"]')?.focus();
+  }, []);
+  return (
+    <Base.Group ref={group}>
+      <Base.GroupLabel className="px-2.5 pt-1.5 pb-1">
+        <span className="block text-label text-text-primary">{title}</span>{" "}
+        <span className="block text-caption font-[400] text-text-secondary">{line}</span>
+      </Base.GroupLabel>
+      {choices
+        .filter(({ id }) => ids.includes(id))
+        .map((choice) => (
+          <Base.CheckboxItem
+            key={choice.id}
+            checked={asked.includes(choice.id)}
+            onCheckedChange={(isOn) =>
+              onAsked(isOn ? [...asked, choice.id] : asked.filter((id) => id !== choice.id))
+            }
+            className={ITEM}
+          >
+            <Box isOn={asked.includes(choice.id)} />
+            <Choice {...choice} />
+          </Base.CheckboxItem>
+        ))}
+    </Base.Group>
+  );
+}
+
+/** The way to the boxes, then what sends them. */
+function Several({
+  several: { label, ids, send, onSend },
+  asked,
+  onAsked,
+}: {
+  several: AskSeveral;
+  asked: readonly string[] | null;
+  onAsked: (ids: string[]) => void;
+}) {
+  if (!asked && ids.length < 2) return null;
+  return (
+    <Base.Item
+      closeOnClick={asked !== null}
+      disabled={asked?.length === 0}
+      onClick={() => (asked ? onSend([...asked]) : onAsked([]))}
+      className={
+        asked
+          ? buttonClasses("primary", "sm", "mt-1.5 w-full data-disabled:opacity-50")
+          : cn(ITEM, "mt-1 text-label text-text-link")
+      }
+    >
+      {asked ? send(asked.length) : label}
+    </Base.Item>
+  );
+}
 
 export function TechCell({
   tech,
@@ -51,8 +160,13 @@ export function TechCell({
   onPick,
   onOpenChange,
   note,
+  several,
   defaultOpen,
 }: TechCellProps) {
+  // Null: one name is pressed, and that is it.
+  const [picked, setPicked] = useState<readonly string[] | null>(null);
+  // Who can go is read again while the list is open: one who left it is not asked.
+  const asked = picked && several ? picked.filter((id) => several.ids.includes(id)) : null;
   const who = tech ? (
     <>
       <span aria-hidden="true" className="flex">
@@ -69,7 +183,13 @@ export function TechCell({
     );
   }
   return (
-    <Base.Root defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
+    <Base.Root
+      defaultOpen={defaultOpen}
+      onOpenChange={(next) => {
+        if (next) setPicked(null);
+        onOpenChange?.(next);
+      }}
+    >
       <Base.Trigger
         disabled={isDisabled}
         // Who has it is what the button shows, so it is said too.
@@ -105,22 +225,19 @@ export function TechCell({
                 {note}
               </p>
             ) : null}
-            {choices.map(({ id, name, title = name, line, mark }) => (
-              <Base.Item key={id} onClick={() => onPick(id)} className={ITEM}>
-                <span aria-hidden="true" className="flex">
-                  <Avatar name={name} />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-label text-text-primary">{title}</span>
-                  <span className="block text-caption font-[400] text-text-secondary">{line}</span>
-                </span>
-                {mark ? (
-                  <span className="shrink-0 text-caption font-[600] text-step-done-text">
-                    {mark}
+            {several && asked ? (
+              <Boxes several={several} choices={choices} asked={asked} onAsked={setPicked} />
+            ) : (
+              choices.map((choice) => (
+                <Base.Item key={choice.id} onClick={() => onPick(choice.id)} className={ITEM}>
+                  <span aria-hidden="true" className="flex">
+                    <Avatar name={choice.name} />
                   </span>
-                ) : null}
-              </Base.Item>
-            ))}
+                  <Choice {...choice} />
+                </Base.Item>
+              ))
+            )}
+            {several ? <Several several={several} asked={asked} onAsked={setPicked} /> : null}
           </Base.Popup>
         </Base.Positioner>
       </Base.Portal>

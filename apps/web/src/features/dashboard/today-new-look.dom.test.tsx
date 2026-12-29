@@ -677,11 +677,9 @@ describe("Today in the new look: giving a job", () => {
     await act(async () => button.click());
     await settle(60);
     const names = [...document.querySelectorAll('[role="menuitem"]')].map(wordsOf);
-    expect(names.map((one) => /Dana Stone|Chris Lane|I'll take it/.exec(one)?.[0])).toEqual([
-      "Dana Stone",
-      "Chris Lane",
-      "I'll take it",
-    ]);
+    expect(
+      names.map((one) => /Dana Stone|Chris Lane|I'll take it|Ask several/.exec(one)?.[0]),
+    ).toEqual(["Dana Stone", "Chris Lane", "I'll take it", "Ask several"]);
 
     await press(document.querySelector('[role="menuitem"]') as HTMLElement);
 
@@ -689,6 +687,24 @@ describe("Today in the new look: giving a job", () => {
       body: { businessId: A, techId: DANA },
     });
     expect(wordsOf(document.body)).toContain("Nina Patel sent to Dana");
+  });
+
+  it("Given two are asked from the row, then both get the offer and nobody is given the job", async () => {
+    world.free = [freeTech(ME), freeTech(CHRIS), freeTech(DANA)];
+    await open();
+    await act(async () => pageButton("Assign Nina Patel", row("Nina Patel")).click());
+    await settle(60);
+    const last = () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].at(-1);
+    await press(last() as HTMLElement);
+    for (const box of document.querySelectorAll<HTMLElement>('[role="menuitemcheckbox"]')) {
+      await press(box);
+    }
+    await press(last() as HTMLElement);
+
+    expect(sent("sendOffers")[0]?.input).toMatchObject({
+      body: { techIds: expect.arrayContaining([CHRIS, DANA]) },
+    });
+    expect(sent("assignJob")).toHaveLength(0);
   });
 
   it("Given a job is dropped on a name, then the name says what will happen and the job is sent", async () => {

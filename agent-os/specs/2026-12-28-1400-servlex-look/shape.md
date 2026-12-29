@@ -283,4 +283,11 @@ Merge the held PRs first: #1054 changes 30 files of the tech's job page, #1056 t
 - Call and Change time of the picture wait: the list has no phone numbers, and the time is changed in the open job
 - A long press on a phone stays the phone's own. Shift+F10 opens it from the keyboard
 - A cut name or address shows whole after a moment of hover. The job on the team's day has had its words since B904
-- Asking several techs is B944, a span of days is B945
+- A span of days is B945
+
+## Small choices of B944 (ask several techs from a line)
+
+- One press on a name still gives the job at once, as it is live today. "Ask several" under the names turns the same list into boxes; the picture starts with the boxes, which would make the everyday case longer
+- Only for a job with no tech, and only where two or more can be asked. Who is off that day is not in it, nor the person who asks: I'll take it stands one step before
+- Who takes no jobs then is left out by the API (`only: taking_offers`), and the message counts who was really asked
+- No answer, then the same names again: the same key, so nobody gets two pushes

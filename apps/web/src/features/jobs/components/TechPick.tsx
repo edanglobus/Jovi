@@ -1,6 +1,6 @@
 // Who has a job, and who else can take it, in its row (Today B904, Jobs B910). The list is asked when it opens: who is free
 // changes all day.
-import { type Calendar, freeFirst, isFreeTech } from "@jovi/shared";
+import { type Calendar, type FreeTech, freeFirst, isFreeTech } from "@jovi/shared";
 import { Button, TechCell, type TechChoice } from "@jovi/ui/web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -18,6 +18,16 @@ export interface PickRow {
   canGive: boolean;
 }
 
+/** Nobody asks themselves, and who is off then would be left out. */
+const askable = (techs: readonly FreeTech[], me: string | null) =>
+  techs.filter((one) => one.id !== me && one.offUntil === undefined).map(({ id }) => id);
+
+function noteOf(free: { isError: boolean; isPending: boolean }, count: number): string | undefined {
+  if (free.isError) return t("jobs.give.techsFailed");
+  if (free.isPending) return t("jobs.give.loadingTechs");
+  return count === 0 ? t("jobs.give.noTechs") : undefined;
+}
+
 export function TechPick({
   row: { job, title, tech, canGive },
   worksAlone,
@@ -27,6 +37,7 @@ export function TechPick({
   calendar,
   isMoving,
   onGive,
+  onAsk,
 }: {
   row: PickRow;
   /** Nobody else can go: one press takes it. */
@@ -38,6 +49,8 @@ export function TechPick({
   calendar: Calendar | null;
   isMoving: boolean;
   onGive: (to: GiveTo) => void;
+  /** Asks them all; the first yes gets it. */
+  onAsk: (techIds: string[]) => void;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const client = useQueryClient();
@@ -81,13 +94,7 @@ export function TechPick({
       ...(index === 0 && !isMe && isFreeTech(one) && { mark: t("jobs.give.freeFirst") }),
     };
   });
-  const note = free.isError
-    ? t("jobs.give.techsFailed")
-    : free.isPending
-      ? t("jobs.give.loadingTechs")
-      : choices.length === 0
-        ? t("jobs.give.noTechs")
-        : undefined;
+  const note = noteOf(free, choices.length);
   return (
     <TechCell
       tech={tech && { name: tech.name, shownName: tech.shownName }}
@@ -99,6 +106,16 @@ export function TechPick({
       isDisabled={isMoving}
       choices={free.isError ? [] : choices}
       {...(note && { note })}
+      {...(!tech && {
+        several: {
+          label: t("jobs.ask.several"),
+          title: t("jobs.ask.title"),
+          line: t("jobs.ask.line"),
+          ids: askable(techs, me),
+          send: (count) => (count ? t("jobs.ask.send", { count }) : t("jobs.ask.none")),
+          onSend: onAsk,
+        },
+      })}
       onOpenChange={onOpenChange}
       onPick={(id) => {
         const picked = techs.find((one) => one.id === id);

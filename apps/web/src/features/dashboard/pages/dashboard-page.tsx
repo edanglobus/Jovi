@@ -6,7 +6,7 @@ import { t } from "../../../i18n";
 import { useDayOnPage } from "../../appearance";
 import { useBusinesses } from "../../auth";
 import { AssignJob, dayTitle, JobSide } from "../../calendar";
-import { type Given, LateAssigns, lateOnce, useGiveJob } from "../../jobs";
+import { type Given, LateAssigns, lateOnce, useAskTechs, useGiveJob } from "../../jobs";
 import { useIsNewLook } from "../../new-look";
 import {
   Banner,
@@ -192,7 +192,8 @@ export function DashboardPage() {
   // Outside the shell there is no drawer, so nothing that opens it.
   const newOwner = data.newOwner && openNewJob !== null;
   const assigning = useAssigning(shownId, data.can.assign);
-  const { say } = useSentMessage(shownId);
+  const { say, sayDone } = useSentMessage(shownId);
+  const asking = useAskTechs(shownId, sayDone);
   const doNow = useDoNow(shownId);
   const { side, onOpenJob } = useTodayJob(data.businessId, board, data.schedule);
   const isNewLook = useIsNewLook();
@@ -263,6 +264,7 @@ export function DashboardPage() {
             now={now}
             name={login?.name}
             give={give}
+            asking={asking}
             hasMascot={!hasCard}
             onAssign={onAssign}
             onOpenJob={onOpen}

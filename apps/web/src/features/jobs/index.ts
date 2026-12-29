@@ -13,6 +13,7 @@ export { LateAssigns } from "./components/LateAssigns";
 export { TechBusyDialog, type TechBusyProps } from "./components/TechBusyDialog";
 export { TechPick } from "./components/TechPick";
 export { jobsSearch } from "./drill";
+export { type AskTechs, useAskTechs } from "./hooks/use-ask-techs";
 export { jobRowId, useFocusOnMoved } from "./hooks/use-focus-on-moved";
 export { type GiveJob, type Given, type GiveTo, useGiveJob } from "./hooks/use-give-job";
 export { isRefused } from "./hooks/use-job-detail";
