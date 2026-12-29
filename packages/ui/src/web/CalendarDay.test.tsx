@@ -4,6 +4,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CalendarDay, type CalendarDayProps } from ".";
+import { hourHeightIn } from "./CalendarDay";
 
 const HOUR = 64;
 const HOURS = Array.from({ length: 16 }, (_, i) => `hour ${8 + i}`);
@@ -81,13 +82,19 @@ describe("CalendarDay opens at the current time", () => {
     expect(box().scrollTop).toBe(atNow);
   });
 
-  it("Given the new look, then the hours scroll in a box as high as the window has room for", () => {
-    show(TODAY);
+  // Spec: agent-os/specs/2026-12-28-1400-servlex-look, "The whole window on the web" (B952)
+  it("Given `isFull`, then the hours scroll in a box as high as the one around it", () => {
+    show({ ...TODAY, isFull: true });
 
-    expect(box().className).toContain(
-      "look:max-h-[max(360px,calc(100dvh-264px-var(--over-grid,0px)))]",
-    );
+    expect(box().className).toContain("h-full");
+    expect(box().className).not.toContain("max-h-");
     expect(box().className).toContain("overflow-auto");
+  });
+
+  it("Given a box with room to spare, then a short day has higher hours; a long day keeps them and scrolls", () => {
+    expect(hourHeightIn(888, 10)).toBe(80);
+    expect(hourHeightIn(500, 10)).toBe(64);
+    expect(hourHeightIn(0, 0)).toBe(64);
   });
 
   it("Given a day scrolled down, then the names stay in view", () => {

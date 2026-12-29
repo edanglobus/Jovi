@@ -377,6 +377,23 @@ Edan, 2026-12-29, of a picture of the web on a phone: "On the phone screen follo
 - [x] Given another background, then it stays behind the cards
 - [x] Given the new look is off, or a wider window, then nothing changes
 
+## The whole window on the web (B952)
+
+Edan, 2026-12-29, of Calendar in a wide window: "use the full size of the screen", "make the top of the page smaller that more data will fit, and sticky, in the web only", "break pages into components", "scrolling inside components and expanding". The web in the new look, from 600 px.
+
+- [x] Given any page and any width, then the page uses all of the window beside the menu; a form keeps a width that is easy to read
+- [x] Given any page, then its top is low and stays while the page scrolls: the title with its line under it, the page's own tools, New job and the bell. With room they are one row, else the tools take a second one
+- [x] Given the keys move to something, then it is never under the top
+- [x] Given Calendar, then the arrows, Today and Day / Week are in the top, and the hours fill the rest of the window in one box that scrolls; the page does not. A short day has taller hours, so no room stays empty
+- [x] Given Jobs, then the views, the search and Filters are in the top, and the names of the columns stay under it
+- [x] Given a day in Jobs or a step on Today, then a press on its title closes it and opens it again; the count stays, and a screen reader hears which it is
+- [x] Given Today, then a step shows all its jobs when the page still fits the window, else its first three and "Show more"; the team stays beside the jobs and scrolls by itself when it is long
+- [x] Given a job in Jobs, or a past settle-up, then only its step is a solid cell. How it was paid is only text beside the price: "Paid, cash", "Not paid" in red, "Invoice sent" in blue (Edan, 2026-12-29: "find different UI for the money status that won't be confusing with the step", then "do only text")
+- [x] Given Customers or Team, then the search is in the top, and from 1200 px the names of the columns stay under it
+- [x] Given Money in a wide window, then who owes whom stands beside the past settle-ups
+- [x] Given a phone's window, then its layout stays; how a job was paid is only text there too
+- [x] Given the new look is off, then nothing changes
+
 ## The iPhone version for the test (B906)
 
 - [x] Given a `testflight` build, then each person picks the new look on their own phone, and a store build stays on today's

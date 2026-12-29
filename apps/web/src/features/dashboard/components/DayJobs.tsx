@@ -1,6 +1,6 @@
 // The day's jobs by step in the new look (B904): one line each. A row can be dragged onto a name of the team.
 import type { Calendar } from "@jovi/shared";
-import { Button, JobLine, JobRow, StepCard, StepCell, StepTitle } from "@jovi/ui/web";
+import { Button, JobLine, JobRow, PaidMark, StepCard, StepCell, StepTitle } from "@jovi/ui/web";
 import { useId, useState } from "react";
 import { t } from "../../../i18n";
 import { type GiveTo, jobRowId, TechPick } from "../../jobs";
@@ -42,6 +42,7 @@ export function DayJobs({
 }: { group: DayGroup; showsAll?: boolean; isPhone?: boolean } & DayJobActions) {
   const [isOpen, setIsOpen] = useState(showsAll);
   const id = useId();
+  const [isShut, setIsShut] = useState(false);
   const hidden = showsAll || isOpen ? 0 : Math.max(rows.length - SHOWN, 0);
   const shown = rows.slice(0, rows.length - hidden);
   if (isPhone) {
@@ -59,15 +60,23 @@ export function DayJobs({
   }
   return (
     <section aria-labelledby={id}>
-      <StepTitle id={id} {...(color && { color })} {...(end && { end })}>
+      <StepTitle
+        id={id}
+        {...(color && { color })}
+        // Closed, the title says how many there are.
+        {...((end || isShut) && { end: end ?? String(rows.length) })}
+        fold={{ isOpen: !isShut, onToggle: () => setIsShut(!isShut) }}
+      >
         {title}
       </StepTitle>
-      <ul className="today-rows">
-        {shown.map((row) => (
-          <Row key={row.job.id} row={row} {...actions} />
-        ))}
-      </ul>
-      {hidden > 0 ? (
+      {isShut ? null : (
+        <ul className="today-rows">
+          {shown.map((row) => (
+            <Row key={row.job.id} row={row} {...actions} />
+          ))}
+        </ul>
+      )}
+      {hidden > 0 && !isShut ? (
         <Button
           variant="tertiary"
           size="sm"
@@ -139,6 +148,7 @@ function Row({ row, ...actions }: { row: DayRow } & DayJobActions) {
   const { onOpenJob, onDrag, isMoving } = actions;
   const isBusy = isMoving(job.id);
   const canDrag = canGive && !isBusy;
+  const Cell = cell?.isMoney ? PaidMark : StepCell;
   return (
     <JobLine
       id={jobRowId(job.id)}
@@ -153,7 +163,7 @@ function Row({ row, ...actions }: { row: DayRow } & DayJobActions) {
       who={<Who row={row} {...actions} />}
       cell={
         cell ? (
-          <StepCell color={cell.color}>{cell.words}</StepCell>
+          <Cell color={cell.color}>{cell.words}</Cell>
         ) : startNow ? (
           <span className="today-now">
             <DoNowButton job={startNow} onPress={actions.onDoNow} />

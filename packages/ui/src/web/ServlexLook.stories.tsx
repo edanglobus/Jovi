@@ -23,6 +23,7 @@ import { JobLine } from "./JobLine";
 import { JobListHead, JobListLine } from "./JobListLine";
 import { JobRow, StepCard } from "./JobRow";
 import { ListRow } from "./ListRow";
+import { PaidMark } from "./PaidMark";
 import { RankTable } from "./RankTable";
 import { StatStrip } from "./StatStrip";
 import { StepBar } from "./StepBar";
@@ -226,7 +227,7 @@ function JobList({ width }: { width: number }) {
           who={who("Dana Stone")}
           step={<StepCell color="done">Done</StepCell>}
           price="$1,300.50"
-          paid={<StepCell color="accepted">Invoice sent</StepCell>}
+          paid={<PaidMark color="accepted">Invoice sent</PaidMark>}
           onOpen={nothing}
         />
       </ul>
@@ -612,7 +613,7 @@ const Cards = () => (
           id: "status",
           header: "Status",
           width: 144,
-          cell: () => <StepCell color="done">Settled</StepCell>,
+          cell: () => <PaidMark color="done">Settled</PaidMark>,
         },
       ]}
       groups={[{ id: "past", title: "Past settle-ups", titleStep: "done", rows: PAST }]}

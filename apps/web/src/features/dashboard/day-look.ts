@@ -156,7 +156,7 @@ export interface DayRow {
   /** Shown when the row is pointed at: a job planned for later can be done now instead. */
   startNow: NowJob | null;
   price: string | null;
-  cell: { color: StepColor; words: string } | null;
+  cell: RowCell | null;
   /** The same in a phone's window, as the phone app says it (B951). */
   phone: DayRowWords & { mark?: string };
 }
@@ -187,22 +187,20 @@ const CAN_CHANGE: readonly DayStep[] = ["needs_tech", "offered", "accepted", "on
 export const canGive = ({ step }: Pick<DayJob, "step">, { day, can }: DayOfBoard): boolean =>
   can.assign && CAN_CHANGE.includes(step) && !(day.worksAlone && step !== "needs_tech");
 
-function rowCell(
-  { job, step, late }: DayJob,
-  { now, can }: DayOfBoard,
-): { color: StepColor; words: string } | null {
+/** `isMoney`: how it was paid, so not drawn as a step. */
+type RowCell = { color: StepColor; words: string; isMoney?: boolean };
+
+function rowCell({ job, step, late }: DayJob, { now, can }: DayOfBoard): RowCell | null {
   if (step === "done") {
     // Who may not see how it was paid gets the step alone.
-    if (job.notPaid) return { color: "waiting", words: t("jobs.list.notPaid") };
-    if (job.isUnpaid) return { color: "accepted", words: t("jobs.list.invoiceSent") };
+    if (job.notPaid) return { color: "late", words: t("jobs.list.notPaid"), isMoney: true };
+    if (job.isUnpaid)
+      return { color: "accepted", words: t("jobs.list.invoiceSent"), isMoney: true };
     const { paymentMethod } = job;
-    return {
-      color: "done",
-      words:
-        paymentMethod && can.close.canClose
-          ? t(`jobs.list.paid.${paymentMethod}`)
-          : t(stepTextKey("done")),
-    };
+    if (paymentMethod && can.close.canClose) {
+      return { color: "done", words: t(`jobs.list.paid.${paymentMethod}`), isMoney: true };
+    }
+    return { color: "done", words: t(stepTextKey("done")) };
   }
   if (late) {
     return { color: "late", words: t("day.lateBy", { time: spanSince(late.since, now) }) };

@@ -5,7 +5,7 @@ import { t } from "../../../i18n";
 import { Banner } from "../../ui";
 import type { LateFailure } from "../hooks/use-late-failures";
 
-/** Sticky, so they show on a scrolled page too, above the table's own sticky labels. */
+/** Sticky, so they show on a scrolled page too, above the page's own sticky parts. */
 export function LateAssigns({ late }: { late: LateFailure[] }) {
   if (late.length === 0) return null;
   return (
@@ -13,7 +13,8 @@ export function LateAssigns({ late }: { late: LateFailure[] }) {
       style={{
         position: "sticky",
         insetBlockStart: 0,
-        zIndex: 1,
+        // Over the page's own top, which stays too (B952): what failed is read first.
+        zIndex: 30,
         // No row shows through between two banners.
         background: "var(--color-bg-page)",
       }}

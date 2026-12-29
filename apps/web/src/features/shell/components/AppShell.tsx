@@ -94,7 +94,7 @@ function Alerts({
   if (!isLogOutFailed && late.length === 0) return null;
   return (
     // Sticky, so it shows on a scrolled page too.
-    <div style={{ position: "sticky", insetBlockStart: "var(--space-md)", zIndex: 1 }}>
+    <div style={{ position: "sticky", insetBlockStart: "var(--space-md)", zIndex: 30 }}>
       {isLogOutFailed ? (
         <Banner type="error" title={t("logOut.failed")} body={t("logOut.failedBody")} />
       ) : null}
@@ -112,7 +112,12 @@ function Alerts({
 }
 
 /** The toolbar on a line of its own; on a phone after the menu and the logo. */
-function TopLine(props: { isPhone: boolean; menu: ReactNode; children: ReactNode }) {
+function TopLine(props: {
+  isPhone: boolean;
+  isWide: boolean;
+  menu: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <div
       style={{
@@ -120,6 +125,7 @@ function TopLine(props: { isPhone: boolean; menu: ReactNode; children: ReactNode
         alignItems: "center",
         gap: "var(--space-sm)",
         marginBlockEnd: "var(--space-md)",
+        paddingBlockStart: props.isWide ? "var(--space-md)" : 0,
       }}
     >
       <div
@@ -145,6 +151,7 @@ function TopLine(props: { isPhone: boolean; menu: ReactNode; children: ReactNode
 /** The page over its background, with the toolbar on its title's line or on one of its own. */
 function PageArea({
   isPhone,
+  isWide,
   hasTabs,
   menu,
   toolbar,
@@ -152,6 +159,8 @@ function PageArea({
   children,
 }: {
   isPhone: boolean;
+  /** The new look: all of the window, and the page's top touches the window's (B952). */
+  isWide: boolean;
   /** The bar at the foot is there: it has the menu. */
   hasTabs: boolean;
   menu: ReactNode;
@@ -174,7 +183,7 @@ function PageArea({
         minInlineSize: 0,
         // Each side in every look: with `padding` and one side, that side is lost when the look changes.
         paddingInline: room,
-        paddingBlockStart: room,
+        paddingBlockStart: isWide ? 0 : room,
         paddingBlockEnd: hasTabs ? TAB_BAR_ROOM : room,
         // The background fills it.
         position: "relative",
@@ -182,11 +191,17 @@ function PageArea({
     >
       <PageBackground isPhone={isPhone} />
       {/* Placed, so it is over the background. No layer of its own: a page's drawer goes over the sidebar. */}
-      <div style={{ position: "relative", maxInlineSize: CONTENT_MAX_WIDTH, marginInline: "auto" }}>
+      <div
+        style={{
+          position: "relative",
+          maxInlineSize: isWide ? "none" : CONTENT_MAX_WIDTH,
+          marginInline: "auto",
+        }}
+      >
         {alerts}
         {/* A phone has no room by the title: the toolbar is its own line, after the menu. The bell alone has. */}
         {(isPhone && !hasTabs) || headers === 0 ? (
-          <TopLine isPhone={isPhone} menu={hasTabs ? null : menu}>
+          <TopLine isPhone={isPhone} isWide={isWide} menu={hasTabs ? null : menu}>
             {toolbar}
           </TopLine>
         ) : null}
@@ -274,6 +289,7 @@ export function AppShell({
       )}
       <PageArea
         isPhone={phone}
+        isWide={isNewLook && !phone}
         hasTabs={hasTabs}
         menu={<PhoneMenu {...menu} />}
         toolbar={toolbar}

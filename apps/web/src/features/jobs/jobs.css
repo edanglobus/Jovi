@@ -20,7 +20,9 @@
   outline: none;
   /* A line takes the room it has, also beside an open panel. */
   container-type: inline-size;
-  display: grid;
+  /* A column, not a grid: there the names of the columns could not stay. */
+  display: flex;
+  flex-direction: column;
   gap: var(--space-lg);
   min-inline-size: 0;
 }

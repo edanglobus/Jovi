@@ -7,6 +7,7 @@ import type { CalendarView } from "../calendar";
 export function Toolbar({
   view,
   title,
+  isInHeader = false,
   isByWeek = view === "week",
   onBack,
   onAhead,
@@ -15,6 +16,8 @@ export function Toolbar({
 }: {
   view: CalendarView;
   title: string;
+  /** The new look: a part of the page's top (B952). */
+  isInHeader?: boolean;
   /** The arrows move seven days. */
   isByWeek?: boolean;
   onBack: () => void;
@@ -41,7 +44,7 @@ export function Toolbar({
         flexWrap: "wrap",
         alignItems: "center",
         gap: "var(--space-md)",
-        marginBlockEnd: "var(--space-xl)",
+        marginBlockEnd: isInHeader ? 0 : "var(--space-xl)",
       }}
     >
       <DateStepper

@@ -18,6 +18,39 @@
   }
 }
 
+/* A wide window (B952): what is open now, and beside it what is settled, which scrolls by itself. */
+.money-now {
+  display: grid;
+  gap: 24px;
+  min-inline-size: 0;
+}
+
+@container (min-width: 1080px) {
+  .money-open {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+  }
+
+  .money-past {
+    position: sticky;
+    inset-block-start: var(--page-top, 0px);
+    max-block-size: calc(100dvh - var(--page-top, 0px) - 24px);
+    overflow-y: auto;
+  }
+
+  /* It scrolls by itself, so its columns' names stay at its own top. */
+  .money-past > * {
+    --page-top: 0px;
+  }
+}
+
+.money-open {
+  display: grid;
+  gap: 24px;
+}
+
 .money-amount {
   font-variant-numeric: tabular-nums;
 }

@@ -335,7 +335,9 @@ beforeEach(() => {
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
 });
+const HIGH = window.innerHeight;
 afterEach(() => {
+  window.innerHeight = HIGH;
   act(() => root.unmount());
   document.body.replaceChildren();
   newJob.mockReset();
@@ -369,6 +371,8 @@ describe("Today in the new look: the day", () => {
         .filter((one) => one in { Chris: 1, Dana: 1, You: 1 }),
     ).toEqual(["Chris", "Dana", "You"]);
     expect(wordsOf(row("Alice Wong"))).toContain("Paid, card");
+    // Only a step is a solid cell.
+    expect(row("Alice Wong").innerHTML).not.toContain("bg-step-done");
   });
 
   it("Given a job on its way 25 minutes late, then the blue card says it and the numbers are of the day", async () => {
@@ -392,6 +396,7 @@ describe("Today in the new look: the day", () => {
   });
 
   it("Given five jobs in a step, then three show until Show 2 more is pressed; the step alone shows all, a second press brings back the rest", async () => {
+    window.innerHeight = 600;
     world.jobs = [...["Ann", "Bo", "Cy", "Di", "Ed"].map((name) => job(name, "15:00")), alice()];
     await open();
     expect(groups()[0]?.jobs).toHaveLength(3);
@@ -407,7 +412,34 @@ describe("Today in the new look: the day", () => {
     expect(groups().map(({ title }) => title)).toEqual(["Needs a tech", "Done"]);
   });
 
+  // The whole window on the web (B952).
+  it("Given a window with room for every job, then none hides behind Show more", async () => {
+    window.innerHeight = 906;
+    world.jobs = [...["Ann", "Bo", "Cy", "Di", "Ed"].map((name) => job(name, "15:00")), alice()];
+    await open();
+
+    expect(groups()[0]?.jobs).toHaveLength(5);
+  });
+
+  it("Given a step's title is pressed, then its jobs go and their count stays; pressed again they are back", async () => {
+    world.jobs = [job("Ann", "15:00"), job("Bo", "15:00"), alice()];
+    await open();
+    const title = () =>
+      [...host.querySelectorAll<HTMLButtonElement>("h2 button")].find(
+        (one) => one.textContent === "Needs a tech",
+      ) as HTMLButtonElement;
+
+    await press(title());
+    expect(title()?.getAttribute("aria-expanded")).toBe("false");
+    expect(title()?.closest("section")?.querySelectorAll("li")).toHaveLength(0);
+    expect(title()?.closest("section")?.textContent).toContain("2");
+
+    await press(title());
+    expect(groups()[0]?.jobs).toEqual(["Ann", "Bo"]);
+  });
+
   it("Given only one step has jobs, then still three show, and an all done day shows them all", async () => {
+    window.innerHeight = 500;
     world.jobs = ["Ann", "Bo", "Cy", "Di"].map((name) => job(name, "15:00"));
     await open();
     expect(groups()[0]?.jobs).toHaveLength(3);

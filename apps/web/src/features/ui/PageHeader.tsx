@@ -9,6 +9,7 @@ export function PageHeader({
   avatar,
   subtitle,
   actions,
+  tools,
   isOneRow = false,
 }: {
   title: string;
@@ -18,6 +19,8 @@ export function PageHeader({
   avatar?: string;
   subtitle?: string;
   actions?: ReactNode;
+  /** What works on the page's list; in the new look a part of the low top (B952). */
+  tools?: ReactNode;
   /** One short button and a short title: on a phone too they share the row. */
   isOneRow?: boolean;
 }) {
@@ -33,6 +36,7 @@ export function PageHeader({
             {...(avatar !== undefined && { avatar })}
             subtitle={subtitle}
             isOneRow={isOneRow}
+            tools={tools}
             corner={slot?.isCorner ? toolbar : null}
             actions={
               toolbar && !slot?.isCorner ? (

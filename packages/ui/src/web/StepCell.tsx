@@ -1,4 +1,4 @@
-// Web StepCell (design/v4/servlex-look): a step, or how a job was paid, as a solid cell of a row. The word
+// Web StepCell (design/v4/servlex-look): a step as a solid cell of a row. How a job was paid is a PaidMark. The word
 // is always there: the color alone says nothing to some people.
 import type { StepColor } from "@jovi/shared";
 import { cn } from "./cn";

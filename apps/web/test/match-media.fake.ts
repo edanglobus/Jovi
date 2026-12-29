@@ -1,5 +1,5 @@
 // A window whose width a test sets (B402), on a computer set to light or dark (B672): happy-dom's own
-// `matchMedia` never reports a change here. Answers `min-width` and `max-width` in px and
+// `matchMedia` never reports a change here. Answers `min-width` and `max-width` in px, `min-height` for a window of 768, and
 // `prefers-color-scheme`, and tells the listeners when an answer turns.
 import { vi } from "vitest";
 
@@ -7,6 +7,8 @@ interface Screen {
   width: number;
   isDark: boolean;
 }
+
+const HEIGHT = 768;
 
 /** Whether every part of the query holds on this screen. */
 function holds(query: string, { width, isDark }: Screen) {
@@ -16,7 +18,10 @@ function holds(query: string, { width, isDark }: Screen) {
   const looks = [...query.matchAll(/\(prefers-color-scheme:\s*(dark|light)\)/g)].map(
     ([, look]) => (look === "dark") === isDark,
   );
-  const parts = [...widths, ...looks];
+  const heights = [...query.matchAll(/\(min-height:\s*([\d.]+)px\)/g)].map(
+    ([, px]) => HEIGHT >= Number(px),
+  );
+  const parts = [...widths, ...heights, ...looks];
   if (parts.length === 0) throw new Error(`The fake matchMedia can't read "${query}"`);
   return parts.every(Boolean);
 }

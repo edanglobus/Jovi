@@ -65,11 +65,12 @@ export function DataTableGrid<Row extends object>({
 
   return (
     // scroll-pt-10: Shift+Tab stops below the 40 px sticky labels, not under them.
+    // The new look in a wide window: the page scrolls, and the labels stay under its top (B952).
     // isolate: the labels' z-10 stays in the table, never over a drawer on the page.
-    <div className="@container isolate min-h-0 flex-1 scroll-pt-10 overflow-auto">
+    <div className="@container isolate min-h-0 flex-1 scroll-pt-10 overflow-auto min-[1200px]:wide:overflow-visible">
       <table aria-label={label} className="m-0 w-full border-collapse font-sans">
-        <thead className="sticky top-0 z-10">
-          <tr className="h-10 bg-bg-surface">
+        <thead className="sticky top-0 z-10 min-[1200px]:wide:top-(--page-top)">
+          <tr className="h-10 bg-bg-surface flat:wide:bg-(--page-fill,var(--color-bg-page))">
             {selection ? (
               <th scope="col" className={cn(HEAD_CELL, CHECK_CELL, "text-start")}>
                 <Checkbox
