@@ -42,7 +42,8 @@ it("Given a photo opens big, then the page has what it is, who took it as a sent
     expect.objectContaining({
       uri: VIEW.url,
       title: VIEW.title,
-      lines: [VIEW.taken, VIEW.hint],
+      line: VIEW.taken,
+      hint: VIEW.hint,
       closeLabel: "Close",
       zoom: 2,
       onClose,
