@@ -108,6 +108,8 @@ Where a screen is in two sections, the later one in this list wins:
   search: dates, techs, payments. The line under the list says how many jobs and what was paid. Under Not paid each line has Mark paid. Import stays
 - **Phone Jobs** (B948): the pills are as drawn, then Filters. Today stands in its parts (Needs you, Now, Still to do today, Done today). Under Not paid each line has
   Mark paid, so its money is in the red line and not at the end. "Not yet" is "Not paid yet", and Venmo is there too
+- **Phone Calendar** (B909): the arrows for other weeks and Today stay at the end of the title. A press on an empty place starts New job there, and
+  Add a job stands under the hours. With more techs than fit the columns move to the side. A tech's own days stay in My schedule (B949)
 - **Web Calendar** (B932): the arrows, Today and Day / Week stay over the seven days. The Week has the same solid jobs, a tech's head says when they are free.
   In a phone's window the list and the hours of the techs stay, in the same colors
 - **Customer pages and emails** (B918, B940): there is no invoice page and no receipt PDF, so "How to pay" and "Save the receipt" are not there. Some

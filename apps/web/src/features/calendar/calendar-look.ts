@@ -1,6 +1,6 @@
 // The calendar in the new look (B932, design/v4/servlex-look/14-web.webp): the seven days over the day, whose
 // column is whose, and how far a job is in color. Spec: agent-os/specs/2026-12-28-1400-servlex-look
-import { addDays, businessClock, type Calendar, type CalendarJob } from "@jovi/shared";
+import { addDays, type Calendar, type CalendarJob } from "@jovi/shared";
 import type { CalendarStep, WeekStripDay } from "@jovi/ui/web";
 import { t } from "../../i18n";
 import { stepCell } from "../jobs";
@@ -9,13 +9,6 @@ import { type DayColumn, weekDays, weekHeads } from "./calendar";
 /** In the new look; left out on today's page. */
 export interface CalendarLook {
   me: string | null;
-}
-
-/** One day of the days that were read: the week line and the day come from one read. */
-export function dayOf(week: Calendar, day: string): Calendar {
-  const { timeZone } = week;
-  const jobs = week.jobs.filter((job) => businessClock(new Date(job.start), timeZone).day === day);
-  return { ...week, from: day, days: 1, jobs };
 }
 
 /** The days and the picked one; null: today, also after midnight. */

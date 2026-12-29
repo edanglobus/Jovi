@@ -1,23 +1,27 @@
 // The owner's calendar (B506, design/v4/calendar-customers/phone-calendar.png): a week strip, the techs and one
 // day as a list. What it says is in ../day-list.ts, what it asks in ../calendar-read.ts.
 import { type BusinessActions, businessClock, type CalendarJob } from "@jovi/shared";
-import { Button, FilterChips, FormNote, IconButton, StateCard, space } from "@jovi/ui";
+import { Button, FilterChips, FormNote, IconButton, NewGroups, StateCard, space } from "@jovi/ui";
 import { type Href, useRouter } from "expo-router";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { useSignedIn } from "../../auth";
 import { BackPage, useBusinessNames } from "../../shell";
 import { useTimeOff } from "../../team";
 import { backToToday, businessChips, moveWeek, pickBusiness, pickDay, pickTech } from "../calendar";
 import { type CalendarState, pageParts, stateWords } from "../calendar-read";
+import { DayDots } from "../components/DayDots";
 import { DoneLine } from "../components/DoneLine";
 import { EmptyDay } from "../components/EmptyDay";
+import { GridPage } from "../components/GridPage";
 import { JobCard } from "../components/JobCard";
 import { NowLine } from "../components/NowLine";
 import { TechBoard } from "../components/TechBoard";
 import { WeekStrip } from "../components/WeekStrip";
+import { dotDays, gridTitle } from "../day-grid";
 import {
   addSlot,
   type DayView,
@@ -55,8 +59,7 @@ function CalendarPage({
   businesses,
   jobRouteFor,
 }: CalendarScreenProps & { userId: string; businesses: BusinessActions }) {
-  const router = useRouter();
-  const { bottom } = useSafeAreaInsets();
+  const isNewLook = useIsNewLook();
   const { picks, setPicks, state, readAgain, shown } = useCalendar(businesses);
   const businessId = shown.businessId ?? "";
   const { timeOff } = useTimeOff(businessId, businessId ? shown.from : null);
@@ -70,13 +73,30 @@ function CalendarPage({
   };
   const parts = pageParts(state);
   const chips = businessChips(businesses, picks, useBusinessNames(userId));
-  const { title, line } = dayTitle(view);
+  const { title, line } = isNewLook ? gridTitle(view) : dayTitle(view);
   const today = businessClock(view.now, view.timeZone).day;
   const hasStrip = parts.includes("strip");
   const isAtToday = picks.day === null || (view.day === today && view.from === today);
   const move = (step: -1 | 1) => setPicks((now) => moveWeek(now, view, step));
 
-  return (
+  const pick = (techId: string) => setPicks((now) => pickTech(now, techId));
+  const over = (
+    <>
+      {chips.length > 0 ? (
+        <FilterChips
+          label={t("calendar.businesses")}
+          chips={chips}
+          onPress={(id) => setPicks((now) => pickBusiness(now, id))}
+        />
+      ) : null}
+      {hasStrip ? (
+        <Days view={view} onPick={(day) => setPicks((now) => pickDay(now, day, view.from))} />
+      ) : null}
+    </>
+  );
+  const note = stateWords(state) ? <StateNote state={state} onTryAgain={readAgain} /> : null;
+
+  const page = (
     <BackPage
       title={title}
       subtitle={line}
@@ -90,32 +110,54 @@ function CalendarPage({
         ) : null
       }
     >
-      <ScrollView
-        style={styles.list}
-        contentContainerStyle={[styles.content, { paddingBottom: bottom + space.xxl }]}
-      >
-        {chips.length > 0 ? (
-          <FilterChips
-            label={t("calendar.businesses")}
-            chips={chips}
-            onPress={(id) => setPicks((now) => pickBusiness(now, id))}
-          />
-        ) : null}
-        {hasStrip ? (
-          <WeekStrip
-            days={weekStrip(view)}
-            onPick={(day) => setPicks((now) => pickDay(now, day, view.from))}
-          />
-        ) : null}
-        {parts.includes("techs") ? (
-          <Techs view={view} onPick={(id) => setPicks((now) => pickTech(now, id))} />
-        ) : null}
-        <StateNote state={state} onTryAgain={readAgain} />
-        {parts.includes("day") ? (
-          <Day key={view.day} view={view} onOpen={(route) => router.push(route)} />
-        ) : null}
-      </ScrollView>
+      {isNewLook ? (
+        <GridPage view={parts.includes("day") ? view : null} me={userId} note={note}>
+          {over}
+        </GridPage>
+      ) : (
+        <ListPage view={view} parts={parts} over={over} note={note} onPick={pick} />
+      )}
     </BackPage>
+  );
+  return isNewLook ? <NewGroups>{page}</NewGroups> : page;
+}
+
+function Days({ view, onPick }: { view: DayView; onPick: (day: string) => void }) {
+  return useIsNewLook() ? (
+    <DayDots days={dotDays(view)} onPick={onPick} />
+  ) : (
+    <WeekStrip days={weekStrip(view)} onPick={onPick} />
+  );
+}
+
+/** The page before the new look: the techs and one day as a list. Goes with B920. */
+function ListPage({
+  view,
+  parts,
+  over,
+  note,
+  onPick,
+}: {
+  view: DayView;
+  parts: ReturnType<typeof pageParts>;
+  over: ReactNode;
+  note: ReactNode;
+  onPick: (techId: string) => void;
+}) {
+  const router = useRouter();
+  const { bottom } = useSafeAreaInsets();
+  return (
+    <ScrollView
+      style={styles.list}
+      contentContainerStyle={[styles.content, { paddingBottom: bottom + space.xxl }]}
+    >
+      {over}
+      {parts.includes("techs") ? <Techs view={view} onPick={onPick} /> : null}
+      {note}
+      {parts.includes("day") ? (
+        <Day key={view.day} view={view} onOpen={(route) => router.push(route)} />
+      ) : null}
+    </ScrollView>
   );
 }
 

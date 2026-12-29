@@ -35,6 +35,12 @@ export { CountBadge } from "./components/CountBadge";
 export { CountRow, type CountRowProps } from "./components/CountRow";
 export { type DateStep, DateStepper, type DateStepperProps } from "./components/DateStepper";
 export { DayCard, type DayCardProps } from "./components/DayCard";
+export {
+  DayGrid,
+  type DayGridColumn,
+  type DayGridJob,
+  type DayGridProps,
+} from "./components/DayGrid";
 export { type DayNumber, DayNumbers, type DayNumbersProps } from "./components/DayNumbers";
 export { DetailPage, type DetailPageProps } from "./components/DetailPage";
 export { Dialog, type DialogAction, type DialogProps } from "./components/Dialog";
