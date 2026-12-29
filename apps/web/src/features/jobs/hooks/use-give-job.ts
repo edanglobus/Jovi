@@ -2,11 +2,19 @@
 // dropped on a name.
 // The same calls, overlap question and failure words as the Assign drawer. The row moves only once the API
 // said yes, so a failed one is still where it was.
-import { type BoardJob, codeOf, type FreeTech, type FreeTechs, waitsForTech } from "@jovi/shared";
+import {
+  ApiFailure,
+  type BoardJob,
+  codeOf,
+  type FreeTech,
+  type FreeTechs,
+  waitsForTech,
+} from "@jovi/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { personName } from "../../../i18n";
-import { assignTech, moveJob, readFreeTechs } from "../api";
+import { assignTech, moveJob, readFreeTechs, readJobDetail } from "../api";
+import { JOB_CHANGED, moveCheck } from "../assign";
 import { jobTitle } from "../jobs";
 import { type LateAssign, useLateAssigns } from "./use-late-assigns";
 
@@ -37,6 +45,25 @@ export type GiveQuestion<Job extends GiveableJob = GiveableJob> =
   /** The tech who has it is already driving there. */
   | { kind: "moving"; job: Job; to: GiveTo }
   | { kind: "busy"; job: Job; to: GiveTo; tech: FreeTech; free: FreeTechs };
+
+/** Answers the job as it is now when its tech has just left for it: nothing is sent, the person says yes first. */
+async function sendOne<Job extends GiveableJob>(give: Give<Job>): Promise<Job | null> {
+  const { businessId, job, to, allowOverlap } = give;
+  if (waitsForTech(job.status)) {
+    await assignTech(businessId, job.id, to.id, allowOverlap);
+    return null;
+  }
+  // The row can be a moment old, so the job is read again, as Change tech in its panel does.
+  const { status, techId } = await readJobDetail(businessId, job.id);
+  const check = moveCheck(job, { status, techId });
+  // Once the tech is there, a row gives the job to nobody: that is done in its panel.
+  if (check === "changed" || (check === "ask" && status !== "on_the_way")) {
+    throw new ApiFailure(JOB_CHANGED);
+  }
+  if (check === "ask") return { ...job, status };
+  await moveJob(businessId, job.id, to.id, allowOverlap);
+  return null;
+}
 
 export function useGiveJob<Job extends GiveableJob>(
   /** Null while the page shows no jobs: every question goes away for good. */
@@ -88,10 +115,12 @@ export function useGiveJob<Job extends GiveableJob>(
   };
 
   const change = useMutation({
-    mutationFn: ({ businessId: of, job, to, allowOverlap }: Give<Job>) =>
-      (waitsForTech(job.status) ? assignTech : moveJob)(of, job.id, to.id, allowOverlap),
-    onSuccess: async (_answer, { businessId: of, job, to }) => {
-      if (of === current.current) onGiven({ businessId: of, job, to });
+    mutationFn: (give: Give<Job>) => sendOne(give),
+    onSuccess: async (left, { businessId: of, job, to }) => {
+      if (of === current.current) {
+        if (left) ask(of, { kind: "moving", job: left, to });
+        else onGiven({ businessId: of, job, to });
+      }
       await readAgain();
     },
     onError: async (error, give) => {
