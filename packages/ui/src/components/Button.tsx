@@ -11,6 +11,7 @@ import {
   View,
   type ViewStyle,
 } from "react-native";
+import { useOnWhiteCard } from "../group-look";
 import type { IconName } from "../icons/names";
 import { type ThemeColors, useColors } from "../look";
 import { usePressScale } from "../motion/use-press-scale";
@@ -96,6 +97,14 @@ const OFF: Look = {
   text: "font-[600] text-text-tertiary",
 };
 
+/** The secondary button on a card that is white already. */
+const ON_WHITE: Look = {
+  box: "border-transparent",
+  rest: "bg-bg-selected",
+  pressed: "bg-border-default",
+  text: "font-[600] text-text-primary",
+};
+
 /** The icon's and the spinner's, which take no class. */
 const iconColor = ({ text, status }: ThemeColors, variant: ButtonVariant): string =>
   ({
@@ -157,12 +166,13 @@ export function Button({
   ...props
 }: ButtonProps) {
   const press = usePressScale();
+  const isQuiet = useOnWhiteCard() && variant === "secondary";
   // Both given: it works, and that is what to show.
   const isDisabled = Boolean(disabled) && !loading;
   const isOff = isDisabled && variant === "primary";
   const colors = useColors();
   const color = isOff ? colors.text.tertiary : iconColor(colors, variant);
-  const look = isOff ? OFF : LOOKS[variant];
+  const look = isOff ? OFF : isQuiet ? ON_WHITE : LOOKS[variant];
   const shape = SIZES[size];
   const blocked = Boolean(disabled) || loading;
   return (
@@ -187,7 +197,7 @@ export function Button({
         <Animated.View style={press.style}>
           <View
             className={`flex-row items-center justify-center gap-2 rounded-full border py-1 ${look.box} ${pressed ? look.pressed : look.rest} ${shape.box} ${isDisabled ? FADES[variant] : "opacity-100"}`}
-            style={isOff ? undefined : SHADOWS[variant]}
+            style={isOff || isQuiet ? undefined : SHADOWS[variant]}
           >
             <Start icon={icon} size={shape.icon} loading={loading} color={color} />
             <Text className={`shrink text-center font-sans ${shape.text} ${look.text}`}>

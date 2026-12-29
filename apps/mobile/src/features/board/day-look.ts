@@ -380,6 +380,30 @@ export function dayGroups(of: DayOfBoard, only: DayTileId | null): DayGroup[] {
     }));
 }
 
+/** No job at all today in any business, open or done (B937): when tomorrow starts. Null: the day has some. */
+export function nothingToday(days: readonly DayOfBoard[]): { line: string } | null {
+  if (days.length === 0) return null;
+  if (days.some(({ board, day }) => board.totals.jobs > 0 || day.steps.length > 0)) return null;
+  const starts = days
+    .flatMap(({ board }) => {
+      const tomorrow = addDays(board.day, 1);
+      return board.comingUp.jobs.flatMap(({ scheduledAt: at }) =>
+        at && businessClock(new Date(at), board.timeZone).day === tomorrow
+          ? [{ at, timeZone: board.timeZone }]
+          : [],
+      );
+    })
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  const [first] = starts;
+  return {
+    line: first
+      ? t("nothingToday.tomorrow", {
+          time: timeText(first.at, first.timeZone).replace(" ", "\u00a0"),
+        })
+      : t("nothingToday.free"),
+  };
+}
+
 /** Taken jobs of later days: "Tomorrow" when that is all of them. Null with none. */
 export function laterGroup(of: DayOfBoard): DayGroup | null {
   const { board, view } = of;

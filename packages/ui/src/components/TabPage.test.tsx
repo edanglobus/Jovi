@@ -66,6 +66,16 @@ describe("@jovi/ui TabPage", () => {
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
+  it("Given a page that starts with a field, then its title is not drawn and the way back stays", () => {
+    const view = mount(
+      <TabPage title="Find" isTitleHidden topInset={0} back={{ label: "Today", onPress: vi.fn() }}>
+        {null}
+      </TabPage>,
+    );
+    expect(view.host.textContent).toBe("Today");
+    view.done();
+  });
+
   it("Given a title, then it is a heading", () => {
     const view = mount(
       <TabPage title="Money" topInset={59}>

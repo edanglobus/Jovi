@@ -53,7 +53,10 @@ vi.mock("../shell", async () => ({
 }));
 vi.mock("../picker-field", async () => (await import("../../../test/screen.fake")).pickerField());
 vi.mock("../brand", () => ({ AppLogo: "AppLogo", Mascot: "Mascot" }));
-vi.mock("../appearance", () => ({ useDayOnPage: () => undefined, useIsNewLook: () => false }));
+vi.mock("../appearance", () => ({
+  useDayOnPage: () => undefined,
+  useIsNewLook: () => seen.isNewLook,
+}));
 // Today's other parts have tests of their own; a person in no business has none.
 vi.mock("../board", () => ({
   boardBusinesses: () => [],
@@ -85,6 +88,7 @@ beforeEach(async () => {
   links.listeners.clear();
   inviteTokens.clear();
   seen.businesses = {};
+  seen.isNewLook = false;
   seen.router.push.mockClear();
   seen.router.replace.mockClear();
   api = fakeRoutes({
@@ -140,6 +144,41 @@ describe("a tapped link", () => {
     // Reading the invite again would swap the sheet for its loading state, and the words with it.
     expect(api.asked("previewInvite")).toHaveLength(1);
     expect(seen.router.replace).not.toHaveBeenCalled();
+  });
+});
+
+// Spec: agent-os/specs/2026-12-28-1400-servlex-look (B938)
+describe("an invite in the new look", () => {
+  beforeEach(() => {
+    seen.isNewLook = true;
+    links.last = appLink(ONE);
+  });
+
+  it.each([true, false])(
+    "Given signed in is %s, then it names the business and what the tech gets",
+    async (signedIn) => {
+      seen.signedIn = signedIn;
+      const text = (await open(JoinRoute)).text();
+
+      expect(text).toContain("Join Bright Home");
+      expect(text).toContain("Bright Home sends you jobs here.");
+      expect(text).toContain("You see what you made");
+      expect(text).toContain("You choose what you take");
+    },
+  );
+
+  it("Given a person in another business, then it is named, and their role is not", async () => {
+    seen.businesses = { [A]: ["team.manage"] };
+    api.routes.listMyBusinesses = () => good({ businesses: [{ id: A, name: "Coast Locks" }] });
+    const text = (await open(JoinRoute)).text();
+    expect(text).toContain("Coast Locks");
+    expect(text).not.toContain("Technician");
+  });
+
+  it("Given Join the team is pressed, then it joins with the token of the link", async () => {
+    const page = await open(JoinRoute);
+    await page.press("Join the team");
+    expect(api.asked("joinInvite")).toEqual([{ body: { token: ONE } }]);
   });
 });
 

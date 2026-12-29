@@ -214,6 +214,7 @@ function NotLoaded({ state, retry }: { state: SettleUpsState; retry: () => void 
   if (state === "refused") return <ReadNote text={t("settleUps.refused")} retry={again} />;
   return (
     <ReadNote
+      isPage
       text={t("settleUps.oneFailed")}
       line={t("history.failedBody")}
       isError

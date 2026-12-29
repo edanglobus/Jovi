@@ -1,5 +1,6 @@
 import { Button, FormNote, Input, PhoneInput } from "@jovi/ui";
 import { countryWords, t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { AuthScreen } from "../components/AuthScreen";
 import { PasswordField } from "../components/form-parts";
 import { LegalLinks } from "../components/LegalLinks";
@@ -8,8 +9,9 @@ import { useCreateAccount } from "../hooks/use-create-account";
 /** Design: design/v4/login/web-create-account.png on the phone (B450, B132) */
 export function CreateAccountScreen() {
   const account = useCreateAccount();
+  const isNewLook = useIsNewLook();
   return (
-    <AuthScreen title={t("auth.signUp.title")} subtitle={t("auth.signUp.body")}>
+    <AuthScreen title={t("auth.signUp.title")} subtitle={t("auth.signUp.body")} isLineOld>
       <Input
         label={t("auth.signUp.name")}
         value={account.form.name}
@@ -21,6 +23,7 @@ export function CreateAccountScreen() {
       />
       <Input
         label={t("auth.signUp.email")}
+        {...(isNewLook && { hint: t("auth.signUp.emailHint") })}
         value={account.form.email}
         onChangeText={account.change("email")}
         error={account.errors.email}

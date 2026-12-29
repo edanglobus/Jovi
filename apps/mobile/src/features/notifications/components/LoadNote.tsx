@@ -7,6 +7,7 @@ type Props = { state: "loading" | "failed" | "offline"; onRetry: () => void };
 export function LoadNote({ state, onRetry }: Props) {
   return (
     <ReadNote
+      isPage
       text={t(`notifications.${state}`)}
       isError={state === "failed"}
       retry={

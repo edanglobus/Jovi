@@ -18,7 +18,7 @@ export function LogInScreen() {
   // Wrong details: the line sits under the password and still never says which part was wrong.
   const wrong = password.marked && !password.error ? view.message : null;
   return (
-    <AuthScreen title={view.title} subtitle={view.body}>
+    <AuthScreen title={view.title} subtitle={view.body} isLineOld>
       <Input
         label={name.label}
         value={name.value}

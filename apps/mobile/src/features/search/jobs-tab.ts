@@ -222,7 +222,9 @@ export type RowButton =
   | { kind: "paid"; label: string; name: string; toPay: ToPay };
 
 /** What Mark paid is about: a job closed as not paid (B933), else its sent invoice. */
-export type ToPay = { job: UnpaidJob } | { invoice: UnpaidInvoice };
+export type ToPay =
+  | { job: UnpaidJob }
+  | { invoice: UnpaidInvoice & { customerName: string | null } };
 
 export interface JobRow {
   id: string;
@@ -327,7 +329,7 @@ const paidButton = (toPay: ToPay, title: string): RowButton => ({
 function payButton(job: JobsTableRow, title: string, view: View): RowButton | null {
   const button = jobPayButton(job, title, view);
   if (button || !job.unpaidInvoice) return button;
-  return paidButton({ invoice: job.unpaidInvoice }, title);
+  return paidButton({ invoice: { ...job.unpaidInvoice, customerName: job.customerName } }, title);
 }
 
 function jobPayButton(job: JobListItem, title: string, view: View): RowButton | null {

@@ -148,6 +148,7 @@ function NotReady({ state, retry }: { state: SettleUpsState; retry: () => void }
     default:
       return (
         <ReadNote
+          isPage
           text={t("settleUps.failed")}
           line={t("history.failedBody")}
           isError

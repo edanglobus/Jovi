@@ -68,6 +68,7 @@ function Opened({ businessId, customerId }: Ids) {
   return (
     <Sheet>
       <CustomersNote
+        isOne
         state={state === "ready" ? "failed" : state}
         onRetry={() => void query.refetch()}
       />

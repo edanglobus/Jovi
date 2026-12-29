@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useIsNewLook } from "../../appearance";
 import { useSignedIn } from "../../auth";
+import { ThingCard } from "../../brand";
 import { useNewJobAction } from "../../new-job";
 import { createSearchBox, SearchBox } from "../../search";
 import { BackPage } from "../../shell";
@@ -132,7 +133,7 @@ function Customers({ onOpenCustomer }: Props) {
             isQuiet ? (
               <NoCustomers />
             ) : (
-              <GroupCard note={t("customers.noMatch")} />
+              <NoMatch />
             )
           ) : (
             <CustomersNote state={state} onRetry={() => void query.refetch()} />
@@ -194,6 +195,13 @@ const useStyles = themed((colors) => ({
     paddingTop: tokens.space[3],
   },
 }));
+
+function NoMatch() {
+  if (!useIsNewLook()) return <GroupCard note={t("customers.noMatch")} />;
+  return (
+    <ThingCard thing="search" title={t("customers.noMatch")} body={t("customers.noMatchBody")} />
+  );
+}
 
 const styles = StyleSheet.create({
   // Out to the page's edges, so a card keeps its shadow.

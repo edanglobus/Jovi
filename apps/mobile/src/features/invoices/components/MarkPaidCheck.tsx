@@ -14,7 +14,7 @@ import { PageCheck } from "./InvoiceParts";
 export type PaidNote = { text: string; isError: boolean };
 export interface MarkPaidCheckProps {
   businessId: string;
-  invoice: { id: string; number: number; totalCents: number };
+  invoice: { id: string; number: number; totalCents: number; customerName: string | null };
   /** False on a saved list: the invoice may have changed since. */
   canSend: boolean;
   /** It may be paid now: read the list again. The Jobs list is read again without it (`UNPAID_KEYS`). */
@@ -40,6 +40,8 @@ export function MarkPaidCheck({
   const client = useQueryClient();
   const [keys] = useState(() => actionKeys(randomUUID));
   const [way, setWay] = useState<SendWay | null>(null);
+  // Confirm in the same press as the pick (the new look's tiles) has to see it.
+  const picked = useRef<SendWay | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // A second press before the next draw must not send twice.
@@ -80,7 +82,15 @@ export function MarkPaidCheck({
     }
   }
 
+  function pickWay(next: SendWay | null) {
+    // An answer on its way is the one that counts.
+    if (running.current) return;
+    picked.current = next;
+    setWay(next);
+  }
+
   async function confirm() {
+    const way = picked.current;
     if (way === null || way === "not_paid" || running.current) return;
     running.current = true;
     setBusy(true);
@@ -103,8 +113,9 @@ export function MarkPaidCheck({
   return (
     <PageCheck
       view={{ check: { kind: "pay", invoice, way, problem }, busy: busy ? "confirm" : null }}
-      flow={{ confirm: () => void confirm(), cancel, pickWay: setWay }}
+      flow={{ confirm: () => void confirm(), cancel, pickWay }}
       canSend={canSend}
+      name={invoice.customerName}
     />
   );
 }

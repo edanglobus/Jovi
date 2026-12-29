@@ -462,6 +462,62 @@ Picture `1-smart-fields.webp`. With the new look on; the rules, the draft and wh
 - [x] Given a part is missing, then the one button at the end says which, and a press goes to it; Finish later is in the question after Cancel
 - [x] Given the new look is off, then New job and Add a job are today's; only a job type with one price says "Usually $150", not "$150 to $150", in both looks
 
+## Find on the phone (B934)
+
+Picture `1-smart-fields.webp` ("Finding anything"). The same rules as on the web (B911), over every business of the person.
+
+- [x] Given Today in the new look, then a round search stands beside the bell for who sees jobs or customers, and opens Find
+- [x] Given nothing is typed, then the latest customers and New job are there, and no job is asked for
+- [x] Given two letters or more, then the jobs that fit show, the open ones first, with their time and step, then the customers with where they live, and New job for the first of them; the typed part is blue
+- [x] Given a phone number typed in any way, then its digits are looked for; given a job's number, then its row says it
+- [x] Given more fit than show, then it says how many and to keep typing; given nothing fits, then it says what can be typed
+- [x] Given a row is pressed, then its job, its customer or New job with them in it opens
+- [x] Given one of the two reads fails, then the other shows, with a line and Try again
+- [x] Given a person who may not see customers or add a job, then those are not asked for or shown
+- [x] Given the new look is off, then nothing leads to Find
+
+## Estimates and invoices on the phone (B936)
+
+Picture `32-estimates-invoices-team.webp`. With the new look on; what may be done, the checks and what is sent are today's (specs phone-estimates, phone-invoices). Not in the app, so not drawn: a search of parts, "See what Holly sees", days late (a bill is due when it comes) and another day of paying.
+
+- [x] Given a draft, then the page says who it is for, with Save draft at the top, the items, Before tax, Tax and Total, what goes with it, and one blue button that sends it to them
+- [x] Given Add an item or an item is pressed, then a sheet asks what it is, how many and the price for one, and its button says what the line comes to; closed with nothing typed, no item is left
+- [x] Given a new estimate opens, then no sheet covers it
+- [x] Given a sent estimate, then their name is the title, with the big amount, how far it is (Sent, then their answer), the items with the tax, what can be done as rows, and Call as the blue button
+- [x] Given "Sarah said yes" or "said no" is pressed, then a sheet with the amount asks how they told you, and a press is the answer; a failed try stays open and says why
+- [x] Given an invoice, then their name is the title, under it its number and "not paid yet" in red or the day it was paid, the big amount, the lines with To pay, and Send it again, Call, Save as a PDF and Make a new version as rows
+- [x] Given They paid me, here or on a list, then a sheet asks how they paid with one press a way, and says that it charges nobody
+- [x] Given an estimate or invoice was sent, answered or paid, then What happened says each with its day, the newest first
+- [x] Given the new look is off, then both pages are today's
+
+## Empty, first day and error pages on the phone (B937)
+
+Picture `11-empty-and-error.webp`; the 3D pictures and the words are the web's (B919). With the new look on.
+
+- [x] Given a business with no jobs, customers, techs or balances yet, then a card has a 3D picture over what comes there, with the one next step where there is one
+- [x] Given a filter or a search nothing fits, on Jobs, Customers or Find, then the picture is a torch, and what clears a filter is there as before
+- [x] Given nothing needs the owner, or everyone has paid, then the picture is a cup of coffee: good news
+- [x] Given a day without jobs in Calendar, then the picture is a van, and New job opens with that day while it is ahead
+- [x] Given Today with no job at all, then it says "Nothing today", when tomorrow starts, and a gray button adds a job; with jobs that are all done, it is the mascot as before
+- [x] Given a page that didn't load, then a barrier says "This one is on us", with Tell us (Help) and Try again; Money and Jobs also lead to the tabs that still work
+- [x] Given a part that didn't load, or no connection, then a white card says it, with Try again beside it, and no picture
+- [x] Given an address with no page, then it says nobody lives there, with the mascot before three doors, a way to Find and Go to Today
+- [x] Given a new owner's Today, then the blue card says how many small things are left, the mascot welcomes them by name, and each first step has its own button; a done one has a green check
+- [x] Given a screen reader, then no picture is read: the words say it all
+- [x] Given the new look is off, then every one of them is today's
+
+## Welcome, log in, join and setup on the phone (B938)
+
+Picture `10-log-in-and-customer-pages.webp`. With the new look on; what is asked, checked and sent is today's.
+
+- [x] Given the app opens signed out, then the page is blue with the logo and "Your day, sorted", Create account in white, Log in under it, and the terms; the clock of the phone is white on it
+- [x] Given log in, create an account, a code or a new password, then the way back stands over a big title on the gray page, with white fields and one blue button, and no logo
+- [x] Given log in, then no line repeats the title; where a line says what happens next (a code, an email), it stays
+- [x] Given an invite, signed in or not, then the business's letters stand over "Join" and its name, then what the tech gets, and one blue button; the business they are in already is named
+- [x] Given setup, then its two steps are gray pages with white groups
+- [x] Given large text or a small phone, then every one of them scrolls to its last button
+- [x] Given the new look is off, then every one of them is today's
+
 ## The iPhone version for the test (B906)
 
 - [x] Given a `testflight` build, then each person picks the new look on their own phone, and a store build stays on today's

@@ -83,10 +83,10 @@ export function ledgerLine(
   };
 }
 
-/** Names for the new look's words: the tech's first name when the owner reads, null on their own. */
 /** `day`: "Dec 20", under the amount, so two jobs of one kind and price can be told apart. */
 export type WhyLine = LedgerLine & { day?: string };
 
+/** Names for the new look's words: the tech's first name when the owner reads, null on their own. */
 export type WhyLook = { techFirst: string | null; balance?: MyBalance["kind"] | undefined };
 
 function whyTitle(entry: ListedLedgerEntry, isOwn: boolean): string {

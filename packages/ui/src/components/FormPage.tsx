@@ -3,8 +3,10 @@
 
 import type { ReactNode } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { useNewGroups } from "../group-look";
 import { useColors } from "../look";
 import { LINE_SHADOW } from "../shadows";
+import { BackWords } from "./BackWords";
 import { Icon } from "./Icon";
 import type { PageInsets } from "./WelcomePage";
 
@@ -25,7 +27,51 @@ const FILL = { flex: 1 };
 const HEADER = 24;
 const END = 32;
 
-export function FormPage({
+export function FormPage(props: FormPageProps) {
+  return useNewGroups() ? <OpenForm {...props} /> : <SheetForm {...props} />;
+}
+
+const NO_INSETS = { top: 0, bottom: 0 };
+
+/** The Servlex look: the way back in words over a big title, no logo, white fields on the gray page. */
+function OpenForm({
+  title,
+  subtitle,
+  subtitleEnd,
+  onBack,
+  backLabel,
+  children,
+  insets = NO_INSETS,
+}: FormPageProps) {
+  return (
+    <View className="flex-1 bg-bg-page" style={{ paddingTop: insets.top }}>
+      <KeyboardAvoidingView style={FILL} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ paddingBottom: insets.bottom + END }}
+        >
+          <View className="px-5 pt-1">
+            <BackWords label={backLabel} onPress={onBack} />
+            <Text role="heading" className="font-sans text-large-title text-text-primary">
+              {title}
+            </Text>
+            {subtitle || subtitleEnd ? (
+              <View className="flex-row flex-wrap gap-x-1.5 pt-0.5">
+                {subtitle ? (
+                  <Text className="font-sans text-body text-text-secondary">{subtitle}</Text>
+                ) : null}
+                {subtitleEnd}
+              </View>
+            ) : null}
+          </View>
+          <View className="gap-4 px-4 pt-5">{children}</View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </View>
+  );
+}
+
+function SheetForm({
   logo,
   title,
   subtitle,

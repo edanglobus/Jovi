@@ -23,6 +23,7 @@ export interface EstimateJob {
   typeName: string;
   customerId: string | null;
   customerName: string | null;
+  customerPhone: string | null;
   address: string | null;
   /** The job's own tax rate; null: nobody set one. */
   taxBasisPoints: number | null;
@@ -45,6 +46,7 @@ const jobOfDetail = ({ job }: { job: JobDetail }): EstimateJob => ({
   typeName: job.jobType.name,
   customerId: job.customer?.id ?? null,
   customerName: job.customer?.name ?? null,
+  customerPhone: job.customer?.phone ?? null,
   address: job.customer?.address ?? null,
   taxBasisPoints: job.taxBasisPoints ?? null,
 });
@@ -55,6 +57,7 @@ const jobOfWork = ({ job, jobType, customer }: JobWork): EstimateJob => ({
   // No way to the customer's email: a tech doesn't see a saved one (B124).
   customerId: null,
   customerName: customer.name,
+  customerPhone: customer.phone,
   address: job.address,
   taxBasisPoints: job.taxBasisPoints ?? null,
 });

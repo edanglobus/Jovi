@@ -14,6 +14,7 @@ export function StateView({
   return (
     <FullPage at="middle">
       <ReadNote
+        isPage
         text={t(`techJob.${state}`)}
         isError={state === "failed"}
         retry={state === "loading" ? undefined : { label: t("techJob.retry"), onPress: onRetry }}

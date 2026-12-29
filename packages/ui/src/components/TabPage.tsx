@@ -25,6 +25,8 @@ export type TitleInScroll = {
 
 export type TabPageProps = {
   title: string;
+  /** No large title: the page starts with a field that says it (Find). The way back stays. */
+  isTitleHidden?: boolean;
   /** One line under the title; with `back` and `start` (a person's page) beside `start` too. */
   subtitle?: string;
   /** A small line above the title, for the new look: "Monday, December 28". */
@@ -119,6 +121,7 @@ export function TabPage({
 /** The way back, the steps, and the title's row with its line. */
 function Head({
   title,
+  isTitleHidden = false,
   subtitle,
   over,
   back,
@@ -136,6 +139,7 @@ function Head({
 }: Pick<
   TabPageProps,
   | "title"
+  | "isTitleHidden"
   | "subtitle"
   | "isSubtitleLate"
   | "over"
@@ -172,39 +176,60 @@ function Head({
         </View>
       ) : null}
       {over ? <Text className={`font-sans text-body-small ${gray}`}>{over}</Text> : null}
-      <View
-        onLayout={onLayout}
-        className={`min-h-11 flex-row items-center gap-3 ${back ? "flex-wrap" : ""}`}
-      >
-        {isPerson ? null : start}
-        {isPerson ? (
-          // A long name or large text: the button goes under both, the name isn't cut to letters.
-          <View className="shrink grow basis-auto flex-row items-center gap-3">
-            {start}
-            <View className="min-w-0 shrink">
-              <Text role="heading" className="font-sans text-heading-1 text-text-primary">
-                {title}
-              </Text>
-              {line}
+      {isTitleHidden ? null : (
+        <View
+          onLayout={onLayout}
+          className={`min-h-11 flex-row items-center gap-3 ${back ? "flex-wrap" : ""}`}
+        >
+          <TitleWords title={title} start={start} isUnder={Boolean(back)} line={line} />
+          {end ? (
+            <View aria-hidden={isGone} className="ms-auto">
+              {end}
             </View>
-          </View>
-        ) : (
-          <Text
-            role="heading"
-            // On a page under a tab, with large text the button goes under the title, not into it.
-            className={`font-sans ${titleSize(title, start)} text-text-primary ${back ? "shrink grow basis-auto" : "min-w-0 shrink"}`}
-          >
-            {title}
-          </Text>
-        )}
-        {end ? (
-          <View aria-hidden={isGone} className="ms-auto">
-            {end}
-          </View>
-        ) : null}
-      </View>
+          ) : null}
+        </View>
+      )}
       {isPerson ? null : line}
     </View>
+  );
+}
+
+/** The title after the logo; on a person's page beside their picture, with its line. */
+function TitleWords({
+  title,
+  start,
+  isUnder,
+  line,
+}: Pick<TabPageProps, "title" | "start"> & {
+  /** On a page under a tab, which has a way back. */
+  isUnder: boolean;
+  line: ReactNode;
+}) {
+  if (isUnder && start) {
+    return (
+      // A long name or large text: the button goes under both, the name isn't cut to letters.
+      <View className="shrink grow basis-auto flex-row items-center gap-3">
+        {start}
+        <View className="min-w-0 shrink">
+          <Text role="heading" className="font-sans text-heading-1 text-text-primary">
+            {title}
+          </Text>
+          {line}
+        </View>
+      </View>
+    );
+  }
+  return (
+    <>
+      {start}
+      <Text
+        role="heading"
+        // Under a tab, with large text the button goes under the title, not into it.
+        className={`font-sans ${titleSize(title, start)} text-text-primary ${isUnder ? "shrink grow basis-auto" : "min-w-0 shrink"}`}
+      >
+        {title}
+      </Text>
+    </>
   );
 }
 

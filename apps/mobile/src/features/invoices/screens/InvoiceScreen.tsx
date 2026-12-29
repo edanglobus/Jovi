@@ -6,6 +6,7 @@ import { Button, Card, FormNote, MoneyLines, StateCard } from "@jovi/ui";
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { useSignedIn } from "../../auth";
 import {
   LastPress,
@@ -25,6 +26,7 @@ import {
   InvoiceRows,
   PageCheck,
 } from "../components/InvoiceParts";
+import { NewInvoice } from "../components/NewInvoice";
 import { useInvoiceFlow } from "../hooks/use-invoice-flow";
 import { type ReadyPage, useInvoicePage } from "../hooks/use-invoice-page";
 import type { InvoiceFlow, InvoicePageView } from "../invoice-flow";
@@ -91,10 +93,26 @@ function Loaded({ ids, page, actions }: PageProps & { page: ReadyPage }) {
   const { job, email, timeZone } = page;
   const canUndo = actions.includes("job.change_amount_after_close");
   const { flow, view } = useInvoiceFlow(ids, { job, canUndo });
+  const isNewLook = useIsNewLook();
   const parts = { view, flow };
   if (!view.shown) {
     const reason = whyNoInvoice(job, actions.includes("customer.view"));
     return <NoInvoice {...parts} job={job} reason={reason} />;
+  }
+  const checks = (
+    <>
+      <PageCheck {...parts} name={view.shown.billTo?.name} />
+      <LeaveCheck hasUnsaved={view.changed} body={t("invoices.leaveBody")} />
+    </>
+  );
+  // The two looks stand side by side until B920 (ADR 0028).
+  if (isNewLook) {
+    return (
+      <>
+        <NewInvoice {...parts} page={page} shown={view.shown} />
+        {checks}
+      </>
+    );
   }
   const { isEditing, isStale } = view;
   const totals = totalLines(view).filter(
@@ -124,8 +142,7 @@ function Loaded({ ids, page, actions }: PageProps & { page: ReadyPage }) {
         {!isEditing && view.shown.note ? <NoteCard note={view.shown.note} /> : null}
         <InvoiceRows {...parts} />
       </Page>
-      <PageCheck {...parts} />
-      <LeaveCheck hasUnsaved={view.changed} body={t("invoices.leaveBody")} />
+      {checks}
     </>
   );
 }

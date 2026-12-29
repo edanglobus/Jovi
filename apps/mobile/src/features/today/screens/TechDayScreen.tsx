@@ -60,7 +60,7 @@ export function TechDayScreen({
         {!day && shown.hasNextJobRead ? <NoDay tech={tech} /> : null}
         {moveView}
         {problem ? <FormNote tone="error">{problem}</FormNote> : null}
-        {isQuiet ? <NoJobsAhead name={name} line={t("techDay.quietLine")} hasMascot /> : null}
+        {isQuiet ? <NoJobsAhead name={name} line={t("techDay.quietLine")} /> : null}
         <UnfinishedJobs />
         {accepts ? <OffersToTake offers={shown.offers} /> : null}
         <MyThanks timeZone={own.timeZone} />

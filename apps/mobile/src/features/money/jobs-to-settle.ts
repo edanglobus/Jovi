@@ -163,7 +163,12 @@ export function settleGroupView(
 
 const pair = (first: string, second: string) => t("money.toSettle.pair", { first, second });
 
-export type InvoiceToPay = { id: string; number: number; totalCents: number };
+export type InvoiceToPay = {
+  id: string;
+  number: number;
+  totalCents: number;
+  customerName: string | null;
+};
 
 /** What Mark paid is about: a job closed as not paid (B933), else its sent invoice. */
 export type ToPay = { job: UnpaidJob } | { invoice: InvoiceToPay };
@@ -231,7 +236,14 @@ export function settleJobView(job: JobToSettle, look: SettleLook): SettleJobView
       amount: null,
       toPay: notPaid
         ? { job: unpaidOf(job, notPaid) }
-        : { invoice: { id: invoice.id, number: invoice.number, totalCents: cents } },
+        : {
+            invoice: {
+              id: invoice.id,
+              number: invoice.number,
+              totalCents: cents,
+              customerName: job.customerName,
+            },
+          },
     };
   }
   const who =

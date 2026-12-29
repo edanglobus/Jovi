@@ -1,5 +1,5 @@
 // Find (B911): one field for jobs, customers, New job and the pages.
-import type { BusinessActions } from "@jovi/shared";
+import { type BusinessActions, findAsk } from "@jovi/shared";
 import { FindBox, StepWord, TextLink } from "@jovi/ui/web";
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
@@ -16,7 +16,6 @@ import {
 import { findCustomersQuery, findJobsQuery } from "../api";
 import {
   actionsGroup,
-  askOf,
   customersGroup,
   type FindPage,
   foundOf,
@@ -39,7 +38,7 @@ function useFound(businesses: BusinessActions, typed: string) {
   // The ones Jobs and Customers show, so a row opens there.
   const jobsOf = firstBusinessWith(businesses, ["job.view_all"]);
   const customersOf = firstBusinessWith(businesses, ["customer.view", "job.view_all"]);
-  const ask = askOf(typed);
+  const ask = findAsk(typed);
   const isSettled = useSettled(ask) === ask;
   const q = isSettled ? ask : null;
   const jobs = useQuery(findJobsQuery(jobsOf ?? "", jobsOf === null ? null : q));

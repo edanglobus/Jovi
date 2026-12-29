@@ -123,6 +123,7 @@ function ScheduleNote({
   const isError = state === "failed";
   return (
     <ReadNote
+      isPage
       isError={isError}
       text={t(`mySchedule.${state}`)}
       line={t(`mySchedule.${state}Body`)}

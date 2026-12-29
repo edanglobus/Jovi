@@ -6,12 +6,14 @@ import {
   DEFAULT_LOCALE,
   type Estimate,
   estimateLimits,
+  firstNameOf,
   formatDate,
   formatMoney,
   formatTime,
   oneLine,
   type PricedForm,
   type PricedFormField,
+  type PricedFormLine,
   type PricedFormProblem,
   type PricedFormProblems,
   pricedForm,
@@ -52,6 +54,14 @@ export const centsText = (cents: number): string => formatMoney(cents as Cents);
 /** "Dec 22, 2026" by the business's day. */
 export const dayText = (at: string, timeZone: string): string =>
   formatDate(at, { locale: DEFAULT_LOCALE, timeZone, show: "date" });
+
+/** "Dec 22", with the year only when it is another one. For the new look. */
+export function shortDay(at: string, timeZone: string, now = new Date()): string {
+  const yearOf = (day: Date) =>
+    new Intl.DateTimeFormat(DEFAULT_LOCALE, { timeZone, year: "numeric" }).format(day);
+  const show = yearOf(new Date(at)) === yearOf(now) ? "monthDay" : "date";
+  return formatDate(at, { locale: DEFAULT_LOCALE, timeZone, show });
+}
 
 /** An item with no words yet is named by its place. */
 const itemName = (text: string, at: number): string =>
@@ -136,6 +146,38 @@ export function problemText(
     max: field === "note" ? noteMaxChars : lineTextMaxChars,
   });
 }
+
+/** What an item comes to: whole cents, so it is what the API answers too. Null: not to be read yet. */
+export function lineCents({ quantity, price }: PricedFormLine): number | null {
+  const cents = centsOfText(price);
+  const many = wholeCount(quantity);
+  return typeof cents === "number" && many !== null ? cents * many : null;
+}
+
+/** Left blank it is 1 (checkPricedForm). */
+export function wholeCount(quantity: string): number | null {
+  const typed = quantity.trim() || "1";
+  const many = /^\d+$/.test(typed) ? Number(typed) : 0;
+  return many >= 1 && many <= estimateLimits.maxQuantity ? many : null;
+}
+
+/** "Sarah"; without a name "the customer". */
+export const whoText = (name: string | null | undefined): string =>
+  firstNameOf(name) || t("priced.theCustomer");
+
+/** Who a draft is for: "For Sarah Miller, 12 Oak St". */
+export const forLine = (
+  name: string | null | undefined,
+  address: string | null | undefined,
+  version: number,
+): string =>
+  [
+    t("priced.for", { who: name || t("priced.theCustomer") }),
+    address,
+    version > 1 ? t("priced.versionShort", { version }) : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
 
 /** When a waiting email goes out by itself (B525). */
 export function emailWaitsText(until: string, timeZone: string): string {

@@ -112,6 +112,7 @@ function NotReady({ state, retry }: { state: MySettleUpsState; retry: () => void
   }
   return (
     <ReadNote
+      isPage
       text={card.title}
       line={card.body ?? undefined}
       isError={state === "failed"}
