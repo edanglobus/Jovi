@@ -115,6 +115,7 @@ describe("Size and text", () => {
     // 50 KB more since B866 and B867: the note for next time and "Nice work".
     // 100 KB more since the design pass of Dec 27: every page again, on parts of @jovi/ui.
     // 300 KB more until B920: the new Today and job page stand beside the old ones (ADR 0028), which go then.
-    expect(limit.maxBytes).toBe(6_700_000);
+    // 600 KB more until B920: ten 3D pictures (312 KB, as on the web), and the rest of the new pages beside the old ones.
+    expect(limit.maxBytes).toBe(7_300_000);
   });
 });
