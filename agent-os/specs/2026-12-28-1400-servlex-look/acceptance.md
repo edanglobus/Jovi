@@ -253,3 +253,11 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 - [x] Given the columns with no drawing behind the page, then they are a table on the page; a wrong one stays red
 - [x] Given Compare months, then Same month last year is solid blue while it is on
 - [x] Given the new look is off, then both pages are today's
+
+## Loading, no connection and messages on the web (B931)
+
+- [x] Given a page that loads, then it shows a list's shape, and what loads is only heard; Today shows its blue card first
+- [x] Given a person who asked for less motion, then the shapes stand still
+- [x] Given no connection, then the gray line says it as before, and its button is white
+- [x] Given a job was given, then the message is dark in Light and light in Dark, with Change and a close on it
+- [x] Given the new look is off, then all of them are today's

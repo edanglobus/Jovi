@@ -255,3 +255,10 @@ Merge the held PRs first: #1054 changes 30 files of the tech's job page, #1056 t
 - Edan asked for colors and style only: the words, the steps, the menus and the table's rows stay. "The month before" as a button and the two bars over the table are not taken
 - The web for techs, for an owner with no techs and in a phone's window need nothing here: they are the pages of today in the new colors, checked at 390 with each row
 - The emails (picture 20) are a row of their own (B940): customers get them, so there is no setting to hide them behind
+
+## Small choices of B931 (loading, no connection and messages on the web)
+
+- The words stay: "You're offline", "Retry connection", "Change". The picture's "Undo" is not taken: the API has no undo of an owner's Assign, and Change opens the same choice
+- The message stays at the start of the page, as an open job and its buttons are at the end
+- Sending is the button's own spinner, as it is
+- The phone's part is B941

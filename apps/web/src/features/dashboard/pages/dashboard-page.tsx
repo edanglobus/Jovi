@@ -150,7 +150,7 @@ function Day({
 
 /** What shows when there is no board to show. */
 function NoBoard({ data }: { data: DashboardData }) {
-  if (data.state === "loading") return <LoadingState />;
+  if (data.state === "loading") return <LoadingState hasDayCard />;
   if (data.state === "no_access") {
     return (
       <EmptyState icon="user" title={t("dashboard.noAccess")} body={t("dashboard.noAccessBody")} />
