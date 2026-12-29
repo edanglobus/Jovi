@@ -218,16 +218,17 @@ Both doors, the same names where both have it. A `color` is a `StepColor` (`STEP
 Same names on the phone (B350, above). Each takes its native element's props too, plus
 `className` (merged with `cn`, a later class wins). Base UI only where it brings keys and aria.
 
-| Name        | Props                                                                                                                                                                                        |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Button`    | `variant` primary \| secondary \| tertiary \| destructive \| quietDestructive, `size` sm 36 \| md 40 \| xl 48, `icon?`, `loading?`, `loadingLabel?`                                          |
-| `Badge`     | `tone` success \| warning \| error \| info \| neutral, `children` (dot + gray text, no fill)                                                                                                 |
-| `Input`     | `label` (required), `hideLabel?`, `icon?`, `size` md 40 \| lg 48, `hint?`, `error?`, `labelEnd?`, `start?` ("$"), `end?`, `align?` end (money), `errorPath?`                                 |
-| `Checkbox`  | `label` (required), `hideLabel?`, `checked?`, `defaultChecked?`, `onCheckedChange?`, `disabled?`, `indeterminate?`, `hint?`                                                                  |
-| `ChosenBar` | `count`, `label`, `actions` (`label`, `icon?`, `items?` or `onPress?`), `clear`: what can be done with the chosen lines of a list                                                            |
-| `Avatar`    | `name` (required, read aloud, gives initials and tint), `size` sm 24 \| md 32 \| lg 40                                                                                                       |
-| `Segmented` | `label` (required, names the group), `options` `{value, label}[]`, `value?` (`null`: none), `defaultValue?`, `onValueChange?`, `field?` (in a form: label shown, full width on a gray track) |
-| `Card`      | `div` props; white, 1 px line, radius 12, padding 16                                                                                                                                         |
+| Name          | Props                                                                                                                                                                                        |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Button`      | `variant` primary \| secondary \| tertiary \| destructive \| quietDestructive, `size` sm 36 \| md 40 \| xl 48, `icon?`, `loading?`, `loadingLabel?`                                          |
+| `Badge`       | `tone` success \| warning \| error \| info \| neutral, `children` (dot + gray text, no fill)                                                                                                 |
+| `Input`       | `label` (required), `hideLabel?`, `icon?`, `size` md 40 \| lg 48, `hint?`, `error?`, `labelEnd?`, `start?` ("$"), `end?`, `align?` end (money), `errorPath?`                                 |
+| `Checkbox`    | `label` (required), `hideLabel?`, `checked?`, `defaultChecked?`, `onCheckedChange?`, `disabled?`, `indeterminate?`, `hint?`                                                                  |
+| `ContextMenu` | `label`, `items` (as Menu, `isApart?`), `onAsk(pressed)`: the menu of the right button over a list. Never the only way to do something                                                       |
+| `ChosenBar`   | `count`, `label`, `actions` (`label`, `icon?`, `items?` or `onPress?`), `clear`: what can be done with the chosen lines of a list                                                            |
+| `Avatar`      | `name` (required, read aloud, gives initials and tint), `size` sm 24 \| md 32 \| lg 40                                                                                                       |
+| `Segmented`   | `label` (required, names the group), `options` `{value, label}[]`, `value?` (`null`: none), `defaultValue?`, `onValueChange?`, `field?` (in a form: label shown, full width on a gray track) |
+| `Card`        | `div` props; white, 1 px line, radius 12, padding 16                                                                                                                                         |
 
 - In the new look (B928) a secondary `Button` is gray with no line, and white inside a `Dialog`, which is gray with white groups
 - `Button` looks (blue since 2026-12-27, phone and web): primary is blue, one per page plus one per

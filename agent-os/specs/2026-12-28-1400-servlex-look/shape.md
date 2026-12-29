@@ -275,3 +275,12 @@ Merge the held PRs first: #1054 changes 30 files of the tech's job page, #1056 t
 - A job whose tech is there already goes to nobody: Give to then says how many can go ("Give 1 to"), the rest stay chosen
 - Change time and Export of the picture wait: many jobs at one new time is rarely wanted, and Insights has the export
 - Boxes show only where a job is one line (from 840 px of list); Today, invoices and the phone have none yet
+
+## Small choices of B942 (the menu of the right mouse button)
+
+- It holds only what the line, or the open job, does too: Open, Assign or Change tech, Mark paid, Copy the address, Choose, Cancel this job. Nothing is only there
+- Change tech opens the line's own list, which asks who is free at that moment
+- Call and Change time of the picture wait: the list has no phone numbers, and the time is changed in the open job
+- A long press on a phone stays the phone's own. Shift+F10 opens it from the keyboard
+- A cut name or address shows whole after a moment of hover. The job on the team's day has had its words since B904
+- Asking several techs is B944, a span of days is B945

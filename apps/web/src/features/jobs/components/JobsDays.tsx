@@ -24,6 +24,7 @@ import type { DateFilter } from "../jobs";
 import { footText, type ListGroup, type ListRow, listGroups } from "../list-look";
 import { ChosenJobs } from "./ChosenJobs";
 import { GiveCheck } from "./GiveCheck";
+import { JobMenu } from "./JobMenu";
 import { TechPick } from "./TechPick";
 
 export interface JobsDaysProps {
@@ -44,6 +45,7 @@ export interface JobsDaysProps {
   onGiveMany: (jobs: readonly JobsTableRow[], to: GiveTo) => void;
   together: GivenTogether;
   cancelMany: CancelJobsView;
+  onCopyAddress: (address: string) => void;
   older: JobsPages["older"];
   /** The Not paid pill is on. */
   isUnpaidOnly: boolean;
@@ -72,80 +74,97 @@ export function JobsDays(props: JobsDaysProps) {
   const isOneOfMany = askedId !== undefined && together.has(askedId);
   const said = chosen.length > 0 ? t("jobs.choose.count", { count: chosen.length }) : "";
   return (
-    <section className="jobs-days" aria-label={t("jobs.title")} tabIndex={-1}>
-      {isEmpty ? (
-        <Nothing {...props} />
-      ) : (
-        <JobListHead
-          labels={[
-            t("jobs.list.time"),
-            t("jobs.list.customer"),
-            t("jobs.list.job"),
-            hasNames ? t("jobs.list.tech") : "",
-            t("jobs.list.step"),
-            t("jobs.list.price"),
-            t("jobs.list.money"),
-          ]}
-          box={allBox}
-        />
-      )}
-      <p role="status" className="jobs-chosen-said">
-        {said}
-      </p>
-      {chosen.length > 0 ? (
-        <ChosenJobs
-          chosen={chosen}
-          techs={props.techs}
+    <JobMenu
+      rows={groups.flatMap(({ rows }) => rows)}
+      worksAlone={worksAlone}
+      sending={give.sending}
+      boxOf={boxOf}
+      isCancelable={({ job }) => isCancelable(job, props)}
+      onOpen={props.onSelect}
+      onMarkPaid={({ unpaid }) => unpaid && props.onMarkPaid(unpaid)}
+      onCopyAddress={props.onCopyAddress}
+      onCancel={({ job, title }) => cancelMany.onOpen([{ id: job.id, title }])}
+    >
+      <section className="jobs-days" aria-label={t("jobs.title")} tabIndex={-1}>
+        {isEmpty ? (
+          <Nothing {...props} />
+        ) : (
+          <JobListHead
+            labels={[
+              t("jobs.list.time"),
+              t("jobs.list.customer"),
+              t("jobs.list.job"),
+              hasNames ? t("jobs.list.tech") : "",
+              t("jobs.list.step"),
+              t("jobs.list.price"),
+              t("jobs.list.money"),
+            ]}
+            box={allBox}
+          />
+        )}
+        <p role="status" className="jobs-chosen-said">
+          {said}
+        </p>
+        {chosen.length > 0 ? (
+          <ChosenJobs
+            chosen={chosen}
+            techs={props.techs}
+            me={me}
+            canCancel={props.canCancel}
+            onGive={(rows, to) => {
+              const [first] = rows;
+              if (first) keepFocusOn(first.job.id);
+              props.onGiveMany(
+                rows.map(({ job }) => job),
+                to,
+              );
+              // What can't move stays chosen, to do something else with.
+              onChosen(chosen.filter((row) => !rows.includes(row)));
+            }}
+            onCancel={() =>
+              cancelMany.onOpen(chosen.map(({ job, title }) => ({ id: job.id, title })))
+            }
+            onClear={() => {
+              // The bar goes, so the keyboard goes on from the list.
+              focusOnBox(chosen[0]?.job.id);
+              onChosen([]);
+            }}
+          />
+        ) : null}
+        {groups.map((group) => (
+          <Day key={group.id} group={group} {...props} onGive={onGive} boxOf={boxOf} />
+        ))}
+        {isEmpty && !older ? null : (
+          <div className="jobs-foot">
+            <span>{isEmpty ? null : footText(page, date, older !== null)}</span>
+            {older ? <Older older={older} /> : null}
+          </div>
+        )}
+        {/* No calendar here: the question says when the tech is busy, not with which job. */}
+        <GiveCheck
+          give={give}
           me={me}
-          canCancel={props.canCancel}
-          onGive={(rows, to) => {
-            const [first] = rows;
-            if (first) keepFocusOn(first.job.id);
-            props.onGiveMany(
-              rows.map(({ job }) => job),
-              to,
-            );
-            // What can't move stays chosen, to do something else with.
-            onChosen(chosen.filter((row) => !rows.includes(row)));
+          calendar={null}
+          isOneOfMany={isOneOfMany}
+          onKept={({ id }) => {
+            together.drop(id);
+            // The bar that gave it is gone. After the question: it gives the focus back to nothing.
+            if (isOneOfMany) requestAnimationFrame(() => focusOnBox(id));
           }}
-          onCancel={() =>
-            cancelMany.onOpen(chosen.map(({ job, title }) => ({ id: job.id, title })))
-          }
-          onClear={() => {
-            // The bar goes, so the keyboard goes on from the list.
-            focusOnBox(chosen[0]?.job.id);
-            onChosen([]);
+          onPickAnother={({ id }) => {
+            together.drop(id);
+            props.onSelect(id);
           }}
         />
-      ) : null}
-      {groups.map((group) => (
-        <Day key={group.id} group={group} {...props} onGive={onGive} boxOf={boxOf} />
-      ))}
-      {isEmpty && !older ? null : (
-        <div className="jobs-foot">
-          <span>{isEmpty ? null : footText(page, date, older !== null)}</span>
-          {older ? <Older older={older} /> : null}
-        </div>
-      )}
-      {/* No calendar here: the question says when the tech is busy, not with which job. */}
-      <GiveCheck
-        give={give}
-        me={me}
-        calendar={null}
-        isOneOfMany={isOneOfMany}
-        onKept={({ id }) => {
-          together.drop(id);
-          // The bar that gave it is gone. After the question: it gives the focus back to nothing.
-          if (isOneOfMany) requestAnimationFrame(() => focusOnBox(id));
-        }}
-        onPickAnother={({ id }) => {
-          together.drop(id);
-          props.onSelect(id);
-        }}
-      />
-    </section>
+      </section>
+    </JobMenu>
   );
 }
+
+const isCancelable = (
+  { id, status, imported }: JobsTableRow,
+  { canCancel, give }: Pick<JobsDaysProps, "canCancel" | "give">,
+) => !give.sending.has(id) && cancelShown(status, canCancel && !imported);
 
 const focusOnBox = (jobId = "") =>
   document
@@ -167,7 +186,7 @@ function useChosen(
   }
   const canChoose = ({ job, canGive }: ListRow) =>
     !give.sending.has(job.id) &&
-    ((canGive && !worksAlone) || cancelShown(job.status, canCancel && !job.imported));
+    ((canGive && !worksAlone) || isCancelable(job, { canCancel, give }));
   const rows = groups.flatMap((group) => group.rows).filter(canChoose);
   const chosen = rows.filter(({ job }) => ids.has(job.id));
   const onChosen = (next: readonly ListRow[]) => setIds(new Set(next.map(({ job }) => job.id)));

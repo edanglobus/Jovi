@@ -56,6 +56,7 @@ export {
   type ColumnChartProps,
 } from "./ColumnChart";
 export { CompareTable, type CompareTableCell, type CompareTableProps } from "./CompareTable";
+export { ContextMenu, type ContextMenuProps } from "./ContextMenu";
 export { cn } from "./cn";
 export { DataTable } from "./DataTable";
 export { DataTableText, type DataTableTextProps } from "./DataTableText";

@@ -27,6 +27,7 @@ export function useCancelJobs(businessId: string | null, onCanceled: (count: num
   const [sending, setSending] = useState(false);
   const inFlight = useRef(false);
   const isDone = useRef(false);
+  const opener = useRef<Element | null>(null);
   // The jobs may not show any more (403, 404): neither may a question about them.
   if (isOpen && businessId === null) setIsOpen(false);
 
@@ -65,13 +66,14 @@ export function useCancelJobs(businessId: string | null, onCanceled: (count: num
     sending,
     hasFailed,
     canceled,
-    /** They went through, so what opened the question goes away with them. */
-    isDone: () => isDone.current,
+    /** What opened the question is still there after it. */
+    canReturn: () => !isDone.current && opener.current?.isConnected === true,
     choice: form.choice,
     other: form.other,
     sendable: cancelSendable(form.choice, form.other),
     onOpen: (chosen: readonly JobToCancel[]) => {
       isDone.current = false;
+      opener.current = document.activeElement;
       setForm(cancelStart());
       setHasFailed(false);
       setJobs(chosen);

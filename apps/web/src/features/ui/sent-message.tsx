@@ -99,11 +99,11 @@ export function useSentMessage(businessId: string | null, openJobId: string | nu
     },
     [messages],
   );
-  /** Something else that worked, in words: "3 jobs canceled". */
+  /** Something else that worked, in words: "3 jobs canceled"; or that did not. */
   const sayDone = useCallback(
-    (title: string) => {
+    (title: string, tone: ToastInput["tone"] = "success") => {
       if (!messages || current.current === null) return;
-      own.current = { title, tone: "success" };
+      own.current = { title, tone };
       messages.show(own.current);
     },
     [messages],
