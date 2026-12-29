@@ -24,6 +24,7 @@
     },
     "testflight": {
       "extends": "base",
+      "env": { "EXPO_PUBLIC_NEW_LOOK": "choice" },
       "environment": "preview",
       "distribution": "store",
       "autoIncrement": true

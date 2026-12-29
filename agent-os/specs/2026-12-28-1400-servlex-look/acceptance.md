@@ -327,3 +327,7 @@ Edan, 2026-12-29, of the Not paid screens: "the design looked like the old desig
 - [x] Given Close the job with another amount, then the price is big, every way to pay and Not paid yet are pills in one row, and it sends what it sent
 - [x] Given Mark paid, then it is a bottom sheet with an X, as the other questions of the new look; so are all small sheets
 - [x] Given Jobs to settle, then its groups and rows are those of Jobs, and a saved list has its buttons off
+
+## The iPhone version for the test (B906)
+
+- [x] Given a `testflight` build, then each person picks the new look on their own phone, and a store build stays on today's

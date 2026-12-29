@@ -89,6 +89,12 @@ describe("the phone app's two variants", () => {
     assert.equal(build.testflight.autoIncrement, true);
   });
 
+  // Spec: agent-os/specs/2026-12-28-1400-servlex-look (B906)
+  it("Given a `testflight` build, then each person picks the new look on their own phone, and a store build stays on today's", () => {
+    assert.equal(build.testflight.env.EXPO_PUBLIC_NEW_LOOK, "choice");
+    assert.equal(build.production.env.EXPO_PUBLIC_NEW_LOOK, undefined);
+  });
+
   it("Given the app config, then it says that only exempt encryption is used", () => {
     assert.equal(dev.ios.config.usesNonExemptEncryption, false);
     assert.equal(store.ios.config.usesNonExemptEncryption, false);
