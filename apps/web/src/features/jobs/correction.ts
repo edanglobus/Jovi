@@ -23,9 +23,9 @@ export { correctionCents, correctionErrorText } from "../ui";
 
 const money = (cents: number) => formatMoney(cents as Cents);
 
-/** Only a done job has an amount to correct, and only for someone who may change it. */
+/** Only a paid job has an amount to correct, and only for someone who may change it. */
 export const showsCorrection = (job: JobListItem, actions: readonly string[]): boolean =>
-  job.status === "done" && actions.includes("job.change_amount_after_close");
+  job.status === "done" && !job.notPaid && actions.includes("job.change_amount_after_close");
 
 /** "Dani gets", or "Tech gets" when the job has no tech name. */
 const techGets = (job: JobListItem) => {

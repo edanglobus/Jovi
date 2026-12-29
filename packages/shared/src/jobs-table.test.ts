@@ -142,6 +142,13 @@ describe("today in its parts", () => {
 
     expect(rowCents(row("a", { quotedPriceCents: 100, unpaidInvoice }))).toBe(9500);
     expect(rowCents(row("b", { quotedPriceCents: 100, waitingEstimateCents: 300 }))).toBe(300);
+    const notPaid = { amountCents: 20000, taxBasisPoints: 825, taxCents: 1650, totalCents: 21650 };
+    const closed = { status: "done", quotedPriceCents: 100 } as const;
+    expect(rowCents(row("c", { ...closed, notPaid }))).toBe(21650);
+    // Its sent invoice says what is owed, and it is counted once.
+    expect(rowCents(row("d", { ...closed, notPaid, unpaidInvoice }))).toBe(9500);
+    const noPrice = { amountCents: null, taxBasisPoints: 825, taxCents: null, totalCents: null };
+    expect(rowCents(row("e", { ...closed, notPaid: noPrice }))).toBe(0);
   });
 });
 

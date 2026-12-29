@@ -554,6 +554,36 @@ describe("Settle up and Mark paid", () => {
     expect(shown()).not.toContain("Oak Cafe");
     expect(shown()).toContain("Grace Kim");
   });
+
+  // Spec: agent-os/specs/2026-12-29-1700-close-not-paid (B933)
+  it("Given a job closed as not paid, when Mark paid is pressed, then the job is paid with its price, not an invoice", async () => {
+    const notPaid = { amountCents: 32_000, taxBasisPoints: null, taxCents: 0, totalCents: 32_000 };
+    const row = { ...oak(), invoice: null, notPaid };
+    now = answerOf({ groups: [customers([row])] });
+    api.answers.markJobPaid = () => {
+      now = answerOf({ groups: [] });
+      return ok({});
+    };
+    await openList();
+
+    await press(button("Mark paid for Oak Cafe"));
+    const over = document.querySelector<HTMLElement>("[data-dialog]");
+    await press(
+      [...(over?.querySelectorAll<HTMLElement>('[role="radio"]') ?? [])].find(
+        (one) => words(one) === "Card",
+      ),
+    );
+    await press([...(over?.querySelectorAll("button") ?? [])].at(-1));
+
+    expect(sentTo("markJobPaid").map((one) => one.input)).toMatchObject([
+      {
+        params: { jobId: row.jobId },
+        body: { businessId: A, amountCents: 32_000, paymentMethod: "card", paidTo: "business" },
+      },
+    ]);
+    expect(sentTo("payInvoice")).toHaveLength(0);
+    expect(shown()).not.toContain("Oak Cafe");
+  });
 });
 
 describe("another business", () => {

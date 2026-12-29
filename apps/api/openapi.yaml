@@ -22800,7 +22800,8 @@ paths:
                                 maximum: 9007199254740991
                                 description:
                                   "In a tech group, the sum of the job's open entries (positive: the business owes the
-                                  tech). In the customers group, the invoice total"
+                                  tech). In the customers group, the invoice total, else what the
+                                  not paid job owes: 0 while it has no price"
                               owes:
                                 anyOf:
                                   - type: string
@@ -22842,7 +22843,49 @@ paths:
                                       - days
                                     additionalProperties: false
                                   - type: "null"
-                                description: The unpaid invoice, in the customers group only
+                                description:
+                                  The unpaid invoice, in the customers group only; null on a job closed as not paid with
+                                  none
+                              notPaid:
+                                description:
+                                  "In the customers group, a job closed as not paid: markJobPaid pays it, and its
+                                  invoice. Left out by an API from before it"
+                                anyOf:
+                                  - type: object
+                                    properties:
+                                      amountCents:
+                                        anyOf:
+                                          - type: integer
+                                            minimum: -9007199254740991
+                                            maximum: 9007199254740991
+                                          - type: "null"
+                                        description: "The price before tax; null: no price yet"
+                                      taxBasisPoints:
+                                        description: "Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one"
+                                        anyOf:
+                                          - type: integer
+                                            minimum: -9007199254740991
+                                            maximum: 9007199254740991
+                                          - type: "null"
+                                      taxCents:
+                                        anyOf:
+                                          - type: integer
+                                            minimum: -9007199254740991
+                                            maximum: 9007199254740991
+                                          - type: "null"
+                                      totalCents:
+                                        anyOf:
+                                          - type: integer
+                                            minimum: -9007199254740991
+                                            maximum: 9007199254740991
+                                          - type: "null"
+                                        description: What the customer owes, tax too
+                                    required:
+                                      - amountCents
+                                      - taxCents
+                                      - totalCents
+                                    additionalProperties: false
+                                  - type: "null"
                             required:
                               - jobId
                               - jobNumber
@@ -22859,7 +22902,7 @@ paths:
                               - owes
                               - invoice
                             additionalProperties: false
-                          description: "Customers: oldest invoice first. A tech: newest job first"
+                          description: "Customers: the one that waits longest first. A tech: newest job first"
                       required:
                         - kind
                         - techId

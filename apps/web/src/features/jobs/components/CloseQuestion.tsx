@@ -19,12 +19,12 @@ export function CloseQuestion({ close }: { close: CloseJobView }) {
   const parts = partsRow(draft.parts, close.techName);
   // Off for a moment while the tax is read: still the first thing the focus lands on.
   const off = { "aria-disabled": question.isOff };
-  const answer = (method: PayAnswer) => (
+  const answer = (method: Exclude<PayAnswer, "not_paid">) => (
     <Button
       key={method}
       variant="secondary"
       {...off}
-      loading={sending && draft.paymentMethod === method}
+      loading={sending && !draft.notPaid && draft.paymentMethod === method}
       loadingLabel={t("working.closing")}
       onClick={() => question.isOff || close.onPay(method)}
     >
@@ -70,6 +70,15 @@ export function CloseQuestion({ close }: { close: CloseJobView }) {
           </Button>
         )}
       </div>
+      <Button
+        variant="secondary"
+        {...off}
+        loading={sending && draft.notPaid}
+        loadingLabel={t("working.closing")}
+        onClick={() => question.isOff || close.onPay("not_paid")}
+      >
+        {t("invoices.notPaidYet")}
+      </Button>
       <div>
         <DrawerRow
           title={t("close.ask.partsUsed")}

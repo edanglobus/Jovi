@@ -2,11 +2,11 @@
 // while the body does, so a retry after a lost answer closes once.
 import {
   type CloseBody,
+  type ClosePlan,
+  closeBody,
   closeKey,
   closeOutcome,
   codeOf,
-  type DoneClose,
-  doneCloseBody,
   type JobClose,
   type SentClose,
 } from "@jovi/shared";
@@ -20,7 +20,7 @@ export type CloseSend = {
   jobId: string;
   /** Kept with the call: the job may leave the table before its answer. */
   jobTitle: string;
-  close: DoneClose;
+  close: ClosePlan;
   /** The person said yes to parts above the amount. */
   confirmed: boolean;
   photo: FinishedPhoto | null;
@@ -54,7 +54,7 @@ export function useCloseSend({ onPhotoSent, onClosed, onFailed }: Landing) {
       if (code !== null) return { step: "photo", code };
       onPhotoSent(send.photo.id);
     }
-    const body: CloseBody = doneCloseBody(send.close, send.confirmed);
+    const body: CloseBody = closeBody(send.close, send.confirmed);
     const outcome = closeOutcome(await closeTheJob(send.jobId, body, keyFor(send, body)));
     switch (outcome.kind) {
       case "closed":

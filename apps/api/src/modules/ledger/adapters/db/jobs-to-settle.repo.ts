@@ -1,5 +1,5 @@
 // Postgres side of JobsToSettleRepo: ledger.jobs_to_settle (migration 20261226160000, tax 20261227170000,
-// an invoice's tax 20261229110000).
+// an invoice's tax 20261229110000, jobs closed as not paid 20270104000000).
 import type { SettleGroup } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime } from "../../../../platform/db";
@@ -30,12 +30,27 @@ const jobRow = z.object({
     })
     .transform(({ tax_cents: taxCents, ...invoice }) => ({ ...invoice, taxCents }))
     .nullable(),
+  // Left out by a database from before B933.
+  not_paid: z
+    .object({
+      amount_cents: z.int().nullable(),
+      tax_basis_points: z.int().nullable(),
+      tax_cents: z.int().nullable(),
+      total_cents: z.int().nullable(),
+    })
+    .transform((owed) => ({
+      amountCents: owed.amount_cents,
+      taxBasisPoints: owed.tax_basis_points,
+      taxCents: owed.tax_cents,
+      totalCents: owed.total_cents,
+    }))
+    .nullish(),
 });
 
-/** The sign says who owes, as on a balance; an unpaid invoice is always the customer's. */
+/** The sign says who owes, as on a balance; an unpaid invoice or job is always the customer's. */
 function whoOwes(row: z.infer<typeof jobRow>): SettleGroup["jobs"][number]["owes"] {
   if (row.cents === 0) return null;
-  if (row.invoice) return "customer";
+  if (row.invoice || row.not_paid) return "customer";
   return row.cents > 0 ? "business" : "tech";
 }
 
@@ -73,6 +88,7 @@ const groupRow = z
         cents: row.cents,
         owes: whoOwes(row),
         invoice: row.invoice,
+        ...(row.not_paid !== undefined && { notPaid: row.not_paid }),
       })),
     }),
   );

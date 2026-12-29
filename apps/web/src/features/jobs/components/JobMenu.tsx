@@ -45,7 +45,7 @@ function menuOf(row: ListRow, props: JobMenuProps, hasBox: boolean): MenuItem[] 
       icon: "user",
       onSelect: () => pressTech(job.id),
     }),
-    ...can(row.unpaid !== null, {
+    ...can(row.canMarkPaid, {
       label: t("jobs.button.markPaid"),
       icon: "wallet",
       onSelect: () => props.onMarkPaid(row),

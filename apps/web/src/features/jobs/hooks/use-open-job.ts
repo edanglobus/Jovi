@@ -26,6 +26,7 @@ function current(
     jobType: { name: job.jobType.name, icon: job.jobType.icon },
     techId: job.techId,
     techName: job.techName,
+    notPaid: job.notPaid ?? null,
     // A job for now was planned for no day.
     ...(job.scheduledAt === null ? { start: shown.start } : shown),
     closedAt,
@@ -61,7 +62,12 @@ export function useOpenJob(
   const money = useQuery({
     queryKey: ["jobs", "money", businessId, selectedId],
     queryFn: () => readJobMoney(businessId as string, selectedId as string),
-    enabled: businessId !== null && row !== undefined && job?.status === "done" && !job.imported,
+    enabled:
+      businessId !== null &&
+      row !== undefined &&
+      job?.status === "done" &&
+      !job.imported &&
+      !job.notPaid,
     staleTime: 0,
     gcTime: 0,
   });

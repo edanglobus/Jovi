@@ -3,8 +3,9 @@
 import { settleGroupsOf, settleListSides } from "@jovi/shared";
 import { Card, EmptyRow, Segmented, StatStrip } from "@jovi/ui/web";
 import { personName, t } from "../../../i18n";
-import { useBusinesses } from "../../auth";
+import { useBusinesses, useUserId } from "../../auth";
 import { MarkPaidCheck, NoticeLine, useMarkPaid } from "../../invoices";
+import { MarkJobPaid, type MarkJobPaidView, useMarkJobPaid } from "../../jobs";
 import {
   Banner,
   Breadcrumb,
@@ -56,9 +57,11 @@ function Banners({ view }: { view: JobsToSettleView }) {
 function Body({
   view,
   onMarkPaid,
+  onMarkJobPaid,
 }: {
   view: JobsToSettleView;
   onMarkPaid: ReturnType<typeof useMarkPaid>["onAsk"];
+  onMarkJobPaid: MarkJobPaidView["onAsk"];
 }) {
   const { state, list, timeZone, businessId } = view;
   if (state === "loading") return <LoadingState label={t("money.toSettle.loading")} />;
@@ -89,6 +92,7 @@ function Body({
         canSend={view.canSend}
         onSettleUp={view.settle.open}
         onMarkPaid={onMarkPaid}
+        onMarkJobPaid={onMarkJobPaid}
       />
     </div>
   );
@@ -115,6 +119,7 @@ function ListOfBusiness() {
   const view = useJobsToSettle();
   const { list } = view;
   const markPaid = useMarkPaid(view.businessId, view.wasRefused);
+  const jobPaid = useMarkJobPaid(view.businessId, useUserId(), view.wasRefused, markPaid.root);
   const count = list?.counts.all ?? 0;
   return (
     <>
@@ -136,12 +141,13 @@ function ListOfBusiness() {
           <>
             <Banners view={view} />
             {markPaid.notice ? <NoticeLine notice={markPaid.notice} /> : null}
-            <Body view={view} onMarkPaid={markPaid.onAsk} />
+            <Body view={view} onMarkPaid={markPaid.onAsk} onMarkJobPaid={jobPaid.onAsk} />
           </>
         )}
       </div>
       <SettleCheck settle={view.settle} canSend={view.canSend} />
       <MarkPaidCheck check={markPaid.check} />
+      <MarkJobPaid form={jobPaid.form} returnTo={null} />
     </>
   );
 }

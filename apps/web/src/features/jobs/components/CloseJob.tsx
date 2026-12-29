@@ -15,7 +15,7 @@ import {
 import { useRef } from "react";
 import { t } from "../../../i18n";
 import { Banner, FooterLine, OffReason } from "../../ui";
-import { howOptions, otherOptions, sendLabel } from "../close";
+import { howOptions, laterHint, otherOptions, sendLabel } from "../close";
 import type { CloseJobView } from "../hooks/use-close-job";
 import { CloseSplit } from "./CloseSplit";
 import { PartsEditor } from "./PartsEditor";
@@ -58,6 +58,9 @@ export function CloseJobForm({ close }: { close: CloseJobView }) {
             onValueChange={close.onHow}
             disabled={off}
           />
+          {draft.notPaid ? (
+            <FormNote>{laterHint(draft, close.asksWhoPaid ? close.techName : null)}</FormNote>
+          ) : null}
           {draft.other ? (
             <Segmented
               field
@@ -101,7 +104,7 @@ export function CloseJobForm({ close }: { close: CloseJobView }) {
           disabled={off}
         />
       </DrawerSection>
-      {close.splitShows ? <CloseSplit close={close} /> : null}
+      {close.splitShows && !draft.notPaid ? <CloseSplit close={close} /> : null}
     </>
   );
 }
@@ -151,6 +154,14 @@ function PhotoRow({ close }: { close: CloseJobView }) {
   );
 }
 
+/** Without a price it can still close, as not paid (B933). */
+const WITH_NOT_PAID = {
+  price: "priceOrNotPaid",
+  how: "how",
+  which: "which",
+  priceAndHow: "allOrNotPaid",
+} as const;
+
 export function CloseJobFooter({ close }: { close: CloseJobView }) {
   const { changed, failed, sending, draft } = close;
   if (!draft) return null;
@@ -173,7 +184,7 @@ export function CloseJobFooter({ close }: { close: CloseJobView }) {
           />
         </FooterLine>
       ) : missing ? (
-        <OffReason>{t(`jobs.close.missing.${missing}`)}</OffReason>
+        <OffReason>{t(`jobs.close.missing.${WITH_NOT_PAID[missing]}`)}</OffReason>
       ) : null}
       <Button variant="secondary" size="sm" onClick={close.onBack} disabled={sending}>
         {t(changed ? "jobs.close.back" : "jobs.close.cancel")}

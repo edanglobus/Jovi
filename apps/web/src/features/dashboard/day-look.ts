@@ -187,6 +187,7 @@ function rowCell(
 ): { color: StepColor; words: string } | null {
   if (step === "done") {
     // Who may not see how it was paid gets the step alone.
+    if (job.notPaid) return { color: "waiting", words: t("jobs.list.notPaid") };
     if (job.isUnpaid) return { color: "accepted", words: t("jobs.list.invoiceSent") };
     const { paymentMethod } = job;
     return {
@@ -228,7 +229,8 @@ function dayRow(one: DayJob, of: DayOfBoard): DayRow {
   const line = [place, job.urgent && step !== "done" ? t("dashboard.needsYou.urgent") : null]
     .filter(Boolean)
     .join(", ");
-  const cents = step === "done" ? job.amountCents : (job.quotedPriceCents ?? null);
+  const cents =
+    step === "done" ? (job.notPaid?.totalCents ?? job.amountCents) : (job.quotedPriceCents ?? null);
   const start = job.scheduledAt;
   const isLater = step === "accepted" && start !== null && Date.parse(start) > of.now.getTime();
   return {

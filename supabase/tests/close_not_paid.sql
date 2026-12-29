@@ -3,7 +3,7 @@
 -- The API's side, retries and two people at once: close-not-paid.routes.db.test.ts.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(34);
+select plan(35);
 
 create function pg_temp.id(name text) returns uuid language sql immutable as $$
   select md5('b933 ' || name)::uuid
@@ -194,6 +194,14 @@ select is(
   jobs.jobs_table(pg_temp.id('shop'), null, null, null, null, null, null, null, null, null, null, null, null, null,
     null, null, null, null, null, null, null, null, 100, with_unpaid => true) -> 'totals' ->> 'unpaid_cents',
   '38500', 'Given a not paid job with a sent invoice, then what is owed is the invoice''s total, once');
+select is(
+  (select jsonb_build_object('all', a -> 'counts' -> 'customers', 'owe', a -> 'totals' -> 'customers_owe_cents',
+            'jobs', (select jsonb_object_agg(j ->> 'cents', jsonb_build_array(
+                       j -> 'invoice' ->> 'number', j -> 'not_paid' ->> 'amount_cents'))
+                       from jsonb_array_elements(a -> 'groups' -> 0 -> 'jobs') j))
+     from ledger.jobs_to_settle(pg_temp.id('shop'), 50) a),
+  '{"all": 2, "owe": 38500, "jobs": {"33000": ["1001", "20000"], "5500": [null, "5000"]}}',
+  'Given jobs closed as not paid, then Jobs to settle has each once under customers, with its invoice when one was sent');
 select is(documents.pay_invoice(pg_temp.id('shop'), pg_temp.id('inv'), 'cash') ->> 'outcome', 'job_not_paid',
   'Given a job closed as not paid, when its invoice is marked paid, then it is refused');
 select is(pg_temp.pay('invoiced', 30000, 8700) ->> 'outcome', 'closed', 'and marking the job paid works');

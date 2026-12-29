@@ -15,7 +15,7 @@ import {
 } from "@jovi/shared";
 import { t } from "../../i18n";
 import { originalText } from "../jobs";
-import { percentBody, phoneText, type ShareChoice } from "../ui";
+import { owedText, percentBody, phoneText, type ShareChoice } from "../ui";
 
 /** Statuses a tech holds a job in (as the team list's open jobs count). */
 export const OPEN_JOB_STATUSES = [
@@ -71,6 +71,7 @@ export const todayLine = (job: JobsTableRow, timeZone: string): string =>
 
 /** What a done job was paid with its tax, else the quote, else nothing. */
 export function todayAmount(job: JobsTableRow): string | undefined {
+  if (job.notPaid) return owedText(job.notPaid);
   const cents = job.status === "done" ? paidCents(job) : job.quotedPriceCents;
   return cents === null ? undefined : formatMoney(cents as Cents);
 }

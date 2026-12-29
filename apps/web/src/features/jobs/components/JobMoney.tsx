@@ -1,6 +1,6 @@
 // Money in the job panel (B374, design/v4/side-panel): a done job's saved split as the API sent it
 // (B240), an open job's price and tech share (B296), or only the payment when the split is not theirs.
-import type { JobDetail, JobListItem } from "@jovi/shared";
+import type { JobDetail, JobListItem, NotPaid } from "@jovi/shared";
 import {
   Button,
   DrawerAmount,
@@ -10,11 +10,12 @@ import {
   DrawerSection,
 } from "@jovi/ui/web";
 import { t } from "../../../i18n";
+import { centsText, priceAndTax } from "../../ui";
 import { doneMoney, paidWithTax } from "../correction";
 import type { CorrectionPreviewView, CorrectionView } from "../hooks/use-correction";
 import { useFocusWhenShown } from "../hooks/use-focus-when-shown";
 import type { ShareRowView, ShareView } from "../hooks/use-job-share";
-import { shortDateTime } from "../jobs";
+import { shortDateTime, techFirstName } from "../jobs";
 import { priceText, rateText } from "../share";
 import { ShareChangeCard, shareFact } from "./ShareCards";
 
@@ -36,6 +37,38 @@ function Payment({
     >
       <DrawerAmount note={paid.told}>{paid.amount}</DrawerAmount>
       {paid.lines.length > 0 ? <DrawerLines items={paid.lines} /> : null}
+      {job.closedAt ? (
+        <DrawerNote>
+          {t("jobs.drawer.closed", { time: shortDateTime(job.closedAt, timeZone) })}
+        </DrawerNote>
+      ) : null}
+    </DrawerSection>
+  );
+}
+
+/** Closed as not paid (B933): what the customer owes. There is no split until it is paid. */
+function Owed({
+  job,
+  detail,
+  notPaid,
+  timeZone,
+}: {
+  job: JobListItem;
+  detail: JobDetail;
+  notPaid: NotPaid;
+  timeZone: string;
+}) {
+  const { amountCents, taxBasisPoints, taxCents, totalCents } = notPaid;
+  const name = techFirstName(detail);
+  return (
+    <DrawerSection title={t("jobs.money.title")} aside={t("jobs.list.notPaid")}>
+      <DrawerAmount>
+        {totalCents === null ? t("jobs.money.noPrice") : centsText(totalCents)}
+      </DrawerAmount>
+      {amountCents !== null && taxCents ? (
+        <DrawerLines items={[...priceAndTax({ amountCents, taxBasisPoints, taxCents })]} />
+      ) : null}
+      {name ? <DrawerNote>{t("jobs.close.shareLater", { name })}</DrawerNote> : null}
       {job.closedAt ? (
         <DrawerNote>
           {t("jobs.drawer.closed", { time: shortDateTime(job.closedAt, timeZone) })}
@@ -95,6 +128,9 @@ export function JobMoney({
   share: ShareView | undefined;
   timeZone: string;
 }) {
+  if (detail.notPaid) {
+    return <Owed job={job} detail={detail} notPaid={detail.notPaid} timeZone={timeZone} />;
+  }
   if (correction.shown)
     return <DoneMoney job={job} toldCents={detail.quotedPriceCents} preview={correction.preview} />;
   if (job.status === "done") return <Payment job={job} detail={detail} timeZone={timeZone} />;

@@ -70,10 +70,21 @@ export const todayParts = <Row extends Pick<JobsTableRow, "status">>(
     rows: rows.filter((row) => todayPartOf(row) === part),
   })).filter(({ rows: some }) => some.length > 0);
 
+/** What the customer of a job still owes: its sent invoice, else a job closed as not paid (B933), whose
+ * `cents` are null while it has no price. Null: nothing is owed. */
+export function owedOn({
+  unpaidInvoice,
+  notPaid,
+}: Pick<JobsTableRow, "unpaidInvoice" | "notPaid">): { cents: number | null } | null {
+  if (unpaidInvoice) return { cents: unpaidInvoice.totalCents };
+  return notPaid ? { cents: notPaid.totalCents } : null;
+}
+
 /** What a row adds to its group's money, as `jobs.jobs_table` counts it. */
 export function rowCents(row: JobsTableRow): number {
   if (row.waitingEstimateCents !== undefined) return row.waitingEstimateCents;
-  if (row.unpaidInvoice) return row.unpaidInvoice.totalCents;
+  const owed = owedOn(row);
+  if (owed) return owed.cents ?? 0;
   if (row.status === "canceled") return 0;
   return (row.status === "done" ? paidCents(row) : row.quotedPriceCents) ?? 0;
 }

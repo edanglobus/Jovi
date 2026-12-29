@@ -204,12 +204,12 @@ export function useCorrection(
       ),
     onSuccess: (_answer, save) => {
       if (older.isHere(save)) clear();
-      readMoneyAgain(queryClient, save.businessId);
+      void readMoneyAgain(queryClient, save.businessId);
     },
     onError: (error, save) => {
       const code = codeOf(error);
       const mayHave = mayHaveSaved(code);
-      if (mayHave || isGoneCode(code)) readMoneyAgain(queryClient, save.businessId);
+      if (mayHave || isGoneCode(code)) void readMoneyAgain(queryClient, save.businessId);
       if (!older.isHere(save)) {
         older.fail(save, code);
         return;

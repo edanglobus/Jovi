@@ -3,8 +3,8 @@
 // Spec: agent-os/specs/2026-12-23-0016-web-close-job
 import {
   type Cents,
+  type ClosePlan,
   type ClosePreview,
-  type DoneClose,
   formatMoney,
   hasNoSplit,
   isGoneCode,
@@ -46,6 +46,8 @@ export interface CloseDraft extends MethodPick {
   /** Tax on top as typed, "8.25%"; until it is typed in, the job's or the business's rate (B719). */
   tax: string;
   taxTyped: boolean;
+  /** The customer pays later (B933): no way they paid, and maybe no price yet. */
+  notPaid: boolean;
   /** Other is open and shows Check and Venmo. */
   other: boolean;
   parts: PartDraft[];
@@ -61,6 +63,7 @@ export const START_CLOSE: CloseDraft = {
   amountTyped: false,
   tax: "",
   taxTyped: false,
+  notPaid: false,
   other: false,
   paymentMethod: null,
   paidTo: "tech",
@@ -95,25 +98,30 @@ export const forAnotherTech = (draft: CloseDraft): CloseDraft => {
   };
 };
 
-type How = "cash" | "card" | "zelle" | "other";
+type How = "cash" | "card" | "zelle" | "other" | "not_paid";
 
-export const howOptions = () =>
-  (["cash", "card", "zelle", "other"] as const).map((value) => ({
+export const howOptions = () => [
+  ...(["cash", "card", "zelle"] as const).map((value) => ({
     value,
-    label: t(value === "other" ? "jobs.cancel.other" : `jobs.payment.${value}`),
-  }));
+    label: t(`jobs.payment.${value}`),
+  })),
+  { value: "other" as const, label: t("jobs.cancel.other") },
+  { value: "not_paid" as const, label: t("jobs.list.notPaid") },
+];
 
 export const otherOptions = () =>
   (["check", "venmo"] as const).map((value) => ({ value, label: t(`jobs.payment.${value}`) }));
 
-export const howOf = ({ other, paymentMethod }: CloseDraft): How | null =>
-  other ? "other" : (paymentMethod as Exclude<How, "other"> | null);
+export const howOf = ({ notPaid, other, paymentMethod }: CloseDraft): How | null => {
+  if (notPaid) return "not_paid";
+  return other ? "other" : (paymentMethod as "cash" | "card" | "zelle" | null);
+};
 
 /** Other clears the method until Check or Venmo is picked. */
 export const pickHow = (draft: CloseDraft, how: How): CloseDraft =>
-  how === "other"
-    ? { ...draft, other: true, paymentMethod: null }
-    : { ...pickMethod(draft, how), other: false };
+  how === "other" || how === "not_paid"
+    ? { ...draft, other: how === "other", notPaid: how === "not_paid", paymentMethod: null }
+    : { ...pickMethod(draft, how), other: false, notPaid: false };
 
 export const pickOther = (draft: CloseDraft, method: PaymentMethod): CloseDraft =>
   pickMethod(draft, method);
@@ -122,11 +130,11 @@ export const pickOther = (draft: CloseDraft, method: PaymentMethod): CloseDraft 
 export type PayAnswer = Exclude<How, "other"> | "check" | "venmo";
 export const payWith = (draft: CloseDraft, answer: PayAnswer): CloseDraft =>
   answer === "check" || answer === "venmo"
-    ? pickOther({ ...draft, other: true }, answer)
+    ? pickOther(pickHow(draft, "other"), answer)
     : pickHow(draft, answer);
 
 /** What the customer pays, tax and all; null while the amount or the tax can't be read. */
-export function customerPays({ amount, tax }: CloseDraft): number | null {
+export function customerPays({ amount, tax }: Pick<CloseDraft, "amount" | "tax">): number | null {
   const cents = correctionCents(amount);
   const rate = taxRateOfText(tax);
   if (cents === null || rate === undefined) return null;
@@ -142,26 +150,27 @@ export const isQuote = ({ amount }: CloseDraft, quotedPriceCents: number | null)
   quotedPriceCents !== null && correctionCents(amount) === quotedPriceCents;
 
 /** What the form would close with, for the tech it opened with; null while the amount or the
- * method is missing. */
+ * method is missing. Not paid goes without both, but never with an amount that can't be read. */
 export function closeOf(
   businessId: string,
   draft: CloseDraft,
   tech: { techId: string | null } | null,
-): DoneClose | null {
+): ClosePlan | null {
   const amountCents = correctionCents(draft.amount);
   const taxBasisPoints = taxRateOfText(draft.tax);
   const { parts, paymentMethod, paidTo, nextTime: nextTimeNote } = draft;
-  if (amountCents === null || taxBasisPoints === undefined || paymentMethod === null) return null;
-  return {
+  if (taxBasisPoints === undefined) return null;
+  const all = {
     businessId,
-    amountCents,
     parts,
-    paymentMethod,
-    paidTo,
     taxBasisPoints,
     ...(tech?.techId && { techId: tech.techId }),
     nextTimeNote,
   };
+  if (draft.notPaid)
+    return amountInvalid(draft) ? null : { ...all, amountCents, paymentMethod: null };
+  if (amountCents === null || paymentMethod === null) return null;
+  return { ...all, amountCents, paymentMethod, paidTo };
 }
 
 /** The price for one in cents; null when it is not a price a part can have. */
@@ -175,7 +184,7 @@ export const partWaits = ({ part }: CloseDraft): boolean =>
 /** What Close job does: the typed part first, then the parts question, then the send. */
 export function nextStep(
   draft: CloseDraft,
-  close: DoneClose,
+  close: ClosePlan,
   confirmed: boolean,
 ): "part_waits" | "confirm" | "send" {
   if (partWaits(draft)) return "part_waits";
@@ -201,8 +210,17 @@ export const partEach = (part: PartDraft, payer: string | null): string => {
     : t("jobs.close.partLine", { price, name: payer });
 };
 
+/** Under Not paid: what comes later. `techName` null: an owner's own job, with nothing to split. */
+export function laterHint({ amount }: CloseDraft, techName: string | null): string {
+  if (amount.trim() === "") return t("jobs.close.noPriceYet");
+  return techName === null
+    ? t("jobs.close.closedNotPaidBody")
+    : t("jobs.close.shareLater", { name: techName });
+}
+
 /** "Close job · $140.73": what the customer pays, tax and all. Summed here: it shows before the preview. */
 export function sendLabel(draft: CloseDraft): string {
+  if (draft.notPaid) return t("jobs.close.sendNotPaid");
   const cents = customerPays(draft);
   return cents === null
     ? t("jobs.close.send")

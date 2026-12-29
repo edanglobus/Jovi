@@ -10,6 +10,7 @@ import {
 import { useState } from "react";
 import { t } from "../../../i18n";
 import type { MarkPaid } from "../../invoices";
+import type { MarkJobPaidView } from "../../jobs";
 import { AppLink, UNPAID_JOBS_HREF } from "../../ui";
 import type { SettleView } from "../hooks/use-settle";
 import {
@@ -102,6 +103,7 @@ export function ToSettleTable({
   canSend,
   onSettleUp,
   onMarkPaid,
+  onMarkJobPaid,
 }: {
   groups: SettleGroup[];
   businessId: string;
@@ -112,6 +114,7 @@ export function ToSettleTable({
   canSend: boolean;
   onSettleUp: SettleView["open"];
   onMarkPaid: MarkPaid["onAsk"];
+  onMarkJobPaid: MarkJobPaidView["onAsk"];
 }) {
   const [openIds, setOpenIds] = useState<readonly string[]>([]);
   const bands = groups.map((group): DataTableGroup<SettleRow> => {
@@ -152,12 +155,15 @@ export function ToSettleTable({
       rowId={(row) => row.id}
       rowAction={{
         columnLabel: t("jobs.column.button"),
-        forRow: ({ invoice, name }) =>
-          invoice && {
+        forRow: ({ invoice, unpaidJob, name }) =>
+          (unpaidJob ?? invoice) && {
             label: t("jobs.button.markPaid"),
             name: t("jobs.button.markPaidFor", { name }),
             busy: !canSend,
-            onSelect: () => onMarkPaid(invoice),
+            onSelect: () => {
+              if (unpaidJob) onMarkJobPaid(unpaidJob);
+              else if (invoice) onMarkPaid(invoice);
+            },
           },
       }}
       card={cardOf}

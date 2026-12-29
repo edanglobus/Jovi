@@ -18,7 +18,10 @@ export type ReceiptView = ReceiptStand & {
   canSend: boolean;
 };
 
-type ReceiptJob = Pick<JobDetail, "status" | "receipt" | "receiptWaitsUntil" | "receiptFailedAt">;
+type ReceiptJob = Pick<
+  JobDetail,
+  "status" | "receipt" | "receiptWaitsUntil" | "receiptFailedAt" | "notPaid"
+>;
 
 function standOf(job: ReceiptJob, now: Date): ReceiptStand {
   const { askedAt = null, sentAt = null } = job.receipt ?? {};
@@ -29,13 +32,15 @@ function standOf(job: ReceiptJob, now: Date): ReceiptStand {
   return { state: isFresh ? "onItsWay" : "never" };
 }
 
-/** null: no receipt to send here (not done, invoiced instead, or not this person's to send). */
+/** null: no receipt to send here (not done, not paid, invoiced instead, or not this person's to send). */
 export function receiptView(
   job: ReceiptJob,
   actions: readonly string[],
   now: Date,
 ): ReceiptView | null {
   const { receipt, status } = job;
+  // A receipt says that it was paid (B933).
+  if (job.notPaid) return null;
   if (status !== "done" || !receipt || receipt.invoiced || !actions.includes(SEND_RECEIPT)) {
     return null;
   }

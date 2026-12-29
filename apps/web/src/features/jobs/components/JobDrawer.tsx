@@ -44,6 +44,7 @@ import { JobMoney } from "./JobMoney";
 import { type JobTab, jobTabs } from "./JobTabs";
 import { JobTech, MoveCheck } from "./JobTech";
 import type { JobDrawerProps } from "./job-drawer-props";
+import { MarkJobPaid } from "./MarkJobPaid";
 import { NextTimePart } from "./NextTimePart";
 import { NotToldPart } from "./NotToldPart";
 import { PanelBanners } from "./PanelBanners";
@@ -112,6 +113,7 @@ function footerProps(props: OpenJob, toSend: string[], sending: boolean) {
     canCancel: cancel !== undefined && (props.canCancel ?? false),
     canEdit: edit?.shown(status) ?? false,
     canCorrect: correction.shown,
+    canMarkPaid: props.jobPaid?.shown ?? false,
     ...(close?.rights ?? { canClose: false, canSeeAll: false }),
     freeTechs: toSend.length,
   };
@@ -128,6 +130,14 @@ function footerProps(props: OpenJob, toSend: string[], sending: boolean) {
     },
     resend: { label: t("jobs.offers.resend"), onSelect: () => resend?.onOpen() },
     close: { label: t("jobs.close.title"), onSelect: () => close?.onOpen() },
+    paid: {
+      label: t("jobs.button.markPaid"),
+      onSelect: () => {
+        const { id, techName, customer, notPaid } = detail.job;
+        const customerName = customer?.name ?? null;
+        if (notPaid) props.jobPaid?.onAsk({ id, techId, techName, customerName, notPaid });
+      },
+    },
     cancel: { label: t("jobs.cancel.open"), onSelect: () => cancel?.onOpen(), destructive: true },
     edit: { label: t("jobs.edit.open"), onSelect: () => edit?.onOpen() },
     correct: {
@@ -295,6 +305,7 @@ function JobChecks(props: OpenJob) {
   return (
     <>
       {props.isNewLook && close?.open ? <CloseQuestion close={close} /> : null}
+      <MarkJobPaid form={props.jobPaid?.form ?? null} />
       {choose ? <TechBusyCheck choose={choose} /> : null}
       {choose ? <MoveCheck job={{ techName }} choose={choose} /> : null}
       {edit?.open ? <EditBusyCheck edit={edit} timeZone={timeZone} /> : null}

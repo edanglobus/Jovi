@@ -9,6 +9,7 @@ import type { CorrectionView } from "../hooks/use-correction";
 import type { EditJobView } from "../hooks/use-edit-job";
 import type { JobDetailView } from "../hooks/use-job-detail";
 import type { ShareView } from "../hooks/use-job-share";
+import type { MarkJobPaidView } from "../hooks/use-mark-job-paid";
 import type { OwnStepView } from "../hooks/use-own-step";
 import type { ResendView } from "../hooks/use-resend";
 import type { SendFreeView } from "../hooks/use-send-free";
@@ -37,6 +38,8 @@ export type JobDrawerProps = {
   edit?: EditJobView | undefined;
   /** B321: Close the job shows only with `job.close` (display only; the API decides). */
   close?: CloseJobView | undefined;
+  /** Mark paid of a job closed as not paid (B933); `shown`: they may. */
+  jobPaid?: (MarkJobPaidView & { shown: boolean }) | undefined;
   /** B314: a done job's photo under Money, and its full size overlay. */
   closePhoto?: ClosePhotoView | undefined;
   /** B717: sends a done job's receipt; the open business's actions, for display only. */
