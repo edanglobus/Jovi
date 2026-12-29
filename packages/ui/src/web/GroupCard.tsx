@@ -45,7 +45,7 @@ export function GroupCard({
     <h2
       id={titleId}
       className={cn(
-        "m-0 text-body font-[600] flat:text-label",
+        "m-0 text-body font-[600] flat:text-label flat:phone:text-title",
         titleStep ? STEP_WORDS[titleStep] : "text-text-primary",
       )}
     >
@@ -72,7 +72,7 @@ export function GroupCard({
     >
       <div
         className={cn(
-          "box-border flex flex-wrap items-center justify-between gap-x-4 bg-bg-selected px-4 @min-[400px]:px-6 flat:min-h-9 flat:bg-transparent flat:px-0 flat:pt-0 flat:pb-1.5",
+          "box-border flex flex-wrap items-center justify-between gap-x-4 bg-bg-selected px-4 @min-[400px]:px-6 flat:min-h-9 flat:bg-transparent flat:px-0 flat:pt-0 flat:pb-1.5 flat:phone:px-1",
           action ? "py-[18px]" : "py-3.5",
         )}
       >

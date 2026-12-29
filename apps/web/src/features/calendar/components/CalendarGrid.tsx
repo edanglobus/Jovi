@@ -1,7 +1,7 @@
 import { type Calendar, type JobStatus, nowLine, type TimeOff, type TodayTech } from "@jovi/shared";
 import { CalendarDay, CalendarWeek, DotLegend } from "@jovi/ui/web";
 import { headStatus } from "../../jobs";
-import { usePhoneWindow } from "../../shell";
+import { usePhoneWindow } from "../../ui";
 import type { PreviewBlock } from "../assign";
 import { dayView, type JobActions, weekView } from "../blocks";
 import {

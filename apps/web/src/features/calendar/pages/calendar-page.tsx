@@ -5,13 +5,13 @@ import { t } from "../../../i18n";
 import { useUserId } from "../../auth";
 import { LateAssigns, lateOnce, TechBusyDialog } from "../../jobs";
 import { useIsNewLook } from "../../new-look";
-import { usePhoneWindow } from "../../shell";
 import {
   EmptyState,
   ErrorState,
   LoadingState,
   PageHeader,
   useNow,
+  usePhoneWindow,
   useSentMessage,
   useTimeOff,
 } from "../../ui";
@@ -30,6 +30,9 @@ import { useShownDays } from "../hooks/use-shown-days";
 import { useSlots } from "../hooks/use-slots";
 import { useTechsNow } from "../hooks/use-techs-now";
 import { hasTimeAhead } from "../slot";
+
+/** The height of the note over an empty day with the gap under it; CalendarDay takes it off its own. */
+const NOTE_ROOM = "80px";
 
 /** Keeps the line's height while there is nothing to count, so the page does not jump. */
 const NO_LINE = "\u00a0";
@@ -137,7 +140,10 @@ export function CalendarPage() {
     );
     if (!canAdd) return grid;
     return (
-      <div style={{ display: "grid", gap: "var(--space-lg)" }}>
+      // The grid gives the note its room, so the page still fits the window.
+      <div
+        style={{ display: "grid", gap: "var(--space-lg)", ["--over-grid" as string]: NOTE_ROOM }}
+      >
         <EmptyNote
           icon="calendar"
           title={t("calendar.free")}

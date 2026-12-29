@@ -219,7 +219,8 @@ describe("Find opens and closes", () => {
     stubWindowWidth(390);
     await mount();
     expect(findButton()).toBeUndefined();
-    await act(async () => document.querySelector<HTMLElement>('[aria-label="Open menu"]')?.click());
+    const more = [...document.querySelectorAll("button")].find((one) => words(one) === "More");
+    await act(async () => more?.click());
     await settle();
     await act(async () => findButton()?.click());
     await settle(30);

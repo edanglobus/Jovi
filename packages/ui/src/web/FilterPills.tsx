@@ -29,7 +29,7 @@ export function FilterPills<T extends string>({
         <Radio.Root
           key={option.value}
           value={option.value}
-          className="m-0 box-border inline-flex min-h-9 cursor-pointer select-none items-center whitespace-nowrap rounded-full border border-solid border-transparent bg-bg-selected px-3 text-label text-text-primary outline-none focus-visible:ring-4 focus-visible:ring-focus-ring data-checked:bg-action-primary data-checked:text-text-on-action"
+          className="m-0 box-border inline-flex min-h-9 cursor-pointer select-none items-center whitespace-nowrap rounded-full border border-solid border-transparent bg-(--pill-fill,var(--color-bg-selected)) px-3 text-label text-text-primary outline-none focus-visible:ring-4 focus-visible:ring-focus-ring data-checked:bg-action-primary data-checked:text-text-on-action"
         >
           {option.label}
         </Radio.Root>

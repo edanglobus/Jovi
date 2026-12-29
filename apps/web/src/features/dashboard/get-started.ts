@@ -31,6 +31,10 @@ export const mayGetStarted = (businesses: BusinessActions, businessId: string | 
 export const isOver = (data: GetStarted | undefined, errorCode: string | null): boolean =>
   data?.show === false || isGoneCode(errorCode);
 
+/** Once there is a job, the day comes first and the checklist is one line. */
+export const hasFirstJob = ({ steps }: GetStarted): boolean =>
+  steps.some(({ key, done }) => key === "create_job" && done);
+
 /** What a step opens: a page, the shell's New job drawer, or nothing for this person or page. */
 export type StepOpens = { href: string } | "new_job" | null;
 

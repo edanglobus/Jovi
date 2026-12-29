@@ -927,3 +927,38 @@ describe("Jobs in the new look: the other states", () => {
     expect(shown()).toContain("What needs you first, then day by day.");
   });
 });
+
+// B951: as the phone app's Jobs (design/v4/servlex-look/23-my-jobs.webp, "Jobs, with a sign").
+describe("Jobs in a phone's window", () => {
+  const wide = window.innerWidth;
+  beforeEach(() => {
+    window.innerWidth = 390;
+  });
+  afterEach(() => {
+    window.innerWidth = wide;
+  });
+
+  it("Given the list, then a row is who over what, and the time or money over the step", async () => {
+    await open(<JobsPage />);
+
+    expect(words(lineOf("Kevin Brooks"))).toMatch(/^Kevin Brooks.*M.*Assign/);
+    expect(words(lineOf("Omar Haddad"))).toMatch(/^Omar Haddad.*Dani.*5:15 PM/);
+  });
+
+  it("Given Assign or the row is pressed, then who can go opens, or the job", async () => {
+    await open(<JobsPage />);
+
+    await press(named(lineOf("Kevin Brooks"), "Assign Kevin Brooks"));
+    expect(names().length).toBeGreaterThan(0);
+    await press(named(lineOf("Omar Haddad"), "Omar Haddad"));
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+  });
+
+  it("Given Not paid, then what is still to pay has Mark paid", async () => {
+    api.table = () => page([unpaidGrace()]);
+    await open(<JobsPage />);
+    await press(pill("Not paid"));
+
+    expect(words(lineOf("Grace"))).toMatch(/\$[\d.,]+ not paidMark paid$/);
+  });
+});

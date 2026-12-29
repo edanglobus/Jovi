@@ -6,6 +6,8 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-29 [web] Two neighbors with the same `key` (both the business's id): React left the first one standing after it
+  was hidden, and only said so in the console -> a key names the part too (`day ${id}`)
 - 2026-12-28 [web] The words of the contract's docs (`summary`, `when`, `.describe`) were 20 KB of the web's first load,
   so each new route made it heavier -> the web build cuts them (`apps/web/scripts/contract-without-docs.ts`)
 - 2026-12-28 [db] `assign_job` leaves an offer `accepted`, the same as the tech's own accept -> to know who took a job, read
@@ -1654,3 +1656,4 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-29 [mobile] (B948) pictures for Edan of a changed screen showed its old look, because only some pages were rebuilt -> a screen that goes into a picture is in the approved look first; a part of a page in both looks has its tests for both (`useIsNewLook` from a `vi.hoisted` value)
 - 2026-12-29 [ui] the phone Jobs screens were "in the new look" by their tokens and still read as the old design next to the approved picture: other pills, sizes, lines, order of answers (B948) -> before a screen is shown, put it beside its picture in `design/` at the same width and fix every difference
 - 2026-12-29 [mobile] (B909) the Calendar opens scrolled to now, so "these jobs may be old" at the top of the page was never seen -> on a page that opens further down, a warning stands over the scroll view, not in it
+- 2026-12-29 [web] (B950) Today scrolled for a card nobody measured, and a grid's fixed `100dvh - 200px` was too tall after its header grew -> open every page at 1440x900, 1280x720 and 390x844 and read `scrollHeight - innerHeight`; `scripts/e2e/local-stack.mjs` serves the built web app with the real API

@@ -3,7 +3,6 @@
 export { AppShell } from "./components/AppShell";
 export { ShellLayout } from "./components/ShellLayout";
 export { WebSidebar } from "./components/WebSidebar";
-export { useNarrowWindow, usePhoneWindow } from "./hooks/use-narrow-window";
 export {
   activeSection,
   menuPath,

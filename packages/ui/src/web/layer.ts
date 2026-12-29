@@ -25,8 +25,12 @@ export const SCRIM =
 export const ICON_BUTTON =
   "m-0 box-border inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-fg-icon outline-none hover:bg-bg-selected hover:text-text-primary focus-visible:ring-4 focus-visible:ring-focus-ring data-popup-open:bg-bg-selected";
 
-/** A card in the new look: a gray group with no line around it (`flat:` in styles.css). */
-export const FLAT = "flat:border-transparent flat:bg-bg-hover flat:shadow-none";
+/**
+ * A card in the new look: a gray group with no line around it (`flat:` in styles.css), white in a phone's window.
+ * A gray button on a gray page would not be seen, so there it is white and only in a card gray (`--pill-fill`).
+ */
+export const FLAT =
+  "flat:border-transparent flat:bg-bg-hover flat:shadow-none flat:phone:bg-bg-card flat:[--pill-fill:var(--color-bg-selected)]";
 
 /** A table in the new look: its lines lie on the page. */
 export const FLAT_PAGE = "flat:border-transparent flat:bg-transparent flat:shadow-none";

@@ -353,6 +353,30 @@ Picture `6-jobs.webp`, "Calendar". Edan, 2026-12-29: "After you finish continue"
 - [x] Given loading, an error, no connection and a refused read, then each shows as today's page does
 - [x] Given the new look is off, then Calendar is today's page
 
+## Getting around the web, and pages that fit (B950)
+
+Edan, 2026-12-29: "the button of new job there is gray not like on Today", "make sure we have good navigation in the app", "fit good in the screen without scrolling if not needed". Pictures `14-web.webp`, `22-today-colors-web.webp` (the menu) and `19-compare-phone-and-browser.webp` (a phone's browser).
+
+- [x] Given any page of the owner's web, then New job is blue; on Team, Invite a tech stands beside it in gray
+- [x] Given the menu, then its pages stand in three groups (Today, Calendar, Jobs, Customers; Money, Insights; Team), and the open page is blue
+- [x] Given a phone's window, then Today, Jobs, Money and More stand in a bar at the foot of the page, with a round New job beside it when the person may add one; More opens the whole menu and is blue on the pages that are only there
+- [x] Given a phone's window, then there is no menu button and no New job at the top, only the bell beside the title; the end of the page is never under the bar
+- [x] Given Get started on a business that has a job, then it is one line: how many are done, the next step with Start, and Hide; before the first job it is today's card
+- [x] Given a window of 720 px and more, then Calendar's hours scroll in their own box and the page does not
+- [x] Given the new look is off, then all of it is as before
+
+## Web on a phone, as the phone app (B951)
+
+Edan, 2026-12-29, of a picture of the web on a phone: "On the phone screen follow the design we closed in Today". Pictures `19-compare-phone-and-browser.webp` ("Browser, Today"), `4-day-that-feels-alive.webp` and `23-my-jobs.webp`. Only in a window under 600 px, in the new look.
+
+- [x] Given any page, then the page is gray, its cards are white, its title is 34 px and bold, and a button on the page is a white pill (gray in a card)
+- [x] Given Today, then it stands in this order: the date over the title, the blue card with no numbers, four counts, the day's money, Get started as one line, what needs you, My jobs, and the jobs by step
+- [x] Given a count is pressed, then only its jobs show, or "No jobs here now."; pressed again, all
+- [x] Given a job on Today or in Jobs, then it says the same words as in the phone app: who, what and where, and at the end the time or the money over the tech or the step; a job with no tech has Assign
+- [x] Given Today, then the team's hours and the bar of steps are not there: Calendar and Team have them
+- [x] Given another background, then it stays behind the cards
+- [x] Given the new look is off, or a wider window, then nothing changes
+
 ## The iPhone version for the test (B906)
 
 - [x] Given a `testflight` build, then each person picks the new look on their own phone, and a store build stays on today's

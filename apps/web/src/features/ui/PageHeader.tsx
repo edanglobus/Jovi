@@ -24,25 +24,29 @@ export function PageHeader({
   // Read with a Consumer, not a hook: node tests call hook-free pages as plain functions.
   return (
     <PageToolbarSlot>
-      {(slot) => (
-        <WebPageHeader
-          title={title}
-          eyebrow={eyebrow}
-          {...(avatar !== undefined && { avatar })}
-          subtitle={subtitle}
-          isOneRow={isOneRow}
-          actions={
-            slot ? (
-              <>
-                {actions}
-                <Claimed claim={slot.claim}>{slot.toolbar}</Claimed>
-              </>
-            ) : (
-              actions
-            )
-          }
-        />
-      )}
+      {(slot) => {
+        const toolbar = slot ? <Claimed claim={slot.claim}>{slot.toolbar}</Claimed> : null;
+        return (
+          <WebPageHeader
+            title={title}
+            eyebrow={eyebrow}
+            {...(avatar !== undefined && { avatar })}
+            subtitle={subtitle}
+            isOneRow={isOneRow}
+            corner={slot?.isCorner ? toolbar : null}
+            actions={
+              toolbar && !slot?.isCorner ? (
+                <>
+                  {actions}
+                  {toolbar}
+                </>
+              ) : (
+                actions
+              )
+            }
+          />
+        );
+      }}
     </PageToolbarSlot>
   );
 }

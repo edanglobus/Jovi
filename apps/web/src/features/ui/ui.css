@@ -20,6 +20,11 @@
   --card-line: transparent;
   --card-fill: var(--color-bg-hover);
 }
+@media (width < 600px) {
+  [data-background="servlex"] {
+    --card-fill: var(--color-bg-card);
+  }
+}
 
 /* A chip of the new look (`chip` in jobs and new-job): the picked one is solid blue. */
 [data-new-look="on"] {
@@ -46,6 +51,7 @@
 [data-background="servlex"] .side-card > :last-child {
   padding: 16px;
   border-radius: 20px;
+  --pill-fill: var(--color-bg-selected);
   background: var(--card-fill);
 }
 

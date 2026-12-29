@@ -20,7 +20,7 @@ export function Sidebar({ label, collapsed = false, top, children, bottom }: Sid
     <nav
       aria-label={label}
       className={cn(
-        "sticky top-0 m-0 box-border flex h-screen max-h-full shrink-0 flex-col gap-4 overflow-y-auto border-e border-border-default bg-bg-surface p-3 font-sans",
+        "sticky top-0 m-0 box-border flex h-screen max-h-full look:h-dvh shrink-0 flex-col gap-4 overflow-y-auto border-e border-border-default bg-bg-surface p-3 font-sans",
         collapsed ? "w-18" : "w-66",
       )}
     >

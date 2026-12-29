@@ -16,6 +16,17 @@
   gap: var(--space-lg);
   min-inline-size: 0;
 }
+.today-counts {
+  display: grid;
+  gap: var(--space-sm);
+}
+/* As close as in the phone app (B951). */
+@media (width < 600px) {
+  .today-day,
+  .today-columns {
+    gap: var(--space-sm);
+  }
+}
 .today-rows {
   margin: 6px 0 0;
   padding: 0;

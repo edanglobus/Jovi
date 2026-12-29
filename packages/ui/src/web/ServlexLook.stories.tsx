@@ -2,6 +2,7 @@
 // in Dark.
 import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
 import { type ReactNode, useLayoutEffect, useState } from "react";
+import { Button } from "./Button";
 import type { CalendarStep } from "./CalendarBlock";
 import { CalendarDay } from "./CalendarDay";
 import { CalendarList } from "./CalendarList";
@@ -12,6 +13,7 @@ import { DataTable } from "./DataTable";
 import { DataTableText } from "./DataTableText";
 import { DayCard } from "./DayCard";
 import { DayHours } from "./DayHours";
+import { DayNumbers, DayTiles } from "./DayTiles";
 import { Drawer } from "./Drawer";
 import { DrawerHistory } from "./DrawerHistory";
 import { DrawerFacts, DrawerPeople, DrawerPerson, DrawerSection } from "./DrawerParts";
@@ -19,6 +21,7 @@ import { FilterPills } from "./FilterPills";
 import { GroupCard } from "./GroupCard";
 import { JobLine } from "./JobLine";
 import { JobListHead, JobListLine } from "./JobListLine";
+import { JobRow, StepCard } from "./JobRow";
 import { ListRow } from "./ListRow";
 import { RankTable } from "./RankTable";
 import { StatStrip } from "./StatStrip";
@@ -633,3 +636,74 @@ export const CardsAndTablesDark: StoryObj = {
     </Page>
   ),
 };
+
+const TILES = [
+  { id: "needsTech", label: "Needs a tech", count: 2, icon: "user", color: "needsTech" },
+  { id: "underWay", label: "Under way", count: 2, icon: "directions", color: "onTheWay" },
+  { id: "comingUp", label: "Coming up", count: 1, icon: "calendar", color: "accepted" },
+  { id: "done", label: "Done", count: 3, icon: "check", color: "done" },
+] as const;
+
+/** Today in a phone's browser (19-compare-phone-and-browser.webp, B951). */
+const PhoneDay = ({ look = "light" }: { look?: "light" | "dark" }) => (
+  <div
+    data-look={look}
+    data-background="servlex"
+    style={{
+      display: "grid",
+      gap: 8,
+      inlineSize: 390,
+      boxSizing: "border-box",
+      padding: 16,
+      background: "var(--color-bg-page)",
+    }}
+  >
+    <DayTiles
+      label="Show only"
+      tiles={TILES.map((tile) => ({ ...tile, spoken: `${tile.label}, ${tile.count} jobs` }))}
+      onPress={nothing}
+    />
+    <DayNumbers
+      items={[
+        { label: "Booked", value: "$1,575" },
+        { label: "Paid so far", value: "$335" },
+        { label: "Left for you", value: "$977", isTheirs: true },
+      ]}
+    />
+    <StepCard title="Needs a tech" color="needsTech">
+      <JobRow
+        title="Nina Patel"
+        line="2:15 PM, Lockout"
+        onOpen={nothing}
+        action={
+          <Button variant="soft" size="sm">
+            Assign
+          </Button>
+        }
+      />
+    </StepCard>
+    <StepCard
+      title="Accepted"
+      color="accepted"
+      end="5 jobs"
+      more={{ label: "Show 2 more", onPress: nothing }}
+    >
+      <JobRow
+        title="Harbor Dental and Medical Associates"
+        mark="You"
+        line="Lock change, 9 Meisel Ave, Springfield"
+        end={{ top: "1:00 PM", under: "Accepted", underColor: "accepted" }}
+        onOpen={nothing}
+      />
+      <JobRow
+        title="Owen Clark"
+        line="Lockout, 61 Baltusrol Way"
+        end={{ top: "11:45 AM", under: "Chris, 25 min late", underColor: "late" }}
+        onOpen={nothing}
+      />
+    </StepCard>
+  </div>
+);
+
+export const PhoneToday: StoryObj = { render: () => <PhoneDay /> };
+export const PhoneTodayDark: StoryObj = { render: () => <PhoneDay look="dark" /> };

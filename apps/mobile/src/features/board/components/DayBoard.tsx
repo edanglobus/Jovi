@@ -1,6 +1,6 @@
 // One business's day in the new look (B899, design/v4/servlex-look): its counts and money, then the jobs by step,
 // what else needs the owner, and the jobs of later days. The blue card over it is DayHead.
-import type { BoardJob } from "@jovi/shared";
+import type { BoardJob, DayTileId } from "@jovi/shared";
 import {
   DayNumbers,
   FormNote,
@@ -26,7 +26,6 @@ import {
   hasSwipes,
   laterGroup,
   myJobsGroup,
-  type TileId,
 } from "../day-look";
 import { canceledCard } from "../day-steps";
 import type { BoardRead } from "../hooks/use-board";
@@ -108,7 +107,7 @@ type DayProps = Pick<Parameters<typeof DayBoard>[0], "onAct" | "hint" | "onSwipe
 
 function Day({ of, onAct, hint, children, ...row }: DayProps) {
   const { board, day, view } = of;
-  const [only, setOnly] = useState<TileId | null>(null);
+  const [only, setOnly] = useState<DayTileId | null>(null);
   const [picked, setPicked] = useState<BoardJob[]>([]);
   const pick = (job: BoardJob) => setPicked(jobsBehind(job, board, view));
   const { press, problem } = useDayPress(view.businessId, pick, onAct);
@@ -123,7 +122,7 @@ function Day({ of, onAct, hint, children, ...row }: DayProps) {
         <StepTiles
           label={t("day.tiles")}
           tiles={dayTiles(day, only)}
-          onPress={(id) => setOnly((now) => (now === id ? null : (id as TileId)))}
+          onPress={(id) => setOnly((now) => (now === id ? null : (id as DayTileId)))}
         />
       )}
       {hasDay ? <DayNumbers items={dayMoney(board)} /> : null}

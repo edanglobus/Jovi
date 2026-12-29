@@ -1,7 +1,13 @@
-import { type Board, type BoardJob, type CalendarJob, firstNameOf } from "@jovi/shared";
+import {
+  type Board,
+  type BoardJob,
+  type CalendarJob,
+  firstNameOf,
+  type GetStarted,
+} from "@jovi/shared";
 import { DRAWER_ROOM, StatStrip } from "@jovi/ui/web";
 import { useQuery } from "@tanstack/react-query";
-import type { ComponentProps, CSSProperties } from "react";
+import type { ComponentProps, CSSProperties, ReactNode } from "react";
 import { t } from "../../../i18n";
 import { useDayOnPage } from "../../appearance";
 import { useBusinesses } from "../../auth";
@@ -18,17 +24,18 @@ import {
   PageHeader,
   useNow,
   useOpenNewJob,
+  usePhoneWindow,
   useSentMessage,
 } from "../../ui";
 import { ComingUp } from "../components/ComingUp";
 import { DayBoard } from "../components/DayBoard";
 import { DaySteps } from "../components/DaySteps";
 import { DoNowCheck } from "../components/DoNow";
-import { GetStartedCard } from "../components/GetStartedCard";
+import { GetStartedCard, GetStartedLine } from "../components/GetStartedCard";
 import { NeedsYou } from "../components/NeedsYou";
 import { YourTechs } from "../components/YourTechs";
 import { bannerState, streetJobs } from "../dashboard";
-import { stepOpens } from "../get-started";
+import { hasFirstJob, stepOpens } from "../get-started";
 import { useAssigning } from "../hooks/use-assigning";
 import { type DashboardData, useDashboard } from "../hooks/use-dashboard";
 import { useDoNow } from "../hooks/use-do-now";
@@ -112,18 +119,25 @@ const sentOf = ({ businessId, job, to }: Given, me: string | null) => ({
 /** The day by the business's clock, over the page. */
 function DayHeader({
   isNewLook,
+  isPhone,
   board,
   now,
   name,
   isSettingUp,
 }: {
   isNewLook: boolean;
+  isPhone: boolean;
   board: Board;
   now: Date;
   name: string | null | undefined;
   isSettingUp: boolean;
 }) {
-  if (isNewLook) return <PageHeader title={t("day.title")} subtitle={dayTitle(board.day)} />;
+  if (isNewLook) {
+    const date = dayTitle(board.day);
+    // Over the title, as in the phone app.
+    const line = isPhone ? { eyebrow: date } : { subtitle: date };
+    return <PageHeader title={t("day.title")} {...line} />;
+  }
   const title = greeting(now, board.timeZone, name);
   return <PageHeader title={title} subtitle={subtitle(board, isSettingUp)} />;
 }
@@ -133,19 +147,56 @@ function Day({
   isNewLook,
   name,
   isNewOwner,
+  card,
+  isInDay,
   ...day
-}: Omit<ComponentProps<typeof DayBoard>, "name"> & {
+}: Omit<ComponentProps<typeof DayBoard>, "name" | "setup"> & {
   isNewLook: boolean;
   /** The whole name; none while it is not known. */
   name: string | null | undefined;
   /** The business has no job at all. */
   isNewOwner: boolean;
+  /** Get started, over the day or among its parts. */
+  card: ReactNode;
+  isInDay: boolean;
 }) {
-  return isNewLook ? (
-    <DayBoard key={day.businessId} {...day} name={firstNameOf(name) || null} />
-  ) : (
-    <TodayBody {...day} onFirstJob={isNewOwner ? day.onNewJob : null} />
+  return (
+    <>
+      {isInDay ? null : card}
+      {isNewLook ? (
+        <DayBoard
+          // Not the card's key: they stand side by side.
+          key={`day ${day.businessId}`}
+          {...day}
+          name={firstNameOf(name) || null}
+          setup={isInDay ? card : null}
+        />
+      ) : (
+        <TodayBody {...day} onFirstJob={isNewOwner ? day.onNewJob : null} />
+      )}
+    </>
   );
+}
+
+/** Get started as the day's card, or as one line over the day (B950). */
+function Checklist({
+  isOneLine,
+  ...props
+}: ComponentProps<typeof GetStartedCard> & { isOneLine: boolean }) {
+  return isOneLine ? <GetStartedLine {...props} /> : <GetStartedCard {...props} />;
+}
+
+/** `hasCard`: the big card shows or may still come, so the mascot waits. */
+function checklistRoom(
+  started: GetStarted | null,
+  isWaiting: boolean,
+  isNewLook: boolean,
+  isPhone: boolean,
+) {
+  const isOneLine = isNewLook && started !== null && hasFirstJob(started);
+  // The day comes first in a phone's window.
+  const isInDay = isPhone && isOneLine;
+  return { isOneLine, isInDay, hasCard: isWaiting || (started !== null && !isOneLine) };
 }
 
 /** What shows when there is no board to show. */
@@ -197,13 +248,14 @@ export function DashboardPage() {
   const doNow = useDoNow(shownId);
   const { side, onOpenJob } = useTodayJob(data.businessId, board, data.schedule);
   const isNewLook = useIsNewLook();
+  const isPhone = usePhoneWindow();
   const give = useGiveJob<BoardJob>(shownId, (given) => {
     const { job, to } = given;
     const onChange = () =>
       onAssign({ ...job, status: "accepted", techId: to.id, techName: to.name });
     say({ ...sentOf(given, data.can.now.userId), onChange });
   });
-  const hasCard = isWaiting || started !== null;
+  const { isOneLine, isInDay, hasCard } = checklistRoom(started, isWaiting, isNewLook, isPhone);
   const street = streetJobs(board, data.state, data.schedule);
   // In the new look he stands in the page, so the picture behind it never has him.
   useDayOnPage(isNewLook ? { jobs: null, hasMascot: true } : { jobs: street, hasMascot: hasCard });
@@ -230,8 +282,9 @@ export function DashboardPage() {
   };
   const newJob = () => openNewJob?.();
   const card = started ? (
-    <GetStartedCard
+    <Checklist
       key={businessId}
+      isOneLine={isOneLine}
       businessId={businessId}
       started={started}
       opensOf={(key) => {
@@ -248,6 +301,7 @@ export function DashboardPage() {
         <LateAssigns late={lateOnce(give.late, lateOnce(assigning.late, side.panel.late))} />
         <DayHeader
           isNewLook={isNewLook}
+          isPhone={isPhone}
           board={board}
           now={now}
           name={login?.name}
@@ -255,8 +309,9 @@ export function DashboardPage() {
         />
         <StateBanner data={data} />
         <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-xxl)" }}>
-          {card}
           <Day
+            card={card}
+            isInDay={isInDay}
             isNewLook={isNewLook}
             businessId={businessId}
             board={board}

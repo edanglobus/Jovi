@@ -22,7 +22,7 @@ export type EmptyStateProps = {
 
 /** The new look with an object: a card with the picture in one half and the words in the other. */
 const OBJECT_CARD =
-  "look:items-stretch look:gap-0 look:overflow-clip look:rounded-sheet look:p-0 look:text-start flat:bg-bg-hover look:@min-[640px]:grid look:@min-[640px]:min-h-80 look:@min-[640px]:grid-cols-[1.1fr_1fr]";
+  "look:items-stretch look:gap-0 look:overflow-clip look:rounded-sheet look:p-0 look:text-start flat:bg-bg-hover flat:phone:bg-bg-card flat:[--pill-fill:var(--color-bg-selected)] look:@min-[640px]:grid look:@min-[640px]:min-h-80 look:@min-[640px]:grid-cols-[1.1fr_1fr]";
 const OBJECT_WORDS =
   "contents look:flex look:flex-col look:items-start look:justify-center look:gap-2 look:p-6 look:@min-[900px]:px-11";
 

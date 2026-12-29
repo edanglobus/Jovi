@@ -98,6 +98,22 @@ afterEach(() => {
 });
 
 describe("the team", () => {
+  // New job beside it is the blue one (B950).
+  it.each([
+    { setting: "on", isBlue: false },
+    { setting: "off", isBlue: true },
+  ])(
+    "Given the new look is $setting, then Invite a tech is blue: $isBlue",
+    async ({ setting, isBlue }) => {
+      look.setting = setting;
+      await openPage("/team");
+      const invite = [...host.querySelectorAll("header button")].find(
+        (one) => words(one) === "Invite a tech",
+      );
+      expect(invite?.classList.contains("bg-action-primary")).toBe(isBlue);
+    },
+  );
+
   it("Given techs at work, then each says where they are, with the step in its color, and late in red", async () => {
     busyDay();
     await openPage("/team");

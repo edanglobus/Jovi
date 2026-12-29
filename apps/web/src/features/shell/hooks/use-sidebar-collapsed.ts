@@ -1,6 +1,6 @@
 import { useState } from "react";
+import { useNarrowWindow } from "../../ui";
 import { toggleCollapsed } from "../nav";
-import { useNarrowWindow } from "./use-narrow-window";
 
 /**
  * Whether the sidebar is collapsed (B402): closed on a narrow window and open on a wide one until

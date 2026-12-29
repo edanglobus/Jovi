@@ -26,7 +26,7 @@ export type StepColor =
   | "arrived"
   | "done";
 
-interface StepLook {
+export interface StepLook {
   /** A name in the icons of `@jovi/ui`. */
   icon: "clock" | "user" | "calendar" | "directions" | "map" | "check";
   color: StepColor;

@@ -102,6 +102,10 @@ Where a screen is in two sections, the later one in this list wins:
   jobs. "Left for you" is on the phone only. The step bar says "Waiting", its group "Waiting for an answer"
 - **Web alone** (B904): the free hours of "Your day" come with New job (B908), as pressing one starts a job. The card opens the job you are at,
   and its row closes it
+- **Around the web** (B950): New job is blue on every page, so Team's Invite a tech is gray beside it (Edan, 2026-12-29; the picture has it blue and alone).
+  A phone's browser has the drawn bar, with More (the whole menu) where the picture has Me. Get started is one line once there is a job
+- **Web on a phone** (B951): More stands where the phone app has Me, as the web's menu has more pages. A job opens on a press; there is no
+  swiping, so another tech is on the job's page, and a press on Coming up shows Do it now on its jobs. A row with a button has its time or what is owed in the line. Get started is one white line under the day's money
 - **Web job** (B905): the drawn panel, on Today, Jobs, Calendar and everywhere a job opens. Under Details also stand what the app has and the picture doesn't:
   the customer, who added it, the business's own fields. A closed job of the owner's own has the blue card over the tabs, not a page
 - **Web Jobs** (B910): "Needs you" stands first when a job of an earlier day is left (late, no tech, not closed, not paid). Filters stays beside the

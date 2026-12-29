@@ -102,7 +102,7 @@ export function BandText<Row extends object>({
   const name = (
     <span
       className={cn(
-        "text-body font-[600] flat:text-label",
+        "text-body font-[600] flat:text-label flat:phone:text-title",
         titleStep ? STEP_WORDS[titleStep] : "text-text-primary",
       )}
     >

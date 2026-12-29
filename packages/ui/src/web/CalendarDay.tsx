@@ -108,7 +108,7 @@ export function CalendarDay({
       style={{ scrollPaddingBlockStart: HEAD_HEIGHT, scrollPaddingInlineStart: HOURS_WIDTH }}
       // The page's title and toolbar are over it.
       className={cn(
-        "max-h-[max(400px,calc(100dvh-200px))] overflow-auto rounded-card bg-bg-card font-sans",
+        "max-h-[max(400px,calc(100dvh-200px))] look:max-h-[max(360px,calc(100dvh-264px-var(--over-grid,0px)))] overflow-auto rounded-card bg-bg-card font-sans",
         isPlain ? "pictured:px-2" : "border border-solid border-border-default",
       )}
     >

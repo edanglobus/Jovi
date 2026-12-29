@@ -1060,6 +1060,19 @@ export {
   dayTexts,
   dayTypeAndPlace,
 } from "./day-card";
+// The day on a phone, in both apps (B951).
+export {
+  type DayRowOf,
+  type DayRowWords,
+  type DayTile,
+  type DayTileId,
+  dayNumbers,
+  dayOwnRowWords,
+  dayRowTime,
+  dayRowWords,
+  dayTileSteps,
+  dayTiles,
+} from "./day-list";
 export { createDayStore, type DayJobs, type DayOnToday } from "./day-store";
 // Do it now on Today, the same in both apps (B764).
 export { type DoNowProblem, doNowProblem, mayDoNow } from "./do-now";

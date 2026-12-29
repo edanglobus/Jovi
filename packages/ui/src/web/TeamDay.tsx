@@ -46,7 +46,7 @@ export function TeamDay({
     <div
       {...props}
       className={cn(
-        "m-0 box-border rounded-[14px] bg-bg-hover px-3.5 py-2.5 font-sans outline-2 outline-transparent outline-solid",
+        "m-0 box-border rounded-[14px] bg-bg-hover px-3.5 phone:bg-bg-card py-2.5 font-sans outline-2 outline-transparent outline-solid",
         isOver && "bg-bg-brand-selected outline-border-brand",
         className,
       )}

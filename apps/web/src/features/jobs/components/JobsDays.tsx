@@ -6,14 +6,16 @@ import {
   EmptyState,
   JobListHead,
   JobListLine,
+  JobRow,
   type LineBox,
+  StepCard,
   StepCell,
   StepTitle,
 } from "@jovi/ui/web";
 import { useId, useState } from "react";
 import { t } from "../../../i18n";
 import { objects } from "../../brand";
-import { useNow } from "../../ui";
+import { useNow, usePhoneWindow } from "../../ui";
 import { cancelShown } from "../cancel";
 import type { AskTechs } from "../hooks/use-ask-techs";
 import type { CancelJobsView } from "../hooks/use-cancel-jobs";
@@ -260,6 +262,16 @@ function Day({
   ...actions
 }: { group: ListGroup } & RowActions) {
   const id = useId();
+  const isPhone = usePhoneWindow();
+  if (isPhone) {
+    return (
+      <StepCard {...{ title, color, end }}>
+        {rows.map((row) => (
+          <PhoneLine key={row.job.id} row={row} {...actions} />
+        ))}
+      </StepCard>
+    );
+  }
   return (
     <section aria-labelledby={id}>
       <StepTitle id={id} color={color} {...(end && { end })}>
@@ -274,9 +286,65 @@ function Day({
   );
 }
 
+type LineProps = { row: ListRow } & RowActions;
+
+const isMoving = ({ row: { job }, give, asking }: LineProps) =>
+  give.sending.has(job.id) || asking.isAsking(job.id);
+
+/** Who has it: a list of who can go opens from it. */
+function Who({ row, ...actions }: LineProps) {
+  const { job, title } = row;
+  return (
+    <TechPick
+      row={row}
+      worksAlone={actions.worksAlone}
+      businessId={actions.businessId}
+      me={actions.me}
+      timeZone={actions.timeZone}
+      calendar={null}
+      isMoving={isMoving({ row, ...actions })}
+      onGive={(to) => actions.onGive(row, to)}
+      onAsk={(techIds) => actions.asking.onAsk(job.id, title, techIds)}
+    />
+  );
+}
+
+function MarkPaid({ row: { job, title }, onMarkPaid }: Pick<LineProps, "row" | "onMarkPaid">) {
+  return (
+    <Button
+      variant="soft"
+      size="sm"
+      aria-label={t("jobs.button.markPaidFor", { name: title })}
+      onClick={() => onMarkPaid(job)}
+    >
+      {t("jobs.button.markPaid")}
+    </Button>
+  );
+}
+
+/** As in the phone app: one button at most, the rest is on the job's own page. */
+function PhoneLine(props: LineProps) {
+  const { row, onSelect, onMarkPaid } = props;
+  const { job, title, tech, canGive, canMarkPaid, phone } = row;
+  const action = canMarkPaid ? (
+    <MarkPaid {...{ row, onMarkPaid }} />
+  ) : canGive && tech === null ? (
+    <Who {...props} />
+  ) : null;
+  return (
+    <JobRow
+      id={jobRowId(job.id)}
+      title={title}
+      {...phone}
+      isMoving={isMoving(props)}
+      onOpen={() => onSelect(job.id)}
+      action={action}
+    />
+  );
+}
+
 function Line({ row, ...actions }: { row: ListRow } & RowActions) {
   const { job, time, title, line, tech, canGive, step, price, paid, canMarkPaid } = row;
-  const isMoving = actions.give.sending.has(job.id) || actions.asking.isAsking(job.id);
   return (
     <JobListLine
       id={jobRowId(job.id)}
@@ -286,34 +354,13 @@ function Line({ row, ...actions }: { row: ListRow } & RowActions) {
       line={line}
       price={price}
       isOpen={job.id === actions.selectedId}
-      isMoving={isMoving}
+      isMoving={isMoving({ row, ...actions })}
       onOpen={() => actions.onSelect(job.id)}
       step={<StepCell color={step.color}>{step.words}</StepCell>}
-      who={
-        tech || canGive ? (
-          <TechPick
-            row={row}
-            worksAlone={actions.worksAlone}
-            businessId={actions.businessId}
-            me={actions.me}
-            timeZone={actions.timeZone}
-            calendar={null}
-            isMoving={isMoving}
-            onGive={(to) => actions.onGive(row, to)}
-            onAsk={(techIds) => actions.asking.onAsk(job.id, title, techIds)}
-          />
-        ) : null
-      }
+      who={tech || canGive ? <Who row={row} {...actions} /> : null}
       paid={
         canMarkPaid ? (
-          <Button
-            variant="soft"
-            size="sm"
-            aria-label={t("jobs.button.markPaidFor", { name: title })}
-            onClick={() => actions.onMarkPaid(job)}
-          >
-            {t("jobs.button.markPaid")}
-          </Button>
+          <MarkPaid row={row} onMarkPaid={actions.onMarkPaid} />
         ) : paid ? (
           <StepCell color={paid.color}>{paid.words}</StepCell>
         ) : null

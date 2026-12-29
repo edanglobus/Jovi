@@ -10,17 +10,24 @@ import {
   callUrl,
   type DayCardAct,
   type DayJob,
+  type DayRowOf,
   type DayStep,
+  type DayTileId,
   dayCardWords,
   dayCustomer,
+  dayNumbers,
+  dayOwnRowWords,
+  dayRowTime,
+  dayRowWords,
   dayTech,
+  dayTileSteps,
   dayTypeAndPlace,
   type OwnerDay,
   ownerDay,
   STEP_LOOK,
   type StepColor,
-  shortAddress,
   stepTextKey,
+  dayTiles as tilesOf,
 } from "@jovi/shared";
 import type { DayCardProps, JobRowProps, StepTile } from "@jovi/ui";
 import type { Href } from "expo-router";
@@ -28,8 +35,7 @@ import { personName, t } from "../../i18n";
 import { type NowJob, nowJob } from "../do-now";
 import { jobRowRoute } from "../job-routes";
 import { type JobMove, nextStep, stepWords } from "../job-steps";
-import { commas, dayText, moneyText, spanText, timeText } from "../job-words";
-import { owedAmount } from "../not-paid";
+import { spanText, timeText } from "../job-words";
 import { changeTechRoute, whoTakesItRoute } from "../who-takes-it";
 import { type BoardView, may, tapJob } from "./view";
 
@@ -177,47 +183,12 @@ export function dayProgress(days: readonly DayOfBoard[]): DayCardProps["progress
   return { done, all, label: t("day.progress", { done, count: all }) };
 }
 
-const TILES = {
-  needsTech: ["needs_tech"],
-  underWay: ["on_the_way", "arrived"],
-  comingUp: ["offered", "accepted"],
-  done: ["done"],
-} as const satisfies Record<string, readonly DayStep[]>;
-export type TileId = keyof typeof TILES;
-const TILE_IDS = Object.keys(TILES) as TileId[];
+/** The four counts over the jobs. */
+export const dayTiles = (day: OwnerDay, only: DayTileId | null): StepTile[] =>
+  tilesOf(day, only, { t });
 
-const TILE_LOOK = {
-  needsTech: STEP_LOOK.needs_tech,
-  underWay: STEP_LOOK.on_the_way,
-  comingUp: STEP_LOOK.accepted,
-  done: STEP_LOOK.done,
-};
-
-/** The four counts; a business of one has no "Needs a tech" unless a job waits to be taken. */
-export function dayTiles({ steps, worksAlone }: OwnerDay, only: TileId | null): StepTile[] {
-  return TILE_IDS.flatMap((id) => {
-    const isOf: readonly DayStep[] = TILES[id];
-    const count = steps
-      .filter(({ step }) => isOf.includes(step))
-      .reduce((total, { jobs }) => total + jobs.length, 0);
-    if (id === "needsTech" && worksAlone && count === 0) return [];
-    const label = t(id === "needsTech" && worksAlone ? "day.tile.notTaken" : `day.tile.${id}`);
-    const spoken = t("day.tile.spoken", { label, count });
-    return [{ id, label, count, spoken, ...TILE_LOOK[id], on: id === only }];
-  });
-}
-
-/** Booked, paid so far and left for the owner; the last two only for who may see them. */
-export function dayMoney({ totals, revenueCents }: Board) {
-  const { bookedCents, leftCents, paidCents = revenueCents } = totals;
-  return [
-    { label: t("day.money.booked"), value: moneyText(bookedCents) },
-    ...(paidCents === null ? [] : [{ label: t("day.money.paid"), value: moneyText(paidCents) }]),
-    ...(leftCents === null
-      ? []
-      : [{ label: t("day.money.left"), value: moneyText(leftCents), isTheirs: true }]),
-  ];
-}
+/** Booked, paid so far and left for the owner. */
+export const dayMoney = (board: Board) => dayNumbers(board, { t });
 
 function swipeOf({ job, step, isMine }: DayJob, { board, day, view }: DayOfBoard): SwipeWords[] {
   const { businessId, businesses } = view;
@@ -308,41 +279,12 @@ function forwardOf(one: DayJob, of: DayOfBoard): ForwardWords | null {
   return one.isMine ? ownStep(one, of) : startNow(one, of);
 }
 
-/** "2:15 PM", its day too when that is not today; else since when it waits. */
-function timeOf(job: BoardJob, { day, timeZone }: Board): string | null {
-  if (!job.scheduledAt) return null;
-  const isToday = businessClock(new Date(job.scheduledAt), timeZone).day === day;
-  return commas([
-    isToday ? null : dayText(job.scheduledAt, timeZone),
-    timeText(job.scheduledAt, timeZone),
-  ]);
-}
-
-function doneMoney(job: BoardJob) {
-  const owed = owedAmount(job);
-  if (owed) return { top: owed };
-  return job.amountCents === null ? {} : { top: moneyText(job.amountCents) };
-}
-
-function endOf({ job, step, isMine, late }: DayJob, { board, view }: DayOfBoard) {
-  if (step === "done") {
-    return {
-      ...doneMoney(job),
-      ...(job.techId && !isMine && { under: techOf(job) }),
-    };
-  }
-  const top = timeOf(job, board) ?? undefined;
-  const base = top ? { top } : {};
-  if (step === "offered") return { ...base, under: t("day.sentTo", { count: job.offeredTo }) };
-  if (late) {
-    const time = spanText(late.since, view.now);
-    const under = isMine
-      ? t("day.lateBy", { time })
-      : t("day.lateRow", { name: techOf(job), time });
-    return { ...base, under, underColor: "late" as const };
-  }
-  return isMine ? base : { ...base, under: techOf(job) };
-}
+/** What the shared words of a row need. */
+const wordsOf = ({ board, view }: DayOfBoard): DayRowOf => ({
+  board,
+  now: view.now,
+  tools: { t, personName, span: (since) => spanText(since, view.now) },
+});
 
 /** In a list of everyone's jobs, the person sees at once which are theirs. */
 const signOf = ({ isMine }: DayJob, { day }: DayOfBoard) =>
@@ -350,29 +292,16 @@ const signOf = ({ isMine }: DayJob, { day }: DayOfBoard) =>
 
 function dayRow(one: DayJob, of: DayOfBoard): DayRow {
   const { job, step } = one;
-  const { board, view } = of;
-  const base = {
+  const { view } = of;
+  return {
     id: job.id,
     title: nameOf(job),
     press: openPress(job, view),
     swipe: swipeOf(one, of),
     forward: forwardOf(one, of),
     ...signOf(one, of),
-  };
-  if (step !== "needs_tech") {
-    return { ...base, line: typeAndPlace(job), end: endOf(one, of), action: null };
-  }
-  const isAhead = job.scheduledAt !== null && Date.parse(job.scheduledAt) > view.now.getTime();
-  const waits = t("day.waiting", { time: spanText(job.scheduledAt ?? job.since, view.now) });
-  return {
-    ...base,
-    line: commas([
-      isAhead ? timeOf(job, board) : waits,
-      job.customerName ? job.jobType.name : null,
-      job.urgent ? t("board.urgent") : null,
-    ]),
-    end: undefined,
-    action: assignAction(job, of).action ?? null,
+    ...dayRowWords(one, wordsOf(of)),
+    action: step === "needs_tech" ? (assignAction(job, of).action ?? null) : null,
   };
 }
 
@@ -388,7 +317,7 @@ export function ownJobs({ steps, worksAlone }: OwnerDay): DayJob[] {
 
 /** "My jobs", over every other group: the first one has its next step as a button. Null with none. */
 export function myJobsGroup(of: DayOfBoard): DayGroup | null {
-  const { board, day, view } = of;
+  const { day, view } = of;
   const jobs = ownJobs(day);
   if (jobs.length === 0) return null;
   return {
@@ -396,35 +325,21 @@ export function myJobsGroup(of: DayOfBoard): DayGroup | null {
     title: t("day.myJobs"),
     end: t("day.left", { count: jobs.length }),
     rows: jobs.map((one, index) => {
-      const { job, step, late } = one;
+      const { job, step } = one;
       const forward = ownStep(one, of);
-      const base = {
+      const button = index === 0 ? forward : null;
+      return {
         id: job.id,
         title: nameOf(job),
         press: openPress(job, view),
         swipe: swipeOf(one, of),
         forward,
-      };
-      const time = timeOf(job, board);
-      if (index === 0 && forward) {
-        const { label, press } = forward;
-        return {
-          ...base,
-          line: commas([time, job.address ? shortAddress(job.address) : job.jobType.name]),
-          action: { label, spoken: spokenFor(label, job), press },
-        };
-      }
-      const under = late
-        ? {
-            under: t("day.lateBy", { time: spanText(late.since, view.now) }),
-            underColor: "late" as const,
-          }
-        : { under: t(stepTextKey(step)), underColor: STEP_LOOK[step].color };
-      return {
-        ...base,
-        line: typeAndPlace(job),
-        end: { ...(time && { top: time }), ...under },
-        action: null,
+        ...dayOwnRowWords(one, wordsOf(of), button ? null : t(stepTextKey(step))),
+        action: button && {
+          label: button.label,
+          spoken: spokenFor(button.label, job),
+          press: button.press,
+        },
       };
     }),
   };
@@ -449,8 +364,8 @@ export const canSwipe = (of: DayOfBoard): boolean =>
   );
 
 /** The jobs by step, or only those of the pressed tile. `myJobsGroup` has the person's own open ones, unless a tile is pressed. */
-export function dayGroups(of: DayOfBoard, only: TileId | null): DayGroup[] {
-  const shown: readonly DayStep[] | null = only && TILES[only];
+export function dayGroups(of: DayOfBoard, only: DayTileId | null): DayGroup[] {
+  const shown: readonly DayStep[] | null = only && dayTileSteps(only);
   const own = new Set(only ? [] : ownJobs(of.day));
   return of.day.steps
     .map(({ step, jobs }) => ({ step, jobs: jobs.filter((one) => !own.has(one)) }))
@@ -482,7 +397,7 @@ export function laterGroup(of: DayOfBoard): DayGroup | null {
       const isMine = job.techId === view.me.userId;
       const one: DayJob = { job, step: "accepted", isMine, late: null };
       const time = job.scheduledAt ? timeText(job.scheduledAt, board.timeZone) : undefined;
-      const top = areAllTomorrow ? time : (timeOf(job, board) ?? undefined);
+      const top = areAllTomorrow ? time : dayRowTime(job, board);
       return {
         id: job.id,
         title: nameOf(job),
