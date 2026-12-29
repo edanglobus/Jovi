@@ -3,7 +3,7 @@
 -- The API's side, retries and two people at once: close-not-paid.routes.db.test.ts.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(35);
+select plan(41);
 
 create function pg_temp.id(name text) returns uuid language sql immutable as $$
   select md5('b933 ' || name)::uuid
@@ -33,7 +33,7 @@ insert into customers.customers (id, business_id, phone, name, last_address, job
   values (pg_temp.id('cust'), pg_temp.id('shop'), '+15551239330', 'Grace', '7 Cedar Ct', 1);
 insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by)
   select pg_temp.id(n), pg_temp.id('shop'), pg_temp.id('cust'), pg_temp.id('type'), '7 Cedar Ct', pg_temp.id('olive')
-    from unnest(array['price', 'none', 'invoiced', 'paid', 'own', 'open']) n;
+    from unnest(array['price', 'none', 'invoiced', 'paid', 'own', 'open', 'billed']) n;
 update jobs.jobs set tech_id = pg_temp.id(case when id = pg_temp.id('own') then 'olive' else 'ann' end);
 update jobs.jobs set status = 'accepted';
 update jobs.jobs set status = 'on_the_way' where id <> pg_temp.id('open');
@@ -121,6 +121,15 @@ select is(pg_temp.close('paid', '{"amount_cents": 7000, "payment_method": "card"
   "tech_percent": 30, "tech_share_cents": 2100, "business_share_cents": 4900, "balance_change_cents": 2100}')
   -> 'close' -> 'not_paid', 'null', 'Given a job closed as paid, then it is not under not paid');
 
+select pg_temp.as_owner();
+insert into documents.invoices (id, business_id, job_id, number, version, status, tax_basis_points, subtotal_cents,
+                                tax_cents, total_cents, business_name, sent_at, created_by, paid_at, paid_by, payment_method)
+  values (pg_temp.id('paid inv'), pg_temp.id('shop'), pg_temp.id('billed'), 1000, 1, 'paid', 0, 9000, 0, 9000,
+          'Key Pro', now(), pg_temp.id('olive'), now(), pg_temp.id('olive'), 'card');
+select pg_temp.as_caller('olive');
+select is(pg_temp.close('billed', pg_temp.not_paid(9000)) ->> 'outcome', 'invoice_paid',
+  'Given a job whose invoice is paid, when it is closed as not paid, then it is refused');
+
 -- Lists and numbers
 
 select is(
@@ -136,7 +145,7 @@ select is(
   jobs.jobs_table(pg_temp.id('shop'), null, null, null, null, null, null, null, null, null, null, null, null, null,
     null, null, null, null, null, null, null, null, 100, with_unpaid => true) -> 'totals',
   -- 22000 twice and 5500; 7000 is paid.
-  '{"jobs": 6, "paid_cents": 7000, "unpaid_cents": 49500, "still_to_do_cents": 0}',
+  '{"jobs": 7, "paid_cents": 7000, "unpaid_cents": 49500, "still_to_do_cents": 0}',
   'Given the Jobs table, then its unpaid total has what not paid jobs owe with tax, and paid only the paid one');
 select is(
   jobs.jobs_table(pg_temp.id('shop'), null, null, null, null, null, null, null, null, null, null, null, null, null,
@@ -165,9 +174,24 @@ select is(jobs.unpaid_waiting(pg_temp.id('shop'), now() + interval '9 days'),
   '{"invoices": 4, "total_cents": 49500}',
   'Given jobs closed as not paid more than 7 days ago, then Today''s line counts them');
 
+select is(
+  analytics.money_to_act_on(pg_temp.id('shop'), 5) -> 'unpaid_days', '[{"days": 0, "invoices": 4, "total_cents": 49500}]',
+  'and Insights counts them from the day of the close');
+select is(ledger.own_done_job(pg_temp.id('shop'), pg_temp.id('own')) ->> 'outcome', 'illegal',
+  'Given a not paid job, when its tech asks about its line, then it is illegal: it has none');
+
+-- Who leaves: Ann as an outside tech, whose share is still to come.
+select pg_temp.as_owner();
+insert into identity.outside_techs (business_id, user_id, name, phone, tech_percent)
+  values (pg_temp.id('shop'), pg_temp.id('ann'), 'Ann', '+15559330002', 30);
+select pg_temp.as_caller('olive');
+select is(identity.remove_outside_tech(pg_temp.id('shop'), pg_temp.id('ann')) ->> 'outcome', 'has_open_job',
+  'Given an outside tech with a not paid job, when they are removed, then it is refused as with an open job');
+
 -- Mark paid
 
 select pg_temp.as_owner();
+delete from identity.outside_techs where user_id = pg_temp.id('ann');
 update identity.memberships set tech_percent = 50 where user_id = pg_temp.id('ann');
 insert into documents.invoices (id, business_id, job_id, number, version, status, tax_basis_points, subtotal_cents,
                                 tax_cents, total_cents, business_name, sent_at, created_by)
@@ -200,8 +224,23 @@ select is(
                        j -> 'invoice' ->> 'number', j -> 'not_paid' ->> 'amount_cents'))
                        from jsonb_array_elements(a -> 'groups' -> 0 -> 'jobs') j))
      from ledger.jobs_to_settle(pg_temp.id('shop'), 50) a),
-  '{"all": 2, "owe": 38500, "jobs": {"33000": ["1001", "20000"], "5500": [null, "5000"]}}',
+  '{"all": 2, "owe": 38500, "jobs": {"33000": ["1001", "30000"], "5500": [null, "5000"]}}',
   'Given jobs closed as not paid, then Jobs to settle has each once under customers, with its invoice when one was sent');
+select is(
+  jobs.job_detail(pg_temp.id('shop'), pg_temp.id('invoiced')) -> 'job' -> 'not_paid',
+  '{"amount_cents": 30000, "tax_basis_points": 1000, "tax_cents": 3000, "total_cents": 33000}',
+  'Given an invoice sent after the close at another price, then what is owed is the price of the invoice');
+select pg_temp.as_owner();
+insert into identity.roles (id, business_id, key, name) values (pg_temp.id('books'), pg_temp.id('shop'), 'books', 'Books');
+insert into identity.role_permissions (business_id, role_id, permission_key)
+  select pg_temp.id('shop'), pg_temp.id('books'), k from unnest(array['balance.view_all', 'job.close']) k;
+update identity.memberships set role_id = pg_temp.id('books') where user_id = pg_temp.id('dan');
+select pg_temp.as_caller('dan');
+select is(
+  (select jsonb_agg(distinct j -> 'not_paid' -> 'tax_cents')
+     from jsonb_array_elements(ledger.jobs_to_settle(pg_temp.id('shop'), 50) -> 'groups' -> 0 -> 'jobs') j),
+  '[null]', 'Given someone who may not see jobs'' tax, then Jobs to settle hides it on not paid jobs too');
+select pg_temp.as_caller('olive');
 select is(documents.pay_invoice(pg_temp.id('shop'), pg_temp.id('inv'), 'cash') ->> 'outcome', 'job_not_paid',
   'Given a job closed as not paid, when its invoice is marked paid, then it is refused');
 select is(pg_temp.pay('invoiced', 30000, 8700) ->> 'outcome', 'closed', 'and marking the job paid works');

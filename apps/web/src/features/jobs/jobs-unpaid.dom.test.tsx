@@ -83,46 +83,46 @@ describe("web Jobs unpaid: asks and views", () => {
   it("Given Unpaid is picked, then the ask has `unpaid: true` and no `statuses`; a Status choice drops the view", async () => {
     await open(<JobsPage />);
 
-    await press(view("Unpaid"));
+    await press(view("Not paid"));
     const unpaid = { ask: lastAsk(), picked: pickedView() };
     await filterBy("Done");
 
-    expect(unpaid).toEqual({ ask: { ...PLAIN, unpaid: true }, picked: ["Unpaid"] });
+    expect(unpaid).toEqual({ ask: { ...PLAIN, unpaid: true }, picked: ["Not paid"] });
     expect(lastAsk()).toEqual({ ...PLAIN, statuses: ["done"] });
     expect(pickedView()).toEqual([]);
   });
 
-  it('Given the Unpaid view with no job, then it says "No unpaid jobs" and offers Clear filters', async () => {
+  it('Given the Unpaid view with no job, then it says "Everyone has paid" and offers Clear filters', async () => {
     api.table = (body) => (body.unpaid ? page([], { allJobs: 8 }) : page([job()]));
     await open(<JobsPage />);
 
-    await press(view("Unpaid"));
+    await press(view("Not paid"));
     const empty = shown();
     await press(button("Clear filters"));
 
-    expect(empty).toContain("No unpaid jobs");
-    expect(empty).toContain("Invoices you sent that aren't paid yet show here.");
+    expect(empty).toContain("Everyone has paid");
+    expect(empty).toContain("Jobs a customer still has to pay for show here.");
     expect(pickedView()).toEqual(["All jobs"]);
     expect(lastAsk()).toEqual(PLAIN);
-    expect(shown()).not.toContain("No unpaid jobs");
+    expect(shown()).not.toContain("Everyone has paid");
   });
 
   it("Given the Unpaid view with a search that finds nothing, then it says that no job matches, not that nobody owes", async () => {
     api.table = (body) => (body.q ? page([], { allJobs: 8 }) : page([unpaidGrace()]));
     await open(<JobsPage />);
-    await press(view("Unpaid"));
+    await press(view("Not paid"));
 
     await search("Belmont");
 
     expect(shown()).toContain("No jobs match these filters");
-    expect(shown()).not.toContain("No unpaid jobs");
+    expect(shown()).not.toContain("Everyone has paid");
   });
 });
 
 describe("web Jobs unpaid: strip and rows", () => {
   it("Given the strip, then Unpaid is amber, and plain at $0.00", async () => {
     const unpaidCell = () =>
-      [...host.querySelectorAll("dl > div")].find((one) => lines(one)[0] === "Unpaid");
+      [...host.querySelectorAll("dl > div")].find((one) => lines(one)[0] === "Not paid");
     const look = async (row: Row) => {
       await showRow(row);
       const amount = unpaidCell()?.querySelector("dd") ?? undefined;
@@ -147,22 +147,22 @@ describe("web Jobs unpaid: strip and rows", () => {
     // The control: with some unpaid the same line goes on.
     api.table = () => page([unpaidGrace()], { totals: { ...totals, unpaidCents: 9_500 } });
     await openFresh(<JobsPage />);
-    expect(lines(host)).toContain("8 jobs · $835 paid · $95 unpaid");
+    expect(lines(host)).toContain("8 jobs · $835 paid · $95 not paid");
   });
 
-  it('Given a row with an unpaid invoice, then its amount is the invoice\'s total over an amber "Unpaid"; also on an open and a canceled job', async () => {
+  it('Given a row with an unpaid invoice, then its amount is the invoice\'s total over an amber "Not paid"; also on an open and a canceled job', async () => {
     // $102.84 with tax: neither the job's amount nor its quote.
     const owes = { unpaidInvoice: unpaidInvoice(10_284) };
 
     for (const one of [unpaidGrace(owes), job(owes), canceledJob(owes)]) {
       const row = await showRow(one);
 
-      expect(cell(row, "amount"), one.status).toEqual(["$102.84", "Unpaid"]);
-      expect(isAmber(leaf(row, "Unpaid")), one.status).toBe(true);
+      expect(cell(row, "amount"), one.status).toEqual(["$102.84", "Not paid"]);
+      expect(isAmber(leaf(row, "Not paid")), one.status).toBe(true);
     }
     setWindowWidth(899);
     await openFresh(<JobsPage />);
-    expect(lines(rowOf("Tom Becker"))).toEqual(expect.arrayContaining(["$102.84", "Unpaid"]));
+    expect(lines(rowOf("Tom Becker"))).toEqual(expect.arrayContaining(["$102.84", "Not paid"]));
   });
 
   it('Given a done job that is not unpaid, then it says "Paid" as today', async () => {
@@ -170,7 +170,7 @@ describe("web Jobs unpaid: strip and rows", () => {
     const unpaid = cell(await showRow(doneJob({ unpaidInvoice: unpaidInvoice() })), "amount");
 
     expect(paid).toEqual(["$240.00", "Paid"]);
-    expect(unpaid).toEqual(["$95.00", "Unpaid"]);
+    expect(unpaid).toEqual(["$95.00", "Not paid"]);
   });
 });
 

@@ -443,12 +443,12 @@ describe("chips, search and filters", () => {
     const none = labels(owner, noFilters(), 0);
     const picked = labels(owner, filters({ picks: cashThisWeek }), 0);
 
-    expect(none).toEqual(["All", "Needs you", "In progress", "Unpaid", "Canceled", "Filters"]);
+    expect(none).toEqual(["All", "Needs you", "In progress", "Not paid", "Canceled", "Filters"]);
     expect(picked).toEqual([
       "All",
       "Needs you",
       "In progress",
-      "Unpaid",
+      "Not paid",
       "Canceled",
       "This week",
       "Dani",
@@ -517,7 +517,7 @@ describe("unpaid invoices", () => {
       kind: "table",
       body: { businessId: A, withUnpaid: true, unpaid: true },
     });
-    expect(chipsOn(pressChip("unpaid", noFilters()))).toEqual(["Unpaid"]);
+    expect(chipsOn(pressChip("unpaid", noFilters()))).toEqual(["Not paid"]);
   });
 
   it("Given money paid and unpaid, then the line says both; only unpaid says that alone, with nothing unpaid it is as before", () => {
@@ -528,8 +528,8 @@ describe("unpaid invoices", () => {
     );
 
     expect(lines).toEqual([
-      { jobs: "2 jobs", total: "$197.84 unpaid" },
-      { jobs: "8 jobs", total: "$835 paid, $95 unpaid" },
+      { jobs: "2 jobs", total: "$197.84 not paid" },
+      { jobs: "8 jobs", total: "$835 paid, $95 not paid" },
       { jobs: "8 jobs", total: "$835 total" },
     ]);
   });
@@ -604,13 +604,13 @@ describe("unpaid invoices", () => {
     });
   });
 
-  it("Given Unpaid alone and no job, then it says No unpaid jobs with its second line; with a search too, No jobs match", () => {
+  it("Given Unpaid alone and no job, then it says Everyone has paid with its second line; with a search too, No jobs match", () => {
     const alone = emptyCard(filters({ quick: "unpaid" }));
     const searched = emptyCard(filters({ quick: "unpaid", q: "Ross" }));
 
     expect(alone).toMatchObject({
-      title: "No unpaid jobs",
-      body: "Invoices you sent that aren't paid yet show here.",
+      title: "Everyone has paid",
+      body: "Jobs a customer still has to pay for show here.",
       action: { kind: "clear", label: "Clear filters" },
     });
     expect(searched.title).toBe("No jobs match");
@@ -623,7 +623,9 @@ describe("unpaid invoices", () => {
 
     const [row] = ownRows([mine as JobListItem], { ...view(tech), timeZone: ctx.timeZone });
 
-    expect([labels(tech, noFilters()), labels(office, noFilters())].flat()).not.toContain("Unpaid");
+    expect([labels(tech, noFilters()), labels(office, noFilters())].flat()).not.toContain(
+      "Not paid",
+    );
     expect(allowedFilters(tech, A, on).quick).toBeNull();
     expect(allowedFilters(office, A, on).quick).toBeNull();
     expect(allowedFilters(owner, A, on)).toEqual(on);

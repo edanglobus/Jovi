@@ -113,7 +113,7 @@ export const closeRow = z
 
 export const closedAnswer = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.literal("closed"), job: jobRow, close: closeRow }),
-  z.object({ outcome: z.enum(["not_found", "illegal"]) }),
+  z.object({ outcome: z.enum(["not_found", "illegal", "invoice_paid"]) }),
 ]);
 
 /** What jobs.closed_job and jobs.corrected_job answer: a closed job as the caller may see it now. */
@@ -201,7 +201,7 @@ async function saveNextTimeNote(query: Query, request: CloseRequest, write: Clos
   ]);
 }
 
-type CloseRefusal = "illegal" | "job_tech_changed";
+type CloseRefusal = "illegal" | "job_tech_changed" | "invoice_paid";
 
 export function createJobCloseRepo(db: Db, logger: Pick<Logger, "warn">): JobCloseRepo {
   return {

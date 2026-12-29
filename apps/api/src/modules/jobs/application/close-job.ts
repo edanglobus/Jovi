@@ -53,6 +53,7 @@ export type CloseJobInput = {
 export type CloseJobError =
   | "not_found"
   | "illegal_status_change"
+  | "invoice_paid"
   | "job_tech_changed"
   | "idempotency_key_reused"
   | "parts_above_amount_not_confirmed";
@@ -135,6 +136,8 @@ export const closeJob =
         return err("illegal_status_change");
       case "job_tech_changed":
         return err("job_tech_changed");
+      case "invoice_paid":
+        return err("invoice_paid");
       case "reused":
         return err("idempotency_key_reused");
     }

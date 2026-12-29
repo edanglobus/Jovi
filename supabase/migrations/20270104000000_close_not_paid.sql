@@ -47,18 +47,28 @@ insert into audit.columns (table_name, column_name, personal) values
   ('jobs.unpaid_closes', 'created_at', false),
   ('jobs.unpaid_closes', 'updated_at', false);
 
--- What the customer of a job closed as not paid owes; null for any other job. The amounts are null with no price
--- yet. No rights asked: whoever may read the row's money may read this. Granted to no one.
+-- The price before tax of the invoice a customer got and did not pay; null with none. Granted to no one.
+create function documents.sent_price(business uuid, job uuid) returns bigint
+language sql stable set search_path = '' as $$
+  select i.subtotal_cents from documents.invoices i
+   where i.business_id = sent_price.business and i.job_id = sent_price.job
+     and i.status = 'sent' and i.deleted_at is null
+$$;
+
+-- What the customer of a job closed as not paid owes; null for any other job. The price is the one of the invoice
+-- they got, else of the close, and null with neither. No rights asked: whoever may read the row's money may read this. Granted to no one.
 create function jobs.not_paid(saved jobs.jobs) returns jsonb
 language sql stable set search_path = '' as $$
   -- The first test keeps this free on every other row of a list.
   select case when saved.status = 'done' and saved.amount_cents is null then (
     select jsonb_build_object(
-             'amount_cents', c.price_cents, 'tax_basis_points', saved.tax_basis_points,
-             'tax_cents', t.tax, 'total_cents', c.price_cents + t.tax)
+             'amount_cents', p.cents, 'tax_basis_points', saved.tax_basis_points,
+             'tax_cents', t.tax, 'total_cents', p.cents + t.tax)
       from jobs.unpaid_closes c
      cross join lateral (
-       select (c.price_cents * coalesce(saved.tax_basis_points, 0) + 5000) / 10000 as tax) t
+       select coalesce(documents.sent_price(c.business_id, c.job_id), c.price_cents) as cents) p
+     cross join lateral (
+       select (p.cents * coalesce(saved.tax_basis_points, 0) + 5000) / 10000 as tax) t
      where c.business_id = saved.business_id and c.job_id = saved.id and c.paid_at is null) end
 $$;
 
@@ -103,7 +113,7 @@ end
 $$;
 
 -- As 20261230170000, but money with `not_paid` closes the job with no money and no ledger move: what was agreed
--- goes to jobs.unpaid_closes.
+-- goes to jobs.unpaid_closes. Refused as `invoice_paid` when the customer paid already.
 create or replace function jobs.close_job_as(
   business uuid, job uuid, person uuid, result text, money jsonb, cancel_reason text
 ) returns jsonb
@@ -115,6 +125,9 @@ declare
 begin
   if checked ->> 'outcome' <> 'ok' then
     return checked;
+  end if;
+  if not_paid and documents.invoice_paid(close_job_as.business, close_job_as.job) then
+    return jsonb_build_object('outcome', 'invoice_paid');
   end if;
   perform platform.act_as(close_job_as.person);
   if close_job_as.result = 'done' then
@@ -756,14 +769,18 @@ language sql stable security definer set search_path = '' set jit = off as $$
     select o.* from jobs.my_unpaid_invoices(search_jobs.business) o
   ),
   matched as materialized (
-    select m.job, m.start, m.contact, owed.invoice as unpaid, jobs.not_paid(m.job) as not_paid from jobs.matching_jobs(
+    select m.job, m.start, m.contact, owed.invoice as unpaid,
+           -- The test spares a call on every other row.
+           case when (m.job).status = 'done' and (m.job).amount_cents is null then jobs.not_paid(m.job) end as not_paid from jobs.matching_jobs(
       search_jobs.business, search_jobs.term, search_jobs.statuses, search_jobs.tech_ids,
       search_jobs.job_type_ids, search_jobs.customer, search_jobs.methods, search_jobs.min_cents,
       search_jobs.max_cents, search_jobs.from_at, search_jobs.to_at, search_jobs.lead_sources,
       search_jobs.weekdays, search_jobs.hours, search_jobs.done_from, search_jobs.done_to,
       search_jobs.cancel_kinds, search_jobs.canceled_from, search_jobs.canceled_to) m
       left join owed on owed.business_id = (m.job).business_id and owed.job_id = (m.job).id
-     where owed.invoice is not null or search_jobs.only_unpaid is not true or jobs.not_paid(m.job) is not null
+     where owed.invoice is not null or search_jobs.only_unpaid is not true
+        or case when (m.job).status = 'done' and (m.job).amount_cents is null
+                then jobs.not_paid(m.job) end is not null
   ),
   page as (
     select m.* from matched m
@@ -1106,16 +1123,16 @@ begin
     return null;
   end if;
   return (
+    with sent as materialized (select * from documents.unpaid_sent(unpaid_waiting.business))
     select jsonb_build_object('invoices', count(*), 'total_cents', sum(u.total_cents))
       from (
         select s.job_id, s.sent_at as since, s.total_cents
-          from documents.unpaid_sent(unpaid_waiting.business) s
+          from sent s
         union all
         select c.job_id, null, null
           from jobs.unpaid_closes c
          where c.business_id = unpaid_waiting.business and c.paid_at is null
-           and not exists (select 1 from documents.unpaid_sent(unpaid_waiting.business) s
-                            where s.job_id = c.job_id)) w
+           and not exists (select 1 from sent s where s.job_id = c.job_id)) w
       join jobs.jobs j on j.business_id = unpaid_waiting.business and j.id = w.job_id
      cross join lateral (
        select coalesce(w.total_cents, (jobs.not_paid(j) ->> 'total_cents')::bigint, 0) as total_cents) u
@@ -1382,7 +1399,10 @@ begin
       -- A sent invoice says what is owed; without one the close does, 0 while it has no price.
       select coalesce(u.job_id, w.job_id) as job_id, coalesce(u.sent_at, w.closed_at) as sent_at,
              coalesce(u.total_cents, (w.owed ->> 'total_cents')::bigint, 0) as total_cents,
-             u.invoice_id, u.number, case when sees_tax then u.tax_cents end as tax_cents, w.owed
+             u.invoice_id, u.number, case when sees_tax then u.tax_cents end as tax_cents,
+             -- The rate and the tax are for whoever may see a job's money.
+             case when sees_tax or w.owed is null then w.owed
+               else w.owed || '{"amount_cents": null, "tax_basis_points": null, "tax_cents": null}' end as owed
         from documents.unpaid_sent(jobs_to_settle.business) u
         full join jobs.not_paid_jobs(jobs_to_settle.business) w on w.job_id = u.job_id
        where sees_customers_owe
@@ -1472,8 +1492,121 @@ begin
 end
 $$;
 
+-- Doors that took every done job for a paid one ------------------------------------------------------
+
+-- As 20261215103400, but a job not paid yet has no line to ask about.
+create or replace function ledger.own_done_job(business uuid, job uuid) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  current jobs.jobs;
+begin
+  if not platform.can(own_done_job.business, 'balance.view_own') then
+    raise exception 'only someone who sees their balance can ask about a line'
+      using errcode = 'insufficient_privilege';
+  end if;
+  select * into current from jobs.jobs j
+   where j.id = own_done_job.job and j.business_id = own_done_job.business
+     and j.deleted_at is null and j.tech_id = auth.uid()
+     for share;
+  if not found then
+    return jsonb_build_object('outcome', 'not_found');
+  end if;
+  if current.status <> 'done' or current.amount_cents is null then
+    return jsonb_build_object('outcome', 'illegal');
+  end if;
+  return jsonb_build_object('outcome', 'ok');
+end
+$$;
+
+-- As 20261226220100, but a job of theirs closed as not paid counts as open: their share is still to come.
+create or replace function identity.remove_outside_tech(business uuid, person uuid) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  tech identity.outside_techs;
+begin
+  if not platform.can(remove_outside_tech.business, 'team.erase') then
+    raise exception 'only someone who erases team members can remove an outside tech'
+      using errcode = 'insufficient_privilege';
+  end if;
+  select * into tech from identity.outside_techs o
+   where o.business_id = remove_outside_tech.business and o.user_id = remove_outside_tech.person
+     for update;
+  if not found then
+    return jsonb_build_object('outcome', 'not_found');
+  end if;
+  -- A retry writes nothing.
+  if tech.deleted_at is not null then
+    return jsonb_build_object('outcome', 'removed');
+  end if;
+  -- Jobs before the balance, each in its own statement: a close that commits in between is seen as
+  -- an open job or as money, never as neither.
+  if exists (select 1 from jobs.jobs j
+              where j.business_id = remove_outside_tech.business
+                and j.tech_id = remove_outside_tech.person
+                and (j.status in ('accepted', 'on_the_way', 'arrived') or jobs.is_not_paid(j.business_id, j.id))
+                and j.deleted_at is null) then
+    return jsonb_build_object('outcome', 'has_open_job');
+  end if;
+  if exists (select 1 from ledger.tech_balances(remove_outside_tech.business) b
+              where b.tech_id = remove_outside_tech.person and b.cents <> 0) then
+    return jsonb_build_object('outcome', 'open_balance');
+  end if;
+  perform identity.erase_outside_tech_data(remove_outside_tech.business, remove_outside_tech.person,
+                                           now());
+  -- Ids only (ADR 0011); the changes wrote their own trigger rows.
+  perform audit.record(remove_outside_tech.business, auth.uid(), 'team.erase',
+                       'identity.erased_members', remove_outside_tech.person, null, null, null);
+  return jsonb_build_object('outcome', 'removed');
+end
+$$;
+
+-- As 20261224130000, but the unpaid days count the jobs closed as not paid with no invoice too, from their close.
+create or replace function analytics.money_to_act_on(business uuid, estimates_counted integer) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  zone text;
+  today date;
+begin
+  -- No user id must refuse, not fall through as "not a member".
+  if auth.uid() is null then
+    raise exception 'only a signed in member reads the money to act on'
+      using errcode = 'insufficient_privilege';
+  end if;
+  -- coalesce: a null business makes the test null, and null must answer not_found, not skip it.
+  if not coalesce(money_to_act_on.business = any (platform.my_business_ids()), false) then
+    return jsonb_build_object('outcome', 'not_found');
+  end if;
+  if not platform.can(money_to_act_on.business, 'analytics.view_all') then
+    raise exception 'only someone who sees all analytics reads the money to act on'
+      using errcode = 'insufficient_privilege';
+  end if;
+  zone := identity.business_time_zone(money_to_act_on.business);
+  today := (now() at time zone zone)::date;
+  return jsonb_build_object(
+    'outcome', 'ok',
+    'time_zone', zone,
+    'unpaid_days', (
+      select coalesce(jsonb_agg(jsonb_build_object(
+               'days', d.days, 'invoices', d.invoices, 'total_cents', d.total_cents) order by d.days), '[]')
+        from (select today - (u.sent_at at time zone zone)::date as days, count(*) as invoices,
+                     sum(u.total_cents) as total_cents
+                from (with sent as materialized (select * from documents.unpaid_sent(money_to_act_on.business))
+                      select s.sent_at, s.total_cents from sent s
+                      union all
+                      select n.closed_at, coalesce((n.owed ->> 'total_cents')::bigint, 0)
+                        from jobs.not_paid_jobs(money_to_act_on.business) n
+                       where not exists (select 1 from sent s where s.job_id = n.job_id)) u
+               group by 1) d),
+    'estimates', (
+      select coalesce(jsonb_agg(jsonb_build_object(
+               'result', e.result, 'total_cents', e.total_cents) order by e.sent_at desc), '[]')
+        from jobs.last_estimates(money_to_act_on.business, money_to_act_on.estimates_counted) e));
+end
+$$;
+
 -- Who may call what: jovi_api only the two doors of Mark paid. The rest keeps the grants it had.
 revoke execute on function jobs.not_paid(jobs.jobs), jobs.is_not_paid(uuid, uuid), jobs.not_paid_jobs(uuid),
+  documents.sent_price(uuid, uuid),
   documents.pay_job_invoice(uuid, uuid, text), jobs.mark_paid_view(uuid, uuid), jobs.mark_paid(uuid, uuid, jsonb)
   from public, anon, authenticated, service_role;
 grant execute on function jobs.mark_paid_view(uuid, uuid), jobs.mark_paid(uuid, uuid, jsonb) to jovi_api;

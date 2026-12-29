@@ -51,15 +51,18 @@ function Owed({
   job,
   detail,
   notPaid,
+  me,
   timeZone,
 }: {
   job: JobListItem;
   detail: JobDetail;
   notPaid: NotPaid;
+  me: string | null;
   timeZone: string;
 }) {
   const { amountCents, taxBasisPoints, taxCents, totalCents } = notPaid;
-  const name = techFirstName(detail);
+  // An owner's own job has no split, and nobody reads their own name.
+  const name = detail.techId === me ? null : techFirstName(detail);
   return (
     <DrawerSection title={t("jobs.money.title")} aside={t("jobs.list.notPaid")}>
       <DrawerAmount>
@@ -118,18 +121,21 @@ function DoneMoney({
 export function JobMoney({
   job,
   detail,
+  me,
   correction,
   share,
   timeZone,
 }: {
   job: JobListItem;
   detail: JobDetail;
+  /** The person who looks. */
+  me: string | null;
   correction: CorrectionView;
   share: ShareView | undefined;
   timeZone: string;
 }) {
   if (detail.notPaid) {
-    return <Owed job={job} detail={detail} notPaid={detail.notPaid} timeZone={timeZone} />;
+    return <Owed job={job} detail={detail} notPaid={detail.notPaid} {...{ me, timeZone }} />;
   }
   if (correction.shown)
     return <DoneMoney job={job} toldCents={detail.quotedPriceCents} preview={correction.preview} />;

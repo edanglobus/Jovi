@@ -171,9 +171,38 @@ describe("Close the job, the customer pays later", () => {
       amountCents: 13_000,
     });
   });
+
+  it("Given its invoice is paid already, when it is closed as not paid, then it says so and stays open", async () => {
+    api.answers.closeJob = () => failed("invoice_paid");
+    await openForm();
+    await pick("Not paid");
+    await press(button(panel(), /^Close, not paid$/));
+    await settle();
+
+    expect(words(document.body)).toContain(
+      "The customer already paid this invoice. Choose how they paid.",
+    );
+  });
 });
 
 describe("a job closed as not paid", () => {
+  const openTab = (name: string) =>
+    press(
+      [...panel().querySelectorAll<HTMLElement>('[role="tab"]')].find((one) => words(one) === name),
+    );
+
+  it("Given an owner's own job, then nothing speaks of a part, and Parts says when they show", async () => {
+    await openJob(owed(PRICED, { techId: ME, techName: "Sam Carter" }), {
+      notPaid: PRICED,
+      techId: ME,
+    });
+    await openTab("Money");
+    expect(words(panel())).toContain("$216.50");
+    expect(words(panel())).not.toContain("part is counted");
+    await openTab("Parts, photos");
+    expect(words(panel())).toContain("The parts show here when the job is marked paid.");
+  });
+
   it("Given one with a price, then its row and its panel say what is owed, and nothing says it was paid", async () => {
     const row = owed(PRICED);
     await openJob(row, { notPaid: PRICED });

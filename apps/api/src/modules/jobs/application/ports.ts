@@ -374,7 +374,7 @@ export interface CloseAnswer {
 /** A `repeat` wrote nothing: its answer is the closed job as it is now (B407). */
 export type CloseOutcome =
   | { outcome: "closed" | "repeat"; answer: CloseAnswer }
-  | { outcome: "not_found" | "illegal" | "job_tech_changed" | "reused" };
+  | { outcome: "not_found" | "illegal" | "job_tech_changed" | "invoice_paid" | "reused" };
 
 export interface JobCloseRepo {
   /**

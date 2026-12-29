@@ -141,6 +141,9 @@ describe("a job closed as not paid", () => {
     const { page, tab, facts } = await openClosed({ notPaid: none });
     await tab("money");
     expect(facts()).toEqual([["Price", "No price yet"]]);
+    await tab("parts");
+    expect(page.words()).toContain("The parts show here when the job is marked paid.");
+    await tab("money");
     expect(page.canPress("Mark paid")).toBe(false);
   });
 });

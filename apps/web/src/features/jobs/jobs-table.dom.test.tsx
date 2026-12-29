@@ -88,7 +88,7 @@ beforeEach(setUp);
 afterEach(tearDown);
 
 describe("web Jobs v4 totals and groups", () => {
-  it('Given the strip, then it is Jobs, Total, Paid, Unpaid, Still to do, with Paid green; given a window under 900 px, then the line is "8 jobs · $835 paid · $95 unpaid"', async () => {
+  it('Given the strip, then it is Jobs, Total, Paid, Unpaid, Still to do, with Paid green; given a window under 900 px, then the line is "8 jobs · $835 paid · $95 not paid"', async () => {
     api.table = () => page(designJobs());
     await open(<JobsPage />);
 
@@ -101,11 +101,11 @@ describe("web Jobs v4 totals and groups", () => {
       ["Jobs", "8"],
       ["Total", "$1,530.00"],
       ["Paid", "$835.00"],
-      ["Unpaid", "$95.00"],
+      ["Not paid", "$95.00"],
       ["Still to do", "$600.00"],
     ]);
     expect(paid?.className).toContain("text-money-positive");
-    expect(small).toContain("8 jobs · $835 paid · $95 unpaid");
+    expect(small).toContain("8 jobs · $835 paid · $95 not paid");
     expect(host.querySelector("dl")).toBeNull();
   });
 
@@ -624,7 +624,7 @@ describe("a done job's amount with tax", () => {
 
     expect(done).toEqual(["$108.00", "Paid"]);
     expect(open).toEqual(["$150.00"]);
-    expect(unpaid).toEqual(["$102.60", "Unpaid"]);
+    expect(unpaid).toEqual(["$102.60", "Not paid"]);
   });
 
   it("W15. Given `taxCents` 0, null or left out, then a done row in Jobs reads exactly as today", async () => {

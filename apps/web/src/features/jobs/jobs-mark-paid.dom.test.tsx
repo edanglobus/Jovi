@@ -167,20 +167,20 @@ describe("Mark paid: it worked", () => {
     expect(words(host)).toContain(markedPaid());
     expect(news()).toContain(markedPaid());
     expect(listReads()).toBeGreaterThan(before);
-    expect(words(rowOf(GRACE))).not.toContain("Unpaid");
+    expect(words(rowOf(GRACE))).not.toContain("Not paid");
     expect(dialog()).toBeNull();
   });
 
   it("Given the Unpaid view, when its job is marked paid, then the row leaves the list after the read", async () => {
     await open(<JobsPage />);
-    await press(view("Unpaid"));
+    await press(view("Not paid"));
     const before = rows().map((row) => words(row).includes(GRACE));
 
     await markPaidBy(GRACE);
 
     expect(before).toEqual([true]);
     expect(rows().filter((row) => words(row).includes(GRACE))).toEqual([]);
-    expect(shown()).toContain("No unpaid jobs");
+    expect(shown()).toContain("Everyone has paid");
     expect(news()).toContain(markedPaid());
   });
 

@@ -45,6 +45,10 @@ describe("a job's page, in words", () => {
   it("Given a closed job opened days later, then its own day is its today", () => {
     const later = closedJobZone({ timeline, createdAt }, zone.timeZone);
     expect(closedJobLine({ timeline }, later, t)).toBe("Closed today, 2:10 PM, by Dana Stone");
+    const notPaid = { amountCents: null, taxBasisPoints: null, taxCents: null, totalCents: null };
+    expect(closedJobLine({ timeline, notPaid }, later, t)).toBe(
+      "Not paid · Closed today, 2:10 PM, by Dana Stone",
+    );
     expect(jobLine("done", jobStepTimes(timeline), later, t)?.steps[3]?.time).toBe("2:10");
   });
 

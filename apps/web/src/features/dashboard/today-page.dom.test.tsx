@@ -1079,6 +1079,14 @@ describe("today needs you: unpaid invoices", () => {
     ]);
   });
 
+  it("Given jobs closed with no price yet (B933), then no amount is said", async () => {
+    world.board = () => ok(waiting(1, 0));
+
+    await open();
+
+    expect(texts(rows(NEEDS)[0]).slice(0, 2)).toEqual(["1 job not paid", "For over a week"]);
+  });
+
   it('Given 1 waiting invoice, then the title is "1 job not paid"', async () => {
     world.board = () => ok(waiting(1));
 

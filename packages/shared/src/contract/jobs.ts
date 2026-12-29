@@ -707,6 +707,11 @@ export const closeJob = defineRoute({
     jobTechChanged,
     {
       status: 409,
+      code: "invoice_paid",
+      when: "A not paid close of a job whose invoice is marked paid: close it as done instead",
+    },
+    {
+      status: 409,
       code: "parts_above_amount_not_confirmed",
       when: "The parts cost more than the amount and confirmPartsAboveAmount is not true",
     },

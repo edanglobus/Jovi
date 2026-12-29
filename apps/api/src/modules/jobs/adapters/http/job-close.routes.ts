@@ -19,6 +19,8 @@ const refusals: Record<CloseError, () => AppError> = {
     conflict("illegal_status_change", "This job can't be closed that way from where it is now"),
   job_tech_changed: () =>
     conflict("job_tech_changed", "Another tech has this job now. Read the job again"),
+  invoice_paid: () =>
+    conflict("invoice_paid", "The customer paid this job's invoice. Close it as paid"),
   parts_above_amount_not_confirmed: () =>
     conflict(
       "parts_above_amount_not_confirmed",

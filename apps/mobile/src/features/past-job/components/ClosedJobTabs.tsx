@@ -119,13 +119,16 @@ function MoneyContent({ businessId, job, timeZone, money }: Props) {
   );
 }
 
-function PartsContent({ money, photo, hasNoPhoto }: Props) {
+function PartsContent({ job, money, photo, hasNoPhoto }: Props) {
   const parts = money.data ? partsRows(money.data) : [];
   return (
     <>
       {parts.length > 0 ? <FactRows rows={parts} /> : null}
       {money.data && parts.length === 0 ? (
         <GroupCard title={t("jobPage.parts")} note={t("jobPage.noParts")} />
+      ) : null}
+      {job.notPaid ? (
+        <GroupCard title={t("jobPage.parts")} note={t("jobPage.partsNotPaid")} />
       ) : null}
       {money.data ? null : <MoneyNote money={money} />}
       {hasNoPhoto ? <GroupCard title={t("jobPage.photos")} note={t("jobPage.noPhoto")} /> : photo}

@@ -330,6 +330,7 @@ export function closeFailure(code: string | null): CloseFailure {
   if (code === "rate_limited") return failure(t("jobs.close.tooMany"), true);
   if (isGoneCode(code)) return failure(t("jobs.close.refused"), false);
   if (code === "validation_failed") return failure(t("jobs.close.badValues"), false);
+  if (code === "invoice_paid") return failure(t("jobs.close.invoicePaid"), false);
   return failure(t("jobs.close.other"), true);
 }
 

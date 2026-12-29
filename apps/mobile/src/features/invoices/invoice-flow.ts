@@ -78,6 +78,8 @@ const REFUSED = new Map<string | null, TextKey>([
   ["no_customer_email", "invoices.noEmail"],
   ["no_business_address", "priced.noAddress"],
   ["no_lines", "invoices.noLines"],
+  // Closed as not paid (B933): the job is marked paid, and its invoice with it.
+  ["job_not_paid", "invoices.jobNotPaid"],
 ]);
 
 export function createInvoiceFlow(deps: {

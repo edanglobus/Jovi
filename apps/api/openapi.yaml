@@ -8811,6 +8811,10 @@ paths:
             again
 
 
+            invoice_paid: A not paid close of a job whose invoice is marked paid: close it as done
+            instead
+
+
             parts_above_amount_not_confirmed: The parts cost more than the amount and
             confirmPartsAboveAmount is not true
           content:

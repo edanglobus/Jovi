@@ -333,4 +333,22 @@ describe("mark a job paid", () => {
       select status, payment_method from documents.invoices where id = ${invoice.id}`;
     expect(row).toEqual({ status: "paid", payment_method: "zelle" });
   });
+
+  it("Given an arrived job whose invoice is paid, when it is closed as not paid, then 409 `invoice_paid` and it stays open", async () => {
+    const s = await shop();
+    const jobId = await arrivedJob(s);
+    await db.admin`
+      insert into documents.invoices (business_id, job_id, number, version, status, tax_basis_points,
+                                      subtotal_cents, tax_cents, total_cents, business_name, sent_at,
+                                      created_by, paid_at, paid_by, payment_method)
+      select ${s.businessId}, ${jobId}, 1001, 1, 'paid', 0, 9000, 0, 9000, 'Key Pro', now(),
+             j.created_by, now(), j.created_by, 'card'
+        from jobs.jobs j where j.id = ${jobId}`;
+
+    const refused = await closeNotPaid(s, s.ann, jobId, { amountCents: 9_000 });
+
+    expect([refused.status, await codeOf(refused)]).toEqual([409, "invoice_paid"]);
+    const [row] = await db.admin`select status from jobs.jobs where id = ${jobId}`;
+    expect(row).toEqual({ status: "arrived" });
+  });
 });

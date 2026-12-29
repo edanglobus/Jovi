@@ -59,11 +59,13 @@ export const jobPageTexts = {
   "jobPage.parts": "Parts",
   "jobPage.partsLater": "No parts yet. The tech adds them when closing the job.",
   "jobPage.partsLaterOwn": "No parts yet. You add them when closing the job.",
+  "jobPage.partsNotPaid": "The parts show here when the job is marked paid.",
   "jobPage.noParts": "No parts on this job.",
   "jobPage.noPhoto": "No photo on this job.",
   "jobPage.photosLater": "No photos yet. The tech can add one when closing the job.",
   "jobPage.photosLaterOwn": "No photos yet. You can add one when closing the job.",
   "jobPage.todayAt": "today, {time}",
+  "jobPage.notPaid": "Not paid",
   "jobPage.closed": "Closed {when}",
   "jobPage.closedBy": "Closed {when}, by {name}",
   "jobPage.keeps": "{name} keeps {percent}%",
@@ -130,10 +132,17 @@ export const closedJobZone = (
 
 /** "Closed today, 3:40 PM, by Dana". */
 export function closedJobLine(
-  job: Pick<JobDetail, "timeline">,
+  job: Pick<JobDetail, "timeline"> & Partial<Pick<JobDetail, "notPaid">>,
   zone: JobPageZone,
   t: JobPageT,
 ): string {
+  // Done, and the customer pays later (B933): said first, on every tab.
+  return job.notPaid
+    ? `${t("jobPage.notPaid")} · ${closeLine(job, zone, t)}`
+    : closeLine(job, zone, t);
+}
+
+function closeLine(job: Pick<JobDetail, "timeline">, zone: JobPageZone, t: JobPageT): string {
   const close = closeOf(job);
   if (!close) return t("status.done");
   const when = isJobPageToday(close.at, zone)
