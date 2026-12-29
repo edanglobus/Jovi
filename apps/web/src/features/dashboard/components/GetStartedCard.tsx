@@ -34,6 +34,36 @@ function Step({
   const { icon, mark, title, line: about, done, next } = step;
   const tile = { icon, mark, title, line: about, done };
   if (done || opens === null) return <StepTile {...tile} />;
+  if (next) {
+    return (
+      <StepTile
+        {...tile}
+        action={<StartButton title={title} opens={opens} onNewJob={onNewJob} />}
+      />
+    );
+  }
+  if (opens === "new_job") return <StepTile {...tile} onOpen={onNewJob} />;
+  const { href } = opens;
+  return <StepTile {...tile} href={href} render={<AppLink href={href}>{title}</AppLink>} />;
+}
+
+const oneLine: CSSProperties = {
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "center",
+  gap: "var(--space-sm) var(--space-lg)",
+};
+
+/** Start of the next step, as a small button. */
+function StartButton({
+  title,
+  opens,
+  onNewJob,
+}: {
+  title: string;
+  opens: Exclude<StepOpens, null>;
+  onNewJob: () => void;
+}) {
   const start = t("dashboard.getStarted.start");
   const look = {
     variant: "secondary",
@@ -41,41 +71,76 @@ function Step({
     "aria-label": t("dashboard.getStarted.startStep", { title }),
   } as const;
   if (opens === "new_job") {
-    const button = (
+    return (
       <Button {...look} onClick={onNewJob}>
         {start}
       </Button>
     );
-    return next ? <StepTile {...tile} action={button} /> : <StepTile {...tile} onOpen={onNewJob} />;
-  }
-  const { href } = opens;
-  if (!next) {
-    return <StepTile {...tile} href={href} render={<AppLink href={href}>{title}</AppLink>} />;
   }
   return (
-    <StepTile
-      {...tile}
-      action={
-        <ButtonLink {...look} href={href} render={<AppLink href={href}>{start}</AppLink>}>
-          {start}
-        </ButtonLink>
-      }
-    />
+    <ButtonLink {...look} href={opens.href} render={<AppLink href={opens.href}>{start}</AppLink>}>
+      {start}
+    </ButtonLink>
   );
 }
 
-/** The new owner's checklist above the day (B330). Mount it with `key={businessId}`. */
-export function GetStartedCard({
-  businessId,
-  started,
-  opensOf,
-  onNewJob,
-}: {
+type GetStartedProps = {
   businessId: string;
   started: GetStarted;
   opensOf: (key: GetStartedStepKey) => StepOpens;
   onNewJob: () => void;
-}) {
+};
+
+/** The checklist as one line, once there are jobs to look at (B950). `key` as the card. */
+export function GetStartedLine({ businessId, started, opensOf, onNewJob }: GetStartedProps) {
+  const titleId = useId();
+  const { hide, hiding, failed } = useHideGetStarted(businessId);
+  const next = getStartedText(started, (key) => opensOf(key) !== null).steps.find(
+    (step) => step.next,
+  );
+  const opens = next ? opensOf(next.key) : null;
+  const count = t("dashboard.getStarted.count", {
+    done: started.doneCount,
+    total: started.steps.length,
+  });
+  return (
+    <section aria-labelledby={titleId}>
+      <Card style={{ padding: "var(--space-md) var(--space-lg)" }}>
+        <div style={oneLine}>
+          <div style={{ flex: "1 1 min(200px, 45%)", minInlineSize: 0 }}>
+            <h2
+              id={titleId}
+              style={{ ...text("headline"), margin: 0, color: "var(--color-text-primary)" }}
+            >
+              {t("dashboard.getStarted")}
+            </h2>
+            <p style={{ ...line, marginBlockStart: 0 }}>
+              {next ? t("dashboard.getStarted.next", { count, title: next.title }) : count}
+            </p>
+          </div>
+          <div style={{ display: "flex", gap: "var(--space-xs)" }}>
+            {next && opens ? (
+              <StartButton title={next.title} opens={opens} onNewJob={onNewJob} />
+            ) : null}
+            <Button variant="secondary" size="sm" style={quiet} aria-busy={hiding} onClick={hide}>
+              {t("dashboard.getStarted.hide")}
+            </Button>
+          </div>
+        </div>
+        {failed ? <HideFailed /> : null}
+      </Card>
+    </section>
+  );
+}
+
+const HideFailed = () => (
+  <p role="alert" style={{ ...line, color: "var(--color-danger)" }}>
+    {t("dashboard.getStarted.hideFailed")}
+  </p>
+);
+
+/** The new owner's checklist above the day (B330). Mount it with `key={businessId}`. */
+export function GetStartedCard({ businessId, started, opensOf, onNewJob }: GetStartedProps) {
   const titleId = useId();
   const { hide, hiding, failed } = useHideGetStarted(businessId);
   const words = getStartedText(started, (key) => opensOf(key) !== null);
@@ -97,11 +162,7 @@ export function GetStartedCard({
               {t("dashboard.getStarted.hide")}
             </Button>
           </div>
-          {failed ? (
-            <p role="alert" style={{ ...line, color: "var(--color-danger)" }}>
-              {t("dashboard.getStarted.hideFailed")}
-            </p>
-          ) : null}
+          {failed ? <HideFailed /> : null}
           <div style={{ marginBlock: "var(--space-lg)" }}>
             <ProgressBar
               label={t("dashboard.getStarted")}

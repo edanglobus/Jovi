@@ -166,6 +166,8 @@ const CHECK_PROBLEMS: Record<string, TextKey> = {
   no_business_address: "invoices.problem.noAddress",
   no_lines: "invoices.problem.noLines",
   rate_limited: "invoices.limited",
+  // Its price and who has the money are asked on the job, which pays the invoice too (B933).
+  job_not_paid: "invoices.problem.jobNotPaid",
 };
 export const checkProblem = (code: string | null): string =>
   t(CHECK_PROBLEMS[code ?? ""] ?? "invoices.problem.failed");

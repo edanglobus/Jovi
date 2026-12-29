@@ -17,13 +17,13 @@ import {
   jobsGroupViews,
   lateNote,
   minutesSince,
+  owedOn,
   paidCents,
   type StatusDot,
   shortAddress,
   spanOf,
   statusDot,
   statusWord,
-  type UnpaidInvoice,
 } from "@jovi/shared";
 import type {
   DataTableAction,
@@ -234,9 +234,13 @@ export function amountText(job: JobsTableRow): DataTableTextProps {
   if (job.waitingEstimateCents !== undefined) {
     return { top: money(job.waitingEstimateCents), bottom: t("jobs.amount.estimate") };
   }
-  if (job.unpaidInvoice) {
-    const { totalCents } = job.unpaidInvoice;
-    return { top: money(totalCents), bottom: t("jobs.amount.unpaid"), tone: "warning" };
+  const owed = owedOn(job);
+  if (owed) {
+    return {
+      top: owed.cents === null ? t("jobs.money.noPrice") : money(owed.cents),
+      bottom: t("jobs.amount.unpaid"),
+      tone: "warning",
+    };
   }
   if (job.status === "canceled") return { top: t("jobs.amount.noCharge"), muted: true };
   const done = job.status === "done";
@@ -255,7 +259,7 @@ export const openLabel = (job: JobsTableRow): string => t("jobs.open", { name: r
 export interface RowActs {
   canAssign: boolean;
   onAssign: (jobId: string) => void;
-  onMarkPaid: (invoice: UnpaidInvoice) => void;
+  onMarkPaid: (job: JobsTableRow) => void;
 }
 
 /** The row's one button: what its reason asks for, else Mark paid when the customer still owes. */
@@ -263,12 +267,11 @@ export const rowButton = (job: JobsTableRow, acts: RowActs): DataTableAction | n
   reasonButton(job, acts) ?? payButton(job, acts);
 
 function payButton(job: JobsTableRow, { onMarkPaid }: RowActs): DataTableAction | null {
-  const { unpaidInvoice } = job;
-  if (!unpaidInvoice) return null;
+  if (!owedOn(job)) return null;
   return {
     label: t("jobs.button.markPaid"),
     name: t("jobs.button.markPaidFor", { name: rowName(job) }),
-    onSelect: () => onMarkPaid(unpaidInvoice),
+    onSelect: () => onMarkPaid(job),
   };
 }
 

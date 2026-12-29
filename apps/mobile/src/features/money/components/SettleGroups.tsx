@@ -1,24 +1,25 @@
 // The groups of the jobs to settle (design v4 phone-12): customers with Mark paid, then each tech with
 // Settle up on the band. 2 jobs show, then "4 more jobs".
 import { type SettleGroup, settleGroupJobs, tokens } from "@jovi/shared";
-import { Button, GroupCard, ListRow, TextLink, themed } from "@jovi/ui";
+import { Button, GroupCard, ListRow, TextLink, themed, JobRow as UiJobRow } from "@jovi/ui";
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import {
-  type InvoiceToPay,
   type SettleGroupView,
   type SettleJobView,
   type SettleLook,
   settleGroupView,
   settleJobView,
+  type ToPay,
 } from "../jobs-to-settle";
 
 type Acts = {
   /** False on a saved list: its buttons are off. */
   canSend: boolean;
   onSettleUp: (tech: NonNullable<SettleGroupView["settle"]>) => void;
-  onMarkPaid: (invoice: InvoiceToPay) => void;
+  onMarkPaid: (toPay: ToPay) => void;
   /** A tech's own page, for the jobs past what the API sends. */
   onTech: (techId: string) => void;
 };
@@ -43,13 +44,14 @@ function Group({
   onTech,
 }: Acts & { group: SettleGroup; groups: SettleGroup[]; look: SettleLook }) {
   const [isOpen, setIsOpen] = useState(false);
-  const { title, line, amount, settle } = settleGroupView(group, look, groups);
+  const { title, titleStep, line, amount, settle } = settleGroupView(group, look, groups);
   const { jobs, hidden, elsewhere } = settleGroupJobs(group, isOpen);
   const { techId } = group;
   const isCutOff = elsewhere > 0 && techId === null;
   return (
     <GroupCard
       title={title}
+      titleStep={titleStep}
       line={line}
       {...(amount !== undefined && { amount })}
       hasBoxedAction
@@ -87,9 +89,12 @@ function Group({
 
 function More({ count, onPress }: { count: number; onPress: () => void }) {
   const styles = useStyles();
+  const isNewLook = useIsNewLook();
   return (
     <View style={styles.more}>
-      <TextLink onPress={onPress}>{t("money.toSettle.more", { count })}</TextLink>
+      <TextLink onPress={onPress}>
+        {t(isNewLook ? "money.toSettle.showMore" : "money.toSettle.more", { count })}
+      </TextLink>
     </View>
   );
 }
@@ -104,20 +109,42 @@ function JobRow({
   onMarkPaid: Acts["onMarkPaid"];
 }) {
   const styles = useStyles();
-  const { title, line, isLate, amount, invoice } = job;
+  const isNewLook = useIsNewLook();
+  const { title, line, isLate, amount, toPay } = job;
+  if (isNewLook) {
+    const end = amount && { top: amount.text, ...(amount.owes && { under: amount.owes }) };
+    return (
+      <UiJobRow
+        title={title}
+        line={line}
+        lineColor={isLate ? "late" : undefined}
+        end={end ?? undefined}
+        action={
+          toPay
+            ? {
+                label: t("money.markPaid.button"),
+                spoken: t("money.markPaid.for", { name: title }),
+                disabled: !canSend,
+                onPress: () => onMarkPaid(toPay),
+              }
+            : undefined
+        }
+      />
+    );
+  }
   return (
     <ListRow
       title={title}
       line={line}
       tone={isLate ? "warning" : "neutral"}
       end={
-        invoice ? (
+        toPay ? (
           <Button
             variant="secondary"
             size="sm"
             aria-label={t("money.markPaid.for", { name: title })}
             disabled={!canSend}
-            onPress={() => onMarkPaid(invoice)}
+            onPress={() => onMarkPaid(toPay)}
           >
             {t("money.markPaid.button")}
           </Button>

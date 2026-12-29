@@ -31,7 +31,7 @@ export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 
 /** Secondary in the new look (design/v4/servlex-look 36). A dialog is gray, so there it is white. */
 const GRAY =
-  "look:border-transparent look:bg-bg-selected look:font-[600] look:text-text-primary look:shadow-none look:hover:bg-border-default look:active:bg-border-default look:aria-pressed:bg-action-primary look:aria-pressed:text-text-on-action look:aria-pressed:hover:bg-action-primary look:in-data-dialog:bg-bg-surface look:in-data-dialog:hover:bg-bg-selected";
+  "look:border-transparent look:bg-(--pill-fill,var(--color-bg-selected)) look:font-[600] look:text-text-primary look:shadow-none look:hover:bg-border-default look:active:bg-border-default look:aria-pressed:bg-action-primary look:aria-pressed:text-text-on-action look:aria-pressed:hover:bg-action-primary look:in-data-dialog:bg-bg-surface look:in-data-dialog:hover:bg-bg-selected";
 
 // Press sets its fill too (`active:`): a touch screen has no hover.
 const VARIANTS: Record<ButtonVariant, string> = {

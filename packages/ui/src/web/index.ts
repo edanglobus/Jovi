@@ -64,6 +64,7 @@ export { DatePicker, type DatePickerProps } from "./DatePicker";
 export { DateStepper, type DateStepperProps } from "./DateStepper";
 export { DayCard, type DayCardProps } from "./DayCard";
 export { DayHours, type DayHoursJob, type DayHoursProps, type DayHoursSpot } from "./DayHours";
+export { DayNumbers, type DayNumbersProps, DayTiles, type DayTilesProps } from "./DayTiles";
 export { Dialog, type DialogProps } from "./Dialog";
 export { DisclosureRow, type DisclosureRowProps } from "./DisclosureRow";
 export { DotLegend, type DotLegendProps } from "./DotLegend";
@@ -143,6 +144,7 @@ export {
   type JobListLineProps,
   type LineBox,
 } from "./JobListLine";
+export { JobRow, type JobRowProps, StepCard, type StepCardProps } from "./JobRow";
 export { JobTypeIcon, type JobTypeIconName } from "./JobTypeIcon";
 export { type LineItem, LineItems, type LineItemsProps } from "./LineItems";
 export { ListRow, type ListRowProps, type ListRowTone } from "./ListRow";
@@ -171,6 +173,7 @@ export {
 export { OutlineChart, type OutlineChartProps } from "./OutlineChart";
 export { OutlineRows, type OutlineRowsProps } from "./OutlineRows";
 export { PageHeader, type PageHeaderProps, pageHeading } from "./PageHeader";
+export { PaidMark, type PaidMarkProps } from "./PaidMark";
 export { PasswordInput, type PasswordInputProps } from "./PasswordInput";
 export { PeekOver, type PeekOverProps } from "./PeekOver";
 export { PeriodPicker, type PeriodPickerProps } from "./PeriodPicker";
@@ -217,6 +220,7 @@ export { StepSection, type StepSectionProps } from "./StepSection";
 export { StepTile, type StepTileProps } from "./StepTile";
 export { StepTitle, type StepTitleProps } from "./StepTitle";
 export { StepWord, type StepWordProps } from "./StepWord";
+export { TAB_BAR_ROOM, TabBar, TabBarButton, TabBarLink, type TabBarProps } from "./TabBar";
 export { TeamDay, type TeamDayBar, type TeamDayProps } from "./TeamDay";
 export { TeamHours, type TeamHoursColumn, type TeamHoursJob } from "./TeamHours";
 export { TechBoard, type TechBoardLine, type TechBoardProps } from "./TechBoard";

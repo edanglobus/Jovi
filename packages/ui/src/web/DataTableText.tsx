@@ -22,6 +22,8 @@ export function DataTableText({ top, bottom, tone, muted }: DataTableTextProps) 
         className={cn(
           "truncate text-body-small",
           muted ? "font-[400] text-text-tertiary" : "font-[500] text-text-primary",
+          // Who, as big as in a JobRow.
+          bottom !== undefined && "phone:text-body phone:font-[600]",
           bottom === undefined && toned,
         )}
       >

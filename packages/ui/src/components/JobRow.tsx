@@ -12,10 +12,14 @@ export type JobRowProps = {
   /** A small sign after the title: "You" on a job of the person who reads. */
   mark?: string | undefined;
   line?: string | undefined;
+  /** The line in the color of its step: what is late or not paid is red. */
+  lineColor?: StepColor | undefined;
   /** At the end: "1:00 PM" or "$240", and under it who has it or the step's word. */
   end?: { top?: string; under?: string; underColor?: StepColor | undefined } | undefined;
   /** In place of `end`. `spoken` says what it is for: "Assign Nina Patel". `busy`: "Saving", while it can't be pressed. */
-  action?: { label: string; spoken: string; onPress: () => void; busy?: string } | undefined;
+  action?:
+    | { label: string; spoken: string; onPress: () => void; busy?: string; disabled?: boolean }
+    | undefined;
   onPress?: (() => void) | undefined;
   /** Buttons behind the row, up to three: a swipe shows them, and a screen reader has them as actions. */
   swipe?: readonly SwipeAction[];
@@ -70,24 +74,18 @@ export function JobRow({ swipe = [], forward, isPeeking, onSwiped, ...row }: Job
   );
 }
 
-function Row({
+function Words({
   title,
   mark,
   line,
-  end,
-  action,
-  onPress,
-  spoken,
-}: Omit<JobRowProps, "swipe" | "forward" | "isPeeking" | "onSwiped"> & { spoken: SpokenActions }) {
+  lineColor,
+}: Pick<JobRowProps, "title" | "mark" | "line" | "lineColor">) {
   const { fontScale } = useWindowDimensions();
+  const { step } = useColors();
   // With large text nothing is cut: the name goes on under itself.
   const lines = fontScale > 1 ? undefined : 1;
-  // Beside a button they stand in a column of their own, where a basis would be their height.
-  const words = (
-    <View
-      className="min-w-0 shrink grow"
-      style={action ? undefined : { flexBasis: WORDS * fontScale }}
-    >
+  return (
+    <>
       <View className="flex-row items-center gap-2">
         <Text
           numberOfLines={lines}
@@ -102,10 +100,36 @@ function Row({
         ) : null}
       </View>
       {line ? (
-        <Text numberOfLines={lines} className="font-sans text-body-small text-text-tertiary">
+        <Text
+          numberOfLines={lineColor ? undefined : lines}
+          className="font-sans text-body-small text-text-tertiary"
+          style={lineColor ? { color: step[`${lineColor}Text`] } : undefined}
+        >
           {line}
         </Text>
       ) : null}
+    </>
+  );
+}
+
+function Row({
+  title,
+  mark,
+  line,
+  lineColor,
+  end,
+  action,
+  onPress,
+  spoken,
+}: Omit<JobRowProps, "swipe" | "forward" | "isPeeking" | "onSwiped"> & { spoken: SpokenActions }) {
+  const { fontScale } = useWindowDimensions();
+  // Beside a button they stand in a column of their own, where a basis would be their height.
+  const words = (
+    <View
+      className="min-w-0 shrink grow"
+      style={action ? undefined : { flexBasis: WORDS * fontScale }}
+    >
+      <Words {...{ title, mark, line, lineColor }} />
     </View>
   );
   const inside = "min-h-15 flex-row flex-wrap items-center gap-x-3 px-4 py-2.5";
@@ -138,9 +162,9 @@ function Row({
           role="button"
           aria-label={action.busy ?? action.spoken}
           aria-busy={action.busy !== undefined}
-          disabled={action.busy !== undefined}
+          disabled={action.disabled || action.busy !== undefined}
           onPress={action.onPress}
-          className="ms-auto min-h-11 justify-center"
+          className={`ms-auto min-h-11 justify-center ${action.disabled ? "opacity-50" : "opacity-100"}`}
         >
           <View className="min-h-9 items-center justify-center rounded-full bg-bg-brand-selected px-4 py-2">
             <Text className="font-sans text-label font-[600] text-text-link">

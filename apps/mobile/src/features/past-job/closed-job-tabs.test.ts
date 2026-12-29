@@ -18,6 +18,7 @@ vi.mock("expo-crypto", async () => (await import("../../../test/screen.fake")).e
 vi.mock("../appearance", () => ({ useIsNewLook: () => true }));
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
 vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shell());
+vi.mock("../not-paid", async () => (await import("../../../test/screen.fake")).notPaid());
 vi.mock("../invoices", () => ({ InvoiceCard: "InvoiceCard" }));
 vi.mock("./components/PhotoFullScreen", () => ({ PhotoFullScreen: "PhotoFullScreen" }));
 vi.mock("../thanks", () => ({ ThanksCard: "ThanksCard" }));
@@ -95,6 +96,65 @@ beforeEach(async () => {
 afterEach(async () => {
   await leave();
   vi.useRealTimers();
+});
+
+// Spec: agent-os/specs/2026-12-29-1700-close-not-paid (B933)
+describe("a job closed as not paid", () => {
+  const OWNER = [...FIX, "job.close"];
+  const owed = { amountCents: 20_000, taxBasisPoints: 825, taxCents: 1_650, totalCents: 21_650 };
+  const none = { amountCents: null, taxBasisPoints: null, taxCents: null, totalCents: null };
+
+  it("Given a price, then Money says what is owed, there is no amount to fix, and Mark paid pays it", async () => {
+    seen.businesses = { [A]: OWNER };
+    let notPaid: typeof owed | null = owed;
+    const { api, page, tab, facts } = await openClosed(
+      {},
+      {
+        getJobDetail: () => good({ job: { ...job, notPaid } }),
+        getJobMoney: () => (notPaid ? bad("not_found", 404) : good({ money })),
+        markJobPaid: () => {
+          notPaid = null;
+          return good({ close: { result: "done" } });
+        },
+      },
+    );
+    await tab("money");
+    expect(facts()).toEqual([
+      ["Price", "$200.00"],
+      ["Tax 8.25%", "$16.50"],
+      ["The customer owes", "$216.50"],
+    ]);
+    expect(page.canPress("Fix the amount")).toBe(false);
+
+    await page.press("Mark paid");
+    expect(page.parts("BottomSheet")[0]).toMatchObject({
+      title: "How did Maria pay $216.50?",
+    });
+    await page.press("Cash");
+    // The tech may have the cash, so it asks.
+    expect(api.asked("markJobPaid")).toHaveLength(0);
+    await page.press("The business has it");
+
+    expect(api.asked("markJobPaid")).toHaveLength(1);
+    expect(api.asked("markJobPaid")[0]?.body).toMatchObject({
+      amountCents: 20_000,
+      paymentMethod: "cash",
+      paidTo: "business",
+    });
+    expect(page.words()).toContain("The job is marked paid");
+    expect(page.canPress("Mark paid")).toBe(false);
+    expect(facts()).toContainEqual(["Collected · cash", "$220.00"]);
+  });
+
+  it("Given no price, then it says so; without the right to close jobs there is no Mark paid", async () => {
+    const { page, tab, facts } = await openClosed({ notPaid: none });
+    await tab("money");
+    expect(facts()).toEqual([["Price", "No price yet"]]);
+    await tab("parts");
+    expect(page.words()).toContain("The parts show here when the job is marked paid.");
+    await tab("money");
+    expect(page.canPress("Mark paid")).toBe(false);
+  });
 });
 
 describe("a closed job", () => {

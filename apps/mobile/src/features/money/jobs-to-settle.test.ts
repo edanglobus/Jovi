@@ -45,6 +45,25 @@ describe("jobs to settle in words", () => {
     ]);
   });
 
+  // Spec: agent-os/specs/2026-12-29-1700-close-not-paid (B933)
+  it("Given a job closed as not paid, then Mark paid is the job's, also with an invoice, and with no price it says so", () => {
+    const notPaid = { amountCents: 16_000, taxBasisPoints: null, taxCents: 0, totalCents: 16_000 };
+    const invoice = { id: TECH, number: 1021, days: 7 };
+    const [plain, sent, noPrice] = [
+      job({ notPaid, cents: 16_000, owes: null }),
+      job({ notPaid, invoice, cents: 16_000, owes: null }),
+      job({ notPaid: { ...notPaid, amountCents: null, totalCents: null }, cents: 0, owes: null }),
+    ].map((one) => settleJobView(one, look));
+
+    expect(plain).toMatchObject({
+      line: "$160.00 · Mon, Dec 21",
+      amount: null,
+      toPay: { job: { techId: TECH, customerName: "Oak Cafe", notPaid } },
+    });
+    expect(sent).toMatchObject({ line: "$160.00 · 7 days", toPay: { job: { notPaid } } });
+    expect(noPrice?.line).toBe("No price yet · Mon, Dec 21");
+  });
+
   it("Given the business zone is not read yet, then no day shows; once it is, the day is the business's", () => {
     const lines = [undefined, look.timeZone].map(
       (timeZone) => settleJobView(job(), { ...look, timeZone }).line,

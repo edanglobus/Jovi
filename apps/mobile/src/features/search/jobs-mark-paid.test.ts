@@ -16,6 +16,7 @@ import {
 } from "../../../test/screen.fake";
 import { JobsList } from "./screens/JobsList";
 
+vi.mock("../appearance", () => ({ useIsNewLook: () => false }));
 vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
 vi.mock("react-native", async () => (await import("../../../test/screen.fake")).reactNative());
 vi.mock("react-native-safe-area-context", async () =>
@@ -352,10 +353,10 @@ describe("Review on Today", () => {
     await settle(1000);
 
     expect(first).toEqual({
-      on: ["Unpaid"],
+      on: ["Not paid"],
       ask: { businessId: A, withUnpaid: true, unpaid: true },
     });
     expect(between).toEqual(["All"]);
-    expect(chipsOn(page)).toEqual(["Unpaid"]);
+    expect(chipsOn(page)).toEqual(["Not paid"]);
   });
 });

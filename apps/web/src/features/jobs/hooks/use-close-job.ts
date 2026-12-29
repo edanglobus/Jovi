@@ -3,8 +3,8 @@
 // words and rules in ../close.ts and @jovi/shared `close-job`.
 import {
   type ClosedWords,
+  type ClosePlan,
   closedWords,
-  type DoneClose,
   isGoneCode,
   type JobClose,
   type JobDetail,
@@ -60,17 +60,17 @@ export type CloseNotice = {
 };
 
 /** `confirmed`: the close they said yes to, when they did. */
-type Failed = CloseFailure & { confirmed: DoneClose | null };
+type Failed = CloseFailure & { confirmed: ClosePlan | null };
 
 /** The yes was to these parts above this amount: the quote may have changed it meanwhile. */
-const saidYesTo = (confirmed: DoneClose | null, close: DoneClose | null) =>
+const saidYesTo = (confirmed: ClosePlan | null, close: ClosePlan | null) =>
   confirmed !== null &&
   confirmed.amountCents === close?.amountCents &&
   confirmed.parts === close.parts;
 
 /** What came of a send, on this job: its words follow what is known by then. */
 type Landed =
-  | { done: true; own: ClosedWords | null }
+  | { done: true; isPaid: boolean; own: ClosedWords | null }
   | { done: false; jobTitle: string; failed: FailedStep };
 
 /** Whose job it was when the form opened: the split, the money and the parts are theirs. */
@@ -162,7 +162,14 @@ function noticeOf(
   words: (title: string, step: FailedStep) => { title: string; reason: string },
 ): CloseNotice {
   if (landed.done) {
-    return { done: true, title: t("jobs.close.closed"), body: "", own: landed.own };
+    return landed.isPaid
+      ? { done: true, title: t("jobs.close.closed"), body: "", own: landed.own }
+      : {
+          done: true,
+          title: t("jobs.close.closedNotPaid"),
+          body: t("jobs.close.closedNotPaidBody"),
+          own: null,
+        };
   }
   const { title, reason } = words(landed.jobTitle, landed.failed);
   return { done: false, title, body: reason, own: null };
@@ -179,9 +186,9 @@ const customerNameOf = (detail: JobDetailView) =>
   detail.state === "ready" ? (detail.job.customer?.name ?? null) : null;
 
 /** An owner on their own job is the business, which keeps it all (B641). */
-const isOwnersOwn = (
+export const isOwnersOwn = (
   business: { owner: boolean } | undefined,
-  tech: FormTech | null,
+  tech: Pick<FormTech, "techId"> | null,
   userId: string | null,
 ) => business?.owner === true && tech !== null && tech.techId === userId;
 
@@ -205,7 +212,7 @@ const atPartsOf = (draft: CloseDraft, atParts: boolean) =>
   atParts ? { ...draft, partsOpen: true } : draft;
 
 /** What is theirs of their own job; null: a tech's. */
-const ownWords = (close: DoneClose, money: JobClose["money"], userId: string | null) =>
+const ownWords = (close: ClosePlan, money: JobClose["money"], userId: string | null) =>
   money !== null && close.techId === userId ? closedWords(money, t) : null;
 
 /** All there is to ask is how the customer paid: their own job, with a price and a tax that can be read (B905).
@@ -314,17 +321,21 @@ export function useCloseJob(
   const newTech = newTechWords(detail, formTech, rights);
   const readAgain = () => void client.invalidateQueries({ queryKey: ["jobs"] });
 
-  function landed(send: CloseSend, { money }: JobClose) {
+  function landed(send: CloseSend, { money, notPaid = null }: JobClose) {
     const key = jobDetailKey(send.businessId, send.jobId);
     // At once, so the job never offers a second close while it is read again.
-    client.setQueryData<JobDetail>(key, (now) => now && { ...now, status: "done" });
+    client.setQueryData<JobDetail>(key, (now) => now && { ...now, status: "done", notPaid });
     lost.forget(send);
     hidden.noteWorked(send);
     if (openPlace.current === placeOf(send)) {
       clear();
-      setLandedHere({ done: true, own: ownWords(send.close, money, userId) });
+      setLandedHere({
+        done: true,
+        isPaid: notPaid === null,
+        own: ownWords(send.close, money, userId),
+      });
     }
-    readMoneyAgain(client, send.businessId);
+    void readMoneyAgain(client, send.businessId);
   }
 
   function failedHere(send: CloseSend, failure: FailedStep) {
@@ -345,13 +356,13 @@ export function useCloseJob(
       return;
     }
     lost.note(send, failure);
-    if (mayHaveSaved(code)) readMoneyAgain(client, send.businessId);
+    if (mayHaveSaved(code)) void readMoneyAgain(client, send.businessId);
     setFailed({ ...closeFailure(code), confirmed });
   }
 
   function failedLate(send: CloseSend, step: FailedStep) {
     lost.note(send, step);
-    readMoneyAgain(client, send.businessId);
+    void readMoneyAgain(client, send.businessId);
     if (openPlace.current !== placeOf(send)) {
       late.add({ code: step.code, send: { ...send, failed: step } });
       return;

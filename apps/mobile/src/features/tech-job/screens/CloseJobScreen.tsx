@@ -3,6 +3,7 @@
 // Specs: agent-os/specs/2026-12-22-0900-ux-review, 2026-12-14-1620-close-job-screens,
 // 2026-12-14-2020-tech-offline, 2026-12-21-0230-close-photo, 2026-12-26-0500-phone-owner-close
 import { seesOwnOnly } from "@jovi/shared";
+import { NewGroups } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { useIsNewLook } from "../../appearance";
 import { useSignedIn } from "../../auth";
@@ -11,6 +12,7 @@ import { Closed, OwnerClosed, Saved } from "../components/CloseEnd";
 import { CloseForm } from "../components/CloseForm";
 import { useBusinessName } from "../hooks/use-business-name";
 import { type PageJob, useClosePage } from "../hooks/use-close-page";
+import { whoseJob } from "../not-paid";
 import { ownerClosedLines, type SeenTech } from "../owner-split";
 import type { CloseMode } from "../routes";
 import { CloseOwnJob } from "./CloseOwnJob";
@@ -39,9 +41,14 @@ export function CloseJobScreen(props: Props) {
   };
   if (isNewLook && mode === "done" && !owner) {
     const { jobId, number = null, job } = props;
-    return <CloseOwnJob {...shared} {...{ businessId, jobId, number, job }} />;
+    return (
+      <NewGroups>
+        <CloseOwnJob {...shared} {...{ businessId, jobId, number, job }} />
+      </NewGroups>
+    );
   }
-  return <CloseOnPage {...props} {...shared} />;
+  const page = <CloseOnPage {...props} {...shared} />;
+  return isNewLook ? <NewGroups>{page}</NewGroups> : page;
 }
 
 function CloseOnPage({
@@ -57,14 +64,15 @@ function CloseOnPage({
   const router = useRouter();
   const open = useClosePage(businessId, jobId, mode, owner?.tech ?? null, job);
   const page = { ...open, number: number ?? open.number };
+  const whose = whoseJob(owner?.tech.name ?? null, hasShare);
   const leave = owner?.onLeave ?? (() => router.dismissTo("/today"));
 
   if (page.outcome?.kind === "closed") {
     const { close } = page.outcome;
-    return owner ? (
+    return owner && close.money ? (
       <OwnerClosed lines={ownerClosedLines(close, owner.tech.name)} onDone={leave} />
     ) : (
-      <Closed summary={closedSummary(close)} number={page.number} onDone={leave} />
+      <Closed summary={closedSummary(close)} number={page.number} whose={whose} onDone={leave} />
     );
   }
   // Saved with no network, or opened again while it waits: no second close can start (F15).
@@ -74,7 +82,7 @@ function CloseOnPage({
         body={page.savedBody}
         view={page.preview.view}
         number={page.number}
-        isOwner={owner !== null}
+        whose={whose}
         hasShare={hasShare}
         state={page.savedState}
         onDone={leave}
@@ -86,6 +94,7 @@ function CloseOnPage({
       page={page}
       mode={mode}
       businessName={businessName}
+      whose={whose}
       onBack={owner?.onLeave ?? (() => router.back())}
     />
   );

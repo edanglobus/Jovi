@@ -51,7 +51,7 @@ export type CalendarBlock = {
   onOpen: () => void;
 };
 
-/** One hour of the grid, in px. */
+/** One hour of the grid, in px; a Day with room to spare draws it higher. */
 export const HOUR_HEIGHT = 64;
 /** Between a block and the lines around it. */
 export const BLOCK_GAP = 3;
@@ -88,8 +88,10 @@ function wordsHeight(block: Omit<CalendarBlock, "onOpen">): number {
   return height;
 }
 
-export const blockHeight = (block: Omit<CalendarBlock, "onOpen">): number =>
-  Math.max((block.minutes / 60) * HOUR_HEIGHT - 2 * BLOCK_GAP, wordsHeight(block));
+export const blockHeight = (
+  block: Omit<CalendarBlock, "onOpen">,
+  hourHeight = HOUR_HEIGHT,
+): number => Math.max((block.minutes / 60) * hourHeight - 2 * BLOCK_GAP, wordsHeight(block));
 
 /** How long the block looks on the grid: its own length, or more when its words need it. */
 export const calendarBlockMinutes = (block: Omit<CalendarBlock, "onOpen">): number =>

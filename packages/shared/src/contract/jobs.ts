@@ -459,6 +459,22 @@ export const partLineInput = partLineSchema.extend({
 export const closeResults = ["done", "customer_canceled"] as const;
 export type CloseResult = (typeof closeResults)[number];
 
+// Spec: agent-os/specs/2026-12-29-1700-close-not-paid (B933)
+/** What the customer of a job closed as not paid owes. The amounts are null while it has no price. */
+export const notPaidSchema = z.object({
+  amountCents: z.int().nullable().describe("The price before tax; null: no price yet"),
+  taxBasisPoints: savedTaxRate,
+  taxCents: z.int().nullable(),
+  totalCents: z.int().nullable().describe("What the customer owes, tax too"),
+});
+export type NotPaid = z.infer<typeof notPaidSchema>;
+const notPaid = notPaidSchema
+  .nullable()
+  .optional()
+  .describe(
+    "A job closed as not paid, until markJobPaid; null on any other job. Left out by an API from before it",
+  );
+
 export const closeSchema = z.object({
   result: z.enum(closeResults),
   closedAt: z.iso.datetime(),
@@ -480,7 +496,8 @@ export const closeSchema = z.object({
         .describe("The tech's ledger move: positive, the business owes the tech"),
     })
     .nullable()
-    .describe("null when the customer canceled"),
+    .describe("null when the customer canceled, or did not pay yet"),
+  notPaid,
 });
 export type JobClose = z.infer<typeof closeSchema>;
 
@@ -606,6 +623,33 @@ export const markThanksSeen = defineRoute({
   errors: [{ status: 404, code: "not_found", when: "No such thanks, or it is somebody else's" }],
 });
 
+/** What a done close takes, paid or not. */
+const doneExtras = {
+  taxBasisPoints: taxBasisPoints
+    .nullable()
+    .optional()
+    .describe(
+      "Tax on top of the amount: 825 is 8.25%. Send the job's rate to use it: left out, null or 0 is no tax",
+    ),
+  parts: z.array(partLineInput).max(50).default([]),
+  confirmPartsAboveAmount: z
+    .boolean()
+    .default(false)
+    .describe("The person confirmed parts that cost more than the amount (B32)"),
+  customerEmail: customerEmailSchema
+    .optional()
+    .describe(
+      "Fills the job's customer only where it has no email; only someone who creates jobs replaces a saved one. Leave out to keep it",
+    ),
+  nextTimeNote: linesInput(MAX_NEXT_TIME_NOTE)
+    .min(1)
+    .optional()
+    .describe(
+      "What the next visit to this customer at this address needs to know. The customer never sees it",
+    ),
+  techId: seenTechId,
+};
+
 // Spec: agent-os/specs/2026-12-14-0400-close-job, before arrived: 2026-12-23-0951-owner-close-early
 export const closeJob = defineRoute({
   id: "closeJob",
@@ -613,7 +657,7 @@ export const closeJob = defineRoute({
   path: "/v1/jobs/{jobId}/close",
   tag: "jobs",
   summary:
-    "Close an arrived job with the money and parts (with job.view_all also an accepted or on the way job: no skipped time is made up and the customer gets no review request), or close a taken job as customer canceled. Splits the money and writes the tech's ledger move. For a tech the answer hides the customer: address is empty, notes null, customFields {}",
+    "Close an arrived job with the money and parts, or as not paid with a price or without one (with job.view_all also an accepted or on the way job: no skipped time is made up and the customer gets no review request), or close a taken job as customer canceled. Splits the money and writes the tech's ledger move. For a tech the answer hides the customer: address is empty, notes null, customFields {}",
   access: "job.close",
   idempotent: true,
   params: z.object({ jobId: z.uuid() }),
@@ -622,34 +666,24 @@ export const closeJob = defineRoute({
       businessId: z.uuid(),
       result: z.literal("done"),
       amountCents: closeCents.describe("The price before tax, in cents"),
-      taxBasisPoints: taxBasisPoints
-        .nullable()
-        .optional()
-        .describe(
-          "Tax on top of the amount: 825 is 8.25%. Send the job's rate to use it: left out, null or 0 is no tax",
-        ),
-      parts: z.array(partLineInput).max(50).default([]),
       paymentMethod: z.enum(paymentMethods),
       paidTo: z
         .enum(moneyParties)
         .optional()
         .describe("Who received the money; default: the business for card, else the tech"),
-      confirmPartsAboveAmount: z
-        .boolean()
-        .default(false)
-        .describe("The person confirmed parts that cost more than the amount (B32)"),
-      customerEmail: customerEmailSchema
-        .optional()
+      ...doneExtras,
+    }),
+    z.object({
+      businessId: z.uuid(),
+      result: z
+        .literal("not_paid")
         .describe(
-          "Fills the job's customer only where it has no email; only someone who creates jobs replaces a saved one. Leave out to keep it",
+          "Done, and the customer pays later: no split and no ledger move until markJobPaid",
         ),
-      nextTimeNote: linesInput(MAX_NEXT_TIME_NOTE)
-        .min(1)
+      amountCents: closeCents
         .optional()
-        .describe(
-          "What the next visit to this customer at this address needs to know. The customer never sees it",
-        ),
-      techId: seenTechId,
+        .describe("The price before tax, in cents. Leave out when there is no price yet"),
+      ...doneExtras,
     }),
     z.object({
       businessId: z.uuid(),
@@ -671,6 +705,57 @@ export const closeJob = defineRoute({
       when: "Done needs an arrived job, or with job.view_all an accepted, on the way or arrived one; customer canceled needs an accepted, on the way or arrived job",
     },
     jobTechChanged,
+    {
+      status: 409,
+      code: "invoice_paid",
+      when: "A not paid close of a job whose invoice is marked paid: close it as done instead",
+    },
+    {
+      status: 409,
+      code: "parts_above_amount_not_confirmed",
+      when: "The parts cost more than the amount and confirmPartsAboveAmount is not true",
+    },
+  ],
+});
+
+// Spec: agent-os/specs/2026-12-29-1700-close-not-paid (B933)
+export const markJobPaid = defineRoute({
+  id: "markJobPaid",
+  method: "post",
+  path: "/v1/jobs/{jobId}/mark-paid",
+  tag: "jobs",
+  summary:
+    "The customer paid a job closed as not paid: saves its money, split with the percent, tax rate and parts of the close, and writes the tech's ledger move now. Marks its sent invoice paid too. For the job's tech, or someone with job.view_all. For a tech the answer hides the customer, as closeJob does",
+  access: "job.close",
+  idempotent: true,
+  params: z.object({ jobId: z.uuid() }),
+  body: z.object({
+    businessId: z.uuid(),
+    amountCents: closeCents.describe(
+      "The price before tax, in cents: the one it closed with, or the one the customer paid",
+    ),
+    paymentMethod: z.enum(paymentMethods),
+    paidTo: z
+      .enum(moneyParties)
+      .optional()
+      .describe("Who received the money; default: the business for card, else the tech"),
+    confirmPartsAboveAmount: z
+      .boolean()
+      .default(false)
+      .describe("The person confirmed parts that cost more than the amount (B32)"),
+  }),
+  response: { status: 200, schema: z.object({ job: jobSchema, close: closeSchema }) },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or no such job they can close",
+    },
+    {
+      status: 409,
+      code: "illegal_status_change",
+      when: "The job was not closed as not paid, or is paid already",
+    },
     {
       status: 409,
       code: "parts_above_amount_not_confirmed",
@@ -1480,6 +1565,7 @@ export const jobDetailSchema = z.object({
     .nullable()
     .describe("null without customer.view, or once the customer is erased"),
   // Spec: agent-os/specs/2026-12-27-0930-import-past-jobs (B855)
+  notPaid,
   imported: jobImportedSchema
     .nullable()
     .optional()
@@ -1686,7 +1772,10 @@ export const boardJobSchema = z.object({
   isUnpaid: z
     .boolean()
     .optional()
-    .describe("Only in `closed`: its invoice was sent and is not paid. False without job.close"),
+    .describe(
+      "Only in `closed`: closed as not paid, or its invoice was sent and is not paid. False without job.close",
+    ),
+  notPaid,
 });
 
 export type BoardJob = z.infer<typeof boardJobSchema>;
@@ -1809,7 +1898,7 @@ const boardSchema = z.object({
       "Late, no tech, not closed, question, balance; the oldest first, balances by tech name",
     ),
   needsYouCount: z.int().min(0).describe("Every row under Needs you, past the listed ones too"),
-  /** Invoices that wait to be paid. Beside `needsYou`: an app fails on a reason it doesn't know. */
+  /** Jobs that wait to be paid. Beside `needsYou`: an app fails on a reason it doesn't know. */
   unpaid: z
     .object({
       invoices: z.int().min(1),
@@ -1817,7 +1906,7 @@ const boardSchema = z.object({
     })
     .nullable()
     .describe(
-      "Done jobs' invoices sent more than 7 days ago and not marked paid. Null when none, or without job.close. Not in needsYou or needsYouCount",
+      "Done jobs not paid for more than 7 days, since the invoice was sent or the job closed as not paid. Each job once. Null when none, or without job.close. Not in needsYou or needsYouCount",
     ),
   // Spec: agent-os/specs/2026-12-26-1930-today-shows-waiting-jobs
   comingUp: z
@@ -2189,7 +2278,8 @@ export const jobListItemSchema = z.object({
   paymentMethod: z.enum(paymentMethods).nullable().describe("Done jobs only"),
   unpaidInvoice: unpaidInvoiceSchema
     .nullable()
-    .describe("Null when nothing is owed, and without job.close in the business"),
+    .describe("Null when no sent invoice waits, and without job.close in the business"),
+  notPaid,
   // Spec: agent-os/specs/2026-12-27-0930-import-past-jobs (B855)
   imported: z.boolean().optional().describe("true: from an owner's file; its time is not known"),
 });
@@ -2284,7 +2374,10 @@ export const jobFiltersSchema = z.object({
     .describe("Canceled jobs with one of these reasons"),
   canceledFrom: z.iso.datetime().optional().describe("UTC; canceled jobs closed at or after it"),
   canceledTo: z.iso.datetime().optional().describe("UTC; canceled jobs closed before it"),
-  unpaid: z.literal(true).optional().describe("Only jobs with a sent invoice not marked paid"),
+  unpaid: z
+    .literal(true)
+    .optional()
+    .describe("Only jobs closed as not paid, or with a sent invoice not marked paid"),
 });
 
 export type JobFilters = z.infer<typeof jobFiltersSchema>;
@@ -2344,7 +2437,9 @@ export const searchJobs = defineRoute({
             jobs: z.int().min(0).describe("Jobs matching the filters, every page"),
             amountCents: z.int().describe("Sum of amounts of the matching done jobs, before tax"),
             taxCents: z.int().min(0).optional().describe("Sum of the tax on top of those amounts"),
-            unpaidCents: z.int().describe("Sum of the unpaid invoices of the matching jobs"),
+            unpaidCents: z
+              .int()
+              .describe("What the matching jobs not paid yet owe: the sent invoice, else the job"),
           }),
         )
         .describe("One per business with a match; money is never added across businesses"),
@@ -2448,7 +2543,9 @@ export const searchJobsTable = defineRoute({
           .describe(
             "What done jobs' customers paid, tax too; with withUnpaid, not the unpaid ones",
           ),
-        unpaidCents: z.int().describe("Unpaid invoices; 0 without withUnpaid"),
+        unpaidCents: z
+          .int()
+          .describe("Unpaid invoices and jobs closed as not paid; 0 without withUnpaid"),
         stillToDoCents: z
           .int()
           .describe("Quoted prices of open jobs; with estimateWaiting their estimates' totals"),
@@ -2655,6 +2752,7 @@ export const jobRoutes = [
   undoOwnJob,
   moveJobStatus,
   closeJob,
+  markJobPaid,
   correctJobAmount,
   previewJobCorrection,
   setJobPercent,

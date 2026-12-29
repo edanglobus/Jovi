@@ -1,19 +1,22 @@
 // Jobs in the new look (B910, design/v4/servlex-look/22-today-colors-web.webp): every job by day, one line
 // each, with its step and how it was paid as solid cells. ADR 0028: JobsTable stands beside it until B920.
-import type { JobsTablePage, JobsTableRow, UnpaidInvoice } from "@jovi/shared";
+import type { JobsTablePage, JobsTableRow } from "@jovi/shared";
 import {
   Button,
   EmptyState,
   JobListHead,
   JobListLine,
+  JobRow,
   type LineBox,
+  PaidMark,
+  StepCard,
   StepCell,
   StepTitle,
 } from "@jovi/ui/web";
 import { useId, useState } from "react";
 import { t } from "../../../i18n";
 import { objects } from "../../brand";
-import { useNow } from "../../ui";
+import { useNow, usePhoneWindow } from "../../ui";
 import { cancelShown } from "../cancel";
 import type { AskTechs } from "../hooks/use-ask-techs";
 import type { CancelJobsView } from "../hooks/use-cancel-jobs";
@@ -41,7 +44,7 @@ export interface JobsDaysProps {
   give: GiveJob<JobsTableRow>;
   selectedId: string | null;
   onSelect: (id: string) => void;
-  onMarkPaid: (invoice: UnpaidInvoice) => void;
+  onMarkPaid: (job: JobsTableRow) => void;
   /** One person got all of these. */
   onGiveMany: (jobs: readonly JobsTableRow[], to: GiveTo) => void;
   together: GivenTogether;
@@ -83,7 +86,7 @@ export function JobsDays(props: JobsDaysProps) {
       boxOf={boxOf}
       isCancelable={({ job }) => isCancelable(job, props)}
       onOpen={props.onSelect}
-      onMarkPaid={({ unpaid }) => unpaid && props.onMarkPaid(unpaid)}
+      onMarkPaid={({ job }) => props.onMarkPaid(job)}
       onCopyAddress={props.onCopyAddress}
       onCancel={({ job, title }) => cancelMany.onOpen([{ id: job.id, title }])}
     >
@@ -260,23 +263,97 @@ function Day({
   ...actions
 }: { group: ListGroup } & RowActions) {
   const id = useId();
+  const isPhone = usePhoneWindow();
+  const [isOpen, setIsOpen] = useState(true);
+  if (isPhone) {
+    return (
+      <StepCard {...{ title, color, end }}>
+        {rows.map((row) => (
+          <PhoneLine key={row.job.id} row={row} {...actions} />
+        ))}
+      </StepCard>
+    );
+  }
   return (
     <section aria-labelledby={id}>
-      <StepTitle id={id} color={color} {...(end && { end })}>
+      <StepTitle
+        id={id}
+        color={color}
+        {...(end && { end })}
+        fold={{ isOpen, onToggle: () => setIsOpen(!isOpen) }}
+      >
         {title}
       </StepTitle>
-      <ul className="jobs-day-rows">
-        {rows.map((row) => (
-          <Line key={row.job.id} row={row} {...actions} />
-        ))}
-      </ul>
+      {isOpen ? (
+        <ul className="jobs-day-rows">
+          {rows.map((row) => (
+            <Line key={row.job.id} row={row} {...actions} />
+          ))}
+        </ul>
+      ) : null}
     </section>
   );
 }
 
+type LineProps = { row: ListRow } & RowActions;
+
+const isMoving = ({ row: { job }, give, asking }: LineProps) =>
+  give.sending.has(job.id) || asking.isAsking(job.id);
+
+/** Who has it: a list of who can go opens from it. */
+function Who({ row, ...actions }: LineProps) {
+  const { job, title } = row;
+  return (
+    <TechPick
+      row={row}
+      worksAlone={actions.worksAlone}
+      businessId={actions.businessId}
+      me={actions.me}
+      timeZone={actions.timeZone}
+      calendar={null}
+      isMoving={isMoving({ row, ...actions })}
+      onGive={(to) => actions.onGive(row, to)}
+      onAsk={(techIds) => actions.asking.onAsk(job.id, title, techIds)}
+    />
+  );
+}
+
+function MarkPaid({ row: { job, title }, onMarkPaid }: Pick<LineProps, "row" | "onMarkPaid">) {
+  return (
+    <Button
+      variant="soft"
+      size="sm"
+      aria-label={t("jobs.button.markPaidFor", { name: title })}
+      onClick={() => onMarkPaid(job)}
+    >
+      {t("jobs.button.markPaid")}
+    </Button>
+  );
+}
+
+/** As in the phone app: one button at most, the rest is on the job's own page. */
+function PhoneLine(props: LineProps) {
+  const { row, onSelect, onMarkPaid } = props;
+  const { job, title, tech, canGive, canMarkPaid, phone } = row;
+  const action = canMarkPaid ? (
+    <MarkPaid {...{ row, onMarkPaid }} />
+  ) : canGive && tech === null ? (
+    <Who {...props} />
+  ) : null;
+  return (
+    <JobRow
+      id={jobRowId(job.id)}
+      title={title}
+      {...phone}
+      isMoving={isMoving(props)}
+      onOpen={() => onSelect(job.id)}
+      action={action}
+    />
+  );
+}
+
 function Line({ row, ...actions }: { row: ListRow } & RowActions) {
-  const { job, time, title, line, tech, canGive, step, price, paid, unpaid } = row;
-  const isMoving = actions.give.sending.has(job.id) || actions.asking.isAsking(job.id);
+  const { job, time, title, line, tech, canGive, step, price, paid, canMarkPaid } = row;
   return (
     <JobListLine
       id={jobRowId(job.id)}
@@ -286,36 +363,15 @@ function Line({ row, ...actions }: { row: ListRow } & RowActions) {
       line={line}
       price={price}
       isOpen={job.id === actions.selectedId}
-      isMoving={isMoving}
+      isMoving={isMoving({ row, ...actions })}
       onOpen={() => actions.onSelect(job.id)}
       step={<StepCell color={step.color}>{step.words}</StepCell>}
-      who={
-        tech || canGive ? (
-          <TechPick
-            row={row}
-            worksAlone={actions.worksAlone}
-            businessId={actions.businessId}
-            me={actions.me}
-            timeZone={actions.timeZone}
-            calendar={null}
-            isMoving={isMoving}
-            onGive={(to) => actions.onGive(row, to)}
-            onAsk={(techIds) => actions.asking.onAsk(job.id, title, techIds)}
-          />
-        ) : null
-      }
+      who={tech || canGive ? <Who row={row} {...actions} /> : null}
       paid={
-        unpaid ? (
-          <Button
-            variant="soft"
-            size="sm"
-            aria-label={t("jobs.button.markPaidFor", { name: title })}
-            onClick={() => actions.onMarkPaid(unpaid)}
-          >
-            {t("jobs.button.markPaid")}
-          </Button>
+        canMarkPaid ? (
+          <MarkPaid row={row} onMarkPaid={actions.onMarkPaid} />
         ) : paid ? (
-          <StepCell color={paid.color}>{paid.words}</StepCell>
+          <PaidMark color={paid.color}>{paid.words}</PaidMark>
         ) : null
       }
     />

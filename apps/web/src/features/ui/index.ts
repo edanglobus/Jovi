@@ -121,6 +121,7 @@ export { phoneText } from "./phone";
 export {
   centsText,
   itemLabels,
+  owedText,
   pricedProblemText,
   pricedTotals,
   savedRows,
@@ -157,6 +158,7 @@ export { useDebouncedSearch } from "./use-debounced-search";
 export { useFieldFocus } from "./use-field-focus";
 export { type InviteView, useInvite } from "./use-invite";
 export { useLeaveCheck } from "./use-leave-check";
+export { useNarrowWindow, usePhoneWindow, useTallWindow } from "./use-narrow-window";
 export { msToNextMinute, useNow } from "./use-now";
 export { useOneAction } from "./use-one-action";
 export { useOpenerFocus } from "./use-opener-focus";

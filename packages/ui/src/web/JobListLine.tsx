@@ -48,7 +48,7 @@ export type JobListLineProps = {
   /** Where it stands: a StepCell. */
   step: ReactNode;
   price?: string | null | undefined;
-  /** How it was paid: a StepCell, or a button. */
+  /** How it was paid: a PaidMark, or a button. */
   paid?: ReactNode;
   /** Left out: no line of the list can be chosen. */
   box?: LineBox | null | undefined;
@@ -145,6 +145,8 @@ export function JobListHead({ labels, box }: JobListHeadProps) {
     <div
       className={cn(
         "hidden items-center gap-x-3 font-sans text-body-small text-text-secondary @min-[840px]:grid",
+        // It stays under the page's top, over the lines and their marks.
+        "wide:sticky wide:top-(--page-top) wide:z-10 wide:-mx-2 wide:bg-(--page-fill,var(--color-bg-page)) wide:px-2 wide:py-1.5 pictured:[--page-fill:var(--color-bg-surface)]",
         box === undefined ? COLUMNS : BOX_COLUMNS,
       )}
     >

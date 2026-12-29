@@ -6,7 +6,7 @@ import {
   DataTableText,
   EmptyRow,
   GroupCard,
-  StepCell,
+  PaidMark,
 } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { Banner } from "../../ui";
@@ -46,9 +46,9 @@ const cardOf = (row: HistoryRow): DataTableCard => ({
   note: row.closed,
 });
 
-const Settled = () => <StepCell color="done">{t("money.status.settled")}</StepCell>;
+const Settled = () => <PaidMark color="done">{t("money.status.settled")}</PaidMark>;
 
-/** The new look (design/v4/servlex-look): the day, who paid whom, and a solid cell that says it is done. */
+/** The new look (design/v4/servlex-look): the day, who paid whom, and a check that says it is done. */
 const newColumns: DataTableColumn<HistoryRow>[] = [
   {
     id: "day",

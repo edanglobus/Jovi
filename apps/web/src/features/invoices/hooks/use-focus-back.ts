@@ -1,11 +1,17 @@
-import { useEffect, useRef } from "react";
+import { type RefObject, useEffect, useRef } from "react";
 
 /**
  * Once nothing runs and no check is open, the focus goes back to what was pressed, or to the page's
- * title when that is gone (B336). `toTitle`: a press before this page drew it, so it starts there.
+ * title when that is gone (B336). `toTitle`: a press before this page drew it, so it starts there. `page`: the
+ * root when the page has one already.
  */
-export function useFocusBack(settled: boolean, toTitle = false) {
-  const root = useRef<HTMLDivElement>(null);
+export function useFocusBack(
+  settled: boolean,
+  toTitle = false,
+  page: RefObject<HTMLDivElement | null> | null = null,
+) {
+  const own = useRef<HTMLDivElement>(null);
+  const root = page ?? own;
   const pressed = useRef<Element | "title" | null>(toTitle ? "title" : null);
   useEffect(() => {
     if (!settled || !pressed.current) return;

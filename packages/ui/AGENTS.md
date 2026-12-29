@@ -164,6 +164,7 @@ Both doors, the same names where both have it. A `color` is a `StepColor` (`STEP
 | `LogoLine`                   | `done`, `all`, `size`: the logo as progress, white on blue, silent. Its path and length are in `src/icons/logo-line.ts`                                                                                                                                                                                       |
 | `StepLine`                   | `label` (all that is read), `steps` `{label, color, time?}[]`, `passed`: a job's steps, the next one is the dot                                                                                                                                                                                               |
 | `StepTiles` (phone)          | `label`, `tiles` `{id, label, count, spoken, icon, color, on?}[]`, `onPress(id)`: also a filter. The web's is `StepBar` (`parts`, `isDone?`)                                                                                                                                                                  |
+| `DayGrid` (phone)            | `label`, `hours` (its words), `now`, `columns` `{id, name, color?, under?, jobs, onPressAt?}[]`, `before?`, `after?`: one day as hours with a column for each tech; it is the page's scroll view, the names stay, more columns go to the side. All times are minutes from the first hour                      |
 | `DayNumbers` (phone)         | `items` `{label, value, isTheirs?}[]`                                                                                                                                                                                                                                                                         |
 | `StepGroup` (phone)          | `title?`, `color?`, `end?`, `more?`, children `JobRow`s. The web has `StepTitle` over its own rows                                                                                                                                                                                                            |
 | `JobRow` (phone)             | `title`, `mark?` ("You"), `line?`, `end?` `{top?, under?, underColor?}` or `action?`, `onPress?`, `swipe?` `{id, label, icon, onPress}[]`, `forward?` (the one next step, with its `color`; all the way does it), `isPeeking?`, `onSwiped?`. A screen reader has every swipe as an action                     |
@@ -406,8 +407,11 @@ Text props only, as the composites. The app can't style with classes (`styles.cs
   `slots` `{startMinute, minutes, onPick}` (B536) are free spans under the blocks, for the mouse only: the page needs a button for the same
   The title is the block's button and covers it; other buttons sit over it
   - `DateStepper` `title`, `back`, `forward` (`PeriodStep`); `DotLegend` `items` `{words, tone, hollow?}[]`
+- `TabBar` (B950): `label`, `children` (`TabBarLink`, `TabBarButton`), `action?` (the round button): the bar at the foot of a phone's
+  window. The page keeps `TAB_BAR_ROOM` free at its end
 - `NavSheet` (B415): `label`, `trigger`, `children` (an open `Sidebar`), `open?`, `defaultOpen?`, `onOpenChange?`:
-  the sidebar over the page on a phone. `PageHeader` puts its actions under the title below 600 px, or beside it with `isOneRow` (one short button)
+  the sidebar over the page on a phone. `PageHeader` puts its actions under the title below 600 px, or beside it with `isOneRow` (one short button);
+  `corner` (the bell) stays beside the title
 - `Sidebar` is `h-screen max-h-full`: in a story give the parent a height, else it is cut off
 
 ## Icons (B340)

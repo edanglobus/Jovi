@@ -9,6 +9,10 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import { useNewGroups } from "../group-look";
+import { useColors } from "../look";
+import { Icon } from "./Icon";
+import { DimmingPressable } from "./PressArea";
 import { TextLink } from "./TextLink";
 
 export type SheetPageProps = {
@@ -54,7 +58,8 @@ export function SheetPage({
   topInset = 0,
   bottomInset,
 }: SheetPageProps) {
-  const back = ground === "page" ? "bg-bg-page" : "bg-bg-surface";
+  const isNew = useNewGroups();
+  const back = ground === "page" || isNew ? "bg-bg-page" : "bg-bg-surface";
   const room = bottomInset + END;
   const content = (
     <>
@@ -62,30 +67,10 @@ export function SheetPage({
       {/* `collapsable`: an iPhone's `formSheet` takes this view's height off what scrolls. */}
       <View
         collapsable={false}
-        className={`gap-0.5 ${back} px-4 pb-3`}
+        className={`gap-0.5 ${back} pb-3 ${isNew ? "px-5" : "px-4"}`}
         style={{ paddingTop: topInset + TOP }}
       >
-        <View
-          className={`flex-row items-center justify-between gap-x-4 ${action ? "" : "flex-wrap"}`}
-        >
-          <Text
-            role="heading"
-            className={`font-sans text-heading-2 text-text-primary ${action ? "min-w-0 flex-1" : ""}`}
-          >
-            {title}
-          </Text>
-          {titleEnd ? (
-            <Text className="font-sans text-body-small text-text-tertiary">{titleEnd}</Text>
-          ) : null}
-          {action ? (
-            <TextLink disabled={action.disabled ?? false} onPress={action.onPress}>
-              {action.label}
-            </TextLink>
-          ) : null}
-        </View>
-        {subtitle ? (
-          <Text className="font-sans text-body-small text-text-tertiary">{subtitle}</Text>
-        ) : null}
+        <Head {...{ title, titleEnd, subtitle, action }} />
       </View>
       {/* Nested: Android's sheet would take the drag. "handled": a button works at the first press while typing. */}
       <ScrollView
@@ -113,10 +98,67 @@ export function SheetPage({
   return (
     <OverKeyboard bottomInset={bottomInset}>
       {content}
-      <View className="gap-2 bg-bg-surface px-4 pt-3" style={{ paddingBottom: room }}>
+      <View
+        className={`gap-2 px-4 pt-3 ${isNew ? "bg-bg-page" : "bg-bg-surface"}`}
+        style={{ paddingBottom: room }}
+      >
         {footer}
       </View>
     </OverKeyboard>
+  );
+}
+
+function Head({
+  title,
+  titleEnd,
+  subtitle,
+  action,
+}: { [Key in "title" | "titleEnd" | "subtitle" | "action"]: SheetPageProps[Key] | undefined }) {
+  const isNew = useNewGroups();
+  return (
+    <>
+      {isNew && action ? <WayBack {...action} /> : null}
+      <View
+        className={`flex-row items-center justify-between gap-x-4 ${action ? "" : "flex-wrap"}`}
+      >
+        <Text
+          role="heading"
+          className={`font-sans ${isNew ? "text-large-title" : "text-heading-2"} text-text-primary ${action ? "min-w-0 flex-1" : ""}`}
+        >
+          {title}
+        </Text>
+        {titleEnd ? (
+          <Text className="font-sans text-body-small text-text-tertiary">{titleEnd}</Text>
+        ) : null}
+        {action && !isNew ? (
+          <TextLink disabled={action.disabled ?? false} onPress={action.onPress}>
+            {action.label}
+          </TextLink>
+        ) : null}
+      </View>
+      {subtitle ? (
+        <Text className="font-sans text-body-small text-text-tertiary">{subtitle}</Text>
+      ) : null}
+    </>
+  );
+}
+
+/** The Servlex look: the way out stands over the big title ("Edit a job"). */
+function WayBack({ label, onPress, disabled = false }: NonNullable<SheetPageProps["action"]>) {
+  const { text } = useColors();
+  return (
+    <DimmingPressable
+      role="button"
+      disabled={disabled}
+      aria-disabled={disabled}
+      onPress={onPress}
+      className="-ms-1 min-h-11 flex-row items-center gap-1 self-start pe-3"
+    >
+      <View aria-hidden>
+        <Icon name="chevron-back" size={20} color={text.link} />
+      </View>
+      <Text className="font-sans text-body text-text-link">{label}</Text>
+    </DimmingPressable>
   );
 }
 

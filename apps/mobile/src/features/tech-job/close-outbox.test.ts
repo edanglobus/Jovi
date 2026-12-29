@@ -349,6 +349,32 @@ describe("send rounds", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-29-1700-close-not-paid (B933)
+describe("a saved close as not paid", () => {
+  it("Given closes as not paid with a price and without one and no network, when the app opens again with the network back, then both are sent as they were saved", async () => {
+    const storage = memoryStorage();
+    const notPaid = { businessId: BUSINESS, result: "not_paid" as const, parts: [] };
+    const bodies: CloseBody[] = [
+      { ...notPaid, amountCents: 18500, confirmPartsAboveAmount: false },
+      { ...notPaid, confirmPartsAboveAmount: false },
+    ];
+    const before = createActionQueue(storage, ANN);
+    await before.save({ ...entry("key-1", JOB, 1), body: bodies[0] as CloseBody });
+    await before.save({ ...entry("key-2", JOB_2, 2), body: bodies[1] as CloseBody });
+
+    const outbox = createActionQueue(storage, ANN);
+    const sent: CloseBody[] = [];
+    const rounds = createSendRounds(outbox, async (saved) => {
+      sent.push(saved.body);
+      return closed;
+    });
+    await rounds.run();
+
+    expect(sent).toEqual(bodies.map((saved) => ({ ...saved, techId: ANN })));
+    expect(await outbox.list()).toEqual([]);
+  });
+});
+
 describe("close outbox storage", () => {
   it("Given a person's saved closes, when another person uses the phone, then they see and send none of them", async () => {
     const storage = memoryStorage();

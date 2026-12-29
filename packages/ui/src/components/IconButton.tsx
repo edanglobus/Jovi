@@ -5,8 +5,8 @@ import { themed } from "../look";
 import { radius } from "../tokens";
 import { Icon, type IconName } from "./Icon";
 
-export type IconButtonStyle = "plain" | "tinted" | "filled" | "bare";
-export type IconButtonSize = 36 | 44 | 48;
+export type IconButtonStyle = "plain" | "tinted" | "filled" | "bare" | "round" | "quiet";
+export type IconButtonSize = 32 | 36 | 44 | 48;
 export type IconButtonIcon = IconName;
 
 export interface IconButtonProps {
@@ -40,6 +40,9 @@ const useLooks = themed(
     },
     // Quiet, with no box: the X of a card.
     bare: { background: "transparent", border: "transparent", ink: colors.legacy.inkMuted },
+    // The Servlex look: a white circle at the end of a big title, and the gray one that closes a sheet.
+    round: { background: colors.bg.card, border: "transparent", ink: colors.text.link },
+    quiet: { background: colors.bg.selected, border: "transparent", ink: colors.text.tertiary },
   }),
 );
 
@@ -53,6 +56,7 @@ export function IconButton({
   disabled = false,
 }: IconButtonProps) {
   const colorsFor = useLooks()[look];
+  const isCircle = look === "round" || look === "quiet";
   // Smaller buttons keep a 44 pt tap (ui-and-design.md).
   const slop = Math.max(0, (44 - size) / 2);
   return (
@@ -72,11 +76,12 @@ export function IconButton({
           backgroundColor: colorsFor.background,
           borderColor: colorsFor.border,
         },
+        isCircle && styles.circle,
         pressed && styles.pressed,
         disabled && styles.disabled,
       ]}
     >
-      <Icon name={icon} color={colorsFor.ink} />
+      <Icon name={icon} color={colorsFor.ink} {...(look === "quiet" && { size: 18 })} />
     </Pressable>
   );
 }
@@ -88,6 +93,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: 1,
   },
+  circle: { borderRadius: radius.full },
   pressed: { opacity: 0.85 },
   disabled: { opacity: 0.5 },
 });

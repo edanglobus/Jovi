@@ -1,6 +1,6 @@
 // Everything the open job's panel reads and does: its detail, money, tech share, who can take it,
 // close, cancel, edit and resend. Any page can open a job with it (Jobs, Customers, Team, B469).
-import type { JobListItem } from "@jovi/shared";
+import { type JobListItem, markPaidShown } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useBusinesses, useUserId } from "../../auth";
@@ -15,6 +15,7 @@ import { type CorrectionView, useCorrection } from "./use-correction";
 import { type EditJobView, useEditJob } from "./use-edit-job";
 import { isRefused, type JobDetailView, useJobDetail } from "./use-job-detail";
 import { useJobShare } from "./use-job-share";
+import { useMarkJobPaid } from "./use-mark-job-paid";
 import { useOpenJob } from "./use-open-job";
 import { useOwnStep } from "./use-own-step";
 import { useResend } from "./use-resend";
@@ -101,6 +102,10 @@ export function useJobPanel({ businessId, selectedId, listed, listedAt, timeZone
   const edit = useEditJob(businessId, selectedId, detail, actions);
   // B321: Close the job; `job.close` is for display only, the API decides.
   const close = useCloseJob(businessId, selected ?? null, detail, actions, userId);
+  const jobPaid = {
+    ...useMarkJobPaid(businessId, userId, isRefused(detail)),
+    shown: markPaidShown(read, actions, userId),
+  };
   // B314: a done job's close photo, asked when its drawer opens.
   const closePhoto = useClosePhoto(closedBusinessId, selectedId, status, timeZone ?? "UTC");
   useNoChecks(isRefused(detail), { choose, cancel, correction, edit, closePhoto });
@@ -126,6 +131,7 @@ export function useJobPanel({ businessId, selectedId, listed, listedAt, timeZone
     cancel,
     edit,
     close,
+    jobPaid,
     closePhoto,
     /** B717: Send receipt on a done job; the API decides. */
     receiptOf: receiptOf(businessId, actions),

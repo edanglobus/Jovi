@@ -335,7 +335,9 @@ beforeEach(() => {
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
 });
+const HIGH = window.innerHeight;
 afterEach(() => {
+  window.innerHeight = HIGH;
   act(() => root.unmount());
   document.body.replaceChildren();
   newJob.mockReset();
@@ -369,6 +371,8 @@ describe("Today in the new look: the day", () => {
         .filter((one) => one in { Chris: 1, Dana: 1, You: 1 }),
     ).toEqual(["Chris", "Dana", "You"]);
     expect(wordsOf(row("Alice Wong"))).toContain("Paid, card");
+    // Only a step is a solid cell.
+    expect(row("Alice Wong").innerHTML).not.toContain("bg-step-done");
   });
 
   it("Given a job on its way 25 minutes late, then the blue card says it and the numbers are of the day", async () => {
@@ -392,6 +396,7 @@ describe("Today in the new look: the day", () => {
   });
 
   it("Given five jobs in a step, then three show until Show 2 more is pressed; the step alone shows all, a second press brings back the rest", async () => {
+    window.innerHeight = 600;
     world.jobs = [...["Ann", "Bo", "Cy", "Di", "Ed"].map((name) => job(name, "15:00")), alice()];
     await open();
     expect(groups()[0]?.jobs).toHaveLength(3);
@@ -407,7 +412,34 @@ describe("Today in the new look: the day", () => {
     expect(groups().map(({ title }) => title)).toEqual(["Needs a tech", "Done"]);
   });
 
+  // The whole window on the web (B952).
+  it("Given a window with room for every job, then none hides behind Show more", async () => {
+    window.innerHeight = 906;
+    world.jobs = [...["Ann", "Bo", "Cy", "Di", "Ed"].map((name) => job(name, "15:00")), alice()];
+    await open();
+
+    expect(groups()[0]?.jobs).toHaveLength(5);
+  });
+
+  it("Given a step's title is pressed, then its jobs go and their count stays; pressed again they are back", async () => {
+    world.jobs = [job("Ann", "15:00"), job("Bo", "15:00"), alice()];
+    await open();
+    const title = () =>
+      [...host.querySelectorAll<HTMLButtonElement>("h2 button")].find(
+        (one) => one.textContent === "Needs a tech",
+      ) as HTMLButtonElement;
+
+    await press(title());
+    expect(title()?.getAttribute("aria-expanded")).toBe("false");
+    expect(title()?.closest("section")?.querySelectorAll("li")).toHaveLength(0);
+    expect(title()?.closest("section")?.textContent).toContain("2");
+
+    await press(title());
+    expect(groups()[0]?.jobs).toEqual(["Ann", "Bo"]);
+  });
+
   it("Given only one step has jobs, then still three show, and an all done day shows them all", async () => {
+    window.innerHeight = 500;
     world.jobs = ["Ann", "Bo", "Cy", "Di"].map((name) => job(name, "15:00"));
     await open();
     expect(groups()[0]?.jobs).toHaveLength(3);
@@ -898,4 +930,109 @@ describe("Today in the new look: a quiet day and trouble", () => {
       expect(wordsOf(host)).not.toContain("Nina Patel");
     },
   );
+});
+
+// B951: as the phone app's Today (design/v4/servlex-look/19-compare-phone-and-browser.webp).
+describe("Today in a phone's window", () => {
+  const wide = window.innerWidth;
+  beforeEach(() => {
+    window.innerWidth = 390;
+    world.parts = {
+      totals: {
+        jobs: 5,
+        done: 1,
+        inProgress: 2,
+        bookedCents: 157500,
+        paidCents: 33500,
+        techsOweCents: null,
+        leftCents: 97700,
+      },
+    };
+  });
+  afterEach(() => {
+    window.innerWidth = wide;
+  });
+
+  it("Given jobs, then four counts and the money stand under the blue card, and no team or bar", async () => {
+    await open();
+    const words = wordsOf(host);
+
+    expect(words.indexOf("Monday, December 28")).toBeLessThan(words.indexOf("Today"));
+    expect(pageButton("Needs a tech, 1 job")).toBeTruthy();
+    expect(pageButton("Under way, 2 jobs")).toBeTruthy();
+    expect(words).toContain("Booked $1,575 Paid so far $335 Left for you $977");
+    expect(words).not.toContain("booked today");
+    expect(team()).toBeNull();
+  });
+
+  it("Given a row, then it says who, what and when as the phone app; one with no tech has Assign", async () => {
+    await open();
+
+    expect(wordsOf(row("Grace Kim"))).toBe(
+      "Grace Kim Lockout, 18 Linden Ave, Springfield 1:00 PM Dana",
+    );
+    expect(wordsOf(row("Nina Patel"))).toMatch(/^Nina Patel 2:15 PM, Lockout Assign/);
+    await press(pageButton("Assign Nina Patel", row("Nina Patel")));
+    expect(document.querySelector('[role="menu"]')).not.toBeNull();
+  });
+
+  it("Given the person's own next job, then its next step is the row's button", async () => {
+    world.jobs = [nina(), grace(ME)];
+    await open();
+
+    await press(pageButton("On my way Grace Kim", row("Grace Kim")));
+    expect(sent("moveJobStatus")).toHaveLength(1);
+  });
+
+  it("Given a count is pressed, then only its jobs show, or that there are none; again, all", async () => {
+    world.jobs = [nina(), owen(), lucy()];
+    await open();
+
+    await press(pageButton("Under way, 2 jobs"));
+    expect(row("Nina Patel")).toBeUndefined();
+    expect(row("Lucy Hale")).toBeTruthy();
+    await press(pageButton("Done, 0 jobs"));
+    expect(wordsOf(host)).toContain("No jobs here now.");
+    await press(pageButton("Done, 0 jobs"));
+    expect(row("Nina Patel")).toBeTruthy();
+  });
+
+  it("Given Coming up is pressed, then a job planned for later has Do it now, as a swipe in the phone app", async () => {
+    await open();
+    expect(wordsOf(row("Grace Kim"))).not.toContain("Do it now");
+
+    await press(pageButton("Coming up, 1 job"));
+    expect(wordsOf(row("Grace Kim"))).toBe(
+      "Grace Kim 1:00 PM, Dana, Lockout, 18 Linden Ave, Springfield Do it now",
+    );
+  });
+
+  it("Given Today, then the counts, the money and the jobs come in that order, with no bar of steps", async () => {
+    await open();
+    const words = wordsOf(host);
+    const places = ["Under way", "Booked", "Grace Kim"].map((one) => words.indexOf(one));
+
+    expect(places).not.toContain(-1);
+    expect(places).toEqual(places.toSorted((a, b) => a - b));
+    expect(pageButton("Accepted, 1 job")).toBeUndefined();
+  });
+
+  it("Given a business of one, then a job with a button still says its time, and there is no day by the hour", async () => {
+    world.techs = [tech(ME)];
+    world.jobs = [grace(ME)];
+    await open();
+
+    expect(wordsOf(row("Grace Kim"))).toMatch(
+      /^Grace Kim 1:00 PM, 18 Linden Ave, Springfield On my way/,
+    );
+    expect(host.querySelector('[aria-label="Your day"]')).toBeNull();
+  });
+
+  it("Given the new look is off, then a phone's window keeps today's page", async () => {
+    look.setting = "off";
+    await open();
+
+    expect(pageButton("Under way, 2 jobs")).toBeUndefined();
+    expect(wordsOf(host)).not.toContain("Left for you");
+  });
 });

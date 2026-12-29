@@ -53,6 +53,13 @@ export function CloseSheet({
       >
         <Problem outcome={outcome} />
         <HowPaid page={page} isBusy={isBusy} />
+        <AnswerTiles
+          label={t("close.notPaid")}
+          answers={[{ id: "not_paid", label: t("close.notPaid") }]}
+          disabled={isBusy}
+          working={sending && page.form.notPaid ? "not_paid" : null}
+          onAnswer={page.onNotPaid}
+        />
         <GroupCard>
           <ListRow
             title={t("close.ask.partsUsed")}

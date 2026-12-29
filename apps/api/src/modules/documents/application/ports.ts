@@ -17,6 +17,7 @@ export const invoiceRefusals = [
   "invoice_exists",
   "invoice_frozen",
   "invoice_paid",
+  "job_not_paid",
   "invoice_canceled",
   "invoice_changed",
   "invoice_draft",

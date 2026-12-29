@@ -161,7 +161,10 @@ export function needText(item: NeedItem, board: Board): NeedText {
 /** The row of invoices that wait to be paid: the API sends it beside its own rows. */
 export const unpaidText = ({ invoices, totalCents }: NonNullable<Board["unpaid"]>): NeedText => ({
   title: t("dashboard.needsYou.unpaid", { count: invoices }),
-  line: joined([money(totalCents), t("dashboard.needsYou.unpaidLine")]),
+  // Jobs closed with no price yet (B933): "$0.00" would say nothing.
+  line: totalCents
+    ? joined([money(totalCents), t("dashboard.needsYou.unpaidLine")])
+    : t("dashboard.needsYou.unpaidNoPrice"),
 });
 
 /** Who looks at Today, for the rows they may do now. Display only. */

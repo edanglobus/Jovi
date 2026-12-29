@@ -33,6 +33,37 @@
    background of the new look. Both go into the plain classes with B920. */
 @custom-variant flat (&:where([data-background="servlex"] *));
 @custom-variant look (&:where([data-new-look="on"] *, [data-background="servlex"] *));
+/* The new look in a phone's window (B951): as the phone app, a gray page with white cards. */
+@custom-variant phone {
+  @media (width < 600px) {
+    &:where([data-new-look="on"] *, [data-background="servlex"] *) {
+      @slot;
+    }
+  }
+}
+
+/* The new look in any wider window (B952): the page uses all of it, under a low top that stays. */
+@custom-variant wide {
+  @media (width >= 600px) {
+    &:where([data-new-look="on"] *, [data-background="servlex"] *) {
+      @slot;
+    }
+  }
+}
+/* `--page-top` is the height of that top (PageHeader). What the keys move to never stops under it, or under
+   the names of a list's columns. Not `scroll-padding`: with it a press on the top's own search moved the page. */
+@media (width >= 600px) {
+  [data-new-look="on"] main :where(a, button, input, select, textarea, [tabindex]):not(header *) {
+    scroll-margin-block-start: calc(var(--page-top, 0px) + 44px);
+  }
+}
+
+/* Room for the bar at the foot of a phone's window (TabBar), for what stays over the page's end. */
+:root:has(.tab-bar) {
+  --tab-bar-room: 72px;
+  /* What the keys move to never stops under it. */
+  scroll-padding-block-end: 92px;
+}
 
 /* Only the door's own files make classes: no scan of the app (its words would make junk
    classes), and Vite skips node_modules, where the workspace link lives. */

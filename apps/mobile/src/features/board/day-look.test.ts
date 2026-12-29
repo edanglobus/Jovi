@@ -213,6 +213,16 @@ describe("the jobs by step", () => {
     expect(row?.end).toEqual({ top: "$240", under: "Dani" });
   });
 
+  it("Given a done job the customer didn't pay (B933), then its row says what is owed", () => {
+    const owes = (totalCents: number | null) => {
+      const notPaid = { amountCents: totalCents, taxBasisPoints: null, taxCents: 0, totalCents };
+      const one = { ...done, amountCents: null, notPaid };
+      return dayGroups(dayOf({ closed: [one] }), null)[0]?.rows[0]?.end;
+    };
+    expect(owes(22_000)).toEqual({ top: "$220 not paid", under: "Dani" });
+    expect(owes(null)).toEqual({ top: "Not paid yet", under: "Dani" });
+  });
+
   it("Given someone who may not see customers, then Call customer is not there", () => {
     const of = dayOf({ today: [lindas] }, { businesses: without("customer.view") });
     expect(dayGroups(of, null)[0]?.rows[0]?.swipe.map(({ id }) => id)).not.toContain("customer");

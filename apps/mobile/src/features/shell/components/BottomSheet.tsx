@@ -1,10 +1,11 @@
 // A small sheet over the screen: a title, a line and what is in it. As tall as its content, and it
 // scrolls when that is a lot. A route that opens as a sheet is a SheetPage instead.
 import { tokens } from "@jovi/shared";
-import { FormNote, TextLink, themed } from "@jovi/ui";
+import { FormNote, NewGroups, TextLink, themed, BottomSheet as UiSheet } from "@jovi/ui";
 import type { ReactElement, ReactNode } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useIsNewLook } from "../../appearance";
 
 type Props = {
   title: string;
@@ -25,7 +26,52 @@ type Props = {
   children?: ReactNode;
 };
 
-export function BottomSheet({
+/** The two looks stand side by side until B920 (ADR 0028). */
+export function BottomSheet(props: Props) {
+  return useIsNewLook() ? <NewSheet {...props} /> : <OldSheet {...props} />;
+}
+
+function NewSheet({
+  title,
+  line,
+  action,
+  closeLabel,
+  isOpen = true,
+  isBusy = false,
+  onClose,
+  onDismiss,
+  footer,
+  children,
+}: Props) {
+  const { top, bottom } = useSafeAreaInsets();
+  const close = () => {
+    if (!isBusy) onClose();
+  };
+  return (
+    <Modal
+      visible={isOpen}
+      transparent
+      animationType="fade"
+      onRequestClose={close}
+      {...(onDismiss && { onDismiss })}
+    >
+      <NewGroups>
+        <UiSheet
+          title={title}
+          line={line ?? undefined}
+          action={action}
+          close={{ label: closeLabel, onPress: close, disabled: isBusy }}
+          insets={{ top, bottom }}
+          footer={footer}
+        >
+          {children}
+        </UiSheet>
+      </NewGroups>
+    </Modal>
+  );
+}
+
+function OldSheet({
   title,
   line,
   action,

@@ -4,14 +4,16 @@
 
 import type { BusinessActions } from "@jovi/shared";
 import { tokens } from "@jovi/shared";
-import { FilterChips, FormNote, space, themed, useWordsBack } from "@jovi/ui";
+import { FilterChips, FormNote, NewGroups, space, themed, useWordsBack } from "@jovi/ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Linking, Platform, Text, View } from "react-native";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { useSignedIn } from "../../auth";
 import { MarkPaidCheck, type PaidNote } from "../../invoices";
 import { jobsBusiness, UNPAID_VIEW } from "../../job-routes";
+import { MarkJobPaid } from "../../not-paid";
 import { sheetHandoff, useTabHead } from "../../shell";
 import { FilterSheet } from "../components/FilterSheet";
 import { JobGroup } from "../components/JobGroup";
@@ -32,6 +34,7 @@ import {
   type JobRow,
   type JobRowGroup,
   jobsChips,
+  newJobsChips,
   noFilters,
   ownTotals,
   pressChip,
@@ -54,9 +57,10 @@ export function JobsList() {
   const signedIn = useSignedIn();
   const businessId = signedIn ? jobsBusiness(signedIn.businesses) : null;
   const { head } = useTabHead();
+  const isNewLook = useIsNewLook();
   if (!signedIn || !businessId) return <View style={{ paddingHorizontal: space.lg }}>{head}</View>;
   // Another person or business starts new: no search text or picks of the last one.
-  return (
+  const list = (
     <Jobs
       key={`${signedIn.userId}/${businessId}`}
       businessId={businessId}
@@ -64,6 +68,7 @@ export function JobsList() {
       businesses={signedIn.businesses}
     />
   );
+  return isNewLook ? <NewGroups>{list}</NewGroups> : list;
 }
 
 function Jobs({
@@ -76,8 +81,10 @@ function Jobs({
   businesses: BusinessActions;
 }) {
   const styles = useStyles();
+  const isNewLook = useIsNewLook();
   const actions = businesses[businessId] ?? [];
   const router = useRouter();
+  const chipsOf = isNewLook ? newJobsChips : jobsChips;
   const { head, onScroll, endRoom } = useTabHead();
   const wordsBack = useWordsBack();
   const [typed, setTyped] = useState("");
@@ -175,7 +182,7 @@ function Jobs({
   const pressButton = useCallback(
     (button: RowButton) => {
       setCallFailed(false);
-      if (button.kind === "paid") showPaid(button.invoice);
+      if (button.kind === "paid") showPaid(button.toPay);
       else if (button.kind === "assign") router.push(button.route);
       else Linking.openURL(button.url).catch(() => setCallFailed(true));
     },
@@ -188,11 +195,10 @@ function Jobs({
     [router],
   );
 
-  const groups = useJobGroups(jobs, { businessId, businesses, userId });
+  const isUnpaid = filters.quick === "unpaid";
+  const groups = useJobGroups(jobs, { businessId, businesses, userId, isUnpaid });
   const { isClosed, toggle } = useDoneToday(groups, filters);
-  let line: { jobs: string; total: string } | null = null;
-  if (state === "ready" && jobs.table) line = tableTotals(jobs.table, filters);
-  else if (state === "ready" && jobs.own) line = ownTotals(jobs.own.totals, businessId, filters);
+  const isOneGroup = isNewLook && isUnpaid;
 
   return (
     <View style={styles.screen}>
@@ -220,17 +226,17 @@ function Jobs({
                 {ctx ? (
                   <FilterChips
                     label={t("search.chips")}
-                    chips={jobsChips(ctx, businesses, filters, jobs.table?.needsYouJobs)}
+                    chips={chipsOf(ctx, businesses, filters, jobs.table?.needsYouJobs)}
                     onPress={(id) =>
                       isQuickChip(id) ? setFilters(pressChip(id, filters)) : openSheet()
                     }
                   />
                 ) : null}
-                {/* Kept rows are of the old filters, and so are their count and total. */}
+                {/* The one Not paid group of the new look has its sum in its title. */}
                 <UnderChips
                   callFailed={callFailed}
                   note={paid.note}
-                  line={jobs.isHeld ? null : line}
+                  line={isOneGroup ? null : totalsOf(jobs, businessId, filters)}
                 />
               </View>
             )}
@@ -302,6 +308,17 @@ function Jobs({
   );
 }
 
+/** How many jobs and how much money the list holds. Kept rows are of the old filters, and so are theirs. */
+function totalsOf(
+  { state, table, own, isHeld }: ReturnType<typeof useJobsList>,
+  businessId: string,
+  filters: TabFilters,
+) {
+  if (state !== "ready" || isHeld) return null;
+  if (table) return tableTotals(table, filters);
+  return own ? ownTotals(own.totals, businessId, filters) : null;
+}
+
 /** Whether Done today is one line: as it starts, until the person presses. A search shows what it found. */
 function useDoneToday(groups: readonly JobRowGroup[], filters: TabFilters) {
   const [picked, setPicked] = useState<boolean | null>(null);
@@ -318,14 +335,17 @@ function PaidCheck({
   businessId: string;
   paid: ReturnType<typeof usePaidCheck>;
 }) {
-  if (!paid.invoice) return null;
-  return (
-    <MarkPaidCheck
-      businessId={businessId}
-      invoice={paid.invoice}
-      canSend
-      onClose={(said) => paid.show(null, said)}
-    />
+  const { toPay } = paid;
+  if (!toPay) return null;
+  const shared = {
+    businessId,
+    canSend: true,
+    onClose: (said: PaidNote | null) => paid.show(null, said),
+  };
+  return "job" in toPay ? (
+    <MarkJobPaid {...shared} job={toPay.job} />
+  ) : (
+    <MarkPaidCheck {...shared} invoice={toPay.invoice} />
   );
 }
 

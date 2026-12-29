@@ -250,8 +250,16 @@ export function TeamPanel(props: PanelProps) {
         <PageHeader
           title={t("team.title")}
           subtitle={t("team.subtitle")}
+          tools={
+            <PageSearch value={props.search} label={t("team.search")} onChange={props.onSearch} />
+          }
           actions={
-            <Button icon="plus" onClick={props.invite.onNew}>
+            <Button
+              // In the new look New job beside it is the blue one.
+              variant={props.isNewLook ? "secondary" : "primary"}
+              icon="plus"
+              onClick={props.invite.onNew}
+            >
               {t("team.inviteTech")}
             </Button>
           }
@@ -264,7 +272,6 @@ export function TeamPanel(props: PanelProps) {
             action={{ label: t("ui.close"), onPress: () => props.onEraseFailedRead?.() }}
           />
         ) : null}
-        <PageSearch value={props.search} label={t("team.search")} onChange={props.onSearch} />
         <Body {...props} />
       </div>
       <Panel view={member} care={care} isNewLook={props.isNewLook ?? false} />

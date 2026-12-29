@@ -10,11 +10,15 @@ import {
   type Calendar,
   type DayCardWords,
   type DayJob,
+  type DayRowOf,
+  type DayRowWords,
   type DayStep,
   DEFAULT_LOCALE,
   dayCardWords,
   dayCustomer,
   dayMoneyText,
+  dayOwnRowWords,
+  dayRowWords,
   dayTech,
   dayTypeAndPlace,
   firstNameOf,
@@ -152,7 +156,9 @@ export interface DayRow {
   /** Shown when the row is pointed at: a job planned for later can be done now instead. */
   startNow: NowJob | null;
   price: string | null;
-  cell: { color: StepColor; words: string } | null;
+  cell: RowCell | null;
+  /** The same in a phone's window, as the phone app says it (B951). */
+  phone: DayRowWords & { mark?: string };
 }
 
 export interface DayGroup {
@@ -181,21 +187,20 @@ const CAN_CHANGE: readonly DayStep[] = ["needs_tech", "offered", "accepted", "on
 export const canGive = ({ step }: Pick<DayJob, "step">, { day, can }: DayOfBoard): boolean =>
   can.assign && CAN_CHANGE.includes(step) && !(day.worksAlone && step !== "needs_tech");
 
-function rowCell(
-  { job, step, late }: DayJob,
-  { now, can }: DayOfBoard,
-): { color: StepColor; words: string } | null {
+/** `isMoney`: how it was paid, so not drawn as a step. */
+type RowCell = { color: StepColor; words: string; isMoney?: boolean };
+
+function rowCell({ job, step, late }: DayJob, { now, can }: DayOfBoard): RowCell | null {
   if (step === "done") {
     // Who may not see how it was paid gets the step alone.
-    if (job.isUnpaid) return { color: "accepted", words: t("jobs.list.invoiceSent") };
+    if (job.notPaid) return { color: "late", words: t("jobs.list.notPaid"), isMoney: true };
+    if (job.isUnpaid)
+      return { color: "accepted", words: t("jobs.list.invoiceSent"), isMoney: true };
     const { paymentMethod } = job;
-    return {
-      color: "done",
-      words:
-        paymentMethod && can.close.canClose
-          ? t(`jobs.list.paid.${paymentMethod}`)
-          : t(stepTextKey("done")),
-    };
+    if (paymentMethod && can.close.canClose) {
+      return { color: "done", words: t(`jobs.list.paid.${paymentMethod}`), isMoney: true };
+    }
+    return { color: "done", words: t(stepTextKey("done")) };
   }
   if (late) {
     return { color: "late", words: t("day.lateBy", { time: spanSince(late.since, now) }) };
@@ -218,6 +223,13 @@ function rowTime({ scheduledAt, since }: BoardJob, { day, timeZone }: Board): st
     : formatDate(at, { locale: DEFAULT_LOCALE, timeZone, show: "monthDay" });
 }
 
+/** What the shared words of a phone's row need. */
+const wordsOf = ({ board, now }: DayOfBoard): DayRowOf => ({
+  board,
+  now,
+  tools: { t, personName, span: (since) => spanSince(since, now) },
+});
+
 const nameOnRow = (job: BoardJob, isMine: boolean) =>
   isMine ? t("day.you") : dayTech(job, { personName });
 
@@ -228,7 +240,8 @@ function dayRow(one: DayJob, of: DayOfBoard): DayRow {
   const line = [place, job.urgent && step !== "done" ? t("dashboard.needsYou.urgent") : null]
     .filter(Boolean)
     .join(", ");
-  const cents = step === "done" ? job.amountCents : (job.quotedPriceCents ?? null);
+  const cents =
+    step === "done" ? (job.notPaid?.totalCents ?? job.amountCents) : (job.quotedPriceCents ?? null);
   const start = job.scheduledAt;
   const isLater = step === "accepted" && start !== null && Date.parse(start) > of.now.getTime();
   return {
@@ -256,6 +269,10 @@ function dayRow(one: DayJob, of: DayOfBoard): DayRow {
       : null,
     price: cents === null ? null : dayMoneyText(cents),
     cell: rowCell(one, of),
+    phone: {
+      ...dayRowWords(one, wordsOf(of)),
+      ...(isMine && !day.worksAlone && { mark: t("day.you") }),
+    },
   };
 }
 
@@ -271,14 +288,14 @@ function ownJobs({ steps, worksAlone }: OwnerDay): DayJob[] {
 
 /**
  * "My jobs" first, its first one with the next step as a button; then the jobs by step, each job once.
- * `only`: a pressed step, all of its jobs and nothing else.
+ * `only`: the pressed step, or the steps of a pressed tile: all of their jobs and nothing else.
  */
-export function dayGroups(of: DayOfBoard, only: DayStep | null): DayGroup[] {
+export function dayGroups(of: DayOfBoard, only: readonly DayStep[] | null): DayGroup[] {
   const { day } = of;
   const own = only ? [] : ownJobs(day);
   const mine = new Set(own);
   const groups = day.steps
-    .filter(({ step }) => only === null || step === only)
+    .filter(({ step }) => only === null || only.includes(step))
     .map(({ step, jobs }) => ({
       id: step,
       title: stepTitle(step, day.worksAlone),
@@ -286,7 +303,11 @@ export function dayGroups(of: DayOfBoard, only: DayStep | null): DayGroup[] {
       rows: jobs
         .filter((one) => !mine.has(one))
         // Alone, every job is the person's own, so every one has its next step.
-        .map((one) => ({ ...dayRow(one, of), step: day.worksAlone ? ownStep(one, of) : null })),
+        .map((one) => {
+          const row = dayRow(one, of);
+          const step = day.worksAlone ? ownStep(one, of) : null;
+          return step ? { ...row, step, phone: dayOwnRowWords(one, wordsOf(of), null) } : row;
+        }),
     }))
     .filter(({ rows }) => rows.length > 0);
   if (own.length === 0) return groups;
@@ -295,13 +316,20 @@ export function dayGroups(of: DayOfBoard, only: DayStep | null): DayGroup[] {
       id: "mine",
       title: t("day.myJobs"),
       end: t("day.left", { count: own.length }),
-      rows: own.map((one, index) => ({
-        ...dayRow(one, of),
-        step: index === 0 ? ownStep(one, of) : null,
-      })),
+      rows: own.map((one, index) => {
+        const step = index === 0 ? ownStep(one, of) : null;
+        const word = step ? null : t(stepTextKey(one.step));
+        return { ...dayRow(one, of), step, phone: dayOwnRowWords(one, wordsOf(of), word) };
+      }),
     },
     ...groups,
   ];
+}
+
+/** The words of a phone's row with Do it now at its end: the time and who has it go in the line. */
+export function wordsBesideNow({ phone: { end, line, mark } }: DayRow): DayRow["phone"] {
+  const said = [end?.top, end?.under, line].filter(Boolean).join(", ");
+  return { ...(mark && { mark }), line: said };
 }
 
 /** Taken jobs of later days: "Tomorrow" when that is all of them. Null with none. */
@@ -323,6 +351,7 @@ export function laterGroup(of: DayOfBoard): DayGroup | null {
       const { scheduledAt } = job;
       if (!scheduledAt) return row;
       const time = timeOf(scheduledAt, board.timeZone);
+      if (areAllTomorrow) row.phone.end = { ...row.phone.end, top: time };
       return areAllTomorrow
         ? { ...row, time }
         : { ...row, line: [time, row.line].filter(Boolean).join(", ") };

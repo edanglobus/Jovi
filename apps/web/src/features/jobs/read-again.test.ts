@@ -16,7 +16,7 @@ it("Given a close or a correction landed, then Money's and Insights' balances ar
   ];
   for (const key of keys) client.setQueryData(key, 1);
 
-  readMoneyAgain(client, "a");
+  void readMoneyAgain(client, "a");
 
   const old = keys.map((key) => client.getQueryState(key)?.isInvalidated);
   expect(old).toEqual([true, true, true, true, true, false, false]);

@@ -11,6 +11,7 @@ import { Saved } from "../components/CloseEnd";
 import { CloseForm } from "../components/CloseForm";
 import { CloseSheet } from "../components/CloseSheet";
 import { type ClosePage, type PageJob, useClosePage } from "../hooks/use-close-page";
+import { whoseJob } from "../not-paid";
 
 export function CloseOwnJob({
   businessId,
@@ -36,6 +37,7 @@ export function CloseOwnJob({
 
   const { savedBody, savedState: state } = page;
   const words = endWords(page, hasShare);
+  const whose = whoseJob(null, hasShare);
   const leave = () => router.dismissTo("/today");
   if (words) return <End words={words} onDone={leave} />;
   // "The customer canceled" waits on the phone: no second close of the job.
@@ -44,7 +46,7 @@ export function CloseOwnJob({
     return (
       <Saved
         {...{ body: savedBody, view, number: givenNumber ?? page.number, hasShare, state }}
-        isOwner={false}
+        whose={whose}
         onDone={leave}
       />
     );
@@ -55,6 +57,7 @@ export function CloseOwnJob({
         page={{ ...page, number: givenNumber ?? page.number }}
         mode="done"
         businessName={businessName}
+        whose={whose}
         onBack={() => router.back()}
       />
     );
@@ -74,8 +77,8 @@ export function CloseOwnJob({
 /** Null: not closed yet, or the customer canceled. */
 function endWords(page: ClosePage, hasShare: boolean): EndWords | null {
   const { outcome, savedBody, savedState: state, preview } = page;
-  if (outcome?.kind === "closed") return closedWords(outcome.close);
-  if (savedBody?.result !== "done") return null;
+  if (outcome?.kind === "closed") return closedWords(outcome.close, hasShare);
+  if (!savedBody || savedBody.result === "customer_canceled") return null;
   return savedWords(savedBody, preview.view, { hasShare, state });
 }
 

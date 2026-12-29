@@ -5,6 +5,7 @@ import {
   addPart,
   askPreview,
   changeCount,
+  closeBody,
   closeJob,
   closeKey,
   closeOutcome,
@@ -202,5 +203,41 @@ describe("when Close job shows", () => {
     expect(shown(true, true)).toEqual(["accepted", "on_the_way", "arrived"]);
     expect(shown(true, false)).toEqual(["arrived"]);
     expect(shown(false, true)).toEqual([]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-29-1700-close-not-paid (B933)
+describe("a close the customer pays later", () => {
+  const parts = [{ name: "Deadbolt", eachCents: 4000, count: 2, paidBy: "business" as const }];
+  const notPaid = { businessId, amountCents: 20_000, parts, paymentMethod: null };
+
+  it("Given a price, then the body has it with the parts and the tax, and says nothing of how they paid", () => {
+    const body = closeBody({ ...notPaid, taxBasisPoints: 825, nextTimeNote: " Dog " }, false);
+
+    expect(body).toEqual({
+      businessId,
+      result: "not_paid",
+      amountCents: 20_000,
+      parts: [{ name: "Deadbolt", quantity: 2, costCents: 8000, paidBy: "business" }],
+      confirmPartsAboveAmount: false,
+      taxBasisPoints: 825,
+      nextTimeNote: "Dog",
+    });
+    expect(closeJob.body.safeParse(body).success).toBe(true);
+  });
+
+  it("Given no price yet, then the body leaves it out, and no parts are above it", () => {
+    const body = closeBody({ ...notPaid, amountCents: null }, false);
+
+    expect("amountCents" in body).toBe(false);
+    expect(closeJob.body.safeParse(body).success).toBe(true);
+    expect(needsPartsConfirm(null, parts)).toBe(false);
+    expect(needsPartsConfirm(7999, parts)).toBe(true);
+  });
+
+  it("Given a paid close, then the body is the one from before, so its key stays the same", () => {
+    const paid = { ...notPaid, paymentMethod: "cash" as const, paidTo: "tech" as const };
+
+    expect(closeBody(paid, true)).toEqual(doneCloseBody(paid, true));
   });
 });

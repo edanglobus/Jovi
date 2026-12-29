@@ -2,6 +2,7 @@
 // for each, and the pills over them. The API picks and orders the jobs; this puts each one in its own day.
 // Spec: agent-os/specs/2026-12-28-1400-servlex-look (Jobs on the web)
 import {
+  type DayRowWords,
   DEFAULT_LOCALE,
   dayMoneyText,
   firstNameOf,
@@ -12,12 +13,12 @@ import {
   jobsDayText,
   jobsGroupKind,
   lateNote,
+  owedOn,
   paidCents,
   STEP_LOOK,
   type StepColor,
   shortAddress,
   statusWord,
-  type UnpaidInvoice,
 } from "@jovi/shared";
 import { t } from "../../i18n";
 import type { PickRow } from "./components/TechPick";
@@ -54,8 +55,10 @@ export interface ListRow extends PickRow {
   step: Cell;
   price: string | null;
   paid: Cell | null;
-  /** In place of `paid`: the invoice that Mark paid is for. */
-  unpaid: UnpaidInvoice | null;
+  /** In place of `paid`: Mark paid. */
+  canMarkPaid: boolean;
+  /** The same in a phone's window, as the phone app says it (B951). */
+  phone: DayRowWords & { mark?: string; lineColor?: StepColor };
 }
 
 export interface ListGroup {
@@ -94,6 +97,7 @@ function paidCell(job: JobsTableRow): Cell | null {
     return { color: "waiting", words: t("jobs.amount.estimate") };
   }
   if (job.unpaidInvoice) return { color: "accepted", words: t("jobs.list.invoiceSent") };
+  if (job.notPaid) return { color: "late", words: t("jobs.list.notPaid") };
   if (job.status !== "done" || !job.paymentMethod) return null;
   return { color: "done", words: t(`jobs.list.paid.${job.paymentMethod}`) };
 }
@@ -101,7 +105,8 @@ function paidCell(job: JobsTableRow): Cell | null {
 /** What waits to be paid, else what was, else what was told. */
 function centsOf(job: JobsTableRow): number | null {
   if (job.waitingEstimateCents !== undefined) return job.waitingEstimateCents;
-  if (job.unpaidInvoice) return job.unpaidInvoice.totalCents;
+  const owed = owedOn(job);
+  if (owed) return owed.cents;
   if (job.status === "canceled") return null;
   return job.status === "done" ? paidCents(job) : job.quotedPriceCents;
 }
@@ -114,7 +119,59 @@ function techOf(job: JobsTableRow, { me, worksAlone }: ListLook): PickRow["tech"
   return { name, shownName: isMe ? t("day.you") : firstNameOf(job.techName) || name };
 }
 
-function listRow(job: JobsTableRow, timeZone: string, look: ListLook): ListRow {
+/** A button stands at the row's end, so what is owed or the time goes in the line. Null with no button. */
+function wordsBesideButton(
+  { job, time, tech, canGive, canMarkPaid, price }: Omit<ListRow, "phone">,
+  work: readonly (string | null)[],
+): (DayRowWords & { lineColor?: StepColor }) | null {
+  if (canMarkPaid) {
+    const owed = owedOn(job)?.cents ?? null;
+    const words = owed === null ? price : t("day.owed", { amount: dayMoneyText(owed) });
+    return { line: said([...work, words]), lineColor: "late" };
+  }
+  return canGive && tech === null ? { line: said([time, ...work]) } : null;
+}
+
+/** Who and when: the time or the money at the end, over the step or what is not paid yet. */
+function phoneWords(
+  row: Omit<ListRow, "phone">,
+  { me, worksAlone }: ListLook,
+  timeZone: string,
+): ListRow["phone"] {
+  const { job, time, tech } = row;
+  const { words: under, color: underColor } = (owedOn(job) !== null && row.paid) || row.step;
+  const isMine = !worksAlone && job.techId !== null && job.techId === me;
+  const work = [
+    job.urgent && !isClosed(job) ? t("day.urgent") : null,
+    job.customerName ? job.jobType.name : null,
+  ];
+  return {
+    ...(isMine && { mark: t("day.you") }),
+    ...(wordsBesideButton(row, work) ?? {
+      line: said([
+        ...work,
+        tech && !isMine ? tech.shownName : placeOf(job),
+        // The money stands at the end.
+        priced(row) ? time : null,
+        originalText(job, timeZone),
+      ]),
+      end: {
+        top: priced(row) ?? time,
+        under,
+        underColor,
+      },
+    }),
+  };
+}
+
+const placeOf = ({ address }: JobsTableRow) => (address ? shortAddress(address) : null);
+const priced = ({ job, price }: Pick<ListRow, "job" | "price">) =>
+  job.status === "done" ? price : null;
+
+const said = (parts: readonly (string | null)[]) => parts.filter(Boolean).join(", ");
+
+/** `day`: stands where the time does, in a group of many days. */
+function listRow(job: JobsTableRow, timeZone: string, look: ListLook, day?: string): ListRow {
   const { customerName, jobType, address } = job;
   const line = [
     // First: the end of a long line is cut.
@@ -126,13 +183,15 @@ function listRow(job: JobsTableRow, timeZone: string, look: ListLook): ListRow {
     .filter(Boolean)
     .join(", ");
   const cents = centsOf(job);
-  const unpaid = look.isUnpaidOnly ? job.unpaidInvoice : null;
-  return {
+  const canMarkPaid = look.isUnpaidOnly && owedOn(job) !== null;
+  const row = {
     job,
     // The file of an imported job has a day and no time (B856).
-    time: job.imported
-      ? t("jobs.imported.tag")
-      : formatTime(job.start, { locale: DEFAULT_LOCALE, timeZone }),
+    time:
+      day ??
+      (job.imported
+        ? t("jobs.imported.tag")
+        : formatTime(job.start, { locale: DEFAULT_LOCALE, timeZone })),
     title: customerName ?? jobTitle(job),
     ...(line && { line }),
     tech: techOf(job, look),
@@ -141,10 +200,11 @@ function listRow(job: JobsTableRow, timeZone: string, look: ListLook): ListRow {
       CAN_CHANGE.includes(job.status) &&
       !(look.worksAlone && job.techId !== null),
     step: stepCell(job, look.now),
-    price: cents === null ? null : dayMoneyText(cents),
-    paid: unpaid ? null : paidCell(job),
-    unpaid,
+    price: cents === null ? (job.notPaid ? t("jobs.list.noPrice") : null) : dayMoneyText(cents),
+    paid: canMarkPaid ? null : paidCell(job),
+    canMarkPaid,
   };
+  return { ...row, phone: phoneWords(row, look, timeZone) };
 }
 
 const byStart = (a: JobsTableRow, b: JobsTableRow) => Date.parse(a.start) - Date.parse(b.start);
@@ -198,7 +258,7 @@ export function listGroups(page: JobsTablePage, look: ListLook): ListGroup[] {
             title: t("jobs.band.needsYou"),
             color: "needsTech" as const,
             ...(knowsNeeding && endOf(left.length)),
-            rows: left.map((job) => ({ ...row(job), time: monthDay(job.start, timeZone) })),
+            rows: left.map((job) => listRow(job, timeZone, look, monthDay(job.start, timeZone))),
           },
         ]),
     ...days.map((day): ListGroup => {

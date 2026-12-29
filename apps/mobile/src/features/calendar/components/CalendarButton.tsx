@@ -4,17 +4,19 @@ import { tokens } from "@jovi/shared";
 import { IconButton, themed } from "@jovi/ui";
 import { View } from "react-native";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { useSignedIn } from "../../auth";
 import { canOpenCalendar } from "../calendar";
 
 export function CalendarButton({ onOpen }: { onOpen: () => void }) {
   const styles = useStyles();
   const signedIn = useSignedIn();
+  const isNewLook = useIsNewLook();
   if (!signedIn || !canOpenCalendar(signedIn.businesses)) return null;
   return (
-    <View style={styles.round}>
+    <View style={isNewLook ? undefined : styles.round}>
       <IconButton
-        look="bare"
+        look={isNewLook ? "round" : "bare"}
         size={44}
         icon="calendar"
         accessibilityLabel={t("calendar.open")}

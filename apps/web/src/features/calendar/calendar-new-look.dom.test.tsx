@@ -90,6 +90,14 @@ describe("Calendar in the new look: the seven days", () => {
     expect(shown()).toContain("December 22 to 28");
   });
 
+  // The whole window on the web (B952).
+  it("Given Calendar, then the days' arrows, Today and Day / Week are in the page's top", async () => {
+    await openCalendar(<CalendarPage />);
+
+    const top = document.querySelector("h1")?.closest("header")?.textContent;
+    for (const part of ["December 22 to 28", "Today", "Day", "Week"]) expect(top).toContain(part);
+  });
+
   it("Given a day is pressed, then it shows with no new read and the seven stay; Today goes back", async () => {
     const wed = wednesday();
     world.jobs.push(wed);

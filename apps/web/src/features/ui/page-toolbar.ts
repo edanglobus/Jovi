@@ -5,6 +5,8 @@ import { createContext, type ReactNode, useLayoutEffect } from "react";
 // them, so the shell keeps its own line and they never go missing. Null on a phone and in no shell.
 interface Slot {
   toolbar: ReactNode;
+  /** It is only the bell, beside the title (a phone's window with the bar at its foot, B950). */
+  isCorner?: boolean;
   /** Says a header draws the toolbar; the answer gives it back. */
   claim: () => () => void;
 }

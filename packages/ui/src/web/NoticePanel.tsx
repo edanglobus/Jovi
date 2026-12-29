@@ -33,7 +33,7 @@ export function NoticeBell({ label, news, panelId, onPress, ref }: NoticeBellPro
         aria-haspopup="dialog"
         aria-controls={panelId}
         onClick={onPress}
-        className="w-10 px-0"
+        className="w-10 px-0 phone:text-text-link"
       />
       {news ? (
         <>
@@ -70,7 +70,7 @@ export function NoticePanel({ id, title, action, close, children }: NoticePanelP
       role="dialog"
       aria-label={title}
       className={cn(
-        "absolute end-0 top-full z-30 mt-2 flex max-h-[70vh] w-[min(380px,calc(100vw-32px))] flex-col overflow-hidden rounded-card border border-solid border-border-default bg-bg-surface font-sans text-text-primary",
+        "absolute end-0 top-full z-30 mt-2 flex max-h-[min(70vh,calc(100dvh-88px-var(--tab-bar-room,0px)))] w-[min(380px,calc(100vw-32px))] flex-col overflow-hidden rounded-card border border-solid border-border-default bg-bg-surface font-sans text-text-primary",
         FLOAT_SHADOW,
       )}
     >

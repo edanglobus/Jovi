@@ -2,6 +2,8 @@
 // source, payment method). Tapping the picked one clears it.
 import { type ReactNode, useState } from "react";
 import { Pressable, type PressableProps, ScrollView, Text, View } from "react-native";
+import { useNewGroups } from "../group-look";
+import { RoundPill } from "./RoundPill";
 
 /** The page's own side room, given back so the first and last chip stand on the page's edge. */
 const ONE_LINE = { paddingHorizontal: 16, gap: 8 } as const;
@@ -20,6 +22,7 @@ export function ChoiceChips<T extends string>({
   disabled = false,
   more,
   oneLine = false,
+  hideLabel = false,
 }: {
   label: string;
   choices: readonly Choice<T>[];
@@ -32,10 +35,19 @@ export function ChoiceChips<T extends string>({
   more?: { label: string; onMore: () => void } | undefined;
   /** One line that moves sideways, out to the page's edges (names can be many and long). */
   oneLine?: boolean;
+  /** Keeps the label for screen readers only: what stands over the chips says it already. */
+  hideLabel?: boolean;
 }) {
+  const isNew = useNewGroups();
   return (
     <View role="radiogroup" aria-label={label} className="gap-1.5">
-      <Text className="font-sans text-label font-[500] text-text-secondary">{label}</Text>
+      {hideLabel ? null : (
+        <Text
+          className={`font-sans ${isNew ? "px-1 text-title leading-[24px] text-text-primary" : "text-label font-[500] text-text-secondary"}`}
+        >
+          {label}
+        </Text>
+      )}
       {/* The chips are 40 high in a 44 target, so the rows keep 8 between them. */}
       <Line isOne={oneLine}>
         {choices.map((choice) => {
@@ -87,7 +99,13 @@ function Line({ isOne, children }: { isOne: boolean; children: ReactNode }) {
   );
 }
 
-function Chip({ label, on, ...props }: PressableProps & { label: string; on: boolean }) {
+type ChipProps = Omit<PressableProps, "children" | "style"> & { label: string; on: boolean };
+
+function Chip(props: ChipProps) {
+  return useNewGroups() ? <RoundPill {...props} /> : <LinedChip {...props} />;
+}
+
+function LinedChip({ label, on, ...props }: ChipProps) {
   const [pressed, setPressed] = useState(false);
   const rest = pressed ? "bg-bg-selected" : "bg-bg-surface";
   return (

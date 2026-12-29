@@ -11,7 +11,9 @@ import {
 } from "@jovi/shared";
 import { t } from "../../i18n";
 import { type CloseBody, type CloseForm, customerPays } from "./close-form";
+import { savedOwed } from "./close-outbox";
 import { previewOf } from "./close-send";
+import { notPaidWords, owedOf, whoseJob } from "./not-paid";
 
 export const askTitle = (customerName: string | null, form: CloseForm): string =>
   closeAskTitle(customerName, customerPays(form), t);
@@ -36,17 +38,30 @@ export function askLine(view: PreviewView): string | undefined {
 export type EndWords = ClosedWords;
 
 /** Null: the customer canceled, which has its own page. */
-export const closedWords = (close: JobClose): EndWords | null =>
-  close.money ? sharedWords(close.money, t) : null;
+export function closedWords(close: JobClose, hasShare: boolean): EndWords | null {
+  if (close.money) return sharedWords(close.money, t);
+  const owed = owedOf(close);
+  return owed === undefined ? null : notPaidWords(owed, whoseJob(null, hasShare));
+}
 
 /** Closed with no signal: what they keep, when the API said it before the signal went. Refused: nothing is theirs yet. */
 export function savedWords(
-  body: Extract<CloseBody, { result: "done" }>,
+  body: Exclude<CloseBody, { result: "customer_canceled" }>,
   view: PreviewView,
   { hasShare, state }: { hasShare: boolean; state: "waiting" | "sent" | "refused" },
 ): EndWords {
   const now = t(`close.savedNow.${state}`);
   if (state === "refused") return { title: t("close.end.notClosed"), line: now, notes: [] };
+  if (body.result === "not_paid") {
+    const words = notPaidWords(
+      savedOwed(body),
+      whoseJob(null, hasShare),
+      state === "waiting"
+        ? { title: t("close.savedDone"), toGet: t("close.notPaid.toGetSaved") }
+        : undefined,
+    );
+    return { ...words, notes: [...words.notes, now] };
+  }
   const preview = previewOf(body, view);
   if (!preview) {
     const later = hasShare ? [t("close.savedSplitLater")] : [];

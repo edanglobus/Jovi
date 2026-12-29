@@ -6,6 +6,8 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-29 [web] Two neighbors with the same `key` (both the business's id): React left the first one standing after it
+  was hidden, and only said so in the console -> a key names the part too (`day ${id}`)
 - 2026-12-28 [web] The words of the contract's docs (`summary`, `when`, `.describe`) were 20 KB of the web's first load,
   so each new route made it heavier -> the web build cuts them (`apps/web/scripts/contract-without-docs.ts`)
 - 2026-12-28 [db] `assign_job` leaves an offer `accepted`, the same as the tech's own accept -> to know who took a job, read
@@ -1647,3 +1649,12 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-29 [web] (B908) blocks of a day are drawn at least one line high, so what starts right after a short job is hidden under it -> `topUnder` in `@jovi/ui` draws the free spot below the block, not at the job's end
 - 2026-12-29 [web] (B911) offline a query waits (`fetchStatus` "paused") with `isLoading` and `isError` both false, so a search said "nothing fits" -> an empty state asks for `data`, or checks "paused" too
 - 2026-12-29 [web] (B927) a question that lived in the bar of the chosen jobs went away, with its error, as soon as the list read again -> hold a question about rows (and its call) in the page, with its own copy of the rows
+- 2026-12-29 [db] (B933) a done job could suddenly have no money, and the reads that took "done" for "paid" were in five modules: reports, ask about a line, remove a tech, receipts, Insights -> when a state gets a new meaning, grep every function that names it (`status = 'done'`) and list each one in the spec
+- 2026-12-29 [db] (B933) Postgres 16 with pgTAP runs in the cloud container (`pg_ctlcluster 16 main start`, stub and migrations into a database, `pg_prove -d <db>`), about 2 s for all migrations -> run pgTAP and `vitest.db.config.ts` there instead of waiting for CI; four API shards at once overload it
+- 2026-12-29 [mobile] (B933) a whole phone screen draws in 6 s with `storybook build -c <throwaway config>` where a `resolveId` plugin points `auth` and the Expo modules at two stub files; the dev server fails on react-native-svg -> build it, take pictures with Playwright, and keep the folder out of the repo: the boundaries check reads it
+- 2026-12-29 [mobile] (B933) the new look has its own words for Today (`day-look.ts`, `tech-day.ts`) beside the old ones, and one was missed -> a new state of a job is checked in both looks until the old one goes
+- 2026-12-29 [mobile] (B948) pictures for Edan of a changed screen showed its old look, because only some pages were rebuilt -> a screen that goes into a picture is in the approved look first; a part of a page in both looks has its tests for both (`useIsNewLook` from a `vi.hoisted` value)
+- 2026-12-29 [ui] the phone Jobs screens were "in the new look" by their tokens and still read as the old design next to the approved picture: other pills, sizes, lines, order of answers (B948) -> before a screen is shown, put it beside its picture in `design/` at the same width and fix every difference
+- 2026-12-29 [mobile] (B909) the Calendar opens scrolled to now, so "these jobs may be old" at the top of the page was never seen -> on a page that opens further down, a warning stands over the scroll view, not in it
+- 2026-12-29 [web] (B950) Today scrolled for a card nobody measured, and a grid's fixed `100dvh - 200px` was too tall after its header grew -> open every page at 1440x900, 1280x720 and 390x844 and read `scrollHeight - innerHeight`; `scripts/e2e/local-stack.mjs` serves the built web app with the real API
+- 2026-12-29 [web] (B952) `position: sticky` did nothing in a `display: grid` list: a grid item sticks only inside its own row -> a list with a part that stays is a flex column. What sticks under the page's top uses `top: var(--page-top)`, which `PageHeader` measures

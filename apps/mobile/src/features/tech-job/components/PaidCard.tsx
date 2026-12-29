@@ -1,10 +1,18 @@
 // Close the job, the first card (design/v4/ux-review/phone-close-job.png): the price, how they
 // paid, and who has the money now.
 import { tokens } from "@jovi/shared";
-import { AmountInput, Card, Segmented } from "@jovi/ui";
+import { AmountInput, Card, Checkbox, FormNote, Segmented } from "@jovi/ui";
 import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
-import { type CloseForm, howOf, pickHow, pickMethod, pickPaidTo, typedAmount } from "../close-form";
+import {
+  type CloseForm,
+  howOf,
+  pickHow,
+  pickMethod,
+  pickNotPaid,
+  pickPaidTo,
+  typedAmount,
+} from "../close-form";
 
 // Built on each render, so the words follow the locale (constants-and-text.md).
 const hows = () =>
@@ -14,7 +22,7 @@ const hows = () =>
   }));
 const others = () =>
   (["check", "venmo"] as const).map((value) => ({ value, label: t(`close.method.${value}`) }));
-const receivers = (techName: string | null) => [
+export const receivers = (techName: string | null) => [
   {
     value: "tech" as const,
     label: techName ? t("close.owner.hasIt", { name: techName }) : t("close.paidTo.tech"),
@@ -22,25 +30,32 @@ const receivers = (techName: string | null) => [
   { value: "business" as const, label: t("close.paidTo.business") },
 ];
 
+export interface PaidProps {
+  form: CloseForm;
+  /** The price told on the phone until one is typed. */
+  amountText: string;
+  isTold: boolean;
+  /** Under another price: "$160", what was told on the phone. */
+  told: string | null;
+  /** The tech's, when an owner closes (B522); null: the tech closes. */
+  techName: string | null;
+  asksWho: boolean;
+  /** Under Not paid yet: what comes later. */
+  notPaidHint: string;
+  disabled: boolean;
+  onChange: (form: CloseForm) => void;
+}
+
 export function PaidCard({
   form,
   amountText,
   isTold,
   techName,
   asksWho,
+  notPaidHint,
   disabled,
   onChange,
-}: {
-  form: CloseForm;
-  /** The price told on the phone until one is typed. */
-  amountText: string;
-  isTold: boolean;
-  /** The tech's, when an owner closes (B522); null: the tech closes. */
-  techName: string | null;
-  asksWho: boolean;
-  disabled: boolean;
-  onChange: (form: CloseForm) => void;
-}) {
+}: PaidProps) {
   const { paymentMethod } = form;
   const otherMethod = paymentMethod === "check" || paymentMethod === "venmo" ? paymentMethod : null;
   return (
@@ -82,6 +97,15 @@ export function PaidCard({
             onValueChange={(who) => onChange(pickPaidTo(form, who))}
           />
         ) : null}
+        <View>
+          <Checkbox
+            label={t("close.notPaid")}
+            checked={form.notPaid}
+            disabled={disabled}
+            onCheckedChange={(notPaid) => onChange(pickNotPaid(form, notPaid))}
+          />
+          {form.notPaid ? <FormNote announce>{notPaidHint}</FormNote> : null}
+        </View>
       </View>
     </Card>
   );

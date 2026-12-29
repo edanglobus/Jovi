@@ -17,6 +17,7 @@ import {
 } from "@jovi/shared";
 import { personName, t } from "../../i18n";
 import { commas, originalText } from "../job-words";
+import { owedAmount } from "../not-paid";
 
 type Businesses = Readonly<Record<string, readonly string[]>>;
 
@@ -181,8 +182,10 @@ export function customerFacts(customer: CustomerCard, timeZone: string, now: Dat
   };
 }
 
-/** What an open job was quoted and a done one paid; nothing when canceled. */
-function jobMoney({ status, amountCents, quotedPriceCents }: JobSearchRow): string | undefined {
+/** What an open job was quoted and a done one paid, or what is still owed (B933); nothing when canceled. */
+function jobMoney(job: JobSearchRow): string | undefined {
+  const { status, amountCents, quotedPriceCents } = job;
+  if (job.notPaid) return owedAmount(job);
   if (status === "done") return amountCents === null ? undefined : money(amountCents);
   if (status === "canceled" || quotedPriceCents === null) return undefined;
   return t("search.quote", { amount: money(quotedPriceCents) });
@@ -195,7 +198,7 @@ export function cardJobRow(job: JobSearchRow, timeZone: string, now: Date) {
     // An imported job has only the tech's name of the file.
     ...(job.techId ? [personName(job.techName)] : job.techName ? [job.techName] : []),
     // The money of a job says it is done: only another status is said.
-    ...(job.status === "done" && job.amountCents !== null
+    ...(job.status === "done" && (job.amountCents !== null || job.notPaid)
       ? []
       : [t(`status.${statusWord(job.status)}`)]),
     originalText(job, timeZone),

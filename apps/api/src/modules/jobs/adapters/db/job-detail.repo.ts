@@ -11,6 +11,7 @@ import {
 import { z } from "zod";
 import { type Db, utcTime as utc } from "../../../../platform/db";
 import type { JobDetailRepo } from "../../application/ports";
+import { notPaidRow } from "./job-search.repo";
 import { nextTimeNoteRow } from "./next-time-notes.repo";
 import { jobThanksRow } from "./thanks.repo";
 
@@ -94,6 +95,7 @@ const detailRow = z
       .nullable(),
     // Left out by a database from before B855.
     imported: importedRow.nullish(),
+    not_paid: notPaidRow,
     custom_field_list: customFieldListSchema,
     open_offers: z.array(
       z.object({ tech_id: z.uuid(), tech_name: z.string().nullable(), sent_at: utc }),
@@ -142,6 +144,7 @@ const detailRow = z
       jobPercent: j.job_percent,
       customer: j.customer,
       imported: j.imported ?? null,
+      notPaid: j.not_paid,
       customFieldList: j.custom_field_list,
       openOffers: j.open_offers.map((o) => ({
         techId: o.tech_id,

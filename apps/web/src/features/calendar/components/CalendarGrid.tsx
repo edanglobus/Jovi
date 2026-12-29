@@ -1,7 +1,7 @@
 import { type Calendar, type JobStatus, nowLine, type TimeOff, type TodayTech } from "@jovi/shared";
 import { CalendarDay, CalendarWeek, DotLegend } from "@jovi/ui/web";
 import { headStatus } from "../../jobs";
-import { usePhoneWindow } from "../../shell";
+import { usePhoneWindow } from "../../ui";
 import type { PreviewBlock } from "../assign";
 import { dayView, type JobActions, weekView } from "../blocks";
 import {
@@ -67,23 +67,25 @@ export function CalendarGrid(props: CalendarGridProps) {
         now={minute === null ? undefined : { minute, label: timeLabel(minute) }}
         columns={dayView(props, actions, slots)}
         isPlain={props.look !== undefined}
+        isFull={props.look !== undefined}
       />
     );
   }
+  const week = {
+    label: weekTitle(from),
+    days: weekHeads(from, today).map(({ day, ...head }) => ({
+      ...head,
+      id: day,
+      onOpen: () => props.onOpenDay(day),
+    })),
+    rows: weekView(props, actions),
+  };
+  // In the new look each card says its step.
+  if (props.look) return <CalendarWeek {...week} isPlain isFull />;
   return (
     <div style={{ display: "grid", gap: "var(--space-xl)" }}>
-      <CalendarWeek
-        label={weekTitle(from)}
-        days={weekHeads(from, today).map(({ day, ...head }) => ({
-          ...head,
-          id: day,
-          onOpen: () => props.onOpenDay(day),
-        }))}
-        rows={weekView(props, actions)}
-        isPlain={props.look !== undefined}
-      />
-      {/* In the new look each card says its step. */}
-      {props.look ? null : <DotLegend items={LEGEND.map((status) => headStatus({ status }))} />}
+      <CalendarWeek {...week} />
+      <DotLegend items={LEGEND.map((status) => headStatus({ status }))} />
     </div>
   );
 }

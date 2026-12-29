@@ -10,6 +10,7 @@ export { type CloseRights, closeShown } from "./close";
 export { GiveCheck } from "./components/GiveCheck";
 export { JobPanel } from "./components/JobPanel";
 export { LateAssigns } from "./components/LateAssigns";
+export { MarkJobPaid } from "./components/MarkJobPaid";
 export { TechBusyDialog, type TechBusyProps } from "./components/TechBusyDialog";
 export { TechPick } from "./components/TechPick";
 export { jobsSearch } from "./drill";
@@ -21,9 +22,12 @@ export { type JobPanelView, useJobPanel } from "./hooks/use-job-panel";
 // The calendar's and Today's assigns that failed late (B470), for `LateAssigns`.
 export { type LateAssign, useLateAssigns } from "./hooks/use-late-assigns";
 export { type LateFailure, lateOnce } from "./hooks/use-late-failures";
+// Mark paid of a job closed as not paid (B933), from Jobs to settle.
+export { type MarkJobPaidView, useMarkJobPaid } from "./hooks/use-mark-job-paid";
 export { useOwnStep } from "./hooks/use-own-step";
 export { jobTitle, originalText } from "./jobs";
 export { stepCell } from "./list-look";
+export type { UnpaidJob } from "./mark-paid";
 export { JobsPage } from "./pages/jobs-page";
 export { callTech, headStatus, spanSince, spanText } from "./table";
 // Team says where each tech is as Today does (B915).

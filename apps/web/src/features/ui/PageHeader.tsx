@@ -9,6 +9,7 @@ export function PageHeader({
   avatar,
   subtitle,
   actions,
+  tools,
   isOneRow = false,
 }: {
   title: string;
@@ -18,31 +19,38 @@ export function PageHeader({
   avatar?: string;
   subtitle?: string;
   actions?: ReactNode;
+  /** What works on the page's list; in the new look a part of the low top (B952). */
+  tools?: ReactNode;
   /** One short button and a short title: on a phone too they share the row. */
   isOneRow?: boolean;
 }) {
   // Read with a Consumer, not a hook: node tests call hook-free pages as plain functions.
   return (
     <PageToolbarSlot>
-      {(slot) => (
-        <WebPageHeader
-          title={title}
-          eyebrow={eyebrow}
-          {...(avatar !== undefined && { avatar })}
-          subtitle={subtitle}
-          isOneRow={isOneRow}
-          actions={
-            slot ? (
-              <>
-                {actions}
-                <Claimed claim={slot.claim}>{slot.toolbar}</Claimed>
-              </>
-            ) : (
-              actions
-            )
-          }
-        />
-      )}
+      {(slot) => {
+        const toolbar = slot ? <Claimed claim={slot.claim}>{slot.toolbar}</Claimed> : null;
+        return (
+          <WebPageHeader
+            title={title}
+            eyebrow={eyebrow}
+            {...(avatar !== undefined && { avatar })}
+            subtitle={subtitle}
+            isOneRow={isOneRow}
+            tools={tools}
+            corner={slot?.isCorner ? toolbar : null}
+            actions={
+              toolbar && !slot?.isCorner ? (
+                <>
+                  {actions}
+                  {toolbar}
+                </>
+              ) : (
+                actions
+              )
+            }
+          />
+        );
+      }}
     </PageToolbarSlot>
   );
 }

@@ -16,7 +16,7 @@ import {
 import { A, savedClose, scheduled, TECH, workOf } from "../../../test/today.fake";
 import { CloseJobScreen } from "./screens/CloseJobScreen";
 
-const phone = vi.hoisted(() => ({ list: null as unknown }));
+const phone = vi.hoisted(() => ({ list: null as unknown, isNewLook: true }));
 
 vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
 vi.mock("react-native", async () => (await import("../../../test/screen.fake")).reactNative());
@@ -32,7 +32,7 @@ vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).e
 vi.mock("expo-crypto", async () => (await import("../../../test/screen.fake")).expoCrypto());
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
 vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shell());
-vi.mock("../appearance", () => ({ useIsNewLook: () => true }));
+vi.mock("../appearance", () => ({ useIsNewLook: () => phone.isNewLook }));
 vi.mock("../brand", () => ({ MascotCheer: "MascotCheer" }));
 vi.mock("../my-schedule", async () => {
   const { valueOrThrow } = await import("../auth");
@@ -90,6 +90,7 @@ beforeEach(async () => {
   await start("2026-12-22T15:41:00.000Z");
   seen.businesses = { [A]: TECH };
   phone.list = null;
+  phone.isNewLook = true;
 });
 afterEach(async () => {
   await leave();
@@ -122,6 +123,62 @@ describe("Close the job", () => {
     ]);
     await page.press("Next job");
     expect(seen.router.dismissTo).toHaveBeenCalledWith("/today");
+  });
+
+  // Spec: agent-os/specs/2026-12-29-1700-close-not-paid (B933)
+  const closedNotPaid = (totalCents: number | null) => () =>
+    good({
+      close: { jobId: row.id, result: "not_paid", money: null, notPaid: { totalCents } },
+    });
+
+  it("Given Not paid yet, then the job closes with the price told, and the page says what is to get", async () => {
+    const { page, api } = await openClose({ closeJob: closedNotPaid(16_000) });
+    await page.press("Not paid yet");
+    expect(api.asked("closeJob")).toHaveLength(1);
+    expect(api.asked("closeJob")[0]?.body).toMatchObject({
+      result: "not_paid",
+      amountCents: 16_000,
+    });
+    expect(page.parts("BluePage")).toEqual([
+      expect.objectContaining({
+        title: "$160.00",
+        line: "to get from the customer. The job is closed.",
+      }),
+    ]);
+  });
+
+  it("Given no price, then only Not paid yet closes it, and it says the price comes later", async () => {
+    const { page, api } = await openClose(
+      { closeJob: closedNotPaid(null) },
+      { quotedPriceCents: null },
+    );
+    expect(page.button("Close job")).toMatchObject({ disabled: true });
+    await page.pick("Not paid yet");
+    expect(page.parts("ChoiceChips")[0]).toMatchObject({ picked: "not_paid" });
+    const [ways] = page.parts("ChoiceChips") as unknown as [{ choices: { label: string }[] }];
+    expect(ways.choices.map(({ label }) => label)).toEqual([
+      "Cash",
+      "Card",
+      "Zelle",
+      "Check",
+      "Venmo",
+      "Not paid yet",
+    ]);
+    expect(page.words()).toContain("You add the price when it's paid.");
+    expect(page.words()).not.toContain("Who has the money?");
+    await page.press("Close, not paid");
+    expect(api.asked("closeJob")[0]?.body).toMatchObject({ result: "not_paid", parts: [] });
+    expect(page.parts("BluePage")[0]).toMatchObject({ line: "The customer didn't pay yet." });
+  });
+
+  it("Given another price is typed, then the one told on the phone stays under it", async () => {
+    const { page } = await openClose();
+    await page.press("The amount was different");
+    expect(page.words()).not.toContain("The price told was $160.");
+    const [price] = page.parts("AmountInput") as [{ onChangeText: unknown }];
+    (price.onChangeText as (text: string) => void)("$180");
+    await settle();
+    expect(page.words()).toContain("The price told was $160.");
   });
 
   it("Given Other, then it asks which one, and Back returns", async () => {
@@ -191,14 +248,12 @@ describe("Close the job", () => {
     expect(page.parts("BluePage")).toHaveLength(1);
   });
 
-  it("Given a close by Venmo failed, then the full form opens with Other and Venmo picked", async () => {
+  it("Given a close by Venmo failed, then the full form opens with Venmo picked", async () => {
     const { page } = await openClose({ closeJob: () => bad("internal_error", 500) });
     await page.press("Other");
     await page.press("Venmo");
     await page.press("The amount was different");
-    expect(page.parts("Segmented").map(({ value }) => value)).toEqual(
-      expect.arrayContaining(["other", "venmo"]),
-    );
+    expect(page.parts("ChoiceChips")[0]).toMatchObject({ picked: "venmo" });
   });
 
   it("Given two answers in one moment, then one close goes and its answer stays", async () => {
@@ -262,5 +317,52 @@ describe("Close the job", () => {
     expect(page.canPress("Cash")).toBe(false);
     await page.press("Back to Today");
     expect(seen.router.dismissTo).toHaveBeenCalledWith("/today");
+  });
+});
+
+// The two looks stand side by side until B920 (ADR 0028).
+describe("the full form before the new look", () => {
+  beforeEach(() => {
+    phone.isNewLook = false;
+  });
+
+  it("Given no price, then only the Not paid yet box closes it, and it says the price comes later", async () => {
+    const { page, api } = await openClose(
+      {
+        closeJob: () =>
+          good({
+            close: {
+              jobId: row.id,
+              result: "not_paid",
+              money: null,
+              notPaid: { totalCents: null },
+            },
+          }),
+      },
+      { quotedPriceCents: null },
+    );
+    expect(page.button("Close job")).toMatchObject({ disabled: true });
+    const [box] = page.parts("Checkbox") as [{ onCheckedChange: unknown }];
+    expect(box).toMatchObject({ label: "Not paid yet", checked: false });
+    (box.onCheckedChange as (on: boolean) => void)(true);
+    await settle();
+    expect(page.words()).toContain("You add the price when it's paid.");
+    expect(page.words()).not.toContain("Who has the money?");
+    await page.press("Close, not paid");
+    expect(api.asked("closeJob")[0]?.body).toMatchObject({ result: "not_paid", parts: [] });
+  });
+
+  it("Given Other, then Venmo is picked in its own row", async () => {
+    const { page } = await openClose();
+    const pick = async (at: number, value: string) => {
+      const row = page.parts("Segmented")[at] as { onValueChange: (value: string) => void };
+      row.onValueChange(value);
+      await settle();
+    };
+    await pick(0, "other");
+    await pick(1, "venmo");
+    expect(page.parts("Segmented").map(({ value }) => value)).toEqual(
+      expect.arrayContaining(["other", "venmo"]),
+    );
   });
 });

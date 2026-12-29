@@ -50,6 +50,7 @@
 
 [data-background="servlex"] > * .appearance-card > :last-child {
   border-radius: 20px;
+  --pill-fill: var(--color-bg-selected);
   background: var(--card-fill);
 }
 

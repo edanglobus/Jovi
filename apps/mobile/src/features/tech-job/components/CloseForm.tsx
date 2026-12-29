@@ -3,12 +3,16 @@
 import { type Cents, formatMoney, MAX_NEXT_TIME_NOTE, missingForClose } from "@jovi/shared";
 import { Button, FormNote, GroupCard, Input, SheetPage } from "@jovi/ui";
 import { errorMessage, t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
+import { moneyText } from "../../job-words";
 import { useCloseInsets } from "../../shell";
 import { customerPays, emailProblem, isQuote } from "../close-form";
 import type { ClosePage } from "../hooks/use-close-page";
+import { notPaidHint, type WhoseJob } from "../not-paid";
 import type { CloseMode } from "../routes";
 import { PhotoRow, photoWaitsNote } from "./ClosePhoto";
 import { PaidCard } from "./PaidCard";
+import { PaidPart } from "./PaidPart";
 import { PartsConfirm } from "./PartsConfirm";
 import { PartsRow } from "./PartsRow";
 import { SplitCard } from "./SplitCard";
@@ -18,12 +22,14 @@ export function CloseForm({
   page,
   mode,
   businessName,
+  whose,
   onBack,
 }: {
   page: ClosePage;
   mode: CloseMode;
   /** For a person in several businesses (B436); null: they know which. */
   businessName: string | null;
+  whose: WhoseJob;
   onBack: () => void;
 }) {
   const insets = useCloseInsets();
@@ -43,24 +49,32 @@ export function CloseForm({
         footer={<Footer page={page} isCanceled={isCanceled} onBack={onBack} />}
         {...insets}
       >
-        {isChanged ? null : isCanceled ? <Reason page={page} /> : <Done page={page} />}
+        {isChanged ? null : isCanceled ? (
+          <Reason page={page} />
+        ) : (
+          <Done page={page} whose={whose} />
+        )}
       </SheetPage>
       <PartsConfirm page={page} />
     </>
   );
 }
 
-function Done({ page }: { page: ClosePage }) {
+function Done({ page, whose }: { page: ClosePage; whose: WhoseJob }) {
   const { filled, form, setForm, sending, preview, priceTold } = page;
   const waits = photoWaitsNote(page);
+  const Paid = useIsNewLook() ? PaidPart : PaidCard;
+  const isTold = isQuote(filled, priceTold);
   return (
     <>
-      <PaidCard
+      <Paid
         form={form}
         amountText={filled.amountText}
-        isTold={isQuote(filled, priceTold)}
+        isTold={isTold}
+        told={isTold || priceTold === null ? null : moneyText(priceTold)}
         techName={page.techName}
         asksWho={page.asksWhoPaid}
+        notPaidHint={notPaidHint(filled.amountText, whose)}
         disabled={sending}
         onChange={setForm}
       />
@@ -89,6 +103,7 @@ function NextTime({ page }: { page: ClosePage }) {
       placeholder={t("close.nextTime.placeholder")}
       maxLength={MAX_NEXT_TIME_NOTE}
       multiline
+      isCard
       disabled={sending}
     />
   );
@@ -113,6 +128,7 @@ function Email({ page }: { page: ClosePage }) {
       autoCorrect={false}
       maxLength={254}
       ltr
+      isCard
     />
   );
 }
@@ -125,11 +141,18 @@ function Reason({ page }: { page: ClosePage }) {
       onChangeText={page.setReason}
       maxLength={300}
       multiline
+      isCard
       disabled={page.sending}
       {...(page.reasonNeeded && { error: t("close.reasonNeeded") })}
     />
   );
 }
+
+/** With no price, Not paid yet is the other way to close. */
+const missingText = (missing: NonNullable<ReturnType<typeof missingForClose>>): string =>
+  missing === "price" || missing === "priceAndHow"
+    ? t(`close.missing.orNotPaid.${missing}`)
+    : t(`close.missing.${missing}`);
 
 function Footer({
   page,
@@ -141,9 +164,14 @@ function Footer({
   onBack: () => void;
 }) {
   const problem = problemOf(page);
+  const isNewLook = useIsNewLook();
   const { filled } = page;
   const amount = formatMoney(customerPays(filled) as Cents);
-  const label = filled.amountText ? t("close.sendAmount", { amount }) : t("close.send");
+  const label = filled.notPaid
+    ? t("close.sendNotPaid")
+    : filled.amountText
+      ? t("close.sendAmount", { amount })
+      : t("close.send");
   const missing = isCanceled ? null : missingForClose({ ...filled, amount: filled.amountText });
   return (
     <>
@@ -152,7 +180,7 @@ function Footer({
           {problem}
         </FormNote>
       ) : missing ? (
-        <FormNote align="center">{t(`close.missing.${missing}`)}</FormNote>
+        <FormNote align="center">{missingText(missing)}</FormNote>
       ) : null}
       {page.outcome?.kind === "changed" ? (
         <Button variant="secondary" onPress={onBack}>
@@ -160,7 +188,7 @@ function Footer({
         </Button>
       ) : (
         <Button
-          icon="check"
+          {...(!isNewLook && { icon: "check" as const })}
           loading={page.sending}
           loadingLabel={t(isCanceled ? "close.sendingCanceled" : "close.sending")}
           disabled={!page.canSend}

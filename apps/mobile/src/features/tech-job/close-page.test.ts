@@ -15,7 +15,7 @@ describe("Close the job on one page", () => {
   it("Given a done close, then amount, split, tax, parts, photo, the note for next time and email are on one page over one button", () => {
     const form = read("./components/CloseForm.tsx");
     const places = [
-      "<PaidCard",
+      "<Paid",
       "<SplitCard",
       "<TaxRow",
       "<PartsRow",
@@ -80,7 +80,7 @@ describe("Close the job on one page", () => {
       money: { amountCents: 14000, techPercent: 0, techShareCents: 0, balanceChangeCents: 0 },
     } as JobClose);
 
-    const lines = summary.kind === "canceled" ? [] : closedLines(summary);
+    const lines = summary.kind === "no_split" ? closedLines(summary) : [];
 
     expect(lines.map(({ label, amount }) => `${label} ${amount}`)).toEqual([
       "Customer paid $140.00",

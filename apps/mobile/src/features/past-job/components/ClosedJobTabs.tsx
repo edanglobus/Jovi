@@ -1,7 +1,7 @@
 // A closed job in the new look (B902): the page of the open job, with what is left to do on it. ../screens/PastJobScreen
 // reads it; the two looks stand side by side until B920.
 import type { JobDetail } from "@jovi/shared";
-import { Button, FactRows, FormNote, GroupCard, HistoryLine, StepLine } from "@jovi/ui";
+import { FactRows, FormNote, GroupCard, HistoryLine, StepLine } from "@jovi/ui";
 import { type ReactElement, useState } from "react";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
@@ -15,27 +15,32 @@ import {
   useContactTiles,
   type Zone,
 } from "../../job-page";
+import type { PaidNote } from "../../not-paid";
 import { ReadNote } from "../../shell";
 import { ThanksCard } from "../../thanks";
 import { closedFacts, closedHistory, closedLine, closedZone, partsRows } from "../closed-job-tabs";
 import type { useJobMoney } from "../hooks/use-job-money";
 import { pastJobHeader } from "../past-job";
+import { ActionButton, type ClosedAction } from "./MoneyCard";
 import { QuestionCard } from "./QuestionCard";
 import { ReceiptCard } from "./ReceiptCard";
+import { SaidNote } from "./SaidNote";
 
 type Props = {
   businessId: string;
   job: JobDetail;
   timeZone: string;
   money: ReturnType<typeof useJobMoney>;
+  /** What Mark paid said. */
+  note: PaidNote | null;
   photo: ReactElement;
   hasNoPhoto: boolean;
-  /** null: this person can't change a closed job's amount. */
-  onFix: (() => void) | null;
+  /** null: this person has nothing to do on it. */
+  action: ClosedAction | null;
 };
 
 export function ClosedJobTabs(props: Props) {
-  const { job, timeZone, onFix } = props;
+  const { job, timeZone, action } = props;
   const [tab, setTab] = useState<JobTab>("job");
   const { phone, address } = job.customer ?? {};
   const contact = useContactTiles({ phone, address });
@@ -50,14 +55,9 @@ export function ClosedJobTabs(props: Props) {
       ]}
       hasLinkFailed={contact.hasFailed}
       tabs={{ open: tab, onOpen: setTab }}
-      footer={
-        onFix ? (
-          <Button variant="secondary" onPress={onFix}>
-            {t("pastJob.fix")}
-          </Button>
-        ) : undefined
-      }
+      footer={action ? <ActionButton action={action} /> : undefined}
     >
+      <SaidNote note={props.note} />
       <Content {...props} tab={tab} zone={closedZone(job, timeZone)} />
     </JobFrame>
   );
@@ -77,7 +77,7 @@ function Content({ tab, zone, ...props }: Props & { tab: JobTab; zone: Zone }) {
   }
 }
 
-function JobContent({ businessId, job, timeZone, onFix, zone }: Props & { zone: Zone }) {
+function JobContent({ businessId, job, timeZone, action, zone }: Props & { zone: Zone }) {
   const me = useSignedIn()?.userId ?? null;
   const { phone, address } = job.customer ?? {};
   // A done job's details are not sent to anyone any more: its rows copy one by one.
@@ -85,7 +85,7 @@ function JobContent({ businessId, job, timeZone, onFix, zone }: Props & { zone: 
   const line = jobLine(job.status, stepTimes(job.timeline), zone);
   return (
     <>
-      {onFix ? null : <FormNote>{t("pastJob.readOnly")}</FormNote>}
+      {action ? null : <FormNote>{t("pastJob.readOnly")}</FormNote>}
       <QuestionCard businessId={businessId} jobId={job.id} />
       {line ? <StepLine {...line} /> : null}
       <ThanksCard businessId={businessId} job={job} timeZone={timeZone} />
@@ -119,13 +119,16 @@ function MoneyContent({ businessId, job, timeZone, money }: Props) {
   );
 }
 
-function PartsContent({ money, photo, hasNoPhoto }: Props) {
+function PartsContent({ job, money, photo, hasNoPhoto }: Props) {
   const parts = money.data ? partsRows(money.data) : [];
   return (
     <>
       {parts.length > 0 ? <FactRows rows={parts} /> : null}
       {money.data && parts.length === 0 ? (
         <GroupCard title={t("jobPage.parts")} note={t("jobPage.noParts")} />
+      ) : null}
+      {job.notPaid ? (
+        <GroupCard title={t("jobPage.parts")} note={t("jobPage.partsNotPaid")} />
       ) : null}
       {money.data ? null : <MoneyNote money={money} />}
       {hasNoPhoto ? <GroupCard title={t("jobPage.photos")} note={t("jobPage.noPhoto")} /> : photo}

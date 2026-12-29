@@ -144,6 +144,11 @@ const alreadyPaid = {
   code: "invoice_paid",
   when: "A version of this invoice is paid",
 } as const;
+const jobNotPaid = {
+  status: 409,
+  code: "job_not_paid",
+  when: "Its job was closed as not paid: markJobPaid marks both paid",
+} as const;
 const alreadyCanceled = {
   status: 409,
   code: "invoice_canceled",
@@ -273,6 +278,7 @@ export const sendInvoice = defineRoute({
     jobCanceled,
     frozen,
     alreadyPaid,
+    jobNotPaid,
     { status: 422, code: "no_lines", when: "The invoice has no lines" },
     invoiceChanged,
     {
@@ -331,6 +337,7 @@ export const payInvoice = defineRoute({
     { status: 409, code: "invoice_draft", when: "The invoice is a draft: send it first" },
     { status: 409, code: "invoice_replaced", when: "A newer version was sent: mark that one" },
     alreadyPaid,
+    jobNotPaid,
   ],
 });
 

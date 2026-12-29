@@ -9,6 +9,35 @@
   min-inline-size: 0;
 }
 
+/* The new look in a wide window (B952): the hours take what the top, the days and the banners leave. */
+.calendar-full {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  /* The page's own room is under it. */
+  block-size: calc(100dvh - var(--space-xl));
+  min-block-size: 480px;
+}
+
+.calendar-full > * {
+  flex: none;
+}
+
+.calendar-full > .calendar-body {
+  flex: 1;
+  min-block-size: 0;
+}
+
+.calendar-free {
+  display: grid;
+  gap: var(--space-lg);
+}
+
+.calendar-full .calendar-free {
+  block-size: 100%;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
 /* The seven days over the day. */
 .calendar-strip {
   margin-block-end: var(--space-lg);

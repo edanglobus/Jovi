@@ -1,10 +1,11 @@
 // Close job as the owner (B522): the page a tech closes on, with the tech by name.
 // Spec: agent-os/specs/2026-12-26-0500-phone-owner-close
 import type { JobDetail } from "@jovi/shared";
-import { SheetPage } from "@jovi/ui";
+import { NewGroups, SheetPage } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { type ComponentType, useState } from "react";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { useSignedIn } from "../../auth";
 import { useCloseInsets } from "../../shell";
 import { JobStateNote } from "../components/JobStateNote";
@@ -34,6 +35,7 @@ export function OwnerJobCloseScreen({
 }) {
   const router = useRouter();
   const insets = useCloseInsets();
+  const isNewLook = useIsNewLook();
   const { state, job, refetch } = useOwnerJob(businessId, jobId);
   // The job as the page opened: a tech who takes over behind it must not get this close (B535).
   const [seen, setSeen] = useState<JobDetail | null>(null);
@@ -45,7 +47,7 @@ export function OwnerJobCloseScreen({
   };
   if (!shown?.techId) {
     const card = ownerJobStateCard(state === "ready" ? "failed" : state);
-    return (
+    const page = (
       <SheetPage
         title={t("close.title")}
         action={{ label: t("close.cancel"), onPress: leave }}
@@ -54,6 +56,7 @@ export function OwnerJobCloseScreen({
         <JobStateNote card={card} onRetry={refetch} />
       </SheetPage>
     );
+    return isNewLook ? <NewGroups>{page}</NewGroups> : page;
   }
   // The price and tax are the newest read: only the tech stays as seen.
   return (

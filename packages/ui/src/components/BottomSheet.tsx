@@ -1,16 +1,21 @@
 // Phone BottomSheet (design/v4/servlex-look 9-tech, "Closing a job"): one question over the page it is
 // about. It fills a route that shows the page under it; a press beside it or on the X closes it.
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SHADE } from "../look";
 import { IconButton } from "./IconButton";
+import { TextLink } from "./TextLink";
 
 export type BottomSheetProps = {
   title: string;
   /** One line under the title; a change is read aloud. */
   line?: string | undefined;
   close: { label: string; onPress: () => void; disabled?: boolean };
-  children: ReactNode;
+  /** Blue words under the title's line. */
+  action?: { label: string; onPress: () => void } | undefined;
+  children?: ReactNode;
+  /** Stays under the content while it scrolls. */
+  footer?: ReactElement | undefined;
   insets: { top: number; bottom: number };
 };
 
@@ -19,7 +24,15 @@ const END = 16;
 const ROOM_OVER = 24;
 const SHADED = { ...StyleSheet.absoluteFill, backgroundColor: SHADE, opacity: 0.4 };
 
-export function BottomSheet({ title, line, close, children, insets }: BottomSheetProps) {
+export function BottomSheet({
+  title,
+  line,
+  action,
+  close,
+  children,
+  footer,
+  insets,
+}: BottomSheetProps) {
   return (
     <View className="flex-1 justify-end" style={{ paddingTop: insets.top + ROOM_OVER }}>
       {/* The X says the same to a screen reader. */}
@@ -33,13 +46,17 @@ export function BottomSheet({ title, line, close, children, insets }: BottomShee
       <View accessibilityViewIsModal className="shrink overflow-hidden rounded-t-[28px] bg-bg-page">
         <ScrollView
           bounces={false}
-          contentContainerStyle={{ paddingBottom: insets.bottom + END }}
+          automaticallyAdjustKeyboardInsets
+          contentContainerStyle={{ paddingBottom: footer ? END : insets.bottom + END }}
           keyboardShouldPersistTaps="handled"
         >
           <View className="gap-3 px-4 pt-4">
             <View className="flex-row items-start gap-3">
               <View className="min-w-0 flex-1 gap-0.5 pt-1">
-                <Text role="heading" className="font-sans text-heading-2 text-text-primary">
+                <Text
+                  role="heading"
+                  className="font-sans text-title text-[20px] leading-[26px] text-text-primary"
+                >
                   {title}
                 </Text>
                 {line ? (
@@ -50,9 +67,12 @@ export function BottomSheet({ title, line, close, children, insets }: BottomShee
                     {line}
                   </Text>
                 ) : null}
+                {action ? <TextLink onPress={action.onPress}>{action.label}</TextLink> : null}
               </View>
               <IconButton
                 icon="x"
+                look="quiet"
+                size={32}
                 accessibilityLabel={close.label}
                 disabled={close.disabled ?? false}
                 onPress={close.onPress}
@@ -61,6 +81,11 @@ export function BottomSheet({ title, line, close, children, insets }: BottomShee
             {children}
           </View>
         </ScrollView>
+        {footer ? (
+          <View className="gap-2 px-4 pt-2" style={{ paddingBottom: insets.bottom + END }}>
+            {footer}
+          </View>
+        ) : null}
       </View>
     </View>
   );

@@ -112,6 +112,30 @@ export function visibleSections(
   return sections.filter((section) => actions.has(section.action));
 }
 
+/** The menu of the new look in its groups (design/v4/servlex-look/22-today-colors-web.webp). */
+const GROUPS: readonly (readonly SectionKey[])[] = [
+  ["today", "calendar", "jobs", "customers"],
+  ["money", "insights"],
+  ["team"],
+];
+
+/** The person's pages by group; a group with none is left out. A page of no group stands in the last. */
+export function groupedSections(sections: readonly NavSection[]): NavSection[][] {
+  const list = sections.filter(({ place }) => place === "list");
+  const known = new Set<string>(GROUPS.flat());
+  const inOrder = (keys: readonly string[]) =>
+    keys.flatMap((key) => list.find((section) => section.key === key) ?? []);
+  const groups = GROUPS.map(inOrder);
+  groups.at(-1)?.push(...list.filter(({ key }) => !known.has(key)));
+  return groups.filter((group) => group.length > 0);
+}
+
+/** The pages of the bar on a phone's window; the others are under More. */
+const TAB_KEYS: readonly SectionKey[] = ["today", "jobs", "money"];
+
+export const tabSections = (businesses: BusinessActions): NavSection[] =>
+  visibleSections(businesses).filter(({ key }) => TAB_KEYS.some((tab) => tab === key));
+
 /** The pages of Settings but its first, which is Settings itself. */
 const SETTINGS_PAGES = [
   { path: "/settings/job-types", icon: "settings", labelKey: "settings.tab.jobTypes" },

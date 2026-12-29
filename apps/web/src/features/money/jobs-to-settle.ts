@@ -15,6 +15,7 @@ import {
   type SettleGroup,
 } from "@jovi/shared";
 import { personName, t } from "../../i18n";
+import type { UnpaidJob } from "../jobs";
 
 const money = (cents: number) => formatMoney(Math.abs(cents) as Cents);
 
@@ -44,6 +45,8 @@ export type SettleRow = {
   /** The line under the amount names the tax, so it needs more room. */
   saysTax: boolean;
   invoice: { id: string; number: number; totalCents: number } | null;
+  /** Closed as not paid (B933): Mark paid is the job's own then, which pays its invoice too. */
+  unpaidJob: UnpaidJob | null;
 };
 
 export type SettleGroupWords = {
@@ -162,6 +165,7 @@ function taxInAmount(job: JobToSettle, techSettledAt: string | null): string | n
 }
 
 function amountLine(job: JobToSettle): string | null {
+  if (job.notPaid && !job.invoice) return t("jobs.list.notPaid");
   if (job.invoice) return t("money.toSettle.invoice", { number: job.invoice.number });
   if (job.owes === "tech") return t("money.status.owesYou");
   return job.owes === "business" ? t("money.status.youOwe") : null;
@@ -174,7 +178,8 @@ export function settleRow(
   /** The group's last settle-up; null for customers. */
   techSettledAt: string | null = null,
 ): SettleRow {
-  const { invoice, cents } = job;
+  const { invoice, cents, notPaid } = job;
+  const hasNoPrice = !invoice && notPaid?.totalCents === null;
   const customer = customerOf(job, words.canSeeCustomers);
   const line = amountLine(job);
   const tax = taxInAmount(job, techSettledAt);
@@ -187,8 +192,20 @@ export function settleRow(
       ...lineUnder(techLine(job, words.timeZone)),
     },
     day: closedOf(job, words),
-    amount: { top: money(cents), ...lineUnder(line && tax ? pair(line, tax) : line) },
+    amount: {
+      top: hasNoPrice ? t("jobs.money.noPrice") : money(cents),
+      ...lineUnder(line && tax ? pair(line, tax) : line),
+    },
     saysTax: tax !== null,
     invoice: invoice && { id: invoice.id, number: invoice.number, totalCents: cents },
+    unpaidJob: notPaid
+      ? {
+          id: job.jobId,
+          techId: job.techId,
+          techName: job.techName,
+          customerName: job.customerName,
+          notPaid,
+        }
+      : null,
   };
 }

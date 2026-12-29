@@ -114,11 +114,13 @@ export {
   businessClock,
   businessTimeToUtc,
   type CalendarView,
+  calendarDay,
   calendarRequest,
   type DayBar,
   firstFreeMinute,
   freeHourFrom,
   freeSpans,
+  gridHours,
   lanes,
   MINUTES_PER_DAY,
   monthBounds,
@@ -145,8 +147,10 @@ export {
   CLOSE_PREVIEW_DEBOUNCE_MS,
   type CloseBody,
   type CloseOutcome,
+  type ClosePlan,
   type CloseRights,
   changeCount,
+  closeBody,
   closeKey,
   closeOutcome,
   closeShown,
@@ -156,6 +160,7 @@ export {
   hasNoSplit,
   type MethodPick,
   missingForClose,
+  type NotPaidClose,
   needsPartsConfirm,
   type PartDraft,
   type PreviewBody,
@@ -811,6 +816,7 @@ export {
   type MovableStatus,
   type MySchedule,
   type MyThanks,
+  markJobPaid,
   markThanksSeen,
   moneyParties,
   movableStatuses,
@@ -818,8 +824,10 @@ export {
   myThanksSchema,
   type NeedsYouReason,
   type NextTimeNote,
+  type NotPaid,
   needsYouReasons,
   nextTimeNoteSchema,
+  notPaidSchema,
   type OwnJob,
   ownJobSchema,
   type PartLine,
@@ -1052,6 +1060,19 @@ export {
   dayTexts,
   dayTypeAndPlace,
 } from "./day-card";
+// The day on a phone, in both apps (B951).
+export {
+  type DayRowOf,
+  type DayRowWords,
+  type DayTile,
+  type DayTileId,
+  dayNumbers,
+  dayOwnRowWords,
+  dayRowTime,
+  dayRowWords,
+  dayTileSteps,
+  dayTiles,
+} from "./day-list";
 export { createDayStore, type DayJobs, type DayOnToday } from "./day-store";
 // Do it now on Today, the same in both apps (B764).
 export { type DoNowProblem, doNowProblem, mayDoNow } from "./do-now";
@@ -1289,6 +1310,7 @@ export {
   jobsGroupViews,
   minutesSince,
   onePage,
+  owedOn,
   rowCents,
   spanOf,
   type TodayPart,
@@ -1308,6 +1330,16 @@ export {
 export { LEGAL_DETAILS, LEGAL_PAGES, type LegalDetails, legalUrls } from "./legal";
 export { type MadeBusiness, makeBusiness, type NewBusiness } from "./make-business";
 export { directionsUrl, type MapApp, mapApps, mapAppUrl } from "./maps";
+export {
+  isPaidElsewhere,
+  type MarkPaidBody,
+  markPaidShown,
+  missingForPaid,
+  type PaidDraft,
+  paidBody,
+  paidTotal,
+  startPaid,
+} from "./mark-paid";
 export { type Cents, centsOfText, centsSchema, formatMoney, toCents } from "./money";
 // New job's rules, the same on the phone and the web (B379).
 export {

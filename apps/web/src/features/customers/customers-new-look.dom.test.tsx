@@ -50,6 +50,12 @@ const omar = sarahJob({
 });
 
 describe("the list", () => {
+  it("Given the page opens, then its search is in its top (B952)", async () => {
+    await openPage("/customers");
+    const top = host.querySelector("h1")?.closest("header");
+    expect(top?.querySelector('input[type="search"]')).not.toBeNull();
+  });
+
   it("Given Customers opens, then its rows stand under a blue Latest; given a search, then no title is over what was found", async () => {
     await openPage("/customers");
     const title = [...host.querySelectorAll("tbody th")].find((one) => words(one) === "Latest");

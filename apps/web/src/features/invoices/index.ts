@@ -3,5 +3,6 @@
 export { InvoiceCard } from "./components/InvoiceCard";
 export { MarkPaidCheck } from "./components/MarkPaidCheck";
 export { NoticeLine } from "./components/NoticeLine";
+export { useFocusBack } from "./hooks/use-focus-back";
 export { type MarkPaid, useMarkPaid } from "./hooks/use-mark-paid";
 export { InvoicePage } from "./pages/invoice-page";

@@ -13,6 +13,7 @@ import {
 import { z } from "zod";
 import { type Db, utcTime as utc } from "../../../../platform/db";
 import type { BoardRead, BoardRepo } from "../../application/ports";
+import { notPaidRow } from "./job-search.repo";
 import { openMoneyOf, openMoneyRow } from "./open-money";
 
 const boardRow = z
@@ -36,6 +37,7 @@ const boardRow = z
     quoted_price_cents: z.int().nullish(),
     duration_minutes: z.int().optional(),
     payment_method: z.enum(paymentMethods).nullish(),
+    not_paid: notPaidRow,
   })
   .transform(
     (r): BoardJob => ({
@@ -56,6 +58,7 @@ const boardRow = z
       quotedPriceCents: r.quoted_price_cents,
       minutes: r.duration_minutes,
       paymentMethod: r.payment_method,
+      notPaid: r.not_paid,
     }),
   );
 

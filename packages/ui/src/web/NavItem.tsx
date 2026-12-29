@@ -22,7 +22,9 @@ const lookOf = (active: boolean, collapsed: boolean) =>
     "m-0 box-border flex h-9 items-center gap-3 rounded-control px-2.5 font-sans text-body-small font-[500] no-underline outline-none",
     "transition-colors duration-150 focus-visible:ring-4 focus-visible:ring-focus-ring motion-reduce:transition-none",
     collapsed && "justify-center px-0",
-    active ? "bg-bg-selected text-text-primary" : "text-text-secondary hover:bg-bg-hover",
+    active
+      ? "bg-bg-selected text-text-primary look:text-text-link"
+      : "text-text-secondary hover:bg-bg-hover",
   );
 
 export function NavItem({

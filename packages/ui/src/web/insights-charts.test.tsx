@@ -80,7 +80,8 @@ describe("chart parts with the new props", () => {
     expect(shownText(plain)).toEqual(texts);
     expect(shownText(tinted)).toEqual(texts);
     expect(/<h2\b[^>]*>([^<]*)</.exec(plain)?.[1]).toBe("Lockout brings the most");
-    const surface = (out: string) => /^<section\b[^>]*\bbg-bg-card\b/.test(out);
+    // Its own class, not one of the new look (`flat:`).
+    const surface = (out: string) => /^<section\b[^>]*[ "]bg-bg-card\b/.test(out);
     expect([surface(plain), surface(tinted)]).toEqual([true, false]);
   });
 

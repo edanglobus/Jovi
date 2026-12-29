@@ -55,7 +55,7 @@ export function StatStrip({ items, divided = false }: StatStripProps) {
             className={
               drawn
                 ? cn(
-                    "min-w-0 bg-bg-card px-4 py-5 flat:bg-bg-hover @min-[340px]:px-6",
+                    "min-w-0 bg-bg-card px-4 py-5 flat:bg-bg-hover flat:phone:bg-bg-card @min-[340px]:px-6",
                     item.bars && "grid grid-cols-[minmax(0,1fr)_auto] content-start gap-x-2",
                   )
                 : "min-w-0"

@@ -184,6 +184,7 @@ describe("confirm", () => {
     ["no_business_address", 422, "Every email shows the business address"],
     ["no_lines", 422, "This invoice has no items to bill."],
     ["rate_limited", 429, "Too many tries. Try again later."],
+    ["job_not_paid", 409, "Press Mark paid on the job, and its invoice is paid too."],
   ])("Given `%s` (%s), then the check stays open and says which", async (code, status, words) => {
     const page = await draft();
     await page.press("Send by email");

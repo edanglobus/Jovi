@@ -3,8 +3,8 @@
 import {
   askPreview,
   CLOSE_PREVIEW_DEBOUNCE_MS,
+  type ClosePlan,
   codeOf,
-  type DoneClose,
   donePreviewBody,
   type PreviewBody,
   type PreviewState,
@@ -15,15 +15,17 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { askClosePreview } from "../api";
 
-/** `close` is null while the form is closed or not filled: nothing is asked. */
-export function useClosePreview(jobId: string | null, close: DoneClose | null) {
+/** `close` is null while the form is closed or not filled: nothing is asked. Of one not paid there is no split
+ * yet (B933). */
+export function useClosePreview(jobId: string | null, close: ClosePlan | null) {
   const [state, setState] = useState<PreviewState & { asked: string | null }>({
     ...startPreview(),
     asked: null,
   });
   // The ticket counter must survive renders between an ask and its answer.
   const latest = useRef<PreviewState>(state);
-  const body = jobId === null || close === null ? null : JSON.stringify(donePreviewBody(close));
+  const isPaid = close !== null && close.paymentMethod !== null;
+  const body = jobId === null || !isPaid ? null : JSON.stringify(donePreviewBody(close));
 
   const ask = useCallback(
     (asking: string | null, delayMs: number) => {

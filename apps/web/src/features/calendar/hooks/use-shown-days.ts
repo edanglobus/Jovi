@@ -1,10 +1,10 @@
 // Which days the calendar shows, and their read. In the new look (B932) the seven days are read at once, also
 // when one of them shows: the week line over it says how full each one is.
 // Spec: agent-os/specs/2026-12-28-1400-servlex-look
-import type { Calendar } from "@jovi/shared";
+import { type Calendar, calendarDay } from "@jovi/shared";
 import { useMemo, useState } from "react";
 import { askedDay, type CalendarView, shiftDay, shownDay, toolbarTitle } from "../calendar";
-import { dayOf, type PickedDay, pickDay, shiftWeek } from "../calendar-look";
+import { type PickedDay, pickDay, shiftWeek } from "../calendar-look";
 import { useCalendar } from "./use-calendar";
 
 /** Null: today, by the browser's date until the first read says where the business is. */
@@ -21,7 +21,7 @@ function useAskedDay(now: Date) {
 /** One day as it is part of the seven, else what was read. */
 function usePart(read: Calendar | undefined, day: string | null): Calendar | undefined {
   // The same object until the next read: the open job and Assign look at it.
-  return useMemo(() => (read && day ? dayOf(read, day) : read), [read, day]);
+  return useMemo(() => (read && day ? calendarDay(read, day) : read), [read, day]);
 }
 
 export function useShownDays(input: {

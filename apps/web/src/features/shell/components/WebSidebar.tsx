@@ -6,7 +6,13 @@ import { AppLogo } from "../../brand";
 import { findKeys } from "../../find";
 import { AppLink } from "../../ui";
 import { useBusinessCard, useUserFooter } from "../hooks/use-sidebar-people";
-import { activeSection, NAV_SECTIONS, type NavSection, visibleSections } from "../nav";
+import {
+  activeSection,
+  groupedSections,
+  NAV_SECTIONS,
+  type NavSection,
+  visibleSections,
+} from "../nav";
 
 // Items move through the router where the shell gives one (AppLink), else a plain link.
 const NavLink = ({ href = "", children, ...rest }: AnchorHTMLAttributes<HTMLAnchorElement>) => (
@@ -29,6 +35,7 @@ export function WebSidebar({
   onFind,
   onLogOut,
   sections = NAV_SECTIONS,
+  isNewLook = false,
 }: {
   pathname: string;
   businesses: BusinessActions;
@@ -42,6 +49,8 @@ export function WebSidebar({
   /** Without it the account menu is left out. */
   onLogOut?: () => void;
   sections?: readonly NavSection[];
+  /** The pages in groups with a gap between them. */
+  isNewLook?: boolean;
 }) {
   const active = activeSection(pathname, sections);
   const shown = visibleSections(businesses, sections);
@@ -95,7 +104,20 @@ export function WebSidebar({
           />
         </div>
       ) : null}
-      {shown.filter((section) => section.place !== "bottom").map(item)}
+      {isNewLook
+        ? groupedSections(shown).map((group, index) => (
+            <div
+              key={group[0]?.key}
+              style={{
+                display: "grid",
+                gap: "2px",
+                ...(index > 0 && { marginBlockStart: "var(--space-md)" }),
+              }}
+            >
+              {group.map(item)}
+            </div>
+          ))
+        : shown.filter((section) => section.place !== "bottom").map(item)}
     </Sidebar>
   );
 }

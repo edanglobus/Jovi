@@ -102,10 +102,21 @@ Where a screen is in two sections, the later one in this list wins:
   jobs. "Left for you" is on the phone only. The step bar says "Waiting", its group "Waiting for an answer"
 - **Web alone** (B904): the free hours of "Your day" come with New job (B908), as pressing one starts a job. The card opens the job you are at,
   and its row closes it
+- **Around the web** (B950): New job is blue on every page, so Team's Invite a tech is gray beside it (Edan, 2026-12-29; the picture has it blue and alone).
+  A phone's browser has the drawn bar, with More (the whole menu) where the picture has Me. Get started is one line once there is a job
+- **Web on a phone** (B951): More stands where the phone app has Me, as the web's menu has more pages. A job opens on a press; there is no
+  swiping, so another tech is on the job's page, and a press on Coming up shows Do it now on its jobs. A row with a button has its time or what is owed in the line. Get started is one white line under the day's money
+- **The whole window** (B952, Edan, 2026-12-29): the web has no widest page. The title is low and stays, with the
+  page's search, views and dates in it; the pictures have them under a larger title. How a job was paid is only text:
+  one solid cell in a row, its step.
 - **Web job** (B905): the drawn panel, on Today, Jobs, Calendar and everywhere a job opens. Under Details also stand what the app has and the picture doesn't:
   the customer, who added it, the business's own fields. A closed job of the owner's own has the blue card over the tabs, not a page
 - **Web Jobs** (B910): "Needs you" stands first when a job of an earlier day is left (late, no tech, not closed, not paid). Filters stays beside the
   search: dates, techs, payments. The line under the list says how many jobs and what was paid. Under Not paid each line has Mark paid. Import stays
+- **Phone Jobs** (B948): the pills are as drawn, then Filters. Today stands in its parts (Needs you, Now, Still to do today, Done today). Under Not paid each line has
+  Mark paid, so its money is in the red line and not at the end. "Not yet" is "Not paid yet", and Venmo is there too
+- **Phone Calendar** (B909): the arrows for other weeks and Today stay at the end of the title. A press on an empty place starts New job there, and
+  Add a job stands under the hours. With more techs than fit the columns move to the side. A tech's own days stay in My schedule (B949)
 - **Web Calendar** (B932): the arrows, Today and Day / Week stay over the seven days. The Week has the same solid jobs, a tech's head says when they are free.
   In a phone's window the list and the hours of the techs stay, in the same colors
 - **Customer pages and emails** (B918, B940): there is no invoice page and no receipt PDF, so "How to pay" and "Save the receipt" are not there. Some

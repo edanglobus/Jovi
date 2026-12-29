@@ -13,12 +13,15 @@ import {
   isRefused,
   type JobsToSettle,
   type JobToSettle,
+  type NotPaid,
   type Refused,
   refusedOf,
   type SettleGroup,
+  type StepColor,
   valueOrThrow,
 } from "@jovi/shared";
 import { personName, t } from "../../i18n";
+import type { UnpaidJob } from "../not-paid";
 import { balanceState } from "./balance";
 import { firstNames } from "./owner-balances";
 import { type SavedView, savedView } from "./saved";
@@ -67,6 +70,8 @@ export function toSettleRow(list: JobsToSettle | Refused | undefined): {
 export type SettleGroupView = {
   id: string;
   title: string;
+  /** The title's color in the new look: red is not paid, orange is to pay, green is coming to the owner. */
+  titleStep: StepColor | undefined;
   /** Under the title: how many jobs since the last settle-up. */
   line: string | undefined;
   /** The customers' sum. A tech's is in the title. */
@@ -95,7 +100,14 @@ export function settleGroupView(
   const { techId, techName, totalCents: cents } = group;
   if (techId === null) {
     const title = t("money.toSettle.customersOwe");
-    return { id: group.kind, title, line: undefined, amount: money(cents), settle: null };
+    return {
+      id: group.kind,
+      title,
+      titleStep: "late",
+      line: undefined,
+      amount: money(cents),
+      settle: null,
+    };
   }
   const name = personName(techName);
   const first = firstNames(groups.filter((one) => one.techId !== null))(group);
@@ -110,6 +122,7 @@ export function settleGroupView(
   return {
     id: techId,
     title,
+    titleStep: cents < 0 ? "done" : cents > 0 ? "needsTech" : undefined,
     line: jobsLine(group, look.timeZone),
     amount: undefined,
     settle: canSettle
@@ -127,6 +140,9 @@ const pair = (first: string, second: string) => t("money.toSettle.pair", { first
 
 export type InvoiceToPay = { id: string; number: number; totalCents: number };
 
+/** What Mark paid is about: a job closed as not paid (B933), else its sent invoice. */
+export type ToPay = { job: UnpaidJob } | { invoice: InvoiceToPay };
+
 export type SettleJobView = {
   id: string;
   title: string;
@@ -134,7 +150,7 @@ export type SettleJobView = {
   isLate: boolean;
   /** A tech's job: the amount and who owes it. A customer's has Mark paid there. */
   amount: { text: string; owes: string | null } | null;
-  invoice: InvoiceToPay | null;
+  toPay: ToPay | null;
 };
 
 function jobName(job: JobToSettle, actions: readonly string[]): string {
@@ -145,17 +161,40 @@ function jobName(job: JobToSettle, actions: readonly string[]): string {
     : t("money.toSettle.jobNumber", { number: job.jobNumber });
 }
 
-/** "Rekey · today", "Rekey · Sat, Dec 19". */
-function workLine({ jobTypeName, closedAt }: JobToSettle, { timeZone, now }: SettleLook): string {
-  if (timeZone === undefined) return jobTypeName;
+/** "today", "Sat, Dec 19"; null while the business zone is not read yet. */
+function closedDay(closedAt: string, timeZone: string | undefined, now: Date): string | null {
+  if (timeZone === undefined) return null;
   const isToday =
     businessClock(new Date(closedAt), timeZone).day === businessClock(now, timeZone).day;
-  return pair(jobTypeName, isToday ? t("money.toSettle.today") : dayText(closedAt, timeZone));
+  return isToday ? t("money.toSettle.today") : dayText(closedAt, timeZone);
 }
 
+/** "Rekey · today", "Rekey · Sat, Dec 19". */
+function workLine({ jobTypeName, closedAt }: JobToSettle, { timeZone, now }: SettleLook): string {
+  const day = closedDay(closedAt, timeZone, now);
+  return day === null ? jobTypeName : pair(jobTypeName, day);
+}
+
+const unpaidOf = (
+  { jobId: id, techId, techName, customerName }: JobToSettle,
+  notPaid: NotPaid,
+): UnpaidJob => ({ id, techId, techName, customerName, notPaid });
+
 export function settleJobView(job: JobToSettle, look: SettleLook): SettleJobView {
-  const { jobId: id, invoice, cents, owes } = job;
+  const { jobId: id, invoice, notPaid, cents, owes } = job;
   const title = jobName(job, look.actions);
+  if (notPaid && !invoice) {
+    const day = closedDay(job.closedAt, look.timeZone, look.now);
+    const owed = notPaid.totalCents === null ? t("notPaid.noPrice") : money(cents);
+    return {
+      id,
+      title,
+      line: day === null ? owed : pair(owed, day),
+      isLate: false,
+      amount: null,
+      toPay: { job: unpaidOf(job, notPaid) },
+    };
+  }
   if (invoice) {
     const { days } = invoice;
     const wait = days === 0 ? t("money.toSettle.today") : t("money.toSettle.days", { count: days });
@@ -165,7 +204,9 @@ export function settleJobView(job: JobToSettle, look: SettleLook): SettleJobView
       line: pair(money(cents), wait),
       isLate: isLateToPay(days),
       amount: null,
-      invoice: { id: invoice.id, number: invoice.number, totalCents: cents },
+      toPay: notPaid
+        ? { job: unpaidOf(job, notPaid) }
+        : { invoice: { id: invoice.id, number: invoice.number, totalCents: cents } },
     };
   }
   const who =
@@ -178,7 +219,7 @@ export function settleJobView(job: JobToSettle, look: SettleLook): SettleJobView
     line: workLine(job, look),
     isLate: false,
     amount: { text: money(cents), owes: who },
-    invoice: null,
+    toPay: null,
   };
 }
 
