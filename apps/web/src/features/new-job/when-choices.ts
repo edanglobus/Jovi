@@ -1,8 +1,8 @@
 // When in the new look (B908): the times an owner says most, each one press, and any other.
 // Spec: agent-os/specs/2026-12-28-1400-servlex-look
-import { addDays, businessClock, businessTimeToUtc, DEFAULT_LOCALE, formatDay } from "@jovi/shared";
+import { addDays, businessClock, businessTimeToUtc } from "@jovi/shared";
 import { t } from "../../i18n";
-import { timeText } from "../ui";
+import { dayName, timeText } from "../ui";
 import type { NewJobDraft } from "./form";
 
 /** 4:00 PM today, 8:00 AM tomorrow. */
@@ -22,14 +22,6 @@ export interface WhenChoice {
   label: string;
   /** null: Other time asks for one. */
   part: WhenPart | null;
-}
-
-/** "Today", "Tomorrow", "Fri, Jan 1". */
-export function dayName(day: string, now: Date, timeZone: string): string {
-  const today = businessClock(now, timeZone).day;
-  if (day === today) return t("jobs.band.today");
-  if (day === addDays(today, 1)) return t("jobs.band.tomorrow");
-  return formatDay(day, DEFAULT_LOCALE);
 }
 
 /** "Today, 4:00 PM" */

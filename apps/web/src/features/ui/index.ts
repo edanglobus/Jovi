@@ -11,6 +11,7 @@ export {
   assignErrorReason,
   type BusyText,
   busyText,
+  dayName,
   type FailureView,
   failureView,
   hourLabel,
@@ -99,6 +100,7 @@ export {
   type NewJobCustomer,
   NewJobOpener,
   type NewJobSlot,
+  type OpenNewJob,
   useOpenNewJob,
 } from "./new-job-opener";
 export { listenOnline, useOnline } from "./online";

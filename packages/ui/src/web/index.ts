@@ -123,6 +123,7 @@ export { EmptyRow, type EmptyRowProps } from "./EmptyRow";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
 export { type FilterChip, FilterChips, type FilterChipsProps } from "./FilterChips";
 export { FilterPills, type FilterPillsProps } from "./FilterPills";
+export { FindBox, type FindBoxGroup, type FindBoxItem, type FindBoxProps } from "./FindBox";
 export { FindField, type FindFieldProps, type FindItem } from "./FindField";
 export { FormNote, type FormNoteProps } from "./FormNote";
 export { FormPage, type FormPageProps } from "./FormPage";
@@ -146,7 +147,7 @@ export { Logo, type LogoProps } from "./Logo";
 export { LogoLine, type LogoLineProps } from "./LogoLine";
 export { MatchList, type MatchListProps } from "./MatchList";
 export { Menu, type MenuItem, type MenuProps } from "./Menu";
-export { NavItem, type NavItemProps } from "./NavItem";
+export { NavButton, NavItem, type NavItemProps } from "./NavItem";
 export { NavSheet, type NavSheetProps } from "./NavSheet";
 export {
   NoticeCard,

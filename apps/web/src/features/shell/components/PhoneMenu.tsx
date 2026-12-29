@@ -8,10 +8,12 @@ import { WebSidebar } from "./WebSidebar";
 export function PhoneMenu({
   pathname,
   businesses,
+  onFind,
   onLogOut,
 }: {
   pathname: string;
   businesses: BusinessActions;
+  onFind?: (() => void) | undefined;
   onLogOut?: () => void;
 }) {
   // Its own state, so it never changes what the wide or narrow sidebar remembers.
@@ -38,6 +40,7 @@ export function PhoneMenu({
         onToggle={close}
         inSheet
         onItemPicked={close}
+        onFind={onFind}
         onLogOut={logOut}
       />
     </NavSheet>

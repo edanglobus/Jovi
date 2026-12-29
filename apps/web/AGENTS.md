@@ -387,6 +387,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `?tech=<techId>` opens that tech's balance, read only (B670);
   `&business=<id>` of another business, or not an id, opens nothing;
   closing drops them
+- `src/features/find/`: Find (B911, new look only), a file of its own like New job. `find.ts` says the groups, `api.ts` reads the lists' own searches
+  (`gcTime` 0: what is typed is a person's). The shell opens it (`useFind`) with `menuPages` of `nav.ts`: a new page of the menu is there by itself
 - `src/features/new-job/`: New job (B380, B859, `design/v4/new-job-any-order/web.png`), the form in the
   shared side panel, opened by the toolbar's button or `useOpenNewJob()`; any order works. Rows: the latest customers
   (`customer.view`), Phone and Name, Address, Job type (4 chips, then More) with its questions, When, Who gets it, Price,

@@ -112,4 +112,20 @@ export function visibleSections(
   return sections.filter((section) => actions.has(section.action));
 }
 
+/** The pages of Settings but its first, which is Settings itself. */
+const SETTINGS_PAGES = [
+  { path: "/settings/job-types", icon: "settings", labelKey: "settings.tab.jobTypes" },
+  { path: "/settings/account", icon: "user", labelKey: "settings.tab.account" },
+  { path: "/settings/appearance", icon: "settings", labelKey: "settings.tab.appearance" },
+  { path: "/settings/help", icon: "settings", labelKey: "settings.tab.help" },
+] as const satisfies readonly Pick<NavSection, "path" | "icon" | "labelKey">[];
+
+/** Every page of the menu, for Find (B911). */
+export function menuPages(
+  businesses: BusinessActions,
+): Pick<NavSection, "path" | "icon" | "labelKey">[] {
+  const shown = visibleSections(businesses);
+  return shown.some(({ key }) => key === "settings") ? [...shown, ...SETTINGS_PAGES] : shown;
+}
+
 export const toggleCollapsed = (collapsed: boolean): boolean => !collapsed;
