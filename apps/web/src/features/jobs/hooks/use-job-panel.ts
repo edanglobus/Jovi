@@ -3,8 +3,8 @@
 import type { JobListItem } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { useIsNewLook } from "../../appearance";
 import { useBusinesses, useUserId } from "../../auth";
+import { useIsNewLook } from "../../new-look";
 import { myBusinessesQuery } from "../../ui";
 import { chooseTechShown, holderOf, mayMove } from "../assign";
 import { type CancelView, useCancel } from "./use-cancel";

@@ -4,7 +4,7 @@ import { DRAWER_ROOM } from "@jovi/ui/web";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import type { ReactElement } from "react";
 import { personName, t } from "../../../i18n";
-import { useIsNewLook } from "../../appearance";
+import { useIsNewLook } from "../../new-look";
 import { Banner, EmptyState, ErrorState, LoadingState, OfflineBanner, PageHeader } from "../../ui";
 import { LookBack } from "../components/LookBack";
 import { NewMoneyBody } from "../components/NewMoneyBody";
@@ -59,7 +59,7 @@ function Body({ view, isPanelOpen }: { view: MoneyView; isPanelOpen: boolean }) 
   const { state, balances, timeZone } = view;
   if (state === "loading") return <LoadingState label={t("money.loading")} />;
   if (state === "error" || (state !== "offline" && !balances)) {
-    return <ErrorState title={t("money.error")} onRetry={view.onRetry} />;
+    return <ErrorState isPage title={t("money.error")} onRetry={view.onRetry} />;
   }
   // No zone yet: nothing with a date shows in the wrong zone.
   if (!balances || timeZone === null) return <StateBanner view={view} />;

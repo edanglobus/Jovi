@@ -206,3 +206,72 @@ Merge the held PRs first: #1054 changes 30 files of the tech's job page, #1056 t
 - The row is marked from the start, so typing and Enter is enough. While it looks Enter waits, else a fast hand opens New job in place of the job
 - Actions are New job and the pages. More of them (add an expense, invite a tech) when their pages can be opened by a link
 - The phone's Find is a row of its own (B934), with the other phone pages after the iPhone test
+
+## Small choices of B916 (Settings and notifications on the web)
+
+- Who: an owner who changes one thing and leaves. The question: what is saved now? The one action: Edit beside it. What must not change: tabs, order, words and what a row saves
+- The picture's tab names (You, Look) are not taken: Edan asked for colors and style only, and the words are the phone's too
+- What customers see stays white in Dark: it is their paper
+- A notice's color is what it asks: orange somebody is needed, red something is late or failed, blue taken or changed, green done, gray only to know. The words say it as well
+- Now is the last hour, also over midnight
+- My account needed nothing: it is made of the shared cards
+- The phone's pages are a row of their own (B935), after the iPhone test
+
+## Small choices of B930 (Estimates and invoices on the web)
+
+- Who: an owner who sends a price or asks if it was paid. The question: what is it, and was it paid? What must not change: fields, words, order of the buttons and what each one does
+- Edan asked for colors and style only, so the picture's list of invoices, "They paid me" and the customer's view beside the form are not built: the list is a new section Edan has not chosen
+- An estimate has no paper on this page today, so it stays a table
+- The phone's pages are a row of their own (B936), after the iPhone test
+
+## Small choices of B919 (Empty and error pages on the web)
+
+- Who: an owner on the first day, or one whose page broke. The question: is something wrong, or is there just nothing yet? The one action: the button beside the words
+- The errors keep their own words ("Jobs couldn't load"), not the picture's "This one is on us": with no connection it isn't
+- The calendar keeps its small line over the empty week: a picture would push the week out of the window
+- Pictures are webp of 20 to 40 KB, asked for only when shown. The first load grows by their addresses only
+- The page not found keeps "or the page was moved": a job is never deleted, only canceled
+- "Find a job or a customer" on the page not found is the menu's Find; no second button for it
+- The phone's pages are a row of their own (B937), after the iPhone test
+
+## Small choices of B917 (Log in and the first day on the web)
+
+- Who: an owner who comes in the morning, or one on the first day. The question: is this the right place, and how do I get in? What must not change: who gets in, the checks, the limits and the words of the errors
+- The setup keeps its steps, one kind of work and the title over the picture. The drawn two steps with several kinds of work need a change in what the API makes from them, and Edan asked for colors and style only
+- Bax leaves these pages in the new look, as the picture says; the setup never had him
+- "Forgot password?" and the fields stay: the phone number is optional and useful to the team
+- The button stays under the code for a try that failed. A new password's code has no such step: the password comes after it
+- The page an invite opens keeps its cards. Its phone version and the phone's pages are a row of their own (B938), after the iPhone test
+
+## Small choices of B928 (Small questions on the web)
+
+- Who: an owner who is about to do something that can't be taken back. The question: what happens if I press? What must not change: words, order, which button is the main one, what each one does
+- The reasons for a cancel stay the app's four: they are kept with the job and counted in the export
+- Fix the amount, a photo and "You answer a tech" are not new here: they are the drawers and the preview of today in the new colors
+- The phone's questions are a row of their own (B939), after the iPhone test
+
+## Small choices of B921 (Import and Compare months on the web)
+
+- Edan asked for colors and style only: the words, the steps, the menus and the table's rows stay. "The month before" as a button and the two bars over the table are not taken
+- The web for techs, for an owner with no techs and in a phone's window need nothing here: they are the pages of today in the new colors, checked at 390 with each row
+- The emails (picture 20) are a row of their own (B940): customers get them, so there is no setting to hide them behind
+
+## Small choices of B931 (loading, no connection and messages on the web)
+
+- The words stay: "You're offline", "Retry connection", "Change". The picture's "Undo" is not taken: the API has no undo of an owner's Assign, and Change opens the same choice
+- The message stays at the start of the page, as an open job and its buttons are at the end
+- Sending is the button's own spinner, as it is
+- The phone's part is B941
+
+## Found by the last check of B917 and B919
+
+- Edit beside the emailed code is off while the code is checked, in both looks: pressed then, the answer came to a form that was gone
+- Setup's steps keep the plain "did not load" with Try again: they stand beside the blue picture, so a second one is too much
+
+## Small choices of B927 (choose several jobs on the web)
+
+- No new API (B926 is dropped): one job's own calls run once for each, so rights, history, messages to techs and the questions before a move are the ones that are tested already
+- A tech who is busy then, or one who is on the way, is asked about one by one. Nothing is given "anyway" to many at once
+- A job whose tech is there already goes to nobody: Give to then says how many can go ("Give 1 to"), the rest stay chosen
+- Change time and Export of the picture wait: many jobs at one new time is rarely wanted, and Insights has the export
+- Boxes show only where a job is one line (from 840 px of list); Today, invoices and the phone have none yet

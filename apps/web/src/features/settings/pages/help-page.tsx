@@ -3,12 +3,14 @@ import { helpQuestions } from "@jovi/shared";
 import { DisclosureRow, GroupCard } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { useBusinesses } from "../../auth";
+import { useIsNewLook } from "../../new-look";
 import { AboutCard } from "../components/AboutCard";
 import { ContactCard } from "../components/ContactCard";
 import { SettingsHeader } from "../components/SettingsHeader";
 import { ANSWER_PARAMS } from "../help";
 
 export function HelpPage() {
+  const isNewLook = useIsNewLook();
   const questions = helpQuestions("web", useBusinesses());
   return (
     <>
@@ -32,7 +34,7 @@ export function HelpPage() {
           ))}
         </GroupCard>
         <div style={{ display: "grid", gap: "var(--space-xl)", minInlineSize: 0 }}>
-          <ContactCard />
+          <ContactCard isNewLook={isNewLook} />
           <AboutCard />
         </div>
       </div>

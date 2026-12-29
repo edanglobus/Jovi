@@ -1,15 +1,34 @@
-import { Button, NoticePanel, TextLink } from "@jovi/ui/web";
+import type { ClientListedNotification } from "@jovi/shared";
+import { Button, NoticeGroup, NoticePanel, TextLink } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { useNow } from "../../ui";
 import { useNotifications } from "../hooks/use-notifications";
+import { markOf, noticeGroups } from "../notice-look";
 import { timeText } from "../notifications";
 import { NothingNew } from "./NothingNew";
 import { NotificationRow } from "./NotificationRow";
 
 /** The open panel under the bell: the first page of notices, newest first (design 254:12789). */
-export function NotificationsPanel({ id, onClose }: { id: string; onClose: () => void }) {
+export function NotificationsPanel({
+  id,
+  isNewLook,
+  onClose,
+}: {
+  id: string;
+  isNewLook: boolean;
+  onClose: () => void;
+}) {
   const { state, items, onRetry, readAll } = useNotifications(true);
   const now = useNow();
+  const row = (item: ClientListedNotification, mark?: ReturnType<typeof markOf>) => (
+    <NotificationRow
+      key={item.id}
+      item={item}
+      mark={mark}
+      time={timeText(item.createdAt, now)}
+      onLeave={onClose}
+    />
+  );
   return (
     <NoticePanel
       id={id}
@@ -32,16 +51,15 @@ export function NotificationsPanel({ id, onClose }: { id: string; onClose: () =>
         </div>
       ) : null}
       {state === "ready" ? (
-        <ul className="m-0 list-none p-0">
-          {items.map((item) => (
-            <NotificationRow
-              key={item.id}
-              item={item}
-              time={timeText(item.createdAt, now)}
-              onLeave={onClose}
-            />
-          ))}
-        </ul>
+        isNewLook ? (
+          noticeGroups(items, now).map((group) => (
+            <NoticeGroup key={group.key} title={group.title}>
+              {group.items.map((item) => row(item, markOf(item)))}
+            </NoticeGroup>
+          ))
+        ) : (
+          <ul className="m-0 list-none p-0">{items.map((item) => row(item))}</ul>
+        )
       ) : null}
     </NoticePanel>
   );

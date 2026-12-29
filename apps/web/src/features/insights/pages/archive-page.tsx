@@ -181,7 +181,7 @@ export function ArchivePanel({
     return (
       <>
         {header}
-        <ErrorState title={t("insights.error")} onRetry={onRetry} />
+        <ErrorState isPage title={t("insights.error")} onRetry={onRetry} />
       </>
     );
   }

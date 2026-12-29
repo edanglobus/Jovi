@@ -3,10 +3,11 @@ import { DRAWER_ROOM, StatStrip } from "@jovi/ui/web";
 import { useQuery } from "@tanstack/react-query";
 import type { ComponentProps, CSSProperties } from "react";
 import { t } from "../../../i18n";
-import { useDayOnPage, useIsNewLook } from "../../appearance";
+import { useDayOnPage } from "../../appearance";
 import { useBusinesses } from "../../auth";
 import { AssignJob, dayTitle, JobSide } from "../../calendar";
 import { type Given, LateAssigns, lateOnce, useGiveJob } from "../../jobs";
+import { useIsNewLook } from "../../new-look";
 import {
   Banner,
   EmptyState,
@@ -149,14 +150,16 @@ function Day({
 
 /** What shows when there is no board to show. */
 function NoBoard({ data }: { data: DashboardData }) {
-  if (data.state === "loading") return <LoadingState />;
+  if (data.state === "loading") return <LoadingState hasDayCard />;
   if (data.state === "no_access") {
     return (
       <EmptyState icon="user" title={t("dashboard.noAccess")} body={t("dashboard.noAccessBody")} />
     );
   }
   if (data.state === "offline") return <OfflineBanner onRetry={data.retry} />;
-  return <ErrorState title={t("dashboard.error")} onRetry={data.retry} retryVariant="secondary" />;
+  return (
+    <ErrorState isPage title={t("dashboard.error")} onRetry={data.retry} retryVariant="secondary" />
+  );
 }
 
 /** The offline or "Couldn't refresh" banner above a held board; nothing otherwise. */

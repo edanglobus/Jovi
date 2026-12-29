@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { compile } from "tailwindcss";
 import { describe, expect, it, vi } from "vitest";
 import {
+  Button,
   Card,
   ChartCard,
   CompareTable,
@@ -82,6 +83,17 @@ describe("The new look's cards and tables", () => {
     expect(out).toContain("flat:bg-bg-hover");
     expect(out).toContain("flat:border-transparent");
     expect(out).toContain("flat:shadow-none");
+  });
+
+  // B928
+  it("Given a secondary button, then it is gray with no line in the new look and white in a dialog; the main one is as before", async () => {
+    const quiet = html(<Button variant="secondary">Keep job</Button>);
+    const css = await build(["look:in-data-dialog:bg-bg-surface"]);
+
+    expect(quiet).toContain("look:border-transparent look:bg-bg-selected");
+    expect(quiet).toContain("look:aria-pressed:bg-action-primary");
+    expect(css).toMatch(/\[data-dialog\]/);
+    expect(html(<Button>Save</Button>)).not.toContain("look:");
   });
 
   it("Given a GroupCard, then its title stands over the gray list, in a step's color when asked", () => {

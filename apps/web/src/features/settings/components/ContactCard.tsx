@@ -1,6 +1,6 @@
 // "Contact us" on Help (B328, design v0-release/web-help): Email us when there is an address, and
 // Send feedback.
-import { Button, ButtonLink, Card, FormNote, Textarea } from "@jovi/ui/web";
+import { Button, ButtonLink, Card, FormNote, GroupCard, Textarea } from "@jovi/ui/web";
 import { useId } from "react";
 import { getConfig } from "../../../config";
 import { t } from "../../../i18n";
@@ -75,9 +75,19 @@ function FeedbackForm({ canEmail }: { canEmail: boolean }) {
   );
 }
 
-export function ContactCard() {
+export function ContactCard({ isNewLook }: { isNewLook: boolean }) {
   const titleId = useId();
   const address = getConfig().EXPO_PUBLIC_SUPPORT_EMAIL;
+  if (isNewLook) {
+    return (
+      <GroupCard title={t("settings.help.contact")}>
+        <li style={{ display: "grid", gap: "var(--space-lg)", padding: "var(--space-lg)" }}>
+          {address ? <EmailUs address={address} /> : null}
+          <FeedbackForm canEmail={Boolean(address)} />
+        </li>
+      </GroupCard>
+    );
+  }
   return (
     <section aria-labelledby={titleId}>
       <Card

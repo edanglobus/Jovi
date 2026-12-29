@@ -2,10 +2,11 @@
 // tech's drawer: share, turn off, turn back on, and Past members with Erase (B305). The API decides who is on the team.
 import { businessClock, type PastMember, type PendingInvite, type TeamMember } from "@jovi/shared";
 import { Button, DRAWER_ROOM, EmptyRow, EmptyState } from "@jovi/ui/web";
-import { useMemo } from "react";
+import { type ReactNode, useMemo } from "react";
 import { t } from "../../../i18n";
-import { useIsNewLook } from "../../appearance";
+import { objects } from "../../brand";
 import { JobPanel, LateAssigns, type TechNow } from "../../jobs";
+import { useIsNewLook } from "../../new-look";
 import {
   Banner,
   ErrorState,
@@ -81,6 +82,44 @@ function FirstTech({ onInvite }: { onInvite: () => void }) {
   );
 }
 
+/** Under the team in the new look: where the first tech will be, then the invites that wait. */
+function UnderTeam({
+  isFirst,
+  onInvite,
+  children,
+}: {
+  isFirst: boolean;
+  onInvite: () => void;
+  children: ReactNode;
+}) {
+  if (!isFirst) return children;
+  return (
+    <>
+      <EmptyState title={t("team.first")} body={t("team.firstBody")} object={objects.team}>
+        <Button icon="plus" onClick={onInvite}>
+          {t("team.inviteTech")}
+        </Button>
+      </EmptyState>
+      {children}
+    </>
+  );
+}
+
+function NoMatch({ q, onClear }: { q: string; onClear: () => void }) {
+  return (
+    <EmptyState
+      icon="search"
+      title={t("team.noMatch", { q })}
+      body={t("team.noMatchBody")}
+      object={objects.search}
+    >
+      <Button variant="secondary" size="sm" onClick={onClear}>
+        {t("ui.clearSearch")}
+      </Button>
+    </EmptyState>
+  );
+}
+
 type Lists = { members: TeamMember[]; invites: PendingInvite[] };
 
 /** The lists, each only with who matches the search; one with no match is not drawn. */
@@ -100,17 +139,7 @@ function Lists({ members, invites, ...props }: Omit<PanelProps, keyof Lists> & L
     [found.members, daysOff, techsNow],
   );
   if (rows.length + found.invites.length + found.past.length === 0) {
-    return (
-      <EmptyState
-        icon="search"
-        title={t("team.noMatch", { q: search.trim() })}
-        body={t("team.noMatchBody")}
-      >
-        <Button variant="secondary" size="sm" onClick={() => props.onSearch("")}>
-          {t("ui.clearSearch")}
-        </Button>
-      </EmptyState>
-    );
+    return <NoMatch q={search.trim()} onClear={() => props.onSearch("")} />;
   }
   const waiting =
     found.invites.length > 0 ? (
@@ -128,16 +157,20 @@ function Lists({ members, invites, ...props }: Omit<PanelProps, keyof Lists> & L
       {rows.length > 0 ? (
         <TeamTable
           rows={rows}
-          {...(isFirst
+          {...(isFirst && !isNewLook
             ? { next: <FirstTech onInvite={invite.onNew} /> }
-            : { note: techCount(members, found.members, search) })}
+            : !isFirst && { note: techCount(members, found.members, search) })}
           balances={balances}
           openId={member.member?.userId}
           onOpen={member.onOpen}
           isLive={techsNow !== null}
         />
       ) : null}
-      {isNewLook ? waiting : null}
+      {isNewLook ? (
+        <UnderTeam isFirst={isFirst} onInvite={invite.onNew}>
+          {waiting}
+        </UnderTeam>
+      ) : null}
       {past && found.past.length > 0 ? (
         <PastMembers members={found.past} timeZone={past.timeZone} view={past.view} />
       ) : null}
@@ -152,6 +185,7 @@ function Body(props: PanelProps) {
     if (state === "offline") return <OfflineBanner onRetry={onRetry} />;
     return (
       <ErrorState
+        isPage
         title={t("team.error")}
         body={t("team.errorBody")}
         onRetry={onRetry}

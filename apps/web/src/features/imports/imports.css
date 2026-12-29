@@ -389,3 +389,46 @@ ol.import-lines {
     grid-template-columns: 120px minmax(0, 1fr) minmax(0, 1.2fr);
   }
 }
+
+/* The new look (B921, design/v4/servlex-look 17): the steps as a job's, a thick line whose dot is this step. */
+[data-new-look="on"] .import-steps li {
+  position: relative;
+  padding-block-start: 14px;
+  border: 0;
+}
+
+[data-new-look="on"] .import-steps li::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  block-size: 6px;
+  border-radius: 3px;
+  background: var(--color-border-default);
+}
+
+[data-new-look="on"] .import-steps li:is([data-state="past"], [data-state="now"])::before {
+  background: var(--color-step-accepted);
+}
+
+[data-new-look="on"] .import-steps li[data-state="now"]::before {
+  inline-size: 6px;
+}
+
+.import-body .import-picture h2 {
+  font-size: 24px;
+  line-height: 32px;
+}
+
+[data-background="servlex"] .import-drop:not([data-over]) {
+  background: var(--color-bg-hover);
+}
+
+/* The columns are a table, so with no drawing they lie on the page. */
+[data-background="servlex"] .import-table {
+  border-radius: 0;
+  background: none;
+}
+
+[data-background="servlex"] .import-column {
+  padding-inline: 8px;
+}

@@ -5,7 +5,7 @@ import type { BusinessActions } from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { html } from "../../../test/react-tree";
 import { t } from "../../i18n";
 import {
@@ -17,6 +17,12 @@ import {
   toggleCollapsed,
   WebSidebar,
 } from ".";
+
+// These tests load no config, which says which look shows. The new one: src/features/shell/built-for-change.test.tsx.
+vi.mock("../new-look", async (load) => ({
+  ...(await load<object>()),
+  useIsNewLook: () => false,
+}));
 
 const A = "0193b6a0-7c00-7000-8000-00000000000a";
 const OWNER_ALL = {

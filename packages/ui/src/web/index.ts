@@ -46,6 +46,7 @@ export type { ChartTone } from "./ChartLink";
 export { Checkbox, type CheckboxProps } from "./Checkbox";
 export { type Choice, ChoiceChips, type ChoiceChipsProps } from "./ChoiceChips";
 export { type ChoiceTile, ChoiceTiles, type ChoiceTilesProps } from "./ChoiceTiles";
+export { type ChosenAction, ChosenBar, type ChosenBarProps } from "./ChosenBar";
 export { ClosedCard, type ClosedCardProps } from "./ClosedCard";
 export { CodeInput, type CodeInputProps } from "./CodeInput";
 export {
@@ -139,12 +140,14 @@ export {
   type JobListHeadProps,
   JobListLine,
   type JobListLineProps,
+  type LineBox,
 } from "./JobListLine";
 export { JobTypeIcon, type JobTypeIconName } from "./JobTypeIcon";
 export { type LineItem, LineItems, type LineItemsProps } from "./LineItems";
 export { ListRow, type ListRowProps, type ListRowTone } from "./ListRow";
 export { Logo, type LogoProps } from "./Logo";
 export { LogoLine, type LogoLineProps } from "./LogoLine";
+export { LogoPanel, type LogoPanelProps } from "./LogoPanel";
 export { MatchList, type MatchListProps } from "./MatchList";
 export { Menu, type MenuItem, type MenuProps } from "./Menu";
 export { NavButton, NavItem, type NavItemProps } from "./NavItem";
@@ -158,6 +161,7 @@ export {
 export {
   NoticeBell,
   type NoticeBellProps,
+  NoticeGroup,
   NoticePanel,
   type NoticePanelProps,
   NoticeRow,

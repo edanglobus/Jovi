@@ -160,6 +160,7 @@ Both doors, the same names where both have it. A `color` is a `StepColor` (`STEP
 | Name                         | Props                                                                                                                                                                                                                                                                                                         |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `DayCard`                    | `progress` `{label, done, all}`, `title`, `line?`, `action?` `{label, spoken?, onPress}`, web: `numbers?`. The blue card: **only on Today**                                                                                                                                                                   |
+| `LogoPanel`                  | Web: `title`, `body`: the whole logo on the day's blue, beside a form with no log in yet (B917)                                                                                                                                                                                                               |
 | `LogoLine`                   | `done`, `all`, `size`: the logo as progress, white on blue, silent. Its path and length are in `src/icons/logo-line.ts`                                                                                                                                                                                       |
 | `StepLine`                   | `label` (all that is read), `steps` `{label, color, time?}[]`, `passed`: a job's steps, the next one is the dot                                                                                                                                                                                               |
 | `StepTiles` (phone)          | `label`, `tiles` `{id, label, count, spoken, icon, color, on?}[]`, `onPress(id)`: also a filter. The web's is `StepBar` (`parts`, `isDone?`)                                                                                                                                                                  |
@@ -223,10 +224,12 @@ Same names on the phone (B350, above). Each takes its native element's props too
 | `Badge`     | `tone` success \| warning \| error \| info \| neutral, `children` (dot + gray text, no fill)                                                                                                 |
 | `Input`     | `label` (required), `hideLabel?`, `icon?`, `size` md 40 \| lg 48, `hint?`, `error?`, `labelEnd?`, `start?` ("$"), `end?`, `align?` end (money), `errorPath?`                                 |
 | `Checkbox`  | `label` (required), `hideLabel?`, `checked?`, `defaultChecked?`, `onCheckedChange?`, `disabled?`, `indeterminate?`, `hint?`                                                                  |
+| `ChosenBar` | `count`, `label`, `actions` (`label`, `icon?`, `items?` or `onPress?`), `clear`: what can be done with the chosen lines of a list                                                            |
 | `Avatar`    | `name` (required, read aloud, gives initials and tint), `size` sm 24 \| md 32 \| lg 40                                                                                                       |
 | `Segmented` | `label` (required, names the group), `options` `{value, label}[]`, `value?` (`null`: none), `defaultValue?`, `onValueChange?`, `field?` (in a form: label shown, full width on a gray track) |
 | `Card`      | `div` props; white, 1 px line, radius 12, padding 16                                                                                                                                         |
 
+- In the new look (B928) a secondary `Button` is gray with no line, and white inside a `Dialog`, which is gray with white groups
 - `Button` looks (blue since 2026-12-27, phone and web): primary is blue, one per page plus one per
   open panel, gray while off; secondary white with a gray line (label 500), tertiary blue words with
   no fill, destructive red, `quietDestructive` red words with no fill. `loading` + `loadingLabel`
@@ -270,6 +273,8 @@ Same names on the phone (B350, above). Each takes its native element's props too
 
 - `PictureChoices` (B672): radio pictures with a name under each: `label`, `choices` (`value`, `label`, `picture`: hidden from
   screen readers), `picked`, `onPick`
+- `NoticePanel` holds the bell's `NoticeRow`s; in the new look `NoticeGroup` (`title`) groups them by time and
+  a row's `mark` (`icon`, step `color`) says its kind, its new dot at the end
 - `NoticePage` (`note?`, `children`) with `NoticeCard` (`title`, `heading?` page \| section, `mark?`,
   `body?`, `steps?`, `wideHint?`, `children` buttons): a page opened from a link, no log in (B478)
 - `TextPage` (`logo`, `title`, `note?`, `children`, `foot?`): a long text, 680 px wide at most; lays out the h2,
@@ -290,7 +295,7 @@ string, `packages/ui` never calls `t()`.
 | `Drawer`        | `title`, `eyebrow?`, `back?` `{label, onBack, disabled?, here?}` (`here`: a trail, "Peter Lang / Job #1005"), `facts?`, `links?`, `closeLabel`, `modal?` true, `subject?`, `startAt?`, `returnTo?`, `main?`, `actions?` `{label, onSelect, destructive?, disabled?}`, `moreLabel?`, `footer?`, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children`, `footerNote?` (before `footer`) |
 | `Menu`          | `label` (names the icon button), `items` `{label, onSelect?, href? (a link in a new tab), icon?, destructive?, disabled?, checked?}[]` (`checked`: one choice of a set, `menuitemradio`), `icon?` (`more`), `trigger?`, `defaultOpen?`, `open?`, `onOpenChange?`, `align?` start \| end (default)                                                                                                |
 | `ToastProvider` | `label` (names the live region), `closeLabel`, `timeout?` 5000; any child calls `useToast().show({title, description?, tone?, action?})`: the id for `close(id)`; `action` `{label, onPress}`                                                                                                                                                                                                    |
-| `EmptyState`    | `title`, `body?`, `icon?`, `picture?` (a big image in the icon's place, with bigger words: B545), `children` (the action buttons)                                                                                                                                                                                                                                                                |
+| `EmptyState`    | `title`, `body?`, `icon?`, `picture?` (a big image in the icon's place, with bigger words: B545), `object?` (the address of a 3D picture, new look only: B919), `children` (the action buttons)                                                                                                                                                                                                  |
 
 - `EmptyNote` (B558): `icon`, `title`, `body`: a slim line over a page that keeps its frame with nothing in it yet.
   `EmptyState` is for a page with no frame to keep, and for "no match" inside a `DataTable`

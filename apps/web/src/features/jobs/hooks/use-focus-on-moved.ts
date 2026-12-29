@@ -11,7 +11,10 @@ export function useFocusOnMoved(list: unknown) {
   useEffect(() => {
     // Someone who went on to something else is left there.
     if (jobId.current === null || document.activeElement !== document.body) return;
-    document.getElementById(jobRowId(jobId.current))?.querySelector("button")?.focus();
+    document
+      .getElementById(jobRowId(jobId.current))
+      ?.querySelector<HTMLElement>('button:not([role="checkbox"])')
+      ?.focus();
     jobId.current = null;
   }, [list]);
   return (id: string) => {

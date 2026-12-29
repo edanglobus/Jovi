@@ -1,4 +1,7 @@
+import { ButtonLink, PageHeader as PageCardHeader } from "@jovi/ui/web";
 import { t } from "../../../i18n";
+import { LostScene } from "../../brand";
+import { useIsNewLook } from "../../new-look";
 import { AppLink, buttonStyle, EmptyState, PageHeader, text } from "../../ui";
 import { NAV_SECTIONS, type SectionKey } from "../nav";
 
@@ -13,8 +16,23 @@ export function ComingSoonPage({ section }: { section: SectionKey }) {
   );
 }
 
+function NobodyHere() {
+  return (
+    <div style={{ display: "grid", gap: "var(--space-sm)" }}>
+      <PageCardHeader title={t("notFound.nobody")} subtitle={t("notFound.body")} />
+      <div style={{ marginBlockEnd: "var(--space-lg)" }}>
+        <ButtonLink href="/" icon="home" render={<AppLink href="/">{t("notFound.today")}</AppLink>}>
+          {t("notFound.today")}
+        </ButtonLink>
+      </div>
+      <LostScene />
+    </div>
+  );
+}
+
 /** Unknown URL inside the shell (system-not-found-404.png). */
 export function NotFoundPage() {
+  if (useIsNewLook()) return <NobodyHere />;
   return (
     <section
       className="on-page"

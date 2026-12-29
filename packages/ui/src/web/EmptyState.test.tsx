@@ -51,4 +51,19 @@ describe("@jovi/ui/web EmptyState", () => {
     expect(out).not.toContain("<svg");
     expect(out).not.toContain("<p");
   });
+
+  // Spec: agent-os/specs/2026-12-28-1400-servlex-look (B919).
+  it("Given an object, then only the new look shows its picture, as a hidden background that is silent, and the icon goes", () => {
+    const out = renderToStaticMarkup(
+      <EmptyState icon="users" title="No customers" object="/door.webp" />,
+    );
+    expect(out).toMatch(/<span aria-hidden="true" class="hidden [^"]*look:flex/);
+    expect(out).toContain("/door.webp");
+    expect(out).not.toContain("<img");
+    expect(out).toMatch(/class="[^"]*size-14[^"]*look:hidden/);
+  });
+
+  it("Given no object, then nothing of the new look's card is there", () => {
+    expect(renderToStaticMarkup(<EmptyState title="No jobs" />)).not.toContain("look:");
+  });
 });

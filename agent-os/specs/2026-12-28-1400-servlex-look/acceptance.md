@@ -198,3 +198,81 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 - [x] Given a person who may not see jobs or customers, then those are not asked for
 - [x] Given the text typed, then it is never in the page's address, and is forgotten when Find closes
 - [x] Given the new look is off, then there is no Find and the keys do nothing
+
+## Settings and notifications on the web (B916)
+
+- [x] Given Settings, then its tabs are one gray pill and the page that is open is a white pill in it
+- [x] Given Business, then each row has its name over what is saved, with its Edit at the end; an open row's fields take the whole width
+- [x] Given no drawing behind the page, then the titles of Business, Appearance and Help stand on it and only what is under them is in a gray group; job types lie on the page, as the table in Jobs
+- [x] Given a drawing, then the cards stay on it, white in Light, as on every page
+- [x] Given Appearance, then the small pages of Light, Dark, Same as device and Clean have the new look's colors, and no drawing shows through them
+- [x] Given Help, then Contact us is a gray group as the others, and works as before
+- [x] Given the bell is pressed, then the notices stand under Now (the last hour), Today, Yesterday and Earlier; a time with none is not there
+- [x] Given a notice, then an icon in a step's color says what kind it is, and a blue dot at the end that it is new; a screen reader hears "Unread"
+- [x] Given the new look is off, then Settings and the notices are today's
+
+## Estimates and invoices on the web (B930)
+
+- [x] Given a job's estimate or invoice with no drawing behind the page, then the titles beside it (Send to, Options, Payment, History) stand on the page and what is under them is a gray group
+- [x] Given an invoice that was made or sent, then it is a white sheet on the page, as the receipt in Settings; in Dark it is a dark one
+- [x] Given History, then each line has a dot in the color of what happened: sent blue, failed red, paid green, made or canceled gray
+- [x] Given a drawing, then the cards stay on it
+- [x] Given the new look is off, then both pages are today's
+
+## Empty and error pages on the web (B919)
+
+- [x] Given a business with no jobs, no customers, no techs or no balance yet, then the page says what comes there beside a 3D picture, with the one next step where there is one
+- [x] Given a filter or a search nothing fits, then the picture is a torch, and what clears it is there as before
+- [x] Given Not paid with nothing in it, then the picture is a cup of coffee: good news
+- [x] Given a month with no closed job in Insights, then the picture is a measuring tape, with Change date range
+- [x] Given a page that didn't load, then it has the barrier with Try again; a panel that didn't load has only words
+- [x] Given an address with no page, then it says nobody lives there, with Bax before three doors and Go to Today
+- [x] Given a narrow window, then the picture stands over the words
+- [x] Given a screen reader, then no picture is read: the words say it all
+- [x] Given the new look is off, then every one of them is today's and no picture is loaded
+
+## Log in and the first day on the web (B917)
+
+- [x] Given log in, create an account, the code or a new password, then the form stands beside a blue panel with the whole logo and "Your day, sorted"; in a narrow window the form is alone
+- [x] Given the emailed code of a new account, when its last digit is typed or pasted, then it goes on by itself, once. A wrong code clears the boxes and the next one goes on the same way; after another problem (no connection, too many tries) the code stays and waits for the button
+- [x] Given a code is being checked, then Edit waits too, so a late answer never lands on the form
+- [x] Given a setup step, then its bars are blue and what it shows (the phone, the receipt) stands on the blue panel
+- [x] Given the new look is off, then every one of them is today's
+
+## Small questions, chips and gray buttons on the web (B928)
+
+- [x] Given a small question (cancel a job, leave without saving, a settle-up, erase a tech), then it is a gray card with white groups in it, and its buttons share the row
+- [x] Given a button that is not the next step, then it is gray with no line; in a question it is white
+- [x] Given the filters of Jobs or the length of a job, then the chips have no line and a picked one is solid blue
+- [x] Given the new look is off, then all of them are today's
+
+## Import and Compare months on the web (B921)
+
+- [x] Given an import, then its steps are a thick blue line whose dot is this step, as a job's
+- [x] Given an import that is done, then a cup of coffee stands beside the words and the two buttons, and a screen reader hears that it is done
+- [x] Given the columns with no drawing behind the page, then they are a table on the page; a wrong one stays red
+- [x] Given Compare months, then Same month last year is solid blue while it is on
+- [x] Given the new look is off, then both pages are today's
+
+## Loading, no connection and messages on the web (B931)
+
+- [x] Given a page that loads, then it shows a list's shape, and what loads is only heard; Today shows its blue card first
+- [x] Given a person who asked for less motion, then the shapes stand still
+- [x] Given no connection, then the gray line says it as before, and its button is white
+- [x] Given a job was given, then the message is dark in Light and light in Dark, with Change and a close on it
+- [x] Given the new look is off, then all of them are today's
+
+## Choose several jobs on the web (B927)
+
+- [x] Given open and closed jobs, then only an open one can be chosen, and the box over the list chooses them all; Clear lets go of them and the keyboard goes on from the list
+- [x] Given two jobs are chosen, when a name is picked under Give to, then each is sent on its own and one message counts them
+- [x] Given one of the chosen has a tech on the way, then the others go and it asks about that one by name
+- [x] Given two jobs are chosen, when they are canceled, then it asks once and each is canceled with the reason
+- [x] Given one of them is refused, then only that one stays chosen, and the question says so
+- [x] Given a refused one leaves the list, as it was closed meanwhile, then the question still says so
+- [x] Given the canceled ones leave the list, then the keyboard goes on from the list
+- [x] Given every job of the list was canceled, then the keyboard still goes on from the list
+- [x] Given the list has not read again yet, then the canceled ones are not chosen any more
+- [x] Given a chosen job is not in the next list, when the first list is back, then it is not chosen
+- [x] Given jobs were given together, when one of them is given again on its own, then the message is about that one
+- [x] Given someone who may neither assign nor cancel, then no line has a box

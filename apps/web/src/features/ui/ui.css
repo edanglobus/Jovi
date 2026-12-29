@@ -21,6 +21,34 @@
   --card-fill: var(--color-bg-hover);
 }
 
+/* A chip of the new look (`chip` in jobs and new-job): the picked one is solid blue. */
+[data-new-look="on"] {
+  --chip-line: transparent;
+  --chip-fill: var(--color-bg-selected);
+  --chip-on-fill: var(--color-action-primary);
+  --chip-on-text: var(--color-text-on-action);
+  --free-techs-room: 0;
+  --free-techs-fill: none;
+}
+
+/* SideCard: there its title stands on the page, as a GroupCard's, and only what is under it is gray. */
+[data-background="servlex"] .side-card {
+  padding: 0;
+  border: none;
+  background: none;
+}
+
+[data-background="servlex"] .side-card > h2 {
+  --text-headline-font-size: 14px;
+  line-height: 20px;
+}
+
+[data-background="servlex"] .side-card > :last-child {
+  padding: 16px;
+  border-radius: 20px;
+  background: var(--card-fill);
+}
+
 /* LoadingState */
 .loading-state {
   display: grid;
@@ -47,6 +75,97 @@
 
 .loading-state [data-skeleton]:nth-of-type(3) {
   block-size: 160px;
+}
+
+/* The new look (B931): the shape of a list, a short name over its rows. Heard, not read: the shapes say it. */
+[data-new-look="on"] .loading-state {
+  position: relative;
+  gap: 24px;
+}
+
+[data-new-look="on"] .loading-state p {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+[data-new-look="on"] .loading-state [data-skeleton] {
+  --bone: var(--color-bg-selected);
+  block-size: auto;
+  animation: none;
+  border-radius: 0;
+  background: none;
+}
+
+[data-new-look="on"] .loading-state [data-skeleton]::before {
+  content: "";
+  display: block;
+  inline-size: 88px;
+  block-size: 14px;
+  margin-block-end: 6px;
+  border-radius: 7px;
+  background: var(--bone);
+}
+
+[data-new-look="on"] .loading-state span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  block-size: 46px;
+  border-block-end: 1px solid var(--color-border-default);
+}
+
+[data-new-look="on"] .loading-state span::before,
+[data-new-look="on"] .loading-state span::after {
+  content: "";
+  inline-size: 46%;
+  block-size: 12px;
+  border-radius: 6px;
+  background: var(--bone);
+}
+
+[data-new-look="on"] .loading-state span:nth-child(2)::before {
+  inline-size: 34%;
+}
+
+[data-new-look="on"] .loading-state span::after {
+  inline-size: 64px;
+}
+
+/* Only the shapes pulse, never the card or the blue under them. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-new-look="on"] .loading-state [data-skeleton]::before,
+  [data-new-look="on"] .loading-state span::before,
+  [data-new-look="on"] .loading-state span::after {
+    animation: jovi-pulse 1.2s ease-in-out infinite;
+  }
+}
+
+/* Bare gray shapes are lost on a drawing, so there they stand on the white of a card. */
+[data-new-look="on"]:not([data-background="servlex"]) .loading-state [data-skeleton] {
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--color-bg-card);
+}
+
+/* Today's blue card is there before its words. */
+[data-new-look="on"] .loading-state[data-day-card] [data-skeleton]:first-of-type {
+  block-size: 72px;
+  padding: 0;
+  border-radius: 18px;
+  background: linear-gradient(
+    135deg,
+    var(--color-day-from),
+    var(--color-day-middle) 45%,
+    var(--color-day-to)
+  );
+}
+
+[data-new-look="on"] .loading-state[data-day-card] [data-skeleton]:first-of-type::before,
+[data-new-look="on"] .loading-state[data-day-card] [data-skeleton]:first-of-type > span {
+  display: none;
 }
 
 /* Words with no card of their own get one where a background's drawing can be behind them. */
@@ -131,6 +250,15 @@
 
 .banner[data-type="offline"] > svg {
   color: var(--color-text-primary);
+}
+
+/* A banner has a color of its own, so its gray button is white there. */
+[data-new-look="on"] .banner button {
+  background: var(--color-bg-surface);
+}
+
+[data-new-look="on"] .banner button:is(:hover, :active) {
+  background: var(--color-bg-hover);
 }
 
 /* ShareChoices */

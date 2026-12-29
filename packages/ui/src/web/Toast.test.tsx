@@ -96,6 +96,26 @@ describe("@jovi/ui/web Toast", () => {
     view.done();
   });
 
+  // B931, spec 2026-12-28-1400-servlex-look.
+  it("Given the new look, then the toast is dark and all on it is light", () => {
+    const view = mount({
+      title: "Lucy Hart sent to Chris",
+      description: "2:15 PM",
+      tone: "success",
+      action: { label: "Change", onPress: () => undefined },
+    });
+    act(() => view.host.querySelector("button")?.click());
+    const toast = view.region()?.firstElementChild;
+
+    expect(toast?.className).toContain("look:bg-text-primary");
+    const words = [...(toast?.querySelectorAll("h2, p, button, span:has(> svg)") ?? [])];
+    expect(words.length).toBeGreaterThanOrEqual(5);
+    for (const word of words) expect(word.className).toContain("look:text-text-on-action");
+    for (const button of toast?.querySelectorAll("button") ?? [])
+      expect(button.className).toContain("look:focus-visible:outline-text-on-action");
+    view.done();
+  });
+
   it("Given no action, then the toast has only its close button", () => {
     const view = mount({ title: "Saved" });
     act(() => view.host.querySelector("button")?.click());

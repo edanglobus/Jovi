@@ -318,6 +318,86 @@ describe("create account form (B275)", () => {
   });
 });
 
+// B917, spec 2026-12-28-1400-servlex-look (Log in and the first day on the web)
+describe("code step in the new look (B917)", () => {
+  const NEW_LOOK = { ...CONFIGURED, EXPO_PUBLIC_NEW_LOOK: "on" };
+  const typeCode = (digits: string) =>
+    act(async () => type(codeInput() as HTMLInputElement, digits));
+
+  it("Given the new look, when the last digit is typed, then the account is made with no press, once", async () => {
+    const { passwordCalls, page } = await openCreateAccount({ config: NEW_LOOK });
+    await toCodeStep();
+
+    expect(text()).toContain("It goes on by itself after the last digit.");
+    await typeCode(CODE.slice(0, 5));
+    expect(passwordCalls(SIGN_UP)).toEqual([]);
+    await typeCode(CODE);
+
+    await vi.waitFor(() => expect(page()).toBe("set_up"));
+    expect(passwordCalls(SIGN_UP)).toHaveLength(1);
+  });
+
+  it("Given a try that failed with the code still there, then it is sent again only by the button", async () => {
+    const { passwordCalls } = await openCreateAccount({
+      config: NEW_LOOK,
+      auth: { signUp: { status: 429, code: "rate_limited" } },
+    });
+    await toCodeStep();
+    await typeCode(CODE);
+    await vi.waitFor(() => expect(alertText()).toMatch(FEW_MINUTES));
+    expect(passwordCalls(SIGN_UP)).toHaveLength(1);
+
+    await press("Create account");
+
+    await vi.waitFor(() => expect(passwordCalls(SIGN_UP)).toHaveLength(2));
+  });
+
+  it("Given a wrong code, then the boxes are empty again and the next code goes on by itself too", async () => {
+    const { passwordCalls, page } = await openCreateAccount({ config: NEW_LOOK });
+    await toCodeStep();
+    await typeCode("000000");
+    await vi.waitFor(() => expect(alertText()).toContain("That code didn't work"));
+    expect(codeInput()?.value).toBe("");
+    expect(passwordCalls(SIGN_UP)).toHaveLength(1);
+
+    await typeCode(CODE);
+
+    await vi.waitFor(() => expect(page()).toBe("set_up"));
+    expect(passwordCalls(SIGN_UP)).toHaveLength(2);
+  });
+
+  it("Given a code is being checked, then Edit waits", async () => {
+    let answer = Promise.resolve();
+    let release: () => void = () => undefined;
+    await openCreateAccount({ config: NEW_LOOK, duringApiCall: () => answer });
+    await toCodeStep();
+    answer = new Promise((resolve) => {
+      release = resolve;
+    });
+
+    await typeCode(CODE);
+    expect(button("Edit")?.disabled).toBe(true);
+    release();
+  });
+
+  it("Given the new look, then create an account and its code stand beside the blue panel", async () => {
+    await openCreateAccount({ config: NEW_LOOK });
+    expect(text()).toContain("Your day, sorted");
+
+    await toCodeStep();
+    expect(text()).toContain("Your day, sorted");
+  });
+
+  it("Given today's look, when the last digit is typed, then nothing is sent until the button", async () => {
+    const { passwordCalls } = await openCreateAccount();
+    await toCodeStep();
+    await typeCode(CODE);
+
+    expect(text()).not.toContain("It goes on by itself");
+    expect(passwordCalls(SIGN_UP)).toEqual([]);
+  });
+});
+
 describe("code step (B275)", () => {
   it('Given the code step, when it shows, then it has "Enter the code", "Sent to <email> · Edit", 6 code boxes and "Create account"', async () => {
     await openCreateAccount();

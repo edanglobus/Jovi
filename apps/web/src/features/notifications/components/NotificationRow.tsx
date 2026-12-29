@@ -1,5 +1,5 @@
 import type { ClientListedNotification } from "@jovi/shared";
-import { Button, NoticeRow } from "@jovi/ui/web";
+import { Button, NoticeRow, type NoticeRowProps } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { AppLink } from "../../ui";
 import { useNotificationRow } from "../hooks/use-notifications";
@@ -9,10 +9,13 @@ import { useNotificationRow } from "../hooks/use-notifications";
 export function NotificationRow({
   item,
   time,
+  mark,
   onLeave,
 }: {
   item: ClientListedNotification;
   time: string;
+  /** The new look: what kind it is. */
+  mark?: NoticeRowProps["mark"];
   /** The row's link was pressed: the panel closes. */
   onLeave: () => void;
 }) {
@@ -27,6 +30,7 @@ export function NotificationRow({
       line={row.line}
       hint={row.hint}
       time={time}
+      mark={mark}
       news={item.readAt === null ? t("notifications.unread") : undefined}
       link={
         row.href === null ? undefined : (

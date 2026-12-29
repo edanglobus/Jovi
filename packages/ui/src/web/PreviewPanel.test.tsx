@@ -16,6 +16,18 @@ describe("@jovi/ui/web PreviewPanel", () => {
     expect(out.indexOf("<b>Receipt</b>")).toBeGreaterThan(out.indexOf("This is what"));
   });
 
+  // B917, spec 2026-12-28-1400-servlex-look
+  it("Given the new look, then the panel is the day's blue under white words; today's is warm", () => {
+    const out = renderToStaticMarkup(<PreviewPanel title="Ready">A phone</PreviewPanel>);
+    const classOf = (tag: string) =>
+      out.match(new RegExp(`<${tag} class="([^"]*)"`))?.[1]?.split(" ") ?? [];
+
+    expect(classOf("div")).toEqual(
+      expect.arrayContaining(["bg-bg-selected", "look:bg-day-middle"]),
+    );
+    expect(classOf("p")).toContain("look:text-day-text");
+  });
+
   it("Given PhoneFrame, then it holds the screen it is given", () => {
     const out = renderToStaticMarkup(
       <PhoneFrame>

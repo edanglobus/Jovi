@@ -74,6 +74,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/ui/`: the shared parts. `ErrorState`, `LoadingState`, `Banner`, `ShareChoices`, `PercentStepper` are v4,
   looks in `ui.css` (B565): flat rules, only v4 variables (`v4-look.test.ts`). `RouterLink` is `exact`: without it the router marks
   a link as the current page on every page under it too
+- `src/features/new-look/` (B893, ADR 0028): `useIsNewLook()`, which look a page shows. Under every other feature, also auth. It goes with the old pages (B920)
 - `src/features/appearance/` (B672, B673): the look (Light, Dark, Same as device) and the background (Clean, the street, six scenes, Sky, Sand, Sage) this
   browser keeps under `jovi.look` and `jovi.background`. `useLookOnPage` in the root route writes `data-look` and `data-background` on `<html>`;
   `public/look.js` does it before the first paint and repeats the keys, the words and the light pages (tests hold them equal; served `no-cache`). A page that must stay light goes in `auth-gate.ts` and in `look.js`. `styles/dark.css` gives the v3 names their dark values: a

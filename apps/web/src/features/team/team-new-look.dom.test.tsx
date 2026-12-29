@@ -25,6 +25,7 @@ import {
   sentTo,
   words,
 } from "../../../test/jobs-page.fake";
+import { pictureOf } from "../../../test/object-picture";
 import {
   calm,
   confirm,
@@ -153,6 +154,8 @@ describe("the team", () => {
     answerBoard({ techs: [today(ME)] });
     await openPage("/team");
     expect(words(pageRow("Avi Cohen"))).toContain("512-555-0100");
+    expect(words(host)).toContain("Your first tech goes here");
+    expect(pictureOf(host)).toBe("team");
     expect(words(host)).not.toContain("Right now");
     expect(words(host)).not.toContain("Free now");
   });

@@ -47,7 +47,7 @@ import { CalendarPage } from ".";
 const look = vi.hoisted(() => ({ isNew: true }));
 vi.mock("../../api", async () => (await import("../../../test/jobs-page.fake")).fakeApi);
 vi.mock("../auth", async () => (await import("../../../test/jobs-page.fake")).fakeAuth);
-vi.mock("../appearance", async (load) => ({
+vi.mock("../new-look", async (load) => ({
   ...(await load<object>()),
   useIsNewLook: () => look.isNew,
 }));

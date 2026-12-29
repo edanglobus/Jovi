@@ -5,7 +5,7 @@ import { useUnread } from "../hooks/use-notifications";
 import { NotificationsPanel } from "./NotificationsPanel";
 
 /** The toolbar bell (design 161:8593): opens the panel; Escape or a click outside closes it. */
-export function NotificationsBell() {
+export function NotificationsBell({ isNewLook = false }: { isNewLook?: boolean }) {
   const [open, setOpen] = useState(false);
   const unread = useUnread();
   const holder = useRef<HTMLDivElement>(null);
@@ -41,7 +41,9 @@ export function NotificationsBell() {
         panelId={open ? panelId : undefined}
         onPress={() => setOpen((was) => !was)}
       />
-      {open ? <NotificationsPanel id={panelId} onClose={() => setOpen(false)} /> : null}
+      {open ? (
+        <NotificationsPanel id={panelId} isNewLook={isNewLook} onClose={() => setOpen(false)} />
+      ) : null}
     </div>
   );
 }

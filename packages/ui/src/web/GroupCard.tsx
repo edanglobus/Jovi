@@ -24,7 +24,10 @@ export type GroupCardProps = {
 };
 
 /** In the new look the title stands on the page and only the rows are in the gray group. */
-const GROUP = cn(FLAT, "flat:overflow-clip flat:rounded-sheet flat:border-0");
+const GROUP = cn(
+  FLAT,
+  "flat:overflow-clip flat:rounded-sheet flat:border-0 flat:*:first:border-t-0",
+);
 
 export function GroupCard({
   title,

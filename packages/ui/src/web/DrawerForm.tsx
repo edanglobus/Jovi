@@ -97,7 +97,8 @@ export type DrawerPick = { id: string; name: string; line?: string | undefined }
 
 const ROW =
   "flex flex-wrap items-baseline justify-between gap-x-4 py-2.5 text-body-small border-0 border-solid border-border-default";
-const LIST = "m-0 list-none rounded-control border border-solid border-border-default px-3.5 py-1";
+const LIST =
+  "m-0 list-none rounded-control border border-solid border-border-default px-3.5 py-1 look:in-data-dialog:rounded-sheet look:in-data-dialog:border-transparent look:in-data-dialog:bg-bg-surface";
 
 function PickWords({ name, line }: { name: string; line: string | undefined }) {
   return (

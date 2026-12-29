@@ -3,6 +3,7 @@
 import { LEGAL_PAGES } from "@jovi/shared";
 import { Button, FormNote, Input, PhoneInput, TextLink } from "@jovi/ui/web";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../new-look";
 import { LOG_IN_PATH } from "../auth-gate";
 import { AuthPage } from "../components/AuthPage";
 import { EmailCode, FormError, lineText, PasswordField } from "../components/form-parts";
@@ -14,7 +15,8 @@ import { type SignUpCodeStep, type SignUpFormStep, signUpResendWait } from "../s
 type CreateAccount = ReturnType<typeof useCreateAccount>;
 
 export function CreateAccountPage() {
-  const signUp = useCreateAccount();
+  const isNewLook = useIsNewLook();
+  const signUp = useCreateAccount({ goesOn: isNewLook });
   const { step } = signUp;
   if (step.step === "code") {
     return (
@@ -23,11 +25,13 @@ export function CreateAccountPage() {
         subtitle={
           <>
             {t("signUp.code.sentTo", { email: step.form.email.trim().toLowerCase() })}{" "}
-            <TextLink onClick={signUp.edit}>{t("signUp.code.edit")}</TextLink>
+            <TextLink disabled={signUp.busy} onClick={signUp.edit}>
+              {t("signUp.code.edit")}
+            </TextLink>
           </>
         }
       >
-        <CodeForm step={step} signUp={signUp} />
+        <CodeForm step={step} signUp={signUp} goesOn={isNewLook} />
       </AuthPage>
     );
   }
@@ -109,7 +113,15 @@ function Agree() {
   );
 }
 
-function CodeForm({ step, signUp }: { step: SignUpCodeStep; signUp: CreateAccount }) {
+function CodeForm({
+  step,
+  signUp,
+  goesOn,
+}: {
+  step: SignUpCodeStep;
+  signUp: CreateAccount;
+  goesOn: boolean;
+}) {
   return (
     <form
       onSubmit={(event) => {
@@ -124,6 +136,7 @@ function CodeForm({ step, signUp }: { step: SignUpCodeStep; signUp: CreateAccoun
         onChange={(typed) => signUp.changeCode(step, typed)}
         onResend={() => void signUp.resend(step)}
       />
+      {goesOn ? <FormNote>{t("signUp.code.goesOn")}</FormNote> : null}
       <FormError error={step.codeError ? null : step.error} />
       <Button type="submit" size="xl" loading={signUp.busy} loadingLabel={t("working.checking")}>
         {t("signUp.code.submit")}

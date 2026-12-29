@@ -2,11 +2,39 @@
 // where, who has it, its step, the price and how it was paid. Beside an open job, or on a phone, the same
 // takes two or three short lines. JobListHead names the columns while they stand on one line.
 import type { ReactNode } from "react";
+import { Checkbox } from "./Checkbox";
 import { cn } from "./cn";
 import { JobName } from "./JobName";
 
 const COLUMNS =
   "@min-[840px]:grid-cols-[84px_minmax(0,1.1fr)_minmax(0,1.25fr)_132px_112px_80px_112px]";
+/** The same after a box to choose the line with. Only on one line: a phone has no room for it. */
+const BOX_COLUMNS =
+  "@min-[840px]:grid-cols-[24px_84px_minmax(0,1.1fr)_minmax(0,1.25fr)_132px_112px_80px_112px]";
+
+/** The box a line is chosen with. */
+export type LineBox = {
+  label: string;
+  isOn: boolean;
+  /** Some of what it stands for are on. */
+  isMixed?: boolean;
+  onChange: (isOn: boolean) => void;
+};
+
+/** Null keeps the place of a line that can't be chosen. */
+const BoxCell = ({ box }: { box: LineBox | null }) => (
+  <span data-box="" className="hidden h-6 items-center @min-[840px]:flex">
+    {box ? (
+      <Checkbox
+        label={box.label}
+        hideLabel
+        checked={box.isOn}
+        indeterminate={box.isMixed ?? false}
+        onCheckedChange={box.onChange}
+      />
+    ) : null}
+  </span>
+);
 
 export type JobListLineProps = {
   id?: string | undefined;
@@ -21,6 +49,8 @@ export type JobListLineProps = {
   price?: string | null | undefined;
   /** How it was paid: a StepCell, or a button. */
   paid?: ReactNode;
+  /** Left out: no line of the list can be chosen. */
+  box?: LineBox | null | undefined;
   /** Its panel shows beside the list. */
   isOpen?: boolean;
   /** Its new tech is being saved. */
@@ -37,6 +67,7 @@ export function JobListLine({
   step,
   price,
   paid,
+  box,
   isOpen = false,
   isMoving = false,
   onOpen,
@@ -54,11 +85,16 @@ export function JobListLine({
       className={cn(
         "-mx-2 my-0 box-border grid cursor-pointer list-none grid-cols-[72px_minmax(0,1fr)_112px] items-center gap-x-3 gap-y-1.5 border-0 border-b border-solid border-border-default px-2 py-2 font-sans text-body-small text-text-primary transition-opacity motion-reduce:transition-none",
         "@min-[480px]:grid-cols-[72px_minmax(0,1fr)_132px_112px] @min-[840px]:min-h-11 @min-[840px]:py-1",
-        COLUMNS,
-        isOpen ? "rounded-control bg-bg-brand-selected" : "hover:bg-bg-hover",
+        box === undefined ? COLUMNS : BOX_COLUMNS,
+        isOpen
+          ? "rounded-control bg-bg-brand-selected"
+          : box?.isOn
+            ? "bg-bg-brand-selected"
+            : "hover:bg-bg-hover",
         isMoving && "opacity-50",
       )}
     >
+      {box === undefined ? null : <BoxCell box={box} />}
       <span className="whitespace-nowrap tabular-nums">{time}</span>
       <JobName title={title} isOpen={isOpen} onOpen={onOpen} />
       <span className="order-2 col-start-2 min-w-0 truncate text-text-secondary @min-[840px]:order-none @min-[840px]:col-start-auto">
@@ -93,22 +129,28 @@ export function JobListLine({
 export type JobListHeadProps = {
   /** Time, customer, job, tech, step, price and money, in this order. */
   labels: readonly [string, string, string, string, string, string, string];
+  /** Chooses every line that can be. */
+  box?: LineBox | null | undefined;
 };
 
 const PRICE = 5;
 
-/** For the eye: each line says its own parts, so a screen reader skips it. */
-export function JobListHead({ labels }: JobListHeadProps) {
+/** The names are for the eye: each line says its own parts, so a screen reader skips them. */
+export function JobListHead({ labels, box }: JobListHeadProps) {
   return (
     <div
-      aria-hidden="true"
       className={cn(
-        "hidden gap-x-3 font-sans text-body-small text-text-secondary @min-[840px]:grid",
-        COLUMNS,
+        "hidden items-center gap-x-3 font-sans text-body-small text-text-secondary @min-[840px]:grid",
+        box === undefined ? COLUMNS : BOX_COLUMNS,
       )}
     >
+      {box === undefined ? null : <BoxCell box={box} />}
       {labels.map((label, index) => (
-        <span key={label} className={index === PRICE ? "pe-2 text-end" : undefined}>
+        <span
+          key={label}
+          aria-hidden="true"
+          className={index === PRICE ? "pe-2 text-end" : undefined}
+        >
           {label}
         </span>
       ))}

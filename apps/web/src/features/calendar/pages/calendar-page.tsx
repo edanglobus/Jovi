@@ -2,9 +2,9 @@ import type { Calendar, CalendarJob } from "@jovi/shared";
 import { DRAWER_ROOM, EmptyNote } from "@jovi/ui/web";
 import { useState } from "react";
 import { t } from "../../../i18n";
-import { useIsNewLook } from "../../appearance";
 import { useUserId } from "../../auth";
 import { LateAssigns, lateOnce, TechBusyDialog } from "../../jobs";
+import { useIsNewLook } from "../../new-look";
 import { usePhoneWindow } from "../../shell";
 import {
   EmptyState,
@@ -113,6 +113,7 @@ export function CalendarPage() {
     if (state === "error") {
       return (
         <ErrorState
+          isPage
           title={t("calendar.error")}
           body={t("calendar.errorBody")}
           onRetry={retry}
