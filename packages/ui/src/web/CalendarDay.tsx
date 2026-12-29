@@ -130,8 +130,8 @@ export function CalendarDay({
       // The page's title and toolbar are over it.
       className={cn(
         isFull ? "h-full" : "max-h-[max(400px,calc(100dvh-200px))]",
-        "box-border overflow-auto rounded-card bg-bg-card font-sans",
-        isPlain ? "pictured:px-2" : "border border-solid border-border-default",
+        "overflow-auto rounded-card bg-bg-card font-sans",
+        isPlain ? "box-border pictured:px-2" : "border border-solid border-border-default",
       )}
     >
       <div className="relative flex min-w-fit">

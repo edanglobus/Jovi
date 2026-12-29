@@ -123,10 +123,9 @@ export function PageHeader({
   const hasTools = Boolean(tools);
   const header = (
     <header
-      ref={hasTools ? undefined : measureTop}
       className={cn(
         "m-0 box-border flex flex-wrap items-start justify-between gap-4 font-sans wide:items-center wide:gap-x-3 wide:gap-y-2",
-        hasTools ? "mb-6 phone:mb-4 wide:mb-0" : cn("mb-8 phone:mb-4", STAYS),
+        hasTools && "mb-6 phone:mb-4 wide:mb-0",
       )}
     >
       {hasCorner ? (
@@ -147,10 +146,13 @@ export function PageHeader({
       {hasTools ? <Tools>{tools}</Tools> : null}
     </header>
   );
-  if (!hasTools) return header;
-  // By the room of the page, also beside an open panel.
+  // The same root with and without tools: tabs that come with the data must not take the focus from the title.
   return (
-    <div ref={measureTop} className={cn("@container", STAYS)}>
+    <div
+      ref={measureTop}
+      // By the room of the page, also beside an open panel.
+      className={cn(hasTools ? "@container" : "mb-8 phone:mb-4", STAYS)}
+    >
       {header}
     </div>
   );

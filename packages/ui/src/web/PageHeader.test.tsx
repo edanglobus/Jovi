@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 // Spec: agent-os/specs/2026-12-22-0800-web-shell-v4 (PageHeader). <h1> 30/38 600, subtitle 14
 // text/secondary, actions in a row at the end, top aligned.
+import { act } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { PageHeader, pageHeading } from "./index";
@@ -9,6 +11,15 @@ function mount(node: React.ReactElement) {
   const host = document.createElement("div");
   host.innerHTML = renderToStaticMarkup(node);
   return host;
+}
+
+/** On a live page, which can change. */
+function shown(first: React.ReactElement) {
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const show = (node: React.ReactElement) => act(() => root.render(node));
+  show(first);
+  return { host, show, done: () => act(() => root.unmount()) };
 }
 
 /** The nearest box that holds both elements. */
@@ -70,7 +81,7 @@ describe("@jovi/ui/web PageHeader", () => {
     expect(h1?.textContent).toBe("Jobs");
     expect(host.querySelector("p")).toBeNull();
     expect(host.textContent).toBe("Jobs");
-    expect(host.querySelectorAll("*").length).toBeLessThanOrEqual(3);
+    expect(host.querySelectorAll("header *").length).toBeLessThanOrEqual(2);
   });
 
   it("Given `eyebrow` and `badge`, then the eyebrow is above the title and the badge beside it, outside the `<h1>`", () => {
@@ -130,5 +141,16 @@ describe("@jovi/ui/web PageHeader", () => {
     for (const host of [plain, withTools]) {
       expect(host.firstElementChild?.className).toContain("wide:sticky");
     }
+  });
+
+  it("Given tabs that come with the data, then the title is the same element, so it keeps the focus", () => {
+    const { host, show, done } = shown(<PageHeader title="Money" />);
+    const title = host.querySelector("h1");
+
+    show(<PageHeader title="Money" tools="Tabs" />);
+
+    expect(host.textContent).toContain("Tabs");
+    expect(host.querySelector("h1")).toBe(title);
+    done();
   });
 });
