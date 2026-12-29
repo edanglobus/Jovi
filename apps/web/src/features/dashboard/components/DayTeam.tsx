@@ -5,9 +5,9 @@ import { Button, TeamDay } from "@jovi/ui/web";
 import { type DragEvent, useState } from "react";
 import { t } from "../../../i18n";
 import { hourLabel } from "../../calendar";
+import type { GiveTo } from "../../jobs";
 import type { ScheduleView } from "../dashboard";
 import { type DayOfBoard, nowPercent, shownHours, teamRows } from "../day-look";
-import type { GiveTo } from "../hooks/use-give-job";
 import { timeOf } from "../today";
 import { DRAGGED_JOB } from "./DayJobs";
 

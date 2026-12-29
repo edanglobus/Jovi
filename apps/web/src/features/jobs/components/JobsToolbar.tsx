@@ -1,6 +1,7 @@
-import { Button, Input, Segmented } from "@jovi/ui/web";
+import { Button, FilterPills, Input, Segmented } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { type JobFilters, QUICK_VIEWS, withView } from "../jobs";
+import { type ListPill, pillOf, pillsOf, withPill } from "../list-look";
 
 /** Views at the start, search and Filters at the end; it wraps when narrow (design v4). */
 export function JobsToolbar({
@@ -57,6 +58,53 @@ export function JobsToolbar({
             hideLabel
             icon="search"
             placeholder={t("jobs.search")}
+            value={search}
+            onChange={(event) => onSearch(event.target.value)}
+          />
+        </div>
+        <Button variant="secondary" icon="sliders" onClick={onOpenFilters}>
+          {t("jobs.openFilters")}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** The new look (B910): four plain pills and one field; the rest is behind Filters. */
+export function JobsPills({
+  filters,
+  me,
+  hasMine,
+  search,
+  onFilters,
+  onSearch,
+  onOpenFilters,
+}: {
+  filters: JobFilters;
+  me: string | null;
+  /** The person does jobs too, and others do as well. */
+  hasMine: boolean;
+  search: string;
+  onFilters: (next: JobFilters) => void;
+  onSearch: (text: string) => void;
+  onOpenFilters: () => void;
+}) {
+  return (
+    <div className="jobs-pills">
+      <FilterPills<ListPill>
+        label={t("jobs.views")}
+        options={pillsOf(filters, { me, hasMine })}
+        value={pillOf(filters, me)}
+        onValueChange={(pill) => onFilters(withPill(filters, pill, me))}
+      />
+      <div className="jobs-find">
+        <div>
+          <Input
+            type="search"
+            label={t("jobs.search")}
+            hideLabel
+            icon="search"
+            placeholder={t("jobs.list.search")}
             value={search}
             onChange={(event) => onSearch(event.target.value)}
           />

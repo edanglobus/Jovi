@@ -2,7 +2,9 @@ import type { Calendar, CalendarJob } from "@jovi/shared";
 import { DRAWER_ROOM, EmptyNote } from "@jovi/ui/web";
 import { useState } from "react";
 import { t } from "../../../i18n";
-import { LateAssigns, lateOnce } from "../../jobs";
+import { useIsNewLook } from "../../appearance";
+import { useUserId } from "../../auth";
+import { LateAssigns, lateOnce, TechBusyDialog } from "../../jobs";
 import { usePhoneWindow } from "../../shell";
 import {
   EmptyState,
@@ -14,25 +16,17 @@ import {
   useTimeOff,
 } from "../../ui";
 import { countLine } from "../blocks";
-import {
-  askedDay,
-  browserDay,
-  businessToday,
-  type CalendarView,
-  shiftDay,
-  shownDay,
-  toolbarTitle,
-} from "../calendar";
+import type { CalendarView } from "../calendar";
 import { AssignDrawer } from "../components/AssignDrawer";
 import { CalendarGrid } from "../components/CalendarGrid";
+import { DayStrip } from "../components/DayStrip";
 import { JobSide } from "../components/JobSide";
 import { StateBanner } from "../components/StateBanner";
-import { TechBusyDialog } from "../components/TechBusyDialog";
 import { Toolbar } from "../components/Toolbar";
 import { type OnSent, useAssign } from "../hooks/use-assign";
-import { useCalendar } from "../hooks/use-calendar";
 import { useCalendarJob } from "../hooks/use-calendar-job";
 import { useListPicks } from "../hooks/use-list-picks";
+import { useShownDays } from "../hooks/use-shown-days";
 import { useSlots } from "../hooks/use-slots";
 import { useTechsNow } from "../hooks/use-techs-now";
 import { hasTimeAhead } from "../slot";
@@ -52,16 +46,6 @@ function useAssignOnPage(
   return assign;
 }
 
-/** Null: today, by the browser's date until the first read says where the business is. */
-function useAskedDay(now: Date) {
-  const [picked, setDay] = useState<string | null>(null);
-  const [zone, setHeld] = useState<string | null>(null);
-  const setZone = (read: string | undefined) => {
-    if (read && read !== zone) setHeld(read);
-  };
-  return { day: askedDay(picked, zone, now), setDay, setZone };
-}
-
 /** How to add a job on a day with none: a phone's window has a list with a button, not hours to press. */
 const FREE_WORDS = {
   grid: { day: "calendar.freeDay", week: "calendar.freeWeek" },
@@ -74,17 +58,14 @@ export function CalendarPage() {
   const now = useNow();
   const isPhone = usePhoneWindow();
   const picks = useListPicks();
-  const { day, setDay, setZone } = useAskedDay(now);
-  const { businessId, calendar: read, state, wasRefused, retry } = useCalendar(view, day);
+  const isNewLook = useIsNewLook();
+  const me = useUserId();
+  const look = isNewLook ? { me } : undefined;
+  const days = useShownDays({ view, now, isNewLook, isPhone });
+  const { businessId, calendar, state, wasRefused, retry, today, isNow } = days;
   const slots = useSlots(businessId);
-  // After a 403 or 404 nothing held may show, the open job's panel either.
-  const calendar: Calendar | undefined = state === "error" ? undefined : read;
-  setZone(calendar?.timeZone);
-  const shown = shownDay(calendar, day);
-  const today = calendar ? businessToday(now, calendar.timeZone) : browserDay(now);
-  const isNow = shown === today;
   const techsNow = useTechsNow(businessId, calendar !== undefined && view === "day" && isNow);
-  const { timeOff } = useTimeOff({ businessId, from: calendar?.from ?? null });
+  const { timeOff } = useTimeOff({ businessId, from: days.readFrom });
   // What names a job may not show then: it waits for a good read.
   const isHidden = wasRefused || state === "error";
   const { say } = useSentMessage(isHidden ? null : businessId);
@@ -144,10 +125,11 @@ export function CalendarPage() {
     const grid = (
       <CalendarGrid
         {...{ view, calendar, now, today, techsNow, timeOff, slots, picks }}
+        look={look}
         preview={assign.preview}
         actions={{ onOpen, opener }}
         onOpenDay={(open) => {
-          setDay(open);
+          days.onDay(open);
           setView("day");
         }}
       />
@@ -175,16 +157,10 @@ export function CalendarPage() {
         <LateAssigns late={late} />
         <PageHeader
           title={t("calendar.title")}
-          subtitle={calendar ? countLine(view, { calendar, now }) : NO_LINE}
+          subtitle={calendar ? countLine(view, { calendar, now, look }) : NO_LINE}
         />
-        <Toolbar
-          view={view}
-          title={toolbarTitle(view, shown, isPhone)}
-          onBack={() => setDay(shiftDay(shown, view, -1))}
-          onAhead={() => setDay(shiftDay(shown, view, 1))}
-          onToday={isNow ? null : () => setDay(null)}
-          onView={setView}
-        />
+        <Toolbar {...days.toolbar} view={view} onToday={days.onToday} onView={setView} />
+        <DayStrip strip={days.strip} onDay={days.onDay} />
         <StateBanner state={state} onRetry={retry} />
         {body()}
       </div>

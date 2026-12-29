@@ -166,7 +166,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   (`["dashboard", "get-started", id]`, every 60 s, `steps=needed`: 3 steps for an owner who works alone, B537), above the day; while it loads or fails nothing
   shows. Job types opens `/settings/job-types` only when Settings shows this business. It stops asking once `show` is false or on a 403 or 404, until the page opens again
   - In the new look (B904, `useIsNewLook`): `DayBoard` in place of `TodayBody`. `day-look.ts` says it all in words from `ownerDay` and
-    `dayCardWords` of `@jovi/shared`, the same as the phone. A tech picked in a row or a row dropped on a name is `hooks/use-give-job.ts`: the
+    `dayCardWords` of `@jovi/shared`, the same as the phone. A tech picked in a row or a row dropped on a name is `useGiveJob` of jobs: the
     calendar's calls and overlap question, and the row moves only after the API's yes. What a drag does, the row or the job's own panel does too, for keys and touch.
     The own job's next step is `useOwnStep` of jobs, with no location
 - `src/features/calendar/`: `/calendar` (B104, B146, v4 B504, `design/v4/calendar-customers`): Day, Needs a tech
@@ -178,6 +178,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
     title say. `@jovi/ui/web` draws them (`CalendarDay`, `CalendarWeek`). Time code (`placeBlock`, `lanes`,
     `nowLine`, `shiftDay`) is `@jovi/shared`'s, shared with the phone. A short block is as tall as its words, so lanes
     are worked out from `calendarBlockMinutes`, not from the job's length
+  - New look (B932): `hooks/use-shown-days.ts` reads the seven days once for both views and cuts the day from them (`dayOf`); `calendar-look.ts` has the
+    week line, the columns ("You" last) and `stepOf`. `blocks.ts` gets it as `look`
   - An empty half hour is a slot (B536, `slot.ts`): a press opens New job with its time and tech
     (`openNewJob(undefined, slot)`). Not one that started or that a job touches. Mouse and touch only, no tab stop;
     closing goes back into that column. In Week a press beside the cards opens the day
@@ -202,6 +204,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   when the row has an `unpaidInvoice` (B373): `useMarkPaid` and `MarkPaidCheck` of the invoices door, keyed by
   business in `jobs-page.tsx`. Every ask sends `withUnpaid`. `/v1/calendar`
   (`days` 1) once for time zone and tech names.
+  New look (B910, `useIsNewLook`): `JobsDays` and `JobsPills` in place of `JobsTable` and `JobsToolbar`, in words by `list-look.ts` (each job
+  in its own day, `Needs you` only for what an earlier day left). A tech is picked in the line: `useGiveJob`, `TechPick`, `GiveCheck`, which Today uses
+  through the door.
   Filters are page state. The job opens in the `@jovi/ui/web` `Drawer` (design/v4/side-panel): beside
   the list from 1200 px (`DRAWER_ROOM` on the page), over it below. `JobDrawer` puts the parts together:
   `head.ts` (title, facts, Call / Text / Map), `PanelBanners`, `WhoCanTakeIt`, `JobDetails`, `JobMoney`,

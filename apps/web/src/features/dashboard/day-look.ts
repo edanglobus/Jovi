@@ -107,7 +107,7 @@ export const barParts = ({ day }: DayOfBoard, only: DayStep | null): StepBarPart
     return {
       id: step,
       // Six steps have to fit beside the team; the group below says it whole.
-      label: step === "offered" ? t("dashboard.day.waiting") : label,
+      label: step === "offered" ? t("jobs.list.waiting") : label,
       count: jobs.length,
       spoken: t("day.tile.spoken", { label, count: jobs.length }),
       color: STEP_LOOK[step].color,
@@ -180,13 +180,13 @@ function rowCell(
 ): { color: StepColor; words: string } | null {
   if (step === "done") {
     // Who may not see how it was paid gets the step alone.
-    if (job.isUnpaid) return { color: "accepted", words: t("dashboard.day.invoiceSent") };
+    if (job.isUnpaid) return { color: "accepted", words: t("jobs.list.invoiceSent") };
     const { paymentMethod } = job;
     return {
       color: "done",
       words:
         paymentMethod && can.close.canClose
-          ? t(`dashboard.day.paid.${paymentMethod}`)
+          ? t(`jobs.list.paid.${paymentMethod}`)
           : t(stepTextKey("done")),
     };
   }

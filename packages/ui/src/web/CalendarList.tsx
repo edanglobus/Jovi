@@ -5,6 +5,7 @@ import { useId } from "react";
 import { Avatar } from "./Avatar";
 import { Badge } from "./Badge";
 import { BlockButton, type CalendarBlock, LOOKS, OPEN_BUTTON } from "./CalendarBlock";
+import { stepLook } from "./CalendarStepBlock";
 import { cn } from "./cn";
 
 /** Words beside the cards: only as large as they are. */
@@ -12,7 +13,7 @@ const LINE = "pictured:w-fit pictured:rounded-[6px] pictured:bg-bg-card pictured
 
 export type CalendarListJob = Pick<
   CalendarBlock,
-  "id" | "title" | "line" | "look" | "late" | "note" | "button" | "onOpen"
+  "id" | "title" | "line" | "look" | "late" | "note" | "button" | "step" | "onOpen"
 > & {
   /** "2:15 PM" */
   time: string;
@@ -98,9 +99,11 @@ function Jobs({ jobs }: { jobs: readonly CalendarListJob[] }) {
   );
 }
 
+const TITLE = { open: "text-text-primary", closed: "text-text-secondary" };
+
 function Job({ job }: { job: CalendarListJob }) {
   const details = useId();
-  const { about, button, late, line, look, note, status, tech, time, title } = job;
+  const { about, button, late, line, look, note, status, step, tech, time, title } = job;
   return (
     <li className="flex gap-3" data-job={job.id}>
       <span className="w-[62px] shrink-0 pt-3 text-end text-[13px] leading-5 font-[500] whitespace-nowrap text-text-secondary tabular-nums">
@@ -109,7 +112,7 @@ function Job({ job }: { job: CalendarListJob }) {
       <div
         className={cn(
           "relative box-border flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2 rounded-control border px-3.5 py-2.5",
-          LOOKS[look],
+          step ? cn("border-transparent", stepLook(step)) : LOOKS[look],
         )}
       >
         <div className="min-w-0 flex-[1_1_150px]">
@@ -120,16 +123,19 @@ function Job({ job }: { job: CalendarListJob }) {
             className={cn(
               OPEN_BUTTON,
               "text-body leading-6",
-              look === "closed" ? "text-text-secondary" : "text-text-primary",
+              step ? "text-inherit" : TITLE[look === "closed" ? "closed" : "open"],
             )}
           >
             {title}
-            {about ? <span className="font-[400] text-text-secondary">, {about}</span> : null}
+            {about ? (
+              <span className={cn("font-[400]", !step && "text-text-secondary")}>, {about}</span>
+            ) : null}
           </button>
           <div id={details} className="text-[13px] leading-[18px]">
-            <p className="m-0 text-text-tertiary">{line}</p>
+            <p className={cn("m-0", !step && "text-text-tertiary")}>{line}</p>
+            {step ? <p className="m-0 mt-0.5 font-[500]">{step.words}</p> : null}
             {note ? <p className="m-0 mt-0.5 font-[500] text-status-warning">{note}</p> : null}
-            {status ? (
+            {status && !step ? (
               <Badge
                 tone={status.tone}
                 hollow={status.hollow}
@@ -142,7 +148,13 @@ function Job({ job }: { job: CalendarListJob }) {
           </div>
         </div>
         {button ? <BlockButton button={button} /> : null}
-        {tech ? <Avatar name={tech} size="sm" /> : null}
+        {tech ? (
+          <Avatar
+            name={tech}
+            size="sm"
+            {...(step && { className: "bg-bg-surface text-text-primary" })}
+          />
+        ) : null}
       </div>
     </li>
   );

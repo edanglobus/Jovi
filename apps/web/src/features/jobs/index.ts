@@ -4,10 +4,17 @@
 // Any page can open a job in its own panel (B469): `useJobPanel`, `JobPanel` and `LateAssigns`.
 // The calendar and Today find the row of the job they open.
 export { findJobRow, type JobRowFilter } from "./api";
+export { anywayLabel } from "./assign";
 export { type CloseRights, closeShown } from "./close";
+// A row of Today gives its job to a tech as a row of Jobs does (B904, B910).
+export { GiveCheck } from "./components/GiveCheck";
 export { JobPanel } from "./components/JobPanel";
 export { LateAssigns } from "./components/LateAssigns";
+export { TechBusyDialog, type TechBusyProps } from "./components/TechBusyDialog";
+export { TechPick } from "./components/TechPick";
 export { jobsSearch } from "./drill";
+export { jobRowId, useFocusOnMoved } from "./hooks/use-focus-on-moved";
+export { type GiveJob, type Given, type GiveTo, useGiveJob } from "./hooks/use-give-job";
 export { isRefused } from "./hooks/use-job-detail";
 export { type JobPanelView, useJobPanel } from "./hooks/use-job-panel";
 // The calendar's and Today's assigns that failed late (B470), for `LateAssigns`.
@@ -15,5 +22,6 @@ export { type LateAssign, useLateAssigns } from "./hooks/use-late-assigns";
 export { type LateFailure, lateOnce } from "./hooks/use-late-failures";
 export { useOwnStep } from "./hooks/use-own-step";
 export { jobTitle, originalText } from "./jobs";
+export { stepCell } from "./list-look";
 export { JobsPage } from "./pages/jobs-page";
 export { callTech, headStatus, spanSince, spanText } from "./table";

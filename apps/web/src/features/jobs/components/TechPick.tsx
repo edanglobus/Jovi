@@ -1,14 +1,22 @@
-// Who has a job of Today, and who else can take it (B904). The list is asked when it opens: who is free
+// Who has a job, and who else can take it, in its row (Today B904, Jobs B910). The list is asked when it opens: who is free
 // changes all day.
 import { type Calendar, freeFirst, isFreeTech } from "@jovi/shared";
 import { Button, TechCell, type TechChoice } from "@jovi/ui/web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { t } from "../../../i18n";
-import { readFreeTechs } from "../../calendar";
 import { techRow } from "../../ui";
-import type { DayRow } from "../day-look";
+import { readFreeTechs } from "../api";
 import type { GiveTo } from "../hooks/use-give-job";
+
+/** The part of a row that says who has the job. */
+export interface PickRow {
+  job: { id: string };
+  title: string;
+  /** Null: no tech yet. */
+  tech: { name: string; shownName: string } | null;
+  canGive: boolean;
+}
 
 export function TechPick({
   row: { job, title, tech, canGive },
@@ -20,7 +28,7 @@ export function TechPick({
   isMoving,
   onGive,
 }: {
-  row: DayRow;
+  row: PickRow;
   /** Nobody else can go: one press takes it. */
   worksAlone: boolean;
   businessId: string;
@@ -33,7 +41,7 @@ export function TechPick({
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const client = useQueryClient();
-  const queryKey = ["dashboard", "free-techs", businessId, job.id];
+  const queryKey = ["jobs", "free-techs", businessId, job.id];
   const free = useQuery({
     queryKey,
     queryFn: () => readFreeTechs(businessId, job.id),
@@ -69,26 +77,24 @@ export function TechPick({
       id: one.id,
       name: one.name,
       line: techRow(one, { timeZone, jobs: calendar?.jobs ?? [] }).detail,
-      ...(isMe && { title: t("dashboard.day.takeIt") }),
-      ...(index === 0 && !isMe && isFreeTech(one) && { mark: t("dashboard.day.freeFirst") }),
+      ...(isMe && { title: t("jobs.give.takeIt") }),
+      ...(index === 0 && !isMe && isFreeTech(one) && { mark: t("jobs.give.freeFirst") }),
     };
   });
   const note = free.isError
-    ? t("dashboard.day.techsFailed")
+    ? t("jobs.give.techsFailed")
     : free.isPending
-      ? t("dashboard.day.loadingTechs")
+      ? t("jobs.give.loadingTechs")
       : choices.length === 0
-        ? t("dashboard.day.noTechs")
+        ? t("jobs.give.noTechs")
         : undefined;
   return (
     <TechCell
       tech={tech && { name: tech.name, shownName: tech.shownName }}
       label={
-        tech
-          ? t("dashboard.day.changeTech", { name: title })
-          : `${t("dashboard.needsYou.assign")} ${title}`
+        tech ? t("jobs.give.changeTech", { name: title }) : `${t("jobs.give.assign")} ${title}`
       }
-      assign={t("dashboard.needsYou.assign")}
+      assign={t("jobs.give.assign")}
       isFixed={!canGive}
       isDisabled={isMoving}
       choices={free.isError ? [] : choices}

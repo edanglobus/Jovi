@@ -8,3 +8,8 @@
 .calendar-phone-list > * {
   min-inline-size: 0;
 }
+
+/* The seven days over the day. */
+.calendar-strip {
+  margin-block-end: var(--space-lg);
+}

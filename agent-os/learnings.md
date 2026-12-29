@@ -1640,3 +1640,4 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-28 [web] (B904) the page was seen in a browser in minutes: Vite with `apps/web/src`, a plugin that swaps `features/auth`, `api.ts` and `config.ts` for fakes, and `?k=` for the day to show; a real `dragTo` in Playwright works on it
 - 2026-12-28 [web] (B905) a dialog drawn twice looked right and passed its tests, but the one on top was hidden from screen readers -> press a new dialog's buttons by role in a real browser (`getByRole`), and count the open dialogs in its test
 - 2026-12-28 [web] (B905) buttons that are `disabled` for a moment when a dialog opens lose the first focus to a link under them -> `aria-disabled` while something is read
+- 2026-12-28 [web] (B910) a press in a list that opens from a line (a portal) reaches the line's own `onClick` in React, though it is not inside it in the page -> `currentTarget.contains(target)` before a line acts on a press

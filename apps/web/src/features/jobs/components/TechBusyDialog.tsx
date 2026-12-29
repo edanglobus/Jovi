@@ -1,10 +1,9 @@
 import { Button } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import { muted, PanelCheck, text } from "../../ui";
-import type { BusyDialog } from "../assign";
+import { type BusyText, muted, PanelCheck, text } from "../../ui";
 
 export interface TechBusyProps {
-  dialog: BusyDialog;
+  dialog: BusyText;
   /** "Assign to Mike anyway" or "Move to Mike anyway". */
   anyway: string;
   /** The anyway call was sent and has not answered. */

@@ -132,3 +132,30 @@ Merge the held PRs first: #1054 changes 30 files of the tech's job page, #1056 t
 - Parts and photos of an open job say when they come. A closed job's parts cost shows for who may see the split
 - An imported job keeps today's page in gray cards: it has no steps and no split
 - The small questions (cancel, fix the amount, change a tech on the way) are redrawn in B928
+
+## Small choices of B910 (Jobs)
+
+- One row is two PRs: Jobs (B910), then Calendar (B932)
+- The API lists what needs the owner first, whatever its day. The page puts today's and later ones in their own day, as drawn, and keeps "Needs you" only for
+  what an earlier day left. A day's number is left out while it can't be known from what is read
+- Done jobs of today show at the end of today, not behind Show: the line is short, and Not paid and How was it paid are read there
+- In progress, Needs you and Canceled have no pill: the days and the step cells say it. They are in Filters, and one that is on, also from a link, gets a pill of its own
+- Call in a line went to the job's panel, where it is the main button of a job its tech has. The money of each day, the total and what is still to do went, as drawn:
+  the foot has what was paid and what is not. "In 50 min" and how long a tech drives went too: the time and the step are in the line, Today says what is soon
+- A tech is changed in the line, as on Today (`useGiveJob`, `TechPick`, `GiveCheck` now live in the jobs feature). The question about a busy tech
+  says when, not with whom: this page doesn't read the calendar
+- Canceled is gray here: red is for what still needs somebody
+
+## Small choices of B932 (Calendar)
+
+- The picture has seven days and no way to another week. The arrows, Today and Day / Week stay over it: planning past Sunday is daily work. The arrows move a week,
+  as the day is one press away
+- The seven days start today, not on Monday, as the Week does now: a Sunday shows what is ahead
+- One read of seven days for both views, so another day opens at once and the counts are always of the same moment as the blocks
+- Assign, Call and Move went from the blocks, as drawn: the whole block is one button and the job's panel has all three. A job as short as half an hour then fits its three lines
+- A tech's head keeps "2 jobs, free until 1:00", which the picture doesn't show
+- The legend under the Week went: each card says its step
+- A done job says "Done, 10:15 AM" and no start, as its block ends when it was closed
+- "Offered to 2 techs", "In 50 min" and "On the way for 20 min" went from the blocks: the panel says who was asked, Today says what is soon. With Assign gone from a block,
+  so is the dashed picture of where the job would land: the panel says who is free then
+- A canceled job shows, light, and is not counted: a day with nothing else is free

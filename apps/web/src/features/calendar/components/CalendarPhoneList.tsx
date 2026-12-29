@@ -3,6 +3,7 @@ import type { Calendar, TimeOff } from "@jovi/shared";
 import { Button, CalendarList, Segmented, TechBoard } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { dayBoard, EVERYONE, type JobActions, listView, techOptions } from "../blocks";
+import type { CalendarLook } from "../calendar-look";
 import type { HeldPicks } from "../hooks/use-list-picks";
 import { nextFreeHour, type SlotActions } from "../slot";
 
@@ -15,6 +16,7 @@ export function CalendarPhoneList({
   actions,
   picks,
   slots,
+  look,
 }: {
   label: string;
   calendar: Calendar;
@@ -23,6 +25,7 @@ export function CalendarPhoneList({
   actions: JobActions;
   picks: HeldPicks;
   slots: SlotActions;
+  look: CalendarLook | undefined;
 }) {
   const { techId, setTechId, showsDone, onToggle } = picks;
   const options = techOptions(calendar);
@@ -30,7 +33,7 @@ export function CalendarPhoneList({
   const value = options.some((one) => one.value === techId) ? techId : EVERYONE;
   const picked = value === EVERYONE ? null : value;
   const free = calendar.days === 1 && slots ? nextFreeHour(calendar, picked, now) : null;
-  const board = dayBoard({ calendar, now, timeOff }, value);
+  const board = dayBoard({ calendar, now, timeOff, look }, value);
   return (
     <div className="calendar-phone-list">
       {board ? (
@@ -55,7 +58,7 @@ export function CalendarPhoneList({
       )}
       <CalendarList
         label={label}
-        days={listView({ calendar, now }, actions, {
+        days={listView({ calendar, now, look }, actions, {
           techId: picked,
           showsDone,
           onToggle,

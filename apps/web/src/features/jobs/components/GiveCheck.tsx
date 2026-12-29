@@ -1,22 +1,23 @@
-// What is asked before a job of Today goes to a tech (B904): its tech is on the way there, or the new one
+// What is asked before a job goes to a tech from its row (B904, B910): its tech is on the way there, or the new one
 // has another job then.
-import type { BoardJob, Calendar } from "@jovi/shared";
+import type { Calendar } from "@jovi/shared";
 import { personName, t } from "../../../i18n";
-import { anywayLabel, TechBusyDialog } from "../../calendar";
 import { busyText, PanelCheck } from "../../ui";
-import type { GiveJob, GiveQuestion } from "../hooks/use-give-job";
+import { anywayLabel } from "../assign";
+import type { GiveableJob, GiveJob, GiveQuestion } from "../hooks/use-give-job";
+import { TechBusyDialog } from "./TechBusyDialog";
 
-export function GiveCheck({
+export function GiveCheck<Job extends GiveableJob>({
   give: { question, onSure, onPickFree, onKeep },
   me,
   calendar,
   onPickAnother,
 }: {
-  give: GiveJob;
+  give: GiveJob<Job>;
   me: string | null;
   calendar: Calendar | null;
   /** Opens the list of who can go. */
-  onPickAnother: (job: BoardJob) => void;
+  onPickAnother: (job: Job) => void;
 }) {
   if (!question) return null;
   if (question.kind === "moving") {
@@ -28,15 +29,15 @@ export function GiveCheck({
       <PanelCheck
         icon="warning"
         title={
-          isMine ? t("day.ownOnTheWay", { place: placeOf(job) }) : t("dashboard.day.moving", words)
+          isMine ? t("day.ownOnTheWay", { place: placeOf(job) }) : t("jobs.give.moving", words)
         }
         description={t(bodyKey(isMine, to.id === me), words)}
         main="stay"
         stay={{
-          label: isMine ? t("dashboard.day.keepMine") : t("dashboard.day.keep", words),
+          label: isMine ? t("jobs.give.keepMine") : t("jobs.give.keep", words),
           onPress: onKeep,
         }}
-        go={{ label: t("dashboard.day.move"), onPress: () => onSure(question) }}
+        go={{ label: t("jobs.give.move"), onPress: () => onSure(question) }}
       />
     );
   }
@@ -61,7 +62,7 @@ const placeOf = ({ customerName, jobType }: GiveQuestion["job"]) => customerName
 
 const bodyKey = (isMine: boolean, isToMe: boolean) =>
   isMine
-    ? ("dashboard.day.movingBodySelf" as const)
+    ? ("jobs.give.movingBodySelf" as const)
     : isToMe
-      ? ("dashboard.day.takeBody" as const)
-      : ("dashboard.day.movingBody" as const);
+      ? ("jobs.give.takeBody" as const)
+      : ("jobs.give.movingBody" as const);

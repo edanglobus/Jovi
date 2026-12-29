@@ -11,6 +11,13 @@ export const STEP_FILL: Record<StepColor, string> = {
   late: "bg-step-late",
 };
 
+/** A job that is over: a light one, so what is still ahead stands out. */
+export const STEP_TINT: Record<"done" | "waiting", string> = {
+  done: "bg-[color-mix(in_srgb,var(--color-step-done)_14%,var(--color-bg-surface))] text-step-done-text",
+  waiting:
+    "bg-[color-mix(in_srgb,var(--color-step-waiting)_14%,var(--color-bg-surface))] text-step-waiting-text",
+};
+
 export const STEP_WORDS: Record<StepColor, string> = {
   needsTech: "text-step-needs-tech-text",
   waiting: "text-step-waiting-text",
