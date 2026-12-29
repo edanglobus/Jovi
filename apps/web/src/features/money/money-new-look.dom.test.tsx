@@ -21,6 +21,9 @@ const api = vi.hoisted(() => ({
   asked: [] as string[],
   answers: {} as Record<string, (query: Record<string, unknown>) => unknown>,
 }));
+
+import { pictureOf } from "../../../test/object-picture";
+
 vi.mock("../../api", () => ({
   getApi: () => ({
     call: async (route: { id: string }, input: Ask) => {
@@ -316,6 +319,7 @@ describe("Money in the new look", () => {
     await open();
 
     expect(shown()).toContain("Each tech's balance shows here");
+    expect(pictureOf(document)).toBe("money");
     expect(heading("Techs owe you")).toBeUndefined();
     expect(shown()).toContain("No settle-ups yet");
   });

@@ -63,7 +63,7 @@ function Body({
   const { state, list, timeZone, businessId } = view;
   if (state === "loading") return <LoadingState label={t("money.toSettle.loading")} />;
   if (state === "error") {
-    return <ErrorState title={t("money.toSettle.error")} onRetry={view.onRetry} />;
+    return <ErrorState isPage title={t("money.toSettle.error")} onRetry={view.onRetry} />;
   }
   // No zone yet: nothing with a date shows in the wrong zone.
   if (!list || timeZone === null || businessId === null) return null;

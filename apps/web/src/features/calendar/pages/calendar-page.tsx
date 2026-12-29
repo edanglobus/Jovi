@@ -113,6 +113,7 @@ export function CalendarPage() {
     if (state === "error") {
       return (
         <ErrorState
+          isPage
           title={t("calendar.error")}
           body={t("calendar.errorBody")}
           onRetry={retry}

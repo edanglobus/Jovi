@@ -218,3 +218,15 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 - [x] Given History, then each line has a dot in the color of what happened: sent blue, failed red, paid green, made or canceled gray
 - [x] Given a drawing, then the cards stay on it
 - [x] Given the new look is off, then both pages are today's
+
+## Empty and error pages on the web (B919)
+
+- [x] Given a business with no jobs, no customers, no techs or no balance yet, then the page says what comes there beside a 3D picture, with the one next step where there is one
+- [x] Given a filter or a search nothing fits, then the picture is a torch, and what clears it is there as before
+- [x] Given Not paid with nothing in it, then the picture is a cup of coffee: good news
+- [x] Given a month with no closed job in Insights, then the picture is a measuring tape, with Change date range
+- [x] Given a page that didn't load, then it has the barrier with Try again; a panel that didn't load has only words
+- [x] Given an address with no page, then it says nobody lives there, with Bax before three doors and Go to Today
+- [x] Given a narrow window, then the picture stands over the words
+- [x] Given a screen reader, then no picture is read: the words say it all
+- [x] Given the new look is off, then every one of them is today's and no picture is loaded

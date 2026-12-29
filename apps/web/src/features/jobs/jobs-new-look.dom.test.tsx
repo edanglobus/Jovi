@@ -37,6 +37,7 @@ import {
   unpaidGrace,
   words,
 } from "../../../test/jobs-page.fake";
+import { pictureOf } from "../../../test/object-picture";
 import { Messages } from "../ui";
 import { JobsPage } from ".";
 
@@ -366,7 +367,8 @@ describe("Jobs in the new look: giving a job", () => {
     await press(pill("Mine"));
     await press(named(lineOf("Omar Haddad"), "You. Change the tech of Omar Haddad"));
     await pick("Mike");
-    expect(shown()).toContain("Omar Haddad sent to Mike");
+    // After the list is read again.
+    await vi.waitFor(() => expect(shown()).toContain("Omar Haddad sent to Mike"));
 
     await press(named(document, "Change"));
 
@@ -425,6 +427,7 @@ describe("Jobs in the new look: the other states", () => {
     api.table = () => failed("internal");
     await open(<JobsPage />);
     expect(shown()).toContain("Jobs couldn't load");
+    expect(pictureOf(document)).toBe("works");
     tearDown();
 
     setUp();
@@ -432,8 +435,18 @@ describe("Jobs in the new look: the other states", () => {
     await open(<JobsPage />);
     await press(pill("Done"));
     expect(shown()).toContain("No jobs match these filters");
+    expect(pictureOf(document)).toBe("search");
     await press(named(document, "Clear filters"));
     expect(titles()).toEqual(["Today1 job"]);
+  });
+
+  it("Given Not paid with nothing in it, then it is good news: a cup of coffee", async () => {
+    api.table = (body) => (body.unpaid ? page([]) : page([job()]));
+    await open(<JobsPage />);
+    await press(pill("Not paid"));
+
+    expect(shown()).toContain("No unpaid jobs");
+    expect(pictureOf(document)).toBe("done");
   });
 
   it("Given no connection, then the held jobs stay under a banner that says so", async () => {
@@ -448,7 +461,8 @@ describe("Jobs in the new look: the other states", () => {
     api.table = () => page([], { allJobs: 0 });
     await open(<JobsPage />);
 
-    expect(shown()).toContain("Your first job goes here");
+    expect(shown()).toContain("Your first job starts with a phone call");
+    expect(pictureOf(document)).toBe("jobs");
     expect(pills()).toEqual([]);
   });
 

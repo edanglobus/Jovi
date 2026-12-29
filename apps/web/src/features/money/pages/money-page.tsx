@@ -59,7 +59,7 @@ function Body({ view, isPanelOpen }: { view: MoneyView; isPanelOpen: boolean }) 
   const { state, balances, timeZone } = view;
   if (state === "loading") return <LoadingState label={t("money.loading")} />;
   if (state === "error" || (state !== "offline" && !balances)) {
-    return <ErrorState title={t("money.error")} onRetry={view.onRetry} />;
+    return <ErrorState isPage title={t("money.error")} onRetry={view.onRetry} />;
   }
   // No zone yet: nothing with a date shows in the wrong zone.
   if (!balances || timeZone === null) return <StateBanner view={view} />;

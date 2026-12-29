@@ -4,6 +4,7 @@ import type { JobsTablePage, JobsTableRow, UnpaidInvoice } from "@jovi/shared";
 import { Button, EmptyState, JobListHead, JobListLine, StepCell, StepTitle } from "@jovi/ui/web";
 import { useId } from "react";
 import { t } from "../../../i18n";
+import { objects } from "../../brand";
 import { useNow } from "../../ui";
 import { jobRowId, useFocusOnMoved } from "../hooks/use-focus-on-moved";
 import type { GiveJob, GiveTo } from "../hooks/use-give-job";
@@ -104,6 +105,7 @@ function Nothing({ onlyUnpaid, onClearFilters }: JobsDaysProps) {
     <EmptyState
       title={t(onlyUnpaid ? "jobs.emptyUnpaid" : "jobs.empty")}
       body={t(onlyUnpaid ? "jobs.emptyUnpaidBody" : "jobs.emptyBody")}
+      object={onlyUnpaid ? objects.done : objects.search}
     >
       {onClearFilters ? (
         <Button variant="secondary" onClick={onClearFilters}>

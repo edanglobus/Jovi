@@ -6,11 +6,18 @@ import type { BusinessActions } from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { sourcesUnder, wordsOn } from "../../../test/react-tree";
 import { en } from "../../i18n/en";
 import { ErrorState, LoadingState, OfflineBanner } from "../ui";
 import { AppShell, ComingSoonPage, NAV_SECTIONS, NotFoundPage } from ".";
+
+/** The page's hook reads the browser. */
+const look = vi.hoisted(() => ({ isNew: false }));
+vi.mock("../appearance", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../appearance")>()),
+  useIsNewLook: () => look.isNew,
+}));
 
 const featuresRoot = fileURLToPath(new URL("..", import.meta.url));
 const sliceSources = () =>
@@ -90,5 +97,27 @@ describe("built for change", () => {
 
     expect(sources.length).toBeGreaterThan(5);
     expect(offenders).toEqual([]);
+  });
+
+  // Spec: agent-os/specs/2026-12-28-1400-servlex-look (B919).
+  it("Given an address with no page, then the new look says nobody lives there, with a way to Today and silent pictures; today's look says 404", () => {
+    const page = () =>
+      renderToString(
+        withQueries(
+          <AppShell pathname="/nowhere" businesses={OWNER_ALL}>
+            <NotFoundPage />
+          </AppShell>,
+        ),
+      );
+    const today = page();
+    look.isNew = true;
+    const next = page();
+    look.isNew = false;
+
+    expect(today).toContain("404");
+    expect(today).not.toContain("lost-scene");
+    expect(next).toMatch(/<h1[^>]*>Nobody lives at this address<\/h1>/);
+    expect(next).toMatch(/<a[^>]*href="\/"[^>]*>.*?Go to Today/);
+    expect(next).toMatch(/class="lost-scene" aria-hidden="true"/);
   });
 });

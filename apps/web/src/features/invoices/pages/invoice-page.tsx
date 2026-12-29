@@ -50,7 +50,7 @@ function NotReady({ state, onRetry }: { state: NotReadyState; onRetry: () => voi
   if (state === "no_job") return <NoJob />;
   if (state === "offline") return <OfflineBanner onRetry={onRetry} />;
   if (state === "failed") {
-    return <ErrorState title={t("invoices.loadFailed")} onRetry={onRetry} />;
+    return <ErrorState isPage title={t("invoices.loadFailed")} onRetry={onRetry} />;
   }
   return <LoadingState label={t("invoices.loading")} />;
 }

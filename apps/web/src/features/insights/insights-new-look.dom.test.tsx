@@ -3,7 +3,8 @@
 // Spec: agent-os/specs/2026-12-28-1400-servlex-look (Money and Insights on the web)
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { api, endPage, ok, openPage, startPage } from "../../../test/insights-page.fake";
-import { decemberValue, finishedValue } from "../../../test/owner-insights.fake";
+import { pictureOf } from "../../../test/object-picture";
+import { decemberValue, finishedValue, numbersOf } from "../../../test/owner-insights.fake";
 import { LinkProvider } from "../ui";
 import { ArchivePage, ComparePage, InsightsPage } from ".";
 
@@ -50,4 +51,20 @@ it("Given the new look, then every card, number and link of Insights is the one 
 
   expect(today).toContain("$10,474");
   expect(isNew).toBe(today);
+});
+
+it("Given a month with no closed job, then the new look has a measuring tape beside the words and Change date range, and today's look its icon", async () => {
+  const nothing = () => ok(finishedValue("2026-11", numbersOf(0, 0, 0, 0, 0)));
+  api.answers.getOwnerInsights = nothing;
+  await drawn("off");
+  const today = pictureOf(document);
+  await endPage();
+  start();
+  api.answers.getOwnerInsights = nothing;
+  await drawn("on");
+
+  expect(today).toBeUndefined();
+  expect(pictureOf(document)).toBe("insights");
+  expect(document.body.textContent).toContain("Nothing collected in this period");
+  expect(document.body.textContent).toContain("Change date range");
 });

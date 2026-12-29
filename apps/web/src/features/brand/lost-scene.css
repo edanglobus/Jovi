@@ -1,0 +1,39 @@
+/* Page not found (B919, design/v4/servlex-look/12-empty-and-error-web): a wall, a floor, the doors and Bax in front. */
+.lost-scene {
+  --blue: var(--color-step-accepted);
+  position: relative;
+  block-size: clamp(340px, 66vh, 620px);
+  overflow: clip;
+  border-radius: 20px;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--blue) 22%, var(--color-bg-surface)),
+    color-mix(in srgb, var(--blue) 7%, var(--color-bg-surface)) 74%,
+    var(--color-bg-selected) 74%
+  );
+}
+
+.lost-scene img {
+  position: absolute;
+  inset-inline-start: 50%;
+  block-size: auto;
+  max-inline-size: none;
+  translate: -50% 0;
+}
+
+:dir(rtl) .lost-scene img {
+  translate: 50% 0;
+}
+
+/* A narrow page shows the middle door, with none behind it. */
+.lost-doors {
+  inset-block-end: 13%;
+  inline-size: clamp(720px, 96%, 960px);
+  /* Its shadow ends in a straight line. */
+  mask-image: linear-gradient(to top, transparent, black 12%);
+}
+
+.lost-bax {
+  inset-block-end: 5%;
+  inline-size: clamp(190px, 27%, 270px);
+}

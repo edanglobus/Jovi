@@ -35,7 +35,7 @@ function JobTypes({ businessId, seesShare }: { businessId: string; seesShare: bo
   const { jobTypes } = reads;
   if (!jobTypes) {
     return reads.failed ? (
-      <ErrorState title={t("settings.jobTypes.loadFailed")} onRetry={reads.retry} />
+      <ErrorState isPage title={t("settings.jobTypes.loadFailed")} onRetry={reads.retry} />
     ) : (
       <LoadingState label={t("settings.jobTypes.loading")} />
     );

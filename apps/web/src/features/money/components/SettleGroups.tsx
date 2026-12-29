@@ -1,8 +1,9 @@
 // The balances in the new look (B913, design/v4/servlex-look): who owes the business on one side, whom it owes
 // on the other. A line opens the tech; Settle opens the step that says who pays.
 import { balanceTotals, type ListedBalance } from "@jovi/shared";
-import { Button, EmptyRow, GroupCard, ListRow } from "@jovi/ui/web";
+import { Button, EmptyState, GroupCard, ListRow } from "@jovi/ui/web";
 import { personName, t } from "../../../i18n";
+import { objects } from "../../brand";
 import { amountText, moneyCards } from "../money";
 import { rowName } from "../questions";
 import "../money.css";
@@ -75,10 +76,7 @@ export function SettleGroups(view: SettleGroupsProps) {
   const { balances } = view;
   if (balances.length === 0) {
     return (
-      <GroupCard
-        title={t("money.settleUp")}
-        empty={<EmptyRow icon="wallet" title={t("money.empty")} body={t("money.emptyBody")} />}
-      />
+      <EmptyState title={t("money.empty")} body={t("money.emptyBody")} object={objects.money} />
     );
   }
   const totals = balanceTotals(balances);

@@ -280,6 +280,8 @@ export const en = {
   "comingSoon.body": "This page is on its way.",
   "notFound.title": "We can't find that page",
   "notFound.body": "The link may be old, or the page was moved.",
+  "notFound.nobody": "Nobody lives at this address",
+  "notFound.today": "Go to Today",
   "notFound.action": "Go to Dashboard",
   "ui.breadcrumb": "Breadcrumb",
   "ui.messages": "Messages",
@@ -1458,6 +1460,9 @@ When you're done, tell me: how many jobs my file has, how many rows you wrote, t
   "jobs.newJob": "New job",
   "jobs.first": "Your first job goes here",
   "jobs.firstBody": "When a customer calls, add the job and send it to a tech.",
+  "jobs.firstCall": "Your first job starts with a phone call",
+  "jobs.firstCallBody":
+    "Write down who called and where. Then pick who goes, and they get it on their phone.",
   "jobs.quiet": "Quiet. Too quiet.",
   "jobs.empty": "No jobs match these filters",
   "jobs.emptyBody": "Try another search or clear your filters to see more jobs.",

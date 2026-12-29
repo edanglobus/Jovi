@@ -13,50 +13,100 @@ export type EmptyStateProps = {
   icon?: IconName;
   /** A big picture in place of the icon, with bigger words: a page's own first empty state. */
   picture?: ReactNode;
+  /** The address of a 3D picture. Only the new look shows it (and loads it), beside the words or over them. */
+  object?: string;
   /** The actions, in a row (a secondary Button and a tertiary one). */
   children?: ReactNode;
   className?: string;
 };
 
-export function EmptyState({ title, body, icon, picture, children, className }: EmptyStateProps) {
+/** The new look with an object: a card with the picture in one half and the words in the other. */
+const OBJECT_CARD =
+  "look:items-stretch look:gap-0 look:overflow-clip look:rounded-sheet look:p-0 look:text-start flat:bg-bg-hover look:@min-[640px]:grid look:@min-[640px]:min-h-80 look:@min-[640px]:grid-cols-[1.1fr_1fr]";
+const OBJECT_WORDS =
+  "contents look:flex look:flex-col look:items-start look:justify-center look:gap-2 look:p-6 look:@min-[900px]:px-11";
+
+/** Bigger words under a page's own picture. */
+const WORDS = {
+  small: { title: "text-title", body: "max-w-[420px] text-body-small" },
+  big: { title: "text-heading-1", body: "max-w-[440px] text-balance text-body" },
+};
+
+export function EmptyState({
+  title,
+  body,
+  icon,
+  picture,
+  object,
+  children,
+  className,
+}: EmptyStateProps) {
   const hasPicture = picture !== undefined;
-  return (
+  const words = hasPicture ? WORDS.big : WORDS.small;
+  const state = (
     <section
       className={cn(
         "m-0 box-border flex flex-col items-center gap-2 px-6 py-12 text-center font-sans pictured:rounded-card pictured:bg-bg-card",
+        object && OBJECT_CARD,
         className,
       )}
     >
-      {hasPicture ? (
-        <div className="-mt-6 -mb-4 [&>img]:h-auto [&>img]:max-w-full">{picture}</div>
-      ) : null}
-      {icon && !hasPicture ? (
-        <span
-          aria-hidden="true"
-          className="mb-2 flex size-14 items-center justify-center rounded-full bg-bg-selected text-text-primary"
-        >
-          <Icon name={icon} size={24} />
-        </span>
-      ) : null}
-      <h2
-        className={cn(
-          "m-0 text-pretty text-text-primary",
-          hasPicture ? "text-heading-1" : "text-title",
-        )}
-      >
-        {title}
-      </h2>
-      {body ? (
-        <p
+      {object ? <ObjectPicture src={object} /> : null}
+      <div className={object ? OBJECT_WORDS : "contents"}>
+        {hasPicture ? (
+          <div className="-mt-6 -mb-4 [&>img]:h-auto [&>img]:max-w-full">{picture}</div>
+        ) : null}
+        {icon && !hasPicture ? <IconTile icon={icon} className={object && "look:hidden"} /> : null}
+        <h2
           className={cn(
-            "m-0 text-text-secondary",
-            hasPicture ? "max-w-[440px] text-balance text-body" : "max-w-[420px] text-body-small",
+            "m-0 text-pretty text-text-primary",
+            words.title,
+            object && "look:text-heading-1",
           )}
         >
-          {body}
-        </p>
-      ) : null}
-      {children ? <div className="mt-4 flex items-center gap-3">{children}</div> : null}
+          {title}
+        </h2>
+        {body ? (
+          <p className={cn("m-0 text-text-secondary", words.body, object && "look:text-body")}>
+            {body}
+          </p>
+        ) : null}
+        {children ? (
+          <div className={cn("mt-4 flex items-center gap-3", object && "look:flex-wrap")}>
+            {children}
+          </div>
+        ) : null}
+      </div>
     </section>
+  );
+  return object ? <div className="@container">{state}</div> : state;
+}
+
+function IconTile({ icon, className }: { icon: IconName; className: string | undefined }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "mb-2 flex size-14 items-center justify-center rounded-full bg-bg-selected text-text-primary",
+        className,
+      )}
+    >
+      <Icon name={icon} size={24} />
+    </span>
+  );
+}
+
+/** A background, not an `img`: a browser doesn't load one that is hidden. */
+function ObjectPicture({ src }: { src: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="hidden min-h-48 bg-linear-to-b from-[color-mix(in_srgb,var(--color-step-accepted)_20%,var(--color-bg-surface))] to-[color-mix(in_srgb,var(--color-step-accepted)_7%,var(--color-bg-surface))] p-4 look:flex"
+    >
+      <span
+        className="flex-1 bg-contain bg-center bg-no-repeat"
+        style={{ backgroundImage: `url("${src}")` }}
+      />
+    </span>
   );
 }

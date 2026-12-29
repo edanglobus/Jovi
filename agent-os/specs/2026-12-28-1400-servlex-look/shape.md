@@ -223,3 +223,13 @@ Merge the held PRs first: #1054 changes 30 files of the tech's job page, #1056 t
 - Edan asked for colors and style only, so the picture's list of invoices, "They paid me" and the customer's view beside the form are not built: the list is a new section Edan has not chosen
 - An estimate has no paper on this page today, so it stays a table
 - The phone's pages are a row of their own (B936), after the iPhone test
+
+## Small choices of B919 (Empty and error pages on the web)
+
+- Who: an owner on the first day, or one whose page broke. The question: is something wrong, or is there just nothing yet? The one action: the button beside the words
+- The errors keep their own words ("Jobs couldn't load"), not the picture's "This one is on us": with no connection it isn't
+- The calendar keeps its small line over the empty week: a picture would push the week out of the window
+- Pictures are webp of 20 to 40 KB, asked for only when shown. The first load grows by their addresses only
+- The page not found keeps "or the page was moved": a job is never deleted, only canceled
+- "Find a job or a customer" on the page not found is the menu's Find; no second button for it
+- The phone's pages are a row of their own (B937), after the iPhone test

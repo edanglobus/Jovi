@@ -48,7 +48,7 @@ function BusinessRows({ businessId, seesTeam }: { businessId: string; seesTeam: 
   const isNarrow = useNarrowWindow();
   if (!business) {
     return failed ? (
-      <ErrorState title={t("settings.loadFailed")} onRetry={retry} />
+      <ErrorState isPage title={t("settings.loadFailed")} onRetry={retry} />
     ) : (
       <LoadingState label={t("settings.loading")} />
     );

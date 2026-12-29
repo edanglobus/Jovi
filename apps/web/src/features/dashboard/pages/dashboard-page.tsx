@@ -156,7 +156,9 @@ function NoBoard({ data }: { data: DashboardData }) {
     );
   }
   if (data.state === "offline") return <OfflineBanner onRetry={data.retry} />;
-  return <ErrorState title={t("dashboard.error")} onRetry={data.retry} retryVariant="secondary" />;
+  return (
+    <ErrorState isPage title={t("dashboard.error")} onRetry={data.retry} retryVariant="secondary" />
+  );
 }
 
 /** The offline or "Couldn't refresh" banner above a held board; nothing otherwise. */

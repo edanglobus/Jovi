@@ -94,6 +94,7 @@ function Body(props: PanelProps) {
   if (state === "error" || (state !== "offline" && !page)) {
     return (
       <ErrorState
+        isPage
         title={t("jobs.error")}
         body={t("jobs.errorBody")}
         onRetry={props.onRetry}
@@ -258,7 +259,11 @@ function JobsList(props: PanelProps) {
         {header}
         <LinkedJobBanner onRetry={props.onRetryLinked} />
         <StateBanner state={props.state} onRetry={props.onRetry} />
-        <NoJobsYet canCreate={props.canCreate} importHref={props.importHref} />
+        <NoJobsYet
+          canCreate={props.canCreate}
+          importHref={props.importHref}
+          isNewLook={props.look !== null}
+        />
       </div>
     );
   }

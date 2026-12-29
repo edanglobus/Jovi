@@ -3,6 +3,7 @@
 // Spec: agent-os/specs/2026-12-28-1400-servlex-look (Customers and Team on the web)
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { auth, dialog, host, inDialog, section, words } from "../../../test/jobs-page.fake";
+import { pictureOf } from "../../../test/object-picture";
 import {
   calm,
   customer,
@@ -59,12 +60,14 @@ describe("the list", () => {
     expect(words(host)).not.toContain("Latest");
   });
 
-  it("Given no customer yet, then the first row says so, with no title", async () => {
+  it("Given no customer yet, then a card with a picture says so, with no title and no table", async () => {
     world.customers = [];
     world.jobs = [];
     await openPage("/customers");
     expect(words(host)).toContain("Your first customer shows here");
     expect(words(host)).not.toContain("Latest");
+    expect(pictureOf(host)).toBe("customers");
+    expect(host.querySelector("table")).toBeNull();
   });
 });
 
@@ -75,6 +78,7 @@ it("Given no match, a failed read or no access, then each shows as today's page 
   await searchFor("Search name, company, phone or address", "zzz", 400);
   await calm();
   expect(words(host)).toContain("No customer matches");
+  expect(pictureOf(host)).toBe("search");
   world.fails.searchCustomers = "internal";
   await openPage("/customers");
   expect(words(host)).toContain("Customers couldn't load");
