@@ -8,7 +8,7 @@ import { useMutation, useMutationState, useQuery, useQueryClient } from "@tansta
 import { useEffect, useRef, useState } from "react";
 import { useSentMessage } from "../../ui";
 import { assignTech, moveJob, readFreeTechs, readJobDetail } from "../api";
-import { failureView, type Holder, isHeld, isUnderway } from "../assign";
+import { failureView, type Holder, isUnderway, JOB_CHANGED, moveCheck } from "../assign";
 import { jobTitle } from "../jobs";
 import { useLateAssigns } from "./use-late-assigns";
 import type { LateFailure } from "./use-late-failures";
@@ -66,9 +66,6 @@ type Send = {
   | { isMove: true; techId: string | null; from: Holder }
 );
 
-/** The API's word for a job that is not as the panel shows it. */
-const CHANGED = "illegal_status_change";
-
 async function sendOne(send: Send): Promise<AskMove | null> {
   const { businessId, jobId, allowOverlap } = send;
   if (!send.isMove) {
@@ -77,11 +74,10 @@ async function sendOne(send: Send): Promise<AskMove | null> {
   }
   const { techId, from } = send;
   const { status, techId: holderId } = await readJobDetail(businessId, jobId);
-  if (!isHeld(status) || holderId !== from.techId) throw new ApiFailure(CHANGED);
-  // The tech went on since the person looked: they say yes to that too.
-  if (status !== from.status && isUnderway(status)) {
-    return { techId, holder: { status, techId: holderId } };
-  }
+  const holder = { status, techId: holderId };
+  const check = moveCheck(from, holder);
+  if (check === "changed") throw new ApiFailure(JOB_CHANGED);
+  if (check === "ask") return { techId, holder };
   await moveJob(businessId, jobId, techId, allowOverlap);
   return null;
 }
@@ -158,7 +154,7 @@ export function useChooseTech(
       if (isOpen) {
         if (ask) setAsking(ask);
         else reset();
-      } else if (ask) addLate({ code: CHANGED, send });
+      } else if (ask) addLate({ code: JOB_CHANGED, send });
       if (!ask && !send.names) sent.clear();
       else if (!ask && send.names) {
         // No Change when its panel closed since, or for who may only assign: there is no list to open.

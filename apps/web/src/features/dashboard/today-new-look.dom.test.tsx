@@ -198,6 +198,11 @@ function answer(route: string, input: unknown): Answer | Promise<Answer> {
         techs: world.free,
         job: { number: 1001, customerName: "Nina Patel", quotedPriceCents: null, offeredTo: 0 },
       } satisfies FreeTechs);
+    case "getJobDetail": {
+      // All that a move reads of it.
+      const one = world.jobs.find(({ id }) => id === asked.params?.jobId);
+      return one ? ok({ job: one }) : failed("not_found", 404);
+    }
     case "assignJob":
     case "takeBackJob":
       return world.assign(asked);
@@ -592,6 +597,18 @@ describe("Today in the new look: giving a job", () => {
 
     await act(async () => teamCard("Chris").dispatchEvent(dragEvent("drop")));
     await settle();
+
+    expect(wordsOf(dialog())).toContain("Dana Stone is on the way");
+    expect(sent("takeBackJob")).toHaveLength(0);
+  });
+
+  it("Given its tech set off and Today has not read it yet, when it is dropped, then the question still comes", async () => {
+    await open();
+    world.jobs = world.jobs.map((one) =>
+      one.customerName === "Grace Kim" ? { ...one, status: "on_the_way" } : one,
+    );
+
+    await drag("Grace Kim", "Chris");
 
     expect(wordsOf(dialog())).toContain("Dana Stone is on the way");
     expect(sent("takeBackJob")).toHaveLength(0);

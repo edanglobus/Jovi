@@ -52,6 +52,8 @@ export const api = {
   /** Answers by route id; the ones below stand unless a test sets its own. */
   answers: {} as Record<string, (input: Input) => unknown>,
   table: (_body: Body): unknown => undefined,
+  /** The jobs of its last answer. */
+  rows: [] as JobsTableRow[],
 };
 export const auth = { businesses: {} as Record<string, string[]>, userId: null as string | null };
 
@@ -74,7 +76,10 @@ export const fakeApi = {
       api.sent.push({ id: route.id, method: route.method, path: route.path, input });
       if (route.id === "searchJobsTable") {
         api.asked.push(input.body ?? {});
-        return api.table(input.body ?? {});
+        const answer = await api.table(input.body ?? {});
+        api.rows =
+          (answer as { value?: { items: JobsTableRow[] } } | undefined)?.value?.items ?? [];
+        return answer;
       }
       const answer = api.answers[route.id];
       if (answer) return answer(input);

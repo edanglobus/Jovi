@@ -1,6 +1,8 @@
 // The web Jobs page in the new look (B910): the whole page with its hooks in happy-dom; the API and the signed
 // in person are fakes (test/jobs-page.fake.tsx). 2:10 PM on Tuesday 2026-12-22 in Chicago.
 // Spec: agent-os/specs/2026-12-28-1400-servlex-look (Jobs on the web)
+
+import type { JobsTableRow } from "@jovi/shared";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   A,
@@ -86,6 +88,17 @@ beforeEach(() => {
       job({ customerName: "Eva Lind", start: "2026-12-23T23:15:00.000Z" }),
     ]);
 });
+
+/** One accepted job of Carlos in the list; the API's job is `now` by the time a name is picked. */
+async function openWithJobNow(now: Partial<JobsTableRow>) {
+  const seen = job({ techId: CARLOS, techName: "Carlos Mendez" });
+  api.table = () => page([seen]);
+  api.answers.getJobDetail = detailsOf([{ ...seen, ...now }]);
+  api.answers.takeBackJob = () => ok({ job: {} });
+  await open(<JobsPage />);
+  await press(named(lineOf("Omar Haddad"), "Carlos. Change the tech of Omar Haddad"));
+  await pick("Dani");
+}
 afterEach(tearDown);
 
 describe("Jobs in the new look", () => {
@@ -231,6 +244,11 @@ describe("Jobs in the new look", () => {
 });
 
 describe("Jobs in the new look: giving a job", () => {
+  beforeEach(() => {
+    // The API's job is as the list last showed it, unless a test says otherwise.
+    api.answers.getJobDetail = (input) => detailsOf(api.rows)(input);
+  });
+
   it("Given a job with no tech, when a name is picked in its line, then it is sent once and the list is read again", async () => {
     api.answers.assignJob = () => ok({ job: {}, techNotified: true });
     await open(<JobsPage />);
@@ -259,6 +277,33 @@ describe("Jobs in the new look: giving a job", () => {
       { businessId: A, techId: DANI, allowOverlap: false },
     ]);
   });
+
+  it("Given the tech left for the job after the list was read, when another name is picked, then it asks first and Move it moves the job", async () => {
+    await openWithJobNow({ status: "on_the_way" });
+    expect(shown()).toContain("Carlos Mendez is on the way");
+    expect(sentTo("takeBackJob")).toHaveLength(0);
+
+    await press(named(document, "Move it"));
+
+    expect(sentTo("takeBackJob").map(({ input }) => input.body)).toEqual([
+      { businessId: A, techId: DANI, allowOverlap: false },
+    ]);
+  });
+
+  it.each([
+    ["the tech is already there", { status: "arrived" }],
+    ["another tech has the job", { techId: MIKE, techName: "Mike Tan" }],
+    ["the job was closed", { status: "done" }],
+  ] as const)(
+    "Given %s by now, when another name is picked, then nothing is sent, it says so and the list is read again",
+    async (_when, now) => {
+      await openWithJobNow(now);
+
+      expect(sentTo("takeBackJob")).toHaveLength(0);
+      expect(shown()).toContain("Couldn't change the tech of");
+      expect(api.asked.length).toBeGreaterThan(1);
+    },
+  );
 
   it("Given the picked tech has another job then, then the busy question comes first: another tech, a free one, or anyway", async () => {
     api.answers.takeBackJob = ({ body }) =>
@@ -309,9 +354,9 @@ describe("Jobs in the new look: giving a job", () => {
     api.answers.takeBackJob = () => {
       api.table = (body) =>
         page(body.techIds ? [] : [{ ...mine, techId: MIKE, techName: "Mike Tan" }]);
+      api.answers.getJobDetail = detailsOf([{ ...mine, techId: MIKE, techName: "Mike Tan" }]);
       return ok({ job: {} });
     };
-    api.answers.getJobDetail = detailsOf([{ ...mine, techId: MIKE, techName: "Mike Tan" }]);
     api.table = () => page([mine]);
     await open(
       <Messages>

@@ -37,6 +37,7 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 - [x] Given a job with no phone saved for its tech, then Call tech is not there
 - [x] Given a business with no techs, then "Who goes" and "Needs a tech" are nowhere (phone B899, web B904)
 - [x] Given Today on the web, when a job is dropped on a name or a name is picked in its row, then the tech is changed as by Change tech, with the same overlap question
+- [x] Given a row of Today or Jobs that is a moment old, when a tech is changed there, then the job is read again first: it asks if the tech has just left, and says the job changed, sending nothing, if the tech is there, lost the job or closed it
 - [x] Given a drop fails, then the job goes back to its place and a sentence says why
 - [x] Given loading, an error, no connection and two businesses, then each shows as today's page does (phone B899, web B904)
 - [x] Given the owner has jobs of their own today, then "My jobs" is the first group, with how many are left and the next step as a button, and those jobs are in no other group (phone B924, web B904)
