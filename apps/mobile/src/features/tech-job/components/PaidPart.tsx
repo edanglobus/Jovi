@@ -1,15 +1,17 @@
 // Close the job in the new look (design/v4/servlex-look 30, "The amount was different"): the price, big, and every way
 // to pay as a pill, with Not paid yet as the last one. ./PaidCard is the look before it; both stand until B920.
-import { type PaymentMethod, paymentMethods, tokens } from "@jovi/shared";
+import { tokens } from "@jovi/shared";
 import { AmountInput, ChoiceChips, FormNote, Segmented } from "@jovi/ui";
 import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
 import { pickMethod, pickNotPaid, pickPaidTo, typedAmount } from "../close-form";
 import { type PaidProps, receivers } from "./PaidCard";
 
-type Answer = PaymentMethod | "not_paid";
+/** In the order of the question before it, with Not paid yet last. */
+const WAYS = ["cash", "card", "zelle", "check", "venmo"] as const;
+type Answer = (typeof WAYS)[number] | "not_paid";
 const answers = (): { value: Answer; label: string }[] => [
-  ...paymentMethods.map((value) => ({ value, label: t(`close.method.${value}`) })),
+  ...WAYS.map((value) => ({ value, label: t(`close.method.${value}`) })),
   { value: "not_paid", label: t("close.notPaid") },
 ];
 
@@ -17,6 +19,7 @@ export function PaidPart({
   form,
   amountText,
   isTold,
+  told,
   techName,
   asksWho,
   notPaidHint,
@@ -31,16 +34,24 @@ export function PaidPart({
     );
   return (
     <View style={styles.box}>
-      <AmountInput
-        label={t(isTold ? "techJob.know.price" : "newJob.price")}
-        value={amountText && `$${amountText}`}
-        placeholder="$0.00"
-        disabled={disabled}
-        onChangeText={(typed) =>
-          onChange({ ...form, amountText: typedAmount(typed), amountTyped: true })
-        }
-      />
+      <View>
+        <AmountInput
+          label={t(isTold ? "techJob.know.price" : "newJob.price")}
+          value={amountText && `$${amountText}`}
+          placeholder="$0.00"
+          disabled={disabled}
+          onChangeText={(typed) =>
+            onChange({ ...form, amountText: typedAmount(typed), amountTyped: true })
+          }
+        />
+        {told ? (
+          <View style={styles.told}>
+            <FormNote>{t("close.toldWas", { amount: told })}</FormNote>
+          </View>
+        ) : null}
+      </View>
       <ChoiceChips
+        hideLabel
         label={t("close.method")}
         choices={answers()}
         picked={form.notPaid ? "not_paid" : form.paymentMethod}
@@ -64,4 +75,7 @@ export function PaidPart({
   );
 }
 
-const styles = StyleSheet.create({ box: { gap: tokens.space[3] } });
+const styles = StyleSheet.create({
+  box: { gap: tokens.space[3] },
+  told: { paddingHorizontal: tokens.space[1] },
+});

@@ -4,7 +4,6 @@ import { Button, GroupCard, JobRow as JobLine, ListRow, StepGroup } from "@jovi/
 import { memo } from "react";
 import { t } from "../../../i18n";
 import { useIsNewLook } from "../../appearance";
-import { GROUP_COLORS } from "../jobs-look";
 import type { JobRow, JobRowGroup, RowButton } from "../jobs-tab";
 
 /** The two looks stand side by side until B920 (ADR 0028). Drawn again only when its own jobs change: a letter in the search box leaves it alone. */
@@ -14,8 +13,6 @@ export const JobGroup = memo(function JobGroup(props: GroupProps) {
 
 type GroupProps = {
   group: JobRowGroup;
-  /** Every job of the list is not paid, so every title is red in the new look. */
-  isUnpaid: boolean;
   /** Done today: only its band shows. */
   isClosed: boolean;
   /** Null: it stays open. */
@@ -24,13 +21,14 @@ type GroupProps = {
   onButton: (button: RowButton) => void;
 };
 
-function NewGroup({ group, isUnpaid, isClosed, onToggle, onOpen, onButton }: GroupProps) {
-  const { title, count, color, rows, isFinished } = group;
+function NewGroup({ group, isClosed, onToggle, onOpen, onButton }: GroupProps) {
+  const { title, count, color, end, rows, isFinished } = group;
+  const jobs = count === undefined ? undefined : t("day.jobs", { count: Number(count) });
   return (
     <StepGroup
       {...(title !== undefined && { title })}
-      color={isUnpaid ? GROUP_COLORS.unpaid : color}
-      end={count === undefined ? undefined : t("day.jobs", { count: Number(count) })}
+      color={color}
+      end={end ?? jobs}
       more={
         isFinished && onToggle
           ? {

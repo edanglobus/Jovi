@@ -20,10 +20,10 @@ const TEXT = { textAlign: "center", fontVariant: ["tabular-nums"] } as const;
 const BIG = {
   textAlign: "auto",
   fontVariant: ["tabular-nums"],
-  fontSize: 44,
-  lineHeight: 52,
+  fontSize: 54,
+  lineHeight: 62,
   fontWeight: "700",
-  letterSpacing: -1,
+  letterSpacing: -1.5,
 } as const;
 
 export function AmountInput({

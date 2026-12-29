@@ -127,11 +127,20 @@ describe("a job closed as not paid", () => {
     expect(page.canPress("Fix the amount")).toBe(false);
 
     await page.press("Mark paid");
-    expect(page.parts("BottomSheet")[0]).toMatchObject({ title: "How did Maria pay?" });
-    await page.pick("Cash");
-    await page.press("Mark paid · $216.50");
+    expect(page.parts("BottomSheet")[0]).toMatchObject({
+      title: "How did Maria pay $216.50?",
+    });
+    await page.press("Cash");
+    // The tech may have the cash, so it asks.
+    expect(api.asked("markJobPaid")).toHaveLength(0);
+    await page.press("The business has it");
 
     expect(api.asked("markJobPaid")).toHaveLength(1);
+    expect(api.asked("markJobPaid")[0]?.body).toMatchObject({
+      amountCents: 20_000,
+      paymentMethod: "cash",
+      paidTo: "business",
+    });
     expect(page.words()).toContain("The job is marked paid");
     expect(page.canPress("Mark paid")).toBe(false);
     expect(facts()).toContainEqual(["Collected · cash", "$220.00"]);

@@ -10,13 +10,23 @@ import {
   typedAmount,
 } from "@jovi/shared";
 import { AmountInput, Button, ChoiceChips, FormNote, Segmented, space } from "@jovi/ui";
+import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
 import { useIsNewLook } from "../../appearance";
 import { useSignedIn } from "../../auth";
 import { BottomSheet } from "../../shell";
 import { type PaidNote, useMarkJobPaid } from "../hooks/use-mark-job-paid";
-import { countedLine, sendLabel, sheetTitle, taxLine, techOf, type UnpaidJob } from "../mark-paid";
+import {
+  askTitle,
+  countedLine,
+  sendLabel,
+  sheetTitle,
+  taxLine,
+  techOf,
+  type UnpaidJob,
+} from "../mark-paid";
+import { PaidAsk, WAYS } from "./PaidAsk";
 
 export interface MarkJobPaidProps {
   businessId: string;
@@ -42,6 +52,28 @@ export function MarkJobPaid({ businessId, job, canSend, onClose }: MarkJobPaidPr
   const { draft, busy } = paid;
   // Its sheet has an X.
   const isNewLook = useIsNewLook();
+  const question = isNewLook ? askTitle(job) : null;
+  // With no price there is one to type first.
+  const [isAsking, setIsAsking] = useState(question !== null);
+  if (question && isAsking) {
+    return (
+      <BottomSheet
+        title={question}
+        line={countedLine(techName, hasShare)}
+        closeLabel={t("close.cancel")}
+        isBusy={busy}
+        onClose={paid.onCancel}
+      >
+        <PaidAsk
+          paid={paid}
+          techName={techName}
+          asksWho={asksWho}
+          canSend={canSend}
+          onMore={() => setIsAsking(false)}
+        />
+      </BottomSheet>
+    );
+  }
   return (
     <BottomSheet
       title={sheetTitle(job)}
@@ -52,8 +84,12 @@ export function MarkJobPaid({ businessId, job, canSend, onClose }: MarkJobPaidPr
     >
       <Price draft={draft} job={job} disabled={busy} onChange={paid.change} />
       <ChoiceChips
+        hideLabel={isNewLook}
         label={t("close.method")}
-        choices={paymentMethods.map((value) => ({ value, label: t(`close.method.${value}`) }))}
+        choices={(isNewLook ? WAYS : paymentMethods).map((value) => ({
+          value,
+          label: t(`close.method.${value}`),
+        }))}
         picked={draft.paymentMethod}
         // Pressing the picked one again keeps it.
         onPick={(method: PaymentMethod | null) =>
@@ -67,7 +103,7 @@ export function MarkJobPaid({ businessId, job, canSend, onClose }: MarkJobPaidPr
       <Said paid={paid} />
       <View style={styles.buttons}>
         <Button
-          icon="check"
+          {...(!isNewLook && { icon: "check" as const })}
           loading={busy}
           loadingLabel={t("working.saving")}
           disabled={!canSend || !paid.canSend}

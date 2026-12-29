@@ -34,6 +34,7 @@ import {
   type JobRow,
   type JobRowGroup,
   jobsChips,
+  newJobsChips,
   noFilters,
   ownTotals,
   pressChip,
@@ -80,8 +81,10 @@ function Jobs({
   businesses: BusinessActions;
 }) {
   const styles = useStyles();
+  const isNewLook = useIsNewLook();
   const actions = businesses[businessId] ?? [];
   const router = useRouter();
+  const chipsOf = isNewLook ? newJobsChips : jobsChips;
   const { head, onScroll, endRoom } = useTabHead();
   const wordsBack = useWordsBack();
   const [typed, setTyped] = useState("");
@@ -192,11 +195,10 @@ function Jobs({
     [router],
   );
 
-  const groups = useJobGroups(jobs, { businessId, businesses, userId });
+  const isUnpaid = filters.quick === "unpaid";
+  const groups = useJobGroups(jobs, { businessId, businesses, userId, isUnpaid });
   const { isClosed, toggle } = useDoneToday(groups, filters);
-  let line: { jobs: string; total: string } | null = null;
-  if (state === "ready" && jobs.table) line = tableTotals(jobs.table, filters);
-  else if (state === "ready" && jobs.own) line = ownTotals(jobs.own.totals, businessId, filters);
+  const isOneGroup = isNewLook && isUnpaid;
 
   return (
     <View style={styles.screen}>
@@ -224,17 +226,17 @@ function Jobs({
                 {ctx ? (
                   <FilterChips
                     label={t("search.chips")}
-                    chips={jobsChips(ctx, businesses, filters, jobs.table?.needsYouJobs)}
+                    chips={chipsOf(ctx, businesses, filters, jobs.table?.needsYouJobs)}
                     onPress={(id) =>
                       isQuickChip(id) ? setFilters(pressChip(id, filters)) : openSheet()
                     }
                   />
                 ) : null}
-                {/* Kept rows are of the old filters, and so are their count and total. */}
+                {/* The one Not paid group of the new look has its sum in its title. */}
                 <UnderChips
                   callFailed={callFailed}
                   note={paid.note}
-                  line={jobs.isHeld ? null : line}
+                  line={isOneGroup ? null : totalsOf(jobs, businessId, filters)}
                 />
               </View>
             )}
@@ -258,7 +260,6 @@ function Jobs({
         renderItem={({ item }) => (
           <JobGroup
             group={item}
-            isUnpaid={filters.quick === "unpaid"}
             isClosed={isClosed && item.isFinished === true}
             onToggle={toggle}
             onOpen={openRow}
@@ -305,6 +306,17 @@ function Jobs({
       ) : null}
     </View>
   );
+}
+
+/** How many jobs and how much money the list holds. Kept rows are of the old filters, and so are theirs. */
+function totalsOf(
+  { state, table, own, isHeld }: ReturnType<typeof useJobsList>,
+  businessId: string,
+  filters: TabFilters,
+) {
+  if (state !== "ready" || isHeld) return null;
+  if (table) return tableTotals(table, filters);
+  return own ? ownTotals(own.totals, businessId, filters) : null;
 }
 
 /** Whether Done today is one line: as it starts, until the person presses. A search shows what it found. */

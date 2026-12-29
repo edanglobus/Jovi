@@ -89,9 +89,12 @@ function Group({
 
 function More({ count, onPress }: { count: number; onPress: () => void }) {
   const styles = useStyles();
+  const isNewLook = useIsNewLook();
   return (
     <View style={styles.more}>
-      <TextLink onPress={onPress}>{t("money.toSettle.more", { count })}</TextLink>
+      <TextLink onPress={onPress}>
+        {t(isNewLook ? "money.toSettle.showMore" : "money.toSettle.more", { count })}
+      </TextLink>
     </View>
   );
 }

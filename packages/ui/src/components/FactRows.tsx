@@ -76,7 +76,7 @@ export function FactRows({ rows }: FactRowsProps) {
     <View className="overflow-hidden rounded-sheet bg-bg-card">
       {rows.map((row, index) => (
         <Fragment key={row.key}>
-          {index > 0 ? <View className="ms-4 border-t border-border-default" /> : null}
+          {index > 0 ? <View className="mx-4 border-t border-border-default" /> : null}
           <Row row={row} />
         </Fragment>
       ))}

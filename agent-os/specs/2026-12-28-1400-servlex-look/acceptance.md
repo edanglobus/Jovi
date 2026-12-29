@@ -322,11 +322,20 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 Edan, 2026-12-29, of the Not paid screens: "the design looked like the old design that we had, not the new design".
 
 - [x] Given Jobs, then each group's title has the color of what it holds, a row has its customer alone in the title, and at its end the time or the money over the step's word
-- [x] Given a job that needs something, then its line says why (red: late or not paid, orange: the rest) with the one button it had
-- [x] Given a pressed filter, then its pill is full of its color; with Not paid every title is red
+- [x] Given a job that needs something, then its line says why (red: late or not paid, quiet: no tech, orange: the rest) with the one button it had
+- [x] Given a pressed filter, then its pill is full of its color; Not paid is red, as its title
 - [x] Given Close the job with another amount, then the price is big, every way to pay and Not paid yet are pills in one row, and it sends what it sent
 - [x] Given Mark paid, then it is a bottom sheet with an X, as the other questions of the new look; so are all small sheets
 - [x] Given Jobs to settle, then its groups and rows are those of Jobs, and a saved list has its buttons off
+
+### As drawn (Edan, 2026-12-29 16:58: "Make sure to follow the standards of ui ... and the designs that i approved")
+
+- [x] Given Jobs, then its pills are All, To do, Done, Not paid, then Filters; what needs you is the first group
+- [x] Given Not paid, then one red group has the sum, and each line the money and its day (none on a job of today)
+- [x] Given Mark paid on a job with a price, then it asks "How did Grace pay $216.50?" with big answers, and a press is the answer
+- [x] Given an answer the tech may have the money of, then it asks who has it first, and nothing is sent before
+- [x] Given another amount or no price, then the page with the big price opens
+- [x] Given another price at closing, then "The price told was $160." stands under it
 
 ## The iPhone version for the test (B906)
 

@@ -2,6 +2,7 @@
 // Spec: agent-os/specs/2026-12-29-1700-close-not-paid
 import {
   type Cents,
+  closeAskTitle,
   firstNameOf,
   formatMoney,
   isPaidElsewhere,
@@ -62,6 +63,10 @@ export function sheetTitle({ customerName }: UnpaidJob): string {
   const name = firstNameOf(customerName);
   return name ? t("notPaid.title", { name }) : t("notPaid.titleNoName");
 }
+
+/** With a price: "How did Grace pay $216.50?" (design/v4/servlex-look 32, "They paid me"). Null: the price is asked first. */
+export const askTitle = ({ customerName, notPaid }: UnpaidJob): string | null =>
+  notPaid.totalCents === null ? null : closeAskTitle(customerName, notPaid.totalCents, t);
 
 /** Whose part is counted now; nothing on an owner's own job. */
 export function countedLine(techName: string | null, hasShare: boolean): string | undefined {

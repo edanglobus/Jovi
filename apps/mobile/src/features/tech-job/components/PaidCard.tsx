@@ -35,6 +35,8 @@ export interface PaidProps {
   /** The price told on the phone until one is typed. */
   amountText: string;
   isTold: boolean;
+  /** Under another price: "$160", what was told on the phone. */
+  told: string | null;
   /** The tech's, when an owner closes (B522); null: the tech closes. */
   techName: string | null;
   asksWho: boolean;
