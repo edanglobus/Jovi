@@ -357,6 +357,7 @@ const listParts = {
     host("BottomSheet", sheet, [children, host("IconButton", close as Props, null)]),
   BluePage: ({ action, ...page }: Props) =>
     host("BluePage", page, host("Button", action as Props, null)),
+  DayGrid: ({ before, after, ...grid }: Props) => host("DayGrid", grid, [before, after]),
   FactRows: ({ rows }: Props) =>
     (rows as (Props & { action?: Props; copy?: Props })[]).map(({ action: link, copy, ...row }) =>
       host("FactRow", { ...row, onPress: copy?.onPress, accessibilityLabel: copy?.spoken }, [

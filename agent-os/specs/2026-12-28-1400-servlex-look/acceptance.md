@@ -337,6 +337,22 @@ Edan, 2026-12-29, of the Not paid screens: "the design looked like the old desig
 - [x] Given another amount or no price, then the page with the big price opens
 - [x] Given another price at closing, then "The price told was $160." stands under it
 
+## Calendar on the phone (B909)
+
+Picture `6-jobs.webp`, "Calendar". Edan, 2026-12-29: "After you finish continue". A tech's own days are My schedule, a page of its own.
+
+- [x] Given Calendar opens, then its title is "Today" with "8 jobs, 2 need a tech" under it; another day has its weekday and its date
+- [x] Given the seven days, then the shown one is a white card, today is blue, and a dot says jobs (blue) or a job that needs a tech (orange); the words are read aloud
+- [x] Given a day, then "No tech" is the first column, then the techs, and "You" is the last, when the person does jobs; one who works alone has "No tech" only when such a job is there
+- [x] Given a job, then it is one solid block in its step's color with the customer's first name and the work; late is red, done is light green, canceled is gray and is not counted
+- [x] Given a job is pressed, then it opens as from Jobs; a screen reader hears its time, customer, work, step and tech
+- [x] Given today, then a line shows the time now over the hours, and the page opens near it
+- [x] Given an empty place ahead is pressed, then New job opens then, with the column's tech; Add a job is under the hours for who can't press a place
+- [x] Given many techs or large text, then the columns move to the side with their names, and the hours stay
+- [x] Given a tech who is off that day, then "Off" stands under the name
+- [x] Given loading, an error, no connection and a refused read, then each shows as today's page does
+- [x] Given the new look is off, then Calendar is today's page
+
 ## The iPhone version for the test (B906)
 
 - [x] Given a `testflight` build, then each person picks the new look on their own phone, and a store build stays on today's

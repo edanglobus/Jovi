@@ -10,8 +10,6 @@ import {
   type CalendarView,
   DEFAULT_LOCALE,
   isGoneCode,
-  nowLine,
-  placeBlock,
 } from "@jovi/shared";
 import { personName, t } from "../../i18n";
 import { heldState, type PageState, type QueryView } from "../ui";
@@ -19,6 +17,7 @@ import { heldState, type PageState, type QueryView } from "../ui";
 export {
   type CalendarView,
   calendarRequest,
+  gridHours,
   lanes,
   nowLine,
   placeBlock,
@@ -49,27 +48,6 @@ export function dayColumns(calendar: Calendar): DayColumn[] {
       jobs: of(tech.id),
     })),
   ];
-}
-
-/** Hours shown when no job is earlier or later (design: 8 AM to 8 PM). */
-export const FIRST_HOUR = 8;
-export const LAST_HOUR = 20;
-
-/**
- * The Day grid's hours: 8 AM to 8 PM, widened to the whole hour of any job outside them. Today they also
- * hold the current hour and the next one, so a late evening has its line and room to add a job.
- */
-export function gridHours(calendar: Calendar, now: Date): { from: number; to: number } {
-  const minute = nowLine(now, calendar.from, calendar.timeZone);
-  const hour = minute === null ? null : Math.floor(minute / 60);
-  let from = Math.min(FIRST_HOUR, hour ?? FIRST_HOUR);
-  let to = Math.max(LAST_HOUR, (hour ?? 0) + 2);
-  for (const job of calendar.jobs) {
-    const block = placeBlock(job, calendar.from, calendar.timeZone);
-    from = Math.min(from, Math.floor(block.startMinute / 60));
-    to = Math.max(to, Math.ceil((block.startMinute + block.minutes) / 60));
-  }
-  return { from: Math.max(0, from), to: Math.min(24, to) };
 }
 
 const dayFormat = (day: string, options: Intl.DateTimeFormatOptions): string =>

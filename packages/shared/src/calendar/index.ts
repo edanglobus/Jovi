@@ -17,6 +17,7 @@ export {
   weekDays,
   weekStart,
 } from "./calendar";
+export { calendarDay, gridHours } from "./day-grid";
 export { firstFreeMinute, freeSpans, type PersonDay, type Span } from "./free-time";
 export {
   type DayBar,

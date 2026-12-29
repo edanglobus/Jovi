@@ -3,9 +3,11 @@
 // form on a page of the Servlex look. How they work before it: their own tests.
 import { describe, expect, it, vi } from "vitest";
 import { mount, press, readAloud } from "../testing/phone";
+import { gridSizes, opensAt } from "./day-grid-sizes";
 import {
   BottomSheet,
   ChoiceChips,
+  DayGrid,
   FilterChips,
   IconButton,
   JobRow,
@@ -170,5 +172,62 @@ describe("parts on a page of the Servlex look", () => {
     for (const one of buttons) press(one as HTMLElement);
     expect(onPress).toHaveBeenCalledTimes(2);
     view.done();
+  });
+
+  it("Given a day as hours, then each job and name is there, a job is a button, and the now line only when it is today", () => {
+    const onPress = vi.fn();
+    const job = {
+      ...{
+        id: "1",
+        title: "Lucy",
+        line: "Rekey",
+        label: "11:30 AM, Lucy Hale, Rekey, Arrived, Mike",
+      },
+      ...{ color: "arrived" as const, isOver: false, start: 210, minutes: 60, lane: 0, of: 1 },
+    };
+    const columns = [
+      { id: "none", name: "No tech", color: "needsTech" as const, jobs: [] },
+      {
+        id: "mike",
+        name: "Mike",
+        under: "Off",
+        jobs: [
+          { ...job, onPress },
+          { ...job, id: "2", isOver: true },
+        ],
+      },
+    ];
+    const view = mount(
+      <DayGrid label="Technician" hours={["8 AM", "9 AM"]} now={30} columns={columns} />,
+    );
+    expect(view.host.textContent).toContain("No techMikeOff");
+    expect(view.host.textContent).toContain("8 AM9 AM");
+    press(view.one("button"));
+    expect(view.one("button").getAttribute("aria-label")).toBe(job.label);
+    expect(onPress).toHaveBeenCalledOnce();
+    const lines = () => [...view.host.querySelectorAll<HTMLElement>('[style*="top: 28px"]')];
+    expect(lines().map(({ style }) => style.top)).toEqual(["28px", "28px"]);
+    // A job ahead is solid, a done one an eighth of its color.
+    const fills = [...view.host.querySelectorAll<HTMLElement>("[style*=background-color]")];
+    const teal = fills.filter(
+      ({ style }) => style.backgroundColor === fills.at(-2)?.style.backgroundColor,
+    );
+    expect(teal).toHaveLength(1);
+    view.show(<DayGrid label="Technician" hours={["8 AM"]} now={null} columns={columns} />);
+    expect(lines()).toEqual([]);
+    view.done();
+  });
+
+  it("Given many techs or very large text, then columns keep their least width, and one always fits beside the hours", () => {
+    const phone = { width: 390, height: 844, fontScale: 1 };
+    expect(gridSizes(phone, 4)).toMatchObject({ times: 58, lane: 79.25 });
+    expect(gridSizes(phone, 9)).toMatchObject({ times: 58, lane: 76 });
+    expect(gridSizes({ ...phone, fontScale: 3.1 }, 4)).toMatchObject({ times: 116, lane: 235.6 });
+  });
+
+  it("Given now is far down the first screen, then the page opens near it; else it stays at its top", () => {
+    expect(opensAt(300, 100, 844)).toBe(0);
+    expect(opensAt(300, 500, 844)).toBeCloseTo(546.8);
+    expect(opensAt(300, null, 844)).toBe(0);
   });
 });

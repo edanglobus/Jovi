@@ -112,11 +112,11 @@ const dayText = (day: string, show: Intl.DateTimeFormatOptions) =>
   dateTimeFormat(DEFAULT_LOCALE, { ...show, timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
 const timeText = (at: string | Date, timeZone: string) =>
   formatTime(at, { locale: DEFAULT_LOCALE, timeZone });
-const monthDay = (day: string) => dayText(day, { month: "long", day: "numeric" });
-const weekdayText = (day: string) => dayText(day, { weekday: "long" });
+export const monthDay = (day: string) => dayText(day, { month: "long", day: "numeric" });
+export const weekdayText = (day: string) => dayText(day, { weekday: "long" });
 const jobsText = (count: number) =>
   count === 0 ? t("calendar.noJobs") : t("calendar.jobs", { count });
-const hourText = (hour: number) =>
+export const hourText = (hour: number) =>
   t(hour < 12 ? "calendar.hourAm" : "calendar.hourPm", { hour: hour % 12 || 12 });
 /** The API names an erased person with empty text. */
 const nameOf = (name: string | undefined) => personName(name || null);
@@ -236,7 +236,7 @@ export function dayBoard(view: DayView): Board | null {
 }
 
 /** As `originalText` of job-words, whose door would lead back here. */
-const originalDay = ({ plannedStart }: CalendarJob, timeZone: string): string | null =>
+export const originalDay = ({ plannedStart }: CalendarJob, timeZone: string): string | null =>
   plannedStart
     ? t("jobs.originally", {
         date: formatDate(plannedStart, { locale: DEFAULT_LOCALE, timeZone, show: "monthDay" }),
