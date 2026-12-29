@@ -4,6 +4,7 @@ import { cloneElement } from "react";
 import { Avatar } from "./Avatar";
 import { barPercent, barTone, type ChartLinkRender } from "./ChartLink";
 import { cn } from "./cn";
+import { ROW_HOVER } from "./layer";
 
 export type RankTableCell = {
   text: string;
@@ -78,7 +79,7 @@ export function RankTable({ columns, rows, nameOnTop = false, render }: RankTabl
           <tr
             key={row.id}
             // The link covers its row.
-            className={cn("relative", LINE, row.href && "hover:bg-bg-hover", line)}
+            className={cn("relative", LINE, row.href && ROW_HOVER, line)}
           >
             <th
               scope="row"
@@ -103,7 +104,7 @@ export function RankTable({ columns, rows, nameOnTop = false, render }: RankTabl
 }
 
 const HEAD =
-  "pt-0 pb-2 ps-0 pe-0 align-bottom text-[11px] leading-4 font-[500] tracking-[0.04em] whitespace-nowrap uppercase text-text-tertiary";
+  "pt-0 pb-2 ps-0 pe-0 align-bottom text-[11px] leading-4 font-[500] tracking-[0.04em] whitespace-nowrap uppercase text-text-tertiary look:text-caption look:tracking-normal look:normal-case";
 
 function Name({ row, render }: { row: RankTableRow; render: ChartLinkRender | undefined }) {
   return (

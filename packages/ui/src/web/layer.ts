@@ -24,3 +24,12 @@ export const SCRIM =
 /** A 32 px round icon button (close, row menu); the hit target stays at least 24 px. */
 export const ICON_BUTTON =
   "m-0 box-border inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-fg-icon outline-none hover:bg-bg-selected hover:text-text-primary focus-visible:ring-4 focus-visible:ring-focus-ring data-popup-open:bg-bg-selected";
+
+/** A card in the new look: a gray group with no line around it (`flat:` in styles.css). */
+export const FLAT = "flat:border-transparent flat:bg-bg-hover flat:shadow-none";
+
+/** A table in the new look: its lines lie on the page. */
+export const FLAT_PAGE = "flat:border-transparent flat:bg-transparent flat:shadow-none";
+
+/** A row that lights up under the mouse, also in a gray group. */
+export const ROW_HOVER = "hover:bg-bg-hover flat:hover:bg-bg-selected";

@@ -357,7 +357,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   then a band per tech. The API counts and sums (`GET /v1/jobs-to-settle`). Its key starts with `["jobs"]`, so each job action
   and Mark paid read it again; a settle-up does it by `readSettledAgain`. Order, sides and "2 jobs, then more" are in
   `@jovi/shared` (`jobs-to-settle.ts`), shared with the phone. All its state is under a `key` of the business, so call `useJobsToSettle` inside it
-- `src/features/money/`: `/money`, balances and settle-ups (B102, v4 B347): Techs owe you / You owe
+- `src/features/money/`: `/money`, balances and settle-ups (B102, v4 B347; in the new look B913 `NewMoneyBody`: two groups,
+  past settle-ups, Look back as a tab): Techs owe you / You owe
   (`StatStrip`), the Settle up table with a row per tech from `/v1/balances` (first business with
   `balance.view_all`), Look back (links to Insights, only when it shows the same business), and the
   history table from one `/v1/settlements` per tech (10 newest) opening a read-only settlement.

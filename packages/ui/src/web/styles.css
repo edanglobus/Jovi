@@ -28,6 +28,12 @@
   &:where([data-background]:not([data-background="clean"], [data-background="servlex"]) *)
 );
 
+/* The new look (ADR 0028). `flat:` is its page with no drawing behind: cards are gray groups with no line, and
+   tables lie on the page. Over a drawing they stay white cards, so words can be read. `look:` is every
+   background of the new look. Both go into the plain classes with B920. */
+@custom-variant flat (&:where([data-background="servlex"] *));
+@custom-variant look (&:where([data-new-look="on"] *, [data-background="servlex"] *));
+
 /* Only the door's own files make classes: no scan of the app (its words would make junk
    classes), and Vite skips node_modules, where the workspace link lives. */
 @source "./";

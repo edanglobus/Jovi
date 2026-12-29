@@ -3,7 +3,7 @@
 
 import { barPercent } from "./ChartLink";
 import { cn } from "./cn";
-import { LINE_SHADOW } from "./layer";
+import { FLAT, LINE_SHADOW } from "./layer";
 
 export type StatStripBar = {
   /** 0 to 1. */
@@ -37,6 +37,7 @@ export function StatStrip({ items, divided = false }: StatStripProps) {
       className={cn(
         "@container m-0 box-border rounded-sheet border border-border-default font-sans",
         LINE_SHADOW,
+        FLAT,
         drawn ? "overflow-clip" : "bg-bg-card",
       )}
     >
@@ -54,7 +55,7 @@ export function StatStrip({ items, divided = false }: StatStripProps) {
             className={
               drawn
                 ? cn(
-                    "min-w-0 bg-bg-card px-4 py-5 @min-[340px]:px-6",
+                    "min-w-0 bg-bg-card px-4 py-5 flat:bg-bg-hover @min-[340px]:px-6",
                     item.bars && "grid grid-cols-[minmax(0,1fr)_auto] content-start gap-x-2",
                   )
                 : "min-w-0"

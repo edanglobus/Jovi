@@ -15,6 +15,12 @@
   }
 }
 
+/* A card of the new look with no drawing behind the page (`cardStyle`, and `flat:` in @jovi/ui/web). */
+[data-background="servlex"] {
+  --card-line: transparent;
+  --card-fill: var(--color-bg-hover);
+}
+
 /* LoadingState */
 .loading-state {
   display: grid;

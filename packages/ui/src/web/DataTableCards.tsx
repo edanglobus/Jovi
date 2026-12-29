@@ -7,6 +7,7 @@ import type {
   DataTableRowOpen,
   DataTableSection,
 } from "./data-table-types";
+import { FLAT, FLAT_PAGE, ROW_HOVER } from "./layer";
 
 export type DataTableCardsProps<Row extends object> = {
   /** Names the list when there are no groups. */
@@ -19,6 +20,9 @@ export type DataTableCardsProps<Row extends object> = {
 
 const CARD =
   "m-0 box-border shrink-0 overflow-clip rounded-card border border-border-default bg-bg-card";
+/** In the new look the title stands on the page and only the rows are in the gray group. */
+const GROUP = cn(FLAT, "flat:overflow-clip flat:rounded-sheet flat:border-0");
+const TITLED = cn(CARD, FLAT_PAGE, "flat:rounded-none flat:border-0");
 
 export function DataTableCards<Row extends object>({
   label,
@@ -34,7 +38,7 @@ export function DataTableCards<Row extends object>({
       section.rows.length === 0 ? null : (
         <ul
           aria-label={section.title === undefined ? label : undefined}
-          className="m-0 list-none p-0 font-sans"
+          className={cn("m-0 list-none p-0 font-sans", GROUP)}
         >
           {section.rows.map(({ id, row }) => (
             <CardRow
@@ -50,19 +54,19 @@ export function DataTableCards<Row extends object>({
       );
     if (section.title === undefined) {
       return (
-        <div key={section.id} className={CARD}>
+        <div key={section.id} className={TITLED}>
           {list}
         </div>
       );
     }
     return (
-      <section key={section.id} aria-label={section.title} className={CARD}>
-        <div className="box-border flex min-h-12 flex-col justify-center border-b border-border-default bg-bg-selected px-3.5 py-2 font-sans last:border-b-0">
+      <section key={section.id} aria-label={section.title} className={TITLED}>
+        <div className="box-border flex min-h-12 flex-col justify-center border-b border-border-default bg-bg-selected px-3.5 py-2 font-sans last:border-b-0 flat:min-h-9 flat:border-b-0 flat:bg-transparent flat:px-0">
           <BandText section={section} />
         </div>
         {list}
         {section.more ? (
-          <div className="flex h-12 items-center justify-center border-t border-border-default font-sans">
+          <div className="flex h-12 items-center justify-center border-t border-border-default font-sans flat:border-t-0">
             {section.more}
           </div>
         ) : null}
@@ -95,7 +99,7 @@ function CardRow<Row extends object>({
       className={cn(
         "relative flex flex-col gap-1.5 border-b border-border-default px-3.5 py-3 last:border-b-0",
         "text-body-small text-text-primary",
-        isOpen ? "bg-bg-brand-subtle hover:bg-bg-brand-subtle" : "hover:bg-bg-hover",
+        isOpen ? "bg-bg-brand-subtle hover:bg-bg-brand-subtle" : ROW_HOVER,
         rowOpen && OPENS,
       )}
     >

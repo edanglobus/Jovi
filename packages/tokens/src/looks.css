@@ -324,6 +324,8 @@
   --color-bg-selected: #ECEDF2;
   --color-bg-brand-selected: #E8F0FF;
   --color-border-default: #E6E7EC;
+  --color-chart-parts: #C9CDD8;
+  --color-chart-none: #E6E7EC;
 }
 
 [data-look="dark"][data-background="servlex"] {
@@ -338,4 +340,6 @@
   --color-bg-brand-selected: #1B2A48;
   --color-border-default: #2C2F36;
   --color-border-strong: #4A4F5A;
+  --color-chart-parts: #4A4F5A;
+  --color-chart-none: #2A2D34;
 }

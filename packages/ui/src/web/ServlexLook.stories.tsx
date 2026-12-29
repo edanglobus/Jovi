@@ -6,15 +6,22 @@ import type { CalendarStep } from "./CalendarBlock";
 import { CalendarDay } from "./CalendarDay";
 import { CalendarList } from "./CalendarList";
 import { CalendarWeek } from "./CalendarWeek";
+import { ChartCard } from "./ChartCard";
 import { ClosedCard } from "./ClosedCard";
+import { DataTable } from "./DataTable";
+import { DataTableText } from "./DataTableText";
 import { DayCard } from "./DayCard";
 import { DayHours } from "./DayHours";
 import { Drawer } from "./Drawer";
 import { DrawerHistory } from "./DrawerHistory";
 import { DrawerFacts, DrawerPeople, DrawerPerson, DrawerSection } from "./DrawerParts";
 import { FilterPills } from "./FilterPills";
+import { GroupCard } from "./GroupCard";
 import { JobLine } from "./JobLine";
 import { JobListHead, JobListLine } from "./JobListLine";
+import { ListRow } from "./ListRow";
+import { RankTable } from "./RankTable";
+import { StatStrip } from "./StatStrip";
 import { StepBar } from "./StepBar";
 import { StepCell } from "./StepCell";
 import { StepLine } from "./StepLine";
@@ -555,6 +562,74 @@ export const OneJobMoneyDark: StoryObj = {
   render: () => (
     <Page look="dark">
       <OneJobPanel startsOn="money" look="dark" />
+    </Page>
+  ),
+};
+
+type PastRow = { id: string; day: string; who: string; sum: string };
+const PAST: PastRow[] = [
+  { id: "a", day: "Dec 19, 2026", who: "Mike Reyes paid you", sum: "$604.50" },
+  { id: "b", day: "Dec 12, 2026", who: "You paid Dana Stone", sum: "$241.50" },
+];
+
+/** The cards and tables of every other page (B913): gray groups, and lines on the page. */
+const Cards = () => (
+  <>
+    <StatStrip
+      divided
+      items={[
+        { label: "Charged", value: "$19,065", line: "$16,260 by Nov 22" },
+        { label: "Jobs done", value: "87", line: "78 by Nov 22" },
+      ]}
+    />
+    <GroupCard title="You owe" titleStep="needsTech" total="$281.00">
+      <ListRow avatar="Chris Lane" title="Chris Lane" line="2 jobs" amount="$176.00" />
+      <ListRow avatar="Dana Stone" title="Dana Stone" line="1 job" amount="$105.00" />
+    </GroupCard>
+    <ChartCard topic="Your techs" title="Mike brought in the most" note="Open a tech to see more.">
+      <RankTable
+        columns={["Tech", "Jobs", "You kept"]}
+        rows={[
+          {
+            id: "mike",
+            label: "Mike Reyes",
+            cells: [{ text: "32", marked: true, markWords: "best" }, { text: "$4,047" }],
+          },
+          { id: "chris", label: "Chris Lane", cells: [{ text: "23" }, { text: "$2,805" }] },
+        ]}
+      />
+    </ChartCard>
+    <DataTable<PastRow>
+      label="Past settle-ups"
+      columns={[
+        { id: "day", header: "Day", cell: (row) => <DataTableText top={row.day} muted /> },
+        { id: "who", header: "Who", cell: (row) => <DataTableText top={row.who} /> },
+        { id: "sum", header: "Amount", align: "end", cell: (row) => row.sum },
+        {
+          id: "status",
+          header: "Status",
+          width: 144,
+          cell: () => <StepCell color="done">Settled</StepCell>,
+        },
+      ]}
+      groups={[{ id: "past", title: "Past settle-ups", titleStep: "done", rows: PAST }]}
+      rowId={(row) => row.id}
+    />
+  </>
+);
+
+export const CardsAndTables: StoryObj = {
+  render: () => (
+    <Page>
+      <Cards />
+    </Page>
+  ),
+};
+
+export const CardsAndTablesDark: StoryObj = {
+  render: () => (
+    <Page look="dark">
+      <Cards />
     </Page>
   ),
 };

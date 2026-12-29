@@ -117,3 +117,25 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 - [x] Given a phone's window, then the seven days are small with a dot for what the words say, over the list and the hours of the techs in the same colors
 - [x] Given loading, an error, no connection and a refused read, then each shows as today's page does, and after a refusal no day says how full it is
 - [x] Given the new look is off, then Calendar is today's page and asks for one day
+
+## Colors of every other web page (B913, B915)
+
+- [x] Given the new look with no background picked, then a card is a light gray group with no line around it, and a table's lines lie on the page, with no card
+- [x] Given a drawing is picked as background, then cards and tables stay as today's, so every word can be read over it
+- [x] Given the new look, then no column label is in capitals, on any background
+- [x] Given Dark, then the groups, the charts and their words pass WCAG AA
+- [x] Given a chart, then its quiet parts are cool gray, not beige
+- [x] Given the new look is off, then every page looks as before
+
+## Money and Insights on the web (B913)
+
+- [x] Given Money opens, then Techs owe you and You owe stand side by side, each with its total and one line per tech: name, how many jobs, the amount and Settle
+- [x] Given nobody is on one side, then that side says so in one line; given a tech with $0.00, then they are named under "All settled", and a press opens them
+- [x] Given a tech with an open question, then their line says so, and the questions line stays over the page
+- [x] Given a tech's line is pressed, then their panel opens as today; Settle opens the same step
+- [x] Given no right to settle, then no line has Settle; given no connection or old numbers, then Settle does nothing
+- [x] Given past settle-ups, then each says the day, who paid whom, how many lines, the amount and a green Settled; a press opens it
+- [x] Given Look back is pressed, then This month and History stand there; who may not see Insights has no tabs
+- [x] Given loading, an error, no connection, old numbers, no access, a settle-up that failed and no techs, then each shows as today's page does
+- [x] Given Insights, then every card, number and link of today is there, in the new colors
+- [x] Given the new look is off, then both are today's pages

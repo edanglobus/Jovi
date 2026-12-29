@@ -10,17 +10,19 @@ export const compareBalances = (a: Balance, b: Balance): number =>
   Number(a.techName == null) - Number(b.techName == null) ||
   (a.techName ?? "").localeCompare(b.techName ?? "");
 
-export type BalanceSide = { cents: number; techs: Balance[] };
+export type BalanceSide<One extends Balance = Balance> = { cents: number; techs: One[] };
 
 /**
  * Owed to you: techs below 0 (they hold the business's money), shown positive. You owe: techs
  * above 0. Techs on each side come largest first.
  */
-export function balanceTotals(balances: readonly Balance[]): {
-  owedToYou: BalanceSide;
-  youOwe: BalanceSide;
+export function balanceTotals<One extends Balance>(
+  balances: readonly One[],
+): {
+  owedToYou: BalanceSide<One>;
+  youOwe: BalanceSide<One>;
 } {
-  const side = (techs: Balance[]): BalanceSide => ({
+  const side = (techs: One[]): BalanceSide<One> => ({
     cents: techs.reduce((sum, one) => sum + Math.abs(one.balanceCents), 0),
     techs: techs.sort(compareBalances),
   });

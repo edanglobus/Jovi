@@ -1,4 +1,5 @@
 // The props of the web DataTable (B343, B372), shared by the table and the cards. Props: AGENTS.md.
+import type { StepColor } from "@jovi/shared";
 import type { ReactNode } from "react";
 import type { OutlineShape } from "./OutlineRows";
 
@@ -32,6 +33,8 @@ export type DataTableSelection<Row extends object> = {
 export type DataTableGroup<Row extends object> = {
   id: string;
   title: string;
+  /** The title in a step's color (design/v4/servlex-look). */
+  titleStep?: StepColor | undefined;
   /** At the end of the band, as "3 jobs · $565.00". */
   total?: string;
   /** Beside the title, as "6 jobs since Fri, Dec 18". */
@@ -164,7 +167,7 @@ export type DataTableProps<Row extends object> = CommonProps<Row> &
 
 /** A group ready to draw, with the state of each row. No `title` for a plain list. */
 export type DataTableSection<Row extends object> = Partial<
-  Pick<DataTableGroup<Row>, "total" | "note" | "action" | "more">
+  Pick<DataTableGroup<Row>, "titleStep" | "total" | "note" | "action" | "more">
 > & {
   id: string;
   title?: string;

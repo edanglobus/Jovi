@@ -1,0 +1,93 @@
+// Spec: agent-os/specs/2026-12-28-1400-servlex-look (Colors of every other web page, B913).
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname } from "node:path";
+import { renderToStaticMarkup } from "react-dom/server";
+import { compile } from "tailwindcss";
+import { describe, expect, it, vi } from "vitest";
+import {
+  Card,
+  ChartCard,
+  DataTable,
+  EmptyNote,
+  GroupCard,
+  ListRow,
+  RankTable,
+  StatStrip,
+} from "./index";
+
+// The table, not the cards under 900 px.
+vi.mock("./use-media", () => ({ useMedia: () => true }));
+
+const require = createRequire(import.meta.url);
+const stylesPath = new URL("./styles.css", import.meta.url).pathname;
+const build = async (names: string[]) =>
+  (
+    await compile(readFileSync(stylesPath, "utf8"), {
+      base: dirname(stylesPath),
+      loadStylesheet: async (id, base) => {
+        const path = require.resolve(id, { paths: [base] });
+        return { path, base: dirname(path), content: readFileSync(path, "utf8") };
+      },
+    })
+  ).build(names);
+const html = (node: React.ReactElement) => renderToStaticMarkup(node);
+const table = (
+  <DataTable
+    label="Techs"
+    columns={[{ id: "name", header: "Tech", cell: (row: { id: string }) => row.id }]}
+    groups={[{ id: "all", title: "Settle up", rows: [{ id: "Mike" }] }]}
+    rowId={(row) => row.id}
+  />
+);
+
+describe("The new look's cards and tables", () => {
+  it("Given `flat:`, then it works only with the Servlex background, so a card over a picked drawing stays white", async () => {
+    const css = await build(["flat:border-0"]);
+
+    expect(css).toMatch(/\.flat\\:border-0:where\(\[data-background="?servlex"?\] \*\)/);
+  });
+
+  it("Given `look:`, then it works on every background of the new look", async () => {
+    const css = await build(["look:normal-case"]);
+
+    expect(css).toMatch(/\.look\\:normal-case:where\([^{]*data-new-look="?on/);
+  });
+
+  it.each([
+    ["Card", <Card key="1">Words</Card>],
+    ["ChartCard", <ChartCard key="2" title="By weekday" />],
+    ["ChartCard, tinted", <ChartCard key="3" tint title="$10,474" />],
+    ["StatStrip", <StatStrip key="4" items={[{ label: "Jobs", value: "4" }]} />],
+    ["StatStrip, divided", <StatStrip key="5" divided items={[{ label: "Jobs", value: "4" }]} />],
+    ["EmptyNote", <EmptyNote key="6" icon="calendar" title="No jobs" body="Add one" />],
+  ])("Given a %s, then it is gray with no line and no shadow", (_name, node) => {
+    const out = html(node);
+
+    expect(out).toContain("flat:bg-bg-hover");
+    expect(out).toContain("flat:border-transparent");
+    expect(out).toContain("flat:shadow-none");
+  });
+
+  it("Given a GroupCard, then its title stands over the gray list, in a step's color when asked", () => {
+    const out = html(
+      <GroupCard title="You owe" titleStep="needsTech" total="$281.00">
+        <ListRow title="Chris" />
+      </GroupCard>,
+    );
+
+    expect(out).toMatch(/<section[^>]*flat:bg-transparent/);
+    expect(out).toMatch(/<ul[^>]*flat:bg-bg-hover/);
+    expect(out).toMatch(/<h2[^>]*text-step-needs-tech-text[^>]*>You owe<\/h2>/);
+    expect(out).toMatch(/<h2.*<\/h2><span[^>]*>\$281\.00<\/span>/);
+  });
+
+  it("Given a table, then its card and its bands go, and its column labels are not in capitals", () => {
+    const out = html(table);
+
+    expect(out).toMatch(/^<div class="[^"]*flat:border-transparent[^"]*flat:bg-transparent/);
+    expect(out).toMatch(/<tr class="[^"]*bg-bg-selected[^"]*flat:bg-transparent/);
+    expect(out).toMatch(/<th[^>]*look:normal-case/);
+    expect(html(<RankTable columns={["Tech", "Jobs"]} rows={[]} />)).toContain("look:normal-case");
+  });
+});

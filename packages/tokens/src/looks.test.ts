@@ -165,6 +165,9 @@ const backgroundChanges: Record<Look, Record<Background, Colors>> = {
       "text/secondary": "#3F434C",
       "text/tertiary": "#60656F",
       "bg/brand-selected": "#E8F0FF",
+      // B913: the quiet parts of a chart, cool gray.
+      "chart/parts": "#C9CDD8",
+      "chart/none": "#E6E7EC",
     },
   },
   dark: {
@@ -186,6 +189,8 @@ const backgroundChanges: Record<Look, Record<Background, Colors>> = {
       "text/tertiary": "#A2A7B2",
       "bg/brand-selected": "#1B2A48",
       "border/strong": "#4A4F5A",
+      "chart/parts": "#4A4F5A",
+      "chart/none": "#2A2D34",
     },
   },
 };

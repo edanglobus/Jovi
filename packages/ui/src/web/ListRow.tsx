@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { Avatar } from "./Avatar";
 import { cn } from "./cn";
+import { ROW_HOVER } from "./layer";
 import { NEWS_TONES, type NewsTone } from "./news";
 
 export type ListRowTone = "neutral" | "warning";
@@ -24,6 +25,8 @@ export type ListRowProps = {
   amountTone?: NewsTone;
   /** Opens the row: a press anywhere on it but on its `end` buttons. The title is the button. */
   onOpen?: (() => void) | undefined;
+  /** What it opens shows beside the list. */
+  isOpen?: boolean;
 };
 
 const LINE_TONES: Record<ListRowTone, string> = {
@@ -48,10 +51,19 @@ function Amount({ tone, children }: { tone: NewsTone | undefined; children: stri
   );
 }
 
-function Title({ onOpen, children }: { onOpen: ListRowProps["onOpen"]; children: string }) {
+function Title({
+  onOpen,
+  isOpen,
+  children,
+}: Pick<ListRowProps, "onOpen" | "isOpen"> & { children: string }) {
   if (!onOpen) return children;
   return (
-    <button type="button" className={ROW_BUTTON} onClick={onOpen}>
+    <button
+      type="button"
+      aria-current={isOpen || undefined}
+      className={ROW_BUTTON}
+      onClick={onOpen}
+    >
       {children}
     </button>
   );
@@ -92,14 +104,15 @@ export function ListRow({
   amount,
   amountTone,
   onOpen,
+  isOpen = false,
 }: ListRowProps) {
   const timed = time !== undefined;
   return (
     <li
       className={cn(
-        "m-0 box-border flex flex-wrap items-center gap-x-4 gap-y-2 border-0 border-t border-solid border-border-default px-4 @min-[400px]:px-6",
+        "m-0 box-border flex flex-wrap items-center gap-x-4 gap-y-2 border-0 border-t border-solid border-border-default flat:first:border-transparent px-4 @min-[400px]:px-6",
         timed ? "py-3.5" : "py-[11px]",
-        onOpen && "relative hover:bg-bg-hover",
+        onOpen && ["relative", isOpen ? "bg-bg-brand-subtle flat:bg-bg-brand-selected" : ROW_HOVER],
       )}
     >
       {timed ? (
@@ -122,7 +135,9 @@ export function ListRow({
             timed ? "text-body-small" : "text-body",
           )}
         >
-          <Title onOpen={onOpen}>{title}</Title>
+          <Title onOpen={onOpen} isOpen={isOpen}>
+            {title}
+          </Title>
         </p>
         {line ? <p className={cn("m-0 text-body-small", LINE_TONES[tone])}>{line}</p> : null}
       </div>

@@ -159,3 +159,11 @@ Merge the held PRs first: #1054 changes 30 files of the tech's job page, #1056 t
 - "Offered to 2 techs", "In 50 min" and "On the way for 20 min" went from the blocks: the panel says who was asked, Today says what is soon. With Assign gone from a block,
   so is the dashed picture of where the job would land: the panel says who is free then
 - A canceled job shows, light, and is not counted: a day with nothing else is free
+
+## Small choices of B913 (Money, Insights and the colors of every page)
+
+- The cards and tables of `@jovi/ui/web` take the new colors themselves (`flat:` in `styles.css`), so every page of the web changes at once and only pages
+  drawn with another layout get a component beside the old. Over a picked drawing they stay white cards: words must be readable there
+- Insights holds more than its picture. It keeps every card, only the colors changed
+- Money is the picture: two groups, then past settle-ups. Expenses is not approved, so there are two tabs. "Settle-up day is Friday" is left out: the page doesn't read it
+- Kept though not drawn: Jobs to settle, questions from techs, techs with $0.00. Look back keeps its two links, as Money can't show what Insights reads

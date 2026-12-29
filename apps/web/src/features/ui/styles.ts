@@ -71,6 +71,7 @@ export const cardStyle: CSSProperties = {
   gap: "var(--space-xs)",
   padding: "var(--space-lg)",
   borderRadius: "var(--radius-md)",
-  border: "1px solid var(--color-separator)",
-  background: "var(--color-surface)",
+  // Gray with no line in the new look (ui.css).
+  border: "1px solid var(--card-line, var(--color-separator))",
+  background: "var(--card-fill, var(--color-surface))",
 };
