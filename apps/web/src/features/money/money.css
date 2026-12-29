@@ -1,0 +1,48 @@
+/* Money in the new look (B913). Colors only from the v4 theme (@jovi/tokens). */
+.money-page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  container-type: inline-size;
+}
+
+.money-sides {
+  display: grid;
+  gap: 24px 16px;
+}
+
+@container (min-width: 720px) {
+  .money-sides {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+.money-amount {
+  font-variant-numeric: tabular-nums;
+}
+
+.money-even {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-block-start: 8px;
+}
+
+.money-even h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--color-text-secondary);
+}
+
+.money-tabs {
+  align-self: flex-start;
+}
+
+/* In a card the cell stands under the amount. */
+.money-settled {
+  display: grid;
+  gap: 6px;
+  inline-size: 88px;
+}

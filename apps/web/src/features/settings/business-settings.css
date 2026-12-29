@@ -32,9 +32,9 @@
 
 .settings-card {
   overflow: clip;
-  border: 1px solid var(--color-border-default);
+  border: 1px solid var(--card-line, var(--color-border-default));
   border-radius: 20px;
-  background: var(--color-bg-card);
+  background: var(--card-fill, var(--color-bg-card));
 }
 
 /* The gray band of every list card (GroupCard). */
@@ -240,9 +240,9 @@
   align-items: center;
   gap: 12px;
   padding: 10px 14px;
-  border: 1px solid var(--color-border-default);
+  border: 1px solid var(--card-line, var(--color-border-default));
   border-radius: 12px;
-  background: var(--color-bg-card);
+  background: var(--card-fill, var(--color-bg-card));
   cursor: pointer;
 }
 
@@ -282,9 +282,9 @@
   display: grid;
   gap: 2px;
   padding: 14px 16px;
-  border: 1px solid var(--color-border-default);
+  border: 1px solid var(--card-line, var(--color-border-default));
   border-radius: 12px;
-  background: var(--color-bg-card);
+  background: var(--card-fill, var(--color-bg-card));
   font-size: 14px;
   line-height: 20px;
 }
@@ -341,4 +341,90 @@
   .settings-address > :is([data-field="region"], [data-field="postalCode"]) {
     grid-column: span 3;
   }
+}
+
+/* The new look (B916, design/v4/servlex-look/14-web): the name of a row over what is saved. */
+[data-new-look="on"] .settings-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 11px 16px;
+}
+
+[data-new-look="on"] .settings-row[data-open] {
+  padding-block: 16px 20px;
+}
+
+[data-new-look="on"] .settings-row-title {
+  grid-column: 1;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+[data-new-look="on"] .settings-row-end {
+  grid-area: 1 / 2 / 3;
+}
+
+[data-new-look="on"] .settings-row:not([data-open]) :is(.settings-value, .settings-value-none) {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+  color: var(--color-text-secondary);
+}
+
+[data-new-look="on"] .settings-row[data-open] > .settings-row-title.settings-row-title {
+  grid-column: 1 / -1;
+  padding-block: 0 10px;
+}
+
+[data-new-look="on"] .settings-row-form {
+  grid-column: 1 / -1;
+}
+
+[data-new-look="on"] .settings-card-head {
+  padding-inline: 16px;
+}
+
+[data-new-look="on"] .settings-preview > p {
+  margin-block-end: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+/* With no drawing behind the page the title stands on it, and only the rows are gray (GroupCard). */
+[data-background="servlex"] .settings-card {
+  overflow: visible;
+  border: none;
+  border-radius: 0;
+  background: none;
+}
+
+[data-background="servlex"] .settings-card-head.settings-card-head {
+  padding: 0 0 8px;
+  background: none;
+}
+
+[data-background="servlex"] .settings-card-head h2 {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+[data-background="servlex"] .settings-row {
+  background: var(--card-fill);
+}
+
+[data-background="servlex"] .settings-card-head + .settings-row {
+  border-block-start: none;
+  border-start-start-radius: 20px;
+  border-start-end-radius: 20px;
+}
+
+[data-background="servlex"] .settings-row:last-child {
+  border-end-start-radius: 20px;
+  border-end-end-radius: 20px;
+}
+
+/* A box in an open row: white on the gray, as its fields. */
+[data-background="servlex"] :is(.settings-example, .settings-place:not(:has(:checked))) {
+  background: var(--color-bg-surface);
 }

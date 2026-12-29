@@ -9,6 +9,7 @@ import {
   type Invoice,
   type InvoiceLook,
   invoiceRefusal,
+  type StepColor,
   taxPercentText,
 } from "@jovi/shared";
 import type { BadgeTone } from "@jovi/ui/web";
@@ -104,28 +105,32 @@ export function totalsText(invoice: Invoice) {
   ];
 }
 
+/** `step`: the color of its dot in the new look. */
+type InvoiceEvent = { what: string; when: string; step: StepColor };
+
 /** What happened to this version, newest first. Only what the API answers. */
-export function historyOf(invoice: Invoice, timeZone: string): { what: string; when: string }[] {
+export function historyOf(invoice: Invoice, timeZone: string): InvoiceEvent[] {
   const { canceledAt, paidAt, emailFailedAt, sentAt, createdAt, estimateNumber } = invoice;
   const made =
     estimateNumber === null
       ? t("invoices.made")
       : t("invoices.madeFrom", { number: `${ESTIMATE_NUMBER_PREFIX}${estimateNumber}` });
-  const events = [
-    { what: t("invoices.status.canceled"), at: canceledAt },
-    { what: t("invoices.status.paid"), at: paidAt },
-    { what: t("invoices.emailFailed"), at: emailFailedAt },
-    { what: t("invoices.emailed"), at: sentAt },
-    { what: made, at: createdAt },
+  const events: { what: string; at: string | null | undefined; step: StepColor }[] = [
+    { what: t("invoices.status.canceled"), at: canceledAt, step: "waiting" },
+    { what: t("invoices.status.paid"), at: paidAt, step: "done" },
+    { what: t("invoices.emailFailed"), at: emailFailedAt, step: "late" },
+    { what: t("invoices.emailed"), at: sentAt, step: "accepted" },
+    { what: made, at: createdAt, step: "waiting" },
   ];
   const zone = { locale: DEFAULT_LOCALE, timeZone };
   return (
     events
-      .flatMap(({ what, at }) => (at ? [{ what, at }] : []))
+      .flatMap(({ at, ...event }) => (at ? [{ ...event, at }] : []))
       // Two at the same time (sent as paid) keep the order above.
       .sort((one, other) => Date.parse(other.at) - Date.parse(one.at))
-      .map(({ what, at }) => ({
+      .map(({ what, at, step }) => ({
         what,
+        step,
         when: t("invoices.when", {
           day: formatDate(at, { ...zone, show: "monthDay" }),
           time: formatTime(at, zone),

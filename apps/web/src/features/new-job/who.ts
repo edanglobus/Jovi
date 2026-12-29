@@ -76,8 +76,14 @@ function whoOf(pick: WhoPick, can: WhoCan): Who {
   return pick.who;
 }
 
-const rowsAt = ({ techs, isNow, freeAt }: WhoView): TechAt[] =>
+const rowsAt = ({ techs, isNow, freeAt }: Pick<WhoView, "techs" | "isNow" | "freeAt">): TechAt[] =>
   techs ? techsAt(techs, isNow ? "now" : freeAt) : [];
+
+/** On a job this minute, whatever time the new job has. */
+export const busyNow = ({ techs }: WhoView): string[] =>
+  rowsAt({ techs, isNow: true, freeAt: null })
+    .filter(({ state }) => state === "busy")
+    .map(({ tech }) => tech.id);
 
 const stateOf = (view: WhoView, id: string): TechState =>
   rowsAt(view).find(({ tech }) => tech.id === id)?.state ?? "unknown";

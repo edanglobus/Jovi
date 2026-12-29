@@ -375,6 +375,10 @@ export const looks = {
         },
         "border": {
           "default": "#E6E7EC"
+        },
+        "chart": {
+          "parts": "#C9CDD8",
+          "none": "#E6E7EC"
         }
       },
       "dark": {
@@ -394,6 +398,10 @@ export const looks = {
         "border": {
           "default": "#2C2F36",
           "strong": "#4A4F5A"
+        },
+        "chart": {
+          "parts": "#4A4F5A",
+          "none": "#2A2D34"
         }
       }
     }

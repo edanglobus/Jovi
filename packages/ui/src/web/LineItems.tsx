@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { cn } from "./cn";
 import { Icon } from "./Icon";
-import { ICON_BUTTON, LINE_SHADOW } from "./layer";
+import { FLAT, ICON_BUTTON, LINE_SHADOW } from "./layer";
 import { Tooltip } from "./Tooltip";
 
 export type LineItem = {
@@ -52,7 +52,7 @@ export function LineItems({ label, labels, rows, add, totals, note, plain }: Lin
       aria-label={label}
       className={cn(
         "@container m-0 box-border font-sans text-text-primary",
-        !plain && [BOX, LINE_SHADOW],
+        !plain && [BOX, LINE_SHADOW, FLAT],
       )}
     >
       {/* Every cell says its own label to a screen reader. */}
@@ -60,7 +60,7 @@ export function LineItems({ label, labels, rows, add, totals, note, plain }: Lin
         aria-hidden="true"
         className={cn(
           "hidden gap-x-3 py-3 @min-[560px]:grid",
-          !plain && "bg-bg-page",
+          !plain && "bg-bg-page flat:bg-transparent",
           padding,
           wide,
           HEAD,

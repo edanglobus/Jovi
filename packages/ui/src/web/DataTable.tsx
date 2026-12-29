@@ -7,6 +7,7 @@ import { type DataTableEmptyProps, EmptyCard } from "./DataTableEmpty";
 import { DataTableGrid } from "./DataTableGrid";
 import { OlderFooter, PagesFooter, TotalsStrip } from "./DataTableParts";
 import type { DataTableProps, DataTableTotals } from "./data-table-types";
+import { FLAT_PAGE } from "./layer";
 import { useDataTable } from "./use-data-table";
 import { useMedia } from "./use-media";
 
@@ -67,7 +68,7 @@ export function DataTable<Row extends object>(props: DataTableProps<Row>) {
       {footer ? (
         <div
           className={cn(
-            "box-border flex shrink-0 items-center justify-between gap-3 border-t border-border-default px-5 font-sans",
+            "box-border flex shrink-0 items-center justify-between gap-3 border-t border-border-default px-5 font-sans flat:px-2",
             props.pageLabel ? "h-16" : "h-14",
           )}
         >
@@ -161,10 +162,14 @@ function Frame({
     <div
       className={cn(
         "m-0 box-border flex flex-col overflow-clip rounded-card border border-border-default bg-bg-card",
+        FLAT_PAGE,
+        "flat:rounded-none flat:border-0",
         className,
       )}
     >
-      {header ? <div className="border-b border-border-default px-5 py-3">{header}</div> : null}
+      {header ? (
+        <div className="border-b border-border-default px-5 py-3 flat:px-2">{header}</div>
+      ) : null}
       {children}
     </div>
   );

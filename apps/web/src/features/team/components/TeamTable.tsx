@@ -1,5 +1,5 @@
-import { DataTable, type DataTableColumn, DataTableText } from "@jovi/ui/web";
-import type { ReactNode } from "react";
+import { DataTable, type DataTableColumn, DataTableText, StepWord } from "@jovi/ui/web";
+import { type ReactNode, useMemo } from "react";
 import { t } from "../../../i18n";
 import { type BalancesView, owesText, type TeamRow } from "../team";
 
@@ -13,12 +13,11 @@ const Name = ({ row }: { row: TeamRow }) => (
   <DataTableText top={row.name} {...(row.under !== null && { bottom: row.under })} />
 );
 
-const Status = ({ row }: { row: TeamRow }) =>
-  row.status !== null && row.offThrough ? (
-    <DataTableText top={row.status} bottom={row.offThrough} />
-  ) : (
-    row.status !== null && <Quiet>{row.status}</Quiet>
-  );
+function Status({ row: { status, offThrough, step } }: { row: TeamRow }) {
+  if (step !== null) return <StepWord color={step.color}>{step.words}</StepWord>;
+  if (status === null) return null;
+  return offThrough ? <DataTableText top={status} bottom={offThrough} /> : <Quiet>{status}</Quiet>;
+}
 
 function Owes({ balances, row }: { balances: NonNullable<BalancesView>; row: TeamRow }) {
   const words = owesText(balances, row);
@@ -42,13 +41,13 @@ const columns = (balances: BalancesView, hasStatus: boolean): DataTableColumn<Te
     outline: "line",
     cell: (row) => <Quiet>{row.share}</Quiet>,
   },
-  // Only when someone is off or disabled: no empty column.
+  // Only when someone is at work, off or disabled: no empty column.
   ...(hasStatus
     ? [
         {
           id: "status",
           header: t("team.column.status"),
-          width: 90,
+          width: 110,
           outline: "line" as const,
           cell: (row: TeamRow) => <Status row={row} />,
         },
@@ -79,6 +78,7 @@ export function TeamTable({
   balances,
   openId,
   onOpen,
+  isLive = false,
 }: {
   rows: TeamRow[];
   /** How many techs; none while `next` says it all. */
@@ -88,16 +88,25 @@ export function TeamTable({
   balances: BalancesView;
   openId: string | undefined;
   onOpen: (userId: string) => void;
+  /** The rows say where everyone is now (B915). */
+  isLive?: boolean;
 }) {
   const retry = balances?.state === "failed" ? balances.onRetry : null;
+  const list = useMemo(
+    () =>
+      isLive
+        ? { groups: [{ id: "now", title: t("team.now"), titleStep: "done" as const, rows }] }
+        : { rows },
+    [isLive, rows],
+  );
   return (
     <DataTable
       label={t("team.title")}
       columns={columns(
         balances,
-        rows.some(({ status }) => status !== null),
+        rows.some(({ status, step }) => status !== null || step !== null),
       )}
-      rows={rows}
+      {...list}
       rowId={(row) => row.key}
       rowOpen={{
         label: (row) => t("team.open", { name: row.name }),

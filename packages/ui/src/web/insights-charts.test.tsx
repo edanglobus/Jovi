@@ -24,8 +24,9 @@ const part = (name: string) => {
 };
 const loose = (component: unknown) => component as Loose;
 
-/** Markup without the classes that only color it. */
+/** Markup without the classes that only color it, or are only for the new look (flat-look.test.tsx). */
 const isColor = (name: string) =>
+  /^(flat|look):/.test(name) ||
   /(^|:)(bg-|border-border|text-(text|money|status|chart|fg|brand)-)/.test(name);
 const withoutColors = (out: string) =>
   out.replace(

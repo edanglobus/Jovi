@@ -26,7 +26,7 @@ export function InsightStates({
   }
   if (state === "loading") return <InsightsLoading />;
   if (state === "error" || (state !== "offline" && !children)) {
-    return <ErrorState title={t("insights.error")} onRetry={onRetry} />;
+    return <ErrorState isPage title={t("insights.error")} onRetry={onRetry} />;
   }
   return (
     <>

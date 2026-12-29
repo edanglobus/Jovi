@@ -1,7 +1,9 @@
 import type { CustomerCard, CustomerSearchPage } from "@jovi/shared";
 import { Button, DRAWER_ROOM, EmptyRow, EmptyState } from "@jovi/ui/web";
 import { t } from "../../../i18n";
+import { objects } from "../../brand";
 import { JobPanel, type JobPanelView, LateAssigns } from "../../jobs";
+import { useIsNewLook } from "../../new-look";
 import {
   Banner,
   ErrorState,
@@ -53,6 +55,7 @@ type PanelProps = {
   /** Asks for the page after the held ones. */
   onMore: () => void;
   isLoadingMore?: boolean;
+  isNewLook?: boolean;
   onRetry: () => void;
 };
 
@@ -71,10 +74,22 @@ function StateBanner({ state, onRetry }: { state: CustomersPageState; onRetry: (
 }
 
 /** The first row before the business has any customer (design/v4/empty-states/web-customers.png). */
-function FirstCustomer({ canAddJob }: { canAddJob: boolean }) {
+function FirstCustomer({ canAddJob, isNewLook }: { canAddJob: boolean; isNewLook: boolean }) {
   const openNewJob = useOpenNewJob();
+  const words = { title: t("customers.first"), body: t("customers.firstBody") };
+  if (isNewLook) {
+    return (
+      <EmptyState {...words} object={objects.customers}>
+        {canAddJob && openNewJob ? (
+          <Button icon="plus" onClick={() => openNewJob()}>
+            {t("newJob.open")}
+          </Button>
+        ) : null}
+      </EmptyState>
+    );
+  }
   return (
-    <EmptyRow icon="users" title={t("customers.first")} body={t("customers.firstBody")}>
+    <EmptyRow icon="users" {...words}>
       {canAddJob && openNewJob ? (
         <Button variant="secondary" size="sm" icon="plus" onClick={() => openNewJob()}>
           {t("newJob.open")}
@@ -85,8 +100,8 @@ function FirstCustomer({ canAddJob }: { canAddJob: boolean }) {
 }
 
 /** Under the heads when no customer shows. */
-function NoRows({ isNew, search, canAddJob, onSearch }: PanelProps) {
-  if (isNew) return <FirstCustomer canAddJob={canAddJob ?? false} />;
+function NoRows({ isNew, search, canAddJob, isNewLook = false, onSearch }: PanelProps) {
+  if (isNew) return <FirstCustomer canAddJob={canAddJob ?? false} isNewLook={isNewLook} />;
   const q = searchText(search);
   // The search was just cleared: the list is on its way back.
   if (!q) return null;
@@ -95,6 +110,7 @@ function NoRows({ isNew, search, canAddJob, onSearch }: PanelProps) {
       icon="search"
       title={t("customers.noMatch", { q })}
       body={t("customers.noMatchBody")}
+      object={objects.search}
     >
       <Button variant="secondary" size="sm" onClick={() => onSearch("")}>
         {t("ui.clearSearch")}
@@ -110,6 +126,7 @@ function Body(props: PanelProps & { openId: string | undefined }) {
   if (state === "error" || (state !== "offline" && !page)) {
     return (
       <ErrorState
+        isPage
         title={t("customers.error")}
         body={t("customers.errorBody")}
         onRetry={props.onRetry}
@@ -119,6 +136,14 @@ function Body(props: PanelProps & { openId: string | undefined }) {
   }
   // No zone yet: no rows, so no date shows in the wrong zone.
   if (!page || timeZone === null) return <StateBanner state={state} onRetry={props.onRetry} />;
+  if (props.isNewLook && page.items.length === 0) {
+    return (
+      <>
+        <StateBanner state={state} onRetry={props.onRetry} />
+        <NoRows {...props} />
+      </>
+    );
+  }
   return (
     <>
       <StateBanner state={state} onRetry={props.onRetry} />
@@ -130,6 +155,8 @@ function Body(props: PanelProps & { openId: string | undefined }) {
         isLoadingMore={props.isLoadingMore ?? false}
         onMore={props.onMore}
         outline={props.isNew ?? false}
+        isNewLook={props.isNewLook ?? false}
+        isFound={Boolean(searchText(props.search))}
         empty={<NoRows {...props} />}
       />
     </>
@@ -195,6 +222,7 @@ export function CustomersPanel(props: PanelProps) {
           canAddJob={props.canAddJob}
           onOpenJob={props.onOpenJob}
           returnTo={props.returnTo}
+          isNewLook={props.isNewLook ?? false}
           onClose={props.onCloseCustomer}
         />
       )}
@@ -204,5 +232,5 @@ export function CustomersPanel(props: PanelProps) {
 
 /** `/customers`: the business's customers, searched and paged on the server (F8, F10). */
 export function CustomersPage() {
-  return <CustomersPanel {...useCustomers()} />;
+  return <CustomersPanel {...useCustomers()} isNewLook={useIsNewLook()} />;
 }

@@ -6,6 +6,7 @@ import { useSettled, useVisible } from "../../ui";
 import { freeAtQuery, techsQuery } from "../api";
 import { draftLength, type NewJobDraft } from "../form";
 import {
+  busyNow,
   freeOf,
   isWhoMissing,
   mainLabel,
@@ -99,6 +100,13 @@ export function useWho({
     pick,
     who: pick.who,
     card: whoCard(view),
+    /** The board's techs without the caller, in its order; null: may not be read, not here yet, or failed. */
+    others: techs?.others ?? null,
+    busyNow: busyNow(view),
+    /** The caller, when they may take the job. */
+    me: can.canAccept
+      ? { id: userId, name: board.data?.techs.find(({ id }) => id === userId)?.name ?? null }
+      : null,
     /** The tech who gets the job, when it goes to one by name. */
     tech: pick.who === "one" ? tech : undefined,
     takerId: pick.who === "me" ? userId : pick.who === "one" ? pick.techId : null,

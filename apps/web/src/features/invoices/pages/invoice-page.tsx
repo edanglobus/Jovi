@@ -15,6 +15,7 @@ import { CreateInvoice } from "../components/CreateInvoice";
 import { InvoiceScreen } from "../components/InvoiceScreen";
 import { type NotReadyState, useInvoice } from "../hooks/use-invoice";
 import type { Arrived } from "../invoices";
+import "../invoices.css";
 
 /** `/jobs/$jobId/invoice`: create, edit, send and follow a job's invoice (B336, B562, light F16). */
 export function InvoicePage() {
@@ -49,7 +50,7 @@ function NotReady({ state, onRetry }: { state: NotReadyState; onRetry: () => voi
   if (state === "no_job") return <NoJob />;
   if (state === "offline") return <OfflineBanner onRetry={onRetry} />;
   if (state === "failed") {
-    return <ErrorState title={t("invoices.loadFailed")} onRetry={onRetry} />;
+    return <ErrorState isPage title={t("invoices.loadFailed")} onRetry={onRetry} />;
   }
   return <LoadingState label={t("invoices.loading")} />;
 }

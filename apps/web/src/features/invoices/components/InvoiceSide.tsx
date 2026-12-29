@@ -105,8 +105,8 @@ export function HistoryCard({ view, timeZone }: { view: InvoiceActions; timeZone
             gap: "var(--space-md)",
           }}
         >
-          {historyOf(shown, timeZone).map(({ what, when }) => (
-            <li key={what}>
+          {historyOf(shown, timeZone).map(({ what, when, step }) => (
+            <li key={what} className="invoice-event" data-step={step}>
               <p style={line}>{what}</p> <p style={quiet}>{when}</p>
             </li>
           ))}

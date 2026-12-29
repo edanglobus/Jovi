@@ -28,11 +28,18 @@ import {
   shown,
   tearDown,
 } from "../../../test/jobs-page.fake";
+import { pictureOf as objectOn } from "../../../test/object-picture";
 import { ImportPage } from ".";
 import { leftOutCsv } from "./left-out-file";
 
 vi.mock("../../api", async () => (await import("../../../test/jobs-page.fake")).fakeApi);
 vi.mock("../auth", async () => (await import("../../../test/jobs-page.fake")).fakeAuth);
+
+const look = vi.hoisted(() => ({ isNew: false }));
+vi.mock("../new-look", async (load) => ({
+  ...(await load<object>()),
+  useIsNewLook: () => look.isNew,
+}));
 
 const url = vi.hoisted(() => ({ search: {} as Record<string, unknown> }));
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
@@ -44,6 +51,7 @@ beforeAll(() => openOnce(<ImportPage />));
 beforeEach(() => {
   setUp();
   url.search = {};
+  look.isNew = false;
   auth.businesses = { [A]: [...OWNER, "import.run"] };
   api.answers = {
     listJobImports: () => ok({ imports: [] }),
@@ -312,7 +320,24 @@ describe("the check", () => {
     expect(shown()).toContain("2 jobs are in your history");
     expect(shown()).toContain("November 2024 to March 2025, each in its own month.");
     expect(shown()).toContain("2 rows didn't go in");
+    expect(objectOn(document)).toBeUndefined();
     expect(sentTo("listJobImports").length).toBeGreaterThan(readsBefore);
+  });
+
+  // B921, spec 2026-12-28-1400-servlex-look
+  it("Given the new look, when the import is done, then a cup of coffee stands beside the same words and buttons, read aloud", async () => {
+    look.isNew = true;
+    await toCheck();
+    await press(button("Import 2 jobs"));
+
+    expect(objectOn(document)).toBe("done");
+    expect(shown()).toContain("November 2024 to March 2025, each in its own month.");
+    expect(shown()).toContain("See them in History");
+    expect(
+      [...document.querySelectorAll('[role="status"]')].some((one) =>
+        one.textContent?.includes("2 jobs are in your history"),
+      ),
+    ).toBe(true);
   });
 
   it("Given it was opened from setup, then Done goes back to setup's last step; else to Jobs", async () => {

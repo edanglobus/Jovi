@@ -11,9 +11,9 @@ export const chip = (on: boolean): CSSProperties => ({
   alignItems: "center",
   padding: "var(--space-sm) var(--space-md)",
   borderRadius: "var(--radius-full)",
-  border: `1px solid ${on ? "var(--color-accent)" : "var(--color-separator)"}`,
-  background: on ? "var(--color-accent-soft)" : "var(--color-surface)",
-  color: on ? "var(--color-accent)" : "var(--color-ink)",
+  border: `1px solid ${on ? "var(--chip-line, var(--color-accent))" : "var(--chip-line, var(--color-separator))"}`,
+  background: on ? "var(--chip-on-fill, var(--color-accent-soft))" : "var(--color-surface)",
+  color: on ? "var(--chip-on-text, var(--color-accent))" : "var(--color-ink)",
   cursor: "pointer",
   whiteSpace: "nowrap",
 });

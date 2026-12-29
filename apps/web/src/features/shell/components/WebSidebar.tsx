@@ -1,8 +1,9 @@
 import type { BusinessActions } from "@jovi/shared";
-import { Button, Menu, NavItem, Sidebar, SidebarCard } from "@jovi/ui/web";
+import { Button, Menu, NavButton, NavItem, Sidebar, SidebarCard } from "@jovi/ui/web";
 import type { AnchorHTMLAttributes } from "react";
 import { t } from "../../../i18n";
 import { AppLogo } from "../../brand";
+import { findKeys } from "../../find";
 import { AppLink } from "../../ui";
 import { useBusinessCard, useUserFooter } from "../hooks/use-sidebar-people";
 import { activeSection, NAV_SECTIONS, type NavSection, visibleSections } from "../nav";
@@ -25,6 +26,7 @@ export function WebSidebar({
   onToggle,
   inSheet = false,
   onItemPicked,
+  onFind,
   onLogOut,
   sections = NAV_SECTIONS,
 }: {
@@ -35,6 +37,8 @@ export function WebSidebar({
   /** In the phone's sheet (B415): the button closes the menu, it does not collapse it. */
   inSheet?: boolean;
   onItemPicked?: () => void;
+  /** The new look's Find (B911); without it there is none. */
+  onFind?: (() => void) | undefined;
   /** Without it the account menu is left out. */
   onLogOut?: () => void;
   sections?: readonly NavSection[];
@@ -77,6 +81,20 @@ export function WebSidebar({
         </>
       }
     >
+      {onFind ? (
+        <div style={{ marginBlockEnd: "var(--space-sm)" }}>
+          <NavButton
+            label={t("find.title")}
+            icon="search"
+            {...findKeys()}
+            collapsed={collapsed}
+            onClick={() => {
+              onItemPicked?.();
+              onFind();
+            }}
+          />
+        </div>
+      ) : null}
       {shown.filter((section) => section.place !== "bottom").map(item)}
     </Sidebar>
   );

@@ -16,7 +16,7 @@ permissions. No React, no Node-only APIs, no I/O.
 - `src/split.ts` (B474): `splitJob`, the one split rule, and `exampleSplit` for the share screens. Which
   percent counts stays in the API's ledger
 - `src/calendar/`: calendar time both apps use (F11): `businessClock`, `placeBlock`, `lanes`,
-  `nowLine`, `shiftDay`, `statusLook`. Days by the business time zone, never the device's
+  `nowLine`, `shiftDay`, `statusLook`, `firstFreeMinute`, `freeSpans`. Days by the business time zone, never the device's
 - `src/insights/` (B461): what Insights says on web and phone: `insightTexts` (both `en.ts` spread it), `ownerInsightWords`
   (an answer into titles, rows and sizes; each app gives its translator, money and names) and `runningChart`. Metro ships all
   of this package, so what only the web shows stays in the web

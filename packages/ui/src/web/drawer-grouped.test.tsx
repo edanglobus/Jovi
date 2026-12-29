@@ -9,6 +9,7 @@ import {
   Drawer,
   DrawerFacts,
   DrawerHistory,
+  DrawerOpenRow,
   DrawerPaper,
   DrawerPapers,
   DrawerSection,
@@ -148,4 +149,26 @@ describe("a Drawer in the new look", () => {
       "$160.00 came in. The job is closed. You give the business $4.00.",
     );
   });
+});
+
+it("Given a part of a step and a job in it (B915), then both are in the step's color, and the row lights up on the gray card", () => {
+  mount(
+    <Drawer open title="Riverside Bank" closeLabel="Close" isGrouped>
+      <DrawerSection title="Coming up" titleStep="accepted">
+        <ul>
+          <DrawerOpenRow
+            title="Rekey"
+            line="Dec 30"
+            step={{ color: "late", words: "25 min late" }}
+            onOpen={() => undefined}
+          />
+        </ul>
+      </DrawerSection>
+    </Drawer>,
+  );
+  expect(panel().querySelector("h3")?.className).toContain("text-step-accepted-text");
+  const word = [...panel().querySelectorAll("span")].find((one) => one.className.includes("step-"));
+  expect(word?.textContent).toBe("25 min late");
+  expect(word?.className).toContain("text-step-late-text");
+  expect(card("Rekey")?.querySelector("button")?.className).toContain("hover:bg-bg-selected");
 });

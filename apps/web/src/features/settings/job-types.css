@@ -2,9 +2,9 @@
 .job-types {
   box-sizing: border-box;
   padding: 20px 24px 8px;
-  border: 1px solid var(--color-border-default);
+  border: 1px solid var(--card-line, var(--color-border-default));
   border-radius: 20px;
-  background: var(--color-bg-card);
+  background: var(--card-fill, var(--color-bg-card));
   font-family: var(--font-family);
   color: var(--color-text-primary);
 }
@@ -111,6 +111,18 @@
   .job-types-table :is(th, td):last-child {
     padding-inline-end: 0;
   }
+}
+
+/* The new look with no drawing behind the page (B916): the table lies on it, as in Jobs. */
+[data-background="servlex"] .job-types {
+  padding: 0;
+  border: none;
+  background: none;
+}
+
+[data-background="servlex"] .job-types-head h2 {
+  font-size: 14px;
+  line-height: 20px;
 }
 
 /* Cards, each on its own. */

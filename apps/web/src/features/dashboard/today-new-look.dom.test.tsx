@@ -198,6 +198,11 @@ function answer(route: string, input: unknown): Answer | Promise<Answer> {
         techs: world.free,
         job: { number: 1001, customerName: "Nina Patel", quotedPriceCents: null, offeredTo: 0 },
       } satisfies FreeTechs);
+    case "getJobDetail": {
+      // All that a move reads of it.
+      const one = world.jobs.find(({ id }) => id === asked.params?.jobId);
+      return one ? ok({ job: one }) : failed("not_found", 404);
+    }
     case "assignJob":
     case "takeBackJob":
       return world.assign(asked);
@@ -516,6 +521,37 @@ describe("Today in the new look: a business of one", () => {
     expect(wordsOf(document.body)).toContain("Nina Patel is your job now");
     expect(sent("assignJob")[0]?.input).toMatchObject({ body: { techId: ME } });
   });
+
+  it("Given free hours ahead, then they say Free and Free from, none that passed, and a press starts a job there (B908)", async () => {
+    world.techs = [tech(ME)];
+    world.jobs = [grace(ME), alice()];
+    await open();
+
+    const spots = () =>
+      [...host.querySelectorAll<HTMLElement>('[aria-label="Your day"] button')]
+        .map((one) => wordsOf(one))
+        .filter((words) => words.startsWith("Free"));
+    expect(spots()).toEqual(["Free", "Free from 1:45 PM"]);
+    await press(pageButton("Free from 1:45 PM"));
+
+    expect(newJob).toHaveBeenCalledWith(undefined, {
+      businessId: A,
+      scheduledAt: at("13:45"),
+      techId: ME,
+    });
+  });
+
+  it("Given nothing planned, then Free all day; who can't add a job has no free hours to press (B908)", async () => {
+    world.techs = [tech(ME)];
+    world.jobs = [];
+    await open();
+    expect(pageButton("Free all day")).toBeDefined();
+    act(() => root.unmount());
+    root = createRoot(host);
+
+    await open(OWNER.filter((one) => one !== "job.create"));
+    expect(pageButton("Free all day")).toBeUndefined();
+  });
 });
 
 describe("Today in the new look: giving a job", () => {
@@ -561,6 +597,18 @@ describe("Today in the new look: giving a job", () => {
 
     await act(async () => teamCard("Chris").dispatchEvent(dragEvent("drop")));
     await settle();
+
+    expect(wordsOf(dialog())).toContain("Dana Stone is on the way");
+    expect(sent("takeBackJob")).toHaveLength(0);
+  });
+
+  it("Given its tech set off and Today has not read it yet, when it is dropped, then the question still comes", async () => {
+    await open();
+    world.jobs = world.jobs.map((one) =>
+      one.customerName === "Grace Kim" ? { ...one, status: "on_the_way" } : one,
+    );
+
+    await drag("Grace Kim", "Chris");
 
     expect(wordsOf(dialog())).toContain("Dana Stone is on the way");
     expect(sent("takeBackJob")).toHaveLength(0);

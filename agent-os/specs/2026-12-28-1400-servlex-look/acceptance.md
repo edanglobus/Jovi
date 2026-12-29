@@ -37,6 +37,7 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 - [x] Given a job with no phone saved for its tech, then Call tech is not there
 - [x] Given a business with no techs, then "Who goes" and "Needs a tech" are nowhere (phone B899, web B904)
 - [x] Given Today on the web, when a job is dropped on a name or a name is picked in its row, then the tech is changed as by Change tech, with the same overlap question
+- [x] Given a row of Today or Jobs that is a moment old, when a tech is changed there, then the job is read again first: it asks if the tech has just left, and says the job changed, sending nothing, if the tech is there, lost the job or closed it
 - [x] Given a drop fails, then the job goes back to its place and a sentence says why
 - [x] Given loading, an error, no connection and two businesses, then each shows as today's page does (phone B899, web B904)
 - [x] Given the owner has jobs of their own today, then "My jobs" is the first group, with how many are left and the next step as a button, and those jobs are in no other group (phone B924, web B904)
@@ -117,3 +118,174 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 - [x] Given a phone's window, then the seven days are small with a dot for what the words say, over the list and the hours of the techs in the same colors
 - [x] Given loading, an error, no connection and a refused read, then each shows as today's page does, and after a refusal no day says how full it is
 - [x] Given the new look is off, then Calendar is today's page and asks for one day
+
+## Colors of every other web page (B913, B915)
+
+- [x] Given the new look with no background picked, then a card is a light gray group with no line around it, and a table's lines lie on the page, with no card
+- [x] Given a drawing is picked as background, then cards and tables stay as today's, so every word can be read over it
+- [x] Given the new look, then no column label is in capitals, on any background
+- [x] Given Dark, then the groups, the charts and their words pass WCAG AA
+- [x] Given a chart, then its quiet parts are cool gray, not beige
+- [x] Given the new look is off, then every page looks as before
+
+## Money and Insights on the web (B913)
+
+- [x] Given Money opens, then Techs owe you and You owe stand side by side, each with its total and one line per tech: name, how many jobs, the amount and Settle
+- [x] Given nobody is on one side, then that side says so in one line; given a tech with $0.00, then they are named under "All settled", and a press opens them
+- [x] Given a tech with an open question, then their line says so, and the questions line stays over the page
+- [x] Given a tech's line is pressed, then their panel opens as today; Settle opens the same step
+- [x] Given no right to settle, then no line has Settle; given no connection or old numbers, then Settle does nothing
+- [x] Given past settle-ups, then each says the day, who paid whom, how many lines, the amount and a green Settled; a press opens it
+- [x] Given Look back is pressed, then This month and History stand there; who may not see Insights has no tabs
+- [x] Given loading, an error, no connection, old numbers, no access, a settle-up that failed and no techs, then each shows as today's page does
+- [x] Given Insights, then every card, number and link of today is there, in the new colors
+- [x] Given the new look is off, then both are today's pages
+
+## Customers and Team on the web (B915)
+
+- [x] Given Customers opens, then its rows stand under a blue Latest; given a search, then there is no title over what was found
+- [x] Given a customer is opened, then the numbers come first, then two tabs: Jobs with how many, and Good to know with the details, the properties and a card that couldn't load
+- [x] Given their jobs, then the open ones stand under a blue Coming up, the soonest first, and the others under a green Before; a part with none is not shown
+- [x] Given a job of theirs, then its step is in the step's color; a done one says its amount; a press opens it as today
+- [x] Given another customer is opened, then their panel starts on Jobs
+- [x] Given Team opens, then the techs stand under a green Right now, each with where they are now: at a customer, on the way, when the next job starts, free, or off
+- [x] Given a tech is late, then their line says how late, in red; given a tech at work, then their step is in its color
+- [x] Given the board can't be read or is not theirs to see, then a line keeps the phone, and nothing says it failed
+- [x] Given invites wait, then they stand under the team as Waiting to join, with Send again for one that expired
+- [x] Given a tech is opened, then tabs show Jobs, Money, Days off and More, only those the person may see; share, turn off, erase, notes and days off work as today
+- [x] Given something typed and not saved, when another tab is opened and closed again, then it is still there
+- [x] Given loading, an error, no connection, no access, no match and nobody yet, then each shows as today's page does
+- [x] Given the new look is off, then both are today's pages
+
+## New job on the web (B908)
+
+- [x] Given New job opens on a wide window, then it is a wide sheet in the middle: the form on one side, the team's day on the other
+- [x] Given "Who is it for?" is empty, then a press on it lists the latest customers; given a name, a number or a street is typed, then who fits it, with the typed part in blue, and Someone new last
+- [x] Given a customer is picked, then a card says their name, number and address, each with Change, and what they had before; Change on the customer goes back to the search
+- [x] Given Someone new is pressed, or a whole number that nobody has, then phone, name and address are fields, and what was typed is in the right one
+- [x] Given a person who may not see customers, then the three fields show at once
+- [x] Given When, then Now, today at 4:00 PM (while it is ahead), tomorrow at 8:00 AM and Other time are one press each; Other time asks a day and a time
+- [x] Given a job type, then the sheet says how long it takes and what it usually costs
+- [x] Given the day, then each tech has a column with their jobs in the step's color and "You" is last; each says the first time they are free for this job, from the time picked in When
+- [x] Given a free spot is pressed, then that tech and that time are picked, a solid block shows the job there, and the main button names the tech; "Free now" keeps the job for now
+- [x] Given a spot was pressed, then the free spots of the others stay where they were
+- [x] Given names are pressed, then the job is offered to all of them; given nothing is pressed, then to everyone free, as today
+- [x] Given a tech who takes no offers or is off, then their column says so and has no spot
+- [x] Given Decide who later is pressed, then the job waits with no tech; a second press takes it back
+- [x] Given tomorrow or another day is picked, then the day beside the form is that day
+- [x] Given a business with no techs, then there is no day and no "Who goes": the job is the owner's
+- [x] Given a narrow window or a day that can't be read, then who goes is picked from a list, as today
+- [x] Given a draft, a refusal, a busy tech, no connection, a customer with an open job and a tax rate, then each works as in today's form
+- [x] Given who works alone opens Today, then the free hours still ahead say "Free", "Free from 3:45 PM" or "Free all day", and a press starts a job at that time
+- [x] Given the new look is off, then New job is today's panel
+
+## Find on the web (B911)
+
+- [x] Given the sidebar, then Find is its first line with its keys (⌘K on a Mac, Ctrl K elsewhere); on a phone's window it is in the menu
+- [x] Given a press on Find or its keys, then one field opens over the page with the focus in it; the keys again or Escape close it, and the focus goes back
+- [x] Given another dialog is open, then the keys do nothing
+- [x] Given nothing is typed, then New job and the pages the person may open show
+- [x] Given two letters or more, then the jobs that fit show with their time and step, and the customers that fit with their number, street and last job; the typed part is blue
+- [x] Given both open and closed jobs fit, then the open ones come first
+- [x] Given a phone number typed in any way, then its digits are what is looked for
+- [x] Given more fit than show, then it says how many and to keep typing
+- [x] Given a customer fits, then "New job for" the first of them is there; it opens New job with them in it
+- [x] Given a page's name is typed, then that page is there too, the pages of Settings as well
+- [x] Given the arrow keys, then they move over every group; Enter opens what is marked, at first the first one; while it still looks, Enter waits
+- [x] Given a job or a customer is picked, then its panel opens on its page
+- [x] Given nothing fits, then it says so and what can be typed
+- [x] Given one of the two reads fails, then the other shows, with a line and Try again
+- [x] Given a person who may not see jobs or customers, then those are not asked for
+- [x] Given the text typed, then it is never in the page's address, and is forgotten when Find closes
+- [x] Given the new look is off, then there is no Find and the keys do nothing
+
+## Settings and notifications on the web (B916)
+
+- [x] Given Settings, then its tabs are one gray pill and the page that is open is a white pill in it
+- [x] Given Business, then each row has its name over what is saved, with its Edit at the end; an open row's fields take the whole width
+- [x] Given no drawing behind the page, then the titles of Business, Appearance and Help stand on it and only what is under them is in a gray group; job types lie on the page, as the table in Jobs
+- [x] Given a drawing, then the cards stay on it, white in Light, as on every page
+- [x] Given Appearance, then the small pages of Light, Dark, Same as device and Clean have the new look's colors, and no drawing shows through them
+- [x] Given Help, then Contact us is a gray group as the others, and works as before
+- [x] Given the bell is pressed, then the notices stand under Now (the last hour), Today, Yesterday and Earlier; a time with none is not there
+- [x] Given a notice, then an icon in a step's color says what kind it is, and a blue dot at the end that it is new; a screen reader hears "Unread"
+- [x] Given the new look is off, then Settings and the notices are today's
+
+## Estimates and invoices on the web (B930)
+
+- [x] Given a job's estimate or invoice with no drawing behind the page, then the titles beside it (Send to, Options, Payment, History) stand on the page and what is under them is a gray group
+- [x] Given an invoice that was made or sent, then it is a white sheet on the page, as the receipt in Settings; in Dark it is a dark one
+- [x] Given History, then each line has a dot in the color of what happened: sent blue, failed red, paid green, made or canceled gray
+- [x] Given a drawing, then the cards stay on it
+- [x] Given the new look is off, then both pages are today's
+
+## Empty and error pages on the web (B919)
+
+- [x] Given a business with no jobs, no customers, no techs or no balance yet, then the page says what comes there beside a 3D picture, with the one next step where there is one
+- [x] Given a filter or a search nothing fits, then the picture is a torch, and what clears it is there as before
+- [x] Given Not paid with nothing in it, then the picture is a cup of coffee: good news
+- [x] Given a month with no closed job in Insights, then the picture is a measuring tape, with Change date range
+- [x] Given a page that didn't load, then it has the barrier with Try again; a panel that didn't load has only words
+- [x] Given an address with no page, then it says nobody lives there, with Bax before three doors and Go to Today
+- [x] Given a narrow window, then the picture stands over the words
+- [x] Given a screen reader, then no picture is read: the words say it all
+- [x] Given the new look is off, then every one of them is today's and no picture is loaded
+
+## Log in and the first day on the web (B917)
+
+- [x] Given log in, create an account, the code or a new password, then the form stands beside a blue panel with the whole logo and "Your day, sorted"; in a narrow window the form is alone
+- [x] Given the emailed code of a new account, when its last digit is typed or pasted, then it goes on by itself, once. A wrong code clears the boxes and the next one goes on the same way; after another problem (no connection, too many tries) the code stays and waits for the button
+- [x] Given a code is being checked, then Edit waits too, so a late answer never lands on the form
+- [x] Given a setup step, then its bars are blue and what it shows (the phone, the receipt) stands on the blue panel
+- [x] Given the new look is off, then every one of them is today's
+
+## Small questions, chips and gray buttons on the web (B928)
+
+- [x] Given a small question (cancel a job, leave without saving, a settle-up, erase a tech), then it is a gray card with white groups in it, and its buttons share the row
+- [x] Given a button that is not the next step, then it is gray with no line; in a question it is white
+- [x] Given the filters of Jobs or the length of a job, then the chips have no line and a picked one is solid blue
+- [x] Given the new look is off, then all of them are today's
+
+## Import and Compare months on the web (B921)
+
+- [x] Given an import, then its steps are a thick blue line whose dot is this step, as a job's
+- [x] Given an import that is done, then a cup of coffee stands beside the words and the two buttons, and a screen reader hears that it is done
+- [x] Given the columns with no drawing behind the page, then they are a table on the page; a wrong one stays red
+- [x] Given Compare months, then Same month last year is solid blue while it is on
+- [x] Given the new look is off, then both pages are today's
+
+## Loading, no connection and messages on the web (B931)
+
+- [x] Given a page that loads, then it shows a list's shape, and what loads is only heard; Today shows its blue card first
+- [x] Given a person who asked for less motion, then the shapes stand still
+- [x] Given no connection, then the gray line says it as before, and its button is white
+- [x] Given a job was given, then the message is dark in Light and light in Dark, with Change and a close on it
+- [x] Given the new look is off, then all of them are today's
+
+## Choose several jobs on the web (B927)
+
+- [x] Given open and closed jobs, then only an open one can be chosen, and the box over the list chooses them all; Clear lets go of them and the keyboard goes on from the list
+- [x] Given two jobs are chosen, when a name is picked under Give to, then each is sent on its own and one message counts them
+- [x] Given one of the chosen has a tech on the way, then the others go and it asks about that one by name
+- [x] Given two jobs are chosen, when they are canceled, then it asks once and each is canceled with the reason
+- [x] Given one of them is refused, then only that one stays chosen, and the question says so
+- [x] Given a refused one leaves the list, as it was closed meanwhile, then the question still says so
+- [x] Given the canceled ones leave the list, then the keyboard goes on from the list
+- [x] Given every job of the list was canceled, then the keyboard still goes on from the list
+- [x] Given the list has not read again yet, then the canceled ones are not chosen any more
+- [x] Given a chosen job is not in the next list, when the first list is back, then it is not chosen
+- [x] Given jobs were given together, when one of them is given again on its own, then the message is about that one
+- [x] Given someone who may neither assign nor cancel, then no line has a box
+
+## The menu of the right mouse button on Jobs (B942)
+
+- [x] Given an open job, then its menu holds what its line can do, and Cancel stands last
+- [x] Given a done job, then nothing in its menu changes it
+- [x] Given a press beside the jobs, then the browser's own menu opens
+- [x] Given a long press of a finger, then the browser's own menu opens
+- [x] Given a list too narrow for boxes, then its menu has no Choose
+- [x] Given Cancel this job, then it asks about that one and cancels it
+- [x] Given the question is closed with Keep it, then the keyboard goes on from that job
+- [x] Given Copy the address, then it is copied and said; when the browser refuses, it says so
+- [x] Given Assign, then the list of techs of that job opens
+- [x] Given a name that is cut, when the mouse stays on it, then all of it shows

@@ -14,10 +14,19 @@ export type DayCardProps = {
   numbers?: readonly { value: string; label: string }[];
 };
 
+/** The one blue, also of LogoPanel. */
+export const DAY_BLUE =
+  "bg-day-middle bg-linear-[135deg] from-day-from via-day-middle via-45% to-day-to";
+
 export function DayCard({ progress, title, line, action, numbers = [] }: DayCardProps) {
   return (
     <div className="@container m-0 font-sans">
-      <div className="box-border flex min-h-18 flex-wrap items-center gap-x-4 gap-y-2 rounded-[18px] bg-day-middle bg-linear-[135deg] from-day-from via-day-middle via-45% to-day-to px-5 py-3">
+      <div
+        className={cn(
+          "box-border flex min-h-18 flex-wrap items-center gap-x-4 gap-y-2 rounded-[18px] px-5 py-3",
+          DAY_BLUE,
+        )}
+      >
         <span role="img" aria-label={progress.label} className="flex">
           <LogoLine done={progress.done} all={progress.all} size={42} />
         </span>

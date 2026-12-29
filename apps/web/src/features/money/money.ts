@@ -197,6 +197,9 @@ export type HistoryRow = {
   /** "14 lines", under the date in the table. */
   lines: string;
   amount: string;
+  /** "Dani paid you" or "You paid Carlos", with `sum` beside it: the new look. */
+  who: string;
+  sum: string;
 };
 
 /** The newest settlements across techs, newest first, worded for the history list. */
@@ -211,14 +214,18 @@ export function historyRows(
     .slice(0, HISTORY_SHOWN)
     .map((one) => {
       const date = day(one.closedAt, timeZone);
+      const name = personName(names.get(one.techId));
+      const isReceived = settleSide(one.amountCents) === "received";
       return {
         id: one.id,
         techId: one.techId,
-        name: personName(names.get(one.techId)),
+        name,
         closed: t("money.history.closed", { date, count: one.entryCount }),
         date,
         lines: t("money.history.lines", { count: one.entryCount }),
         amount: settlementAmount(one.amountCents),
+        who: t(isReceived ? "money.history.theyPaid" : "money.history.youPaid", { name }),
+        sum: money(one.amountCents),
       };
     });
 }

@@ -99,7 +99,16 @@ export function useSentMessage(businessId: string | null, openJobId: string | nu
     },
     [messages],
   );
+  /** Something else that worked, in words: "3 jobs canceled"; or that did not. */
+  const sayDone = useCallback(
+    (title: string, tone: ToastInput["tone"] = "success") => {
+      if (!messages || current.current === null) return;
+      own.current = { title, tone };
+      messages.show(own.current);
+    },
+    [messages],
+  );
   /** Takes any message away: the job was taken back, so what it says is no longer so. */
   const clear = useCallback(() => messages?.clear(), [messages]);
-  return { say, clear };
+  return { say, sayDone, clear };
 }

@@ -187,7 +187,7 @@ export function useNewJob({
     keep(next);
   };
 
-  const customer = useCustomer({
+  const { customer, isLooking } = useCustomer({
     canLookup,
     draft,
     setDraft,
@@ -323,6 +323,10 @@ export function useNewJob({
 
   return {
     businessId,
+    /** `customer.view`: without it nobody is searched for. */
+    canLookup,
+    /** The typed number is being looked up. */
+    isLooking,
     draft,
     errors,
     refusals,

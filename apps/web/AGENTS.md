@@ -74,6 +74,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/ui/`: the shared parts. `ErrorState`, `LoadingState`, `Banner`, `ShareChoices`, `PercentStepper` are v4,
   looks in `ui.css` (B565): flat rules, only v4 variables (`v4-look.test.ts`). `RouterLink` is `exact`: without it the router marks
   a link as the current page on every page under it too
+- `src/features/new-look/` (B893, ADR 0028): `useIsNewLook()`, which look a page shows. Under every other feature, also auth. It goes with the old pages (B920)
 - `src/features/appearance/` (B672, B673): the look (Light, Dark, Same as device) and the background (Clean, the street, six scenes, Sky, Sand, Sage) this
   browser keeps under `jovi.look` and `jovi.background`. `useLookOnPage` in the root route writes `data-look` and `data-background` on `<html>`;
   `public/look.js` does it before the first paint and repeats the keys, the words and the light pages (tests hold them equal; served `no-cache`). A page that must stay light goes in `auth-gate.ts` and in `look.js`. `styles/dark.css` gives the v3 names their dark values: a
@@ -308,6 +309,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   A job's notes stand under its line as the API sends them (B650, they can hold a gate code): a refused jobs read drops every
   page, a refused `getCustomer` hides the notes until it answers again (`withoutNotes`)
   Nobody yet (B560): heads, `FirstCustomer` and outline rows, no search box; no match keeps both and adds Clear search.
+  New look (B915): Latest over the rows, the panel has Jobs and Good to know.
 - `src/features/imports/` (B856, design/v4/import-jobs): `/jobs/import`, past jobs from Excel or CSV. The API reads the
   file again on every change and decides; the page holds no rule. An old answer is dropped (`turn`), one yes has one id.
   `left-out-file.ts` guards cells a sheet would run. Template: `pnpm --filter @jovi/api import-template`. A job with
@@ -357,7 +359,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   then a band per tech. The API counts and sums (`GET /v1/jobs-to-settle`). Its key starts with `["jobs"]`, so each job action
   and Mark paid read it again; a settle-up does it by `readSettledAgain`. Order, sides and "2 jobs, then more" are in
   `@jovi/shared` (`jobs-to-settle.ts`), shared with the phone. All its state is under a `key` of the business, so call `useJobsToSettle` inside it
-- `src/features/money/`: `/money`, balances and settle-ups (B102, v4 B347): Techs owe you / You owe
+- `src/features/money/`: `/money`, balances and settle-ups (B102, v4 B347; in the new look B913 `NewMoneyBody`: two groups,
+  past settle-ups, Look back as a tab): Techs owe you / You owe
   (`StatStrip`), the Settle up table with a row per tech from `/v1/balances` (first business with
   `balance.view_all`), Look back (links to Insights, only when it shows the same business), and the
   history table from one `/v1/settlements` per tech (10 newest) opening a read-only settlement.
@@ -385,6 +388,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `?tech=<techId>` opens that tech's balance, read only (B670);
   `&business=<id>` of another business, or not an id, opens nothing;
   closing drops them
+- `src/features/find/`: Find (B911, new look only), a file of its own like New job. `find.ts` says the groups, `api.ts` reads the lists' own searches
+  (`gcTime` 0: what is typed is a person's). The shell opens it (`useFind`) with `menuPages` of `nav.ts`: a new page of the menu is there by itself
 - `src/features/new-job/`: New job (B380, B859, `design/v4/new-job-any-order/web.png`), the form in the
   shared side panel, opened by the toolbar's button or `useOpenNewJob()`; any order works. Rows: the latest customers
   (`customer.view`), Phone and Name, Address, Job type (4 chips, then More) with its questions, When, Who gets it, Price,
@@ -396,6 +401,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   - Who gets it: `whoCard` draws `PickCard`; `settledPick` is what the picks mean now (a tech who left, nobody free)
   - `NewJobForm.tsx` is a file of its own: the shell asks for it 1.5 s after it shows
     (`components/NewJobLoader.tsx`). A test that opens New job needs `beforeAll(loadNewJob)`
+  - New look (B908, `isNewLook` from `ShellLayout`): `NewJobSheet` draws the same `useNewJob` and `useWho` as one search (`WhoIsIt`),
+    times to press (`WhenChoices`) and the team's day beside them (`TeamToday`, said by `team-day.ts`). Under 1000 px, or
+    when the day can't be read, `PickCard` is there. A rule goes in the hooks, so both looks send the same job
   - Who is free (B501): one `sendOffers`, the API skips who can't get it. Now: the ids on screen with
     `only: taking_offers`; a later time: the ids `listTechsFreeAt` said with `only: free` (B499), or no ids
     while it is not known; no board: neither. `use-who.ts` asks once time and length rest 250 ms and shows only
@@ -436,6 +444,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   (plain props) through `hooks/use-past-members.ts`; once erased its button goes, so the focus goes to the open panel (`openDrawer`)
   or else the page's title (`pageHeading`)
   Only the owner, no invite out (B560): the table's `next` row invites the first tech.
+  New look (B915): where each tech is now comes from `techsNow` of the jobs feature (`/v1/board`), the panel has tabs.
 - `src/features/brand/`: `AppLogo`, icon and name (`collapsed`: the icon alone). Every logo on the web is
   this one; its own feature, so auth can use it with no cycle through `ui`
 - `src/features/ui/`: web components (the old `Button`, which no feature imports now (B588; use the one of `@jovi/ui/web`), `PageHeader`, `PanelCheck` (a check over a side panel: the `@jovi/ui/web` `Dialog` with `stay`, the way back, `go`, the way on, and `main`, which of them is the main button, B549; its focus is `useOpenerFocus`: back to the opener, or the panel when that is off or gone), `TextField`, `Pill`, states, banners,

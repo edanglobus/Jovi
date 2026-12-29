@@ -2,6 +2,7 @@
 import type { MouseEvent } from "react";
 import { Button } from "./Button";
 import { ButtonLink } from "./ButtonLink";
+import { cn } from "./cn";
 import type {
   DataTableAction,
   DataTableLoadMore,
@@ -9,6 +10,7 @@ import type {
   DataTableSection,
   DataTableTotals,
 } from "./data-table-types";
+import { STEP_WORDS } from "./step-classes";
 
 /** Busy, but still in the Tab order: `disabled` would drop the focus. */
 const BUSY = "aria-disabled:cursor-default aria-disabled:opacity-45";
@@ -92,12 +94,21 @@ export function ActionButton({ action }: { action: DataTableAction }) {
 
 /** A group's title, note, total and button. The caller gives the 48 px band around it. */
 export function BandText<Row extends object>({
-  section: { title, note, total, action },
+  section: { title, titleStep, note, total, action },
 }: {
   section: DataTableSection<Row>;
 }) {
   const end = "text-[13px] font-[500] leading-5 text-text-secondary tabular-nums";
-  const name = <span className="text-body font-[600] text-text-primary">{title}</span>;
+  const name = (
+    <span
+      className={cn(
+        "text-body font-[600] flat:text-label",
+        titleStep ? STEP_WORDS[titleStep] : "text-text-primary",
+      )}
+    >
+      {title}
+    </span>
+  );
   return (
     <span className="flex items-center justify-between gap-3">
       {note ? (
@@ -123,7 +134,7 @@ const TOTAL_TONES = { success: "text-money-positive", warning: "text-status-warn
 
 export function TotalsStrip({ items }: { items: DataTableTotals["items"] }) {
   return (
-    <dl className="m-0 flex flex-wrap gap-x-6 gap-y-3 border-b border-border-default px-5 py-3 font-sans">
+    <dl className="m-0 flex flex-wrap gap-x-6 gap-y-3 border-b border-border-default px-5 py-3 font-sans flat:px-2">
       {items.map(({ label, value, tone }) => (
         <div key={label} className="flex flex-col">
           <dt className="text-caption font-[400] text-text-tertiary">{label}</dt>

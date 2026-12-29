@@ -19,6 +19,7 @@ import {
   dayTypeAndPlace,
   firstNameOf,
   formatDate,
+  freeSpans,
   lanes,
   type MovableStatus,
   nowLine,
@@ -30,10 +31,16 @@ import {
   stepTextKey,
   type TodayTech,
 } from "@jovi/shared";
-import type { DayCardProps, DayHoursJob, StepBarPart, TeamDayBar } from "@jovi/ui/web";
+import type {
+  DayCardProps,
+  DayHoursJob,
+  DayHoursSpot,
+  StepBarPart,
+  TeamDayBar,
+} from "@jovi/ui/web";
 import { personName, t } from "../../i18n";
-import { type CloseRights, closeShown, spanSince } from "../jobs";
-import { offThroughText } from "../ui";
+import { type CloseRights, closeShown, lateJobOf, lateLine, spanSince, techLine } from "../jobs";
+import { timeLabel } from "../ui";
 import { type NowJob, type NowRights, nowJob, timeOf } from "./today";
 
 /** Which buttons the person gets. Display only: the API decides. */
@@ -374,41 +381,17 @@ export function nowPercent(
   return minute === null ? null : percentOf(minute, hours);
 }
 
-const possessive = (job: BoardJob) =>
-  job.customerName
-    ? t("dashboard.day.atName", { name: job.customerName })
-    : t("dashboard.day.at", { place: job.jobType.name });
-
 function teamLine(
   tech: TodayTech,
   { board, day, now }: DayOfBoard,
   isMe: boolean,
 ): { line: string; color?: StepColor } {
-  const late = day.steps
-    .flatMap(({ jobs }) => jobs)
-    .find((one) => one.late !== null && one.job.techId === tech.id);
-  if (late?.late) {
-    const words = {
-      time: spanSince(late.late.since, now),
-      name: firstNameOf(late.job.customerName) || late.job.jobType.name,
-    };
-    return { line: t("dashboard.day.lateTo", words), color: "late" };
-  }
-  const job = tech.now?.job;
-  if (job?.status === "arrived") return { line: possessive(job) };
-  if (job?.status === "on_the_way") {
-    return { line: t("dashboard.techs.onTheWay", { place: dayCustomer(job) }) };
-  }
-  // Its time has come and they have not set off.
-  if (job) return { line: t("dashboard.techs.dueAt", { place: dayCustomer(job) }) };
-  if (tech.offUntil) return { line: offThroughText(tech.offUntil) };
-  if (tech.freeUntil) {
-    return {
-      line: t("dashboard.day.nextAt", { time: timeOf(tech.freeUntil, board.timeZone) }),
-    };
-  }
-  if (isMe) return { line: t("dashboard.day.takeOne") };
-  return { line: t(tech.available ? "dashboard.techs.freeNow" : "dashboard.techs.off") };
+  const late = lateJobOf(day, tech.id);
+  const lateWords = late ? lateLine(late, now) : null;
+  if (lateWords) return { line: lateWords, color: "late" };
+  const isFree = !tech.now && !tech.offUntil && !tech.freeUntil;
+  if (isMe && isFree) return { line: t("dashboard.day.takeOne") };
+  return { line: techLine(tech, board.timeZone) };
 }
 
 /** Everyone who takes jobs, the reader last, each with their day as pieces of one line. */
@@ -449,6 +432,27 @@ function barColor(status: BoardJob["status"]): StepColor {
     return STEP_LOOK[status].color;
   }
   return status === "done" ? "done" : "needsTech";
+}
+
+/** The free hours still ahead of who works alone; a press starts a job there (B908). */
+export function ownFreeHours(
+  { board, now }: DayOfBoard,
+  calendar: Calendar,
+  hours: { from: number; to: number },
+): Omit<DayHoursSpot, "onPress">[] {
+  const { day, timeZone } = board;
+  const spans = freeSpans(
+    { jobs: calendar.jobs, day, timeZone, now },
+    hours.from * 60,
+    hours.to * 60,
+  );
+  const hasJobs = calendar.jobs.some(({ status }) => status !== "canceled");
+  return spans.map((span) => {
+    const isLast = span.startMinute + span.minutes === hours.to * 60;
+    const from = t("calendar.assign.freeFrom", { time: timeLabel(span.startMinute) });
+    const last = hasJobs ? from : t("calendar.assign.freeAllDay");
+    return { ...span, words: isLast ? last : t("calendar.assign.free") };
+  });
 }
 
 /** The day by the hour, for a business of one. */

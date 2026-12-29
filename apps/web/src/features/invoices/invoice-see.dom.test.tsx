@@ -188,4 +188,24 @@ describe("see an invoice", () => {
     expect(offered()).toEqual([]);
     expect(invoiceWrites()).toEqual([]);
   });
+
+  // Spec: agent-os/specs/2026-12-28-1400-servlex-look (B930).
+  it("Given what happened to an invoice, then each line has the color of what it was: blue sent, red failed, green paid, gray made", async () => {
+    await openWith(
+      InvoicePage,
+      invoice({
+        status: "paid",
+        createdAt: "2026-12-22T21:12:00.000Z",
+        sentAt: "2026-12-22T21:14:00.000Z",
+        emailFailedAt: "2026-12-22T21:20:00.000Z",
+        paidAt: "2026-12-23T15:00:00.000Z",
+        paymentMethod: "check",
+      }),
+    );
+
+    const steps = [...(cardOf("History")?.querySelectorAll<HTMLElement>("li") ?? [])].map(
+      (one) => one.dataset.step,
+    );
+    expect(steps).toEqual(["done", "late", "accepted", "waiting"]);
+  });
 });

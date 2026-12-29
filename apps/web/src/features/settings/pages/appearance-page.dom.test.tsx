@@ -237,6 +237,27 @@ describe("New look (B893)", () => {
     expect([box(), page()]).toEqual([undefined, "on"]);
   });
 
+  it("Given the new look (B916), then the small pages of the looks and of Clean have its colors, whatever background the person has", async () => {
+    const browser = newBrowser();
+    browser.local.setItem("jovi.background", "road");
+    await open({ browser, ...withSetting("on") });
+
+    const pages = [...radios(), choice("Clean", "Background"), choice("The S road", "Background")];
+    const shown = pages.map((one) =>
+      [...one.querySelectorAll<HTMLElement>("[data-look]")].map(
+        ({ dataset }) => dataset.background,
+      ),
+    );
+
+    expect(shown).toEqual([
+      ["servlex"],
+      ["servlex"],
+      ["servlex", "servlex"],
+      ["servlex"],
+      ["road"],
+    ]);
+  });
+
   it("Given a page that is not rebuilt, when the new look is on, then it has the new page color, and a background the person picked stays", async () => {
     await open(withSetting("on"));
     const alone = background();

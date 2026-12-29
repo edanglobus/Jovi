@@ -46,6 +46,16 @@ export const isUnderway = (status: JobStatus): boolean =>
 /** Who has the job, for who may move it (B789). */
 export type Holder = { status: JobStatus; techId: string | null };
 
+/** Right before a move, from what the person saw when they picked: "ask", the tech went on since then, so they
+ * say yes to that too; "changed", the tech lost the job. As on the phone. */
+export function moveCheck(seen: Holder, now: Holder): "go" | "ask" | "changed" {
+  if (!isHeld(now.status) || now.techId !== seen.techId) return "changed";
+  return now.status !== seen.status && isUnderway(now.status) ? "ask" : "go";
+}
+
+/** The API's word for a job that is not as the page shows it. */
+export const JOB_CHANGED = "illegal_status_change";
+
 /** For display only, the API decides. */
 export const mayMove = (actions: readonly string[]): boolean =>
   actions.includes("job.assign") && actions.includes("job.view_all");

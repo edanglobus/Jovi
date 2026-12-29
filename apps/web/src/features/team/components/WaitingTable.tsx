@@ -11,13 +11,23 @@ export function WaitingTable({
   now,
   openId,
   onOpen,
+  isNewLook = false,
 }: {
   invites: PendingInvite[];
   now: Date;
   openId: string | undefined;
   onOpen: (invite: PendingInvite) => void;
+  /** Its name stands over the rows, not on the first column. */
+  isNewLook?: boolean;
 }) {
   const rows = useMemo(() => waitingRows(invites, now), [invites, now]);
+  const list = isNewLook
+    ? {
+        groups: [
+          { id: "waiting", title: t("team.waiting.title"), titleStep: "waiting" as const, rows },
+        ],
+      }
+    : { rows };
   const link = (row: WaitingRow) =>
     row.daysLeft === null ? (
       <TextLink onClick={() => onOpen(row.invite)}>{t("team.waiting.sendAgain")}</TextLink>
@@ -27,7 +37,7 @@ export function WaitingTable({
   const columns: DataTableColumn<WaitingRow>[] = [
     {
       id: "person",
-      header: t("team.waiting.title"),
+      header: t(isNewLook ? "team.column.name" : "team.waiting.title"),
       cell: (row) => <DataTableText top={row.invite.name} bottom={row.contact} />,
       width: 260,
       minWidth: 160,
@@ -40,7 +50,7 @@ export function WaitingTable({
     <DataTable
       label={t("team.waiting.title")}
       columns={columns}
-      rows={rows}
+      {...list}
       rowId={(row) => row.invite.id}
       rowOpen={{
         label: (row) => t("team.waiting.open", { name: row.invite.name }),

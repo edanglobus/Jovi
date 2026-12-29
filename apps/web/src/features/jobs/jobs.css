@@ -15,6 +15,9 @@
 
 /* Jobs in the new look (B910). Its lines and pills are parts of @jovi/ui/web; this only places them. */
 .jobs-days {
+  position: relative;
+  /* The focus stands here only after the bar is gone; the next Tab goes to its first job. */
+  outline: none;
   /* A line takes the room it has, also beside an open panel. */
   container-type: inline-size;
   display: grid;
@@ -42,6 +45,15 @@
 .jobs-find > :first-child {
   flex: 1;
   min-inline-size: 0;
+}
+/* Heard, not read: the bar says it to the eye. */
+.jobs-chosen-said {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 .jobs-foot {
   display: flex;

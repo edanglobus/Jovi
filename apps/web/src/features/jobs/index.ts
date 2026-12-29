@@ -25,3 +25,5 @@ export { jobTitle, originalText } from "./jobs";
 export { stepCell } from "./list-look";
 export { JobsPage } from "./pages/jobs-page";
 export { callTech, headStatus, spanSince, spanText } from "./table";
+// Team says where each tech is as Today does (B915).
+export { lateJobOf, lateLine, type TechNow, techLine, techsNow } from "./tech-now";

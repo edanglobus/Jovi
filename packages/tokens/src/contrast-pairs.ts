@@ -68,6 +68,8 @@ export const contrastPairs: readonly ContrastPair[] = [
   ...text("text/on-mascot", ["bg/mascot"]),
   // B465: the counts inside a column's parts, with chart/kept above.
   ...text("text/primary", ["chart/parts"]),
+  // B913: in the new look a card is `bg/hover`.
+  ...["text/link", "money/positive", "chart/best"].flatMap((name) => text(name, ["bg/hover"])),
   // The Servlex look (B894): a step's cell and its words, also as a title on the page; the blue card.
   ...STEPS.flatMap((step) => [
     ...text("step/on", [`step/${step}`]),

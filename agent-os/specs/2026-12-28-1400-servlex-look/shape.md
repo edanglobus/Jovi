@@ -159,3 +159,128 @@ Merge the held PRs first: #1054 changes 30 files of the tech's job page, #1056 t
 - "Offered to 2 techs", "In 50 min" and "On the way for 20 min" went from the blocks: the panel says who was asked, Today says what is soon. With Assign gone from a block,
   so is the dashed picture of where the job would land: the panel says who is free then
 - A canceled job shows, light, and is not counted: a day with nothing else is free
+
+## Small choices of B913 (Money, Insights and the colors of every page)
+
+- The cards and tables of `@jovi/ui/web` take the new colors themselves (`flat:` in `styles.css`), so every page of the web changes at once and only pages
+  drawn with another layout get a component beside the old. Over a picked drawing they stay white cards: words must be readable there
+- Tiles that are pressed to choose (New job, the first setup) wait for the rows that draw their pages (B908 and stage 3)
+- Insights holds more than its picture. It keeps every card, only the colors changed
+- Money is the picture: two groups, then past settle-ups. Expenses is not approved, so there are two tabs. "Settle-up day is Friday" is left out: the page doesn't read it
+- Kept though not drawn: Jobs to settle, questions from techs, techs with $0.00. Look back keeps its two links, as Money can't show what Insights reads
+
+## Small choices of B915 (Customers and Team)
+
+- Both keep their tables and columns: the pictures show less (no jobs count, share or balance), and an owner reads those there today
+- "Papers" and "Owes you" of a customer are left out until the API reads a customer's invoices; "Add a customer" too, as a customer is made with their job
+- Team reads the board of Today for the live line, once a minute while the page is seen. It is an extra: with no board the page is whole
+- A tech's Van tab waits for Inventory. Notes, access and erase are under More; the share is under Money
+- "Coming up" is every job still open, also one whose time has passed: it still needs somebody
+- A customer's two parts hold the jobs loaded so far, 25 at a time: an open job older than those shows after "Show more jobs"
+- A tech at one job and late to the next: the line names the one they are late to. Off today wins over a job's step, but not over late
+- Save share is in the footer of every tab, so a failed save is said over the tabs. With no connection the lines go back to the phone
+
+## Small choices of B908 (New job)
+
+- Who: an owner with a customer on the phone. The question: who can go, and when? The one action: a press on a free spot. What must not change: the draft,
+  the order of the calls, every refusal, and what the API gets
+- The form's rules are today's (`useNewJob`, `useWho`); only what is drawn is new. So the two looks can never send different jobs
+- A free spot is the first time a tech is free for as long as this job takes, on the quarter hour. A tech who is free this minute says "Free now", and the job
+  stays a job for now; any other spot is a job at that time. The picture shows 12:30 with "Now" picked: that would send a busy tech
+- A spot moves only by When and the job type, not by the last press, so two techs can be compared
+- Offers to several techs and to everyone free are not drawn, but owners use them daily: a press on names picks several, no press is everyone free
+- The main button keeps today's words: "Assign to Mike" is a job Mike gets at once, "Send to" is an offer
+- The price is a field, not a number with Change: a job type has a usual range, not one price. "From last time" for the note waits until the API reads it
+- Under 1000 px the day has no room beside the form: the list of today's form is there
+- In "Your day" the free hours that passed are not drawn: nothing can start there. A gap too thin for a word, beside a short job, isn't either
+- A number from abroad can be whole before its end, so its fields come after a short pause. The fields stay once they came
+- Late at night a job may end after midnight, so "Free now" is there at 11:30 PM
+- The first setup's "add your first job" keeps today's form until its page is drawn (B930)
+
+## Small choices of B911 (Find on the web)
+
+- Who: an owner with a customer on the phone. The question: which job or customer is this? The one action: type and press Enter. What must not change: who may see what
+- It reads what the lists read (`searchJobs`, `searchCustomers`), so it finds what they find. No new API
+- One business is asked, the one Jobs shows, so a row never opens on the wrong business
+- Open jobs before closed ones: a call is almost always about a job that is still on
+- The row is marked from the start, so typing and Enter is enough. While it looks Enter waits, else a fast hand opens New job in place of the job
+- Actions are New job and the pages. More of them (add an expense, invite a tech) when their pages can be opened by a link
+- The phone's Find is a row of its own (B934), with the other phone pages after the iPhone test
+
+## Small choices of B916 (Settings and notifications on the web)
+
+- Who: an owner who changes one thing and leaves. The question: what is saved now? The one action: Edit beside it. What must not change: tabs, order, words and what a row saves
+- The picture's tab names (You, Look) are not taken: Edan asked for colors and style only, and the words are the phone's too
+- What customers see stays white in Dark: it is their paper
+- A notice's color is what it asks: orange somebody is needed, red something is late or failed, blue taken or changed, green done, gray only to know. The words say it as well
+- Now is the last hour, also over midnight
+- My account needed nothing: it is made of the shared cards
+- The phone's pages are a row of their own (B935), after the iPhone test
+
+## Small choices of B930 (Estimates and invoices on the web)
+
+- Who: an owner who sends a price or asks if it was paid. The question: what is it, and was it paid? What must not change: fields, words, order of the buttons and what each one does
+- Edan asked for colors and style only, so the picture's list of invoices, "They paid me" and the customer's view beside the form are not built: the list is a new section Edan has not chosen
+- An estimate has no paper on this page today, so it stays a table
+- The phone's pages are a row of their own (B936), after the iPhone test
+
+## Small choices of B919 (Empty and error pages on the web)
+
+- Who: an owner on the first day, or one whose page broke. The question: is something wrong, or is there just nothing yet? The one action: the button beside the words
+- The errors keep their own words ("Jobs couldn't load"), not the picture's "This one is on us": with no connection it isn't
+- The calendar keeps its small line over the empty week: a picture would push the week out of the window
+- Pictures are webp of 20 to 40 KB, asked for only when shown. The first load grows by their addresses only
+- The page not found keeps "or the page was moved": a job is never deleted, only canceled
+- "Find a job or a customer" on the page not found is the menu's Find; no second button for it
+- The phone's pages are a row of their own (B937), after the iPhone test
+
+## Small choices of B917 (Log in and the first day on the web)
+
+- Who: an owner who comes in the morning, or one on the first day. The question: is this the right place, and how do I get in? What must not change: who gets in, the checks, the limits and the words of the errors
+- The setup keeps its steps, one kind of work and the title over the picture. The drawn two steps with several kinds of work need a change in what the API makes from them, and Edan asked for colors and style only
+- Bax leaves these pages in the new look, as the picture says; the setup never had him
+- "Forgot password?" and the fields stay: the phone number is optional and useful to the team
+- The button stays under the code for a try that failed. A new password's code has no such step: the password comes after it
+- The page an invite opens keeps its cards. Its phone version and the phone's pages are a row of their own (B938), after the iPhone test
+
+## Small choices of B928 (Small questions on the web)
+
+- Who: an owner who is about to do something that can't be taken back. The question: what happens if I press? What must not change: words, order, which button is the main one, what each one does
+- The reasons for a cancel stay the app's four: they are kept with the job and counted in the export
+- Fix the amount, a photo and "You answer a tech" are not new here: they are the drawers and the preview of today in the new colors
+- The phone's questions are a row of their own (B939), after the iPhone test
+
+## Small choices of B921 (Import and Compare months on the web)
+
+- Edan asked for colors and style only: the words, the steps, the menus and the table's rows stay. "The month before" as a button and the two bars over the table are not taken
+- The web for techs, for an owner with no techs and in a phone's window need nothing here: they are the pages of today in the new colors, checked at 390 with each row
+- The emails (picture 20) are a row of their own (B940): customers get them, so there is no setting to hide them behind
+
+## Small choices of B931 (loading, no connection and messages on the web)
+
+- The words stay: "You're offline", "Retry connection", "Change". The picture's "Undo" is not taken: the API has no undo of an owner's Assign, and Change opens the same choice
+- The message stays at the start of the page, as an open job and its buttons are at the end
+- Sending is the button's own spinner, as it is
+- The phone's part is B941
+
+## Found by the last check of B917 and B919
+
+- Edit beside the emailed code is off while the code is checked, in both looks: pressed then, the answer came to a form that was gone
+- Setup's steps keep the plain "did not load" with Try again: they stand beside the blue picture, so a second one is too much
+
+## Small choices of B927 (choose several jobs on the web)
+
+- No new API (B926 is dropped): one job's own calls run once for each, so rights, history, messages to techs and the questions before a move are the ones that are tested already
+- A tech who is busy then, or one who is on the way, is asked about one by one. Nothing is given "anyway" to many at once
+- A job whose tech is there already goes to nobody: Give to then says how many can go ("Give 1 to"), the rest stay chosen
+- Change time and Export of the picture wait: many jobs at one new time is rarely wanted, and Insights has the export
+- Boxes show only where a job is one line (from 840 px of list); Today, invoices and the phone have none yet
+
+## Small choices of B942 (the menu of the right mouse button)
+
+- It holds only what the line, or the open job, does too: Open, Assign or Change tech, Mark paid, Copy the address, Choose, Cancel this job. Nothing is only there
+- Change tech opens the line's own list, which asks who is free at that moment
+- Call and Change time of the picture wait: the list has no phone numbers, and the time is changed in the open job
+- A long press on a phone stays the phone's own. Shift+F10 opens it from the keyboard
+- A cut name or address shows whole after a moment of hover. The job on the team's day has had its words since B904
+- Asking several techs is B944, a span of days is B945

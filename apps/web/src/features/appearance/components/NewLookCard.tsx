@@ -1,8 +1,7 @@
 import { Checkbox } from "@jovi/ui/web";
 import { useSyncExternalStore } from "react";
 import { t } from "../../../i18n";
-import { getNewLookStore } from "../look-store";
-import { hasNewLookChoice } from "../new-look";
+import { getNewLookStore, hasNewLookChoice } from "../../new-look";
 
 /** "New look" in Settings > Appearance (B893), only while each person picks (ADR 0028). */
 export function NewLookCard() {

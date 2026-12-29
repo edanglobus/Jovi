@@ -67,6 +67,16 @@ describe("@jovi/ui/web StepPage", () => {
     view.done();
   });
 
+  // B917, spec 2026-12-28-1400-servlex-look
+  it("Given the new look, then the bars of the steps so far are blue; today's stay black", () => {
+    const view = mount(page);
+    const bar = (step: string) => view.host.querySelector(`[data-step="${step}"]`)?.className;
+
+    expect(bar("done")).toMatch(/\bbg-text-primary look:bg-step-accepted\b/);
+    expect(bar("open")).not.toContain("look:");
+    view.done();
+  });
+
   it("Given the aside, then it is hidden from screen readers, and not in the page under 900 px", () => {
     const wide = mount(page, 900);
     const shown = [...wide.host.querySelectorAll("p")].find((one) => one.textContent === "Picture");

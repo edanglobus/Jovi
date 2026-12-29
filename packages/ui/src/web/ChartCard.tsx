@@ -1,7 +1,7 @@
 // Web ChartCard (design v4 screens-ledger, insights): a card with a title, a line and one chart.
 import { type ReactElement, type ReactNode, useId } from "react";
 import { cn } from "./cn";
-import { LINE_SHADOW } from "./layer";
+import { FLAT, LINE_SHADOW } from "./layer";
 
 export type ChartCardHeadProps = {
   title: string;
@@ -64,7 +64,10 @@ function TintCard({ title, topic, line, note, children }: ChartCardProps) {
   return (
     <section
       aria-labelledby={titleId}
-      className="@container m-0 box-border flex min-w-0 flex-col overflow-clip rounded-sheet border border-chart-kept/15 bg-chart-card-tint font-sans"
+      className={cn(
+        "@container m-0 box-border flex min-w-0 flex-col overflow-clip rounded-sheet border border-chart-kept/15 bg-chart-card-tint font-sans",
+        FLAT,
+      )}
     >
       <div className="p-4 wrap-anywhere @min-[340px]:px-7 @min-[340px]:py-6">
         {topic ? <p className="m-0 text-body text-text-secondary">{topic}</p> : null}
@@ -94,6 +97,7 @@ function PlainCard({ children, note, noteAction, ...head }: ChartCardProps) {
       className={cn(
         "@container m-0 box-border min-w-0 rounded-sheet border border-border-default bg-bg-card font-sans",
         LINE_SHADOW,
+        FLAT,
       )}
     >
       <div

@@ -52,6 +52,8 @@ export const api = {
   /** Answers by route id; the ones below stand unless a test sets its own. */
   answers: {} as Record<string, (input: Input) => unknown>,
   table: (_body: Body): unknown => undefined,
+  /** The jobs of its last answer. */
+  rows: [] as JobsTableRow[],
 };
 export const auth = { businesses: {} as Record<string, string[]>, userId: null as string | null };
 
@@ -74,7 +76,10 @@ export const fakeApi = {
       api.sent.push({ id: route.id, method: route.method, path: route.path, input });
       if (route.id === "searchJobsTable") {
         api.asked.push(input.body ?? {});
-        return api.table(input.body ?? {});
+        const answer = await api.table(input.body ?? {});
+        api.rows =
+          (answer as { value?: { items: JobsTableRow[] } } | undefined)?.value?.items ?? [];
+        return answer;
       }
       const answer = api.answers[route.id];
       if (answer) return answer(input);
@@ -643,7 +648,9 @@ const COLUMNS = { job: 0, when: 1, tech: 2, status: 3, amount: 4, action: 5 };
 /** The lines of one cell of a table row. */
 export const cell = (row: Element, column: keyof typeof COLUMNS) =>
   lines(row.querySelectorAll("td")[COLUMNS[column]]);
-export const openButton = (row: Element) => row.querySelector<HTMLButtonElement>("button");
+/** The way into the job, not the box the line is chosen with (B927). */
+export const openButton = (row: Element) =>
+  row.querySelector<HTMLButtonElement>('button:not([role="checkbox"])');
 /** Each band as [title, "3 jobs · $565.00"]. */
 export const bands = () =>
   [...host.querySelectorAll('tbody th[scope="rowgroup"]')].map((one) => lines(one));

@@ -1,6 +1,6 @@
 import type { CustomerListItem, CustomerSearchPage } from "@jovi/shared";
 import { DataTable, type DataTableColumn, DataTableText } from "@jovi/ui/web";
-import type { ReactNode } from "react";
+import { type ReactNode, useMemo } from "react";
 import { t } from "../../../i18n";
 import { useNow } from "../../ui";
 import { cardLine, customerText, heldText, lastJobText, spentText } from "../customers";
@@ -51,6 +51,8 @@ export function CustomersTable({
   onMore,
   empty,
   outline = false,
+  isFound = false,
+  isNewLook = false,
 }: {
   page: CustomerSearchPage;
   timeZone: string;
@@ -63,14 +65,35 @@ export function CustomersTable({
   empty?: ReactNode;
   /** With `empty`: the shape of the rows to come. */
   outline?: boolean;
+  /** The rows are what a search found, not the latest. */
+  isFound?: boolean;
+  isNewLook?: boolean;
 }) {
   // Ticks each minute: at midnight "Today" becomes a date.
   const now = useNow();
+  const { items } = page;
+  const hasTitle = isNewLook && !isFound && items.length > 0;
+  const rows = useMemo(
+    () =>
+      hasTitle
+        ? {
+            groups: [
+              {
+                id: "latest",
+                title: t("customers.latest"),
+                titleStep: "accepted" as const,
+                rows: items,
+              },
+            ],
+          }
+        : { rows: items },
+    [hasTitle, items],
+  );
   return (
     <DataTable
       label={t("customers.title")}
       columns={columns(timeZone, now)}
-      rows={page.items}
+      {...rows}
       rowId={(customer) => customer.id}
       rowOpen={{
         label: (customer) => t("customers.open", { name: customerText(customer).top }),

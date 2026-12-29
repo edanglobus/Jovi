@@ -2,11 +2,10 @@
 // an export's result, and a month with no job.
 import type { OwnerInsights } from "@jovi/shared";
 import type { ReactNode } from "react";
-import { t } from "../../../i18n";
-import { EmptyState } from "../../ui";
 import type { OwnerPage } from "../hooks/use-owner-insights";
 import { ExportResult } from "./ExportResult";
 import { InsightStates } from "./InsightStates";
+import { NoJobs } from "./NoJobs";
 
 export function OwnerStates({
   page: { state, insights, month, banner, onRetryExport, onRetry },
@@ -23,12 +22,7 @@ export function OwnerStates({
   const cards = (held: OwnerInsights) =>
     state === "empty" ? (
       <>
-        <EmptyState
-          icon="chart"
-          title={t("insights.empty")}
-          body={t("insights.emptyBody")}
-          action={{ label: t("insights.changeRange"), onPress: () => month.onOpen(true) }}
-        />
+        <NoJobs onChange={() => month.onOpen(true)} />
         {whenEmpty?.(held)}
       </>
     ) : (

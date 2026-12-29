@@ -3,9 +3,12 @@
 // Words keep their `calendar.assign.*` keys.
 // Spec: agent-os/specs/2026-12-18-2131-shared-assign-helpers
 import {
+  addDays,
   businessClock,
   type CalendarJob,
+  DEFAULT_LOCALE,
   type FreeTech,
+  formatDay,
   isFreeTech,
   isGoneCode,
 } from "@jovi/shared";
@@ -27,6 +30,19 @@ export function timeLabel(minute: number): string {
 /** "3:10 PM" on the business clock. */
 export const timeText = (at: Date, timeZone: string): string =>
   timeLabel(businessClock(at, timeZone).minute);
+
+/** "8 AM", "12 PM" for the hour rail. */
+export const hourLabel = (hour: number): string =>
+  t(hour % 24 < 12 ? "calendar.hourAm" : "calendar.hourPm", {
+    hour: hour % 12 === 0 ? 12 : hour % 12,
+  });
+
+/** "5:15", no AM / PM: a tech's head ("free until 5:15"). */
+export const shortTime = (minute: number): string =>
+  t("calendar.timeShort", {
+    hour: Math.floor(minute / 60) % 12 === 0 ? 12 : Math.floor(minute / 60) % 12,
+    minute: String(minute % 60).padStart(2, "0"),
+  });
 
 /** "4:30–5:30 PM"; both periods when they differ ("11:30 AM–12:30 PM"). */
 export function rangeText(start: string, minutes: number, timeZone: string): string {
@@ -208,4 +224,12 @@ export function failureView<Send>(
     reason: assignErrorReason(code),
     onRetry: isNetworkFailure(code) ? () => retry(send) : undefined,
   };
+}
+
+/** "Today", "Tomorrow", "Fri, Jan 1". */
+export function dayName(day: string, now: Date, timeZone: string): string {
+  const today = businessClock(now, timeZone).day;
+  if (day === today) return t("jobs.band.today");
+  if (day === addDays(today, 1)) return t("jobs.band.tomorrow");
+  return formatDay(day, DEFAULT_LOCALE);
 }
