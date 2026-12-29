@@ -12,6 +12,7 @@ import {
 import { AmountInput, Button, ChoiceChips, FormNote, Segmented, space } from "@jovi/ui";
 import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { useSignedIn } from "../../auth";
 import { BottomSheet } from "../../shell";
 import { type PaidNote, useMarkJobPaid } from "../hooks/use-mark-job-paid";
@@ -39,6 +40,8 @@ export function MarkJobPaid({ businessId, job, canSend, onClose }: MarkJobPaidPr
   const asksWho = techName !== null || hasShare;
   const paid = useMarkJobPaid({ businessId, job, asksWho, onClose });
   const { draft, busy } = paid;
+  // Its sheet has an X.
+  const isNewLook = useIsNewLook();
   return (
     <BottomSheet
       title={sheetTitle(job)}
@@ -72,18 +75,22 @@ export function MarkJobPaid({ businessId, job, canSend, onClose }: MarkJobPaidPr
         >
           {paid.asksParts ? t("notPaid.sendAnyway") : sendLabel(draft, job.notPaid)}
         </Button>
-        <Button variant="secondary" disabled={busy} onPress={paid.onCancel}>
-          {t("close.cancel")}
-        </Button>
+        {isNewLook ? null : (
+          <Button variant="secondary" disabled={busy} onPress={paid.onCancel}>
+            {t("close.cancel")}
+          </Button>
+        )}
       </View>
     </BottomSheet>
   );
 }
 
 function WhoHasIt({ draft, techName, disabled, onChange }: Typing & { techName: string | null }) {
+  const isRound = useIsNewLook();
   return (
     <Segmented
       field
+      isRound={isRound}
       label={t("close.paidTo")}
       options={[
         {
@@ -115,6 +122,8 @@ function Said({ paid }: { paid: ReturnType<typeof useMarkJobPaid> }) {
 
 function Price({ draft, job, disabled, onChange }: Typing & { job: UnpaidJob }) {
   const tax = taxLine(draft, job.notPaid);
+  // The new look has the price at the start of the line.
+  const align = useIsNewLook() ? "start" : "center";
   return (
     <View>
       <AmountInput
@@ -124,7 +133,7 @@ function Price({ draft, job, disabled, onChange }: Typing & { job: UnpaidJob }) 
         disabled={disabled}
         onChangeText={(typed) => onChange((now) => ({ ...now, amount: typedAmount(typed) }))}
       />
-      {tax ? <FormNote align="center">{tax}</FormNote> : null}
+      {tax ? <FormNote align={align}>{tax}</FormNote> : null}
     </View>
   );
 }

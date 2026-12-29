@@ -1,6 +1,7 @@
 // Phone AmountInput (design/v4/ux-review/phone-close-job.png): the one amount a page is about, big and
 // in the middle, typed on the phone's number keys.
 import { Text, TextInput, View } from "react-native";
+import { useNewGroups } from "../group-look";
 import { useColors } from "../look";
 
 export type AmountInputProps = {
@@ -15,6 +16,15 @@ export type AmountInputProps = {
 };
 
 const TEXT = { textAlign: "center", fontVariant: ["tabular-nums"] } as const;
+/** The Servlex look: at the start of the line, as big as the page is about it ("The amount was different"). */
+const BIG = {
+  textAlign: "auto",
+  fontVariant: ["tabular-nums"],
+  fontSize: 44,
+  lineHeight: 52,
+  fontWeight: "700",
+  letterSpacing: -1,
+} as const;
 
 export function AmountInput({
   label,
@@ -24,8 +34,9 @@ export function AmountInput({
   disabled = false,
 }: AmountInputProps) {
   const colors = useColors();
+  const isNew = useNewGroups();
   return (
-    <View className="items-center gap-1">
+    <View className={isNew ? "px-1" : "items-center gap-1"}>
       {/* The field says its label itself. */}
       <Text aria-hidden className="font-sans text-body-small text-text-tertiary">
         {label}
@@ -41,7 +52,7 @@ export function AmountInput({
         // A new press types the amount again, as a calculator does.
         selectTextOnFocus
         maxLength={12}
-        style={TEXT}
+        style={isNew ? BIG : TEXT}
         className="min-h-14 w-full py-0 font-sans text-display text-text-primary"
       />
     </View>

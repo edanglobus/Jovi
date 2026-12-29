@@ -16,6 +16,7 @@ import {
 } from "../../../test/screen.fake";
 import { JobsList } from "./screens/JobsList";
 
+vi.mock("../appearance", () => ({ useIsNewLook: () => false }));
 vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
 vi.mock("react-native", async () => (await import("../../../test/screen.fake")).reactNative());
 vi.mock("react-native-safe-area-context", async () =>

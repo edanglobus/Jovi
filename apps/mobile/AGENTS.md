@@ -79,6 +79,8 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 
 ## Today (B352, `features/today`)
 
+- Jobs in the new look (B948): `search/jobs-look.ts` says a row and a group's color, `jobs-tab.ts` the words and buttons of both looks. The
+  shell `BottomSheet` has an X there, so a sheet with only a Cancel under it leaves that button out (`useIsNewLook`)
 - Two pages until B920 (ADR 0028): `TodayPage` picks. The new one is `OwnerDayScreen` (B899): `use-owner-day.ts` reads,
   `ownerDay` of `@jovi/shared` says what matters most and each job's step, `features/board/day-look.ts` words it
 - The new Today of a tech is `TechDayScreen` (B900): `tech-job/tech-day.ts` words the day, `tech-job/offer-rail.ts` holds the

@@ -22,6 +22,8 @@ import {
 } from "../../../test/screen.fake";
 import MoneyRoute from "../../app/(tabs)/money";
 
+const shown = vi.hoisted(() => ({ isNewLook: false }));
+vi.mock("../appearance", () => ({ useIsNewLook: () => shown.isNewLook }));
 vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
 vi.mock("react-native", async () => (await import("../../../test/screen.fake")).reactNative());
 vi.mock("react-native-safe-area-context", async () =>
@@ -160,6 +162,7 @@ const routes = () => ({
 });
 
 beforeEach(async () => {
+  shown.isNewLook = false;
   await start(NOW);
   signInAs(seen.userId);
   seen.businesses = { [A]: ALL };
@@ -702,5 +705,29 @@ describe("a refusal (B566)", () => {
 
     expect(held).toBe(true);
     expect(page.text()).not.toContain("10 jobs to settle");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-28-1400-servlex-look, "Jobs on the phone" (B948)
+describe("the list in the new look", () => {
+  type Row = { title: string; end?: object; action?: { label: string; onPress: () => void } };
+  const rowOf = (page: Page, title: string) =>
+    (page.parts("JobRow") as unknown as Row[]).find((row) => row.title === title);
+
+  it("Given open jobs, then a customer's row has Mark paid, a tech's has its money, and customers are red", async () => {
+    shown.isNewLook = true;
+    const page = await openList();
+
+    expect(page.parts("GroupCard")[0]).toMatchObject({
+      title: "Customers owe you",
+      titleStep: "late",
+    });
+    expect(rowOf(page, "Oak Cafe")?.action).toMatchObject({
+      label: "Mark paid",
+      spoken: "Mark paid for Oak Cafe",
+      disabled: false,
+    });
+    expect(rowOf(page, "James Carter")).toMatchObject({ end: { top: "$120.00" } });
+    expect(rowOf(page, "James Carter")?.action).toBeUndefined();
   });
 });

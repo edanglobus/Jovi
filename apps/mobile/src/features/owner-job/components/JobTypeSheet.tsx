@@ -2,6 +2,7 @@
 // length, and Cancel. Rows and words come from ../edit-job.ts; the types from New job's read.
 import type { JobDetail } from "@jovi/shared";
 import { Button, GroupCard, ListRow } from "@jovi/ui";
+import { useIsNewLook } from "../../appearance";
 import { isOffline } from "../../auth";
 import { useJobTypes } from "../../new-job";
 import { BottomSheet } from "../../shell";
@@ -20,6 +21,8 @@ export function JobTypeSheet({
   onPick: (type: PickedType) => void;
   onClose: () => void;
 }) {
+  // Its sheet has an X.
+  const hasX = useIsNewLook();
   const read = useJobTypes(job.businessId);
   const words = jobTypeSheetWords();
   const types = read.data;
@@ -48,9 +51,11 @@ export function JobTypeSheet({
           ))}
         </GroupCard>
       )}
-      <Button variant="tertiary" onPress={onClose}>
-        {words.cancel}
-      </Button>
+      {hasX ? null : (
+        <Button variant="tertiary" onPress={onClose}>
+          {words.cancel}
+        </Button>
+      )}
     </BottomSheet>
   );
 }

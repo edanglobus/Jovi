@@ -316,3 +316,18 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 - [x] Given a business a customer can answer, then every customer email says "Reply to this email"; an estimate and an invoice also give the phone; with neither, nothing
 - [x] Given a customer email, then its address, why it came and Unsubscribe are in the same card, Unsubscribe last
 - [x] Given an invite, then it greets by first name, has no picture, and says neither who invited nor the percent
+
+## Jobs on the phone, and money on a job (B948)
+
+Edan, 2026-12-29, of the Not paid screens: "the design looked like the old design that we had, not the new design".
+
+- [x] Given Jobs, then each group's title has the color of what it holds, a row has its customer alone in the title, and at its end the time or the money over the step's word
+- [x] Given a job that needs something, then its line says why (red: late or not paid, orange: the rest) with the one button it had
+- [x] Given a pressed filter, then its pill is full of its color; with Not paid every title is red
+- [x] Given Close the job with another amount, then the price is big, every way to pay and Not paid yet are pills in one row, and it sends what it sent
+- [x] Given Mark paid, then it is a bottom sheet with an X, as the other questions of the new look; so are all small sheets
+- [x] Given Jobs to settle, then its groups and rows are those of Jobs, and a saved list has its buttons off
+
+## The iPhone version for the test (B906)
+
+- [x] Given a `testflight` build, then each person picks the new look on their own phone, and a store build stays on today's

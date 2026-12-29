@@ -1,10 +1,11 @@
 // The groups of the jobs to settle (design v4 phone-12): customers with Mark paid, then each tech with
 // Settle up on the band. 2 jobs show, then "4 more jobs".
 import { type SettleGroup, settleGroupJobs, tokens } from "@jovi/shared";
-import { Button, GroupCard, ListRow, TextLink, themed } from "@jovi/ui";
+import { Button, GroupCard, ListRow, TextLink, themed, JobRow as UiJobRow } from "@jovi/ui";
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import {
   type SettleGroupView,
   type SettleJobView,
@@ -43,13 +44,14 @@ function Group({
   onTech,
 }: Acts & { group: SettleGroup; groups: SettleGroup[]; look: SettleLook }) {
   const [isOpen, setIsOpen] = useState(false);
-  const { title, line, amount, settle } = settleGroupView(group, look, groups);
+  const { title, titleStep, line, amount, settle } = settleGroupView(group, look, groups);
   const { jobs, hidden, elsewhere } = settleGroupJobs(group, isOpen);
   const { techId } = group;
   const isCutOff = elsewhere > 0 && techId === null;
   return (
     <GroupCard
       title={title}
+      titleStep={titleStep}
       line={line}
       {...(amount !== undefined && { amount })}
       hasBoxedAction
@@ -104,7 +106,29 @@ function JobRow({
   onMarkPaid: Acts["onMarkPaid"];
 }) {
   const styles = useStyles();
+  const isNewLook = useIsNewLook();
   const { title, line, isLate, amount, toPay } = job;
+  if (isNewLook) {
+    const end = amount && { top: amount.text, ...(amount.owes && { under: amount.owes }) };
+    return (
+      <UiJobRow
+        title={title}
+        line={line}
+        lineColor={isLate ? "late" : undefined}
+        end={end ?? undefined}
+        action={
+          toPay
+            ? {
+                label: t("money.markPaid.button"),
+                spoken: t("money.markPaid.for", { name: title }),
+                disabled: !canSend,
+                onPress: () => onMarkPaid(toPay),
+              }
+            : undefined
+        }
+      />
+    );
+  }
   return (
     <ListRow
       title={title}

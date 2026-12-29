@@ -15,7 +15,7 @@ describe("Close the job on one page", () => {
   it("Given a done close, then amount, split, tax, parts, photo, the note for next time and email are on one page over one button", () => {
     const form = read("./components/CloseForm.tsx");
     const places = [
-      "<PaidCard",
+      "<Paid",
       "<SplitCard",
       "<TaxRow",
       "<PartsRow",

@@ -35,7 +35,7 @@ export function StepGroup({ title, color, end, children, more }: StepGroupProps)
         ))}
         {more ? (
           <View>
-            <View className={line} />
+            {rows.length > 0 ? <View className={line} /> : null}
             <DimmingPressable
               role="button"
               onPress={more.onPress}
