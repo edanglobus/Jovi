@@ -2,12 +2,12 @@
 // (v4 B347, `StatStrip`, `DataTable`, `GroupCard`). The API decides every number.
 import { DRAWER_ROOM } from "@jovi/ui/web";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
-import type { ReactElement } from "react";
+import { type ReactElement, useState } from "react";
 import { personName, t } from "../../../i18n";
 import { useIsNewLook } from "../../new-look";
 import { Banner, EmptyState, ErrorState, LoadingState, OfflineBanner, PageHeader } from "../../ui";
 import { LookBack } from "../components/LookBack";
-import { NewMoneyBody } from "../components/NewMoneyBody";
+import { type MoneyTab, MoneyTabs, NewMoneyBody } from "../components/NewMoneyBody";
 import { OwesStrip } from "../components/OwesStrip";
 import { QuestionsDrawer } from "../components/QuestionsDrawer";
 import { QuestionsLine } from "../components/QuestionsLine";
@@ -54,7 +54,15 @@ function MissedSettleUp({ view }: { view: MoneyView }) {
 }
 
 /** What shows under the header for each state. */
-function Body({ view, isPanelOpen }: { view: MoneyView; isPanelOpen: boolean }) {
+function Body({
+  view,
+  isPanelOpen,
+  isLookingBack,
+}: {
+  view: MoneyView;
+  isPanelOpen: boolean;
+  isLookingBack: boolean;
+}) {
   const isNewLook = useIsNewLook();
   const { state, balances, timeZone } = view;
   if (state === "loading") return <LoadingState label={t("money.loading")} />;
@@ -68,7 +76,12 @@ function Body({ view, isPanelOpen }: { view: MoneyView; isPanelOpen: boolean }) 
       <>
         <StateBanner view={view} />
         <MissedSettleUp view={view} />
-        <NewMoneyBody view={view} balances={balances} timeZone={timeZone} />
+        <NewMoneyBody
+          view={view}
+          balances={balances}
+          timeZone={timeZone}
+          isLookingBack={isLookingBack}
+        />
       </>
     );
   }
@@ -150,14 +163,29 @@ function openPanel(view: MoneyView): ReactElement | null {
   );
 }
 
+/** The balances are on the page, not a loader or an error in their place. */
+const isShown = ({ state, balances, timeZone }: MoneyView) =>
+  state !== "loading" &&
+  state !== "error" &&
+  state !== "no_access" &&
+  Boolean(balances) &&
+  timeZone !== null;
+
 /** The page without the data hook, so it renders from any view. */
 export function MoneyPanel({ view }: { view: MoneyView }) {
   const panel = openPanel(view);
+  const isNewLook = useIsNewLook();
+  const [tab, setTab] = useState<MoneyTab>("settle");
+  const hasTabs = isNewLook && view.canLookBack && isShown(view);
   return (
     <>
       {/* Its own layer, so nothing here is over an open panel, which keeps its room free. */}
       <div className={panel ? DRAWER_ROOM : undefined} style={{ isolation: "isolate" }}>
-        <PageHeader title={t("money.title")} subtitle={t("money.subtitle")} />
+        <PageHeader
+          title={t("money.title")}
+          subtitle={t("money.subtitle")}
+          tools={hasTabs ? <MoneyTabs tab={tab} onTab={setTab} /> : null}
+        />
         {view.state === "no_access" ? (
           <EmptyState icon="user" title={t("money.noAccess")} body={t("money.noAccessBody")} />
         ) : (
@@ -169,7 +197,11 @@ export function MoneyPanel({ view }: { view: MoneyView }) {
                 onPress={view.onOpenQuestions}
               />
             ) : null}
-            <Body view={view} isPanelOpen={panel !== null} />
+            <Body
+              view={view}
+              isPanelOpen={panel !== null}
+              isLookingBack={hasTabs && tab === "look_back"}
+            />
           </>
         )}
       </div>

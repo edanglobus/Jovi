@@ -103,4 +103,32 @@ describe("@jovi/ui/web PageHeader", () => {
     expect(focused).toBe(host.querySelector("h1"));
     expect(host.querySelector("h1")?.tabIndex).toBe(-1);
   });
+
+  // Spec: agent-os/specs/2026-12-28-1400-servlex-look, "The whole window on the web" (B952)
+  it("Given `tools`, then they come after the buttons, in the same top", () => {
+    const host = mount(
+      <PageHeader
+        title="Jobs"
+        actions={<button type="button">New job</button>}
+        tools={<input aria-label="Search" />}
+      />,
+    );
+
+    const header = host.querySelector("header");
+    const button = host.querySelector("button");
+    const search = host.querySelector("input");
+    expect(header?.contains(search)).toBe(true);
+    expect(button && search ? button.compareDocumentPosition(search) : 0).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
+  it("Given a wide window in the new look, then the top stays, with tools and without", () => {
+    const plain = mount(<PageHeader title="Jobs" />);
+    const withTools = mount(<PageHeader title="Jobs" tools="Search" />);
+
+    for (const host of [plain, withTools]) {
+      expect(host.firstElementChild?.className).toContain("wide:sticky");
+    }
+  });
 });

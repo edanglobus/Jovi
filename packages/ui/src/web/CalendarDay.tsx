@@ -1,7 +1,7 @@
 // Web CalendarDay (design v4 web-calendar-day): the hours at the start and a column per tech, each
 // job placed by its time. It scrolls in its own box, under the names and beside the hours, and opens
 // at the current time.
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Avatar } from "./Avatar";
 import {
   BLOCK_GAP,
@@ -47,6 +47,8 @@ export type CalendarDayProps = {
   columns: readonly CalendarDayColumn[];
   /** The new look: the names on the page over one gray plane, no lines between the techs. */
   isPlain?: boolean | undefined;
+  /** As high as its box, which has a height: a short day has higher hours. */
+  isFull?: boolean | undefined;
 };
 
 const HEAD_HEIGHT = 68;
@@ -65,6 +67,23 @@ const HOURS_WIDTH = 72;
 /** Today opens this many hours before the current one. */
 const HOURS_BEFORE_NOW = 2;
 
+/** The height of an hour: more than the least when the whole day fits the box with room to spare. */
+export const hourHeightIn = (boxHeight: number, hours: number): number =>
+  Math.max(HOUR_HEIGHT, Math.floor((boxHeight - HEAD_HEIGHT - FOOT) / Math.max(hours, 1)));
+
+function useHourHeight(box: RefObject<HTMLDivElement | null>, isFull: boolean, hours: number) {
+  const [boxHeight, setBoxHeight] = useState(0);
+  useLayoutEffect(() => {
+    const shown = box.current;
+    if (!shown || !isFull || typeof ResizeObserver === "undefined") return;
+    setBoxHeight(shown.clientHeight);
+    const sizes = new ResizeObserver(() => setBoxHeight(shown.clientHeight));
+    sizes.observe(shown);
+    return () => sizes.disconnect();
+  }, [box, isFull]);
+  return isFull ? hourHeightIn(boxHeight, hours) : HOUR_HEIGHT;
+}
+
 export function CalendarDay({
   label,
   fromHour,
@@ -72,26 +91,28 @@ export function CalendarDay({
   now,
   columns,
   isPlain = false,
+  isFull = false,
 }: CalendarDayProps) {
-  const topOf = (minute: number) => ((minute - fromHour * 60) / 60) * HOUR_HEIGHT;
+  const scroller = useRef<HTMLDivElement>(null);
+  const hourHeight = useHourHeight(scroller, isFull, hours.length - 1);
+  const topOf = (minute: number) => ((minute - fromHour * 60) / 60) * hourHeight;
   const blocks = columns.flatMap((column) => column.blocks);
   // A short job at the end of the day is taller than its time.
   const bodyHeight = Math.max(
-    (hours.length - 1) * HOUR_HEIGHT + FOOT,
-    ...blocks.map((one) => topOf(one.startMinute) + blockHeight(one) + 2 * BLOCK_GAP),
+    (hours.length - 1) * hourHeight + FOOT,
+    ...blocks.map((one) => topOf(one.startMinute) + blockHeight(one, hourHeight) + 2 * BLOCK_GAP),
   );
   const shownNow =
     now && topOf(now.minute) >= 0 && now.minute <= (fromHour + hours.length - 1) * 60 ? now : null;
   // Once per day shown: a new read of the same day, or the clock, leaves the page where the person put
   // it. A read with an earlier job adds hours over it: the same hours stay in view.
-  const scroller = useRef<HTMLDivElement>(null);
   const placed = useRef<{ label: string; fromHour: number } | null>(null);
   useLayoutEffect(() => {
     if (!scroller.current) return;
     const before = placed.current;
     placed.current = { label, fromHour };
     if (before?.label === label) {
-      scroller.current.scrollTop += (before.fromHour - fromHour) * HOUR_HEIGHT;
+      scroller.current.scrollTop += (before.fromHour - fromHour) * hourHeight;
       return;
     }
     const hour = shownNow ? Math.floor(shownNow.minute / 60) - HOURS_BEFORE_NOW : fromHour;
@@ -108,7 +129,8 @@ export function CalendarDay({
       style={{ scrollPaddingBlockStart: HEAD_HEIGHT, scrollPaddingInlineStart: HOURS_WIDTH }}
       // The page's title and toolbar are over it.
       className={cn(
-        "max-h-[max(400px,calc(100dvh-200px))] look:max-h-[max(360px,calc(100dvh-264px-var(--over-grid,0px)))] overflow-auto rounded-card bg-bg-card font-sans",
+        isFull ? "h-full" : "max-h-[max(400px,calc(100dvh-200px))]",
+        "box-border overflow-auto rounded-card bg-bg-card font-sans",
         isPlain ? "pictured:px-2" : "border border-solid border-border-default",
       )}
     >
@@ -141,7 +163,7 @@ export function CalendarDay({
             Math.abs((fromHour + index) * 60 - shownNow.minute) < NOW_ROOM_MINUTES ? null : (
               <span
                 key={hour}
-                style={{ insetBlockStart: HEAD_HEIGHT + (index * HOUR_HEIGHT || FIRST_LABEL_TOP) }}
+                style={{ insetBlockStart: HEAD_HEIGHT + (index * hourHeight || FIRST_LABEL_TOP) }}
                 className="absolute end-3 -translate-y-1/2 text-caption font-[400] whitespace-nowrap text-text-quaternary"
               >
                 {hour}
@@ -158,7 +180,7 @@ export function CalendarDay({
           ) : null}
         </div>
         {columns.map((column) => (
-          <Column key={column.id} {...{ column, bodyHeight, topOf, isPlain }} />
+          <Column key={column.id} {...{ column, bodyHeight, hourHeight, topOf, isPlain }} />
         ))}
       </div>
     </div>
@@ -168,11 +190,13 @@ export function CalendarDay({
 function Column({
   column,
   bodyHeight,
+  hourHeight,
   topOf,
   isPlain,
 }: {
   column: CalendarDayColumn;
   bodyHeight: number;
+  hourHeight: number;
   topOf: (minute: number) => number;
   isPlain: boolean;
 }) {
@@ -211,7 +235,7 @@ function Column({
       <div
         style={{
           blockSize: bodyHeight,
-          backgroundImage: `repeating-linear-gradient(to bottom, transparent 0 ${HOUR_HEIGHT - 1}px, var(${isPlain ? "--color-border-default" : "--color-bg-selected"}) ${HOUR_HEIGHT - 1}px ${HOUR_HEIGHT}px)`,
+          backgroundImage: `repeating-linear-gradient(to bottom, transparent 0 ${hourHeight - 1}px, var(${isPlain ? "--color-border-default" : "--color-bg-selected"}) ${hourHeight - 1}px ${hourHeight}px)`,
         }}
         className={cn("relative", isPlain && "bg-bg-page")}
       >
@@ -227,7 +251,7 @@ function Column({
               onClick={slot.onPick}
               style={{
                 insetBlockStart: topOf(slot.startMinute),
-                blockSize: (slot.minutes / 60) * HOUR_HEIGHT,
+                blockSize: (slot.minutes / 60) * hourHeight,
               }}
               // The color stops over the hour's line; the press does not.
               className="absolute inset-x-0 box-border cursor-pointer bg-clip-content pb-px hover:bg-bg-hover"
@@ -235,9 +259,9 @@ function Column({
           ))}
         </div>
         {blocks.map(({ lane, ...block }) => (
-          <Block key={block.id} block={block} top={topOf(block.startMinute)} lane={lane} />
+          <Block key={block.id} {...{ block, lane, hourHeight }} top={topOf(block.startMinute)} />
         ))}
-        {preview ? <Preview preview={preview} top={topOf(preview.startMinute)} /> : null}
+        {preview ? <Preview {...{ preview, hourHeight }} top={topOf(preview.startMinute)} /> : null}
       </div>
     </div>
   );
@@ -246,10 +270,12 @@ function Column({
 function Block({
   block,
   top,
+  hourHeight,
   lane,
 }: {
   block: CalendarBlock;
   top: number;
+  hourHeight: number;
   lane: { lane: number; of: number };
 }) {
   const { id, title, line, step, onOpen, startMinute, minutes } = block;
@@ -264,7 +290,7 @@ function Block({
       className="absolute z-[1]"
       style={{
         insetBlockStart: top + BLOCK_GAP,
-        blockSize: blockHeight(block),
+        blockSize: blockHeight(block, hourHeight),
         insetInlineStart: `calc(${(lane.lane / lane.of) * 100}% + 3px)`,
         inlineSize: `calc(${100 / lane.of}% - 6px)`,
       }}
@@ -316,9 +342,11 @@ export function CalendarHead({
 function Preview({
   preview,
   top,
+  hourHeight,
 }: {
   preview: NonNullable<CalendarDayColumn["preview"]>;
   top: number;
+  hourHeight: number;
 }) {
   const block = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -333,7 +361,7 @@ function Preview({
       aria-hidden="true"
       style={{
         insetBlockStart: top + BLOCK_GAP,
-        minBlockSize: (preview.minutes / 60) * HOUR_HEIGHT - 2 * BLOCK_GAP,
+        minBlockSize: (preview.minutes / 60) * hourHeight - 2 * BLOCK_GAP,
       }}
       className="pointer-events-none absolute inset-x-[7px] box-border rounded-control border border-dashed border-fg-brand bg-bg-brand-selected px-3 py-2 text-text-link"
     >

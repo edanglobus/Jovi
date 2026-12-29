@@ -42,6 +42,21 @@
   }
 }
 
+/* The new look in any wider window (B952): the page uses all of it, under a low top that stays. */
+@custom-variant wide {
+  @media (width >= 600px) {
+    &:where([data-new-look="on"] *, [data-background="servlex"] *) {
+      @slot;
+    }
+  }
+}
+/* `--page-top` is the height of that top (PageHeader). What the keys move to never stops under it. */
+@media (width >= 600px) {
+  :root[data-new-look="on"] {
+    scroll-padding-block-start: var(--page-top, 0px);
+  }
+}
+
 /* Room for the bar at the foot of a phone's window (TabBar), for what stays over the page's end. */
 :root:has(.tab-bar) {
   --tab-bar-room: 72px;

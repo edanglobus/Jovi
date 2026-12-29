@@ -116,7 +116,15 @@
 /* By the room of the page: an open panel takes the end of it. */
 @container today (min-width: 860px) {
   .today-columns {
-    grid-template-columns: minmax(0, 1fr) 264px;
+    grid-template-columns: minmax(0, 1fr) clamp(264px, 24cqi, 400px);
+  }
+  /* The team stays beside the jobs, and scrolls by itself when it is long (B952). */
+  .today-columns > .today-side {
+    position: sticky;
+    inset-block-start: var(--page-top, 0px);
+    box-sizing: border-box;
+    max-block-size: calc(100dvh - var(--page-top, 0px) - var(--space-lg));
+    overflow-y: auto;
   }
 }
 @media (forced-colors: active) {

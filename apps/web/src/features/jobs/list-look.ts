@@ -97,7 +97,7 @@ function paidCell(job: JobsTableRow): Cell | null {
     return { color: "waiting", words: t("jobs.amount.estimate") };
   }
   if (job.unpaidInvoice) return { color: "accepted", words: t("jobs.list.invoiceSent") };
-  if (job.notPaid) return { color: "waiting", words: t("jobs.list.notPaid") };
+  if (job.notPaid) return { color: "late", words: t("jobs.list.notPaid") };
   if (job.status !== "done" || !job.paymentMethod) return null;
   return { color: "done", words: t(`jobs.list.paid.${job.paymentMethod}`) };
 }

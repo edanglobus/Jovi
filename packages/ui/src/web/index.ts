@@ -173,6 +173,7 @@ export {
 export { OutlineChart, type OutlineChartProps } from "./OutlineChart";
 export { OutlineRows, type OutlineRowsProps } from "./OutlineRows";
 export { PageHeader, type PageHeaderProps, pageHeading } from "./PageHeader";
+export { PaidMark, type PaidMarkProps } from "./PaidMark";
 export { PasswordInput, type PasswordInputProps } from "./PasswordInput";
 export { PeekOver, type PeekOverProps } from "./PeekOver";
 export { PeriodPicker, type PeriodPickerProps } from "./PeriodPicker";

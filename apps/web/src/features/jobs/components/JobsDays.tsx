@@ -8,6 +8,7 @@ import {
   JobListLine,
   JobRow,
   type LineBox,
+  PaidMark,
   StepCard,
   StepCell,
   StepTitle,
@@ -263,6 +264,7 @@ function Day({
 }: { group: ListGroup } & RowActions) {
   const id = useId();
   const isPhone = usePhoneWindow();
+  const [isOpen, setIsOpen] = useState(true);
   if (isPhone) {
     return (
       <StepCard {...{ title, color, end }}>
@@ -274,14 +276,21 @@ function Day({
   }
   return (
     <section aria-labelledby={id}>
-      <StepTitle id={id} color={color} {...(end && { end })}>
+      <StepTitle
+        id={id}
+        color={color}
+        {...(end && { end })}
+        fold={{ isOpen, onToggle: () => setIsOpen(!isOpen) }}
+      >
         {title}
       </StepTitle>
-      <ul className="jobs-day-rows">
-        {rows.map((row) => (
-          <Line key={row.job.id} row={row} {...actions} />
-        ))}
-      </ul>
+      {isOpen ? (
+        <ul className="jobs-day-rows">
+          {rows.map((row) => (
+            <Line key={row.job.id} row={row} {...actions} />
+          ))}
+        </ul>
+      ) : null}
     </section>
   );
 }
@@ -362,7 +371,7 @@ function Line({ row, ...actions }: { row: ListRow } & RowActions) {
         canMarkPaid ? (
           <MarkPaid row={row} onMarkPaid={actions.onMarkPaid} />
         ) : paid ? (
-          <StepCell color={paid.color}>{paid.words}</StepCell>
+          <PaidMark color={paid.color}>{paid.words}</PaidMark>
         ) : null
       }
     />

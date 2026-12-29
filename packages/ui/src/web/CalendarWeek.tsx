@@ -59,28 +59,40 @@ export type CalendarWeekProps = {
   rows: readonly CalendarWeekRow[];
   /** The new look: "No tech" in its step's color. */
   isPlain?: boolean | undefined;
+  /** At most as high as its box, which has a height: it scrolls inside, under the days. */
+  isFull?: boolean | undefined;
 };
 
 const LINE = "border-0 border-solid border-border-default";
 const TODAY = "bg-bg-page/50";
 const FIRST = "sticky start-0 z-[2] w-[156px] bg-bg-surface";
 
-export function CalendarWeek({ label, days, rows, isPlain }: CalendarWeekProps) {
+export function CalendarWeek({ label, days, rows, isPlain, isFull = false }: CalendarWeekProps) {
   return (
-    <div className="overflow-x-auto rounded-card border border-solid border-border-default bg-bg-card font-sans">
+    <div
+      className={cn(
+        "box-border rounded-card border border-solid border-border-default bg-bg-card font-sans",
+        isFull ? "isolate max-h-full overflow-auto" : "overflow-x-auto",
+      )}
+    >
       <table
         aria-label={label}
         className="m-0 w-full min-w-[940px] table-fixed border-separate border-spacing-0"
       >
         <thead>
           <tr>
-            <td className={cn("p-0", FIRST)} />
+            <td className={cn("p-0", FIRST, isFull && "top-0 z-[4]")} />
             {days.map((day) => (
               <th
                 key={day.id}
                 scope="col"
                 aria-current={day.isToday ? "date" : undefined}
-                className={cn(LINE, "h-16 border-s p-0 text-start", day.isToday && TODAY)}
+                className={cn(
+                  LINE,
+                  "h-16 border-s p-0 text-start",
+                  isFull && "sticky top-0 z-[3] border-b bg-bg-card",
+                  day.isToday && (isFull ? "bg-bg-page" : TODAY),
+                )}
               >
                 <button
                   type="button"

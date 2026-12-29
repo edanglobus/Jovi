@@ -21,7 +21,12 @@
 
 /* The new look (ADR 0028): a white page beside a gray menu. A picked background keeps its own color. */
 [data-new-look="on"][data-background="servlex"] .shell-page {
+  --page-fill: var(--color-bg-surface);
   background: var(--color-bg-surface);
+}
+/* What stays while the page scrolls (B952) has the color at the drawing's top. */
+[data-new-look="on"]:not([data-background="servlex"]) .shell-page {
+  --page-fill: var(--color-bg-top);
 }
 /* In a phone's window the page is gray and its cards are white, as in the phone app (B951). */
 @media (width < 600px) {

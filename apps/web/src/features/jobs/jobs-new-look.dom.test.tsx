@@ -156,6 +156,29 @@ describe("Jobs in the new look", () => {
     expect(isOpen()).toBe(true);
   });
 
+  // The whole window on the web (B952).
+  it("Given a day's title is pressed, then its jobs go and their count stays; pressed again they are back", async () => {
+    await open(<JobsPage />);
+    const today = () => named(document, "Today");
+
+    await press(today());
+    expect(today()?.getAttribute("aria-expanded")).toBe("false");
+    expect(titles()).toEqual(["Needs you1 job", "Today4 jobs", "Tomorrow1 job"]);
+    expect(shown()).not.toContain("James Carter");
+
+    await press(today());
+    expect(shown()).toContain("James Carter");
+  });
+
+  it("Given the list, then its views, search and Filters are in the page's top", async () => {
+    await open(<JobsPage />);
+
+    const top = document.querySelector("h1")?.closest("header");
+    expect(top?.querySelector('input[type="search"]')).not.toBeNull();
+    expect(top?.textContent).toContain("Not paid");
+    expect(top?.textContent).toContain("Filters");
+  });
+
   it("Given All, To do, Done or Not paid is pressed, then the list is asked for that", async () => {
     await open(<JobsPage />);
     expect(pills()).toEqual(["All", "To do", "Done", "Not paid"]);

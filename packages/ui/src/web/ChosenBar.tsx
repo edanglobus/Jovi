@@ -40,7 +40,7 @@ export function ChosenBar({ count, label, actions, clear }: ChosenBarProps) {
     <section
       aria-label={label}
       className={cn(
-        "sticky bottom-[calc(16px+var(--tab-bar-room,0px))] z-10 order-1 m-0 box-border flex max-w-full flex-wrap items-center gap-1 justify-self-center rounded-[26px] bg-text-primary py-2 ps-5 pe-2 font-sans text-text-on-action",
+        "sticky bottom-[calc(16px+var(--tab-bar-room,0px))] z-10 order-1 m-0 box-border flex max-w-full flex-wrap items-center gap-1 self-center justify-self-center rounded-[26px] bg-text-primary py-2 ps-5 pe-2 font-sans text-text-on-action",
         FLOAT_SHADOW,
       )}
     >

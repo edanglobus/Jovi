@@ -31,9 +31,6 @@ import { useSlots } from "../hooks/use-slots";
 import { useTechsNow } from "../hooks/use-techs-now";
 import { hasTimeAhead } from "../slot";
 
-/** The height of the note over an empty day with the gap under it; CalendarDay takes it off its own. */
-const NOTE_ROOM = "80px";
-
 /** Keeps the line's height while there is nothing to count, so the page does not jump. */
 const NO_LINE = "\u00a0";
 
@@ -140,10 +137,7 @@ export function CalendarPage() {
     );
     if (!canAdd) return grid;
     return (
-      // The grid gives the note its room, so the page still fits the window.
-      <div
-        style={{ display: "grid", gap: "var(--space-lg)", ["--over-grid" as string]: NOTE_ROOM }}
-      >
+      <div className="calendar-free">
         <EmptyNote
           icon="calendar"
           title={t("calendar.free")}
@@ -154,22 +148,37 @@ export function CalendarPage() {
     );
   };
 
+  const toolbar = (
+    <Toolbar
+      {...days.toolbar}
+      view={view}
+      isInHeader={isNewLook}
+      onToday={days.onToday}
+      onView={setView}
+    />
+  );
   return (
     <>
       {/* Its own layer, so the banners stay under an open panel, which keeps its room free. */}
       <div
-        className={side.job || assign.drawer ? DRAWER_ROOM : undefined}
+        className={[
+          isNewLook && !isPhone && "calendar-full",
+          (side.job || assign.drawer) && DRAWER_ROOM,
+        ]
+          .filter(Boolean)
+          .join(" ")}
         style={{ isolation: "isolate" }}
       >
         <LateAssigns late={late} />
         <PageHeader
           title={t("calendar.title")}
           subtitle={calendar ? countLine(view, { calendar, now, look }) : NO_LINE}
+          {...(isNewLook && { tools: toolbar })}
         />
-        <Toolbar {...days.toolbar} view={view} onToday={days.onToday} onView={setView} />
+        {isNewLook ? null : toolbar}
         <DayStrip strip={days.strip} onDay={days.onDay} />
         <StateBanner state={state} onRetry={retry} />
-        {body()}
+        <div className="calendar-body">{body()}</div>
       </div>
       <JobSide view={side} />
       {assign.drawer ? <AssignDrawer {...assign.drawer} /> : null}

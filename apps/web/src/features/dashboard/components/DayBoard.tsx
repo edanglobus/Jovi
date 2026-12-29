@@ -21,11 +21,12 @@ import {
   useFocusOnMoved,
   useOwnStep,
 } from "../../jobs";
-import { usePhoneWindow } from "../../ui";
+import { usePhoneWindow, useTallWindow } from "../../ui";
 import {
   cardNumbers,
   cardProgress,
   cardWords,
+  type DayGroup,
   type DayOfBoard,
   type DayRow,
   dayGroups,
@@ -90,6 +91,7 @@ export function DayBoard({
   const calendar = schedule.show === "ready" ? schedule.calendar : null;
   const groups = dayGroups(of, only);
   const later = only ? null : laterGroup(of);
+  const fits = useDayFits(groups);
   // As it is now: its tech can press On my way while it is held.
   const dragged =
     [...groups, ...(later ? [later] : [])]
@@ -146,7 +148,7 @@ export function DayBoard({
               key={`${group.id} ${picked.key}`}
               group={group}
               isPhone={isPhone}
-              showsAll={only !== null || (group.id === "done" && groups.length === 1)}
+              showsAll={only !== null || fits || (group.id === "done" && groups.length === 1)}
               {...actions}
             />
           ))}
@@ -178,6 +180,19 @@ export function DayBoard({
       <GiveCheck give={give} me={me} calendar={calendar} onPickAnother={onAssign} />
     </div>
   );
+}
+
+/** Over the jobs: the page's top, Get started, the blue card and the bar of steps. */
+const OVER_JOBS = 330;
+const GROUP = 56;
+const ROW = 45;
+
+/** A tall window has room for every job, so none hides behind "Show more" (B952). */
+function useDayFits(groups: readonly DayGroup[]): boolean {
+  const rows = groups.reduce((count, group) => count + group.rows.length, 0);
+  const isPhone = usePhoneWindow();
+  const isTall = useTallWindow(OVER_JOBS + groups.length * GROUP + rows * ROW);
+  return isTall && !isPhone;
 }
 
 /** A pressed tile may count no job. */

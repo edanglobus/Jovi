@@ -209,7 +209,7 @@ function Toolbar({ needsYouJobs, ...props }: PanelProps & { needsYouJobs: number
 /** After a 403 or 404 the held jobs must not show. */
 const heldPage = ({ state, page }: PanelProps) => (state === "error" ? undefined : page);
 
-/** What the list shows: the views, the search, and a chip for each filter. */
+/** What the list shows: the views and the search (in the new look in the page's top), and a chip for each filter. */
 function ListHead(props: PanelProps) {
   const shown = heldPage(props);
   const { look } = props;
@@ -220,6 +220,12 @@ function ListHead(props: PanelProps) {
     drill: props.drillChip,
     onDropDrill: props.onDropDrill,
   }).filter(({ id }) => !look || !isSaidByPill(props.filters, look.me, id));
+  const note =
+    shown && (!look || chips.length > 0 || props.search.trim() !== "")
+      ? shownText(shown)
+      : undefined;
+  // Nothing to say: the list starts right under the page's top.
+  if (look && !note && chips.length === 0) return null;
   return (
     <div
       style={{
@@ -229,13 +235,9 @@ function ListHead(props: PanelProps) {
         marginBlockEnd: "var(--space-lg)",
       }}
     >
-      <Toolbar {...props} needsYouJobs={shown?.needsYouJobs ?? 0} />
+      {look ? null : <Toolbar {...props} needsYouJobs={shown?.needsYouJobs ?? 0} />}
       <FilterChips
-        note={
-          shown && (!look || chips.length > 0 || props.search.trim() !== "")
-            ? shownText(shown)
-            : undefined
-        }
+        note={note}
         chips={chips}
         clear={
           chips.length > 0
@@ -255,11 +257,13 @@ const viewsOf = ({ filters, onFilters }: PanelProps, me: string | null) =>
   });
 
 function JobsList(props: PanelProps) {
+  const hasList = props.state !== "no_access" && !(props.noJobsYet && props.state !== "error");
   const header = (
     <PageHeader
       title={t("jobs.title")}
       {...(!props.look && { subtitle: t("jobs.subtitle") })}
       actions={props.importHref === null ? undefined : <ImportLink href={props.importHref} />}
+      tools={hasList && props.look ? <Toolbar {...props} needsYouJobs={0} /> : null}
       // On a phone Import takes no room from the list.
       isOneRow
     />

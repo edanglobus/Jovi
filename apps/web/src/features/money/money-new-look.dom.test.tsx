@@ -247,7 +247,7 @@ describe("Money in the new look", () => {
     expect(words(dialog())).toContain("Dani · Dec 5, 2026");
   });
 
-  it("Given a phone's window, then a past settle-up is a card with the same words and the green Settled", async () => {
+  it("Given a phone's window, then a past settle-up is a card with the same words and Settled, as text", async () => {
     stubWindowWidth(390);
     await open();
 
@@ -257,7 +257,8 @@ describe("Money in the new look", () => {
     const settled = [...(card?.querySelectorAll("span") ?? [])].find(
       (one) => one.children.length === 0 && words(one) === "Settled",
     );
-    expect(settled?.className).toContain("bg-step-done");
+    expect(settled).toBeDefined();
+    expect(settled?.className).not.toContain("bg-step");
   });
 
   it("Given no connection, then the lines stay, it says so, and Settle does nothing", async () => {

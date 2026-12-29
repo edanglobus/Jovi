@@ -165,11 +165,11 @@ function Body(props: PanelProps & { openId: string | undefined }) {
 
 /** The customers page without hooks (data and state come in), so it renders in node tests. */
 export function CustomersPanel(props: PanelProps) {
-  const header = <PageHeader title={t("customers.title")} subtitle={t("customers.subtitle")} />;
+  const title = { title: t("customers.title"), subtitle: t("customers.subtitle") };
   if (props.state === "no_access") {
     return (
       <>
-        {header}
+        <PageHeader {...title} />
         <EmptyState
           icon="user"
           title={t("customers.noAccess")}
@@ -189,14 +189,18 @@ export function CustomersPanel(props: PanelProps) {
       {/* Its own layer, so the banners stay under an open panel, which keeps its room free. */}
       <div className={open && DRAWER_ROOM} style={{ isolation: "isolate" }}>
         <LateAssigns late={props.job?.late ?? []} />
-        {header}
-        {props.isNew ? null : (
-          <PageSearch
-            value={props.search}
-            label={t("customers.search")}
-            onChange={props.onSearch}
-          />
-        )}
+        <PageHeader
+          {...title}
+          tools={
+            props.isNew ? null : (
+              <PageSearch
+                value={props.search}
+                label={t("customers.search")}
+                onChange={props.onSearch}
+              />
+            )
+          }
+        />
         {props.gone ? (
           <Banner type="warning" title={t("customers.gone")} body={t("customers.goneBody")} />
         ) : null}
