@@ -13,6 +13,7 @@ import { Banner } from "../../ui";
 import type { HistoryView } from "../hooks/use-money";
 import { type HistoryRow, historyRows } from "../money";
 import { TechName } from "./TechName";
+import "../money.css";
 
 const columns: DataTableColumn<HistoryRow>[] = [
   {
@@ -44,6 +45,8 @@ const cardOf = (row: HistoryRow): DataTableCard => ({
   end: <DataTableText top={row.amount} />,
   note: row.closed,
 });
+
+const Settled = () => <StepCell color="done">{t("money.status.settled")}</StepCell>;
 
 /** The new look (design/v4/servlex-look): the day, who paid whom, and a solid cell that says it is done. */
 const newColumns: DataTableColumn<HistoryRow>[] = [
@@ -79,7 +82,7 @@ const newColumns: DataTableColumn<HistoryRow>[] = [
     header: t("money.column.status"),
     width: 144,
     besideNeeds: "medium",
-    cell: () => <StepCell color="done">{t("money.status.settled")}</StepCell>,
+    cell: () => <Settled />,
   },
 ];
 
@@ -87,6 +90,11 @@ const newCardOf = (row: HistoryRow): DataTableCard => ({
   start: <DataTableText top={row.who} />,
   end: <DataTableText top={row.sum} />,
   note: row.closed,
+  status: (
+    <span className="money-settled">
+      <Settled />
+    </span>
+  ),
 });
 
 /** The newest settle-ups across techs; a row opens it read only. */

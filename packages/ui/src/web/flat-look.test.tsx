@@ -8,16 +8,19 @@ import { describe, expect, it, vi } from "vitest";
 import {
   Card,
   ChartCard,
+  CompareTable,
   DataTable,
   EmptyNote,
   GroupCard,
+  LineItems,
   ListRow,
   RankTable,
   StatStrip,
 } from "./index";
 
 // The table, not the cards under 900 px.
-vi.mock("./use-media", () => ({ useMedia: () => true }));
+const media = vi.hoisted(() => ({ isWide: true }));
+vi.mock("./use-media", () => ({ useMedia: () => media.isWide }));
 
 const require = createRequire(import.meta.url);
 const stylesPath = new URL("./styles.css", import.meta.url).pathname;
@@ -38,6 +41,7 @@ const table = (
     columns={[{ id: "name", header: "Tech", cell: (row: { id: string }) => row.id }]}
     groups={[{ id: "all", title: "Settle up", rows: [{ id: "Mike" }] }]}
     rowId={(row) => row.id}
+    card={(row) => ({ start: row.id })}
   />
 );
 
@@ -61,6 +65,17 @@ describe("The new look's cards and tables", () => {
     ["StatStrip", <StatStrip key="4" items={[{ label: "Jobs", value: "4" }]} />],
     ["StatStrip, divided", <StatStrip key="5" divided items={[{ label: "Jobs", value: "4" }]} />],
     ["EmptyNote", <EmptyNote key="6" icon="calendar" title="No jobs" body="Add one" />],
+    ["CompareTable", <CompareTable key="7" label="Months" columns={[]} rows={[]} />],
+    [
+      "LineItems",
+      <LineItems
+        key="8"
+        label="Items"
+        labels={{ item: "Item", quantity: "Qty", price: "Price", total: "Total" }}
+        rows={[]}
+        totals={[]}
+      />,
+    ],
   ])("Given a %s, then it is gray with no line and no shadow", (_name, node) => {
     const out = html(node);
 
@@ -80,6 +95,15 @@ describe("The new look's cards and tables", () => {
     expect(out).toMatch(/<ul[^>]*flat:bg-bg-hover/);
     expect(out).toMatch(/<h2[^>]*text-step-needs-tech-text[^>]*>You owe<\/h2>/);
     expect(out).toMatch(/<h2.*<\/h2><span[^>]*>\$281\.00<\/span>/);
+  });
+
+  it("Given a table in a narrow window, then its title stands over the gray cards", () => {
+    media.isWide = false;
+    const out = html(table);
+    media.isWide = true;
+
+    expect(out).toMatch(/<section aria-label="Settle up"[^>]*flat:bg-transparent/);
+    expect(out).toMatch(/<ul[^>]*flat:bg-bg-hover/);
   });
 
   it("Given a table, then its card and its bands go, and its column labels are not in capitals", () => {

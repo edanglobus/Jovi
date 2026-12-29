@@ -39,3 +39,8 @@
 .money-tabs {
   align-self: flex-start;
 }
+
+/* In a card the cell stands alone, under the words. */
+.money-settled {
+  inline-size: 88px;
+}

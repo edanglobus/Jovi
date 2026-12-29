@@ -164,6 +164,7 @@ Merge the held PRs first: #1054 changes 30 files of the tech's job page, #1056 t
 
 - The cards and tables of `@jovi/ui/web` take the new colors themselves (`flat:` in `styles.css`), so every page of the web changes at once and only pages
   drawn with another layout get a component beside the old. Over a picked drawing they stay white cards: words must be readable there
+- Tiles that are pressed to choose (New job, the first setup) wait for the rows that draw their pages (B908 and stage 3)
 - Insights holds more than its picture. It keeps every card, only the colors changed
 - Money is the picture: two groups, then past settle-ups. Expenses is not approved, so there are two tabs. "Settle-up day is Friday" is left out: the page doesn't read it
 - Kept though not drawn: Jobs to settle, questions from techs, techs with $0.00. Look back keeps its two links, as Money can't show what Insights reads

@@ -177,9 +177,9 @@ ol.import-lines {
 /* The columns */
 .import-table {
   overflow: clip;
-  border: 1px solid var(--color-border-default);
+  border: 1px solid var(--card-line, var(--color-border-default));
   border-radius: 20px;
-  background: var(--color-bg-card);
+  background: var(--card-fill, var(--color-bg-card));
 }
 
 .import-column {
@@ -269,9 +269,9 @@ ol.import-lines {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   overflow: clip;
-  border: 1px solid var(--color-border-default);
+  border: 1px solid var(--card-line, var(--color-border-default));
   border-radius: 20px;
-  background: var(--color-bg-card);
+  background: var(--card-fill, var(--color-bg-card));
 }
 
 .import-totals > div {

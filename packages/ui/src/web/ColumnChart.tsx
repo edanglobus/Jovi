@@ -115,11 +115,11 @@ function Column({
         describedBy={titleId}
         focusable={column.tip !== undefined}
         render={render}
-        className="flex flex-col gap-2 hover:bg-transparent!"
+        className="flex flex-col gap-2 hover:bg-transparent! flat:hover:bg-transparent!"
       >
         <div
           className={cn(
-            "mx-auto flex w-full max-w-14 flex-col-reverse items-center rounded-t-control group-hover:bg-bg-hover",
+            "mx-auto flex w-full max-w-14 flex-col-reverse items-center rounded-t-control group-hover:bg-bg-hover flat:group-hover:bg-bg-selected",
             PLOT,
           )}
         >

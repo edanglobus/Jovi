@@ -32,9 +32,9 @@
 
 .settings-card {
   overflow: clip;
-  border: 1px solid var(--color-border-default);
+  border: 1px solid var(--card-line, var(--color-border-default));
   border-radius: 20px;
-  background: var(--color-bg-card);
+  background: var(--card-fill, var(--color-bg-card));
 }
 
 /* The gray band of every list card (GroupCard). */
@@ -240,9 +240,9 @@
   align-items: center;
   gap: 12px;
   padding: 10px 14px;
-  border: 1px solid var(--color-border-default);
+  border: 1px solid var(--card-line, var(--color-border-default));
   border-radius: 12px;
-  background: var(--color-bg-card);
+  background: var(--card-fill, var(--color-bg-card));
   cursor: pointer;
 }
 
@@ -282,9 +282,9 @@
   display: grid;
   gap: 2px;
   padding: 14px 16px;
-  border: 1px solid var(--color-border-default);
+  border: 1px solid var(--card-line, var(--color-border-default));
   border-radius: 12px;
-  background: var(--color-bg-card);
+  background: var(--card-fill, var(--color-bg-card));
   font-size: 14px;
   line-height: 20px;
 }

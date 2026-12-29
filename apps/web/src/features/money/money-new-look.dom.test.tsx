@@ -5,6 +5,7 @@ import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { stubWindowWidth } from "../../../test/match-media.fake";
 import { MoneyPage } from ".";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -161,6 +162,7 @@ afterEach(() => {
   act(() => root.unmount());
   host.remove();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
@@ -240,6 +242,54 @@ describe("Money in the new look", () => {
     await press(button("Open settle-up with Dani, Dec 5, 2026"));
 
     expect(words(dialog())).toContain("Dani · Dec 5, 2026");
+  });
+
+  it("Given a phone's window, then a past settle-up is a card with the same words and the green Settled", async () => {
+    stubWindowWidth(390);
+    await open();
+
+    const card = document.querySelector('section[aria-label="Past settle-ups"] li');
+    expect(words(card)).toContain("Dani paid you");
+    expect(words(card)).toContain("$416.50");
+    const settled = [...(card?.querySelectorAll("span") ?? [])].find(
+      (one) => one.children.length === 0 && words(one) === "Settled",
+    );
+    expect(settled?.className).toContain("bg-step-done");
+  });
+
+  it("Given no connection, then the lines stay, it says so, and Settle does nothing", async () => {
+    await open();
+    vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(false);
+    onlineManager.setOnline(false);
+    act(() => void window.dispatchEvent(new Event("offline")));
+    await settle();
+    await press(button("Settle up with Dani"));
+
+    expect(document.querySelector('[role="alert"], [role="status"]')).not.toBeNull();
+    expect(lines("Techs owe you")).toHaveLength(2);
+    expect(dialog()).toBeNull();
+  });
+
+  it("Given the balances are read, then it says it loads; given a settle-up failed after its step was closed, then it says so", async () => {
+    const read = api.answers.listBalances;
+    api.answers.listBalances = () => new Promise(() => undefined);
+    await open();
+    expect(shown()).toContain("Loading balances…");
+
+    api.answers.listBalances = (query) => read?.(query);
+    client.clear();
+    let fail = (_: unknown) => undefined as void;
+    api.answers.closeSettlement = () => new Promise((resolve) => (fail = resolve));
+    act(() => root.unmount());
+    root = createRoot(host);
+    await open();
+    await press(button("Settle up with Dani"));
+    await press(button("Dani paid me $416.50"));
+    await press(button("Close"));
+    await act(async () => fail({ ok: false, status: 500, error: { code: "internal" } }));
+    await settle();
+
+    expect(shown()).toContain("The settle-up didn't go through");
   });
 
   it("Given Look back is pressed, then This month and History stand there and the balances do not", async () => {
