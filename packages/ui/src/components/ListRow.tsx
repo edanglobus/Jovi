@@ -9,6 +9,7 @@ import type { IconName } from "../icons/names";
 import { useColors } from "../look";
 import type { NativeProps } from "../native-props";
 import { Avatar } from "./Avatar";
+import { FoundText } from "./FoundText";
 import { Icon } from "./Icon";
 
 export type ListRowTone = "neutral" | "good" | "warning" | "error";
@@ -194,19 +195,6 @@ function End({ amount, value, news, end, opens, picked, checked }: EndProps) {
   );
 }
 
-/** Words with the typed part in blue; `typed` undefined: plain words. */
-function Found({ text, typed }: { text: string; typed: string | undefined }) {
-  const part = typed ? foundPart(text, typed) : null;
-  if (!part) return text;
-  return (
-    <>
-      {text.slice(0, part.start)}
-      <Text className="font-[600] text-text-link">{text.slice(part.start, part.end)}</Text>
-      {text.slice(part.end)}
-    </>
-  );
-}
-
 type TitleProps = { title: string; lead: string | undefined; typed: string | undefined };
 
 /** With large text the title goes on under itself: nothing is cut then. */
@@ -216,7 +204,7 @@ function Title({ title, lead, typed }: TitleProps) {
   if (!lead || !title.startsWith(lead)) {
     return (
       <Text className={look}>
-        <Found text={title} typed={typed} />
+        <FoundText text={title} typed={typed} />
       </Text>
     );
   }
@@ -238,7 +226,7 @@ function Words({ line, tone, ...title }: WordsProps) {
       <Title {...title} />
       {line ? (
         <Text className={`font-sans text-body-small ${LINE_TONES[tone]}`}>
-          <Found text={line} typed={isInTitle ? undefined : typed} />
+          <FoundText text={line} typed={isInTitle ? undefined : typed} />
         </Text>
       ) : null}
     </View>

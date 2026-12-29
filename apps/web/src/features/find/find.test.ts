@@ -1,7 +1,7 @@
 // Spec: agent-os/specs/2026-12-28-1400-servlex-look (Find on the web, B911)
 import type { CustomerSearchPage, JobSearchPage } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { actionsGroup, askOf, customersGroup, foundOf, jobsGroup, pagesGroup, rowId } from "./find";
+import { actionsGroup, customersGroup, foundOf, jobsGroup, pagesGroup, rowId } from "./find";
 
 const NOW = new Date("2026-12-18T15:00:00Z");
 const look = { now: NOW, timeZone: "America/Chicago", stepOf: () => "step" };
@@ -16,22 +16,6 @@ const job = (number: number, status: string, start: string) => ({
 });
 const jobs = (items: unknown[], count = items.length) =>
   ({ items, nextCursor: null, totals: [{ jobs: count }] }) as unknown as JobSearchPage;
-
-describe("askOf", () => {
-  it.each([
-    ["g", null],
-    [" gr ", "gr"],
-    ["(718) 555-0142", "7185550142"],
-    ["+1 718 555 0142", "7185550142"],
-    ["1042", "1042"],
-    [`#${1042}`, `#${1042}`],
-    ["12", "12"],
-    ["a".repeat(130), "a".repeat(100)],
-    ["412 7th Ave", "412 7th Ave"],
-  ])("Given %j, then %j is looked for", (typed, asked) => {
-    expect(askOf(typed)).toBe(asked);
-  });
-});
 
 describe("jobsGroup", () => {
   it("Given open and closed jobs, newest first, then the open ones lead, the soonest first, with their day and time", () => {

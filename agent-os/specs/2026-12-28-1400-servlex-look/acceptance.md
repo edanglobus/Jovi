@@ -462,6 +462,20 @@ Picture `1-smart-fields.webp`. With the new look on; the rules, the draft and wh
 - [x] Given a part is missing, then the one button at the end says which, and a press goes to it; Finish later is in the question after Cancel
 - [x] Given the new look is off, then New job and Add a job are today's; only a job type with one price says "Usually $150", not "$150 to $150", in both looks
 
+## Find on the phone (B934)
+
+Picture `1-smart-fields.webp` ("Finding anything"). The same rules as on the web (B911), over every business of the person.
+
+- [x] Given Today in the new look, then a round search stands beside the bell for who sees jobs or customers, and opens Find
+- [x] Given nothing is typed, then the latest customers and New job are there, and no job is asked for
+- [x] Given two letters or more, then the jobs that fit show, the open ones first, with their time and step, then the customers with where they live, and New job for the first of them; the typed part is blue
+- [x] Given a phone number typed in any way, then its digits are looked for; given a job's number, then its row says it
+- [x] Given more fit than show, then it says how many and to keep typing; given nothing fits, then it says what can be typed
+- [x] Given a row is pressed, then its job, its customer or New job with them in it opens
+- [x] Given one of the two reads fails, then the other shows, with a line and Try again
+- [x] Given a person who may not see customers or add a job, then those are not asked for or shown
+- [x] Given the new look is off, then nothing leads to Find
+
 ## The iPhone version for the test (B906)
 
 - [x] Given a `testflight` build, then each person picks the new look on their own phone, and a store build stays on today's

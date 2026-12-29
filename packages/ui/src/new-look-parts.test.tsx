@@ -24,8 +24,13 @@ const INSETS = { top: 0, bottom: 0 };
 
 describe("parts on a page of the Servlex look", () => {
   it("Given what was typed, then that part of a row stands out, in the title, else in the line, and the row is read as before", () => {
-    const blueOf = (title: string, line: string, typed: string) => {
-      const view = mount(<ListRow title={title} line={line} typed={typed} onPress={vi.fn()} />);
+    const blueOf = (
+      title: string,
+      line: string,
+      typed: string,
+      Row: typeof ListRow | typeof JobRow = ListRow,
+    ) => {
+      const view = mount(<Row title={title} line={line} typed={typed} onPress={vi.fn()} />);
       // Words in words: only the typed part is an element inside its text.
       const blue = [...view.one("button").querySelectorAll("*")].filter(
         (one) => one.childElementCount === 0 && one.parentElement?.textContent !== one.textContent,
@@ -43,6 +48,8 @@ describe("parts on a page of the Servlex look", () => {
       said: "Holly Green, 202-555-0342",
     });
     expect(blueOf("Holly Green", "202-555-0342", "2025550").blue).toEqual(["202-555-0"]);
+    expect(blueOf("Holly Green", "Rekey, 12 Warner Ave", "gr", JobRow).blue).toEqual(["Gr"]);
+    expect(blueOf("Holly Green", "Rekey, 12 Warner Ave", "12 w", JobRow).blue).toEqual(["12 W"]);
     expect(blueOf("Holly Green", "202-555-0342", "zz").blue).toEqual([]);
   });
 

@@ -4,6 +4,7 @@ import {
   businessClock,
   type CustomerSearchPage,
   customerListName,
+  foundJobs,
   type JobListItem,
   type JobSearchPage,
   oneLine,
@@ -18,27 +19,9 @@ export interface FindPage {
   icon: IconName;
 }
 
-const LEAST_TYPED = 2;
-/** The API takes no more; a pasted text is cut. */
-const MOST_TYPED = 100;
-/** `searchCustomers` finds a phone from this many digits. */
-const LEAST_DIGITS = 4;
-const JOBS_SHOWN = 5;
-
-/** What to look for; null: too little typed. A number goes as its digits, so its dashes don't matter. */
-export function askOf(typed: string): string | null {
-  const text = oneLine(typed).slice(0, MOST_TYPED).trim();
-  const digits = text.replace(/\D/g, "");
-  const isNumber = /^[\d\s().+-]+$/.test(text) && digits.length >= LEAST_DIGITS;
-  if (isNumber) return digits.length === 11 && digits.startsWith("1") ? digits.slice(1) : digits;
-  return text.length >= LEAST_TYPED ? text : null;
-}
-
 const street = (address: string | null) => address?.split(",")[0];
 const joined = (...parts: (string | null | undefined)[]) =>
   parts.filter((part) => part).join(t("find.between"));
-
-const isOver = ({ status }: JobListItem) => status === "done" || status === "canceled";
 
 /** "1:00 PM" for today, else "Tomorrow, 10:00 AM". */
 function whenOf({ start }: JobListItem, now: Date, timeZone: string): string {
@@ -65,7 +48,6 @@ export function foundOf(row: string): Found {
 
 const more = (count: number) => (count > 0 ? { note: t("find.more", { count }) } : {});
 
-/** The open ones first: a call is almost always about one. */
 export function jobsGroup(
   page: JobSearchPage | undefined,
   look: {
@@ -75,10 +57,7 @@ export function jobsGroup(
     stepOf: (job: JobListItem) => FindBoxItem["endLine"];
   },
 ): FindBoxGroup {
-  const all = page?.items ?? [];
-  const inOrder = [...all.filter((job) => !isOver(job)).reverse(), ...all.filter(isOver)];
-  const shown = inOrder.slice(0, JOBS_SHOWN);
-  const total = page?.totals.reduce((sum, { jobs }) => sum + jobs, 0) ?? 0;
+  const { shown, more: rest } = foundJobs(page);
   return {
     id: "jobs",
     label: t("find.jobs"),
@@ -89,7 +68,7 @@ export function jobsGroup(
       ...(look.timeZone && !job.imported && { end: whenOf(job, look.now, look.timeZone) }),
       endLine: look.stepOf(job),
     })),
-    ...more(total - shown.length),
+    ...more(rest),
   };
 }
 

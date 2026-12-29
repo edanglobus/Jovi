@@ -85,6 +85,7 @@ vi.mock("../my-schedule", () => ({
   MyScheduleRow: () => null,
 }));
 vi.mock("../me", () => ({ useMyName: () => "Noa Levi" }));
+vi.mock("../search", async () => vi.importActual<object>("../search/components/FindButton"));
 vi.mock("../thanks", () => ({ MyThanks: () => null }));
 vi.mock("../team", () => ({
   PendingJoin: () => null,
@@ -168,6 +169,15 @@ describe("the owner's Today in the new look", () => {
     expect(seen.router.push).toHaveBeenLastCalledWith(
       expect.objectContaining({ pathname: "/who-takes-it/[jobId]" }),
     );
+  });
+
+  // "Find on the phone" (B934)
+  it("Given the search beside the bell is pressed, then Find opens", async () => {
+    const page = await open(TodayPage);
+
+    await page.press("Find");
+
+    expect(seen.router.push).toHaveBeenLastCalledWith("/find");
   });
 
   it("Given four jobs at one step, then three show, and the button shows the rest", async () => {

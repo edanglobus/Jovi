@@ -1,10 +1,11 @@
 // Phone JobRow (design/v4/servlex-look): one row of a StepGroup. Who or where, a line under it, then the
 // time or money over a word, or one small button.
 
-import type { StepColor } from "@jovi/shared";
+import { foundPart, type StepColor } from "@jovi/shared";
 import { Text, useWindowDimensions, View, type ViewProps } from "react-native";
 import { useColors } from "../look";
 import { Avatar } from "./Avatar";
+import { FoundText } from "./FoundText";
 import { Icon } from "./Icon";
 import { DimmingPressable } from "./PressArea";
 import { type SwipeAction, type SwipeForward, SwipeRow } from "./SwipeRow";
@@ -18,6 +19,8 @@ export type JobRowProps = {
   line?: string | undefined;
   /** The line in the color of its step: what is late or not paid is red. */
   lineColor?: StepColor | undefined;
+  /** What was typed to find it: that part is blue in the title, else in the line. */
+  typed?: string | undefined;
   /** What was written down about it, under the line: two lines at most. */
   note?: string | undefined;
   /** At the end: "1:00 PM" or "$240", and under it who has it or the step's word. */
@@ -110,8 +113,9 @@ function Words({
   mark,
   line,
   lineColor,
+  typed,
   note,
-}: Pick<JobRowProps, "title" | "mark" | "line" | "lineColor" | "note">) {
+}: Pick<JobRowProps, "title" | "mark" | "line" | "lineColor" | "typed" | "note">) {
   const { fontScale } = useWindowDimensions();
   const { step } = useColors();
   // With large text nothing is cut: the name goes on under itself.
@@ -123,7 +127,7 @@ function Words({
           numberOfLines={lines}
           className="shrink font-sans text-body font-[600] text-text-primary"
         >
-          {title}
+          <FoundText text={title} typed={typed} />
         </Text>
         {mark ? (
           <View className="shrink-0 rounded-full bg-bg-brand-selected px-2 py-0.5">
@@ -137,7 +141,7 @@ function Words({
           className="font-sans text-body-small text-text-tertiary"
           style={lineColor ? { color: step[`${lineColor}Text`] } : undefined}
         >
-          {line}
+          <FoundText text={line} typed={typed && foundPart(title, typed) ? undefined : typed} />
         </Text>
       ) : null}
       {note ? (
@@ -154,7 +158,7 @@ function Start({
   avatar,
   hasAction,
   ...words
-}: Pick<JobRowProps, "avatar" | "title" | "mark" | "line" | "lineColor" | "note"> & {
+}: Pick<JobRowProps, "avatar" | "title" | "mark" | "line" | "lineColor" | "typed" | "note"> & {
   hasAction: boolean;
 }) {
   const { fontScale } = useWindowDimensions();
@@ -184,6 +188,7 @@ function Row({
   mark,
   line,
   lineColor,
+  typed,
   note,
   end,
   hasArrow = false,
@@ -192,7 +197,9 @@ function Row({
   spoken,
 }: Omit<JobRowProps, "swipe" | "forward" | "isPeeking" | "onSwiped"> & { spoken: SpokenActions }) {
   const { fontScale } = useWindowDimensions();
-  const words = <Start {...{ title, avatar, mark, line, lineColor, note }} hasAction={!!action} />;
+  const words = (
+    <Start {...{ title, avatar, mark, line, lineColor, typed, note }} hasAction={!!action} />
+  );
   const inside = "min-h-15 flex-row flex-wrap content-center items-center gap-x-3 px-4 py-2.5";
   if (action) {
     // A button inside a button can't be reached by VoiceOver, so they stand side by side.

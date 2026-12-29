@@ -1,7 +1,9 @@
 // Today in the new look for someone who runs a business (B899, design/v4/servlex-look): the blue card, then each
 // business's day. Everything it reads is what ./TodayScreen reads. ADR 0028: the two stand side by side until B920.
 import { DEFAULT_LOCALE, formatLongDay } from "@jovi/shared";
+import { space } from "@jovi/ui";
 import { useState } from "react";
+import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
 import { useDayOnPage } from "../../appearance";
 import type { useSignedIn } from "../../auth";
@@ -10,6 +12,7 @@ import { DoNowDialog, type NowJob } from "../../do-now";
 import { MyScheduleRow } from "../../my-schedule";
 import { UnfinishedJobs } from "../../new-job";
 import { NotificationsBell, useAskAfterJoining } from "../../notifications";
+import { FindButton } from "../../search";
 import { BusinessesLeftOutNotice, ReadNote, TabScreen } from "../../shell";
 import { PendingJoin, usePendingJoin } from "../../team";
 import { OffersToTake, OfferToast, OutboxBar, TakingSwitches, useJobMoves } from "../../tech-job";
@@ -45,7 +48,12 @@ export function OwnerDayScreen({
       <TabScreen
         tab="today"
         over={formatLongDay(own.today, DEFAULT_LOCALE)}
-        titleAction={<NotificationsBell />}
+        titleAction={
+          <View style={styles.actions}>
+            <FindButton businesses={signedIn.businesses} />
+            <NotificationsBell />
+          </View>
+        }
         notice={<BusinessesLeftOutNotice />}
       >
         {/* Saved moves and closes the API refused (B28, B94) come before every part. */}
@@ -86,3 +94,5 @@ export function OwnerDayScreen({
     </>
   );
 }
+
+const styles = StyleSheet.create({ actions: { flexDirection: "row", gap: space.sm } });
