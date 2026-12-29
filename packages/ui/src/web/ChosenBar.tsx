@@ -1,5 +1,6 @@
 // Web ChosenBar (design/v4/servlex-look 27, Choose jobs): what can be done with the chosen lines, at the foot of the
-// window while the list scrolls under it. Dark, as a toast, so it is no part of the list.
+// window while the list scrolls under it. Dark, as a toast, so it is no part of the list. In a grid it can stand before
+// the lines, so the keyboard reaches it first; it still shows after them.
 import type { ReactElement } from "react";
 import type { IconName } from "../icons/names";
 import { cn } from "./cn";
@@ -39,13 +40,11 @@ export function ChosenBar({ count, label, actions, clear }: ChosenBarProps) {
     <section
       aria-label={label}
       className={cn(
-        "sticky bottom-4 z-10 m-0 box-border flex max-w-full flex-wrap items-center gap-1 justify-self-center rounded-[26px] bg-text-primary py-2 ps-5 pe-2 font-sans text-text-on-action",
+        "sticky bottom-4 z-10 order-1 m-0 box-border flex max-w-full flex-wrap items-center gap-1 justify-self-center rounded-[26px] bg-text-primary py-2 ps-5 pe-2 font-sans text-text-on-action",
         FLOAT_SHADOW,
       )}
     >
-      <p aria-live="polite" className="m-0 pe-2 text-label tabular-nums">
-        {count}
-      </p>
+      <p className="m-0 pe-2 text-label tabular-nums">{count}</p>
       {actions.map((action) =>
         action.items ? (
           <Menu

@@ -12,6 +12,7 @@ export function GiveCheck<Job extends GiveableJob>({
   me,
   calendar,
   isOneOfMany = false,
+  onKept,
   onPickAnother,
 }: {
   give: GiveJob<Job>;
@@ -19,6 +20,8 @@ export function GiveCheck<Job extends GiveableJob>({
   calendar: Calendar | null;
   /** Asked about one of several jobs, so it says which. */
   isOneOfMany?: boolean;
+  /** Its tech keeps it. */
+  onKept?: (job: Job) => void;
   /** Opens the list of who can go. */
   onPickAnother: (job: Job) => void;
 }) {
@@ -40,7 +43,10 @@ export function GiveCheck<Job extends GiveableJob>({
         main="stay"
         stay={{
           label: isMine ? t("jobs.give.keepMine") : t("jobs.give.keep", words),
-          onPress: onKeep,
+          onPress: () => {
+            onKeep();
+            onKept?.(job);
+          },
         }}
         go={{ label: t("jobs.give.move"), onPress: () => onSure(question) }}
       />

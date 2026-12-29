@@ -2,13 +2,14 @@ import "../jobs.css";
 import type { JobsTablePage, JobsTableRow } from "@jovi/shared";
 import { DRAWER_ROOM, FilterChips } from "@jovi/ui/web";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { t } from "../../../i18n";
 import { useUserId } from "../../auth";
 import { ImportLink } from "../../imports";
 import { type MarkPaid, MarkPaidCheck, NoticeLine, useMarkPaid } from "../../invoices";
 import { useIsNewLook } from "../../new-look";
 import { EmptyState, ErrorState, LoadingState, PageHeader, useSentMessage } from "../../ui";
+import { CancelJobsCheck } from "../components/CancelJobsCheck";
 import { FilterDrawer } from "../components/FilterDrawer";
 import { JobPanel } from "../components/JobPanel";
 import { JobsDays } from "../components/JobsDays";
@@ -19,7 +20,9 @@ import { NoJobsYet } from "../components/NoJobsYet";
 import { LinkedJobBanner, StateBanner } from "../components/StateBanner";
 import { jobsPageDrill, type LinkedJob, linkedJob, linkedView, type PageDrill } from "../drill";
 import { filterChips } from "../filter-chips";
+import { type CancelJobsView, useCancelJobs } from "../hooks/use-cancel-jobs";
 import { type GiveJob, type GiveTo, useGiveJob } from "../hooks/use-give-job";
+import { type GivenTogether, useGivenTogether } from "../hooks/use-given-together";
 import type { JobPanelView } from "../hooks/use-job-panel";
 import { useJobs } from "../hooks/use-jobs";
 import type { JobsPages } from "../hooks/use-jobs-pages";
@@ -81,8 +84,8 @@ interface NewLook {
   me: string | null;
   give: GiveJob<JobsTableRow>;
   onGiveMany: (jobs: readonly JobsTableRow[], to: GiveTo) => void;
-  isOneOfMany: (jobId: string) => boolean;
-  onCanceledMany: (count: number) => void;
+  together: GivenTogether;
+  cancelMany: CancelJobsView;
 }
 
 type Techs = PanelProps["techs"];
@@ -285,6 +288,7 @@ function JobsList(props: PanelProps) {
         <Body {...props} />
       </div>
       <MarkPaidCheck check={props.markPaid.check} />
+      {props.look ? <CancelJobsCheck cancel={props.look.cancelMany} /> : null}
       <FilterDrawer
         open={props.filtersOpen}
         filters={props.filters}
@@ -324,18 +328,17 @@ function JobsOfBusiness({ jobs }: { jobs: ReturnType<typeof useJobs> }) {
   // After a 403 or 404 nothing of the held jobs may show, a question about one either.
   const shownId = jobs.wasRefused || jobs.state === "error" ? null : jobs.businessId;
   const { say, sayDone } = useSentMessage(shownId);
-  const [manyIds, setManyIds] = useState<ReadonlySet<string>>(new Set());
-  // An answer runs what stood when its job was sent, before that render.
-  const many = useRef({ to: "", ids: manyIds, given: 0 });
+  const together = useGivenTogether();
+  const cancelMany = useCancelJobs(shownId, (count) =>
+    sayDone(t("jobs.choose.canceled", { count })),
+  );
   // Its new tech can take a job out of the list, as under Mine.
   const onOpenGiven = (jobId: string) => {
     give.dropLate(jobId);
     jobs.onOpenNamed(jobId);
   };
   const give = useGiveJob<JobsTableRow>(shownId, ({ businessId, job, to }) => {
-    const isOfMany = many.current.to === to.id && many.current.ids.has(job.id);
-    if (isOfMany) many.current.given += 1;
-    const count = isOfMany ? many.current.given : 1;
+    const count = together.onGiven(job.id, to.id);
     say({
       businessId,
       // The message counts on as each of the chosen jobs is given.
@@ -346,9 +349,10 @@ function JobsOfBusiness({ jobs }: { jobs: ReturnType<typeof useJobs> }) {
     });
   });
   const onGiveMany = (given: readonly JobsTableRow[], to: GiveTo) => {
-    const ids = new Set(given.map(({ id }) => id));
-    many.current = { to: to.id, ids, given: 0 };
-    setManyIds(ids);
+    together.start(
+      given.map(({ id }) => id),
+      to.id,
+    );
     for (const job of given) give.onGive(job, to);
   };
   /** Another list: what was said about the one before goes. */
@@ -366,10 +370,16 @@ function JobsOfBusiness({ jobs }: { jobs: ReturnType<typeof useJobs> }) {
           ? {
               businessId: jobs.businessId,
               me,
-              give,
+              give: {
+                ...give,
+                onGive: (job, to) => {
+                  together.drop(job.id);
+                  give.onGive(job, to);
+                },
+              },
               onGiveMany,
-              isOneOfMany: (id) => manyIds.size > 1 && manyIds.has(id),
-              onCanceledMany: (count) => sayDone(t("jobs.choose.canceled", { count })),
+              together,
+              cancelMany,
             }
           : null
       }

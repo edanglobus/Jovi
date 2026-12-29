@@ -15,8 +15,10 @@ import { t } from "../../../i18n";
 import { objects } from "../../brand";
 import { useNow } from "../../ui";
 import { cancelShown } from "../cancel";
+import type { CancelJobsView } from "../hooks/use-cancel-jobs";
 import { jobRowId, useFocusOnMoved } from "../hooks/use-focus-on-moved";
 import type { GiveJob, GiveTo } from "../hooks/use-give-job";
+import type { GivenTogether } from "../hooks/use-given-together";
 import type { JobsPages } from "../hooks/use-jobs-pages";
 import type { DateFilter } from "../jobs";
 import { footText, type ListGroup, type ListRow, listGroups } from "../list-look";
@@ -40,8 +42,8 @@ export interface JobsDaysProps {
   onMarkPaid: (invoice: UnpaidInvoice) => void;
   /** One person got all of these. */
   onGiveMany: (jobs: readonly JobsTableRow[], to: GiveTo) => void;
-  isOneOfMany: (jobId: string) => boolean;
-  onCanceledMany: (count: number) => void;
+  together: GivenTogether;
+  cancelMany: CancelJobsView;
   older: JobsPages["older"];
   /** The Not paid pill is on. */
   isUnpaidOnly: boolean;
@@ -64,20 +66,11 @@ export function JobsDays(props: JobsDaysProps) {
   };
   const hasNames = !worksAlone || groups.some(({ rows }) => rows.some(({ tech }) => tech));
   const isEmpty = groups.length === 0;
-  const { boxOf, allBox, chosen, onLeft } = useChosen(props, groups);
-  const onLeftFrom = (left: string[]) => {
-    const [first] = chosen;
-    // The bar goes, so the keyboard goes on from the list.
-    if (left.length === 0 && first) focusOnBox(first.job.id);
-    onLeft(left);
-  };
+  const { boxOf, allBox, chosen, onChosen } = useChosen(props, groups);
+  const { together, cancelMany } = props;
   const askedId = give.question?.job.id;
-  const isOneOfMany = askedId !== undefined && props.isOneOfMany(askedId);
-  const onKeep = () => {
-    give.onKeep();
-    // The bar that gave it is gone. After the question: it gives the focus back to nothing.
-    if (isOneOfMany) requestAnimationFrame(() => focusOnBox(askedId));
-  };
+  const isOneOfMany = askedId !== undefined && together.has(askedId);
+  const said = chosen.length > 0 ? t("jobs.choose.count", { count: chosen.length }) : "";
   return (
     <section className="jobs-days" aria-label={t("jobs.title")}>
       {isEmpty ? (
@@ -96,21 +89,14 @@ export function JobsDays(props: JobsDaysProps) {
           box={allBox}
         />
       )}
-      {groups.map((group) => (
-        <Day key={group.id} group={group} {...props} onGive={onGive} boxOf={boxOf} />
-      ))}
-      {isEmpty && !older ? null : (
-        <div className="jobs-foot">
-          <span>{isEmpty ? null : footText(page, date, older !== null)}</span>
-          {older ? <Older older={older} /> : null}
-        </div>
-      )}
+      <p role="status" className="jobs-chosen-said">
+        {said}
+      </p>
       {chosen.length > 0 ? (
         <ChosenJobs
           chosen={chosen}
           techs={props.techs}
           me={me}
-          businessId={props.businessId}
           canCancel={props.canCancel}
           onGive={(rows, to) => {
             const [first] = rows;
@@ -120,25 +106,48 @@ export function JobsDays(props: JobsDaysProps) {
               to,
             );
             // What can't move stays chosen, to do something else with.
-            onLeft(chosen.filter((row) => !rows.includes(row)).map(({ job }) => job.id));
+            onChosen(chosen.filter((row) => !rows.includes(row)));
           }}
-          onLeft={onLeftFrom}
-          onCanceled={props.onCanceledMany}
+          onCancel={() =>
+            cancelMany.onOpen(chosen.map(({ job, title }) => ({ id: job.id, title })))
+          }
+          onClear={() => {
+            // The bar goes, so the keyboard goes on from the list.
+            focusOnBox(chosen[0]?.job.id);
+            onChosen([]);
+          }}
         />
       ) : null}
+      {groups.map((group) => (
+        <Day key={group.id} group={group} {...props} onGive={onGive} boxOf={boxOf} />
+      ))}
+      {isEmpty && !older ? null : (
+        <div className="jobs-foot">
+          <span>{isEmpty ? null : footText(page, date, older !== null)}</span>
+          {older ? <Older older={older} /> : null}
+        </div>
+      )}
       {/* No calendar here: the question says when the tech is busy, not with which job. */}
       <GiveCheck
-        give={{ ...give, onKeep }}
+        give={give}
         me={me}
         calendar={null}
         isOneOfMany={isOneOfMany}
-        onPickAnother={({ id }) => props.onSelect(id)}
+        onKept={({ id }) => {
+          together.drop(id);
+          // The bar that gave it is gone. After the question: it gives the focus back to nothing.
+          if (isOneOfMany) requestAnimationFrame(() => focusOnBox(id));
+        }}
+        onPickAnother={({ id }) => {
+          together.drop(id);
+          props.onSelect(id);
+        }}
       />
     </section>
   );
 }
 
-const focusOnBox = (jobId: string) =>
+const focusOnBox = (jobId = "") =>
   document
     .getElementById(jobRowId(jobId))
     ?.querySelector<HTMLElement>('[role="checkbox"]')
@@ -155,7 +164,9 @@ function useChosen(
     ((canGive && !worksAlone) || cancelShown(job.status, canCancel && !job.imported));
   const rows = groups.flatMap((group) => group.rows).filter(canChoose);
   const chosen = rows.filter(({ job }) => ids.has(job.id));
-  const onLeft = (left: readonly string[]) => setIds(new Set(left));
+  const onChosen = (next: readonly ListRow[]) => setIds(new Set(next.map(({ job }) => job.id)));
+  // Set during render: one that comes back later, as under another filter, is not chosen again by itself.
+  if (chosen.length !== ids.size) onChosen(chosen);
   const has = (canAssign && !worksAlone) || canCancel;
   const boxOf = (row: ListRow): LineBox | null | undefined => {
     if (!has) return undefined;
@@ -176,9 +187,9 @@ function useChosen(
           label: t("jobs.choose.all"),
           isOn: chosen.length === rows.length,
           isMixed: chosen.length > 0 && chosen.length < rows.length,
-          onChange: (isOn) => onLeft(isOn ? rows.map(({ job }) => job.id) : []),
+          onChange: (isOn) => onChosen(isOn ? rows : []),
         };
-  return { boxOf, allBox, chosen, onLeft };
+  return { boxOf, allBox, chosen, onChosen };
 }
 
 /** Not `disabled` while it loads: the focus stays on it. */

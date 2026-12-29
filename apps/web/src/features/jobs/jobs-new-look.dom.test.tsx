@@ -527,7 +527,73 @@ describe("Jobs in the new look: choosing several", () => {
     await settle();
 
     expect(words(question()?.querySelector("h2"))).toBe("Cancel 1 job?");
-    expect(words(question())).toContain("1 job couldn't be canceled.");
+    expect(words(question())).toContain("Not canceled yet: Kevin Brooks.");
+  });
+
+  it("Given a refused one leaves the list, as it was closed meanwhile, then the question still says so", async () => {
+    const refused = kevin();
+    api.table = () => page([refused, job()]);
+    api.answers.cancelJob = () => {
+      api.table = () => page([doneJob()]);
+      return failed("illegal_status_change");
+    };
+    await open(<JobsPage />);
+    await choose("Kevin Brooks");
+    await press(inBar("Cancel jobs"));
+    await press(named(question() as HTMLElement, "Cancel 1 job"));
+    await settle();
+
+    expect(bar()).toBeNull();
+    expect(words(question())).toContain("Not canceled yet: Kevin Brooks.");
+  });
+
+  it("Given the canceled ones leave the list, then the keyboard goes on from the list", async () => {
+    const gone = kevin();
+    api.table = () => page([gone, linda()]);
+    api.answers.cancelJob = () => {
+      api.table = () => page([linda()]);
+      return ok({ job: {}, techNotified: false });
+    };
+    await open(<JobsPage />);
+    await choose("Kevin Brooks");
+    await press(inBar("Cancel jobs"));
+    await press(named(question() as HTMLElement, "Cancel 1 job"));
+
+    await vi.waitFor(() => expect(document.activeElement?.closest(".jobs-days")).not.toBeNull());
+  });
+
+  it("Given a chosen job is not in the next list, when the first list is back, then it is not chosen", async () => {
+    const [one, other] = [kevin(), job()];
+    api.table = (body) => page(body.unpaid ? [other] : [one, other]);
+    await open(<JobsPage />);
+    await choose("Kevin Brooks");
+    await press(pill("Not paid"));
+    expect(bar()).toBeNull();
+
+    await press(pill("All"));
+
+    expect(box("Choose Kevin Brooks")?.getAttribute("aria-checked")).toBe("false");
+    expect(bar()).toBeNull();
+  });
+
+  it("Given jobs were given together, when one of them is given again on its own, then the message is about that one", async () => {
+    const [one, other] = [kevin(), job()];
+    api.table = () => page([one, other]);
+    await open(
+      <Messages>
+        <JobsPage />
+      </Messages>,
+    );
+    await choose("Kevin Brooks");
+    await choose("Omar Haddad");
+    await press(inBar("Give to"));
+    await pick("Mike");
+    await vi.waitFor(() => expect(shown()).toContain("2 jobs sent to Mike"));
+
+    await press(named(lineOf("Kevin Brooks"), "Assign Kevin Brooks"));
+    await pick("Mike");
+
+    await vi.waitFor(() => expect(shown()).toContain("Kevin Brooks sent to Mike"));
   });
 
   it("Given someone who may neither assign nor cancel, then no line has a box", async () => {

@@ -1033,10 +1033,7 @@ When you're done, tell me: how many jobs my file has, how many rows you wrote, t
     "Techs who have one of them get a notice with the reason. No money moves. Customers get no message.",
   "jobs.choose.keep": "Keep them",
   "jobs.choose.cancelSend": { one: "Cancel {count} job", other: "Cancel {count} jobs" },
-  "jobs.choose.cancelFailed": {
-    one: "{count} job couldn't be canceled. Try again, or open it to see why.",
-    other: "{count} jobs couldn't be canceled. Try again, or open them to see why.",
-  },
+  "jobs.choose.cancelFailed": "Not canceled yet: {jobs}. Try again, or open the job to see why.",
   "jobs.choose.which": "{job}. {words}",
   "jobs.choose.canceled": { one: "{count} job canceled", other: "{count} jobs canceled" },
   "jobs.button.assignTo": "Assign tech to {name}",
