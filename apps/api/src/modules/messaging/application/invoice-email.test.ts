@@ -52,21 +52,23 @@ async function bodiesOf(paid: boolean) {
 }
 
 describe("the invoice email", () => {
-  it('Given a paid invoice, when its email is written, then it says "$97.43 paid. Thank you." and "The PDF is attached."', async () => {
+  it('Given a paid invoice, when its email is written, then it says that it is paid, "Thank you." and "The PDF is attached."', async () => {
     const bodies = await bodiesOf(true);
 
+    expect(bodies[0]).toContain("$97.43 paid. Thank you.");
+    expect(bodies[1]).toMatch(/>\$97\.43<.*>Paid\. Thank you\.</);
     for (const body of bodies) {
-      expect(body).toContain("$97.43 paid. Thank you.");
       expect(body).toContain("The PDF is attached.");
       expect(body).not.toContain("due on receipt");
     }
   });
 
-  it('Given an unpaid invoice, when its email is written, then it says "Total $97.43, due on receipt." and "The PDF is attached."', async () => {
+  it('Given an unpaid invoice, when its email is written, then it says the total, that it is due on receipt and "The PDF is attached."', async () => {
     const bodies = await bodiesOf(false);
 
+    expect(bodies[0]).toContain("Total $97.43, due on receipt.");
+    expect(bodies[1]).toMatch(/>\$97\.43<.*>Due on receipt</);
     for (const body of bodies) {
-      expect(body).toContain("Total $97.43, due on receipt.");
       expect(body).toContain("The PDF is attached.");
       expect(body).not.toContain("Thank you");
     }

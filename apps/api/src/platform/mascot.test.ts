@@ -5,7 +5,7 @@ import { mascotUrl } from "./mascot";
 
 describe("mascotUrl", () => {
   it("Given each picture, then its address is a file the web has", () => {
-    for (const picture of ["invite", "face", "face-happy"] as const) {
+    for (const picture of ["face", "face-happy"] as const) {
       const url = mascotUrl("https://app.example.com", picture);
 
       expect(url).toBe(`https://app.example.com/mascot/${picture}.jpg`);

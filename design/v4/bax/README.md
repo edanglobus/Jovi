@@ -19,7 +19,7 @@ https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk . Rules: `agent-os/specs/202
 | `web-log-in-small-screen` | -        | B545 | Under 900 px: the same picture, small, beside the logo |
 | `web-first-day`           | 413:1055 | B545 | Peeks over Get started                                 |
 | `web-no-jobs`             | 413:1243 | B545 | Asleep, New job, Bring in old jobs                     |
-| `email-invite-a-tech`     | 413:1367 | B546 | Waves in the invite email                              |
+| `email-invite-a-tech`     | 413:1367 | B546 | Waved in the invite email until B940                   |
 | `phone-notifications`     | 413:934  | B547 | Face beside three notices                              |
 
 Log in and Welcome: he and the phone are one 3D picture (`poses/with-app.webp`): same floor and light, he stands beside the

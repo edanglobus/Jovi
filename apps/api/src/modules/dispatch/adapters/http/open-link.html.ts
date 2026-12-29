@@ -2,6 +2,7 @@
 // on the list. Its messages (off the list, enough people) are with the others in job-link.html.ts.
 // Layout from design/v4/job-by-link (page-12, 13); words not in a picture are ours.
 // Spec: agent-os/specs/2026-12-25-2200-job-by-link/b663.md
+import { look } from "../../../../platform/customer-look";
 import { escapeHtml } from "../../../../platform/html";
 import {
   areaText,
@@ -51,8 +52,8 @@ const formStyle = [
 const listStyle = [
   ".on{display:flex;align-items:center;gap:.5rem;font-weight:500}.top .on{color:#155EEF}.on span{min-width:0}",
   ".list .top h1{font-size:1.75rem;margin-bottom:0}",
-  "dl{margin:0 1.25rem;border-top:2px dashed #CADCFF}dl div{display:flex;justify-content:space-between;gap:1rem;padding:.875rem 0}dl div+div{border-top:1px solid #E6E3DC}",
-  "dt{flex:none;color:#5A6270}dd{margin:0;min-width:0;text-align:right;font-weight:500}.keep dd{color:#0B7A55}",
+  `dl{margin:0 1.25rem;border-top:2px dashed #CADCFF}dl div{display:flex;justify-content:space-between;gap:1rem;padding:.875rem 0}dl div+div{border-top:1px solid ${look.line}}`,
+  `dt{flex:none;color:${look.quiet}}dd{margin:0;min-width:0;text-align:right;font-weight:500}.keep dd{color:#0B7A55}`,
   ".bar button.quiet{margin-top:0}",
 ].join("");
 

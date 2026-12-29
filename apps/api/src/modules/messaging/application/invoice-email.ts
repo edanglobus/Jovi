@@ -3,7 +3,7 @@
 // Spec: agent-os/specs/2026-12-22-2107-invoice-pdf-email
 import { type Cents, formatMoney } from "@jovi/shared";
 import type { EmailCap } from "../../../platform/email-cap";
-import { emailLine } from "../../../platform/email-html";
+import { emailAmount, emailLine } from "../../../platform/email-html";
 import {
   composeCustomerEmail,
   type LogoUrl,
@@ -44,10 +44,8 @@ export const sendInvoiceEmail =
     const { business, number } = invoice;
     const total = formatMoney(invoice.totalCents);
     const hello = `Here is invoice ${number} from ${business.name}.`;
-    const lines = [
-      invoice.paid ? `${total} paid. Thank you.` : `Total ${total}, due on receipt.`,
-      "The PDF is attached.",
-    ];
+    const state = invoice.paid ? `${total} paid. Thank you.` : `Total ${total}, due on receipt.`;
+    const attached = "The PDF is attached.";
     const key = `invoice-${invoice.emailId}`;
     const prepared = composeCustomerEmail(
       { ...business, suppressed: false },
@@ -56,8 +54,13 @@ export const sendInvoiceEmail =
         to: invoice.to,
         kind: "invoice",
         subject: `Invoice ${number} from ${business.name}`,
-        text: [hello, ...lines].join("\n\n"),
-        html: { title: hello, body: lines.map(emailLine).join("") },
+        text: [hello, state, attached].join("\n\n"),
+        html: {
+          title: hello,
+          body:
+            emailAmount(total, invoice.paid ? "Paid. Thank you." : "Due on receipt") +
+            emailLine(attached),
+        },
         replyTo: await replyAddress(invoice.businessId),
         idempotencyKey: key,
         attachments: [

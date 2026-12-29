@@ -289,7 +289,7 @@ describe("review request handler", () => {
     for (const part of [
       "Thanks again for choosing Lock Pros.",
       `href="${REVIEW_LINK}"`,
-      "Leave a review",
+      "Write a review",
       "412 7th St, Suite 2",
       "Austin, TX 78701",
       "You get this email because you gave your email to Lock Pros.",

@@ -52,6 +52,7 @@ const START_SCREEN = { file: "apps/mobile/assets/splash-mascot.png", pose: "wave
  */
 const YELLOW = "#FFC83D";
 export const SENT = [
+  // Only invites sent before B940 still load it.
   { file: "apps/web/public/mascot/invite.jpg", pose: "wave", size: 660, width: 1244, height: 580 },
   { file: "apps/web/public/mascot/face.jpg", pose: "face", size: 256 },
   { file: "apps/web/public/mascot/face-happy.jpg", pose: "face-happy", size: 256 },

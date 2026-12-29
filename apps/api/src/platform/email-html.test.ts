@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emailButton, emailCode, emailLine, emailPage } from "./email-html";
+import { emailAmount, emailButton, emailCode, emailLine, emailPage } from "./email-html";
 
 const words = (html: string) =>
   html
@@ -22,6 +22,17 @@ describe("the email frame", () => {
     );
     expect(html).toContain('href="https://x.test/r?a=1&amp;b=2"');
     expect(html).not.toContain("<img");
+  });
+
+  it("Given an amount, then it stands large with one quiet line under it; with no heading none is made (B940)", () => {
+    const html = emailPage({
+      from: { name: "Lock Pros" },
+      body: emailLine("Hi Sarah,") + emailAmount("$469.81", "Estimate E-7 <1>"),
+      footer: "412 7th St",
+    });
+
+    expect(words(html)).toBe("LP Lock Pros Hi Sarah, $469.81 Estimate E-7 &lt;1&gt; 412 7th St");
+    expect(html).not.toContain("<h1");
   });
 
   it("Given a logo, then it stands in the place of the initials", () => {

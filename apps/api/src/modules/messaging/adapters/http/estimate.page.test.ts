@@ -157,7 +157,7 @@ const hasButtons = (html: string) => /<button\b/i.test(html);
 const LINK_BAD = "This link does not work";
 
 describe("estimate page: open", () => {
-  it("Given an open estimate, when its link is opened, then it answers 200 with the business's name, phone and city, \"Estimate E-1007 for Sarah Miller\", the total, job type, valid until in the business's time zone, each line with quantity, price and total, the tax with its rate, the note, and Approve and Decline", async () => {
+  it("Given an open estimate, when its link is opened, then it answers 200 with the business's name, phone and city, \"Estimate E-1007 for Sarah Miller\", the total, job type, until when the price is good in the business's time zone, each line with quantity, price and total, the tax with its rate, the note, and the two answers", async () => {
     const { app, reads } = setup();
 
     const { status, html, shown } = await open(app);
@@ -171,7 +171,8 @@ describe("estimate page: open", () => {
       "512-555-0100 · Austin, TX",
       "Estimate E-1007 for Sarah Miller",
       "$469.81",
-      "Smart lock install · valid until Jan 21",
+      "Smart lock install",
+      "This price is good until Jan 21.",
       "Rekey cylinder",
       "2 × $45.00",
       "$90.00",
@@ -184,9 +185,9 @@ describe("estimate page: open", () => {
       "Total",
       "Price good for 30 days.",
       "Old locks taken away.",
-      "Approve estimate",
-      "Decline",
-      "By approving you agree to this price. Bright Home Services will contact you to book a time. Sent with",
+      "Yes, do it",
+      "No, thank you",
+      "By saying yes you agree to this price. Bright Home Services will contact you to book a time. Sent with",
     ]) {
       expect(shown).toContain(words);
     }
@@ -280,6 +281,7 @@ describe("estimate page: decided, closed or not ours", () => {
       expect(page.status).toBe(200);
       expect(page.shown).toContain(words);
       expect(page.shown).toContain("Dec 23");
+      expect(page.shown.includes("Thank you, Sarah")).toBe(status === "approved");
       expect(page.shown).toContain("Rekey cylinder");
       expect(page.shown).toContain("$469.81");
       expect(hasButtons(page.html)).toBe(false);
@@ -288,6 +290,12 @@ describe("estimate page: decided, closed or not ours", () => {
       expect(page.shown.includes(changedMind)).toBe(status === "declined");
     },
   );
+
+  it("Given an approved estimate of a customer with no name, when its link is opened, then it says only Thank you (B918)", async () => {
+    const { app } = setup({ page: { ...decided("approved"), customerName: null } });
+
+    expect((await open(app)).shown).toMatch(/Thank you\s+Estimate approved/);
+  });
 
   it("Given an estimate that expired, was replaced, whose job was done or canceled while it was open, or that was decided over 30 days ago, when its link is opened, then it answers 410 with the business's name and phone, and no price, line, note or customer name", async () => {
     // More than the page may show: it must show none of it.

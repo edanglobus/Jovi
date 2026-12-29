@@ -1,9 +1,10 @@
 // The receipt page (B126): GET /r/{token}, tiny HTML, no login, read only, outside /v1. Same
 // headers and look as the unsubscribe pages; layout from the approved design
-// (design/mobile/new-customer-pages-sms-mobile-web/customer-receipt-page-paid.png). The token is
+// (design/v4/servlex-look/10-log-in-and-customer-pages.webp). The token is
 // never logged: the access log keeps the route pattern only. With a logo (B148) the image takes
 // the initials badge's place; it loads from the logo link, which redirects to Storage.
-// Spec: agent-os/specs/2026-12-19-0135-receipt-email, 2026-12-21-0730-business-logo
+// Spec: agent-os/specs/2026-12-19-0135-receipt-email, 2026-12-21-0730-business-logo,
+// 2026-12-28-1400-servlex-look (B918)
 import {
   type Cents,
   formatMoney,
@@ -13,6 +14,7 @@ import {
   taxPercentText,
 } from "@jovi/shared";
 import type { Hono } from "hono";
+import { look } from "../../../../platform/customer-look";
 import { escapeHtml } from "../../../../platform/html";
 import {
   type AppEnv,
@@ -21,7 +23,7 @@ import {
   htmlPage,
   messageBody,
   orDownPage,
-  poweredBy,
+  sentWith,
   toHonoPath,
 } from "../../../../platform/http";
 import type { ErrorReporter } from "../../../../platform/monitoring";
@@ -34,13 +36,21 @@ export interface ReceiptPageDeps {
   errorReporter: ErrorReporter;
 }
 
+type Found = Extract<ReceiptPage, { outcome: "found" }>;
+
 // Every word the page shows (English, US pilot).
 const text = {
   title: (number: number) => `Receipt R-${number}`,
-  paid: (at: string) => `Paid · ${at}`,
+  heading: (number: number, customer: string | null) =>
+    customer ? `Receipt R-${number} for ${customer}` : `Receipt R-${number}`,
+  paid: (method: PaymentMethod, at: string) => `${text.method[method]}, ${at}`,
   tax: (rate: string) => `Tax ${rate}`,
   total: "Total paid",
-  technician: (name: string) => `Technician: ${name}`,
+  doneBy: "Done by",
+  address: "Address",
+  notRight: "Something not right?",
+  callUs: "Call us, we'll fix it",
+  call: "Call",
   method: {
     cash: "Paid in cash",
     card: "Paid by card",
@@ -55,6 +65,11 @@ const text = {
   downTitle: "Try again in a minute",
   down: "We could not load this receipt right now.",
 };
+
+const style = [
+  ".ask{font-weight:600}.fact>:first-child{flex:none}.fact>:last-child{flex:0 1 auto;min-width:0;text-align:end}",
+  `.call{display:flex;align-items:center;min-height:2.75rem;padding:0 1.125rem;border-radius:999px;background:${look.ground};color:${look.ink};font-weight:600;text-decoration:none}`,
+].join("");
 
 /** "Maria G." for "Maria Garcia": first word and the last word's initial; null when none. */
 export const shortName = (name: string | null) => {
@@ -77,30 +92,53 @@ const paidAt = (at: string, timeZone: string) =>
     .format(new Date(at))
     .replace(/\s/g, " ");
 
-function receiptHtml(facts: Extract<ReceiptPage, { outcome: "found" }>) {
-  const customer = [shortName(facts.customerName), facts.address]
-    .filter((part): part is string => Boolean(part))
-    .map(escapeHtml)
-    .join(" · ");
-  const tech = shortName(facts.techName);
-  const method = text.method[facts.paymentMethod];
-  const total = formatMoney((facts.amountCents + facts.taxCents) as Cents);
-  const body = [
-    businessHeader(facts.business, facts.logoUrl),
-    `<div class="card"><div class="head"><h1>${escapeHtml(text.title(facts.number))}</h1>`,
-    `<div class="sum">${total}</div>`,
-    `<p class="paid">&#10003; ${escapeHtml(text.paid(paidAt(facts.closedAt, facts.timeZone)))}</p></div>`,
-    `<div class="row"><div>${escapeHtml(facts.title)}${customer ? `<div class="muted small">${customer}</div>` : ""}</div><div>${formatMoney(facts.amountCents)}</div></div>`,
-    facts.taxCents === 0
-      ? ""
-      : `<div class="row"><span>${text.tax(taxPercentText(facts.taxBasisPoints))}</span><span>${formatMoney(facts.taxCents)}</span></div>`,
-    `<div class="row total"><span>${text.total}</span><span>${total}</span></div>`,
-    `<div class="row muted"><span>${method}</span></div>`,
-    "</div>",
-    tech ? `<p class="muted">${escapeHtml(text.technician(tech))}</p>` : "",
-    poweredBy,
+/** Both sides are HTML. */
+const row = (left: string, right: string, kind = "") =>
+  `<div class="row ${kind}"><div>${left}</div><div>${right}</div></div>`;
+
+/** A quiet label with its value; nothing without one. */
+const factRow = (label: string, value: string | null) =>
+  value ? row(`<span class="muted">${label}</span>`, escapeHtml(value), "fact") : "";
+
+function rowsHtml(facts: Found) {
+  const { taxCents, amountCents } = facts;
+  const taxed = [
+    row(
+      `<span class="muted">${text.tax(taxPercentText(facts.taxBasisPoints))}</span>`,
+      formatMoney(taxCents),
+    ),
+    row(text.total, formatMoney((amountCents + taxCents) as Cents), "total"),
+  ];
+  return [
+    row(escapeHtml(facts.title), formatMoney(amountCents)),
+    // Without tax the total would say the number above once more.
+    ...(taxCents === 0 ? [] : taxed),
+    factRow(text.doneBy, shortName(facts.techName)),
+    factRow(text.address, facts.address),
   ].join("");
-  return htmlPage(text.title(facts.number), body);
+}
+
+const callCard = (phone: string) =>
+  `<div class="card">${row(
+    `<div class="ask">${text.notRight}</div><div class="muted small">${text.callUs}</div>`,
+    `<a class="call" href="tel:${escapeHtml(phone)}">${text.call}</a>`,
+  )}</div>`;
+
+function receiptHtml(facts: Found) {
+  const { business, number } = facts;
+  const total = formatMoney((facts.amountCents + facts.taxCents) as Cents);
+  const paid = text.paid(facts.paymentMethod, paidAt(facts.closedAt, facts.timeZone));
+  const body = [
+    "<main>",
+    businessHeader(business, facts.logoUrl),
+    `<div class="card head"><h1>${escapeHtml(text.heading(number, shortName(facts.customerName)))}</h1>`,
+    `<div class="sum">${total}</div><p class="paid">${escapeHtml(paid)}</p></div>`,
+    `<div class="card">${rowsHtml(facts)}</div>`,
+    business.phone ? callCard(business.phone) : "",
+    "</main>",
+    sentWith,
+  ].join("");
+  return htmlPage(text.title(number), body, style);
 }
 
 const messagePage = (title: string, ...rest: [string, Parameters<typeof messageBody>[2]?]) =>
