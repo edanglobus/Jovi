@@ -96,7 +96,7 @@ export function Dialog({
             </div>
             {children}
             {footer ? (
-              <div className="flex flex-wrap justify-end gap-2 look:*:h-10 look:*:flex-1">
+              <div className="flex flex-wrap justify-end gap-2 look:*:h-10 look:*:not-only:flex-1">
                 {footer}
               </div>
             ) : null}

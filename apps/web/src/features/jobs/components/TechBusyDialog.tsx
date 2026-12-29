@@ -37,9 +37,10 @@ export function TechBusyDialog({
             display: "flex",
             flexDirection: "column",
             gap: "var(--space-sm)",
-            padding: "var(--space-md)",
             borderRadius: "var(--radius-md)",
-            background: "var(--color-soft)",
+            // No box in the new look: its white buttons stand on the gray question (ui.css).
+            padding: "var(--free-techs-room, var(--space-md))",
+            background: "var(--free-techs-fill, var(--color-soft))",
           }}
         >
           <p style={{ ...text("caption"), ...muted, margin: 0 }}>{dialog.freeAt}</p>

@@ -245,3 +245,11 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 - [x] Given a button that is not the next step, then it is gray with no line; in a question it is white
 - [x] Given the filters of Jobs or the length of a job, then the chips have no line and a picked one is solid blue
 - [x] Given the new look is off, then all of them are today's
+
+## Import and Compare months on the web (B921)
+
+- [x] Given an import, then its steps are a thick blue line whose dot is this step, as a job's
+- [x] Given an import that is done, then a cup of coffee stands beside the words and the two buttons, and a screen reader hears that it is done
+- [x] Given the columns with no drawing behind the page, then they are a table on the page; a wrong one stays red
+- [x] Given Compare months, then Same month last year is solid blue while it is on
+- [x] Given the new look is off, then both pages are today's

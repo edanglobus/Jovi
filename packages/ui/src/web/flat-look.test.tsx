@@ -91,6 +91,7 @@ describe("The new look's cards and tables", () => {
     const css = await build(["look:in-data-dialog:bg-bg-surface"]);
 
     expect(quiet).toContain("look:border-transparent look:bg-bg-selected");
+    expect(quiet).toContain("look:aria-pressed:bg-action-primary");
     expect(css).toMatch(/\[data-dialog\]/);
     expect(html(<Button>Save</Button>)).not.toContain("look:");
   });

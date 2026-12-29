@@ -249,3 +249,9 @@ Merge the held PRs first: #1054 changes 30 files of the tech's job page, #1056 t
 - The reasons for a cancel stay the app's four: they are kept with the job and counted in the export
 - Fix the amount, a photo and "You answer a tech" are not new here: they are the drawers and the preview of today in the new colors
 - The phone's questions are a row of their own (B939), after the iPhone test
+
+## Small choices of B921 (Import and Compare months on the web)
+
+- Edan asked for colors and style only: the words, the steps, the menus and the table's rows stay. "The month before" as a button and the two bars over the table are not taken
+- The web for techs, for an owner with no techs and in a phone's window need nothing here: they are the pages of today in the new colors, checked at 390 with each row
+- The emails (picture 20) are a row of their own (B940): customers get them, so there is no setting to hide them behind

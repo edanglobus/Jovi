@@ -68,7 +68,7 @@ describe("@jovi/ui/web Dialog", () => {
       "look:in-data-dialog:bg-bg-surface",
     );
     expect(keep?.className).toContain("look:in-data-dialog:bg-bg-surface");
-    expect(keep?.parentElement?.className).toContain("look:*:flex-1");
+    expect(keep?.parentElement?.className).toContain("look:*:not-only:flex-1");
     view.done();
   });
 

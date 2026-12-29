@@ -27,6 +27,8 @@
   --chip-fill: var(--color-bg-selected);
   --chip-on-fill: var(--color-action-primary);
   --chip-on-text: var(--color-text-on-action);
+  --free-techs-room: 0;
+  --free-techs-fill: none;
 }
 
 /* SideCard: there its title stands on the page, as a GroupCard's, and only what is under it is gray. */

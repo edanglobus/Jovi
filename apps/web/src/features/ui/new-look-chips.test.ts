@@ -13,6 +13,12 @@ it("Given the new look, then a chip has no line and a picked one is solid blue; 
   expect(rule?.body.get("--chip-on-fill")).toBe("var(--color-action-primary)");
   expect(rule?.body.get("--chip-on-text")).toBe("var(--color-text-on-action)");
 
+  // White buttons on white would read as plain words.
+  expect(rule?.body.get("--free-techs-fill")).toBe("none");
+  expect(read("../jobs/components/TechBusyDialog.tsx")).toContain(
+    "var(--free-techs-fill, var(--color-soft))",
+  );
+
   for (const looks of ["../jobs/components/looks.ts", "../new-job/components/looks.ts"]) {
     expect(read(looks)).toContain("var(--chip-line, var(--color-separator))");
     expect(read(looks)).toContain("var(--chip-on-fill, var(--color-accent-soft))");
