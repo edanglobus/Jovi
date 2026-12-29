@@ -4,14 +4,20 @@ import type { ComponentProps } from "react";
 import { Pressable, type StyleProp, Text, type ViewStyle } from "react-native";
 import type { NativeProps } from "../native-props";
 
+const TONES = {
+  link: "text-text-link",
+  danger: "text-status-danger",
+  onBlue: "text-day-text",
+};
+
 export type TextLinkProps = Omit<
   NativeProps<ComponentProps<typeof Pressable>>,
   "children" | "style"
 > & {
   /** The words. */
   children: string;
-  /** `danger` is red: it takes something away. */
-  tone?: "link" | "danger";
+  /** `danger` is red: it takes something away. `onBlue` is white, for a page in the logo's blue. */
+  tone?: keyof typeof TONES;
   /** Layout only (`alignSelf`). */
   style?: StyleProp<ViewStyle>;
 };
@@ -21,7 +27,7 @@ export function TextLink({ children, tone = "link", ...props }: TextLinkProps) {
     <Pressable role="button" {...props} className="-mx-2 -my-3 min-h-11 justify-center px-2">
       {({ pressed }) => (
         <Text
-          className={`font-sans text-label font-[500] ${tone === "danger" ? "text-status-danger" : "text-text-link"} ${pressed ? "opacity-50" : "opacity-100"}`}
+          className={`font-sans text-label font-[500] ${TONES[tone]} ${pressed ? "opacity-50" : "opacity-100"}`}
         >
           {children}
         </Text>

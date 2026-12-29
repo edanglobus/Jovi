@@ -46,6 +46,7 @@ export type InvitationView =
   | { kind: "offline" | "failed"; title: string; body: string; action: string }
   | {
       kind: "loaded";
+      businessName: string;
       title: string;
       body: string;
       benefits: { icon: "bell" | "wallet"; text: string }[];
@@ -68,6 +69,7 @@ export function invitationView(load: InvitationLoad): InvitationView {
   }
   return {
     kind: "loaded",
+    businessName: load.businessName,
     title: t("team.join.title", { business: load.businessName }),
     body: t("team.join.body"),
     benefits: [

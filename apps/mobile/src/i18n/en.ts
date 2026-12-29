@@ -67,6 +67,7 @@ export const en = {
   // Log in without phone code (B132). Design: design/mobile/new-log-in-without-phone-code
   "auth.signUp.title": "Create your account",
   "auth.signUp.body": "Use the email you check most. Codes go there.",
+  "auth.signUp.emailHint": "We send a code here to check it's you.",
   "auth.signUp.name": "Your name",
   "auth.signUp.email": "Email",
   "auth.signUp.phone": "Phone (optional)",
@@ -2609,6 +2610,13 @@ export const en = {
   "team.late.used": "This person already joined.",
   "team.join.title": "Join {business}",
   "team.join.body": "You're invited as a tech. Accept jobs and track your money in one place.",
+  // The invite in the new look (B938)
+  "team.join.look.body": "{business} sends you jobs here. You say yes to the ones you want.",
+  "team.join.look.made": "You see what you made",
+  "team.join.look.madeLine": "The moment you close a job",
+  "team.join.look.jobs": "New jobs come to your phone",
+  "team.join.look.jobsLine": "You choose what you take",
+  "team.join.look.join": "Join the team",
   "team.join.offers": "Job offers right on your lock screen",
   "team.join.money": "See what you made the moment you close",
   "team.join.logIn": "Join with my account",

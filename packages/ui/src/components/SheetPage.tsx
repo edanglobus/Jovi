@@ -10,13 +10,13 @@ import {
   View,
 } from "react-native";
 import { useNewGroups } from "../group-look";
-import { useColors } from "../look";
-import { Icon } from "./Icon";
-import { DimmingPressable } from "./PressArea";
+import { BackWords } from "./BackWords";
 import { TextLink } from "./TextLink";
 
 export type SheetPageProps = {
   title: string;
+  /** Over the title, only in the Servlex look: whose page it is. */
+  mark?: ReactNode;
   /** A whole sentence as the title ("Mike gives you $834.75"): smaller, so it keeps to one line. */
   isSentence?: boolean;
   /** A short state across from the title ("Draft saved"). */
@@ -48,6 +48,7 @@ const FILL = { flex: 1 } as const;
 
 export function SheetPage({
   title,
+  mark,
   isSentence = false,
   titleEnd,
   subtitle,
@@ -73,7 +74,7 @@ export function SheetPage({
         className={`gap-0.5 ${back} pb-3 ${isNew ? "px-5" : "px-4"}`}
         style={{ paddingTop: topInset + TOP }}
       >
-        <Head {...{ title, isSentence, titleEnd, subtitle, action }} />
+        <Head {...{ title, mark, isSentence, titleEnd, subtitle, action }} />
       </View>
       {/* Nested: Android's sheet would take the drag. "handled": a button works at the first press while typing. */}
       <ScrollView
@@ -88,7 +89,11 @@ export function SheetPage({
         automaticallyAdjustKeyboardInsets={!footer}
       >
         <View className="gap-4 px-4 pt-1">
-          {lead ? <Text className="font-sans text-body text-text-secondary">{lead}</Text> : null}
+          {lead ? (
+            <Text className={`font-sans text-body text-text-secondary ${isNew ? "px-1" : ""}`}>
+              {lead}
+            </Text>
+          ) : null}
           {children}
           {note ? (
             <Text className="font-sans text-body-small text-text-tertiary">{note}</Text>
@@ -113,19 +118,21 @@ export function SheetPage({
 
 function Head({
   title,
+  mark,
   isSentence,
   titleEnd,
   subtitle,
   action,
 }: {
-  [Key in "title" | "isSentence" | "titleEnd" | "subtitle" | "action"]:
+  [Key in "title" | "mark" | "isSentence" | "titleEnd" | "subtitle" | "action"]:
     | SheetPageProps[Key]
     | undefined;
 }) {
   const isNew = useNewGroups();
   return (
     <>
-      {isNew && action ? <WayBack {...action} /> : null}
+      {isNew && action ? <BackWords {...action} /> : null}
+      {isNew && mark ? <View className="pt-4 pb-3">{mark}</View> : null}
       <View
         className={`flex-row items-center justify-between gap-x-4 ${action ? "" : "flex-wrap"}`}
       >
@@ -148,25 +155,6 @@ function Head({
         <Text className="font-sans text-body-small text-text-tertiary">{subtitle}</Text>
       ) : null}
     </>
-  );
-}
-
-/** The Servlex look: the way out stands over the big title ("Edit a job"). */
-function WayBack({ label, onPress, disabled = false }: NonNullable<SheetPageProps["action"]>) {
-  const { text } = useColors();
-  return (
-    <DimmingPressable
-      role="button"
-      disabled={disabled}
-      aria-disabled={disabled}
-      onPress={onPress}
-      className="-ms-1 min-h-11 flex-row items-center gap-1 self-start pe-3"
-    >
-      <View aria-hidden>
-        <Icon name="chevron-back" size={20} color={text.link} />
-      </View>
-      <Text className="font-sans text-body text-text-link">{label}</Text>
-    </DimmingPressable>
   );
 }
 

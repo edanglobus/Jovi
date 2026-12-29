@@ -10,6 +10,7 @@ export { Avatar, type AvatarProps, type AvatarSize } from "./components/Avatar";
 export { Badge, type BadgeProps, type BadgeTone } from "./components/Badge";
 export { BarList, type BarListProps, type BarListRow } from "./components/BarList";
 export { BluePage, type BluePageProps } from "./components/BluePage";
+export { BlueWelcome, type BlueWelcomeProps } from "./components/BlueWelcome";
 export { BottomSheet, type BottomSheetProps } from "./components/BottomSheet";
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./components/Button";
 export { Card, type CardProps } from "./components/Card";

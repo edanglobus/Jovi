@@ -2,13 +2,16 @@
 // other businesses, Join this business and Not now. No inviter name or share (#539). Words come
 // from ../join-invite.ts; the join from ../hooks/use-join-invite.ts.
 import { tokens } from "@jovi/shared";
-import { Button, FormNote, GroupCard, ListRow, PhoneInput, SheetPage } from "@jovi/ui";
+import { Button, FormNote, GroupCard, ListRow, NewGroups, PhoneInput, SheetPage } from "@jovi/ui";
 import { Modal, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { countryWords, t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { ReadNote } from "../../shell";
 import { useInvitation, useJoinSheet } from "../hooks/use-join-invite";
 import { invitationKey, inviteTokens, notNow } from "../join-invite";
+import { BusinessMark } from "./BusinessMark";
+import { WhatYouGet } from "./WhatYouGet";
 
 type JoinProps = {
   token: string;
@@ -24,13 +27,16 @@ export function JoinPage({ token, onClose }: JoinProps) {
 
 /** The same over Today, for an invite kept through log in. */
 export function JoinSheet({ token, onClose }: JoinProps) {
+  const isNewLook = useIsNewLook();
   const close = () => {
     notNow(inviteTokens);
     onClose(false);
   };
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
-      <Join {...{ token, onClose }} topInset={0} />
+      <NewGroups isOn={isNewLook}>
+        <Join {...{ token, onClose }} topInset={0} />
+      </NewGroups>
     </Modal>
   );
 }
@@ -97,6 +103,11 @@ function Loaded({
   const { bottom } = useSafeAreaInsets();
   const sheet = useJoinSheet(token, businessName);
   const { view, outcome } = sheet;
+  const isNewLook = useIsNewLook();
+  // Everyone who is invited is a tech, and the page says so.
+  const [role, ...others] = view.rows;
+  const alreadyIn = others.length > 0;
+  const rows = isNewLook || !role ? others : [role, ...others];
   const badPhone = outcome?.kind === "phone" ? outcome.text : null;
   const join = async () => {
     const done = await sheet.join();
@@ -105,8 +116,11 @@ function Loaded({
   const isOver = outcome?.kind === "gone" || outcome?.kind === "already";
   return (
     <SheetPage
-      title={view.title}
-      lead={view.body}
+      mark={<BusinessMark name={businessName} />}
+      title={isNewLook ? t("team.join.title", { business: businessName }) : view.title}
+      lead={
+        isNewLook && !alreadyIn ? t("team.join.look.body", { business: businessName }) : view.body
+      }
       action={{ label: view.notNow, onPress: onNotNow }}
       topInset={topInset}
       bottomInset={bottom}
@@ -118,17 +132,20 @@ function Loaded({
             </FormNote>
           ) : null}
           <Button loading={sheet.joining} disabled={isOver} onPress={() => void join()}>
-            {view.join}
+            {isNewLook ? t("team.join.look.join") : view.join}
           </Button>
         </>
       }
     >
       <View style={styles.content}>
-        <GroupCard>
-          {view.rows.map((row) => (
-            <ListRow key={row.label} title={row.label} value={row.value} />
-          ))}
-        </GroupCard>
+        {isNewLook ? <WhatYouGet /> : null}
+        {rows.length > 0 ? (
+          <GroupCard>
+            {rows.map((row) => (
+              <ListRow key={row.label} title={row.label} value={row.value} />
+            ))}
+          </GroupCard>
+        ) : null}
         <PhoneInput
           label={view.phone}
           hint={view.phoneHint}

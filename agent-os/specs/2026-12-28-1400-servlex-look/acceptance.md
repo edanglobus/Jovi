@@ -506,6 +506,18 @@ Picture `11-empty-and-error.webp`; the 3D pictures and the words are the web's (
 - [x] Given a screen reader, then no picture is read: the words say it all
 - [x] Given the new look is off, then every one of them is today's
 
+## Welcome, log in, join and setup on the phone (B938)
+
+Picture `10-log-in-and-customer-pages.webp`. With the new look on; what is asked, checked and sent is today's.
+
+- [x] Given the app opens signed out, then the page is blue with the logo and "Your day, sorted", Create account in white, Log in under it, and the terms; the clock of the phone is white on it
+- [x] Given log in, create an account, a code or a new password, then the way back stands over a big title on the gray page, with white fields and one blue button, and no logo
+- [x] Given log in, then no line repeats the title; where a line says what happens next (a code, an email), it stays
+- [x] Given an invite, signed in or not, then the business's letters stand over "Join" and its name, then what the tech gets, and one blue button; the business they are in already is named
+- [x] Given setup, then its two steps are gray pages with white groups
+- [x] Given large text or a small phone, then every one of them scrolls to its last button
+- [x] Given the new look is off, then every one of them is today's
+
 ## The iPhone version for the test (B906)
 
 - [x] Given a `testflight` build, then each person picks the new look on their own phone, and a store build stays on today's

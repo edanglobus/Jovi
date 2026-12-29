@@ -8,7 +8,7 @@ import { createLegalLinks } from "../legal-links";
  * The agree sentence and its links (B325). Two buttons under it, not words inside it: a screen
  * reader on iOS can't reach a link inside a text.
  */
-export function LegalLinks() {
+export function LegalLinks({ isOnBlue = false }: { isOnBlue?: boolean }) {
   const styles = useStyles();
   const [legal] = useState(() =>
     createLegalLinks({
@@ -22,15 +22,25 @@ export function LegalLinks() {
   if (!view) return null;
   return (
     <View style={styles.box}>
-      <Text style={styles.sentence}>{view.sentence}</Text>
+      <Text style={[styles.sentence, isOnBlue && styles.onBlue]}>{view.sentence}</Text>
       <View style={styles.links}>
         {view.links.map(({ label, url }) => (
-          <TextLink key={url} role="link" onPress={() => void legal.open(url)}>
+          <TextLink
+            key={url}
+            role="link"
+            {...(isOnBlue && { tone: "onBlue" })}
+            onPress={() => void legal.open(url)}
+          >
             {label}
           </TextLink>
         ))}
       </View>
-      {view.failed ? <FormNote tone="error">{view.failed}</FormNote> : null}
+      {view.failed && isOnBlue ? (
+        <Text role="alert" style={[styles.sentence, styles.onBlue]}>
+          {view.failed}
+        </Text>
+      ) : null}
+      {view.failed && !isOnBlue ? <FormNote tone="error">{view.failed}</FormNote> : null}
     </View>
   );
 }
@@ -38,5 +48,6 @@ export function LegalLinks() {
 const useStyles = themed((colors) => ({
   box: { alignItems: "center", gap: space.md },
   sentence: { ...textStyles.footnote, color: colors.legacy.inkMuted, textAlign: "center" },
+  onBlue: { color: colors.day.text },
   links: { flexDirection: "row", gap: space.xxl },
 }));

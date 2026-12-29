@@ -19,6 +19,8 @@ const PERSON = "0193b6a0-7c00-7000-8000-0000000000a9";
 /** What the app around the screen says: a test sets it, the stand-ins read it. */
 export const seen = {
   focused: true,
+  /** For a test whose fake appearance asks it. */
+  isNewLook: false,
   signedIn: true,
   userId: PERSON,
   /** The token left some businesses out. */
@@ -355,6 +357,11 @@ const listParts = {
     ),
   BottomSheet: ({ children, close, ...sheet }: Props) =>
     host("BottomSheet", sheet, [children, host("IconButton", close as Props, null)]),
+  BlueWelcome: ({ actions: ways, children, ...page }: Props) =>
+    host("BlueWelcome", page, [
+      ...(ways as Props[]).map((one) => host("Button", one, null)),
+      children,
+    ]),
   BluePage: ({ action, ...page }: Props) =>
     host("BluePage", page, host("Button", action as Props, null)),
   DayGrid: ({ before, after, ...grid }: Props) => host("DayGrid", grid, [before, after]),
