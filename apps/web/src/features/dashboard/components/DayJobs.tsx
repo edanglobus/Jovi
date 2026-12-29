@@ -14,6 +14,8 @@ export const DRAGGED_JOB = "application/x-day-job";
 
 /** As many jobs of a step show at once, so one busy step doesn't push the others out of sight. */
 const SHOWN = 3;
+/** Less the small button's own side (14 px and its line), so its words start where the rows do. */
+const WORDS_AT_THE_EDGE = { marginInlineStart: "-15px" } as const;
 
 export interface DayJobActions {
   businessId: string;
@@ -69,8 +71,7 @@ export function DayJobs({
         <Button
           variant="tertiary"
           size="sm"
-          // Its words start where the rows do.
-          style={{ marginInlineStart: "-15px" }}
+          style={WORDS_AT_THE_EDGE}
           onClick={() => setIsOpen(true)}
         >
           {t("day.showMore", { count: hidden })}
