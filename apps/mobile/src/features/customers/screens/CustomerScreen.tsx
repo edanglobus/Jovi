@@ -1,12 +1,22 @@
 // One customer (B507, design/v4/calendar-customers/phone-customer.png): reach them, a new job for
 // them, what they spent, and their jobs. Words in ../customers.ts, reads in ../customers-read.ts.
 import { type CustomerCard, tokens } from "@jovi/shared";
-import { Button, CardPart, FormNote, GroupCard, ListRow, PageFooter, TextLink } from "@jovi/ui";
+import {
+  Button,
+  CardPart,
+  FormNote,
+  GroupCard,
+  ListRow,
+  NewGroups,
+  PageFooter,
+  TextLink,
+} from "@jovi/ui";
 import { router } from "expo-router";
 import type { ReactNode } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { useSignedIn } from "../../auth";
 import { newJobRoute } from "../../new-job";
 import { BackPage } from "../../shell";
@@ -14,6 +24,7 @@ import { CustomerContact } from "../components/CustomerContact";
 import { CustomersNote } from "../components/CustomersNote";
 import { Fact, FactNumbers } from "../components/Facts";
 import { JobsNote } from "../components/JobsNote";
+import { NewCustomer } from "../components/NewCustomer";
 import { RetryLine } from "../components/RetryLine";
 import {
   cardJobRow,
@@ -49,7 +60,7 @@ type PageProps = {
 };
 
 function Page({ title, subtitle, onEdit, footer, children }: PageProps & { children: ReactNode }) {
-  return (
+  const page = (
     <BackPage
       title={title}
       {...(subtitle && { subtitle })}
@@ -60,6 +71,7 @@ function Page({ title, subtitle, onEdit, footer, children }: PageProps & { child
       {children}
     </BackPage>
   );
+  return useIsNewLook() ? <NewGroups>{page}</NewGroups> : page;
 }
 
 const Refused = () => (
@@ -71,6 +83,7 @@ const Refused = () => (
 function Customer({ businessId, customerId, businesses }: Ids & { businesses: Businesses }) {
   const { bottom } = useSafeAreaInsets();
   const read = useCustomer(businessId, customerId);
+  const isNewLook = useIsNewLook();
   const { refused, state, customer, isStale, jobs, timeZone, readAgain } = read;
   if (refused) return <Refused />;
   if (!customer) {
@@ -80,16 +93,27 @@ function Customer({ businessId, customerId, businesses }: Ids & { businesses: Bu
       </Page>
     );
   }
+  const edit = () => router.push(editCustomerRoute(businessId, customerId));
+  const onEdit = mayIn(businesses, businessId, "customer.edit") ? edit : null;
+  const hasNewJob = showNewJobButton(businesses, businessId);
+  if (isNewLook) {
+    return (
+      <NewCustomer
+        customer={customer}
+        read={read}
+        onEdit={onEdit}
+        newJob={hasNewJob ? <NewJob customer={customer} /> : null}
+      />
+    );
+  }
   const now = new Date();
   const facts = customerFacts(customer, timeZone, now);
   const { query, items } = jobs;
-  const hasNewJob = showNewJobButton(businesses, businessId);
-  const edit = () => router.push(editCustomerRoute(businessId, customerId));
   return (
     <Page
       title={facts.title}
       subtitle={facts.since}
-      onEdit={mayIn(businesses, businessId, "customer.edit") ? edit : null}
+      onEdit={onEdit}
       footer={
         hasNewJob ? (
           <PageFooter bottomInset={bottom}>

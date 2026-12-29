@@ -126,6 +126,61 @@ export function balanceRows(balances: readonly ListedBalance[], look?: BalancesL
   });
 }
 
+/** "Dani owes $310": one tech's balance on their own page (B914). Who has no money yet is settled. */
+export function techMoneyTitle(balances: readonly ListedBalance[], tech: Named): string {
+  const cents = balances.find(({ techId }) => techId === tech.techId)?.balanceCents ?? 0;
+  const known = balances.some(({ techId }) => techId === tech.techId);
+  const name = firstNames(known ? balances : [...balances, tech])(tech);
+  return rowTitle(cents, name, inWords(cents));
+}
+
+export type OwesRow = {
+  techId: string;
+  /** In full, for the picture. */
+  name: string;
+  /** "Mike"; "Mike R." when two share it. */
+  title: string;
+  line: string | undefined;
+  amount: string;
+  /** The Settle button; null for who may not, and on $0.00. */
+  settle: { label: string; spoken: string } | null;
+};
+
+export type OwesGroups = {
+  owed: { rows: OwesRow[]; total: string };
+  owe: { rows: OwesRow[]; total: string };
+  settled: OwesRow[];
+};
+
+/** The rows of the new look: who owes the business, whom it owes, and who is at $0.00 (B912). */
+export function owesGroups(balances: readonly ListedBalance[], look: BalancesLook): OwesGroups {
+  const first = firstNames(balances);
+  const totals = balanceTotals(balances);
+  const cents = new Map(balances.map((one) => [one.techId, one.balanceCents]));
+  const jobs = new Map(balances.map((one) => [one.techId, one.jobs]));
+  const rows = balanceRows(balances, look).map((row): OwesRow & { cents: number } => {
+    const count = jobs.get(row.techId) ?? 0;
+    const owes = cents.get(row.techId) ?? 0;
+    return {
+      techId: row.techId,
+      name: row.name,
+      title: first({ techId: row.techId, techName: row.name }),
+      // Open money says how many jobs; $0.00 says when it was settled.
+      line: (owes !== 0 && count > 0 ? t("money.owner.jobs", { count }) : row.line) ?? undefined,
+      amount: row.amount,
+      settle: row.settle && { label: t("money.settle.short"), spoken: row.settle.spoken },
+      cents: owes,
+    };
+  });
+  const pick = (isIn: (cents: number) => boolean) =>
+    rows.filter((row) => isIn(row.cents)).map(({ cents: _, ...row }) => row);
+  return {
+    owed: { rows: pick((one) => one < 0), total: money(totals.owedToYou.cents) },
+    owe: { rows: pick((one) => one > 0), total: money(totals.youOwe.cents) },
+    settled: pick((one) => one === 0),
+  };
+}
+
 export type BalancesView = {
   state: "loading" | "offline" | "failed" | "refused" | "empty" | "ready";
   rows: BalanceRow[];

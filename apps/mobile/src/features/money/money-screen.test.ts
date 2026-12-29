@@ -179,7 +179,7 @@ describe("look back", () => {
       "mySettleUpsLookBack(",
     ];
 
-    inOrder(places(lookBack(), rows));
+    inOrder(places(read("features/money/look-back.ts"), rows));
     expect(lookBack()).toMatch(/<ListRow\b/);
     expect(lookBack()).toMatch(/\.push\(\w+\.href\)/);
   });

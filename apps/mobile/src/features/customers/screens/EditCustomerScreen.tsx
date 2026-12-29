@@ -6,11 +6,12 @@ import {
   type CustomerCard,
   type CustomerTextField,
 } from "@jovi/shared";
-import { Button, FormNote, Input, PhoneInput, SheetPage } from "@jovi/ui";
+import { Button, FormNote, Input, NewGroups, PhoneInput, SheetPage } from "@jovi/ui";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { api, useSignedIn } from "../../auth";
 import { backOr } from "../../shell";
 import { CustomersNote } from "../components/CustomersNote";
@@ -37,7 +38,7 @@ const closeSheet = () => backOr(customersRoute);
 
 function Sheet({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
   const { bottom } = useSafeAreaInsets();
-  return (
+  const sheet = (
     <SheetPage
       title={t("customers.edit.title")}
       action={{ label: t("newJob.cancel"), onPress: closeSheet }}
@@ -47,6 +48,7 @@ function Sheet({ children, footer }: { children: ReactNode; footer?: ReactNode }
       {children}
     </SheetPage>
   );
+  return useIsNewLook() ? <NewGroups>{sheet}</NewGroups> : sheet;
 }
 
 const Refused = () => (

@@ -1,6 +1,7 @@
 // An edit page of Account (B278): the shared frame, with the way back to Account.
 import type { ReactNode } from "react";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { backOr, EditPage } from "../../shell";
 import type { EditButton } from "../edit-form";
 
@@ -16,7 +17,10 @@ export function AccountEditPage({ view, disabled = false, onSubmit, children }: 
   const { title, body, message, button } = view;
   return (
     <EditPage
-      back={{ label: t("me.login.title"), onPress: () => backOr("/login-security") }}
+      back={{
+        label: t(useIsNewLook() ? "me.account" : "me.login.title"),
+        onPress: () => backOr("/login-security"),
+      }}
       title={title}
       {...(body && { why: body })}
       problem={message}

@@ -42,6 +42,12 @@ export function customerAsk({ phone, name, address }: TypedCustomer): CustomerAs
   return digits === "" && typedName === "" && isPlace ? { q: street, by: "address" } : null;
 }
 
+/** The field that a text in the one search belongs to (B908, B907): a number, a street, else a name. */
+export function fieldOfTyped(text: string): "phone" | "address" | "name" {
+  if (/^[\d\s()+.-]*$/.test(text)) return "phone";
+  return /^\s*\d/.test(text) && oneLine(text).includes(" ") ? "address" : "name";
+}
+
 export interface CustomerMatches {
   shown: readonly CustomerListItem[];
   /** How many more there are to find by typing on. */

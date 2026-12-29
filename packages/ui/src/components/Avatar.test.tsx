@@ -3,7 +3,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { mount, readAloud } from "../../testing/phone";
-import { Avatar } from "../index";
+import { Avatar, NewGroups } from "../index";
 import { Avatar as WebAvatar } from "../web";
 
 vi.mock("../haptic", () => ({ haptic: vi.fn() }));
@@ -50,5 +50,19 @@ describe("@jovi/ui Avatar", () => {
 
     expect(new Set(web.map(({ tint }) => tint[0])).size, "names with every tint").toBe(4);
     expect(phone).toEqual(web);
+  });
+
+  it("Given a page of the Servlex look, then everyone is gray: color is for the steps", () => {
+    const names = ["Dana Rosen", "Avi Cohen", "Maya Levi", "Tom Ben"];
+    const tints = names.map(
+      (name) =>
+        look(
+          <NewGroups>
+            <Avatar name={name} />
+          </NewGroups>,
+        ).tint,
+    );
+
+    expect(new Set(tints.flat())).toEqual(new Set(["bg-bg-selected"]));
   });
 });

@@ -72,3 +72,21 @@ export const matchLine = ({ phone, lastAddress, lastJob }: CustomerListItem): st
   [typedPhone(phone), lastAddress?.split(",")[0], lastJob?.jobType]
     .filter((part) => part)
     .join(t("newJob.match.between"));
+
+/** The line of a row under the one search (B907): their number while a number is typed, else where they live. */
+export const findLine = (
+  { phone, lastAddress }: CustomerListItem,
+  field: "phone" | "address" | "name",
+): string => (field === "phone" ? typedPhone(phone) : (lastAddress ?? typedPhone(phone)));
+
+/** Too little is typed to ask for who fits: the latest ones that do. */
+export function latestThatFit(latest: readonly CustomerListItem[], typed: string) {
+  const wanted = typed.trim().toLowerCase();
+  const digits = typed.replace(/\D/g, "");
+  if (wanted === "") return latest;
+  return latest.filter(
+    (one) =>
+      `${customerTitle(one)} ${one.lastAddress ?? ""}`.toLowerCase().includes(wanted) ||
+      (digits !== "" && typedPhone(one.phone).replace(/\D/g, "").includes(digits)),
+  );
+}

@@ -2,7 +2,15 @@
 // calendar.test.ts stays where it is and must pass unchanged once the phone file re-exports.
 import { describe, expect, it } from "vitest";
 import type { CalendarJob } from "../contract/jobs";
-import { businessClock, lanes, nowLine, placeBlock, shiftDay, shownStart } from "./index";
+import {
+  businessClock,
+  daysBetween,
+  lanes,
+  nowLine,
+  placeBlock,
+  shiftDay,
+  shownStart,
+} from "./index";
 
 const CHICAGO = "America/Chicago";
 
@@ -141,5 +149,11 @@ describe("where a job stands", () => {
     const shown = shownStart({ status, plannedStart, closedAt: closed }, CHICAGO);
 
     expect(shown).toEqual({ start: plannedStart });
+  });
+
+  it("Given two days, then the days between them are counted, also where a clock changes", () => {
+    expect(daysBetween("2026-12-18", "2026-12-20")).toBe(2);
+    expect(daysBetween("2026-03-07", "2026-03-09")).toBe(2);
+    expect(daysBetween("2026-12-31", "2027-01-01")).toBe(1);
   });
 });

@@ -34,6 +34,7 @@ import {
   type StepColor,
   stepTextKey,
   type TodayTech,
+  techLateJob,
 } from "@jovi/shared";
 import type {
   DayCardProps,
@@ -43,7 +44,7 @@ import type {
   TeamDayBar,
 } from "@jovi/ui/web";
 import { personName, t } from "../../i18n";
-import { type CloseRights, closeShown, lateJobOf, lateLine, spanSince, techLine } from "../jobs";
+import { type CloseRights, closeShown, lateLine, spanSince, techLine } from "../jobs";
 import { timeLabel } from "../ui";
 import { type NowJob, type NowRights, nowJob, timeOf } from "./today";
 
@@ -415,7 +416,7 @@ function teamLine(
   { board, day, now }: DayOfBoard,
   isMe: boolean,
 ): { line: string; color?: StepColor } {
-  const late = lateJobOf(day, tech.id);
+  const late = techLateJob(day, tech.id);
   const lateWords = late ? lateLine(late, now) : null;
   if (lateWords) return { line: lateWords, color: "late" };
   const isFree = !tech.now && !tech.offUntil && !tech.freeUntil;

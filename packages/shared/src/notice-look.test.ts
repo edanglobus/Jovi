@@ -1,13 +1,16 @@
 // Spec: agent-os/specs/2026-12-28-1400-servlex-look (B916).
-import type { ClientListedNotification } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { markOf, noticeGroups } from "./notice-look";
+import type { ClientListedNotification } from "./contract/messaging";
+import { noticeGroups, noticeMark, noticeTimeTexts } from "./notice-look";
 
 const NOW = new Date(2026, 11, 29, 14, 0);
 const notice = (id: string, at: Date, category = "job_taken") =>
   ({ id, category, createdAt: at.toISOString() }) as ClientListedNotification;
 const told = (notices: ClientListedNotification[], now = NOW) =>
-  noticeGroups(notices, now).map(({ title, items }) => [title, ...items.map(({ id }) => id)]);
+  noticeGroups(notices, now).map(({ key, items }) => [
+    noticeTimeTexts[`notifications.${key}`],
+    ...items.map(({ id }) => id),
+  ]);
 
 describe("Notices by time", () => {
   it("Given notices of several days, then each is under its own time, newest first", () => {
@@ -53,6 +56,6 @@ describe("What kind a notice is", () => {
     ["estimate_declined", "waiting"],
     ["unknown", "waiting"],
   ])("Given %s, then its color is %s", (category, color) => {
-    expect(markOf(notice("one", NOW, category)).color).toBe(color);
+    expect(noticeMark(notice("one", NOW, category)).color).toBe(color);
   });
 });

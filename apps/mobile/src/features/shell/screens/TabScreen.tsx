@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
-import { usePageBackground } from "../../appearance";
+import { useIsNewLook, usePageBackground } from "../../appearance";
 import { AppLogo } from "../../brand";
 import { OfflineBar } from "../components/OfflineBar";
 import { useSignOut } from "../hooks/use-sign-out";
@@ -99,11 +99,12 @@ const ComingSoon = () => (
 );
 
 function SignOutButton() {
+  const isNewLook = useIsNewLook();
   const { warning, busy, signOut, stay, drop } = useSignOut();
   return (
     <>
-      <Button variant="secondary" loading={busy} onPress={signOut}>
-        {t("me.signOut")}
+      <Button variant={isNewLook ? "tertiary" : "secondary"} loading={busy} onPress={signOut}>
+        {t(isNewLook ? "me.look.logOut" : "me.signOut")}
       </Button>
       {/* Staying is the main button, dropping is red text (design me-sign-out-unsent-changes). */}
       <Dialog

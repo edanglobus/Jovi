@@ -9,7 +9,7 @@ import {
 } from "@jovi/shared";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useFocusEffect } from "expo-router";
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { ApiFailure, api, valueOrThrow } from "../../auth";
 import { inboxState, nextCursor } from "../inbox";
 
@@ -57,5 +57,18 @@ export function useNotifications() {
     },
     [client],
   );
-  return { query, list, view, markRead };
+  const [didFail, setFailed] = useState(false);
+  /** What didn't go through still shows as new, and the page says so. */
+  const markAllRead = useCallback(
+    async (ids: readonly string[]) => {
+      setFailed(false);
+      const sent = await Promise.allSettled(
+        ids.map((notificationId) => api.call(readNotification, { params: { notificationId } })),
+      );
+      setFailed(sent.some((one) => one.status === "rejected" || !one.value.ok));
+      await client.invalidateQueries({ queryKey: KEY });
+    },
+    [client],
+  );
+  return { query, list, view, markRead, markAllRead, didMarkFail: didFail };
 }

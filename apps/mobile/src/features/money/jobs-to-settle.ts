@@ -5,6 +5,7 @@ import {
   businessClock,
   type Cents,
   DEFAULT_LOCALE,
+  daysBetween,
   formatDay,
   formatMoney,
   getJobsToSettle,
@@ -65,6 +66,30 @@ export function toSettleRow(list: JobsToSettle | Refused | undefined): {
     title: count === 0 ? title : t("money.toSettle.count", { count }),
     line: t(onlyTechs ? "money.toSettle.withTechs" : "money.toSettle.withBoth"),
   };
+}
+
+/** Customers who didn't pay, as one line of Money (B912); null when none waits or it is not read. */
+export function unpaidRow(
+  list: JobsToSettle | Refused | undefined,
+  { timeZone, now }: Pick<SettleLook, "timeZone" | "now">,
+): { title: string; line: string | undefined; amount: string } | null {
+  if (!list || isRefused(list)) return null;
+  const group = list.groups.find((one) => one.kind === "customers");
+  if (!group || group.jobCount === 0) return null;
+  // The API sends the one that waits longest first.
+  const [longest] = group.jobs;
+  const days = longest && (longest.invoice?.days ?? daysSince(longest.closedAt, timeZone, now));
+  return {
+    title: t("money.owner.jobs", { count: group.jobCount }),
+    line: days ? t("money.longestWait", { count: days }) : undefined,
+    amount: money(group.totalCents),
+  };
+}
+
+/** Whole days on the business's calendar; undefined while its zone is not read. */
+function daysSince(at: string, timeZone: string | undefined, now: Date): number | undefined {
+  if (timeZone === undefined) return undefined;
+  return daysBetween(businessClock(new Date(at), timeZone).day, businessClock(now, timeZone).day);
 }
 
 export type SettleGroupView = {

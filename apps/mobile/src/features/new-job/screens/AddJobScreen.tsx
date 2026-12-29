@@ -1,19 +1,22 @@
 // Add a job (B436, design/v4/tech-accounts/phone-add-job.png): a tech adds a job for a business they work
 // for. The rows are New job's; what differs is in ../own-job.ts.
-import { Button, FormNote, SheetPage, space, themed } from "@jovi/ui";
+import { Button, FormNote, NewGroups, SheetPage, space, themed } from "@jovi/ui";
 import { useState } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { useSignedIn } from "../../auth";
 import { CustomerRows } from "../components/CustomerRows";
 import { ForBusiness } from "../components/ForBusiness";
 import { JobTypeRow } from "../components/JobTypeRow";
 import { MorePart } from "../components/MorePart";
+import { NewCustomer } from "../components/NewCustomer";
 import { OpenJobWarning } from "../components/OpenJobWarning";
+import { WhenPills } from "../components/WhenPills";
 import { WhenRow } from "../components/WhenRow";
 import { draftWords } from "../draft-saver";
-import { isBlankDraft } from "../form";
+import { isBlankDraft, type NewJobDraft } from "../form";
 import { closeSheet } from "../hooks/close-sheet";
 import { type OwnJobForm, useOwnJob } from "../hooks/use-own-job";
 import { addsJobs } from "../new-job-action";
@@ -32,33 +35,71 @@ function AddJobSheet({ userId }: { userId: string }) {
   const { bottom } = useSafeAreaInsets();
   const form = useOwnJob({ userId, onAdded: closeSheet });
   const { draft, business } = form;
+  const isNewLook = useIsNewLook();
   const isKept = draft !== null && !isBlankDraft(draft) && !form.isFinished;
   return (
-    <SheetPage
-      title={t("addJob.title")}
-      titleEnd={isKept ? draftWords(form.saveFailed).titleEnd : undefined}
-      {...(business && { note: t("addJob.share") })}
-      action={{ label: t("newJob.close"), onPress: closeSheet, disabled: form.sending }}
-      ground="page"
-      footer={<Footer form={form} />}
-      bottomInset={bottom}
-    >
-      {draft ? (
-        <View style={[styles.fields, form.sending && styles.locked]}>
-          <ForBusiness form={form} />
-          <CustomerRows form={form} draft={draft} />
-          {form.openJob ? (
-            <OpenJobWarning title={t("addJob.openJob.title")} body={t("addJob.openJob.body")} />
-          ) : null}
-          {business ? (
-            <JobTypeRow key={business.id} form={form} draft={draft} emptyLine="addJob.typesEmpty" />
-          ) : null}
-          {/* The business has a Change of its own. */}
-          <WhenRow form={form} draft={draft} changeLabel="addJob.changeTime" />
-          <MorePart form={form} draft={draft} isOwn />
-        </View>
+    <NewGroups isOn={isNewLook}>
+      <SheetPage
+        title={t("addJob.title")}
+        titleEnd={isKept && !isNewLook ? draftWords(form.saveFailed).titleEnd : undefined}
+        {...(business && { note: t("addJob.share") })}
+        action={{
+          label: t(isNewLook ? "newJob.cancel" : "newJob.close"),
+          onPress: closeSheet,
+          disabled: form.sending,
+        }}
+        ground="page"
+        footer={<Footer form={form} />}
+        bottomInset={bottom}
+      >
+        {draft ? (
+          <View style={[styles.fields, form.sending && styles.locked]}>
+            <Parts form={form} draft={draft} isNewLook={isNewLook} />
+          </View>
+        ) : null}
+      </SheetPage>
+    </NewGroups>
+  );
+}
+
+function Parts({
+  form,
+  draft,
+  isNewLook,
+}: {
+  form: OwnJobForm;
+  draft: NewJobDraft;
+  isNewLook: boolean;
+}) {
+  const { business } = form;
+  return (
+    <>
+      <ForBusiness form={form} />
+      {isNewLook ? (
+        <NewCustomer form={form} draft={draft} />
+      ) : (
+        <CustomerRows form={form} draft={draft} />
+      )}
+      {form.openJob ? (
+        <OpenJobWarning title={t("addJob.openJob.title")} body={t("addJob.openJob.body")} />
       ) : null}
-    </SheetPage>
+      {business ? (
+        <JobTypeRow
+          key={business.id}
+          form={form}
+          draft={draft}
+          emptyLine="addJob.typesEmpty"
+          label={isNewLook ? "newJob.what" : "newJob.jobType"}
+        />
+      ) : null}
+      {/* The business has a Change of its own. */}
+      {isNewLook ? (
+        <WhenPills form={form} draft={draft} />
+      ) : (
+        <WhenRow form={form} draft={draft} changeLabel="addJob.changeTime" />
+      )}
+      <MorePart form={form} draft={draft} isOwn />
+    </>
   );
 }
 

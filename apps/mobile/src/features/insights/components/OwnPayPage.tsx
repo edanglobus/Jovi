@@ -1,9 +1,10 @@
 // The frame of My month, My week (B462) and the owner's Insights (B461): the way back, the title, the
 // arrows, and the words that show while there is nothing to read.
-import { Button, DateStepper, FormNote, space, TabPage } from "@jovi/ui";
+import { Button, DateStepper, FormNote, NewGroups, space, TabPage } from "@jovi/ui";
 import type { ReactNode } from "react";
 import { ScrollView, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useIsNewLook } from "../../appearance";
 import type { failedBody, loadingBody, refusedBody } from "../own-pay";
 
 type Waiting =
@@ -39,7 +40,8 @@ interface OwnPayPageProps {
 export function OwnPayPage(props: OwnPayPageProps) {
   const { title, back, subtitle, start, end, stepper, chips, children } = props;
   const { top, bottom } = useSafeAreaInsets();
-  return (
+  const isNewLook = useIsNewLook();
+  const page = (
     <TabPage
       title={title}
       back={back}
@@ -58,9 +60,10 @@ export function OwnPayPage(props: OwnPayPageProps) {
       </ScrollView>
     </TabPage>
   );
+  return isNewLook ? <NewGroups>{page}</NewGroups> : page;
 }
 
-function Stepper({ steps: { label, previous, next }, words, onStep }: OwnPayStepper) {
+export function Stepper({ steps: { label, previous, next }, words, onStep }: OwnPayStepper) {
   return (
     <DateStepper
       title={label}

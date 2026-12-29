@@ -353,6 +353,58 @@ Picture `6-jobs.webp`, "Calendar". Edan, 2026-12-29: "After you finish continue"
 - [x] Given loading, an error, no connection and a refused read, then each shows as today's page does
 - [x] Given the new look is off, then Calendar is today's page
 
+## Money and Insights on the phone (B912)
+
+Pictures `21-today-colors-phone.webp` ("Money", "Tech, money", "Tech, my month") and `7-money.webp` ("Settle up", "Insights"), `31-finding-and-settling.webp` ("Settle-ups", "One settle-up"). Expenses is not approved, so there are two tabs.
+
+- [x] Given an owner's Money, then two tabs stand under the title: Settle up and Look back
+- [x] Given Settle up, then "Techs owe you" (green) and "You owe" (orange) each have their sum and one line per tech: picture, first name, how many jobs, the amount and Settle
+- [x] Given nobody is on one side, then that side says so in one line; given techs with $0.00, then they stand under "All settled", and a press opens them
+- [x] Given a tech's line is pressed, then their page opens as today; given no right to settle, then no line has Settle; given old numbers, then Settle does nothing
+- [x] Given the settle-up day is known, then one line under the groups says it
+- [x] Given customers who didn't pay, then a red group says how many jobs, their sum and how long the longest waits, and opens Jobs to settle; with none, Jobs to settle is a plain line
+- [x] Given Settle is pressed, then the sheet is titled "Mike gives you $834.75", shows why line by line ("Mike took $150, keeps $52.50"), and has one button, "Mike paid me"; what it sends is as today
+- [x] Given a tech's Money, then the tabs are Settle up and My month; the first says who owes whom by the business's name, why, and each job behind it, which they can ask about
+- [x] Given My month, then the month with its arrows, this week, the charts, and the ways to past settle-ups
+- [x] Given one tech's page, Insights, its parts and My week, then every card of today is there as a plain white card
+- [x] Given loading, an error, no connection, old numbers and a refused read, then each shows as today's page does
+- [x] Given Settle-ups (`31-finding-and-settling.webp`), then the buttons are Everyone and first names, each month is a group, and a line says "Mike paid you" with its days and how many jobs; what came to the owner is green
+- [x] Given one settle-up, then the title says who paid whom, under it the days and who closed it, then the amount, how it adds up, and the jobs with their total; the lines have a minus only when they add up to the amount
+- [x] Given the new look is off, then all of it is today's pages
+
+## Customers and Team on the phone (B914)
+
+Picture `8-the-business.webp` ("Customers", "One customer", "Team"). One tech is not drawn: it has the parts of the web's (B915).
+
+- [x] Given Customers, then how many stand under the title, the rows under a blue Latest, and each says the last job with its day in words and what they paid so far; given a search, then there is no title over what was found
+- [x] Given a person who may create jobs, then a round "+" beside the title starts one: a customer is saved with their job
+- [x] Given one customer, then the address and since when stand under the name, then Directions, Call and Message, three numbers, and two tabs: Jobs with how many, and Good to know
+- [x] Given their jobs, then the open ones stand under a blue Coming up, the soonest first, the others under a green Before; not paid is red, a note is under its job, and a press opens the job as on Jobs
+- [x] Given Good to know, then phone and address are copied by a press, then the company, the email and the properties
+- [x] Given Team, then the techs stand under Right now, each with where they are and their step in its color; late is red, and a tech at a customer with other jobs today says how many
+- [x] Given the board can't be read, then a tech's line keeps the phone or the days off, and nothing says it failed
+- [x] Given invites wait, then each says how long its link works, with Send again; an expired one says so in orange
+- [x] Given one tech, then Call and Message, and tabs: Jobs (of today), Money (who owes whom and how much, and the share), Days off and More (phone and notes), only those the person may see
+- [x] Given a share or notes typed and another tab opened, then they are still there, and Save is there on every tab
+- [x] Given loading, an error, no connection, no access, no match and nobody yet, then each shows as today's page does
+- [x] Given Edit customer and Invite a tech, then they are today's sheets on the new ground
+- [x] Given the new look is off, then all of it is today's pages, and Team doesn't read the board
+
+## Me and settings on the phone (B935)
+
+Pictures `21-today-colors-phone.webp` ("Me", "Notifications", "Tech, me"), `8-the-business.webp` ("Your business", "What we tell you about", "Light and dark", "Help") and `33-account.webp` ("Your account"). Only what the app has: no Inventory, Price list or Van.
+
+- [x] Given Me, then the business stands first, then My schedule, Customers, and Team with how many techs, then under the person's name Your account, Notifications, Look, Join a team and Help, each with a white icon in a color; Log out is a link
+- [x] Given a person who may not see customers or manage a team, or who manages several, then that row is not there
+- [x] Given the business page, then phone and street stand under their names, and the time zone is with techs and money
+- [x] Given the bell, then the notices stand under Now, Today, Yesterday and Earlier with their kind's icon, a blue dot on a new one, and Mark all read when there is one; when some did not go through, the page says so
+- [x] Given Notifications in Me, then it is what we tell them about, with today's switches
+- [x] Given Your account, then the saved email and username stand under their names, Download my data is a row, and Delete my account is a red link
+- [x] Given Look, then the choice of New look, Light, Dark, Same as phone and every background is there
+- [x] Given Help, then the questions come first, then Write to us, which opens the form, and the email
+- [x] Given a page to edit one thing (name, address, tech share, password), the first notifications ask or Delete my account, then it is on the gray page with white fields and cards, and works as before
+- [x] Given the new look is off, then all of it is today's pages
+
 ## Getting around the web, and pages that fit (B950)
 
 Edan, 2026-12-29: "the button of new job there is gray not like on Today", "make sure we have good navigation in the app", "fit good in the screen without scrolling if not needed". Pictures `14-web.webp`, `22-today-colors-web.webp` (the menu) and `19-compare-phone-and-browser.webp` (a phone's browser).
@@ -393,6 +445,22 @@ Edan, 2026-12-29, of Calendar in a wide window: "use the full size of the screen
 - [x] Given Money in a wide window, then who owes whom stands beside the past settle-ups
 - [x] Given a phone's window, then its layout stays; how a job was paid is only text there too
 - [x] Given the new look is off, then nothing changes
+
+## New job on the phone (B907)
+
+Picture `1-smart-fields.webp`. With the new look on; the rules, the draft and what is sent are today's.
+
+- [x] Given New job opens, then there is one field, "Phone, name or address", and under it the latest customers with their addresses; nothing else is asked yet
+- [x] Given a number, a name or a street is typed, then who fits it shows with the typed part in blue, and Someone new last; with too little typed, the latest ones that fit
+- [x] Given a customer is pressed, then a card says their name, number and address, each with Change, and under it what they had before; then What is it, When, Price to say, Who goes and Before you go in
+- [x] Given Change on the customer, then the search is back, empty; given Change on the address, a customer with several, or a problem with it, then it is a field
+- [x] Given Someone new is pressed, or a whole number that nobody has, then phone, name and address are fields, what was typed is in the right one, and the first empty one has the keyboard; Search again goes back
+- [x] Given an address is typed for someone new, then the ones that fit show in a card under the fields with "Use it as I wrote it" last, and nothing else until one is picked
+- [x] Given a person who may not see customers, or a tech's Add a job, then the three fields show at once
+- [x] Given When, then Now, today at 4:00 PM (while it is ahead), tomorrow at 8:00 AM and Other time are one press each; Other time opens the phone's picker
+- [x] Given a job type, then the page says how long it takes; given a price, then it is big, with Change
+- [x] Given a part is missing, then the one button at the end says which, and a press goes to it; Finish later is in the question after Cancel
+- [x] Given the new look is off, then New job and Add a job are today's; only a job type with one price says "Usually $150", not "$150 to $150", in both looks
 
 ## The iPhone version for the test (B906)
 

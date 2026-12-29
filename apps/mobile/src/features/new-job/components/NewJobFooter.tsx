@@ -9,6 +9,7 @@ import type { NewJobForm } from "../hooks/use-new-job";
 import { offersNote } from "../offers-state";
 import { mainButton } from "../who";
 import { assigneeName } from "./BusyDialog";
+import { isPickingAddress } from "./NewCustomer";
 
 /** The job is made, but its next step did not go out; null: it is not made, or all is well. */
 function madeJobNote({ assign, offers, draft }: NewJobForm) {
@@ -29,14 +30,22 @@ function nextLabel(part: MissingPart, { draft, customer }: NewJobForm): string {
   return t(`newJob.next.${part}`);
 }
 
+/** In the new look: what is still to do, and an address that is being picked is not there yet. */
+const firstOf = (form: NewJobForm): MissingPart | null => {
+  if (form.sending) return null;
+  return form.missing !== "phone" && isPickingAddress(form) ? "address" : form.missing;
+};
+
 type Props = {
   form: NewJobForm;
+  /** Finish later is in the question after Cancel, so one button stands here. */
+  isNewLook?: boolean;
   onNext: (part: MissingPart) => void;
   onFinishLater: () => void;
   onClose: () => void;
 };
 
-export function NewJobFooter({ form, onNext, onFinishLater, onClose }: Props) {
+export function NewJobFooter({ form, isNewLook = false, onNext, onFinishLater, onClose }: Props) {
   const made = madeJobNote(form);
   if (made) {
     return (
@@ -58,13 +67,28 @@ export function NewJobFooter({ form, onNext, onFinishLater, onClose }: Props) {
       </>
     );
   }
+  return <NextOrSend {...{ form, isNewLook, onNext, onFinishLater }} />;
+}
+
+function NextOrSend({
+  form,
+  isNewLook,
+  onNext,
+  onFinishLater,
+}: Omit<Props, "onClose" | "isNewLook"> & { isNewLook: boolean }) {
   const { problem } = draftWords(form.saveFailed);
   const { missing } = form;
+  const toDo = isNewLook ? firstOf(form) : null;
   return (
     <>
       {form.banner ? <FormNote tone="error">{form.banner}</FormNote> : null}
       {problem ? <FormNote tone="error">{problem}</FormNote> : null}
-      {missing && !form.sending ? (
+      {toDo ? (
+        <Button variant="soft" onPress={() => onNext(toDo)}>
+          {t(`newJob.first.${toDo}`)}
+        </Button>
+      ) : null}
+      {missing && !toDo && !form.sending ? (
         <View style={styles.row}>
           {form.isBlank ? null : (
             <Button variant="tertiary" onPress={onFinishLater}>
@@ -75,19 +99,24 @@ export function NewJobFooter({ form, onNext, onFinishLater, onClose }: Props) {
             {nextLabel(missing, form)}
           </Button>
         </View>
-      ) : (
-        <Button
-          loading={form.sending}
-          loadingLabel={t("working.creating")}
-          disabled={!form.who}
-          onPress={() => form.submit(form.openJob)}
-        >
-          {form.openJob || !form.who
-            ? t(form.openJob ? "newJob.createAnyway" : "newJob.create")
-            : mainButton(form.who).label}
-        </Button>
-      )}
+      ) : null}
+      {form.sending || !(missing || toDo) ? <Send form={form} /> : null}
     </>
+  );
+}
+
+function Send({ form }: Pick<Props, "form">) {
+  return (
+    <Button
+      loading={form.sending}
+      loadingLabel={t("working.creating")}
+      disabled={!form.who}
+      onPress={() => form.submit(form.openJob)}
+    >
+      {form.openJob || !form.who
+        ? t(form.openJob ? "newJob.createAnyway" : "newJob.create")
+        : mainButton(form.who).label}
+    </Button>
   );
 }
 

@@ -1,11 +1,11 @@
 // Who it is for in the new look (B908): one search for a name, a number or a street, then a card with what the
 // business knows. Someone new gets today's three fields.
-import { type CustomerLookup, typedPhone } from "@jovi/shared";
+import { type CustomerLookup, fieldOfTyped, typedPhone } from "@jovi/shared";
 import { FindField, FormCard, FormCardRow, TextLink } from "@jovi/ui/web";
 import { useEffect, useRef, useState } from "react";
 import { t } from "../../../i18n";
 import { phoneText } from "../../ui";
-import { customerTitle, fieldOfTyped, matchLine } from "../customer-search";
+import { customerTitle, matchLine } from "../customer-search";
 import { foundLine, lookupPhone } from "../form";
 import type { NewJobForm } from "../hooks/use-new-job";
 import { Address, Matches, PhoneAndName } from "./CustomerRows";
@@ -21,7 +21,8 @@ function Search({ form, onNew }: Props & { onNew: () => void }) {
   const { draft, errors, latest, matches } = form;
   const typed = typedOf(form);
   const found = typed === "" ? latest : matches.shown;
-  const type = (text: string) =>
+  const type = (text: string) => {
+    const field = fieldOfTyped(text);
     form.update({
       ...draft,
       phone: "",
@@ -29,8 +30,10 @@ function Search({ form, onNew }: Props & { onNew: () => void }) {
       address: "",
       picked: null,
       // A whole number leaves this field for the phone's own, which writes it as one.
-      [fieldOfTyped(text)]: lookupPhone(text) === null ? text : typedPhone(text),
+      [field === "name" ? "customerName" : field]:
+        lookupPhone(text) === null ? text : typedPhone(text),
     });
+  };
   return (
     <div data-field="find">
       <FindField

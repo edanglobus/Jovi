@@ -1,6 +1,7 @@
 // Phone StatStrip (design/v4/insights/phone-my-month.png): a few numbers in one card, two by two; one
 // under the other with large text. The web's twin.
 import { Text, View } from "react-native";
+import { useNewGroups } from "../group-look";
 import { LINE_SHADOW } from "../shadows";
 import { useRoomy } from "../use-roomy";
 
@@ -15,13 +16,14 @@ export type StatStripProps = { items: readonly StatStripItem[] };
 
 export function StatStrip({ items }: StatStripProps) {
   const inRow = useRoomy() ? 2 : 1;
+  const isNew = useNewGroups();
   const rows = Array.from({ length: Math.ceil(items.length / inRow) }, (_, index) =>
     items.slice(index * inRow, (index + 1) * inRow),
   );
   return (
     <View
-      style={LINE_SHADOW}
-      className="overflow-hidden rounded-phone-card border border-border-default bg-bg-card"
+      style={isNew ? undefined : LINE_SHADOW}
+      className={`overflow-hidden bg-bg-card ${isNew ? "rounded-sheet" : "rounded-phone-card border border-border-default"}`}
     >
       {rows.map((row, index) => (
         <View

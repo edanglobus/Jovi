@@ -1,7 +1,8 @@
 // Where each tech is now, from the board of Today (B915). An extra to the list: with no answer it says nothing.
+import type { TechNow } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { type TechNow, techsNow } from "../../jobs";
+import { techsNow } from "../../jobs";
 import { useOnline, useVisible } from "../../ui";
 import { readBoard, techsNowKey } from "../api";
 

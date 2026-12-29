@@ -4,22 +4,23 @@ import type { BusinessActions } from "@jovi/shared";
 import { GroupCard, ListRow } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { t } from "../../../i18n";
-import { historyLookBack } from "../../history";
-import { insightsLookBack, myMonthLookBack } from "../../insights";
-import { mySettleUpsLookBack, settleUpsLookBack } from "../../settle-ups";
+import { lookBackRows } from "../look-back";
 
-export function LookBack({ businesses }: { businesses: BusinessActions }) {
+export function LookBack({
+  businesses,
+  isTech = false,
+  hasTitle = true,
+}: {
+  businesses: BusinessActions;
+  isTech?: boolean;
+  /** Off under a tab that says it. */
+  hasTitle?: boolean;
+}) {
   const router = useRouter();
-  const rows = [
-    insightsLookBack(businesses),
-    myMonthLookBack(businesses),
-    historyLookBack(businesses),
-    settleUpsLookBack(businesses),
-    mySettleUpsLookBack(businesses),
-  ].filter((row) => row !== null);
+  const rows = lookBackRows(businesses, isTech);
   if (rows.length === 0) return null;
   return (
-    <GroupCard title={t("money.lookBack")}>
+    <GroupCard {...(hasTitle && { title: t("money.lookBack") })}>
       {rows.map((row) => (
         <ListRow
           key={row.id}

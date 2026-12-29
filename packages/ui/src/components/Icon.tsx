@@ -56,6 +56,7 @@ import Toilet from "lucide-react-native/icons/toilet";
 import TriangleExclamationPoint from "lucide-react-native/icons/triangle-exclamation-point";
 import Undo2 from "lucide-react-native/icons/undo-2";
 import User from "lucide-react-native/icons/user";
+import UserPlus from "lucide-react-native/icons/user-plus";
 import Users from "lucide-react-native/icons/users";
 import Vault from "lucide-react-native/icons/vault";
 import Wallet from "lucide-react-native/icons/wallet";
@@ -78,6 +79,7 @@ const GLYPHS: Record<IconName | JobTypeIconName, LucideIcon> = {
   calendar: Calendar,
   list: List,
   "list-checks": ListChecks,
+  "user-plus": UserPlus,
   users: Users,
   user: User,
   wallet: Wallet,

@@ -3,8 +3,10 @@ import { DisclosureRow, FormNote, GroupCard, ListRow, PageSection } from "@jovi/
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { BackPage } from "../../shell";
 import { ContactCard } from "../components/ContactCard";
+import { NewHelp } from "../components/NewHelp";
 import type { HelpView } from "../help";
 import { useHelp } from "../hooks/use-help";
 
@@ -29,6 +31,7 @@ function About({
 
 /** Me > Help (B328, design v0-release/phone-help). */
 export function HelpScreen() {
+  const isNewLook = useIsNewLook();
   const { bottom } = useSafeAreaInsets();
   const { view, setText, send, emailUs, openLegal } = useHelp();
   return (
@@ -41,20 +44,33 @@ export function HelpScreen() {
           contentContainerStyle={[styles.content, { paddingBottom: bottom + tokens.space[6] }]}
           keyboardShouldPersistTaps="handled"
         >
-          <ContactCard
-            email={view.email}
-            feedback={view.feedback}
-            onEmail={() => void emailUs()}
-            onText={setText}
-            onSend={() => void send()}
-          />
-          <PageSection title={t("me.help.questions")}>
-            <GroupCard>
-              {view.questions.map(({ key, question, answer }) => (
-                <DisclosureRow key={key} question={question} answer={answer} />
-              ))}
-            </GroupCard>
-          </PageSection>
+          {isNewLook ? (
+            <NewHelp
+              questions={view.questions}
+              email={view.email}
+              feedback={view.feedback}
+              onEmail={() => void emailUs()}
+              onText={setText}
+              onSend={() => void send()}
+            />
+          ) : (
+            <>
+              <ContactCard
+                email={view.email}
+                feedback={view.feedback}
+                onEmail={() => void emailUs()}
+                onText={setText}
+                onSend={() => void send()}
+              />
+              <PageSection title={t("me.help.questions")}>
+                <GroupCard>
+                  {view.questions.map(({ key, question, answer }) => (
+                    <DisclosureRow key={key} question={question} answer={answer} />
+                  ))}
+                </GroupCard>
+              </PageSection>
+            </>
+          )}
           <About
             legal={view.legal}
             legalFailed={view.legalFailed}

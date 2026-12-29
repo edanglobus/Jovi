@@ -11,9 +11,17 @@ import {
   StatStrip,
 } from "@jovi/ui";
 import { router } from "expo-router";
+import type { ReactNode } from "react";
 import type { MonthBody } from "../my-month";
 
-export function MonthCards({ body }: { body: MonthBody }) {
+export function MonthCards({
+  body,
+  week,
+}: {
+  body: MonthBody;
+  /** On Money, after the month: this week. */
+  week?: ReactNode;
+}) {
   const { stale, earned, toSettle, days, numbers, jobTypes, months, firstJobs } = body;
   return (
     <>
@@ -22,6 +30,7 @@ export function MonthCards({ body }: { body: MonthBody }) {
         {earned.chart ? <RunningChart {...earned.chart} /> : null}
       </ChartCard>
       {toSettle ? <SettleRow row={toSettle} /> : null}
+      {week}
       {days ? <Days days={days} /> : null}
       {numbers ? <StatStrip items={numbers} /> : null}
       {jobTypes ? (

@@ -2,11 +2,12 @@
 // button under it. It knows no route, no list of businesses and no role: `form` says what to show.
 // Spec: agent-os/specs/2026-12-27-1120-new-job-any-order. Logic: ../hooks/use-new-job.ts
 import type { MissingPart } from "@jovi/shared";
-import { SheetPage, space } from "@jovi/ui";
+import { NewGroups, SheetPage, space } from "@jovi/ui";
 import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from "react";
 import { type ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { draftWords } from "../draft-saver";
 import type { NewJobForm as Form } from "../hooks/use-new-job";
 import { techRows } from "../who";
@@ -18,11 +19,21 @@ import { LatestCustomers } from "./LatestCustomers";
 import { LeaveDialog } from "./LeaveDialog";
 import { MorePart } from "./MorePart";
 import { NewJobFooter } from "./NewJobFooter";
+import { NewLookParts } from "./NewLookParts";
 import { OpenJobWarning } from "./OpenJobWarning";
 import { PriceAndNote } from "./PriceAndNote";
 import { TechsSheet } from "./TechsSheet";
 import { WhenRow } from "./WhenRow";
 import { WhoCard } from "./WhoCard";
+import { useWhoPart } from "./WhoIsIt";
+
+function HasOpenJob({ form }: { form: Pick<Form, "openJob" | "customer"> }) {
+  if (!form.openJob) return null;
+  const name = form.customer?.name ?? t("newJob.openJob.someone");
+  return (
+    <OpenJobWarning title={t("newJob.openJob.title", { name })} body={t("newJob.openJob.body")} />
+  );
+}
 
 /** The parts the main button goes to by moving the page. */
 type Place = "jobType" | "who";
@@ -61,6 +72,9 @@ export function NewJobForm({
   const phone = useRef<FieldRef>(null);
   const address = useRef<FieldRef>(null);
   const types = jobTypes.data ?? [];
+  const isNewLook = useIsNewLook();
+  const whoPart = useWhoPart(form);
+  const isFinding = isNewLook && whoPart.part === "find";
 
   const hasOpenJob = form.openJob;
   useEffect(() => {
@@ -97,37 +111,55 @@ export function NewJobForm({
     onClose();
   };
   return (
-    <>
+    <NewGroups isOn={isNewLook}>
       <SheetPage
         title={t("newJob.title")}
         // An empty form has no draft to keep.
-        titleEnd={form.isBlank ? undefined : draftWords(form.saveFailed).titleEnd}
-        action={{ label: t("newJob.close"), onPress: close, disabled: form.sending }}
+        titleEnd={form.isBlank || isNewLook ? undefined : draftWords(form.saveFailed).titleEnd}
+        {...(isFinding && { subtitle: t("newJob.find.label") })}
+        action={{
+          label: t(isNewLook ? "newJob.cancel" : "newJob.close"),
+          onPress: close,
+          disabled: form.sending,
+        }}
         footer={
-          <NewJobFooter
-            form={form}
-            onNext={goOn}
-            onFinishLater={() => void finishLater()}
-            onClose={onClose}
-          />
+          // Nothing to go on with before it is said who it is for; the job may be made already.
+          isFinding && !form.assign && !form.offers ? undefined : (
+            <NewJobFooter
+              form={form}
+              isNewLook={isNewLook}
+              onNext={goOn}
+              onFinishLater={() => void finishLater()}
+              onClose={onClose}
+            />
+          )
         }
         ground="page"
         scrollRef={scroll}
         bottomInset={bottom}
       >
-        {draft && who ? (
+        {draft && who && isNewLook ? (
+          <>
+            {businessRow}
+            <NewLookParts
+              form={form}
+              draft={draft}
+              view={who}
+              who={whoPart}
+              fields={{ phone, address }}
+              mark={mark}
+              warning={<HasOpenJob form={form} />}
+              onAllTypes={() => setSheet("types")}
+              onAllTechs={() => setSheet("techs")}
+            />
+          </>
+        ) : null}
+        {draft && who && !isNewLook ? (
           <>
             {businessRow}
             <LatestCustomers form={form} />
             <CustomerRows form={form} draft={draft} finder={form} fields={{ phone, address }} />
-            {form.openJob ? (
-              <OpenJobWarning
-                title={t("newJob.openJob.title", {
-                  name: form.customer?.name ?? t("newJob.openJob.someone"),
-                })}
-                body={t("newJob.openJob.body")}
-              />
-            ) : null}
+            <HasOpenJob form={form} />
             <View {...mark("jobType")} style={PARTS}>
               <JobTypeRow form={form} draft={draft} onMore={() => setSheet("types")} />
             </View>
@@ -160,7 +192,7 @@ export function NewJobForm({
         onStay={closeSheet}
       />
       <BusyDialog form={form} />
-    </>
+    </NewGroups>
   );
 }
 

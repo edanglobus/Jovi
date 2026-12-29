@@ -17,11 +17,12 @@ import {
   shortNames,
   statusWord,
   type TodayTech,
+  type WhenPart,
 } from "@jovi/shared";
 import type { TeamHoursColumn, TeamHoursJob } from "@jovi/ui/web";
 import { personName, t } from "../../i18n";
 import { shortTime, timeLabel, timeText } from "../ui";
-import { NOW_PART, type WhenPart } from "./when-choices";
+import { NOW_PART } from "./when-choices";
 import type { TechRow } from "./who";
 
 /** The hours shown when nothing is outside them. */

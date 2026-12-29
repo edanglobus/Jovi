@@ -117,6 +117,7 @@ export {
   calendarDay,
   calendarRequest,
   type DayBar,
+  daysBetween,
   firstFreeMinute,
   freeHourFrom,
   freeSpans,
@@ -1149,6 +1150,7 @@ export {
   noticeJobWords,
 } from "./format/notice-job";
 export { shortAddress } from "./format/short-address";
+export { type FoundPart, foundPart } from "./found-part";
 // Get started card rules both apps use (B330).
 export { getStartedNext, showsMinutes } from "./get-started";
 // Help screens (B328).
@@ -1363,11 +1365,13 @@ export {
   customerAddresses,
   customerAsk,
   customerMatches,
+  fieldOfTyped,
   foundAddress,
   type KnownAddress,
   LATEST_CUSTOMERS,
   type TypedCustomer,
 } from "./new-job-customer";
+export { pickedWhen, type WhenPart, type WhenTime, whenTimes } from "./new-job-when";
 export {
   MAX_OFFERED_TECHS,
   type MissingPart,
@@ -1388,6 +1392,13 @@ export {
   newLookSetting,
 } from "./new-look";
 export { canRemoveNote, type NoteBy, noteBy } from "./next-time-note";
+export {
+  type NoticeMark,
+  type NoticeTime,
+  noticeGroups,
+  noticeMark,
+  noticeTimeTexts,
+} from "./notice-look";
 export { onTheWayText } from "./on-the-way-text";
 export {
   type MoneyHolder,
@@ -1498,6 +1509,7 @@ export {
 } from "./status-words";
 export { isAlreadyStored } from "./storage-answer";
 export { paidCents, taxOf, taxRateOfText, taxRateText } from "./tax";
+export { type TechNow, techLateJob, techLateLine, techNowLine, techsNow } from "./tech-now";
 export { thanksChanged } from "./thanks";
 export { offDayText, offOn, offWithin } from "./time-off";
 export {

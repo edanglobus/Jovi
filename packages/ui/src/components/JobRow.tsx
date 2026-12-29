@@ -4,18 +4,35 @@
 import type { StepColor } from "@jovi/shared";
 import { Text, useWindowDimensions, View, type ViewProps } from "react-native";
 import { useColors } from "../look";
+import { Avatar } from "./Avatar";
+import { Icon } from "./Icon";
 import { DimmingPressable } from "./PressArea";
 import { type SwipeAction, type SwipeForward, SwipeRow } from "./SwipeRow";
 
 export type JobRowProps = {
   title: string;
+  /** A row about a person: their whole name, for the picture before the words. */
+  avatar?: string | undefined;
   /** A small sign after the title: "You" on a job of the person who reads. */
   mark?: string | undefined;
   line?: string | undefined;
   /** The line in the color of its step: what is late or not paid is red. */
   lineColor?: StepColor | undefined;
+  /** What was written down about it, under the line: two lines at most. */
+  note?: string | undefined;
   /** At the end: "1:00 PM" or "$240", and under it who has it or the step's word. */
-  end?: { top?: string; under?: string; underColor?: StepColor | undefined } | undefined;
+  end?:
+    | {
+        top?: string;
+        topColor?: StepColor | undefined;
+        under?: string;
+        underColor?: StepColor | undefined;
+      }
+    | undefined;
+  /** With `end`: an arrow after it, for a row that leads to a list of its own. */
+  hasArrow?: boolean;
+  /** Money before the `action`: "$834.75". */
+  amount?: string | undefined;
   /** In place of `end`. `spoken` says what it is for: "Assign Nina Patel". `busy`: "Saving", while it can't be pressed. */
   action?:
     | { label: string; spoken: string; onPress: () => void; busy?: string; disabled?: boolean }
@@ -33,12 +50,17 @@ export type JobRowProps = {
 /** The least room for the words beside the end, at normal text. */
 const WORDS = 150;
 
-function End({ top, under, underColor }: NonNullable<JobRowProps["end"]>) {
+function End({ top, topColor, under, underColor }: NonNullable<JobRowProps["end"]>) {
   const { step, text } = useColors();
   return (
     <View className="ms-auto shrink-0 items-end">
       {top ? (
-        <Text className="font-sans text-body tabular-nums text-text-primary">{top}</Text>
+        <Text
+          className="font-sans text-body tabular-nums"
+          style={{ color: topColor ? step[`${topColor}Text`] : text.primary }}
+        >
+          {top}
+        </Text>
       ) : null}
       {under ? (
         <Text
@@ -48,6 +70,15 @@ function End({ top, under, underColor }: NonNullable<JobRowProps["end"]>) {
           {under}
         </Text>
       ) : null}
+    </View>
+  );
+}
+
+function Arrow() {
+  const { fg } = useColors();
+  return (
+    <View aria-hidden className="shrink-0">
+      <Icon name="chevron-forward" size={16} color={fg.icon} />
     </View>
   );
 }
@@ -79,7 +110,8 @@ function Words({
   mark,
   line,
   lineColor,
-}: Pick<JobRowProps, "title" | "mark" | "line" | "lineColor">) {
+  note,
+}: Pick<JobRowProps, "title" | "mark" | "line" | "lineColor" | "note">) {
   const { fontScale } = useWindowDimensions();
   const { step } = useColors();
   // With large text nothing is cut: the name goes on under itself.
@@ -108,31 +140,60 @@ function Words({
           {line}
         </Text>
       ) : null}
+      {note ? (
+        <Text numberOfLines={lines && 2} className="font-sans text-body-small text-text-secondary">
+          {note}
+        </Text>
+      ) : null}
     </>
+  );
+}
+
+/** The person's picture, then the words. */
+function Start({
+  avatar,
+  hasAction,
+  ...words
+}: Pick<JobRowProps, "avatar" | "title" | "mark" | "line" | "lineColor" | "note"> & {
+  hasAction: boolean;
+}) {
+  const { fontScale } = useWindowDimensions();
+  return (
+    <View
+      className="min-w-0 shrink grow flex-row items-center gap-3"
+      // Beside a button they stand in a column of their own, where a basis would be their height.
+      style={hasAction ? undefined : { flexBasis: WORDS * fontScale }}
+    >
+      {avatar ? (
+        // The title says the name.
+        <View aria-hidden>
+          <Avatar name={avatar} size="md" />
+        </View>
+      ) : null}
+      <View className="min-w-0 shrink grow">
+        <Words {...words} />
+      </View>
+    </View>
   );
 }
 
 function Row({
   title,
+  avatar,
+  amount,
   mark,
   line,
   lineColor,
+  note,
   end,
+  hasArrow = false,
   action,
   onPress,
   spoken,
 }: Omit<JobRowProps, "swipe" | "forward" | "isPeeking" | "onSwiped"> & { spoken: SpokenActions }) {
   const { fontScale } = useWindowDimensions();
-  // Beside a button they stand in a column of their own, where a basis would be their height.
-  const words = (
-    <View
-      className="min-w-0 shrink grow"
-      style={action ? undefined : { flexBasis: WORDS * fontScale }}
-    >
-      <Words {...{ title, mark, line, lineColor }} />
-    </View>
-  );
-  const inside = "min-h-15 flex-row flex-wrap items-center gap-x-3 px-4 py-2.5";
+  const words = <Start {...{ title, avatar, mark, line, lineColor, note }} hasAction={!!action} />;
+  const inside = "min-h-15 flex-row flex-wrap content-center items-center gap-x-3 px-4 py-2.5";
   if (action) {
     // A button inside a button can't be reached by VoiceOver, so they stand side by side.
     return (
@@ -141,7 +202,7 @@ function Row({
           <DimmingPressable
             {...spoken}
             role="button"
-            aria-label={[title, mark, line].filter(Boolean).join(", ")}
+            aria-label={[title, mark, line, note, amount].filter(Boolean).join(", ")}
             onPress={onPress}
             className="min-w-0 shrink grow"
             style={{ flexBasis: WORDS * fontScale }}
@@ -158,13 +219,22 @@ function Row({
             {words}
           </View>
         )}
+        {amount ? (
+          <Text
+            // The row's own button says it.
+            aria-hidden={onPress !== undefined}
+            className="ms-auto shrink-0 font-sans text-body tabular-nums text-text-primary"
+          >
+            {amount}
+          </Text>
+        ) : null}
         <DimmingPressable
           role="button"
           aria-label={action.busy ?? action.spoken}
           aria-busy={action.busy !== undefined}
           disabled={action.disabled || action.busy !== undefined}
           onPress={action.onPress}
-          className={`ms-auto min-h-11 justify-center ${action.disabled ? "opacity-50" : "opacity-100"}`}
+          className={`${amount ? "" : "ms-auto"} min-h-11 justify-center ${action.disabled ? "opacity-50" : "opacity-100"}`}
         >
           <View className="min-h-9 items-center justify-center rounded-full bg-bg-brand-selected px-4 py-2">
             <Text className="font-sans text-label font-[600] text-text-link">
@@ -179,6 +249,7 @@ function Row({
     <>
       {words}
       {end ? <End {...end} /> : null}
+      {hasArrow ? <Arrow /> : null}
     </>
   );
   if (!onPress) {
@@ -192,7 +263,7 @@ function Row({
     <DimmingPressable
       {...spoken}
       role="button"
-      aria-label={[title, mark, line, end?.top, end?.under].filter(Boolean).join(", ")}
+      aria-label={[title, mark, line, note, end?.top, end?.under].filter(Boolean).join(", ")}
       onPress={onPress}
       className={inside}
     >

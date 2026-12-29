@@ -1,6 +1,7 @@
 // Phone DateStepper (design/v4/insights/phone-my-month.png): the month or week shown, between two arrows.
 // The web's twin.
 import { Text, View } from "react-native";
+import { useNewGroups } from "../group-look";
 import { useColors } from "../look";
 import { LINE_SHADOW } from "../shadows";
 import { Icon } from "./Icon";
@@ -21,12 +22,13 @@ export type DateStepperProps = {
 };
 
 export function DateStepper({ title, back, forward }: DateStepperProps) {
+  const isNew = useNewGroups();
   return (
     <View className="max-w-full flex-row items-center">
       {/* The look is 36 high; the arrows are pressed on 44. */}
       <View
-        style={LINE_SHADOW}
-        className="absolute inset-x-0 inset-y-1 rounded-full border border-border-strong bg-bg-surface"
+        style={isNew ? undefined : LINE_SHADOW}
+        className={`absolute inset-x-0 inset-y-1 rounded-full ${isNew ? "bg-bg-card" : "border border-border-strong bg-bg-surface"}`}
       />
       <Arrow step={back} icon="chevron-back" />
       <Text

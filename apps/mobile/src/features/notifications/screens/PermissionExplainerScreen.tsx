@@ -1,10 +1,11 @@
 // "Don't miss a job": explains before the phone's ask. Only "Turn on notifications" asks; both buttons
 // close it. A yes saves the push token at once (B359). Someone who sends jobs reads what they hear about (B790).
-import { Button, GroupCard, SheetPage } from "@jovi/ui";
+import { Button, GroupCard, NewGroups, SheetPage } from "@jovi/ui";
 import { router } from "expo-router";
 import { Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { deviceStorage, useSignedIn } from "../../auth";
 import { CheckRow } from "../../shell";
 import { forgetAsk, noteAsk } from "../ask-once";
@@ -30,37 +31,39 @@ export function PermissionExplainerScreen() {
     if (await explainerAnswer(choice, phonePermission, onYes)) router.back();
   };
   return (
-    <SheetPage
-      title={t("notifications.explainer.title")}
-      lead={t(isOffice ? "notifications.explainer.ownerBody" : "notifications.explainer.body")}
-      topInset={top}
-      bottomInset={bottom}
-      footer={
-        <>
-          <Button onPress={() => void answer("turn_on")}>
-            {t("notifications.explainer.turnOn")}
-          </Button>
-          <Button variant="tertiary" onPress={() => void answer("not_now")}>
-            {t("notifications.explainer.notNow")}
-          </Button>
-        </>
-      }
-    >
-      <GroupCard>
-        {isOffice ? (
-          hearRows(businesses).map((row) => <CheckRow key={row.title} {...row} />)
-        ) : (
+    <NewGroups isOn={useIsNewLook()}>
+      <SheetPage
+        title={t("notifications.explainer.title")}
+        lead={t(isOffice ? "notifications.explainer.ownerBody" : "notifications.explainer.body")}
+        topInset={top}
+        bottomInset={bottom}
+        footer={
+          <>
+            <Button onPress={() => void answer("turn_on")}>
+              {t("notifications.explainer.turnOn")}
+            </Button>
+            <Button variant="tertiary" onPress={() => void answer("not_now")}>
+              {t("notifications.explainer.notNow")}
+            </Button>
+          </>
+        }
+      >
+        <GroupCard>
+          {isOffice ? (
+            hearRows(businesses).map((row) => <CheckRow key={row.title} {...row} />)
+          ) : (
+            <CheckRow
+              title={t("notifications.explainer.lockScreen")}
+              line={t("notifications.explainer.lockScreenBody")}
+            />
+          )}
           <CheckRow
-            title={t("notifications.explainer.lockScreen")}
-            line={t("notifications.explainer.lockScreenBody")}
+            icon="bell"
+            title={t("notifications.explainer.onlyJobs")}
+            line={t("notifications.explainer.onlyJobsBody")}
           />
-        )}
-        <CheckRow
-          icon="bell"
-          title={t("notifications.explainer.onlyJobs")}
-          line={t("notifications.explainer.onlyJobsBody")}
-        />
-      </GroupCard>
-    </SheetPage>
+        </GroupCard>
+      </SheetPage>
+    </NewGroups>
   );
 }

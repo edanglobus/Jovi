@@ -201,6 +201,7 @@ export const ui = (() => {
   );
   return {
     ...Object.fromEntries(names.map((name) => [name, name])),
+    NewGroups: "NewGroups",
     haptic: () => undefined,
     themed: (make: (colors: unknown) => unknown) => () => make(tokens),
     useColors: () => tokens,

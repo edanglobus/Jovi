@@ -4,7 +4,13 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { api } from "../../auth";
 import { useBusinessTimeZone } from "../../shell";
 import { cardTimeZone, customersScreenState } from "../customers";
-import { customerCardOptions, customerJobsOptions, heldAnswer, heldRows } from "../customers-read";
+import {
+  customerCardOptions,
+  customerJobsOptions,
+  heldAnswer,
+  heldRows,
+  jobsCount,
+} from "../customers-read";
 import { useFrontRead } from "./use-front-read";
 
 export function useCustomer(businessId: string, customerId: string) {
@@ -35,7 +41,12 @@ export function useCustomer(businessId: string, customerId: string) {
     isStale:
       (customer.data !== undefined && customer.errorCode !== null) ||
       (rows.data !== undefined && jobs.isRefetchError),
-    jobs: { query: jobs, state: stateOf(jobs, rows), items: rows.data?.items ?? [] },
+    jobs: {
+      query: jobs,
+      state: stateOf(jobs, rows),
+      items: rows.data?.items ?? [],
+      total: jobsCount(jobs.data, businessId),
+    },
     timeZone: cardTimeZone(businessZone, Intl.DateTimeFormat().resolvedOptions().timeZone),
     readAgain,
   };

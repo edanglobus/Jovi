@@ -2,14 +2,18 @@
 // Back and a short title at the top, what scrolls, and a bar at the bottom for the one main button.
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
+import { useNewGroups } from "../group-look";
 import { useColors } from "../look";
 import { useRoomy } from "../use-roomy";
 import { Icon } from "./Icon";
 import { footerRoom, PageFooter } from "./PageFooter";
+import { TabPage } from "./TabPage";
 import type { PageInsets } from "./WelcomePage";
 
 export type DetailPageProps = {
   title: string;
+  /** Under the title, in the Servlex look only. */
+  line?: string | undefined;
   onBack: () => void;
   backLabel: string;
   /** Scrolls. */
@@ -20,14 +24,49 @@ export type DetailPageProps = {
   insets: PageInsets;
 };
 
-export function DetailPage({
+export function DetailPage({ line, ...props }: DetailPageProps) {
+  return useNewGroups() ? <NewDetailPage {...props} line={line} /> : <OldDetailPage {...props} />;
+}
+
+/** In the Servlex look its title is large, as on every page. */
+function NewDetailPage({
   title,
+  line,
   onBack,
   backLabel,
   children,
   footer,
   insets,
 }: DetailPageProps) {
+  const hasFooter = footer !== undefined;
+  return (
+    <TabPage
+      title={title}
+      {...(line && { subtitle: line })}
+      back={{ label: backLabel, onPress: onBack }}
+      topInset={insets.top}
+      footer={hasFooter ? <PageFooter bottomInset={insets.bottom}>{footer}</PageFooter> : undefined}
+    >
+      <ScrollView
+        className="flex-1"
+        automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingBottom: footerRoom(hasFooter ? 0 : insets.bottom) }}
+      >
+        <View className="gap-4">{children}</View>
+      </ScrollView>
+    </TabPage>
+  );
+}
+
+function OldDetailPage({
+  title,
+  onBack,
+  backLabel,
+  children,
+  footer,
+  insets,
+}: Omit<DetailPageProps, "line">) {
   const colors = useColors();
   // Centered between two equal sides; with large text the sides keep the width they need.
   const side = useRoomy() ? "flex-1" : "flex-none";

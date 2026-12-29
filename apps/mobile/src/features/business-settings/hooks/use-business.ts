@@ -39,18 +39,15 @@ export function useBusiness(businessId: string) {
   );
 
   const { data: business } = details.read;
+  const reads = {
+    details: details.read,
+    split: split.read,
+    jobTypes: jobTypes.read,
+    team: team.read,
+  };
   return {
-    view: businessPage({
-      businessId,
-      name,
-      access,
-      reads: {
-        details: details.read,
-        split: split.read,
-        jobTypes: jobTypes.read,
-        team: team.read,
-      },
-    }),
+    view: businessPage({ businessId, name, access, reads }),
+    reads,
     /** For the Settle-up day sheet; null while it is not read. */
     business: business && !isRefused(business) ? business : null,
     isPulled,
