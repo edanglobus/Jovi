@@ -40,6 +40,7 @@ async function bodiesOf(paid: boolean) {
         postal_code: "78701",
         country: "US",
       },
+      phone: "+15125550100",
       logoId: null,
     },
     number: 1042,
@@ -59,13 +60,14 @@ describe("the invoice email", () => {
     expect(bodies[1]).toMatch(/>\$97\.43<.*>Paid\. Thank you\.</);
     for (const body of bodies) {
       expect(body).toContain("The PDF is attached.");
-      expect(body).not.toContain("due on receipt");
+      expect(body).not.toMatch(/due on receipt/i);
     }
   });
 
   it('Given an unpaid invoice, when its email is written, then it says the total, that it is due on receipt and "The PDF is attached."', async () => {
     const bodies = await bodiesOf(false);
 
+    for (const body of bodies) expect(body).toContain("Questions? Call 512-555-0100.");
     expect(bodies[0]).toContain("Total $97.43, due on receipt.");
     expect(bodies[1]).toMatch(/>\$97\.43<.*>Due on receipt</);
     for (const body of bodies) {

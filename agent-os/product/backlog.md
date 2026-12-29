@@ -854,7 +854,7 @@ stays ready to release. Edan, 2026-12-28: the web pages go first (B905, B910, B9
 | B943 | Phone: choose several jobs, techs and invoices, day and time pickers, the menu of a held job, the small i                                        | UI           | B906, B927                           | blocked | Pictures 25, 26                            |
 | B944 | Web: ask several techs from a line of Jobs or Today ("Ask 2 techs", first yes gets it)                                                           | UI           | B942                                 | done    | Picture 27                                 |
 | B945 | Web Jobs: pick a span of days in Filters (two months side by side); needs the filter in the page's address too                                   | UI           | B942                                 | ready   | Picture 27                                 |
-| B946 | Customer emails say more: the first name and the tech, how a receipt was paid with its lines, the job of an invoice, Call in "on the way" | UI, F6 | B940 | ready | Picture 20. Needs a migration: the email functions answer more |
+| B946 | Customer emails say more: first name, phone and Call, how a receipt was paid and its lines, the job of an invoice                                | UI, F6       | B940                                 | ready   | Picture 20. Needs a migration              |
 | B920 | The new look is on for everyone: delete the old pages, their parts and the setting, lower the bundle limit, new test pictures, one design folder | UI           | B907 to B919, B921                   | blocked | Takes over what is left of B355            |
 
 Rules for editing this file:

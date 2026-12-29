@@ -299,10 +299,11 @@ Merge the held PRs first: #1054 changes 30 files of the tech's job page, #1056 t
 - Edan said yes on 2026-12-29 ("Yes move them to the new design"). Customers get them, so there is no setting to hide them behind
 - The words are those of pictures 10 and 20 where the app has the facts. An email says "Estimate E-1007" as the app does
 - Left out, as the API does not have it for these emails: the customer's name in four of them, how a receipt was paid and its lines, the job of an invoice,
-  a call button for "on the way". They need a change in the database's answers and are a row of their own (B946)
+  the phone in a receipt, "on the way" and a review request. They need a change in the database's answers and are a row of their own (B946)
 - There is no invoice page and no receipt PDF in the app, so "How to pay", "See how to pay" and "Save the receipt" are not taken
 - Under every email: how to ask, by what the customer can use. A reply only when the business has an address for it
 - "Unsubscribe" stays, not "Stop these emails": a receipt still comes after it, and mail apps use the same word
 - The invite says neither who invited nor the percent (#539), so the business wants you, not Sam. Bax leaves it, as the picture says
+- The invite does not say "You say yes to the ones you want": an owner may also give a job with no question
 - "Call" is a gray pill, not a blue link: no Servlex blue on customer pages
 - The pages of a job by link are for techs. They keep their blue and take only the new grays

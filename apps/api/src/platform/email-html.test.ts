@@ -33,6 +33,8 @@ describe("the email frame", () => {
 
     expect(words(html)).toBe("LP Lock Pros Hi Sarah, $469.81 Estimate E-7 &lt;1&gt; 412 7th St");
     expect(html).not.toContain("<h1");
+    // The small print stands inside the one card, over its last three closing tags.
+    expect(html).toMatch(/412 7th St<\/div><\/div><\/div><\/div>$/);
   });
 
   it("Given a logo, then it stands in the place of the initials", () => {

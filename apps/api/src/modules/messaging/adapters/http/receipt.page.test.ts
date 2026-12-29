@@ -263,7 +263,7 @@ describe("receipt page", () => {
 
     expect(text).toContain("$370.00");
     expect(text).toMatch(/Tax 8\.25%\s*\$30\.53/);
-    expect(text).toMatch(/Total paid\s*\$400\.53/);
+    expect(text).toMatch(/Lockout\s*\$370\.00\s*Tax[\s\S]*Total paid\s*\$400\.53\s*Done by/);
     expect(shownText((await open(plain.app, goodToken())).html)).not.toMatch(/Tax|Total/);
   });
 

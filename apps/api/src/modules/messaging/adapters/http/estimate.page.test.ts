@@ -163,6 +163,7 @@ describe("estimate page: open", () => {
     const { status, html, shown } = await open(app);
 
     expect(status).toBe(200);
+    expect(html).not.toMatch(/#155EEF|#1D63ED|#E8F0FF/i);
     // null: a link with no address in it.
     expect(reads()).toEqual([["system", BUSINESS, ESTIMATE, null]]);
     for (const words of [

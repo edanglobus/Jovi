@@ -313,6 +313,6 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 ## Emails (B940)
 
 - [x] Given an estimate, a receipt or an invoice, then its amount stands large, with one quiet line under it
-- [x] Given a business a customer can answer, then every email says "Reply to this email"; with a phone too, also the number; with neither, nothing
+- [x] Given a business a customer can answer, then every customer email says "Reply to this email"; an estimate and an invoice also give the phone; with neither, nothing
 - [x] Given a customer email, then its address, why it came and Unsubscribe are in the same card, Unsubscribe last
 - [x] Given an invite, then it greets by first name, has no picture, and says neither who invited nor the percent

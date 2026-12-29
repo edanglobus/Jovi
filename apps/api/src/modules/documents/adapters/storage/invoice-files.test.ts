@@ -435,14 +435,15 @@ describe("the paid copy of an invoice", () => {
     expect(saved()).toEqual([asSent, asSent]);
   });
 
-  it('Given that resend, when the email is read, then it says "$97.43 paid. Thank you." and "The PDF is attached.", and not "as sent"', async () => {
+  it('Given that resend, when the email is read, then it says the total, that it is paid and "The PDF is attached.", and not "as sent"', async () => {
     const { runItem, sender } = setup();
 
     await runItem(paidItem());
 
     expect(sender.sent).toHaveLength(1);
     for (const body of [sender.sent[0]?.text, sender.sent[0]?.html]) {
-      expect(body).toContain("$97.43 paid. Thank you.");
+      expect(body).toContain("$97.43");
+      expect(body).toMatch(/paid\. Thank you\./i);
       expect(body).toContain("The PDF is attached.");
       expect(body).not.toContain("as sent");
     }

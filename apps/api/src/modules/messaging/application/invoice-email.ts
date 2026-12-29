@@ -17,7 +17,12 @@ export interface InvoiceEmail {
   /** One per send or resend: a retry carries the same key and body, so it sends once. */
   emailId: string;
   to: string;
-  business: { name: string; address: PostalAddress; logoId: string | null };
+  business: {
+    name: string;
+    address: PostalAddress;
+    phone?: string | null;
+    logoId: string | null;
+  };
   number: number;
   totalCents: Cents;
   /** As it was when the email was asked for. */

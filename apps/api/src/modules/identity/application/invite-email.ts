@@ -32,8 +32,7 @@ export function inviteEmail(facts: Facts) {
   const invitedName = noLinks(facts.invitedName);
   const hello = `Hi ${wordsOf(invitedName)[0] ?? ""},`;
   const wants = `${businessName} wants to send you jobs.`;
-  const ask =
-    "You say yes to the ones you want. Your jobs, addresses and pay are together in one app.";
+  const ask = "Your jobs, addresses and pay are together in one app.";
   const limits = `The link works once, for ${INVITE_DAYS} days. Not expecting this? You can ignore it.`;
   const sentBy = `Sent by ${PRODUCT_NAME} for ${businessName}`;
   const legal = legalUrls(facts.webAddress);
