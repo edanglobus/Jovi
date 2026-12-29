@@ -242,3 +242,10 @@ Merge the held PRs first: #1054 changes 30 files of the tech's job page, #1056 t
 - "Forgot password?" and the fields stay: the phone number is optional and useful to the team
 - The button stays under the code for a try that failed. A new password's code has no such step: the password comes after it
 - The page an invite opens keeps its cards. Its phone version and the phone's pages are a row of their own (B938), after the iPhone test
+
+## Small choices of B928 (Small questions on the web)
+
+- Who: an owner who is about to do something that can't be taken back. The question: what happens if I press? What must not change: words, order, which button is the main one, what each one does
+- The reasons for a cancel stay the app's four: they are kept with the job and counted in the export
+- Fix the amount, a photo and "You answer a tech" are not new here: they are the drawers and the preview of today in the new colors
+- The phone's questions are a row of their own (B939), after the iPhone test

@@ -21,6 +21,14 @@
   --card-fill: var(--color-bg-hover);
 }
 
+/* A chip of the new look (`chip` in jobs and new-job): the picked one is solid blue. */
+[data-new-look="on"] {
+  --chip-line: transparent;
+  --chip-fill: var(--color-bg-selected);
+  --chip-on-fill: var(--color-action-primary);
+  --chip-on-text: var(--color-text-on-action);
+}
+
 /* SideCard: there its title stands on the page, as a GroupCard's, and only what is under it is gray. */
 [data-background="servlex"] .side-card {
   padding: 0;

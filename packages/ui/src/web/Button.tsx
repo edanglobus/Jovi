@@ -16,7 +16,7 @@ export type ButtonVariant =
 export type ButtonSize = "sm" | "md" | "xl";
 
 export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  /** primary (blue, the next step, one per view), secondary (white, gray line), tertiary (blue, no fill), soft (blue on pale blue: leads to the next step), destructive (red). */
+  /** primary (blue, the next step, one per view), secondary (white, gray line; the new look: gray with no line, white in a dialog), tertiary (blue, no fill), soft (blue on pale blue: leads to the next step), destructive (red). */
   variant?: ButtonVariant;
   /** sm 36 px, md 40 px, xl 48 px (the phone's size). */
   size?: ButtonSize;
@@ -29,12 +29,16 @@ export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   ref?: Ref<HTMLButtonElement>;
 };
 
+/** Secondary in the new look (design/v4/servlex-look 36). A dialog is gray, so there it is white. */
+const GRAY =
+  "look:border-transparent look:bg-bg-selected look:font-[600] look:text-text-primary look:shadow-none look:hover:bg-border-default look:active:bg-border-default look:aria-pressed:bg-status-info-bg look:aria-pressed:text-text-link look:in-data-dialog:bg-bg-surface look:in-data-dialog:hover:bg-bg-selected";
+
 // Press sets its fill too (`active:`): a touch screen has no hover.
 const VARIANTS: Record<ButtonVariant, string> = {
   // The ring alone is too faint around blue, so a line stands off it.
   // Off it is gray, not faded: a faded blue still looks like the next step.
   primary: `border-transparent bg-action-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-link focus-visible:outline-solid font-[600] text-text-on-action hover:bg-action-primary-hover active:bg-action-primary-hover disabled:bg-border-default disabled:text-text-tertiary disabled:opacity-100 not-aria-busy:aria-disabled:bg-border-default not-aria-busy:aria-disabled:text-text-tertiary not-aria-busy:aria-disabled:opacity-100 ${RAISED_SHADOW}`,
-  secondary: `border-border-strong bg-bg-surface font-[500] text-text-secondary hover:bg-bg-selected active:bg-bg-selected aria-pressed:bg-bg-selected aria-pressed:text-text-primary ${LINE_SHADOW}`,
+  secondary: `border-border-strong bg-bg-surface font-[500] text-text-secondary hover:bg-bg-selected active:bg-bg-selected aria-pressed:bg-bg-selected aria-pressed:text-text-primary ${LINE_SHADOW} ${GRAY}`,
   tertiary:
     "bg-transparent font-[600] text-text-link hover:bg-bg-brand-subtle active:bg-bg-brand-subtle",
   soft: "bg-status-info-bg font-[600] text-text-link hover:bg-bg-brand-subtle active:bg-bg-brand-subtle",

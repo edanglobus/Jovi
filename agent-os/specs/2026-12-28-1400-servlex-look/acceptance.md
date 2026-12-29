@@ -238,3 +238,10 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 - [x] Given a code is being checked, then Edit waits too, so a late answer never lands on the form
 - [x] Given a setup step, then its bars are blue and what it shows (the phone, the receipt) stands on the blue panel
 - [x] Given the new look is off, then every one of them is today's
+
+## Small questions, chips and gray buttons on the web (B928)
+
+- [x] Given a small question (cancel a job, leave without saving, a settle-up, erase a tech), then it is a gray card with white groups in it, and its buttons share the row
+- [x] Given a button that is not the next step, then it is gray with no line; in a question it is white
+- [x] Given the filters of Jobs or the length of a job, then the chips have no line and a picked one is solid blue
+- [x] Given the new look is off, then all of them are today's

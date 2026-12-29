@@ -8,6 +8,10 @@ import { cn } from "./cn";
 import { Icon } from "./Icon";
 import { FLOAT_SHADOW, SCRIM } from "./layer";
 
+/** The new look (design/v4/servlex-look 36): a gray card with white groups, also an app's own soft boxes. */
+const GRAY =
+  "look:bg-bg-hover look:[--color-background:var(--color-bg-surface)] look:[--color-soft:var(--color-bg-surface)]";
+
 export type DialogProps = {
   title: string;
   description?: string;
@@ -59,11 +63,13 @@ export function Dialog({
         <Parts.Viewport className="fixed inset-0 z-50 flex items-center justify-center p-6">
           <Parts.Popup
             aria-modal="true"
+            data-dialog=""
             finalFocus={() => returnTo?.() ?? true}
             className={cn(
               "m-0 box-border flex max-h-full w-full max-w-[440px] flex-col gap-4 overflow-y-auto rounded-sheet bg-bg-surface p-6 font-sans text-text-primary outline-none",
               "transition-[opacity,scale] duration-200 data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 motion-reduce:transition-none",
               FLOAT_SHADOW,
+              GRAY,
               className,
             )}
           >
@@ -89,7 +95,11 @@ export function Dialog({
               ) : null}
             </div>
             {children}
-            {footer ? <div className="flex flex-wrap justify-end gap-2">{footer}</div> : null}
+            {footer ? (
+              <div className="flex flex-wrap justify-end gap-2 look:*:h-10 look:*:flex-1">
+                {footer}
+              </div>
+            ) : null}
           </Parts.Popup>
         </Parts.Viewport>
       </Parts.Portal>

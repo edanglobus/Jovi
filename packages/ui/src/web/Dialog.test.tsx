@@ -4,7 +4,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
-import { Button, Dialog } from "./index";
+import { Button, Dialog, DrawerPicks } from "./index";
 
 function mount(node: React.ReactElement) {
   const host = document.createElement("div");
@@ -47,6 +47,29 @@ describe("@jovi/ui/web Dialog", () => {
     const alert = mount(<Dialog open role="alertdialog" title="Tech busy" />);
     expect(document.querySelector('[role="alertdialog"]')).not.toBeNull();
     alert.done();
+  });
+
+  // B928, spec 2026-12-28-1400-servlex-look
+  it("Given the new look, then the card is gray, its groups and quiet buttons are white and the buttons share the row", () => {
+    const view = mount(
+      <Dialog open title="Cancel this job?" footer={<Button variant="secondary">Keep job</Button>}>
+        <DrawerPicks
+          label="Why"
+          items={[{ id: "other", name: "Other" }]}
+          onPick={() => undefined}
+        />
+      </Dialog>,
+    );
+    const card = document.querySelector("[data-dialog]");
+    const keep = card?.querySelector("button:last-child");
+
+    expect(card?.className).toContain("look:bg-bg-hover");
+    expect(card?.querySelector('[role="radiogroup"]')?.className).toContain(
+      "look:in-data-dialog:bg-bg-surface",
+    );
+    expect(keep?.className).toContain("look:in-data-dialog:bg-bg-surface");
+    expect(keep?.parentElement?.className).toContain("look:*:flex-1");
+    view.done();
   });
 
   it('Given an icon, then its tile keeps its round shape in a short window (it never shrinks); given iconTone="danger", then the tile and icon are red', () => {

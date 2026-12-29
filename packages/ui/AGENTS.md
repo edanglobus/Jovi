@@ -228,6 +228,7 @@ Same names on the phone (B350, above). Each takes its native element's props too
 | `Segmented` | `label` (required, names the group), `options` `{value, label}[]`, `value?` (`null`: none), `defaultValue?`, `onValueChange?`, `field?` (in a form: label shown, full width on a gray track) |
 | `Card`      | `div` props; white, 1 px line, radius 12, padding 16                                                                                                                                         |
 
+- In the new look (B928) a secondary `Button` is gray with no line, and white inside a `Dialog`, which is gray with white groups
 - `Button` looks (blue since 2026-12-27, phone and web): primary is blue, one per page plus one per
   open panel, gray while off; secondary white with a gray line (label 500), tertiary blue words with
   no fill, destructive red, `quietDestructive` red words with no fill. `loading` + `loadingLabel`
