@@ -14,9 +14,9 @@ import {
   NewJobOpener,
   type NewJobSlot,
   PageToolbar,
+  usePhoneWindow,
 } from "../../ui";
 import { useFind } from "../hooks/use-find";
-import { usePhoneWindow } from "../hooks/use-narrow-window";
 import { useSidebarCollapsed } from "../hooks/use-sidebar-collapsed";
 import { useTabTitle } from "../hooks/use-tab-title";
 import { PhoneMenu } from "./PhoneMenu";

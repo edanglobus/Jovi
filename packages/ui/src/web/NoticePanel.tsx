@@ -33,7 +33,7 @@ export function NoticeBell({ label, news, panelId, onPress, ref }: NoticeBellPro
         aria-haspopup="dialog"
         aria-controls={panelId}
         onClick={onPress}
-        className="w-10 px-0"
+        className="w-10 px-0 phone:text-text-link"
       />
       {news ? (
         <>

@@ -6,12 +6,11 @@ import {
   type BoardJob,
   callUrl,
   type DayCardAct,
-  type DayStep,
   dayCustomer,
   dayTech,
 } from "@jovi/shared";
-import { Button, DayCard, FormNote, StepBar } from "@jovi/ui/web";
-import { useState } from "react";
+import { Button, DayCard, FormNote } from "@jovi/ui/web";
+import { type ReactNode, useState } from "react";
 import { personName, t } from "../../../i18n";
 import { Mascot } from "../../brand";
 import {
@@ -22,8 +21,8 @@ import {
   useFocusOnMoved,
   useOwnStep,
 } from "../../jobs";
+import { usePhoneWindow } from "../../ui";
 import {
-  barParts,
   cardNumbers,
   cardProgress,
   cardWords,
@@ -31,7 +30,6 @@ import {
   type DayRow,
   dayGroups,
   dayOfBoard,
-  isAllDone,
   laterGroup,
   type OwnStep,
 } from "../day-look";
@@ -39,6 +37,7 @@ import "../day.css";
 import type { DashboardData } from "../hooks/use-dashboard";
 import type { OpenTodayJob } from "../hooks/use-today-job";
 import type { NowJob } from "../today";
+import { DayBar, PhoneCounts, usePickedSteps } from "./DayCounts";
 import { DayJobs } from "./DayJobs";
 import { DayTeam } from "./DayTeam";
 import { NeedsYou } from "./NeedsYou";
@@ -55,6 +54,7 @@ export function DayBoard({
   give,
   asking,
   hasMascot,
+  setup,
   onAssign,
   onOpenJob,
   onDoNow,
@@ -70,6 +70,8 @@ export function DayBoard({
   asking: AskTechs;
   /** False when another card shows him: never two on a page. */
   hasMascot: boolean;
+  /** Over the jobs: what is left to set up, in a phone's window. */
+  setup?: ReactNode;
   onAssign: (job: BoardJob) => void;
   onOpenJob: OpenTodayJob;
   onDoNow: (job: NowJob) => void;
@@ -80,10 +82,9 @@ export function DayBoard({
   const me = can.now.userId;
   const of = dayOfBoard(board, now, can);
   const { day } = of;
-  const [picked, setPicked] = useState<DayStep | null>(null);
-  const only = day.steps.some(({ step }) => step === picked) ? picked : null;
-  // Its last job moved on: all steps show again, also once a new job comes to it.
-  if (picked !== only) setPicked(only);
+  const isPhone = usePhoneWindow();
+  const picked = usePickedSteps(of, isPhone);
+  const only = picked.steps;
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const own = useOwnStep(businessId);
   const calendar = schedule.show === "ready" ? schedule.calendar : null;
@@ -125,32 +126,34 @@ export function DayBoard({
     me ? give.onGive(job, { id: me, name: t("day.you") }) : onAssign(job);
   return (
     <div className="today-day">
-      {day.now.kind === "noJobs" ? null : <Head {...{ of, name, onAssign, onTake, onOpenJob }} />}
+      {day.now.kind === "noJobs" ? null : (
+        <Head {...{ of, name, isPhone, onAssign, onTake, onOpenJob }} />
+      )}
       <div className="today-columns">
         <div className="today-jobs">
-          {day.steps.length > 0 && !day.worksAlone ? (
-            <StepBar
-              label={t("day.tiles")}
-              parts={barParts(of, only)}
-              isDone={isAllDone(of)}
-              onPress={(id) => setPicked((before) => (before === id ? null : (id as DayStep)))}
-            />
-          ) : null}
+          {isPhone ? null : <DayBar {...{ of, picked }} />}
           {own.problem ? <FormNote tone="error">{own.problem}</FormNote> : null}
           {day.isQuiet ? <Quiet {...{ of, name, hasMascot, onNewJob }} /> : null}
-          {only ? null : <NeedsYou board={board} can={can} onOpenJob={onOpenJob} />}
+          {isPhone ? <PhoneCounts {...{ of, picked }} /> : null}
+          {setup}
+          {only === null ? (
+            <NeedsYou board={board} can={can} onOpenJob={onOpenJob} />
+          ) : (
+            <NothingHere isShown={groups.length === 0} />
+          )}
           {groups.map((group) => (
             <DayJobs
-              // By what shows, so a step opened alone starts with all of its jobs.
-              key={`${group.id} ${only ?? ""}`}
+              key={`${group.id} ${picked.key}`}
               group={group}
+              isPhone={isPhone}
               showsAll={only !== null || (group.id === "done" && groups.length === 1)}
               {...actions}
             />
           ))}
-          {later ? <DayJobs group={later} {...actions} /> : null}
+          {later ? <DayJobs group={later} isPhone={isPhone} {...actions} /> : null}
         </div>
-        {day.worksAlone ? (
+        {/* The phone app's Today is the jobs alone; where the team is stands in Calendar and Team. */}
+        {isPhone ? null : day.worksAlone ? (
           <OwnDay
             of={of}
             schedule={schedule}
@@ -177,16 +180,23 @@ export function DayBoard({
   );
 }
 
+/** A pressed tile may count no job. */
+const NothingHere = ({ isShown }: { isShown: boolean }) =>
+  isShown ? <FormNote align="center">{t("day.tile.empty")}</FormNote> : null;
+
 /** The one blue card: the day's progress in the logo, what matters most, and the numbers. */
 function Head({
   of,
   name,
+  isPhone,
   onAssign,
   onTake,
   onOpenJob,
 }: {
   of: DayOfBoard;
   name: string | null;
+  /** There the numbers have a card of their own. */
+  isPhone: boolean;
   onAssign: (job: BoardJob) => void;
   /** Nobody else can go, so nothing is asked. */
   onTake: (job: BoardJob) => void;
@@ -216,7 +226,7 @@ function Head({
       title={title}
       line={line}
       action={act && button(act)}
-      numbers={cardNumbers(of)}
+      numbers={isPhone ? [] : cardNumbers(of)}
     />
   );
 }

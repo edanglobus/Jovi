@@ -6,6 +6,8 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-29 [web] Two neighbors with the same `key` (both the business's id): React left the first one standing after it
+  was hidden, and only said so in the console -> a key names the part too (`day ${id}`)
 - 2026-12-28 [web] The words of the contract's docs (`summary`, `when`, `.describe`) were 20 KB of the web's first load,
   so each new route made it heavier -> the web build cuts them (`apps/web/scripts/contract-without-docs.ts`)
 - 2026-12-28 [db] `assign_job` leaves an offer `accepted`, the same as the tech's own accept -> to know who took a job, read

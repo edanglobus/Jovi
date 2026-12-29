@@ -40,7 +40,7 @@ export function WeekStrip({ label, days, value, onValueChange }: WeekStripProps)
           key={id}
           value={id}
           data-strip-day={id}
-          className="group m-0 box-border flex min-h-[52px] min-w-0 cursor-pointer select-none flex-col items-center justify-center gap-0.5 rounded-control border-2 border-solid border-transparent bg-bg-selected px-1 text-text-primary outline-none hover:border-border-strong focus-visible:ring-4 focus-visible:ring-focus-ring data-checked:border-fg-brand data-checked:bg-bg-brand-subtle data-checked:text-text-link"
+          className="group m-0 box-border flex min-h-[52px] min-w-0 cursor-pointer select-none flex-col items-center justify-center gap-0.5 rounded-control border-2 border-solid border-transparent bg-(--pill-fill,var(--color-bg-selected)) px-1 text-text-primary outline-none hover:border-border-strong focus-visible:ring-4 focus-visible:ring-focus-ring data-checked:border-fg-brand data-checked:bg-bg-brand-subtle data-checked:text-text-link"
         >
           <span className="flex max-w-full items-center gap-1 text-label leading-5 whitespace-nowrap tabular-nums max-[600px]:flex-col max-[600px]:gap-0 max-[600px]:text-caption">
             <span className="truncate">{weekday}</span>{" "}

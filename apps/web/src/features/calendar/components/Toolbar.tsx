@@ -1,6 +1,6 @@
 import { Button, DateStepper, Segmented } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import { usePhoneWindow } from "../../shell";
+import { usePhoneWindow } from "../../ui";
 import type { CalendarView } from "../calendar";
 
 /** The day or week between its arrows, Today, and the Day / Week switch. */

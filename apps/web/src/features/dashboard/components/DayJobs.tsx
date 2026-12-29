@@ -1,10 +1,10 @@
 // The day's jobs by step in the new look (B904): one line each. A row can be dragged onto a name of the team.
 import type { Calendar } from "@jovi/shared";
-import { Button, JobLine, StepCell, StepTitle } from "@jovi/ui/web";
+import { Button, JobLine, JobRow, StepCard, StepCell, StepTitle } from "@jovi/ui/web";
 import { useId, useState } from "react";
 import { t } from "../../../i18n";
 import { type GiveTo, jobRowId, TechPick } from "../../jobs";
-import type { DayGroup, DayRow, OwnStep } from "../day-look";
+import { type DayGroup, type DayRow, type OwnStep, wordsBesideNow } from "../day-look";
 import type { OpenTodayJob } from "../hooks/use-today-job";
 import type { NowJob } from "../today";
 import { DoNowButton } from "./DoNow";
@@ -35,18 +35,33 @@ export interface DayJobActions {
 export function DayJobs({
   group: { title, color, end, rows },
   showsAll = false,
+  isPhone = false,
   ...actions
-}: { group: DayGroup; showsAll?: boolean } & DayJobActions) {
+}: { group: DayGroup; showsAll?: boolean; isPhone?: boolean } & DayJobActions) {
   const [isOpen, setIsOpen] = useState(showsAll);
   const id = useId();
   const hidden = showsAll || isOpen ? 0 : Math.max(rows.length - SHOWN, 0);
+  const shown = rows.slice(0, rows.length - hidden);
+  if (isPhone) {
+    const label = t("day.showMore", { count: hidden });
+    return (
+      <StepCard
+        {...{ title, color, end }}
+        more={hidden > 0 ? { label, onPress: () => setIsOpen(true) } : undefined}
+      >
+        {shown.map((row) => (
+          <PhoneRow key={row.job.id} row={row} hasNow={showsAll} {...actions} />
+        ))}
+      </StepCard>
+    );
+  }
   return (
     <section aria-labelledby={id}>
       <StepTitle id={id} {...(color && { color })} {...(end && { end })}>
         {title}
       </StepTitle>
       <ul className="today-rows">
-        {rows.slice(0, rows.length - hidden).map((row) => (
+        {shown.map((row) => (
           <Row key={row.job.id} row={row} {...actions} />
         ))}
       </ul>
@@ -65,8 +80,61 @@ export function DayJobs({
   );
 }
 
+/** Its next step, or who has it: a list of who can go opens from it. */
+function Who({ row, ...actions }: { row: DayRow } & DayJobActions) {
+  const { job, step } = row;
+  const isBusy = actions.isMoving(job.id);
+  return step ? (
+    <Button
+      variant="soft"
+      size="sm"
+      aria-label={step.spoken}
+      disabled={isBusy}
+      onClick={() => actions.onStep(row, step)}
+    >
+      {step.label}
+    </Button>
+  ) : (
+    <TechPick
+      row={row}
+      businessId={actions.businessId}
+      me={actions.me}
+      worksAlone={actions.worksAlone}
+      isMoving={isBusy}
+      timeZone={actions.timeZone}
+      calendar={actions.calendar}
+      onGive={(to) => actions.onGive(row, to)}
+      onAsk={(techIds) => actions.onAsk(row, techIds)}
+    />
+  );
+}
+
+/** As in the phone app: one button at most. `hasNow`: its step shows alone, so Do it now has room (a swipe there). */
+function PhoneRow({ row, hasNow, ...actions }: { row: DayRow; hasNow: boolean } & DayJobActions) {
+  const { job, title, step, canGive, startNow } = row;
+  const hasButton = step !== null || (canGive && row.tech === null);
+  const now = hasNow && !hasButton ? startNow : null;
+  return (
+    <JobRow
+      id={jobRowId(job.id)}
+      className="today-row"
+      title={title}
+      {...(now ? wordsBesideNow(row) : row.phone)}
+      isMoving={actions.isMoving(job.id)}
+      onOpen={() => actions.onOpenJob(job.id)}
+      action={
+        now ? (
+          <DoNowButton job={now} onPress={actions.onDoNow} />
+        ) : hasButton ? (
+          <Who row={row} {...actions} />
+        ) : null
+      }
+    />
+  );
+}
+
 function Row({ row, ...actions }: { row: DayRow } & DayJobActions) {
-  const { job, time, title, mark, line, price, step, cell, startNow, canGive } = row;
+  const { job, time, title, mark, line, price, cell, startNow, canGive } = row;
   const { onOpenJob, onDrag, isMoving } = actions;
   const isBusy = isMoving(job.id);
   const canDrag = canGive && !isBusy;
@@ -81,31 +149,7 @@ function Row({ row, ...actions }: { row: DayRow } & DayJobActions) {
       price={price}
       isMoving={isBusy}
       onOpen={() => onOpenJob(job.id)}
-      who={
-        step ? (
-          <Button
-            variant="soft"
-            size="sm"
-            aria-label={step.spoken}
-            disabled={isBusy}
-            onClick={() => actions.onStep(row, step)}
-          >
-            {step.label}
-          </Button>
-        ) : (
-          <TechPick
-            row={row}
-            businessId={actions.businessId}
-            me={actions.me}
-            worksAlone={actions.worksAlone}
-            isMoving={isBusy}
-            timeZone={actions.timeZone}
-            calendar={actions.calendar}
-            onGive={(to) => actions.onGive(row, to)}
-            onAsk={(techIds) => actions.onAsk(row, techIds)}
-          />
-        )
-      }
+      who={<Who row={row} {...actions} />}
       cell={
         cell ? (
           <StepCell color={cell.color}>{cell.words}</StepCell>

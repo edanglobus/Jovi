@@ -34,6 +34,7 @@
   overflow: clip;
   border: 1px solid var(--card-line, var(--color-border-default));
   border-radius: 20px;
+  --pill-fill: var(--color-bg-selected);
   background: var(--card-fill, var(--color-bg-card));
 }
 
@@ -242,6 +243,7 @@
   padding: 10px 14px;
   border: 1px solid var(--card-line, var(--color-border-default));
   border-radius: 12px;
+  --pill-fill: var(--color-bg-selected);
   background: var(--card-fill, var(--color-bg-card));
   cursor: pointer;
 }
@@ -284,6 +286,7 @@
   padding: 14px 16px;
   border: 1px solid var(--card-line, var(--color-border-default));
   border-radius: 12px;
+  --pill-fill: var(--color-bg-selected);
   background: var(--card-fill, var(--color-bg-card));
   font-size: 14px;
   line-height: 20px;
@@ -408,8 +411,16 @@
   font-size: 14px;
   line-height: 20px;
 }
+/* As a group's title in the phone app (B951). */
+@media (width < 600px) {
+  [data-background="servlex"] .settings-card-head h2 {
+    font-size: 18px;
+    line-height: 24px;
+  }
+}
 
 [data-background="servlex"] .settings-row {
+  --pill-fill: var(--color-bg-selected);
   background: var(--card-fill);
 }
 

@@ -179,6 +179,7 @@ ol.import-lines {
   overflow: clip;
   border: 1px solid var(--card-line, var(--color-border-default));
   border-radius: 20px;
+  --pill-fill: var(--color-bg-selected);
   background: var(--card-fill, var(--color-bg-card));
 }
 
@@ -271,6 +272,7 @@ ol.import-lines {
   overflow: clip;
   border: 1px solid var(--card-line, var(--color-border-default));
   border-radius: 20px;
+  --pill-fill: var(--color-bg-selected);
   background: var(--card-fill, var(--color-bg-card));
 }
 

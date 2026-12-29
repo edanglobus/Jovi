@@ -107,7 +107,7 @@ export function GetStartedLine({ businessId, started, opensOf, onNewJob }: GetSt
     <section aria-labelledby={titleId}>
       <Card style={{ padding: "var(--space-md) var(--space-lg)" }}>
         <div style={oneLine}>
-          <div style={{ flex: "1 1 200px", minInlineSize: 0 }}>
+          <div style={{ flex: "1 1 min(200px, 45%)", minInlineSize: 0 }}>
             <h2
               id={titleId}
               style={{ ...text("headline"), margin: 0, color: "var(--color-text-primary)" }}

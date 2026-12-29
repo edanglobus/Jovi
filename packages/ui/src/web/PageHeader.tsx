@@ -35,7 +35,10 @@ export function PageHeader({
 }: PageHeaderProps) {
   // Not a tab stop: it only takes the focus when a dialog gives it (`pageHeading`).
   const heading = (
-    <h1 tabIndex={-1} className="m-0 text-heading-1 text-text-primary outline-none">
+    <h1
+      tabIndex={-1}
+      className="m-0 text-heading-1 text-text-primary outline-none phone:text-[34px] phone:leading-[41px] phone:font-[700]"
+    >
       {title}
     </h1>
   );
@@ -52,11 +55,13 @@ export function PageHeader({
       {subtitle ? <p className="m-0 text-body-small text-text-secondary">{subtitle}</p> : null}
     </>
   );
-  const isAlone = !isOneRow && !corner;
+  const hasCorner = Boolean(corner);
+  const isAlone = !isOneRow && !hasCorner;
   const top = (
     <div
       className={cn(
         "flex min-w-0 flex-[1_1_200px] flex-col gap-1",
+        hasCorner && "gap-0",
         isAlone && "max-[600px]:basis-full",
       )}
     >
@@ -78,9 +83,14 @@ export function PageHeader({
     <div className="flex max-w-full flex-wrap items-center gap-3">{actions}</div>
   ) : null;
   return (
-    <header className="m-0 mb-8 box-border flex flex-wrap items-start justify-between gap-4 font-sans">
-      {corner ? (
-        <div className="flex basis-full items-start gap-3">
+    <header className="m-0 mb-8 phone:mb-4 box-border flex flex-wrap items-start justify-between gap-4 font-sans">
+      {hasCorner ? (
+        <div
+          className={cn(
+            "flex basis-full gap-3",
+            eyebrow === undefined ? "items-start" : "items-end",
+          )}
+        >
           {top}
           {isOneRow ? buttons : null}
           {corner}
@@ -88,7 +98,7 @@ export function PageHeader({
       ) : (
         top
       )}
-      {corner && isOneRow ? null : buttons}
+      {hasCorner && isOneRow ? null : buttons}
     </header>
   );
 }

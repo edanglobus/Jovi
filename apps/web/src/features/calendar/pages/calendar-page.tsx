@@ -5,13 +5,13 @@ import { t } from "../../../i18n";
 import { useUserId } from "../../auth";
 import { LateAssigns, lateOnce, TechBusyDialog } from "../../jobs";
 import { useIsNewLook } from "../../new-look";
-import { usePhoneWindow } from "../../shell";
 import {
   EmptyState,
   ErrorState,
   LoadingState,
   PageHeader,
   useNow,
+  usePhoneWindow,
   useSentMessage,
   useTimeOff,
 } from "../../ui";

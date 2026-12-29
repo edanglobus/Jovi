@@ -23,6 +23,13 @@
 [data-new-look="on"][data-background="servlex"] .shell-page {
   background: var(--color-bg-surface);
 }
+/* In a phone's window the page is gray and its cards are white, as in the phone app (B951). */
+@media (width < 600px) {
+  [data-new-look="on"][data-background="servlex"] .shell-page {
+    --pill-fill: var(--color-bg-card);
+    background: var(--color-bg-page);
+  }
+}
 [data-new-look="on"][data-background="servlex"] nav:has(~ .shell-page) {
   background: var(--color-bg-page);
 }

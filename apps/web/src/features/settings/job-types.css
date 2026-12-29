@@ -4,6 +4,7 @@
   padding: 20px 24px 8px;
   border: 1px solid var(--card-line, var(--color-border-default));
   border-radius: 20px;
+  --pill-fill: var(--color-bg-selected);
   background: var(--card-fill, var(--color-bg-card));
   font-family: var(--font-family);
   color: var(--color-text-primary);

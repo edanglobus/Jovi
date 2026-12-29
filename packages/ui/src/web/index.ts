@@ -64,6 +64,7 @@ export { DatePicker, type DatePickerProps } from "./DatePicker";
 export { DateStepper, type DateStepperProps } from "./DateStepper";
 export { DayCard, type DayCardProps } from "./DayCard";
 export { DayHours, type DayHoursJob, type DayHoursProps, type DayHoursSpot } from "./DayHours";
+export { DayNumbers, type DayNumbersProps, DayTiles, type DayTilesProps } from "./DayTiles";
 export { Dialog, type DialogProps } from "./Dialog";
 export { DisclosureRow, type DisclosureRowProps } from "./DisclosureRow";
 export { DotLegend, type DotLegendProps } from "./DotLegend";
@@ -143,6 +144,7 @@ export {
   type JobListLineProps,
   type LineBox,
 } from "./JobListLine";
+export { JobRow, type JobRowProps, StepCard, type StepCardProps } from "./JobRow";
 export { JobTypeIcon, type JobTypeIconName } from "./JobTypeIcon";
 export { type LineItem, LineItems, type LineItemsProps } from "./LineItems";
 export { ListRow, type ListRowProps, type ListRowTone } from "./ListRow";

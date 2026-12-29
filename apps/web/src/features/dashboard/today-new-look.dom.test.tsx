@@ -899,3 +899,108 @@ describe("Today in the new look: a quiet day and trouble", () => {
     },
   );
 });
+
+// B951: as the phone app's Today (design/v4/servlex-look/19-compare-phone-and-browser.webp).
+describe("Today in a phone's window", () => {
+  const wide = window.innerWidth;
+  beforeEach(() => {
+    window.innerWidth = 390;
+    world.parts = {
+      totals: {
+        jobs: 5,
+        done: 1,
+        inProgress: 2,
+        bookedCents: 157500,
+        paidCents: 33500,
+        techsOweCents: null,
+        leftCents: 97700,
+      },
+    };
+  });
+  afterEach(() => {
+    window.innerWidth = wide;
+  });
+
+  it("Given jobs, then four counts and the money stand under the blue card, and no team or bar", async () => {
+    await open();
+    const words = wordsOf(host);
+
+    expect(words.indexOf("Monday, December 28")).toBeLessThan(words.indexOf("Today"));
+    expect(pageButton("Needs a tech, 1 job")).toBeTruthy();
+    expect(pageButton("Under way, 2 jobs")).toBeTruthy();
+    expect(words).toContain("Booked $1,575 Paid so far $335 Left for you $977");
+    expect(words).not.toContain("booked today");
+    expect(team()).toBeNull();
+  });
+
+  it("Given a row, then it says who, what and when as the phone app; one with no tech has Assign", async () => {
+    await open();
+
+    expect(wordsOf(row("Grace Kim"))).toBe(
+      "Grace Kim Lockout, 18 Linden Ave, Springfield 1:00 PM Dana",
+    );
+    expect(wordsOf(row("Nina Patel"))).toMatch(/^Nina Patel 2:15 PM, Lockout Assign/);
+    await press(pageButton("Assign Nina Patel", row("Nina Patel")));
+    expect(document.querySelector('[role="menu"]')).not.toBeNull();
+  });
+
+  it("Given the person's own next job, then its next step is the row's button", async () => {
+    world.jobs = [nina(), grace(ME)];
+    await open();
+
+    await press(pageButton("On my way Grace Kim", row("Grace Kim")));
+    expect(sent("moveJobStatus")).toHaveLength(1);
+  });
+
+  it("Given a count is pressed, then only its jobs show, or that there are none; again, all", async () => {
+    world.jobs = [nina(), owen(), lucy()];
+    await open();
+
+    await press(pageButton("Under way, 2 jobs"));
+    expect(row("Nina Patel")).toBeUndefined();
+    expect(row("Lucy Hale")).toBeTruthy();
+    await press(pageButton("Done, 0 jobs"));
+    expect(wordsOf(host)).toContain("No jobs here now.");
+    await press(pageButton("Done, 0 jobs"));
+    expect(row("Nina Patel")).toBeTruthy();
+  });
+
+  it("Given Coming up is pressed, then a job planned for later has Do it now, as a swipe in the phone app", async () => {
+    await open();
+    expect(wordsOf(row("Grace Kim"))).not.toContain("Do it now");
+
+    await press(pageButton("Coming up, 1 job"));
+    expect(wordsOf(row("Grace Kim"))).toBe(
+      "Grace Kim 1:00 PM, Dana, Lockout, 18 Linden Ave, Springfield Do it now",
+    );
+  });
+
+  it("Given Today, then the counts, the money and the jobs come in that order, with no bar of steps", async () => {
+    await open();
+    const words = wordsOf(host);
+    const places = ["Under way", "Booked", "Grace Kim"].map((one) => words.indexOf(one));
+
+    expect(places).not.toContain(-1);
+    expect(places).toEqual(places.toSorted((a, b) => a - b));
+    expect(pageButton("Accepted, 1 job")).toBeUndefined();
+  });
+
+  it("Given a business of one, then a job with a button still says its time, and there is no day by the hour", async () => {
+    world.techs = [tech(ME)];
+    world.jobs = [grace(ME)];
+    await open();
+
+    expect(wordsOf(row("Grace Kim"))).toMatch(
+      /^Grace Kim 1:00 PM, 18 Linden Ave, Springfield On my way/,
+    );
+    expect(host.querySelector('[aria-label="Your day"]')).toBeNull();
+  });
+
+  it("Given the new look is off, then a phone's window keeps today's page", async () => {
+    look.setting = "off";
+    await open();
+
+    expect(pageButton("Under way, 2 jobs")).toBeUndefined();
+    expect(wordsOf(host)).not.toContain("Left for you");
+  });
+});

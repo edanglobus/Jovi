@@ -365,6 +365,18 @@ Edan, 2026-12-29: "the button of new job there is gray not like on Today", "make
 - [x] Given a window of 720 px and more, then Calendar's hours scroll in their own box and the page does not
 - [x] Given the new look is off, then all of it is as before
 
+## Web on a phone, as the phone app (B951)
+
+Edan, 2026-12-29, of a picture of the web on a phone: "On the phone screen follow the design we closed in Today". Pictures `19-compare-phone-and-browser.webp` ("Browser, Today"), `4-day-that-feels-alive.webp` and `23-my-jobs.webp`. Only in a window under 600 px, in the new look.
+
+- [x] Given any page, then the page is gray, its cards are white, its title is 34 px and bold, and a button on the page is a white pill (gray in a card)
+- [x] Given Today, then it stands in this order: the date over the title, the blue card with no numbers, four counts, the day's money, Get started as one line, what needs you, My jobs, and the jobs by step
+- [x] Given a count is pressed, then only its jobs show, or "No jobs here now."; pressed again, all
+- [x] Given a job on Today or in Jobs, then it says the same words as in the phone app: who, what and where, and at the end the time or the money over the tech or the step; a job with no tech has Assign
+- [x] Given Today, then the team's hours and the bar of steps are not there: Calendar and Team have them
+- [x] Given another background, then it stays behind the cards
+- [x] Given the new look is off, or a wider window, then nothing changes
+
 ## The iPhone version for the test (B906)
 
 - [x] Given a `testflight` build, then each person picks the new look on their own phone, and a store build stays on today's
