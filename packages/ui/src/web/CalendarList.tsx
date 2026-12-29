@@ -135,7 +135,7 @@ function Job({ job }: { job: CalendarListJob }) {
             <p className={cn("m-0", !step && "text-text-tertiary")}>{line}</p>
             {step ? <p className="m-0 mt-0.5 font-[500]">{step.words}</p> : null}
             {note ? <p className="m-0 mt-0.5 font-[500] text-status-warning">{note}</p> : null}
-            {status ? (
+            {status && !step ? (
               <Badge
                 tone={status.tone}
                 hollow={status.hollow}

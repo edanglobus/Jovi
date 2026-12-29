@@ -332,7 +332,7 @@ function Calendar({ look }: { look: "light" | "dark" }) {
       lane: { lane: 0, of: 1 },
       onOpen: nothing,
     }));
-  const jobs = BLOCKS.slice(0, 3).flatMap(([id]) => of(id).slice(0, 1));
+  const jobs = TECHS.flatMap(({ id }) => of(id).slice(0, 1));
   return (
     <Page look={look}>
       <WeekStrip label="December 22 to 28" days={DAYS} value={day} onValueChange={setDay} />
