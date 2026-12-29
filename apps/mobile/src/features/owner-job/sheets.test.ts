@@ -38,6 +38,7 @@ vi.mock("../shell", async () => ({
   // The real frame: what closes it is tested here.
   ...(await vi.importActual<object>("../shell/components/BottomSheet")),
 }));
+vi.mock("../appearance", () => ({ useIsNewLook: () => false }));
 vi.mock("../picker-field", async () => (await import("../../../test/screen.fake")).pickerField());
 vi.mock("../calendar", () => ({ calendarKey: (businessId: string) => ["calendar", businessId] }));
 vi.mock("../new-job", async () => ({

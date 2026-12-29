@@ -10,7 +10,7 @@
 import type { ApiClient, ApiResult, Availability } from "@jovi/shared";
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
-import { A, ANN, B, DAN } from "./fake-today";
+import { A, ANN, B, DAN } from "../../../test/today.fake";
 
 const load = () => import("./taking-jobs");
 const front = { focused: true, appActive: true };
@@ -155,5 +155,33 @@ describe("While you wait", () => {
     const rows = takingRows([keyPro(undefined), bobLocks({ refused: "permission_denied" })], idle);
 
     expect(rows).toEqual([]);
+  });
+});
+
+describe("the switch in the new look (B900)", () => {
+  const rows = async (reads: Parameters<typeof keyPro>[0][], isQuiet = false) => {
+    const { takingSwitches } = await load();
+    return takingSwitches(
+      reads.map((data, index) => (index === 0 ? keyPro(data) : bobLocks(data))),
+      isQuiet,
+    );
+  };
+
+  it("Given one business, then its row always shows, and says what off means", async () => {
+    expect(await rows([on])).toMatchObject([
+      { title: "Taking jobs", line: "Turn off when you need a break", on: true },
+    ]);
+    expect(await rows([on], true)).toMatchObject([{ line: "Turn off when you're done for today" }]);
+    expect(await rows([off])).toMatchObject([
+      { line: "Off. You get no new job offers.", on: false },
+    ]);
+  });
+
+  it("Given two businesses, then each says its name; one not read or refused has no row", async () => {
+    expect((await rows([on, off])).map(({ title }) => title)).toEqual([
+      "Taking jobs from Key Pro",
+      "Taking jobs from Bob Locks",
+    ]);
+    expect(await rows([undefined, { refused: "forbidden" }])).toEqual([]);
   });
 });

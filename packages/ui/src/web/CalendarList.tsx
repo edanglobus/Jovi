@@ -5,11 +5,15 @@ import { useId } from "react";
 import { Avatar } from "./Avatar";
 import { Badge } from "./Badge";
 import { BlockButton, type CalendarBlock, LOOKS, OPEN_BUTTON } from "./CalendarBlock";
+import { stepLook } from "./CalendarStepBlock";
 import { cn } from "./cn";
+
+/** Words beside the cards: only as large as they are. */
+const LINE = "pictured:w-fit pictured:rounded-[6px] pictured:bg-bg-card pictured:px-1.5";
 
 export type CalendarListJob = Pick<
   CalendarBlock,
-  "id" | "title" | "line" | "look" | "late" | "note" | "button" | "onOpen"
+  "id" | "title" | "line" | "look" | "late" | "note" | "button" | "step" | "onOpen"
 > & {
   /** "2:15 PM" */
   time: string;
@@ -52,7 +56,7 @@ function Day({ day: { title, empty, done, started, now, ahead } }: { day: Calend
   return (
     <section aria-label={title} className="flex flex-col gap-2">
       {title ? (
-        <h3 className="m-0 text-body font-[600] text-text-primary">
+        <h3 className={cn("m-0 text-body font-[600] text-text-primary", LINE)}>
           {title}
           {empty ? (
             <span className="ms-2 text-body-small font-[400] text-text-tertiary">{empty}</span>
@@ -70,12 +74,12 @@ function Day({ day: { title, empty, done, started, now, ahead } }: { day: Calend
         </button>
       ) : null}
       {empty && !title ? (
-        <p className="m-0 py-2 text-body-small text-text-tertiary">{empty}</p>
+        <p className={cn("m-0 py-2 text-body-small text-text-tertiary", LINE)}>{empty}</p>
       ) : null}
       <Jobs jobs={started} />
       {now ? (
         <div className="flex items-center gap-2 text-caption font-[600] text-text-primary tabular-nums">
-          {now}
+          <span className={LINE}>{now}</span>
           <span aria-hidden="true" className="h-px flex-1 bg-text-primary" />
         </div>
       ) : null}
@@ -95,18 +99,20 @@ function Jobs({ jobs }: { jobs: readonly CalendarListJob[] }) {
   );
 }
 
+const TITLE = { open: "text-text-primary", closed: "text-text-secondary" };
+
 function Job({ job }: { job: CalendarListJob }) {
   const details = useId();
-  const { about, button, late, line, look, note, status, tech, time, title } = job;
+  const { about, button, late, line, look, note, status, step, tech, time, title } = job;
   return (
     <li className="flex gap-3" data-job={job.id}>
       <span className="w-[62px] shrink-0 pt-3 text-end text-[13px] leading-5 font-[500] whitespace-nowrap text-text-secondary tabular-nums">
-        {time}
+        <span className={cn("inline-block", LINE)}>{time}</span>
       </span>
       <div
         className={cn(
           "relative box-border flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2 rounded-control border px-3.5 py-2.5",
-          LOOKS[look],
+          step ? cn("border-transparent", stepLook(step)) : LOOKS[look],
         )}
       >
         <div className="min-w-0 flex-[1_1_150px]">
@@ -117,16 +123,19 @@ function Job({ job }: { job: CalendarListJob }) {
             className={cn(
               OPEN_BUTTON,
               "text-body leading-6",
-              look === "closed" ? "text-text-secondary" : "text-text-primary",
+              step ? "text-inherit" : TITLE[look === "closed" ? "closed" : "open"],
             )}
           >
             {title}
-            {about ? <span className="font-[400] text-text-secondary">, {about}</span> : null}
+            {about ? (
+              <span className={cn("font-[400]", !step && "text-text-secondary")}>, {about}</span>
+            ) : null}
           </button>
           <div id={details} className="text-[13px] leading-[18px]">
-            <p className="m-0 text-text-tertiary">{line}</p>
+            <p className={cn("m-0", !step && "text-text-tertiary")}>{line}</p>
+            {step ? <p className="m-0 mt-0.5 font-[500]">{step.words}</p> : null}
             {note ? <p className="m-0 mt-0.5 font-[500] text-status-warning">{note}</p> : null}
-            {status ? (
+            {status && !step ? (
               <Badge
                 tone={status.tone}
                 hollow={status.hollow}
@@ -139,7 +148,13 @@ function Job({ job }: { job: CalendarListJob }) {
           </div>
         </div>
         {button ? <BlockButton button={button} /> : null}
-        {tech ? <Avatar name={tech} size="sm" /> : null}
+        {tech ? (
+          <Avatar
+            name={tech}
+            size="sm"
+            {...(step && { className: "bg-bg-surface text-text-primary" })}
+          />
+        ) : null}
       </div>
     </li>
   );

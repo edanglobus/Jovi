@@ -1,5 +1,7 @@
 // Public API of @jovi/ui/web, the owner web's UI door (ADR 0022). Vendor code (shadcn on Base UI,
 // TanStack Table, Lucide) stays behind it; apps import only from here. Props: packages/ui/AGENTS.md.
+
+export type { StepColor } from "@jovi/shared";
 export { Avatar, type AvatarProps, type AvatarSize } from "./Avatar";
 export { Badge, type BadgeProps, type BadgeTone } from "./Badge";
 export { BarList, type BarListProps, type BarListRow } from "./BarList";
@@ -10,6 +12,7 @@ export {
   type CalendarBlockButton,
   type CalendarMove,
   type CalendarStatus,
+  type CalendarStep,
   calendarBlockMinutes,
   isShortCalendarBlock,
 } from "./CalendarBlock";
@@ -43,6 +46,7 @@ export type { ChartTone } from "./ChartLink";
 export { Checkbox, type CheckboxProps } from "./Checkbox";
 export { type Choice, ChoiceChips, type ChoiceChipsProps } from "./ChoiceChips";
 export { type ChoiceTile, ChoiceTiles, type ChoiceTilesProps } from "./ChoiceTiles";
+export { ClosedCard, type ClosedCardProps } from "./ClosedCard";
 export { CodeInput, type CodeInputProps } from "./CodeInput";
 export {
   ColumnChart,
@@ -56,6 +60,8 @@ export { DataTable } from "./DataTable";
 export { DataTableText, type DataTableTextProps } from "./DataTableText";
 export { DatePicker, type DatePickerProps } from "./DatePicker";
 export { DateStepper, type DateStepperProps } from "./DateStepper";
+export { DayCard, type DayCardProps } from "./DayCard";
+export { DayHours, type DayHoursJob, type DayHoursProps } from "./DayHours";
 export { Dialog, type DialogProps } from "./Dialog";
 export { DisclosureRow, type DisclosureRowProps } from "./DisclosureRow";
 export { DotLegend, type DotLegendProps } from "./DotLegend";
@@ -69,6 +75,7 @@ export {
   type DrawerPick,
   DrawerPicks,
 } from "./DrawerForm";
+export { type DrawerEvent, DrawerHistory } from "./DrawerHistory";
 export { DrawerNote } from "./DrawerNote";
 export {
   type DrawerActionRow,
@@ -98,6 +105,7 @@ export {
   type DrawerStat,
   DrawerStats,
 } from "./DrawerParts";
+export type { DrawerTabsProps } from "./DrawerTabs";
 export type {
   DataTableAction,
   DataTableCard,
@@ -114,6 +122,7 @@ export { EmptyNote, type EmptyNoteProps } from "./EmptyNote";
 export { EmptyRow, type EmptyRowProps } from "./EmptyRow";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
 export { type FilterChip, FilterChips, type FilterChipsProps } from "./FilterChips";
+export { FilterPills, type FilterPillsProps } from "./FilterPills";
 export { FormNote, type FormNoteProps } from "./FormNote";
 export { FormPage, type FormPageProps } from "./FormPage";
 export { GroupCard, type GroupCardProps } from "./GroupCard";
@@ -121,10 +130,18 @@ export { HeatGrid, type HeatGridProps, HeatLegend, type HeatLegendProps } from "
 export { HourLines, type HourLinesProps } from "./HourLines";
 export { Icon, type IconName, type IconProps } from "./Icon";
 export { Input, type InputProps } from "./Input";
+export { JobLine, type JobLineProps } from "./JobLine";
+export {
+  JobListHead,
+  type JobListHeadProps,
+  JobListLine,
+  type JobListLineProps,
+} from "./JobListLine";
 export { JobTypeIcon, type JobTypeIconName } from "./JobTypeIcon";
 export { type LineItem, LineItems, type LineItemsProps } from "./LineItems";
 export { ListRow, type ListRowProps, type ListRowTone } from "./ListRow";
 export { Logo, type LogoProps } from "./Logo";
+export { LogoLine, type LogoLineProps } from "./LogoLine";
 export { MatchList, type MatchListProps } from "./MatchList";
 export { Menu, type MenuItem, type MenuProps } from "./Menu";
 export { NavItem, type NavItemProps } from "./NavItem";
@@ -183,13 +200,20 @@ export { SidebarCard, type SidebarCardProps } from "./SidebarCard";
 export { SplitBar, type SplitBarProps } from "./SplitBar";
 export { SquareRow, type SquareRowProps } from "./SquareRow";
 export { StatStrip, type StatStripBar, type StatStripItem, type StatStripProps } from "./StatStrip";
+export { StepBar, type StepBarPart, type StepBarProps } from "./StepBar";
 export type { PeriodStep } from "./StepButton";
+export { StepCell, type StepCellProps } from "./StepCell";
+export { type LineStep, StepLine, type StepLineProps } from "./StepLine";
 export { StepPage, type StepPageBars, type StepPageProps } from "./StepPage";
 export { StepSection, type StepSectionProps } from "./StepSection";
 export { StepTile, type StepTileProps } from "./StepTile";
+export { StepTitle, type StepTitleProps } from "./StepTitle";
+export { TeamDay, type TeamDayBar, type TeamDayProps } from "./TeamDay";
 export { TechBoard, type TechBoardLine, type TechBoardProps } from "./TechBoard";
+export { TechCell, type TechCellProps, type TechChoice } from "./TechCell";
 export { Textarea, type TextareaProps } from "./Textarea";
 export { TextLink, type TextLinkProps } from "./TextLink";
 export { TextPage, type TextPageProps } from "./TextPage";
 export { type ToastInput, ToastProvider, type ToastProviderProps, useToast } from "./Toast";
 export { Tooltip, type TooltipProps } from "./Tooltip";
+export { WeekStrip, type WeekStripDay, type WeekStripProps } from "./WeekStrip";

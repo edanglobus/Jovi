@@ -1,5 +1,12 @@
 import type { TextEntry } from "@jovi/shared";
-import { insightTexts, PRODUCT_NAME, statusTexts } from "@jovi/shared";
+import {
+  closeWordTexts,
+  dayTexts,
+  insightTexts,
+  jobPageTexts,
+  PRODUCT_NAME,
+  stepTexts,
+} from "@jovi/shared";
 
 // Every word the web shows, by key (constants-and-text.md). US English for V0; `he.ts` comes
 // later with the same keys. Words fit any service business, not only locksmiths.
@@ -256,6 +263,7 @@ export const en = {
   "ui.messages": "Messages",
   "ui.closeMessage": "Close the message",
   "ui.sentTo": "{what} sent to {tech}",
+  "ui.sentToMe": "{what} is your job now",
   "ui.sentChange": "Change",
   "ui.jobCrumb": "#{number}",
   "ui.close": "Close",
@@ -301,7 +309,34 @@ export const en = {
   "ui.drill.tech": "Technician",
   "ui.drill.jobType": "Job type",
   // A job's status word, the same in both apps (B481).
-  ...statusTexts,
+  ...stepTexts,
+
+  // The owner's day in the new look, the same in both apps (B904).
+  ...closeWordTexts,
+  ...dayTexts,
+  ...jobPageTexts,
+  "dashboard.day.noJobsLine": "When a customer calls, press New job.",
+  "dashboard.day.doneOf": "{done} of {count}",
+  "dashboard.day.jobsDone": "jobs done",
+  "dashboard.day.booked": "booked today",
+  "dashboard.day.paid": "paid so far",
+  "dashboard.day.onMyWay": "On my way",
+  "dashboard.day.imHere": "I'm here",
+  "dashboard.day.closeJob": "Close the job",
+  "dashboard.day.team": "The team",
+  "dashboard.day.yours": "Your day",
+  "dashboard.day.atName": "At {name}'s",
+  "dashboard.day.at": "At {place}",
+  "dashboard.day.lateTo": "{time} late to {name}",
+  "dashboard.day.nextAt": "Next at {time}",
+  "dashboard.day.takeOne": "Take a job when you want",
+  "dashboard.day.dragHint": "Drag a job onto a name to send it, or to take it.",
+  "dashboard.day.dropToSend": "Drop it to send it",
+  "dashboard.day.dropToTake": "Drop it to take it",
+  "dashboard.day.teamFailed": "We couldn't load everyone's day.",
+  "dashboard.day.stepChanged": "This job changed. Check how it is now and try again.",
+  "dashboard.day.stepFailed": "We couldn't save that step. Try again.",
+  "dashboard.day.stepOffline": "No answer. Check your connection and try again.",
 
   // Dashboard (B100): today's board for the owner (design web 01).
   "dashboard.title": "Today",
@@ -455,6 +490,7 @@ export const en = {
   "calendar.error": "Couldn't load the calendar",
   "calendar.errorBody": "Check your connection and try again. Your jobs are safe.",
   // Over a grid with no jobs (B558).
+  "calendar.strip.free": "Free",
   "calendar.free": "Nothing booked yet",
   "calendar.freeDay": "Press a free time under a tech to add a job there.",
   "calendar.freeDayList": "Add a job opens at the next free hour.",
@@ -467,6 +503,7 @@ export const en = {
   "calendar.count.today": "{jobs} today.",
   "calendar.count.nextDays": "{jobs} in the next 7 days.",
   "calendar.count.other": "{jobs}.",
+  "calendar.count.onDay": "{jobs} on {day}.",
   "calendar.count.needTech": { one: "{count} needs a tech", other: "{count} need a tech" },
   "calendar.count.late": { one: "{count} is late", other: "{count} are late" },
   // A tech's head on today's Day, after the number of jobs.
@@ -917,6 +954,43 @@ When you're done, tell me: how many jobs my file has, how many rows you wrote, t
   "jobs.amount.noCharge": "No charge",
   "jobs.open": "Open job for {name}",
   "jobs.button.assign": "Assign tech",
+  // A job's line in the new look, on Jobs and Today (B904, B910).
+  "jobs.list.waiting": "Waiting",
+  "jobs.list.invoiceSent": "Invoice sent",
+  "jobs.list.paid.cash": "Paid, cash",
+  "jobs.list.paid.card": "Paid, card",
+  "jobs.list.paid.check": "Paid, check",
+  "jobs.list.paid.zelle": "Paid, Zelle",
+  "jobs.list.paid.venmo": "Paid, Venmo",
+  "jobs.list.pill.all": "All",
+  "jobs.list.pill.mine": "Mine",
+  "jobs.list.pill.todo": "To do",
+  "jobs.list.pill.done": "Done",
+  "jobs.list.pill.unpaid": "Not paid",
+  "jobs.list.search": "Name, phone or address",
+  "jobs.list.paidTotal": "{paid} paid",
+  "jobs.list.time": "Time",
+  "jobs.list.customer": "Customer",
+  "jobs.list.job": "Job",
+  "jobs.list.tech": "Tech",
+  "jobs.list.step": "Step",
+  "jobs.list.price": "Price",
+  "jobs.list.money": "Money",
+  // A tech picked in a row of Today or Jobs (B904, B910).
+  "jobs.give.assign": "Assign",
+  "jobs.give.changeTech": "Change the tech of {name}",
+  "jobs.give.takeIt": "I'll take it",
+  "jobs.give.freeFirst": "Free first",
+  "jobs.give.loadingTechs": "Loading techs…",
+  "jobs.give.noTechs": "No tech can take jobs yet.",
+  "jobs.give.techsFailed": "We couldn't load the techs. Close this and try again.",
+  "jobs.give.moving": "{holder} is on the way",
+  "jobs.give.movingBody": "Move the job to {name}? {holder} gets a message that the job moved.",
+  "jobs.give.movingBodySelf": "Move the job to {name}?",
+  "jobs.give.takeBody": "Take the job yourself? {holder} gets a message that the job moved.",
+  "jobs.give.keep": "Keep {holder}",
+  "jobs.give.keepMine": "Keep it",
+  "jobs.give.move": "Move it",
   "jobs.button.assignTo": "Assign tech to {name}",
   "jobs.button.markPaid": "Mark paid",
   "jobs.button.markPaidFor": "Mark paid for {name}",
@@ -1018,6 +1092,7 @@ When you're done, tell me: how many jobs my file has, how many rows you wrote, t
   "jobs.panel.map": "Directions",
   "jobs.panel.more": "More",
   "jobs.panel.details": "Details",
+  "jobs.panel.asked": "Asked",
   "jobs.panel.addedBy": "Added by",
   "jobs.panel.addedLine": "{name} · {when}",
   "jobs.panel.aTech": "A tech",
@@ -1211,6 +1286,7 @@ When you're done, tell me: how many jobs my file has, how many rows you wrote, t
   "working.saving": "Saving",
   "working.sending": "Sending",
   // Close the job in the side panel (B321, design/v4/side-panel/web-close-job.png).
+  "jobs.close.photoOrNote": "Photo or note",
   "jobs.close.missing.price": "Add the price",
   "jobs.close.missing.how": "Add how they paid",
   "jobs.close.missing.which": "Pick how they paid: Check or Venmo",
@@ -2526,6 +2602,8 @@ When you're done, tell me: how many jobs my file has, how many rows you wrote, t
   "settings.tab.appearance": "Appearance",
   "settings.tab.help": "Help",
   // Appearance (B672, design/v4/backgrounds/web-appearance)
+  "settings.appearance.newLook": "New look",
+  "settings.appearance.newLookLine": "You can turn it off again any time.",
   "settings.appearance.look": "Look",
   "settings.appearance.lookLine":
     "Light is easiest to read in daylight. Dark is easier on your eyes at night.",
@@ -2533,8 +2611,7 @@ When you're done, tell me: how many jobs my file has, how many rows you wrote, t
   "settings.appearance.look.dark": "Dark",
   "settings.appearance.look.device": "Same as device",
   "settings.appearance.background": "Background",
-  "settings.appearance.backgroundLine":
-    "The pictures show on Today. The colors show on every page.",
+  "settings.appearance.backgroundLine": "It fills every page, behind your cards.",
   "settings.appearance.background.clean": "Clean",
   "settings.appearance.background.street": "{name}'s street",
   "settings.appearance.background.road": "The S road",

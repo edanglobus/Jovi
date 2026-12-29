@@ -13,6 +13,7 @@ import {
   weekHeads,
   weekTitle,
 } from "../calendar";
+import type { CalendarLook } from "../calendar-look";
 import type { HeldPicks } from "../hooks/use-list-picks";
 import type { SlotActions } from "../slot";
 import { CalendarPhoneList } from "./CalendarPhoneList";
@@ -33,6 +34,8 @@ export type CalendarGridProps = {
   /** The Day's empty half hours. */
   slots: SlotActions;
   onOpenDay: (day: string) => void;
+  /** The new look (B932). */
+  look?: CalendarLook | undefined;
   /** For the list of a phone's window. */
   picks: HeldPicks;
 };
@@ -47,6 +50,7 @@ export function CalendarGrid(props: CalendarGridProps) {
     return (
       <CalendarPhoneList
         {...{ label, calendar, now, actions, timeOff: props.timeOff, picks: props.picks, slots }}
+        look={props.look}
       />
     );
   }
@@ -62,6 +66,7 @@ export function CalendarGrid(props: CalendarGridProps) {
         )}
         now={minute === null ? undefined : { minute, label: timeLabel(minute) }}
         columns={dayView(props, actions, slots)}
+        isPlain={props.look !== undefined}
       />
     );
   }
@@ -75,8 +80,10 @@ export function CalendarGrid(props: CalendarGridProps) {
           onOpen: () => props.onOpenDay(day),
         }))}
         rows={weekView(props, actions)}
+        isPlain={props.look !== undefined}
       />
-      <DotLegend items={LEGEND.map((status) => headStatus({ status }))} />
+      {/* In the new look each card says its step. */}
+      {props.look ? null : <DotLegend items={LEGEND.map((status) => headStatus({ status }))} />}
     </div>
   );
 }

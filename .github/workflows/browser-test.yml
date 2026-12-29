@@ -1,5 +1,5 @@
 # A real browser logs in and creates a job on the owner web, on a local stack (B384).
-# On every PR into develop. Feature PRs skip it to stay fast; the label `browser-test` runs it there.
+# On every PR into develop, once it is not a draft. Feature PRs skip it to stay fast; the label `browser-test` runs it there.
 # No secret: every key and password is random per run.
 # Spec: agent-os/specs/2026-12-22-1800-promotion-browser-test.
 name: Browser test
@@ -7,7 +7,7 @@ name: Browser test
 on:
   pull_request:
     # edited: a PR moved to develop must not keep the skipped check of its old target.
-    types: [opened, synchronize, reopened, labeled, edited]
+    types: [opened, synchronize, reopened, ready_for_review, labeled, edited]
 
 concurrency:
   group: browser-test-${{ github.ref }}
@@ -18,9 +18,10 @@ permissions:
 
 jobs:
   browser:
-    name: browser
+    # Required on develop, and GitHub counts a skipped job as passed: a draft must not use the name.
+    name: ${{ github.event.pull_request.draft && 'browser (draft)' || 'browser' }}
     if: >-
-      github.base_ref == 'develop' ||
+      (github.base_ref == 'develop' && !github.event.pull_request.draft) ||
       contains(github.event.pull_request.labels.*.name, 'browser-test')
     # Pinned: the runner image ships a stopped Postgres.
     runs-on: ubuntu-24.04

@@ -30,6 +30,8 @@ api = {
   support_email  = "support@servlex.app"
   # 2 x max_instances x this must fit the pooler client limit (platform/config.test.ts checks).
   db_max_connections = 5
+  # Each person can turn the Servlex look on for themselves in Appearance (ADR 0028).
+  new_look = "choice"
   # Uncomment each line after its secret has a value (infra/README.md, step 4).
   # LIMITS_HMAC_SECRET and RESERVED_NAMES_HMAC_SECRET are required: the API does not start without them.
   secret_env = {

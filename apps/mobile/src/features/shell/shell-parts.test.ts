@@ -23,6 +23,9 @@ vi.mock("expo-sharing", async () => (await import("../../../test/screen.fake")).
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
 vi.mock("../brand", () => ({ AppLogo: "AppLogo", Mascot: "Mascot" }));
 
+const behind = vi.hoisted(() => ({ usePageBackground: vi.fn() }));
+vi.mock("../appearance", () => behind);
+
 type Tab = (typeof APP_TABS)[number]["id"];
 const tab = (id: Tab, props: Partial<Parameters<typeof TabScreen>[0]> = {}) =>
   open(() => TabScreen({ tab: id, children: "The tab's own", ...props }));
@@ -87,5 +90,26 @@ describe("Shell and shared parts", () => {
 
     expect(today.words()).toContain("Coming soon");
     expect(today.parts("EmptyRow").map(({ title }) => title)).toEqual(["Coming soon"]);
+  });
+
+  // Spec: agent-os/specs/2026-12-28-1000-full-page-backgrounds
+  it("Given a background, then each tab gets it, only Today may have the mascot, and with a drawing the end has room for it", async () => {
+    const endOf = async (id: Tab, background?: { isDrawn: boolean }) => {
+      behind.usePageBackground.mockReset().mockReturnValue(background);
+      const page = await tab(id);
+      const [scroll] = page.parts("ScrollView");
+      expect(page.parts("TabPage")[0]?.background).toBe(background);
+      const [{ isToday }] = behind.usePageBackground.mock.lastCall as [{ isToday: boolean }];
+      expect(isToday).toBe(id === "today");
+      return (scroll as unknown as { contentContainerStyle: { paddingBottom: number } })
+        .contentContainerStyle.paddingBottom;
+    };
+
+    const color = await endOf("today", { isDrawn: false });
+    const drawing = await endOf("money", { isDrawn: true });
+    const clean = await endOf("me");
+
+    expect(color).toBe(clean);
+    expect(drawing).toBeGreaterThan(clean + 100);
   });
 });

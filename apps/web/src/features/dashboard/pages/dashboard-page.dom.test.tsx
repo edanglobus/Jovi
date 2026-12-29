@@ -33,6 +33,7 @@ const api = vi.hoisted(() => ({
   calls: [] as { route: string; input: unknown }[],
   answer: (_route: string, _input: unknown): unknown => undefined,
 }));
+vi.mock("../../../config", () => ({ getConfig: () => ({}) }));
 vi.mock("../../../api", () => ({
   getApi: () => ({
     call: async (route: { id: string }, input: unknown) => {
@@ -269,7 +270,14 @@ describe("New owner home", () => {
   it("Given a tech owes and no job exists, when `/` shows, then the board shows as today, not the new owner home", async () => {
     world.board = () =>
       board({
-        totals: { jobs: 0, done: 0, inProgress: 0, bookedCents: 0, techsOweCents: 5000 },
+        totals: {
+          jobs: 0,
+          done: 0,
+          inProgress: 0,
+          bookedCents: 0,
+          techsOweCents: 5000,
+          leftCents: null,
+        },
       });
 
     await show();

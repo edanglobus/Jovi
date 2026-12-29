@@ -15,7 +15,8 @@ import {
 import type { ListRowTone } from "@jovi/ui";
 import type { Href } from "expo-router";
 import { personName, t } from "../../i18n";
-import { commas, jobsBusiness, jobTitle, moneyText, unpaidJobsRoute } from "../job-words";
+import { jobsBusiness, unpaidJobsRoute } from "../job-routes";
+import { commas, jobTitle, moneyText } from "../job-words";
 import { pastJobRoute } from "../past-job";
 import { type BoardView, may, tapJob } from "./view";
 

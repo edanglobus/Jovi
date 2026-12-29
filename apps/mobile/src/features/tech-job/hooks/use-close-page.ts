@@ -1,26 +1,36 @@
 // Close the job on one page (B353): the form, the split the API works out, the photo, and what Close
 // job does. The rules are in ../close-form.ts and ../close-preview.ts; the send is use-close-job.ts.
 // Spec: agent-os/specs/2026-12-22-0900-ux-review
-import { cleanLines, type JobWork, seesOwnOnly } from "@jovi/shared";
+import {
+  cleanLines,
+  type JobWork,
+  orRefused,
+  type PaymentMethod,
+  seesOwnOnly,
+  unlessRefused,
+} from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useSignedIn } from "../../auth";
 import { readSavedJobWork } from "../../my-schedule";
 import {
+  answeredWith,
   type CloseChoice,
+  type CloseForm,
   canGoOn,
   closeBody,
   emailFrom,
   emptyCloseForm,
   nextAction,
   noPart,
+  pickMethod,
   type TypedPart,
   withQuote,
 } from "../close-form";
 import { hasPhotoRow } from "../close-photo";
 import { asksWhoPaid } from "../close-preview";
 import { jobWorkReadOptions } from "../job-details";
-import { workKeyFor } from "../moved-job";
+import { type HeldWork, workKeyFor } from "../moved-job";
 import type { SeenTech } from "../owner-split";
 import type { CloseMode } from "../routes";
 import { useCloseJob } from "./use-close-job";
@@ -42,6 +52,8 @@ export function useClosePage(
   seen: SeenTech | null = null,
   /** The job's tax rate and told price, from the page that opened this one; undefined: read here. */
   pageJob?: PageJob,
+  /** Only how they paid is asked, and the answer closes the job (B903). The saved email isn't shown, so it isn't sent. */
+  isAsking = false,
 ) {
   const userId = useSignedIn()?.userId ?? null;
   const hasShare = useHasShare(businessId);
@@ -73,18 +85,21 @@ export function useClosePage(
     isJobReading: isReading,
     form: withQuote(form, priceTold),
   });
-  const preview = useClosePreview(businessId, jobId, filled, techId);
+  const preview = useClosePreview(businessId, jobId, toPreview(filled, isAsking), techId);
   const photo = useClosePhoto();
 
-  const sendClose = (confirmed: boolean) => {
+  const sendClose = (confirmed: boolean, done = filled) => {
     const choice: CloseChoice =
-      mode === "canceled" ? { kind: "canceled", reason } : { kind: "done", form: filled };
+      mode === "canceled"
+        ? { kind: "canceled", reason }
+        : { kind: "done", form: isAsking ? { ...done, email: "" } : done };
     const body = closeBody(businessId, choice, confirmed, techId);
     if (!body) return;
     const withPhoto = hasPhotoRow(mode) ? photo.takeForClose() : null;
     send.mutate({ body, photo: withPhoto, onPhotoLost: photo.lost });
   };
   return {
+    isReading,
     number: work?.job.number ?? null,
     techName: seen?.name ?? null,
     asksWhoPaid: asksWhoPaid(preview.view, { isForTech: seen !== null, hasShare }),
@@ -128,6 +143,15 @@ export function useClosePage(
       } else if (action === "confirm") setAskConfirm(true);
       else sendClose(false);
     },
+    /** How they paid is the last answer: the job closes with it. */
+    onPaid: (method: PaymentMethod) => {
+      const paid = answeredWith(filled, method);
+      clearOutcome();
+      setForm((typed) => answeredWith(typed, method));
+      setAskedFor(paid.amountText);
+      if (nextAction(paid, part) === "confirm") setAskConfirm(true);
+      else sendClose(false, paid);
+    },
     onConfirm: (yes: boolean) => {
       setAskConfirm(false);
       clearOutcome();
@@ -141,6 +165,10 @@ const useHasShare = (businessId: string) =>
   seesOwnOnly(useSignedIn()?.businesses[businessId] ?? []);
 
 export type ClosePage = ReturnType<typeof useClosePage>;
+
+/** What they keep is the same however the customer paid, so it shows before the answer. */
+const toPreview = (form: CloseForm, isAsking: boolean) =>
+  isAsking ? pickMethod(form, "cash") : form;
 
 /** null: nobody set one; undefined: not known here, so the saved rate must not take its place. */
 const jobRateOf = (job: PageJob | undefined) => (job ? (job.taxBasisPoints ?? null) : undefined);
@@ -158,14 +186,15 @@ function useOpenJob(input: {
   const { businessId, jobId, userId, needsJob } = input;
   const read = useQuery({
     queryKey: workKeyFor(userId ?? undefined, businessId, jobId),
-    queryFn: () => readSavedJobWork(userId ?? "", businessId, jobId),
+    queryFn: (): Promise<HeldWork> =>
+      orRefused(() => readSavedJobWork(userId ?? "", businessId, jobId)),
     ...jobWorkReadOptions,
     // What the job page holds is used as it is.
     staleTime: Number.POSITIVE_INFINITY,
     enabled: needsJob && userId !== null,
   });
   return {
-    work: read.data?.value ?? null,
+    work: unlessRefused(read.data)?.value ?? null,
     isReading: !read.data && read.isFetching && read.failureCount === 0,
   };
 }

@@ -1,9 +1,17 @@
+# Every check a change needs. Minutes cost money once the repo is private, so (spec
+# agent-os/specs/2026-12-28-0040-fewer-test-minutes):
+# - a draft PR runs only `spec-and-tests`; marking it ready runs the rest
+# - a PR into pre-develop runs what its files can affect (scripts/ci-plan.mjs)
+# - a PR into develop or main, and a run by hand, run everything
+# - a merge runs nothing here: full-run.yml starts one full run a day on pre-develop
+# GitHub counts a skipped job as passed. So the rules must require the LAST job, by its name:
+# `all-checks` on pre-develop, `release-checks` on develop and main.
 name: CI
 
 on:
   pull_request:
-  push:
-    branches: [main, develop, pre-develop]
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -16,49 +24,38 @@ env:
   TURBO_TELEMETRY_DISABLED: "1"
 
 jobs:
-  quality:
-    name: quality
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: Lint and format
-        run: pnpm exec biome ci .
-      - name: Module boundaries
-        run: pnpm boundaries
-      - name: Folder structure
-        run: node scripts/check-structure.mjs
-      - name: Types
-        run: pnpm typecheck
-      - name: Tests with coverage floor
-        run: pnpm test
-      - name: Repo script tests (deploy plan, workflow rules)
-        run: pnpm test:scripts
-      - name: Build
-        run: pnpm build
-      - name: Web first load size
-        run: node scripts/web-bundle.mjs apps/web/dist
-
+  # The light checks in one job (GitHub bills each job a full minute), then the plan for the rest.
   spec-and-tests:
-    name: spec-and-tests
-    if: github.event_name == 'pull_request'
+    name: ${{ github.event.pull_request.draft && 'spec-and-tests (draft)' || 'spec-and-tests' }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # gitleaks lists the PR's commits; a private repo refuses that without it.
+      pull-requests: read
+    outputs:
+      quality: ${{ steps.plan.outputs.quality }}
+      docker: ${{ steps.plan.outputs.docker }}
+      infra: ${{ steps.plan.outputs.infra }}
+      db: ${{ steps.plan.outputs.db }}
+      exit-plan: ${{ steps.plan.outputs.exit-plan }}
+      visual: ${{ steps.plan.outputs.visual }}
+      filters: ${{ steps.plan.outputs.filters }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      - name: Secrets
+        uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      # The root's tools only, with no cache to fetch: keeps this job under one billed minute.
+      - run: pnpm install --frozen-lockfile --filter .
       - name: Branch name and target
+        if: github.event_name == 'pull_request'
         env:
           BRANCH: ${{ github.head_ref }}
           BASE: ${{ github.base_ref }}
@@ -69,30 +66,74 @@ jobs:
           fi
       # Dependabot writes its own long titles; its commits are checked by review instead.
       - name: PR title is a Conventional Commit
-        if: github.actor != 'dependabot[bot]'
+        if: github.event_name == 'pull_request' && github.actor != 'dependabot[bot]'
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: echo "$PR_TITLE" | pnpm exec commitlint
       - name: feat/fix PRs link a spec and change tests
+        if: github.event_name == 'pull_request'
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: git diff --name-only "$BASE_SHA"...HEAD | node scripts/check-pr.mjs
+      - name: Lint and format
+        run: pnpm exec biome ci .
+      - name: Folder structure
+        run: node scripts/check-structure.mjs
+      # Here, not only in quality: a broken plan could skip the job that tests it.
+      - name: Tests of the plan and the last check
+        run: node --test scripts/ci-plan.test.mjs scripts/ci-gate.test.mjs
+      - name: Pick the checks this change needs
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        # --no-renames: a moved file counts in its old and its new folder.
+        run: |
+          files=""
+          if [ "$EVENT" = "pull_request" ]; then
+            files="$(git diff --name-only --no-renames "$BASE_SHA"...HEAD)"
+          fi
+          node scripts/ci-plan.mjs <<< "$files"
 
-  secrets:
-    name: secrets
+  quality:
+    name: quality
+    needs: spec-and-tests
+    if: needs.spec-and-tests.outputs.quality == 'true'
     runs-on: ubuntu-latest
+    env:
+      # The workspaces this change can affect, as turbo filters. Empty: only the script tests.
+      FILTERS: ${{ needs.spec-and-tests.outputs.filters }}
     steps:
       - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
-          fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v3
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Module boundaries
+        run: pnpm boundaries
+      - name: Types
+        if: env.FILTERS != ''
+        run: pnpm typecheck $FILTERS
+      - name: Tests with coverage floor
+        if: env.FILTERS != ''
+        run: pnpm test $FILTERS
+      - name: Repo script tests (deploy plan, workflow rules)
+        run: pnpm test:scripts
+      - name: Build
+        run: pnpm build
+      - name: Web first load size
+        run: node scripts/web-bundle.mjs apps/web/dist
 
   docker:
     name: docker
+    needs: spec-and-tests
+    if: needs.spec-and-tests.outputs.docker == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -109,6 +150,8 @@ jobs:
 
   infra:
     name: infra
+    needs: spec-and-tests
+    if: needs.spec-and-tests.outputs.infra == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -135,6 +178,8 @@ jobs:
 
   db:
     name: db
+    needs: spec-and-tests
+    if: needs.spec-and-tests.outputs.db == 'true'
     # Pinned: the runner image ships a stopped Postgres; pgTAP must match its major version.
     runs-on: ubuntu-24.04
     steps:
@@ -161,6 +206,8 @@ jobs:
 
   exit-plan:
     name: exit-plan
+    needs: spec-and-tests
+    if: needs.spec-and-tests.outputs.exit-plan == 'true'
     # B181: the migrations on a stock Postgres, so we can leave Supabase if price or limits force
     # it. Runner Postgres only: no secret, no hosted database.
     runs-on: ubuntu-latest
@@ -193,6 +240,8 @@ jobs:
 
   visual:
     name: visual
+    needs: spec-and-tests
+    if: needs.spec-and-tests.outputs.visual == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -217,3 +266,46 @@ jobs:
             packages/ui/playwright-report
             packages/ui/test-results
           retention-days: 7
+
+  # The one check the rules require. `always()`: a canceled run must end red here, not skipped.
+  all-checks:
+    name: ${{ github.event_name != 'pull_request' && 'full-run' || github.event.pull_request.draft && 'draft-checks' || github.base_ref == 'pre-develop' && 'all-checks' || 'release-checks' }}
+    needs: [spec-and-tests, quality, docker, infra, db, exit-plan, visual]
+    if: always()
+    # One small CPU, a third of the price.
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/ci-gate.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Every planned check passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci-gate.mjs
+
+  # Nobody starts the daily run, so nobody gets GitHub's email when it fails.
+  tell:
+    name: tell
+    needs: all-checks
+    if: failure() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/pre-develop'
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITLE: The daily full run on pre-develop is red
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Open an issue, or add to the open one
+        run: |
+          open="$(gh issue list --state open --author "app/github-actions" --search "in:title \"$TITLE\"" --json number --jq '.[0].number // empty')"
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body "Still red: $RUN_URL"
+          else
+            gh issue create --title "$TITLE" --body "Fix it before the next release: $RUN_URL. The next merge runs every check again."
+          fi

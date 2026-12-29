@@ -34,4 +34,7 @@
     "sage",
   ];
   if (backgrounds.includes(background)) page.background = background;
+  // Clean in the new look (B894): the app keeps which look it showed, as only it knows the setting.
+  else if (ask(() => localStorage.getItem("jovi.new-look-shown")) === "on")
+    page.background = "servlex";
 })();

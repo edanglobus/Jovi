@@ -101,6 +101,8 @@ variable "api" {
     rate_limit_ip_per_minute   = optional(number, 1200)
     # Web "Stay logged in" box, on or off (WEB_STAY_LOGGED_IN). On only after the GoTrue hand check.
     web_stay_logged_in = optional(string, "off")
+    # The Servlex look on the web, off, choice (each person picks) or on (NEW_LOOK, ADR 0028).
+    new_look = optional(string, "off")
     # The app's https page in each store (APP_STORE_URL, PLAY_STORE_URL). Empty until it is there.
     app_store_url  = optional(string, "")
     play_store_url = optional(string, "")
@@ -127,6 +129,11 @@ variable "api" {
   validation {
     condition     = contains(["on", "off"], var.api.web_stay_logged_in)
     error_message = "api.web_stay_logged_in must be on or off (WEB_STAY_LOGGED_IN in the API config)."
+  }
+
+  validation {
+    condition     = contains(["off", "choice", "on"], var.api.new_look)
+    error_message = "api.new_look must be off, choice or on (NEW_LOOK in the API config)."
   }
 
   validation {

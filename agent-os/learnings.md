@@ -6,6 +6,12 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-28 [web] The words of the contract's docs (`summary`, `when`, `.describe`) were 20 KB of the web's first load,
+  so each new route made it heavier -> the web build cuts them (`apps/web/scripts/contract-without-docs.ts`)
+- 2026-12-28 [db] `assign_job` leaves an offer `accepted`, the same as the tech's own accept -> to know who took a job, read
+  whose `jobs.job_events` row it is (`jobs.took_job`)
+- 2026-12-28 [web] One name of a big object (`tokens.text`, `tokens.font`) brings the whole object into the first load -> a
+  constant for each group, and import only that (`textTokens`, `radiusTokens` of `@jovi/tokens`)
 - 2026-12-27 [mobile] `invalidateQueries()` with no filter also reads the open page's own query again. If
   that page shows "loading" on `isFetching`, it swaps out and loses its answer -> leave its key out
 - 2026-12-25 [mobile] An iPhone's `formSheet` gives its page no height and stretches the ScrollView over the
@@ -1608,3 +1614,30 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-27 [ui] (B881) a drawing beside a title was hidden when there was no room, and nobody saw it: the checks looked for "no word over a drawing", never for "the drawing shows" -> for a thing a person picks, test that it is seen at 390 px
 - 2026-12-27 [db] (B883) a date filter on `jobs.shown_start` needs the same range on `job_start` or, for done jobs, `closed_at`, or it reads every job of the business
 - 2026-12-27 [api] (B884) a business's saved `address_country` is always `US` (the apps write it) -> the country comes from its time zone, `countriesOf` in `integrations/maps/countries.ts`
+- 2026-12-28 [ci] GitHub counts a job skipped by `if` as passed, and a job whose `needs` failed is skipped too -> require one last job with `if: always()` that compares results with the plan (`scripts/ci-gate.mjs`), never the jobs themselves
+- 2026-12-28 [ci] a private repo gets 2-CPU runners, a public one 4: some API unit tests took 58 s instead of 28 s -> count minutes for 2 CPUs
+- 2026-12-28 [test] tests read files of other packages (the phone's read the web's words), so `turbo --affected` alone would skip them -> add the reader in `scripts/ci-plan.mjs`
+- 2026-12-28 [design] built screens go into Figma as real layers with `html_to_figma` (up to 20 `.cap` elements in one call): inline the CSS, put popovers last in their screen, and keep one screen's CSS apart from another's -> look at each section once after the import
+- 2026-12-28 [git] GitHub deletes the branch when a PR merges, so `--force-with-lease` answers "stale info" on the next push -> `git fetch --prune`, then a plain push
+- 2026-12-28 [ui] a picture behind a title looked fine in a small browser and "cut half of the screen" on a real iPhone -> a background fills the page and stays; look at a full-height phone, at the top, scrolled and at the end
+- 2026-12-28 [ui] cards that let a drawing through fail AA at 90% (small gray words over the darkest color) -> 92%, and the test in `@jovi/tokens` goes over every color of every drawing
+- 2026-12-28 [web] a class of `@jovi/ui`'s own CSS that reads tokens makes Tailwind write them all on `:root` again -> a `@custom-variant` there, plain CSS in the app
+- 2026-12-28 [design] a drawing can break a rule nobody was looking at (an offer showed the street, which a tech may not see before accepting) -> read `reference/v0-acceptance.md` for each screen before asking for a yes
+- 2026-12-28 [ui] buttons that wait behind a row showed as a thin blue line at the group's round corners -> draw nothing behind a row at rest (`opacity` from the row's place)
+- 2026-12-28 [mobile] the real phone pages were seen in a browser in minutes: Vite on react-native-web, `expo-*` stubs made from the names the app imports, and a fake `app-auth.ts` whose `api.call` answers from the route's schema -> do it for each new page, before the reviews
+- 2026-12-28 [ci] new pictures of stories made in a cloud session failed CI by 3% on text -> take `*-actual.png` of the failed run as the baseline, after looking at both
+- 2026-12-28 [git] all of a pre-push check passed and the push was still refused, 7 minutes lost -> after a merge run `git fetch --prune` before the push, not after it fails
+- 2026-12-28 [mobile] (B900) a page that says "nothing ahead" showed for a moment while the offers were read -> a store says `isRead`, and unknown is never counted as none
+- 2026-12-28 [api] (B923) `!== null` was true for a field an older database leaves out, so all money counted as paid -> test a `nullish` answer three ways: a value, null and left out
+- 2026-12-28 [ui] a story test said "Couldn't find story" for a new story: an old `http-server` on port 6007 served yesterday's build -> stop your own server before `pnpm test:visual`
+- 2026-12-28 [mobile] (B902) a page test that mocks `../auth` and `../shell` fails with "No requireNativeModule export" once the page asks `useIsNewLook` -> mock `../appearance` too, `false` for the old page and `true` for the new one
+- 2026-12-28 [mobile] (B903) a page test showed the wrong page for one render: the stand-in `useQuery` left out `_optimisticResults`, so a read that starts was "not reading" -> the stand-in now does as the real hook
+- 2026-12-28 [mobile] (B903) a page that falls back to the copy on the phone with no connection could show a job the API had refused a minute before -> a held refusal wins over "no connection", and a refusal also drops the saved copy
+- 2026-12-28 [ui] (B925) an animation that a prop starts was stopped half way when the prop went away, and the row stayed open -> a cleanup that stops a move also puts the thing where it rests; press something else during the move when you look at it
+- 2026-12-28 [mobile] (B903) an old read of one job kept the customer under a 404, and showed them again when the next read had no connection: the new pages copied it -> every read with a name or an address goes through `orRefused`, and its test reads twice: refused, then offline
+- 2026-12-28 [web] (B904, B905) a page that asks `useIsNewLook` broke every test that renders it with "Web config read before it loaded" -> `test/dom-setup.ts` loads an empty config for each page test; a test of a setting mocks `../../config`
+- 2026-12-28 [web] (B904) a dragged row can leave the page while it is held (a poll moved it), so its `dragend` never comes -> keep only the id, read the job again at the drop, and mark the drag with its own data type
+- 2026-12-28 [web] (B904) the page was seen in a browser in minutes: Vite with `apps/web/src`, a plugin that swaps `features/auth`, `api.ts` and `config.ts` for fakes, and `?k=` for the day to show; a real `dragTo` in Playwright works on it
+- 2026-12-28 [web] (B905) a dialog drawn twice looked right and passed its tests, but the one on top was hidden from screen readers -> press a new dialog's buttons by role in a real browser (`getByRole`), and count the open dialogs in its test
+- 2026-12-28 [web] (B905) buttons that are `disabled` for a moment when a dialog opens lose the first focus to a link under them -> `aria-disabled` while something is read
+- 2026-12-28 [web] (B910) a press in a list that opens from a line (a portal) reaches the line's own `onClick` in React, though it is not inside it in the page -> `currentTarget.contains(target)` before a line acts on a press

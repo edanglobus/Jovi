@@ -1,0 +1,161 @@
+# Shape: the Servlex look, whole app
+
+Edan approved the look on 2026-12-28 ("Yes, plan the build"). Pictures and rules: `design/v4/servlex-look/README.md`. Decision on the switch: ADR 0028.
+
+1. **Who**: an owner with a customer on the phone, a tech in a van with one hand free
+2. **The one question of Today**: what needs me now? **Of the job page**: what is the next step?
+3. **The one action**: the button in the blue card; the button at the bottom of the job page
+4. **What must not change**: who may see what, money math, words in the glossary, offline closes, one job once on Today
+
+## The app stays ready to release
+
+The pilot runs on the look of today, and fixes for it must go out any day. So:
+
+- Every new page sits behind one setting, `EXPO_PUBLIC_NEW_LOOK`: `off` (default), `choice` or `on`. `choice` adds "New look" to Me > Appearance
+  and to the web's Settings > Appearance, saved on that device
+- The pilot stays on `off` until a whole stage is done and seen on a real iPhone. Then it gets `choice`, so the owner can go back in one press
+- **A stage is whole or it is off**: no page of a stage shows before all its pages are done. A page not rebuilt yet keeps today's layout with the
+  new colors, so the two never clash
+- Only the page and its parts are written twice. Data, rules, words and the API are shared, so a fix there is made once. A fix to an
+  old page's layout is also made in its new page, if that one exists
+- New API fields are added, never changed, so an older app keeps working
+- The old pages are deleted in one row at the end (B920)
+
+## What the app has and what is missing
+
+| On the screens                                      | Today                                         | Needed                               |
+| --------------------------------------------------- | --------------------------------------------- | ------------------------------------ |
+| Jobs by step, late, needs a tech, coming up         | `getBoard`                                    | -                                    |
+| Booked, Paid so far                                 | `totals.bookedCents`, `revenueCents`          | -                                    |
+| **Left for you**                                    | nothing                                       | B897                                 |
+| Tech: jobs done, You made, Free from, Cash with you | own week, `getMySchedule`, balance            | -                                    |
+| Offer: job type, time, town, distance, clash        | `listMyOffers`, `getMySchedule`               | -                                    |
+| **Offer: what the tech keeps, of what price**       | nothing                                       | B898                                 |
+| **Undo right after Take it**                        | only Give job back, which ends the offer      | B898                                 |
+| Undo after I can't                                  | -                                             | The app waits 5 seconds, then asks   |
+| Who is free first, "I'll take it"                   | `getFreeTechs`                                | -                                    |
+| **Job history**                                     | saved in `jobs.job_events`, no route reads it | B901                                 |
+| Customer by phone, last address, last price         | `lookupCustomer`, search                      | -                                    |
+| Price to say                                        | the job type's price                          | -                                    |
+| **Find across jobs, customers and actions**         | two searches                                  | B911, invoices when they have a list |
+| "What a customer said"                              | nothing, reviews are on Google                | Not planned                          |
+
+## API of stage 1
+
+- `GET /v1/board` (B897): `totals.leftCents`, whole cents or null. The business's part of the jobs that start today: done jobs with their saved
+  split, open ones with the price before tax, their tech's percent and the parts typed so far. An owner's own job counts whole. A job with no price counts 0.
+  Null without both `balance.view_all` and `balance.view_own`
+- `GET /v1/my-offers` and `GET /v1/jobs/{jobId}/offer` (B898): `priceCents` (null: no price yet), `keepPercent`, `keepCents` (null with no price), and with no price
+  `usualKeep` (the middle half of the last 20 done jobs of this type in a year, times their percent, opened to the next $5; null under 5 jobs). Rounded by
+  `packages/shared` split, as the close does. Still never the street, notes, answers or the customer
+- `POST /v1/jobs/{jobId}/accept/undo` (B898): `{ businessId }`, access `job.accept`, answers the offer, open again. The app offers it for 5 seconds, the API
+  takes it until 30 seconds after the accept. 404 `not_found` (not the caller's job), 409 `undo_too_late` (time passed, or the job moved on).
+  Others who had the offer have it again, not one who said no or left. The office gets "gave a job back", as it was told the job was taken. Links sent to people
+  outside the business stay ended. A repeat answers the same
+- `GET /v1/jobs/{jobId}/history` (B901): access `job.view_all`, newest first: `{ at, to, byName }`, `byName` null when nobody or no longer known. No GPS point.
+  404 `not_found`
+
+## Before B899 starts
+
+Merge the held PRs first: #1054 changes 30 files of the tech's job page, #1056 the bell and Today's reminders, #1048 and #1097 the shell, #1118 only CI.
+
+## Small choices of B899
+
+- The blue card says the person's own job when it comes before the first job with no tech, as in `3-owner-does-jobs.webp`
+- Paid so far leaves out a job whose invoice still waits (`totals.paidCents`, B923); an older API sends none, then it is what was closed
+- No jobs ahead keeps the same three numbers (Booked, Paid so far, Left for you) as the rest of the day
+- A day with no job at all shows no numbers: three zeros say nothing
+- A person's own open job opens the page they work on it from (On my way, I'm here, Close), so there is no Next job card. B902 draws that page
+- Two businesses: one blue card with the most urgent thing of both, then each business's own counts and jobs
+- Needs you (not closed, a question, a balance, unpaid invoices) and canceled jobs stay as groups; "Your techs" is not on this page, as approved
+- The board never holds a customer's phone: it is read every few seconds. Call customer reads that one job when it is pressed
+- The held PRs were not merged first: the new pages are new files, so those PRs' features come in when they merge
+
+## Small choices of B900
+
+- A yes that came too late: the card itself says "Taken. Someone else said yes first." with OK, no message over the page. A job that is taken while they look at it goes by itself
+- An offer that leaves the list for another reason (canceled, sent to nobody) only goes. The API is asked once why it left
+- The no waits 5 seconds and is kept on the phone. It is sent with the next read of the offers, and forgotten when the job was offered again since
+- No connection: the offline bar stands on top as on every tab, and "No new offers now. They show when you're back online." is in the offers' place
+- Take both counts an hour for the offer: it does not say how long the job takes
+- A yes that gets through while a no still waits sends that no at once: one toast, and the job they took says it
+- An owner who sends a new job and takes an offer within 5 seconds sees the job's message first, over the offer's Undo
+- A sooner offer that comes in while they look goes before the one in front, which stays where it is: nobody takes the wrong job
+- An offer's time is in the zone of its business when the schedule knows it, else the phone's
+- "Cash with you" on a quiet day is left out: no read has it (a balance is what is left between the two). It can come with the Money row
+- Done jobs show their type and time, not the address: a tech's contact with the customer ends at close
+- The next job's buttons (On my way, Call, Do it now) moved: Open leads to the job page, and a swipe on a later job has Call customer, Directions and Do it now. B902 and B903 put Do it now on the job page too
+- The numbers and the card leave out what is not known (pay that can't be read), and never count part of it
+- The owner's Today has the same offers and the same Taking jobs row
+
+## Small choices of B902
+
+- Close the job is the big button once the tech is there (as today). Before that it is "Call Dana", and Close job waits at the end of the first tab. No phone number of the tech: no big button
+- "Late" comes from the API (`lateSince`, the rule of Today), so the page and Today never say two things. The tech's phone is only for who manages the team
+- History is the job's own timeline, which the page has already: no second read. A job someone in the office gave reads "Sam gave it to Dana", one the tech took "Dana said yes". A tech who left has no name, so the step says itself
+- The time on a step is of whoever has the job now: a job that moved to another tech starts its line again
+- Who can take it stays on the page: Give does not close anything, and a tech who is busy asks first, as the sheet does. Five show, then "Show N more"
+- No price: Money says "No price yet" and what the tech keeps in percent. No amount is made up
+- Parts and photos come with the close, so an open job's tab says when. A closed one shows what the parts cost by who paid, and its photo
+- A closed job is the same page: all steps passed, when and by whom under the name, "Fix the amount" as the button for who may. "Nice work" stays on the first tab. The receipt (sent, waits, failed) stands over the steps in History
+- A job from a file keeps its page: it has no steps and no split
+- The owner's own job has its steps to press in B903, with the tech's page: the same buttons
+- Copy all stays under the facts; the address and the phone are copied by a press on their row
+
+## Small choices of B903
+
+- The answer to "How did Lucy pay $160?" closes the job, as drawn: no second button. Who has the money follows how they paid, as today (cash: the tech; card: the business). Parts that cost more than the job still ask first
+- The sheet has a second row, "Photo, note or email": without it nobody would look for them behind "The amount was different". Both rows and that link open the full form of today, so nothing is saved in two ways. Parts used opens it at the parts
+- No price told, or a tax rate that can't be read: the full form opens at once, because there is more to say than how they paid
+- What the tech keeps shows before the answer, because it is the same however the customer paid. Saved with no signal, "You give the business" shows only when the split was asked for the same payer
+- The blue page adds one line under what is yours: who gives whom, which the page of today says. A loss and zero have words, never a minus or a big $0.00
+- An owner who closes a tech's job, and "The customer canceled", keep the form and the short page of today: they have more to answer, and nothing is theirs
+- "Do it now" of a later job stays a swipe on Today and the owner's Time row
+- "Business stock" for who paid a part is now "The business": no page names stock before Inventory is built
+- A close that waits says "The close is saved on this phone", not "The job is closed". One the API refused says "The job is not closed", with no money on it
+- The question doesn't show the saved customer email, so it doesn't send it either (the API has it already). The full form shows it and sends it
+- While a move or a close waits on the phone, Change, Do it now, Close job and Cancel job leave the owner's own job: the API doesn't know yet where the job is
+- Android: the question stands over the job page. Whether TalkBack can still reach the page behind it is checked in B906
+
+## Small choices of B905
+
+- The panel shows everywhere a job opens (Today, Jobs, Calendar, Customers, Team), so it changes there at once when the look is on
+- A job a tech has: the button calls them until they arrive, then closes the job. Close the job stands beside the call all the time, as today
+- The owner's own job: On my way, I'm here, then Close the job, which asks one question in the middle of the screen, as the small questions do. The answer closes it.
+  Parts used, Photo or note and "The amount was different" open the full form of today, so nothing is saved in two ways
+- No price, a tax rate that can't be read, a tech's job (closed by an owner, or by the tech with a web login): the full form opens at once, because the split
+  and who has the money are part of it. A form that opened stays, also while a price is typed. What was typed and kept brings the form, never the question
+- The blue card leads the panel in place of a page of its own: beside the jobs a page would hide them
+- What just happened (a failed send, a cancel, a step not saved) stands over the tabs, so no tab hides it
+- Kept from today's panel: how long the job takes (after its time), who was asked, the usual price range when no price was told, and the day a job closed
+  early was planned for (its Time)
+- Parts and photos of an open job say when they come. A closed job's parts cost shows for who may see the split
+- An imported job keeps today's page in gray cards: it has no steps and no split
+- The small questions (cancel, fix the amount, change a tech on the way) are redrawn in B928
+
+## Small choices of B910 (Jobs)
+
+- One row is two PRs: Jobs (B910), then Calendar (B932)
+- The API lists what needs the owner first, whatever its day. The page puts today's and later ones in their own day, as drawn, and keeps "Needs you" only for
+  what an earlier day left. A day's number is left out while it can't be known from what is read
+- Done jobs of today show at the end of today, not behind Show: the line is short, and Not paid and How was it paid are read there
+- In progress, Needs you and Canceled have no pill: the days and the step cells say it. They are in Filters, and one that is on, also from a link, gets a pill of its own
+- Call in a line went to the job's panel, where it is the main button of a job its tech has. The money of each day, the total and what is still to do went, as drawn:
+  the foot has what was paid and what is not. "In 50 min" and how long a tech drives went too: the time and the step are in the line, Today says what is soon
+- A tech is changed in the line, as on Today (`useGiveJob`, `TechPick`, `GiveCheck` now live in the jobs feature). The question about a busy tech
+  says when, not with whom: this page doesn't read the calendar
+- Canceled is gray here: red is for what still needs somebody
+
+## Small choices of B932 (Calendar)
+
+- The picture has seven days and no way to another week. The arrows, Today and Day / Week stay over it: planning past Sunday is daily work. The arrows move a week,
+  as the day is one press away
+- The seven days start today, not on Monday, as the Week does now: a Sunday shows what is ahead
+- One read of seven days for both views, so another day opens at once and the counts are always of the same moment as the blocks
+- Assign, Call and Move went from the blocks, as drawn: the whole block is one button and the job's panel has all three. A job as short as half an hour then fits its three lines
+- A tech's head keeps "2 jobs, free until 1:00", which the picture doesn't show
+- The legend under the Week went: each card says its step
+- A done job says "Done, 10:15 AM" and no start, as its block ends when it was closed
+- "Offered to 2 techs", "In 50 min" and "On the way for 20 min" went from the blocks: the panel says who was asked, Today says what is soon. With Assign gone from a block,
+  so is the dashed picture of where the job would land: the panel says who is free then
+- A canceled job shows, light, and is not counted: a day with nothing else is free

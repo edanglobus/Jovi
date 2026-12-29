@@ -1,17 +1,12 @@
-// The mascot's street (B676, design/v4/backgrounds/scenes): sky, hill, houses and their light, drawn to
-// stand on the bottom of the box it is given. Decoration only: whoever shows it hides it from readers.
+// The mascot's street (B676, design/v4/backgrounds/scenes): hill, houses and their light. It fills the box
+// it is given.
 import { type StreetScene, streetColors } from "@jovi/shared";
-import { TopFade } from "@jovi/ui";
-import { View, type ViewStyle } from "react-native";
 import Svg, { Circle, Ellipse, G, Path, Rect } from "react-native-svg";
 
 type Sky = StreetScene["sky"];
 
 /** The drawing's own numbers: x from the hill's start, y up from the ground at 147. */
-const WIDTH = 271;
-const HEIGHT = 147;
-/** From the hill's start to the first roof. */
-export const HILL = 87;
+export const STREET = { width: 271, height: 147 };
 
 /** Each house: where its wall starts, how wide and high; which of its two windows is dark in the evening. */
 const HOUSES = [
@@ -39,17 +34,10 @@ const STARS = [
   [255, 65, 1],
 ] as const;
 
-/** Behind the houses, over the whole width. */
-export const StreetSky = ({ sky }: { sky: Sky }) => {
-  const [top, bottom] = streetColors[sky].sky;
-  return <TopFade from={top} to={bottom} height="100%" />;
-};
-
-/** `scale` 1 is the size on Today. */
-export function StreetHouses({ sky, scale = 1 }: { sky: Sky; scale?: number }) {
+export function StreetHouses({ sky }: { sky: Sky }) {
   const { ground, shine, house, roof, window, hasLights, star } = streetColors[sky];
   return (
-    <Svg width={WIDTH * scale} height={HEIGHT * scale} viewBox={`0 0 ${WIDTH} ${HEIGHT}`}>
+    <Svg width="100%" height="100%" viewBox={`0 0 ${STREET.width} ${STREET.height}`}>
       {star ? (
         <>
           <Path d="M112 58a14 14 0 1 0 12 21a11 11 0 0 1-12-21Z" fill={shine} />
@@ -71,7 +59,7 @@ export function StreetHouses({ sky, scale = 1 }: { sky: Sky; scale?: number }) {
         </G>
       ))}
       {HOUSES.map(({ x, width, height, dark }) => {
-        const top = HEIGHT - height;
+        const top = STREET.height - height;
         const middle = x + width / 2;
         return (
           <G key={x}>
@@ -98,12 +86,3 @@ export function StreetHouses({ sky, scale = 1 }: { sky: Sky; scale?: number }) {
     </Svg>
   );
 }
-
-export const FILL: ViewStyle = { position: "absolute", top: 0, bottom: 0, start: 0, end: 0 };
-
-/** Under the houses: the ground, which runs into the page. */
-export const StreetGround = ({ sky, page }: { sky: Sky; page: string }) => (
-  <View style={{ position: "absolute", top: "100%", start: 0, end: 0, height: 150 }}>
-    <TopFade from={streetColors[sky].ground} to={page} height="100%" />
-  </View>
-);

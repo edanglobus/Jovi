@@ -23,17 +23,15 @@ import {
 } from "@jovi/shared";
 import type { FilterChip, ListRowTone } from "@jovi/ui";
 import { personName, type TextKey, t } from "../../i18n";
+import { jobRowRoute, type Me, seesAll } from "../job-routes";
 import {
   commas,
   dayText,
-  jobRowRoute,
   jobTitle,
   lateLine,
-  type Me,
   moneyText,
   noTechLine,
   originalText,
-  seesAll,
   timeText,
 } from "../job-words";
 import { whoTakesItRoute } from "../who-takes-it";

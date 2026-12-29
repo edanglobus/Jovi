@@ -36,6 +36,7 @@ import { createFakeLiveJobs } from "../../../test/live-jobs.fake";
 import { CalendarPage } from "../calendar";
 import { DashboardPage } from "../dashboard";
 
+vi.mock("../../config", () => ({ getConfig: () => ({}) }));
 vi.mock("../../api", async () => (await import("../../../test/jobs-page.fake")).fakeApi);
 vi.mock("../auth", async () => {
   const { fakeAuth } = await import("../../../test/jobs-page.fake");

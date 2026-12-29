@@ -1,6 +1,7 @@
 // Web PageHeader (Ledger v4.4): the page's one <h1>, a subtitle under it, actions at the end.
 import type { ReactNode } from "react";
 import { Avatar } from "./Avatar";
+import { cn } from "./cn";
 
 /** The page's title, for a dialog whose opener goes away with no panel open (`returnTo`). */
 export const pageHeading = (): HTMLElement | null => document.querySelector("h1");
@@ -16,9 +17,19 @@ export type PageHeaderProps = {
   subtitle?: string;
   /** Buttons in a row at the end, top aligned with the title; under it on a phone (B416) or with no room. */
   actions?: ReactNode;
+  /** One short button and a short title: on a phone too they share the row. */
+  isOneRow?: boolean;
 };
 
-export function PageHeader({ title, eyebrow, avatar, badge, subtitle, actions }: PageHeaderProps) {
+export function PageHeader({
+  title,
+  eyebrow,
+  avatar,
+  badge,
+  subtitle,
+  actions,
+  isOneRow = false,
+}: PageHeaderProps) {
   // Not a tab stop: it only takes the focus when a dialog gives it (`pageHeading`).
   const heading = (
     <h1 tabIndex={-1} className="m-0 text-heading-1 text-text-primary outline-none">
@@ -40,7 +51,12 @@ export function PageHeader({ title, eyebrow, avatar, badge, subtitle, actions }:
   );
   return (
     <header className="m-0 mb-8 box-border flex flex-wrap items-start justify-between gap-4 font-sans">
-      <div className="flex min-w-0 flex-[1_1_200px] flex-col gap-1 max-[600px]:basis-full">
+      <div
+        className={cn(
+          "flex min-w-0 flex-[1_1_200px] flex-col gap-1",
+          !isOneRow && "max-[600px]:basis-full",
+        )}
+      >
         {eyebrow ? <div className="text-body-small text-text-secondary">{eyebrow}</div> : null}
         {avatar ? (
           <div className="mt-1 flex items-center gap-4">

@@ -10,7 +10,8 @@ import {
   type MySchedule,
 } from "@jovi/shared";
 import { t } from "../../i18n";
-import { commas, dayText as dayOfJob, moneyText, seesAll, timeText } from "../job-words";
+import { seesAll } from "../job-routes";
+import { commas, dayText as dayOfJob, moneyText, timeText } from "../job-words";
 
 export type TodayPart =
   | { kind: "offers" | "thanks" | "nextJob" | "laterOwn" | "waiting" | "schedule" }

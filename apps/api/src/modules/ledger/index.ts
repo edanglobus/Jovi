@@ -46,10 +46,12 @@ export {
   balanceChange,
   type CloseSplit,
   type PartCost,
+  percentOf,
   pickSplitPercent,
   type SplitView,
   splitClose,
   splitPartLines,
+  splitQuote,
 } from "./domain/split";
 
 /** Balances, lines, jobs to settle, settlements, the close split preview and asks for a fix. */

@@ -21,7 +21,7 @@ export function StatStrip({ items }: StatStripProps) {
   return (
     <View
       style={LINE_SHADOW}
-      className="overflow-hidden rounded-phone-card border border-border-default bg-bg-surface"
+      className="overflow-hidden rounded-phone-card border border-border-default bg-bg-card"
     >
       {rows.map((row, index) => (
         <View

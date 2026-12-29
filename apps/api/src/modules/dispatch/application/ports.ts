@@ -19,7 +19,7 @@ import type {
   SkippedTech,
   TechFreeAt,
 } from "@jovi/shared";
-import type { CloseMoney, CloseView } from "../../jobs";
+import type { CloseMoney, CloseView, OpenMoney } from "../../jobs";
 import type { LinkFacts } from "./link-message";
 
 export interface Offer {
@@ -52,7 +52,22 @@ export type AssignOutcome =
   | { outcome: "tech_busy"; busyJobIds: string[] }
   | { outcome: "not_found" | "not_open" | "bad_tech" };
 
-export type ViewOutcome = { outcome: "found"; offer: OfferView } | { outcome: "not_found" };
+/** An offer as saved. `money` is null once it is answered. */
+export interface OfferRead
+  extends Omit<OfferView, "priceCents" | "keepPercent" | "keepCents" | "usualKeep"> {
+  money: OfferMoney | null;
+}
+
+/** What splits the job for this tech (B898). `usual`: with no price, what this job type usually costs. */
+export type OfferMoney = OpenMoney<number | null> & {
+  usual: { fromCents: number; toCents: number } | null;
+};
+
+export type ViewOutcome = { outcome: "found"; offer: OfferRead } | { outcome: "not_found" };
+
+export type UndoOutcome =
+  | { outcome: "undone"; offer: OfferRead }
+  | { outcome: "too_late" | "not_found" };
 
 /** The job's point while the caller's own offer is open; null when the job has no place. */
 export type PointOutcome =
@@ -92,10 +107,11 @@ export interface OffersRepo {
   ): Promise<AssignOutcome>;
   view(userId: string, businessId: string, jobId: string): Promise<ViewOutcome>;
   /** The caller's open offers in every business where they may accept jobs, newest sent first. */
-  listOpen(userId: string): Promise<OfferView[]>;
+  listOpen(userId: string): Promise<OfferRead[]>;
   /** Only for the API to work out miles; never sent to the phone. */
   point(userId: string, businessId: string, jobId: string): Promise<PointOutcome>;
   accept(userId: string, businessId: string, jobId: string): Promise<AcceptOutcome>;
+  undoAccept(userId: string, businessId: string, jobId: string): Promise<UndoOutcome>;
   decline(userId: string, businessId: string, jobId: string): Promise<DeclineOutcome>;
 }
 

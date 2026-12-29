@@ -96,6 +96,7 @@ export interface PanelTech {
   line: string;
   /** Already holds the job: nothing to assign. */
   current: boolean;
+  isFree: boolean;
 }
 
 type PanelInput = {
@@ -139,6 +140,7 @@ export function panelTechs({ free, now, ...marks }: PanelInput): PanelTech[] {
     id: tech.id,
     name: tech.name,
     current: tech.current,
+    isFree: isFreeTech(tech),
     line: [
       timeWords(tech, timeZone),
       jobsWords(tech.jobsThatDay, today),
@@ -156,3 +158,7 @@ export const freeToSend = (
   techs: readonly FreeTech[],
   not: { callerId: string | null; declined: readonly string[]; refused: readonly string[] },
 ): string[] => freeToOffer(techs, not);
+
+/** The Tech busy check's second button: "Assign to Mike anyway" or "Move to Mike anyway". */
+export const anywayLabel = (kind: "assign" | "move", name: string): string =>
+  t(kind === "assign" ? "calendar.assign.assignAnyway" : "calendar.assign.moveAnyway", { name });

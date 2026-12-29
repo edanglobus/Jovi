@@ -42,7 +42,10 @@ export function useCloseJob(businessId: string, jobId: string) {
     return round;
   };
 
-  const send = useMutation({
+  // From the press until the answer: two presses can come before the page shows the first.
+  const isSending = useRef(false);
+
+  const mutation = useMutation({
     mutationFn: async ({ body, photo, onPhotoLost }: CloseSend) => {
       const { key } = closeKey(sent.current, body, randomUUID);
       sent.current = { key, body };
@@ -79,7 +82,18 @@ export function useCloseJob(businessId: string, jobId: string) {
     // A throw outside the API call: what the tech typed stays, and they can try again. Reporting
     // it waits on Sentry (ADR 0005), as in new-job.
     onError: () => setOutcome({ kind: "failed", error: { code: "internal_error", message: "" } }),
+    onSettled: () => {
+      isSending.current = false;
+    },
   });
+  const send = {
+    isPending: mutation.isPending,
+    mutate: (close: CloseSend) => {
+      if (isSending.current) return;
+      isSending.current = true;
+      mutation.mutate(close);
+    },
+  };
 
   // Saved now, or a close for this job already waits: the screen shows the saved card (F15),
   // and keeps it after a round sends it, so the empty form never comes back for a closed job.
@@ -101,6 +115,9 @@ export function useCloseJob(businessId: string, jobId: string) {
     outcome,
     savedBody: savedBody ?? shownSaved,
     savedState,
-    clearOutcome: () => setOutcome(null),
+    /** Never the answer of a close on its way. */
+    clearOutcome: () => {
+      if (!isSending.current) setOutcome(null);
+    },
   };
 }

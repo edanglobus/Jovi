@@ -44,6 +44,7 @@ function setup(refuse = false) {
           today: [],
           closed: [],
           revenue_cents: 18000,
+          owed_jobs: [],
           needs_you: [],
           needs_you_count: 0,
           unpaid: null,
@@ -91,7 +92,15 @@ describe("GET /v1/board", () => {
       unpaid: null,
       comingUp: { jobs: [], count: 0 },
       techs: [],
-      totals: { jobs: 0, done: 0, inProgress: 0, bookedCents: 0, techsOweCents: null },
+      totals: {
+        jobs: 0,
+        done: 0,
+        inProgress: 0,
+        bookedCents: 0,
+        techsOweCents: null,
+        leftCents: null,
+        paidCents: 18_000,
+      },
       settleUpOn: "2026-12-18",
     });
     expect(db.calls[0]).toMatchObject({ userId: OLIVE, params: [BUSINESS] });

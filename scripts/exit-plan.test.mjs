@@ -515,7 +515,10 @@ describe("exit-plan permissions", () => {
     const script = readFileSync(scriptPath, "utf8");
 
     assert.match(workflow, /^on:\n\s+pull_request:/m);
-    assert.doesNotMatch(job, /^\s+if:/m);
+    // Its only condition is the plan (scripts/ci-plan.mjs), never who opened the PR.
+    assert.deepEqual(job.match(/^\s+if:.*$/gm), [
+      "    if: needs.spec-and-tests.outputs.exit-plan == 'true'",
+    ]);
     assert.doesNotMatch(job, /secrets\.|environment:|DATABASE_URL|supabase /);
     assert.match(job, /PGHOST: (localhost|127\.0\.0\.1)\b/);
     assert.doesNotMatch(script, /DATABASE_URL|supabase\.co|supabase /);

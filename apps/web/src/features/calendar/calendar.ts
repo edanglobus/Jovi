@@ -33,6 +33,8 @@ export interface DayColumn {
   /** null = Needs a tech (not taken yet). */
   techId: string | null;
   name: string;
+  /** When `name` is "You". */
+  fullName?: string;
   jobs: CalendarJob[];
 }
 

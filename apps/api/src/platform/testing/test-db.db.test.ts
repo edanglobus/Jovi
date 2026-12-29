@@ -141,6 +141,10 @@ async function filterAsync<T>(items: T[], keep: (item: T) => Promise<boolean>) {
 
 const databaseExists = async (name: string) =>
   (await watcher.admin`select 1 from pg_database where datname = ${name}`).length > 0;
+const readyDatabases = async () =>
+  (
+    await watcher.admin`select datname from pg_database where datname ~ '^jovi_api_ready_' order by 1`
+  ).map((row) => row.datname as string);
 const roleExists = async (name: string) =>
   (await watcher.admin`select 1 from pg_roles where rolname = ${name}`).length > 0;
 
@@ -166,6 +170,38 @@ describe("startTestDb", () => {
     expect(missing).toEqual([]);
     expect(stale.map(([signature]) => signature)).toEqual([]);
     expect(stillThere).toEqual([]);
+  });
+
+  it("given a ready database for the same migrations, when a test database starts, then it is a copy, with every migration applied", async () => {
+    const [ready] = await readyDatabases();
+    // A mark only a copy can have.
+    const mark = postgres(process.env.TEST_DATABASE_URL as string, { database: ready, max: 1 });
+    await mark`create table public.copied_from_ready ()`;
+    await mark.end({ timeout: 5 });
+
+    const db = await startTestDb();
+    try {
+      const [copy] = await db.admin`select to_regclass('public.copied_from_ready') as mark`;
+      expect(copy?.mark).toBe("copied_from_ready");
+    } finally {
+      await db.stop();
+      const clean = postgres(process.env.TEST_DATABASE_URL as string, { database: ready, max: 1 });
+      await clean`drop table public.copied_from_ready`;
+      await clean.end({ timeout: 5 });
+    }
+  });
+
+  it("given a migration changed, when a test database starts, then a new ready database is made and the old one is dropped", async () => {
+    const [current] = await readyDatabases();
+    const old = "jovi_api_ready_000000000000";
+    await watcher.admin.unsafe(`create database ${old}`);
+    // As if the migrations changed: no ready database has their fingerprint.
+    await watcher.admin.unsafe(`drop database ${current}`);
+
+    const db = await startTestDb();
+    await db.stop();
+
+    expect(await readyDatabases()).toEqual([current]);
   });
 
   it("given two test databases started at once, when each adds a user, then neither sees the other's user", async () => {

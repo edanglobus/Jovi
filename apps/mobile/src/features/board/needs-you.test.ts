@@ -8,7 +8,6 @@
 //   `name` is read aloud
 import type { TodayItem } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { pastJobRoute } from "../past-job";
 import {
   A,
   at,
@@ -23,7 +22,8 @@ import {
   roles,
   viewOf,
   without,
-} from "./fake-board";
+} from "../../../test/board.fake";
+import { pastJobRoute } from "../past-job";
 
 // Loaded per test, so each test fails on its own while the module is missing.
 const load = () => import("./needs-you");

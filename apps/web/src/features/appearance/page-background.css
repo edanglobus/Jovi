@@ -1,0 +1,31 @@
+/* Behind a whole page: the box is the page's, what is in it stays in the window. */
+.page-background {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.page-background > div {
+  position: sticky;
+  inset-block-start: 0;
+  /* Not lvh: a phone browser's own bar would cover the drawing, which stands at the end. */
+  block-size: 100dvh;
+  max-block-size: 100%;
+  background: linear-gradient(to bottom, var(--color-bg-top), var(--color-bg-page));
+}
+
+/* A phone's cards fill its width, so the drawing shows only under the last one. */
+.page-background.has-room + * {
+  padding-block-end: 160px;
+}
+
+/* The new look (ADR 0028): a white page beside a gray menu. A picked background keeps its own color. */
+[data-new-look="on"][data-background="servlex"] .shell-page {
+  background: var(--color-bg-surface);
+}
+[data-new-look="on"][data-background="servlex"] nav:has(~ .shell-page) {
+  background: var(--color-bg-page);
+}
+[data-new-look="on"][data-background="servlex"] nav:has(~ .shell-page) a[aria-current="page"] {
+  background: var(--color-bg-surface);
+}

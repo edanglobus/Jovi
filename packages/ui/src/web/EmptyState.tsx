@@ -23,7 +23,7 @@ export function EmptyState({ title, body, icon, picture, children, className }: 
   return (
     <section
       className={cn(
-        "m-0 box-border flex flex-col items-center gap-2 px-6 py-12 text-center font-sans",
+        "m-0 box-border flex flex-col items-center gap-2 px-6 py-12 text-center font-sans pictured:rounded-card pictured:bg-bg-card",
         className,
       )}
     >

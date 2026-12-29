@@ -13,8 +13,50 @@
   border-radius: var(--radius-md);
 }
 
-@media (max-width: 599.98px) {
-  .jobs-import {
-    display: none;
-  }
+/* Jobs in the new look (B910). Its lines and pills are parts of @jovi/ui/web; this only places them. */
+.jobs-days {
+  /* A line takes the room it has, also beside an open panel. */
+  container-type: inline-size;
+  display: grid;
+  gap: var(--space-lg);
+  min-inline-size: 0;
+}
+.jobs-day-rows {
+  margin: 6px 0 0;
+  padding: 0;
+  border-block-start: 1px solid var(--color-border-default);
+}
+.jobs-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+.jobs-find {
+  display: flex;
+  flex: 0 1 380px;
+  min-inline-size: min(100%, 270px);
+  gap: var(--space-md);
+}
+.jobs-find > :first-child {
+  flex: 1;
+  min-inline-size: 0;
+}
+.jobs-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm) var(--space-lg);
+  min-block-size: 32px;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 18px;
+}
+/* Over a drawing the words need a plate. */
+[data-background]:not([data-background="clean"], [data-background="servlex"]) .jobs-days {
+  padding: var(--space-lg);
+  border-radius: 16px;
+  background: var(--color-bg-card);
 }

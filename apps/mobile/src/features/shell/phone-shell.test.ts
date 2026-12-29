@@ -79,17 +79,17 @@ describe("content and the bar", () => {
         .slice(1)
         .map((part) => part.slice(0, 160));
 
-      expect(code).toContain("useTabBarRoom()");
+      expect(code).toContain("endRoom } = useTabHead()");
       expect(ends).not.toEqual([]);
-      expect(ends.filter((end) => !end.includes("paddingBottom: room"))).toEqual([]);
+      expect(ends.filter((end) => !end.includes("paddingBottom: endRoom"))).toEqual([]);
     },
   );
 
-  it("Given the balances, then the page scrolls with the bar's room under it (`TabScreen scroll`)", () => {
+  it("Given the balances, then the page scrolls with the bar's room under it ", () => {
     const tag = tagOf(read("features/money/screens/MoneyScreen.tsx"), "TabScreen");
 
     expect(tag).toContain('tab="money"');
-    expect(tag).toMatch(/\bscroll\b/);
+    expect(tag).not.toContain("isList");
   });
 
   it("Given the jobs list is loading, empty, failed or offline, then its card scrolls with the bar's room under it", () => {
@@ -98,7 +98,7 @@ describe("content and the bar", () => {
     const list = code.split("<FlatList")[1] ?? "";
     const card = read("features/search/components/ListState.tsx");
 
-    expect(list).toMatch(/contentContainerStyle=\{\[[^\]]*paddingBottom: room/);
+    expect(list).toMatch(/contentContainerStyle=\{\[[^\]]*paddingBottom: endRoom/);
     expect(list).toMatch(/ListEmptyComponent=\{[^}]*<ListState\b/);
     expect(card).toContain("<StateCard");
   });
@@ -107,17 +107,15 @@ describe("content and the bar", () => {
     const screen = tabScreen();
     const afterScroll = screen.slice(screen.lastIndexOf("</ScrollView>")).split("\nfunction ")[0];
 
-    expect(tagOf(tabRoute("me"), "TabScreen")).toMatch(/\bscroll\b/);
-    // Log out never depends on the route passing `scroll`.
-    expect(screen).toMatch(/\{scroll \|\| tab === "me" \? \(\s*<ScrollView/);
+    expect(tagOf(tabRoute("me"), "TabScreen")).not.toContain("isList");
+    expect(screen).toContain("paddingBottom: endRoom");
     expect(screen).toContain("useTabBarRoom()");
     expect(screen).toContain("<SignOutButton");
     expect(afterScroll).not.toContain("<SignOutButton");
   });
 
-  it("Given an owner or a tech on Today, then the page is one scroll, with the bar's room under it (`TabScreen scroll`)", () => {
-    // With no part at all it does not scroll, so "Coming soon" shows.
-    expect(tagOf(todayScreen(), "TabScreen")).toContain("scroll={parts.length > 0 || isInNone}");
+  it("Given an owner or a tech on Today, then the page is one scroll, with the bar's room under it", () => {
+    expect(tagOf(todayScreen(), "TabScreen")).not.toContain("isList");
     expect(todayScreen()).not.toContain("<ScrollView");
   });
 
@@ -134,7 +132,7 @@ describe("content and the bar", () => {
     };
     const pageOf = (tab: string) => screens[tab] ?? tabRoute(tab);
     expect(tabRoute("money")).toContain("<MoneyScreen />");
-    expect(tabRoute("today")).toContain("<TodayScreen />");
+    expect(tabRoute("today")).toContain("<TodayPage />");
     expect(TABS.filter((tab) => !pageOf(tab).includes(`<TabScreen`))).toEqual([]);
     expect(order).not.toContain(-1);
     expect(order).toEqual([...order].sort((a, b) => a - b));
@@ -145,7 +143,7 @@ describe("content and the bar", () => {
     const screen = tabScreen();
     const start = tagOf(screen, "TabPage").split("start=")[1] ?? "";
 
-    expect(start).toMatch(/^\{\s*tab === "today" \? \(?\s*<AppLogo collapsed/);
+    expect(start).toMatch(/^\{\s*tab === "today" && !over \? \(?\s*<AppLogo collapsed/);
     expect(todayScreen()).toContain("notice={<BusinessesLeftOutNotice />}");
     expect(screen.indexOf("{notice}")).toBeGreaterThan(-1);
     expect(screen.indexOf("{notice}")).toBeLessThan(screen.indexOf("<OfflineBar"));

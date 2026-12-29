@@ -321,7 +321,10 @@ describe("phone-bundle workflow", () => {
   it("Given phone-bundle.yml, when it is read, then it runs only on PRs into pre-develop that touch the phone app, the packages, the lockfile or the toolchain", () => {
     const triggers = workflow().match(/^on:\n([\s\S]*?)^concurrency:/m)[1];
 
-    assert.match(triggers, /^ {2}pull_request:\n {4}branches: \[pre-develop\]\n {4}paths:\n/);
+    assert.match(
+      triggers,
+      /^ {2}pull_request:\n {4}branches: \[pre-develop\]\n {4}types: \[opened, synchronize, reopened, ready_for_review\]\n {4}paths:\n/,
+    );
     assert.equal(triggers.match(/^ {2}\w+:/gm).length, 1);
     const paths = [...triggers.matchAll(/^ {6}- "?([^"\n]+)"?$/gm)].map(([, path]) => path);
     assert.deepEqual(paths, [

@@ -23,7 +23,8 @@ import {
   weekStart,
 } from "@jovi/shared";
 import { t } from "../../i18n";
-import { moneyText, seesAll } from "../job-words";
+import { seesAll } from "../job-routes";
+import { moneyText } from "../job-words";
 import { MIN_QUERY_CHARS } from "./search-box";
 
 // One locale for money and dates until the app picks one per user (as history).

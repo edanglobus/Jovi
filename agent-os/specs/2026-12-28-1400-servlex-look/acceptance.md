@@ -1,0 +1,119 @@
+# Acceptance: the Servlex look
+
+Each line becomes one test with the same words. Stage 1 is written out here. A row of stages 2 to 4 adds its own file before it is built.
+
+## The switch (B893)
+
+- [x] Given `EXPO_PUBLIC_NEW_LOOK` is not set or `off`, when either app opens, then every page looks as today and Appearance has no "New look"
+- [x] Given `choice`, when a person turns "New look" on, then this device shows it at once and after a restart, and other devices don't change
+- [ ] Given `choice` and "New look" on, when the person turns it off, then today's pages are back and nothing they typed is lost
+- [x] Given `on`, then everyone sees the new look and Appearance has no "New look"
+- [x] Given another value, when an app starts, then it stops and names the variable, never the value
+- [x] Given a page that is not rebuilt, when the new look is on, then it works as before in the new colors
+
+## Colors and parts (B894 to B896)
+
+- [x] Given each step, then its color, its words and its icon come from one place for the phone and the web
+- [x] Given every pair of text and background, in Light and Dark and over every picked background, then it passes AA
+- [ ] Given any look (Light, Dark, Same as phone) and any background of Appearance, when a rebuilt page opens, then it shows in that look with that background behind its cards, and Appearance has them all (Edan, 2026-12-28)
+- [ ] Given the day's jobs, when 0, some or all are done, then the logo line is empty, part drawn or whole, and a screen reader says "3 of 8 jobs done"
+- [ ] Given reduced motion, then nothing glides, glows or draws itself
+- [ ] Given the largest text size, then the blue card, the numbers and the tab bar stay readable and cut no button
+
+## Today, the owner (B897, B899, B904)
+
+- [x] Given a late job, a job with no tech and a normal day, when Today opens, then the blue card says the late job; without it the job with no tech; else the next job (phone B899, web B904)
+- [x] Given it is before noon and no job has started, then the card says good morning with the person's name (phone B899, web B904)
+- [x] Given each job of the day, then it shows once, under its step, done last (phone B899, web B904)
+- [x] Given more than three jobs in a step, then three show with "Show N more" (phone B899, web B904)
+- [x] Given done and open jobs, then Booked, Paid so far and Left for you are whole cents that match the split, and an owner's own job counts whole (phone B899; the web shows jobs done, Booked and Paid so far, as its picture)
+- [x] Given a job with no price, a price of zero, a loss from parts, and an odd cent, then Left for you follows the same rounding as the close
+- [x] Given no jobs ahead, when it is before 00:00 in the business's time zone, then Bax and the day's numbers show (phone B899, web B904)
+- [x] Given no jobs ahead, when a job comes in for tonight, then Bax goes and the job shows (phone B899, web B904)
+- [x] Given 00:00 passes while Today is open, then it shows the next day and its jobs (phone B899, web B904)
+- [x] Given a job from yesterday is not closed, when the next day starts, then it still shows under Needs you (phone B899, web B904)
+- [x] Given a phone and a business in two time zones, then the day is the business's (phone B899, web B904)
+- [x] Given a job is swiped on the phone, then Call customer, Call tech and Change tech show, and a screen reader has the same three as actions
+- [x] Given a job with no phone saved for its tech, then Call tech is not there
+- [x] Given a business with no techs, then "Who goes" and "Needs a tech" are nowhere (phone B899, web B904)
+- [x] Given Today on the web, when a job is dropped on a name or a name is picked in its row, then the tech is changed as by Change tech, with the same overlap question
+- [x] Given a drop fails, then the job goes back to its place and a sentence says why
+- [x] Given loading, an error, no connection and two businesses, then each shows as today's page does (phone B899, web B904)
+- [x] Given the owner has jobs of their own today, then "My jobs" is the first group, with how many are left and the next step as a button, and those jobs are in no other group (phone B924, web B904)
+- [x] Given the owner has no jobs of their own today, or works alone, then there is no My jobs group (B924)
+- [x] Given one of their own jobs in another list, then it has a You sign that a screen reader says too (B924)
+- [x] Given a job is swiped to the right, then its next step shows, and all the way does it as its button does, with the same questions first (B925)
+- [x] Given a job is swiped to the left all the way, then nothing happens by itself (B925)
+- [x] Given the first job that can be swiped, when Today opens for the first time, then it opens and closes once with the line "Swipe a job to call or change it"; after Got it or a first swipe it never comes back (B925)
+- [x] Given reduced motion or a screen reader, then nothing moves by itself and the line still shows, once (B925)
+
+## Today, the tech (B898, B900)
+
+- [x] Given three offers, then they are side by side, the soonest first, with "1 of 3"
+- [x] Given an offer with a price, then it says what the tech keeps "of $150"; with no price their percent and "no price yet"
+- [x] Given an offer before accept, then no answer of the API and no screen has the street, the notes or the customer
+- [x] Given an offer at the time of a job the tech has, then it says "You have another job at 2:15 PM" and the button says "Take both"
+- [x] Given someone else took it, when the tech presses Take it, then it says so, with OK
+- [x] Given someone else took a job on the screen, then its card says "Taken" and leaves after 3 seconds, but not while a finger is on it
+- [x] Given a job with no price yet, then the offer says the tech's percent and what this job type usually leaves, and no range without enough past jobs
+- [x] Given Take it, when Undo is pressed within 5 seconds, then the offer is back for this tech and for the others who had it
+- [x] Given the tech is already on the way, or 30 seconds passed, when undo is sent, then 409 `undo_too_late` and nothing changes
+- [x] Given two techs, when one takes a job and undoes while the other accepts, then the other has it or it is open for both, never two techs and never none who can take it
+- [x] Given I can't, when Undo is pressed within 5 seconds, then nothing was sent
+- [x] Given I can't and the app closes before 5 seconds, then the no is sent the next time it opens
+- [x] Given no connection, or not taking jobs, then no offers show and a sentence says why
+
+## The job page (B901 to B903, B905)
+
+- [x] Given each step, then the line's dot is the next step and passed steps have their time
+- [x] Given the owner's page, then it has Job, Money, Parts and photos, and History, and opens on Job
+- [x] Given a job with no tech, then who can take it comes first, the first free on top and "I'll take it" last
+- [x] Given the owner's own job, then it has On my way, I'm here and Close the job, and Money shows no split
+- [x] Given the tech's page, then the address is the title, "Before you go in" stands above the details, and one button is the next step
+- [x] Given Close the job, then a sheet asks only how the customer paid, and "The amount was different" and Parts used open the rest
+- [x] Given everything the close form of today can save, then the new close can save it too, also offline
+- [x] Given a job is closed, then a full blue page says what is theirs, and a loss or zero is said plainly
+- [x] Given History, then each step has who and when, and a person who left has no name
+- [x] Given stock parts are not built, then no page names a van or stock
+
+## Permissions
+
+- [x] Given a tech, when they ask for `leftCents`, then the board is not theirs to read (403), and it is null for someone who sees every job but not the balances; when they ask for a job's history, then 403
+- [x] Given a tech with no offer on a job, when they ask for the offer, its price or undo, then 404
+- [x] Given a tech who had the offer but did not take the job, when they send undo, then 404 and nothing changes
+- [x] Given an offer, then its price is only the price the customer was told, their own percent and what they keep, never another tech's percent
+- [x] Given an owner of business A, when they ask for the history of a job of business B, then 404
+
+## Out of scope
+
+- Which new sections to build (Inventory, Invoices, Price list, Expenses): the product owner's own answer, stage 5
+- Reviews from customers, live tracking, routes on a map
+- New words for what the app already names, and any change to money rules
+
+## Jobs on the web (B910)
+
+- [x] Given Jobs opens, then the jobs stand by day: today, the days ahead, then the days before, each with how many; in today the open ones come first by time, then the done ones
+- [x] Given a job of an earlier day that is late, has no tech, is not closed or not paid, then it stands first, under Needs you, with its date; one of today or later, and every one under Not paid, stands in its own day
+- [x] Given only a part of a day is read, then its count is the whole day's or left out, never the part's
+- [x] Given a job, then its line says the time, the customer, the work and the place, the tech, its step as a solid cell, the price and how it was paid; late says how late
+- [x] Given All, To do, Done or Not paid is pressed, then the list is asked for that, and the dates, techs and payments picked in Filters stay
+- [x] Given the person does jobs too and has techs, then there is a Mine pill, and their own jobs say "You"; a business of one has no techs in its lines
+- [x] Given a link opened a view that no pill says (Needs you, In progress, Canceled), then a pill names it and any other leaves it
+- [x] Given a tech is picked in a line, then the job is given or moved as on Today, with the same questions, and a failed one says why
+- [x] Given Not paid, then each line has Mark paid; elsewhere it says Invoice sent
+- [x] Given loading, an error, no connection, no match and no jobs at all, then each shows as today's page does
+- [x] Given the new look is off, then Jobs is today's page
+
+## Calendar on the web (B932)
+
+- [x] Given Day opens, then seven days stand over it, today first, each with its date and "2 need a tech", "3 jobs" or "Free"; a day before today with no jobs says "No jobs"
+- [x] Given a day of the seven is pressed, then it shows at once, with no new read, and the seven stay as they are
+- [x] Given the arrows, then the seven days move by a week and the same weekday stays picked; Today goes back
+- [x] Given a day, then the first column is "No tech" and the last is "You", when the person does jobs; one who works alone has "No tech" only when such a job is there
+- [x] Given a job, then it is one solid block in its step's color with the customer, the time, the work and the place, and its step in words; late says how late, done and canceled are light
+- [x] Given a job that waits for an answer, then it says Waiting and is not counted as one that needs a tech
+- [x] Given a job is pressed, then its panel opens, where a tech is picked or changed; an empty half hour starts a new job then
+- [x] Given Week, then each tech's jobs are solid cards that say their step, and a press on a day opens it
+- [x] Given a phone's window, then the seven days are small with a dot for what the words say, over the list and the hours of the techs in the same colors
+- [x] Given loading, an error, no connection and a refused read, then each shows as today's page does, and after a refusal no day says how full it is
+- [x] Given the new look is off, then Calendar is today's page and asks for one day

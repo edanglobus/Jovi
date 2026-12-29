@@ -91,6 +91,46 @@ export interface SplitView {
   techSharesTax: boolean;
 }
 
+/** The percent the close uses for this job. */
+export const percentOf = (view: SplitView): number =>
+  pickSplitPercent({
+    job: view.jobPercent,
+    jobType: view.jobTypePercent,
+    tech: view.techPercent,
+    business: view.businessPercent ?? DEFAULT_TECH_PERCENT,
+    techOwns: view.techOwns,
+  });
+
+/** A price split before the job is closed. `businessKeepsCents` is after the parts, before tax. */
+export interface QuoteSplit {
+  netCents: Cents;
+  techCutCents: Cents;
+  businessKeepsCents: Cents;
+}
+
+/** Same rounding as the close: parts paid back first, the tech's part rounds toward zero. */
+export function splitQuote(input: {
+  priceCents: number;
+  partsCents: number;
+  techPercent: number;
+  taxBasisPoints: number | null;
+  techSharesTax: boolean;
+}): QuoteSplit {
+  const { priceCents, partsCents, techPercent, taxBasisPoints, techSharesTax } = input;
+  const sharedTax = techSharesTax ? taxOf(priceCents as Cents, taxBasisPoints) : 0;
+  const split = splitJob({
+    amount: (priceCents + sharedTax) as Cents,
+    partsCents: partsCents as Cents,
+    partsPaidBy: "business",
+    techPercent,
+  });
+  // The contract and the database allow only whole cents and whole percents 0-100: our bug.
+  if (!split.ok) throw new Error(`quote split failed: ${split.error}`);
+  const netCents = (priceCents - partsCents) as Cents;
+  const techCutCents = split.value.techShare;
+  return { netCents, techCutCents, businessKeepsCents: (netCents - techCutCents) as Cents };
+}
+
 /** The money of a done close, the same for the close and its preview. */
 export interface CloseSplit {
   parts: PartLine[];
@@ -123,13 +163,7 @@ export function splitClose(
     ? input.parts.map((part) => ({ ...part, paidBy: "business" as const }))
     : input.parts;
   const paidTo = view.techOwns ? "business" : (input.paidTo ?? defaultPaidTo(input.paymentMethod));
-  const techPercent = pickSplitPercent({
-    job: view.jobPercent,
-    jobType: view.jobTypePercent,
-    tech: view.techPercent,
-    business: view.businessPercent ?? DEFAULT_TECH_PERCENT,
-    techOwns: view.techOwns,
-  });
+  const techPercent = percentOf(view);
   const taxBasisPoints = input.taxBasisPoints ?? null;
   const taxCents = taxOf(input.amountCents as Cents, taxBasisPoints);
   const split = splitPartLines({

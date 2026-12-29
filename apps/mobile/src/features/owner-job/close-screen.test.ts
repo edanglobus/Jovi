@@ -26,12 +26,13 @@ vi.mock("@tanstack/react-query", async () =>
   (await import("../../../test/screen.fake")).reactQuery(),
 );
 vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui());
+vi.mock("expo-status-bar", () => ({ StatusBar: "StatusBar" }));
 vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
 vi.mock("expo-crypto", () => ({ randomUUID: () => "0193b6a0-7c00-7000-8000-0000000000ff" }));
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
 vi.mock("../shell", async () => ({
   ...(await vi.importActual<object>("../shell/hooks/use-business-time-zone")),
-  useLockedSheetInsets: () => ({}),
+  useCloseInsets: () => ({}),
   BackPage: "TabPage",
   ReadNote: "ReadNote",
   BottomSheet: "BottomSheet",
@@ -39,6 +40,7 @@ vi.mock("../shell", async () => ({
   setWaitingCount: () => undefined,
   setUnsentSource: () => undefined,
 }));
+vi.mock("../appearance", () => ({ useIsNewLook: () => false }));
 vi.mock("../brand", () => ({ MascotCheer: "MascotCheer" }));
 vi.mock("react-native-safe-area-context", async () =>
   (await import("../../../test/screen.fake")).safeArea(),
@@ -247,6 +249,9 @@ describe("an owner closes a tech's job on the phone", () => {
 
     expect(page.text()).toContain("This job changed. Nothing was saved from here.");
     expect(page.canPress("Back to the job")).toBe(true);
+    // Someone else's job now: the form and the customer are gone from the page.
+    expect(page.has("PaidCard") || page.has("Input")).toBe(false);
+    expect(page.parts("SheetPage")[0]?.subtitle).toBeUndefined();
   });
 
   it("Given no network, then the close waits on the phone with the tech's id, and Done goes back", async () => {

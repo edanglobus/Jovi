@@ -18,6 +18,14 @@ export const sheetOptions = (detents: number[]) =>
 export const fullSheetOptions = (os: string) =>
   os === "ios" ? ({ presentation: "modal" } as const) : sheetOptions(FULL_HEIGHT);
 
+/** One question over the page it is about: the route draws its own sheet, or the whole page (B903). */
+export const overPageOptions = {
+  presentation: "transparentModal",
+  animation: "fade",
+  gestureEnabled: false,
+  contentStyle: { backgroundColor: "transparent" },
+} as const;
+
 /**
  * A sheet that only its own buttons close, for a page where a drag would lose what was typed. Android
  * can't lock a sheet (react-native-screens ignores the option there), so it gets a full page.

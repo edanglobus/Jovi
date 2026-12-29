@@ -53,7 +53,7 @@ vi.mock("../shell", async () => ({
 }));
 vi.mock("../picker-field", async () => (await import("../../../test/screen.fake")).pickerField());
 vi.mock("../brand", () => ({ AppLogo: "AppLogo", Mascot: "Mascot" }));
-vi.mock("../appearance", () => ({ useTodayPicture: () => undefined }));
+vi.mock("../appearance", () => ({ useDayOnPage: () => undefined, useIsNewLook: () => false }));
 // Today's other parts have tests of their own; a person in no business has none.
 vi.mock("../board", () => ({
   boardBusinesses: () => [],
@@ -66,7 +66,8 @@ vi.mock("../tech-job", () => ({
   useTechDay: () => ({ problem: null }),
   useTodayOffers: () => ({ count: 0 }),
 }));
-vi.mock("../job-words", () => ({ seesAll: () => false, moneyText: String }));
+vi.mock("../job-routes", () => ({ seesAll: () => false }));
+vi.mock("../job-words", () => ({ moneyText: String }));
 
 const A = "0193b6a0-7c00-7000-8000-00000000000a";
 const ONE = "one-9_abc-123k7Qx9_abc-123k7Qx9_abc-123abcd";

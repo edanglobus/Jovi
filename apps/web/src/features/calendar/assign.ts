@@ -96,10 +96,6 @@ export function drawerNote(input: {
     : t("calendar.assign.moveBothPush", { holder, name: picked });
 }
 
-/** The Tech busy check's second button: "Assign to Mike anyway" or "Move to Mike anyway". */
-export const anywayLabel = (kind: DrawerKind, name: string): string =>
-  t(kind === "assign" ? "calendar.assign.assignAnyway" : "calendar.assign.moveAnyway", { name });
-
 export interface PreviewBlock {
   techId: string;
   startMinute: number;

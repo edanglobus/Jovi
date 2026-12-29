@@ -412,3 +412,24 @@ describe("Support address in /config.json", () => {
     expect(parseAppConfig(set)).toHaveProperty("EXPO_PUBLIC_SUPPORT_EMAIL", "support@example.com");
   });
 });
+
+// Spec: agent-os/specs/2026-12-28-1400-servlex-look (The switch, B893).
+describe("The new look in /config.json", () => {
+  const configJson = async (env: Record<string, string>) =>
+    (await (await appWith(env).request("/config.json")).json()) as Record<string, string>;
+
+  it("Given the API has `NEW_LOOK`, when `/config.json` is read, then `EXPO_PUBLIC_NEW_LOOK` holds it; not set, then the key is left out", async () => {
+    const set = await configJson({ ...devEnv, NEW_LOOK: "choice" });
+    const unset = await configJson({ ...devEnv, NEW_LOOK: "" });
+
+    expect(parseAppConfig(set)).toHaveProperty("EXPO_PUBLIC_NEW_LOOK", "choice");
+    expect(unset).not.toHaveProperty("EXPO_PUBLIC_NEW_LOOK");
+  });
+
+  it("Given another value, when the API starts, then it stops and names `NEW_LOOK`, never the value", () => {
+    const run = () => loadConfig({ ...devEnv, NEW_LOOK: "maybe-xyz" });
+
+    expect(run).toThrow(/NEW_LOOK/);
+    expect(run).not.toThrow(/maybe-xyz/);
+  });
+});

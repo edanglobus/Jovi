@@ -3,7 +3,7 @@ import { isRefused, orRefused, searchJobsTable } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useIsFocused } from "expo-router";
 import { api, useSignedIn, valueOrThrow } from "../../auth";
-import { jobsBusiness, seesAll } from "../../job-words";
+import { jobsBusiness, seesAll } from "../../job-routes";
 import { useAppActive } from "../../shell";
 import { jobsSearchKey } from "../jobs-read";
 import { needsYouAsk } from "../jobs-tab";

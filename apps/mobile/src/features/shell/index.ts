@@ -18,6 +18,7 @@ export { CheckRow } from "./components/CheckRow";
 export { EditPage } from "./components/EditPage";
 export { QueryProvider } from "./components/QueryProvider";
 export { ReadNote } from "./components/ReadNote";
+export { UndoToast } from "./components/UndoToast";
 export { accountWipe, onAccountWipe } from "./hooks/app-account-wipe";
 export { shareDeviceNow } from "./hooks/app-export-files";
 export { useAppActive } from "./hooks/use-app-active";
@@ -29,12 +30,19 @@ export {
 } from "./hooks/use-business-time-zone";
 export { usePageBack } from "./hooks/use-page-back";
 export { useTabBarRoom } from "./hooks/use-tab-bar-room";
+export { useTabHead } from "./hooks/use-tab-head";
 export { currentUnsentSource, setUnsentSource, setWaitingCount } from "./hooks/use-waiting";
 export { listStaleTime, orRefuseHeld, refuseAnswers, refuseLists } from "./refused-lists";
 export { TabScreen } from "./screens/TabScreen";
 export { personFiles, type ShareDevice } from "./share-device";
 export { sheetHandoff } from "./sheet-handoff";
-export { fullSheetOptions, lockedSheetOptions, sheetOptions } from "./sheet-options";
+export {
+  fullSheetOptions,
+  lockedSheetOptions,
+  overPageOptions,
+  sheetOptions,
+} from "./sheet-options";
 export type { AllUnsent, UnsentChanges, UnsentSource } from "./sign-out-warning";
 export { APP_TABS, type AppTab } from "./tabs";
+export { useCloseInsets } from "./use-close-insets";
 export { useLockedSheetInsets } from "./use-locked-sheet-insets";

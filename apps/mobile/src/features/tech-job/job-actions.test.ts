@@ -3,7 +3,7 @@
 import { jsx } from "react/jsx-runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeRoutes, good, leave, open, seen, settle, start } from "../../../test/screen.fake";
-import { A, scheduled, TECH, workOf } from "./fake-today";
+import { A, scheduled, TECH, workOf } from "../../../test/today.fake";
 import { JobScreen } from "./screens/JobScreen";
 
 const closes = vi.hoisted(() => ({ waits: false }));
@@ -20,6 +20,7 @@ vi.mock("@tanstack/react-query", async () =>
 vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui());
 vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
 vi.mock("expo-crypto", async () => (await import("../../../test/screen.fake")).expoCrypto());
+vi.mock("../appearance", () => ({ useIsNewLook: () => false }));
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
 vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shell());
 vi.mock("../estimates", () => ({ EstimateCard: "EstimateCard" }));

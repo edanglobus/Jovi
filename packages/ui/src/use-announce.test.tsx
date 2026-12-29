@@ -2,7 +2,7 @@
 // B450, spec 2026-12-22-2330-log-in-v4: an error is heard on an iPhone too.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mount } from "../testing/phone";
-import { FormNote, Input } from "./index";
+import { DayCard, FormNote, Input } from "./index";
 
 const phone = vi.hoisted(() => ({ OS: "ios", say: vi.fn(), queue: vi.fn() }));
 vi.mock("./haptic", () => ({ haptic: vi.fn() }));
@@ -12,6 +12,9 @@ vi.mock("react-native", async (load) => ({
   AccessibilityInfo: {
     announceForAccessibility: phone.say,
     announceForAccessibilityWithOptions: phone.queue,
+    // The logo line asks for reduced motion.
+    addEventListener: () => ({ remove: () => undefined }),
+    isReduceMotionEnabled: async () => false,
   },
 }));
 
@@ -42,6 +45,21 @@ describe("useAnnounce", () => {
     expect(phone.say).not.toHaveBeenCalled();
     view.show(<FormNote tone="error">{WRONG}</FormNote>);
     expect(phone.say.mock.calls).toEqual([[WRONG]]);
+    view.done();
+  });
+
+  it("Given the day's blue card, then its words are read out only when the most urgent thing changes, also back", () => {
+    const card = (title: string) => (
+      <DayCard progress={{ label: "3 of 8 jobs done", done: 3, all: 8 }} title={title} />
+    );
+    const view = mount(card("Next: Grace Kim"));
+    view.show(card("Next: Grace Kim"));
+    expect(phone.say).not.toHaveBeenCalled();
+
+    view.show(card("Chris is 25 min late"));
+    view.show(card("Next: Grace Kim"));
+
+    expect(phone.say.mock.calls).toEqual([["Chris is 25 min late"], ["Next: Grace Kim"]]);
     view.done();
   });
 

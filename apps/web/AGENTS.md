@@ -24,6 +24,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   or the build drops it with no warning
 - First load budget: `node scripts/web-bundle.mjs apps/web/dist` after a build (from the root; CI runs it). A route's search
   (`validateSearch`) is in the first load with every import of its file: keep it in the feature's `url.ts` (B672)
+- The contract's `summary`, `when` and `.describe` words are cut from the build (`scripts/contract-without-docs.ts`): never read them in the web
 - Words load with the code that names them (B518, `scripts/words-where-used.ts`, build only: dev and Vitest have
   them all). Name a key whole (`"jobs.open"`) or by its start (`` `jobs.status.${status}` ``). The build fails on a
   word no file names, on a key that starts with `${` (`` `${section}.title` ``), and over `MAX_FIRST_LOAD_WORDS` in the first load.
@@ -76,11 +77,12 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/appearance/` (B672, B673): the look (Light, Dark, Same as device) and the background (Clean, the street, six scenes, Sky, Sand, Sage) this
   browser keeps under `jovi.look` and `jovi.background`. `useLookOnPage` in the root route writes `data-look` and `data-background` on `<html>`;
   `public/look.js` does it before the first paint and repeats the keys, the words and the light pages (tests hold them equal; served `no-cache`). A page that must stay light goes in `auth-gate.ts` and in `look.js`. `styles/dark.css` gives the v3 names their dark values: a
-  `data-look="light"` box in a dark page uses v4 names only. `TodayPicture` goes around Today's header and asks `streetScene`, or `sceneOf` and `dayShare` (`@jovi/shared`)
+  `data-look="light"` box in a dark page uses v4 names only. `PageBackground` in the shell's `<main>` stands behind every page and stays while it scrolls;
+  Today tells it the day (`useDayOnPage`). Its drawing loads after the first paint. Cards are `bg-bg-card`; words with no card get a plate: `pictured:` in
+  `@jovi/ui`, the class `on-page` in the app
 - `src/features/brand/`: `AppLogo`, `Mascot` (`pose`, `size`), `MascotWithApp` (log in) and `MascotPeek` (wraps the one card that needs a
   look). Only this folder names his pictures; one per page, never beside amounts, errors or a delete.
-  `MascotStreet` (B673) and `Scene` (B781, drawn by `drawScene`) stand behind a page's `<header>`, from the top of `<main>`, and take no
-  room. `BehindTitle` measures the words: only the sky shows when the main part has no room (`picture-room.ts`). The page needs `isolation` around it; what stands before that layer needs a `z-index`
+  `MascotStreet` (B673) and `Scene` (B781, drawn by `drawScene`) stand at the bottom of the window (`PagePicture`), with him on Today only
   New pose: `scripts/brand-mascot.mjs`, then `pictures` in `Mascot.tsx`
 - `src/features/setup/` (B322, design/v4/onboarding/web-setup-\*): bare pages, each a `SetupPage` (`StepPage` with a
   live picture from 900 px). Step count: `SETUP_STEP_COUNT`. Only `setup-steps.ts` (paths, search) is in the
@@ -163,6 +165,10 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   Get started card (B330, `get-started.ts`, `hooks/use-get-started.ts`): its own read beside the board
   (`["dashboard", "get-started", id]`, every 60 s, `steps=needed`: 3 steps for an owner who works alone, B537), above the day; while it loads or fails nothing
   shows. Job types opens `/settings/job-types` only when Settings shows this business. It stops asking once `show` is false or on a 403 or 404, until the page opens again
+  - In the new look (B904, `useIsNewLook`): `DayBoard` in place of `TodayBody`. `day-look.ts` says it all in words from `ownerDay` and
+    `dayCardWords` of `@jovi/shared`, the same as the phone. A tech picked in a row or a row dropped on a name is `useGiveJob` of jobs: the
+    calendar's calls and overlap question, and the row moves only after the API's yes. What a drag does, the row or the job's own panel does too, for keys and touch.
+    The own job's next step is `useOwnStep` of jobs, with no location
 - `src/features/calendar/`: `/calendar` (B104, B146, v4 B504, `design/v4/calendar-customers`): Day, Needs a tech
   and a column per tech, or Week, a row per tech, Monday first. View and day are page state, not the URL.
   - Reads, each under `["jobs", "calendar", …]`, so every job action reads them again: `/v1/calendar` with
@@ -172,6 +178,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
     title say. `@jovi/ui/web` draws them (`CalendarDay`, `CalendarWeek`). Time code (`placeBlock`, `lanes`,
     `nowLine`, `shiftDay`) is `@jovi/shared`'s, shared with the phone. A short block is as tall as its words, so lanes
     are worked out from `calendarBlockMinutes`, not from the job's length
+  - New look (B932): `hooks/use-shown-days.ts` reads the seven days once for both views and cuts the day from them (`dayOf`); `calendar-look.ts` has the
+    week line, the columns ("You" last) and `stepOf`. `blocks.ts` gets it as `look`
   - An empty half hour is a slot (B536, `slot.ts`): a press opens New job with its time and tech
     (`openNewJob(undefined, slot)`). Not one that started or that a job touches. Mouse and touch only, no tab stop;
     closing goes back into that column. In Week a press beside the cards opens the day
@@ -196,6 +204,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   when the row has an `unpaidInvoice` (B373): `useMarkPaid` and `MarkPaidCheck` of the invoices door, keyed by
   business in `jobs-page.tsx`. Every ask sends `withUnpaid`. `/v1/calendar`
   (`days` 1) once for time zone and tech names.
+  New look (B910, `useIsNewLook`): `JobsDays` and `JobsPills` in place of `JobsTable` and `JobsToolbar`, in words by `list-look.ts` (each job
+  in its own day, `Needs you` only for what an earlier day left). A tech is picked in the line: `useGiveJob`, `TechPick`, `GiveCheck`, which Today uses
+  through the door.
   Filters are page state. The job opens in the `@jovi/ui/web` `Drawer` (design/v4/side-panel): beside
   the list from 1200 px (`DRAWER_ROOM` on the page), over it below. `JobDrawer` puts the parts together:
   `head.ts` (title, facts, Call / Text / Map), `PanelBanners`, `WhoCanTakeIt`, `JobDetails`, `JobMoney`,
@@ -228,6 +239,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   job's Money (`team.manage`) is the quote or the type's range and the tech share with Change (B296,
   `hooks/use-job-share.ts`, `share.ts`, `setJobPercent`). Every save reads `["jobs"]` again;
   a close or a correction also the customers and the balances, when it lands (`read-again.ts`).
+  In the new look (B905, `isNewLook` of `useJobPanel`) the same panel has tabs (`JobTabs.tsx`, words in `look.ts` and `job-page.ts` of
+  `@jovi/shared`), its own footer (`look-footer.ts`: the person's next step, or Call the tech), and one question in place of the close form for an
+  owner's own job (`CloseQuestion.tsx`, `close.question`). Banners stand over the tabs, never in one.
   Edit job, Resend, Correct the amount and Close open in the job's place, dimmed (`openForm` in `JobDrawer`):
   one `Drawer` element whose `subject` changes, so it still knows what opened it. Filters is a typing panel over the
   page. The checks over it are `PanelCheck` (B549); the photo is a `Dialog` sized in `jobs.css`.

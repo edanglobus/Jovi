@@ -5,11 +5,17 @@ import { useMutation, useMutationState, useQuery, useQueryClient } from "@tansta
 import { useEffect, useRef, useState } from "react";
 import { personName } from "../../../i18n";
 import { useBusinesses } from "../../auth";
-import { jobTitle, type LateAssign, type LateFailure, useLateAssigns } from "../../jobs";
+import {
+  anywayLabel,
+  jobTitle,
+  type LateAssign,
+  type LateFailure,
+  type TechBusyProps,
+  useLateAssigns,
+} from "../../jobs";
 import { useReturnFocus, viewAllBusiness } from "../../ui";
 import { assignTech, moveTech, readFreeTechs } from "../api";
 import {
-  anywayLabel,
   busyDialog,
   type DrawerKind,
   drawerKind,
@@ -19,7 +25,6 @@ import {
 } from "../assign";
 import { CALENDAR } from "../calendar";
 import type { AssignDrawerProps, TechList } from "../components/AssignDrawer";
-import type { TechBusyProps } from "../components/TechBusyDialog";
 
 /** Free techs sit under the calendar's key, so a failed change asks both again. */
 const FREE = "free-techs";

@@ -1,6 +1,8 @@
 // What every card of the board needs to word itself, and whether a tap on a job leads anywhere.
+
 import type { BoardJob, BusinessActions, PermissionKey } from "@jovi/shared";
-import type { Me } from "../job-words";
+import type { Me } from "../job-routes";
+import type { WaitingJobs } from "../job-steps";
 import { jobActions } from "./job-actions";
 
 export interface BoardView {
@@ -9,6 +11,8 @@ export interface BoardView {
   businessId: string;
   businesses: BusinessActions;
   me: Me;
+  /** Jobs whose move or close is still on this phone: where they stand is not known here. */
+  waiting?: WaitingJobs;
 }
 
 export const may = ({ businesses, businessId }: BoardView, action: PermissionKey): boolean =>

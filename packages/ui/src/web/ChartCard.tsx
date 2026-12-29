@@ -92,7 +92,7 @@ function PlainCard({ children, note, noteAction, ...head }: ChartCardProps) {
     <section
       aria-labelledby={titleId}
       className={cn(
-        "@container m-0 box-border min-w-0 rounded-sheet border border-border-default bg-bg-surface font-sans",
+        "@container m-0 box-border min-w-0 rounded-sheet border border-border-default bg-bg-card font-sans",
         LINE_SHADOW,
       )}
     >

@@ -17,6 +17,8 @@ import {
   type JobsTableSearch,
   listJobTypes,
   listMembers,
+  type MovableStatus,
+  moveJobStatus,
   type PreviewBody,
   previewJobClose,
   previewJobPercent,
@@ -216,3 +218,9 @@ export const readCalendarDay = async (businessId: string, day: string) =>
 export const readClosePhoto = async (businessId: string, jobId: string) =>
   valueOrThrow(await getApi().call(getJobClosePhoto, { params: { jobId }, query: { businessId } }))
     .photo;
+
+/** On the way or arrived, on the person's own job. `techId`: the tech the row showed. */
+export const sendOwnStep = async (
+  jobId: string,
+  body: { businessId: string; status: MovableStatus; techId: string | undefined },
+) => valueOrThrow(await getApi().call(moveJobStatus, { params: { jobId }, body }));

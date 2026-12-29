@@ -1,11 +1,16 @@
 // Public API of @jovi/ui. Components get added here as they are built from Figma.
 /// <reference path="./uniwind-types.d.ts" />
 
+export type { StepColor } from "@jovi/shared";
+export { type ActionTile, ActionTiles, type ActionTilesProps } from "./components/ActionTiles";
 export { AmountCard, type AmountCardProps } from "./components/AmountCard";
 export { AmountInput, type AmountInputProps } from "./components/AmountInput";
+export { type AnswerTile, AnswerTiles, type AnswerTilesProps } from "./components/AnswerTiles";
 export { Avatar, type AvatarProps, type AvatarSize } from "./components/Avatar";
 export { Badge, type BadgeProps, type BadgeTone } from "./components/Badge";
 export { BarList, type BarListProps, type BarListRow } from "./components/BarList";
+export { BluePage, type BluePageProps } from "./components/BluePage";
+export { BottomSheet, type BottomSheetProps } from "./components/BottomSheet";
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./components/Button";
 export { Card, type CardProps } from "./components/Card";
 export { CardPart, type CardPartProps } from "./components/CardPart";
@@ -29,12 +34,15 @@ export { CopyRow, type CopyRowProps } from "./components/CopyRow";
 export { CountBadge } from "./components/CountBadge";
 export { CountRow, type CountRowProps } from "./components/CountRow";
 export { type DateStep, DateStepper, type DateStepperProps } from "./components/DateStepper";
+export { DayCard, type DayCardProps } from "./components/DayCard";
+export { type DayNumber, DayNumbers, type DayNumbersProps } from "./components/DayNumbers";
 export { DetailPage, type DetailPageProps } from "./components/DetailPage";
 export { Dialog, type DialogAction, type DialogProps } from "./components/Dialog";
 export { DisclosureRow, type DisclosureRowProps } from "./components/DisclosureRow";
 export { DonePage, type DonePageProps } from "./components/DonePage";
 export { EmptyRow, type EmptyRowProps } from "./components/EmptyRow";
 export { EmptyState, type EmptyStateProps } from "./components/EmptyState";
+export { type FactRow, FactRows, type FactRowsProps } from "./components/FactRows";
 export { type FilterChip, FilterChips, type FilterChipsProps } from "./components/FilterChips";
 export { FormNote, type FormNoteProps } from "./components/FormNote";
 export { FormPage, type FormPageProps } from "./components/FormPage";
@@ -53,6 +61,7 @@ export {
   HeatLegend,
   type HeatLegendProps,
 } from "./components/HeatGrid";
+export { type HistoryEvent, HistoryLine, type HistoryLineProps } from "./components/HistoryLine";
 export { Icon, type IconName, type IconProps } from "./components/Icon";
 export {
   IconButton,
@@ -64,6 +73,7 @@ export {
 export { InfoRow, type InfoRowProps } from "./components/InfoRow";
 export { Input, type InputProps } from "./components/Input";
 export { InputRow, type InputRowProps } from "./components/InputRow";
+export { JobRow, type JobRowProps } from "./components/JobRow";
 export {
   LegacyButton,
   type LegacyButtonProps,
@@ -73,6 +83,7 @@ export {
 export { ListRow, type ListRowProps, type ListRowTone } from "./components/ListRow";
 export { LoadingRows, type LoadingRowsProps } from "./components/LoadingRows";
 export { Logo, type LogoProps } from "./components/Logo";
+export { LogoLine, type LogoLineProps } from "./components/LogoLine";
 export { type MoneyLine, MoneyLines, type MoneyLinesProps } from "./components/MoneyLines";
 export { MonthGrid, type MonthGridDay, type MonthGridProps } from "./components/MonthGrid";
 export { MoreRow, type MoreRowProps } from "./components/MoreRow";
@@ -83,6 +94,7 @@ export {
   NumberColumns,
   type NumberColumnsProps,
 } from "./components/NumberColumns";
+export { OfferRail, type OfferRailProps, type RailCard } from "./components/OfferRail";
 export { OutlineChart, type OutlineChartProps } from "./components/OutlineChart";
 export { OutlineRows, type OutlineRowsProps } from "./components/OutlineRows";
 export { PageFooter } from "./components/PageFooter";
@@ -113,15 +125,22 @@ export { SheetPage, type SheetPageProps } from "./components/SheetPage";
 export { StartPage, type StartPageProps } from "./components/StartPage";
 export { StateCard, type StateCardProps, type StateCardTone } from "./components/StateCard";
 export { StatStrip, type StatStripItem, type StatStripProps } from "./components/StatStrip";
+export { StepGroup, type StepGroupProps } from "./components/StepGroup";
+export { type LineStep, StepLine, type StepLineProps } from "./components/StepLine";
 export { StepRow, type StepRowProps } from "./components/StepRow";
+export { type StepTile, StepTiles, type StepTilesProps } from "./components/StepTiles";
+export { SwipeHint, type SwipeHintProps } from "./components/SwipeHint";
+export type { SwipeAction, SwipeForward } from "./components/SwipeRow";
 export { TabBar, type TabBarItem, type TabBarProps, tabBarRoom } from "./components/TabBar";
-export { TabPage, type TabPageProps } from "./components/TabPage";
+export { TabPage, type TabPageProps, type TitleInScroll } from "./components/TabPage";
 export { TextField, type TextFieldProps } from "./components/TextField";
 export { TextLink, type TextLinkProps } from "./components/TextLink";
 export { TopFade } from "./components/TopFade";
 export { type PageInsets, WelcomePage, type WelcomePageProps } from "./components/WelcomePage";
+export { NewGroups } from "./group-look";
 export { type HapticKind, haptic } from "./haptic";
 export type { JobTypeIconName } from "./icons/job-type-names";
 export { type LookToShow, showLook, type ThemeColors, themed, useColors, useLook } from "./look";
+export { useWordsBack } from "./on-picture";
 export { radius, space, textStyles, typography } from "./tokens";
 export { useRoomy } from "./use-roomy";

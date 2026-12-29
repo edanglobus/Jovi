@@ -49,6 +49,7 @@ vi.mock(
   "react-native-safe-area-context",
   async () => (await import("../../testing/fake-screen")).safeArea,
 );
+vi.mock("../appearance", () => ({ useIsNewLook: () => false }));
 vi.mock("../auth", () => ({
   api: { call: async () => ({ ok: false, error: { code: "service_unavailable", message: "" } }) },
   useSignedIn: () => ({
@@ -64,6 +65,7 @@ vi.mock("../my-schedule", () => ({
     refetch: () => undefined,
   }),
 }));
+vi.mock("expo-status-bar", () => ({ StatusBar: "StatusBar" }));
 vi.mock("expo-router", () => {
   const router = { back: () => undefined, canGoBack: () => true, push: () => undefined };
   return { useRouter: () => router, router, useIsFocused: () => true };
@@ -116,6 +118,7 @@ vi.mock("./components/ClosePhoto", () => ({ PhotoRow: "PhotoRow", photoWaitsNote
 vi.mock("../estimates", () => ({ EstimateCard: "EstimateCard" }));
 vi.mock("../shell", () => ({
   useLockedSheetInsets: () => ({}),
+  useCloseInsets: () => ({}),
   useAppActive: () => true,
   usePageBack: () => ({ label: "Today", onPress: () => undefined }),
 }));

@@ -1,12 +1,12 @@
-import type { Board, BoardJob, CalendarJob } from "@jovi/shared";
+import { type Board, type BoardJob, type CalendarJob, firstNameOf } from "@jovi/shared";
 import { DRAWER_ROOM, StatStrip } from "@jovi/ui/web";
 import { useQuery } from "@tanstack/react-query";
-import type { CSSProperties } from "react";
+import type { ComponentProps, CSSProperties } from "react";
 import { t } from "../../../i18n";
-import { TodayPicture } from "../../appearance";
+import { useDayOnPage, useIsNewLook } from "../../appearance";
 import { useBusinesses } from "../../auth";
-import { AssignJob, JobSide } from "../../calendar";
-import { LateAssigns, lateOnce } from "../../jobs";
+import { AssignJob, dayTitle, JobSide } from "../../calendar";
+import { type Given, LateAssigns, lateOnce, useGiveJob } from "../../jobs";
 import {
   Banner,
   EmptyState,
@@ -20,6 +20,7 @@ import {
   useSentMessage,
 } from "../../ui";
 import { ComingUp } from "../components/ComingUp";
+import { DayBoard } from "../components/DayBoard";
 import { DaySteps } from "../components/DaySteps";
 import { DoNowCheck } from "../components/DoNow";
 import { GetStartedCard } from "../components/GetStartedCard";
@@ -99,6 +100,53 @@ function TodayBody({
   );
 }
 
+/** Who got a job, for the message. */
+const sentOf = ({ businessId, job, to }: Given, me: string | null) => ({
+  businessId,
+  what: job.customerName ?? job.jobType.name,
+  tech: to.name,
+  isMine: to.id === me,
+});
+
+/** The day by the business's clock, over the page. */
+function DayHeader({
+  isNewLook,
+  board,
+  now,
+  name,
+  isSettingUp,
+}: {
+  isNewLook: boolean;
+  board: Board;
+  now: Date;
+  name: string | null | undefined;
+  isSettingUp: boolean;
+}) {
+  if (isNewLook) return <PageHeader title={t("day.title")} subtitle={dayTitle(board.day)} />;
+  const title = greeting(now, board.timeZone, name);
+  return <PageHeader title={title} subtitle={subtitle(board, isSettingUp)} />;
+}
+
+/** The new look beside today's page, until B920. */
+function Day({
+  isNewLook,
+  name,
+  isNewOwner,
+  ...day
+}: Omit<ComponentProps<typeof DayBoard>, "name"> & {
+  isNewLook: boolean;
+  /** The whole name; none while it is not known. */
+  name: string | null | undefined;
+  /** The business has no job at all. */
+  isNewOwner: boolean;
+}) {
+  return isNewLook ? (
+    <DayBoard key={day.businessId} {...day} name={firstNameOf(name) || null} />
+  ) : (
+    <TodayBody {...day} onFirstJob={isNewOwner ? day.onNewJob : null} />
+  );
+}
+
 /** What shows when there is no board to show. */
 function NoBoard({ data }: { data: DashboardData }) {
   if (data.state === "loading") return <LoadingState />;
@@ -137,32 +185,41 @@ export function DashboardPage() {
   const openNewJob = useOpenNewJob();
   // After a 403 or 404 the held board must not show.
   const board = data.state === "error" || data.state === "no_access" ? undefined : data.board;
+  const shownId = board ? data.businessId : null;
   // Outside the shell there is no drawer, so nothing that opens it.
   const newOwner = data.newOwner && openNewJob !== null;
-  const assigning = useAssigning(board ? data.businessId : null, data.can.assign);
-  const { say } = useSentMessage(board ? data.businessId : null);
-  const doNow = useDoNow(board ? data.businessId : null);
+  const assigning = useAssigning(shownId, data.can.assign);
+  const { say } = useSentMessage(shownId);
+  const doNow = useDoNow(shownId);
   const { side, onOpenJob } = useTodayJob(data.businessId, board, data.schedule);
+  const isNewLook = useIsNewLook();
+  const give = useGiveJob<BoardJob>(shownId, (given) => {
+    const { job, to } = given;
+    const onChange = () =>
+      onAssign({ ...job, status: "accepted", techId: to.id, techName: to.name });
+    say({ ...sentOf(given, data.can.now.userId), onChange });
+  });
+  const hasCard = isWaiting || started !== null;
+  const street = streetJobs(board, data.state, data.schedule);
+  // In the new look he stands in the page, so the picture behind it never has him.
+  useDayOnPage(isNewLook ? { jobs: null, hasMascot: true } : { jobs: street, hasMascot: hasCard });
+  // One panel at a time: the pressed job's, or Assign.
+  const onAssign = (next: BoardJob, sent?: CalendarJob) => {
+    side.onReplace();
+    assigning.onOpen(next, sent);
+  };
   if (!board || data.businessId === null) {
     return (
-      // Its own layer, as below: the street stands behind it.
-      <div style={{ isolation: "isolate" }}>
+      <div>
         {/* The other lines name a job, which may not show now. */}
         <LateAssigns late={side.panel.late.filter((one) => one.isDone)} />
-        <TodayPicture now={now} jobs={null} hasMascot={false}>
-          <PageHeader title={t("dashboard.title")} />
-        </TodayPicture>
+        <PageHeader title={t("dashboard.title")} />
         <NoBoard data={data} />
       </div>
     );
   }
   const { businessId } = data;
   const { job } = assigning;
-  // One panel at a time: the pressed job's, or Assign.
-  const onAssign = (next: BoardJob, sent?: CalendarJob) => {
-    side.onReplace();
-    assigning.onOpen(next, sent);
-  };
   const onOpen: OpenTodayJob = (jobId, to) => {
     assigning.onReplace();
     onOpenJob(jobId, to);
@@ -184,28 +241,31 @@ export function DashboardPage() {
     <>
       {/* Its own layer, so nothing here is over an open panel, which keeps its room free. */}
       <div className={job || side.job ? DRAWER_ROOM : undefined} style={{ isolation: "isolate" }}>
-        <LateAssigns late={lateOnce(assigning.late, side.panel.late)} />
-        <TodayPicture
+        <LateAssigns late={lateOnce(give.late, lateOnce(assigning.late, side.panel.late))} />
+        <DayHeader
+          isNewLook={isNewLook}
+          board={board}
           now={now}
-          jobs={streetJobs(board, data.state, data.schedule)}
-          hasMascot={isWaiting || card !== null}
-        >
-          <PageHeader
-            title={greeting(now, board.timeZone, login?.name)}
-            subtitle={subtitle(board, newOwner && card !== null)}
-          />
-        </TodayPicture>
+          name={login?.name}
+          isSettingUp={newOwner && card !== null}
+        />
         <StateBanner data={data} />
         <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-xxl)" }}>
           {card}
-          <TodayBody
+          <Day
+            isNewLook={isNewLook}
+            businessId={businessId}
             board={board}
             data={data}
             now={now}
+            name={login?.name}
+            give={give}
+            hasMascot={!hasCard}
             onAssign={onAssign}
             onOpenJob={onOpen}
             onDoNow={doNow.onOpen}
-            onFirstJob={newOwner ? newJob : null}
+            onNewJob={data.can.create && openNewJob ? newJob : null}
+            isNewOwner={newOwner}
           />
         </div>
       </div>

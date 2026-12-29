@@ -17,7 +17,8 @@ import {
 import { queryOptions } from "@tanstack/react-query";
 import { t } from "../../i18n";
 import { nowJob } from "../do-now";
-import { commas, dayAhead, seesAll, spanText, spanWords, timeText } from "../job-words";
+import { seesAll } from "../job-routes";
+import { commas, dayAhead, spanText, spanWords, timeText } from "../job-words";
 import type { ScheduleState } from "../my-schedule";
 import { type MoveOrSave, pendingMove, type SavedAction, waitingFor } from "./close-outbox";
 import { type MeasureMiles, offerMiles } from "./offer";
@@ -93,7 +94,7 @@ export const offerMilesOptions = (
 
 // Next job and later today
 
-interface DayInput {
+export interface DayInput {
   /** When the schedule was read. */
   now: Date;
   schedule: MySchedule;
@@ -107,13 +108,13 @@ interface DayInput {
 }
 
 /** A job with its business's zone, how far its day is, and its saved status. */
-interface DayJob extends ScheduleJob {
+export interface DayJob extends ScheduleJob {
   timeZone: string;
   today: string;
 }
 
 /** From `now`, not the answer's own today: a saved schedule can be from yesterday. */
-function dayJobs({ now, schedule, earlier, saved }: Omit<DayInput, "works" | "businesses">) {
+export function dayJobs({ now, schedule, earlier, saved }: Omit<DayInput, "works" | "businesses">) {
   const zones = new Map(schedule.businesses.map(({ id, timeZone }) => [id, timeZone]));
   return [...(earlier ?? []), ...schedule.jobs]
     .filter((job) => waitingFor(saved, job.id) === undefined)
@@ -125,7 +126,7 @@ function dayJobs({ now, schedule, earlier, saved }: Omit<DayInput, "works" | "bu
     .sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
 }
 
-const isMoving = ({ status }: ScheduleJob) => status !== "accepted";
+export const isMoving = ({ status }: ScheduleJob) => status !== "accepted";
 
 /** The one they are on: the latest, as one from before can be forgotten. Else the first to come. */
 const pickNext = (jobs: readonly DayJob[]): DayJob | undefined =>
@@ -154,7 +155,7 @@ function stepOf(job: DayJob, businesses: BusinessActions) {
 }
 
 /** The person's own job, so their id is not needed: nobody else has it. */
-const nowOf = (
+export const nowOf = (
   { businessId, id, status, start, timeZone }: DayJob,
   title: string,
   businesses: BusinessActions,

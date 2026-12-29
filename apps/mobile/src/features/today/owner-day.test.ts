@@ -1,0 +1,334 @@
+// Spec: agent-os/specs/2026-12-28-1400-servlex-look (Today, the owner, B899): the page itself, with the real board
+// parts on the stand-in. Its words: ../board/day-look.test.ts.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  A,
+  at,
+  B,
+  board,
+  CARLOS,
+  job,
+  kevins,
+  lindas,
+  ME,
+  NOW,
+  OWNER,
+  sarahs,
+  TECH,
+  tech,
+} from "../../../test/board.fake";
+import { leave, open, seen, settle, signInAs, start } from "../../../test/screen.fake";
+import { TodayPage } from "./screens/TodayPage";
+
+const LINE = "New ones can still come in until midnight.";
+const read = vi.hoisted(() => ({
+  boards: [] as { businessId: string; state: string; board: unknown; readAt: Date }[],
+  offers: {
+    count: 0,
+    cards: [] as unknown[],
+    problem: null,
+    refetch: () => undefined,
+    rail: { toast: () => null },
+  },
+  move: vi.fn(),
+  movingId: null as string | null,
+  isNewLook: true,
+  isFirstDay: false,
+  onPage: [] as { jobs: unknown; hasMascot: boolean }[],
+}));
+
+vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
+vi.mock("react-native", async () => (await import("../../../test/screen.fake")).reactNative());
+vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui());
+vi.mock("@tanstack/react-query", async () =>
+  (await import("../../../test/screen.fake")).reactQuery(),
+);
+vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
+vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
+vi.mock("../shell", async () => ({
+  ...(await (await import("../../../test/screen.fake")).shell()),
+  BusinessesLeftOutNotice: () => null,
+  useBusinessNames: () => [
+    { id: "0193b6a0-7c00-7000-8000-00000000000a", name: "Bright Home" },
+    { id: "0193b6a0-7c00-7000-8000-00000000000b", name: "Lone Star" },
+  ],
+}));
+vi.mock("../new-job", () => ({ UnfinishedJobs: () => null }));
+vi.mock("../appearance", () => ({
+  useIsNewLook: () => read.isNewLook,
+  useDayOnPage: (day: { jobs: unknown; hasMascot: boolean }) => void read.onPage.push(day),
+}));
+vi.mock("../brand", () => ({ Mascot: () => "Bax" }));
+vi.mock("../board", async () => ({
+  ...(await vi.importActual<object>("../board/day-look")),
+  ...(await vi.importActual<object>("../board/components/DayBoard")),
+  ...(await vi.importActual<object>("../board/components/DayHead")),
+  boardBusinesses: () => read.boards.map(({ businessId }) => businessId),
+  useBoards: () => read.boards,
+  useMayShowGetStarted: () => read.isFirstDay,
+  GetStartedCard: () => null,
+}));
+vi.mock("../board/components/BoardJobActions", () => ({ BoardJobActions: () => null }));
+vi.mock("./screens/TechDayScreen", () => ({ TechDayScreen: () => "A tech's day" }));
+vi.mock("./screens/TodayScreen", () => ({ TodayScreen: () => "Today as it was" }));
+vi.mock("./components/WorkElsewhere", () => ({ WorkElsewhere: () => "Next job elsewhere" }));
+vi.mock("../do-now", async () => ({
+  ...(await vi.importActual<object>("../do-now/now-job")),
+  DoNowDialog: () => "Do it now?",
+}));
+vi.mock("../notifications", () => ({
+  NotificationsBell: () => null,
+  useAskAfterJoining: () => undefined,
+}));
+vi.mock("../my-schedule", () => ({
+  hasScheduleRow: (businesses: object) => Object.keys(businesses).length > 0,
+  MyScheduleRow: () => null,
+}));
+vi.mock("../me", () => ({ useMyName: () => "Noa Levi" }));
+vi.mock("../thanks", () => ({ MyThanks: () => null }));
+vi.mock("../team", () => ({
+  PendingJoin: () => null,
+  usePendingJoin: () => ({ isOpen: false }),
+}));
+vi.mock("../tech-job", () => ({
+  acceptsJobs: () => true,
+  jobRoute: () => null,
+  OffersToTake: () => "Can you take this?",
+  OfferToast: () => null,
+  OutboxBar: () => null,
+  TakingSwitches: () => null,
+  useJobMoves: () => ({ move: read.move, movingId: read.movingId, view: null }),
+  useWaitingJobs: () => new Set(),
+  useTechDay: () => ({ day: undefined, earlier: undefined, problem: null, refetch: vi.fn() }),
+  useOfferRail: () => read.offers,
+  useTakingSwitches: () => [],
+}));
+
+const techs = [tech(CARLOS, "Carlos")];
+const show = (parts: Parameters<typeof board>[0], businessId = A) => ({
+  businessId,
+  state: "ready",
+  readAt: NOW,
+  board: board({ techs, ...parts }),
+  refetch: vi.fn(),
+});
+
+beforeEach(async () => {
+  await start(NOW.toISOString());
+  signInAs(ME);
+  seen.businesses = { [A]: OWNER };
+  read.boards = [show({ today: [kevins, lindas], openNow: [sarahs] })];
+  read.offers = { ...read.offers, count: 0 };
+  read.isNewLook = true;
+  read.isFirstDay = false;
+  read.onPage = [];
+});
+afterEach(async () => {
+  await leave();
+  vi.useRealTimers();
+});
+
+describe("the owner's Today in the new look", () => {
+  it("Given the look is off, or the person is in no business, then Today is as it was", async () => {
+    read.isNewLook = false;
+    expect((await open(TodayPage)).words()).toEqual(["Today as it was"]);
+    await leave();
+    read.isNewLook = true;
+    read.boards = [];
+    seen.businesses = {};
+    expect((await open(TodayPage)).words()).toEqual(["Today as it was"]);
+  });
+
+  it("Given a tech who runs no business, then their own page", async () => {
+    read.boards = [];
+    seen.businesses = { [A]: TECH };
+    expect((await open(TodayPage)).words()).toEqual(["A tech's day"]);
+  });
+
+  it("Given a day with jobs, then the date is the business's, the card leads, and Bax is not there", async () => {
+    const page = await open(TodayPage);
+    const words = page.words();
+
+    expect(words[0]).toBe("Tuesday, December 22");
+    expect(words.indexOf("1 job needs a tech")).toBeLessThan(words.indexOf("Booked"));
+    expect(words.indexOf("Booked")).toBeLessThan(words.indexOf("Kevin Brooks"));
+    expect(words).not.toContain("Bax");
+    expect(words).not.toContain(LINE);
+    expect(read.onPage.at(-1)).toEqual({ jobs: null, hasMascot: false });
+  });
+
+  it("Given a row and its button are pressed, then the job opens, and who can take it", async () => {
+    const page = await open(TodayPage);
+
+    await page.press("Linda Park");
+    expect(seen.router.push).toHaveBeenLastCalledWith(
+      expect.objectContaining({ params: expect.objectContaining({ jobId: lindas.id }) }),
+    );
+    await page.press("Assign");
+    expect(seen.router.push).toHaveBeenLastCalledWith(
+      expect.objectContaining({ pathname: "/who-takes-it/[jobId]" }),
+    );
+  });
+
+  it("Given four jobs at one step, then three show, and the button shows the rest", async () => {
+    const jobs = ["11", "12", "13", "14"].map((end, index) =>
+      job(end, { customerName: `Customer ${index + 1}`, scheduledAt: at(`1${index + 2}:00`) }),
+    );
+    read.boards = [show({ today: jobs })];
+    const page = await open(TodayPage);
+
+    expect(page.parts("JobRow")).toHaveLength(3);
+    await page.press("Show 1 more");
+    expect(page.words()).toContain("Customer 4");
+    expect(page.canPress("Show 1 more")).toBe(false);
+  });
+
+  it("Given a tile is pressed, then only its jobs show; pressed again, all of them", async () => {
+    const page = await open(TodayPage);
+    const tap = async (id: string) => {
+      const [tiles] = page.parts("StepTiles");
+      if (!tiles) throw new Error(`no tiles: ${page.text()}`);
+      (tiles.onPress as (id: string) => void)(id);
+      await settle();
+    };
+
+    await tap("underWay");
+    expect(page.words()).not.toContain("Linda Park");
+    await tap("done");
+    expect(page.words()).toContain("No jobs here now.");
+    await tap("done");
+    expect(page.words()).toContain("Linda Park");
+  });
+});
+
+describe("no jobs ahead", () => {
+  const done = job("d1", { status: "done", amountCents: 24_000 });
+
+  it("Given all is done before midnight, then Bax stands there with the day's numbers", async () => {
+    read.boards = [show({ closed: [done], totals: { ...board().totals, jobs: 1, done: 1 } })];
+    const page = await open(TodayPage);
+
+    expect(page.words()).toEqual(
+      expect.arrayContaining(["No jobs ahead, Noa", LINE, "Bax", "Booked"]),
+    );
+    expect(read.onPage.at(-1)?.hasMascot).toBe(true);
+  });
+
+  it("Given an offer waits for an answer, or a first day, then he is not there twice or too early", async () => {
+    seen.businesses = { [A]: [...OWNER, ...TECH] };
+    read.boards = [show({ closed: [done] })];
+    read.offers = { ...read.offers, count: 1 };
+    expect((await open(TodayPage)).words()).not.toContain("Bax");
+    await leave();
+    read.offers = { ...read.offers, count: 0 };
+    read.isFirstDay = true;
+    const page = await open(TodayPage);
+    expect(page.words()).toContain("No jobs ahead, Noa");
+    expect(page.words()).not.toContain("Bax");
+  });
+
+  it("Given a second business is not read yet, then nothing says there are no jobs", async () => {
+    read.boards = [show({}), { ...show({}, B), state: "loading", board: undefined as never }];
+    const page = await open(TodayPage);
+
+    expect(page.words()).not.toContain("No jobs ahead, Noa");
+    expect(page.has("LoadingRows")).toBe(true);
+  });
+});
+
+describe("the business's day", () => {
+  it("Given a phone where it is another day, then the day over the title is the business's", async () => {
+    // 9:41 AM of the 22nd in Chicago is the 23rd in Auckland.
+    read.boards = [show({ timeZone: "Pacific/Auckland", day: "2026-12-23", today: [lindas] })];
+    expect((await open(TodayPage)).words()[0]).toBe("Wednesday, December 23");
+  });
+
+  it("Given 00:00 passes while Today is open, then the next read shows the next day, its jobs, and what is not closed", async () => {
+    read.boards = [show({ closed: [job("d1", { status: "done" })], openNow: [sarahs] })];
+    const page = await open(TodayPage);
+    expect(page.words()).toContain("On the way");
+
+    const notClosed = {
+      reason: "not_closed" as const,
+      job: sarahs,
+      jobs: 1,
+      sinceDay: "2026-12-22",
+      techName: "Dani",
+    };
+    read.boards = [
+      {
+        ...show({ day: "2026-12-23", needsYou: [notClosed], openNow: [sarahs] }),
+        readAt: new Date(at("00:01", "2026-12-23")),
+      },
+    ];
+    await settle();
+
+    expect(page.words()[0]).toBe("Wednesday, December 23");
+    expect(page.words()).toEqual(expect.arrayContaining(["Needs you", "1 job not closed"]));
+    expect(page.words()).not.toContain("Done");
+    expect(page.words()).not.toContain("On the way");
+    await page.press("1 job not closed");
+    expect(page.parts("JobRow")[0]?.onPress).toEqual(expect.any(Function));
+  });
+});
+
+describe("more than one business, and reads that fail", () => {
+  it("Given two businesses, then one card, and each has its name and its own jobs", async () => {
+    seen.businesses = { [A]: OWNER, [B]: OWNER };
+    read.boards = [show({ today: [lindas] }), show({ today: [kevins], openNow: [sarahs] }, B)];
+    const page = await open(TodayPage);
+    const words = page.words();
+
+    expect(page.parts("DayCard")).toHaveLength(1);
+    expect(words.indexOf("Bright Home")).toBeLessThan(words.indexOf("Linda Park"));
+    expect(words.indexOf("Linda Park")).toBeLessThan(words.indexOf("Lone Star"));
+    expect(words.indexOf("Lone Star")).toBeLessThan(words.indexOf("Kevin Brooks"));
+  });
+
+  it("Given the board can't load, then it says so in its place with Try again", async () => {
+    const failed = { ...show({}), state: "failed", board: undefined as never };
+    read.boards = [failed];
+    const page = await open(TodayPage);
+
+    await page.press("Try again");
+    expect(failed.refetch).toHaveBeenCalledTimes(1);
+    expect(page.has("DayCard")).toBe(false);
+  });
+});
+
+describe("own jobs", () => {
+  const here = job("e1", { techId: ME, status: "arrived" });
+  const both = () => {
+    seen.businesses = { [A]: [...OWNER, ...TECH] };
+    read.boards = [show({ today: [lindas], openNow: [here] })];
+  };
+
+  it("Given the owner takes jobs, then their own come first, with offers over the jobs", async () => {
+    both();
+    read.offers = { ...read.offers, count: 1 };
+    const words = (await open(TodayPage)).words();
+
+    expect(words).toContain("You're at Sarah Miller's");
+    expect(words.indexOf("Can you take this?")).toBeLessThan(words.indexOf("My jobs"));
+    expect(words.indexOf("My jobs")).toBeLessThan(words.indexOf("Linda Park"));
+  });
+
+  it("Given the button of the first one, or a swipe, then the step is done from here; Do it now asks", async () => {
+    both();
+    const page = await open(TodayPage);
+
+    await page.press("Close the job");
+    expect(read.move).toHaveBeenCalledWith(
+      expect.objectContaining({ businessId: A, jobId: here.id, to: "close" }),
+    );
+    read.movingId = here.id;
+    await settle();
+    expect(page.parts("JobRow")[0]?.action).toMatchObject({ busy: "Saving" });
+    read.movingId = null;
+    const linda = page.parts("JobRow").find(({ title }) => title === "Linda Park");
+    const forward = linda?.forward as { onPress: () => void } | undefined;
+    forward?.onPress();
+    await settle();
+    expect(page.words()).toContain("Do it now?");
+  });
+});

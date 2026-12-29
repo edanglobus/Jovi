@@ -47,6 +47,7 @@ describe("job work repo", () => {
           by_name: "Dan",
           is_mine: false,
         },
+        times: [{ to: "accepted", at: "2026-12-14T03:10:00.5+00:00" }],
       },
     ]);
     const answer = await createJobWorkRepo(db).view(ANN, BUSINESS, JOB);
@@ -72,6 +73,7 @@ describe("job work repo", () => {
           byName: "Dan",
           isMine: false,
         },
+        stepTimes: [{ to: "accepted", at: "2026-12-14T03:10:00.500Z" }],
       },
     });
   });

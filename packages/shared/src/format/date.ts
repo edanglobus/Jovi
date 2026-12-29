@@ -45,6 +45,16 @@ export function formatDay(day: string, locale: string): string {
   }).format(new Date(`${day}T00:00:00Z`));
 }
 
+/** "Monday, December 28" for a calendar day, over the title of a page (B899). */
+export function formatLongDay(day: string, locale: string): string {
+  return dateTimeFormat(locale, {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${day}T00:00:00Z`));
+}
+
 /** A Sunday (Jan 1, 2023): weekday N is N days after it. */
 const A_SUNDAY = Date.UTC(2023, 0, 1);
 const DAY_MS = 86_400_000;

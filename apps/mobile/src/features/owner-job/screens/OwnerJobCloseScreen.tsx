@@ -6,7 +6,7 @@ import { useRouter } from "expo-router";
 import { type ComponentType, useState } from "react";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
-import { useLockedSheetInsets } from "../../shell";
+import { useCloseInsets } from "../../shell";
 import { JobStateNote } from "../components/JobStateNote";
 import { useOwnerJob } from "../hooks/use-owner-job";
 import { ownerJobStateCard } from "../owner-job";
@@ -33,7 +33,7 @@ export function OwnerJobCloseScreen({
   closePage: ClosePage;
 }) {
   const router = useRouter();
-  const insets = useLockedSheetInsets();
+  const insets = useCloseInsets();
   const { state, job, refetch } = useOwnerJob(businessId, jobId);
   // The job as the page opened: a tech who takes over behind it must not get this close (B535).
   const [seen, setSeen] = useState<JobDetail | null>(null);

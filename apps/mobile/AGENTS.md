@@ -24,8 +24,8 @@ Before writing code that touches an Expo, EAS or React Native API:
 
 ## Shell (B351, `features/shell`)
 
-- The tab bar and its "+" float over every tab. A tab's content ends with free room under it: `TabScreen scroll` gives it, a
-  list that scrolls itself adds `useTabBarRoom()` to its `paddingBottom`
+- The tab bar and its "+" float over every tab. A tab's content ends with free room under it: `TabScreen` gives it. A
+  list that scrolls itself says `isList` and takes `useTabHead()`: `head` first in the list, `onScroll`, `endRoom` for its `paddingBottom`
 - Numbers (B823): `useNeedsYouCount` (`features/search`) is the red number on the Jobs tab, the same one as its Needs you chip; the
   bell on Today counts the new ones of the newest page of notices. Both keep still behind another page and in the background
 - A toast goes in `AboveTabBar` in `app/(tabs)/_layout.tsx`, so it shows on every tab
@@ -39,13 +39,16 @@ businesses)`; null means no button. The sheet reads every query again when it wo
   keeps old data under an error, so names would come back when the next read gets no answer. Rows stay while other filters
   load (`keepRows`, B557), never those of another right, business or day
 - Unpaid in Jobs (B589): the table is asked with `withUnpaid`, so its `paidCents` has no unpaid money in it. Mark paid is
-  `MarkPaidCheck` from `features/invoices`, as in Jobs to settle, over the row's own invoice. `unpaidJobsRoute` (`features/job-words`) opens Jobs with a chip
+  `MarkPaidCheck` from `features/invoices`, as in Jobs to settle, over the row's own invoice. `unpaidJobsRoute` (`features/job-routes`) opens Jobs with a chip
   on: Jobs reads `view` once and takes it away, or the same link would do nothing the next time
 - Calendar (B506, `features/calendar`, opened from Jobs): `day-list.ts` words the week, the techs, the day and its free hours;
   `calendar-read.ts` has one read per business and week, the states and which parts show. Days follow the answer's time zone. It
-  can't import `features/job-words` (circular through Owner job), so `app/calendar.tsx` gives it `jobRowRoute`
+  can't import `features/job-routes` (circular through Owner job), so `app/calendar.tsx` gives it `jobRowRoute`
 - An owner closes a tech's job (B522) on the tech's close page: `CloseJobScreen` with `owner`, the words in
   `tech-job/owner-split.ts`. Owner job can't import Tech job (circular), so `app/owner-job/close` hands the page in
+- A job's page in the new look (B902, `features/job-page`): `JobFrame` (way back, big buttons, tabs, one floating button), the step
+  line, History and the rows that copy. Owner job and Past job each pick `OpenJobTabs` / `ClosedJobTabs` by `useIsNewLook`; the reads,
+  the sheets and the words of the money are the ones of the old page
 - Owner job and Past job: a refused read is `orRefused`'s answer (B713), so the job leaves the screen and stays gone. Close what was
   open over it too. Only a 0% share asks the team if an owner has the job (B710)
 - Owner job shows an open job only (B584): a done one becomes Past job, a canceled one says so. A link may open it for any job
@@ -75,8 +78,13 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 
 ## Today (B352, `features/today`)
 
+- Two pages until B920 (ADR 0028): `TodayPage` picks. The new one is `OwnerDayScreen` (B899): `use-owner-day.ts` reads,
+  `ownerDay` of `@jovi/shared` says what matters most and each job's step, `features/board/day-look.ts` words it
+- The new Today of a tech is `TechDayScreen` (B900): `tech-job/tech-day.ts` words the day, `tech-job/offer-rail.ts` holds the
+  offers between press and answer (Undo, Taken, a no kept on the phone), for the owner's page too. Its words are in the
+  business's time zone. Test data of a tech's day: `test/today.fake.ts`
 - `today.ts` says which parts show and in which order. The owner's cards are in `features/board`, the tech's in `features/tech-job`
-- `features/job-words` has what Jobs and Today both say about a job (title, late line, money, which page a row opens): plain `.ts`
+- `features/job-words` has what Jobs and Today both say about a job (title, late line, money): plain `.ts`; which page a row opens is `features/job-routes`, apart, as those pages use the words too
 - Two parts or more that can't load give one note with one Try again (`shownParts` in `today.ts`, B821): a new part
   that reads goes in there
 - A 403 or 404 to a read that has names is data, not an error: `orRefused` and `isRefused` from `@jovi/shared`
@@ -85,7 +93,9 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - Reading every query again must not measure an offer again: its distance has `staleTime: "static"`, as the
   API allows 10 an hour. Invalidate only the keys a change touches
 - A new open job must be behind some row of the board (`open-jobs.ts`), or nobody can cancel it from the phone
-- An offer answered on Today is never kept to send later
+- A yes to an offer is never kept to send later: someone else may have the job by then. In the new look (B900) a no is kept on
+  the phone (`offer-rail.ts`), as it takes nothing from anyone: it goes with the next read that still has the same offer open,
+  so one that was answered on another phone, taken or sent again since is only forgotten
 - A tech's page with one thing on it (offer, message, failed read) uses `FullPage` in `tech-job/components`: long text scrolls (B642)
 
 ## Setup (B473, `features/set-up`)
@@ -128,8 +138,9 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - Every color comes from `themed()` or `useColors()` of `@jovi/ui`, never from `tokens.color` (lint). Look at a new screen in Dark too
 - The look and background are this phone's own: two words in secure-store, kept after sign out, never sent. Log in and `/join` are
   always light and clean (`useLookOnPhone` in the root layout)
-- The street and the six scenes (B782) show on Today only. `useTodayPicture` says what, `MascotStreet` and `Scene` in `features/brand` draw. A new card on Today that shows the
-  mascot must count in `hasMascot` (`TodayScreen.tsx`), or there are two
+- The background fills the four tabs (`usePageBackground`), never a page under a tab. `MascotStreet` and `Scene` in `features/brand` draw it. Cards are
+  `bg.card`; words with no card use `useWordsBack` of `@jovi/ui`. The mascot stands on Today only: a new card there that shows him must
+  count in `hasMascot` (`TodayScreen.tsx`), or there are two
 - To see screens in Dark without a phone: agent-os/learnings.md, 2026-12-26 (B674)
 
 ## Customers (B507, `features/customers`)

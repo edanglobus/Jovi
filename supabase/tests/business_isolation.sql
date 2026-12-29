@@ -883,6 +883,7 @@ select is(
         'dispatch.taken_pass(uuid,uuid)', -- B661
         'dispatch.techs_free_at(uuid,timestamp with time zone,integer)', -- B499
         'dispatch.unavailable_techs(uuid)',
+        'dispatch.undo_accept(uuid,uuid)', -- B898
         'dispatch.withdraw_ask(bytea,bytea)', -- B663
         'documents.cancel_invoice(uuid,uuid,timestamp with time zone)', -- B591
         'documents.canceled_invoice(uuid,uuid)', -- B591
@@ -982,8 +983,8 @@ select is(
         'jobs.edit_estimate(uuid,uuid,jsonb,timestamp with time zone)',
         'jobs.edit_job(uuid,uuid,jsonb,boolean)', 'jobs.edit_job_type(uuid,uuid,jsonb)',
         'jobs.estimate(uuid,uuid)', 'jobs.estimate_inbox(uuid,uuid)', -- B333
-        'jobs.free_techs(uuid,uuid)', 'jobs.give_thanks(uuid,uuid,text)', 'jobs.import_facts(uuid,text[],date,date)', 'jobs.job_detail(uuid,uuid)', 'jobs.job_estimate(uuid,uuid)', 'jobs.job_id_state(uuid,uuid)',
-        'jobs.job_money(uuid,uuid)',
+        'jobs.free_techs(uuid,uuid)', 'jobs.give_thanks(uuid,uuid,text)', 'jobs.import_facts(uuid,text[],date,date)', 'jobs.job_detail(uuid,uuid)', 'jobs.job_estimate(uuid,uuid)', 'jobs.job_history(uuid,uuid)', 'jobs.job_id_state(uuid,uuid)',
+        'jobs.job_money(uuid,uuid)', 'jobs.job_now(uuid,uuid)',
         'jobs.job_percent_peek(uuid,uuid)',
         'jobs.job_thanks(uuid,uuid)', 'jobs.job_type_for_edit(uuid,uuid,uuid)',
         'jobs.job_type_for_job(uuid,uuid)', 'jobs.job_type_percents(uuid)',
@@ -991,7 +992,7 @@ select is(
         'jobs.leave_next_time_note(uuid,uuid,text)', 'jobs.list_imports(uuid)', 'jobs.list_job_types(uuid)',
         'jobs.list_saved_filters(uuid)', 'jobs.load_trade_pack(uuid,text,jsonb)',
         'jobs.move_status(uuid,uuid,text,double precision,double precision,double precision)',
-        'jobs.my_schedule(date,integer)', 'jobs.my_thanks()', 'jobs.next_time_note(uuid,uuid)', 'jobs.picked_place(uuid,text)',
+        'jobs.my_schedule(date,integer)', 'jobs.my_thanks()', 'jobs.next_time_note(uuid,uuid)', 'jobs.own_step_times(uuid,uuid)', 'jobs.picked_place(uuid,text)',
         'jobs.remember_pick(uuid,text,jsonb)', 'jobs.remove_next_time_note(uuid,uuid)', 'jobs.resend_estimate(uuid,uuid)', -- B532
         'jobs.revise_estimate(uuid,uuid)',
         'jobs.save_customer_email(uuid,uuid,text)',

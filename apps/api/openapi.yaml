@@ -10951,6 +10951,18 @@ paths:
                           The job is on the way and no message about it went out to the customer; false when
                           customer is null
                         type: boolean
+                      lateSince:
+                        description: Since when the job is late, by the rule of Today; else null
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                      techPhone:
+                        description: E.164, of the tech who has the job; null when closed or without team.manage
+                        type:
+                          - string
+                          - "null"
                       receipt:
                         description: A done job's receipt; null on a job that is not done, and when customer is null
                         anyOf:
@@ -11354,6 +11366,28 @@ paths:
                           - isMine
                         additionalProperties: false
                       - type: "null"
+                  stepTimes:
+                    description:
+                      When the caller passed each step, oldest first, from when the job became theirs.
+                      Missing in a copy saved by an older app
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        to:
+                          type: string
+                          enum:
+                            - accepted
+                            - on_the_way
+                            - arrived
+                        at:
+                          type: string
+                          format: date-time
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      required:
+                        - to
+                        - at
+                      additionalProperties: false
                 required:
                   - job
                   - jobType
@@ -11927,6 +11961,127 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/jobs/{jobId}/history:
+    get:
+      operationId: getJobHistory
+      summary: What happened to one job, step by step, newest first, at most 200. Never where someone was
+      tags:
+        - jobs
+      security:
+        - bearer: []
+      x-permission: job.view_all
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: businessId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  events:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        at:
+                          type: string
+                          format: date-time
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                        to:
+                          type: string
+                          enum:
+                            - new
+                            - offered
+                            - accepted
+                            - on_the_way
+                            - arrived
+                            - done
+                            - canceled
+                          description: The step the job came to; `new` is when it was added
+                        byName:
+                          description: Who did it; null when no person did, or they are not in the business now
+                          type:
+                            - string
+                            - "null"
+                      required:
+                        - at
+                        - to
+                        - byName
+                      additionalProperties: false
+                required:
+                  - events
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks job.view_all
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business, or no such job"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: >-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/jobs/{jobId}/money:
     get:
       operationId: getJobMoney
@@ -12236,6 +12391,37 @@ paths:
                               minimum: 0
                               maximum: 9007199254740991
                             - type: "null"
+                        address:
+                          description: Null where customerName may not be seen
+                          type:
+                            - string
+                            - "null"
+                        quotedPriceCents:
+                          description: Cents, before tax; null when not set
+                          anyOf:
+                            - type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            - type: "null"
+                        minutes:
+                          description: How long the job takes
+                          type: integer
+                          minimum: 1
+                          maximum: 9007199254740991
+                        paymentMethod:
+                          description: Done jobs only
+                          anyOf:
+                            - type: string
+                              enum:
+                                - cash
+                                - card
+                                - check
+                                - zelle
+                                - venmo
+                            - type: "null"
+                        isUnpaid:
+                          description: "Only in `closed`: its invoice was sent and is not paid. False without job.close"
+                          type: boolean
                       required:
                         - id
                         - number
@@ -12329,6 +12515,37 @@ paths:
                               minimum: 0
                               maximum: 9007199254740991
                             - type: "null"
+                        address:
+                          description: Null where customerName may not be seen
+                          type:
+                            - string
+                            - "null"
+                        quotedPriceCents:
+                          description: Cents, before tax; null when not set
+                          anyOf:
+                            - type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            - type: "null"
+                        minutes:
+                          description: How long the job takes
+                          type: integer
+                          minimum: 1
+                          maximum: 9007199254740991
+                        paymentMethod:
+                          description: Done jobs only
+                          anyOf:
+                            - type: string
+                              enum:
+                                - cash
+                                - card
+                                - check
+                                - zelle
+                                - venmo
+                            - type: "null"
+                        isUnpaid:
+                          description: "Only in `closed`: its invoice was sent and is not paid. False without job.close"
+                          type: boolean
                       required:
                         - id
                         - number
@@ -12422,6 +12639,37 @@ paths:
                               minimum: 0
                               maximum: 9007199254740991
                             - type: "null"
+                        address:
+                          description: Null where customerName may not be seen
+                          type:
+                            - string
+                            - "null"
+                        quotedPriceCents:
+                          description: Cents, before tax; null when not set
+                          anyOf:
+                            - type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            - type: "null"
+                        minutes:
+                          description: How long the job takes
+                          type: integer
+                          minimum: 1
+                          maximum: 9007199254740991
+                        paymentMethod:
+                          description: Done jobs only
+                          anyOf:
+                            - type: string
+                              enum:
+                                - cash
+                                - card
+                                - check
+                                - zelle
+                                - venmo
+                            - type: "null"
+                        isUnpaid:
+                          description: "Only in `closed`: its invoice was sent and is not paid. False without job.close"
+                          type: boolean
                       required:
                         - id
                         - number
@@ -12528,6 +12776,37 @@ paths:
                                       minimum: 0
                                       maximum: 9007199254740991
                                     - type: "null"
+                                address:
+                                  description: Null where customerName may not be seen
+                                  type:
+                                    - string
+                                    - "null"
+                                quotedPriceCents:
+                                  description: Cents, before tax; null when not set
+                                  anyOf:
+                                    - type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                minutes:
+                                  description: How long the job takes
+                                  type: integer
+                                  minimum: 1
+                                  maximum: 9007199254740991
+                                paymentMethod:
+                                  description: Done jobs only
+                                  anyOf:
+                                    - type: string
+                                      enum:
+                                        - cash
+                                        - card
+                                        - check
+                                        - zelle
+                                        - venmo
+                                    - type: "null"
+                                isUnpaid:
+                                  description: "Only in `closed`: its invoice was sent and is not paid. False without job.close"
+                                  type: boolean
                               required:
                                 - id
                                 - number
@@ -12641,6 +12920,37 @@ paths:
                                       minimum: 0
                                       maximum: 9007199254740991
                                     - type: "null"
+                                address:
+                                  description: Null where customerName may not be seen
+                                  type:
+                                    - string
+                                    - "null"
+                                quotedPriceCents:
+                                  description: Cents, before tax; null when not set
+                                  anyOf:
+                                    - type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                minutes:
+                                  description: How long the job takes
+                                  type: integer
+                                  minimum: 1
+                                  maximum: 9007199254740991
+                                paymentMethod:
+                                  description: Done jobs only
+                                  anyOf:
+                                    - type: string
+                                      enum:
+                                        - cash
+                                        - card
+                                        - check
+                                        - zelle
+                                        - venmo
+                                    - type: "null"
+                                isUnpaid:
+                                  description: "Only in `closed`: its invoice was sent and is not paid. False without job.close"
+                                  type: boolean
                               required:
                                 - id
                                 - number
@@ -12742,6 +13052,37 @@ paths:
                                       minimum: 0
                                       maximum: 9007199254740991
                                     - type: "null"
+                                address:
+                                  description: Null where customerName may not be seen
+                                  type:
+                                    - string
+                                    - "null"
+                                quotedPriceCents:
+                                  description: Cents, before tax; null when not set
+                                  anyOf:
+                                    - type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                minutes:
+                                  description: How long the job takes
+                                  type: integer
+                                  minimum: 1
+                                  maximum: 9007199254740991
+                                paymentMethod:
+                                  description: Done jobs only
+                                  anyOf:
+                                    - type: string
+                                      enum:
+                                        - cash
+                                        - card
+                                        - check
+                                        - zelle
+                                        - venmo
+                                    - type: "null"
+                                isUnpaid:
+                                  description: "Only in `closed`: its invoice was sent and is not paid. False without job.close"
+                                  type: boolean
                               required:
                                 - id
                                 - number
@@ -12861,6 +13202,37 @@ paths:
                                       minimum: 0
                                       maximum: 9007199254740991
                                     - type: "null"
+                                address:
+                                  description: Null where customerName may not be seen
+                                  type:
+                                    - string
+                                    - "null"
+                                quotedPriceCents:
+                                  description: Cents, before tax; null when not set
+                                  anyOf:
+                                    - type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                minutes:
+                                  description: How long the job takes
+                                  type: integer
+                                  minimum: 1
+                                  maximum: 9007199254740991
+                                paymentMethod:
+                                  description: Done jobs only
+                                  anyOf:
+                                    - type: string
+                                      enum:
+                                        - cash
+                                        - card
+                                        - check
+                                        - zelle
+                                        - venmo
+                                    - type: "null"
+                                isUnpaid:
+                                  description: "Only in `closed`: its invoice was sent and is not paid. False without job.close"
+                                  type: boolean
                               required:
                                 - id
                                 - number
@@ -13041,6 +13413,37 @@ paths:
                                   minimum: 0
                                   maximum: 9007199254740991
                                 - type: "null"
+                            address:
+                              description: Null where customerName may not be seen
+                              type:
+                                - string
+                                - "null"
+                            quotedPriceCents:
+                              description: Cents, before tax; null when not set
+                              anyOf:
+                                - type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                                - type: "null"
+                            minutes:
+                              description: How long the job takes
+                              type: integer
+                              minimum: 1
+                              maximum: 9007199254740991
+                            paymentMethod:
+                              description: Done jobs only
+                              anyOf:
+                                - type: string
+                                  enum:
+                                    - cash
+                                    - card
+                                    - check
+                                    - zelle
+                                    - venmo
+                                - type: "null"
+                            isUnpaid:
+                              description: "Only in `closed`: its invoice was sent and is not paid. False without job.close"
+                              type: boolean
                           required:
                             - id
                             - number
@@ -13168,6 +13571,37 @@ paths:
                                           minimum: 0
                                           maximum: 9007199254740991
                                         - type: "null"
+                                    address:
+                                      description: Null where customerName may not be seen
+                                      type:
+                                        - string
+                                        - "null"
+                                    quotedPriceCents:
+                                      description: Cents, before tax; null when not set
+                                      anyOf:
+                                        - type: integer
+                                          minimum: -9007199254740991
+                                          maximum: 9007199254740991
+                                        - type: "null"
+                                    minutes:
+                                      description: How long the job takes
+                                      type: integer
+                                      minimum: 1
+                                      maximum: 9007199254740991
+                                    paymentMethod:
+                                      description: Done jobs only
+                                      anyOf:
+                                        - type: string
+                                          enum:
+                                            - cash
+                                            - card
+                                            - check
+                                            - zelle
+                                            - venmo
+                                        - type: "null"
+                                    isUnpaid:
+                                      description: "Only in `closed`: its invoice was sent and is not paid. False without job.close"
+                                      type: boolean
                                   required:
                                     - id
                                     - number
@@ -13234,6 +13668,15 @@ paths:
                         minimum: -9007199254740991
                         maximum: 9007199254740991
                         description: Amounts of done jobs with their tax, plus quoted prices of open ones before tax
+                      paidCents:
+                        description:
+                          revenueCents without the jobs whose invoice still waits. Null without job.close. Left
+                          out by an API from before B923
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
                       techsOweCents:
                         anyOf:
                           - type: integer
@@ -13241,12 +13684,24 @@ paths:
                             maximum: 9007199254740991
                           - type: "null"
                         description: Null without both balance.view_all and balance.view_own
+                      leftCents:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                        description:
+                          "What is left for the business of today's jobs, after the techs' part and the parts,
+                          before tax: done ones as closed, open ones by their price and the percent
+                          the close would use now; a job with no price counts 0. Below zero when
+                          parts cost more. Null as techsOweCents, and from an older API"
                     required:
                       - jobs
                       - done
                       - inProgress
                       - bookedCents
                       - techsOweCents
+                      - leftCents
                     additionalProperties: false
                     description: Of jobs that start today, canceled ones left out; techs owe is of all time
                   settleUpOn:
@@ -18913,7 +19368,9 @@ paths:
   /v1/jobs/{jobId}/offer:
     get:
       operationId: getOffer
-      summary: "The caller's offer for a job: job type, urgency and time only, until they accept"
+      summary:
+        "The caller's offer for a job: job type, urgency, time, town, price and what they keep.
+        Never the street, the notes or the customer"
       tags:
         - dispatch
       security:
@@ -18991,6 +19448,47 @@ paths:
                         type:
                           - string
                           - "null"
+                      priceCents:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                        description: "What the customer was told, before tax. Null: no price yet, or the offer is not open"
+                      keepPercent:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                        description: Your own percent of this job, 100 for an owner's own. Null when the offer is not open
+                      keepCents:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                        description: What is yours of the price, after the parts typed so far. Null with no price
+                      usualKeep:
+                        anyOf:
+                          - type: object
+                            properties:
+                              fromCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              toCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                            required:
+                              - fromCents
+                              - toCents
+                            additionalProperties: false
+                          - type: "null"
+                        description:
+                          "With no price: what your percent usually leaves on this job type, opened to the next
+                          $5. Null with a price, or with fewer than 5 past jobs"
                     required:
                       - jobId
                       - businessId
@@ -19000,6 +19498,10 @@ paths:
                       - sentAt
                       - state
                       - area
+                      - priceCents
+                      - keepPercent
+                      - keepCents
+                      - usualKeep
                     additionalProperties: false
                 required:
                   - offer
@@ -19130,6 +19632,47 @@ paths:
                           type:
                             - string
                             - "null"
+                        priceCents:
+                          anyOf:
+                            - type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            - type: "null"
+                          description: "What the customer was told, before tax. Null: no price yet, or the offer is not open"
+                        keepPercent:
+                          anyOf:
+                            - type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            - type: "null"
+                          description: Your own percent of this job, 100 for an owner's own. Null when the offer is not open
+                        keepCents:
+                          anyOf:
+                            - type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            - type: "null"
+                          description: What is yours of the price, after the parts typed so far. Null with no price
+                        usualKeep:
+                          anyOf:
+                            - type: object
+                              properties:
+                                fromCents:
+                                  type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                                toCents:
+                                  type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                              required:
+                                - fromCents
+                                - toCents
+                              additionalProperties: false
+                            - type: "null"
+                          description:
+                            "With no price: what your percent usually leaves on this job type, opened to the next
+                            $5. Null with a price, or with fewer than 5 past jobs"
                       required:
                         - jobId
                         - businessId
@@ -19139,6 +19682,10 @@ paths:
                         - sentAt
                         - state
                         - area
+                        - priceCents
+                        - keepPercent
+                        - keepCents
+                        - usualKeep
                       additionalProperties: false
                 required:
                   - offers
@@ -19516,6 +20063,224 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "409":
           description: "job_taken: Someone else accepted first, or the job was assigned"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: >-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/jobs/{jobId}/accept/undo:
+    post:
+      operationId: undoAccept
+      summary: "Undo your accept, until 30 seconds after it: the offer is open again for you and the
+        others who had it. The office is told. A repeat answers the same"
+      tags:
+        - dispatch
+      security:
+        - bearer: []
+      x-permission: job.accept
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+              required:
+                - businessId
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  offer:
+                    type: object
+                    properties:
+                      jobId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      businessId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      jobType:
+                        type: object
+                        properties:
+                          name:
+                            type: string
+                          icon:
+                            type: string
+                        required:
+                          - name
+                          - icon
+                        additionalProperties: false
+                      urgent:
+                        type: boolean
+                      scheduledAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description: UTC; null = now
+                      sentAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      state:
+                        type: string
+                        enum:
+                          - open
+                          - declined
+                          - accepted
+                          - taken
+                          - canceled
+                          - handed_back
+                      area:
+                        description: The job's city, else ZIP; null when the address was typed, not picked
+                        type:
+                          - string
+                          - "null"
+                      priceCents:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                        description: "What the customer was told, before tax. Null: no price yet, or the offer is not open"
+                      keepPercent:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                        description: Your own percent of this job, 100 for an owner's own. Null when the offer is not open
+                      keepCents:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                        description: What is yours of the price, after the parts typed so far. Null with no price
+                      usualKeep:
+                        anyOf:
+                          - type: object
+                            properties:
+                              fromCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              toCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                            required:
+                              - fromCents
+                              - toCents
+                            additionalProperties: false
+                          - type: "null"
+                        description:
+                          "With no price: what your percent usually leaves on this job type, opened to the next
+                          $5. Null with a price, or with fewer than 5 past jobs"
+                    required:
+                      - jobId
+                      - businessId
+                      - jobType
+                      - urgent
+                      - scheduledAt
+                      - sentAt
+                      - state
+                      - area
+                      - priceCents
+                      - keepPercent
+                      - keepCents
+                      - usualKeep
+                    additionalProperties: false
+                required:
+                  - offer
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks job.accept
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description:
+            "not_found: The caller is not in the business, or did not take this job from an offer.
+            An offer that is open already is answered as it is"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description:
+            "undo_too_late: 30 seconds passed, or the job moved on. Nothing changes; giving the job
+            back still works"
           content:
             application/json:
               schema:

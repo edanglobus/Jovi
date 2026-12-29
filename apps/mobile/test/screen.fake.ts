@@ -184,6 +184,8 @@ export async function react() {
       return [state, (action: unknown) => set((old: unknown) => reduce(old, action))];
     },
     useSyncExternalStore: (_subscribe: unknown, read: () => unknown) => read(),
+    // What the context was made with: the stand-in has no providers.
+    useContext: (context: { _currentValue: unknown }) => context._currentValue,
     useId: () => useState(`id-${Math.random()}`)[0],
     memo: (component: unknown) => component,
   };
@@ -215,7 +217,8 @@ function useBase(Kind: unknown, options: unknown) {
   const Made = Kind as new (c: unknown, o: unknown) => Observer;
   const observer = useObserver(() => new Made(client(), defaulted));
   observer.setOptions(defaulted);
-  return observer.getOptimisticResult(defaulted);
+  // As the real hook: a read that starts now says so in the first render.
+  return observer.getOptimisticResult({ ...defaulted, _optimisticResults: "optimistic" });
 }
 
 export async function reactQuery() {
@@ -334,12 +337,46 @@ const part = (value: unknown) => (typeof value === "function" ? (value as () => 
 
 const UI_PARTS = (
   "AmountCard AmountInput Avatar CountBadge Badge BarList Button Card CardPart ChartCard Checkbox ChoiceChips ChoicePair CodeBoxes ColumnChart " +
-  "CompareTable CopyRow CountRow DateStepper DetailPage Dialog DisclosureRow DonePage EmptyRow EmptyState " +
+  "CompareTable CopyRow CountRow DateStepper DayCard DayNumbers DetailPage Dialog DisclosureRow DonePage EmptyRow EmptyState " +
   "FilterChips FormNote FormPage FramePlayer GroupCard HeadCard Icon IconButton InfoRow Input InputRow " +
-  "LegacyButton ListRow Logo MoneyLines MonthGrid MoreRow NoteBox Notice NumberColumns OutlineRows PageFooter PagePicture " +
+  "JobRow LegacyButton ListRow Logo MoneyLines MonthGrid MoreRow NoteBox Notice NumberColumns OfferRail OutlineRows PageFooter PagePicture " +
   "LoadingRows PageSection PasswordInput PeekOver PhoneInput PictureChoices ProgressBar QuickActions RunningChart Segmented ShareChoices SheetPage StartPage " +
-  "StateCard StatStrip StepRow TabBar TabPage TextField TextLink WelcomePage"
+  "StateCard StatStrip StepGroup StepLine StepRow StepTiles SwipeHint TabBar TextField TextLink WelcomePage"
 ).split(" ");
+
+/** The parts that take their rows and buttons as a list: each is on its own here, so a test can read and press it. */
+const listParts = {
+  NewGroups: ({ children }: Props) => children,
+  ActionTiles: ({ actions: tiles }: Props) =>
+    (tiles as Props[]).map((one) => host("ActionTile", one, null)),
+  AnswerTiles: ({ answers, onAnswer, disabled }: Props) =>
+    (answers as { id: string; label: string }[]).map(({ id, label }) =>
+      host("Button", { disabled, onPress: () => (onAnswer as (id: string) => void)(id) }, label),
+    ),
+  BottomSheet: ({ children, close, ...sheet }: Props) =>
+    host("BottomSheet", sheet, [children, host("IconButton", close as Props, null)]),
+  BluePage: ({ action, ...page }: Props) =>
+    host("BluePage", page, host("Button", action as Props, null)),
+  FactRows: ({ rows }: Props) =>
+    (rows as (Props & { action?: Props; copy?: Props })[]).map(({ action: link, copy, ...row }) =>
+      host("FactRow", { ...row, onPress: copy?.onPress, accessibilityLabel: copy?.spoken }, [
+        copy?.done,
+        link && host("TextLink", { ...link, accessibilityLabel: link.spoken }, null),
+      ]),
+    ),
+  HistoryLine: ({ events }: Props) =>
+    (events as Props[]).map(({ title, time }) =>
+      host("HistoryEvent", { title, value: time }, null),
+    ),
+};
+
+/** On a tab the content takes the title, which the test reads from the props. */
+const tabPage = ({ children, ...page }: Props) =>
+  host(
+    "TabPage",
+    page,
+    typeof children === "function" ? children({ title: null, onScroll: undefined }) : children,
+  );
 
 /** The colors of Light, as `useColors` gives them. */
 const THEME = {
@@ -350,7 +387,11 @@ const THEME = {
 
 export const ui = () => ({
   ...Object.fromEntries(UI_PARTS.map((name) => [name, name])),
+  ...listParts,
   PressArea: "Pressable",
+  TabPage: tabPage,
+  TopFade: "TopFade",
+  useWordsBack: () => undefined,
   radius,
   space,
   textStyles,
@@ -503,6 +544,7 @@ export async function shell() {
   const refused = await vi.importActual<object>("../src/features/shell/refused-lists");
   const handoff = await vi.importActual<object>("../src/features/shell/sheet-handoff");
   const alertRow = await vi.importActual<object>("../src/features/shell/components/AlertRow");
+  const undoToast = await vi.importActual<object>("../src/features/shell/components/UndoToast");
   const checkRow = await vi.importActual<object>("../src/features/shell/components/CheckRow");
   return {
     ...back,
@@ -511,19 +553,23 @@ export async function shell() {
     ...handoff,
     ...alertRow,
     ...checkRow,
+    ...undoToast,
     // The real one needs the phone's safe area, which is no part of a test here.
     BottomSheet: ({ isOpen = true, action: link, footer, children, title, line }: Props) =>
       isOpen ? host("BottomSheet", { title, body: line }, [action(link), children, footer]) : null,
     ...zone,
     ...active,
     useTabBarRoom: () => 0,
+    useTabHead: () => ({ head: null, onScroll: undefined, endRoom: 0 }),
     useLockedSheetInsets: () => ({ topInset: 0, bottomInset: 0 }),
+    useCloseInsets: () => ({ topInset: 0, bottomInset: 0 }),
     BackPage: backPage(pageBack.usePageBack as never),
     ReadNote: ({ text, line, isError, retry }: Props) =>
       host("ReadNote", { body: text, note: line, isError }, action(retry)),
     EditPage: ({ save, problem, children, ...props }: Props) =>
       host("EditPage", props, [children, problem, action(save)]),
-    TabScreen: (props: Props) => host("TabScreen", {}, [props.titleAction, props.children]),
+    TabScreen: (props: Props) =>
+      host("TabScreen", {}, [props.over, props.titleAction, props.children]),
   };
 }
 
@@ -572,7 +618,7 @@ const WORDS =
   "title titleEnd subtitle lead line body failed count label value amount error hint words";
 /** In the order the part shows them. */
 const OWN_ORDER: Record<string, string> = { AmountCard: "label amount line" };
-const SLOTS = ["start", "end", "action", "labelEnd", "footer", "picture", "children"];
+const SLOTS = ["backEnd", "start", "end", "action", "labelEnd", "footer", "picture", "children"];
 
 function walk(root: Root, value: unknown, path: string, used: Set<string>): Node[] {
   if (value === null || value === undefined || typeof value === "boolean") return [];
@@ -620,9 +666,12 @@ function walkComponent(
 }
 
 // The `action` of a sheet or a state card is words with a press; a group card's is an element.
-const TAKES_WORDS = ["SheetPage", "StateCard"];
+const TAKES_WORDS = ["SheetPage", "StateCard", "DayCard", "JobRow"];
 const slotsOf = (type: string) =>
-  TAKES_WORDS.includes(type) ? SLOTS.filter((name) => name !== "action") : SLOTS;
+  SLOTS.filter(
+    (name) =>
+      !(name === "action" && TAKES_WORDS.includes(type)) && !(name === "end" && type === "JobRow"),
+  );
 
 /** Words with a press that a page or a dialog takes as an object. */
 function actions(type: string, props: Props): Node[] {
@@ -633,6 +682,7 @@ function actions(type: string, props: Props): Node[] {
     TAKES_WORDS.includes(type) ? props.action : null,
     props.main,
     props.second,
+    type === "StepGroup" ? props.more : null,
   ];
   return (all as ({ label?: string; onPress?: unknown } | null | undefined)[]).flatMap((one) =>
     one?.label && one.onPress ? [{ type: "Action", props: { ...one }, kids: [one.label] }] : [],
@@ -653,9 +703,13 @@ function ownWords(type: string, props: Props): string[] {
   const money = (Array.isArray(props.lines) ? (props.lines as Props[]) : []).flatMap((one) =>
     typeof one.amount === "string" ? [one.label, one.amount] : [],
   );
+  // JobRow: its end is words, not a part.
+  const end = type === "JobRow" ? (props.end as Props | undefined) : undefined;
   return [
     ...own,
-    ...[...many, ...money].filter((word): word is string => typeof word === "string"),
+    ...[...many, ...money, end?.top, end?.under].filter(
+      (word): word is string => typeof word === "string",
+    ),
   ];
 }
 

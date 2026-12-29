@@ -2,7 +2,7 @@
 // words are in needs-you.ts and techs.ts.
 // Spec: agent-os/specs/2026-12-14-1720-owner-board
 import { type BusinessActions, isGoneCode } from "@jovi/shared";
-import { seesAll } from "../job-words";
+import { seesAll } from "../job-routes";
 
 /** Businesses whose board shows: where the person sees every job, sorted so boards keep their place. */
 export const boardBusinesses = (businesses: BusinessActions): string[] =>

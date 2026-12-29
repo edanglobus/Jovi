@@ -2,6 +2,7 @@ import { DEFAULT_BACKGROUND_CHOICE } from "@jovi/shared";
 import { showLook } from "@jovi/ui";
 import { useLayoutEffect } from "react";
 import { useBackgroundChoice, useLookChoice } from "./appearance-store";
+import { useIsNewLook } from "./new-look";
 
 /** Log in, the setup of a business and a join link come before anyone chooses a look (shape.md). */
 export const isAlwaysLight = ({ path, screen }: { path: string; screen: string }): boolean =>
@@ -10,7 +11,9 @@ export const isAlwaysLight = ({ path, screen }: { path: string; screen: string }
 /** Turns the app to the phone's choices. `isLightPage`: log in and join are always light and clean. */
 export function useLookOnPhone(isLightPage: boolean): void {
   const look = useLookChoice();
-  const background = useBackgroundChoice();
+  const picked = useBackgroundChoice();
+  // The new look has its own page color; a background the person picked stays (ADR 0028).
+  const background = useIsNewLook() && picked === "clean" ? "servlex" : picked;
   // Before the paint, so Dark never flashes light.
   useLayoutEffect(() => {
     showLook(

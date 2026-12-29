@@ -2,8 +2,8 @@
 import { jsx } from "react/jsx-runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeRoutes, good, leave, open, seen, settle, start } from "../../../test/screen.fake";
+import { A, schedule, scheduled, TECH } from "../../../test/today.fake";
 import { NextJob } from "./components/NextJobCard";
-import { A, schedule, scheduled, TECH } from "./fake-today";
 import { techToday } from "./tech-today";
 
 const phone = vi.hoisted(() => ({ location: "undetermined" }));

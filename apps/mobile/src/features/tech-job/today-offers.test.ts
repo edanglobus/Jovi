@@ -15,8 +15,8 @@ import {
   unconfiguredAuthClient,
 } from "@jovi/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ANN, DAN, NOW, offer, scheduled, workOf } from "../../../test/today.fake";
 import { t } from "../../i18n";
-import { ANN, DAN, NOW, offer, scheduled, workOf } from "./fake-today";
 
 const load = () => import("./today-offers");
 

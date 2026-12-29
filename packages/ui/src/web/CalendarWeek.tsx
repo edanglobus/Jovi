@@ -3,8 +3,15 @@
 // the techs stay.
 import { useId } from "react";
 import { Badge } from "./Badge";
-import { type CalendarMove, type CalendarStatus, MoveButton, OPEN_BUTTON } from "./CalendarBlock";
+import {
+  type CalendarMove,
+  type CalendarStatus,
+  type CalendarStep,
+  MoveButton,
+  OPEN_BUTTON,
+} from "./CalendarBlock";
 import { CalendarHead } from "./CalendarDay";
+import { CalendarStepBlock } from "./CalendarStepBlock";
 import { cn } from "./cn";
 import { Tooltip } from "./Tooltip";
 
@@ -19,6 +26,8 @@ export type CalendarCard = {
   /** "late", after the time. */
   late?: string | undefined;
   move?: CalendarMove | undefined;
+  /** In the new look: a solid card in the step's color. */
+  step?: CalendarStep | undefined;
   onOpen: () => void;
 };
 
@@ -37,6 +46,8 @@ export type CalendarWeekRow = {
   name: string;
   line: string;
   isPerson: boolean;
+  /** Whose Avatar, when `name` is "You". */
+  fullName?: string | undefined;
   /** One list per day, in the days' order. */
   days: readonly (readonly CalendarCard[])[];
 };
@@ -46,15 +57,17 @@ export type CalendarWeekProps = {
   label: string;
   days: readonly CalendarWeekDay[];
   rows: readonly CalendarWeekRow[];
+  /** The new look: "No tech" in its step's color. */
+  isPlain?: boolean | undefined;
 };
 
 const LINE = "border-0 border-solid border-border-default";
 const TODAY = "bg-bg-page/50";
 const FIRST = "sticky start-0 z-[2] w-[156px] bg-bg-surface";
 
-export function CalendarWeek({ label, days, rows }: CalendarWeekProps) {
+export function CalendarWeek({ label, days, rows, isPlain }: CalendarWeekProps) {
   return (
-    <div className="overflow-x-auto rounded-card border border-solid border-border-default bg-bg-surface font-sans">
+    <div className="overflow-x-auto rounded-card border border-solid border-border-default bg-bg-card font-sans">
       <table
         aria-label={label}
         className="m-0 w-full min-w-[940px] table-fixed border-separate border-spacing-0"
@@ -99,7 +112,13 @@ export function CalendarWeek({ label, days, rows }: CalendarWeekProps) {
                 className={cn(LINE, "border-t py-3.5 ps-3 pe-1.5 text-start align-top", FIRST)}
               >
                 <div className="flex items-center gap-2.5">
-                  <CalendarHead name={row.name} line={row.line} isPerson={row.isPerson} />
+                  <CalendarHead
+                    name={row.name}
+                    line={row.line}
+                    isPerson={row.isPerson}
+                    fullName={row.fullName}
+                    isPlain={isPlain}
+                  />
                 </div>
               </th>
               {days.map((day, index) => (
@@ -118,9 +137,18 @@ export function CalendarWeek({ label, days, rows }: CalendarWeekProps) {
                   )}
                 >
                   <div className="flex flex-col gap-1.5">
-                    {row.days[index]?.map((card) => (
-                      <Card key={card.id} card={card} />
-                    ))}
+                    {row.days[index]?.map((card) =>
+                      card.step ? (
+                        <CalendarStepBlock
+                          key={card.id}
+                          {...{ id: card.id, title: card.title, onOpen: card.onOpen }}
+                          line={card.time}
+                          step={card.step}
+                        />
+                      ) : (
+                        <Card key={card.id} card={card} />
+                      ),
+                    )}
                   </div>
                 </td>
               ))}

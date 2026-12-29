@@ -4,12 +4,12 @@ import type { Calendar, CalendarJob } from "@jovi/shared";
 import { Button, Drawer } from "@jovi/ui/web";
 import { useEffect, useState } from "react";
 import { t } from "../../../i18n";
+import { TechBusyDialog } from "../../jobs";
 import { muted, text } from "../../ui";
 import { drawerKind } from "../assign";
 import { type AssignStart, type OnSent, useAssign } from "../hooks/use-assign";
 import { useCalendar } from "../hooks/use-calendar";
 import { AssignDrawer } from "./AssignDrawer";
-import { TechBusyDialog } from "./TechBusyDialog";
 
 export interface AssignJobProps {
   jobId: string;

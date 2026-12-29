@@ -294,7 +294,7 @@ select is(
 select pg_temp.as_caller('00000000-0000-0000-0000-0000001620a1');
 select is(
   (select array_agg(k order by k) from jsonb_object_keys(pg_temp.view(pg_temp.job(1)) -> 'offer') k),
-  array['area', 'business_id', 'job_id', 'job_type', 'scheduled_at', 'sent_at', 'state', 'urgent'],
+  array['area', 'business_id', 'job_id', 'job_type', 'money', 'scheduled_at', 'sent_at', 'state', 'urgent'],
   'Given any offer, when the tech gets it, then the answer has no street, unit, lat or lng'
 );
 

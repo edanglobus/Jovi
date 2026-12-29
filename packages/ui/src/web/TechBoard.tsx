@@ -3,7 +3,12 @@
 // Spec: agent-os/specs/2026-12-27-1930-calendar-and-jobs
 import type { DayBar } from "@jovi/shared";
 import { useState } from "react";
+import type { CalendarStep } from "./CalendarBlock";
+import { stepLook } from "./CalendarStepBlock";
 import { cn } from "./cn";
+
+/** `step`: in the new look, the bar has the color of its job. */
+export type TechBoardBar = DayBar & { step?: Pick<CalendarStep, "color" | "isOver"> | undefined };
 
 export type TechBoardLine = {
   /** Null: the jobs that need a tech, which can't be picked. */
@@ -11,7 +16,7 @@ export type TechBoardLine = {
   name: string;
   isPicked: boolean;
   isOff: boolean;
-  bars: readonly DayBar[];
+  bars: readonly TechBoardBar[];
   /** Read aloud. */
   label: string;
 };
@@ -48,7 +53,7 @@ export function TechBoard({ label, hours, now, lines, words, onPick }: TechBoard
     <div
       role="group"
       aria-label={label}
-      className="overflow-hidden rounded-card border border-solid border-border-default bg-bg-surface font-sans"
+      className="overflow-hidden rounded-card border border-solid border-border-default bg-bg-card font-sans"
     >
       <div className="flex h-8 items-center px-3.5">
         <div className="w-[72px] shrink-0">
@@ -158,7 +163,7 @@ const LOOKS: Record<DayBar["look"], string> = {
   done: "border-solid border-bg-selected bg-bg-selected",
 };
 
-function Bar({ bar: { lane, look, of, start, width } }: { bar: DayBar }) {
+function Bar({ bar: { lane, look, of, start, step, width } }: { bar: TechBoardBar }) {
   const height = BAR_HEIGHT / of;
   return (
     <span
@@ -168,7 +173,10 @@ function Bar({ bar: { lane, look, of, start, width } }: { bar: DayBar }) {
         blockSize: height - (of > 1 ? 1 : 0),
         insetBlockStart: 11 + lane * height,
       }}
-      className={cn("absolute box-border min-w-1.5 rounded-[5px] border", LOOKS[look])}
+      className={cn(
+        "absolute box-border min-w-1.5 rounded-[5px]",
+        step ? stepLook(step) : cn("border", LOOKS[look]),
+      )}
     />
   );
 }

@@ -93,6 +93,7 @@ describe("GET /v1/jobs/{jobId}/work", () => {
     expect(await response.json()).toEqual({
       job: expect.objectContaining({ id: JOB, status: "on_the_way", address: "1 Main St" }),
       nextTimeNote: null,
+      stepTimes: [],
       jobType: { name: "Car lockout", icon: "car" },
       customFieldList,
       isOwnNote: true,

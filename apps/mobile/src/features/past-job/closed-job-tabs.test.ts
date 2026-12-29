@@ -1,0 +1,231 @@
+// Spec: agent-os/specs/2026-12-28-1400-servlex-look (B902), "The job page": a closed job in the new look.
+import { jsx } from "react/jsx-runtime";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { bad, fakeRoutes, good, leave, open, seen, settle, start } from "../../../test/screen.fake";
+import { PastJobScreen } from "./screens/PastJobScreen";
+
+vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
+vi.mock("react-native", async () => (await import("../../../test/screen.fake")).reactNative());
+vi.mock("react-native-safe-area-context", async () =>
+  (await import("../../../test/screen.fake")).safeArea(),
+);
+vi.mock("@tanstack/react-query", async () =>
+  (await import("../../../test/screen.fake")).reactQuery(),
+);
+vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui());
+vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
+vi.mock("expo-crypto", async () => (await import("../../../test/screen.fake")).expoCrypto());
+vi.mock("../appearance", () => ({ useIsNewLook: () => true }));
+vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
+vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shell());
+vi.mock("../invoices", () => ({ InvoiceCard: "InvoiceCard" }));
+vi.mock("./components/PhotoFullScreen", () => ({ PhotoFullScreen: "PhotoFullScreen" }));
+vi.mock("../thanks", () => ({ ThanksCard: "ThanksCard" }));
+
+const A = "0193b6a0-7c00-7000-8000-00000000000a";
+const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
+const DANI = "0193b6a0-7c00-7000-8000-0000000000d1";
+const step = (fromStatus: string | null, toStatus: string, byName: string, time: string) => ({
+  fromStatus,
+  toStatus,
+  byName,
+  at: `2026-12-22T${time}:00.000Z`,
+});
+const job = {
+  id: JOB,
+  number: 1042,
+  businessId: A,
+  status: "done",
+  jobType: { name: "Lock change" },
+  techId: DANI,
+  techName: "Dani Reyes",
+  leadSource: "yelp",
+  scheduledAt: "2026-12-22T18:00:00.000Z",
+  createdAt: "2026-12-22T14:00:00.000Z",
+  quotedPriceCents: 15_000,
+  customer: { name: "Maria Lopez", phone: "+12025550308", address: "412 Elm St", notes: null },
+  timeline: [
+    step(null, "new", "Sam Cole", "14:00"),
+    step("new", "accepted", "Dani Reyes", "14:05"),
+    step("accepted", "on_the_way", "Dani Reyes", "17:40"),
+    step("on_the_way", "arrived", "Dani Reyes", "18:00"),
+    step("arrived", "done", "Dani Reyes", "18:50"),
+  ],
+};
+const money = {
+  amountCents: 22_000,
+  paymentMethod: "cash",
+  paidTo: "tech",
+  techPercent: 35,
+  businessPercent: 65,
+  techName: "Dani Reyes",
+  businessName: "Bright Home",
+  partsByTechCents: 2_000,
+  partsByBusinessCents: 0,
+  techCutCents: 5_000,
+  businessCutCents: 13_000,
+  receiptSentAt: null as string | null,
+};
+const FIX = ["job.view_all", "job.change_amount_after_close"];
+
+async function openClosed(parts: object = {}, routes: Parameters<typeof fakeRoutes>[0] = {}) {
+  const api = fakeRoutes({
+    getJobDetail: () => good({ job: { ...job, ...parts } }),
+    getBusinessTimeZone: () => good({ timeZone: "America/Chicago" }),
+    getJobClosePhoto: () => good({ photo: null }),
+    getJobMoney: () => good({ money }),
+    ...routes,
+  });
+  const page = await open(() => jsx(PastJobScreen, { businessId: A, jobId: JOB }));
+  const tab = async (value: string) => {
+    const [tabs] = page.parts("Segmented");
+    if (!tabs) throw new Error("no tabs");
+    (tabs.onValueChange as (tab: string) => void)(value);
+    await settle();
+  };
+  const facts = () => page.parts("FactRow").map(({ label, value }) => [label, value]);
+  const events = () => page.parts("HistoryEvent").map(({ title, value }) => [title, value]);
+  return { api, page, tab, facts, events };
+}
+
+beforeEach(async () => {
+  await start("2026-12-22T20:10:00.000Z");
+  seen.businesses = { [A]: FIX };
+});
+afterEach(async () => {
+  await leave();
+  vi.useRealTimers();
+});
+
+describe("a closed job", () => {
+  it("Given a job closed today, then it says when and by whom, all four steps are passed, and thanks stand on the first tab", async () => {
+    const { page, facts } = await openClosed();
+    expect(page.parts("TabPage")).toEqual([
+      expect.objectContaining({
+        title: "Maria Lopez",
+        subtitle: "Closed today, 12:50 PM, by Dani Reyes",
+      }),
+    ]);
+    expect(page.parts("StepLine")).toEqual([expect.objectContaining({ passed: 4 })]);
+    expect(page.has("ThanksCard")).toBe(true);
+    expect(facts()).toEqual([
+      ["Job", "Lock change #1042"],
+      ["Tech", "Dani Reyes"],
+      ["Came from", "Yelp"],
+      ["Address", "412 Elm St"],
+      ["Phone", expect.stringContaining("0308")],
+    ]);
+  });
+
+  it("Given a job of last week, done a day before its plan, then its steps still show times, and the planned day is named", async () => {
+    vi.setSystemTime(new Date("2026-12-30T20:10:00.000Z"));
+    const { page, facts } = await openClosed({ scheduledAt: "2026-12-23T18:00:00.000Z" });
+    expect(page.parts("TabPage")[0]?.subtitle).toBe("Closed Tue, Dec 22, 12:50 PM, by Dani Reyes");
+    expect(page.parts("StepLine")[0]?.steps).toEqual([
+      expect.objectContaining({ time: "8:05" }),
+      expect.objectContaining({ time: "11:40" }),
+      expect.objectContaining({ time: "12:00" }),
+      expect.objectContaining({ time: "12:50" }),
+    ]);
+    expect(facts()).toContainEqual(["Planned for", "Dec 23"]);
+  });
+
+  it("Given Money, then the split is the API's, with the price told when it was another, and the invoice and receipt", async () => {
+    const receipt = { to: "maria@example.com", invoiced: false, askedAt: null, sentAt: null };
+    const { page, tab, facts } = await openClosed({ receipt });
+    await tab("money");
+    expect(facts()).toEqual([
+      ["Collected · cash", "$220.00"],
+      ["Parts · paid by Dani Reyes", "-$20.00"],
+      ["Dani's share (35%)", "$50.00"],
+      ["Your share (65%)", "$130.00"],
+    ]);
+    expect(page.words()).toContain("Told $150, closed at $220");
+    expect(page.has("InvoiceCard")).toBe(true);
+    expect(page.canPress("Send receipt")).toBe(true);
+  });
+
+  it("Given a person who may change the amount, then one button does it; another reads that a closed job can't be edited", async () => {
+    const { page } = await openClosed();
+    await page.press("Fix the amount");
+    expect(seen.router.push).toHaveBeenCalledWith(
+      expect.objectContaining({ pathname: "/past-job/fix/[jobId]" }),
+    );
+    await leave();
+    seen.businesses = { [A]: ["job.view_all"] };
+    const { page: other } = await openClosed();
+    expect(other.canPress("Fix the amount")).toBe(false);
+    expect(other.text()).toContain("Closed jobs can't be edited");
+  });
+
+  it("Given Photos is pressed, then the parts are there by who paid, and the photo opens full size", async () => {
+    const photo = { url: "https://photos.test/1", takenAt: job.timeline[4]?.at, takenBy: "Dani" };
+    const { page, facts } = await openClosed({}, { getJobClosePhoto: () => good({ photo }) });
+    await page.press("Photos");
+    expect(facts()).toEqual([["Parts, paid by Dani Reyes", "$20"]]);
+    await page.press("Tap to see it full size");
+    expect(page.parts("PhotoFullScreen")).toEqual([expect.objectContaining({ zoom: 1 })]);
+  });
+
+  it("Given no parts and no photo, then the tab says so for each", async () => {
+    const none = { ...money, partsByTechCents: 0 };
+    const { page, tab } = await openClosed({}, { getJobMoney: () => good({ money: none }) });
+    await tab("parts");
+    expect(page.words()).toEqual(
+      expect.arrayContaining(["No parts on this job.", "No photo on this job."]),
+    );
+  });
+
+  it("Given the money can't be read, then Money and Parts say so with Try again, and never that there were no parts", async () => {
+    let isDown = true;
+    const { page, tab, facts } = await openClosed(
+      {},
+      { getJobMoney: () => (isDown ? bad("internal", 500) : good({ money })) },
+    );
+    await tab("parts");
+    expect(page.text()).toContain("Money didn't load");
+    expect(page.text()).not.toContain("No parts");
+    await tab("money");
+    isDown = false;
+    await page.press("Try again");
+    expect(facts()).toHaveLength(4);
+  });
+
+  it("Given History, then the steps are newest first, and what happened to the receipt is over them", async () => {
+    const sent = { ...money, receiptSentAt: "2026-12-22T18:51:00.000Z" };
+    const { tab, events } = await openClosed(
+      { receiptFailedAt: "2026-12-22T18:50:30.000Z" },
+      { getJobMoney: () => good({ money: sent }) },
+    );
+    await tab("history");
+    expect(events()).toEqual([
+      ["Receipt sent", "12:51 PM"],
+      ["Dani closed the job", "12:50 PM"],
+      ["Dani arrived", "12:00 PM"],
+      ["Dani is on the way", "11:40 AM"],
+      ["Dani said yes", "8:05 AM"],
+      ["Sam added the job", "8:00 AM"],
+    ]);
+  });
+
+  it("Given the receipt email failed or waits, then History says that", async () => {
+    const { tab, events } = await openClosed({ receiptFailedAt: "2026-12-22T18:52:00.000Z" });
+    await tab("history");
+    expect(events()[0]).toEqual(["The receipt email didn't go out.", "12:52 PM"]);
+    await leave();
+    const waits = await openClosed({ receiptWaitsUntil: "2026-12-23T06:00:00.000Z" });
+    await waits.tab("history");
+    expect(waits.events()[0]).toEqual(["The receipt email is waiting", ""]);
+  });
+
+  it("Given the tech left and the customer was erased, then the page still names the job", async () => {
+    const timeline = job.timeline.map((entry) => ({ ...entry, byName: null }));
+    const { page, facts } = await openClosed({ techName: null, customer: null, timeline });
+    expect(page.parts("TabPage")[0]).toMatchObject({
+      title: "Lock change #1042",
+      subtitle: "Closed today, 12:50 PM",
+    });
+    expect(facts()).toContainEqual(["Tech", "Removed person"]);
+    expect(page.canPress("Call")).toBe(false);
+  });
+});

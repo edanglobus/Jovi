@@ -15,6 +15,7 @@ import {
   needsPartsConfirm,
   oneLine,
   type PartDraft,
+  type PaymentMethod,
   pickMethod,
   taxOf,
   taxRateOfText,
@@ -28,6 +29,7 @@ export {
   closeKey,
   needsPartsConfirm,
   type PartDraft,
+  type PaymentMethod,
   partsTotals,
   pickMethod,
   pickPaidTo,
@@ -128,6 +130,12 @@ export function pickHow(form: CloseForm, how: How): CloseForm {
   if (how !== "other") return { ...pickMethod(form, how), other: false };
   return form.other ? form : { ...form, other: true, paymentMethod: null };
 }
+
+/** The one answer of the question sheet, as the full form would hold it if it opens after all. */
+export const answeredWith = (form: CloseForm, method: PaymentMethod): CloseForm => ({
+  ...pickMethod(form, method),
+  other: method === "check" || method === "venmo",
+});
 
 /** A part being typed, before it is added. */
 export interface TypedPart {

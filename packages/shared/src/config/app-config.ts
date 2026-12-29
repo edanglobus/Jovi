@@ -62,6 +62,8 @@ const appConfigSchema = z
     EXPO_PUBLIC_WEB_STAY_LOGGED_IN: optionalEnv(z.enum(["on", "off"])),
     // Help shows it with "Email us" (B328). Not set: neither shows.
     EXPO_PUBLIC_SUPPORT_EMAIL: optionalEnv(z.email()),
+    // The Servlex look (ADR 0028): off, choice (each person picks on their device) or on. Not set: off.
+    EXPO_PUBLIC_NEW_LOOK: optionalEnv(z.enum(["off", "choice", "on"])),
     // The join page's store buttons (B478). Not set: no button.
     EXPO_PUBLIC_APP_STORE_URL: optionalEnv(storeUrlSchema),
     EXPO_PUBLIC_PLAY_STORE_URL: optionalEnv(storeUrlSchema),
