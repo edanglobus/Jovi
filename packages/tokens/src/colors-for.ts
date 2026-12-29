@@ -13,7 +13,7 @@ export type Colors = {
 } & { bg: { top: string } };
 
 /** What a background may change. */
-type Changed = { [Group in "text" | "border"]?: Partial<Colors[Group]> } & {
+type Changed = { [Group in "text" | "border" | "chart"]?: Partial<Colors[Group]> } & {
   bg: Partial<Colors["bg"]>;
 };
 
@@ -29,5 +29,6 @@ export function colorsFor(look: Look, background: Background): Colors {
     text: { ...clean.text, ...changed.text },
     bg: { ...clean.bg, top: page, ...changed.bg },
     border: { ...clean.border, ...changed.border },
+    chart: { ...clean.chart, ...changed.chart },
   };
 }

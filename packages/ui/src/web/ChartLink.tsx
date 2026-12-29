@@ -1,6 +1,7 @@
 // A chart's row or column: a link to what it counts, or a plain box when there is nothing to open.
 import { type AnchorHTMLAttributes, cloneElement, type ReactElement, type ReactNode } from "react";
 import { cn } from "./cn";
+import { ROW_HOVER } from "./layer";
 
 /** The app's router link element; it gets the href, name and classes. Default `<a>`. */
 export type ChartLinkRender = ReactElement<AnchorHTMLAttributes<HTMLAnchorElement>>;
@@ -44,7 +45,7 @@ export function ChartLink({
     href,
     "aria-label": name,
     "aria-describedby": describedBy,
-    className: cn(className, "rounded-control text-inherit no-underline hover:bg-bg-hover", FOCUS),
+    className: cn(className, "rounded-control text-inherit no-underline", ROW_HOVER, FOCUS),
     children,
   };
   return render ? cloneElement(render, props) : <a {...props} />;

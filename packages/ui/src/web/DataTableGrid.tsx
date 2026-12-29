@@ -32,12 +32,12 @@ export type DataTableGridProps<Row extends object> = {
 };
 
 /** Cells sit 16 px apart and 20 px from the card's edge. */
-const CELL = "px-4 first:ps-5 last:pe-5";
-const CHECK_CELL = "w-6 ps-5 pe-0";
+const CELL = "px-4 first:ps-5 last:pe-5 flat:first:ps-2 flat:last:pe-2";
+const CHECK_CELL = "w-6 ps-5 pe-0 flat:ps-2";
 
 // A shadow, not a border: a collapsed border scrolls away from under a sticky header.
 const HEAD_CELL =
-  "text-[11px] font-[500] uppercase leading-4 tracking-[0.05em] whitespace-nowrap text-text-tertiary shadow-[inset_0_-1px_0_var(--color-border-default)]";
+  "text-[11px] font-[500] uppercase leading-4 tracking-[0.05em] whitespace-nowrap text-text-tertiary look:text-caption look:tracking-normal look:normal-case shadow-[inset_0_-1px_0_var(--color-border-default)]";
 
 const cellAlign = (align: DataTableColumn<object>["align"]) =>
   align === "end" ? "text-end" : "text-start";
@@ -101,8 +101,8 @@ export function DataTableGrid<Row extends object>({
         {sections.map((section) => (
           <tbody key={section.id}>
             {section.title === undefined ? null : (
-              <tr className="h-12 border-b border-border-default bg-bg-selected">
-                <th scope="rowgroup" colSpan={columnCount} className="px-5 text-start">
+              <tr className="h-12 border-b border-border-default bg-bg-selected flat:bg-transparent">
+                <th scope="rowgroup" colSpan={columnCount} className="px-5 text-start flat:px-2">
                   <BandText section={section} />
                 </th>
               </tr>

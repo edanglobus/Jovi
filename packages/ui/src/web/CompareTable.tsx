@@ -1,6 +1,6 @@
 // Web CompareTable (spec 2026-12-27-2350): the same numbers of two things side by side, and how they differ.
 import { cn } from "./cn";
-import { LINE_SHADOW } from "./layer";
+import { FLAT, LINE_SHADOW } from "./layer";
 import { NEWS_TONES, type NewsTone } from "./news";
 
 export type CompareTableCell = {
@@ -28,11 +28,12 @@ export function CompareTable({ label, columns, rows, note }: CompareTableProps) 
       className={cn(
         "@container box-border overflow-clip rounded-sheet border border-solid border-border-default bg-bg-card font-sans",
         LINE_SHADOW,
+        FLAT,
       )}
     >
       <table aria-label={label} className="w-full table-fixed border-collapse">
         <thead>
-          <tr className="bg-bg-selected align-top">
+          <tr className="bg-bg-selected align-top flat:bg-transparent">
             <td className={cn("py-3.5", EDGE)} />
             {columns.map(({ id, title, line }) => (
               <th key={id} scope="col" className={cn("py-3.5 text-end", EDGE, "ps-0")}>
