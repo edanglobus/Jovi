@@ -143,6 +143,8 @@ function Choice({ label, line, picked, disabled, onPress, children }: ChoiceProp
           accessible={false}
           disabled={disabled}
           onPress={onPress}
+          onPressIn={() => setPressed(true)}
+          onPressOut={() => setPressed(false)}
           className="ps-3"
         >
           <PickDot isPicked={picked} />
