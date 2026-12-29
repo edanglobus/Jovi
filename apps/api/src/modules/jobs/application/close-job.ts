@@ -12,7 +12,7 @@ import {
   type Result,
 } from "@jovi/shared";
 import { type OutboxDeliverer, REQUEST_DELIVER_MAX } from "../../../platform/outbox";
-import { splitClose } from "../../ledger";
+import { keptParts, percentOf, splitClose } from "../../ledger";
 import { partsAboveAmount } from "../domain/close-rules";
 import type { CloseView, CloseWrite, JobCloseRepo } from "./ports";
 
@@ -37,6 +37,16 @@ export type CloseJobInput = {
       /** For the next visit to this customer at this address (B866). */
       nextTimeNote?: string | undefined;
     }
+  | {
+      /** Done, the customer pays later (B933). No price yet: no `amountCents`. */
+      result: "not_paid";
+      amountCents?: number | undefined;
+      parts: PartLine[];
+      taxBasisPoints?: number | null | undefined;
+      confirmPartsAboveAmount?: boolean | undefined;
+      customerEmail?: string | undefined;
+      nextTimeNote?: string | undefined;
+    }
   | { result: "customer_canceled"; cancelReason: string }
 );
 
@@ -51,6 +61,19 @@ export type CloseJobError =
 function decide(input: CloseJobInput, view: CloseView): CloseWrite {
   if (input.result === "customer_canceled") {
     return { result: "customer_canceled", cancelReason: input.cancelReason };
+  }
+  if (input.result === "not_paid") {
+    return {
+      result: "not_paid",
+      agreed: {
+        amountCents: (input.amountCents ?? null) as Cents | null,
+        parts: keptParts(input.parts, view),
+        taxBasisPoints: input.taxBasisPoints ?? null,
+        techPercent: percentOf(view),
+        techSharesTax: view.techSharesTax,
+        techOwns: view.techOwns,
+      },
+    };
   }
   const split = splitClose(input, view);
   // The contract allows only whole cents and whole percents 0-100, so this is our bug.
@@ -74,8 +97,9 @@ export const closeJob =
   ): Promise<Result<{ job: Job; close: JobClose }, CloseJobError>> => {
     // Before the repo: a refused close writes nothing and doesn't spend the Idempotency-Key.
     if (
-      input.result === "done" &&
+      input.result !== "customer_canceled" &&
       !input.confirmPartsAboveAmount &&
+      input.amountCents !== undefined &&
       partsAboveAmount(input.amountCents as Cents, input.parts)
     ) {
       return err("parts_above_amount_not_confirmed");
@@ -88,10 +112,10 @@ export const closeJob =
         result: input.result,
         techId: input.techId,
         ...once,
-        ...(input.result === "done" && input.customerEmail
+        ...(input.result !== "customer_canceled" && input.customerEmail
           ? { customerEmail: input.customerEmail }
           : {}),
-        ...(input.result === "done" && input.nextTimeNote
+        ...(input.result !== "customer_canceled" && input.nextTimeNote
           ? { nextTimeNote: input.nextTimeNote }
           : {}),
       },
@@ -101,7 +125,7 @@ export const closeJob =
       case "closed":
         // A done close wrote the office's job_closed pushes to the outbox (B218): send them now.
         // deliverDue never throws, the timer retries.
-        if (input.result === "done") await outbox.deliverDue(REQUEST_DELIVER_MAX);
+        if (input.result !== "customer_canceled") await outbox.deliverDue(REQUEST_DELIVER_MAX);
         return ok(closed.answer);
       case "repeat":
         return ok(closed.answer);

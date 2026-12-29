@@ -45,6 +45,7 @@ export {
 export {
   balanceChange,
   type CloseSplit,
+  keptParts,
   type PartCost,
   percentOf,
   pickSplitPercent,

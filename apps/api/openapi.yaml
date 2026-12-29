@@ -8228,10 +8228,11 @@ paths:
     post:
       operationId: closeJob
       summary:
-        "Close an arrived job with the money and parts (with job.view_all also an accepted or on
-        the way job: no skipped time is made up and the customer gets no review request), or close a
-        taken job as customer canceled. Splits the money and writes the tech's ledger move. For a
-        tech the answer hides the customer: address is empty, notes null, customFields {}"
+        "Close an arrived job with the money and parts, or as not paid with a price or without one
+        (with job.view_all also an accepted or on the way job: no skipped time is made up and the
+        customer gets no review request), or close a taken job as customer canceled. Splits the
+        money and writes the tech's ledger move. For a tech the answer hides the customer: address
+        is empty, notes null, customFields {}"
       tags:
         - jobs
       security:
@@ -8271,6 +8272,20 @@ paths:
                       minimum: 0
                       maximum: 10000000
                       description: The price before tax, in cents
+                    paymentMethod:
+                      type: string
+                      enum:
+                        - cash
+                        - card
+                        - check
+                        - zelle
+                        - venmo
+                    paidTo:
+                      description: "Who received the money; default: the business for card, else the tech"
+                      type: string
+                      enum:
+                        - tech
+                        - business
                     taxBasisPoints:
                       description:
                         "Tax on top of the amount: 825 is 8.25%. Send the job's rate to use it: left out, null
@@ -8311,20 +8326,6 @@ paths:
                           - quantity
                           - costCents
                           - paidBy
-                    paymentMethod:
-                      type: string
-                      enum:
-                        - cash
-                        - card
-                        - check
-                        - zelle
-                        - venmo
-                    paidTo:
-                      description: "Who received the money; default: the business for card, else the tech"
-                      type: string
-                      enum:
-                        - tech
-                        - business
                     confirmPartsAboveAmount:
                       default: false
                       description: The person confirmed parts that cost more than the amount (B32)
@@ -8353,6 +8354,87 @@ paths:
                     - result
                     - amountCents
                     - paymentMethod
+                - type: object
+                  properties:
+                    businessId:
+                      type: string
+                      format: uuid
+                      pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                    result:
+                      type: string
+                      const: not_paid
+                      description: "Done, and the customer pays later: no split and no ledger move until markJobPaid"
+                    amountCents:
+                      description: The price before tax, in cents. Leave out when there is no price yet
+                      type: integer
+                      minimum: 0
+                      maximum: 10000000
+                    taxBasisPoints:
+                      description:
+                        "Tax on top of the amount: 825 is 8.25%. Send the job's rate to use it: left out, null
+                        or 0 is no tax"
+                      anyOf:
+                        - type: integer
+                          minimum: 0
+                          maximum: 10000
+                          description: "Tax rate in basis points: 825 is 8.25%"
+                        - type: "null"
+                    parts:
+                      default: []
+                      maxItems: 50
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          name:
+                            type: string
+                            minLength: 1
+                            maxLength: 100
+                          quantity:
+                            type: integer
+                            minimum: 1
+                            maximum: 999
+                          costCents:
+                            type: integer
+                            minimum: 0
+                            maximum: 10000000
+                            description: Cents for the whole line
+                          paidBy:
+                            type: string
+                            enum:
+                              - tech
+                              - business
+                        required:
+                          - name
+                          - quantity
+                          - costCents
+                          - paidBy
+                    confirmPartsAboveAmount:
+                      default: false
+                      description: The person confirmed parts that cost more than the amount (B32)
+                      type: boolean
+                    customerEmail:
+                      description:
+                        Fills the job's customer only where it has no email; only someone who creates jobs
+                        replaces a saved one. Leave out to keep it
+                      type: string
+                    nextTimeNote:
+                      description:
+                        What the next visit to this customer at this address needs to know. The customer never
+                        sees it
+                      type: string
+                      minLength: 1
+                      maxLength: 300
+                    techId:
+                      description:
+                        The job's tech the person saw. Always send it; without it (older apps) it counts for
+                        the job's tech of now, unchecked
+                      type: string
+                      format: uuid
+                      pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                  required:
+                    - businessId
+                    - result
                 - type: object
                   properties:
                     businessId:
@@ -8630,7 +8712,47 @@ paths:
                               - balanceChangeCents
                             additionalProperties: false
                           - type: "null"
-                        description: null when the customer canceled
+                        description: null when the customer canceled, or did not pay yet
+                      notPaid:
+                        description:
+                          A job closed as not paid, until markJobPaid; null on any other job. Left out by an API
+                          from before it
+                        anyOf:
+                          - type: object
+                            properties:
+                              amountCents:
+                                anyOf:
+                                  - type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                  - type: "null"
+                                description: "The price before tax; null: no price yet"
+                              taxBasisPoints:
+                                description: "Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one"
+                                anyOf:
+                                  - type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                  - type: "null"
+                              taxCents:
+                                anyOf:
+                                  - type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                  - type: "null"
+                              totalCents:
+                                anyOf:
+                                  - type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                  - type: "null"
+                                description: What the customer owes, tax too
+                            required:
+                              - amountCents
+                              - taxCents
+                              - totalCents
+                            additionalProperties: false
+                          - type: "null"
                     required:
                       - result
                       - closedAt
@@ -8687,6 +8809,456 @@ paths:
 
             job_tech_changed: techId is not the job's tech now. Nothing was saved: read the job
             again
+
+
+            parts_above_amount_not_confirmed: The parts cost more than the amount and
+            confirmPartsAboveAmount is not true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: >-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/jobs/{jobId}/mark-paid:
+    post:
+      operationId: markJobPaid
+      summary:
+        "The customer paid a job closed as not paid: saves its money, split with the percent, tax
+        rate and parts of the close, and writes the tech's ledger move now. Marks its sent invoice
+        paid too. For the job's tech, or someone with job.view_all. For a tech the answer hides the
+        customer, as closeJob does"
+      tags:
+        - jobs
+      security:
+        - bearer: []
+      x-permission: job.close
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                amountCents:
+                  type: integer
+                  minimum: 0
+                  maximum: 10000000
+                  description: "The price before tax, in cents: the one it closed with, or the one the customer paid"
+                paymentMethod:
+                  type: string
+                  enum:
+                    - cash
+                    - card
+                    - check
+                    - zelle
+                    - venmo
+                paidTo:
+                  description: "Who received the money; default: the business for card, else the tech"
+                  type: string
+                  enum:
+                    - tech
+                    - business
+                confirmPartsAboveAmount:
+                  default: false
+                  description: The person confirmed parts that cost more than the amount (B32)
+                  type: boolean
+              required:
+                - businessId
+                - amountCents
+                - paymentMethod
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  job:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      number:
+                        type: integer
+                        minimum: 1001
+                        maximum: 9007199254740991
+                        description: "Running number per business, shown as #1042; not the job id"
+                      businessId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      customerId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        description:
+                          "All zeros for a tech on a job they added: the real id would tell whether the business
+                          knew the customer (B435)"
+                      jobTypeId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      status:
+                        type: string
+                        enum:
+                          - new
+                          - offered
+                          - accepted
+                          - on_the_way
+                          - arrived
+                          - done
+                          - canceled
+                      techId:
+                        anyOf:
+                          - type: string
+                            format: uuid
+                            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                          - type: "null"
+                        description: Who the job was given to; null until accepted or assigned
+                      address:
+                        type: string
+                      scheduledAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description: UTC; null = now
+                      urgent:
+                        type: boolean
+                      quotedPriceCents:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                        description: Cents, before tax
+                      taxBasisPoints:
+                        description: "Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one"
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                      leadSource:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - google
+                              - yelp
+                              - repeat
+                              - referral
+                              - other
+                          - type: "null"
+                      notes:
+                        type:
+                          - string
+                          - "null"
+                      customFields:
+                        type: object
+                        propertyNames:
+                          type: string
+                        additionalProperties:
+                          anyOf:
+                            - type: string
+                              maxLength: 200
+                            - type: number
+                            - type: boolean
+                      createdAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      stuck:
+                        type: boolean
+                        description: On the way for more than 60 minutes (F3)
+                      durationMinutes:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Minutes; starts from the job type
+                    required:
+                      - id
+                      - number
+                      - businessId
+                      - customerId
+                      - jobTypeId
+                      - status
+                      - techId
+                      - address
+                      - scheduledAt
+                      - urgent
+                      - quotedPriceCents
+                      - leadSource
+                      - notes
+                      - customFields
+                      - createdAt
+                      - stuck
+                      - durationMinutes
+                    additionalProperties: false
+                  close:
+                    type: object
+                    properties:
+                      result:
+                        type: string
+                        enum:
+                          - done
+                          - customer_canceled
+                      closedAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      closedBy:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      cancelReason:
+                        type:
+                          - string
+                          - "null"
+                      money:
+                        anyOf:
+                          - type: object
+                            properties:
+                              amountCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                                description: Before tax
+                              taxBasisPoints:
+                                description: "Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one"
+                                anyOf:
+                                  - type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                  - type: "null"
+                              taxCents:
+                                description: The tax on top of amountCents; 0 without a rate
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              totalCents:
+                                description: "What the customer paid: amountCents and the tax"
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              parts:
+                                type: array
+                                items:
+                                  type: object
+                                  properties:
+                                    name:
+                                      type: string
+                                      minLength: 1
+                                      maxLength: 100
+                                    quantity:
+                                      type: integer
+                                      minimum: 1
+                                      maximum: 999
+                                    costCents:
+                                      type: integer
+                                      minimum: 0
+                                      maximum: 10000000
+                                      description: Cents for the whole line
+                                    paidBy:
+                                      type: string
+                                      enum:
+                                        - tech
+                                        - business
+                                  required:
+                                    - name
+                                    - quantity
+                                    - costCents
+                                    - paidBy
+                                  additionalProperties: false
+                              partsCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              paymentMethod:
+                                type: string
+                                enum:
+                                  - cash
+                                  - card
+                                  - check
+                                  - zelle
+                                  - venmo
+                              paidTo:
+                                type: string
+                                enum:
+                                  - tech
+                                  - business
+                              techPercent:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              techShareCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              businessShareCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              balanceChangeCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                                description: "The tech's ledger move: positive, the business owes the tech"
+                            required:
+                              - amountCents
+                              - parts
+                              - partsCents
+                              - paymentMethod
+                              - paidTo
+                              - techPercent
+                              - techShareCents
+                              - businessShareCents
+                              - balanceChangeCents
+                            additionalProperties: false
+                          - type: "null"
+                        description: null when the customer canceled, or did not pay yet
+                      notPaid:
+                        description:
+                          A job closed as not paid, until markJobPaid; null on any other job. Left out by an API
+                          from before it
+                        anyOf:
+                          - type: object
+                            properties:
+                              amountCents:
+                                anyOf:
+                                  - type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                  - type: "null"
+                                description: "The price before tax; null: no price yet"
+                              taxBasisPoints:
+                                description: "Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one"
+                                anyOf:
+                                  - type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                  - type: "null"
+                              taxCents:
+                                anyOf:
+                                  - type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                  - type: "null"
+                              totalCents:
+                                anyOf:
+                                  - type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                  - type: "null"
+                                description: What the customer owes, tax too
+                            required:
+                              - amountCents
+                              - taxCents
+                              - totalCents
+                            additionalProperties: false
+                          - type: "null"
+                    required:
+                      - result
+                      - closedAt
+                      - closedBy
+                      - cancelReason
+                      - money
+                    additionalProperties: false
+                required:
+                  - job
+                  - close
+                additionalProperties: false
+        "400":
+          description: |-
+            validation_failed: A field is missing or wrong; details names each one
+
+            idempotency_key_required: The Idempotency-Key header is missing or not a UUID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks job.close
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business, or no such job they can close"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: >-
+            idempotency_key_reused: This Idempotency-Key was sent before with another request. Make
+            a new key per action
+
+
+            illegal_status_change: The job was not closed as not paid, or is paid already
 
 
             parts_above_amount_not_confirmed: The parts cost more than the amount and
@@ -9048,7 +9620,47 @@ paths:
                               - balanceChangeCents
                             additionalProperties: false
                           - type: "null"
-                        description: null when the customer canceled
+                        description: null when the customer canceled, or did not pay yet
+                      notPaid:
+                        description:
+                          A job closed as not paid, until markJobPaid; null on any other job. Left out by an API
+                          from before it
+                        anyOf:
+                          - type: object
+                            properties:
+                              amountCents:
+                                anyOf:
+                                  - type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                  - type: "null"
+                                description: "The price before tax; null: no price yet"
+                              taxBasisPoints:
+                                description: "Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one"
+                                anyOf:
+                                  - type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                  - type: "null"
+                              taxCents:
+                                anyOf:
+                                  - type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                  - type: "null"
+                              totalCents:
+                                anyOf:
+                                  - type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                  - type: "null"
+                                description: What the customer owes, tax too
+                            required:
+                              - amountCents
+                              - taxCents
+                              - totalCents
+                            additionalProperties: false
+                          - type: "null"
                     required:
                       - result
                       - closedAt
@@ -10657,6 +11269,46 @@ paths:
                             additionalProperties: false
                           - type: "null"
                         description: null without customer.view, or once the customer is erased
+                      notPaid:
+                        description:
+                          A job closed as not paid, until markJobPaid; null on any other job. Left out by an API
+                          from before it
+                        anyOf:
+                          - type: object
+                            properties:
+                              amountCents:
+                                anyOf:
+                                  - type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                  - type: "null"
+                                description: "The price before tax; null: no price yet"
+                              taxBasisPoints:
+                                description: "Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one"
+                                anyOf:
+                                  - type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                  - type: "null"
+                              taxCents:
+                                anyOf:
+                                  - type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                  - type: "null"
+                              totalCents:
+                                anyOf:
+                                  - type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                  - type: "null"
+                                description: What the customer owes, tax too
+                            required:
+                              - amountCents
+                              - taxCents
+                              - totalCents
+                            additionalProperties: false
+                          - type: "null"
                       imported:
                         description: "A job of an import: it can't be changed, corrected or invoiced. Else null"
                         anyOf:
@@ -12420,8 +13072,50 @@ paths:
                                 - venmo
                             - type: "null"
                         isUnpaid:
-                          description: "Only in `closed`: its invoice was sent and is not paid. False without job.close"
+                          description:
+                            "Only in `closed`: closed as not paid, or its invoice was sent and is not paid. False
+                            without job.close"
                           type: boolean
+                        notPaid:
+                          description:
+                            A job closed as not paid, until markJobPaid; null on any other job. Left out by an API
+                            from before it
+                          anyOf:
+                            - type: object
+                              properties:
+                                amountCents:
+                                  anyOf:
+                                    - type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                  description: "The price before tax; null: no price yet"
+                                taxBasisPoints:
+                                  description: "Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one"
+                                  anyOf:
+                                    - type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                taxCents:
+                                  anyOf:
+                                    - type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                totalCents:
+                                  anyOf:
+                                    - type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                  description: What the customer owes, tax too
+                              required:
+                                - amountCents
+                                - taxCents
+                                - totalCents
+                              additionalProperties: false
+                            - type: "null"
                       required:
                         - id
                         - number
@@ -12544,8 +13238,50 @@ paths:
                                 - venmo
                             - type: "null"
                         isUnpaid:
-                          description: "Only in `closed`: its invoice was sent and is not paid. False without job.close"
+                          description:
+                            "Only in `closed`: closed as not paid, or its invoice was sent and is not paid. False
+                            without job.close"
                           type: boolean
+                        notPaid:
+                          description:
+                            A job closed as not paid, until markJobPaid; null on any other job. Left out by an API
+                            from before it
+                          anyOf:
+                            - type: object
+                              properties:
+                                amountCents:
+                                  anyOf:
+                                    - type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                  description: "The price before tax; null: no price yet"
+                                taxBasisPoints:
+                                  description: "Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one"
+                                  anyOf:
+                                    - type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                taxCents:
+                                  anyOf:
+                                    - type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                totalCents:
+                                  anyOf:
+                                    - type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                  description: What the customer owes, tax too
+                              required:
+                                - amountCents
+                                - taxCents
+                                - totalCents
+                              additionalProperties: false
+                            - type: "null"
                       required:
                         - id
                         - number
@@ -12668,8 +13404,50 @@ paths:
                                 - venmo
                             - type: "null"
                         isUnpaid:
-                          description: "Only in `closed`: its invoice was sent and is not paid. False without job.close"
+                          description:
+                            "Only in `closed`: closed as not paid, or its invoice was sent and is not paid. False
+                            without job.close"
                           type: boolean
+                        notPaid:
+                          description:
+                            A job closed as not paid, until markJobPaid; null on any other job. Left out by an API
+                            from before it
+                          anyOf:
+                            - type: object
+                              properties:
+                                amountCents:
+                                  anyOf:
+                                    - type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                  description: "The price before tax; null: no price yet"
+                                taxBasisPoints:
+                                  description: "Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one"
+                                  anyOf:
+                                    - type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                taxCents:
+                                  anyOf:
+                                    - type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                totalCents:
+                                  anyOf:
+                                    - type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                  description: What the customer owes, tax too
+                              required:
+                                - amountCents
+                                - taxCents
+                                - totalCents
+                              additionalProperties: false
+                            - type: "null"
                       required:
                         - id
                         - number
@@ -12805,8 +13583,50 @@ paths:
                                         - venmo
                                     - type: "null"
                                 isUnpaid:
-                                  description: "Only in `closed`: its invoice was sent and is not paid. False without job.close"
+                                  description:
+                                    "Only in `closed`: closed as not paid, or its invoice was sent and is not paid. False
+                                    without job.close"
                                   type: boolean
+                                notPaid:
+                                  description:
+                                    A job closed as not paid, until markJobPaid; null on any other job. Left out by an API
+                                    from before it
+                                  anyOf:
+                                    - type: object
+                                      properties:
+                                        amountCents:
+                                          anyOf:
+                                            - type: integer
+                                              minimum: -9007199254740991
+                                              maximum: 9007199254740991
+                                            - type: "null"
+                                          description: "The price before tax; null: no price yet"
+                                        taxBasisPoints:
+                                          description: "Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one"
+                                          anyOf:
+                                            - type: integer
+                                              minimum: -9007199254740991
+                                              maximum: 9007199254740991
+                                            - type: "null"
+                                        taxCents:
+                                          anyOf:
+                                            - type: integer
+                                              minimum: -9007199254740991
+                                              maximum: 9007199254740991
+                                            - type: "null"
+                                        totalCents:
+                                          anyOf:
+                                            - type: integer
+                                              minimum: -9007199254740991
+                                              maximum: 9007199254740991
+                                            - type: "null"
+                                          description: What the customer owes, tax too
+                                      required:
+                                        - amountCents
+                                        - taxCents
+                                        - totalCents
+                                      additionalProperties: false
+                                    - type: "null"
                               required:
                                 - id
                                 - number
@@ -12949,8 +13769,50 @@ paths:
                                         - venmo
                                     - type: "null"
                                 isUnpaid:
-                                  description: "Only in `closed`: its invoice was sent and is not paid. False without job.close"
+                                  description:
+                                    "Only in `closed`: closed as not paid, or its invoice was sent and is not paid. False
+                                    without job.close"
                                   type: boolean
+                                notPaid:
+                                  description:
+                                    A job closed as not paid, until markJobPaid; null on any other job. Left out by an API
+                                    from before it
+                                  anyOf:
+                                    - type: object
+                                      properties:
+                                        amountCents:
+                                          anyOf:
+                                            - type: integer
+                                              minimum: -9007199254740991
+                                              maximum: 9007199254740991
+                                            - type: "null"
+                                          description: "The price before tax; null: no price yet"
+                                        taxBasisPoints:
+                                          description: "Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one"
+                                          anyOf:
+                                            - type: integer
+                                              minimum: -9007199254740991
+                                              maximum: 9007199254740991
+                                            - type: "null"
+                                        taxCents:
+                                          anyOf:
+                                            - type: integer
+                                              minimum: -9007199254740991
+                                              maximum: 9007199254740991
+                                            - type: "null"
+                                        totalCents:
+                                          anyOf:
+                                            - type: integer
+                                              minimum: -9007199254740991
+                                              maximum: 9007199254740991
+                                            - type: "null"
+                                          description: What the customer owes, tax too
+                                      required:
+                                        - amountCents
+                                        - taxCents
+                                        - totalCents
+                                      additionalProperties: false
+                                    - type: "null"
                               required:
                                 - id
                                 - number
@@ -13081,8 +13943,50 @@ paths:
                                         - venmo
                                     - type: "null"
                                 isUnpaid:
-                                  description: "Only in `closed`: its invoice was sent and is not paid. False without job.close"
+                                  description:
+                                    "Only in `closed`: closed as not paid, or its invoice was sent and is not paid. False
+                                    without job.close"
                                   type: boolean
+                                notPaid:
+                                  description:
+                                    A job closed as not paid, until markJobPaid; null on any other job. Left out by an API
+                                    from before it
+                                  anyOf:
+                                    - type: object
+                                      properties:
+                                        amountCents:
+                                          anyOf:
+                                            - type: integer
+                                              minimum: -9007199254740991
+                                              maximum: 9007199254740991
+                                            - type: "null"
+                                          description: "The price before tax; null: no price yet"
+                                        taxBasisPoints:
+                                          description: "Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one"
+                                          anyOf:
+                                            - type: integer
+                                              minimum: -9007199254740991
+                                              maximum: 9007199254740991
+                                            - type: "null"
+                                        taxCents:
+                                          anyOf:
+                                            - type: integer
+                                              minimum: -9007199254740991
+                                              maximum: 9007199254740991
+                                            - type: "null"
+                                        totalCents:
+                                          anyOf:
+                                            - type: integer
+                                              minimum: -9007199254740991
+                                              maximum: 9007199254740991
+                                            - type: "null"
+                                          description: What the customer owes, tax too
+                                      required:
+                                        - amountCents
+                                        - taxCents
+                                        - totalCents
+                                      additionalProperties: false
+                                    - type: "null"
                               required:
                                 - id
                                 - number
@@ -13231,8 +14135,50 @@ paths:
                                         - venmo
                                     - type: "null"
                                 isUnpaid:
-                                  description: "Only in `closed`: its invoice was sent and is not paid. False without job.close"
+                                  description:
+                                    "Only in `closed`: closed as not paid, or its invoice was sent and is not paid. False
+                                    without job.close"
                                   type: boolean
+                                notPaid:
+                                  description:
+                                    A job closed as not paid, until markJobPaid; null on any other job. Left out by an API
+                                    from before it
+                                  anyOf:
+                                    - type: object
+                                      properties:
+                                        amountCents:
+                                          anyOf:
+                                            - type: integer
+                                              minimum: -9007199254740991
+                                              maximum: 9007199254740991
+                                            - type: "null"
+                                          description: "The price before tax; null: no price yet"
+                                        taxBasisPoints:
+                                          description: "Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one"
+                                          anyOf:
+                                            - type: integer
+                                              minimum: -9007199254740991
+                                              maximum: 9007199254740991
+                                            - type: "null"
+                                        taxCents:
+                                          anyOf:
+                                            - type: integer
+                                              minimum: -9007199254740991
+                                              maximum: 9007199254740991
+                                            - type: "null"
+                                        totalCents:
+                                          anyOf:
+                                            - type: integer
+                                              minimum: -9007199254740991
+                                              maximum: 9007199254740991
+                                            - type: "null"
+                                          description: What the customer owes, tax too
+                                      required:
+                                        - amountCents
+                                        - taxCents
+                                        - totalCents
+                                      additionalProperties: false
+                                    - type: "null"
                               required:
                                 - id
                                 - number
@@ -13328,8 +14274,9 @@ paths:
                         additionalProperties: false
                       - type: "null"
                     description:
-                      Done jobs' invoices sent more than 7 days ago and not marked paid. Null when none, or
-                      without job.close. Not in needsYou or needsYouCount
+                      Done jobs not paid for more than 7 days, since the invoice was sent or the job closed
+                      as not paid. Each job once. Null when none, or without job.close. Not in
+                      needsYou or needsYouCount
                   comingUp:
                     type: object
                     properties:
@@ -13442,8 +14389,50 @@ paths:
                                     - venmo
                                 - type: "null"
                             isUnpaid:
-                              description: "Only in `closed`: its invoice was sent and is not paid. False without job.close"
+                              description:
+                                "Only in `closed`: closed as not paid, or its invoice was sent and is not paid. False
+                                without job.close"
                               type: boolean
+                            notPaid:
+                              description:
+                                A job closed as not paid, until markJobPaid; null on any other job. Left out by an API
+                                from before it
+                              anyOf:
+                                - type: object
+                                  properties:
+                                    amountCents:
+                                      anyOf:
+                                        - type: integer
+                                          minimum: -9007199254740991
+                                          maximum: 9007199254740991
+                                        - type: "null"
+                                      description: "The price before tax; null: no price yet"
+                                    taxBasisPoints:
+                                      description: "Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one"
+                                      anyOf:
+                                        - type: integer
+                                          minimum: -9007199254740991
+                                          maximum: 9007199254740991
+                                        - type: "null"
+                                    taxCents:
+                                      anyOf:
+                                        - type: integer
+                                          minimum: -9007199254740991
+                                          maximum: 9007199254740991
+                                        - type: "null"
+                                    totalCents:
+                                      anyOf:
+                                        - type: integer
+                                          minimum: -9007199254740991
+                                          maximum: 9007199254740991
+                                        - type: "null"
+                                      description: What the customer owes, tax too
+                                  required:
+                                    - amountCents
+                                    - taxCents
+                                    - totalCents
+                                  additionalProperties: false
+                                - type: "null"
                           required:
                             - id
                             - number
@@ -13600,8 +14589,50 @@ paths:
                                             - venmo
                                         - type: "null"
                                     isUnpaid:
-                                      description: "Only in `closed`: its invoice was sent and is not paid. False without job.close"
+                                      description:
+                                        "Only in `closed`: closed as not paid, or its invoice was sent and is not paid. False
+                                        without job.close"
                                       type: boolean
+                                    notPaid:
+                                      description:
+                                        A job closed as not paid, until markJobPaid; null on any other job. Left out by an API
+                                        from before it
+                                      anyOf:
+                                        - type: object
+                                          properties:
+                                            amountCents:
+                                              anyOf:
+                                                - type: integer
+                                                  minimum: -9007199254740991
+                                                  maximum: 9007199254740991
+                                                - type: "null"
+                                              description: "The price before tax; null: no price yet"
+                                            taxBasisPoints:
+                                              description: "Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one"
+                                              anyOf:
+                                                - type: integer
+                                                  minimum: -9007199254740991
+                                                  maximum: 9007199254740991
+                                                - type: "null"
+                                            taxCents:
+                                              anyOf:
+                                                - type: integer
+                                                  minimum: -9007199254740991
+                                                  maximum: 9007199254740991
+                                                - type: "null"
+                                            totalCents:
+                                              anyOf:
+                                                - type: integer
+                                                  minimum: -9007199254740991
+                                                  maximum: 9007199254740991
+                                                - type: "null"
+                                              description: What the customer owes, tax too
+                                          required:
+                                            - amountCents
+                                            - taxCents
+                                            - totalCents
+                                          additionalProperties: false
+                                        - type: "null"
                                   required:
                                     - id
                                     - number
@@ -14591,7 +15622,7 @@ paths:
                   format: date-time
                   pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                 unpaid:
-                  description: Only jobs with a sent invoice not marked paid
+                  description: Only jobs closed as not paid, or with a sent invoice not marked paid
                   type: boolean
                   const: true
       responses:
@@ -14734,7 +15765,47 @@ paths:
                                 - totalCents
                               additionalProperties: false
                             - type: "null"
-                          description: Null when nothing is owed, and without job.close in the business
+                          description: Null when no sent invoice waits, and without job.close in the business
+                        notPaid:
+                          description:
+                            A job closed as not paid, until markJobPaid; null on any other job. Left out by an API
+                            from before it
+                          anyOf:
+                            - type: object
+                              properties:
+                                amountCents:
+                                  anyOf:
+                                    - type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                  description: "The price before tax; null: no price yet"
+                                taxBasisPoints:
+                                  description: "Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one"
+                                  anyOf:
+                                    - type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                taxCents:
+                                  anyOf:
+                                    - type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                totalCents:
+                                  anyOf:
+                                    - type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                  description: What the customer owes, tax too
+                              required:
+                                - amountCents
+                                - taxCents
+                                - totalCents
+                              additionalProperties: false
+                            - type: "null"
                         imported:
                           description: "true: from an owner's file; its time is not known"
                           type: boolean
@@ -14804,7 +15875,7 @@ paths:
                           type: integer
                           minimum: -9007199254740991
                           maximum: 9007199254740991
-                          description: Sum of the unpaid invoices of the matching jobs
+                          description: "What the matching jobs not paid yet owe: the sent invoice, else the job"
                       required:
                         - businessId
                         - jobs
@@ -15051,7 +16122,7 @@ paths:
                   format: date-time
                   pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                 unpaid:
-                  description: Only jobs with a sent invoice not marked paid
+                  description: Only jobs closed as not paid, or with a sent invoice not marked paid
                   type: boolean
                   const: true
                 number:
@@ -15218,7 +16289,47 @@ paths:
                                 - totalCents
                               additionalProperties: false
                             - type: "null"
-                          description: Null when nothing is owed, and without job.close in the business
+                          description: Null when no sent invoice waits, and without job.close in the business
+                        notPaid:
+                          description:
+                            A job closed as not paid, until markJobPaid; null on any other job. Left out by an API
+                            from before it
+                          anyOf:
+                            - type: object
+                              properties:
+                                amountCents:
+                                  anyOf:
+                                    - type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                  description: "The price before tax; null: no price yet"
+                                taxBasisPoints:
+                                  description: "Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one"
+                                  anyOf:
+                                    - type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                taxCents:
+                                  anyOf:
+                                    - type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                totalCents:
+                                  anyOf:
+                                    - type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                  description: What the customer owes, tax too
+                              required:
+                                - amountCents
+                                - taxCents
+                                - totalCents
+                              additionalProperties: false
+                            - type: "null"
                         imported:
                           description: "true: from an owner's file; its time is not known"
                           type: boolean
@@ -15347,7 +16458,7 @@ paths:
                         type: integer
                         minimum: -9007199254740991
                         maximum: 9007199254740991
-                        description: Unpaid invoices; 0 without withUnpaid
+                        description: Unpaid invoices and jobs closed as not paid; 0 without withUnpaid
                       stillToDoCents:
                         type: integer
                         minimum: -9007199254740991
@@ -28846,7 +29957,7 @@ paths:
                   format: date-time
                   pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                 unpaid:
-                  description: Only jobs with a sent invoice not marked paid
+                  description: Only jobs closed as not paid, or with a sent invoice not marked paid
                   type: boolean
                   const: true
       responses:
@@ -29132,7 +30243,7 @@ paths:
                   format: date-time
                   pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                 unpaid:
-                  description: Only jobs with a sent invoice not marked paid
+                  description: Only jobs closed as not paid, or with a sent invoice not marked paid
                   type: boolean
                   const: true
                 id:
@@ -38491,6 +39602,9 @@ paths:
             invoice_paid: A version of this invoice is paid
 
 
+            job_not_paid: Its job was closed as not paid: markJobPaid marks both paid
+
+
             invoice_changed: The invoice changed after updatedAt: read it again
           content:
             application/json:
@@ -39347,6 +40461,9 @@ paths:
 
 
             invoice_paid: A version of this invoice is paid
+
+
+            job_not_paid: Its job was closed as not paid: markJobPaid marks both paid
           content:
             application/json:
               schema:

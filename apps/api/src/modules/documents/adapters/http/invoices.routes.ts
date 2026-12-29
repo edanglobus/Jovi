@@ -43,6 +43,11 @@ const refusals: Record<InvoiceRefusal, () => AppError> = {
   invoice_frozen: () =>
     conflict("invoice_frozen", "Once sent, this invoice can't be changed. Make a new version"),
   invoice_paid: () => conflict("invoice_paid", "This invoice is paid already"),
+  job_not_paid: () =>
+    conflict(
+      "job_not_paid",
+      "The job is not paid yet. Mark the job as paid, and the invoice follows",
+    ),
   invoice_canceled: () => conflict("invoice_canceled", "This invoice was canceled. Make a new one"),
   invoice_changed: () =>
     conflict("invoice_changed", "The invoice changed. Read it again, then try again"),
