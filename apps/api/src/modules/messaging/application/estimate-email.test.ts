@@ -191,14 +191,15 @@ describe("estimate email", () => {
     const link = LINK.exec(email.text)?.[0];
     expect(link).toBeDefined();
     expect(email.html).toContain(`href="${link}"`);
+    expect(email.html).toMatch(/font-size:36px[^>]*>\$469\.81<[^$]*>Estimate E-1007 · Good until/);
     for (const part of [email.text, email.html]) {
       for (const words of [
         "Hi Sarah,",
         "12 Oak St",
         "E-1007",
         "$469.81",
-        "Valid until Jan 21, 2027",
-        "View and approve",
+        "Good until Jan 21, 2027",
+        "See it and say yes",
         "Questions? Call 512-555-0100.",
         "412 7th St",
         "Austin, TX 78701",

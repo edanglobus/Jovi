@@ -108,6 +108,21 @@ export const resendTo = (
 ) =>
   getApi().call(sendOffers, { params: { jobId }, body: { businessId, techIds }, idempotencyKey });
 
+/** Asks the techs picked in a line (B944); one who takes no jobs then is left out. */
+export const askSeveral = async (
+  businessId: string,
+  jobId: string,
+  techIds: string[],
+  idempotencyKey: string,
+) =>
+  valueOrThrow(
+    await getApi().call(sendOffers, {
+      params: { jobId },
+      body: { businessId, techIds, only: "taking_offers" },
+      idempotencyKey,
+    }),
+  );
+
 /** Who is free for the job's time (Choose a tech, B255). The API names an erased person "". */
 export const readFreeTechs = async (businessId: string, jobId: string) => {
   const free = valueOrThrow(

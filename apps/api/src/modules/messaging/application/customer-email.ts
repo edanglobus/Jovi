@@ -6,7 +6,7 @@
 // 2026-12-21-0730-business-logo
 import { legalUrls } from "@jovi/shared";
 import { emailPage } from "../../../platform/email-html";
-import { htmlFooter, textFooter } from "./email-footer";
+import { htmlFooter, questionsLine, textFooter } from "./email-footer";
 import type { CustomerEmailMessage, EmailRepo, PostalAddress } from "./ports";
 
 export interface CustomerEmail {
@@ -15,8 +15,8 @@ export interface CustomerEmail {
   kind: "receipt" | "invoice" | "estimate" | "review_request" | "on_the_way";
   subject: string;
   text: string;
-  /** The heading, and html made by platform/email-html.ts. */
-  html?: { title: string; body: string } | undefined;
+  /** The heading, if any, and html made by platform/email-html.ts. */
+  html?: { title?: string; body: string } | undefined;
   /** From `ReplyAddress`. Required, so a new kind of email can't forget it. */
   replyTo: string | null;
   idempotencyKey: string;
@@ -56,12 +56,14 @@ export interface EmailBusiness {
   name: string;
   address: PostalAddress | null;
   suppressed: boolean;
+  /** Where a customer may call; not every email's facts have it. */
+  phone?: string | null;
   /** B148: the business's logo, shown at the top of the html part. */
   logoId?: string | null;
 }
 
 /**
- * Adds the footer, the sender and the frame, with the logo when the business has one and the logo
+ * Adds how to ask, the footer, the sender and the frame, with the logo when the business has one and the logo
  * link is on, or skips (no postal address, or unsubscribed).
  */
 export function composeCustomerEmail(
@@ -77,19 +79,24 @@ export function composeCustomerEmail(
   const url = unsubscribeUrl(email.businessId, to);
   const links = { unsubscribe: url, privacy: legalUrls(webAddress)?.privacy ?? null };
   const logo = sender.logoId && logoUrl ? logoUrl(email.businessId, sender.logoId) : null;
+  const questions = questionsLine(sender.phone ?? null, email.replyTo !== null);
   return {
     outcome: "ready",
     message: {
       to,
       subject: email.subject,
-      text: `${email.text}\n\n${textFooter(sender.name, sender.address, links)}`,
+      text: [
+        email.text,
+        ...(questions ? [questions] : []),
+        textFooter(sender.name, sender.address, links),
+      ].join("\n\n"),
       ...(email.html === undefined
         ? {}
         : {
             html: emailPage({
               from: { name: sender.name, logoUrl: logo },
               ...email.html,
-              footer: htmlFooter(sender.name, sender.address, links),
+              footer: htmlFooter(sender.name, sender.address, links, questions),
             }),
           }),
       senderName: sender.name,

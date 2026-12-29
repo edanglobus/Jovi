@@ -327,7 +327,7 @@ describe("receipt email", () => {
     expect(text.endsWith(footerOf("Lock Pros", url))).toBe(true);
   });
 
-  it("Given that email, when its html is read, then it has the same lines, the receipt link as a link, and the B125 footer", async () => {
+  it("Given that email, when its html is read, then it has the amount and what it was for, the receipt link as a link, and the B125 footer", async () => {
     const { deliver, sent } = setup();
 
     await deliver();
@@ -339,11 +339,11 @@ describe("receipt email", () => {
     let from = 0;
     for (const part of [
       "Thanks for choosing Lock Pros.",
+      ">$370.00<",
       "Lockout",
-      "Dec 17, 2026",
-      "$370.00 paid",
+      "Paid on Dec 17, 2026",
       `href="${link}"`,
-      "See your receipt",
+      "Open the receipt",
       "412 7th St, Suite 2",
       "Austin, TX 78701",
       "You get this email because you gave your email to Lock Pros.",

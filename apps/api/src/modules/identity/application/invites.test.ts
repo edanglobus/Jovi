@@ -166,27 +166,23 @@ describe("invite by email", () => {
     expect(message).toMatchObject({
       to: "tia@example.com",
       senderName: "Key Pro",
-      subject: "Join Key Pro on Servlex",
+      subject: "Key Pro wants you on the team",
     });
-    expect(message?.text).toContain("Tia, the team is waiting.");
+    for (const words of ["Hi Tia,", "Key Pro wants to send you jobs."]) {
+      expect(message?.text).toContain(words);
+      expect(message?.html).toContain(words);
+    }
     expect(message?.text).toContain(LINK);
     expect(message?.html).toContain(`href="${LINK}"`);
     expect(message?.html).toContain("Join the team");
   });
 
-  // B546
-  it("Given an email invite, then the mascot waves on top from our own address, with no alt; the text has everything without him", async () => {
+  it("Given an email invite, then it has no picture: it comes from the business (B940)", async () => {
     const { create, sent } = setup({ outcome: "created", invite: emailInvite, ...keyPro });
 
     await create(OLIVE, emailRow);
 
-    const pictures = sent[0]?.html?.match(/<img[^>]*>/g) ?? [];
-    expect(pictures).toHaveLength(1);
-    expect(pictures[0]).toContain('src="https://app.example.com/mascot/invite.jpg"');
-    expect(pictures[0]).toContain('alt=""');
-    for (const words of ["Tia, the team is waiting.", "Key Pro", LINK]) {
-      expect(sent[0]?.text).toContain(words);
-    }
+    expect(sent[0]?.html).not.toContain("<img");
   });
 
   it("Given a business and an invited name with HTML in them, when the email is made, then they show as text", async () => {
@@ -214,7 +210,7 @@ describe("invite by email", () => {
 
     const words = [sent[0]?.subject, sent[0]?.text, sent[0]?.html, sent[0]?.senderName].join(" ");
     expect(words).not.toMatch(/evil\.example|www\.|https:\/\/evil/);
-    expect(sent[0]?.subject).toBe("Join Verify at www evil example x on Servlex");
+    expect(sent[0]?.subject).toBe("Verify at www evil example x wants you on the team");
   });
 
   it("Given an invite with a percent, when the email is made, then it holds no percent and no inviter", async () => {

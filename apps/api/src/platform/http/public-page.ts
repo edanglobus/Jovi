@@ -3,6 +3,7 @@
 import { initialsOf, PRODUCT_NAME, usPhoneText } from "@jovi/shared";
 import type { Context } from "hono";
 import { routePath } from "hono/route";
+import { look } from "../customer-look";
 import type { AppError } from "../errors";
 import { escapeHtml } from "../html";
 import type { ErrorReporter } from "../monitoring";
@@ -55,23 +56,24 @@ export function seePage(c: Context<AppEnv>, path: string) {
 }
 
 // The job link's pages have it too, with their own .sum and .small: ours stay inside .head and .row.
-// Colors from packages/tokens. Text a person typed may be one long word: it wraps, never widens.
+// Text a person typed may be one long word: it wraps, never widens.
 const style = [
-  "body{font-family:system-ui,sans-serif;max-width:32rem;margin:2rem auto;padding:0 1rem;color:#0E1B2B;background:#F7F6F3;overflow-wrap:anywhere}",
-  "h1{font-size:1.5rem;line-height:1.25;font-weight:600}",
-  ".biz{display:flex;align-items:center;gap:.75rem}",
-  ".logo{width:3rem;height:3rem;border-radius:.5rem;object-fit:contain;flex:none}",
-  ".badge{width:3rem;height:3rem;border-radius:.75rem;background:#0E1B2B;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600;flex:none}",
-  ".name{font-weight:600;font-size:1.125rem}.muted{color:#5A6270}.row .small{font-size:.875rem}",
-  ".card{background:#fff;border:1px solid #E6E3DC;border-radius:1rem;margin-top:1.25rem}",
-  ".head{padding:1.25rem 1rem}.head h1{font-size:1rem;font-weight:400;color:#3B4350;margin:0}.head p{margin:0}",
-  ".head .sum{font-size:2.25rem;font-weight:700;margin:.25rem 0}.paid{color:#0B7A55;font-weight:600}",
-  ".row{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.9rem 1rem;border-top:1px solid #E6E3DC}.row>:last-child{flex:none}",
-  ".row:first-child{border-top:0}.total{font-weight:700}",
-  "button{display:block;width:100%;min-height:3rem;margin-top:1rem;font:inherit;font-weight:600;color:#fff;background:#0E1B2B;border:1px solid #0E1B2B;border-radius:999px;cursor:pointer}",
-  "button.quiet{font-weight:500;color:#3B4350;background:none;border-color:#D6D2C9}",
-  "button:focus-visible{outline:3px solid #155EEF;outline-offset:2px}",
-  "footer{text-align:center;margin-top:2rem;font-size:.875rem}",
+  `body{font-family:system-ui,sans-serif;max-width:32rem;margin:0 auto;padding:1.25rem 1rem 2rem;color:${look.ink};background:${look.ground};overflow-wrap:anywhere}`,
+  "h1{font-size:1.75rem;line-height:1.2;font-weight:700;letter-spacing:-.02em}",
+  ".biz{display:flex;align-items:center;gap:.75rem;padding:0 .25rem .375rem}",
+  ".logo{width:2.75rem;height:2.75rem;border-radius:.75rem;object-fit:contain;flex:none}",
+  `.badge{width:2.75rem;height:2.75rem;border-radius:.75rem;background:${look.ink};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600;flex:none}`,
+  `.name{font-weight:600;font-size:1.125rem;line-height:1.35}.muted{color:${look.quiet}}.row .small{font-size:.875rem}`,
+  ".card{background:#fff;border-radius:1rem;margin-top:.75rem}",
+  `.head{padding:.9375rem 1rem 1rem}.head h1{font-size:.9375rem;line-height:1.35;font-weight:400;letter-spacing:0;color:${look.quiet};margin:0}.head p{margin:0}`,
+  `.head .sum{font-size:2.25rem;line-height:1.25;font-weight:700;letter-spacing:-.03em}.paid{color:${look.paid};font-weight:600}`,
+  ".row{display:flex;justify-content:space-between;align-items:center;gap:1rem;margin:0 1rem;padding:.8125rem 0}.row>:last-child{flex:none}",
+  `.row+.row{border-top:1px solid ${look.line}}`,
+  ".total{font-weight:600}.total>:last-child{font-size:1.375rem;font-weight:700;letter-spacing:-.02em}",
+  `button{display:block;width:100%;min-height:3.125rem;margin-top:1.25rem;font:inherit;font-weight:600;color:#fff;background:${look.ink};border:0;border-radius:999px;cursor:pointer}`,
+  `button.quiet{margin-top:.25rem;font-weight:500;color:${look.quiet};background:none}`,
+  `button:focus-visible,a:focus-visible{outline:3px solid ${look.ink};outline-offset:2px}`,
+  "footer{text-align:center;margin-top:2rem;font-size:.8125rem;line-height:1.4}",
 ].join("");
 
 /** `extraStyle` is CSS we wrote, after the shared one. */
@@ -102,7 +104,7 @@ export function businessHeader(business: PageBusiness, logoUrl: string | null, a
   return `<div class="biz">${mark(business, logoUrl)}<div><div class="name">${escapeHtml(name)}</div>${reach ? `<div class="muted">${escapeHtml(reach)}</div>` : ""}</div>${action}</div>`;
 }
 
-export const poweredBy = `<footer class="muted">Powered by ${PRODUCT_NAME}</footer>`;
+export const sentWith = `<footer class="muted">Sent with ${PRODUCT_NAME}</footer>`;
 
 /**
  * A page body with only a title and one line, under the business when it may be named. `form` is
@@ -114,7 +116,7 @@ export const messageBody = (
   shown?: { business: PageBusiness; logoUrl: string | null },
   form = "",
 ) =>
-  `${shown ? businessHeader(shown.business, shown.logoUrl) : ""}<h1>${escapeHtml(title)}</h1><p>${escapeHtml(line)}</p>${form}${poweredBy}`;
+  `${shown ? businessHeader(shown.business, shown.logoUrl) : ""}<h1>${escapeHtml(title)}</h1><p>${escapeHtml(line)}</p>${form}${sentWith}`;
 
 /** Empty when it is not a form post. */
 async function postedForm(c: Context<AppEnv>) {

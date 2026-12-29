@@ -71,6 +71,16 @@ const pill = (name: string) => {
 const pills = () => [...document.querySelectorAll('[role="radio"]')].map(words);
 const pickedPill = () => words(document.querySelector('[role="radio"][aria-checked="true"]'));
 const names = () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+const right = async (on: Element, pointerType = "mouse") => {
+  const init = { bubbles: true, cancelable: true, button: 2, pointerType };
+  const event = new PointerEvent("contextmenu", init);
+  await act(async () => {
+    on.dispatchEvent(event);
+  });
+  await settle();
+  return event;
+};
+
 const pick = async (name: string) => {
   const one = names().find((item) => words(item).includes(name));
   if (!one) throw new Error(`no name ${name}`);
@@ -421,18 +431,97 @@ describe("Jobs in the new look: giving a job", () => {
 });
 
 // B927: several jobs chosen in the list.
+describe("Jobs in the new look: asking several techs", () => {
+  const boxes = () => [...document.querySelectorAll<HTMLElement>('[role="menuitemcheckbox"]')];
+  const item = (name: string) => names().find((one) => words(one).includes(name)) ?? null;
+  const ask = async () => {
+    await open(
+      <Messages>
+        <JobsPage />
+      </Messages>,
+    );
+    await press(named(lineOf("Kevin Brooks"), "Assign Kevin Brooks"));
+    await pick("Ask several");
+  };
+
+  beforeEach(() => {
+    api.table = () => page([kevin(), job()]);
+    api.answers.sendOffers = (input) =>
+      ok({ job: {}, offers: [], skipped: [], askedTechIds: input.body?.techIds });
+  });
+
+  it("Given two names are picked, then both are asked at once and one message says how many", async () => {
+    await ask();
+    expect(boxes()).toHaveLength(2);
+    expect(document.activeElement).toBe(boxes()[0]);
+    expect(item("Pick who to ask")?.getAttribute("aria-disabled")).toBe("true");
+
+    for (const box of boxes()) await press(box);
+    expect(boxes().map((box) => box.getAttribute("aria-checked"))).toEqual(["true", "true"]);
+    await pick("Ask 2 techs");
+
+    expect(sentTo("sendOffers")).toHaveLength(1);
+    expect(sentTo("sendOffers")[0]?.input.body).toMatchObject({ only: "taking_offers" });
+    expect(sentTo("sendOffers")[0]?.input.body?.techIds).toHaveLength(2);
+    expect(sentTo("assignJob")).toHaveLength(0);
+    await vi.waitFor(() => expect(shown()).toContain("Kevin Brooks: 2 techs asked"));
+  });
+
+  it("Given someone took the job meanwhile, then it says that nobody was asked and why", async () => {
+    api.answers.sendOffers = () => failed("job_not_open");
+    await ask();
+    await press(boxes()[0] ?? null);
+    await pick("Ask 1 tech");
+
+    await vi.waitFor(() => expect(shown()).toContain("Couldn't send Kevin Brooks."));
+  });
+
+  it("Given no answer, another job asked, then the first again, then the first has the same key", async () => {
+    const ana = job({ customerName: "Ana Ruiz", techId: null, techName: null, status: "new" });
+    const both = [kevin(), ana];
+    api.table = () => page(both);
+    api.answers.sendOffers = () => failed("service_unavailable");
+    await ask();
+    const askFirst = async (name: string) => {
+      await press(named(lineOf(name), `Assign ${name}`));
+      await pick("Ask several");
+      await press(boxes()[0] ?? null);
+      await pick("Ask 1 tech");
+      await settle();
+    };
+    await press(boxes()[0] ?? null);
+    await pick("Ask 1 tech");
+    await settle();
+    await askFirst("Ana Ruiz");
+    await askFirst("Kevin Brooks");
+
+    const [first, other, again] = sentTo("sendOffers").map(({ input }) => input.idempotencyKey);
+    expect(again).toBe(first);
+    expect(other).not.toBe(first);
+  });
+
+  it("Given the API asked none of them, then it doesn't say that it worked", async () => {
+    api.answers.sendOffers = () => ok({ job: {}, offers: [], skipped: [], askedTechIds: [] });
+    await ask();
+    await press(boxes()[0] ?? null);
+    await pick("Ask 1 tech");
+
+    await vi.waitFor(() => expect(shown()).toContain("Kevin Brooks: nobody was asked."));
+  });
+
+  it("Given a job that has its tech, then its list has no Ask several", async () => {
+    await open(<JobsPage />);
+    await right(lineOf("Omar Haddad"));
+    await pick("Change tech");
+    await vi.waitFor(() => expect(names().map(words).join(" ")).toContain("Mike"));
+
+    expect(item("Ask several")).toBeNull();
+  });
+});
+
 describe("Jobs in the new look: the right button of the mouse", () => {
   const menu = () => document.querySelector<HTMLElement>('[role="menu"]');
   const labels = () => [...(menu()?.querySelectorAll('[role="menuitem"]') ?? [])].map(words);
-  const right = async (on: Element, pointerType = "mouse") => {
-    const init = { bubbles: true, cancelable: true, button: 2, pointerType };
-    const event = new PointerEvent("contextmenu", init);
-    await act(async () => {
-      on.dispatchEvent(event);
-    });
-    await settle();
-    return event;
-  };
   const question = () => document.querySelector<HTMLElement>('[role="alertdialog"]');
 
   beforeEach(() => {
@@ -464,6 +553,25 @@ describe("Jobs in the new look: the right button of the mouse", () => {
 
     expect(event.defaultPrevented).toBe(false);
     expect(menu()).toBeNull();
+  });
+
+  it("Given a job with a tech, then Change tech opens the list of who else can go", async () => {
+    await open(<JobsPage />);
+    await right(lineOf("Omar Haddad"));
+    await pick("Change tech");
+
+    await vi.waitFor(() => expect(words(menu())).toContain("Mike"));
+  });
+
+  it("Given an invoice nobody paid, then Mark paid asks how it was paid", async () => {
+    api.table = () => page([unpaidGrace()]);
+    await open(<JobsPage />);
+    await press(pill("Not paid"));
+    await right(lineOf("Grace Kim"));
+    await pick("Mark paid");
+
+    expect(document.querySelector('[role="alertdialog"], [role="dialog"]')).not.toBeNull();
+    expect(sentTo("markInvoicePaid")).toHaveLength(0);
   });
 
   it("Given a long press of a finger, then the browser's own menu opens", async () => {

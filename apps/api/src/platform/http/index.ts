@@ -17,8 +17,8 @@ export {
   orDownPage,
   type PageBusiness,
   type PageStatus,
-  poweredBy,
   seePage,
+  sentWith,
 } from "./public-page";
 export { type RateCapOptions, rateCap } from "./rate-cap";
 export { mountRoute, type RouteInput, toHonoPath } from "./route";

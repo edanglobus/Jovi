@@ -7,7 +7,7 @@
 import { type Cents, formatMoney } from "@jovi/shared";
 import { z } from "zod";
 import type { EmailCap } from "../../../platform/email-cap";
-import { emailButton, emailLine } from "../../../platform/email-html";
+import { emailAmount, emailButton } from "../../../platform/email-html";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
 import {
@@ -96,7 +96,9 @@ export const sendReceipt =
       return;
     }
     const thanks = `Thanks for choosing ${facts.name}.`;
-    const line = `${facts.title} · ${receiptDate(facts.closedAt, facts.timeZone)} · ${formatMoney((facts.amountCents + facts.taxCents) as Cents)} paid`;
+    const day = receiptDate(facts.closedAt, facts.timeZone);
+    const total = formatMoney((facts.amountCents + facts.taxCents) as Cents);
+    const line = `${facts.title} · ${day} · ${total} paid`;
     const link = receiptUrl(event.businessId, jobId, facts.inbox);
     const key = sendKey("receipt", sendId ?? eventId, facts.inbox);
     const prepared = composeCustomerEmail(
@@ -107,7 +109,12 @@ export const sendReceipt =
         kind: "receipt",
         subject: `Your receipt from ${facts.name}`,
         text: [thanks, line, `Your receipt: ${link}`].join("\n\n"),
-        html: { title: thanks, body: emailLine(line) + emailButton("See your receipt", link) },
+        html: {
+          title: thanks,
+          body:
+            emailAmount(total, `${facts.title} · Paid on ${day}`) +
+            emailButton("Open the receipt", link),
+        },
         replyTo: await replyAddress(event.businessId),
         idempotencyKey: key,
       },

@@ -27,6 +27,7 @@ import { NoJobsYet } from "../components/NoJobsYet";
 import { LinkedJobBanner, StateBanner } from "../components/StateBanner";
 import { jobsPageDrill, type LinkedJob, linkedJob, linkedView, type PageDrill } from "../drill";
 import { filterChips } from "../filter-chips";
+import { type AskTechs, useAskTechs } from "../hooks/use-ask-techs";
 import { type CancelJobsView, useCancelJobs } from "../hooks/use-cancel-jobs";
 import { type GiveJob, type GiveTo, useGiveJob } from "../hooks/use-give-job";
 import { type GivenTogether, useGivenTogether } from "../hooks/use-given-together";
@@ -93,6 +94,7 @@ interface NewLook {
   onGiveMany: (jobs: readonly JobsTableRow[], to: GiveTo) => void;
   together: GivenTogether;
   cancelMany: CancelJobsView;
+  asking: AskTechs;
   onCopyAddress: (address: string) => void;
 }
 
@@ -340,6 +342,7 @@ function JobsOfBusiness({ jobs }: { jobs: ReturnType<typeof useJobs> }) {
   const cancelMany = useCancelJobs(shownId, (count) =>
     sayDone(t("jobs.choose.canceled", { count })),
   );
+  const asking = useAskTechs(shownId, sayDone);
   const { copy } = useCopy();
   const onCopyAddress = async (address: string) => {
     if (await copy("address", address)) sayDone(t("jobs.copy.addressCopied"));
@@ -393,6 +396,7 @@ function JobsOfBusiness({ jobs }: { jobs: ReturnType<typeof useJobs> }) {
               onGiveMany,
               together,
               cancelMany,
+              asking,
               onCopyAddress: (address) => void onCopyAddress(address),
             }
           : null
