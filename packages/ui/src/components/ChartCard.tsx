@@ -1,6 +1,7 @@
 // Phone ChartCard (design/v4/insights/phone-my-month.png): a card with a title in words and one chart.
 import type { ReactNode } from "react";
 import { Text, View } from "react-native";
+import { useNewGroups } from "../group-look";
 import { LINE_SHADOW } from "../shadows";
 
 export type ChartCardProps = {
@@ -19,14 +20,21 @@ export type ChartCardProps = {
 const TITLE = "font-sans text-title leading-[26px] text-text-primary";
 const AMOUNT =
   "font-sans text-[48px] leading-[56px] font-[600] tracking-[-0.03em] tabular-nums text-text-primary";
+/** The Servlex look: as the amount of an AmountCard, and the words under it are quiet. */
+const NEW_AMOUNT =
+  "font-sans text-[34px] leading-[41px] font-[700] tracking-[-0.02em] tabular-nums text-text-primary";
+const LINE = "mt-1 font-sans text-body font-[500] text-text-primary";
+const NEW_LINE = "font-sans text-body-small text-text-tertiary";
 
 function Head({ title, topic, line, tint, amount }: Omit<ChartCardProps, "children">) {
+  const isNew = useNewGroups();
   const isAmount = tint && amount;
+  const bigAmount = isNew ? NEW_AMOUNT : AMOUNT;
   return (
     <View>
       {topic ? (
         <Text
-          className={`font-sans text-text-secondary ${tint ? "text-body" : "text-body-small font-[500]"}`}
+          className={`font-sans text-text-secondary ${tint && !isNew ? "text-body" : "text-body-small font-[500]"}`}
         >
           {topic}
         </Text>
@@ -35,18 +43,35 @@ function Head({ title, topic, line, tint, amount }: Omit<ChartCardProps, "childr
         role="heading"
         // A big amount shrinks to its one line; a sentence wraps.
         {...(isAmount && { adjustsFontSizeToFit: true, numberOfLines: 1 })}
-        className={isAmount ? AMOUNT : TITLE}
+        className={isAmount ? bigAmount : TITLE}
       >
         {title}
       </Text>
-      {line ? (
-        <Text className="mt-1 font-sans text-body font-[500] text-text-primary">{line}</Text>
-      ) : null}
+      {line ? <Text className={isNew && tint ? NEW_LINE : LINE}>{line}</Text> : null}
     </View>
   );
 }
 
 export function ChartCard({ tint = false, amount = true, children, ...head }: ChartCardProps) {
+  const isNew = useNewGroups();
+  if (isNew && tint) {
+    return (
+      <View className="overflow-hidden rounded-sheet bg-bg-card">
+        <View className="px-4 pt-4 pb-4">
+          <Head {...head} tint amount={amount} />
+        </View>
+        {children}
+      </View>
+    );
+  }
+  if (isNew) {
+    return (
+      <View className="gap-4 rounded-sheet bg-bg-card p-4">
+        <Head {...head} />
+        {children}
+      </View>
+    );
+  }
   if (tint) {
     return (
       <View className="overflow-hidden rounded-phone-card border border-chart-busy-2 bg-chart-card-tint">

@@ -72,6 +72,13 @@ export function linesView(query: {
   };
 }
 
+/** False when the lines are of another amount than the one settled: a job closed since they were read. */
+export const explains = (
+  { lines, showMore }: Pick<LinesView, "lines" | "showMore">,
+  settles: number | undefined,
+): boolean =>
+  settles === undefined || showMore || lines.reduce((sum, { cents }) => sum + cents, 0) === settles;
+
 /**
  * What tapping a line does: with onAskFix (the tech's own balance, B69) a line with a job opens
  * "Question a line"; without it (the owner's by-tech screen) rows don't open anything.

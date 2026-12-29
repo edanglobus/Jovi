@@ -17,6 +17,8 @@ import { TextLink } from "./TextLink";
 
 export type SheetPageProps = {
   title: string;
+  /** A whole sentence as the title ("Mike gives you $834.75"): smaller, so it keeps to one line. */
+  isSentence?: boolean;
   /** A short state across from the title ("Draft saved"). */
   titleEnd?: string | undefined;
   /** One line under the title. */
@@ -46,6 +48,7 @@ const FILL = { flex: 1 } as const;
 
 export function SheetPage({
   title,
+  isSentence = false,
   titleEnd,
   subtitle,
   lead,
@@ -70,7 +73,7 @@ export function SheetPage({
         className={`gap-0.5 ${back} pb-3 ${isNew ? "px-5" : "px-4"}`}
         style={{ paddingTop: topInset + TOP }}
       >
-        <Head {...{ title, titleEnd, subtitle, action }} />
+        <Head {...{ title, isSentence, titleEnd, subtitle, action }} />
       </View>
       {/* Nested: Android's sheet would take the drag. "handled": a button works at the first press while typing. */}
       <ScrollView
@@ -110,10 +113,15 @@ export function SheetPage({
 
 function Head({
   title,
+  isSentence,
   titleEnd,
   subtitle,
   action,
-}: { [Key in "title" | "titleEnd" | "subtitle" | "action"]: SheetPageProps[Key] | undefined }) {
+}: {
+  [Key in "title" | "isSentence" | "titleEnd" | "subtitle" | "action"]:
+    | SheetPageProps[Key]
+    | undefined;
+}) {
   const isNew = useNewGroups();
   return (
     <>
@@ -123,7 +131,7 @@ function Head({
       >
         <Text
           role="heading"
-          className={`font-sans ${isNew ? "text-large-title" : "text-heading-2"} text-text-primary ${action ? "min-w-0 flex-1" : ""}`}
+          className={`font-sans ${isNew && !isSentence ? "text-large-title" : "text-heading-2"} text-text-primary ${action ? "min-w-0 flex-1" : ""}`}
         >
           {title}
         </Text>

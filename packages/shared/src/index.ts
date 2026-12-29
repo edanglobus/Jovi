@@ -117,6 +117,7 @@ export {
   calendarDay,
   calendarRequest,
   type DayBar,
+  daysBetween,
   firstFreeMinute,
   freeHourFrom,
   freeSpans,

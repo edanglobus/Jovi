@@ -353,6 +353,25 @@ Picture `6-jobs.webp`, "Calendar". Edan, 2026-12-29: "After you finish continue"
 - [x] Given loading, an error, no connection and a refused read, then each shows as today's page does
 - [x] Given the new look is off, then Calendar is today's page
 
+## Money and Insights on the phone (B912)
+
+Pictures `21-today-colors-phone.webp` ("Money", "Tech, money", "Tech, my month") and `7-money.webp` ("Settle up", "Insights"), `31-finding-and-settling.webp` ("Settle-ups", "One settle-up"). Expenses is not approved, so there are two tabs.
+
+- [x] Given an owner's Money, then two tabs stand under the title: Settle up and Look back
+- [x] Given Settle up, then "Techs owe you" (green) and "You owe" (orange) each have their sum and one line per tech: picture, first name, how many jobs, the amount and Settle
+- [x] Given nobody is on one side, then that side says so in one line; given techs with $0.00, then they stand under "All settled", and a press opens them
+- [x] Given a tech's line is pressed, then their page opens as today; given no right to settle, then no line has Settle; given old numbers, then Settle does nothing
+- [x] Given the settle-up day is known, then one line under the groups says it
+- [x] Given customers who didn't pay, then a red group says how many jobs, their sum and how long the longest waits, and opens Jobs to settle; with none, Jobs to settle is a plain line
+- [x] Given Settle is pressed, then the sheet is titled "Mike gives you $834.75", shows why line by line ("Mike took $150, keeps $52.50"), and has one button, "Mike paid me"; what it sends is as today
+- [x] Given a tech's Money, then the tabs are Settle up and My month; the first says who owes whom by the business's name, why, and each job behind it, which they can ask about
+- [x] Given My month, then the month with its arrows, this week, the charts, and the ways to past settle-ups
+- [x] Given one tech's page, Insights, its parts and My week, then every card of today is there as a plain white card
+- [x] Given loading, an error, no connection, old numbers and a refused read, then each shows as today's page does
+- [x] Given Settle-ups (`31-finding-and-settling.webp`), then the buttons are Everyone and first names, each month is a group, and a line says "Mike paid you" with its days and how many jobs; what came to the owner is green
+- [x] Given one settle-up, then the title says who paid whom, under it the days and who closed it, then the amount, how it adds up, and the jobs with their total; the lines have a minus only when they add up to the amount
+- [x] Given the new look is off, then all of it is today's pages
+
 ## Getting around the web, and pages that fit (B950)
 
 Edan, 2026-12-29: "the button of new job there is gray not like on Today", "make sure we have good navigation in the app", "fit good in the screen without scrolling if not needed". Pictures `14-web.webp`, `22-today-colors-web.webp` (the menu) and `19-compare-phone-and-browser.webp` (a phone's browser).

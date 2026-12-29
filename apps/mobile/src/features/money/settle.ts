@@ -17,6 +17,10 @@ export type SettleDialog = {
   title: string;
   body: string;
   confirm: string;
+  /** `confirm` without the amount, for a sheet whose title has it: "Dani paid me". */
+  shortConfirm: string;
+  /** The tech's first name, for the lines behind the amount. */
+  first: string;
   cancel: string;
   /** Once it is settled: "You and Dani are square". */
   square: string;
@@ -28,22 +32,26 @@ export type SettleDialog = {
 };
 
 /** "Dani", or the whole "Removed person". */
-const firstOf = (techName: string | null) => firstNameOf(techName) || personName(techName);
+export const firstOf = (techName: string | null) => firstNameOf(techName) || personName(techName);
 
 /** Below 0 the tech owes and the owner receives; above 0 the business pays the tech. */
 export function settleDialog(tech: {
   techName: string | null;
   balanceCents: number;
+  /** "Mike R.", where two techs share a first name. */
+  shortName?: string | undefined;
 }): SettleDialog {
   const amount = formatMoney(Math.abs(tech.balanceCents) as Cents);
   const name = personName(tech.techName);
   // The dialog only opens for a balance not 0 (canCloseWeek); 0 reads as "paid".
   const side = settleSide(tech.balanceCents) ?? "paid";
-  const first = firstOf(tech.techName);
+  const first = tech.shortName ?? firstOf(tech.techName);
   return {
     title: t(`money.settle.${side}.title`, { first, amount }),
     body: t(`money.settle.${side}.body`, { name }),
     confirm: t(`money.settle.${side}.confirm`, { first, amount }),
+    shortConfirm: t(`money.settle.${side}.short`, { first }),
+    first,
     cancel: t("money.settle.cancel"),
     square: t("money.settle.square", { first }),
     lead: t(`money.settle.${side}Lead`, { first }),
@@ -71,6 +79,7 @@ export function settleFlow(options: {
   businessId: string;
   techId: string;
   techName: string | null;
+  shortName?: string | undefined;
   /** What the person sees now. Fixed here, so the words, the body and the key always match. */
   balanceCents: number;
   call: (
@@ -80,7 +89,7 @@ export function settleFlow(options: {
   newKey: () => string;
   reload: () => Promise<void>;
 }) {
-  const { businessId, techId, techName, balanceCents, call, newKey, reload } = options;
+  const { businessId, techId, techName, shortName, balanceCents, call, newKey, reload } = options;
   const body = { businessId, techId, seenBalanceCents: balanceCents };
   let key: string | null = null;
   /** The server may have settled although we saw a failure: read again, but let no one wait for it. */
@@ -91,7 +100,7 @@ export function settleFlow(options: {
       : { kind: "failed", text: t("money.settle.failed") };
   };
   return {
-    words: settleDialog({ techName, balanceCents }),
+    words: settleDialog({ techName, balanceCents, shortName }),
     async confirm(): Promise<SettleOutcome> {
       key ??= newKey();
       let answer: Awaited<ReturnType<typeof call>>;
@@ -121,7 +130,14 @@ export function settleFlow(options: {
   };
 }
 
-type Tech = { techId: string; techName: string | null; balanceCents: number };
+type Tech = {
+  techId: string;
+  techName: string | null;
+  balanceCents: number;
+  shortName?: string | undefined;
+  /** How many are behind the balance, where that is known. */
+  jobs?: number;
+};
 
 /** One dialog, from Settle up to its answer. It lives on after Cancel while its call is out. */
 type Settling = {
@@ -137,6 +153,7 @@ export type SettleDeskState = {
   dialog: {
     techId: string;
     balanceCents: number;
+    jobs: number | undefined;
     words: SettleDialog;
     sending: boolean;
     failed: string | null;
@@ -215,6 +232,7 @@ export function settleDesk(options: {
       dialog: open && {
         techId: open.tech.techId,
         balanceCents: open.tech.balanceCents,
+        jobs: open.tech.jobs,
         words: open.flow.words,
         sending: open.sending,
         failed: open.failed,
