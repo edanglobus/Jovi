@@ -40,7 +40,9 @@
   align-self: flex-start;
 }
 
-/* In a card the cell stands alone, under the words. */
+/* In a card the cell stands under the amount. */
 .money-settled {
+  display: grid;
+  gap: 6px;
   inline-size: 88px;
 }

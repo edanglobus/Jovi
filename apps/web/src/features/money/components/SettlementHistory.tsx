@@ -87,11 +87,10 @@ const newColumns: DataTableColumn<HistoryRow>[] = [
 ];
 
 const newCardOf = (row: HistoryRow): DataTableCard => ({
-  start: <DataTableText top={row.who} />,
-  end: <DataTableText top={row.sum} />,
-  note: row.closed,
-  status: (
+  start: <DataTableText top={row.who} bottom={row.closed} />,
+  end: (
     <span className="money-settled">
+      <DataTableText top={row.sum} />
       <Settled />
     </span>
   ),
