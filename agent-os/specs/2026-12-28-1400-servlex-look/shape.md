@@ -262,3 +262,8 @@ Merge the held PRs first: #1054 changes 30 files of the tech's job page, #1056 t
 - The message stays at the start of the page, as an open job and its buttons are at the end
 - Sending is the button's own spinner, as it is
 - The phone's part is B941
+
+## Found by the last check of B917 and B919
+
+- Edit beside the emailed code is off while the code is checked, in both looks: pressed then, the answer came to a form that was gone
+- Setup's steps keep the plain "did not load" with Try again: they stand beside the blue picture, so a second one is too much

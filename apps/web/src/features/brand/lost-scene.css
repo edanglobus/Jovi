@@ -33,7 +33,7 @@
   mask-image: linear-gradient(to top, transparent, black 12%);
 }
 
-.lost-bax {
+.lost-mascot {
   inset-block-end: 5%;
   inline-size: clamp(190px, 27%, 270px);
 }
