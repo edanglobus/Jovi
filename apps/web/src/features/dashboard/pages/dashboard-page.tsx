@@ -162,7 +162,7 @@ function Checklist({
   return isOneLine ? <GetStartedLine {...props} /> : <GetStartedCard {...props} />;
 }
 
-/** `hasCard`: the big card shows or may still come, so Bax waits. */
+/** `hasCard`: the big card shows or may still come, so the mascot waits. */
 function checklistRoom(started: GetStarted | null, isWaiting: boolean, isNewLook: boolean) {
   const isOneLine = isNewLook && started !== null && hasFirstJob(started);
   return { isOneLine, hasCard: isWaiting || (started !== null && !isOneLine) };
