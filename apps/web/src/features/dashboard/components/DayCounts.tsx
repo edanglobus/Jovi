@@ -33,14 +33,17 @@ export function usePickedSteps({ day }: DayOfBoard, isPhone: boolean) {
 type Picked = ReturnType<typeof usePickedSteps>;
 
 export function DayBar({ of, picked }: { of: DayOfBoard; picked: Picked }) {
-  if (of.day.steps.length === 0 || of.day.worksAlone) return null;
+  // Only jobs of later or earlier days: nothing of today to count.
+  if (of.day.steps.length === 0 && of.day.now.kind !== "noJobs") return null;
   return (
-    <StepBar
-      label={t("day.tiles")}
-      parts={barParts(of, picked.only)}
-      isDone={isAllDone(of)}
-      onPress={(id) => picked.onStep(id as DayStep)}
-    />
+    <div className="today-bar">
+      <StepBar
+        label={t("day.tiles")}
+        parts={barParts(of, picked.only)}
+        isDone={isAllDone(of)}
+        onPress={(id) => picked.onStep(id as DayStep)}
+      />
+    </div>
   );
 }
 

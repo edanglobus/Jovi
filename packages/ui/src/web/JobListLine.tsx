@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { Checkbox } from "./Checkbox";
 import { cn } from "./cn";
 import { JobName } from "./JobName";
+import { rowPress } from "./row-press";
 import { Tooltip } from "./Tooltip";
 
 const COLUMNS =
@@ -74,14 +75,11 @@ export function JobListLine({
   onOpen,
 }: JobListLineProps) {
   return (
-    // The customer's name is the keyboard way in. A list that opens from a line is not in it, only in React.
+    // The customer's name is the keyboard way in.
     // biome-ignore lint/a11y/useKeyWithClickEvents: the name is a button
     <li
       id={id}
-      onClick={({ target, currentTarget }) => {
-        const pressed = target as Element;
-        if (currentTarget.contains(pressed) && !pressed.closest("button, a")) onOpen();
-      }}
+      onClick={rowPress(onOpen)}
       aria-busy={isMoving || undefined}
       className={cn(
         "-mx-2 my-0 box-border grid cursor-pointer list-none grid-cols-[72px_minmax(0,1fr)_112px] items-center gap-x-3 gap-y-1.5 border-0 border-b border-solid border-border-default px-2 py-2 font-sans text-body-small text-text-primary transition-opacity motion-reduce:transition-none",

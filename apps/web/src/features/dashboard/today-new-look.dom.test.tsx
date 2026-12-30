@@ -554,17 +554,25 @@ describe("Today in the new look: a business of one", () => {
     expect(sent("assignJob")[0]?.input).toMatchObject({ body: { techId: ME } });
   });
 
-  it("Given free hours ahead, then they say Free and Free from, none that passed, and a press starts a job there (B908)", async () => {
+  const hours = () =>
+    [...host.querySelectorAll<HTMLElement>('[aria-label="Your day"] button')]
+      .map((one) => wordsOf(one))
+      .filter((words) => words.startsWith("Add a job at"));
+
+  it("Given free hours ahead, then the day says from when it is free, and a press on an hour starts a job there, none that passed (B908, B953)", async () => {
     world.techs = [tech(ME)];
     world.jobs = [grace(ME), alice()];
     await open();
 
-    const spots = () =>
-      [...host.querySelectorAll<HTMLElement>('[aria-label="Your day"] button')]
-        .map((one) => wordsOf(one))
-        .filter((words) => words.startsWith("Free"));
-    expect(spots()).toEqual(["Free", "Free from 1:45 PM"]);
-    await press(pageButton("Free from 1:45 PM"));
+    expect(wordsOf(host.querySelector(".today-own"))).toContain("Free from 1:45 PM");
+    expect(hours()).toEqual([
+      "Add a job at 12:15 PM",
+      "Add a job at 1:45 PM",
+      "Add a job at 3:00 PM",
+      "Add a job at 4:00 PM",
+      "Add a job at 5:00 PM",
+    ]);
+    await press(pageButton("Add a job at 1:45 PM"));
 
     expect(newJob).toHaveBeenCalledWith(undefined, {
       businessId: A,
@@ -573,16 +581,29 @@ describe("Today in the new look: a business of one", () => {
     });
   });
 
-  it("Given nothing planned, then Free all day; who can't add a job has no free hours to press (B908)", async () => {
+  it("Given nothing planned, then Free all day; who can't add a job has no hour to press (B908, B953)", async () => {
     world.techs = [tech(ME)];
     world.jobs = [];
     await open();
-    expect(pageButton("Free all day")).toBeDefined();
+    expect(wordsOf(host.querySelector(".today-own"))).toContain(
+      "Free all day Press an hour to add a job.",
+    );
+    expect(hours()).toHaveLength(6);
     act(() => root.unmount());
     root = createRoot(host);
 
     await open(OWNER.filter((one) => one !== "job.create"));
-    expect(pageButton("Free all day")).toBeUndefined();
+    expect(wordsOf(host.querySelector(".today-own"))).toContain("Free all day");
+    expect(wordsOf(host)).not.toContain("Press an hour");
+    expect(hours()).toEqual([]);
+  });
+
+  it("Given jobs, then the bar of steps stands there too (B953)", async () => {
+    world.techs = [tech(ME)];
+    world.jobs = [grace(ME)];
+    await open();
+
+    expect(pageButton("Accepted, 1 job")).toBeDefined();
   });
 });
 
@@ -867,14 +888,45 @@ describe("Today in the new look: a quiet day and trouble", () => {
     expect(wordsOf(host)).toContain("From yesterday");
   });
 
-  it("Given a day with no jobs at all, then there is no blue card, and New job opens it", async () => {
+  it("Given a day with no jobs at all, then the blue card, its numbers and every step still show (B953)", async () => {
+    world.jobs = [];
+    world.parts = { totals: { ...theBoard().totals, jobs: 0, bookedCents: 0, paidCents: 0 } };
+    await open();
+
+    const words = wordsOf(host);
+    expect(words).toContain("No jobs today When a customer calls, press New job.");
+    expect(words).toMatch(/jobs today 0 .*booked today \$0 .*paid so far \$0/);
+    expect(wordsOf(host.querySelector('[aria-label="Show only"]'))).toBe(
+      "Needs a tech 0 Accepted 0 On the way 0 Arrived 0 Done 0",
+    );
+    // Nothing to show alone.
+    expect(host.querySelectorAll('[aria-label="Show only"] button')).toHaveLength(0);
+  });
+
+  it("Given a day with no jobs, then the page adds no second New job, only the other things to do (B953)", async () => {
     world.jobs = [];
     await open();
 
-    expect(wordsOf(host)).toContain("No jobs today When a customer calls, press New job.");
-    expect(wordsOf(host)).not.toContain("jobs done");
-    await press(pageButton("New job"));
-    expect(newJob).toHaveBeenCalledTimes(1);
+    expect(pageButton("New job")).toBeUndefined();
+    expect(wordsOf(host)).toContain("Ready for the next call");
+    const links = [...host.querySelectorAll(".today-jobs a")].map((one) => [
+      wordsOf(one),
+      one.getAttribute("href"),
+    ]);
+    expect(links).toEqual([
+      ["Open calendar", "/calendar"],
+      ["Find a customer", "/customers"],
+    ]);
+  });
+
+  it("Given a row, then a press anywhere on it opens the job, and its own button does not (B953)", async () => {
+    await open();
+    const opened = () => sent("getJobDetail").length;
+
+    await press(pageButton("Dana. Change the tech of Grace Kim"));
+    expect(opened()).toBe(0);
+    await press(row("Alice Wong").querySelector("span") as HTMLElement);
+    expect(opened()).toBeGreaterThan(0);
   });
 
   it("Given a job from yesterday is not closed, then it is under Needs you", async () => {

@@ -1,5 +1,7 @@
 /* Today in the new look (B904). Its rows, card and names are parts of @jovi/ui/web; this only places them. */
 .today-day {
+  /* The blue card and the gap under it: with it the side still ends in the window, so the page doesn't scroll. */
+  --over-side: 100px;
   container: today / inline-size;
   display: grid;
   gap: var(--space-lg);
@@ -28,7 +30,7 @@
   }
 }
 .today-rows {
-  margin: 6px 0 0;
+  margin: 6px -8px 0;
   padding: 0;
   border-block-start: 1px solid var(--color-border-default);
 }
@@ -98,14 +100,43 @@
   font-size: 15px;
   line-height: 22px;
 }
-.today-quiet button {
-  margin-block-start: var(--space-sm);
+/* The day by the hour is one block of its own (B953). */
+.today-own {
+  align-content: start;
+  padding: 14px 14px 10px;
+  border-radius: 16px;
+  background: var(--color-bg-hover);
+}
+.today-free {
+  display: grid;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 18px;
+}
+.today-free strong {
+  color: var(--color-text-primary);
+  font-weight: 500;
 }
 /* Over a drawing the words need a plate. */
 [data-background]:not([data-background="clean"], [data-background="servlex"]) .today-columns > * {
   padding: var(--space-lg);
   border-radius: 16px;
   background: var(--color-bg-card);
+}
+/* Beside the hours it ends where they do (8 AM to 6 PM). */
+.today-columns:has(> .today-own) {
+  --empty-most: 596px;
+}
+/* Alone under the bar it goes down to the end of the window, as the day beside it. */
+@media (width >= 600px) {
+  .today-bar + :has(> .today-empty):last-child > .today-empty {
+    min-block-size: clamp(
+      320px,
+      calc(100dvh - var(--page-top, 0px) - var(--over-side) - 48px - var(--space-xl)),
+      var(--empty-most, 440px)
+    );
+  }
 }
 /* With a mouse it comes when its row is pointed at; touch has nothing to point with. */
 @media (hover: hover) {
@@ -123,8 +154,13 @@
     position: sticky;
     inset-block-start: var(--page-top, 0px);
     box-sizing: border-box;
-    max-block-size: calc(100dvh - var(--page-top, 0px) - var(--space-lg));
+    max-block-size: max(
+      320px,
+      calc(100dvh - var(--page-top, 0px) - var(--over-side) - var(--space-xl))
+    );
     overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border-strong) transparent;
   }
 }
 @media (forced-colors: active) {

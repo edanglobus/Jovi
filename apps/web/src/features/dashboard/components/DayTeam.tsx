@@ -94,7 +94,9 @@ export function DayTeam({
           </Button>
         </div>
       ) : null}
-      {can.assign ? <p className="today-hint">{t("dashboard.day.dragHint")}</p> : null}
+      {can.assign && of.day.steps.length > 0 ? (
+        <p className="today-hint">{t("dashboard.day.dragHint")}</p>
+      ) : null}
     </section>
   );
 }
