@@ -49,7 +49,8 @@ export function PhotoFullScreen({
       <PhotoPage
         uri={view.url}
         title={view.title}
-        lines={[view.taken, view.hint]}
+        line={view.taken}
+        hint={view.hint}
         closeLabel={view.close}
         zoom={zoom}
         pinch={pinch.panHandlers}

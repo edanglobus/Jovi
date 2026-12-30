@@ -3,6 +3,7 @@
 import type { HTMLAttributes, ReactNode } from "react";
 import { cn } from "./cn";
 import { JobName } from "./JobName";
+import { rowPress } from "./row-press";
 
 export type JobLineProps = Omit<HTMLAttributes<HTMLLIElement>, "title" | "children"> & {
   time: string;
@@ -35,13 +36,18 @@ export function JobLine({
   ...props
 }: JobLineProps) {
   return (
+    // The customer's name is the keyboard way in.
+    // biome-ignore lint/a11y/useKeyWithClickEvents: the name is a button
     <li
+      onClick={onOpen && rowPress(onOpen)}
       {...props}
       aria-busy={isMoving || undefined}
       className={cn(
         "m-0 box-border grid list-none grid-cols-[76px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 border-0 border-b border-solid border-border-default py-2 font-sans text-body-small text-text-primary transition-opacity motion-reduce:transition-none",
         "@min-[600px]:min-h-11 @min-[600px]:grid-cols-[76px_minmax(0,1fr)_minmax(0,1.25fr)_112px_64px_118px] @min-[600px]:py-1",
-        props.draggable && "cursor-grab active:cursor-grabbing",
+        // Room around the words of the pointed row; the list takes it back from the page.
+        onOpen && "cursor-pointer px-2 hover:bg-bg-hover",
+        props.draggable && "active:cursor-grabbing",
         isMoving && "opacity-50",
         className,
       )}

@@ -176,7 +176,7 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 - [x] Given a business with no techs, then there is no day and no "Who goes": the job is the owner's
 - [x] Given a narrow window or a day that can't be read, then who goes is picked from a list, as today
 - [x] Given a draft, a refusal, a busy tech, no connection, a customer with an open job and a tax rate, then each works as in today's form
-- [x] Given who works alone opens Today, then the free hours still ahead say "Free", "Free from 3:45 PM" or "Free all day", and a press starts a job at that time
+- [x] Given who works alone opens Today, then the day says "Free from 3:45 PM" or "Free all day", and a press on an hour still ahead starts a job at that time (its look: B953)
 - [x] Given the new look is off, then New job is today's panel
 
 ## Find on the web (B911)
@@ -539,3 +539,15 @@ Not here: the name of a free tech and the two jobs inside a question (Change a t
 ## The iPhone version for the test (B906)
 
 - [x] Given a `testflight` build, then each person picks the new look on their own phone, and a store build stays on today's
+
+## Today with no jobs, and rows to press (B953)
+
+Edan, 2026-12-30, of the web Today with no jobs: "where are all the bars (the blue bar, and the small bars of the statuses)", "better empty state", "I don't like that we have 2 New job buttons in one screen", "design the side calendar nicer", "make also all the row of the job clickable". This wins over pictures 2, 12 and 15.
+
+- [x] Given a day with no jobs, then the blue card says so with "0 jobs today", "$0 booked today" and what is paid so far, and every step stands under it, light, with 0 and no press; also when a job from before is still open. In a phone's window the money shows in its own card, with no steps
+- [x] Given a business of one, then the bar of steps shows on every day, as with techs
+- [x] Given a day with no jobs, then one card with a picture says what to do next, with Open calendar and Find a customer. New job is only at the top of the page
+- [x] Given who can't add a job, then no words ask for one; who can't see customers has no Find a customer
+- [x] Given the day by the hour, then it is one quiet block: from when the day is free, a line for each hour, the time now with a dot. A free hour says "Add a job at 2:00 PM" when it is pointed at or has the focus; a touch screen shows its plus
+- [x] Given a window of 1280x720 or more, then the page of an empty day doesn't scroll; a long day scrolls inside its block
+- [x] Given a job's row on Today or in Jobs, then a press anywhere on it opens the job; its own buttons keep doing their own thing

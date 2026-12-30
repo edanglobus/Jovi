@@ -1,8 +1,10 @@
 // Web DayHours (design/v4/servlex-look/15-web-owner-alone.webp): one person's day by the hour, for a business
-// of one. Each job is as long as it takes, in its step's color. Two at the same time share the width.
+// of one. Each job is as long as it takes, in its step's color. Two at the same time share the width. A free
+// hour is only its line until it is pointed at (B953).
 import type { StepColor } from "@jovi/shared";
 import { cn } from "./cn";
 import { topUnder } from "./day-place";
+import { Icon } from "./Icon";
 import { STEP_FILL } from "./step-classes";
 
 export type DayHoursJob = {
@@ -18,11 +20,11 @@ export type DayHoursJob = {
   onOpen: () => void;
 };
 
-/** Free hours: a press starts a job there. */
+/** A free hour: a press starts a job there. */
 export type DayHoursSpot = {
   startMinute: number;
   minutes: number;
-  /** "Free from 3:45 PM" */
+  /** "Add a job at 2:00 PM" */
   words: string;
   onPress: () => void;
 };
@@ -44,6 +46,8 @@ const HOUR = 52;
 const LOWEST = 44;
 /** One line of words. */
 const LINE = 22;
+/** The last hour's words stand half under its line. */
+const FOOT = 20;
 
 export function DayHours({ label, fromHour, hours, nowMinute, jobs, spots = [] }: DayHoursProps) {
   const topOf = (minute: number) => ((minute - fromHour * 60) / 60) * HOUR;
@@ -58,7 +62,7 @@ export function DayHours({ label, fromHour, hours, nowMinute, jobs, spots = [] }
     <section
       aria-label={label}
       className="relative m-0 font-sans"
-      style={{ blockSize: (hours.length - 1) * HOUR + 16 }}
+      style={{ blockSize: (hours.length - 1) * HOUR + FOOT }}
     >
       <div aria-hidden="true">
         {hours.map((hour, index) => (
@@ -76,7 +80,7 @@ export function DayHours({ label, fromHour, hours, nowMinute, jobs, spots = [] }
         {nowMinute === null ? null : (
           <span
             style={{ insetBlockStart: topOf(nowMinute) + 8 }}
-            className="absolute start-14 end-0 h-0.5 rounded-full bg-text-primary"
+            className="absolute start-14 end-0 h-0.5 rounded-full bg-text-primary before:absolute before:-start-1 before:-top-[3px] before:size-2 before:rounded-full before:bg-text-primary before:content-['']"
           />
         )}
       </div>
@@ -90,9 +94,11 @@ export function DayHours({ label, fromHour, hours, nowMinute, jobs, spots = [] }
                 insetBlockStart: top + 1,
                 blockSize: height,
               }}
-              className="absolute inset-x-0 m-0 box-border flex cursor-pointer items-start overflow-hidden rounded-control border border-dashed border-border-strong bg-bg-page px-2.5 py-0.5 text-start font-sans text-caption font-[400] text-text-secondary outline-none hover:border-border-brand hover:bg-bg-brand-selected hover:text-text-link focus-visible:ring-4 focus-visible:ring-focus-ring"
+              className="absolute inset-x-0 m-0 box-border flex cursor-pointer items-center gap-1.5 overflow-hidden rounded-control border-0 bg-bg-brand-selected px-2.5 py-0 text-start font-sans text-caption text-text-link opacity-0 outline-none hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-inset active:opacity-100 [@media(hover:none)]:bg-transparent [@media(hover:none)]:opacity-100"
             >
-              <span className="truncate">{words}</span>
+              <Icon name="plus" size={14} />
+              {/* Nothing points on a touch screen: there each hour shows its plus. */}
+              <span className="truncate [@media(hover:none)]:sr-only">{words}</span>
             </button>
           </li>
         ))}

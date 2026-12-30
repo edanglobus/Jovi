@@ -418,6 +418,9 @@ export const JobsAndHours: StoryObj = {
           fromHour={8}
           hours={["8 AM", "9 AM", "10 AM", "11 AM"]}
           nowMinute={600}
+          spots={[
+            { startMinute: 620, minutes: 40, words: "Add a job at 10:20 AM", onPress: nothing },
+          ]}
           jobs={[
             {
               id: "a",

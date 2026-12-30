@@ -50,10 +50,10 @@ function Sheet(props: Props) {
             >
               {main.label}
             </Button>
-            {[safe, last].map((one) =>
+            {[safe, last].map((one, place) =>
               one ? (
                 <Button
-                  key={one.label}
+                  key={place === 0 ? "safe" : "last"}
                   variant="secondary"
                   loading={one.loading === true}
                   disabled={one.disabled === true}

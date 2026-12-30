@@ -4,7 +4,7 @@ import { type DayStep, type DayTileId, dayNumbers, dayTileSteps, dayTiles } from
 import { DayNumbers, DayTiles, StepBar } from "@jovi/ui/web";
 import { useState } from "react";
 import { t } from "../../../i18n";
-import { barParts, type DayOfBoard, isAllDone } from "../day-look";
+import { barParts, type DayOfBoard, isAllDone, isEmptyDay } from "../day-look";
 
 /** Which steps show alone now; null: all. */
 export function usePickedSteps({ day }: DayOfBoard, isPhone: boolean) {
@@ -33,24 +33,24 @@ export function usePickedSteps({ day }: DayOfBoard, isPhone: boolean) {
 type Picked = ReturnType<typeof usePickedSteps>;
 
 export function DayBar({ of, picked }: { of: DayOfBoard; picked: Picked }) {
-  if (of.day.steps.length === 0 || of.day.worksAlone) return null;
+  if (of.day.steps.length === 0 && !isEmptyDay(of)) return null;
   return (
-    <StepBar
-      label={t("day.tiles")}
-      parts={barParts(of, picked.only)}
-      isDone={isAllDone(of)}
-      onPress={(id) => picked.onStep(id as DayStep)}
-    />
+    <div className="today-bar">
+      <StepBar
+        label={t("day.tiles")}
+        parts={barParts(of, picked.only)}
+        isDone={isAllDone(of)}
+        onPress={(id) => picked.onStep(id as DayStep)}
+      />
+    </div>
   );
 }
 
 export function PhoneCounts({ of, picked }: { of: DayOfBoard; picked: Picked }) {
   const { board, day } = of;
-  const hasDay = board.totals.jobs > 0 || day.steps.length > 0;
-  if (!hasDay) return null;
   return (
     <div className="today-counts">
-      {day.isQuiet ? null : (
+      {day.isQuiet || isEmptyDay(of) ? null : (
         <DayTiles
           label={t("day.tiles")}
           tiles={dayTiles(day, picked.tile, { t })}

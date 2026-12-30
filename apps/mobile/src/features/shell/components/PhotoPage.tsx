@@ -9,7 +9,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 export function PhotoPage({
   uri,
   title,
-  lines = [],
+  line,
+  hint,
   closeLabel,
   zoom = 1,
   pinch,
@@ -17,7 +18,9 @@ export function PhotoPage({
 }: {
   uri: string;
   title: string;
-  lines?: readonly string[];
+  /** Who took it and when. */
+  line?: string;
+  hint?: string;
   closeLabel: string;
   zoom?: number;
   pinch?: GestureResponderHandlers;
@@ -49,11 +52,8 @@ export function PhotoPage({
           />
         </View>
         <View style={styles.words}>
-          {lines.map((line) => (
-            <Text key={line} style={styles.line}>
-              {line}
-            </Text>
-          ))}
+          {line ? <Text style={styles.line}>{line}</Text> : null}
+          {hint ? <Text style={styles.line}>{hint}</Text> : null}
         </View>
       </SafeAreaView>
     </Modal>

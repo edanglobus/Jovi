@@ -9,10 +9,10 @@ import {
   dayCustomer,
   dayTech,
 } from "@jovi/shared";
-import { Button, DayCard, FormNote } from "@jovi/ui/web";
+import { ButtonLink, DayCard, EmptyState, FormNote } from "@jovi/ui/web";
 import { type ReactNode, useState } from "react";
 import { personName, t } from "../../../i18n";
-import { Mascot } from "../../brand";
+import { Mascot, objects } from "../../brand";
 import {
   type AskTechs,
   GiveCheck,
@@ -21,7 +21,7 @@ import {
   useFocusOnMoved,
   useOwnStep,
 } from "../../jobs";
-import { usePhoneWindow, useTallWindow } from "../../ui";
+import { AppLink, usePhoneWindow, useTallWindow } from "../../ui";
 import {
   cardNumbers,
   cardProgress,
@@ -31,6 +31,7 @@ import {
   type DayRow,
   dayGroups,
   dayOfBoard,
+  isEmptyDay,
   laterGroup,
   type OwnStep,
 } from "../day-look";
@@ -129,18 +130,19 @@ export function DayBoard({
     me ? give.onGive(job, { id: me, name: t("day.you") }) : onAssign(job);
   return (
     <div className="today-day">
-      {day.now.kind === "noJobs" ? null : (
-        <Head {...{ of, name, isPhone, onAssign, onTake, onOpenJob }} />
-      )}
+      <Head {...{ of, name, isPhone, onAssign, onTake, onOpenJob }} canAdd={onNewJob !== null} />
       <div className="today-columns">
         <div className="today-jobs">
           {isPhone ? null : <DayBar {...{ of, picked }} />}
           {own.problem ? <FormNote tone="error">{own.problem}</FormNote> : null}
-          {day.isQuiet ? <Quiet {...{ of, name, hasMascot, onNewJob }} /> : null}
+          <NothingAhead {...{ of, name, hasMascot }} />
           {isPhone ? <PhoneCounts {...{ of, picked }} /> : null}
           {setup}
           {only === null ? (
-            <NeedsYou board={board} can={can} onOpenJob={onOpenJob} />
+            <>
+              <NeedsYou board={board} can={can} onOpenJob={onOpenJob} />
+              <NoJobs {...{ of, hasMascot }} canAdd={onNewJob !== null} />
+            </>
           ) : (
             <NothingHere isShown={groups.length === 0} />
           )}
@@ -207,6 +209,7 @@ function Head({
   of,
   name,
   isPhone,
+  canAdd,
   onAssign,
   onTake,
   onOpenJob,
@@ -215,12 +218,13 @@ function Head({
   name: string | null;
   /** There the numbers have a card of their own. */
   isPhone: boolean;
+  canAdd: boolean;
   onAssign: (job: BoardJob) => void;
   /** Nobody else can go, so nothing is asked. */
   onTake: (job: BoardJob) => void;
   onOpenJob: OpenTodayJob;
 }) {
-  const { title, line, act } = cardWords(of, name, false);
+  const { title, line, act } = cardWords(of, name, canAdd);
   const button = (one: DayCardAct) => {
     const { job } = one;
     if (one.kind === "call") {
@@ -249,33 +253,59 @@ function Head({
   );
 }
 
-/** Nothing left to do until midnight: the one place on Today where the mascot stands. */
-function Quiet({
+/** A day with no jobs (B953). New job is at the top of the page, so the buttons here are the other things to do. */
+function NoJobs({
   of,
+  canAdd,
+  hasMascot,
+}: {
+  of: DayOfBoard;
+  canAdd: boolean;
+  hasMascot: boolean;
+}) {
+  if (!isEmptyDay(of)) return null;
+  const { actions } = of.can.now;
+  const words = canAdd
+    ? { title: t("dashboard.day.ready"), body: t("dashboard.day.readyBody") }
+    : { title: t("dashboard.day.nothingPlanned"), body: t("dashboard.day.nothingPlannedBody") };
+  return (
+    <EmptyState
+      {...words}
+      className="today-empty"
+      object={hasMascot ? objects.today : objects.jobs}
+    >
+      <OpenPage href="/calendar" label={t("dashboard.schedule.openCalendar")} />
+      {actions.includes("customer.view") ? (
+        <OpenPage href="/customers" label={t("dashboard.day.findCustomer")} />
+      ) : null}
+    </EmptyState>
+  );
+}
+
+const OpenPage = ({ href, label }: { href: string; label: string }) => (
+  <ButtonLink variant="secondary" href={href} render={<AppLink href={href}>{label}</AppLink>}>
+    {label}
+  </ButtonLink>
+);
+
+/** Nothing left to do until midnight: the mascot stands beside the words. */
+function NothingAhead({
+  of: { day },
   name,
   hasMascot,
-  onNewJob,
 }: {
   of: DayOfBoard;
   name: string | null;
   hasMascot: boolean;
-  onNewJob: (() => void) | null;
 }) {
-  const isEmpty = of.day.now.kind === "noJobs";
-  const quiet = name ? t("day.quietName", { name }) : t("day.quiet");
-  const line = isEmpty ? onNewJob && t("dashboard.day.noJobsLine") : t("day.quietLine");
+  if (!day.isQuiet || day.now.kind === "noJobs") return null;
   return (
     <div className="today-quiet">
       <div>
-        <h2>{isEmpty ? t("day.none") : quiet}</h2>
-        {line ? <p>{line}</p> : null}
-        {isEmpty && onNewJob ? (
-          <Button variant="primary" icon="plus" onClick={onNewJob}>
-            {t("dashboard.newJob")}
-          </Button>
-        ) : null}
+        <h2>{name ? t("day.quietName", { name }) : t("day.quiet")}</h2>
+        <p>{t("day.quietLine")}</p>
       </div>
-      {hasMascot ? <Mascot pose={isEmpty ? "wave" : "thumbs-up"} size={MASCOT} /> : null}
+      {hasMascot ? <Mascot pose="thumbs-up" size={MASCOT} /> : null}
     </div>
   );
 }

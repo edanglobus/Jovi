@@ -32,7 +32,8 @@ it("Given a photo opens big, then the X is first, then what it is, the photo, an
     jsx(PhotoPage, {
       uri: VIEW.url,
       title: VIEW.title,
-      lines: [VIEW.taken, VIEW.hint],
+      line: VIEW.taken,
+      hint: VIEW.hint,
       closeLabel: VIEW.close,
       onClose,
     }),

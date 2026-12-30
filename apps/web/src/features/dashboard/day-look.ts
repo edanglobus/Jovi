@@ -89,18 +89,21 @@ export const isAllDone = ({ day }: DayOfBoard): boolean => day.now.kind === "all
 
 export function cardProgress({ day: { progress } }: DayOfBoard): DayCardProps["progress"] {
   const { done, all } = progress;
-  return { done, all, label: t("day.progress", { done, count: all }) };
+  const label = all === 0 ? t("day.none") : t("day.progress", { done, count: all });
+  return { done, all, label };
 }
 
-/** "3 of 8" jobs done, "$1,575" booked today, "$335" paid so far (only for who may see it). */
+/** "3 of 8" jobs done ("0" jobs today with none), "$1,575" booked today, "$335" paid so far (only for who may see it). */
 export function cardNumbers({ board, day }: DayOfBoard): NonNullable<DayCardProps["numbers"]> {
   const { done, all } = day.progress;
   const { bookedCents, paidCents = board.revenueCents } = board.totals;
   return [
-    {
-      value: t("dashboard.day.doneOf", { done, count: all }),
-      label: t("dashboard.day.jobsDone"),
-    },
+    all === 0
+      ? { value: "0", label: t("dashboard.day.jobsToday") }
+      : {
+          value: t("dashboard.day.doneOf", { done, count: all }),
+          label: t("dashboard.day.jobsDone"),
+        },
     { value: dayMoneyText(bookedCents), label: t("dashboard.day.booked") },
     ...(paidCents === null
       ? []
@@ -112,9 +115,18 @@ export function cardNumbers({ board, day }: DayOfBoard): NonNullable<DayCardProp
 const stepTitle = (step: DayStep, worksAlone: boolean) =>
   step === "needs_tech" && worksAlone ? t("day.notTakenYet") : t(stepTextKey(step));
 
+/** No job is of today; one from before may still be open. */
+export const isEmptyDay = ({ day, board }: DayOfBoard): boolean =>
+  day.steps.length === 0 && board.totals.jobs === 0;
+
+/** What a job goes through, shown empty on a day with no jobs (B953). */
+const DAY_STEPS: readonly DayStep[] = ["needs_tech", "accepted", "on_the_way", "arrived", "done"];
+const stepsShown = ({ steps }: OwnerDay): OwnerDay["steps"] =>
+  steps.length > 0 ? steps : DAY_STEPS.map((step) => ({ step, jobs: [] }));
+
 /** The day's steps as one bar; `only`: the one shown alone. */
 export const barParts = ({ day }: DayOfBoard, only: DayStep | null): StepBarPart[] =>
-  day.steps.map(({ step, jobs }) => {
+  stepsShown(day).map(({ step, jobs }) => {
     const label = stepTitle(step, day.worksAlone);
     return {
       id: step,
@@ -464,26 +476,45 @@ function barColor(status: BoardJob["status"]): StepColor {
   return status === "done" ? "done" : "needsTech";
 }
 
-/** The free hours still ahead of who works alone; a press starts a job there (B908). */
-export function ownFreeHours(
+/** What is still free of the day of who works alone (B908). */
+const ownFree = (
   { board, now }: DayOfBoard,
+  { jobs }: Calendar,
+  { from, to }: { from: number; to: number },
+) => freeSpans({ jobs, day: board.day, timeZone: board.timeZone, now }, from * 60, to * 60);
+
+/** "Free all day", "Free from 1:45 PM"; null: the day ends with a job. */
+export function ownFreeWords(
+  of: DayOfBoard,
   calendar: Calendar,
   hours: { from: number; to: number },
-): Omit<DayHoursSpot, "onPress">[] {
-  const { day, timeZone } = board;
-  const spans = freeSpans(
-    { jobs: calendar.jobs, day, timeZone, now },
-    hours.from * 60,
-    hours.to * 60,
-  );
-  const hasJobs = calendar.jobs.some(({ status }) => status !== "canceled");
-  return spans.map((span) => {
-    const isLast = span.startMinute + span.minutes === hours.to * 60;
-    const from = t("calendar.assign.freeFrom", { time: timeLabel(span.startMinute) });
-    const last = hasJobs ? from : t("calendar.assign.freeAllDay");
-    return { ...span, words: isLast ? last : t("calendar.assign.free") };
-  });
+): string | null {
+  const last = ownFree(of, calendar, hours).at(-1);
+  if (!last || last.startMinute + last.minutes < hours.to * 60) return null;
+  return calendar.jobs.some(({ status }) => status !== "canceled")
+    ? t("calendar.assign.freeFrom", { time: timeLabel(last.startMinute) })
+    : t("calendar.assign.freeAllDay");
 }
+
+const HALF_HOUR = 30;
+
+/** The free hours still ahead, one by one: a press starts a job there. A short piece goes with the hour after it. */
+export const ownFreeHours = (
+  of: DayOfBoard,
+  calendar: Calendar,
+  hours: { from: number; to: number },
+): Omit<DayHoursSpot, "onPress">[] =>
+  ownFree(of, calendar, hours).flatMap(({ startMinute, minutes }) => {
+    const end = startMinute + minutes;
+    const firstHour = Math.ceil((startMinute + HALF_HOUR) / 60) * 60;
+    const starts = [startMinute];
+    for (let at = firstHour; at + HALF_HOUR <= end; at += 60) starts.push(at);
+    return starts.map((at, index) => ({
+      startMinute: at,
+      minutes: (starts[index + 1] ?? end) - at,
+      words: t("dashboard.day.addAt", { time: timeLabel(at) }),
+    }));
+  });
 
 /** The day by the hour, for a business of one. */
 export function ownHours(
