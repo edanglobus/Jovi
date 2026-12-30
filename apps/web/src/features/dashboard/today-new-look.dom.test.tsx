@@ -919,6 +919,37 @@ describe("Today in the new look: a quiet day and trouble", () => {
     ]);
   });
 
+  it("Given a job from yesterday is still open and none is of today, then the steps and the empty card show too (B953)", async () => {
+    world.jobs = [];
+    world.parts = {
+      totals: { ...theBoard().totals, jobs: 0 },
+      needsYou: [
+        {
+          reason: "not_closed",
+          job: lucy(CHRIS),
+          jobs: 1,
+          sinceDay: "2026-12-27",
+          techName: "Chris Lane",
+        },
+      ],
+      needsYouCount: 1,
+    };
+    await open();
+
+    const words = wordsOf(host);
+    expect(words).toContain("Done 0");
+    expect(words.indexOf("From yesterday")).toBeLessThan(words.indexOf("Ready for the next call"));
+  });
+
+  it("Given who can't add a job or see customers, then an empty day asks for neither (B953)", async () => {
+    world.jobs = [];
+    await open(OWNER.filter((one) => one !== "job.create" && one !== "customer.view"));
+
+    const words = wordsOf(host);
+    expect(words).toContain("Nothing planned yet New jobs show here by themselves.");
+    expect(words).not.toMatch(/press New job|Find a customer/);
+  });
+
   it("Given a row, then a press anywhere on it opens the job, and its own button does not (B953)", async () => {
     await open();
     const opened = () => sent("getJobDetail").length;
@@ -1015,6 +1046,17 @@ describe("Today in a phone's window", () => {
     expect(words).toContain("Booked $1,575 Paid so far $335 Left for you $977");
     expect(words).not.toContain("booked today");
     expect(team()).toBeNull();
+  });
+
+  it("Given no jobs, then the money shows with no counts, and the empty card (B953)", async () => {
+    world.jobs = [];
+    world.parts = { totals: { ...theBoard().totals, jobs: 0, bookedCents: 0, paidCents: 0 } };
+    await open();
+
+    const words = wordsOf(host);
+    expect(words).toContain("Booked $0 Paid so far $0");
+    expect(words).toContain("Ready for the next call");
+    expect(pageButton("Done, 0 jobs")).toBeUndefined();
   });
 
   it("Given a row, then it says who, what and when as the phone app; one with no tech has Assign", async () => {

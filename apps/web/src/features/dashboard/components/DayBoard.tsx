@@ -31,6 +31,7 @@ import {
   type DayRow,
   dayGroups,
   dayOfBoard,
+  isEmptyDay,
   laterGroup,
   type OwnStep,
 } from "../day-look";
@@ -134,11 +135,14 @@ export function DayBoard({
         <div className="today-jobs">
           {isPhone ? null : <DayBar {...{ of, picked }} />}
           {own.problem ? <FormNote tone="error">{own.problem}</FormNote> : null}
-          <NothingAhead {...{ of, name, hasMascot }} canAdd={onNewJob !== null} />
+          <NothingAhead {...{ of, name, hasMascot }} />
           {isPhone ? <PhoneCounts {...{ of, picked }} /> : null}
           {setup}
           {only === null ? (
-            <NeedsYou board={board} can={can} onOpenJob={onOpenJob} />
+            <>
+              <NeedsYou board={board} can={can} onOpenJob={onOpenJob} />
+              <NoJobs {...{ of, hasMascot }} canAdd={onNewJob !== null} />
+            </>
           ) : (
             <NothingHere isShown={groups.length === 0} />
           )}
@@ -250,7 +254,17 @@ function Head({
 }
 
 /** A day with no jobs (B953). New job is at the top of the page, so the buttons here are the other things to do. */
-function NoJobs({ canAdd, hasMascot }: { canAdd: boolean; hasMascot: boolean }) {
+function NoJobs({
+  of,
+  canAdd,
+  hasMascot,
+}: {
+  of: DayOfBoard;
+  canAdd: boolean;
+  hasMascot: boolean;
+}) {
+  if (!isEmptyDay(of)) return null;
+  const { actions } = of.can.now;
   const words = canAdd
     ? { title: t("dashboard.day.ready"), body: t("dashboard.day.readyBody") }
     : { title: t("dashboard.day.nothingPlanned"), body: t("dashboard.day.nothingPlannedBody") };
@@ -261,7 +275,9 @@ function NoJobs({ canAdd, hasMascot }: { canAdd: boolean; hasMascot: boolean }) 
       object={hasMascot ? objects.today : objects.jobs}
     >
       <OpenPage href="/calendar" label={t("dashboard.schedule.openCalendar")} />
-      <OpenPage href="/customers" label={t("dashboard.day.findCustomer")} />
+      {actions.includes("customer.view") ? (
+        <OpenPage href="/customers" label={t("dashboard.day.findCustomer")} />
+      ) : null}
     </EmptyState>
   );
 }
@@ -277,15 +293,12 @@ function NothingAhead({
   of: { day },
   name,
   hasMascot,
-  canAdd,
 }: {
   of: DayOfBoard;
   name: string | null;
   hasMascot: boolean;
-  canAdd: boolean;
 }) {
-  if (day.now.kind === "noJobs") return <NoJobs {...{ canAdd, hasMascot }} />;
-  if (!day.isQuiet) return null;
+  if (!day.isQuiet || day.now.kind === "noJobs") return null;
   return (
     <div className="today-quiet">
       <div>

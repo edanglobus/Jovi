@@ -115,6 +115,10 @@ export function cardNumbers({ board, day }: DayOfBoard): NonNullable<DayCardProp
 const stepTitle = (step: DayStep, worksAlone: boolean) =>
   step === "needs_tech" && worksAlone ? t("day.notTakenYet") : t(stepTextKey(step));
 
+/** No job is of today; one from before may still be open. */
+export const isEmptyDay = ({ day, board }: DayOfBoard): boolean =>
+  day.steps.length === 0 && board.totals.jobs === 0;
+
 /** What a job goes through, shown empty on a day with no jobs (B953). */
 const DAY_STEPS: readonly DayStep[] = ["needs_tech", "accepted", "on_the_way", "arrived", "done"];
 const stepsShown = ({ steps }: OwnerDay): OwnerDay["steps"] =>

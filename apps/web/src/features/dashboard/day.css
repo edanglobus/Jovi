@@ -102,10 +102,21 @@
 }
 /* The day by the hour is one block of its own (B953). */
 .today-own {
-  align-content: start;
+  /* Not a grid: there the header would only stay inside its own row. */
+  display: flex;
+  flex-direction: column;
   padding: 14px 14px 10px;
   border-radius: 16px;
   background: var(--color-bg-hover);
+}
+.today-own > header {
+  position: sticky;
+  /* Over the block's own padding. */
+  inset-block-start: -14px;
+  z-index: 1;
+  margin-block-start: -14px;
+  padding-block: 14px 4px;
+  background: inherit;
 }
 .today-free {
   display: grid;
@@ -126,7 +137,7 @@
 }
 /* Beside the hours it ends where they do (8 AM to 6 PM). */
 .today-columns:has(> .today-own) {
-  --empty-most: 596px;
+  --empty-most: 588px;
 }
 /* Alone under the bar it goes down to the end of the window, as the day beside it. */
 @media (width >= 600px) {

@@ -544,10 +544,10 @@ Not here: the name of a free tech and the two jobs inside a question (Change a t
 
 Edan, 2026-12-30, of the web Today with no jobs: "where are all the bars (the blue bar, and the small bars of the statuses)", "better empty state", "I don't like that we have 2 New job buttons in one screen", "design the side calendar nicer", "make also all the row of the job clickable". This wins over pictures 2, 12 and 15.
 
-- [x] Given a day with no jobs, then the blue card says so with "0 jobs today", "$0 booked today" and what is paid so far, and every step stands under it, light, with 0 and no press
+- [x] Given a day with no jobs, then the blue card says so with "0 jobs today", "$0 booked today" and what is paid so far, and every step stands under it, light, with 0 and no press; also when a job from before is still open. In a phone's window the money shows in its own card, with no steps
 - [x] Given a business of one, then the bar of steps shows on every day, as with techs
 - [x] Given a day with no jobs, then one card with a picture says what to do next, with Open calendar and Find a customer. New job is only at the top of the page
-- [x] Given who can't add a job, then no words ask for one
-- [x] Given the day by the hour, then it is one quiet block: from when the day is free, a line for each hour, the time now with a dot. A free hour says "Add a job at 2:00 PM" when it is pointed at or has the focus
+- [x] Given who can't add a job, then no words ask for one; who can't see customers has no Find a customer
+- [x] Given the day by the hour, then it is one quiet block: from when the day is free, a line for each hour, the time now with a dot. A free hour says "Add a job at 2:00 PM" when it is pointed at or has the focus; a touch screen shows its plus
 - [x] Given a window of 1280x720 or more, then the page of an empty day doesn't scroll; a long day scrolls inside its block
 - [x] Given a job's row on Today or in Jobs, then a press anywhere on it opens the job; its own buttons keep doing their own thing

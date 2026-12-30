@@ -94,10 +94,11 @@ export function DayHours({ label, fromHour, hours, nowMinute, jobs, spots = [] }
                 insetBlockStart: top + 1,
                 blockSize: height,
               }}
-              className="absolute inset-x-0 m-0 box-border flex cursor-pointer items-center gap-1.5 overflow-hidden rounded-control border-0 bg-bg-brand-selected px-2.5 py-0 text-start font-sans text-caption text-text-link opacity-0 outline-none hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-inset active:opacity-100"
+              className="absolute inset-x-0 m-0 box-border flex cursor-pointer items-center gap-1.5 overflow-hidden rounded-control border-0 bg-bg-brand-selected px-2.5 py-0 text-start font-sans text-caption text-text-link opacity-0 outline-none hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-inset active:opacity-100 [@media(hover:none)]:bg-transparent [@media(hover:none)]:opacity-100"
             >
               <Icon name="plus" size={14} />
-              <span className="truncate">{words}</span>
+              {/* Nothing points on a touch screen: there each hour shows its plus. */}
+              <span className="truncate [@media(hover:none)]:sr-only">{words}</span>
             </button>
           </li>
         ))}
