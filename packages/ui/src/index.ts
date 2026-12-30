@@ -10,6 +10,7 @@ export { Avatar, type AvatarProps, type AvatarSize } from "./components/Avatar";
 export { Badge, type BadgeProps, type BadgeTone } from "./components/Badge";
 export { BarList, type BarListProps, type BarListRow } from "./components/BarList";
 export { BluePage, type BluePageProps } from "./components/BluePage";
+export { BlueWelcome, type BlueWelcomeProps } from "./components/BlueWelcome";
 export { BottomSheet, type BottomSheetProps } from "./components/BottomSheet";
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./components/Button";
 export { Card, type CardProps } from "./components/Card";
@@ -32,6 +33,7 @@ export {
 } from "./components/CompareTable";
 export { CopyRow, type CopyRowProps } from "./components/CopyRow";
 export { CountBadge } from "./components/CountBadge";
+export { CountField, type CountFieldProps } from "./components/CountField";
 export { CountRow, type CountRowProps } from "./components/CountRow";
 export { type DateStep, DateStepper, type DateStepperProps } from "./components/DateStepper";
 export { DayCard, type DayCardProps } from "./components/DayCard";
@@ -106,15 +108,18 @@ export { OutlineRows, type OutlineRowsProps } from "./components/OutlineRows";
 export { PageFooter } from "./components/PageFooter";
 export { PagePicture, type PagePictureProps } from "./components/PagePicture";
 export { PageSection, type PageSectionProps } from "./components/PageSection";
+export { PaleBlue } from "./components/PaleBlue";
 export { PasswordInput, type PasswordInputProps } from "./components/PasswordInput";
 export { PeekOver, type PeekOverProps } from "./components/PeekOver";
 export { PhoneInput, type PhoneInputProps } from "./components/PhoneInput";
+export { PictureCard, type PictureCardProps } from "./components/PictureCard";
 export {
   type PictureChoice,
   PictureChoices,
   type PictureChoicesProps,
 } from "./components/PictureChoices";
 export { PressArea, type PressAreaProps } from "./components/PressArea";
+export { ProblemCard, type ProblemCardProps } from "./components/ProblemCard";
 export { ProgressBar, type ProgressBarProps } from "./components/ProgressBar";
 export {
   RunningChart,
@@ -143,10 +148,18 @@ export { TextField, type TextFieldProps } from "./components/TextField";
 export { TextLink, type TextLinkProps } from "./components/TextLink";
 export { TopFade } from "./components/TopFade";
 export { type PageInsets, WelcomePage, type WelcomePageProps } from "./components/WelcomePage";
-export { NewGroups } from "./group-look";
+export { NewGroups, QuestionsBelow, WhiteCard } from "./group-look";
 export { type HapticKind, haptic } from "./haptic";
 export type { JobTypeIconName } from "./icons/job-type-names";
-export { type LookToShow, showLook, type ThemeColors, themed, useColors, useLook } from "./look";
+export {
+  type LookToShow,
+  PHOTO_STAGE,
+  showLook,
+  type ThemeColors,
+  themed,
+  useColors,
+  useLook,
+} from "./look";
 export { useWordsBack } from "./on-picture";
 export { radius, space, textStyles, typography } from "./tokens";
 export { useRoomy } from "./use-roomy";

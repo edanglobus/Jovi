@@ -1,13 +1,17 @@
 // Phone ListRow (design/v4/ux-review/phone-owner-today.png): one row of a GroupCard. An icon or an
 // avatar, title and line, then what sits at the end; the end moves under the title when narrow.
+import { foundPart, type StepColor } from "@jovi/shared";
 import { type ReactNode, useState } from "react";
 import { Pressable, Text, useWindowDimensions, View, type ViewProps } from "react-native";
+import { useNewGroups } from "../group-look";
 import type { JobTypeIconName } from "../icons/job-type-names";
 import type { IconName } from "../icons/names";
 import { useColors } from "../look";
 import type { NativeProps } from "../native-props";
 import { Avatar } from "./Avatar";
+import { FoundText } from "./FoundText";
 import { Icon } from "./Icon";
+import { PickDot } from "./PickDot";
 
 export type ListRowTone = "neutral" | "good" | "warning" | "error";
 
@@ -18,10 +22,14 @@ export type ListRowProps = Omit<NativeProps<ViewProps>, "children"> & {
   /** The start of `title` that stands out ("Grace Kim" of "Grace Kim, Rekey"); the title stays on one line then. */
   lead?: string | undefined;
   line?: string;
+  /** What was typed to find this row: that part is blue in the title, else in the line. */
+  typed?: string | undefined;
   /** The line's color: good for who is free first, warning for what can't wait, error for what is late. */
   tone?: ListRowTone;
   /** Before the title. */
   icon?: IconName | JobTypeIconName;
+  /** The icon is white in a round of this color: what the row is about. */
+  iconColor?: StepColor | undefined;
   /** A person's name: their Avatar before the title. */
   avatar?: string;
   /** A small calendar page before the title ("FRI", "25"); `title` is read aloud. */
@@ -30,15 +38,21 @@ export type ListRowProps = Omit<NativeProps<ViewProps>, "children"> & {
   amount?: string;
   /** What a setting is now, gray, before the chevron ("Not set"). */
   value?: string;
+  /** For a list of news, whose rows have no chevron: a blue dot at the end, and the word it is read as. */
+  news?: { isNew: boolean; word: string };
   /** Badge or Button. */
   end?: ReactNode;
   /** Opens something. With `end`, only the start and the words are the button. */
   onPress?: () => void;
   /** `onPress` is off for now (a call is on its way). */
   disabled?: boolean;
+  /** A press opens a sheet over this page, not another page: no chevron. */
+  isInPlace?: boolean;
   /** One choice of a list: the row is a radio, with a check when it is picked. No `end` then. */
   picked?: boolean;
-  /** One of several that may be on together: the row is a checkbox, with a circle at the end. No `end` then. */
+  /** With `picked`, something found while typing: a press takes it and the list goes, so it has no dot. */
+  isFound?: boolean;
+  /** One of several that may be on together: the row is a checkbox, with a square at the end. No `end` then. */
   checked?: boolean;
 };
 
@@ -89,12 +103,13 @@ function Part({ onPress, picked, checked, className, disabled, ...props }: PartP
 
 type StartProps = {
   icon: IconName | JobTypeIconName | undefined;
+  iconColor: StepColor | undefined;
   avatar: string | undefined;
   date: ListRowProps["date"];
 };
 
 /** The title already says the name of an icon or avatar; a date has its own words. */
-function Start({ icon, avatar, date }: StartProps) {
+function Start({ icon, iconColor, avatar, date }: StartProps) {
   const colors = useColors();
   if (date) {
     return (
@@ -113,6 +128,17 @@ function Start({ icon, avatar, date }: StartProps) {
     );
   }
   if (!icon && !avatar) return null;
+  if (icon && iconColor) {
+    return (
+      <View
+        aria-hidden
+        className="size-7 items-center justify-center rounded-full"
+        style={{ backgroundColor: colors.step[iconColor] }}
+      >
+        <Icon name={icon} size={16} color={colors.step.on} />
+      </View>
+    );
+  }
   return (
     <View aria-hidden>
       {avatar ? <Avatar name={avatar} size="lg" /> : null}
@@ -124,30 +150,36 @@ function Start({ icon, avatar, date }: StartProps) {
 type EndProps = {
   amount: string | undefined;
   value: string | undefined;
+  news: ListRowProps["news"];
   end: ReactNode;
   opens: boolean;
   picked: boolean;
+  /** The dot of the Servlex look, on every choice. */
+  hasDot: boolean;
   checked: boolean | undefined;
 };
 
 function Circle({ on }: { on: boolean }) {
   const colors = useColors();
+  const corner = useNewGroups() ? "rounded-[7px]" : "rounded-full";
   return (
     <View
       aria-hidden
-      className={`size-6 items-center justify-center rounded-full border ${on ? "border-fg-brand bg-fg-brand" : "border-border-strong bg-transparent"}`}
+      className={`size-6 items-center justify-center ${corner} border ${on ? "border-fg-brand bg-fg-brand" : "border-border-strong bg-transparent"}`}
     >
       {on ? <Icon name="check" size={16} color={colors.text.onAction} /> : null}
     </View>
   );
 }
 
-function End({ amount, value, end, opens, picked, checked }: EndProps) {
+function End({ amount, value, news, end, opens, picked, hasDot, checked }: EndProps) {
   const colors = useColors();
-  if (!amount && !value && !end && !opens && !picked && checked === undefined) return null;
+  const mark = picked || hasDot || checked !== undefined;
+  if (!amount && !value && !news?.isNew && !end && !opens && !mark) return null;
   return (
     <View className="ms-auto shrink flex-row items-center gap-3 py-1 pe-4">
       {end}
+      {news?.isNew ? <View aria-hidden className="size-2 rounded-full bg-fg-brand" /> : null}
       {value ? (
         <Text className="shrink font-sans text-body text-text-tertiary">{value}</Text>
       ) : null}
@@ -161,7 +193,8 @@ function End({ amount, value, end, opens, picked, checked }: EndProps) {
           <Icon name="chevron-forward" color={colors.fg.icon} />
         </View>
       ) : null}
-      {picked ? (
+      {hasDot ? <PickDot isPicked={picked} /> : null}
+      {picked && !hasDot ? (
         <View aria-hidden>
           <Icon name="check" color={colors.text.link} />
         </View>
@@ -171,11 +204,19 @@ function End({ amount, value, end, opens, picked, checked }: EndProps) {
   );
 }
 
+type TitleProps = { title: string; lead: string | undefined; typed: string | undefined };
+
 /** With large text the title goes on under itself: nothing is cut then. */
-function Title({ title, lead }: { title: string; lead: string | undefined }) {
+function Title({ title, lead, typed }: TitleProps) {
   const { fontScale } = useWindowDimensions();
-  const look = "font-sans text-body font-[500] text-text-primary";
-  if (!lead || !title.startsWith(lead)) return <Text className={look}>{title}</Text>;
+  const look = `font-sans text-body ${useNewGroups() ? "font-[600]" : "font-[500]"} text-text-primary`;
+  if (!lead || !title.startsWith(lead)) {
+    return (
+      <Text className={look}>
+        <FoundText text={title} typed={typed} />
+      </Text>
+    );
+  }
   return (
     <Text numberOfLines={fontScale > 1 ? undefined : 1} className={look}>
       {lead}
@@ -184,24 +225,47 @@ function Title({ title, lead }: { title: string; lead: string | undefined }) {
   );
 }
 
+type WordsProps = TitleProps & { line: string | undefined; tone: ListRowTone };
+
+function Words({ line, tone, ...title }: WordsProps) {
+  const { typed } = title;
+  const isInTitle = Boolean(typed && foundPart(title.title, typed));
+  return (
+    <View className="min-w-0 flex-1">
+      <Title {...title} />
+      {line ? (
+        <Text className={`font-sans text-body-small ${LINE_TONES[tone]}`}>
+          <FoundText text={line} typed={isInTitle ? undefined : typed} />
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
 export function ListRow({
   title,
   spokenTitle = title,
   lead,
   line,
+  typed,
   tone = "neutral",
   icon,
+  iconColor,
   avatar,
   date,
   amount,
   value,
+  news,
   end,
   onPress,
   disabled = false,
+  isInPlace = false,
   picked,
+  isFound = false,
   checked,
   ...props
 }: ListRowProps) {
+  const hasDot = useNewGroups() && picked !== undefined && !isFound;
   // A button inside a button can't be reached by VoiceOver, so with `end` they sit side by side.
   const hasEnd = Boolean(end);
   const wholeRow = hasEnd ? undefined : onPress;
@@ -221,7 +285,18 @@ export function ListRow({
       disabled={disabled}
       picked={picked}
       checked={checked}
-      aria-label={wholeRow ? spoken([spokenTitle, line, date?.title, amount, value]) : undefined}
+      aria-label={
+        wholeRow
+          ? spoken([
+              news?.isNew ? news.word : undefined,
+              spokenTitle,
+              line,
+              date?.title,
+              amount,
+              value,
+            ])
+          : undefined
+      }
       className="min-h-11 flex-row flex-wrap items-stretch"
     >
       <Part
@@ -231,20 +306,19 @@ export function ListRow({
         style={isTight ? { flexBasis: room } : undefined}
         className={`min-h-11 shrink grow flex-row items-center gap-3 px-4 py-[11px] ${isWide ? "basis-52" : "basis-40"}`}
       >
-        <Start icon={icon} avatar={avatar} date={date} />
-        <View className="min-w-0 flex-1">
-          <Title title={title} lead={lead} />
-          {line ? (
-            <Text className={`font-sans text-body-small ${LINE_TONES[tone]}`}>{line}</Text>
-          ) : null}
-        </View>
+        <Start icon={icon} iconColor={iconColor} avatar={avatar} date={date} />
+        <Words title={title} lead={lead} line={line} typed={typed} tone={tone} />
       </Part>
       <End
         amount={amount}
         value={value}
+        news={news}
         end={end}
-        opens={Boolean(wholeRow) && picked === undefined && checked === undefined}
+        opens={
+          Boolean(wholeRow) && !isInPlace && !news && picked === undefined && checked === undefined
+        }
         picked={Boolean(picked)}
+        hasDot={hasDot}
         checked={checked}
       />
     </Part>

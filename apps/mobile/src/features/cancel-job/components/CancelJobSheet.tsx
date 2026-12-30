@@ -4,8 +4,9 @@
 import { Button, GroupCard, Input, ListRow, StateCard } from "@jovi/ui";
 import { useState } from "react";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { useSignedIn } from "../../auth";
-import { BottomSheet } from "../../shell";
+import { BottomSheet, NoteRow } from "../../shell";
 import {
   CANCEL_NOTE_MAX,
   CANCEL_REASONS,
@@ -89,7 +90,17 @@ function ReasonSheet({
   onAgain: () => void;
   onKeep: () => void;
 }) {
+  const isNewLook = useIsNewLook();
   const [form, setForm] = useState(cancelSheetStart);
+  const note = {
+    label: t("board.cancel.note"),
+    value: form.note,
+    onChangeText: (text: string) => setForm((now) => ({ ...now, note: text })),
+    maxLength: CANCEL_NOTE_MAX,
+    // Free text may be personal: keep it out of keyboard prediction.
+    autoCorrect: false,
+    autoComplete: "off",
+  } as const;
   return (
     // While a cancel is on its way it can't be undone: Keep, the backdrop and back wait for it.
     <BottomSheet
@@ -115,17 +126,11 @@ function ReasonSheet({
               />
             ))}
           </GroupCard>
-          <Input
-            label={t("board.cancel.note")}
-            value={form.note}
-            onChangeText={(note) => setForm((now) => ({ ...now, note }))}
-            maxLength={CANCEL_NOTE_MAX}
-            // Free text may be personal: keep it out of keyboard prediction.
-            autoCorrect={false}
-            autoComplete="off"
-            disabled={sending}
-            multiline
-          />
+          {isNewLook ? (
+            <NoteRow {...note} readOnly={sending} />
+          ) : (
+            <Input {...note} multiline disabled={sending} />
+          )}
           <Button
             variant="destructive"
             loading={sending}

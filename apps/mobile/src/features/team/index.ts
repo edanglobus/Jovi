@@ -4,9 +4,10 @@
 export { JoinTeamCard } from "./components/JoinTeamCard";
 export { PendingJoin, usePendingJoin } from "./components/PendingJoin";
 export { backToBusiness, useTeamRead } from "./hooks/use-team";
+export { useTeamRow } from "./hooks/use-team-row";
 export { useTimeOff } from "./hooks/use-time-off";
 export { InvitationScreen } from "./screens/InvitationScreen";
 export { InviteScreen } from "./screens/InviteScreen";
 export { TeamScreen } from "./screens/TeamScreen";
 export { TechScreen } from "./screens/TechScreen";
-export { inviteHref, phoneText, teamKeys } from "./team";
+export { inviteHref, phoneText, teamKeys, techCount } from "./team";

@@ -2,6 +2,7 @@
 // small label over the field, as one row of a GroupCard.
 import { type ComponentProps, type ReactNode, useState } from "react";
 import { Text, TextInput, View } from "react-native";
+import { useNewGroups } from "../group-look";
 import type { IconName } from "../icons/names";
 import { useColors } from "../look";
 import type { NativeProps } from "../native-props";
@@ -12,6 +13,7 @@ export type InputRowProps = Omit<
   NativeProps<ComponentProps<typeof TextInput>>,
   "style" | "editable" | "children" | "placeholderTextColor"
 > & {
+  /** Not on a page of the Servlex look: the label says it. */
   icon: IconName;
   label: string;
   /** Said after the label: what is known about the value ("4 past jobs"). */
@@ -29,8 +31,9 @@ export type InputRowProps = Omit<
 const TOP = { textAlignVertical: "top" } as const;
 const LTR = { direction: "ltr" } as const;
 
-function lookOf(error: string | undefined, focused: boolean) {
+function lookOf(error: string | undefined, focused: boolean, isNew: boolean) {
   if (error) return "bg-status-danger-bg";
+  if (isNew) return "bg-transparent";
   return focused ? "bg-bg-brand-subtle" : "bg-transparent";
 }
 
@@ -49,6 +52,7 @@ export function InputRow({
   ...props
 }: InputRowProps) {
   const colors = useColors();
+  const isNew = useNewGroups();
   const [focused, setFocused] = useState(false);
   useAnnounce(error);
   const words = labelNote ? `${label}, ${labelNote}` : label;
@@ -56,11 +60,13 @@ export function InputRow({
   const spoken = [accessibilityHint, error ?? hint].filter(Boolean).join(". ");
   return (
     <View
-      className={`min-h-11 flex-row items-center gap-3 px-4 py-[9px] ${lookOf(error, focused)}`}
+      className={`min-h-11 flex-row items-center gap-3 px-4 py-[9px] ${lookOf(error, focused, isNew)}`}
     >
-      <View aria-hidden>
-        <Icon name={icon} color={focused ? colors.text.link : colors.fg.icon} />
-      </View>
+      {isNew ? null : (
+        <View aria-hidden>
+          <Icon name={icon} color={focused ? colors.text.link : colors.fg.icon} />
+        </View>
+      )}
       <View className="min-w-0 flex-1">
         {/* The field says its label itself. */}
         <Text

@@ -32,6 +32,7 @@ vi.mock(
   "react-native-safe-area-context",
   async () => (await import("../../testing/fake-screen")).safeArea,
 );
+vi.mock("../appearance", () => ({ useIsNewLook: () => false }));
 vi.mock("../auth", async () => (await import("./fake-add-job")).auth);
 vi.mock("../shell", async () => (await import("./fake-add-job")).shell);
 vi.mock("../my-schedule", async () => (await import("./fake-add-job")).mySchedule);

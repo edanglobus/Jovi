@@ -45,6 +45,7 @@ export function HistoryNote({
   const { text, line, retry } = words[state];
   return (
     <ReadNote
+      isPage
       text={t(text)}
       line={line && t(line)}
       isError={state === "failed"}

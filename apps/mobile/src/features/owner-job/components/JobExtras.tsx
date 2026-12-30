@@ -1,8 +1,19 @@
 // Where, for how much, and what the tech should know, in Edit job (B628), in New job's words.
 import { leadSources } from "@jovi/shared";
-import { Checkbox, ChoiceChips, FormNote, Input } from "@jovi/ui";
+import {
+  Checkbox,
+  ChoiceChips,
+  FormNote,
+  GroupCard,
+  type IconName,
+  Input,
+  type InputProps,
+  InputRow,
+} from "@jovi/ui";
+import { Fragment } from "react";
 import { View } from "react-native";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { AddressSuggestions, useAddressSuggestions } from "../../new-job";
 import type { EditJobView } from "../edit-job";
 import type { EditJobForm } from "../hooks/use-edit-job";
@@ -13,45 +24,68 @@ type Props = {
   onEdit: EditJobForm["editExtras"];
 };
 
-export function JobExtras({ businessId, view, onEdit }: Props) {
+/** A field of the page: in the new look one row of a white card. */
+function Field({ icon, ...props }: Omit<InputProps, "size"> & { icon: IconName }) {
+  return useIsNewLook() ? <InputRow icon={icon} {...props} /> : <Input {...props} />;
+}
+
+/** Null when the person may not see it. */
+export function JobAddress({ businessId, view, onEdit }: Props) {
   const { extras, fieldErrors } = view;
+  if (extras.address === null) return null;
+  return (
+    <Address
+      businessId={businessId}
+      address={extras.address}
+      error={fieldErrors.address}
+      onEdit={onEdit}
+    />
+  );
+}
+
+export function JobExtras(props: Props) {
+  const { extras, fieldErrors } = props.view;
+  const { onEdit } = props;
+  const isNewLook = useIsNewLook();
+  const Card = isNewLook ? GroupCard : Fragment;
   return (
     <>
-      {extras.address === null ? null : (
-        <Address
-          businessId={businessId}
-          address={extras.address}
-          error={fieldErrors.address}
-          onEdit={onEdit}
+      {/* The new look has where it is first on the page. */}
+      {isNewLook ? null : <JobAddress {...props} />}
+      <Card>
+        <Field
+          icon="wallet"
+          label={t("newJob.price")}
+          value={extras.price}
+          onChangeText={(price) => onEdit({ price })}
+          error={fieldErrors.quotedPriceCents}
+          keyboardType="decimal-pad"
+          ltr
         />
-      )}
-      <Input
-        label={t("newJob.price")}
-        value={extras.price}
-        onChangeText={(price) => onEdit({ price })}
-        error={fieldErrors.quotedPriceCents}
-        keyboardType="decimal-pad"
-        ltr
-      />
-      <Input
-        label={t("priced.tax")}
-        placeholder={t("priced.noTax")}
-        value={extras.tax}
-        onChangeText={(tax) => onEdit({ tax })}
-        hint={t("newJob.tax.hint")}
-        error={fieldErrors.taxBasisPoints}
-        keyboardType="decimal-pad"
-        ltr
-      />
+        <Field
+          icon="list"
+          label={t("priced.tax")}
+          placeholder={t("priced.noTax")}
+          value={extras.tax}
+          onChangeText={(tax) => onEdit({ tax })}
+          hint={t("newJob.tax.hint")}
+          error={fieldErrors.taxBasisPoints}
+          keyboardType="decimal-pad"
+          ltr
+        />
+      </Card>
       {extras.notes === null ? null : (
-        <Input
-          label={t("newJob.notes")}
-          placeholder={t("newJob.notes.placeholder")}
-          value={extras.notes}
-          onChangeText={(notes) => onEdit({ notes })}
-          error={fieldErrors.notes}
-          multiline
-        />
+        <Card>
+          <Field
+            icon="message"
+            label={t(isNewLook ? "newJob.beforeYouGoIn" : "newJob.notes")}
+            placeholder={t("newJob.notes.placeholder")}
+            value={extras.notes}
+            onChangeText={(notes) => onEdit({ notes })}
+            error={fieldErrors.notes}
+            multiline
+          />
+        </Card>
       )}
       <View>
         <Checkbox
@@ -85,20 +119,24 @@ function Address(props: {
     properties: [],
     onPick: ({ street, placeId }) => onEdit({ address: street, placeId }),
   });
+  const Card = useIsNewLook() ? GroupCard : Fragment;
   const typeAddress = (text: string) => {
     onEdit({ address: text, placeId: null });
     type(text);
   };
   return (
     <>
-      <Input
-        label={t("newJob.address")}
-        value={address}
-        onChangeText={typeAddress}
-        {...(isOff && { hint: t("newJob.address.off") })}
-        error={error}
-        textContentType="fullStreetAddress"
-      />
+      <Card>
+        <Field
+          icon="map"
+          label={t("newJob.address")}
+          value={address}
+          onChangeText={typeAddress}
+          {...(isOff && { hint: t("newJob.address.off") })}
+          error={error}
+          textContentType="fullStreetAddress"
+        />
+      </Card>
       <AddressSuggestions rows={rows} onPick={(row) => void pick(row)} />
     </>
   );

@@ -5,6 +5,7 @@ import {
   businessClock,
   type Cents,
   DEFAULT_LOCALE,
+  daysBetween,
   formatDay,
   formatMoney,
   getJobsToSettle,
@@ -65,6 +66,30 @@ export function toSettleRow(list: JobsToSettle | Refused | undefined): {
     title: count === 0 ? title : t("money.toSettle.count", { count }),
     line: t(onlyTechs ? "money.toSettle.withTechs" : "money.toSettle.withBoth"),
   };
+}
+
+/** Customers who didn't pay, as one line of Money (B912); null when none waits or it is not read. */
+export function unpaidRow(
+  list: JobsToSettle | Refused | undefined,
+  { timeZone, now }: Pick<SettleLook, "timeZone" | "now">,
+): { title: string; line: string | undefined; amount: string } | null {
+  if (!list || isRefused(list)) return null;
+  const group = list.groups.find((one) => one.kind === "customers");
+  if (!group || group.jobCount === 0) return null;
+  // The API sends the one that waits longest first.
+  const [longest] = group.jobs;
+  const days = longest && (longest.invoice?.days ?? daysSince(longest.closedAt, timeZone, now));
+  return {
+    title: t("money.owner.jobs", { count: group.jobCount }),
+    line: days ? t("money.longestWait", { count: days }) : undefined,
+    amount: money(group.totalCents),
+  };
+}
+
+/** Whole days on the business's calendar; undefined while its zone is not read. */
+function daysSince(at: string, timeZone: string | undefined, now: Date): number | undefined {
+  if (timeZone === undefined) return undefined;
+  return daysBetween(businessClock(new Date(at), timeZone).day, businessClock(now, timeZone).day);
 }
 
 export type SettleGroupView = {
@@ -138,7 +163,12 @@ export function settleGroupView(
 
 const pair = (first: string, second: string) => t("money.toSettle.pair", { first, second });
 
-export type InvoiceToPay = { id: string; number: number; totalCents: number };
+export type InvoiceToPay = {
+  id: string;
+  number: number;
+  totalCents: number;
+  customerName: string | null;
+};
 
 /** What Mark paid is about: a job closed as not paid (B933), else its sent invoice. */
 export type ToPay = { job: UnpaidJob } | { invoice: InvoiceToPay };
@@ -206,7 +236,14 @@ export function settleJobView(job: JobToSettle, look: SettleLook): SettleJobView
       amount: null,
       toPay: notPaid
         ? { job: unpaidOf(job, notPaid) }
-        : { invoice: { id: invoice.id, number: invoice.number, totalCents: cents } },
+        : {
+            invoice: {
+              id: invoice.id,
+              number: invoice.number,
+              totalCents: cents,
+              customerName: job.customerName,
+            },
+          },
     };
   }
   const who =

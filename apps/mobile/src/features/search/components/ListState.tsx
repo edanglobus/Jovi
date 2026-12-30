@@ -2,7 +2,9 @@
 // (design/v4/bax/phone-no-internet.png, B541). Words in jobs-tab.ts and search.ts.
 import { Button, EmptyState, StateCard, type StateCardTone } from "@jovi/ui";
 import { type TextKey, t } from "../../../i18n";
-import { Mascot } from "../../brand";
+import { useIsNewLook } from "../../appearance";
+import { Mascot, ThingCard } from "../../brand";
+import { NotLoaded, ReadNote } from "../../shell";
 import { emptyCard, type TabFilters } from "../jobs-tab";
 import { type JobsListState, runStateAction, stateCard } from "../search";
 import { NoJobs } from "./NoJobs";
@@ -21,17 +23,53 @@ const looks: Record<
 /** The mascot's size with no internet. */
 const PICTURE = 220;
 
-export function ListState({
-  state,
-  filters,
-  refetch,
-  clear,
-}: {
+type Props = {
   state: Exclude<JobsListState, "ready">;
   filters: TabFilters;
   refetch: () => void;
   clear: () => void;
-}) {
+};
+
+export function ListState(props: Props) {
+  return useIsNewLook() ? <NewState {...props} /> : <OldState {...props} />;
+}
+
+/** B937, design/v4/servlex-look/11-empty-and-error.webp. */
+function NewState({ state, filters, refetch, clear }: Props) {
+  const isEmpty = state === "empty";
+  const { title, action, pose, body } = isEmpty ? emptyCard(filters) : stateCard(state);
+  if (state === "loading") return <ReadNote text={title} />;
+  if (state === "failed") {
+    return <NotLoaded what={t("notLoaded.jobs")} tab="jobs" onRetry={refetch} />;
+  }
+  if (!isEmpty) {
+    return (
+      <ReadNote
+        text={title}
+        line={t("search.offlineBody")}
+        retry={{ label: t("search.retry"), onPress: refetch }}
+      />
+    );
+  }
+  if (pose) return <NoJobs words={title} />;
+  // Nothing needs them, or everyone has paid: good news, not a search that missed.
+  const isGood = !action || body !== undefined;
+  return (
+    <ThingCard
+      thing={isGood ? "done" : "search"}
+      title={title}
+      body={body ?? (action ? t("search.emptyBody") : undefined)}
+    >
+      {action ? (
+        <Button variant="secondary" onPress={clear}>
+          {action.label}
+        </Button>
+      ) : null}
+    </ThingCard>
+  );
+}
+
+function OldState({ state, filters, refetch, clear }: Props) {
   const {
     title,
     action,

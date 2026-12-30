@@ -180,6 +180,12 @@ Merge the held PRs first: #1054 changes 30 files of the tech's job page, #1056 t
 - A tech at one job and late to the next: the line names the one they are late to. Off today wins over a job's step, but not over late
 - Save share is in the footer of every tab, so a failed save is said over the tabs. With no connection the lines go back to the phone
 
+## Small choices of B914 (Customers and Team on the phone)
+
+- "Papers", "Owes you" and a tech's Van tab wait, as on the web. The third number is Last job
+- A row of Team has no share: it is on the tech's page, under Money
+- The board comes from the route: its door leads back to Team
+
 ## Small choices of B908 (New job)
 
 - Who: an owner with a customer on the phone. The question: who can go, and when? The one action: a press on a free spot. What must not change: the draft,

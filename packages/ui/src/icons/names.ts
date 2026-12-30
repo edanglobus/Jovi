@@ -9,6 +9,7 @@ export const ICONS = {
   list: { lucide: "list" },
   "list-checks": { lucide: "list-checks" },
   users: { lucide: "users" },
+  "user-plus": { lucide: "user-plus" },
   user: { lucide: "user" },
   wallet: { lucide: "wallet" },
   chart: { lucide: "chart-column" },

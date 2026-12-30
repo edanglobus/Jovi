@@ -45,6 +45,7 @@ export function CustomFieldInput({
   }
   return (
     <Input
+      isCard
       label={label}
       value={typeof value === "string" ? value : ""}
       onChangeText={onChange}

@@ -1,6 +1,7 @@
 // Door of the customers feature (B25, B507): the Customers row on Me, the list, one customer and the
 // Edit sheet.
 export { CustomersLink } from "./components/CustomersLink";
+export { showCustomersButton } from "./customers";
 export { customerRoute } from "./routes";
 export { CustomerScreen } from "./screens/CustomerScreen";
 export { CustomersScreen } from "./screens/CustomersScreen";

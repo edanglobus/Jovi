@@ -31,6 +31,8 @@ vi.mock("@tanstack/react-query", async () =>
 vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui());
 vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
 vi.mock("expo-crypto", async () => (await import("../../../test/screen.fake")).expoCrypto());
+const look = vi.hoisted(() => ({ isNew: false }));
+vi.mock("../appearance", () => ({ useIsNewLook: () => look.isNew }));
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
 vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shell());
 vi.mock("../my-schedule", () => ({
@@ -63,12 +65,38 @@ const isOverButtons = (page: Page, answer: string, button: string) => {
 beforeEach(async () => {
   await start("2026-12-22T15:41:00.000Z");
   seen.businesses = { [A]: TECH };
+  look.isNew = false;
 });
 afterEach(async () => {
   // The line of a job given back leaves by itself.
   await settle(4_000);
   await leave();
   vi.useRealTimers();
+});
+
+// Spec: agent-os/specs/2026-12-28-1400-servlex-look (B939)
+describe("Hand back in the new look", () => {
+  it("Given a reason is picked, then the blue button sends it, and the X keeps the job", async () => {
+    look.isNew = true;
+    const { page, sent } = await openHandBack();
+    expect(page.words()).toContain("Why are you giving this job back?");
+    expect(page.button(GIVE)?.variant).toBe("primary");
+
+    await page.press(VEHICLE);
+    await page.press(GIVE);
+    expect(sent()[0]?.body.reason).toBe(VEHICLE);
+  });
+
+  it("Given the X is pressed, then the job is kept and nothing is sent", async () => {
+    look.isNew = true;
+    const { page, sent } = await openHandBack();
+    const [x] = page.parts("IconButton") as unknown as [{ label: string; onPress: () => void }];
+    expect(x.label).toBe(KEEP);
+    x.onPress();
+    await settle();
+    expect(seen.router.back).toHaveBeenCalledOnce();
+    expect(sent()).toEqual([]);
+  });
 });
 
 describe("Hand back", () => {

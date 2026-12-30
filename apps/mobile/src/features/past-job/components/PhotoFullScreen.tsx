@@ -4,6 +4,8 @@ import { PressArea, space, textStyles, themed } from "@jovi/ui";
 import { useRef } from "react";
 import { Image, Modal, PanResponder, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useIsNewLook } from "../../appearance";
+import { PhotoPage } from "../../shell";
 import type { FullSizeView } from "../past-job";
 
 type Touch = { pageX: number; pageY: number };
@@ -22,6 +24,7 @@ export function PhotoFullScreen({
   onClose: () => void;
 }) {
   const styles = useStyles();
+  const isNewLook = useIsNewLook();
   const start = useRef({ spread: 0, zoom: 1 });
   const zoomNow = useRef(zoom);
   zoomNow.current = zoom;
@@ -41,6 +44,20 @@ export function PhotoFullScreen({
     }),
   ).current;
 
+  if (isNewLook) {
+    return (
+      <PhotoPage
+        uri={view.url}
+        title={view.title}
+        line={view.taken}
+        hint={view.hint}
+        closeLabel={view.close}
+        zoom={zoom}
+        pinch={pinch.panHandlers}
+        onClose={onClose}
+      />
+    );
+  }
   return (
     <Modal visible animationType="fade" onRequestClose={onClose}>
       <SafeAreaView style={styles.screen}>

@@ -104,7 +104,8 @@ function ObjectPicture({ src }: { src: string }) {
       className="hidden min-h-48 bg-linear-to-b from-[color-mix(in_srgb,var(--color-step-accepted)_20%,var(--color-bg-surface))] to-[color-mix(in_srgb,var(--color-step-accepted)_7%,var(--color-bg-surface))] p-4 look:flex"
     >
       <span
-        className="flex-1 bg-contain bg-center bg-no-repeat"
+        // In a tall card it keeps its size, so it never shouts.
+        className="flex-1 bg-contain bg-center bg-no-repeat look:@min-[640px]:h-full look:@min-[640px]:max-h-72 look:@min-[640px]:self-center"
         style={{ backgroundImage: `url("${src}")` }}
       />
     </span>

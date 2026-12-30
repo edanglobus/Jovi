@@ -14,6 +14,7 @@ import {
 } from "@jovi/ui";
 import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { centsText, DraftButtons, LastPress } from "../../priced";
 import type { InvoiceCheck, InvoiceFlow, InvoicePageView } from "../invoice-flow";
 import {
@@ -25,6 +26,7 @@ import {
   otherVersions,
   STATUS_TONES,
 } from "../invoice-view";
+import { PaySheet } from "./PaySheet";
 
 type Props = { view: InvoicePageView; flow: InvoiceFlow };
 /** null: the customer has none; undefined: not known. */
@@ -101,14 +103,35 @@ export function PageCheck({
   view: { check, busy },
   flow,
   canSend = true,
+  name,
 }: {
   view: Pick<InvoicePageView, "busy"> & {
     check: (CheckWords & Pick<InvoiceCheck, "way" | "problem">) | null;
   };
   flow: Pick<InvoiceFlow, "confirm" | "cancel" | "pickWay">;
   canSend?: boolean;
+  /** Who pays, for the new look's question. */
+  name?: string | null | undefined;
 }) {
+  const isNewLook = useIsNewLook();
   if (!check) return null;
+  if (isNewLook && check.kind === "pay") {
+    return (
+      <PaySheet
+        name={name}
+        totalCents={check.invoice.totalCents}
+        problem={check.problem}
+        isBusy={busy !== null}
+        canSend={canSend}
+        working={check.way}
+        onAnswer={(way) => {
+          flow.pickWay(way);
+          flow.confirm();
+        }}
+        onClose={flow.cancel}
+      />
+    );
+  }
   const { ways, title, body } = checkWords(check);
   const isBusy = busy !== null;
   return (

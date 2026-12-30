@@ -14,6 +14,8 @@ vi.mock("react-native-safe-area-context", async () =>
 vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui());
 vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
 vi.mock("../brand", () => ({ AppLogo: "AppLogo", Mascot: "Mascot" }));
+vi.mock("expo-status-bar", () => ({ StatusBar: "StatusBar" }));
+vi.mock("../appearance", () => ({ useIsNewLook: () => false }));
 vi.mock("./device-storage", () => ({ deviceStorage: {} }));
 vi.mock("./app-auth", async () => {
   const { auth } = await import("../../../test/screen.fake");

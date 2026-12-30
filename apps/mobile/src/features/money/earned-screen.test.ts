@@ -31,6 +31,7 @@ vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).e
 vi.mock("expo-linking", async () => (await import("../../../test/screen.fake")).expoLinking());
 vi.mock("expo-crypto", async () => (await import("../../../test/screen.fake")).expoCrypto());
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
+vi.mock("../brand", async () => (await import("../../../test/screen.fake")).brand());
 vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shell());
 vi.mock("../invoices", async () => (await import("../../../test/screen.fake")).invoices());
 vi.mock("../new-job", async () => (await import("../../../test/screen.fake")).newJob());

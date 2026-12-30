@@ -25,6 +25,7 @@ export function JobTypeRow({
   form,
   draft,
   emptyLine = "newJob.typesEmpty",
+  label = "newJob.jobType",
   onMore,
 }: {
   form: Fields;
@@ -33,6 +34,7 @@ export function JobTypeRow({
   onMore?: () => void;
   /** Said when the business has no job types. */
   emptyLine?: TextKey;
+  label?: TextKey;
 }) {
   const { jobTypes, jobType, errors } = form;
   const [showAll, setShowAll] = useState(false);
@@ -62,7 +64,7 @@ export function JobTypeRow({
   return (
     <>
       <ChoiceChips
-        label={t("newJob.jobType")}
+        label={t(label)}
         choices={shown.map((type) => ({ value: type.id, label: type.name }))}
         picked={draft.jobTypeId}
         onPick={(id) => (id || onMore) && form.pickJobType(id)}
@@ -89,6 +91,7 @@ function Description({
 }) {
   return (
     <Input
+      isCard
       label={t("newJob.notes")}
       placeholder={t("newJob.notes.placeholder")}
       value={draft.notes}

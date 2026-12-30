@@ -97,4 +97,23 @@ describe("JobRow's actions for a screen reader", () => {
     expect(stops.all).toEqual([]);
     view.done();
   });
+
+  it("Given a person and money beside the button, then the row says the money and the picture is quiet", () => {
+    const view = mount(
+      <JobRow
+        title="Mike"
+        avatar="Mike Reyes"
+        line="7 jobs"
+        amount="$834.75"
+        action={assign}
+        onPress={none}
+      />,
+    );
+    const { host } = view;
+
+    expect(host.querySelector('[aria-label="Mike, 7 jobs, $834.75"]')).not.toBeNull();
+    const quiet = [...host.querySelectorAll('[aria-hidden="true"]')].map((one) => one.textContent);
+    expect(new Set(quiet)).toEqual(new Set(["MR", "$834.75"]));
+    view.done();
+  });
 });

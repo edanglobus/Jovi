@@ -110,6 +110,24 @@ export function getStartedView(
   };
 }
 
+type Card = NonNullable<ReturnType<typeof getStartedView>>;
+
+/** The same steps in the new look (B937): every open one has its own button, and what it is about under it. */
+export const firstSteps = ({ steps }: Card) => ({
+  /** Not done yet. */
+  toDo: steps.filter(({ done }) => !done).length,
+  progress: { done: steps.filter(({ done }) => done).length, all: steps.length },
+  hasOldJobs: steps.some(({ key, done }) => key === "create_job" && !done),
+  rows: steps.map(({ key, title, done, label, opens }) => ({
+    key,
+    title,
+    done,
+    label,
+    line: done ? undefined : t(`firstDay.line.${key}`),
+    go: opens ? { text: t(`firstDay.go.${key}`), href: opens } : null,
+  })),
+});
+
 /** The card shows, or may once its first read is in. The mascot is on it, so nowhere else on Today. */
 export const mayShowGetStarted = (
   read: { data: GetStarted | undefined; errorCode: string | null },

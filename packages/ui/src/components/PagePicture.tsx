@@ -3,6 +3,7 @@
 import { type Background, colorsFor, type Look } from "@jovi/tokens";
 import type { ReactNode } from "react";
 import { View, type ViewStyle } from "react-native";
+import { useNewGroups } from "../group-look";
 import { TopFade } from "./TopFade";
 
 export type PagePictureProps = {
@@ -28,7 +29,11 @@ export function PagePicture({ look, ...page }: PagePictureProps) {
 }
 
 function Page({ look, background, scene }: PagePictureProps & { look: Look }) {
-  const { bg, border, text } = colorsFor(look, background);
+  const isNewLook = useNewGroups();
+  const { bg, border, step, text } = colorsFor(
+    look,
+    isNewLook && background === "clean" ? "servlex" : background,
+  );
   const title: ViewStyle = { ...line(8, "42%"), backgroundColor: text.primary };
   const words: ViewStyle = { ...line(4, "32%"), backgroundColor: text.quaternary };
   const card: ViewStyle = {
@@ -37,7 +42,7 @@ function Page({ look, background, scene }: PagePictureProps & { look: Look }) {
     paddingStart: "10%",
     justifyContent: "center",
     gap: 6,
-    borderWidth: 1,
+    borderWidth: isNewLook ? 0 : 1,
     borderRadius: 8,
     borderColor: border.default,
     backgroundColor: bg.card,
@@ -47,8 +52,15 @@ function Page({ look, background, scene }: PagePictureProps & { look: Look }) {
       <TopFade from={bg.top} to={bg.page} height="100%" />
       {scene}
       <View style={{ ...FILL, paddingHorizontal: "9%", paddingTop: "17%" }}>
-        <View style={title} />
-        <View style={{ ...words, marginTop: 5, marginBottom: "3%" }} />
+        {isNewLook ? (
+          // Its slim blue card on Today.
+          <View style={{ ...BLUE_CARD, backgroundColor: step.accepted }} />
+        ) : (
+          <>
+            <View style={title} />
+            <View style={{ ...words, marginTop: 5, marginBottom: "3%" }} />
+          </>
+        )}
         {["first", "second"].map((name) => (
           <View key={name} style={card}>
             <View style={{ ...title, height: 5, width: "60%" }} />
@@ -61,6 +73,7 @@ function Page({ look, background, scene }: PagePictureProps & { look: Look }) {
 }
 
 const FILL: ViewStyle = { position: "absolute", top: 0, bottom: 0, start: 0, end: 0 };
+const BLUE_CARD: ViewStyle = { height: "14%", borderRadius: 6 };
 const SECOND_HALF: ViewStyle = { ...FILL, start: "50%", overflow: "hidden" };
 const WHOLE_FROM_HALF: ViewStyle = { ...FILL, start: "-100%" };
 const line = (height: number, width: ViewStyle["width"]): ViewStyle => ({

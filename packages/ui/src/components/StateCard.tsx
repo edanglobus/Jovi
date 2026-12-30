@@ -1,9 +1,11 @@
 // A screen's loading, empty, failed or offline card, with at most one button under it (designs
 // states-today and states-search-and-filters). The screen picks the words; this draws them.
 import { Text, View } from "react-native";
+import { useNewGroups } from "../group-look";
 import { themed } from "../look";
 import { radius, space, textStyles } from "../tokens";
 import { Button } from "./Button";
+import { ProblemCard } from "./ProblemCard";
 
 export type StateCardTone = "neutral" | "danger" | "warning";
 
@@ -25,7 +27,12 @@ const useFills = themed(
   }),
 );
 
-export function StateCard({ tone, title, body, action, inline = false }: StateCardProps) {
+export function StateCard(props: StateCardProps) {
+  const { title, body, action } = props;
+  return useNewGroups() ? <ProblemCard {...{ title, body, action }} /> : <BoxedState {...props} />;
+}
+
+function BoxedState({ tone, title, body, action, inline = false }: StateCardProps) {
   const styles = useStyles();
   const fill = useFills()[tone];
   return (

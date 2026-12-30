@@ -91,6 +91,16 @@ export const customerJobsOptions = (call: Call, businessId: string, customerId: 
     ...FRESH,
   });
 
+/** How many jobs they have, as the newest answer counted them; undefined until one came. */
+export function jobsCount(
+  data: InfiniteData<JobSearchPage | Refused> | undefined,
+  businessId: string,
+): number | undefined {
+  const page = data?.pages.at(-1);
+  if (!page || isRefused(page)) return undefined;
+  return page.totals.find((one) => one.businessId === businessId)?.jobs;
+}
+
 interface ReadState<Data> {
   data: Data | undefined;
   error: Error | null;

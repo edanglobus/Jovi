@@ -1,5 +1,5 @@
 // The one amount a phone money page is about: what it is, the amount, and one line about it.
-import { Text } from "react-native";
+import { Text, View } from "react-native";
 import { Card } from "./Card";
 
 export type AmountCardProps = {
@@ -9,9 +9,30 @@ export type AmountCardProps = {
   line?: string | undefined;
   /** Green: money that came to the reader. */
   isGain?: boolean;
+  /** The page's title says `label` already: the amount alone, large, on the page. */
+  isOnPage?: boolean;
 };
 
-export function AmountCard({ label, amount, line, isGain = false }: AmountCardProps) {
+export function AmountCard({
+  label,
+  amount,
+  line,
+  isGain = false,
+  isOnPage = false,
+}: AmountCardProps) {
+  if (isOnPage) {
+    return (
+      <View accessible aria-label={[label, amount].filter(Boolean).join(", ")} className="px-1">
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          className="font-sans text-[52px] leading-[60px] font-[700] tabular-nums text-text-primary"
+        >
+          {amount}
+        </Text>
+      </View>
+    );
+  }
   return (
     // One stop for a screen reader.
     <Card accessible>

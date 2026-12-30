@@ -3,15 +3,20 @@ import type { ReactNode } from "react";
 import { t } from "../../../i18n";
 import { BackPage } from "../../shell";
 
-type Props = { title: string; subtitle?: string | undefined; children: ReactNode };
+const ME = { label: t("tabs.me"), href: "/me" } as const;
 
-export function NotificationsPage({ title, subtitle, children }: Props) {
+type Props = {
+  title: string;
+  /** Across from the way back. */
+  end?: ReactNode;
+  parent?: { label: string; href: "/me" | "/" };
+  subtitle?: string | undefined;
+  children: ReactNode;
+};
+
+export function NotificationsPage({ title, subtitle, end, parent = ME, children }: Props) {
   return (
-    <BackPage
-      title={title}
-      {...(subtitle && { subtitle })}
-      parent={{ label: t("tabs.me"), href: "/me" }}
-    >
+    <BackPage backEnd={end} title={title} {...(subtitle && { subtitle })} parent={parent}>
       {children}
     </BackPage>
   );

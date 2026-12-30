@@ -25,7 +25,7 @@ vi.mock("react-native-safe-area-context", async () =>
 vi.mock("@tanstack/react-query", async () =>
   (await import("../../../test/screen.fake")).reactQuery(),
 );
-vi.mock("../appearance", () => ({ usePageBackground: () => undefined }));
+vi.mock("../appearance", () => ({ useIsNewLook: () => false, usePageBackground: () => undefined }));
 vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui());
 vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
 vi.mock("expo-linking", async () => (await import("../../../test/screen.fake")).expoLinking());
@@ -34,6 +34,7 @@ vi.mock("expo-file-system", async () =>
   (await import("../../../test/screen.fake")).expoFileSystem(),
 );
 vi.mock("expo-sharing", async () => (await import("../../../test/screen.fake")).expoSharing());
+vi.mock("expo-status-bar", () => ({ StatusBar: "StatusBar" }));
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
 vi.mock("../brand", () => ({ AppLogo: "AppLogo", Mascot: "Mascot" }));
 // Team's read comes through the team door, which also exports screens: only its plain parts here.

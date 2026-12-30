@@ -1,11 +1,12 @@
 // My settle-ups (design earnings 73:4251, states-earnings): the tech's balance right now with the
 // day it settles, and their past settle-ups, newest first. A past row opens One settle-up.
 import { tokens } from "@jovi/shared";
-import { EmptyRow, FormNote, GroupCard, ListRow } from "@jovi/ui";
+import { EmptyRow, FormNote, GroupCard, ListRow, NewGroups } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { ScrollView, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { useSignedIn } from "../../auth";
 import { BackPage, ReadNote } from "../../shell";
 import { useMySettleUps } from "../hooks/use-my-settle-ups";
@@ -31,6 +32,7 @@ function MySettleUps({ businessId, userId }: { businessId: string; userId: strin
   const router = useRouter();
   const { bottom } = useSafeAreaInsets();
   const mine = useMySettleUps(businessId, userId);
+  const isNewLook = useIsNewLook();
   const header = mySettleUpsHeader(mine.businessName);
 
   const body = () => {
@@ -79,7 +81,7 @@ function MySettleUps({ businessId, userId }: { businessId: string; userId: strin
     );
   };
 
-  return (
+  const page = (
     <BackPage {...header} parent={{ label: t("tabs.money"), href: "/money" }}>
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: bottom + tokens.space[6] }]}
@@ -95,6 +97,7 @@ function MySettleUps({ businessId, userId }: { businessId: string; userId: strin
       </ScrollView>
     </BackPage>
   );
+  return isNewLook ? <NewGroups>{page}</NewGroups> : page;
 }
 
 function NotReady({ state, retry }: { state: MySettleUpsState; retry: () => void }) {
@@ -109,6 +112,7 @@ function NotReady({ state, retry }: { state: MySettleUpsState; retry: () => void
   }
   return (
     <ReadNote
+      isPage
       text={card.title}
       line={card.body ?? undefined}
       isError={state === "failed"}

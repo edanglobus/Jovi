@@ -34,6 +34,7 @@ vi.mock("expo-crypto", () => ({
   getRandomBytes: (count: number) => new Uint8Array(count).fill(7),
 }));
 vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
+vi.mock("../appearance", () => ({ useIsNewLook: () => false }));
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
 vi.mock("../shell", () => ({ onAccountWipe: () => undefined, useAppActive: () => true }));
 vi.mock("@react-native-community/datetimepicker", () => ({ default: () => null }));

@@ -8,9 +8,11 @@ import {
   BottomSheet,
   ChoiceChips,
   DayGrid,
+  DetailPage,
   FilterChips,
   IconButton,
   JobRow,
+  ListRow,
   MoneyLines,
   NewGroups,
   SheetPage,
@@ -21,6 +23,36 @@ vi.mock("./haptic", () => ({ haptic: vi.fn() }));
 const INSETS = { top: 0, bottom: 0 };
 
 describe("parts on a page of the Servlex look", () => {
+  it("Given what was typed, then that part of a row stands out, in the title, else in the line, and the row is read as before", () => {
+    const blueOf = (
+      title: string,
+      line: string,
+      typed: string,
+      Row: typeof ListRow | typeof JobRow = ListRow,
+    ) => {
+      const view = mount(<Row title={title} line={line} typed={typed} onPress={vi.fn()} />);
+      // Words in words: only the typed part is an element inside its text.
+      const blue = [...view.one("button").querySelectorAll("*")].filter(
+        (one) => one.childElementCount === 0 && one.parentElement?.textContent !== one.textContent,
+      );
+      const words = blue
+        .map((one) => one.textContent)
+        .filter((one) => one !== line && one !== title);
+      const found = { blue: words, said: readAloud(view.one("button")) };
+      view.done();
+      return found;
+    };
+
+    expect(blueOf("Holly Green", "202-555-0342", "gr")).toEqual({
+      blue: ["Gr"],
+      said: "Holly Green, 202-555-0342",
+    });
+    expect(blueOf("Holly Green", "202-555-0342", "2025550").blue).toEqual(["202-555-0"]);
+    expect(blueOf("Holly Green", "Rekey, 12 Warner Ave", "gr", JobRow).blue).toEqual(["Gr"]);
+    expect(blueOf("Holly Green", "Rekey, 12 Warner Ave", "12 w", JobRow).blue).toEqual(["12 W"]);
+    expect(blueOf("Holly Green", "202-555-0342", "zz").blue).toEqual([]);
+  });
+
   it("Given filters, then each is a button that says if it is on, and a press gives its id", () => {
     const onPress = vi.fn();
     const chips = [
@@ -229,5 +261,43 @@ describe("parts on a page of the Servlex look", () => {
     expect(opensAt(300, 100, 844)).toBe(0);
     expect(opensAt(300, 500, 844)).toBeCloseTo(546.8);
     expect(opensAt(300, null, 844)).toBe(0);
+  });
+
+  it("Given a DetailPage, then its one heading is the large title with its line, and the way back is a button", () => {
+    const onBack = vi.fn();
+    const view = mount(
+      <NewGroups>
+        <DetailPage title="Look" line="Only you" backLabel="Me" onBack={onBack} insets={INSETS}>
+          <ListRow title="Dark" />
+        </DetailPage>
+      </NewGroups>,
+    );
+
+    expect(view.one("heading").textContent).toBe("Look");
+    expect(view.host.textContent).toBe("MeLookOnly youDark");
+    press(view.one("button"));
+    expect(onBack).toHaveBeenCalledTimes(1);
+    view.done();
+  });
+
+  it("Given a row of news, then a new one is read as Unread first, and none has a chevron", () => {
+    const show = (isNew: boolean) =>
+      mount(
+        <ListRow
+          title="Dana closed a job"
+          icon="check"
+          iconColor="done"
+          news={{ isNew, word: "Unread" }}
+          onPress={vi.fn()}
+        />,
+      );
+    const fresh = show(true);
+    const read = show(false);
+
+    expect(readAloud(fresh.one("button"))).toBe("Unread, Dana closed a job");
+    expect(readAloud(read.one("button"))).toBe("Dana closed a job");
+    expect(fresh.host.querySelector(".lucide-chevron-right")).toBeNull();
+    fresh.done();
+    read.done();
   });
 });

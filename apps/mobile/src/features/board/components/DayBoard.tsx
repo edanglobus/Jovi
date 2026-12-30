@@ -15,6 +15,7 @@ import {
 import { type ReactNode, useState } from "react";
 import { Text, View } from "react-native";
 import { t } from "../../../i18n";
+import { NotLoaded } from "../../shell";
 import {
   type DayAct,
   type DayHint,
@@ -76,6 +77,9 @@ export function DayBoard({
           {children}
           {state === "loading" ? (
             <Loading />
+          ) : state === "failed" && !name ? (
+            // The only board there is: all of Today.
+            <NotLoaded what={t("notLoaded.jobs")} onRetry={refetch} tab="today" />
           ) : (
             <StateCard
               inline

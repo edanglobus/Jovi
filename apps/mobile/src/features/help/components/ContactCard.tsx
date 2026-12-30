@@ -10,7 +10,7 @@ import type { HelpView } from "../help";
 
 type Feedback = NonNullable<HelpView["feedback"]>;
 
-function FeedbackForm({
+export function FeedbackForm({
   feedback,
   onText,
   onSend,

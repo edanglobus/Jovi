@@ -7,16 +7,7 @@ import { Mascot } from "../../brand";
 
 const MASCOT = 104;
 
-export function NoJobsAhead({
-  name,
-  line,
-  hasMascot,
-}: {
-  name: string | null;
-  line: string;
-  /** False when another card shows him: never two on a page. */
-  hasMascot: boolean;
-}) {
+export function NoJobsAhead({ name, line }: { name: string | null; line: string }) {
   const styles = useStyles();
   const roomy = useRoomy();
   return (
@@ -25,7 +16,7 @@ export function NoJobsAhead({
         <Text style={styles.title}>{name ? t("day.quietName", { name }) : t("day.quiet")}</Text>
         <Text style={styles.line}>{line}</Text>
       </View>
-      {hasMascot ? <Mascot pose="thumbs-up" size={MASCOT} /> : null}
+      <Mascot pose="thumbs-up" size={MASCOT} />
     </View>
   );
 }

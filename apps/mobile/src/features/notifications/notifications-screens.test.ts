@@ -27,6 +27,7 @@ import SettingsRoute from "../../app/notifications/settings";
 import { expoPushDevice } from "./expo-push-device";
 import type { FakePushDevice } from "./fake-push-device";
 
+vi.mock("expo-status-bar", () => ({ StatusBar: "StatusBar" }));
 vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
 vi.mock("react-native", async () => (await import("../../../test/screen.fake")).reactNative());
 vi.mock("react-native-safe-area-context", async () =>
@@ -35,7 +36,11 @@ vi.mock("react-native-safe-area-context", async () =>
 vi.mock("@tanstack/react-query", async () =>
   (await import("../../../test/screen.fake")).reactQuery(),
 );
-vi.mock("../appearance", () => ({ usePageBackground: () => undefined }));
+const look = vi.hoisted(() => ({ isNew: false }));
+vi.mock("../appearance", () => ({
+  useIsNewLook: () => look.isNew,
+  usePageBackground: () => undefined,
+}));
 vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui());
 vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
 vi.mock("expo-linking", async () => (await import("../../../test/screen.fake")).expoLinking());
@@ -99,6 +104,7 @@ const list = (items: ListedNotification[], nextCursor: string | null = null) => 
 beforeEach(async () => {
   await start(NOW);
   seen.businesses = { [A]: TECH };
+  look.isNew = false;
   Object.assign(phone, { permission: "granted", answer: "granted", asked: 0 });
   api = fakeRoutes({
     listNotifications: () => good({ items: [], nextCursor: null }),
@@ -664,5 +670,50 @@ describe("Permissions", () => {
 
     expect(before).toContain("Lockout");
     expect(inbox.text()).not.toMatch(/Lockout|Bright Home/);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-28-1400-servlex-look ("Me and settings on the phone", B935).
+describe("the new look", () => {
+  it("Given notices, then each says its line with commas and a new one is read as Unread; Mark all read marks only the new ones", async () => {
+    look.isNew = true;
+    list([notice(1), notice(2, { ...READ, category: "job_changed" })]);
+    const inbox = await open(InboxRoute);
+
+    expect(inbox.parts("CardPart").map(({ title }) => title)).toEqual(["Now", undefined]);
+    expect(inbox.row("You have a new job offer")).toMatchObject({
+      line: `Lockout, ${TIME}`,
+      icon: "briefcase",
+      iconColor: "needsTech",
+      news: { isNew: true, word: "Unread" },
+    });
+    await inbox.press("Mark all read");
+
+    expect(api.asked("readNotification").map(({ params }) => params?.notificationId)).toEqual([
+      idOf(1),
+    ]);
+  });
+
+  it("Given Mark all read and one of them does not go through, then the page says some are still new", async () => {
+    look.isNew = true;
+    list([notice(1), notice(2)]);
+    api.routes.readNotification = ({ params }) => {
+      if (params?.notificationId === idOf(2)) throw new Error("offline");
+      return good({});
+    };
+    const inbox = await open(InboxRoute);
+    const before = inbox.text();
+
+    await inbox.press("Mark all read");
+
+    expect(before).not.toContain("Some are still new");
+    expect(inbox.text()).toContain("Some are still new. Check your connection and try again.");
+  });
+
+  it("Given nothing new, then Mark all read isn't there", async () => {
+    look.isNew = true;
+    list([notice(1, READ)]);
+
+    expect((await open(InboxRoute)).words()).not.toContain("Mark all read");
   });
 });

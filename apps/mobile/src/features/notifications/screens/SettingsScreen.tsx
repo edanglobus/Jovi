@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ScrollView, Switch } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { useSignedIn } from "../../auth";
 import { LoadNote } from "../components/LoadNote";
 import { NotificationsPage } from "../components/NotificationsPage";
@@ -13,6 +14,7 @@ import { useNotificationSettings } from "../hooks/use-notification-settings";
 import { businessChips, firstBusiness, settingGroups, visibleSettings } from "../settings";
 
 export function SettingsScreen() {
+  const isNewLook = useIsNewLook();
   const businesses = useSignedIn()?.businesses ?? {};
   const { bottom } = useSafeAreaInsets();
   const [picked, setPicked] = useState<string | null>(null);
@@ -22,7 +24,11 @@ export function SettingsScreen() {
     label: chip.label,
   }));
   return (
-    <NotificationsPage title={t("notifications.settingsTitle")}>
+    <NotificationsPage
+      {...(isNewLook
+        ? { title: t("notifications.title"), subtitle: t("notifications.settingsLine") }
+        : { title: t("notifications.settingsTitle") })}
+    >
       <ScrollView
         contentContainerStyle={{ gap: tokens.space[4], paddingBottom: bottom + tokens.space[6] }}
       >

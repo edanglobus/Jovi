@@ -1,17 +1,10 @@
 // What When says in the new look (B908). A free spot changes the job's time but not what was asked, so the spots
 // of the others stay where they were.
-import { todayIn } from "@jovi/shared";
+import { todayIn, type WhenPart } from "@jovi/shared";
 import { useState } from "react";
 import type { NewJobDraft } from "../form";
 import { type DayTime, dayTimeOf, noDayTime, scheduledAtOf } from "../when";
-import {
-  atTime,
-  NOW_PART,
-  type WhenPart,
-  type WhenPick,
-  whenChoicesOf,
-  whenPicked,
-} from "../when-choices";
+import { atTime, NOW_PART, type WhenPick, whenChoicesOf, whenPicked } from "../when-choices";
 import type { NewJobForm } from "./use-new-job";
 
 const partOf = ({ when, scheduledAt }: NewJobDraft): WhenPart => ({ when, scheduledAt });
@@ -34,7 +27,7 @@ export function useWhenAsked({ draft, update, zone }: NewJobForm, now: Date) {
     part,
     asked,
     choices,
-    picked: isOther ? ("other" as const) : whenPicked(choices, part),
+    picked: isOther ? ("other" as const) : whenPicked(part, now, timeZone),
     /** The day and time under Other time. */
     shown: dayTimeOf(draft.scheduledAt, timeZone) ?? half,
     isOther,

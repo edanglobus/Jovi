@@ -1,22 +1,18 @@
 // Phone SheetPage (design/v4/ux-review/phone-assign-tech.png, phone-new-job.png): the inside of a route
 // that opens as a native sheet. The phone draws the sheet, so drag, escape and Reduce Motion are its own.
-import { type ComponentProps, type ReactNode, useState } from "react";
-import {
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import type { ComponentProps, ReactNode } from "react";
+import { ScrollView, Text, View } from "react-native";
 import { useNewGroups } from "../group-look";
-import { useColors } from "../look";
-import { Icon } from "./Icon";
-import { DimmingPressable } from "./PressArea";
+import { BackWords } from "./BackWords";
+import { OverKeyboard } from "./OverKeyboard";
 import { TextLink } from "./TextLink";
 
 export type SheetPageProps = {
   title: string;
+  /** Over the title, only in the Servlex look: whose page it is. */
+  mark?: ReactNode;
+  /** A whole sentence as the title ("Mike gives you $834.75"): smaller, so it keeps to one line. */
+  isSentence?: boolean;
   /** A short state across from the title ("Draft saved"). */
   titleEnd?: string | undefined;
   /** One line under the title. */
@@ -46,6 +42,8 @@ const FILL = { flex: 1 } as const;
 
 export function SheetPage({
   title,
+  mark,
+  isSentence = false,
   titleEnd,
   subtitle,
   lead,
@@ -70,7 +68,7 @@ export function SheetPage({
         className={`gap-0.5 ${back} pb-3 ${isNew ? "px-5" : "px-4"}`}
         style={{ paddingTop: topInset + TOP }}
       >
-        <Head {...{ title, titleEnd, subtitle, action }} />
+        <Head {...{ title, mark, isSentence, titleEnd, subtitle, action }} />
       </View>
       {/* Nested: Android's sheet would take the drag. "handled": a button works at the first press while typing. */}
       <ScrollView
@@ -85,7 +83,11 @@ export function SheetPage({
         automaticallyAdjustKeyboardInsets={!footer}
       >
         <View className="gap-4 px-4 pt-1">
-          {lead ? <Text className="font-sans text-body text-text-secondary">{lead}</Text> : null}
+          {lead ? (
+            <Text className={`font-sans text-body text-text-secondary ${isNew ? "px-1" : ""}`}>
+              {lead}
+            </Text>
+          ) : null}
           {children}
           {note ? (
             <Text className="font-sans text-body-small text-text-tertiary">{note}</Text>
@@ -110,20 +112,27 @@ export function SheetPage({
 
 function Head({
   title,
+  mark,
+  isSentence,
   titleEnd,
   subtitle,
   action,
-}: { [Key in "title" | "titleEnd" | "subtitle" | "action"]: SheetPageProps[Key] | undefined }) {
+}: {
+  [Key in "title" | "mark" | "isSentence" | "titleEnd" | "subtitle" | "action"]:
+    | SheetPageProps[Key]
+    | undefined;
+}) {
   const isNew = useNewGroups();
   return (
     <>
-      {isNew && action ? <WayBack {...action} /> : null}
+      {isNew && action ? <BackWords {...action} /> : null}
+      {isNew && mark ? <View className="pt-4 pb-3">{mark}</View> : null}
       <View
         className={`flex-row items-center justify-between gap-x-4 ${action ? "" : "flex-wrap"}`}
       >
         <Text
           role="heading"
-          className={`font-sans ${isNew ? "text-large-title" : "text-heading-2"} text-text-primary ${action ? "min-w-0 flex-1" : ""}`}
+          className={`font-sans ${isNew && !isSentence ? "text-large-title" : "text-heading-2"} text-text-primary ${action ? "min-w-0 flex-1" : ""}`}
         >
           {title}
         </Text>
@@ -140,42 +149,5 @@ function Head({
         <Text className="font-sans text-body-small text-text-tertiary">{subtitle}</Text>
       ) : null}
     </>
-  );
-}
-
-/** The Servlex look: the way out stands over the big title ("Edit a job"). */
-function WayBack({ label, onPress, disabled = false }: NonNullable<SheetPageProps["action"]>) {
-  const { text } = useColors();
-  return (
-    <DimmingPressable
-      role="button"
-      disabled={disabled}
-      aria-disabled={disabled}
-      onPress={onPress}
-      className="-ms-1 min-h-11 flex-row items-center gap-1 self-start pe-3"
-    >
-      <View aria-hidden>
-        <Icon name="chevron-back" size={20} color={text.link} />
-      </View>
-      <Text className="font-sans text-body text-text-link">{label}</Text>
-    </DimmingPressable>
-  );
-}
-
-/** Lifts what is in it over an iPhone's keyboard; Android makes the window smaller itself. */
-function OverKeyboard({ bottomInset, children }: { bottomInset: number; children: ReactNode }) {
-  const window = useWindowDimensions();
-  const [height, setHeight] = useState(window.height);
-  return (
-    <View style={FILL} onLayout={(event) => setHeight(event.nativeEvent.layout.height)}>
-      <KeyboardAvoidingView
-        style={FILL}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        // It counts from the window's top, but a sheet starts lower. The home bar's room is under the keyboard.
-        keyboardVerticalOffset={window.height - height - bottomInset}
-      >
-        {children}
-      </KeyboardAvoidingView>
-    </View>
   );
 }

@@ -246,10 +246,10 @@ describe("Customer and address", () => {
 
 // Spec: agent-os/specs/2026-12-25-2050-iphone-screens (B640). The rules: shared's phone.test.ts, address.test.ts.
 describe("What Edan's iPhone showed", () => {
-  it("Given New job and Add a job, then Close is beside the title, and off while the job is sent", () => {
+  it("Given New job and Add a job, then Close (Cancel in the new look) is beside the title, and off while the job is sent", () => {
     for (const file of ["NewJobForm", "../screens/AddJobScreen"]) {
       expect(read(file)).toMatch(
-        /action=\{\{ label: t\("newJob\.close"\), onPress: \w+, disabled: form\.sending \}\}/,
+        /action=\{\{\s*label: t\(isNewLook \? "newJob\.cancel" : "newJob\.close"\),\s*onPress: \w+,\s*disabled: form\.sending,?\s*\}\}/,
       );
     }
   });

@@ -1,13 +1,24 @@
 // One settle-up (design new-settle-ups-job-share-and-give-backs S.2): who closed it, its totals,
 // its jobs (a job opens its read-only screen) and Export. Nothing here changes the settle-up. A tech
 // opens their own one from My settle-ups (B317), with the words from their side.
-import { tokens } from "@jovi/shared";
-import { AmountCard, Button, GroupCard, ListRow, PageFooter, TextLink } from "@jovi/ui";
+import { type SettleUpDetail, tokens } from "@jovi/shared";
+import {
+  AmountCard,
+  Button,
+  GroupCard,
+  JobRow,
+  ListRow,
+  MoneyLines,
+  NewGroups,
+  PageFooter,
+  TextLink,
+} from "@jovi/ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { type ComponentProps, type ReactNode, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { useSignedIn } from "../../auth";
 import { BackPage, ReadNote, useBusinessName } from "../../shell";
 import { useSettleUp } from "../hooks/use-settle-up";
@@ -21,6 +32,7 @@ import {
   settleUpJobRoute,
   settleUpTotalRows,
 } from "../settle-ups";
+import { settledJobLook, settleUpPage } from "../settle-ups-look";
 
 export function SettleUpScreen() {
   const signedIn = useSignedIn();
@@ -64,12 +76,14 @@ function SettleUp({
   const [expanded, setExpanded] = useState(false);
   const detail = one.detail;
 
+  const isNewLook = useIsNewLook();
   if (!detail) {
-    return (
+    const page = (
       <BackPage title={t("settleUps.one")} parent={parent}>
         <NotLoaded state={one.state} retry={one.retry} />
       </BackPage>
     );
+    return isNewLook ? <NewGroups>{page}</NewGroups> : page;
   }
 
   const { title, closedLine } = settleUpHeader(detail, new Date(), view);
@@ -77,24 +91,29 @@ function SettleUp({
   const paid = rows.find((row) => row.key === "paid");
   const jobs = jobsShown(detail.jobs, expanded, detail.timeZone);
 
+  const footer = (
+    <PageFooter isFloating={isNewLook} bottomInset={bottom}>
+      <ExportError state={one.exportState} />
+      <Button
+        variant="secondary"
+        loading={one.exportState === "exporting"}
+        loadingLabel={t("history.exporting")}
+        onPress={one.runExport}
+      >
+        {t("settleUps.export")}
+      </Button>
+    </PageFooter>
+  );
+  if (isNewLook) {
+    return (
+      <NewSettleUp
+        {...{ detail, view, parent, footer, expanded }}
+        onMore={() => setExpanded(true)}
+      />
+    );
+  }
   return (
-    <BackPage
-      title={title}
-      parent={parent}
-      footer={
-        <PageFooter bottomInset={bottom}>
-          <ExportError state={one.exportState} />
-          <Button
-            variant="secondary"
-            loading={one.exportState === "exporting"}
-            loadingLabel={t("history.exporting")}
-            onPress={one.runExport}
-          >
-            {t("settleUps.export")}
-          </Button>
-        </PageFooter>
-      }
-    >
+    <BackPage title={title} parent={parent} footer={footer}>
       <ScrollView contentContainerStyle={styles.content}>
         {paid ? <AmountCard label={paid.label} amount={paid.value} line={closedLine} /> : null}
         <GroupCard title={jobs.title}>
@@ -126,6 +145,66 @@ function SettleUp({
   );
 }
 
+/** So many show at once: a week of one tech. */
+const FEW_JOBS = 5;
+
+/** Who paid whom, how it adds up, then the jobs (B912, design/v4/servlex-look/31-finding-and-settling.webp). */
+function NewSettleUp({
+  detail,
+  view,
+  parent,
+  footer,
+  expanded,
+  onMore,
+}: {
+  detail: SettleUpDetail;
+  view: SettleUpView;
+  parent: ComponentProps<typeof BackPage>["parent"];
+  footer: ReactNode;
+  expanded: boolean;
+  onMore: () => void;
+}) {
+  const router = useRouter();
+  const page = settleUpPage(detail, new Date(), view);
+  const {
+    title,
+    moreLabel,
+    rows: shown,
+  } = jobsShown(detail.jobs, expanded || detail.jobs.length <= FEW_JOBS, detail.timeZone);
+  return (
+    <NewGroups>
+      <BackPage title={page.title} subtitle={page.subtitle} parent={parent} footer={footer}>
+        <ScrollView contentContainerStyle={styles.content}>
+          <AmountCard label={page.title} amount={page.amount} isOnPage />
+          <GroupCard title={t("settleUps.sums")}>
+            <View style={styles.lines}>
+              <MoneyLines lines={page.lines} />
+            </View>
+          </GroupCard>
+          <GroupCard title={title} amount={page.jobsTotal}>
+            {detail.jobs.slice(0, shown.length).map((job) => {
+              const { amount, ...words } = settledJobLook(job, detail.timeZone);
+              return (
+                <JobRow
+                  key={job.jobId}
+                  {...words}
+                  end={{ top: amount }}
+                  onPress={() => router.push(settleUpJobRoute(job.jobId))}
+                />
+              );
+            })}
+            {moreLabel ? (
+              <View style={styles.more}>
+                <TextLink onPress={onMore}>{moreLabel}</TextLink>
+              </View>
+            ) : null}
+          </GroupCard>
+        </ScrollView>
+      </BackPage>
+    </NewGroups>
+  );
+}
+
 function NotLoaded({ state, retry }: { state: SettleUpsState; retry: () => void }) {
   if (state === "loading") return <ReadNote text={t("settleUps.oneLoading")} />;
   const again = { label: t("history.retry"), onPress: retry };
@@ -135,6 +214,7 @@ function NotLoaded({ state, retry }: { state: SettleUpsState; retry: () => void 
   if (state === "refused") return <ReadNote text={t("settleUps.refused")} retry={again} />;
   return (
     <ReadNote
+      isPage
       text={t("settleUps.oneFailed")}
       line={t("history.failedBody")}
       isError
@@ -153,6 +233,7 @@ function ExportError({ state }: { state: SettleUpExportState }) {
 }
 
 const styles = StyleSheet.create({
+  lines: { padding: tokens.space[4] },
   content: { gap: tokens.space[4], paddingBottom: tokens.space[6] },
   more: { alignItems: "center", paddingVertical: tokens.space[3] },
 });

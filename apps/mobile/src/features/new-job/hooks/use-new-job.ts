@@ -361,6 +361,8 @@ export function useNewJob({
     addresses,
     jobTypes,
     customer,
+    /** The number is whole and its customer is being read. */
+    isLookingUp: lookup.isFetching,
     ...search,
     pickCustomer,
     clearCustomer,

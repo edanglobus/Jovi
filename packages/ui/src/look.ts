@@ -22,11 +22,15 @@ export type ThemeColors = Colors & { legacy: LegacyColors; stage: Stage };
 /** Dims the page under a dialog, at 40%. */
 export const SHADE = tokens.color.semantic.text.primary;
 
+const DARK = colorsFor("dark", "clean");
+/** Behind a big photo in the new look: black and white in both looks. */
+export const PHOTO_STAGE = { back: DARK.bg.page, words: DARK.text.primary };
+
 /** `device`: as the phone is set. */
 export type LookToShow = { look: Look | "device"; background: Background };
 type Shown = { look: Look; background: Background };
 
-const ON_DARK = colorsFor("dark", "clean").status;
+const ON_DARK = DARK.status;
 const made = new Map<string, ThemeColors>();
 
 function themeColors({ look, background }: Shown): ThemeColors {

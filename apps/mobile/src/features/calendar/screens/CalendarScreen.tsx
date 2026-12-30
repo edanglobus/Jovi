@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useIsNewLook } from "../../appearance";
 import { useSignedIn } from "../../auth";
-import { BackPage, useBusinessNames } from "../../shell";
+import { BackPage, NotLoaded, useBusinessNames } from "../../shell";
 import { useTimeOff } from "../../team";
 import { backToToday, businessChips, moveWeek, pickBusiness, pickDay, pickTech } from "../calendar";
 import { type CalendarState, pageParts, stateWords } from "../calendar-read";
@@ -207,8 +207,12 @@ function WeekArrows({
 const TONES = { failed: "danger", offline: "warning" } as const;
 
 function StateNote({ state, onTryAgain }: { state: CalendarState; onTryAgain: () => void }) {
+  const isNewLook = useIsNewLook();
   const words = stateWords(state);
   if (!words) return null;
+  if (isNewLook && state === "failed") {
+    return <NotLoaded what={t("notLoaded.calendar")} onRetry={onTryAgain} />;
+  }
   if (state === "stale") return <FormNote announce>{words.title}</FormNote>;
   return (
     <StateCard

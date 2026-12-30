@@ -172,6 +172,8 @@ export interface FullSizeView {
   close: string;
   title: string;
   caption: string;
+  /** The same in the new look, as a sentence. */
+  taken: string;
   hint: string;
   url: string;
 }
@@ -184,6 +186,9 @@ export function fullSizeView(job: JobDetail, photo: ClosePhoto, timeZone: string
     caption: photo.takenBy
       ? t("pastJob.full.caption", { name: photo.takenBy, when })
       : t("pastJob.full.captionNoName", { when }),
+    taken: photo.takenBy
+      ? t("pastJob.full.taken", { name: photo.takenBy, when })
+      : t("pastJob.full.takenNoName", { when }),
     hint: t("pastJob.full.hint"),
     url: photo.url,
   };

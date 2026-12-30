@@ -36,6 +36,8 @@ export type InputProps = Omit<
   ltr?: boolean;
   /** On a page of the Servlex look: a white field with no line until it is typed in, as its cards. */
   isCard?: boolean;
+  /** On a page of the Servlex look: the one field the page starts from, bigger and with its blue line from the start. */
+  isMain?: boolean;
   /** Layout only (margin, flex), on the whole field. */
   style?: StyleProp<ViewStyle>;
 };
@@ -57,11 +59,23 @@ type Ground = {
   error: string | undefined;
   icon: IconName | undefined;
   isCard: boolean;
+  isMain: boolean;
 };
 
+const MAIN = "border-2 border-fg-brand bg-bg-card";
+
+/** The least height, and the corners. */
+function useShape(icon: IconName | undefined, isMain: boolean): string {
+  if (!useNewGroups()) return "min-h-12 rounded-card";
+  if (isMain) return "min-h-14 rounded-sheet";
+  return icon === "search" ? "min-h-11 rounded-card" : "min-h-12 rounded-card";
+}
+
 /** The field's color and line. */
-function useGround({ focused, error, icon, isCard }: Ground): string {
-  const isResting = useNewGroups() && !focused && !error;
+function useGround({ focused, error, icon, isCard, isMain }: Ground): string {
+  const isNew = useNewGroups();
+  if (isNew && isMain && !error) return MAIN;
+  const isResting = isNew && !focused && !error;
   if (isResting && icon === "search") return QUIET;
   if (isResting && isCard) return CARD;
   return `bg-bg-surface ${lineOf(error, focused)}`;
@@ -80,6 +94,7 @@ export function Input({
   disabled = false,
   ltr = false,
   isCard = false,
+  isMain = false,
   multiline = false,
   style,
   accessibilityHint,
@@ -90,8 +105,8 @@ export function Input({
 }: InputProps) {
   const colors = useColors();
   const [focused, setFocused] = useState(false);
-  const ground = useGround({ focused, error, icon, isCard });
-  const height = useNewGroups() && icon === "search" ? "min-h-11" : "min-h-12";
+  const ground = useGround({ focused, error, icon, isCard, isMain });
+  const shape = useShape(icon, isMain);
   useAnnounce(error);
   // React Native has no link from a field to its line, so the spoken hint says it.
   const spoken = [accessibilityHint, error ?? hint].filter(Boolean).join(". ");
@@ -108,7 +123,7 @@ export function Input({
       )}
       <View
         style={ltr ? LTR : undefined}
-        className={`${height} flex-row rounded-card border ${ground} ${disabled ? "opacity-50" : "opacity-100"}`}
+        className={`${shape} flex-row border ${ground} ${disabled ? "opacity-50" : "opacity-100"}`}
       >
         {icon ? (
           <View aria-hidden className="self-center ps-4">

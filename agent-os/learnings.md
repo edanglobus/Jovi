@@ -6,6 +6,9 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-29 [mobile] A page under another in the stack stays mounted, so its `<StatusBar style="light">` made the clock
+  white on the gray page over it -> show it only while `useIsFocused()` (`auth/components/LightClock.tsx`)
+- 2026-12-29 [mobile] (B939) the first text field in a bottom sheet had its Save under the keyboard: nothing lifts a fixed footer by itself -> a footer beside a scroll view goes in `OverKeyboard` (`BottomSheet`, `SheetPage` do it), and both busy flags of a question need `loading`, not only `disabled`
 - 2026-12-29 [web] Two neighbors with the same `key` (both the business's id): React left the first one standing after it
   was hidden, and only said so in the console -> a key names the part too (`day ${id}`)
 - 2026-12-28 [web] The words of the contract's docs (`summary`, `when`, `.describe`) were 20 KB of the web's first load,
@@ -1658,3 +1661,4 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-29 [mobile] (B909) the Calendar opens scrolled to now, so "these jobs may be old" at the top of the page was never seen -> on a page that opens further down, a warning stands over the scroll view, not in it
 - 2026-12-29 [web] (B950) Today scrolled for a card nobody measured, and a grid's fixed `100dvh - 200px` was too tall after its header grew -> open every page at 1440x900, 1280x720 and 390x844 and read `scrollHeight - innerHeight`; `scripts/e2e/local-stack.mjs` serves the built web app with the real API
 - 2026-12-29 [web] (B952) `position: sticky` did nothing in a `display: grid` list: a grid item sticks only inside its own row -> a list with a part that stays is a flex column. What sticks under the page's top uses `top: var(--page-top)`, which `PageHeader` measures
+- 2026-12-30 [web] (B953) Today was only checked with jobs, and with none it lost the blue card and the steps; a box with `overflow-y: auto` also got a scrollbar for 2 px of an absolute label -> look at every page with no data beside its picture, and read `scrollHeight - clientHeight` of the boxes too

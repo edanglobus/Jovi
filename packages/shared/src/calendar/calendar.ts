@@ -70,6 +70,10 @@ export function nowLine(now: Date, day: string, timeZone: string): number | null
   return clock.day === day ? clock.minute : null;
 }
 
+/** Whole days from one day to a later one: "2026-12-18" to "2026-12-20" is 2. */
+export const daysBetween = (from: string, to: string): number =>
+  Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS);
+
 /** `day` plus `count` days (`yyyy-mm-dd`, calendar days, no time zone). */
 export const addDays = (day: string, count: number): string =>
   new Date(Date.parse(`${day}T00:00:00Z`) + count * DAY_MS).toISOString().slice(0, 10);

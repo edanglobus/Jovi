@@ -30,6 +30,12 @@ type Call = ApiClient["call"];
 export const canManageTeam = (businessId: string, businesses: BusinessActions): boolean =>
   businesses[businessId]?.includes("team.manage") ?? false;
 
+/** "3 techs": who works now, without who manages. Null when there is none. */
+export function techCount(members: readonly TeamMember[]): string | null {
+  const count = members.filter((member) => member.active && !member.manages).length;
+  return count === 0 ? null : t("team.techs", { count });
+}
+
 /** One key per business: every change of an invite reads it again. */
 export const teamKey = (businessId: string) => ["team", businessId] as const;
 
@@ -165,6 +171,8 @@ function techRow(member: TeamMember, businessId: string, { timeOff = [], today }
     line: off ? offThroughText(off.lastDay) : member.active ? line : offLine,
     href: techHref(businessId, member.userId),
     percent: t("team.percent", { percent: member.percentInUse }),
+    /** Turned on, and not off today: Today knows where they are. */
+    isOn: member.active && !off,
   };
 }
 
@@ -199,6 +207,9 @@ function readyView(data: TeamRead, businessId: string, now: Date, daysOff: DaysO
   const isEmpty = techs.length === 0 && invites.length === 0;
   const form = inviteHref(businessId);
   return {
+    /** Only how many: the page behind has the business's name. */
+    count,
+    invites,
     subtitle: [businessName, count].filter(Boolean).join(" · "),
     /** The button at the top; an empty team has its own. */
     invite: isEmpty ? null : { label: t("team.invite"), href: form },

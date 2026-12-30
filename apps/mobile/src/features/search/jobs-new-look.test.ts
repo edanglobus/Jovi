@@ -1,6 +1,7 @@
 // Spec: agent-os/specs/2026-12-28-1400-servlex-look, "Jobs on the phone" (B948): the real Jobs list in the new look over
 // a fake API. The list before it: jobs-screen.test.ts, jobs-not-paid.test.ts.
 import type { JobsTableRow } from "@jovi/shared";
+import { jsx } from "react/jsx-runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   bad,
@@ -13,6 +14,8 @@ import {
   settle,
   start,
 } from "../../../test/screen.fake";
+import { ListState } from "./components/ListState";
+import { noFilters } from "./jobs-tab";
 import { JobsList } from "./screens/JobsList";
 
 vi.mock("../appearance", () => ({ useIsNewLook: () => true }));
@@ -33,7 +36,7 @@ vi.mock("../shell", async () => ({
   ...(await (await import("../../../test/screen.fake")).shell()),
   ...(await vi.importActual<object>("../shell/sheet-handoff")),
 }));
-vi.mock("../brand", () => ({ Mascot: "Mascot" }));
+vi.mock("../brand", async () => (await import("../../../test/screen.fake")).brand());
 vi.mock("../new-job", async () => (await import("../../../test/screen.fake")).newJob());
 vi.mock("../tech-job", async () => vi.importActual<object>("../tech-job/routes"));
 vi.mock("../not-paid", async () => (await import("../../../test/screen.fake")).notPaid());
@@ -41,7 +44,7 @@ vi.mock("../invoices", async () => (await import("../../../test/screen.fake")).i
 
 const A = "0193b6a0-7c00-7000-8000-00000000000a";
 const TODAY = "2026-12-22";
-const OWNER = ["job.view_all", "job.close", "team.manage"];
+const OWNER = ["job.create", "job.view_all", "job.close", "team.manage"];
 const TECH = ["balance.view_own", "job.close", "job.update_status"];
 
 const notPaid: JobsTableRow = {
@@ -386,5 +389,60 @@ describe("Jobs in the new look", () => {
         .map((one) => (one as { idempotencyKey?: string }).idempotencyKey);
       expect(keys.at(-1)).toBe(keys.at(-2));
     });
+  });
+});
+
+describe("Jobs with nothing to show (B937)", () => {
+  const card = async (props: Partial<Parameters<typeof ListState>[0]>) => {
+    const run = { refetch: vi.fn(), clear: vi.fn() };
+    const page = await open(() =>
+      jsx(ListState, { state: "empty", filters: noFilters(), ...run, ...props }),
+    );
+    return { page, run, thing: page.parts("ThingCard")[0] };
+  };
+
+  it("Given no job at all, then a clipboard says how the first one starts, with New job; a tech sees no old jobs to bring in", async () => {
+    const owner = await card({});
+    expect(owner.thing).toMatchObject({
+      thing: "jobs",
+      title: "Your first job starts with a phone call",
+    });
+    expect(owner.page.canPress("New job")).toBe(true);
+    expect(owner.page.rows().map(({ title }) => title)).toEqual(["Bring in old jobs"]);
+    await leave();
+
+    seen.businesses = { [A]: TECH };
+    const tech = await card({});
+    expect(tech.thing).toMatchObject({ title: "Your first job shows here" });
+    expect(tech.page.rows()).toEqual([]);
+  });
+
+  it("Given a search nothing fits, then a torch, and Clear filters clears it", async () => {
+    const { page, run, thing } = await card({ filters: { ...noFilters(), q: "zed" } });
+    expect(thing).toMatchObject({ thing: "search", title: "No jobs match" });
+    await page.press("Clear filters");
+    expect(run.clear).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["needs_you", "Nothing needs you right now"],
+    ["unpaid", "Everyone has paid"],
+  ] as const)("Given nothing under %s, then a cup of coffee: good news", async (quick, title) => {
+    const { thing } = await card({ filters: { ...noFilters(), quick } });
+    expect(thing).toMatchObject({ thing: "done", title });
+  });
+
+  it("Given the list didn't load, then it is on us; given no internet, then only a line; both can try again", async () => {
+    const failed = await card({ state: "failed" });
+    expect(failed.page.parts("NotLoaded")).toMatchObject([{ title: "The jobs" }]);
+    await failed.page.press("Try again");
+    expect(failed.run.refetch).toHaveBeenCalledOnce();
+    await leave();
+
+    const offline = await card({ state: "offline" });
+    expect(offline.page.parts("NotLoaded")).toEqual([]);
+    expect(offline.page.parts("ReadNote")).toMatchObject([{ body: "No internet" }]);
+    await offline.page.press("Try again");
+    expect(offline.run.refetch).toHaveBeenCalledOnce();
   });
 });

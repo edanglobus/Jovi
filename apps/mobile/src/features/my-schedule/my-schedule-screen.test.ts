@@ -17,6 +17,7 @@ import {
 } from "../../../test/screen.fake";
 import ScheduleRoute from "../../app/my-schedule";
 
+vi.mock("expo-status-bar", () => ({ StatusBar: "StatusBar" }));
 vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
 vi.mock("react-native", async () => (await import("../../../test/screen.fake")).reactNative());
 vi.mock("react-native-safe-area-context", async () =>
@@ -25,7 +26,7 @@ vi.mock("react-native-safe-area-context", async () =>
 vi.mock("@tanstack/react-query", async () =>
   (await import("../../../test/screen.fake")).reactQuery(),
 );
-vi.mock("../appearance", () => ({ usePageBackground: () => undefined }));
+vi.mock("../appearance", () => ({ useIsNewLook: () => false, usePageBackground: () => undefined }));
 vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui());
 vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
 vi.mock("expo-linking", async () => (await import("../../../test/screen.fake")).expoLinking());

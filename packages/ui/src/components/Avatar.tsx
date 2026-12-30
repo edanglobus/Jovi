@@ -2,6 +2,7 @@
 // The doors may not import each other, so the tint rule is written again; a test compares them.
 import { initialsOf } from "@jovi/shared";
 import { Text, View, type ViewProps } from "react-native";
+import { useNewGroups } from "../group-look";
 import type { NativeProps } from "../native-props";
 
 export type AvatarSize = "sm" | "md" | "lg";
@@ -38,7 +39,8 @@ function tintOf(name: string): Tint {
 
 export function Avatar({ name, size = "md", ...props }: AvatarProps) {
   const shape = SIZES[size];
-  const tint = tintOf(name);
+  // The Servlex look keeps color for the steps, so everyone is gray there.
+  const tint = useNewGroups() ? NEUTRAL : tintOf(name);
   return (
     <View
       {...props}

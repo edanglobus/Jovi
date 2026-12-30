@@ -20,10 +20,11 @@ vi.mock("expo-file-system", async () =>
   (await import("../../../test/screen.fake")).expoFileSystem(),
 );
 vi.mock("expo-sharing", async () => (await import("../../../test/screen.fake")).expoSharing());
+vi.mock("expo-status-bar", () => ({ StatusBar: "StatusBar" }));
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
 vi.mock("../brand", () => ({ AppLogo: "AppLogo", Mascot: "Mascot" }));
 
-const behind = vi.hoisted(() => ({ usePageBackground: vi.fn() }));
+const behind = vi.hoisted(() => ({ useIsNewLook: () => false, usePageBackground: vi.fn() }));
 vi.mock("../appearance", () => behind);
 
 type Tab = (typeof APP_TABS)[number]["id"];

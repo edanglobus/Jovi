@@ -7,8 +7,29 @@ import { useFocusEffect } from "expo-router";
 import { useCallback } from "react";
 import { api, useOffline, useSignedIn, valueOrThrow } from "../../auth";
 import { useBusinessTimeZone } from "../../shell";
-import { askBalances, balancesKey, balancesView } from "../owner-balances";
+import { askBalances, balancesKey, balancesView, techMoneyTitle } from "../owner-balances";
 import { savedView } from "../saved";
+
+const askAll = (businessId: string) =>
+  orRefused(
+    async () =>
+      valueOrThrow(await askBalances((route, input) => api.call(route, input), businessId))
+        .balances,
+  );
+
+/** One tech's balance in words, for the tech's own page. An extra: null until it is read. */
+export function useTechMoney(
+  businessId: string,
+  canSee: boolean,
+): ((tech: { techId: string; techName: string | null }) => string) | null {
+  const { data } = useQuery({
+    queryKey: balancesKey(businessId),
+    queryFn: () => askAll(businessId),
+    enabled: canSee,
+  });
+  if (!canSee || data === undefined || isRefused(data)) return null;
+  return (tech) => techMoneyTitle(data, tech);
+}
 
 export function useOwnerBalances(businessId: string, actions: readonly string[]) {
   const offline = useOffline();
@@ -16,12 +37,7 @@ export function useOwnerBalances(businessId: string, actions: readonly string[])
   const timeZone = useBusinessTimeZone(businessId);
   const query = useQuery({
     queryKey: balancesKey(businessId),
-    queryFn: () =>
-      orRefused(
-        async () =>
-          valueOrThrow(await askBalances((route, input) => api.call(route, input), businessId))
-            .balances,
-      ),
+    queryFn: () => askAll(businessId),
   });
   const { refetch } = query;
   useFocusEffect(

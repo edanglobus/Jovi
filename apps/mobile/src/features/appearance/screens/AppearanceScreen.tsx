@@ -9,6 +9,7 @@ import {
   Card,
   DetailPage,
   FormNote,
+  NewGroups,
   PagePicture,
   PageSection,
   PictureChoices,
@@ -24,7 +25,7 @@ import {
   useLookChoice,
 } from "../appearance-store";
 import { NewLookCard } from "../components/NewLookCard";
-import { hasNewLookChoice } from "../new-look";
+import { hasNewLookChoice, useIsNewLook } from "../new-look";
 import { backgroundWords, lookWords } from "../words";
 
 /** The small street is the morning's: the one most people see first. */
@@ -38,46 +39,50 @@ const FOOT = 14;
 export function AppearanceScreen({ onBack }: { onBack: () => void }) {
   const insets = useSafeAreaInsets();
   const look = useLook();
+  const isNewLook = useIsNewLook();
   return (
-    <DetailPage
-      title={t("appearance.title")}
-      backLabel={t("tabs.me")}
-      onBack={onBack}
-      insets={insets}
-    >
-      {hasNewLookChoice ? <NewLookCard /> : null}
-      <PageSection title={t("appearance.look")}>
-        <Card>
-          <PictureChoices
-            label={t("appearance.look")}
-            choices={LOOK_CHOICES.map((value) => ({
-              value,
-              label: lookWords[value],
-              picture: <PagePicture look={value} background="clean" />,
-            }))}
-            picked={useLookChoice()}
-            onPick={lookStore.pick}
-          />
-        </Card>
-      </PageSection>
-      <PageSection title={t("appearance.background")}>
-        <Card>
-          <PictureChoices
-            label={t("appearance.background")}
-            choices={BACKGROUND_CHOICES.map((value) => ({
-              value,
-              label: backgroundWords[value],
-              picture: (
-                <PagePicture look={look} background={value} scene={<SmallPicture of={value} />} />
-              ),
-            }))}
-            picked={useBackgroundChoice()}
-            onPick={backgroundStore.pick}
-          />
-        </Card>
-      </PageSection>
-      <FormNote>{t("appearance.onlyYou")}</FormNote>
-    </DetailPage>
+    <NewGroups isOn={isNewLook}>
+      <DetailPage
+        title={t(isNewLook ? "me.look.appearance" : "appearance.title")}
+        line={t("me.look.onlyYou")}
+        backLabel={t("tabs.me")}
+        onBack={onBack}
+        insets={insets}
+      >
+        {hasNewLookChoice ? <NewLookCard /> : null}
+        <PageSection title={t("appearance.look")}>
+          <Card>
+            <PictureChoices
+              label={t("appearance.look")}
+              choices={LOOK_CHOICES.map((value) => ({
+                value,
+                label: lookWords[value],
+                picture: <PagePicture look={value} background="clean" />,
+              }))}
+              picked={useLookChoice()}
+              onPick={lookStore.pick}
+            />
+          </Card>
+        </PageSection>
+        <PageSection title={t("appearance.background")}>
+          <Card>
+            <PictureChoices
+              label={t("appearance.background")}
+              choices={BACKGROUND_CHOICES.map((value) => ({
+                value,
+                label: backgroundWords[value],
+                picture: (
+                  <PagePicture look={look} background={value} scene={<SmallPicture of={value} />} />
+                ),
+              }))}
+              picked={useBackgroundChoice()}
+              onPick={backgroundStore.pick}
+            />
+          </Card>
+        </PageSection>
+        <FormNote>{t(isNewLook ? "me.look.background" : "appearance.onlyYou")}</FormNote>
+      </DetailPage>
+    </NewGroups>
   );
 }
 

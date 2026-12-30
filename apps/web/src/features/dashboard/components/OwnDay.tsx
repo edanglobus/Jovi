@@ -4,7 +4,7 @@ import { Button, DayHours } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { hourLabel, type NewJobSlot, useOpenNewJob } from "../../ui";
 import type { ScheduleView } from "../dashboard";
-import { type DayOfBoard, ownFreeHours, ownHours, shownHours } from "../day-look";
+import { type DayOfBoard, ownFreeHours, ownFreeWords, ownHours, shownHours } from "../day-look";
 import { timeOf } from "../today";
 
 export function OwnDay({
@@ -28,13 +28,20 @@ export function OwnDay({
   const { from, to } = shownHours(of, calendar);
   const openNewJob = useOpenNewJob();
   const free = calendar && canAdd && openNewJob ? ownFreeHours(of, calendar, { from, to }) : [];
+  const freeWords = calendar && ownFreeWords(of, calendar, { from, to });
   const label = t("dashboard.day.yours");
   return (
-    <div className="today-side">
+    <div className="today-side today-own">
       <header>
         <h2>{label}</h2>
         <span>{timeOf(now.toISOString(), board.timeZone)}</span>
       </header>
+      {freeWords || free.length > 0 ? (
+        <p className="today-free">
+          {freeWords ? <strong>{freeWords}</strong> : null}
+          {free.length > 0 ? <span>{t("dashboard.day.pressHour")}</span> : null}
+        </p>
+      ) : null}
       {schedule.show === "failed" ? (
         <div role="alert" className="today-note">
           <p>{t("dashboard.schedule.error")}</p>

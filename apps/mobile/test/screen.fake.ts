@@ -19,6 +19,8 @@ const PERSON = "0193b6a0-7c00-7000-8000-0000000000a9";
 /** What the app around the screen says: a test sets it, the stand-ins read it. */
 export const seen = {
   focused: true,
+  /** For a test whose fake appearance asks it. */
+  isNewLook: false,
   signedIn: true,
   userId: PERSON,
   /** The token left some businesses out. */
@@ -289,6 +291,7 @@ export const reactNative = () => ({
     ]);
   },
   StyleSheet: { create: <T>(styles: T) => styles, flatten: (s: unknown) => s, hairlineWidth: 1 },
+  BackHandler: { addEventListener: () => ({ remove: () => undefined }) },
   Platform: { OS: "ios", select: (o: Props) => o.ios ?? o.default },
   Linking: {
     openURL: (url: string) => seen.openUrl(url),
@@ -337,9 +340,9 @@ const part = (value: unknown) => (typeof value === "function" ? (value as () => 
 
 const UI_PARTS = (
   "AmountCard AmountInput Avatar CountBadge Badge BarList Button Card CardPart ChartCard Checkbox ChoiceChips ChoicePair CodeBoxes ColumnChart " +
-  "CompareTable CopyRow CountRow DateStepper DayCard DayNumbers DetailPage Dialog DisclosureRow DonePage EmptyRow EmptyState " +
+  "CompareTable CopyRow CountField CountRow DateStepper DayCard DayNumbers DetailPage Dialog DisclosureRow DonePage EmptyRow EmptyState " +
   "FilterChips FormNote FormPage FramePlayer GroupCard HeadCard Icon IconButton InfoRow Input InputRow " +
-  "JobRow LegacyButton ListRow Logo MoneyLines MonthGrid MoreRow NoteBox Notice NumberColumns OfferRail OutlineRows PageFooter PagePicture " +
+  "JobRow LegacyButton ListRow Logo MoneyLines MonthGrid MoreRow NoteBox Notice NumberColumns OfferRail OutlineRows PageFooter ProblemCard PaleBlue PagePicture " +
   "LoadingRows PageSection PasswordInput PeekOver PhoneInput PictureChoices ProgressBar QuickActions RunningChart Segmented ShareChoices SheetPage StartPage " +
   "StateCard StatStrip StepGroup StepLine StepRow StepTiles SwipeHint TabBar TextField TextLink WelcomePage"
 ).split(" ");
@@ -355,6 +358,11 @@ const listParts = {
     ),
   BottomSheet: ({ children, close, ...sheet }: Props) =>
     host("BottomSheet", sheet, [children, host("IconButton", close as Props, null)]),
+  BlueWelcome: ({ actions: ways, children, ...page }: Props) =>
+    host("BlueWelcome", page, [
+      ...(ways as Props[]).map((one) => host("Button", one, null)),
+      children,
+    ]),
   BluePage: ({ action, ...page }: Props) =>
     host("BluePage", page, host("Button", action as Props, null)),
   DayGrid: ({ before, after, ...grid }: Props) => host("DayGrid", grid, [before, after]),
@@ -394,6 +402,7 @@ export const ui = () => ({
   TopFade: "TopFade",
   useWordsBack: () => undefined,
   radius,
+  PHOTO_STAGE: { back: "", words: "" },
   space,
   textStyles,
   typography,
@@ -561,8 +570,18 @@ export async function shell() {
     ...checkRow,
     ...undoToast,
     // The real one needs the phone's safe area, which is no part of a test here.
-    BottomSheet: ({ isOpen = true, action: link, footer, children, title, line }: Props) =>
-      isOpen ? host("BottomSheet", { title, body: line }, [action(link), children, footer]) : null,
+    BottomSheet: ({
+      isOpen = true,
+      action: link,
+      footer,
+      children,
+      title,
+      line,
+      onClose,
+    }: Props) =>
+      isOpen
+        ? host("BottomSheet", { title, body: line, onClose }, [action(link), children, footer])
+        : null,
     ...zone,
     ...active,
     useTabBarRoom: () => 0,
@@ -570,8 +589,18 @@ export async function shell() {
     useLockedSheetInsets: () => ({ topInset: 0, bottomInset: 0 }),
     useCloseInsets: () => ({ topInset: 0, bottomInset: 0 }),
     BackPage: backPage(pageBack.usePageBack as never),
+    PhotoPage: (props: Props) => host("PhotoPage", props, null),
+    NoteRow: (props: Props) => host("InputRow", props, null),
+    OverPageSheet: ({ title, line, closeLabel, isBusy, onClose, children, footer }: Props) =>
+      host("BottomSheet", { title, body: line }, [
+        host("IconButton", { label: closeLabel, disabled: isBusy, onPress: onClose }, null),
+        children,
+        footer,
+      ]),
     ReadNote: ({ text, line, isError, retry }: Props) =>
       host("ReadNote", { body: text, note: line, isError }, action(retry)),
+    NotLoaded: ({ what, onRetry, tab }: Props) =>
+      host("NotLoaded", { title: what, tab }, action({ label: "Try again", onPress: onRetry })),
     EditPage: ({ save, problem, children, ...props }: Props) =>
       host("EditPage", props, [children, problem, action(save)]),
     TabScreen: (props: Props) =>
@@ -580,6 +609,8 @@ export async function shell() {
 }
 
 export const pickerField = () => ({
+  PillRow: ({ label, text, onPress }: Props) =>
+    host("Button", { label, value: text, onPress }, null),
   /** Typed as "2026-12-28"; the real one opens the phone's picker. */
   PickerField: ({ label, text, error, onPick }: Props) =>
     host(
@@ -601,6 +632,13 @@ export async function search() {
     JobsList: () => null,
   };
 }
+
+/** The mascot and the 3D things, by name. */
+export const brand = () => ({
+  Mascot: "Mascot",
+  ThingCard: ({ thing, title, body, children, isAnnounced }: Props) =>
+    host("ThingCard", { thing, title, body, isAnnounced }, children),
+});
 
 export async function newJob() {
   return {
@@ -672,7 +710,15 @@ function walkComponent(
 }
 
 // The `action` of a sheet or a state card is words with a press; a group card's is an element.
-const TAKES_WORDS = ["SheetPage", "StateCard", "DayCard", "JobRow"];
+const TAKES_WORDS = [
+  "SheetPage",
+  "ThingCard",
+  "NotLoaded",
+  "ProblemCard",
+  "StateCard",
+  "DayCard",
+  "JobRow",
+];
 const slotsOf = (type: string) =>
   SLOTS.filter(
     (name) =>
@@ -757,7 +803,7 @@ function redWords({ type, props, kids }: Exclude<Node, string>): string[] {
   return isRed ? wordsOf(kids) : [];
 }
 
-const FIELDS = ["Input", "InputRow", "PasswordInput", "PhoneInput", "TextField"];
+const FIELDS = ["CountField", "Input", "InputRow", "PasswordInput", "PhoneInput", "TextField"];
 const OLD = ["LegacyButton", "StateCard", "Notice", "TextField"];
 
 export type Page = ReturnType<typeof page>;

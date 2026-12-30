@@ -35,12 +35,18 @@ function signed(cents: number, balance: MyBalance["kind"] | undefined): string {
   return `${cents > 0 ? "+" : MINUS}${money}`;
 }
 
-/** "You took $140 cash, you keep $49"; null when the money doesn't say it plainly. */
-function reason(pay: LinePay | null, isOwn: boolean): string | null {
+/** Null when the money doesn't say it plainly. */
+function tookAndKept(pay: LinePay | null): { paid: string; kept: string } | null {
   if (!pay || pay.paidCents <= 0 || pay.techShareCents < 0) return null;
   const short = (cents: number) =>
     formatMoney(cents as Cents, undefined, undefined, { trimZeroCents: true });
-  const words = { paid: short(pay.paidCents), kept: short(pay.techShareCents) };
+  return { paid: short(pay.paidCents), kept: short(pay.techShareCents) };
+}
+
+/** "You took $140 cash, you keep $49"; null when the money doesn't say it plainly. */
+function reason(pay: LinePay | null, isOwn: boolean): string | null {
+  const words = tookAndKept(pay);
+  if (!pay || !words) return null;
   if (pay.paidTo === "business") {
     return t(isOwn ? "money.lines.businessPaid" : "money.lines.youWerePaid", words);
   }
@@ -74,5 +80,43 @@ export function ledgerLine(
     title: t("money.lines.correction"),
     detail: type === null ? date : t("money.lines.detail", { type, date }),
     amount,
+  };
+}
+
+/** `day`: "Dec 20", under the amount, so two jobs of one kind and price can be told apart. */
+export type WhyLine = LedgerLine & { day?: string };
+
+/** Names for the new look's words: the tech's first name when the owner reads, null on their own. */
+export type WhyLook = { techFirst: string | null; balance?: MyBalance["kind"] | undefined };
+
+function whyTitle(entry: ListedLedgerEntry, isOwn: boolean): string {
+  const type = entry.jobTypeName ?? t("money.lines.job");
+  if (entry.pay?.paidTo === "business") {
+    return t(isOwn ? "money.why.toBusiness" : "money.why.toYou", { type });
+  }
+  return entry.pay?.paymentMethod === "cash" ? t("money.why.cash", { type }) : type;
+}
+
+/** One line of "Why this amount" (B912): "Lockout, cash", "Mike took $150, keeps $52.50". */
+export function whyLine(
+  entry: ListedLedgerEntry,
+  zone: DateFormat,
+  { techFirst, balance }: WhyLook,
+): WhyLine {
+  const plain = ledgerLine(entry, zone, { balance, isOwner: techFirst !== null });
+  const words = entry.kind === "job" ? tookAndKept(entry.pay) : null;
+  if (!words) return plain;
+  const isToBusiness = entry.pay?.paidTo === "business";
+  return {
+    title: whyTitle(entry, techFirst === null),
+    detail:
+      techFirst === null
+        ? t(isToBusiness ? "money.why.businessPaid" : "money.why.youTook", words)
+        : t(isToBusiness ? "money.why.youWerePaid" : "money.why.theyTook", {
+            ...words,
+            name: techFirst,
+          }),
+    amount: plain.amount,
+    day: formatDate(entry.createdAt, { ...zone, show: "monthDay" }),
   };
 }

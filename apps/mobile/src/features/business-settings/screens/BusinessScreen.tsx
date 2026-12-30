@@ -6,13 +6,15 @@ import { useState } from "react";
 import { RefreshControl, ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { BackPage } from "../../shell";
-import type { BusinessPageRow } from "../business";
+import { type BusinessPageRow, type BusinessPart, businessLook } from "../business";
 import { SettleUpDaySheet } from "../components/SettleUpDaySheet";
 import { useBusiness } from "../hooks/use-business";
 
 export function BusinessScreen({ businessId }: { businessId: string }) {
-  const { view, business, isPulled, pull, refuse, retry } = useBusiness(businessId);
+  const { view, reads, business, isPulled, pull, refuse, retry } = useBusiness(businessId);
+  const isNewLook = useIsNewLook();
   const [isDayOpen, setIsDayOpen] = useState(false);
   const { bottom } = useSafeAreaInsets();
   const parent = { label: t("tabs.me"), href: "/me" } as const;
@@ -23,8 +25,9 @@ export function BusinessScreen({ businessId }: { businessId: string }) {
       </BackPage>
     );
   }
+  const parts: readonly BusinessPart[] = isNewLook ? businessLook(view.parts, reads) : view.parts;
   // The Settle-up day row has no page: its sheet opens here, once the day is read.
-  const open = ({ href }: BusinessPageRow) => {
+  const open = ({ href }: Pick<BusinessPageRow, "href">) => {
     if (href) router.push(href);
     else if (business) setIsDayOpen(true);
     else retry();
@@ -36,13 +39,14 @@ export function BusinessScreen({ businessId }: { businessId: string }) {
         refreshControl={<RefreshControl refreshing={isPulled} onRefresh={pull} />}
       >
         {view.offline ? <FormNote announce>{view.offline}</FormNote> : null}
-        {view.parts.map(({ title, rows }) => (
+        {parts.map(({ title, rows }) => (
           <PageSection key={title} title={title}>
             <GroupCard>
               {rows.map((row) => (
                 <ListRow
                   key={row.label}
                   title={row.label}
+                  {...(row.line && { line: row.line })}
                   {...(row.value !== null && { value: row.value })}
                   onPress={() => open(row)}
                 />

@@ -149,6 +149,8 @@ export interface SettleUpGroup {
   key: string;
   /** "December · 3 settle-ups" ("December 2025 · ..." in another year). */
   title: string;
+  /** "December", its year too when that is not now's. */
+  month: string;
   rows: SettleUpRow[];
 }
 
@@ -166,14 +168,15 @@ export function settleUpGroups(items: SettleUp[], timeZone: string, now: Date): 
     if (last?.key === key) last.items.push(item);
     else groups.push({ key, month, year, items: [item] });
   }
-  return groups.map((g) => ({
-    key: g.key,
-    title: t("settleUps.month", {
-      month: g.year === thisYear ? g.month : `${g.month} ${g.year}`,
-      count: g.items.length,
-    }),
-    rows: g.items.map((item) => settleUpRow(item, timeZone, now)),
-  }));
+  return groups.map((g) => {
+    const month = g.year === thisYear ? g.month : `${g.month} ${g.year}`;
+    return {
+      key: g.key,
+      title: t("settleUps.month", { month, count: g.items.length }),
+      month,
+      rows: g.items.map((item) => settleUpRow(item, timeZone, now)),
+    };
+  });
 }
 
 export interface SettleUpChip {

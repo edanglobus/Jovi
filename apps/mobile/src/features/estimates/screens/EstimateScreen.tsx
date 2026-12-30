@@ -4,6 +4,7 @@
 import { FormNote } from "@jovi/ui";
 import type { ReactNode } from "react";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { useSignedIn } from "../../auth";
 import { LeaveCheck, NotReady, type NotReadyState, PageFrame, PricedItems } from "../../priced";
 import { SendCheck } from "../components/EstimateDialogs";
@@ -16,6 +17,7 @@ import {
   EstimateOptions,
   EstimateTotals,
 } from "../components/EstimateParts";
+import { NewEstimate } from "../components/NewEstimate";
 import type { EstimateIds } from "../estimate-read";
 import { useEstimateFlow } from "../hooks/use-estimate-flow";
 import { type ReadyPage, useEstimatePage } from "../hooks/use-estimate-page";
@@ -73,6 +75,22 @@ function Loaded({
 }) {
   const { job, email, timeZone } = page;
   const { flow, view } = useEstimateFlow(ids, page, canDecide);
+  const isNewLook = useIsNewLook();
+  const checks = (
+    <>
+      <SendCheck view={view} flow={flow} />
+      <LeaveCheck hasUnsaved={view.changed} body={t("estimates.leaveBody")} />
+    </>
+  );
+  // The two looks stand side by side until B920 (ADR 0028).
+  if (isNewLook) {
+    return (
+      <>
+        <NewEstimate view={view} flow={flow} page={page} />
+        {checks}
+      </>
+    );
+  }
   const { shown, isEditing, held } = view;
   const parts = { view, flow };
   const needsEmail = isEditing || view.marked !== null;
@@ -100,8 +118,7 @@ function Loaded({
         {shown && !isEditing ? <EstimateDetails estimate={shown} timeZone={timeZone} /> : null}
         {view.actions.includes("decide") ? <CustomerAnswer {...parts} /> : null}
       </Page>
-      <SendCheck {...parts} />
-      <LeaveCheck hasUnsaved={view.changed} body={t("estimates.leaveBody")} />
+      {checks}
     </>
   );
 }

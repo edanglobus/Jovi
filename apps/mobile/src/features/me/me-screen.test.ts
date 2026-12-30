@@ -4,6 +4,7 @@ import { fakeRoutes, good, leave, open, seen, start } from "../../../test/screen
 import MeRoute from "../../app/(tabs)/me";
 import { setUnsentSource } from "../shell";
 
+vi.mock("expo-status-bar", () => ({ StatusBar: "StatusBar" }));
 vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
 vi.mock("react-native", async () => (await import("../../../test/screen.fake")).reactNative());
 vi.mock("react-native-safe-area-context", async () =>
@@ -24,15 +25,21 @@ vi.mock("expo-file-system", async () =>
 );
 vi.mock("expo-sharing", async () => (await import("../../../test/screen.fake")).expoSharing());
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
+const look = vi.hoisted(() => ({ isNew: false }));
+vi.mock("../appearance", async () => ({
+  ...(await vi.importActual<object>("../appearance")),
+  useIsNewLook: () => look.isNew,
+}));
 vi.mock("../brand", () => ({ AppLogo: "AppLogo", Mascot: "Mascot" }));
 // The doors of the other cards also export screens: only what Me shows is real here.
 vi.mock("../business-settings", async () => ({
   ...(await vi.importActual<object>("../business-settings/components/BusinessRows")),
 }));
 vi.mock("../customers", async () => ({
+  ...(await vi.importActual<object>("../customers/customers")),
   ...(await vi.importActual<object>("../customers/components/CustomersLink")),
 }));
-vi.mock("../team", () => ({}));
+vi.mock("../team", () => ({ useTeamRow: () => null }));
 vi.mock("../search", () => ({}));
 vi.mock("../new-job", () => ({}));
 
@@ -56,6 +63,7 @@ beforeEach(async () => {
   });
 });
 afterEach(async () => {
+  look.isNew = false;
   await leave();
   vi.useRealTimers();
 });
@@ -149,4 +157,24 @@ describe("Permissions", () => {
       "Help",
     ]);
   });
+});
+
+// Spec: agent-os/specs/2026-12-28-1400-servlex-look ("Me and settings on the phone", B935).
+it("Given the new look, then the businesses stand first, the work, then the person's rows with their settings, and Log out is a link", async () => {
+  look.isNew = true;
+  const me = await open(MeRoute);
+
+  expect(me.rows().map((row) => row.title)).toEqual([
+    "Bright Home",
+    "Fast Fix",
+    "Customers",
+    "Your account",
+    "Notifications",
+    "Look",
+    "Join a team",
+    "Help",
+  ]);
+  expect(me.parts("Button").map(({ variant }) => variant)).toEqual(["tertiary"]);
+  await me.press("Notifications");
+  expect(seen.router.push.mock.calls).toEqual([["/notifications/settings"]]);
 });

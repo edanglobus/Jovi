@@ -355,6 +355,36 @@ function slotTech(view: DayView): Slot["tech"] {
   return picked?.name ? { id: picked.id, name: picked.name } : null;
 }
 
+/** By name while it is a short sentence. */
+function whoIsFree(view: DayView): string {
+  const techs = view.week?.techs ?? [];
+  const picked = pickedTech(view);
+  const names = shortNames(techs);
+  const asked = picked ? [picked] : techs;
+  const atWork = asked.filter(({ id }) => offOn(view.timeOff ?? [], id, view.day) === null);
+  if (asked.length > 0 && atWork.length === 0) return offText(view) ?? t("calendar.freeDayOff");
+  const [one, two, three, more] = atWork.map((tech) => names.get(tech.id) || nameOf(tech.name));
+  if (!one || more) return t("calendar.freeDayAll");
+  if (!two) return t("calendar.freeDayOne", { name: one });
+  if (!three) return t("calendar.freeDayTwo", { one, two });
+  return t("calendar.freeDayThree", { one, two, three });
+}
+
+/** A day with no jobs in the new look (B937): whose it is, and a new job on it while it is ahead. Null when it has one. */
+export function freeDay(
+  view: DayView,
+): { title: string; body: string | undefined; slot: Slot | null } | null {
+  if (shownJobs(view)?.length !== 0) return null;
+  const slot = addSlot(view);
+  const isOver = view.day < businessClock(view.now, view.timeZone).day;
+  const who = whoIsFree(view);
+  return {
+    title: t(isOver ? "calendar.freeDayOver" : "calendar.freeDay"),
+    body: slot ? t("calendar.freeDayAdd", { who }) : isOver ? undefined : who,
+    slot,
+  };
+}
+
 /** The hours of a day with no jobs, each a way to New job while it is ahead; null when the day has one. */
 export function emptyDay(
   view: DayView,

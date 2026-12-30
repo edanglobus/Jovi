@@ -6,6 +6,7 @@ export {
   businessClock,
   type CalendarView,
   calendarRequest,
+  daysBetween,
   lanes,
   MINUTES_PER_DAY,
   nextSettleUpOn,

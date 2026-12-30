@@ -30,6 +30,7 @@ import {
   ownerBalanceBusinesses,
   settleDayBusiness,
   settleDayLine,
+  techMoneyTitle,
   techScreenAsk,
 } from "./owner-balances";
 
@@ -448,5 +449,14 @@ describe("the settle-up day under the title (B381)", () => {
     expect(lines).toEqual([null, null, null]);
     expect([two, mixed, unmanaged].map(settleDayBusiness)).toEqual([null, null, null]);
     expect(notRead).toBeNull();
+  });
+});
+
+describe("the balance on a tech's own page (B914)", () => {
+  it("Given balances, then it says who owes whom and how much; a tech with no money yet is settled", () => {
+    const say = (techId: string, techName: string) => techMoneyTitle(week, { techId, techName });
+    expect(say(dani, "Dani Reyes")).toBe("Dani owes $416.50");
+    expect(say(carlos, "Carlos Diaz")).toBe("You owe Carlos $63");
+    expect(say(sara, "Sara Bell")).toBe("All settled with Sara");
   });
 });

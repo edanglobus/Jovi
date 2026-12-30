@@ -80,6 +80,7 @@ function Body({
   if (view.kind !== "list") {
     return (
       <ReadNote
+        isPage
         isError={view.kind === "error"}
         text={view.title}
         line={view.body}

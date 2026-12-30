@@ -1,11 +1,17 @@
 // `/team`: the owner's waiting invites and members, Invite a tech in a side panel (B479), a
 // tech's drawer: share, turn off, turn back on, and Past members with Erase (B305). The API decides who is on the team.
-import { businessClock, type PastMember, type PendingInvite, type TeamMember } from "@jovi/shared";
+import {
+  businessClock,
+  type PastMember,
+  type PendingInvite,
+  type TeamMember,
+  type TechNow,
+} from "@jovi/shared";
 import { Button, DRAWER_ROOM, EmptyRow, EmptyState } from "@jovi/ui/web";
 import { type ReactNode, useMemo } from "react";
 import { t } from "../../../i18n";
 import { objects } from "../../brand";
-import { JobPanel, LateAssigns, type TechNow } from "../../jobs";
+import { JobPanel, LateAssigns } from "../../jobs";
 import { useIsNewLook } from "../../new-look";
 import {
   Banner,

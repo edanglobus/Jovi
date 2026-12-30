@@ -31,4 +31,4 @@ export type { UnpaidJob } from "./mark-paid";
 export { JobsPage } from "./pages/jobs-page";
 export { callTech, headStatus, spanSince, spanText } from "./table";
 // Team says where each tech is as Today does (B915).
-export { lateJobOf, lateLine, type TechNow, techLine, techsNow } from "./tech-now";
+export { lateLine, techLine, techsNow } from "./tech-now";

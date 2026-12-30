@@ -13,11 +13,11 @@ import {
   type PastMember,
   type PendingInvite,
   type TeamMember,
+  type TechNow,
   type TimeOff,
 } from "@jovi/shared";
 import type { DataTableTextProps } from "@jovi/ui/web";
 import { t } from "../../i18n";
-import type { TechNow } from "../jobs";
 import { type PageState, pageState, phoneText, viewAllBusiness } from "../ui";
 
 /** The business the page shows: the first by id with team.manage. Display only, the API decides. */
