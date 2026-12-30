@@ -96,6 +96,7 @@ describe("removing it", () => {
   const remove = async (card: Awaited<ReturnType<typeof open>>) => {
     await card.press("Remove");
     expect(asked(card)).toBe(true);
+    expect(card.parts("Dialog")[0]?.main).toMatchObject({ danger: true });
     (card.parts("Dialog")[0]?.main as { onPress?: () => void } | undefined)?.onPress?.();
     await settle();
   };

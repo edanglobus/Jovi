@@ -8,6 +8,7 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 - 2026-12-29 [mobile] A page under another in the stack stays mounted, so its `<StatusBar style="light">` made the clock
   white on the gray page over it -> show it only while `useIsFocused()` (`auth/components/LightClock.tsx`)
+- 2026-12-29 [mobile] (B939) the first text field in a bottom sheet had its Save under the keyboard: nothing lifts a fixed footer by itself -> a footer beside a scroll view goes in `OverKeyboard` (`BottomSheet`, `SheetPage` do it), and both busy flags of a question need `loading`, not only `disabled`
 - 2026-12-29 [web] Two neighbors with the same `key` (both the business's id): React left the first one standing after it
   was hidden, and only said so in the console -> a key names the part too (`day ${id}`)
 - 2026-12-28 [web] The words of the contract's docs (`summary`, `when`, `.describe`) were 20 KB of the web's first load,

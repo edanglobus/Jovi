@@ -115,6 +115,7 @@ function Search({ form, draft, onNew }: Omit<Props, "fields"> & { onNew: () => v
             line={findLine(one, field)}
             typed={typed}
             picked={false}
+            isFound
             onPress={() => form.pickCustomer(one)}
           />
         ))}
@@ -124,6 +125,7 @@ function Search({ form, draft, onNew }: Omit<Props, "fields"> & { onNew: () => v
             title={t("newJob.find.new")}
             {...(typed !== "" && { line: typed })}
             picked={false}
+            isFound
             onPress={goOn}
           />
         ) : null}

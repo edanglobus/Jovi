@@ -1,9 +1,11 @@
 // Phone BottomSheet (design/v4/servlex-look 9-tech, "Closing a job"): one question over the page it is
 // about. It fills a route that shows the page under it; a press beside it or on the X closes it.
 import type { ReactElement, ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { WhiteCard } from "../group-look";
 import { SHADE } from "../look";
 import { IconButton } from "./IconButton";
+import { OverKeyboard } from "./OverKeyboard";
 import { TextLink } from "./TextLink";
 
 export type BottomSheetProps = {
@@ -22,6 +24,8 @@ export type BottomSheetProps = {
 const END = 16;
 /** Some of the page stays in sight over the sheet, also in large text. */
 const ROOM_OVER = 24;
+/** From this text size the footer scrolls with the rest: three buttons would leave no room for the words. */
+const BIG_TEXT = 1.5;
 const SHADED = { ...StyleSheet.absoluteFill, backgroundColor: SHADE, opacity: 0.4 };
 
 export function BottomSheet({
@@ -33,7 +37,10 @@ export function BottomSheet({
   footer,
   insets,
 }: BottomSheetProps) {
-  return (
+  const { fontScale } = useWindowDimensions();
+  const isFooterFixed = footer !== undefined && fontScale < BIG_TEXT;
+  const actions = footer ? <WhiteCard>{footer}</WhiteCard> : null;
+  const sheet = (
     <View className="flex-1 justify-end" style={{ paddingTop: insets.top + ROOM_OVER }}>
       {/* The X says the same to a screen reader. */}
       <Pressable
@@ -46,8 +53,9 @@ export function BottomSheet({
       <View accessibilityViewIsModal className="shrink overflow-hidden rounded-t-[28px] bg-bg-page">
         <ScrollView
           bounces={false}
-          automaticallyAdjustKeyboardInsets
-          contentContainerStyle={{ paddingBottom: footer ? END : insets.bottom + END }}
+          // With a fixed footer `OverKeyboard` does it, and both would lift twice.
+          automaticallyAdjustKeyboardInsets={!isFooterFixed}
+          contentContainerStyle={{ paddingBottom: isFooterFixed ? END : insets.bottom + END }}
           keyboardShouldPersistTaps="handled"
         >
           <View className="gap-3 px-4 pt-4">
@@ -78,15 +86,19 @@ export function BottomSheet({
                 onPress={close.onPress}
               />
             </View>
-            {children}
+            {/* The sheet is gray: a second button is gray on it with no line. */}
+            <WhiteCard>{children}</WhiteCard>
+            {isFooterFixed || !actions ? null : <View className="gap-2 pt-1">{actions}</View>}
           </View>
         </ScrollView>
-        {footer ? (
+        {isFooterFixed ? (
           <View className="gap-2 px-4 pt-2" style={{ paddingBottom: insets.bottom + END }}>
-            {footer}
+            {actions}
           </View>
         ) : null}
       </View>
     </View>
   );
+  if (!isFooterFixed) return sheet;
+  return <OverKeyboard bottomInset={insets.bottom}>{sheet}</OverKeyboard>;
 }

@@ -518,6 +518,24 @@ Picture `10-log-in-and-customer-pages.webp`. With the new look on; what is asked
 - [x] Given large text or a small phone, then every one of them scrolls to its last button
 - [x] Given the new look is off, then every one of them is today's
 
+## Small questions on the phone (B939)
+
+Pictures `29-small-questions.webp`, `30-on-one-job.webp`, `35-questions-dark.webp`. What is asked, checked and sent is today's.
+
+- [x] Given a question anywhere in the app, then it comes up from the bottom over the page: what happens, the main way in color, the safe one in gray, words in red for what is lost, and an X that changes nothing
+- [x] Given a question that takes something away and has a safe way (stop offering a job, remove a note), then its main button is red
+- [x] Given something is on its way, then neither the X nor the page behind closes it
+- [x] Given cancel a job or give a job back, then the reasons have a round dot, the note is a white card, and the page stays in sight behind; giving back is blue, as nothing is lost
+- [x] Given a list to pick one from, then every row has a round dot; several: a square with a check; something found while typing has neither
+- [x] Given fix the amount, then the new price and why are in one card and the old split is struck through beside the new one, read aloud as before and after
+- [x] Given edit a job, then where it is comes first, then what it is, then When? with the day, the start and the length as rows
+- [x] Given a tech questions a line, then a sheet asks what is wrong here with the job in one sentence, a round dot per reason and what it should be
+- [x] Given the owner writes to the tech of a done job, then a sheet has quick words that fill the field, and sends what the field says
+- [x] Given a photo opens big, then the page is black with the X at the start, what it is in the middle and who took it under it
+- [x] Given the new look is off, then every one of them is today's
+
+Not here: the name of a free tech and the two jobs inside a question (Change a tech who drives, The tech is busy). The question says it in words.
+
 ## The iPhone version for the test (B906)
 
 - [x] Given a `testflight` build, then each person picks the new look on their own phone, and a store build stays on today's

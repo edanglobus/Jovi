@@ -4,9 +4,22 @@ import { Button, PressArea, themed } from "@jovi/ui";
 import { Image, Modal } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
+import { PhotoPage } from "../../shell";
 
 export function PhotoFull({ uri, onClose }: { uri: string | null; onClose: () => void }) {
   const styles = useStyles();
+  const isNewLook = useIsNewLook();
+  if (isNewLook) {
+    return uri ? (
+      <PhotoPage
+        uri={uri}
+        title={t("close.photo.title")}
+        closeLabel={t("close.photo.closeFull")}
+        onClose={onClose}
+      />
+    ) : null;
+  }
   return (
     <Modal visible={uri !== null} animationType="fade" onRequestClose={onClose}>
       <SafeAreaView style={styles.screen}>

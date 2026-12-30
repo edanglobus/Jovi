@@ -112,7 +112,14 @@ function SignOutButton() {
         title={warning?.title ?? ""}
         body={warning?.body ?? ""}
         main={{ label: warning?.stay ?? "", disabled: busy, onPress: stay }}
-        second={{ label: warning?.drop ?? "", disabled: busy, danger: true, onPress: drop }}
+        second={{
+          label: warning?.drop ?? "",
+          disabled: busy,
+          // The sheet of the new look stays until it is done.
+          loading: isNewLook && busy,
+          danger: true,
+          onPress: drop,
+        }}
         onClose={stay}
       />
     </>

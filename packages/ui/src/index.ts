@@ -148,10 +148,18 @@ export { TextField, type TextFieldProps } from "./components/TextField";
 export { TextLink, type TextLinkProps } from "./components/TextLink";
 export { TopFade } from "./components/TopFade";
 export { type PageInsets, WelcomePage, type WelcomePageProps } from "./components/WelcomePage";
-export { NewGroups } from "./group-look";
+export { NewGroups, QuestionsBelow, WhiteCard } from "./group-look";
 export { type HapticKind, haptic } from "./haptic";
 export type { JobTypeIconName } from "./icons/job-type-names";
-export { type LookToShow, showLook, type ThemeColors, themed, useColors, useLook } from "./look";
+export {
+  type LookToShow,
+  PHOTO_STAGE,
+  showLook,
+  type ThemeColors,
+  themed,
+  useColors,
+  useLook,
+} from "./look";
 export { useWordsBack } from "./on-picture";
 export { radius, space, textStyles, typography } from "./tokens";
 export { useRoomy } from "./use-roomy";

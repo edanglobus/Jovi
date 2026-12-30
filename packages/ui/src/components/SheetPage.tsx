@@ -1,16 +1,10 @@
 // Phone SheetPage (design/v4/ux-review/phone-assign-tech.png, phone-new-job.png): the inside of a route
 // that opens as a native sheet. The phone draws the sheet, so drag, escape and Reduce Motion are its own.
-import { type ComponentProps, type ReactNode, useState } from "react";
-import {
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import type { ComponentProps, ReactNode } from "react";
+import { ScrollView, Text, View } from "react-native";
 import { useNewGroups } from "../group-look";
 import { BackWords } from "./BackWords";
+import { OverKeyboard } from "./OverKeyboard";
 import { TextLink } from "./TextLink";
 
 export type SheetPageProps = {
@@ -155,23 +149,5 @@ function Head({
         <Text className="font-sans text-body-small text-text-tertiary">{subtitle}</Text>
       ) : null}
     </>
-  );
-}
-
-/** Lifts what is in it over an iPhone's keyboard; Android makes the window smaller itself. */
-function OverKeyboard({ bottomInset, children }: { bottomInset: number; children: ReactNode }) {
-  const window = useWindowDimensions();
-  const [height, setHeight] = useState(window.height);
-  return (
-    <View style={FILL} onLayout={(event) => setHeight(event.nativeEvent.layout.height)}>
-      <KeyboardAvoidingView
-        style={FILL}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        // It counts from the window's top, but a sheet starts lower. The home bar's room is under the keyboard.
-        keyboardVerticalOffset={window.height - height - bottomInset}
-      >
-        {children}
-      </KeyboardAvoidingView>
-    </View>
   );
 }

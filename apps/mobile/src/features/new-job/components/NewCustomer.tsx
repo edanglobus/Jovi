@@ -154,6 +154,7 @@ function useAddress({ form, draft, input }: AddressProps) {
               {...addressWords(row)}
               typed={placeSearchText(draft.street)}
               picked={false}
+              isFound
               onPress={() => void addresses.pick(row)}
             />
           ))}
@@ -162,6 +163,7 @@ function useAddress({ form, draft, input }: AddressProps) {
               title={t("newJob.address.asTyped")}
               line={draft.street}
               picked={false}
+              isFound
               onPress={keepAsTyped}
             />
           ) : null}

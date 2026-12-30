@@ -6,19 +6,21 @@ import { Dialog, FormNote, GroupCard, ListRow } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { pickerDate } from "../../job-time";
-import { CustomFieldInput, LengthChips } from "../../new-job";
-import { PickerField } from "../../picker-field";
+import { CustomFieldInput } from "../../new-job";
 import { EditPage } from "../../shell";
-import { JobExtras } from "../components/JobExtras";
+import { JobAddress, JobExtras } from "../components/JobExtras";
 import { JobStateNote } from "../components/JobStateNote";
 import { JobTypeSheet } from "../components/JobTypeSheet";
+import { JobWhen } from "../components/JobWhen";
 import { editOverlapDialog } from "../edit-job";
 import { type EditJobForm, useEditJob } from "../hooks/use-edit-job";
 import { ownerJobStateCard } from "../owner-job";
 
 export function OwnerJobEditScreen({ businessId, jobId }: { businessId: string; jobId: string }) {
   const router = useRouter();
+  const isNewLook = useIsNewLook();
   const form = useEditJob(businessId, jobId, () => router.back());
 
   const back = { label: t("ownerJob.edit.cancel"), onPress: form.cancel };
@@ -48,8 +50,11 @@ export function OwnerJobEditScreen({ businessId, jobId }: { businessId: string; 
           onPress: () => void form.save(),
         }}
       >
+        {isNewLook ? (
+          <JobAddress businessId={businessId} view={view} onEdit={form.editExtras} />
+        ) : null}
         <View style={styles.field}>
-          <GroupCard>
+          <GroupCard {...(isNewLook && { title: t("newJob.what") })}>
             <ListRow
               title={view.jobType.name}
               line={view.jobType.line}
@@ -67,27 +72,7 @@ export function OwnerJobEditScreen({ businessId, jobId }: { businessId: string; 
             onChange={(value) => form.typeField(field.key, value)}
           />
         ))}
-        <PickerField
-          label={t("ownerJob.edit.date")}
-          text={view.date}
-          mode="date"
-          value={shownAt}
-          error={null}
-          onPick={form.pickTime}
-        />
-        <PickerField
-          label={t("ownerJob.edit.startTime")}
-          text={view.startTime}
-          mode="time"
-          value={shownAt}
-          error={view.startTimeProblem}
-          onPick={form.pickTime}
-        />
-        <LengthChips
-          minutes={view.length.minutes}
-          error={view.length.problem ?? undefined}
-          onChange={form.pickLength}
-        />
+        <JobWhen form={form} view={view} shownAt={shownAt} />
         <JobExtras businessId={businessId} view={view} onEdit={form.editExtras} />
       </EditPage>
       <Overlap form={form} />

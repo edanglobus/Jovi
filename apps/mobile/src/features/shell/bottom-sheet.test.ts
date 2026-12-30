@@ -1,12 +1,21 @@
 // Spec: agent-os/specs/2026-12-28-0040-same-look-everywhere: the frame of the phone's small sheets.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { leave, open, start } from "../../../test/screen.fake";
-import { BottomSheet } from "./components/BottomSheet";
+import { BottomSheet, OverPageSheet } from "./components/BottomSheet";
 
 const look = vi.hoisted(() => ({ isNew: false }));
 vi.mock("../appearance", () => ({ useIsNewLook: () => look.isNew }));
 vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
-vi.mock("react-native", async () => (await import("../../../test/screen.fake")).reactNative());
+const back = vi.hoisted(() => ({ held: [] as (() => boolean)[] }));
+vi.mock("react-native", async () => ({
+  ...(await import("../../../test/screen.fake")).reactNative(),
+  BackHandler: {
+    addEventListener: (_: string, hold: () => boolean) => {
+      back.held.push(hold);
+      return { remove: () => void back.held.splice(back.held.indexOf(hold), 1) };
+    },
+  },
+}));
 vi.mock("react-native-safe-area-context", async () =>
   (await import("../../../test/screen.fake")).safeArea(),
 );
@@ -73,4 +82,17 @@ it("Given the new look, then the sheet has an X that says the same, and both wai
 
   expect(await press(true)).not.toHaveBeenCalled();
   expect(await press(false)).toHaveBeenCalledTimes(2);
+});
+
+// B939: a route over the page has no Modal, so Android's back is held here.
+it("Given a sheet over the page, then Android's back waits only while something is on its way", async () => {
+  look.isNew = true;
+  const sheet = (isBusy: boolean) =>
+    open(() => OverPageSheet({ title: "Why?", closeLabel: "Keep", isBusy, onClose: vi.fn() }));
+  await sheet(false);
+  expect(back.held).toEqual([]);
+  await sheet(true);
+  expect(back.held.map((hold) => hold())).toEqual([true]);
+  await leave();
+  expect(back.held).toEqual([]);
 });

@@ -30,6 +30,8 @@ import {
   WATER,
 } from "./fake-job-types";
 
+const look = vi.hoisted(() => ({ isNew: false }));
+vi.mock("../appearance", () => ({ useIsNewLook: () => look.isNew }));
 vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
 vi.mock("react-native", async () => (await import("../../../test/screen.fake")).reactNative());
 vi.mock("react-native-safe-area-context", async () =>
@@ -658,6 +660,21 @@ describe("Stop offering", () => {
     expect(sheet.isOpen()).toBe(false);
     expect(listReads()).toBeGreaterThan(before);
     expect(page.words()).not.toContain(AC_NAME);
+  });
+
+  // Spec: agent-os/specs/2026-12-28-1400-servlex-look (B939)
+  it("Given the new look, then stopping is the main button and red, and Keep it is the safe one", async () => {
+    look.isNew = true;
+    const { page } = await askStop();
+    const { main, second } = page.parts("Dialog").find(({ visible }) => visible) as {
+      main: { label: string; danger: boolean };
+      second: { label: string; danger?: boolean };
+    };
+    look.isNew = false;
+    expect(main).toMatchObject({ danger: true });
+    expect(main.label).toMatch(/^Stop/);
+    expect(second.label).toBe("Keep it");
+    expect(second.danger).toBeUndefined();
   });
 
   it("Given it fails, then the dialog stays and says so", async () => {

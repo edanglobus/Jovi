@@ -16,3 +16,18 @@ export const WhiteCard = ({ children }: { children: ReactNode }) =>
 export const useOnWhiteCard = (): boolean => useContext(OnWhiteCard);
 
 export const useNewGroups = (): boolean => useContext(OpenGroups);
+
+/** What a question over the page needs of the phone it is on. */
+export type SheetRoom = { insets: { top: number; bottom: number }; closeLabel: string };
+
+/** Around the whole app: every `Dialog` comes up from the bottom (design/v4/servlex-look/29-small-questions.webp). */
+const Questions = createContext<SheetRoom | null>(null);
+
+export const QuestionsBelow = ({
+  isOn,
+  children,
+  ...room
+}: SheetRoom & { isOn: boolean; children: ReactNode }) =>
+  createElement(Questions, { value: isOn ? room : null }, children);
+
+export const useQuestionRoom = (): SheetRoom | null => useContext(Questions);

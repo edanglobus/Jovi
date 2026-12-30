@@ -25,7 +25,8 @@ vi.mock("@tanstack/react-query", async () =>
 );
 vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui());
 vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
-vi.mock("../appearance", () => ({ useIsNewLook: () => false }));
+const look = vi.hoisted(() => ({ isNew: false }));
+vi.mock("../appearance", () => ({ useIsNewLook: () => look.isNew }));
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
 vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shell());
 vi.mock("expo-crypto", async () => (await import("../../../test/screen.fake")).expoCrypto());
@@ -111,6 +112,7 @@ async function typePrice(page: Awaited<ReturnType<typeof openFix>>, text: string
 beforeEach(async () => {
   await start("2026-12-22T20:10:00.000Z");
   seen.businesses = { [A]: ["job.change_amount_after_close"] };
+  look.isNew = false;
 });
 afterEach(async () => {
   await leave();
@@ -191,6 +193,26 @@ describe("Fix the amount", () => {
       }),
     ]);
     expect(seen.router.back).toHaveBeenCalledTimes(1);
+  });
+
+  // Spec: agent-os/specs/2026-12-28-1400-servlex-look (B939)
+  it("Given the new look, then the price and why are in one card, the old split is there to strike through, and both are sent", async () => {
+    look.isNew = true;
+    const api = routes();
+    const page = await openFix();
+    await page.type("New price", "$220.00");
+    await settle();
+    await settle(300);
+    expect(page.parts("MoneyLines")[0]?.lines).toMatchObject([
+      { change: { before: "$63.01", after: "$77.03" } },
+      { change: { before: "$117.02", after: "$143.04" } },
+    ]);
+    await page.type("Reason", "One more lock");
+    await page.press("Save the new amount");
+    expect(api.asked("correctJobAmount")[0]?.body).toMatchObject({
+      amountCents: 22_000,
+      reason: "One more lock",
+    });
   });
 
   it("Given the parts cost more, then it asks first, and Save anyway sends it confirmed", async () => {

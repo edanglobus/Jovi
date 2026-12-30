@@ -4,6 +4,7 @@ import { fakeRoutes, good, leave, open, seen, start } from "../../../test/screen
 import MeRoute from "../../app/(tabs)/me";
 import { setUnsentSource } from "../shell";
 
+vi.mock("expo-status-bar", () => ({ StatusBar: "StatusBar" }));
 vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
 vi.mock("react-native", async () => (await import("../../../test/screen.fake")).reactNative());
 vi.mock("react-native-safe-area-context", async () =>

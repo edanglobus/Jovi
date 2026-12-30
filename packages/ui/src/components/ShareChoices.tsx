@@ -3,6 +3,9 @@
 // use it (B187, B299, B480). The caller picks the words and keeps the rules; this draws them.
 import { type ReactNode, useState } from "react";
 import { Pressable, Text, View } from "react-native";
+import { useNewGroups } from "../group-look";
+import { GroupCard } from "./GroupCard";
+import { PickDot } from "./PickDot";
 
 export type ShareChoice = "follow" | "custom";
 
@@ -34,6 +37,40 @@ export function ShareChoices({
   onStep,
   disabled = false,
 }: ShareChoicesProps) {
+  const isNew = useNewGroups();
+  const choices = [
+    <Choice
+      key="follow"
+      label={follow.label}
+      line={follow.detail ?? null}
+      picked={follow.picked}
+      disabled={disabled}
+      onPress={() => onPick("follow")}
+    />,
+    <Choice
+      key="custom"
+      label={custom.label}
+      line={custom.hint}
+      picked={custom.picked}
+      disabled={disabled}
+      onPress={() => onPick("custom")}
+    >
+      {custom.picked ? (
+        <View
+          className={`ms-auto flex-row items-center px-1.5 ${isNew ? "rounded-full bg-bg-selected" : ""}`}
+        >
+          <Step sign="−" name={custom.less} disabled={disabled} onPress={() => onStep(-1)} />
+          <Text
+            aria-live="polite"
+            className="min-w-11 text-center font-sans text-title tabular-nums text-text-primary"
+          >
+            {`${custom.percent}%`}
+          </Text>
+          <Step sign="+" name={custom.more} disabled={disabled} onPress={() => onStep(1)} />
+        </View>
+      ) : null}
+    </Choice>,
+  ];
   return (
     <View
       role="radiogroup"
@@ -45,33 +82,7 @@ export function ShareChoices({
           {label}
         </Text>
       ) : null}
-      <Choice
-        label={follow.label}
-        line={follow.detail ?? null}
-        picked={follow.picked}
-        disabled={disabled}
-        onPress={() => onPick("follow")}
-      />
-      <Choice
-        label={custom.label}
-        line={custom.hint}
-        picked={custom.picked}
-        disabled={disabled}
-        onPress={() => onPick("custom")}
-      >
-        {custom.picked ? (
-          <View className="ms-auto flex-row items-center px-1.5">
-            <Step sign="−" name={custom.less} disabled={disabled} onPress={() => onStep(-1)} />
-            <Text
-              aria-live="polite"
-              className="min-w-11 text-center font-sans text-title tabular-nums text-text-primary"
-            >
-              {`${custom.percent}%`}
-            </Text>
-            <Step sign="+" name={custom.more} disabled={disabled} onPress={() => onStep(1)} />
-          </View>
-        ) : null}
-      </Choice>
+      {isNew ? <GroupCard>{choices}</GroupCard> : choices}
     </View>
   );
 }
@@ -88,9 +99,13 @@ type ChoiceProps = {
 
 function Choice({ label, line, picked, disabled, onPress, children }: ChoiceProps) {
   const [pressed, setPressed] = useState(false);
+  const isNew = useNewGroups();
+  const box = isNew
+    ? "pe-4"
+    : `rounded-card border ${picked ? "border-border-brand" : "border-border-default"}`;
   return (
     <View
-      className={`flex-row flex-wrap items-center rounded-card border ${pressed ? "bg-bg-selected" : "bg-bg-surface"} ${picked ? "border-border-brand" : "border-border-default"}`}
+      className={`flex-row flex-wrap items-center ${box} ${pressed ? "bg-bg-selected" : "bg-bg-surface"}`}
     >
       {/* `aria-checked`: react-native-web, which the tests draw with, drops `accessibilityState`. */}
       <Pressable
@@ -103,18 +118,38 @@ function Choice({ label, line, picked, disabled, onPress, children }: ChoiceProp
         onPressOut={() => setPressed(false)}
         className="min-h-12 shrink grow basis-40 flex-row items-center gap-3 px-3.5 py-3"
       >
-        <View
-          aria-hidden
-          className={`size-[18px] shrink-0 rounded-full bg-bg-surface ${picked ? "border-[5px] border-fg-brand" : "border-[1.5px] border-border-strong"}`}
-        />
+        {isNew ? null : (
+          <View
+            aria-hidden
+            className={`size-[18px] shrink-0 rounded-full bg-bg-surface ${picked ? "border-[5px] border-fg-brand" : "border-[1.5px] border-border-strong"}`}
+          />
+        )}
         <View className="min-w-0 flex-1">
-          <Text className="font-sans text-body-small font-[500] text-text-primary">{label}</Text>
+          <Text
+            className={`font-sans ${isNew ? "text-body font-[600]" : "text-body-small font-[500]"} text-text-primary`}
+          >
+            {label}
+          </Text>
           {line ? (
             <Text className="font-sans text-body-small text-text-tertiary">{line}</Text>
           ) : null}
         </View>
       </Pressable>
       {children}
+      {isNew ? (
+        // The row beside it is the radio a screen reader finds.
+        <Pressable
+          aria-hidden
+          accessible={false}
+          disabled={disabled}
+          onPress={onPress}
+          onPressIn={() => setPressed(true)}
+          onPressOut={() => setPressed(false)}
+          className="ps-3"
+        >
+          <PickDot isPicked={picked} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }

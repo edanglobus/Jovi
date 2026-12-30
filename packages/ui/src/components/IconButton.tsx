@@ -5,7 +5,14 @@ import { themed } from "../look";
 import { radius } from "../tokens";
 import { Icon, type IconName } from "./Icon";
 
-export type IconButtonStyle = "plain" | "tinted" | "filled" | "bare" | "round" | "quiet";
+export type IconButtonStyle =
+  | "plain"
+  | "tinted"
+  | "filled"
+  | "bare"
+  | "round"
+  | "quiet"
+  | "onStage";
 export type IconButtonSize = 32 | 36 | 44 | 48;
 export type IconButtonIcon = IconName;
 
@@ -43,6 +50,8 @@ const useLooks = themed(
     // The Servlex look: a white circle at the end of a big title, and the gray one that closes a sheet.
     round: { background: colors.bg.card, border: "transparent", ink: colors.text.link },
     quiet: { background: colors.bg.selected, border: "transparent", ink: colors.text.tertiary },
+    // White on the black page behind a photo.
+    onStage: { background: "transparent", border: "transparent", ink: colors.stage.words },
   }),
 );
 
