@@ -58,14 +58,16 @@ function Amount({ tone, children }: { tone: NewsTone | undefined; children: stri
 function Title({
   onOpen,
   isOpen,
+  isTight,
   children,
-}: Pick<ListRowProps, "onOpen" | "isOpen"> & { children: string }) {
+}: Pick<ListRowProps, "onOpen" | "isOpen" | "isTight"> & { children: string }) {
   if (!onOpen) return children;
   return (
     <button
       type="button"
       aria-current={isOpen || undefined}
-      className={ROW_BUTTON}
+      // A button is one box in its line: the line's three dots don't reach into it.
+      className={cn(ROW_BUTTON, isTight && "max-[600px]:max-w-full max-[600px]:truncate")}
       onClick={onOpen}
     >
       {children}
@@ -149,7 +151,7 @@ export function ListRow({
             timed ? "text-body-small" : "text-body",
           )}
         >
-          <Title onOpen={onOpen} isOpen={isOpen}>
+          <Title onOpen={onOpen} isOpen={isOpen} isTight={isTight}>
             {title}
           </Title>
         </p>

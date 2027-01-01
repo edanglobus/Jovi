@@ -111,6 +111,12 @@ describe("history list", () => {
     });
   });
 
+  // Spec: agent-os/specs/2027-01-01-2030-qa-new-look
+  it("Given a done job with tax on top, then its row says all the customer paid", () => {
+    const taxed = { ...(page().items[0] as JobListItem), taxCents: 1_500 };
+    expect(historyRow(taxed, ctx.timeZone).amount).toBe("$195");
+  });
+
   it("Given the person's own job, then its row says Owned by you (B964)", () => {
     const own = { ...(page().items[0] as JobListItem), techId: "me" };
     expect(historyRow(own, ctx.timeZone, "me").subtitle).toContain("Owned by you");

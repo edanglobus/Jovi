@@ -17,6 +17,9 @@ const first = (parts: Partial<First>): First =>
 describe("the first jobs' money", () => {
   it("Given charged and kept, then what went to techs and parts is the rest", () => {
     expect(firstMoney(first({}))?.rows.map(({ value }) => value)).toEqual(["$989", "$346", "$643"]);
+    // Cents (B993): the lines still add up.
+    const cents = firstMoney(first({ chargedCents: 20_000, keptCents: 11_050 }));
+    expect(cents?.rows.map(({ value }) => value)).toEqual(["$200", "$89", "$111"]);
   });
 
   it("Given nothing charged, a loss, or a job from a file that doesn't say what was kept, then no split", () => {

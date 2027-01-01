@@ -162,7 +162,7 @@ function DoneJob() {
           items={[
             { key: "parts", label: "Parts", value: "$20.00" },
             { key: "tech", label: "Dani keeps", value: "$57.75" },
-            { key: "you", label: "Dani gives you", value: "$127.25", look: "positive" },
+            { key: "you", label: "Dani owes you", value: "$127.25", look: "positive" },
           ]}
         />
       </DrawerSection>
@@ -422,7 +422,7 @@ export const CloseJob: StoryObj = {
             size="lg"
             items={[
               { key: "tech", label: "Dani keeps", value: "$53.30" },
-              { key: "you", label: "Dani gives you", value: "$76.70", look: "positive" },
+              { key: "you", label: "Dani owes you", value: "$76.70", look: "positive" },
             ]}
           />
           <DrawerNote>Dani gets $12.00 back for parts, plus 35%: $41.30</DrawerNote>

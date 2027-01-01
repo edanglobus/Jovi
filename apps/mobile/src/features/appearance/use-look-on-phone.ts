@@ -13,11 +13,10 @@ export function useLookOnPhone(isLightPage: boolean): void {
   const look = useLookChoice();
   const picked = useBackgroundChoice();
   // The new look has its own page color; a background the person picked stays (ADR 0028).
-  const background = useIsNewLook() && picked === "clean" ? "servlex" : picked;
+  const plain = useIsNewLook() ? "servlex" : DEFAULT_BACKGROUND_CHOICE;
+  const background = picked === DEFAULT_BACKGROUND_CHOICE ? plain : picked;
   // Before the paint, so Dark never flashes light.
   useLayoutEffect(() => {
-    showLook(
-      isLightPage ? { look: "light", background: DEFAULT_BACKGROUND_CHOICE } : { look, background },
-    );
-  }, [isLightPage, look, background]);
+    showLook(isLightPage ? { look: "light", background: plain } : { look, background });
+  }, [isLightPage, look, background, plain]);
 }

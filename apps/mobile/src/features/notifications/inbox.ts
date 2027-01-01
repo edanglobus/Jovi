@@ -85,6 +85,7 @@ function rowTitle(n: ClientListedNotification): string {
   if (n.addedJob?.techName) {
     return t("notifications.addedBy", { name: firstNameOf(n.addedJob.techName) });
   }
+  if (n.jobChange) return t(`notifications.change.${n.jobChange}`);
   return t(`notifications.says.${n.category}`);
 }
 

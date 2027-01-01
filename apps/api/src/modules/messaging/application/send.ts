@@ -4,7 +4,7 @@ import { EXPORT_KEEP_DAYS, notificationCategorySchema, PRODUCT_NAME } from "@jov
 import { z } from "zod";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
-import { jobPushText } from "./job-push-text";
+import { changePushText, jobPushText } from "./job-push-text";
 import { offerPushText } from "./offer-push-text";
 import type { NotificationsRepo, PushPort, SavedNotification } from "./ports";
 
@@ -82,7 +82,8 @@ export const pushSaved =
     const jobText = async () => {
       if (!jobId) return null;
       try {
-        const job = await notifications.jobFacts(userId, notificationId);
+        const { job, change } = await notifications.jobFacts(userId, notificationId);
+        if (change) return changePushText(change, job);
         return job && jobPushText(job, category);
       } catch (error) {
         report("job facts of a push not read", error);

@@ -519,12 +519,15 @@ describe("Jobs list row tap (B187)", () => {
     },
   );
 
-  it("Given the owner's Jobs list, when they tap a canceled job, then nothing opens, as before", () => {
+  it("Given the owner's Jobs list, when they tap a canceled job, then it opens, for who canceled it and why", () => {
     const row = item({ status: "canceled" });
 
     const route = jobRowRoute(row, owner, BUSINESS, me);
 
-    expect(route).toBeNull();
+    expect(route).toMatchObject({
+      pathname: "/past-job/[jobId]",
+      params: { jobId: row.id },
+    });
   });
 });
 
@@ -563,12 +566,15 @@ describe("Jobs list row route (B316)", () => {
     });
   });
 
-  it("Given the owner's Jobs list, when they tap a canceled job, then nothing opens, as before", () => {
+  it("Given the owner's Jobs list, when they tap a canceled job, then it opens, for who canceled it and why", () => {
     const row = item({ id: JOB, status: "canceled" });
 
     const route = jobRowRoute(row, owner, BUSINESS, me);
 
-    expect(route).toBeNull();
+    expect(route).toMatchObject({
+      pathname: "/past-job/[jobId]",
+      params: { jobId: row.id },
+    });
   });
 
   it("Given a tech's Jobs list, when they tap their done job, then nothing opens", () => {
@@ -601,7 +607,7 @@ describe("A card of the calendar (B506)", () => {
       pathname: "/owner-job/[jobId]",
       params: { jobId: id },
     });
-    expect(opens("canceled")).toBeNull();
+    expect(opens("canceled")).toMatchObject({ pathname: "/past-job/[jobId]" });
   });
 });
 

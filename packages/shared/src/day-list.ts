@@ -10,6 +10,7 @@ import { formatDate, formatTime } from "./format/date";
 import { shortAddress } from "./format/short-address";
 import { STEP_LOOK, type StepColor, type StepLook } from "./job-steps";
 import type { DayJob, DayStep, OwnerDay } from "./owner-day";
+import { paidCents } from "./tax";
 
 const TILES = {
   needsTech: ["needs_tech"],
@@ -105,13 +106,15 @@ export function dayRowTime(
 }
 
 /** What was paid, or what is still to pay; nothing for who may not see money. */
-function doneMoney({ amountCents, notPaid }: BoardJob, { t }: DayTools): string | undefined {
+function doneMoney(job: BoardJob, { t }: DayTools): string | undefined {
+  const { notPaid } = job;
+  const paid = paidCents(job);
   if (notPaid) {
     return notPaid.totalCents === null
       ? t("day.notPaid")
       : t("day.owed", { amount: dayMoneyText(notPaid.totalCents) });
   }
-  return amountCents === null ? undefined : dayMoneyText(amountCents);
+  return paid === null ? undefined : dayMoneyText(paid);
 }
 
 const withTop = (top: string | undefined) => (top ? { top } : {});

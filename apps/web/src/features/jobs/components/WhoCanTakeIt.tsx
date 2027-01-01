@@ -64,10 +64,12 @@ export function WhoCanTakeIt({
 /** Longer lists wait behind "Show 3 more", as on the phone. */
 const FIRST = 5;
 
-/** "Free first, 2 jobs today", "Free first, Free until 5:15 PM, 2 jobs today". */
+/** "Free first, 2 jobs today", "Free first, until 5:15 PM, 2 jobs today". */
 const firstLine = (line: string) => {
   const free = `${t("calendar.assign.free")}, `;
-  return `${t("jobPage.firstFree")}, ${line.startsWith(free) ? line.slice(free.length) : line}`;
+  const rest = line.startsWith(free) ? line.slice(free.length) : line;
+  // "Free" is said once.
+  return `${t("jobPage.firstFree")}, ${rest.replace(/^Free /, "")}`;
 };
 
 type PeopleProps = {

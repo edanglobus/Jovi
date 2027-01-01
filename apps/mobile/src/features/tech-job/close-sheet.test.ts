@@ -118,7 +118,7 @@ describe("Close the job", () => {
       expect.objectContaining({
         title: "$56.00",
         line: "is yours. The job is closed.",
-        notes: ["The business gives you $56.00."],
+        notes: ["The business owes you $56.00."],
       }),
     ]);
     await page.press("Next job");

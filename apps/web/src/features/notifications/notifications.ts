@@ -47,6 +47,7 @@ function rowTitle(item: ClientListedNotification): string {
   }
   const named = namedNotice(item);
   if (named) return t(`notifications.named.${named.kind}`, { name: named.name });
+  if (item.jobChange) return t(`notifications.change.${item.jobChange}`);
   return t(`notifications.says.${item.category}`);
 }
 

@@ -12,6 +12,7 @@ import {
   formatMoney,
   type JobSearchRow,
   oneLine,
+  paidCents,
   statusWord,
   usPhoneText,
 } from "@jovi/shared";
@@ -184,9 +185,10 @@ export function customerFacts(customer: CustomerCard, timeZone: string, now: Dat
 
 /** What an open job was quoted and a done one paid, or what is still owed (B933); nothing when canceled. */
 function jobMoney(job: JobSearchRow): string | undefined {
-  const { status, amountCents, quotedPriceCents } = job;
+  const { status, quotedPriceCents } = job;
   if (job.notPaid) return owedAmount(job);
-  if (status === "done") return amountCents === null ? undefined : money(amountCents);
+  const paid = paidCents(job);
+  if (status === "done") return paid === null ? undefined : money(paid);
   if (status === "canceled" || quotedPriceCents === null) return undefined;
   return t("search.quote", { amount: money(quotedPriceCents) });
 }

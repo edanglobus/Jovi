@@ -42,7 +42,7 @@ export type EndWords = ClosedWords & { rows?: { label: string; value: string }[]
 
 /**
  * Money the tech holds, and how much of it is the business's (B957, picture 32): said in two lines of a card in place
- * of "You give the business $112". Null: the money is not with them, or all of it is theirs.
+ * of "You owe the business $112". Null: the money is not with them, or all of it is theirs.
  */
 function cashRows(
   { amountCents, taxCents, paidTo, balanceChangeCents }: NonNullable<JobClose["money"]>,

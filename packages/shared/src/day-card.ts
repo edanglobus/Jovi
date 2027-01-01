@@ -39,6 +39,8 @@ export const dayTexts = {
   "day.ownNext": "Your job is {when}",
   "day.ownNow": "Your job is waiting for you",
   "day.calm": "Nothing needs you now",
+  /** A question or a balance still waits under it. */
+  "day.calmJobs": "No job needs you now",
   "day.next": "Next is {name} {when}",
   "day.nextNow": "Next is {name}",
   "day.underWay": { one: "{count} job is under way", other: "{count} jobs are under way" },
@@ -241,6 +243,7 @@ export function dayCardWords(of: CardOf): DayCardWords {
   const { board, day, noJobsLine, tools } = of;
   const { t } = tools;
   const { now } = day;
+  const calm = board.needsYou.length > 0 ? "day.calmJobs" : "day.calm";
   switch (now.kind) {
     case "late":
       return lateCard(now.job, of);
@@ -263,12 +266,12 @@ export function dayCardWords(of: CardOf): DayCardWords {
       const when = whenWords(job, board, tools);
       const next = { name: dayCustomer(job) };
       return {
-        title: t("day.calm"),
+        title: t(calm),
         line: when ? t("day.next", { ...next, when }) : t("day.nextNow", next),
       };
     }
     case "underWay":
-      return { title: t("day.calm"), line: t("day.underWay", { count: now.jobs }) };
+      return { title: t(calm), line: t("day.underWay", { count: now.jobs }) };
     case "allDone":
       return {
         title: t("day.quiet"),

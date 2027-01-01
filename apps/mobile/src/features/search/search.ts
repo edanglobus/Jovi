@@ -144,9 +144,13 @@ export const techCalendarQuery = (ctx: SearchContext, actions: readonly string[]
 export function techChoices(
   actions: readonly string[],
   calendar: Calendar | undefined,
+  me: string | null = null,
 ): TechPick[] | null {
   if (!seesAll(actions)) return null;
-  return (calendar?.techs ?? []).map((tech) => ({ id: tech.id, name: tech.name }));
+  return (calendar?.techs ?? []).map(({ id, name }) => ({
+    id,
+    name: id === me ? t("day.ownedByYou") : name,
+  }));
 }
 
 const monthName = (today: string) =>

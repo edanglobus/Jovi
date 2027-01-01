@@ -8,6 +8,7 @@ import {
   callUrl,
   firstNameOf,
   openJobsOf,
+  paidCents,
   statusWord,
   type TodayItem,
 } from "@jovi/shared";
@@ -180,13 +181,13 @@ export function emptyDay(board: Board, view: BoardView) {
 
 function closedRow(job: BoardJob, { businessId, businesses, me }: BoardView) {
   const isDone = job.status === "done";
+  const paid = paidCents(job);
   return {
     id: job.id,
     title: jobTitle(job),
     lead: job.customerName ?? undefined,
     line: job.techId ? personName(job.techName) : undefined,
-    amount:
-      owedAmount(job) ?? (isDone && job.amountCents !== null ? moneyText(job.amountCents) : null),
+    amount: owedAmount(job) ?? (isDone && paid !== null ? moneyText(paid) : null),
     href: jobRowRoute(job, businesses[businessId] ?? [], businessId, me),
   };
 }

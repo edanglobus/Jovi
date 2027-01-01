@@ -235,6 +235,12 @@ describe("the jobs by step", () => {
     expect(row?.end).toEqual({ top: "$240", under: "Dani" });
   });
 
+  // Spec: agent-os/specs/2027-01-01-2030-qa-new-look
+  it("Given a done job with tax on top, then its row says all the customer paid, as Booked counts it", () => {
+    const row = dayGroups(dayOf({ closed: [{ ...done, taxCents: 1_920 }] }), null)[0]?.rows[0];
+    expect(row?.end).toEqual({ top: "$259.20", under: "Dani" });
+  });
+
   it("Given a done job the customer didn't pay (B933), then its row says what is owed", () => {
     const owes = (totalCents: number | null) => {
       const notPaid = { amountCents: totalCents, taxBasisPoints: null, taxCents: 0, totalCents };

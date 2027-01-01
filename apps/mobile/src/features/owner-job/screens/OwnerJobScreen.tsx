@@ -92,7 +92,9 @@ function OwnerJob({
   // It closes with a refusal and when an owner gets the job, and doesn't open again by itself.
   if (sheet === "open" && (owner.state !== "ready" || holder === "owner")) setSheet("shut");
   // Before the other reads count: the API refuses the tech share of a closed job.
-  if (job?.status === "done" && sheet === "shut" && !cancel.job) {
+  // A job they canceled here stays, to say what happened next.
+  const isOver = job?.status === "done" || (job?.status === "canceled" && !cancel.line);
+  if (isOver && sheet === "shut" && !cancel.job) {
     return <Redirect href={pastJobRoute(jobId, businessId)} />;
   }
   const isCanceled = job?.status === "canceled" && sheet === "shut";

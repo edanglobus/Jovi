@@ -33,12 +33,13 @@ const dayJob = (parts: Partial<BoardJob> = {}, rest: Partial<DayJob> = {}): DayJ
   ...rest,
 });
 
-const words = (now: OwnerDay["now"], { worksAlone = false, noJobsLine = "" } = {}) =>
+const words = (now: OwnerDay["now"], { worksAlone = false, noJobsLine = "", needs = 0 } = {}) =>
   dayCardWords({
     board: {
       day: "2026-12-28",
       timeZone: "America/New_York",
       totals: { bookedCents: 157550 },
+      needsYou: Array.from({ length: needs }, () => ({ reason: "question" })),
     } as Board,
     day: { now, worksAlone } as OwnerDay,
     now: new Date(at("12:00")),
@@ -60,6 +61,14 @@ describe("what the blue card says", () => {
       act: { kind: "call", phone: "+15125550142" },
     });
     expect(own).toMatchObject({ title: "You're 25 min late", act: { kind: "open" } });
+  });
+
+  // Spec: agent-os/specs/2027-01-01-2030-qa-new-look (B993)
+  it("Given calm jobs, then nothing needs the owner; with a tech's question or a balance under the card, no job does", () => {
+    const underWay = { kind: "underWay", jobs: 1 } as const;
+
+    expect(words(underWay).title).toBe("Nothing needs you now");
+    expect(words(underWay, { needs: 1 }).title).toBe("No job needs you now");
   });
 
   it("Given jobs with no tech, then it says when the first one is, with its day when that is not today, or how long it has waited", () => {

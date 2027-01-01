@@ -95,13 +95,13 @@ describe("BluePage", () => {
       <BluePage
         title="$56.00"
         line="is yours. The job is closed."
-        notes={["You give the business $104.00."]}
+        notes={["You owe the business $104.00."]}
         action={{ label: "Next job", onPress }}
         insets={insets}
       />,
     );
     expect(readAloud(view.host)).toBe(
-      "$56.00 is yours. The job is closed. You give the business $104.00. Next job",
+      "$56.00 is yours. The job is closed. You owe the business $104.00. Next job",
     );
     press(view.one("button"));
     expect(onPress).toHaveBeenCalledTimes(1);

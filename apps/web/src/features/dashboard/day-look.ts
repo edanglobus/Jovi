@@ -35,6 +35,7 @@ import {
   nowLine,
   type OwnerDay,
   ownerDay,
+  paidCents,
   pieceColor,
   placedJobs,
   STEP_LOOK,
@@ -270,7 +271,7 @@ function dayRow(one: DayJob, of: DayOfBoard): DayRow {
     .filter(Boolean)
     .join(", ");
   const cents =
-    step === "done" ? (job.notPaid?.totalCents ?? job.amountCents) : (job.quotedPriceCents ?? null);
+    step === "done" ? (job.notPaid?.totalCents ?? paidCents(job)) : (job.quotedPriceCents ?? null);
   const start = job.scheduledAt;
   const isLater = step === "accepted" && start !== null && Date.parse(start) > of.now.getTime();
   return {

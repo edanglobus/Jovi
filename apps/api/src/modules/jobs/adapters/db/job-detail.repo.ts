@@ -194,8 +194,9 @@ export function createJobDetailRepo(db: Db): JobDetailRepo {
           note: unknown;
           thanks: unknown;
           now: unknown;
+          reason: string | null;
         }>(
-          "select jobs.job_detail($1, $2) as answer, jobs.next_time_note($1, $2) as note, jobs.job_thanks($1, $2) as thanks, jobs.job_now($1, $2) as now",
+          "select jobs.job_detail($1, $2) as answer, jobs.next_time_note($1, $2) as note, jobs.job_thanks($1, $2) as thanks, jobs.job_now($1, $2) as now, jobs.cancel_reason($1, $2) as reason",
           [businessId, jobId],
         );
         const answer = detailAnswer.parse(row?.answer);
@@ -207,6 +208,7 @@ export function createJobDetailRepo(db: Db): JobDetailRepo {
             nextTimeNote: nextTimeNoteRow.parse(row?.note ?? null),
             thanks: jobThanksRow.parse(row?.thanks ?? null),
             ...jobNowRow.parse(row?.now ?? null),
+            cancelReason: row?.reason ?? null,
           },
         };
       }),

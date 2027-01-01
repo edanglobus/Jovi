@@ -10,6 +10,7 @@ import {
   dateTimeFormat,
   isJobOpen,
   type JobSearchRow,
+  paidCents,
   STEP_LOOK,
   shortAddress,
   shortNames,
@@ -176,9 +177,14 @@ const techWord = ({ techId, techName }: JobSearchRow, me: string | null): string
 };
 
 /** What is owed or was paid, or the told price of an open one; nothing when canceled. */
-function moneyOf({ status, notPaid, amountCents, quotedPriceCents }: JobSearchRow) {
+function moneyOf(job: JobSearchRow) {
+  const { status, notPaid, quotedPriceCents } = job;
   if (status === "canceled") return undefined;
-  const cents = notPaid ? notPaid.totalCents : status === "done" ? amountCents : quotedPriceCents;
+  const cents = notPaid
+    ? notPaid.totalCents
+    : status === "done"
+      ? paidCents(job)
+      : quotedPriceCents;
   return cents === null ? undefined : money(cents);
 }
 

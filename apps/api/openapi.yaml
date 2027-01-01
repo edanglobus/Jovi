@@ -11607,6 +11607,13 @@ paths:
                           The job is on the way and no message about it went out to the customer; false when
                           customer is null
                         type: boolean
+                      cancelReason:
+                        description:
+                          A canceled job's reason, word for word; null on any other job, and when customer is
+                          null
+                        type:
+                          - string
+                          - "null"
                       lateSince:
                         description: Since when the job is late, by the rule of Today; else null
                         anyOf:
@@ -24892,6 +24899,18 @@ paths:
                                 - urgent
                                 - techFirstName
                               additionalProperties: false
+                            - type: "null"
+                        jobChange:
+                          description:
+                            "On a job_changed row: what happened to the job for the caller; null on older rows and
+                            other categories; left out by an API before B993"
+                          anyOf:
+                            - type: string
+                              enum:
+                                - assigned
+                                - moved
+                                - canceled
+                                - changed
                             - type: "null"
                         exportId:
                           anyOf:

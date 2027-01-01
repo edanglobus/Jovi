@@ -22,7 +22,7 @@ function measureTop(top: HTMLElement | null) {
 
 /** The new look in a wide window (B952): low, and it stays while the page scrolls under it. */
 const STAYS =
-  "wide:sticky wide:top-0 wide:z-20 wide:-mx-5 wide:mb-3 wide:bg-(--page-fill,var(--color-bg-page)) wide:px-5 wide:py-3";
+  "wide:sticky wide:top-0 wide:z-20 wide:-mx-(--space-xl) wide:mb-3 wide:bg-(--page-fill,var(--color-bg-page)) wide:px-(--space-xl) wide:py-3";
 
 export type PageHeaderProps = {
   title: string;

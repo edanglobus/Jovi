@@ -699,10 +699,10 @@ describe("a split below zero", () => {
       seen.push(panel());
     }
 
-    expect(seen[0]).toMatch(/You give Dani ?\$20\.00/);
+    expect(seen[0]).toMatch(/You owe Dani ?\$20\.00/);
     expect(seen[1]).toMatch(/Dani pays on top ?\$7\.00/);
     expect(seen[1]).toContain("Dani pays 35% of the loss: $7.00");
-    expect(seen[2]).toMatch(/Dani gives you ?\$7\.00/);
+    expect(seen[2]).toMatch(/Dani owes you ?\$7\.00/);
     expect(seen[3]).toMatch(/You pay on top ?\$20\.00/);
     expect(seen[3]).toContain("Dani gets $12.00 back for parts, less 35% of the loss: $24.50");
     expect(seen.join()).not.toMatch(/[-−]\$/);

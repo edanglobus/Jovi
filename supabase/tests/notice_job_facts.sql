@@ -96,7 +96,7 @@ $$;
 
 select is(
   pg_temp.said('b1'),
-  '{"time_zone": "America/New_York", "facts": {"job_type": "Rekey", "area": "Austin", "urgent": true, "scheduled_at": "2031-01-06T21:00:00+00:00", "tech_first_name": "Ann"}}'::jsonb,
+  '{"time_zone": "America/New_York", "job_change": null, "facts": {"job_type": "Rekey", "area": "Austin", "urgent": true, "scheduled_at": "2031-01-06T21:00:00+00:00", "tech_first_name": "Ann"}}'::jsonb,
   'Given a job Ann took and Dan holds now, when the owner''s notice is read, then it says the work, the town, the time, urgent and Ann, and never the customer, the street or an amount'
 );
 select is(pg_temp.said('b2') #>> '{facts,tech_first_name}', 'Ann',

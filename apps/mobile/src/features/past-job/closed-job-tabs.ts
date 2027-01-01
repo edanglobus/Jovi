@@ -70,6 +70,7 @@ export function closedFacts(job: JobDetail, zone: Zone, me: string | null): Fact
       value:
         techId !== null && techId === me ? t("day.ownedByYou") : (techName ?? t("person.removed")),
     },
+    ...(job.cancelReason ? [{ key: "why", label: t("jobPage.why"), value: job.cancelReason }] : []),
     ...(leadSource
       ? [
           {
@@ -81,6 +82,13 @@ export function closedFacts(job: JobDetail, zone: Zone, me: string | null): Fact
       : []),
   ];
 }
+
+/** A canceled job's money: what the customer was told. */
+export const toldFact = ({ quotedPriceCents }: JobDetail): Fact => ({
+  key: "told",
+  label: t("jobPage.price"),
+  value: quotedPriceCents === null ? t("jobPage.noPrice") : moneyText(quotedPriceCents),
+});
 
 /** What the parts cost, by who paid for them. */
 export function partsRows(money: JobMoney): Fact[] {

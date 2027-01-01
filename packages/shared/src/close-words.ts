@@ -26,8 +26,8 @@ export const closeWordTexts = {
   "close.end.nothing": "There is nothing for you to keep from this one.",
   "close.end.paidNothing": "The customer paid nothing.",
   "close.end.free": "The customer paid nothing, so there is nothing to split.",
-  "close.end.gives": "The business gives you {amount}.",
-  "close.end.give": "You give the business {amount}.",
+  "close.end.gives": "The business owes you {amount}.",
+  "close.end.give": "You owe the business {amount}.",
 } satisfies Record<string, TextEntry>;
 
 /** Every way to pay in every question about it, in both apps (B957); "Not paid yet" is the sixth tile where it can be said. */

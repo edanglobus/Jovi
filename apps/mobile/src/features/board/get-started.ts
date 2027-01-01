@@ -6,6 +6,7 @@ import {
   type ApiResult,
   type BusinessActions,
   codeOf,
+  confirmGetStartedSetup,
   type GetStarted,
   type GetStartedStepKey,
   getGetStarted,
@@ -127,6 +128,15 @@ export const firstSteps = ({ steps }: Card) => ({
     go: opens ? { text: t(`firstDay.go.${key}`), href: opens } : null,
   })),
 });
+
+/**
+ * Opening the job types is the check (the web's setup counts Continue the same), so the step is done also when nothing
+ * had to change. No answer: the step stays, and the next press asks again.
+ */
+export async function openedStep(api: Api, businessId: string, key: GetStartedStepKey) {
+  if (key !== "job_types_and_split") return;
+  await api.call(confirmGetStartedSetup, { body: { businessId } }).catch(() => undefined);
+}
 
 /** The card shows, or may once its first read is in. The mascot is on it, so nowhere else on Today. */
 export const mayShowGetStarted = (

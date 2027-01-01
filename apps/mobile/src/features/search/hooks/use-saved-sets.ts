@@ -2,7 +2,7 @@
 // calendar, and a save that refreshes the list. Shared by the filter sheet and Saved sets (B199).
 import { getCalendar, listSavedFilters, saveFilters } from "@jovi/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, valueOrThrow } from "../../auth";
+import { api, useSignedIn, valueOrThrow } from "../../auth";
 import {
   type SaveSet,
   type SearchContext,
@@ -12,6 +12,7 @@ import {
 } from "../search";
 
 export function useSavedSets(ctx: SearchContext | null, actions: readonly string[], open: boolean) {
+  const me = useSignedIn()?.userId ?? null;
   const queryClient = useQueryClient();
   const calendarAsk = ctx ? techCalendarQuery(ctx, actions) : null;
   const calendar = useQuery({
@@ -39,7 +40,7 @@ export function useSavedSets(ctx: SearchContext | null, actions: readonly string
     return answer;
   };
   return {
-    techs: techChoices(actions, calendar.data),
+    techs: techChoices(actions, calendar.data, me),
     savedSets: saved.data?.savedFilters ?? [],
     /** null: not read yet, or the read failed. */
     readSets: saved.data?.savedFilters ?? null,

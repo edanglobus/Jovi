@@ -269,7 +269,7 @@ describe("done job money", () => {
       "Parts $10.00",
       "Tech share 35%",
       "Dani keeps $61.11",
-      "Dani gives you $122.22",
+      "Dani owes you $122.22",
     ]);
   });
 
@@ -280,7 +280,7 @@ describe("done job money", () => {
     );
 
     expect(money.who).toBe("Card, you have it");
-    expect(said(money)).toEqual(["Tech share 35%", "You give Dani $61.11", "You keep $113.33"]);
+    expect(said(money)).toEqual(["Tech share 35%", "You owe Dani $61.11", "You keep $113.33"]);
   });
 
   it("Given the business loses money on the job, then its line is not green; a gain is", () => {

@@ -46,12 +46,12 @@ describe("Month detail rows open Past job (B314)", () => {
     });
   });
 
-  it("Given the owner's Month detail, when they tap a canceled job, then nothing opens, as before", () => {
+  it("Given the owner's Month detail, when they tap a canceled job, then it opens too, for who canceled it and why", () => {
     const row = item({ status: "canceled", amountCents: null, paymentMethod: null });
 
     const route = historyRowRoute(row, owner);
 
-    expect(route).toBeNull();
+    expect(route).toEqual(pastJobRoute(JOB, BUSINESS));
   });
 
   it("Given a tech's Month detail, when they tap a done job, then nothing opens", () => {

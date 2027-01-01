@@ -31,7 +31,7 @@ export const JobClosed: StoryObj = {
             lines={[
               { key: "paid", label: "Customer paid", amount: "$185.00" },
               { key: "keep", label: "You keep", amount: "$72.55", look: "positive" },
-              { key: "give", label: "You give the business", amount: "$112.45" },
+              { key: "give", label: "You owe the business", amount: "$112.45" },
             ]}
           />
         </Card>

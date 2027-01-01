@@ -5,10 +5,14 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "../../auth";
 import { jobMoneyQuery, moneyCard } from "../past-job";
 
-/** toldCents: the price told on the phone, from the job itself. */
-export function useJobMoney(businessId: string, jobId: string, toldCents: number | null) {
+/** `toldCents`: the price told on the phone, from the job itself. `hasMoney`: no for a canceled job. */
+export function useJobMoney(
+  businessId: string,
+  jobId: string,
+  { toldCents, hasMoney }: { toldCents: number | null; hasMoney: boolean },
+) {
   const read = jobMoneyQuery(api, { jobId, businessId });
-  const query = useQuery({ ...read, queryFn: () => orRefused(read.queryFn) });
+  const query = useQuery({ ...read, enabled: hasMoney, queryFn: () => orRefused(read.queryFn) });
   const data = unlessRefused(query.data);
   return {
     card: moneyCard(

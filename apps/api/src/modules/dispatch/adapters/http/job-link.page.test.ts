@@ -1730,7 +1730,7 @@ describe("job link page: the check (B656)", () => {
       NAME,
       "Is this right?",
       "You keep $81.00",
-      `You give ${NAME} $69.00`,
+      `You owe ${NAME} $69.00`,
       "Customer paid $150.00 in cash",
       "Your parts back $12.00",
       "Left to share $138.00",
@@ -1789,7 +1789,7 @@ describe("job link page: the check (B656)", () => {
     expect(shown).toMatch(/Price[^$]*\$150\.00/);
     expect(shown).toMatch(/Tax[^$]*\$12\.38/);
     expect(shown).toContain("You keep $81.00");
-    expect(shown).toContain(`You give ${NAME} $81.38`);
+    expect(shown).toContain(`You owe ${NAME} $81.38`);
     expect(shown).toContain("Left to share $138.00");
   });
 
@@ -1821,7 +1821,7 @@ describe("job link page: the check (B656)", () => {
     expect(saved).toHaveLength(1);
   });
 
-  it('Given a share that pays back in the other direction, when the check shows, then it says "Bright Home Services gives you" and never a negative amount to give', async () => {
+  it('Given a share that pays back in the other direction, when the check shows, then it says "Bright Home Services owes you" and never a negative amount to give', async () => {
     const { app } = setup({ page: arrived() });
     const whole = setup({ page: arrived(), share: { percent: 100, techSharesTax: false } });
 
@@ -1830,11 +1830,11 @@ describe("job link page: the check (B656)", () => {
     const nothing = [await check(whole.app), await check(app, { ...PAID, amount: "0" })];
 
     expect(loss.shown).toContain("You keep $15.00");
-    expect(loss.shown).toContain(`${NAME} gives you $5.00`);
-    expect(theirs.shown).toContain(`${NAME} gives you $81.00`);
-    for (const { shown } of [loss, theirs]) expect(shown).not.toContain("You give");
+    expect(loss.shown).toContain(`${NAME} owes you $5.00`);
+    expect(theirs.shown).toContain(`${NAME} owes you $81.00`);
+    for (const { shown } of [loss, theirs]) expect(shown).not.toContain("You owe");
     for (const { shown } of nothing) {
-      expect(shown).toContain(`You give ${NAME} $0.00`);
+      expect(shown).toContain(`You owe ${NAME} $0.00`);
       expect(shown).not.toContain("-$0.00");
     }
   });
@@ -1883,7 +1883,7 @@ describe("job link page: the check (B656)", () => {
     expect(asked.status).toBe(409);
     const alert = /<(\w+)\b[^>]*role="alert"[^>]*>([\s\S]*?)<\/\1>/i.exec(asked.html)?.[2] ?? "";
     expect(shownText(alert).trim()).toBe("Something changed. Check the numbers again.");
-    for (const words of ["You keep $67.20", `You give ${NAME} $82.80`, "Your 40% $55.20"]) {
+    for (const words of ["You keep $67.20", `You owe ${NAME} $82.80`, "Your 40% $55.20"]) {
       expect(asked.shown).toContain(words);
     }
     expect(asked.shown).not.toMatch(/\$81\.00|\$69\.00|50%/);
@@ -1971,7 +1971,7 @@ describe("job link page: closed (B656)", () => {
     for (const words of [
       NAME,
       "Nice work, Ray. You keep $81.00",
-      `You give ${NAME} $69.00`,
+      `You owe ${NAME} $69.00`,
       "Customer paid $150.00 in cash",
       "Your parts back $12.00",
       `The customer's details are gone from this page. Something wrong? Call ${NAME}.`,
@@ -2023,10 +2023,10 @@ describe("job link page: closed (B656)", () => {
 
     expect(taxed.shown).toContain("Customer paid $162.38 in cash");
     expect(taxed.shown).toMatch(/Tax[^$]*\$12\.38/);
-    expect(taxed.shown).toContain(`You give ${NAME} $81.38`);
+    expect(taxed.shown).toContain(`You owe ${NAME} $81.38`);
     expect(bare.shown).not.toMatch(/parts|\bTax\b/i);
-    expect(theirs.shown).toContain(`${NAME} gives you $81.00`);
-    expect(theirs.shown).not.toContain("You give");
+    expect(theirs.shown).toContain(`${NAME} owes you $81.00`);
+    expect(theirs.shown).not.toContain("You owe");
     expect(nobody.shown).toContain("Nice work. You keep $81.00");
     expect(nobody.shown).not.toMatch(/Ray|null|undefined/);
   });
@@ -2042,7 +2042,7 @@ describe("job link page: closed (B656)", () => {
     const { shown } = await openAt("2026-12-28T23:00:00Z", corrected);
 
     expect(shown).toContain("You keep $106.00");
-    expect(shown).toContain(`You give ${NAME} $94.00`);
+    expect(shown).toContain(`You owe ${NAME} $94.00`);
     expect(shown).toContain("Customer paid $200.00 in cash");
   });
 
@@ -2290,7 +2290,7 @@ describe("job link page: the close, what people typed (B656)", () => {
 
     expect(form.shown).toContain(`${long}b has it`);
     expect(shown.shown).toContain("Customer paid $100,000.00 in cash");
-    expect(shown.shown).toContain(`You give ${long}b $50,000.00`);
+    expect(shown.shown).toContain(`You owe ${long}b $50,000.00`);
     expect(done.shown).toContain(`Nice work, ${long}n. You keep $50,006.00`);
     for (const { html } of [form, shown, done]) {
       const css = cssOf(html);

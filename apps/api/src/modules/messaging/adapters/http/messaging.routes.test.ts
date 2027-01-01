@@ -187,6 +187,7 @@ describe("GET /v1/notifications", () => {
       amountCents: null,
       exportId: null,
       addedJob: null,
+      jobChange: null,
     });
     expect(page.nextCursor).not.toBeNull();
     expect(db.calls[0]?.params[0]).toBeNull();
@@ -232,6 +233,7 @@ describe("GET /v1/notifications", () => {
       amountCents: null,
       exportId: null,
       addedJob: null,
+      jobChange: null,
     });
   });
 

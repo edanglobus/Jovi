@@ -2,7 +2,7 @@
 // bell and its panel on the app's query client, every draw looked at (test/after-refusal.fake.tsx);
 // the API is a fake (test/jobs-page.fake.tsx).
 import type { ListedNotification } from "@jovi/shared";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   askInto500,
   OnAppClient,
@@ -28,6 +28,7 @@ import {
   words,
 } from "../../../test/jobs-page.fake";
 import { NotificationsBell } from ".";
+import { loadPanel } from "./hooks/use-panel";
 
 vi.mock("../../api", async () => (await import("../../../test/jobs-page.fake")).fakeApi);
 vi.mock("../auth", async () => (await import("../../../test/jobs-page.fake")).fakeAuth);
@@ -77,6 +78,8 @@ async function openPanel() {
   await press(button("Notifications"));
 }
 
+// The panel comes in its own file: a slow machine must not read the page before it is there.
+beforeAll(loadPanel);
 beforeEach(() => {
   setUp();
   api.answers.listNotifications = () =>

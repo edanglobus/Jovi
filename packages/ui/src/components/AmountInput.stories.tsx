@@ -81,7 +81,7 @@ export const CloseTheJob: StoryObj = {
           <MoneyLines
             lines={[
               { key: "keep", label: "You keep", amount: "$72.55", look: "positive" },
-              { key: "give", label: "You give the business", amount: "$112.45" },
+              { key: "give", label: "You owe the business", amount: "$112.45" },
             ]}
             note="$12.00 back for parts, plus 35%: $60.55"
           />

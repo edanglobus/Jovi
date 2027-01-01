@@ -2,7 +2,7 @@
 // Save current filters). The API decides the sets and the list; this builds the rows, the picks,
 // the asks and the words (plain TS, so the sheet stays thin).
 // Spec: agent-os/specs/2026-12-19-0131-saved-sets-picker
-import type { ApiResult, JobStatus, SavedFilter } from "@jovi/shared";
+import type { ApiResult, Calendar, JobStatus, SavedFilter } from "@jovi/shared";
 import { describe, expect, it, vi } from "vitest";
 import {
   filtersChip,
@@ -385,6 +385,19 @@ describe("permissions", () => {
     expect(picked.picks).toEqual(picks({ payment: "cash" }));
     expect(save).toHaveBeenCalledOnce();
     expect(shown.message).toBeNull();
+  });
+
+  it("Given the owner is in the list of technicians, then they read as Owned by you, as on the web", () => {
+    const calendar = {
+      techs: [
+        { id: DANI, name: "Dani" },
+        { id: MIKE, name: "Mike" },
+      ],
+    } as Calendar;
+
+    const techs = techChoices(["job.view_all"], calendar, MIKE);
+
+    expect(techs?.map(({ name }) => name)).toEqual(["Dani", "Owned by you"]);
   });
 
   it("given a tech picks a set holding another tech's id, when the list loads, then it shows only the tech's own jobs (`searchJobs` re-filters; no new access in the app)", () => {

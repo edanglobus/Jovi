@@ -23,6 +23,7 @@ import {
   isGoneCode,
   isRefused,
   monthBounds,
+  paidCents,
 } from "@jovi/shared";
 import { personName, t } from "../../i18n";
 import { jobsBusiness } from "../job-routes";
@@ -135,6 +136,7 @@ export function historyRow(
     day: "numeric",
     timeZone,
   }).format(new Date(item.start));
+  const paid = paidCents(item);
   return {
     id: item.id,
     title: t("history.rowTitle", { type: item.jobType.name, number: item.number }),
@@ -147,7 +149,7 @@ export function historyRow(
     ]
       .filter((part) => part !== null)
       .join(", "),
-    amount: owedAmount(item) ?? (item.amountCents === null ? "" : wholeDollars(item.amountCents)),
+    amount: owedAmount(item) ?? (paid === null ? "" : wholeDollars(paid)),
   };
 }
 
@@ -319,9 +321,10 @@ export const monthParam = (value: string | string[] | undefined): string | null 
 
 /**
  * B314: a done row opens Past job when the person has `job.view_all` in the job's business
- * (display only; the API checks). Canceled rows and techs open nothing.
+ * (display only; the API checks), a canceled one too: who canceled it, when and why. Techs open nothing.
  */
 export const historyRowRoute = (item: JobListItem, businesses: BusinessActions) =>
-  item.status === "done" && businesses[item.businessId]?.includes("job.view_all")
+  (item.status === "done" || item.status === "canceled") &&
+  businesses[item.businessId]?.includes("job.view_all")
     ? pastJobRoute(item.id, item.businessId)
     : null;

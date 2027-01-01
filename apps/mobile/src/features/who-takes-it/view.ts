@@ -283,6 +283,12 @@ function noteOf({ job, free }: WhoRead, selfId: string | null, isMove: boolean):
   return t(job.techId === selfId ? "whoTakesIt.moveNoteSelf" : "whoTakesIt.moveNote");
 }
 
+/** "Free first, no jobs today": when they are free is the job's own time, and the page says it. */
+const firstLine = (line: string) => {
+  const [, ...rest] = line.split(", ");
+  return [t("jobPage.firstFree"), ...rest].join(", ");
+};
+
 /** Who can go first is on top and says so; the person themselves is "I'll take it". */
 function pageRows(rows: TechRow[], data: WhoRead, selfId: string | null): TechRow[] {
   const free = data.free.techs.filter(isFreeTech).map(({ id }) => id);
@@ -297,7 +303,7 @@ function pageRows(rows: TechRow[], data: WhoRead, selfId: string | null): TechRo
       ...(index === 0 &&
         rows.length > 1 &&
         free.includes(row.id) && {
-          line: [t("jobPage.firstFree"), row.line].join(", "),
+          line: firstLine(row.line),
           tone: "good" as const,
         }),
       assign: row.assign && { ...row.assign, variant: "secondary" as const, ...words },

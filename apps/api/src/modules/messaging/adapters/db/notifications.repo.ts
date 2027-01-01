@@ -1,6 +1,7 @@
 // Postgres side of NotificationsRepo: messaging.* functions (migrations 20261214090000,
 // 20261215010000 quiet hours, 20261219030000 offer push words).
 import {
+  jobChangeSchema,
   type ListedNotification,
   type Notification,
   notificationCategorySchema,
@@ -9,6 +10,7 @@ import { z } from "zod";
 import { type Db, utcTime } from "../../../../platform/db";
 import type {
   ListedRow,
+  NoticeFacts,
   NotificationsRepo,
   NotifiedOffers,
   QuietHoursOutcome,
@@ -63,9 +65,18 @@ const jobFacts = z
 
 /** null: not this person's notice. */
 const factsAnswer = z
-  .object({ facts: jobFacts.nullable(), time_zone: z.string() })
+  .object({
+    facts: jobFacts.nullable(),
+    job_change: jobChangeSchema.nullish(),
+    time_zone: z.string(),
+  })
   .nullable()
-  .transform((answer) => (answer?.facts ? { ...answer.facts, timeZone: answer.time_zone } : null));
+  .transform(
+    (answer): NoticeFacts => ({
+      job: answer?.facts ? { ...answer.facts, timeZone: answer.time_zone } : null,
+      change: answer?.job_change ?? null,
+    }),
+  );
 
 const notificationRow = notificationFields.transform(toNotification);
 
@@ -92,6 +103,8 @@ const listedRow = notificationFields
     tax_cents: z.int().nullish(),
     // Left out by a database from before B886.
     job: jobFacts.nullish(),
+    // Left out by a database from before B993.
+    job_change: jobChangeSchema.nullish(),
     // B173: set on export_ready rows (20261220204100).
     export_id: z.uuid().nullish(),
     // B435: set on job_added rows, null when the reader may not see every job (20261223213300).
@@ -120,6 +133,7 @@ const listedRow = notificationFields
           urgent: n.job.urgent,
           techFirstName: n.job.techFirstName,
         },
+        jobChange: n.job_change ?? null,
         exportId: n.export_id ?? null,
         addedJob: n.added_job
           ? {

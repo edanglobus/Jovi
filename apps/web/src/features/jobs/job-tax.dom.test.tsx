@@ -107,7 +107,7 @@ describe("tax in Close the job", () => {
     expect(panel()).toMatch(/Tax 8\.25%\s?\$10\.73/);
     expect(panel()).toMatch(/Customer pays\s?\$140\.73/);
     // The tech hands over the business's share and the tax.
-    expect(panel()).toMatch(/Dani gives you\s?\$86\.84/);
+    expect(panel()).toMatch(/Dani owes you\s?\$86\.84/);
 
     await press(closeButton());
     expect(sentTo("closeJob")[0]?.input.body).toMatchObject({ taxBasisPoints: 825 });
@@ -300,7 +300,7 @@ describe("tax on a done job", () => {
       "Tax 8% $8.00",
       "Tech share 40%",
       "Dani keeps $40.00",
-      "Dani gives you $68.00",
+      "Dani owes you $68.00",
     ]);
     expect(moneyCard(job, preview(), "UTC").lines.slice(0, 3)).toEqual([
       { kind: "price", label: "Price", value: "$100.00" },

@@ -134,6 +134,7 @@ function Jobs({
     setMessage(null);
     setSheetOpen(true);
   };
+  /** From the filter sheet, so what is picked there is what gets saved, shown or not yet. */
   const openSets = () => {
     // A new opening starts without the last failure's message.
     setSetsMessage(null);
@@ -181,7 +182,7 @@ function Jobs({
     savingRef.current = true;
     setSaving(true);
     try {
-      const shown = await pressSaveCurrent({ ctx, picks: filters.picks, save: sets.save });
+      const shown = await pressSaveCurrent({ ctx, picks: draft, save: sets.save });
       setSetsMessage(shown.message);
     } finally {
       savingRef.current = false;
@@ -294,7 +295,7 @@ function Jobs({
         <>
           <SavedSetsSheet
             open={setsOpen}
-            view={savedSetsView(sets.readSets, filters.picks, sets.techs, saving)}
+            view={savedSetsView(sets.readSets, draft, sets.techs, saving)}
             message={setsMessage}
             onPick={pick}
             onSave={() => void saveCurrent()}

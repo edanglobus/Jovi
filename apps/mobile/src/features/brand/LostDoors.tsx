@@ -4,7 +4,8 @@ import { tokens } from "@jovi/shared";
 import { PaleBlue, themed } from "@jovi/ui";
 import { Image, View } from "react-native";
 
-/** Of the picture of the doors: only the middle one is whole on a phone. */
+/** Of the picture of the doors: only the middle one is whole on a phone. Both widths are said: a picture
+ * from the app keeps its own width over an `aspectRatio`. */
 const DOORS = 1368 / 720;
 const MASCOT = 600 / 467;
 
@@ -44,6 +45,6 @@ const useStyles = themed((colors) => ({
     width: "100%",
     backgroundColor: colors.bg.selected,
   },
-  doors: { position: "absolute", bottom: 46, height: 330, aspectRatio: DOORS },
-  mascot: { height: 170, aspectRatio: MASCOT, marginBottom: tokens.space[2] },
+  doors: { position: "absolute", bottom: 46, height: 330, width: 330 * DOORS },
+  mascot: { height: 170, width: 170 * MASCOT, marginBottom: tokens.space[2] },
 }));

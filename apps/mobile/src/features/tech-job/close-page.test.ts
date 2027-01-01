@@ -32,7 +32,8 @@ describe("Close the job on one page", () => {
 
   it("Given a failed close, then everything typed is still there: only Cancel leaves the sheet", () => {
     const page = read("./hooks/use-close-page.ts");
-    const layout = read("../../app/_layout.tsx");
+    // One space between words, so a longer line that wraps reads the same.
+    const layout = read("../../app/_layout.tsx").replace(/\s+/g, " ");
 
     expect(page).not.toMatch(/setForm\(emptyCloseForm/);
     expect(layout).toContain(
@@ -63,7 +64,7 @@ describe("Close the job on one page", () => {
     expect(send).toMatch(/if \(result\.kind === "closed"\) \{\s*haptic\("success"\);/);
   });
 
-  it("Given a closed job, then what the customer paid, You keep and You give show from the answer", () => {
+  it("Given a closed job, then what the customer paid, You keep and You owe show from the answer", () => {
     const lines = closedLines({
       kind: "done",
       paid: { amountCents: 18500 },
@@ -74,7 +75,7 @@ describe("Close the job on one page", () => {
     expect(lines.map(({ label, amount }) => `${label} ${amount}`)).toEqual([
       "Customer paid $185.00",
       "You keep $72.55",
-      "You give the business $112.45",
+      "You owe the business $112.45",
     ]);
   });
 
