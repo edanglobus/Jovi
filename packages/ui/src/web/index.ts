@@ -66,6 +66,11 @@ export { DatePicker, type DatePickerProps } from "./DatePicker";
 export { DateStepper, type DateStepperProps } from "./DateStepper";
 export { DayCard, type DayCardProps } from "./DayCard";
 export { DayHours, type DayHoursJob, type DayHoursProps, type DayHoursSpot } from "./DayHours";
+export {
+  type DaySpan,
+  DaySpanPicker,
+  type DaySpanPickerProps,
+} from "./DaySpanPicker";
 export { DayNumbers, type DayNumbersProps, DayTiles, type DayTilesProps } from "./DayTiles";
 export { Dialog, type DialogProps } from "./Dialog";
 export { DisclosureRow, type DisclosureRowProps } from "./DisclosureRow";
@@ -128,6 +133,7 @@ export { EmptyRow, type EmptyRowProps } from "./EmptyRow";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
 export { FieldCard } from "./FieldCard";
 export { type FilterChip, FilterChips, type FilterChipsProps } from "./FilterChips";
+export { type FilterChoice, FilterFloat, FilterList } from "./FilterFloat";
 export { FilterPills, type FilterPillsProps } from "./FilterPills";
 export { FindBox, type FindBoxGroup, type FindBoxItem, type FindBoxProps } from "./FindBox";
 export { FindField, type FindFieldProps, type FindItem } from "./FindField";

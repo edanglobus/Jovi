@@ -44,7 +44,11 @@ export type QuickView = "all" | "needs_you" | "moving" | "unpaid" | "canceled";
 export type StatusChoice = "open" | "done" | "canceled";
 export type DatePreset = "last_7_days" | "this_week" | "this_month" | "last_month";
 /** A preset, or Last 7 days without its start: what Show older jobs asks once those days end. */
-export type DateFilter = DatePreset | "up_to_today";
+export type DateFilter = DatePreset | "up_to_today" | DaySpan;
+/** Days the person picked, both in it. */
+export type DaySpan = { from: string; to: string };
+export const isDaySpan = (date: DateFilter | null): date is DaySpan =>
+  typeof date === "object" && date !== null;
 
 export const QUICK_VIEWS: readonly QuickView[] = [
   "all",
@@ -159,20 +163,60 @@ function presetDays(preset: DatePreset, today: string): { from: string; to: stri
   return { from: previousMonth(month), to: month };
 }
 
+function utcDays({ from, to }: { from: string; to: string }, timeZone: string) {
+  const utc = (day: string) => businessTimeToUtc(day, 0, timeZone).toISOString();
+  return { from: utc(from), to: utc(to) };
+}
+
 /** A preset as UTC times from the business midnights (never the browser's). */
 export function dateRange(
   preset: DatePreset,
   now: Date,
   timeZone: string,
 ): { from: string; to: string } {
-  const days = presetDays(preset, businessClock(now, timeZone).day);
-  const utc = (day: string) => businessTimeToUtc(day, 0, timeZone).toISOString();
-  return { from: utc(days.from), to: utc(days.to) };
+  return utcDays(presetDays(preset, businessClock(now, timeZone).day), timeZone);
+}
+
+/** "December 14", with no time zone to move it. */
+const dayWords = (day: string, month: "long" | "short", isYearShown: boolean) =>
+  new Intl.DateTimeFormat(DEFAULT_LOCALE, {
+    timeZone: "UTC",
+    month,
+    day: "numeric",
+    ...(isYearShown && { year: "numeric" }),
+  }).format(new Date(`${day}T12:00:00Z`));
+
+/** "December 14 to 20", "Dec 28 to Jan 3", "Dec 28, 2026 to Jan 3, 2027"; one day is that day. */
+function spanWords({ from, to }: DaySpan, month: "long" | "short") {
+  const isYearShown = from.slice(0, 4) !== to.slice(0, 4);
+  return {
+    from: dayWords(from, month, isYearShown),
+    to:
+      from.slice(0, 7) === to.slice(0, 7)
+        ? String(Number(to.slice(8)))
+        : dayWords(to, month, isYearShown),
+  };
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** "December 14 to 20, 7 days" */
+export const daySpanText = (span: DaySpan): string =>
+  t("jobs.filter.days", {
+    ...spanWords(span, "long"),
+    count: Math.round((Date.parse(span.to) - Date.parse(span.from)) / DAY_MS) + 1,
+  });
+
+/** On its chip: "This week", "Dec 14 to 20". */
+export function dateText(date: DateFilter): string {
+  if (!isDaySpan(date)) return t(`jobs.date.${date}`);
+  const words = spanWords(date, "short");
+  return date.from === date.to ? words.from : t("jobs.filter.span", words);
 }
 
 /** The times a date filter asks. The API lists the days ahead before earlier ones, so older jobs
  * keep the end of Last 7 days: they follow right after it. */
 function dateBody(date: DateFilter, now: Date, timeZone: string): { from?: string; to: string } {
+  if (isDaySpan(date)) return utcDays({ from: date.from, to: addDays(date.to, 1) }, timeZone);
   if (date !== "up_to_today") return dateRange(date, now, timeZone);
   return { to: dateRange("last_7_days", now, timeZone).to };
 }

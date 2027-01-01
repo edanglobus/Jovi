@@ -32,7 +32,7 @@ import type {
   DataTableTotals,
 } from "@jovi/ui/web";
 import { personName, t } from "../../i18n";
-import { type DateFilter, jobTechName, jobTitle, originalText } from "./jobs";
+import { type DateFilter, isDaySpan, jobTechName, jobTitle, originalText } from "./jobs";
 
 const DOT = " · ";
 const MINUTE_MS = 60_000;
@@ -136,7 +136,7 @@ export const shownText = (page: JobsTablePage): string | undefined =>
 
 /** "8 of 8 jobs from the last 7 days" */
 export const heldText = (page: JobsTablePage, date: DateFilter | null): string =>
-  t(date ? `jobs.held.${date}` : "jobs.held", {
+  t(date && !isDaySpan(date) ? `jobs.held.${date}` : "jobs.held", {
     held: page.items.length,
     count: page.totals.jobs,
   });

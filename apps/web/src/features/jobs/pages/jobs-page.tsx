@@ -2,7 +2,7 @@ import "../jobs.css";
 import type { JobsTablePage, JobsTableRow } from "@jovi/shared";
 import { DRAWER_ROOM, FilterChips } from "@jovi/ui/web";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
-import { useCallback, useState } from "react";
+import { type RefObject, useCallback, useRef, useState } from "react";
 import { t } from "../../../i18n";
 import { useUserId } from "../../auth";
 import { ImportLink } from "../../imports";
@@ -20,6 +20,7 @@ import { CancelJobsCheck } from "../components/CancelJobsCheck";
 import { FilterDrawer } from "../components/FilterDrawer";
 import { JobPanel } from "../components/JobPanel";
 import { JobsDays } from "../components/JobsDays";
+import { type FilterView, JobsFilters } from "../components/JobsFilters";
 import { JobsTable } from "../components/JobsTable";
 import { JobsPills, JobsToolbar } from "../components/JobsToolbar";
 import { LateAssigns } from "../components/LateAssigns";
@@ -68,6 +69,7 @@ type PanelProps = JobPanelView & {
   onDropDrill: () => void;
   selectedId: string | null;
   filtersOpen: boolean;
+  filtersButton: RefObject<HTMLButtonElement | null>;
   onSearch: (text: string) => void;
   onFilters: (next: JobFilters) => void;
   onReset: () => void;
@@ -203,7 +205,9 @@ function Toolbar({ needsYouJobs, ...props }: PanelProps & { needsYouJobs: number
   const shared = { filters, search, onFilters, onSearch, onOpenFilters };
   if (!look) return <JobsToolbar {...shared} needsYouJobs={needsYouJobs} />;
   const hasMine = techs.length > 1 && isTech(techs, look.me);
-  return <JobsPills {...shared} me={look.me} hasMine={hasMine} />;
+  return (
+    <JobsPills {...shared} filtersButton={props.filtersButton} me={look.me} hasMine={hasMine} />
+  );
 }
 
 /** After a 403 or 404 the held jobs must not show. */
@@ -249,12 +253,41 @@ function ListHead(props: PanelProps) {
   );
 }
 
-/** One of the views at a time; pressed again it is off, as the other filters are. */
-const viewsOf = ({ filters, onFilters }: PanelProps, me: string | null) =>
-  filterViews().map(({ value, label }) => {
-    const isOn = pillOf(filters, me) === value;
-    return { label, isOn, onPress: () => onFilters(withPill(filters, isOn ? "all" : value, me)) };
-  });
+/** One of the views at a time, All first. Mine is All with one tech picked. */
+function viewsOf({ filters, onFilters }: PanelProps, me: string | null): FilterView[] {
+  const now = pillOf(filters, me);
+  return [{ value: "all" as const, label: t("jobs.list.pill.all") }, ...filterViews()].map(
+    ({ value, label }) => ({
+      label,
+      isOn: now === value || (value === "all" && now === "mine"),
+      onPress: () => {
+        if (value !== "all" || now !== "mine") onFilters(withPill(filters, value, me));
+      },
+    }),
+  );
+}
+
+function Filters({ look, ...props }: PanelProps) {
+  const shared = {
+    open: props.filtersOpen,
+    filters: props.filters,
+    techs: props.techs,
+    count: heldPage({ look, ...props })?.totals.jobs ?? 0,
+    onFilters: props.onFilters,
+    onReset: props.onReset,
+    onClose: props.onCloseFilters,
+  };
+  if (!look) return <FilterDrawer {...shared} />;
+  return (
+    <JobsFilters
+      {...shared}
+      anchor={props.filtersButton}
+      me={look.me}
+      views={viewsOf({ look, ...props }, look.me)}
+      today={props.page?.today ?? new Date().toISOString().slice(0, 10)}
+    />
+  );
+}
 
 function JobsList(props: PanelProps) {
   const hasList = props.state !== "no_access" && !(props.noJobsYet && props.state !== "error");
@@ -294,7 +327,6 @@ function JobsList(props: PanelProps) {
       </div>
     );
   }
-  const shown = heldPage(props);
   return (
     <>
       {/* Its own layer, so the banners stay under an open drawer. */}
@@ -309,16 +341,7 @@ function JobsList(props: PanelProps) {
       <MarkPaidCheck check={props.markPaid.check} />
       <MarkJobPaid form={props.markJobPaid.form} returnTo={null} />
       {props.look ? <CancelJobsCheck cancel={props.look.cancelMany} /> : null}
-      <FilterDrawer
-        open={props.filtersOpen}
-        filters={props.filters}
-        techs={props.techs}
-        {...(props.look && { views: viewsOf(props, props.look.me) })}
-        count={shown?.totals.jobs ?? 0}
-        onFilters={props.onFilters}
-        onReset={props.onReset}
-        onClose={props.onCloseFilters}
-      />
+      <Filters {...props} />
     </>
   );
 }
@@ -342,6 +365,7 @@ function JobsFromUrl({
 
 function JobsOfBusiness({ jobs }: { jobs: ReturnType<typeof useJobs> }) {
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersButton = useRef<HTMLButtonElement>(null);
   const markPaid = useMarkPaid(jobs.businessId, jobs.wasRefused);
   const isNewLook = useIsNewLook();
   const me = useUserId();
@@ -432,7 +456,9 @@ function JobsOfBusiness({ jobs }: { jobs: ReturnType<typeof useJobs> }) {
       onReset={forgetThen(jobs.onReset)}
       onClearFilters={forgetThen(jobs.onClearFilters)}
       filtersOpen={filtersOpen}
-      onOpenFilters={() => setFiltersOpen(true)}
+      filtersButton={filtersButton}
+      // Pressed again it closes them.
+      onOpenFilters={() => setFiltersOpen((isOpen) => !isOpen)}
       onCloseFilters={() => setFiltersOpen(false)}
     />
   );

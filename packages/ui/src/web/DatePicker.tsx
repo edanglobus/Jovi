@@ -1,23 +1,14 @@
 // Web DatePicker (B625): a field that says its day in words and opens a month to pick from. The look of
 // Select, the float of Menu. Keys follow the ARIA date picker: arrows, Home, End, Page Up and Down.
 import { Popover } from "@base-ui/react/popover";
-import { addDays, weekStart } from "@jovi/shared";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { cn } from "./cn";
 import { fieldLook, ROW_INPUT, useIsRow } from "./FieldCard";
 import { FieldLine } from "./FieldLine";
 import { Icon } from "./Icon";
 import { FLOAT_SHADOW } from "./layer";
-import {
-  addMonths,
-  dayText,
-  fullDayText,
-  monthOf,
-  monthText,
-  monthWeeks,
-  sameDateIn,
-  weekdayText,
-} from "./month-days";
+import { MonthTable, moved } from "./MonthTable";
+import { addMonths, dayText, monthOf, monthText } from "./month-days";
 import { StepButton } from "./StepButton";
 
 export type DatePickerProps = {
@@ -42,36 +33,9 @@ export type DatePickerProps = {
   errorPath?: string;
 };
 
-/** Where a key moves from `day`; undefined for a key the month does not use. */
-function moved(key: string, day: string): string | undefined {
-  switch (key) {
-    case "ArrowLeft":
-      return addDays(day, -1);
-    case "ArrowRight":
-      return addDays(day, 1);
-    case "ArrowUp":
-      return addDays(day, -7);
-    case "ArrowDown":
-      return addDays(day, 7);
-    case "Home":
-      return weekStart(day);
-    case "End":
-      return addDays(weekStart(day), 6);
-    case "PageUp":
-      return sameDateIn(day, -1);
-    case "PageDown":
-      return sameDateIn(day, 1);
-    default:
-      return undefined;
-  }
-}
-
 type MonthProps = Pick<DatePickerProps, "value" | "today" | "min" | "words"> & {
   onPick: (day: string) => void;
 };
-
-const DAY =
-  "m-0 box-border flex size-9 cursor-pointer items-center justify-center rounded-full border border-solid border-transparent bg-transparent p-0 font-sans text-body-small text-text-primary tabular-nums outline-none hover:bg-bg-selected focus-visible:ring-4 focus-visible:ring-focus-ring";
 
 function Month({ value, today, min, words, onPick }: MonthProps) {
   const first = [value, today, min ?? ""].find((day) => day !== "" && !(min && day < min)) ?? today;
@@ -97,7 +61,6 @@ function Month({ value, today, min, words, onPick }: MonthProps) {
     event.preventDefault();
     go(next, true);
   };
-  const weeks = monthWeeks(day);
   const isFirst = min !== undefined && monthOf(day) <= monthOf(min);
   return (
     <div ref={box} className="flex flex-col gap-2">
@@ -117,51 +80,12 @@ function Month({ value, today, min, words, onPick }: MonthProps) {
           step={{ label: words.later, onPress: () => go(addMonths(day, 1)) }}
         />
       </div>
-      <table aria-label={monthText(day)} className="border-collapse" onKeyDown={press}>
-        <thead>
-          <tr>
-            {weeks[0]?.map((one) => (
-              <th
-                key={one}
-                scope="col"
-                className="size-9 p-0 text-caption font-[400] text-text-tertiary"
-              >
-                {weekdayText(one)}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {weeks.map((week) => (
-            <tr key={week[0]}>
-              {week.map((one) => (
-                <td key={one} className="p-0">
-                  {monthOf(one) === monthOf(day) ? (
-                    <button
-                      type="button"
-                      data-day={one}
-                      aria-label={fullDayText(one)}
-                      aria-pressed={one === value}
-                      aria-current={one === today ? "date" : undefined}
-                      disabled={min !== undefined && one < min}
-                      tabIndex={one === day ? 0 : -1}
-                      onClick={() => onPick(one)}
-                      className={cn(
-                        DAY,
-                        "disabled:cursor-default disabled:bg-transparent disabled:text-text-placeholder",
-                        one === today && "border-border-strong",
-                        one === value && "bg-fg-brand text-text-on-action hover:bg-fg-brand",
-                      )}
-                    >
-                      {Number(one.slice(8))}
-                    </button>
-                  ) : null}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <MonthTable
+        {...{ day, today, min, onPick }}
+        focusDay={day}
+        isOn={(one) => one === value}
+        onKeyDown={press}
+      />
     </div>
   );
 }

@@ -233,7 +233,7 @@ describe("Jobs in the new look", () => {
       await press(pill(name));
       await press(named(document, "Filters"));
       await press(named(dialog() as HTMLElement, "This week"));
-      await press(named(dialog() as HTMLElement, "Close"));
+      await press(named(document, "Filters"));
       expect(api.asked.at(-1)).toHaveProperty("from");
       await press(named(document, "Remove This week"));
 
@@ -243,12 +243,32 @@ describe("Jobs in the new look", () => {
     }
   });
 
+  it("Given Pick days, then two presses ask for those days, and the chip and the panel say them", async () => {
+    await open(<JobsPage />);
+    await press(named(document, "Filters"));
+    await press(named(dialog() as HTMLElement, "Pick days"));
+    expect(api.asked.at(-1)).not.toHaveProperty("from");
+
+    await press(named(document, "Sunday, December 20, 2026"));
+    await press(named(document, "Monday, December 14, 2026"));
+
+    expect(api.asked.at(-1)).toMatchObject({
+      from: "2026-12-14T06:00:00.000Z",
+      to: "2026-12-21T06:00:00.000Z",
+    });
+    expect(words(dialog())).toContain("December 14 to 20, 7 days");
+    expect(named(document, "Remove Dec 14 to 20")).toBeDefined();
+
+    await press(named(dialog() as HTMLElement, "Any time"));
+    expect(api.asked.at(-1)).not.toHaveProperty("from");
+  });
+
   it("Given Needs you or In progress is picked in Filters, then a pill names it", async () => {
     await open(<JobsPage />);
     for (const name of ["Needs you", "In progress"]) {
       await press(named(document, "Filters"));
       await press(named(dialog() as HTMLElement, name));
-      await press(named(dialog() as HTMLElement, "Close"));
+      await press(named(document, "Filters"));
       expect(pickedPill()).toBe(name);
     }
     expect(api.asked.at(-1)?.statuses).toEqual(["on_the_way", "arrived"]);
