@@ -461,8 +461,8 @@ create temp table ann_early as
 select is(
   (select words from ann_early)
     || array[pg_temp.untouched('60', 'accepted')::text, pg_temp.untouched('61', 'on_the_way')::text],
-  array['illegal', 'illegal', 'illegal', 'illegal', 'true', 'true'],
-  'Given Ann''s own accepted or on the way job, when Ann closes it as done or asks for its preview, then the answer is illegal and nothing is saved'
+  array['illegal', 'illegal', 'ready', 'ready', 'true', 'true'],
+  'Given Ann''s own accepted or on the way job, when Ann closes it as done, then the answer is illegal; its preview is ready (B962); nothing is saved'
 );
 
 select pg_temp.make('62', 'a1', array['accepted', 'on_the_way', 'arrived']);
