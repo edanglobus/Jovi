@@ -170,7 +170,7 @@ describe("address field", () => {
 
     const [first, next] = bodies("suggestAddresses");
     expect(first?.text).toBe("5200 McK");
-    expect(picks.at(-1)).toEqual({ text: `${FULL} · apt 4`, placeId: "p1" });
+    expect(picks.at(-1)).toEqual({ text: `${FULL}, apt 4`, placeId: "p1" });
     expect(bodies("resolveAddress")[0]).toMatchObject({ sessionToken: first?.sessionToken });
     expect(next?.sessionToken).not.toBe(first?.sessionToken);
   });
