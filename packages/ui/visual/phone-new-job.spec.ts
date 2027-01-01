@@ -91,7 +91,7 @@ test("Given `Input` with `hintEnd`, then it is across from the hint, inside the 
 }) => {
   await open(page, INPUTS);
 
-  const hint = await box(page.getByText("Sarah Miller · 3 past jobs, last $180"));
+  const hint = await box(page.getByText("Sarah Miller, 3 past jobs, last $180"));
   const words = await box(page.getByText("Change name", { exact: true }));
   const { width } = page.viewportSize() ?? { width: 0 };
 

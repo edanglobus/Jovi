@@ -53,7 +53,7 @@ test.describe("SheetPage", () => {
     page,
   }) => {
     await open(page, STORY);
-    const subtitle = page.getByText("Kevin Brooks · Car key · 3:00 PM, about 1 hr");
+    const subtitle = page.getByText("Kevin Brooks, Car key, 3:00 PM, about 1 hr");
     const note = page.getByText("Assign gives it to one tech now.");
 
     const tops = [title(page), subtitle, offer(page), note].map(
