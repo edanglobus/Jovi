@@ -416,7 +416,7 @@ describe("the split", () => {
     expect(panel()).toContain("$76.11");
   });
 
-  it('Given the tech has the money, then it reads "Dani keeps" and "Dani gives you"; given the business, "You give Dani" and "You keep"', async () => {
+  it('Given the tech has the money, then it reads "Dani keeps" and "Dani owes you"; given the business, "You owe Dani" and "You keep"', async () => {
     api.answers.previewJobClose = () => ok(split({ techPartsCents: 0, partsCents: 0 }));
     await openForm();
     await pick("Cash");
@@ -429,9 +429,9 @@ describe("the split", () => {
     await wait(400);
 
     expect(tech).toContain("Dani keeps");
-    expect(tech).toContain("Dani gives you");
+    expect(tech).toContain("Dani owes you");
     expect(tech).not.toContain("You keep");
-    expect(panel()).toContain("You give Dani");
+    expect(panel()).toContain("You owe Dani");
     expect(panel()).toContain("You keep");
     expect(panel()).not.toContain("Dani keeps");
   });
@@ -518,15 +518,15 @@ describe("the split", () => {
     await openForm();
     await pick("Cash");
     await wait(400);
-    const gain = isGreen("Dani gives you");
+    const gain = isGreen("Dani owes you");
 
     api.answers.previewJobClose = () => ok(split({ businessShareCents: -2_000 }));
     await fill("Price", "5");
     await wait(400);
 
     expect(gain).toBe(true);
-    expect(value("You give Dani")).toBeDefined();
-    expect(isGreen("You give Dani")).toBe(false);
+    expect(value("You owe Dani")).toBeDefined();
+    expect(isGreen("You owe Dani")).toBe(false);
   });
 
   it("Given the preview fails, then the split says so with Try again, and the job can still be closed", async () => {

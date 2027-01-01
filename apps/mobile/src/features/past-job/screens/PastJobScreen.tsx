@@ -44,7 +44,10 @@ export function PastJobScreen({ businessId, jobId }: { businessId: string; jobId
   const { bottom } = useSafeAreaInsets();
   const past = usePastJob(businessId, jobId);
   const link = useClosePhotoLink(businessId, jobId);
-  const money = useJobMoney(businessId, jobId, past.job?.quotedPriceCents ?? null);
+  const money = useJobMoney(businessId, jobId, {
+    toldCents: past.job?.quotedPriceCents ?? null,
+    hasMoney: past.job?.status !== "canceled",
+  });
   const [viewer, setViewer] = useState({ open: false, zoom: 1 });
   // A refusal closes the open photo: it doesn't open again by itself.
   if (viewer.open && past.state !== "ready")
@@ -142,6 +145,7 @@ function InItsLook(props: Closed) {
 function ClosedJob({ businessId, job, timeZone, money, note, photo, action }: Closed) {
   const { bottom } = useSafeAreaInsets();
   const header = pastJobHeader(job, timeZone);
+  const isCanceled = job.status === "canceled";
   return (
     <BackPage title={header.title} subtitle={header.closedLine} parent={PARENT}>
       <ScrollView contentContainerStyle={{ gap: space.lg, paddingBottom: bottom + space.xxl }}>
@@ -149,10 +153,16 @@ function ClosedJob({ businessId, job, timeZone, money, note, photo, action }: Cl
         <SaidNote note={note} />
         <QuestionCard businessId={businessId} jobId={job.id} />
         <ThanksCard businessId={businessId} job={job} timeZone={timeZone} />
-        {photo}
-        <MoneyCard card={money.card} onRetry={money.retry} action={action} />
-        <InvoiceCard businessId={businessId} job={job} />
-        <ReceiptCard businessId={businessId} job={job} timeZone={timeZone} />
+        {isCanceled ? (
+          <FormNote>{job.cancelReason ?? t("status.canceled")}</FormNote>
+        ) : (
+          <>
+            {photo}
+            <MoneyCard card={money.card} onRetry={money.retry} action={action} />
+            <InvoiceCard businessId={businessId} job={job} />
+            <ReceiptCard businessId={businessId} job={job} timeZone={timeZone} />
+          </>
+        )}
         <TimelineCard card={timelineCard(job, timeZone, money.receiptSentAt)} />
       </ScrollView>
     </BackPage>

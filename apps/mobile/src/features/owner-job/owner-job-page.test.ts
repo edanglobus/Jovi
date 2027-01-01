@@ -210,10 +210,11 @@ describe("Owner job", () => {
     },
   );
 
-  it('Given it was canceled, then "This job was canceled" and no button', async () => {
+  it("Given it was canceled before, then Past job opens in its place", async () => {
     const { page } = await openJob({ status: "canceled" });
 
-    expect(page.words()).toEqual(["Jobs", "This job was canceled"]);
+    expect(page.redirect()).toMatchObject({ pathname: "/past-job/[jobId]" });
+    expect(page.words()).toEqual([]);
     expect(page.parts("Button")).toEqual([]);
     expect(page.red()).toEqual([]);
     expect(page.oldKit()).toEqual([]);

@@ -33,8 +33,8 @@ export const seesAll = (actions: readonly string[]) => actions.includes("job.vie
 
 /**
  * Where a tap on a row goes, or null. An open job opens Owner job (B187) for someone who sees
- * every job and manages the team; a done job opens Past job (B316) for anyone who sees every
- * job. A tech's own active job opens the job page (B368), by the rule of its read, getJobWork.
+ * every job and manages the team; a done or canceled job opens Past job (B316) for anyone who sees
+ * every job. A tech's own active job opens the job page (B368), by the rule of its read, getJobWork.
  * The rest opens nothing. Routes come from their features' doors.
  */
 export function jobRowRoute(
@@ -44,7 +44,8 @@ export function jobRowRoute(
   me: Me,
 ) {
   const canSeeAll = seesAll(actions);
-  if (canSeeAll && status === "done") return pastJobRoute(id, businessId);
+  if (canSeeAll && (status === "done" || status === "canceled"))
+    return pastJobRoute(id, businessId);
   const isOpen = status !== "done" && status !== "canceled";
   if (canSeeAll && isOpen && actions.includes("team.manage")) return ownerJobRoute(id, businessId);
   const isActive = activeJobStatuses.some((one) => one === status);

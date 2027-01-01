@@ -56,7 +56,7 @@ it("Given a line, then the sheet says the job in one sentence and sends the reas
   const { calls, page } = await openSheet();
   expect(page.parts("BottomSheet")[0]).toMatchObject({
     title: "What is wrong here?",
-    body: "Lockout #1042, closed at $150.00. You give $97.50.",
+    body: "Lockout #1042, closed at $150.00. You owe $97.50.",
   });
   expect(page.button("Send to Sam")?.disabled).toBe(true);
 

@@ -1601,6 +1601,14 @@ export const jobDetailSchema = z.object({
     .describe(
       "The job is on the way and no message about it went out to the customer; false when customer is null",
     ),
+  // Spec: agent-os/specs/2027-01-01-2030-qa-new-look
+  cancelReason: z
+    .string()
+    .nullable()
+    .optional()
+    .describe(
+      "A canceled job's reason, word for word; null on any other job, and when customer is null",
+    ),
   // Spec: agent-os/specs/2026-12-28-1400-servlex-look (B902)
   lateSince: z.iso
     .datetime()

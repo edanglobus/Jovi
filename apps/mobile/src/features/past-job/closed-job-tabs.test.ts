@@ -101,6 +101,40 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
+// Spec: agent-os/specs/2027-01-01-2030-qa-new-look (B992)
+describe("a canceled job", () => {
+  const canceled = {
+    status: "canceled",
+    cancelReason: "The customer found a spare key",
+    timeline: [...job.timeline.slice(0, 2), step("accepted", "canceled", "Sam Cole", "17:00")],
+  };
+
+  it("Given a canceled job, then it says who canceled it, when and why, and asks for no money", async () => {
+    seen.businesses = { [A]: [...FIX, "job.close"] };
+    // The API has no money for a canceled job.
+    const { page, tab, facts, events } = await openClosed(canceled, {
+      getJobMoney: () => bad("conflict", 409),
+    });
+
+    expect(page.words()).toContain("Canceled today, 11:00 AM, by Sam Cole");
+    expect(facts()).toContainEqual(["Why", "The customer found a spare key"]);
+    expect(page.canPress("Fix the amount")).toBe(false);
+    expect(page.has("InvoiceButton")).toBe(false);
+    await tab("money");
+    expect(facts()).toEqual([["Price told", "$150"]]);
+    await tab("parts");
+    expect(page.red()).toEqual([]);
+    await tab("history");
+    expect(events().length).toBeGreaterThan(0);
+  });
+
+  it("Given no reason, then there is no Why", async () => {
+    const { facts } = await openClosed({ ...canceled, cancelReason: null });
+
+    expect(facts().map(([label]) => label)).not.toContain("Why");
+  });
+});
+
 // Spec: agent-os/specs/2026-12-29-1700-close-not-paid (B933)
 describe("a job closed as not paid", () => {
   const OWNER = [...FIX, "job.close"];

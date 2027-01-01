@@ -113,15 +113,13 @@ it.each([
   },
 );
 
-it('Given a job that is canceled, when Owner job opens, then it says "This job was canceled" and has no Try again', async () => {
+it("Given a job that is canceled, when Owner job opens, then Past job opens in its place, with who canceled it and why", async () => {
   jobIs("canceled");
 
   const page = await openPage();
 
-  expect(page.words()).toContain("This job was canceled");
-  expect(page.canPress("Try again")).toBe(false);
-  expect(page.canPress("Assign")).toBe(false);
-  expect(page.redirect()).toBeUndefined();
+  expect(page.redirect()).toEqual(PAST_JOB);
+  expect(page.words()).toEqual([]);
 });
 
 it("Given an owner on Owner job who closes the job, when they come back from the close page, then Past job of that job is there", async () => {

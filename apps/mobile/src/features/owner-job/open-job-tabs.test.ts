@@ -137,7 +137,7 @@ describe("the owner's open job", () => {
       ["Mike Tan", "Give"],
     ]);
     expect(page.row("Dani Reyes")).toMatchObject({
-      line: "Free first, Free at 2:10 PM, 1 job today",
+      line: "Free first, 1 job today",
       tone: "good",
     });
 

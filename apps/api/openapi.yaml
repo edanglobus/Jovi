@@ -11607,6 +11607,13 @@ paths:
                           The job is on the way and no message about it went out to the customer; false when
                           customer is null
                         type: boolean
+                      cancelReason:
+                        description:
+                          A canceled job's reason, word for word; null on any other job, and when customer is
+                          null
+                        type:
+                          - string
+                          - "null"
                       lateSince:
                         description: Since when the job is late, by the rule of Today; else null
                         anyOf:

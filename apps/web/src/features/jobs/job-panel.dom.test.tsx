@@ -570,7 +570,7 @@ describe("the job's panel: permissions", () => {
     expect(money).toContain("$240.00");
     expect(money).toContain("Cash");
     expect(money).toContain("10:00 AM");
-    for (const word of ["Tech share", "keeps", "gives you", "You keep"]) {
+    for (const word of ["Tech share", "keeps", "owes you", "You keep"]) {
       expect(money).not.toContain(word);
     }
     expect(footerButtons()).toEqual([]);

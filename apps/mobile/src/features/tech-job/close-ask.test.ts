@@ -67,7 +67,7 @@ describe("a closed job", () => {
       ],
     });
     expect(closed({ balanceChangeCents: 5_600 as Cents })?.notes).toEqual([
-      "The business gives you $56.00.",
+      "The business owes you $56.00.",
     ]);
     expect(closed({ balanceChangeCents: 0 as Cents })?.notes).toEqual([]);
   });
@@ -77,7 +77,7 @@ describe("a closed job", () => {
     expect(loss).toEqual({
       title: "The job is closed",
       line: "It lost money. You pay $8.40 on top.",
-      notes: ["You give the business $8.40."],
+      notes: ["You owe the business $8.40."],
     });
     const zero = { techShareCents: 0 as Cents, balanceChangeCents: 0 as Cents };
     expect(closed({ ...zero, amountCents: 0 as Cents })?.line).toBe(
@@ -135,7 +135,7 @@ describe("a close saved with no signal", () => {
     expect(savedWords(body(), ready(), now)).toEqual({
       title: "$56.00",
       line: "is yours. The close is saved on this phone.",
-      notes: ["You give the business $104.00.", WAITS],
+      notes: ["You owe the business $104.00.", WAITS],
     });
     expect(savedWords(body(), ready(), { ...now, state: "sent" }).line).toBe(
       "is yours. The job is closed.",

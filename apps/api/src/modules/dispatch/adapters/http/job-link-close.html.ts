@@ -72,8 +72,8 @@ const text = {
   changed: "Something changed. Check the numbers again.",
   partsAbove: "The parts cost more than the job.",
   youKeep: "You keep",
-  youGive: (b: Business) => `You give ${b.name}`,
-  givesYou: (b: Business) => `${b.name} gives you`,
+  youGive: (b: Business) => `You owe ${b.name}`,
+  givesYou: (b: Business) => `${b.name} owes you`,
   paidBy: {
     cash: "in cash",
     card: "by card",

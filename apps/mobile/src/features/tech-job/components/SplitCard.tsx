@@ -1,4 +1,4 @@
-// Close the job, the last card (design/v4/ux-review/phone-close-job.png): You keep and You give, as the
+// Close the job, the last card (design/v4/ux-review/phone-close-job.png): You keep and You owe, as the
 // API worked them out. Loading, failed and offline stay in the card and never block Close job.
 import { tokens } from "@jovi/shared";
 import { Button, Card, FormNote, MoneyLines } from "@jovi/ui";

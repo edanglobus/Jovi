@@ -192,9 +192,9 @@ describe("an owner closes a tech's job on the phone", () => {
     const cash = page.text();
     await fill(page, "card");
 
-    expect(cash).toContain("Dani Levi keeps | $35.00 | Dani Levi gives you | $65.00");
+    expect(cash).toContain("Dani Levi keeps | $35.00 | Dani Levi owes you | $65.00");
     expect(cash).toContain("Dani Levi gets 35%: $35.00");
-    expect(page.text()).toContain("You give Dani Levi | $35.00 | You keep | $65.00");
+    expect(page.text()).toContain("You owe Dani Levi | $35.00 | You keep | $65.00");
     expect(
       api.asked("previewJobClose").map(({ body }) => previewJobClose.body.parse(body)),
     ).toEqual(
@@ -465,7 +465,7 @@ describe("tax on the close form", () => {
     await page.press("Close job, $108.25");
 
     expect(form).toContain("Tax 8.25% | $8.25 | Customer pays | $108.25");
-    expect(form).toContain("Dani Levi keeps | $35.00 | Dani Levi gives you | $73.25");
+    expect(form).toContain("Dani Levi keeps | $35.00 | Dani Levi owes you | $73.25");
     expect(sentRates("closeJob")).toEqual([825]);
     expect(page.text()).toContain("Price | $100.00 | Tax 8.25% | $8.25 | Customer paid | $108.25");
   });

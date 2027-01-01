@@ -141,12 +141,12 @@ describe("a Drawer in the new look", () => {
       <ClosedCard
         title="$160.00"
         line="came in. The job is closed."
-        notes={["You give the business $4.00."]}
+        notes={["You owe the business $4.00."]}
       />,
     );
     const news = document.querySelector('[role="status"]');
     expect(news?.textContent?.replace(/\s+/g, " ").trim()).toBe(
-      "$160.00 came in. The job is closed. You give the business $4.00.",
+      "$160.00 came in. The job is closed. You owe the business $4.00.",
     );
   });
 });

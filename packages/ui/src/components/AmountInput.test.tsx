@@ -32,7 +32,7 @@ describe("@jovi/ui AmountInput and MoneyLines", () => {
       <MoneyLines
         lines={[
           { key: "keep", label: "You keep", amount: "$72.55", look: "positive" },
-          { key: "give", label: "You give the business", amount: "$112.45" },
+          { key: "give", label: "You owe the business", amount: "$112.45" },
         ]}
         note="35% of the job"
       />,

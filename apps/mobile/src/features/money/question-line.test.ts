@@ -111,7 +111,7 @@ describe("questionScreen", () => {
     const shown = (lineCents: number) => screen({ line: line({ lineCents }) }).amount;
 
     expect([shown(-9750), shown(8373), shown(0)]).toEqual([
-      "You give $97.50",
+      "You owe $97.50",
       "You get $83.73",
       "$0.00",
     ]);

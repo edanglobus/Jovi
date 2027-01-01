@@ -69,6 +69,9 @@ export const jobPageTexts = {
   "jobPage.notPaid": "Not paid",
   "jobPage.closed": "Closed {when}",
   "jobPage.closedBy": "Closed {when}, by {name}",
+  "jobPage.canceled": "Canceled {when}",
+  "jobPage.canceledBy": "Canceled {when}, by {name}",
+  "jobPage.why": "Why",
   "jobPage.keeps": "{name} keeps {percent}%",
   "jobPage.keepsOnly": "{name} keeps {percent}%, this job only",
   "jobPage.techKeeps": "The tech keeps {percent}%",
@@ -123,7 +126,7 @@ export const jobTimeOrDay = (at: string, zone: JobPageZone): string => {
 };
 
 const closeOf = ({ timeline }: Pick<JobDetail, "timeline">) =>
-  timeline.findLast(({ toStatus }) => toStatus === "done");
+  timeline.findLast(({ toStatus }) => toStatus === "done" || toStatus === "canceled");
 
 /** The day it closed is a closed job's "today": its steps show times, and only another day is named. */
 export const closedJobZone = (
@@ -131,27 +134,36 @@ export const closedJobZone = (
   timeZone: string,
 ): JobPageZone => ({ timeZone, now: new Date(closeOf(job)?.at ?? job.createdAt) });
 
-/** "Closed today, 3:40 PM, by Dana". */
+/** "Closed today, 3:40 PM, by Dana"; "Canceled today, 3:40 PM, by Sam". */
 export function closedJobLine(
-  job: Pick<JobDetail, "timeline"> & Partial<Pick<JobDetail, "notPaid">>,
+  job: Pick<JobDetail, "timeline"> & Partial<Pick<JobDetail, "notPaid" | "status">>,
   zone: JobPageZone,
   t: JobPageT,
 ): string {
   // Done, and the customer pays later (B933): said first, on every tab.
   return job.notPaid
-    ? `${t("jobPage.notPaid")}, ${closeLine(job, zone, t)}`
+    ? lowerStart(t("jobPage.notPaid"), closeLine(job, zone, t))
     : closeLine(job, zone, t);
 }
 
-function closeLine(job: Pick<JobDetail, "timeline">, zone: JobPageZone, t: JobPageT): string {
+/** "Not paid, closed today": the second part goes on, so it has no capital. */
+const lowerStart = (first: string, then: string) =>
+  `${first}, ${then.charAt(0).toLowerCase()}${then.slice(1)}`;
+
+function closeLine(
+  job: Pick<JobDetail, "timeline"> & Partial<Pick<JobDetail, "status">>,
+  zone: JobPageZone,
+  t: JobPageT,
+): string {
   const close = closeOf(job);
-  if (!close) return t("status.done");
+  if (!close) return t(job.status === "canceled" ? "status.canceled" : "status.done");
   const when = isJobPageToday(close.at, zone)
     ? t("jobPage.todayAt", { time: timeText(close.at, zone.timeZone) })
     : jobWhenText(close.at, zone, t);
+  const end = close.toStatus === "canceled" ? "canceled" : "closed";
   return close.byName
-    ? t("jobPage.closedBy", { when, name: close.byName })
-    : t("jobPage.closed", { when });
+    ? t(`jobPage.${end}By`, { when, name: close.byName })
+    : t(`jobPage.${end}`, { when });
 }
 
 const LINE = ["accepted", "on_the_way", "arrived", "done"] as const;

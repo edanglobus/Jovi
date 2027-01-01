@@ -24,6 +24,7 @@ import {
   closedSubtitle,
   closedZone,
   partsRows,
+  toldFact,
 } from "../closed-job-tabs";
 import type { useJobMoney } from "../hooks/use-job-money";
 import { pastJobHeader } from "../past-job";
@@ -105,6 +106,8 @@ function JobContent({ businessId, job, timeZone, action, zone }: Props & { zone:
 
 function MoneyContent({ businessId, job, timeZone, money }: Props) {
   const { card } = money;
+  // Nothing was paid, and there is nothing to bill.
+  if (job.status === "canceled") return <FactRows rows={[toldFact(job)]} />;
   return (
     <>
       {card.kind === "money" ? (
@@ -130,6 +133,7 @@ function MoneyContent({ businessId, job, timeZone, money }: Props) {
 
 function PartsContent({ job, money, photo, hasNoPhoto }: Props) {
   const parts = money.data ? partsRows(money.data) : [];
+  const isCanceled = job.status === "canceled";
   return (
     <>
       {parts.length > 0 ? <FactRows rows={parts} /> : null}
@@ -139,8 +143,13 @@ function PartsContent({ job, money, photo, hasNoPhoto }: Props) {
       {job.notPaid ? (
         <GroupCard title={t("jobPage.parts")} note={t("jobPage.partsNotPaid")} />
       ) : null}
-      {money.data ? null : <MoneyNote money={money} />}
-      {hasNoPhoto ? <GroupCard title={t("jobPage.photos")} note={t("jobPage.noPhoto")} /> : photo}
+      {isCanceled ? <GroupCard title={t("jobPage.parts")} note={t("jobPage.noParts")} /> : null}
+      {money.data || isCanceled ? null : <MoneyNote money={money} />}
+      {hasNoPhoto || isCanceled ? (
+        <GroupCard title={t("jobPage.photos")} note={t("jobPage.noPhoto")} />
+      ) : (
+        photo
+      )}
     </>
   );
 }

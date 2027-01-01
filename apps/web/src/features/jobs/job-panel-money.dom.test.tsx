@@ -220,7 +220,7 @@ describe("the job's panel: money", () => {
     expect(document.activeElement).toBe(searchBox());
   });
 
-  it('Given a done job whose tech has the money, then Money is the first section: amount, method, parts, share, "Dani keeps" and "Dani gives you", as the API sent them', async () => {
+  it('Given a done job whose tech has the money, then Money is the first section: amount, method, parts, share, "Dani keeps" and "Dani owes you", as the API sent them', async () => {
     await openJob(sarah());
 
     const text = money();
@@ -231,18 +231,18 @@ describe("the job's panel: money", () => {
     expect(text).toMatch(/Parts ?\$12\.00/);
     expect(text).toMatch(/Tech share ?35%/);
     expect(text).toMatch(/Dani keeps ?\$72\.55/);
-    expect(text).toMatch(/Dani gives you ?\$112\.46/);
+    expect(text).toMatch(/Dani owes you ?\$112\.46/);
   });
 
-  it('Given a done job whose business has the money, then it shows "You give Dani" and "You keep" as the API sent them', async () => {
+  it('Given a done job whose business has the money, then it shows "You owe Dani" and "You keep" as the API sent them', async () => {
     await openJob(sarah({ paymentMethod: "card" }), { paidTo: "business" });
 
     const text = money();
 
     expect(text).toContain("Card");
-    expect(text).toMatch(/You give Dani ?\$72\.55/);
+    expect(text).toMatch(/You owe Dani ?\$72\.55/);
     expect(text).toMatch(/You keep ?\$110\.47/);
-    expect(text).not.toContain("gives you");
+    expect(text).not.toContain("owes you");
   });
 
   // Spec: agent-os/specs/2026-12-25-2300-owner-no-split (B641)
@@ -258,7 +258,7 @@ describe("the job's panel: money", () => {
     const text = money();
 
     expect(text).toMatch(/You keep ?\$185\.00/);
-    expect(text).not.toMatch(/Tech share|You give/);
+    expect(text).not.toMatch(/Tech share|You owe/);
   });
 
   it("Given no parts, then the Parts row is hidden; given a $0 job, then $0.00 shows", async () => {
@@ -351,7 +351,7 @@ describe("the job's panel: money", () => {
     expect(field("New price")).toBeNull();
     expect(money()).toContain("$150.00");
     expect(money()).toMatch(/Dani keeps ?\$60\.30/);
-    expect(money()).toMatch(/Dani gives you ?\$89\.71/);
+    expect(money()).toMatch(/Dani owes you ?\$89\.71/);
   });
 
   it('Given an amount below the parts, then "Parts cost more than the job" shows and Escape closes only that question', async () => {

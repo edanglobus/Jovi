@@ -288,6 +288,13 @@ describe("the list", () => {
     expect(driving).toMatchObject({ line: "Carlos, on the way for 1 h 5 min", tone: "warning" });
   });
 
+  it("Given the owner's own job that is late or not closed, then it says it is theirs, not their name", () => {
+    const own = (item: JobsTableRow) => rowOf({ ...item, techId: me.userId });
+
+    expect(own(late)).toMatchObject({ line: "Owned by you, 40 min late", tone: "error" });
+    expect(own(notClosed)).toMatchObject({ line: "Dec 21, you didn't close it" });
+  });
+
   it("Given a job from an earlier day that is not closed, then the line says the day and who didn't close it", () => {
     const row = rowOf(notClosed);
 

@@ -274,9 +274,10 @@ const statusText = (status: JobStatus) => t(`status.${statusWord(status)}`);
 function needsYouLine(
   job: JobsTableRow,
   { today, timeZone }: JobsTablePage,
-  now: Date,
+  { now, me }: View,
 ): Pick<JobRow, "line" | "tone"> | null {
   const { needsYou, start } = job;
+  const isMine = job.techId !== null && job.techId === me?.userId;
   const tech = personName(job.techName);
   if (needsYou === "no_tech") {
     const day = job.day === today ? null : dayText(start, timeZone);
@@ -285,23 +286,26 @@ function needsYouLine(
   }
   if (needsYou === "not_closed") {
     const day = dayText(start, timeZone);
-    return { line: t("search.line.notClosed", { day, tech }), tone: "warning" };
+    const line = isMine
+      ? t("search.line.notClosedOwn", { day })
+      : t("search.line.notClosed", { day, tech });
+    return { line, tone: "warning" };
   }
-  return needsYou === "late" ? lateLine({ ...job, tech }, now) : null;
+  return needsYou === "late" ? lateLine({ ...job, tech, isMine }, now) : null;
 }
 
 /** What a row says; what is not paid, with its money too. */
 function lineOf(
   job: JobsTableRow,
   page: JobsTablePage,
-  { now }: View,
+  view: View,
   part: TodayPart | null,
 ): Pick<JobRow, "line" | "tone"> {
   const { start, needsYou, status } = job;
   const { timeZone } = page;
   const owed = owedOn(job);
   const unpaid = owed && owedText(owed.cents);
-  const reason = needsYouLine(job, page, now);
+  const reason = needsYouLine(job, page, view);
   if (reason) return { ...reason, line: commas([reason.line, unpaid]) };
   if (needsYou === "unpaid") {
     const when = job.day === page.today ? timeText(start, timeZone) : dayText(start, timeZone);
@@ -439,8 +443,8 @@ const whyColor = (needsYou: JobsTableRow["needsYou"]): StepColor | undefined => 
 };
 
 /** Why a row needs a look, for the new look: late and not paid are red. */
-function whyOf(job: JobsTableRow, page: JobsTablePage, { now }: View) {
-  const reason = needsYouLine(job, page, now);
+function whyOf(job: JobsTableRow, page: JobsTablePage, view: View) {
+  const reason = needsYouLine(job, page, view);
   const owed = owedOn(job);
   const unpaid = owed && whyOwed(owed.cents);
   if (reason) {

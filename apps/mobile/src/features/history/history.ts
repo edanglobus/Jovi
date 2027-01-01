@@ -319,9 +319,10 @@ export const monthParam = (value: string | string[] | undefined): string | null 
 
 /**
  * B314: a done row opens Past job when the person has `job.view_all` in the job's business
- * (display only; the API checks). Canceled rows and techs open nothing.
+ * (display only; the API checks), a canceled one too: who canceled it, when and why. Techs open nothing.
  */
 export const historyRowRoute = (item: JobListItem, businesses: BusinessActions) =>
-  item.status === "done" && businesses[item.businessId]?.includes("job.view_all")
+  (item.status === "done" || item.status === "canceled") &&
+  businesses[item.businessId]?.includes("job.view_all")
     ? pastJobRoute(item.id, item.businessId)
     : null;
