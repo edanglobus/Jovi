@@ -51,6 +51,7 @@ import {
   withFilled,
   withFound,
   withJobType,
+  withOtherNumber,
   withoutCustomer,
   withSlot,
 } from "../form";
@@ -66,7 +67,12 @@ const CHANGED_LISTS = [["dashboard"], ["jobs"], ["customers"]] as const;
 const tab = (): Storage => sessionStorage;
 const isRefusal = (error: unknown) => isGoneCode(codeOf(error));
 /** What New job is opened for; neither is a plain opening. */
-type OpenedFor = { customer?: NewJobCustomer | undefined; slot?: NewJobSlot | undefined };
+type OpenedFor = {
+  customer?: NewJobCustomer | undefined;
+  slot?: NewJobSlot | undefined;
+  /** Undo: where the job that comes back was. */
+  businessId?: string | undefined;
+};
 
 /** Works in the customer's or slot's business; without `job.create` there, the opening is a plain one. */
 export function openingFor(businesses: BusinessActions, asked: OpenedFor) {
@@ -75,7 +81,10 @@ export function openingFor(businesses: BusinessActions, asked: OpenedFor) {
   const customer = allowed(asked.customer);
   const slot = allowed(asked.slot);
   const businessId =
-    (customer ?? slot)?.businessId ?? firstBusinessWith(businesses, ["job.create"]) ?? "";
+    (customer ?? slot ?? allowed(asked.businessId ? { businessId: asked.businessId } : undefined))
+      ?.businessId ??
+    firstBusinessWith(businesses, ["job.create"]) ??
+    "";
   return { businessId, customer, slot };
 }
 
@@ -106,6 +115,7 @@ export function useNewJob({
   businesses,
   customer: openedForCustomer,
   slot: openedFromSlot,
+  businessId: openedIn,
   clears = false,
   onClose,
   onCleared,
@@ -115,13 +125,17 @@ export function useNewJob({
   /** Closing takes what was typed away (B956); else it stays for the next time. */
   clears?: boolean;
   onClose: () => void;
-  /** Something typed went with the close; `bringBack` keeps it for the next opening. */
-  onCleared?: ((bringBack: () => void) => void) | undefined;
+  /** Something typed went with the close; `bringBack` keeps it for the next opening and answers its business. */
+  onCleared?: ((bringBack: () => string) => void) | undefined;
   /** A send failed after the business changed and this form went (B519). */
   onLate: (late: LateJob) => void;
 }) {
   const userId = useUserId() ?? "";
-  const opening = openingFor(businesses, { customer: openedForCustomer, slot: openedFromSlot });
+  const opening = openingFor(businesses, {
+    customer: openedForCustomer,
+    slot: openedFromSlot,
+    businessId: openedIn,
+  });
   const { businessId } = opening;
   const held = businesses[businessId] ?? [];
   const canLookup = held.includes("customer.view");
@@ -190,7 +204,10 @@ export function useNewJob({
   /** What the person changed. */
   const update = (changed: NewJobDraft) => {
     const number = lookupPhone(changed.phone);
-    if (number !== null && number !== about.current) setAbout(number);
+    const isOther = number !== null && number !== about.current;
+    const isOver = clears && isOther && about.current !== null && draft.filled.length > 0;
+    if (isOther) setAbout(number);
+    if (isOver) return apply(withOtherNumber(draft, changed.phone, saidBefore.current));
     apply(withFilled(draft, changed, customer));
   };
   const apply = (next: NewJobDraft) => {
@@ -337,7 +354,10 @@ export function useNewJob({
     if (clears) {
       clearDraft(tab(), userId, businessId);
       if (hasTyped(start, draft)) {
-        onCleared?.(() => saveDraft(tab(), userId, businessId, draft));
+        onCleared?.(() => {
+          saveDraft(tab(), userId, businessId, draft);
+          return businessId;
+        });
       }
     }
     onClose();

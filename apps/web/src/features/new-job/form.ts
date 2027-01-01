@@ -334,6 +334,14 @@ export const withoutCustomer = (draft: NewJobDraft, before: Said): NewJobDraft =
   customerName: "",
 });
 
+/** Another whole number typed over a saved customer's: nothing of the first one's goes along, and it is another job. */
+export const withOtherNumber = (draft: NewJobDraft, phone: string, before: Said): NewJobDraft => ({
+  ...withoutCustomer(draft, before),
+  id: uuidv7(),
+  phone,
+  customerName: draft.filled.includes("customerName") ? "" : draft.customerName,
+});
+
 /**
  * The last whole number typed or picked: with half of it deleted, the note and the filled address are still that
  * customer's. "": a kept draft with only half; null: nobody yet.

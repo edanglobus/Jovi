@@ -45,9 +45,11 @@ type Props = {
   customer?: NewJobCustomer | undefined;
   /** Opened from an empty slot of the calendar: its time and tech are filled in. */
   slot?: NewJobSlot | undefined;
+  /** Undo: where the job that comes back was. */
+  businessId?: string | undefined;
   onClose: () => void;
   /** In the new look closing empties the form; this brings back what was typed. */
-  onCleared?: ((bringBack: () => void) => void) | undefined;
+  onCleared?: ((bringBack: () => string) => void) | undefined;
   /** The new look (B908). */
   isNewLook?: boolean | undefined;
   /** The page says it: this form went before its send ended (B519). */
@@ -81,6 +83,7 @@ function BusinessForm({
   businesses,
   customer,
   slot,
+  businessId,
   isNewLook = false,
   onClose,
   onCleared,
@@ -92,7 +95,7 @@ function BusinessForm({
     if (!open) onClose();
   }, [open, onClose]);
   const form = useNewJob({
-    ...{ businesses, customer, slot, onCleared, onLate },
+    ...{ businesses, customer, slot, businessId, onCleared, onLate },
     clears: isNewLook,
     onClose: () => setOpen(false),
   });

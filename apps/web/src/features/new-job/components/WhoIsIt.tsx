@@ -3,8 +3,10 @@
 import {
   businessClock,
   type CustomerLookup,
+  DEFAULT_LOCALE,
   fieldOfTyped,
   firstNameOf,
+  formatDay,
   typedPhone,
 } from "@jovi/shared";
 import { FindField, FormCard, FormCardRow, FormWarning, TextLink } from "@jovi/ui/web";
@@ -148,7 +150,10 @@ function OpenJob({ form, customer }: Props & { customer: CustomerLookup }) {
   const now = useNow();
   if (!job || !zone.timeZone) return null;
   const start = new Date(job.start);
-  const day = dayName(businessClock(start, zone.timeZone).day, now, zone.timeZone);
+  const startDay = businessClock(start, zone.timeZone).day;
+  const day = dayName(startDay, now, zone.timeZone);
+  // "today at", "tomorrow at", "Fri, Jan 8 at".
+  const isNear = day !== formatDay(startDay, DEFAULT_LOCALE);
   return (
     <FormWarning
       action={
@@ -160,7 +165,7 @@ function OpenJob({ form, customer }: Props & { customer: CustomerLookup }) {
     >
       {t("newJob.find.hasJob", {
         name: firstNameOf(customerTitle(customer)),
-        day: day.charAt(0).toLowerCase() + day.slice(1),
+        day: isNear ? day.toLowerCase() : day,
         time: timeText(start, zone.timeZone),
       })}
     </FormWarning>
@@ -207,14 +212,16 @@ export function WhoIsIt({ form }: Props) {
     const timer = setTimeout(() => setNew(true), phone.startsWith("+") ? PAUSE_MS : 0);
     return () => clearTimeout(timer);
   }, [isNobodys, phone]);
-  const [isChanging, setChanging] = useState(false);
+  // Whose card Change opened; another saved customer gets a card of their own.
+  const [changing, setChanging] = useState<string | null>(null);
+  const isChanging = changing !== null && (known === null || known.id === changing);
   const isFields = isChanging || isNew || !canLookup;
   const part = known && !isChanging ? "known" : isFields ? "fields" : "find";
   const box = useFocusKept(part);
   const search = () => {
     form.clearCustomer();
     setNew(false);
-    setChanging(false);
+    setChanging(null);
   };
   const onNew = () => {
     if (draft.phone) form.setField("phone", typedPhone(draft.phone));
@@ -228,7 +235,7 @@ export function WhoIsIt({ form }: Props) {
         <h3 style={{ margin: 0, font: "inherit", fontWeight: 600 }}>{t("newJob.find.label")}</h3>
       )}
       {known && part === "known" ? (
-        <Known form={form} customer={known} onChange={() => setChanging(true)} />
+        <Known form={form} customer={known} onChange={() => setChanging(known.id)} />
       ) : null}
       {part === "fields" ? <Fields form={form} onSearch={canLookup ? search : null} /> : null}
     </div>

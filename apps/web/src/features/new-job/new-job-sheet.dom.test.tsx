@@ -10,6 +10,7 @@ import {
   A,
   api,
   asked,
+  B,
   bodyOf,
   button,
   clean,
@@ -133,9 +134,9 @@ const key = (name: string) =>
     ),
   );
 /** A page that opens New job as the calendar does. */
-function Opener() {
+function Opener({ businessId = A }: { businessId?: string }) {
   const openNew = useOpenNewJob();
-  const slot = { businessId: A, scheduledAt: at("14:00"), techId: MIKE };
+  const slot = { businessId, scheduledAt: at("14:00"), techId: MIKE };
   return (
     <button type="button" data-from-slot onClick={() => openNew?.(undefined, slot)}>
       Slot
@@ -194,6 +195,23 @@ describe("New job in the new look: who it is for", () => {
     await pressButton("Search again");
     expect(shownIn("find")).toBe("");
     expect(document.activeElement).toBe(input("find"));
+  });
+
+  it("Given a known customer with a note, when Change and another number are typed, then nothing of the first one is left", async () => {
+    api.answers.lookupCustomer = (input) =>
+      ok({ customer: JSON.stringify(input).includes("7185550142") ? maria : null });
+    await open();
+    await type("find", "7185550142");
+    await settle(100);
+    await type("notes", "Gate code 4411");
+
+    await pressButton("Change the customer");
+    await type("phone", "512-201-9999");
+    await settle(100);
+
+    expect(shownIn("phone")).toBe("512-201-9999");
+    expect([shownIn("address"), shownIn("customerName")]).toEqual(["", ""]);
+    expect(document.querySelector<HTMLTextAreaElement>('[name="notes"]')?.value).toBe("");
   });
 
   it.each([
@@ -590,6 +608,19 @@ describe("New job in the new look: closing it", () => {
 
     await pageButton("New job");
     expect(picked("when")).toEqual(["Now"]);
+  });
+
+  it("Given the job was for the person's second business, when Undo is pressed, then it is back there", async () => {
+    await render({ [A]: OWNER, [B]: OWNER }, <Opener businessId={B} />);
+    await press(document.querySelector<HTMLElement>("[data-from-slot]"));
+    await type("find", "7185550142");
+    await close();
+    await settle(100);
+    await pageButton("Undo");
+
+    expect(shownIn("phone") ?? shownIn("find")).toBe("718-555-0142");
+    expect(picked("when")).toEqual(["Today, 2:00 PM"]);
+    expect(said()).not.toContain("New job closed");
   });
 
   it("Given a draft a reload of the page left, when a slot opens it, then only the time and the tech are filled in", async () => {

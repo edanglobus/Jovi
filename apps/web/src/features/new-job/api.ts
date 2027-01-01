@@ -102,7 +102,8 @@ export const openJobQuery = (businessId: string, customerId: string) => ({
           businessId,
           customerId,
           statuses: ["new", "offered", "accepted", "on_the_way", "arrived"],
-          limit: 5,
+          // The latest come first and the soonest is wanted.
+          limit: 100,
         },
       }),
     );

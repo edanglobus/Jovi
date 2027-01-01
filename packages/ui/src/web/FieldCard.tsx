@@ -8,7 +8,7 @@ export const useIsRow = () => useContext(InCard);
 
 /** Around one field of the card, its line under it too. */
 const FIELD_ROW =
-  "gap-0 px-4 py-2.5 focus-within:bg-bg-hover has-aria-invalid:shadow-[inset_0_0_0_1px_var(--color-status-danger)]";
+  "gap-0 px-4 py-2.5 focus-within:shadow-[inset_0_0_0_2px_var(--color-border-brand)] has-aria-invalid:shadow-[inset_0_0_0_1px_var(--color-status-danger)]";
 const ROW_LABEL = "text-caption font-[400] text-text-secondary";
 /** The classes around a field and of its name. */
 export const fieldLook = (isRow: boolean) => ({
