@@ -7,6 +7,7 @@ import {
   type MapsProvider,
   MapsUnavailable,
   type PlaceAddress,
+  type ResolveInput,
   type SuggestInput,
 } from "./port";
 
@@ -23,10 +24,7 @@ export interface CountedSuggestInput extends Omit<SuggestInput, "near" | "countr
 
 export interface CountedMaps {
   suggest(by: SearchBy, input: CountedSuggestInput): Promise<AddressSuggestionResult[]>;
-  resolve(
-    by: SearchBy,
-    input: { placeId: string; sessionToken: string },
-  ): Promise<PlaceAddress | null>;
+  resolve(by: SearchBy, input: ResolveInput): Promise<PlaceAddress | null>;
 }
 
 interface SearchUse {
@@ -107,11 +105,14 @@ export function createCountedMaps({
 
   // `async`, so outsideTransaction answers with a refused promise and not a plain throw.
   return {
-    suggest: async (by, { near, ...input }) =>
-      counted(by, input.sessionToken, async () => {
-        const [point, countries] = await Promise.all([near?.(), countriesFor(by)]);
+    suggest: async (by, { near, ...input }) => {
+      // Free and never rejects, so it is read beside the count: each letter waits for this.
+      const zoneCountries = countriesFor(by);
+      return counted(by, input.sessionToken, async () => {
+        const [point, countries] = await Promise.all([near?.(), zoneCountries]);
         return maps.suggest({ ...input, near: point ?? undefined, countries });
-      }),
+      });
+    },
     resolve: async (by, input) => counted(by, input.sessionToken, () => maps.resolve(input)),
   };
 }

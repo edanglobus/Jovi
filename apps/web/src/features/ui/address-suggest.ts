@@ -2,9 +2,12 @@
 // (B620), moved down from New job.
 import {
   type AddressSuggestion,
+  addressLanguage,
   addressSearchOffError,
   placeSearchText,
+  resolveAddress,
   suggestAddresses,
+  withoutUnit,
 } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -16,6 +19,8 @@ const newSessionToken = () => crypto.randomUUID();
 
 /** `isOff`: address search is off for now, so the field says to type it all (B678). */
 type Answer = { suggestions: AddressSuggestion[]; isOff: boolean };
+/** How long the same letters are not asked, and paid, again. */
+const KEPT_MS = 5 * 60_000;
 const nothing: Answer = { suggestions: [], isOff: false };
 
 /**
@@ -35,23 +40,39 @@ async function readSuggestions(
 }
 
 /** `isKnown`: picked from a list or saved, so there is nothing to suggest for it. */
-export function useSuggestions(businessId: string, address: string, isKnown: boolean): Answer {
-  const [sessionToken] = useState(newSessionToken);
+export function useSuggestions(businessId: string, address: string, isKnown: boolean) {
+  const [sessionToken, setSessionToken] = useState(newSessionToken);
   // What the field opened with was typed or saved before: suggestions start with the first key.
   const [opened] = useState(address);
-  const wanted = !isKnown && address !== opened ? (placeSearchText(address) ?? null) : null;
+  const wanted =
+    !isKnown && address !== opened ? (placeSearchText(withoutUnit(address).address) ?? null) : null;
   const settled = useSettled(wanted);
   const text = wanted === null ? null : settled;
-  const { data, isPlaceholderData } = useQuery({
+  const { data } = useQuery({
     queryKey: ["addresses", "suggest", businessId, text],
     queryFn: () => readSuggestions(businessId, text ?? "", sessionToken),
     enabled: text !== null,
+    // A failure is an answer with no rows here, so only one with rows is kept.
+    staleTime: (query) => (query.state.data?.suggestions.length ? KEPT_MS : 0),
     // No text is an answer too, so an old "off" doesn't come back with the next letters.
     ...(text === null && { initialData: nothing }),
-    // "Off" stays while the next answer is on its way: the form does not jump.
+    // The last answer stays while the next one is on its way: the list and the form do not jump.
     placeholderData: (previous, previousQuery) =>
       previousQuery?.queryKey[2] === businessId ? previous : undefined,
   });
-  if (text === null || !data) return nothing;
-  return isPlaceholderData ? { ...data, suggestions: [] } : data;
+
+  /** The full address of a pick, or null when it can't be read. Ends the search: Google bills them as one. */
+  async function readFull(placeId: string, typed: string): Promise<string | null> {
+    setSessionToken(newSessionToken());
+    const result = await getApi().call(resolveAddress, {
+      body: {
+        businessId,
+        placeId,
+        sessionToken,
+        ...(addressLanguage(typed) === "he" && { language: "he" as const }),
+      },
+    });
+    return result.ok ? result.value.address.text : null;
+  }
+  return { ...(text === null || !data ? nothing : data), readFull };
 }

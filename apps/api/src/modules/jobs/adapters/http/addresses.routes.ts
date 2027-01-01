@@ -53,6 +53,7 @@ export function mountAddressRoutes(app: Hono<AppEnv>, deps: AddressRouteDeps, pe
     const found = await deps.resolveAddress(caller.userId, body.businessId, {
       placeId: body.placeId,
       sessionToken: body.sessionToken,
+      language: body.language,
     });
     if (!found.ok) throw lookupFailed(c, found.error);
     if (!found.value) throw notFound("not_found", "Not found");

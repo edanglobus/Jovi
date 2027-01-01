@@ -19,7 +19,7 @@ import {
 } from "react";
 import { StyleSheet, type TextInput, View } from "react-native";
 import { t } from "../../../i18n";
-import { type AddressRow, suggestionText } from "../address-suggest";
+import type { AddressRow } from "../address-suggest";
 import { customerNote } from "../customer-chip";
 import { customerTitle, matchLine, phoneFieldText } from "../customer-search";
 import type { NewJobDraft } from "../form";
@@ -227,7 +227,7 @@ const knownRow = ({ label, address, isLast }: KnownAddress): AddressChoice => ({
 
 function foundRow(row: AddressRow): AddressChoice {
   if (row.kind === "suggestion") {
-    return { key: row.placeId, title: suggestionText(row), line: null, row };
+    return { key: row.placeId, title: row.mainText, line: row.secondaryText, row };
   }
   const line =
     row.kind === "past"

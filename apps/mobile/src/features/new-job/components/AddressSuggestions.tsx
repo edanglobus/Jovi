@@ -4,12 +4,12 @@ import { tokens } from "@jovi/shared";
 import { radius, space, themed } from "@jovi/ui";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
-import { type AddressRow, suggestionText } from "../address-suggest";
+import type { AddressRow } from "../address-suggest";
 
-const noteOf = (row: AddressRow): string => {
+const noteOf = (row: AddressRow): string | null => {
   if (row.kind === "past") return t("newJob.address.lastUsed");
   if (row.kind === "property") return row.label ?? t("newJob.address.property");
-  return t("newJob.address.suggestion");
+  return row.secondaryText;
 };
 
 export function AddressSuggestions(props: {
@@ -21,18 +21,18 @@ export function AddressSuggestions(props: {
   return (
     <View style={styles.list}>
       {props.rows.map((row) => {
-        const text = row.kind === "suggestion" ? suggestionText(row) : row.text;
+        const text = row.kind === "suggestion" ? row.mainText : row.text;
         const note = noteOf(row);
         return (
           <Pressable
             key={row.kind === "suggestion" ? row.placeId : `${row.kind} ${noteOf(row)} ${row.text}`}
             accessibilityRole="button"
-            accessibilityLabel={`${text}, ${note}`}
+            accessibilityLabel={note ? `${text}, ${note}` : text}
             onPress={() => props.onPick(row)}
             style={({ pressed }) => [styles.row, pressed && styles.pressed]}
           >
             <Text style={styles.text}>{text}</Text>
-            <Text style={styles.note}>{note}</Text>
+            {note ? <Text style={styles.note}>{note}</Text> : null}
           </Pressable>
         );
       })}

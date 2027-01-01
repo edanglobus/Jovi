@@ -4,10 +4,15 @@
 import {
   type AddressSuggestion,
   ApiFailure,
+  addressLanguage,
   addressSearchOffError,
+  keepsPick,
+  pickedAddress,
   placeSearchText,
+  withoutUnit,
+  withUnit,
 } from "@jovi/shared";
-import { type AddressRow, suggestionText } from "./address-suggest";
+import type { AddressRow } from "./address-suggest";
 
 export const ADDRESS_TYPING_WAIT_MS = 300;
 
@@ -15,7 +20,12 @@ export type AddressPick = { street: string; placeId: string | null };
 
 export interface AddressSearchDeps {
   suggest(input: { text: string; sessionToken: string }): Promise<AddressSuggestion[]>;
-  resolve(input: { placeId: string; sessionToken: string }): Promise<{ text: string }>;
+  resolve(input: {
+    placeId: string;
+    sessionToken: string;
+    /** Only when it is not English. */
+    language?: "he";
+  }): Promise<{ text: string }>;
   newSessionToken(): string;
   /** The latest suggestions; [] hides the list. */
   onSuggestions(list: AddressSuggestion[]): void;
@@ -29,6 +39,10 @@ export function createAddressSearch(deps: AddressSearchDeps) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   // Each ask gets a number; only the newest one may show its answer.
   let latest = 0;
+  /** The picked suggestion's text: with an apt added after it, there is nothing to search. */
+  let picked: string | null = null;
+  /** Answers by what was asked, so a deleted letter asks, and pays, nothing. */
+  const kept = new Map<string, AddressSuggestion[]>();
 
   const token = () => {
     sessionToken ??= deps.newSessionToken();
@@ -50,6 +64,7 @@ export function createAddressSearch(deps: AddressSearchDeps) {
     let isOff = false;
     try {
       list = await deps.suggest({ text, sessionToken: token() });
+      kept.set(text, list);
     } catch (error) {
       // 503, 429 or offline: no list; what was typed stays and can be sent as is.
       list = [];
@@ -65,9 +80,15 @@ export function createAddressSearch(deps: AddressSearchDeps) {
     type(text: string) {
       typed = text;
       stop();
-      const asked = placeSearchText(text);
+      if (picked !== null && !keepsPick(picked, text)) picked = null;
+      const asked = picked === null ? placeSearchText(withoutUnit(text).address) : undefined;
       if (asked === undefined) {
         show([]);
+        return;
+      }
+      const known = kept.get(asked);
+      if (known) {
+        show(known);
         return;
       }
       timer = setTimeout(() => void ask(asked), ADDRESS_TYPING_WAIT_MS);
@@ -81,19 +102,28 @@ export function createAddressSearch(deps: AddressSearchDeps) {
     async pick(row: AddressRow, fill: (pick: AddressPick) => void): Promise<void> {
       stop();
       const mine = latest;
-      const isSuggestion = row.kind === "suggestion";
-      const placeId = isSuggestion ? row.placeId : null;
+      const found = row.kind === "suggestion" ? pickedAddress(typed, row) : null;
+      // Not whole: Google knows the street only, and its middle is not where the house is.
+      const placeId = row.kind === "suggestion" && found?.isWhole ? row.placeId : null;
       const fillIn = (street: string) => {
         typed = street;
+        picked = placeId === null ? null : street;
         fill({ street, placeId });
       };
-      fillIn(isSuggestion ? suggestionText(row) : row.text);
+      fillIn(row.kind === "suggestion" ? (found?.text ?? typed) : row.text);
       show([]);
       const endedToken = token();
       sessionToken = null;
+      kept.clear();
       if (placeId === null) return;
-      const full = await deps.resolve({ placeId, sessionToken: endedToken }).catch(() => null);
-      if (full && mine === latest) fillIn(full.text);
+      const full = await deps
+        .resolve({
+          placeId,
+          sessionToken: endedToken,
+          ...(addressLanguage(typed) === "he" && { language: "he" }),
+        })
+        .catch(() => null);
+      if (full && mine === latest) fillIn(withUnit(full.text, found?.unit ?? ""));
     },
     /** Stops a waiting ask, e.g. when the screen closes. */
     stop,
