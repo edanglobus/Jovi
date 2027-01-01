@@ -1,5 +1,6 @@
 -- Customer emails say more (B946): who they are for, what the job is and the phone to call. Same signatures, so
 -- the grants stay; an older API drops the new fields.
+-- No refusal of a signed-in caller: a move's untold mark and a receipt's wait read these in the person's own call.
 -- Spec: agent-os/specs/2026-12-28-1400-servlex-look
 
 create or replace function jobs.on_the_way_job(business uuid, job uuid, event uuid) returns jsonb
