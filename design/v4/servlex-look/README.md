@@ -14,6 +14,7 @@ Where a screen is in two sections, the later one in this list wins:
 - [544:36](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=544-36): the colors of Today on the other pages, and two offers
 - [547:36](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=547-36): the second batch, approved the same day at 19:11 UTC: small
   questions, forms, picking, tooltips, swiping, My jobs (pictures 23 to 37)
+- [606:18](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=606-18): job sources, tips, customer places and codes, approved 2027-01-01
 - 541:36 was refused: blue cards, numbers and tiles on every page. Don't build from it
 
 | Picture                                 | Shows                                                                               |
@@ -56,6 +57,8 @@ Where a screen is in two sections, the later one in this list wins:
 | `35-questions-dark.webp`                | Eight of them in Dark                                                               |
 | `36-questions-and-side-panels-web.webp` | Questions, side panels and filters on the web                                       |
 | `37-account-and-details-web.webp`       | Getting in on the web, first day, loading, no connection                            |
+
+Approved later: `sources-tips-places/` (2027-01-01) has job sources, tips, customer places and codes, with its own rules.
 
 ## Rules
 
