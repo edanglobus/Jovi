@@ -76,6 +76,8 @@ describe("CalendarDay opens at the current time", () => {
     expect(hourHeightIn(888, 10)).toBe(80);
     expect(hourHeightIn(500, 10)).toBe(64);
     expect(hourHeightIn(0, 0)).toBe(64);
+    // The new look starts lower, so a laptop shows more hours.
+    expect(hourHeightIn(500, 10, 50)).toBe(50);
   });
 
   it("Given a day scrolled down, then the names stay in view", () => {

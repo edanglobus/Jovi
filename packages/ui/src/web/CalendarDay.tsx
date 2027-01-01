@@ -9,6 +9,7 @@ import {
   type CalendarBlock,
   CalendarBlockView,
   HOUR_HEIGHT,
+  PLAIN_HOUR_HEIGHT,
 } from "./CalendarBlock";
 import { type CalendarGroupWords, CalendarJobsMenu } from "./CalendarJobsMenu";
 import { CalendarStepBlock, stepLook } from "./CalendarStepBlock";
@@ -83,8 +84,8 @@ const LANE_WIDTH = 124;
 const HOURS_WIDTH = 72;
 
 /** The height of an hour: more than the least when the whole day fits the box with room to spare. */
-export const hourHeightIn = (boxHeight: number, hours: number): number =>
-  Math.max(HOUR_HEIGHT, Math.floor((boxHeight - HEAD_HEIGHT - FOOT) / Math.max(hours, 1)));
+export const hourHeightIn = (boxHeight: number, hours: number, least = HOUR_HEIGHT): number =>
+  Math.max(least, Math.floor((boxHeight - HEAD_HEIGHT - FOOT) / Math.max(hours, 1)));
 
 /** Zero while it is not known. */
 function useBoxSize(box: RefObject<HTMLDivElement | null>, isFull: boolean) {
@@ -114,7 +115,8 @@ export function CalendarDay({
 }: CalendarDayProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const { width, height } = useBoxSize(scroller, isFull);
-  const hourHeight = isFull ? hourHeightIn(height, hours.length - 1) : HOUR_HEIGHT;
+  const least = isPlain ? PLAIN_HOUR_HEIGHT : HOUR_HEIGHT;
+  const hourHeight = isFull ? hourHeightIn(height, hours.length - 1, least) : least;
   // All are as wide; with many people they scroll.
   const columnWidth =
     width > 0 ? Math.max(PLAIN_WIDTH, (width - HOURS_WIDTH) / Math.max(columns.length, 1)) : 0;

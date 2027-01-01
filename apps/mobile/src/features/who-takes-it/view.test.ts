@@ -180,13 +180,13 @@ describe("the list", () => {
 });
 
 describe("the overlap question", () => {
-  it('Given a busy tech is picked, then the question has "Assign to Dani anyway" and "Pick another tech"', () => {
+  it('Given a busy tech is picked, then the question has "Send to Dani anyway" and "Pick another tech"', () => {
     const view = list({}, { overlap: { id: DANI, name: "Dani" } });
 
     expect(view.overlap).toMatchObject({
       title: "Dani is busy then",
       pickAnother: "Pick another tech",
-      anyway: "Assign to Dani anyway",
+      anyway: "Send to Dani anyway",
     });
     expect(list().overlap).toBeNull();
   });

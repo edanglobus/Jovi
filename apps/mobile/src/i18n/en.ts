@@ -393,7 +393,7 @@ export const en = {
   "newJob.find.placeholder": "Phone, name or address",
   "newJob.find.new": "New customer",
   "newJob.find.search": "Search again",
-  "newJob.find.changeCustomer": "Change the customer",
+  "newJob.find.changeAddress": "Change the address",
   "newJob.found.new": "New customer",
   "newJob.what": "What is it?",
   "newJob.priceToSay": "Price to say",

@@ -55,6 +55,8 @@ export type CalendarBlock = {
 
 /** One hour of the grid, in px; a Day with room to spare draws it higher. */
 export const HOUR_HEIGHT = 64;
+/** The same in the new look, whose blocks have two short lines: a laptop shows two hours more. */
+export const PLAIN_HOUR_HEIGHT = 50;
 /** Between a block and the lines around it. */
 export const BLOCK_GAP = 3;
 /** Up to this long, the status is beside the title. */
@@ -97,7 +99,12 @@ export const blockHeight = (
 
 /** How long the block looks on the grid: its own length, or more when its words need it. */
 export const calendarBlockMinutes = (block: Omit<CalendarBlock, "onOpen">): number =>
-  Math.max(block.minutes, Math.ceil(((wordsHeight(block) + 2 * BLOCK_GAP) / HOUR_HEIGHT) * 60));
+  Math.max(
+    block.minutes,
+    Math.ceil(
+      ((wordsHeight(block) + 2 * BLOCK_GAP) / (block.step ? PLAIN_HOUR_HEIGHT : HOUR_HEIGHT)) * 60,
+    ),
+  );
 
 const LINE = "m-0 truncate text-[13px] leading-[18px]";
 

@@ -155,7 +155,7 @@ describe("the owner's open job", () => {
     });
     await page.pressIn("Mike Tan", "Give");
     expect(page.parts("Dialog").some(({ visible }) => visible)).toBe(true);
-    await page.press("Assign to Mike Tan anyway");
+    await page.press("Send to Mike Tan anyway");
     expect(api.asked("assignJob").map(({ body }) => body?.allowOverlap)).toEqual([false, true]);
   });
 
@@ -183,7 +183,7 @@ describe("the owner's open job", () => {
     answer.answer(bad("tech_busy", 409));
     await settle();
     await tab("job");
-    expect(page.canPress("Assign to Dani Reyes anyway")).toBe(true);
+    expect(page.canPress("Send to Dani Reyes anyway")).toBe(true);
   });
 
   it("Given a person who may not give jobs, then nobody is on the page to give it to", async () => {

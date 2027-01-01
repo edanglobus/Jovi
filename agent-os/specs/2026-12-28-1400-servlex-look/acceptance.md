@@ -593,4 +593,15 @@ On the phone (pictures 20 and 29):
 - [x] Given they have a job that is not over, then it says when before a second one is made
 - [x] Given the rest, then the times slide in one row, and one card says who goes and the price, each with Change
 - [x] Given Change on who goes, then one list has everyone free, the person, nobody yet, and each tech with "Free now" or what they are on
+- [x] Given the only other tech is busy, or the techs can't be read, then the row still says so, with Change or Try again
+- [x] Given the words "Send to Mike" and "Free now", then both looks say them (the same words as the web)
 - [x] Given More, then Urgent is first and a switch, and apartment, email and tax are rows of one card
+
+## More on a laptop's screen (B961)
+
+Edan, 2027-01-01: "now i just opened my laptop and the screen look like it is in closeup, can you fix this that a user will be able to see more in the screen?"
+
+- [x] Given a computer in the new look, then words, rows, buttons and gaps are smaller on every page: at 1280 x 620 Jobs shows 13 jobs (it was 9) and Customers 9 (it was 7)
+- [x] Given small words, then none is under 11 px
+- [x] Given the Calendar, then an hour is 50 px high (it was 64)
+- [x] Given a tablet, a phone, or the look of today, then the sizes stay

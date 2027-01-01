@@ -265,6 +265,16 @@ export interface WhoCard {
   others: { value: Who; label: string; picked: boolean }[];
 }
 
+function everyoneGoes(view: WhoView, isLoading: boolean) {
+  const everyone = everyoneRow(view, isLoading);
+  if (everyone && everyone.picked !== null) {
+    return { title: t("newJob.goes.everyone"), line: everyone.line, isWarning: false };
+  }
+  // The only tech has no row of everyone, and is not free: else they would be picked.
+  const title = t(isNow(view.draft) ? "newJob.who.noneFree" : "newJob.who.noneFreeThen");
+  return { title, line: t("newJob.goes.pick"), isWarning: true };
+}
+
 /** One line in the new look (B956): who goes, and why they can or what is in the way; null without `job.assign`. */
 export function whoGoes(
   view: WhoView,
@@ -292,16 +302,8 @@ export function whoGoes(
         line: bandText,
         isWarning,
       };
-    case "all": {
-      const everyone = everyoneRow(view, isLoading);
-      if (!everyone) return null;
-      const isNobody = everyone.picked === null;
-      return {
-        title: isNobody ? everyone.title : t("newJob.goes.everyone"),
-        line: isNobody ? t("newJob.goes.pick") : everyone.line,
-        isWarning: isNobody,
-      };
-    }
+    case "all":
+      return everyoneGoes(view, isLoading);
     case "self":
       return { title: t("newJob.goes.self"), line: bandText, isWarning };
     case "none":

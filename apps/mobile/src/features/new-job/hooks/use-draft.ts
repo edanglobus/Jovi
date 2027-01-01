@@ -51,7 +51,11 @@ export function useDraft(input: {
       : startsEmpty.current
         ? unfinished.finishLater(businessId)
         : Promise.resolve();
-    const saved = ready.then(store.load).catch(() => null);
+    // A draft that can't be put aside opens again: an empty form would write over it.
+    const saved = ready
+      .catch(() => undefined)
+      .then(store.load)
+      .catch(() => null);
     void saved.then((found) => {
       if (!live) return;
       latest.current = open.current(found);

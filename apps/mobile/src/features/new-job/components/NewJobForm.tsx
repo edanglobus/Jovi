@@ -29,12 +29,18 @@ import { WhoCard } from "./WhoCard";
 import { useWhoPart } from "./WhoIsIt";
 
 function HasOpenJob({ form }: { form: Pick<Form, "openJob" | "customer" | "nextJobAt" | "zone"> }) {
-  const name = form.customer?.name ?? t("newJob.openJob.someone");
+  const someone = t("newJob.openJob.someone");
+  const name = form.customer?.name ?? someone;
   const { nextJobAt, zone } = form;
   if (!form.openJob) {
     return nextJobAt && zone.timeZone ? (
       <OpenJobWarning
-        title={openJobText(firstNameOf(name), nextJobAt, new Date(), zone.timeZone)}
+        title={openJobText(
+          firstNameOf(form.customer?.name) || someone,
+          nextJobAt,
+          new Date(),
+          zone.timeZone,
+        )}
       />
     ) : null;
   }

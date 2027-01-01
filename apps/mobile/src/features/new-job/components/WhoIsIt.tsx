@@ -171,7 +171,7 @@ function Known({ form, draft, fields, onChange }: Props & { onChange: () => void
           end={
             // First the address, as the customer is mostly the right one; then somebody else.
             <TextLink
-              {...(!isField && { "aria-label": t("newJob.find.changeCustomer") })}
+              {...(!isField && { "aria-label": t("newJob.find.changeAddress") })}
               onPress={isField ? onChange : () => setChanging(true)}
             >
               {t(isField ? "newJob.find.search" : "newJob.change")}

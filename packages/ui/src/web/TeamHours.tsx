@@ -99,7 +99,7 @@ export function TeamHours({
       // The names stay over the hours, and what takes the focus stops under them.
       style={{ scrollPaddingBlockStart: HEAD }}
       // The dialog's title, the words over it and the footer are around it.
-      className="flex max-h-[max(280px,calc(100dvh-340px))] max-w-full overflow-auto font-sans [scrollbar-color:var(--color-border-strong)_transparent] [scrollbar-width:thin]"
+      className="flex max-h-[max(280px,calc(100dvh-290px))] max-w-full overflow-auto font-sans [scrollbar-color:var(--color-border-strong)_transparent] [scrollbar-width:thin]"
     >
       <div aria-hidden="true" className="sticky start-0 z-[4] w-14 shrink-0 self-start bg-bg-page">
         <div className="sticky top-0 z-[1] bg-bg-page" style={{ blockSize: HEAD }} />

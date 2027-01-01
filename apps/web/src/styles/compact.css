@@ -1,0 +1,45 @@
+/* More on one screen (B961): at a computer the new look is smaller, so a laptop holds about a third more.
+   A finger needs the full sizes, so a tablet and a phone keep them. Unlayered, after both files of tokens. */
+@media (min-width: 600px) and (pointer: fine) {
+  :root[data-new-look="on"] {
+    --spacing: 3.25px;
+    --text-display: 29px;
+    --text-display--line-height: 36px;
+    --text-heading-1: 24px;
+    --text-heading-1--line-height: 30px;
+    --text-heading-2: 20px;
+    --text-heading-2--line-height: 26px;
+    --text-title: 15px;
+    --text-title--line-height: 22px;
+    --text-body: 14px;
+    --text-body--line-height: 20px;
+    --text-body-small: 13px;
+    --text-body-small--line-height: 17px;
+    --text-label: 13px;
+    --text-label--line-height: 17px;
+    --text-caption: 11.5px;
+    --text-caption--line-height: 15px;
+    --space-xs: 3px;
+    --space-sm: 6px;
+    --space-md: 10px;
+    --space-lg: 12px;
+    --space-xl: 14px;
+    --space-xxl: 18px;
+    --space-xxxl: 24px;
+    --text-large-title-font-size: 27px;
+    --text-large-title-line-height: 32px;
+    --text-title1-font-size: 23px;
+    --text-title2-font-size: 19px;
+    --text-headline-font-size: 14px;
+    --text-body-font-size: 14px;
+    --text-callout-font-size: 13px;
+    --text-callout-line-height: 17px;
+    --text-subhead-font-size: 13px;
+    --text-subhead-line-height: 17px;
+    --text-footnote-font-size: 12px;
+    --text-caption-font-size: 11.5px;
+    --text-caption-line-height: 15px;
+    --text-number-xl-font-size: 32px;
+    --text-number-l-font-size: 20px;
+  }
+}

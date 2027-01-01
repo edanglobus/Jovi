@@ -1,8 +1,9 @@
 // Who goes and the price in one card of the new look (B956, design/v4/servlex-look, picture 29): the two things
 // said on the phone, each one line with Change. Who goes opens the list; the price is typed in its place.
 import { centsOfText } from "@jovi/shared";
-import { GroupCard, InputRow, ListRow, TextLink } from "@jovi/ui";
+import { Button, FormNote, GroupCard, InputRow, ListRow, space, TextLink } from "@jovi/ui";
 import { useState } from "react";
+import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
 import { lengthText } from "../../job-time";
 import { moneyText } from "../../job-words";
@@ -18,12 +19,13 @@ export function WhoAndPrice({
   view,
   onWho,
 }: {
-  form: Fields & Pick<NewJobForm, "techsLoading">;
+  form: Fields & Pick<NewJobForm, "techsLoading" | "zone">;
   draft: NewJobDraft;
   view: WhoView;
   onWho: () => void;
 }) {
   const goes = whoGoes(view, form.techsLoading);
+  const isFailed = view.techs === null && view.can.canList && !form.techsLoading;
   return (
     <GroupCard>
       {goes ? (
@@ -38,6 +40,14 @@ export function WhoAndPrice({
             </TextLink>
           }
         />
+      ) : null}
+      {goes && isFailed ? (
+        <View key="failed" style={styles.note}>
+          <FormNote tone="error">{t("newJob.who.failed")}</FormNote>
+          <Button variant="secondary" size="sm" style={styles.start} onPress={form.zone.readAgain}>
+            {t("newJob.retry")}
+          </Button>
+        </View>
       ) : null}
       <PriceRow key="price" form={form} draft={draft} />
     </GroupCard>
@@ -81,3 +91,8 @@ export function PriceRow({ form, draft }: { form: Fields; draft: NewJobDraft }) 
     />
   );
 }
+
+const styles = StyleSheet.create({
+  note: { padding: space.md, gap: space.sm },
+  start: { alignSelf: "flex-start" },
+});

@@ -192,7 +192,7 @@ describe("who is it for", () => {
     const screen = await open();
     await screen.press("Tom Becker");
 
-    await change(screen, "the customer");
+    await change(screen, "the address");
     const field = screen.value("Address");
     await screen.type("Address", "88 Bay Ridge Pkwy, Apt 2");
     const typed = screen.value("Address");
@@ -383,6 +383,30 @@ describe("the rest", () => {
     expect(rows(screen)).toContainEqual(["No tech yet", "Stays under Needs a tech"]);
   });
 
+  it("Given the only other tech is busy, then the row still says it, with Change", async () => {
+    const busy = { ...mike, now: { jobId: "x" } };
+    const board = ok({ timeZone: "America/New_York", techs: [busy], columns: [] });
+    fake.answerWith((route, input) => (route === "getBoard" ? board : answers(route, input)));
+    const screen = await open();
+    await screen.press("Tom Becker");
+    expect(rows(screen)).toContainEqual([
+      "Nobody is free now",
+      "Pick someone anyway, or decide later",
+    ]);
+    await change(screen, "who goes");
+    expect(screen.words()).toContain("Who goes?");
+  });
+
+  it("Given the techs can't be read, then it says so, with Try again", async () => {
+    const down = { ok: false, error: { code: "service_unavailable", message: "No connection" } };
+    fake.answerWith((route, input) => (route === "getBoard" ? down : answers(route, input)));
+    const failed = await open();
+    await failed.press("Tom Becker");
+    expect(failed.words()).toEqual(
+      expect.arrayContaining(["We couldn't load your techs.", "Try again"]),
+    );
+  });
+
   it("Given More, then Urgent is first and the rest is in one card", async () => {
     const screen = await open();
     await screen.press("Tom Becker");
@@ -409,6 +433,21 @@ describe("the rest", () => {
 
     expect(second.value(FIND)).toBe("");
     expect([...fake.storage.values.values()].join()).toContain("Tom Becker");
+  });
+
+  it("Given that job can't be put aside, then it opens again and nothing writes over it", async () => {
+    const first = await open();
+    await first.press("Tom Becker");
+    await pause(first);
+    const { setItem } = fake.storage;
+    fake.storage.setItem = async (key, value) => {
+      if (!key.includes("draft") || !key.endsWith(A)) throw new Error("full");
+      await setItem(key, value);
+    };
+
+    const second = await open();
+
+    expect(second.words()).toContain("Tom Becker");
   });
 
   it("Given a part is missing, then the one button says which; at the end it sends the job for the picked time", async () => {

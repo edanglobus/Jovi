@@ -176,7 +176,7 @@ describe("the sheet on a held job", () => {
     const { page, moves } = await openSheet(held, { takeBackJob: () => answers.shift() });
 
     await page.press("Move");
-    await page.press("Assign to Carlos Mendez anyway");
+    await page.press("Send to Carlos Mendez anyway");
 
     expect(moves()).toEqual([MOVE_BODY, { ...MOVE_BODY, allowOverlap: true }]);
   });
