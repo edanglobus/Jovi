@@ -14,7 +14,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { personName } from "../../../i18n";
 import { assignTech, moveJob, readFreeTechs, readJobDetail } from "../api";
-import { JOB_CHANGED, moveCheck } from "../assign";
+import { isUnderway, JOB_CHANGED, moveCheck } from "../assign";
 import { jobTitle } from "../jobs";
 import { type LateAssign, useLateAssigns } from "./use-late-assigns";
 
@@ -42,11 +42,11 @@ interface Give<Job extends GiveableJob> extends Given<Job> {
 
 /** What is asked before it is sent. */
 export type GiveQuestion<Job extends GiveableJob = GiveableJob> =
-  /** The tech who has it is already driving there. */
+  /** The tech who has it is driving there, or there already. */
   | { kind: "moving"; job: Job; to: GiveTo }
   | { kind: "busy"; job: Job; to: GiveTo; tech: FreeTech; free: FreeTechs };
 
-/** Answers the job as it is now when its tech has just left for it: nothing is sent, the person says yes first. */
+/** Answers the job as it is now when its tech went on since the row was read: nothing is sent, the person says yes first. */
 async function sendOne<Job extends GiveableJob>(give: Give<Job>): Promise<Job | null> {
   const { businessId, job, to, allowOverlap } = give;
   if (waitsForTech(job.status)) {
@@ -56,10 +56,7 @@ async function sendOne<Job extends GiveableJob>(give: Give<Job>): Promise<Job | 
   // The row can be a moment old, so the job is read again, as Change tech in its panel does.
   const { status, techId } = await readJobDetail(businessId, job.id);
   const check = moveCheck(job, { status, techId });
-  // Once the tech is there, a row gives the job to nobody: that is done in its panel.
-  if (check === "changed" || (check === "ask" && status !== "on_the_way")) {
-    throw new ApiFailure(JOB_CHANGED);
-  }
+  if (check === "changed") throw new ApiFailure(JOB_CHANGED);
   if (check === "ask") return { ...job, status };
   await moveJob(businessId, job.id, to.id, allowOverlap);
   return null;
@@ -158,7 +155,7 @@ export function useGiveJob<Job extends GiveableJob>(
     question: shown,
     onGive: (job: Job, to: GiveTo) => {
       if (businessId === null || job.techId === to.id || onItsWay.current.has(job.id)) return;
-      if (job.status === "on_the_way") {
+      if (isUnderway(job.status)) {
         ask(businessId, { kind: "moving", job, to });
       } else send(job, to, false);
     },

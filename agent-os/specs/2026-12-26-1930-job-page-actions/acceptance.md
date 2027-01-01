@@ -14,6 +14,7 @@
 - [x] Given the job lost its tech meanwhile, then the sheet is the assign list; given it was closed, then it says so
 - [x] Given a move that failed, then its words show and the list stays; Try again sends the same move
 - [x] Given the sheet opened with Assign and the job was taken meanwhile, then it says who has it, as before
+- [x] Given a tap on a taken job in Today opens Job actions, then it has Change tech between Open the job and Cancel job, which opens the list of techs; given a job with no tech, a closed job or a person who may not assign, then not
 - [x] Given a person who may assign has the job, then the tech's job page has Change tech; given a tech who may not, or a move that waits, then not
 
 ## Pick a map app, phone (B787)

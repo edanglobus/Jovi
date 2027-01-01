@@ -246,11 +246,12 @@ describe("a line of the list", () => {
     expect(rowOf(open, { worksAlone: true }).canGive).toBe(true);
   });
 
-  it("Given a person who can't assign, a tech who is there, and a removed tech, then only a job before the tech arrives can go to another, and a removed one has a name", () => {
+  it("Given a person who can't assign, a tech who is there, a closed job and a removed tech, then any open job can go to another, and a removed one has a name", () => {
     const at = "2026-12-28T17:30:00Z";
 
     expect(rowOf(job("a", at), { canAssign: false }).canGive).toBe(false);
-    expect(rowOf(job("b", at, { status: "arrived" })).canGive).toBe(false);
+    expect(rowOf(job("b", at, { status: "arrived" })).canGive).toBe(true);
+    expect(rowOf(job("e", at, DONE)).canGive).toBe(false);
     expect(rowOf(job("c", at, { status: "on_the_way" })).canGive).toBe(true);
     expect(rowOf(job("d", at, { techName: null })).tech?.shownName).toBe("Removed person");
   });

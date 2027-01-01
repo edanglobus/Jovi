@@ -1,5 +1,5 @@
-// What opens from a board row (B220): Job actions, then the job's page or the cancel reason sheet, and
-// the "Job canceled." line under the board after a cancel.
+// What opens from a board row (B220): Job actions, then the job's page, the list of
+// techs or the cancel reason sheet, and the "Job canceled." line under the board after a cancel.
 
 import type { BoardJob } from "@jovi/shared";
 import { tokens } from "@jovi/shared";
@@ -16,6 +16,10 @@ import { sheetHandoff } from "../../shell";
 import { boardKey } from "../board-read";
 import { jobActions } from "../job-actions";
 import { JobActionsSheet } from "./JobActionsSheet";
+
+type ChangeRoute = NonNullable<NonNullable<ReturnType<typeof jobActions>>["change"]>["href"];
+
+const openTechs = (route: ChangeRoute) => router.push(route);
 
 export function BoardJobActions({
   businessId,
@@ -39,6 +43,7 @@ export function BoardJobActions({
     client.invalidateQueries({ queryKey: boardKey(businessId) }),
   );
   const handoff = useRef(sheetHandoff<BoardJob>(Platform.OS)).current;
+  const changeHandoff = useRef(sheetHandoff<ChangeRoute>(Platform.OS)).current;
   const sheet = picked ? jobActions(picked, businessId, signedIn?.businesses ?? {}, me) : null;
   return (
     <>
@@ -57,12 +62,19 @@ export function BoardJobActions({
           onClose();
           if (sheet?.open) router.push(sheet.open.href);
         }}
+        onChangeTech={() => {
+          onClose();
+          if (sheet?.change) changeHandoff.hand(sheet.change.href, openTechs);
+        }}
         onCancelJob={() => {
           // Close Job actions first; the reason sheet opens once it has gone.
           onClose();
           if (picked) handoff.hand(picked, cancel.open);
         }}
-        onDismiss={() => handoff.dismissed(cancel.open)}
+        onDismiss={() => {
+          handoff.dismissed(cancel.open);
+          changeHandoff.dismissed(openTechs);
+        }}
         onClose={onClose}
       />
       <CancelJobSheet cancel={cancel} />

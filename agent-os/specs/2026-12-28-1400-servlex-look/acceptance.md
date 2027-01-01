@@ -37,7 +37,8 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 - [x] Given a job with no phone saved for its tech, then Call tech is not there
 - [x] Given a business with no techs, then "Who goes" and "Needs a tech" are nowhere (phone B899, web B904)
 - [x] Given Today on the web, when a job is dropped on a name or a name is picked in its row, then the tech is changed as by Change tech, with the same overlap question
-- [x] Given a row of Today or Jobs that is a moment old, when a tech is changed there, then the job is read again first: it asks if the tech has just left, and says the job changed, sending nothing, if the tech is there, lost the job or closed it
+- [x] Given a row of Today or Jobs that is a moment old, when a tech is changed there, then the job is read again first: it asks if the tech has left or is there, and says the job changed, sending nothing, if the tech lost the job or closed it
+- [x] Given a row of Today or Jobs whose tech is already there, then the tech can be changed in the row too, and it asks first; given a closed job, then not
 - [x] Given a drop fails, then the job goes back to its place and a sentence says why
 - [x] Given loading, an error, no connection and two businesses, then each shows as today's page does (phone B899, web B904)
 - [x] Given the owner has jobs of their own today, then "My jobs" is the first group, with how many are left and the next step as a button, and those jobs are in no other group (phone B924, web B904)
@@ -266,7 +267,7 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 
 - [x] Given open and closed jobs, then only an open one can be chosen, and the box over the list chooses them all; Clear lets go of them and the keyboard goes on from the list
 - [x] Given two jobs are chosen, when a name is picked under Give to, then each is sent on its own and one message counts them
-- [x] Given one of the chosen has a tech on the way, then the others go and it asks about that one by name
+- [x] Given one of the chosen has a tech on the way or there already, then the others go and it asks about that one by name
 - [x] Given two jobs are chosen, when they are canceled, then it asks once and each is canceled with the reason
 - [x] Given one of them is refused, then only that one stays chosen, and the question says so
 - [x] Given a refused one leaves the list, as it was closed meanwhile, then the question still says so
