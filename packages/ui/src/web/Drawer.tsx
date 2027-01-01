@@ -70,6 +70,8 @@ export type DrawerProps = {
   isGrouped?: boolean;
   /** In the middle of the window, for a form with something beside it (`FormSides`): New job (B908). */
   isCentered?: boolean;
+  /** At the side too: on the gray of the page, so the white fields of a `FieldCard` stand out (B959). */
+  isForm?: boolean;
   /** Under `children`, which then is what every tab needs to see (a failed send). */
   tabs?: DrawerTabsProps | undefined;
   children?: ReactNode;
@@ -94,8 +96,17 @@ const SIDE_PLACE =
 const CENTER_PLACE =
   "inset-0 m-auto h-fit max-h-[calc(100dvh-48px)] w-fit max-w-[calc(100vw-48px)] overflow-clip rounded-sheet border-0 border-solid border-border-strong bg-bg-page dark:border max-[600px]:border-0 transition-[opacity,scale] duration-200 data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 max-[600px]:m-0 max-[600px]:h-full max-[600px]:max-h-full max-[600px]:max-w-full max-[600px]:rounded-none";
 
-const placeOf = (isCentered: boolean) => (isCentered ? CENTER_PLACE : SIDE_PLACE);
-const headLook = (isPlain: boolean) => (isPlain ? "pb-1" : "border-b pb-5");
+/** `onGray`: a form, whose white fields stand out on the gray of the page. */
+const looksOf = ({
+  isGrouped = false,
+  isCentered = false,
+  isForm = false,
+}: Record<"isGrouped" | "isCentered" | "isForm", boolean | undefined>) => ({
+  place: isCentered ? CENTER_PLACE : cn(SIDE_PLACE, isForm && "bg-bg-page"),
+  head: isGrouped || isCentered || isForm ? "pb-1" : "border-b pb-5",
+  isGrouped,
+  onGray: isCentered || isForm,
+});
 
 /** Another subject beside the page: the focus goes in again, and back to its own opener. */
 function useOpener(subject: string, isClosed: boolean, startAt?: () => HTMLElement | null) {
@@ -147,8 +158,9 @@ export function Drawer({
   defaultOpen,
   onOpenChange,
   trigger,
-  isGrouped = false,
-  isCentered = false,
+  isGrouped,
+  isCentered,
+  isForm,
   tabs,
   children,
   main,
@@ -161,6 +173,7 @@ export function Drawer({
 }: DrawerProps) {
   const wide = useMedia(BESIDE);
   const beside = !modal && wide;
+  const look = looksOf({ isGrouped, isCentered, isForm });
   const { popup, goBackTo, onChange } = useOpener(subject, open === false, startAt);
   const buttons =
     footer ?? (main || actions.length > 0 ? <Actions {...{ main, actions, moreLabel }} /> : null);
@@ -191,12 +204,12 @@ export function Drawer({
           {...(beside ? { role: "region" } : { "aria-modal": true })}
           className={cn(
             "fixed z-50 m-0 box-border flex max-w-full flex-col font-sans text-text-primary outline-none max-[600px]:w-full motion-reduce:transition-none",
-            placeOf(isCentered),
+            look.place,
             !beside && FLOAT_SHADOW,
             className,
           )}
         >
-          <div className={cn(HEAD, headLook(isGrouped || isCentered))}>
+          <div className={cn(HEAD, look.head)}>
             <div className="flex min-w-0 flex-1 flex-col items-start wrap-anywhere">
               {back ? <WayBack {...back} /> : null}
               {eyebrow ? (
@@ -216,8 +229,8 @@ export function Drawer({
             key={subject}
             className="min-h-0 flex-1 overflow-y-auto px-6 py-4 text-body-small max-[600px]:px-4"
           >
-            <CenteredDrawer value={isCentered}>
-              <GroupedDrawer value={isGrouped}>
+            <CenteredDrawer value={look.onGray}>
+              <GroupedDrawer value={look.isGrouped}>
                 {children}
                 <Tabs tabs={tabs} />
               </GroupedDrawer>

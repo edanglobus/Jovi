@@ -4,6 +4,7 @@ import { Popover } from "@base-ui/react/popover";
 import { addDays, weekStart } from "@jovi/shared";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { cn } from "./cn";
+import { fieldLook, ROW_INPUT, useIsRow } from "./FieldCard";
 import { FieldLine } from "./FieldLine";
 import { Icon } from "./Icon";
 import { FLOAT_SHADOW } from "./layer";
@@ -165,6 +166,9 @@ function Month({ value, today, min, words, onPick }: MonthProps) {
   );
 }
 
+const BOX =
+  "m-0 box-border h-10 w-full rounded-control border border-solid border-border-strong bg-bg-surface px-3 font-sans text-body-small text-text-primary outline-none focus:border-border-brand focus:ring-4 focus:ring-focus-ring disabled:opacity-50 max-[600px]:text-body";
+
 export function DatePicker({
   label,
   value,
@@ -179,14 +183,16 @@ export function DatePicker({
   error,
   errorPath,
 }: DatePickerProps) {
+  const isRow = useIsRow();
+  const look = fieldLook(isRow);
   const id = useId();
   const [open, setOpen] = useState(false);
   const popup = useRef<HTMLDivElement>(null);
   const shown = value === "" ? placeholder : dayText(value, today, words.today);
   const lineId = error || hint ? `${id}-line` : undefined;
   return (
-    <div className="flex flex-col gap-1.5 font-sans">
-      <span id={`${id}-label`} className="text-label text-text-primary">
+    <div className={cn("flex flex-col gap-1.5 font-sans", look.around)}>
+      <span id={`${id}-label`} className={look.label}>
         {label}
       </span>
       <Popover.Root open={open} onOpenChange={setOpen}>
@@ -197,10 +203,10 @@ export function DatePicker({
           aria-label={`${label}: ${shown}`}
           aria-describedby={lineId}
           className={cn(
-            "m-0 box-border flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-control border border-solid border-border-strong bg-bg-surface px-3 text-start font-sans text-body-small text-text-primary outline-none max-[600px]:text-body",
-            "focus:border-border-brand focus:ring-4 focus:ring-focus-ring disabled:cursor-default disabled:opacity-50",
+            "flex cursor-pointer items-center justify-between gap-2 text-start disabled:cursor-default",
+            isRow ? cn(ROW_INPUT, "h-6") : BOX,
             value === "" && "text-text-placeholder dark:text-text-quaternary",
-            error && "border-status-danger",
+            error && !isRow && "border-status-danger",
           )}
         >
           <span className="min-w-0 truncate">{shown}</span>

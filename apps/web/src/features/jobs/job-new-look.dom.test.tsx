@@ -319,6 +319,24 @@ describe("the other tabs", () => {
   });
 });
 
+describe("Edit job (B959, picture 50)", () => {
+  it("Given Edit job is pressed, then the form says whose job it is, and only what changed is sent", async () => {
+    await openJob(omar({ status: "accepted", techId: MIKE, techName: "Mike Reyes" }));
+    await press(named(panel(), "Edit job"));
+    expect(text(panel())).toContain("Edit Omar");
+    expect(text(panel())).toContain("Mike has it");
+    expect(text(panel())).toContain("Mike gets a message when you save.");
+    for (const one of ["What is it?", "When?", "Price told"]) expect(text(panel())).toContain(one);
+    typeInto("Price", "210");
+    await settle();
+    await press(named(panel(), "Save changes"));
+    expect((sentTo("editJob").at(-1)?.input as { body: object } | undefined)?.body).toEqual({
+      businessId: A,
+      quotedPriceCents: 21000,
+    });
+  });
+});
+
 describe("the owner's own job", () => {
   it("Given it is accepted, then On my way is the button and moves it once; on the way it is I'm here", async () => {
     await openJob(mine({ status: "accepted" }));

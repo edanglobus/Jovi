@@ -92,6 +92,7 @@ export { LoadingState } from "./LoadingState";
 export { LogoTile } from "./LogoTile";
 export * from "./layout";
 export { AppLink, type LinkComponent, type LinkProps, LinkProvider, RouterLink } from "./link";
+export { moneySettleHref } from "./money-link";
 // Range words (B310).
 export { priceRangeText } from "./money-text";
 export { myBusinessesQuery } from "./my-businesses";

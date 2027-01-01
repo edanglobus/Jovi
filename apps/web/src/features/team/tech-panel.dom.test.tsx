@@ -50,7 +50,7 @@ import {
   without,
   world,
 } from "../../../test/people-panel.fake";
-import { moneySettleHref } from "../money";
+import { moneySettleHref } from "../ui";
 
 vi.mock("../../api", async () => (await import("../../../test/people-api.fake")).fakeApi);
 vi.mock("../auth", async () => (await import("../../../test/people-api.fake")).fakeAuth);

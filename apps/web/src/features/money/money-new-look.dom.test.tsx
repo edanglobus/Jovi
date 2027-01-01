@@ -382,14 +382,42 @@ describe("Money in the new look", () => {
     expect(shown()).toContain("The settle-up didn't go through");
   });
 
-  it("Given Look back is pressed, then This month and History stand there and the balances do not", async () => {
+  it("Given Look back is pressed, then the months stand there by year, this month marked so far, and the balances do not", async () => {
+    const month = (id: string, jobsDone: number, kept: number) => ({
+      month: id,
+      revenueCents: kept * 2,
+      jobsDone,
+      averageCents: null,
+      businessProfitCents: kept,
+      earningsCents: null,
+      isSettled: false,
+    });
+    api.answers.listHistoryMonths = () =>
+      ok({
+        timeZone: "America/Chicago",
+        scope: "business",
+        months: [
+          month("2026-12", 12, 340000),
+          month("2026-11", 29, 660000),
+          month("2025-12", 4, 90000),
+        ],
+        settleUp: { weekday: 5, day: "2026-12-18" },
+      });
     await open();
     expect(tab("Settle up")?.getAttribute("aria-checked")).toBe("true");
-    expect(document.querySelector('a[href="/insights"]')).toBeNull();
     await press(tab("Look back"));
+    await vi.dynamicImportSettled();
+    await settle();
 
-    expect(document.querySelector('a[href="/insights"]')).not.toBeNull();
-    expect(document.querySelector('a[href="/insights/history?from=money"]')).not.toBeNull();
+    const tables = [...document.querySelectorAll("table")];
+    expect(tables.map((one) => one.getAttribute("aria-label"))).toEqual([
+      "Months of 2026",
+      "Months of 2025",
+    ]);
+    expect(words(tables[0])).toContain("December");
+    expect(words(tables[0])).toContain("so far");
+    expect(words(tables[0])).toContain("$6,600");
+    expect(words(tables[1])).not.toContain("so far");
     expect(heading("Your techs")).toBeUndefined();
   });
 

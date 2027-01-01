@@ -23,6 +23,7 @@ import { t } from "../../../i18n";
 import { ContactLinks, LoadingState, useNow } from "../../ui";
 import { freeToSend, type PanelTech, panelTechs } from "../assign";
 import { cancelLine } from "../cancel";
+import { editHead, messageLine } from "../edit";
 import { panelFooter } from "../footer";
 import { panelFacts, panelTitle } from "../head";
 import { isRefused } from "../hooks/use-job-detail";
@@ -36,6 +37,7 @@ import { ClosePhotoCard } from "./ClosePhotoCard";
 import { CloseQuestion } from "./CloseQuestion";
 import { CorrectionCards, CorrectionFooter } from "./CorrectionCards";
 import { EditBusyCheck, EditJobFooter, EditJobForm } from "./EditJob";
+import { EditJobSheet } from "./EditJobSheet";
 import { EmailsPart } from "./EmailsPart";
 import { ImportedJob } from "./ImportedJob";
 import { JobDetails } from "./JobDetails";
@@ -152,7 +154,10 @@ function footerProps(props: OpenJob, toSend: string[], sending: boolean) {
   };
 }
 
-type FormView = Pick<DrawerProps, "subject" | "title" | "back" | "footer" | "children">;
+type FormView = Pick<
+  DrawerProps,
+  "subject" | "title" | "facts" | "back" | "isForm" | "footerNote" | "footer" | "children"
+>;
 
 /** The form open in the job's place; null while the job itself shows. Of a refused job only a close stays. */
 function openForm(props: OpenJob, now: Date): FormView | null {
@@ -162,6 +167,16 @@ function openForm(props: OpenJob, now: Date): FormView | null {
   const toJob = refused
     ? t("jobs.close.back")
     : t("jobs.rowTitle", { type: panelTitle(job, ready), number: job.number });
+  if (edit?.open && ready && props.isNewLook) {
+    return {
+      subject: `${job.id} edit`,
+      isForm: true,
+      ...editHead(ready),
+      footerNote: messageLine(ready, userId),
+      footer: <EditJobFooter edit={edit} timeZone={timeZone} />,
+      children: <EditJobSheet edit={edit} timeZone={timeZone} />,
+    };
+  }
   if (edit?.open) {
     return {
       subject: `${job.id} edit`,

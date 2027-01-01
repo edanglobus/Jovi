@@ -64,7 +64,12 @@ function Details({ form }: { form: NewJobForm }) {
             errorPath="quotedPriceCents"
           />
         </div>
-        <QuestionRows form={form} />
+        <QuestionRows
+          fields={jobType?.fields ?? []}
+          values={draft.customFields}
+          errors={errors}
+          onChange={form.setCustomField}
+        />
         <div data-field="notes">
           <Textarea
             name="notes"

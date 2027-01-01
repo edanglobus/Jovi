@@ -3,7 +3,6 @@
 import type { FieldDefinition as Field, TypedFields } from "@jovi/shared";
 import { ChoiceChips, DrawerPair, Input, Select } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import type { NewJobForm } from "../hooks/use-new-job";
 
 function CustomField({
   field,
@@ -89,18 +88,23 @@ export function FieldInputs({
   return inputs.length === 1 ? inputs : <DrawerPair>{inputs}</DrawerPair>;
 }
 
-/** The same as rows of the form's card (B956). */
-export const QuestionRows = ({ form }: { form: NewJobForm }) =>
-  (form.jobType?.fields ?? []).map((field) => (
+/** The same as rows of a form's card (B956). */
+export const QuestionRows = ({
+  fields,
+  values,
+  errors,
+  onChange,
+}: Parameters<typeof FieldInputs>[0]) =>
+  fields.map((field) => (
     <div
       key={field.key}
       style={field.type === "boolean" ? { padding: "var(--space-md) var(--space-lg)" } : undefined}
     >
       <CustomField
         field={field}
-        value={form.draft.customFields[field.key]}
-        error={form.errors[`customFields.${field.key}`]}
-        onChange={(value) => form.setCustomField(field.key, value)}
+        value={values[field.key]}
+        error={errors[`customFields.${field.key}`]}
+        onChange={(value) => onChange(field.key, value)}
         isRow
       />
     </div>

@@ -10,6 +10,7 @@ import {
   type EditOption,
   jobLine,
   jobTypeOptions,
+  jobTypeProblem,
   movedTime,
   pushLine,
   shownLength,
@@ -57,14 +58,6 @@ function Select({
     </div>
   );
 }
-
-/** The job type's problem, or one of a field this list of types doesn't have (an older read). */
-const jobTypeProblem = ({ problems, fields }: EditJobView): string | undefined =>
-  problems.jobType ??
-  Object.entries(problems).find(
-    ([path]) =>
-      path.startsWith("customFields.") && !fields.some(({ key }) => path === `customFields.${key}`),
-  )?.[1];
 
 /** What the job type doesn't change: where, for how much, and what the tech should know. */
 function Extras({ edit, businessId }: { edit: EditJobView; businessId: string }) {
@@ -162,7 +155,7 @@ export function EditJobForm({
             label={t("jobs.edit.jobType")}
             value={draft.jobTypeId}
             options={jobTypeOptions(job, edit.jobTypes)}
-            error={jobTypeProblem(edit)}
+            error={jobTypeProblem(edit.problems, edit.fields)}
             onChange={edit.onJobType}
           />
           <FieldInputs

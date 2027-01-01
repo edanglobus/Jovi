@@ -2,16 +2,20 @@
 // beside them what is settled; or the way to look back.
 import type { ListedBalance } from "@jovi/shared";
 import { DayCard, EmptyState, Segmented } from "@jovi/ui/web";
+import { lazy, Suspense } from "react";
 import { t } from "../../../i18n";
 import { objects } from "../../brand";
+import { LoadingState } from "../../ui";
 import type { MoneyView } from "../hooks/use-money";
 import { useSettleDay } from "../hooks/use-settle-day";
 import { moneyBar } from "../money-look";
-import { LookBack } from "./LookBack";
 import { SettleGroups } from "./SettleGroups";
 import { SettlementHistory } from "./SettlementHistory";
 import { UnpaidGroup } from "./UnpaidGroup";
 import "../money.css";
+
+// Insights comes only once it is asked for.
+const MonthsBack = lazy(async () => ({ default: (await import("../../insights")).MonthsBack }));
 
 export type MoneyTab = "settle" | "look_back";
 
@@ -34,7 +38,17 @@ export function MoneyTabs({ tab, onTab }: { tab: MoneyTab; onTab: (tab: MoneyTab
 type BodyProps = { view: MoneyView; balances: ListedBalance[]; timeZone: string };
 
 export function NewMoneyBody({ isLookingBack, ...body }: BodyProps & { isLookingBack: boolean }) {
-  return <div className="money-page">{isLookingBack ? <LookBack /> : <OpenMoney {...body} />}</div>;
+  return (
+    <div className="money-page">
+      {isLookingBack ? (
+        <Suspense fallback={<LoadingState label={t("insights.loading")} />}>
+          <MonthsBack />
+        </Suspense>
+      ) : (
+        <OpenMoney {...body} />
+      )}
+    </div>
+  );
 }
 
 /** No techs and nobody who owes: what will come here. */

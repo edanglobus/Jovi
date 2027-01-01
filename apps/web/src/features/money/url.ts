@@ -32,8 +32,6 @@ export const opensTech = (search: MoneySearch | undefined): boolean =>
 
 export const moneyQuestionsHref = (businessId: string): string =>
   `/money?questions=open&business=${businessId}`;
-export const moneySettleHref = (businessId: string, techId: string): string =>
-  `/money?settle=${techId}&business=${businessId}`;
 /** One tech's balance with every open line. */
 export const moneyTechHref = (businessId: string, techId: string): string =>
   `/money?tech=${techId}&business=${businessId}`;
