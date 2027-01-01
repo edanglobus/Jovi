@@ -631,3 +631,38 @@ Money on the web (pictures 12 and 37):
 - [x] Given the techs, then there is one list, the largest amount first: each row says the jobs and who owes, its amount and Settle on one line; a settled tech stays as a row with no amount
 - [x] Given customers who didn't pay, then they are on the page, the longest wait first, with Mark paid; more than five open with one press
 - [x] Given a tech or Settle is pressed, then the panel's title says who owes how much once, the jobs come first with the tech's name in them and add up, and the button is at the bottom with one line on what it does. The words are "owes you" and "You owe", never "gives"
+
+Customers, Team and Find on the web, and the phone's Today:
+
+- [x] Given Team on the web, then each row says where the tech is now in the color of the step, their day on one line of 24 hours, and what they owe; in a phone's window the place stands under the name
+- [x] Given Find or the bell, then what needs the owner is first, with Assign on it; a notice never has the customer's name
+- [x] Given Invite a tech, then the real share of the business is the first choice and it says what the tech gets
+- [x] Given the phone's Today with no jobs, loading or offline, then the blue card, the steps and the money stay where they are. Offline is one line on every tab, and what waits for a connection is a list
+
+## Swiping and My schedule on the phone (B929, B949)
+
+- [x] Given a job in a list, when it is swiped, then at most two buttons show, with words; no money moves by a swipe alone, and each button is also on the job's page
+- [x] Given the first days, then one line says that a job can be swiped, until "Got it"
+- [x] Given My schedule, then seven days start today, a job still open from before is on top, the free time between two jobs is a line, and it never says that the day is over
+
+## Account, set-up, estimate, invoice, Insights (B959)
+
+- [x] Given Edit job, Look back, the first Insights, New estimate, an invoice or set-up on the web, then they match pictures 40, 42, 49 and 50
+- [x] Given the phone's log in, create account, business and account forms, then the fields are rows of white cards, and the main button is at the foot
+
+## Choosing several jobs on the phone (B943)
+
+- [x] Given Jobs, when Choose is pressed, then only open jobs show, each with a square; the button says how many: "Give 2 jobs"
+- [x] Given jobs were chosen, then Give lists who can take all of them, Time moves them, and Cancel jobs asks for one reason first. A job that could not be changed is named, the others are done
+
+## Filters on the web (B945)
+
+- [x] Given Filters, then When, Where it stands, Who did it and How they paid are side by side, and the button says how many jobs will show
+- [x] Given Pick days, then two months show, a first and a last day are picked with the mouse or the keys, and the list shows the jobs of those days
+
+## The review of the built look (B960)
+
+- [x] Given any page of the web at 1280 and 390 and any of the phone's 77 screens, in Light and Dark, then titles, cards and words start on the same lines, and one thing has one name on web and phone
+- [x] Given words in one line, then commas are between them, not dots; a job is "Rekey #1042" everywhere; the phone says "press"
+- [x] Given a page of the phone still reads, then it shows the shape of its rows; a screen reader hears what loads
+- [x] Given a button in a row of a table or a list, then it is light blue: Assign, Settle up, Mark paid
