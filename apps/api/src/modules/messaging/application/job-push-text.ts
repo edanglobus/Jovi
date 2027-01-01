@@ -17,7 +17,7 @@ const named: Partial<Record<NotificationCategory, (name: string) => string>> = {
 /** The same English as notifications.change.* in the apps' en.ts (B993). Without the job, the line is the second part. */
 const changed: Record<JobChange, { title: string; body: string }> = {
   assigned: { title: "You have a new job", body: "Open it to see what it is." },
-  moved: { title: "A job of yours went to someone else", body: "Nothing for you to do." },
+  moved: { title: "A job was taken off your list", body: "Nothing for you to do." },
   canceled: { title: "Your job was canceled", body: "Nothing for you to do." },
   changed: { title: "Your job changed", body: "Open it to see what's new." },
 };

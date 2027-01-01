@@ -23,6 +23,7 @@ import {
   isGoneCode,
   isRefused,
   monthBounds,
+  paidCents,
 } from "@jovi/shared";
 import { personName, t } from "../../i18n";
 import { jobsBusiness } from "../job-routes";
@@ -135,6 +136,7 @@ export function historyRow(
     day: "numeric",
     timeZone,
   }).format(new Date(item.start));
+  const paid = paidCents(item);
   return {
     id: item.id,
     title: t("history.rowTitle", { type: item.jobType.name, number: item.number }),
@@ -147,7 +149,7 @@ export function historyRow(
     ]
       .filter((part) => part !== null)
       .join(", "),
-    amount: owedAmount(item) ?? (item.amountCents === null ? "" : wholeDollars(item.amountCents)),
+    amount: owedAmount(item) ?? (paid === null ? "" : wholeDollars(paid)),
   };
 }
 

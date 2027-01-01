@@ -1,4 +1,4 @@
--- What a job_changed notice is about (B993): given to you, gone to someone else, canceled, or changed.
+-- What a job_changed notice is about (B993): given to you, taken off your list, canceled, or changed.
 -- One notice said "New, changed or canceled job" for all four. It is worked out as the notice is
 -- saved, in the change's own transaction: later the job may have moved on, and its old tech can no
 -- longer see it. Spec: agent-os/specs/2027-01-01-2030-qa-new-look
@@ -6,11 +6,14 @@
 set local lock_timeout = '5s';
 
 -- Null on notices from before this, and on every other category.
-alter table messaging.notifications add column job_change text
-  constraint notifications_job_change_known
-    check (job_change in ('assigned', 'moved', 'canceled', 'changed'));
+alter table messaging.notifications add column job_change text;
+alter table messaging.notifications add constraint notifications_job_change_known
+  check (job_change in ('assigned', 'moved', 'canceled', 'changed')) not valid;
 
--- What happened to the job for this tech, asked in the transaction that did it.
+insert into audit.columns (table_name, column_name, personal) values
+  ('messaging.notifications', 'job_change', false);
+
+-- What happened to the job for this tech (moved: someone else has it, or nobody yet), asked in the transaction that did it.
 create function jobs.change_for_tech(business uuid, job uuid, tech uuid) returns text
 language sql stable set search_path = '' as $$
   select case

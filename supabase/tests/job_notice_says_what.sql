@@ -77,20 +77,21 @@ select pg_temp.look('given', 'a1');
 select pg_temp.as_caller(pg_temp.id('a0'));
 insert into steps values ('move', dispatch.take_back_job(pg_temp.id('0a'), pg_temp.id('d3'), pg_temp.id('a2'), true) ->> 'outcome');
 insert into steps values ('edit', jobs.edit_job(pg_temp.id('0a'), pg_temp.id('d1'), '{"urgent": false}', true) ->> 'outcome');
+insert into steps values ('pull', dispatch.take_back_job(pg_temp.id('0a'), pg_temp.id('d1'), null, true) ->> 'outcome');
 insert into steps values ('cancel', jobs.cancel_job(pg_temp.id('0a'), pg_temp.id('d3'), 'Customer canceled') ->> 'outcome');
 select pg_temp.look('end', 'a1');
 select pg_temp.look('end', 'a2');
 
 select is((select array_agg(name || ' ' || outcome order by name) from steps),
-  array['cancel canceled', 'edit edited', 'give assigned', 'move taken_back'], 'The steps went through');
+  array['cancel canceled', 'edit edited', 'give assigned', 'move taken_back', 'pull taken_back'], 'The steps went through');
 select is(pg_temp.says('given a1', 'd3'), array['assigned'],
   'Given a job given to a tech, when they read the notice, then it says it is theirs now');
 select is(pg_temp.says('end a1', 'd3'), array['assigned', 'moved'],
   'Given the job went to someone else, then the old tech''s new notice says so, and the first stays as it was');
 select is(pg_temp.says('end a2', 'd3'), array['assigned', 'canceled'],
   'Given the job is canceled, then its new tech''s notices say given, then canceled');
-select is(pg_temp.says('end a2', 'd1'), array['-', 'changed'],
-  'Given an edit of a tech''s job, then the notice says changed, and one from before this says nothing');
+select is(pg_temp.says('end a2', 'd1'), array['-', 'changed', 'moved'],
+  'Given an edit of a tech''s job, then taken back with no tech yet, then the notices say changed and off their list, and one from before this says nothing');
 
 select pg_temp.as_caller(pg_temp.id('a1'));
 insert into answers select 'facts', messaging.notice_facts((n ->> 'id')::uuid)

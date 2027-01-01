@@ -32,7 +32,8 @@ describe("Close the job on one page", () => {
 
   it("Given a failed close, then everything typed is still there: only Cancel leaves the sheet", () => {
     const page = read("./hooks/use-close-page.ts");
-    const layout = read("../../app/_layout.tsx");
+    // One space between words, so a longer line that wraps reads the same.
+    const layout = read("../../app/_layout.tsx").replace(/\s+/g, " ");
 
     expect(page).not.toMatch(/setForm\(emptyCloseForm/);
     expect(layout).toContain(

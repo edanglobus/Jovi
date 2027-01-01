@@ -2062,7 +2062,7 @@ When you're done, tell me: how many jobs my file has, how many rows you wrote, t
   "notifications.says.job_reminder": "Your next job starts soon",
   "notifications.says.job_changed": "New, changed or canceled job",
   "notifications.change.assigned": "You have a new job",
-  "notifications.change.moved": "A job of yours went to someone else",
+  "notifications.change.moved": "A job was taken off your list",
   "notifications.change.canceled": "Your job was canceled",
   "notifications.change.changed": "Your job changed",
   "notifications.says.week_closed": "You're settled up with the business",

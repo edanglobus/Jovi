@@ -55,7 +55,7 @@ describe("changePushText", () => {
 
   it("Given the job went to someone else, when its old tech can't see it any more, then the push still says it is gone", () => {
     expect(changePushText("moved", null)).toEqual({
-      title: "A job of yours went to someone else",
+      title: "A job was taken off your list",
       body: "Nothing for you to do.",
     });
   });

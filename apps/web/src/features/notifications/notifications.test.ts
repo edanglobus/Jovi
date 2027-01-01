@@ -44,7 +44,7 @@ describe("plainRow", () => {
       }).title;
 
     expect(title("assigned")).toBe("You have a new job");
-    expect(title("moved")).toBe("A job of yours went to someone else");
+    expect(title("moved")).toBe("A job was taken off your list");
     expect(title("canceled")).toBe("Your job was canceled");
     expect(title("changed")).toBe("Your job changed");
   });

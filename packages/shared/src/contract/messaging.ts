@@ -42,7 +42,7 @@ export const notificationCategories = Object.keys(notificationAudience) as [
   ...NotificationCategory[],
 ];
 
-/** What a job_changed notice is about, for its reader (B993): given to them, gone to someone else, canceled, or edited. */
+/** What a job_changed notice is about, for its reader (B993): given to them, taken off their list, canceled, or edited. */
 export const jobChangeSchema = z.enum(["assigned", "moved", "canceled", "changed"]);
 export type JobChange = z.infer<typeof jobChangeSchema>;
 

@@ -150,7 +150,7 @@ describe("the list", () => {
 
     expect(inbox.rows().map((row) => row.title)).toEqual([
       "You have a new job",
-      "A job of yours went to someone else",
+      "A job was taken off your list",
       "Your job was canceled",
       "Your job changed",
     ]);
