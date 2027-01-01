@@ -541,7 +541,7 @@ describe("Address (B82, B207)", () => {
     await settle();
     await press(drawer()?.querySelector<HTMLElement>('[data-place="place_1"]'));
 
-    await type("address", "5200 McKinney Ave, Dallas, TX 75205 · Gate 2");
+    await type("address", "5210 McKinney Ave, Dallas, TX 75205");
     await choose("jobTypeId", DRAIN);
     await press(mainButton());
 

@@ -1,8 +1,21 @@
 // An address with what to pick under it: the customer's own properties first, then suggestions near the
 // business (B82, B626, B620).
-import type { CustomerProperty } from "@jovi/shared";
-import { Input, type InputProps } from "@jovi/ui/web";
-import type { CSSProperties, MouseEvent } from "react";
+import {
+  type AddressSuggestion,
+  addressWithNote,
+  type CustomerProperty,
+  pickedAddress,
+} from "@jovi/shared";
+import { cn, Input, type InputProps } from "@jovi/ui/web";
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  type MouseEvent,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { t } from "../../i18n";
 import { useSuggestions } from "./address-suggest";
 import { text } from "./styles";
@@ -58,6 +71,73 @@ function Properties({
   );
 }
 
+/** One suggestion: the street in strong text, then the rest of the address. */
+function Suggestion({
+  id,
+  place,
+  isActive,
+  onPick,
+}: {
+  id: string;
+  place: AddressSuggestion;
+  isActive: boolean;
+  onPick: () => void;
+}) {
+  return (
+    <button
+      id={id}
+      type="button"
+      role="option"
+      aria-selected={isActive}
+      // The arrows reach it from the field.
+      tabIndex={-1}
+      data-place={place.placeId}
+      onMouseDown={keepField}
+      onClick={onPick}
+      className={cn(
+        "m-0 box-border flex min-h-11 w-full cursor-pointer flex-wrap items-baseline gap-x-2 border-0 px-3.5 py-2.5 text-start font-sans text-body-small hover:bg-bg-hover",
+        isActive ? "bg-bg-hover" : "bg-transparent",
+      )}
+    >
+      <span className="min-w-0 font-[500] text-text-primary wrap-anywhere">
+        {place.mainText}
+        {place.secondaryText ? "," : null}
+      </span>
+      {place.secondaryText ? (
+        <span className="text-text-tertiary">{` ${place.secondaryText}`}</span>
+      ) : null}
+    </button>
+  );
+}
+
+/** Which row the arrows are on, and if the list is open. */
+function useListKeys(count: number, onChoose: (at: number) => void) {
+  const [isOpen, setOpen] = useState(true);
+  const [active, setActive] = useState(-1);
+  const isShown = isOpen && count > 0;
+  const at = active < count ? active : -1;
+  const show = (open: boolean) => {
+    setOpen(open);
+    setActive(-1);
+  };
+  const keys: Record<string, (() => void) | undefined> = {
+    ArrowDown: () => setActive((at + 1) % count),
+    ArrowUp: () => setActive(at <= 0 ? count - 1 : at - 1),
+    Enter: at >= 0 ? () => onChoose(at) : undefined,
+    Escape: () => show(false),
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    // While letters are put together (Hebrew marks, Asian scripts) the keys are the keyboard's own.
+    const act = isShown && !event.nativeEvent.isComposing ? keys[event.key] : undefined;
+    if (!act) return;
+    event.preventDefault();
+    // Escape closes the list, not the panel around it.
+    event.stopPropagation();
+    act();
+  };
+  return { isShown, active: at, show, onKeyDown };
+}
+
 export function AddressField({
   businessId,
   value,
@@ -65,46 +145,92 @@ export function AddressField({
   properties = [],
   onType,
   onPick,
+  onBlur,
   ...input
-}: Omit<InputProps, "value" | "onChange"> & {
+}: Omit<InputProps, "value" | "onChange" | "onKeyDown"> & {
   businessId: string;
   value: string;
   /** Picked or saved: nothing is suggested for it. */
   isKnown: boolean;
   properties?: readonly CustomerProperty[];
   onType: (address: string) => void;
+  /** Called again with the full address once it is read, unless the text was changed since. */
   onPick: (pick: AddressPick) => void;
 }) {
-  const { suggestions, isOff } = useSuggestions(businessId, value, isKnown);
+  // A street with its typed number has no place to send, but it was picked: no more rows for it.
+  const [numbered, setNumbered] = useState<string | null>(null);
+  const { suggestions, isOff, readFull } = useSuggestions(
+    businessId,
+    value,
+    isKnown || value === numbered,
+  );
+  const listId = useId();
+  const idOf = (at: number) => `${listId}-${at}`;
+  // The full address comes later: it goes to the form as it is then.
+  const now = useRef({ value, onPick });
+  useEffect(() => {
+    now.current = { value, onPick };
+  });
+
+  async function pick(place: AddressSuggestion) {
+    const { text, unit, isWhole } = pickedAddress(value, place);
+    if (!isWhole) {
+      setNumbered(text);
+      onType(text);
+      return;
+    }
+    const { placeId } = place;
+    onPick({ text, placeId });
+    const full = await readFull(placeId, value);
+    if (full && now.current.value === text) {
+      now.current.onPick({ text: addressWithNote(full, unit), placeId });
+    }
+  }
+  const list = useListKeys(suggestions.length, (at) => {
+    const place = suggestions[at];
+    if (place) void pick(place);
+  });
+
   return (
     <div>
       <Input
         {...input}
         {...(isOff && !input.hint && { hint: t("newJob.address.off") })}
         autoComplete="off"
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={list.isShown}
+        aria-controls={list.isShown ? listId : undefined}
+        aria-activedescendant={list.isShown && list.active >= 0 ? idOf(list.active) : undefined}
         value={value}
-        onChange={(event) => onType(event.target.value)}
+        onChange={(event) => {
+          list.show(true);
+          onType(event.target.value);
+        }}
+        onKeyDown={list.onKeyDown}
+        onBlur={(event) => {
+          list.show(false);
+          onBlur?.(event);
+        }}
       />
       <Properties choices={properties} onPick={onType} />
-      {suggestions.length > 0 ? (
-        <ul aria-label={t("newJob.address.suggestions")} style={listStyle}>
-          {suggestions.map(({ placeId, mainText, secondaryText }) => {
-            const full = secondaryText ? `${mainText}, ${secondaryText}` : mainText;
-            return (
-              <li key={placeId}>
-                <button
-                  type="button"
-                  data-place={placeId}
-                  onMouseDown={keepField}
-                  onClick={() => onPick({ text: full, placeId })}
-                  style={choiceStyle}
-                >
-                  {full}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+      {list.isShown ? (
+        <div
+          id={listId}
+          role="listbox"
+          aria-label={t("newJob.address.suggestions")}
+          className="mt-1 overflow-clip rounded-control border border-solid border-border-default bg-bg-surface"
+        >
+          {suggestions.map((place, at) => (
+            <Suggestion
+              key={place.placeId}
+              id={idOf(at)}
+              place={place}
+              isActive={at === list.active}
+              onPick={() => void pick(place)}
+            />
+          ))}
+        </div>
       ) : null}
     </div>
   );

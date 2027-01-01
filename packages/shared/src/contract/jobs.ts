@@ -2721,6 +2721,10 @@ export const resolveAddress = defineRoute({
     businessId: z.uuid(),
     placeId: placeIdSchema.describe("From suggestAddresses"),
     sessionToken: addressSessionToken,
+    language: z
+      .enum(["en", "he"])
+      .optional()
+      .describe("The language the address was typed in. Not sent: English"),
   }),
   response: { status: 200, schema: z.object({ address: resolvedAddressSchema }) },
   errors: [

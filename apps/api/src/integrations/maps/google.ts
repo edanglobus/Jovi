@@ -1,5 +1,6 @@
 // Google Places API (New) adapter (ADR 0019). Tests pass a fake fetch; nothing here may log the
 // key, the typed text or an answer.
+import { addressLanguage } from "@jovi/shared";
 import { countriesOf } from "./countries";
 import {
   type AddressSuggestionResult,
@@ -61,12 +62,28 @@ const nearPart = (near: SuggestInput["near"]) => {
   return { origin: center, locationBias: { circle: { center, radius: NEAR_METERS } } };
 };
 
+/** English is what Google answers in when nothing is sent; its code for Hebrew is the old one. */
+const HEBREW = "iw";
+
 const reasonFor = (status: number): MapsFailReason =>
   status === 401 || status === 403 ? "not_allowed" : "unavailable";
 
+interface Found {
+  place: AddressSuggestionResult;
+  isNear: boolean;
+}
+
+/** Google's order is how well each one fits, so the first stays; of the rest, the near ones first. */
+function bestThenNear([best, ...rest]: Found[]): AddressSuggestionResult[] {
+  if (!best) return [];
+  const near = rest.filter(({ isNear }) => isNear);
+  const far = rest.filter(({ isNear }) => !isNear);
+  return [best, ...near, ...far].map(({ place }) => place);
+}
+
 /** Place predictions only, first 5. Query predictions ("pizza near 7th ave") have no place. */
 function placesOf(body: AutocompleteAnswer, status: number): AddressSuggestionResult[] {
-  const found: { place: AddressSuggestionResult; meters: number }[] = [];
+  const found: Found[] = [];
   for (const suggestion of body.suggestions ?? []) {
     const place = suggestion.placePrediction;
     if (!place) continue;
@@ -81,13 +98,11 @@ function placesOf(body: AutocompleteAnswer, status: number): AddressSuggestionRe
         mainText,
         secondaryText: typeof secondaryText === "string" ? secondaryText : null,
       },
-      // Left out when it is not known (or nothing was asked near): Google's own order stays.
-      meters:
-        typeof place.distanceMeters === "number" ? place.distanceMeters : Number.MAX_SAFE_INTEGER,
+      isNear: typeof place.distanceMeters === "number" && place.distanceMeters <= NEAR_METERS,
     });
     if (found.length === maxSuggestions) break;
   }
-  return found.sort((a, b) => a.meters - b.meters).map(({ place }) => place);
+  return bestThenNear(found);
 }
 
 export function createGoogleMapsProvider({ apiKey, fetch }: GoogleOptions): MapsProvider {
@@ -118,6 +133,7 @@ export function createGoogleMapsProvider({ apiKey, fetch }: GoogleOptions): Maps
           input: text,
           sessionToken,
           includedRegionCodes: countries,
+          ...(addressLanguage(text) === "he" && { languageCode: HEBREW }),
           ...types,
           ...nearPart(near),
         }),
@@ -127,8 +143,9 @@ export function createGoogleMapsProvider({ apiKey, fetch }: GoogleOptions): Maps
       return placesOf(body, answer.status);
     },
 
-    async resolve({ placeId, sessionToken }) {
+    async resolve({ placeId, sessionToken, language = "en" }) {
       const query = new URLSearchParams({ sessionToken });
+      if (language === "he") query.set("languageCode", HEBREW);
       const answer = await call(`${base}/places/${encodeURIComponent(placeId)}?${query}`, {
         method: "GET",
         headers: { "X-Goog-Api-Key": apiKey, "X-Goog-FieldMask": FIELD_MASK },

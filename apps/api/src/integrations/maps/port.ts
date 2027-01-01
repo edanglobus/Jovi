@@ -22,17 +22,24 @@ export interface SuggestInput {
   text: string;
   sessionToken: string;
   kind?: PlaceKind | undefined;
-  /** The closest to it come first (B626). */
+  /** The best match first, then the ones around it (B626, B991). */
   near?: { lat: number; lng: number } | undefined;
   /** Only places in these (B884): lowercase codes, such as `us`. Not set: the US. */
   countries?: readonly string[] | undefined;
+}
+
+export interface ResolveInput {
+  placeId: string;
+  sessionToken: string;
+  /** Of the answered text; English when not set. */
+  language?: "en" | "he" | undefined;
 }
 
 export interface MapsProvider {
   /** At most 5. The session token groups one search and its pick for billing. */
   suggest(input: SuggestInput): Promise<AddressSuggestionResult[]>;
   /** null: the place is unknown. */
-  resolve(input: { placeId: string; sessionToken: string }): Promise<PlaceAddress | null>;
+  resolve(input: ResolveInput): Promise<PlaceAddress | null>;
 }
 
 /**

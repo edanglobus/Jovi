@@ -233,13 +233,15 @@ describe("Customer and address", () => {
     expect(lookupPhone("512201")).toBeNull();
   });
 
-  it("Given a picked suggestion, then its `placeId` is sent; given the text is changed after, then none is", () => {
+  it("Given a picked suggestion, then its `placeId` is sent, also with an apt added after it (B991); given the text is changed, then none is", () => {
     const pick = { street: "12 Oak St, Austin", placeId: "place_1" };
     const picked = fillFromPick(filled(), pick);
 
-    const changed = withStreet(picked, "12 Oak St, Austin 2");
+    const added = withStreet(picked, "12 Oak St, Austin, Apt 2");
+    const changed = withStreet(added, "14 Oak St, Austin");
 
     expect(bodyOf(picked).placeId).toBe("place_1");
+    expect(bodyOf(added)).toMatchObject({ placeId: "place_1" });
     expect(bodyOf(changed)).not.toHaveProperty("placeId");
   });
 });

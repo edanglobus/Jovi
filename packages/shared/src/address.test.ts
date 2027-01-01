@@ -1,6 +1,13 @@
 // Spec: agent-os/specs/2026-12-22-1300-web-new-job-fields (B366): one joining rule for both apps.
 import { describe, expect, it } from "vitest";
-import { addressWithNote, lacksStreetNumber } from "./index";
+import {
+  addressLanguage,
+  addressWithNote,
+  keepsPick,
+  lacksStreetNumber,
+  pickedAddress,
+  withoutUnit,
+} from "./index";
 
 describe("addressWithNote", () => {
   it('Given a street and an apt note, when `addressWithNote` joins them, then it gives "<street> · <note>", both trimmed; a blank note gives the street alone', () => {
@@ -32,5 +39,84 @@ describe("lacksStreetNumber", () => {
     ];
 
     expect(fine.filter(lacksStreetNumber)).toEqual([]);
+  });
+});
+
+// Spec: agent-os/specs/2027-01-01-2000-better-address-suggestions (B991)
+describe("withoutUnit", () => {
+  it.each([
+    ["412 7th Ave Apt 4B", "412 7th Ave", "Apt 4B"],
+    ["412 7th Ave, apt. 4, Brooklyn", "412 7th Ave, Brooklyn", "apt. 4"],
+    ["412 7th Ave #12 Brooklyn", "412 7th Ave Brooklyn", "#12"],
+    ["9 Oak Ave suite B", "9 Oak Ave", "suite B"],
+    ["הרצל 12 דירה 4, חיפה", "הרצל 12, חיפה", "דירה 4"],
+  ])("Given %s, then the unit is left out of the search", (typed, address, unit) => {
+    expect(withoutUnit(typed)).toEqual({ address, unit });
+  });
+
+  it.each([
+    "1 Main St, Miami, FL 33101",
+    "12 Unity St",
+    "unit 4",
+    "412 7th Ave Apt",
+    "5 Steele St",
+  ])("Given %s, then nothing is left out", (typed) => {
+    expect(withoutUnit(typed)).toEqual({ address: typed, unit: "" });
+  });
+});
+
+describe("pickedAddress", () => {
+  const street = (mainText: string, secondaryText: string | null = "Brooklyn, NY") => ({
+    mainText,
+    secondaryText,
+  });
+
+  it("Given a typed unit, then it comes back after the picked address", () => {
+    expect(pickedAddress("412 7th ave apt 4b", street("412 7th Ave"))).toEqual({
+      text: "412 7th Ave, Brooklyn, NY · apt 4b",
+      unit: "apt 4b",
+      isWhole: true,
+    });
+  });
+
+  it.each([
+    ["412 7th", "7th Ave", "412 7th Ave, Brooklyn, NY"],
+    ["12 main", "Main St", "12 Main St, Brooklyn, NY"],
+    ["הרצל 12", "הרצל", "הרצל 12, Brooklyn, NY"],
+  ])(
+    "Given %s and the street %s alone, then the number stays and the place is not whole",
+    (typed, main, text) => {
+      expect(pickedAddress(typed, street(main))).toMatchObject({ text, isWhole: false });
+    },
+  );
+
+  it.each([
+    ["12 main", "120 Main St"],
+    ["412 7th", "Starbucks"],
+    ["main", "Main St"],
+    ["kefar tavor", "Kfar Tavor"],
+  ])("Given %s and %s, then the pick is as Google has it", (typed, main) => {
+    expect(pickedAddress(typed, street(main, null))).toEqual({
+      text: main,
+      unit: "",
+      isWhole: true,
+    });
+  });
+});
+
+describe("keepsPick", () => {
+  it("Given text added after the pick, then it is kept; given another address, then it is not", () => {
+    const picked = "412 7th Ave, Brooklyn, NY";
+    const kept = [picked, `${picked},`, `${picked} Apt 4`, `${picked} · Gate 2`];
+    const lost = ["412 7th Ave, Brooklyn", `${picked}C`, "9 Oak Ave", ""];
+
+    expect(kept.map((typed) => keepsPick(picked, typed))).toEqual(kept.map(() => true));
+    expect(lost.map((typed) => keepsPick(picked, typed))).toEqual(lost.map(() => false));
+  });
+});
+
+describe("addressLanguage", () => {
+  it("Given Hebrew letters, then Hebrew; else English", () => {
+    expect([addressLanguage("הרצל 12"), addressLanguage("Herzl 12")]).toEqual(["he", "en"]);
   });
 });

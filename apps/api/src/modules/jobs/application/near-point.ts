@@ -6,7 +6,7 @@ import type { AddressFinder, AddressSearchBy, Point, UsualAreas } from "./ports"
 const KEEP_MS = 10 * 60_000;
 const MAX_KEPT = 1_000;
 /** Only the order waits on this: a slow lookup answers the next ask instead. */
-const MAX_WAIT_MS = 1_500;
+const MAX_WAIT_MS = 500;
 
 interface Deps {
   addresses: AddressFinder;

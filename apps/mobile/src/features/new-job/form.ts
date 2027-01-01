@@ -16,6 +16,7 @@ import {
   isLastAddress,
   type JobType,
   jobLengthMinutesSchema,
+  keepsPick,
   type LeadSource,
   leadSources,
   oneLine,
@@ -67,7 +68,7 @@ export const draftSchema = z
     assignTo: z.object({ id: z.uuid(), name: z.string() }).nullable().default(null),
     /** A few techs (B858): who gets the offer. */
     offerTo: z.array(z.object({ id: z.uuid(), name: z.string() })).default([]),
-    /** The suggestion the street came from (B207); sent only while the street is unchanged. */
+    /** The suggestion the street came from (B207); sent only while the street starts with it. */
     picked: z.object({ placeId: z.string(), street: z.string() }).nullable().default(null),
     /** The number the job was last sent for (B379): it may be made, even with no answer. */
     sentFor: z.string().nullable().default(null),
@@ -214,11 +215,11 @@ export const draftLength = (draft: NewJobDraft, jobType: JobType): number =>
 export const lengthChips = (draft: NewJobDraft, jobType: JobType): LengthChip[] =>
   lengthChipsFor(draftLength(draft, jobType));
 
-/** A new street keeps the pick only when it is the picked street. */
+/** A new street keeps the pick while it starts with the picked one, e.g. with ", Apt 4" added (B991). */
 export const withStreet = (draft: NewJobDraft, street: string): NewJobDraft => ({
   ...draft,
   street,
-  picked: street === draft.street ? draft.picked : null,
+  picked: draft.picked && keepsPick(draft.picked.street, street) ? draft.picked : null,
 });
 
 /** Fills the street from an address row; placeId null (the past address row) sends no place. */
@@ -366,9 +367,11 @@ export function toCreateBody(
     // Always the shown length, so the job is booked for what the owner saw.
     durationMinutes: draftLength(draft, options.jobType),
     allowOpenJob: options.allowOpenJob ?? false,
-    // Only while the street is the picked one; the API looks the place up (B207).
+    // Only while the street starts with the picked one; the API looks the place up (B207).
     placeId:
-      draft.picked && oneLine(draft.picked.street) === street ? draft.picked.placeId : undefined,
+      draft.picked && keepsPick(oneLine(draft.picked.street), street)
+        ? draft.picked.placeId
+        : undefined,
   };
   // Leave out what was not typed, so the body is what the owner gave.
   return Object.fromEntries(
