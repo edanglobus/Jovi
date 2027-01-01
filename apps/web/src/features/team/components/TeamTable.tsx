@@ -172,12 +172,14 @@ export function TeamTable({
         beside: true,
       }}
       card={(row) => ({
-        start: <Name row={row} hasPicture={today !== null} />,
+        // In the new look where they are stands under the name.
+        start: today ? (
+          <DataTableText avatar={row.name} top={row.name} bottom={<Now row={row} />} />
+        ) : (
+          <Name row={row} />
+        ),
         end: balances && <Owes balances={balances} row={row} />,
-        // Two lines in a phone's window (B958).
-        ...(today
-          ? { note: <Now row={row} /> }
-          : { note: row.share, status: <Status row={row} /> }),
+        ...(!today && { note: row.share, status: <Status row={row} /> }),
       })}
       next={next}
       outline={next !== undefined}

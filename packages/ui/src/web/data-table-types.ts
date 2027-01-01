@@ -70,6 +70,8 @@ export type DataTableAction = {
   label: string;
   /** Read aloud, with the row in it ("Assign tech to Kevin Brooks"). */
   name: string;
+  /** Light blue, as a button in a row of the new look. */
+  isSoft?: boolean;
 } & (
   | {
       onSelect: () => void;

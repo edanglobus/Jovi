@@ -6,7 +6,7 @@ import { t } from "../../../i18n";
 import { useIsNewLook } from "../../new-look";
 import { usualPrice } from "../../ui";
 import type { JobTypesReads } from "../hooks/use-job-types";
-import { cardShareText, shareText } from "../job-types";
+import { cardShareText, type Share, shareText } from "../job-types";
 
 type Open = (jobType: JobType, startsAtPrice?: boolean) => void;
 
@@ -27,6 +27,10 @@ function Price({ jobType, onOpen }: { jobType: JobType; onOpen: Open }) {
     </TextLink>
   );
 }
+
+/** In the new look the usual share is said once, under the cards. */
+const cardNote = (share: Share, isNewLook: boolean) =>
+  isNewLook && share.kind === "default" ? undefined : cardShareText(share);
 
 /** The last cell: the arrow says the row opens. */
 function LastCell({ children }: { children: ReactNode }) {
@@ -131,7 +135,7 @@ export function JobTypesTable({
         card={(jobType) => ({
           start: <span className="job-types-name">{jobType.name}</span>,
           end: <Price jobType={jobType} onOpen={onOpen} />,
-          note: seesShare ? cardShareText(reads.shareOf(jobType)) : undefined,
+          note: seesShare ? cardNote(reads.shareOf(jobType), isNewLook) : undefined,
         })}
         empty={
           <EmptyState title={t("settings.jobTypes.none")} body={t("settings.jobTypes.noneBody")} />

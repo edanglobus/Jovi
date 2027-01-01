@@ -1,10 +1,12 @@
 // The two-line cell of the web DataTable (design/v4/jobs-table.png): apps can't style with classes.
+import type { ReactElement } from "react";
 import { Avatar } from "./Avatar";
 import { cn } from "./cn";
 
 export type DataTableTextProps = {
   top: string;
-  bottom?: string;
+  /** Words, or words with a color of their own. */
+  bottom?: string | ReactElement | undefined;
   /** Colors the last line: error (late) or warning (unpaid). */
   tone?: "error" | "warning";
   /** Grays `top` ("No charge"). */
@@ -46,7 +48,7 @@ function Lines({ top, bottom, tone, muted }: Omit<DataTableTextProps, "avatar">)
       </span>
       {bottom === undefined ? null : (
         <span
-          title={bottom}
+          {...(typeof bottom === "string" && { title: bottom })}
           className={cn("truncate text-[13px] font-[400] leading-5 text-text-tertiary", toned)}
         >
           {bottom}

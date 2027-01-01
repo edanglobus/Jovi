@@ -3,6 +3,7 @@ import { ButtonLink, GroupCard, ListRow } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { type CloseRights, closeShown } from "../../jobs";
 import { moneyQuestionsHref } from "../../money";
+import { useIsNewLook } from "../../new-look";
 import { AppLink, moneySettleHref, UNPAID_JOBS_HREF } from "../../ui";
 import type { OpenTodayJob } from "../hooks/use-today-job";
 import { type NeedItem, needItems, needText, unpaidText } from "../today";
@@ -27,7 +28,7 @@ function LinkTo({ href, label, name }: { href: string; label: string; name: stri
   return (
     <ButtonLink
       href={href}
-      variant="secondary"
+      variant={useIsNewLook() ? "soft" : "secondary"}
       size="sm"
       aria-label={name}
       render={<AppLink href={href}>{label}</AppLink>}

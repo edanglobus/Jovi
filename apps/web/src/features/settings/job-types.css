@@ -140,6 +140,12 @@
 }
 
 @media (width < 600px) {
+  [data-new-look="on"] .job-types :is(.job-types-name, .job-types-price) {
+    font-size: 15px;
+    line-height: 20px;
+    font-weight: 600;
+  }
+
   [data-background="servlex"] .job-types :is(.job-types-head > div, .job-types-foot) {
     padding-inline: 4px;
   }

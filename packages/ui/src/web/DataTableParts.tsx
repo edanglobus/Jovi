@@ -75,7 +75,7 @@ export function ActionButton({
   action: DataTableAction;
   isSoft?: boolean;
 }) {
-  const variant = isSoft ? "soft" : "secondary";
+  const variant = (action.isSoft ?? isSoft) ? "soft" : "secondary";
   if (action.href !== undefined) {
     return (
       <ButtonLink href={action.href} variant={variant} size="sm" aria-label={action.name}>
