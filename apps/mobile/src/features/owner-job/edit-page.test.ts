@@ -16,7 +16,8 @@ import {
 import { A, JOB, JOB_STATES, job, NOW, ownerApi } from "./fake-owner-job";
 import { OwnerJobEditScreen } from "./screens/OwnerJobEditScreen";
 
-vi.mock("../appearance", () => ({ useIsNewLook: () => false }));
+const look = vi.hoisted(() => ({ isNew: false }));
+vi.mock("../appearance", () => ({ useIsNewLook: () => look.isNew }));
 vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
 vi.mock("react-native", async () => (await import("../../../test/screen.fake")).reactNative());
 vi.mock("react-native-safe-area-context", async () =>
@@ -65,6 +66,7 @@ const typePrice = async (page: Page) => {
 
 beforeEach(() => start(NOW));
 afterEach(async () => {
+  look.isNew = false;
   await leave();
   vi.useRealTimers();
 });
@@ -117,6 +119,27 @@ describe("Edit job", () => {
     expect(page.reads(FAILED, SAVE)).toBe(true);
     expect(page.field("Price")?.value).toBe("150");
     expect(seen.router.back).not.toHaveBeenCalled();
+  });
+
+  // B957, picture 09
+  it("Given the new look, when Starts is pressed, then the day's hours show with who is free, and the picked one is saved", async () => {
+    look.isNew = true;
+    const { page, api } = await openEdit();
+
+    await page.press("Starts");
+    const sheet = page.parts("BottomSheet")[0]?.title;
+    const hours = page.words().filter((word) => /^\d+:00 [AP]M$/.test(word));
+    await page.press("8:00 PM");
+    await page.press("Start at 8:00 PM");
+    const isOpen = page.has("BottomSheet");
+    await page.press(SAVE);
+
+    expect(sheet).toBe("When does it start?");
+    expect(hours.length).toBeGreaterThan(3);
+    expect(isOpen).toBe(false);
+    expect(api.asked("editJob")[0]?.body).toMatchObject({
+      scheduledAt: expect.stringMatching(/T\d\d:00:00.000Z$/),
+    });
   });
 
   // Holds before B643 too: a guard.

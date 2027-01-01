@@ -353,11 +353,12 @@ const listParts = {
   ActionTiles: ({ actions: tiles }: Props) =>
     (tiles as Props[]).map((one) => host("ActionTile", one, null)),
   AnswerTiles: ({ answers, onAnswer, disabled, picked }: Props) =>
-    (answers as { id: string; label: string }[]).map(({ id, label }) =>
+    (answers as { id: string; label: string; line?: string }[]).map(({ id, label, line }) =>
       host(
         "Button",
         {
           disabled,
+          ...(line !== undefined && { line }),
           onPress: () => (onAnswer as (id: string) => void)(id),
           ...(picked !== undefined && { "aria-checked": picked === id }),
         },
@@ -620,6 +621,7 @@ export async function shell() {
 export const pickerField = () => ({
   PillRow: ({ label, text, onPress }: Props) =>
     host("Button", { label, value: text, onPress }, null),
+  usePhonePicker: () => ({ open: () => undefined, element: null }),
   /** Typed as "2026-12-28"; the real one opens the phone's picker. */
   PickerField: ({ label, text, error, onPick }: Props) =>
     host(

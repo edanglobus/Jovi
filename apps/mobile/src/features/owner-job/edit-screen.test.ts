@@ -166,7 +166,7 @@ describe("Edit job on the phone, the whole page", () => {
     const words = page.words();
     expect(words.indexOf("412 Elm St")).toBeLessThan(words.indexOf("What is it?"));
     expect(page.field("Day")).toBeDefined();
-    expect(page.field("Starts")).toBeDefined();
+    expect(page.canPress("Starts")).toBe(true);
     expect(page.has("LengthChips")).toBe(false);
     await page.press("Takes");
     expect(page.has("LengthChips")).toBe(true);

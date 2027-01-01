@@ -6,7 +6,14 @@ import { useColors } from "../look";
 import { useRoomy } from "../use-roomy";
 import { DimmingPressable } from "./PressArea";
 
-export type AnswerTile<Id extends string> = { id: Id; label: string };
+export type AnswerTile<Id extends string> = {
+  id: Id;
+  label: string;
+  /** Small, under the label: who is free at that hour. */
+  line?: string | undefined;
+  /** The line says something is in the way. It can still be picked. */
+  isWarning?: boolean;
+};
 export type AnswerTilesProps<Id extends string> = {
   /** The question, for a screen reader. */
   label: string;
@@ -15,6 +22,8 @@ export type AnswerTilesProps<Id extends string> = {
   disabled?: boolean;
   /** The answer that is on its way. */
   working?: Id | null;
+  /** Always three in a row, each as wide as the others: one of several groups under each other. */
+  inThrees?: boolean;
   /** On a form: the answer so far, null for none. */
   picked?: Id | null;
 };
@@ -24,24 +33,63 @@ const tileWords = (isPicked: boolean, isOff: boolean) => {
   return isOff ? "text-text-tertiary" : "text-text-primary";
 };
 
+const lineWords = (isPicked: boolean, isWarning: boolean) => {
+  if (isPicked) return "text-text-on-action";
+  return isWarning ? "text-status-danger" : "text-text-secondary";
+};
+
+function TileWords({
+  words,
+  line,
+  isPicked,
+  isOff,
+  isWarning,
+}: {
+  words: string;
+  line: string | undefined;
+  isPicked: boolean;
+  isOff: boolean;
+  isWarning: boolean;
+}) {
+  const roomy = useRoomy();
+  return (
+    <View className="shrink items-center">
+      <Text className={`text-center font-sans text-body font-[600] ${tileWords(isPicked, isOff)}`}>
+        {words}
+      </Text>
+      {line ? (
+        <Text
+          numberOfLines={roomy ? 1 : undefined}
+          className={`text-center font-sans text-caption ${lineWords(isPicked, isWarning)}`}
+        >
+          {line}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
 export function AnswerTiles<Id extends string>({
   label,
   answers,
   onAnswer,
   disabled = false,
   working = null,
+  inThrees = false,
   picked,
 }: AnswerTilesProps<Id>) {
   const { text } = useColors();
   const roomy = useRoomy();
-  const row = answers.length > 4 ? "basis-[30%]" : "basis-[45%]";
+  const row = inThrees || answers.length > 4 ? "basis-[30%]" : "basis-[45%]";
+  // Empty places end a row that isn't full.
+  const empty = inThrees && roomy ? (3 - (answers.length % 3)) % 3 : 0;
   return (
     <View
       role={picked === undefined ? "group" : "radiogroup"}
       aria-label={label}
       className="flex-row flex-wrap gap-2.5"
     >
-      {answers.map(({ id, label: words }) => {
+      {answers.map(({ id, label: words, line, isWarning = false }) => {
         const isPicked = picked === id;
         const isOff = disabled && working !== id;
         return (
@@ -53,17 +101,16 @@ export function AnswerTiles<Id extends string>({
             aria-disabled={disabled}
             disabled={disabled}
             onPress={() => onAnswer(id)}
-            className={`min-h-14 grow flex-row items-center justify-center gap-2 rounded-[16px] px-2 py-3 ${isPicked ? "bg-action-primary" : "bg-bg-card"} ${roomy ? row : "basis-full"}`}
+            className={`${line === undefined ? "min-h-14" : "min-h-12"} grow flex-row items-center justify-center gap-2 rounded-[16px] px-2 ${line === undefined ? "py-3" : "py-1.5"} ${isPicked ? "bg-action-primary" : "bg-bg-card"} ${roomy ? row : "basis-full"}`}
           >
             {working === id ? <ActivityIndicator color={text.secondary} /> : null}
-            <Text
-              className={`text-center font-sans text-body font-[600] ${tileWords(isPicked, isOff)}`}
-            >
-              {words}
-            </Text>
+            <TileWords {...{ words, line, isPicked, isOff, isWarning }} />
           </DimmingPressable>
         );
       })}
+      {["a", "b"].slice(0, empty).map((place) => (
+        <View key={place} aria-hidden className={`grow px-2 ${row}`} />
+      ))}
     </View>
   );
 }

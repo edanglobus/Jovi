@@ -1157,6 +1157,7 @@ export {
 } from "./format/notice-job";
 export { shortAddress } from "./format/short-address";
 export { type FoundPart, foundPart } from "./found-part";
+export { type DayPart, type FreeHour, freeHours } from "./free-hours";
 // Get started card rules both apps use (B330).
 export { getStartedNext, showsMinutes } from "./get-started";
 // Help screens (B328).
