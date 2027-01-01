@@ -584,3 +584,13 @@ Pictures 20, 29 and 34, approved 2026-12-30. Edan, 2027-01-01: closing New job r
 - [x] Given they have a job that is not over, then it says when right away, with Open it in a new tab
 - [x] Given a picked free spot, then over the hours "Dana, free from 11:15 AM", and the button says "Send to Dana"; a busy one is said in orange
 - [x] Given the last questions, then price, the job's own questions and Before you go in are rows of one white card
+
+On the phone (pictures 20 and 29):
+
+- [x] Given New job opens, then it is empty; a job left half typed waits in Not finished
+- [x] Given something is typed in the search, then New customer is the first line
+- [x] Given a customer, then one card with name, number and address and one Change: first the address, then Search again
+- [x] Given they have a job that is not over, then it says when before a second one is made
+- [x] Given the rest, then the times slide in one row, and one card says who goes and the price, each with Change
+- [x] Given Change on who goes, then one list has everyone free, the person, nobody yet, and each tech with "Free now" or what they are on
+- [x] Given More, then Urgent is first and a switch, and apartment, email and tax are rows of one card

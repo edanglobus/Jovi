@@ -48,6 +48,7 @@ export function WhenPills({ form, draft }: { form: Fields; draft: NewJobDraft })
         picked={pickedWhen(times, draft)}
         onPick={pick}
         error={errors.scheduledAt}
+        oneLine
       />
       {isElsewhere && draft.scheduledAt ? (
         <FormNote>

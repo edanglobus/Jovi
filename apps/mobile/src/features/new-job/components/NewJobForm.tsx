@@ -1,7 +1,7 @@
 // New job (design/v4/new-job-any-order/phone.png): what the caller says, in any order, in a sheet with the main
 // button under it. It knows no route, no list of businesses and no role: `form` says what to show.
 // Spec: agent-os/specs/2026-12-27-1120-new-job-any-order. Logic: ../hooks/use-new-job.ts
-import type { MissingPart } from "@jovi/shared";
+import { firstNameOf, type MissingPart } from "@jovi/shared";
 import { NewGroups, SheetPage, space } from "@jovi/ui";
 import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from "react";
 import { type ScrollView, View } from "react-native";
@@ -10,7 +10,8 @@ import { t } from "../../../i18n";
 import { useIsNewLook } from "../../appearance";
 import { draftWords } from "../draft-saver";
 import type { NewJobForm as Form } from "../hooks/use-new-job";
-import { techRows } from "../who";
+import { openJobText } from "../open-job";
+import { techRows, whoCard } from "../who";
 import { BusyDialog } from "./BusyDialog";
 import { CustomerRows, type FieldRef } from "./CustomerRows";
 import { JobTypeRow } from "./JobTypeRow";
@@ -27,9 +28,16 @@ import { WhenRow } from "./WhenRow";
 import { WhoCard } from "./WhoCard";
 import { useWhoPart } from "./WhoIsIt";
 
-function HasOpenJob({ form }: { form: Pick<Form, "openJob" | "customer"> }) {
-  if (!form.openJob) return null;
+function HasOpenJob({ form }: { form: Pick<Form, "openJob" | "customer" | "nextJobAt" | "zone"> }) {
   const name = form.customer?.name ?? t("newJob.openJob.someone");
+  const { nextJobAt, zone } = form;
+  if (!form.openJob) {
+    return nextJobAt && zone.timeZone ? (
+      <OpenJobWarning
+        title={openJobText(firstNameOf(name), nextJobAt, new Date(), zone.timeZone)}
+      />
+    ) : null;
+  }
   return (
     <OpenJobWarning title={t("newJob.openJob.title", { name })} body={t("newJob.openJob.body")} />
   );
@@ -96,7 +104,7 @@ export function NewJobForm({
       case "time":
         return form.showProblems();
       case "who":
-        return goTo("who");
+        return isNewLook ? setSheet("techs") : goTo("who");
     }
   };
   // The job is made, or nothing is typed: there is nothing to ask.
@@ -150,7 +158,7 @@ export function NewJobForm({
               mark={mark}
               warning={<HasOpenJob form={form} />}
               onAllTypes={() => setSheet("types")}
-              onAllTechs={() => setSheet("techs")}
+              onWho={() => setSheet("techs")}
             />
           </>
         ) : null}
@@ -182,6 +190,8 @@ export function NewJobForm({
       <TechsSheet
         open={sheet === "techs"}
         rows={who ? techRows(who) : []}
+        {...(isNewLook &&
+          who && { choices: whoCard(who, form.techsLoading), onChoose: form.choose })}
         onTap={form.tapTech}
         onClose={closeSheet}
       />

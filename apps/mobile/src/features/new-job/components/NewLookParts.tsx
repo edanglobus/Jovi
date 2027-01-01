@@ -11,9 +11,8 @@ import type { CustomerFields } from "./CustomerRows";
 import { JobTypeRow } from "./JobTypeRow";
 import { MorePart } from "./MorePart";
 import { isPickingAddress } from "./NewCustomer";
-import { PriceToSay } from "./PriceToSay";
 import { WhenPills } from "./WhenPills";
-import { WhoCard } from "./WhoCard";
+import { WhoAndPrice } from "./WhoAndPrice";
 import { WhoIsIt, type WhoPart } from "./WhoIsIt";
 
 type Fields = Pick<NewJobForm, "errors" | "update">;
@@ -44,7 +43,7 @@ export function NewLookParts({
   mark,
   warning,
   onAllTypes,
-  onAllTechs,
+  onWho,
 }: {
   form: NewJobForm;
   draft: NewJobDraft;
@@ -52,12 +51,13 @@ export function NewLookParts({
   /** Which part of "Who is it for?" shows. */
   who: WhoPart;
   fields: CustomerFields;
-  /** For the main button, which goes to these parts by moving the page. */
-  mark: (place: "jobType" | "who") => ViewProps;
+  /** For the main button, which goes to this part by moving the page. */
+  mark: (place: "jobType") => ViewProps;
   /** They have an open job already. */
   warning: ReactNode;
   onAllTypes: () => void;
-  onAllTechs: () => void;
+  /** Opens the list of who can go. */
+  onWho: () => void;
 }) {
   const isRestShown = who.part !== "find" && !isPickingAddress(form);
   return (
@@ -70,10 +70,7 @@ export function NewLookParts({
             <JobTypeRow form={form} draft={draft} label="newJob.what" onMore={onAllTypes} />
           </View>
           <WhenPills form={form} draft={draft} />
-          <PriceToSay form={form} draft={draft} />
-          <View {...mark("who")}>
-            <WhoCard form={form} view={view} title="newJob.whoGoes" onAllTechs={onAllTechs} />
-          </View>
+          <WhoAndPrice form={form} draft={draft} view={view} onWho={onWho} />
           <BeforeYouGoIn form={form} draft={draft} />
           <MorePart form={form} draft={draft} savedRate={form.savedRate} />
         </>

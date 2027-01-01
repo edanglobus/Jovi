@@ -54,7 +54,7 @@ describe("Who gets it on the form", () => {
       { tech: { id: MIKE, name: "Mike" }, line: null, state: "unknown", picked: true },
     ]);
     expect(card?.everyone?.picked).toBe(false);
-    expect(mainButton({ draft, can, techs: null }).label).toBe("Assign to Mike");
+    expect(mainButton({ draft, can, techs: null }).label).toBe("Send to Mike");
     expect(whoOf(nobody, can)).toBe("all");
   });
 

@@ -100,7 +100,13 @@ async function open(): Promise<Screen> {
   return screen;
 }
 const FIND = "Who is it for?";
-const REST = ["What is it?", "When?", "Price to say", "Who goes?", "Before you go in"];
+/** One of the Change links, by what it changes. */
+async function change(screen: Screen, what: string) {
+  const link = screen.nodes().find(({ props }) => props["aria-label"] === `Change ${what}`)?.props;
+  (link?.onPress as (() => void) | undefined)?.();
+  await screen.settle();
+}
+const REST = ["What is it?", "When?", "Price to say", "Before you go in"];
 const restOf = (screen: Screen) => {
   const words = screen.words();
   return words.filter((one) => REST.includes(one));
@@ -131,12 +137,12 @@ describe("who is it for", () => {
     expect(screen.value(FIND)).toBe("");
     expect(screen.words()).toContain("Lately");
     expect(rows(screen)).toContainEqual(["Tom Becker", "88 Bay Ridge Pkwy, Brooklyn"]);
-    expect(rows(screen).map(([title]) => title)).not.toContain("Someone new");
+    expect(rows(screen).map(([title]) => title)).not.toContain("New customer");
     expect(restOf(screen)).toEqual([]);
     expect(screen.nodes().some(({ type }) => type === "Button")).toBe(false);
   });
 
-  it("Given the digits of a phone, then who fits shows by number, the typed part is known, and Someone new is last", async () => {
+  it("Given the digits of a phone, then who fits shows by number, the typed part is known, and New customer is first", async () => {
     const screen = await open();
     found = [tom, ann];
 
@@ -145,9 +151,9 @@ describe("who is it for", () => {
 
     expect(screen.value(FIND)).toBe("718-555-01");
     expect(rows(screen)).toEqual([
+      ["New customer", "718-555-01"],
       ["Tom Becker", "718-555-0142"],
       ["Ann Park", "718-555-0199"],
-      ["Someone new", "718-555-01"],
     ]);
     const typed = screen.nodes().find(({ props }) => props.title === "Tom Becker")?.props.typed;
     expect(typed).toBe("718-555-01");
@@ -161,7 +167,7 @@ describe("who is it for", () => {
     await pause(screen);
 
     expect(fake.calls("searchCustomers")).toHaveLength(before);
-    expect(rows(screen).map(([title]) => title)).toEqual(["Tom Becker", "Someone new"]);
+    expect(rows(screen).map(([title]) => title)).toEqual(["New customer", "Tom Becker"]);
   });
 
   it("Given a pressed customer, then a card says name, number and address, what they had before, and the rest shows in order", async () => {
@@ -171,29 +177,46 @@ describe("who is it for", () => {
 
     const words = screen.words();
     expect(words).toEqual(
-      expect.arrayContaining(["Tom Becker", "718-555-0142", "88 Bay Ridge Pkwy, Brooklyn"]),
+      expect.arrayContaining([
+        "Tom Becker",
+        "718-555-0142\n88 Bay Ridge Pkwy, Brooklyn",
+        "Mike goes",
+      ]),
     );
     expect(words).toContain("3 past jobs, last $180");
     expect(restOf(screen)).toEqual(REST);
     expect(screen.value(FIND)).toBeUndefined();
   });
 
-  it("Given Change on the customer, then the search is back and empty; given Change on the address, then it is a field and stays one", async () => {
+  it("Given the one Change, then the address is a field and stays one; given Search again, then the search is back and empty", async () => {
     const screen = await open();
     await screen.press("Tom Becker");
-    const changes = () => screen.nodes().filter(({ type }) => type === "TextLink");
 
-    (changes()[1]?.props.onPress as (() => void) | undefined)?.();
-    await screen.settle();
+    await change(screen, "the customer");
     const field = screen.value("Address");
     await screen.type("Address", "88 Bay Ridge Pkwy, Apt 2");
     const typed = screen.value("Address");
-    (changes()[0]?.props.onPress as (() => void) | undefined)?.();
-    await screen.settle();
+    await screen.press("Search again");
 
     expect([field, typed]).toEqual(["88 Bay Ridge Pkwy, Brooklyn", "88 Bay Ridge Pkwy, Apt 2"]);
     expect(screen.value(FIND)).toBe("");
     expect(restOf(screen)).toEqual([]);
+  });
+
+  it("Given they have a job that is not over, then it says when before a second one is made", async () => {
+    fake.answerWith((route, input) =>
+      route === "searchJobs"
+        ? ok({
+            items: [{ start: "2026-12-25T18:45:00.000Z" }, { start: "2026-12-24T18:45:00.000Z" }],
+          })
+        : answers(route, input),
+    );
+    const screen = await open();
+
+    await screen.press("Tom Becker");
+
+    expect(screen.words()).toContain("Tom already has a job today at 1:45 PM.");
+    expect(fake.bodies("searchJobs")[0]).toMatchObject({ customerId: tom.id });
   });
 
   it("Given a customer with several addresses, then none is filled in, and a pressed one is", async () => {
@@ -220,13 +243,13 @@ describe("who is it for", () => {
     ]);
   });
 
-  it("Given a street typed letter by letter, then the space after its number stays, and Someone new has it whole", async () => {
+  it("Given a street typed letter by letter, then the space after its number stays, and New customer has it whole", async () => {
     const screen = await open();
     found = [];
 
     for (const letter of "64 Elm St") await screen.type(FIND, `${screen.value(FIND)}${letter}`);
     await pause(screen);
-    await screen.press("Someone new");
+    await screen.press("New customer");
 
     expect(screen.value("Address")).toBe("64 Elm St");
     expect(screen.nodes().find(({ props }) => props.autoFocus === true)?.props.label).toBe("Phone");
@@ -239,7 +262,7 @@ describe("who is it for", () => {
     await pause(screen);
     const during = restOf(screen);
 
-    await screen.press("Change");
+    await screen.press("Search again");
     await screen.press("Tom Becker");
 
     expect(during).toEqual([]);
@@ -247,13 +270,13 @@ describe("who is it for", () => {
     expect(restOf(screen)).toEqual(REST);
   });
 
-  it("Given a name and Someone new, then the name is in its field, and Search again goes back", async () => {
+  it("Given a name and New customer, then the name is in its field, and Search again goes back", async () => {
     const screen = await open();
     found = [];
     await screen.type(FIND, "Dan Moss");
     await pause(screen);
 
-    await screen.press("Someone new");
+    await screen.press("New customer");
     const name = screen.value("Name");
     await screen.press("Search again");
 
@@ -328,24 +351,64 @@ describe("the rest", () => {
     expect(fake.pickers).toEqual([{ when: "scheduled", timeZone: "America/New_York" }]);
   });
 
-  it("Given a job type, then it says how long it takes; given a price, then it is big, with Change", async () => {
+  it("Given a job type, then the price row says how long it takes; given a price, then it is one line, with Change", async () => {
     const screen = await open();
     await screen.press("Tom Becker");
     await screen.press("Lockout");
+    const note = screen.nodes().find(({ props }) => props.label === "Price to say")
+      ?.props.labelNote;
 
-    await screen.type("Price", "150");
+    await screen.type("Price to say", "150");
 
-    const card = screen.nodes().find(({ props }) => props.title === "Price to say");
-    expect(card?.props.count).toBe("Takes about 30 min");
-    expect(screen.words()).toContain("$150");
-    expect(screen.value("Price")).toBeUndefined();
+    expect(note).toBe("about 30 min");
+    expect(rows(screen)).toContainEqual(["$150", "Price to say, about 30 min"]);
+    expect(screen.value("Price to say")).toBeUndefined();
 
-    const change = screen
-      .nodes()
-      .find(({ props }) => props["aria-label"] === "Change the price")?.props;
-    (change?.onPress as (() => void) | undefined)?.();
-    await screen.settle();
-    expect(screen.value("Price")).toBe("150");
+    await change(screen, "the price");
+    expect(screen.value("Price to say")).toBe("150");
+  });
+
+  it("Given who goes, when Change is pressed, then every choice is in one list, and the picked one is said in the row", async () => {
+    const screen = await open();
+    await screen.press("Tom Becker");
+    expect(rows(screen)).toContainEqual(["Mike goes", "Free now"]);
+
+    await change(screen, "who goes");
+    expect(screen.words()).toEqual(
+      expect.arrayContaining(["Who goes?", "I'll do it", "Decide later", "Mike Tan"]),
+    );
+    await screen.press("Decide later");
+    await screen.press("Done");
+
+    expect(rows(screen)).toContainEqual(["No tech yet", "Stays under Needs a tech"]);
+  });
+
+  it("Given More, then Urgent is first and the rest is in one card", async () => {
+    const screen = await open();
+    await screen.press("Tom Becker");
+    await screen.press("Add email, source or tax");
+
+    const words = screen.words();
+    const at = [
+      "Urgent",
+      "Apartment or gate",
+      "Email, for the receipt",
+      "Tax, on top of the price",
+      "Where did they find you?",
+    ].map((one) => words.indexOf(one));
+    expect(at.every((one) => one > 0)).toBe(true);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+  });
+
+  it("Given a job left half typed without Cancel, when New job opens again, then it is empty and the job waits in Not finished", async () => {
+    const first = await open();
+    await first.press("Tom Becker");
+    await pause(first);
+
+    const second = await open();
+
+    expect(second.value(FIND)).toBe("");
+    expect([...fake.storage.values.values()].join()).toContain("Tom Becker");
   });
 
   it("Given a part is missing, then the one button says which; at the end it sends the job for the picked time", async () => {
@@ -361,7 +424,7 @@ describe("the rest", () => {
     await screen.press(last);
 
     expect(first).toEqual(["Pick the job first"]);
-    expect(last).toBe("Assign to Mike");
+    expect(last).toBe("Send to Mike");
     expect(fake.bodies("createJob")[0]).toMatchObject({
       phone: "+17185550142",
       scheduledAt: "2026-12-25T13:00:00.000Z",

@@ -141,18 +141,18 @@ function freeOf({ draft, techs, later }: WhoView): TodayTech[] | null {
 const isAskingLater = ({ draft, techs, later }: WhoView): boolean =>
   techs !== null && !isNow(draft) && later?.isAsking === true;
 
-function freeText(freeUntil: string | null, timeZone: string): string {
-  if (!freeUntil) return t("newJob.tech.free");
+function freeText(freeUntil: string | null, timeZone: string, isNowFree = false): string {
+  if (!freeUntil) return t(isNowFree ? "newJob.tech.freeNow" : "newJob.tech.free");
   const time = formatTime(freeUntil, { locale: DEFAULT_LOCALE, timeZone });
   return t("newJob.tech.freeUntil", { time });
 }
 
-/** "Free", "Free until 5:15 PM", "On a job now", "Not taking offers". */
+/** "Free now", "Free until 5:15 PM", "On a job now", "Not taking offers". */
 function techLine(tech: TodayTech, timeZone: string): string {
   if (tech.now) return t("newJob.tech.onJob");
   if (tech.offUntil) return offThroughText(tech.offUntil);
   if (!tech.available) return t("newJob.tech.off");
-  return freeText(tech.freeUntil, timeZone);
+  return freeText(tech.freeUntil, timeZone, true);
 }
 
 /** The same at the chosen time: "Free", "Free until 5:15 PM", "Busy then", "Not taking offers". */
@@ -263,6 +263,50 @@ export interface WhoCard {
   isAlone: boolean;
   /** Me and Decide later. */
   others: { value: Who; label: string; picked: boolean }[];
+}
+
+/** One line in the new look (B956): who goes, and why they can or what is in the way; null without `job.assign`. */
+export function whoGoes(
+  view: WhoView,
+  isLoading: boolean,
+): { title: string; line: string; isWarning: boolean } | null {
+  if (!view.can.canAssign) return null;
+  const draft = settledDraft(view);
+  const band = bandOf(view);
+  const isWarning = band?.isWarning ?? false;
+  const bandText = band?.text ?? "";
+  switch (whoOf(draft, view.can)) {
+    case "assign": {
+      const [tech] = pickedTechs(draft);
+      const state = techRows(view).find(({ picked }) => picked)?.line;
+      const name = tech ? shortOf(view, tech) : "";
+      return {
+        title: t("newJob.goes.one", { name }),
+        line: isWarning ? bandText : (state ?? bandText),
+        isWarning,
+      };
+    }
+    case "pick":
+      return {
+        title: t("newJob.goes.asked", { names: namesText(view, pickedTechs(draft)) }),
+        line: bandText,
+        isWarning,
+      };
+    case "all": {
+      const everyone = everyoneRow(view, isLoading);
+      if (!everyone) return null;
+      const isNobody = everyone.picked === null;
+      return {
+        title: isNobody ? everyone.title : t("newJob.goes.everyone"),
+        line: isNobody ? t("newJob.goes.pick") : everyone.line,
+        isWarning: isNobody,
+      };
+    }
+    case "self":
+      return { title: t("newJob.goes.self"), line: bandText, isWarning };
+    case "none":
+      return { title: t("newJob.goes.none"), line: bandText, isWarning };
+  }
 }
 
 /** The whole card; null without `job.assign`. */

@@ -20,9 +20,9 @@ export const newJobRoute = (
     },
   }) as const;
 
-/** A job not finished (B858): `draft.id` for one put aside, else the business's own draft opens by itself. */
-export const unfinishedJobRoute = ({ businessId, draft, isAside }: UnfinishedJob) =>
+/** A job not finished (B858), put aside or closed half typed: New job opens empty unless it is told which (B956). */
+export const unfinishedJobRoute = ({ businessId, draft }: UnfinishedJob) =>
   ({
     pathname: "/new-job",
-    params: { businessId, draftId: isAside ? draft.id : undefined },
+    params: { businessId, draftId: draft.id },
   }) as const;

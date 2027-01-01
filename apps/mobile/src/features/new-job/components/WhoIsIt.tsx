@@ -108,6 +108,17 @@ function Search({ form, draft, onNew }: Omit<Props, "fields"> & { onNew: () => v
         autoCapitalize="words"
       />
       <GroupCard title={typed === "" && latest.length > 0 ? t("newJob.lately") : undefined}>
+        {/* First: most calls are from someone new (Edan, 2027-01-01). */}
+        {typed !== "" || latest.length === 0 ? (
+          <ListRow
+            icon="plus"
+            title={t("newJob.find.new")}
+            {...(typed !== "" && { line: typed })}
+            picked={false}
+            isFound
+            onPress={goOn}
+          />
+        ) : null}
         {found.map((one) => (
           <ListRow
             key={one.id}
@@ -119,16 +130,6 @@ function Search({ form, draft, onNew }: Omit<Props, "fields"> & { onNew: () => v
             onPress={() => form.pickCustomer(one)}
           />
         ))}
-        {typed !== "" || latest.length === 0 ? (
-          <ListRow
-            icon="plus"
-            title={t("newJob.find.new")}
-            {...(typed !== "" && { line: typed })}
-            picked={false}
-            isFound
-            onPress={goOn}
-          />
-        ) : null}
       </GroupCard>
       {matches.more > 0 ? (
         <FormNote>{t("newJob.match.more", { count: matches.more })}</FormNote>
@@ -166,26 +167,17 @@ function Known({ form, draft, fields, onChange }: Props & { onChange: () => void
       <GroupCard>
         <ListRow
           title={draft.customerName}
-          line={draft.phone}
+          line={[draft.phone, isField ? "" : draft.street].filter(Boolean).join("\n")}
           end={
-            <TextLink aria-label={t("newJob.find.changeCustomer")} onPress={onChange}>
-              {t("newJob.change")}
+            // First the address, as the customer is mostly the right one; then somebody else.
+            <TextLink
+              {...(!isField && { "aria-label": t("newJob.find.changeCustomer") })}
+              onPress={isField ? onChange : () => setChanging(true)}
+            >
+              {t(isField ? "newJob.find.search" : "newJob.change")}
             </TextLink>
           }
         />
-        {isField || draft.street === "" ? null : (
-          <ListRow
-            title={draft.street}
-            end={
-              <TextLink
-                aria-label={t("newJob.find.changeAddress")}
-                onPress={() => setChanging(true)}
-              >
-                {t("newJob.change")}
-              </TextLink>
-            }
-          />
-        )}
       </GroupCard>
       {customer ? (
         <View style={styles.note}>

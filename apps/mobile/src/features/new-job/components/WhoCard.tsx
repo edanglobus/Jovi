@@ -3,7 +3,7 @@
 import { techsOnPage } from "@jovi/shared";
 import { Button, ChoicePair, FormNote, GroupCard, ListRow, space } from "@jovi/ui";
 import { StyleSheet, View } from "react-native";
-import { type TextKey, t } from "../../../i18n";
+import { t } from "../../../i18n";
 import type { NewJobForm } from "../hooks/use-new-job";
 import { type TechRow, type Who, type WhoView, whoCard } from "../who";
 import { TechListRow } from "./TechsSheet";
@@ -13,12 +13,10 @@ type Fields = Pick<NewJobForm, "techsLoading" | "zone" | "choose" | "tapTech">;
 export function WhoCard({
   form,
   view,
-  title = "newJob.whoGetsIt",
   onAllTechs,
 }: {
   form: Fields;
   view: WhoView;
-  title?: TextKey;
   onAllTechs: () => void;
 }) {
   const card = whoCard(view, form.techsLoading);
@@ -30,7 +28,7 @@ export function WhoCard({
   );
   const isFailed = view.techs === null && view.can.canList && !form.techsLoading;
   return (
-    <GroupCard title={t(title)} count={band?.text} isCountWarning={band?.isWarning}>
+    <GroupCard title={t("newJob.whoGetsIt")} count={band?.text} isCountWarning={band?.isWarning}>
       {everyone ? (
         <ListRow
           icon="users"
