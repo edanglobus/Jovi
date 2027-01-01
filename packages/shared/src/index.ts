@@ -1079,6 +1079,13 @@ export {
   dayTileSteps,
   dayTiles,
 } from "./day-list";
+export {
+  type DayPiece,
+  dayPercent,
+  dayPieces,
+  pieceColor,
+  placedJobs,
+} from "./day-pieces";
 export { createDayStore, type DayJobs, type DayOnToday } from "./day-store";
 // Do it now on Today, the same in both apps (B764).
 export { type DoNowProblem, doNowProblem, mayDoNow } from "./do-now";

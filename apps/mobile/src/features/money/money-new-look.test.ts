@@ -2,11 +2,11 @@
 // Money says. How its screens look is checked beside the approved pictures.
 import type { JobsToSettle, ListedBalance, ListedLedgerEntry } from "@jovi/shared";
 import { describe, expect, it, vi } from "vitest";
-import { unpaidRow } from "./jobs-to-settle";
+import { unpaidJobRow } from "./jobs-to-settle";
 import { explains } from "./ledger-lines";
 import { type WhyLook, whyLine } from "./lines";
 import { lookBackRows } from "./look-back";
-import { owesGroups } from "./owner-balances";
+import { moneyBar, techRows } from "./owner-balances";
 import { settleDialog } from "./settle";
 
 // Their doors bring screens, which don't load in node.
@@ -38,88 +38,103 @@ const TEAM = [
 const LOOK = { actions: ["settlement.manage"], timeZone: ZONE };
 
 describe("who owes whom", () => {
-  it("Given balances, then each side has its sum and its techs, the largest first", () => {
-    const { owed, owe, settled } = owesGroups(TEAM, LOOK);
+  it("Given balances, then there is one row per tech, the largest first, which says who owes", () => {
+    const rows = techRows(TEAM, LOOK);
 
-    expect(owed.total).toBe("$834.75");
-    expect(owed.rows).toEqual([
-      {
-        techId: id("e1"),
-        name: "Mike Reyes",
-        title: "Mike",
-        line: "7 jobs",
-        amount: "$834.75",
-        settle: { label: "Settle", spoken: "Settle up with Mike Reyes" },
-      },
-    ]);
-    expect(owe.total).toBe("$281.00");
-    expect(owe.rows.map(({ title, line }) => [title, line])).toEqual([
-      ["Chris", "2 jobs"],
-      ["Dana", "1 job"],
-    ]);
-    expect(settled.map(({ title, line, settle }) => [title, line, settle])).toEqual([
-      ["Leo", "Last settled Fri, Dec 18", null],
+    expect(rows[0]).toEqual({
+      techId: id("e1"),
+      name: "Mike Reyes",
+      title: "Mike",
+      line: "7 jobs, owes you",
+      amount: "$834.75",
+      settle: { label: "Settle", spoken: "Settle up with Mike Reyes" },
+    });
+    expect(rows.slice(1).map(({ title, line, amount }) => [title, line, amount])).toEqual([
+      ["Chris", "2 jobs, you owe", "$176.00"],
+      ["Dana", "1 job, you owe", "$105.00"],
+      ["Leo", "Last settled Fri, Dec 18", undefined],
     ]);
   });
 
   it("Given two techs with one first name, then each has a letter more", () => {
-    const { owed } = owesGroups(
+    const rows = techRows(
       [balance("e1", "Mike Reyes", -100), balance("e2", "Mike Tan", -50)],
       LOOK,
     );
-    expect(owed.rows.map(({ title }) => title)).toEqual(["Mike R.", "Mike T."]);
+    expect(rows.map(({ title }) => title)).toEqual(["Mike R.", "Mike T."]);
   });
 
-  it("Given a person who may not settle, then no row has Settle", () => {
-    const { owed, owe } = owesGroups(TEAM, { ...LOOK, actions: [] });
-    expect([...owed.rows, ...owe.rows].every(({ settle }) => settle === null)).toBe(true);
+  it("Given a person who may not settle, then no row has Settle; given no job behind it, then only who owes", () => {
+    const rows = techRows([...TEAM, balance("e5", "Ana", 100, 0)], { ...LOOK, actions: [] });
+    expect(rows.every(({ settle }) => settle === null)).toBe(true);
+    expect(rows.find(({ title }) => title === "Ana")?.line).toBe("You owe");
+  });
+});
+
+describe("the blue bar", () => {
+  const list = {
+    counts: { all: 10 },
+    totals: { customersOweCents: 162550 },
+    groups: [{ kind: "customers", jobs: [], jobCount: 4 }],
+  } as unknown as JobsToSettle;
+
+  it("Given open money, then it says what comes in, with what you owe, what isn't paid and the jobs under it", () => {
+    expect(moneyBar(TEAM, list, "Settle-up day is Friday")).toEqual({
+      title: "Your techs owe you $834.75",
+      line: "Settle-up day is Friday",
+      numbers: [
+        { label: "You owe", value: "$281" },
+        { label: "Not paid", value: "$1,625.50" },
+        { label: "To settle", value: "10 jobs" },
+      ],
+    });
+  });
+
+  it("Given only customers owe, or nothing is open, then it says that; what is not read is left out", () => {
+    expect(moneyBar([], list, null).title).toBe("Customers owe you $1,625.50");
+    expect(moneyBar([], undefined, null)).toEqual({
+      title: "All settled",
+      line: undefined,
+      numbers: [{ label: "You owe", value: "$0" }],
+    });
   });
 });
 
 describe("customers who didn't pay", () => {
-  const job = (parts: object) => ({
-    closedAt: "2026-12-20T18:00:00.000Z",
-    invoice: null,
-    ...parts,
-  });
-  const list = (jobs: object[], jobCount = jobs.length) =>
+  const job = (parts: object) =>
     ({
-      groups: [
-        {
-          kind: "customers",
-          techId: null,
-          techName: null,
-          totalCents: 162550,
-          jobCount,
-          settledAt: null,
-          jobs,
-        },
-      ],
-    }) as unknown as JobsToSettle;
-  const now = new Date("2026-12-29T18:00:00.000Z");
+      jobId: id("c1"),
+      jobNumber: 1042,
+      jobTypeName: "Rekey",
+      customerName: "Delmar Jewelers",
+      address: "14 Main St",
+      closedAt: "2026-12-29T15:00:00.000Z",
+      cents: 45000,
+      invoice: null,
+      notPaid: { totalCents: 45000 },
+      ...parts,
+    }) as unknown as JobsToSettle["groups"][number]["jobs"][number];
+  const look = { ...LOOK, now: new Date("2026-12-29T18:00:00.000Z") };
+  const said = (parts: object, timeZone: string | undefined = ZONE) => {
+    const { title, line, amount, isLate } = unpaidJobRow(job(parts), { ...look, timeZone });
+    return [title, line, amount, isLate];
+  };
 
-  it("Given some, then how many, their sum and how long the first one waits", () => {
-    const invoiced = list([job({ invoice: { days: 19 } }), job({})], 4);
-    expect(unpaidRow(invoiced, { timeZone: ZONE, now })).toEqual({
-      title: "4 jobs",
-      line: "The longest waits 19 days",
-      amount: "$1,625.50",
-    });
-    expect(unpaidRow(list([job({})]), { timeZone: ZONE, now })?.line).toBe(
-      "The longest waits 9 days",
-    );
+  it("Given one, then it says who, how long and how much, red after a week", () => {
+    expect(said({ closedAt: "2026-12-10T18:00:00.000Z" })).toEqual([
+      "Delmar Jewelers",
+      "19 days ago",
+      "$450.00",
+      true,
+    ]);
+    expect(said({})).toEqual(["Delmar Jewelers", "Today", "$450.00", false]);
+    expect(said({ closedAt: "2026-12-28T18:00:00.000Z" })[1]).toBe("Yesterday");
+    expect(unpaidJobRow(job({}), look).toPay).toHaveProperty("job");
   });
 
-  it("Given one closed today, or a zone not read yet, then no wait is said", () => {
-    const today = list([job({ closedAt: "2026-12-29T15:00:00.000Z" })]);
-    expect(unpaidRow(today, { timeZone: ZONE, now })?.line).toBeUndefined();
-    expect(unpaidRow(list([job({})]), { timeZone: undefined, now })?.line).toBeUndefined();
-  });
-
-  it("Given none, or a list not read or refused, then there is no red group", () => {
-    const look = { timeZone: ZONE, now };
-    expect(unpaidRow({ groups: [] } as unknown as JobsToSettle, look)).toBeNull();
-    expect(unpaidRow(undefined, look)).toBeNull();
+  it("Given no price yet, then it says so; given the zone is not read, then no wait is said", () => {
+    expect(said({ notPaid: { totalCents: null } })[2]).toBe("No price yet");
+    expect(unpaidJobRow(job({}), { ...look, timeZone: undefined }).line).toBeUndefined();
   });
 });
 

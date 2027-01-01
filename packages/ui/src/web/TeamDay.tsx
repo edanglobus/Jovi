@@ -16,6 +16,39 @@ export type TeamDayBar = {
   color: StepColor;
 };
 
+/** A whole day on one line, without hours to move: a cell of a table. The words are beside it. */
+export function DayLine({ bars, now }: Pick<TeamDayProps, "bars" | "now">) {
+  return (
+    <div
+      aria-hidden="true"
+      className="relative min-w-40 py-1 before:absolute before:inset-x-0 before:inset-y-1 before:rounded-full before:bg-bg-selected before:content-['']"
+    >
+      <Pieces bars={bars} now={now} />
+    </div>
+  );
+}
+
+/** The jobs, and the time now across them. */
+function Pieces({ bars, now, style }: Pick<TeamDayProps, "bars" | "now" | "style">) {
+  return (
+    <div className="relative h-2.5" style={style}>
+      {bars.map((bar) => (
+        <span
+          key={bar.id}
+          style={{ insetInlineStart: `${bar.start}%`, inlineSize: `${bar.width}%` }}
+          className={cn("absolute inset-y-0 min-w-2.5 rounded-full", STEP_FILL[bar.color])}
+        />
+      ))}
+      {now === null ? null : (
+        <span
+          style={{ insetInlineStart: `${now}%` }}
+          className="absolute -inset-y-1 w-0.5 rounded-full bg-text-primary"
+        />
+      )}
+    </div>
+  );
+}
+
 export type TeamDayProps = Omit<HTMLAttributes<HTMLDivElement>, "children" | "color"> & {
   name: string;
   /** Shown for `name` ("You"). */
@@ -73,27 +106,14 @@ export function TeamDay({
         aria-hidden="true"
         className="relative mt-1 overflow-hidden py-1 before:absolute before:inset-x-0 before:inset-y-1 before:rounded-full before:bg-bg-selected before:content-['']"
       >
-        <div
-          className="relative h-2.5"
+        <Pieces
+          bars={bars}
+          now={now}
           style={{
             inlineSize: DAY_WIDTH,
             transform: `translateX(calc(var(${DAY_SHIFT}, 0%) * -1))`,
           }}
-        >
-          {bars.map((bar) => (
-            <span
-              key={bar.id}
-              style={{ insetInlineStart: `${bar.start}%`, inlineSize: `${bar.width}%` }}
-              className={cn("absolute inset-y-0 min-w-2.5 rounded-full", STEP_FILL[bar.color])}
-            />
-          ))}
-          {now === null ? null : (
-            <span
-              style={{ insetInlineStart: `${now}%` }}
-              className="absolute -inset-y-1 w-0.5 rounded-full bg-text-primary"
-            />
-          )}
-        </div>
+        />
       </div>
     </div>
   );

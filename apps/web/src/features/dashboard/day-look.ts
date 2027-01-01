@@ -19,6 +19,8 @@ import {
   dayMoneyText,
   dayOpensAt,
   dayOwnRowWords,
+  dayPercent,
+  dayPieces,
   dayRowWords,
   dayTech,
   dayTypeAndPlace,
@@ -33,7 +35,8 @@ import {
   nowLine,
   type OwnerDay,
   ownerDay,
-  placeBlock,
+  pieceColor,
+  placedJobs,
   STEP_LOOK,
   type StepColor,
   stepTextKey,
@@ -400,21 +403,10 @@ export interface TeamRow {
 export const opensAt = ({ board: { day, timeZone }, now }: DayOfBoard): number =>
   dayOpensAt({ from: day, jobs: [], timeZone }, now);
 
-/** The calendar's jobs of this day by the business's clock, inside it. A canceled one takes nobody's time. */
-function placedJobs({ day, timeZone }: Board, calendar: Calendar | null) {
-  return (calendar?.jobs ?? []).flatMap((job) => {
-    const { startMinute, minutes } = placeBlock(job, day, timeZone);
-    if (job.status === "canceled" || startMinute < 0 || startMinute >= MINUTES_PER_DAY) return [];
-    return [{ job, startMinute, minutes: Math.min(minutes, MINUTES_PER_DAY - startMinute) }];
-  });
-}
-
-const percentOf = (minute: number) => (minute / MINUTES_PER_DAY) * 100;
-
 /** Percent of the 24 hours; null when the board is of another day than the clock. */
 export function nowPercent({ board, now }: DayOfBoard): number | null {
   const minute = nowLine(now, board.day, board.timeZone);
-  return minute === null ? null : percentOf(minute);
+  return minute === null ? null : dayPercent(minute);
 }
 
 function teamLine(
@@ -436,7 +428,7 @@ export function teamRows(of: DayOfBoard, calendar: Calendar | null): TeamRow[] {
   const late = new Set(
     day.steps.flatMap(({ jobs }) => jobs.filter((one) => one.late).map(({ job }) => job.id)),
   );
-  const placed = placedJobs(board, calendar);
+  const pieces = dayPieces(board, calendar, late);
   const isMe = ({ id }: TodayTech) => id === can.now.userId;
   const techs = [
     ...board.techs.filter((tech) => !isMe(tech)),
@@ -448,22 +440,8 @@ export function teamRows(of: DayOfBoard, calendar: Calendar | null): TeamRow[] {
     shownName: isMe(tech) ? t("day.you") : firstNameOf(tech.name) || personName(tech.name),
     isMe: isMe(tech),
     ...teamLine(tech, of, isMe(tech)),
-    bars: placed
-      .filter(({ job }) => job.techId === tech.id)
-      .map(({ job, startMinute, minutes }) => ({
-        id: job.id,
-        start: percentOf(startMinute),
-        width: percentOf(minutes),
-        color: late.has(job.id) ? "late" : barColor(job.status),
-      })),
+    bars: pieces.filter(({ techId }) => techId === tech.id),
   }));
-}
-
-function barColor(status: BoardJob["status"]): StepColor {
-  if (status === "accepted" || status === "on_the_way" || status === "arrived") {
-    return STEP_LOOK[status].color;
-  }
-  return status === "done" ? "done" : "needsTech";
 }
 
 /** What is still free of the day of who works alone (B908). */
@@ -514,7 +492,7 @@ export function ownHours(
     line: [job.customerName ? job.jobType.name : null, timeOf(job.start, board.timeZone)]
       .filter(Boolean)
       .join(", "),
-    color: barColor(job.status),
+    color: pieceColor(job.status),
     lane: beside.get(job.id) ?? { lane: 0, of: 1 },
   }));
 }

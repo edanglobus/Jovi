@@ -1,12 +1,6 @@
 // `/team`: the owner's waiting invites and members, Invite a tech in a side panel (B479), a
 // tech's drawer: share, turn off, turn back on, and Past members with Erase (B305). The API decides who is on the team.
-import {
-  businessClock,
-  type PastMember,
-  type PendingInvite,
-  type TeamMember,
-  type TechNow,
-} from "@jovi/shared";
+import { businessClock, type PastMember, type PendingInvite, type TeamMember } from "@jovi/shared";
 import { Button, DRAWER_ROOM, EmptyRow, EmptyState } from "@jovi/ui/web";
 import { type ReactNode, useMemo } from "react";
 import { t } from "../../../i18n";
@@ -37,7 +31,7 @@ import { type PastMembersView, usePastMembers } from "../hooks/use-past-members"
 import { useTeam } from "../hooks/use-team";
 import { type TeamInvitesView, useTeamInvites } from "../hooks/use-team-invites";
 import { useBalances } from "../hooks/use-tech-facts";
-import { useTechsNow } from "../hooks/use-techs-now";
+import { type TeamToday, useTechsNow } from "../hooks/use-techs-now";
 import {
   type BalancesView,
   needsFirstTech,
@@ -68,7 +62,7 @@ type PanelProps = {
   balances: BalancesView;
   isNewLook?: boolean;
   /** Where each tech is now, in the new look; null or left out: the rows keep their phones. */
-  techsNow?: ReadonlyMap<string, TechNow> | null;
+  today?: TeamToday | null;
   search: string;
   onSearch: (text: string) => void;
   onRetry: () => void;
@@ -139,7 +133,8 @@ function Lists({ members, invites, ...props }: Omit<PanelProps, keyof Lists> & L
   );
   const isFirst = needsFirstTech(members, invites);
   // The first day is about the first tech, not about where the owner is.
-  const techsNow = isFirst ? null : (props.techsNow ?? null);
+  const today = isFirst ? null : (props.today ?? null);
+  const techsNow = today?.techs ?? null;
   const rows = useMemo(
     () => teamRows(found.members, daysOff ?? undefined, techsNow),
     [found.members, daysOff, techsNow],
@@ -169,7 +164,7 @@ function Lists({ members, invites, ...props }: Omit<PanelProps, keyof Lists> & L
           balances={balances}
           openId={member.member?.userId}
           onOpen={member.onOpen}
-          isLive={techsNow !== null}
+          today={today}
         />
       ) : null}
       {isNewLook ? (
@@ -334,7 +329,7 @@ export function TeamPage() {
       }
     : null;
   const isNewLook = useIsNewLook();
-  const techsNow = useTechsNow(isNewLook && canSeeOff ? team.businessId : null, now);
+  const teamToday = useTechsNow(isNewLook && canSeeOff ? team.businessId : null, now);
   const care = useCareDrafts({
     businessId: team.businessId,
     isRefused: team.isRefused,
@@ -357,7 +352,7 @@ export function TeamPage() {
       past={timeZone === null ? undefined : { members: pastMembers, timeZone, view: pastView }}
       balances={balances}
       isNewLook={isNewLook}
-      techsNow={techsNow}
+      today={teamToday}
       search={team.search}
       onSearch={team.onSearch}
       onRetry={team.onRetry}

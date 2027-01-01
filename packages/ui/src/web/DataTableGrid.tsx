@@ -17,6 +17,10 @@ const BESIDE_NEEDS = {
   wide: "min-[1200px]:@max-[860px]:hidden",
 };
 
+/** Opacity, so its room stays and the keyboard finds it. */
+const ON_HOVER =
+  "opacity-0 transition-opacity duration-100 focus-within:opacity-100 group-hover/row:opacity-100 group-focus-within/row:opacity-100 [@media(hover:none)]:opacity-100";
+
 export type DataTableGridProps<Row extends object> = {
   label: string;
   columns: DataTableColumn<Row>[];
@@ -93,7 +97,15 @@ export function DataTableGrid<Row extends object>({
               </th>
             ))}
             {rowAction ? (
-              <th scope="col" className={cn(HEAD_CELL, CELL, isBeside && BESIDE_NEEDS.wide)}>
+              <th
+                scope="col"
+                className={cn(
+                  HEAD_CELL,
+                  CELL,
+                  rowAction.isOnHover && "w-px",
+                  isBeside && BESIDE_NEEDS.wide,
+                )}
+              >
                 <span className="sr-only">{rowAction.columnLabel}</span>
               </th>
             ) : null}
@@ -163,7 +175,7 @@ function GridRow<Row extends object>({
       aria-selected={selection ? picked : undefined}
       onClick={openOnClick(opens, row)}
       className={cn(
-        "h-14 border-b border-border-default in-[tbody:last-child]:last:border-b-0",
+        "group/row h-14 border-b border-border-default in-[tbody:last-child]:last:border-b-0",
         "text-body-small text-text-primary",
         picked || isOpen ? "bg-bg-brand-subtle hover:bg-bg-brand-subtle" : "hover:bg-bg-hover",
         opens && `relative ${OPENS}`,
@@ -199,7 +211,11 @@ function GridRow<Row extends object>({
       ))}
       {rowAction ? (
         <td className={cn(CELL, "text-end", isBeside && BESIDE_NEEDS.wide)}>
-          {action ? <ActionButton action={action} /> : null}
+          {action ? (
+            <span className={rowAction.isOnHover ? ON_HOVER : undefined}>
+              <ActionButton action={action} isSoft={rowAction.isOnHover === true} />
+            </span>
+          ) : null}
         </td>
       ) : null}
     </tr>

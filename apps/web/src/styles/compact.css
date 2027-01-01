@@ -42,4 +42,12 @@
     --text-number-xl-font-size: 32px;
     --text-number-l-font-size: 19px;
   }
+
+  /* Line heights made of --spacing would cut the letters that go under the line. */
+  :root[data-new-look="on"] .leading-5 {
+    line-height: 18px;
+  }
+  :root[data-new-look="on"] .leading-4 {
+    line-height: 14px;
+  }
 }

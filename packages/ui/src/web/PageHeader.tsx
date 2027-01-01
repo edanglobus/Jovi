@@ -74,7 +74,9 @@ function Top({
         heading
       )}
       {subtitle ? (
-        <p className="m-0 text-body-small text-text-secondary wide:leading-[18px]">{subtitle}</p>
+        <p className="m-0 text-body-small text-text-secondary wide:truncate wide:leading-[18px]">
+          {subtitle}
+        </p>
       ) : null}
     </>
   );
@@ -111,7 +113,7 @@ export function PageHeader({
         "flex min-w-0 flex-[1_1_200px] flex-col gap-1 wide:gap-0",
         hasCorner && "gap-0",
         !isOneRow && !hasCorner && "max-[600px]:basis-full",
-        Boolean(tools) && "wide:@min-[1080px]:flex-none",
+        Boolean(tools) && "wide:@min-[960px]:flex-none",
       )}
     />
   );
@@ -160,7 +162,7 @@ export function PageHeader({
 
 /** After the buttons, so it is the first to take a second row. */
 const Tools = ({ children }: { children: ReactNode }) => (
-  <div className="mt-4 min-w-0 basis-full phone:mt-0 wide:order-3 wide:mt-0 wide:@min-[1080px]:order-1 wide:@min-[1080px]:flex-[1_1_0]">
+  <div className="mt-4 min-w-0 basis-full phone:mt-0 wide:order-3 wide:mt-0 wide:@min-[960px]:order-1 wide:@min-[960px]:flex-[1_1_0]">
     {children}
   </div>
 );

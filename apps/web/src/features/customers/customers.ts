@@ -73,11 +73,11 @@ export const jobsBody = (ask: {
 export const nameText = ({ name, company }: Pick<CustomerListItem, "name" | "company">): string =>
   name ?? company ?? t("customers.noName");
 
-const dayOf = (at: Date, timeZone: string) => businessClock(at, timeZone).day;
-const yearOf = (at: Date, timeZone: string) => dayOf(at, timeZone).slice(0, 4);
+export const zoneDay = (at: Date, timeZone: string): string => businessClock(at, timeZone).day;
+const yearOf = (at: Date, timeZone: string) => zoneDay(at, timeZone).slice(0, 4);
 
 /** "Dec 15" in the business time zone, whatever the browser's; with the year when it is not this one. */
-const shortDate = (at: string, timeZone: string, now: Date): string =>
+export const shortDate = (at: string, timeZone: string, now: Date): string =>
   new Intl.DateTimeFormat(DEFAULT_LOCALE, {
     timeZone,
     month: "short",
@@ -87,7 +87,7 @@ const shortDate = (at: string, timeZone: string, now: Date): string =>
 
 /** "Today", or "Dec 15", in the business time zone. */
 const dayText = (at: string, timeZone: string, now: Date): string =>
-  dayOf(new Date(at), timeZone) === dayOf(now, timeZone)
+  zoneDay(new Date(at), timeZone) === zoneDay(now, timeZone)
     ? t("customers.today")
     : shortDate(at, timeZone, now);
 
@@ -154,6 +154,14 @@ export function jobTotals(
   const totals = page?.totals.find((one) => one.businessId === businessId);
   return { jobs: totals?.jobs ?? 0, spentCents: (totals && paidCents(totals)) ?? 0 };
 }
+
+/** What New job starts with. */
+export const newJobFor = ({ businessId, phone, name, lastAddress }: DrawerCustomer) => ({
+  businessId,
+  phone,
+  name,
+  address: lastAddress,
+});
 
 /** "New job for Sarah" */
 export const newJobText = ({

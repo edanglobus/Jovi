@@ -4,6 +4,7 @@ import type { StepColor } from "@jovi/shared";
 import type { HTMLAttributes, ReactNode } from "react";
 import { Avatar } from "./Avatar";
 import { Badge, type BadgeTone } from "./Badge";
+import { Button } from "./Button";
 import { cn } from "./cn";
 import { DRAWER_CARD, useIsGrouped } from "./drawer-look";
 import { Icon, type IconName } from "./Icon";
@@ -339,7 +340,9 @@ export function DrawerMoneyRows({
       {total ? (
         <li className="m-0 flex items-center gap-4 border-0 border-t border-solid border-border-default py-2.5 text-body-small font-[600] text-text-primary">
           <span className="min-w-0 flex-1 wrap-anywhere">{total.title}</span>{" "}
-          <span className="text-body whitespace-nowrap tabular-nums">{total.amount}</span>
+          <span className="text-body font-[600] whitespace-nowrap tabular-nums">
+            {total.amount}
+          </span>
         </li>
       ) : null}
     </ul>
@@ -351,19 +354,25 @@ export type DrawerStat = {
   value: string;
   /** Green: money that came in. */
   positive?: boolean;
+  /** Red: money that is still owed. */
+  isOwed?: boolean;
 };
 
 /** A few numbers side by side, each under its label. */
 export function DrawerStats({ items }: { items: DrawerStat[] }) {
   return (
     <dl className="m-0 flex flex-wrap gap-x-10 gap-y-3">
-      {items.map(({ label, value, positive }) => (
+      {items.map(({ label, value, positive, isOwed }) => (
         <div key={label} className="min-w-0 wrap-anywhere">
           <dt className="text-body-small text-text-tertiary">{label}</dt>{" "}
           <dd
             className={cn(
               "m-0 text-body font-[600] tabular-nums",
-              positive ? "text-money-positive" : "text-text-primary",
+              isOwed
+                ? "text-step-late-text"
+                : positive
+                  ? "text-money-positive"
+                  : "text-text-primary",
             )}
           >
             {value}
@@ -371,6 +380,22 @@ export function DrawerStats({ items }: { items: DrawerStat[] }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+function RowAction({ label, name, onSelect, busy }: NonNullable<DrawerOpenRowProps["action"]>) {
+  return (
+    <Button
+      variant="soft"
+      size="sm"
+      aria-label={name}
+      aria-disabled={busy || undefined}
+      onClick={() => {
+        if (!busy) onSelect();
+      }}
+    >
+      {label}
+    </Button>
   );
 }
 
@@ -383,18 +408,28 @@ export type DrawerOpenRowProps = {
   /** In the new look, in place of `badge`: its step in words of the step's color. */
   step?: { color: StepColor; words: string } | undefined;
   onOpen: () => void;
+  /** Beside the row, in place of its arrow: "Mark paid", named with who it is for. */
+  action?: { label: string; name: string; onSelect: () => void; busy?: boolean } | undefined;
 };
 
 /** A row that opens what it names (a job), all of it one button; in a list (`DrawerPeople`). */
-export function DrawerOpenRow({ title, line, amount, badge, step, onOpen }: DrawerOpenRowProps) {
+export function DrawerOpenRow({
+  title,
+  line,
+  amount,
+  badge,
+  step,
+  onOpen,
+  action,
+}: DrawerOpenRowProps) {
   const isGrouped = useIsGrouped();
   return (
-    <li className="m-0 border-0 border-solid border-border-default not-last:border-b">
+    <li className="m-0 flex items-center gap-3 border-0 border-solid border-border-default not-last:border-b">
       <button
         type="button"
         onClick={onOpen}
         className={cn(
-          "m-0 box-border flex w-full cursor-pointer items-center gap-3 rounded-badge border-0 bg-transparent px-0 py-2.5 text-start font-sans text-body-small outline-none focus-visible:ring-4 focus-visible:ring-focus-ring",
+          "m-0 box-border flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-badge border-0 bg-transparent px-0 py-2.5 text-start font-sans text-body-small outline-none focus-visible:ring-4 focus-visible:ring-focus-ring",
           // The gray card it lies in has the other look's hover color.
           isGrouped ? "hover:bg-bg-selected" : "hover:bg-bg-hover",
         )}
@@ -414,10 +449,13 @@ export function DrawerOpenRow({ title, line, amount, badge, step, onOpen }: Draw
           ) : null}
           {step ? <StepWord color={step.color}>{step.words}</StepWord> : null}
         </span>
-        <span aria-hidden="true" className="flex shrink-0 text-fg-icon">
-          <Icon name="chevron-forward" size={16} />
-        </span>
+        {action ? null : (
+          <span aria-hidden="true" className="flex shrink-0 text-fg-icon">
+            <Icon name="chevron-forward" size={16} />
+          </span>
+        )}
       </button>
+      {action ? <RowAction {...action} /> : null}
     </li>
   );
 }

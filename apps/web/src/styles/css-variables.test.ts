@@ -291,6 +291,9 @@ describe("More on a laptop's screen", () => {
     expect(compact).toContain("@media (min-width: 600px) and (pointer: fine)");
     expect([...compact.matchAll(/^ {2}(\S.*) \{$/gm)].map(([, rule]) => rule)).toEqual([
       ':root[data-new-look="on"]',
+      // Made of --spacing, they would cut the letters that go under the line.
+      ':root[data-new-look="on"] .leading-5',
+      ':root[data-new-look="on"] .leading-4',
     ]);
   });
 });

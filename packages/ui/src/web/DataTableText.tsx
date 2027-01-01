@@ -1,4 +1,5 @@
 // The two-line cell of the web DataTable (design/v4/jobs-table.png): apps can't style with classes.
+import { Avatar } from "./Avatar";
 import { cn } from "./cn";
 
 export type DataTableTextProps = {
@@ -8,12 +9,26 @@ export type DataTableTextProps = {
   tone?: "error" | "warning";
   /** Grays `top` ("No charge"). */
   muted?: boolean;
+  /** A person: their whole name, for the gray initials before the words. */
+  avatar?: string | undefined;
 };
 
 const TONES = { error: "text-status-danger", warning: "text-status-warning" };
 
 /** Each line stays on one line, cut with "…". */
-export function DataTableText({ top, bottom, tone, muted }: DataTableTextProps) {
+export function DataTableText({ avatar, ...lines }: DataTableTextProps) {
+  if (avatar === undefined) return <Lines {...lines} />;
+  return (
+    <span className="flex min-w-0 items-center gap-2.5">
+      <span aria-hidden="true" className="flex shrink-0">
+        <Avatar name={avatar} />
+      </span>
+      <Lines {...lines} />
+    </span>
+  );
+}
+
+function Lines({ top, bottom, tone, muted }: Omit<DataTableTextProps, "avatar">) {
   const toned = tone && TONES[tone];
   return (
     <span className="flex min-w-0 flex-col font-sans tabular-nums">

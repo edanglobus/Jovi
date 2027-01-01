@@ -68,17 +68,24 @@ export function OpenButton<Row extends object>({
   );
 }
 
-export function ActionButton({ action }: { action: DataTableAction }) {
+export function ActionButton({
+  action,
+  isSoft = false,
+}: {
+  action: DataTableAction;
+  isSoft?: boolean;
+}) {
+  const variant = isSoft ? "soft" : "secondary";
   if (action.href !== undefined) {
     return (
-      <ButtonLink href={action.href} variant="secondary" size="sm" aria-label={action.name}>
+      <ButtonLink href={action.href} variant={variant} size="sm" aria-label={action.name}>
         {action.label}
       </ButtonLink>
     );
   }
   return (
     <Button
-      variant="secondary"
+      variant={variant}
       size="sm"
       aria-label={action.name}
       aria-disabled={action.busy || undefined}

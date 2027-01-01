@@ -1,6 +1,6 @@
 // The customer beside the table in the shared side panel (B469, design/v4/side-panel/web-customer.png):
 // what they spent, how to reach them and every job. A job opens in the same place (`JobPanel`).
-import { type CustomerCard, callUrl, type JobSearchRow } from "@jovi/shared";
+import { type CustomerCard, callUrl, type JobSearchRow, owedOn } from "@jovi/shared";
 import {
   Button,
   Drawer,
@@ -17,7 +17,9 @@ import {
 } from "@jovi/ui/web";
 import { type ReactNode, useState } from "react";
 import { personName, t } from "../../../i18n";
-import { headStatus, stepCell } from "../../jobs";
+import { useUserId } from "../../auth";
+import { MarkPaidCheck, NoticeLine, useMarkPaid } from "../../invoices";
+import { headStatus, MarkJobPaid, useMarkJobPaid } from "../../jobs";
 import { ContactLinks, phoneText, useNow, useOpenNewJob } from "../../ui";
 import {
   type DrawerCustomer,
@@ -26,9 +28,11 @@ import {
   jobRowLine,
   jobTotals,
   nameText,
+  newJobFor,
   newJobText,
   statsOf,
 } from "../customers";
+import { jobRowLook, numbersOf, reachLine } from "../customers-look";
 import type { CustomerJobsView } from "../hooks/use-customers";
 import { EditCustomer } from "./EditCustomer";
 
@@ -56,17 +60,22 @@ function Numbers({
   jobs,
   businessId,
   timeZone,
+  isNewLook,
 }: {
   jobs: CustomerJobsView;
   businessId: string;
   timeZone: string;
+  isNewLook: boolean;
 }) {
   const now = useNow();
   const first = jobs.pages[0];
   if (!first) return null;
+  const items = isNewLook
+    ? numbersOf(jobs.pages, jobs.hasMore, businessId, { timeZone, now })
+    : statsOf(first, businessId, timeZone, now);
   return (
     <DrawerSection>
-      <DrawerStats items={statsOf(first, businessId, timeZone, now)} />
+      <DrawerStats items={items} />
     </DrawerSection>
   );
 }
@@ -117,25 +126,17 @@ function Properties({ properties }: Pick<CustomerCard, "properties">) {
   );
 }
 
-function JobRows({
-  rows,
-  timeZone,
-  isNewLook = false,
-  onOpenJob,
-}: {
+type RowsProps = {
   rows: JobSearchRow[];
   timeZone: string;
-  isNewLook?: boolean;
   onOpenJob: (jobId: string) => void;
-}) {
+};
+
+function JobRows({ rows, timeZone, onOpenJob }: RowsProps) {
   const now = useNow();
   /** The money of a job says it is done: only another status is said. */
-  const status = (job: JobSearchRow) => {
-    if (job.status === "done" && job.amountCents !== null) return {};
-    return isNewLook
-      ? { step: stepCell({ ...job, lateSince: null }, now) }
-      : { badge: headStatus(job) };
-  };
+  const status = (job: JobSearchRow) =>
+    job.status === "done" && job.amountCents !== null ? {} : { badge: headStatus(job) };
   return (
     // The notes keep their line breaks.
     <div className="whitespace-pre-line">
@@ -148,6 +149,39 @@ function JobRows({
             amount={doneAmount(job)}
             {...status(job)}
             onOpen={() => onOpenJob(job.id)}
+          />
+        ))}
+      </DrawerPeople>
+    </div>
+  );
+}
+
+/** The new look's rows: what is not paid can be marked paid right here (B958, picture 51). */
+function LookRows({
+  rows,
+  timeZone,
+  onOpenJob,
+  name,
+  onMarkPaid,
+}: RowsProps & { name: string; onMarkPaid: (job: JobSearchRow) => void }) {
+  const now = useNow();
+  return (
+    <div className="whitespace-pre-line">
+      <DrawerPeople>
+        {rows.map((job) => (
+          <DrawerOpenRow
+            key={job.id}
+            {...jobRowLook(job, timeZone, now)}
+            onOpen={() => onOpenJob(job.id)}
+            action={
+              owedOn(job)
+                ? {
+                    label: t("jobs.button.markPaid"),
+                    name: t("jobs.button.markPaidFor", { name }),
+                    onSelect: () => onMarkPaid(job),
+                  }
+                : undefined
+            }
           />
         ))}
       </DrawerPeople>
@@ -216,22 +250,39 @@ function About({ customer, card, onRetryCard }: Shown) {
 }
 
 /** What is still open first, then what was done (design/v4/servlex-look/22-today-colors-web.webp). */
-function JobParts({ jobs, timeZone, onOpenJob }: Shown) {
+function JobParts({ customer, jobs, timeZone, onOpenJob }: Shown) {
+  const { businessId } = customer;
+  const markPaid = useMarkPaid(businessId, false);
+  const jobPaid = useMarkJobPaid(businessId, useUserId(), false, markPaid.root);
   const { ahead, before } = jobParts(rowsOf(jobs));
   const parts = [
     { title: t("customers.drawer.comingUp"), titleStep: "accepted", rows: ahead },
     { title: t("customers.drawer.before"), titleStep: "done", rows: before },
   ] as const;
+  const pay = (job: JobSearchRow) => {
+    const { id, techId, techName, customerName, notPaid, unpaidInvoice } = job;
+    if (notPaid) jobPaid.onAsk({ id, techId, techName, customerName, notPaid });
+    else if (unpaidInvoice) markPaid.onAsk(unpaidInvoice);
+  };
   return (
-    <Jobs jobs={jobs}>
-      {parts.map(({ title, titleStep, rows }) =>
-        rows.length > 0 ? (
-          <DrawerSection key={title} title={title} titleStep={titleStep}>
-            <JobRows rows={rows} isNewLook {...{ timeZone, onOpenJob }} />
-          </DrawerSection>
-        ) : null,
-      )}
-    </Jobs>
+    <div ref={markPaid.root}>
+      {markPaid.notice ? <NoticeLine notice={markPaid.notice} /> : null}
+      <Jobs jobs={jobs}>
+        {parts.map(({ title, titleStep, rows }) =>
+          rows.length > 0 ? (
+            <DrawerSection key={title} title={title} titleStep={titleStep}>
+              <LookRows
+                {...{ rows, timeZone, onOpenJob }}
+                name={nameText(customer)}
+                onMarkPaid={pay}
+              />
+            </DrawerSection>
+          ) : null,
+        )}
+      </Jobs>
+      <MarkPaidCheck check={markPaid.check} />
+      <MarkJobPaid form={jobPaid.form} returnTo={null} />
+    </div>
   );
 }
 
@@ -260,6 +311,41 @@ function useTabs(openId: string | undefined): (shown: Shown) => DrawerTabsProps 
       onValueChange: (tab) => setOpen({ id, tab: tab as CustomerTab }),
     };
   };
+}
+
+function FootButtons({
+  customer,
+  newJob,
+  isNewLook,
+  onEdit,
+  canStart,
+}: {
+  customer: DrawerCustomer;
+  newJob: ReturnType<typeof useOpenNewJob>;
+  isNewLook: boolean;
+  onEdit: (() => void) | undefined;
+  /** Their card is read: the form starts from it. */
+  canStart: boolean;
+}) {
+  return (
+    <>
+      {onEdit ? (
+        <Button variant="secondary" size="sm" disabled={!canStart} onClick={onEdit}>
+          {t("customers.edit")}
+        </Button>
+      ) : null}
+      {newJob ? (
+        <Button
+          size="sm"
+          // One solid button on a page: New job in its top.
+          {...(isNewLook ? { variant: "soft" as const } : { icon: "plus" as const })}
+          onClick={() => newJob(newJobFor(customer))}
+        >
+          {newJobText(customer)}
+        </Button>
+      ) : null}
+    </>
+  );
 }
 
 export function CustomerDrawer({
@@ -294,7 +380,7 @@ export function CustomerDrawer({
       />
     );
   }
-  const { businessId, phone, name, lastAddress: address } = customer;
+  const { businessId, phone, lastAddress: address } = customer;
   const newJob = canAddJob ? openNewJob : null;
   const shown = { customer, jobs, timeZone, card, onRetryCard, onOpenJob };
   return (
@@ -304,8 +390,8 @@ export function CustomerDrawer({
       subject={customer.id}
       isGrouped={isNewLook}
       tabs={isNewLook ? tabsOf(shown) : undefined}
-      eyebrow={t("customers.drawer.eyebrow")}
       title={nameText(customer)}
+      {...(isNewLook ? { facts: reachLine(customer) } : { eyebrow: t("customers.drawer.eyebrow") })}
       links={<ContactLinks phone={phone} address={address} isNewLook={isNewLook} />}
       closeLabel={t("ui.close")}
       returnTo={returnTo}
@@ -314,31 +400,15 @@ export function CustomerDrawer({
       }}
       footer={
         canEdit || newJob ? (
-          <>
-            {canEdit ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={!card}
-                onClick={() => setEditing(card ?? null)}
-              >
-                {t("customers.edit")}
-              </Button>
-            ) : null}
-            {newJob ? (
-              <Button
-                size="sm"
-                icon="plus"
-                onClick={() => newJob({ businessId, phone, name, address })}
-              >
-                {newJobText(customer)}
-              </Button>
-            ) : null}
-          </>
+          <FootButtons
+            {...{ customer, newJob, isNewLook }}
+            onEdit={canEdit ? () => setEditing(card ?? null) : undefined}
+            canStart={card !== undefined}
+          />
         ) : undefined
       }
     >
-      <Numbers jobs={jobs} businessId={businessId} timeZone={timeZone} />
+      <Numbers {...{ jobs, businessId, timeZone, isNewLook }} />
       {isNewLook ? null : (
         <>
           <About {...shown} />

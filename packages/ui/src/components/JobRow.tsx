@@ -54,6 +54,12 @@ export type JobRowProps = {
 
 /** The least room for the words beside the end, at normal text. */
 const WORDS = 150;
+/** With money and a button after them on one line, as the phone is not wider. */
+const WORDS_BY_MONEY = 100;
+
+const basisOf = (amount: string | undefined, fontScale: number) => ({
+  flexBasis: (amount ? WORDS_BY_MONEY : WORDS) * fontScale,
+});
 
 function End({ top, topColor, under, underColor }: NonNullable<JobRowProps["end"]>) {
   const { step, text } = useColors();
@@ -213,6 +219,7 @@ function Row({
   const words = (
     <Start {...{ title, avatar, mark, line, lineColor, typed, note }} hasAction={!!action} />
   );
+  const basis = basisOf(amount, fontScale);
   const inside = "min-h-15 flex-row flex-wrap content-center items-center gap-x-3 px-4 py-2.5";
   if (action) {
     // A button inside a button can't be reached by VoiceOver, so they stand side by side.
@@ -225,17 +232,12 @@ function Row({
             aria-label={[title, mark, line, note, amount].filter(Boolean).join(", ")}
             onPress={onPress}
             className="min-w-0 shrink grow"
-            style={{ flexBasis: WORDS * fontScale }}
+            style={basis}
           >
             {words}
           </DimmingPressable>
         ) : (
-          <View
-            {...spoken}
-            accessible
-            className="min-w-0 shrink grow"
-            style={{ flexBasis: WORDS * fontScale }}
-          >
+          <View {...spoken} accessible className="min-w-0 shrink grow" style={basis}>
             {words}
           </View>
         )}
@@ -243,7 +245,7 @@ function Row({
           <Text
             // The row's own button says it.
             aria-hidden={onPress !== undefined}
-            className="ms-auto shrink-0 font-sans text-body tabular-nums text-text-primary"
+            className="ms-auto shrink-0 font-sans text-body font-[600] tabular-nums text-text-primary"
           >
             {amount}
           </Text>
