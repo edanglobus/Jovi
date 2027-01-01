@@ -49,7 +49,7 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - uses: expo/expo-github-action@v8
+      - uses: expo/expo-github-action@v9
         with:
           eas-version: ">= 16.0.0"
           token: ${{ secrets.EXPO_TOKEN }}
