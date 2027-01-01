@@ -2,8 +2,20 @@
 // and the day's jobs in words. Now is 9:41 AM, Tuesday Dec 22 2026 in Chicago.
 import type { JobWork, ScheduleJob } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { A, at, B, jobId, NOW, schedule, scheduled, tech, workOf } from "../../../test/today.fake";
-import { techDay } from "./tech-day";
+import {
+  A,
+  at,
+  B,
+  jobId,
+  NOW,
+  savedClose,
+  schedule,
+  scheduled,
+  tech,
+  workOf,
+} from "../../../test/today.fake";
+import type { SavedAction } from "./close-outbox";
+import { quietTech, techDay } from "./tech-day";
 
 const closed = (end: string, cents: number, clock: string) => ({
   jobId: jobId(end),
@@ -27,6 +39,7 @@ interface Given {
   now?: Date;
   businesses?: typeof tech;
   waiting?: Set<string>;
+  saved?: SavedAction[];
 }
 function day(given: Given = {}) {
   const { jobs = [], works = [], now = NOW, businesses = tech } = given;
@@ -35,7 +48,7 @@ function day(given: Given = {}) {
       now,
       schedule: schedule(jobs),
       earlier: "earlier" in given ? given.earlier : [],
-      saved: [],
+      saved: given.saved ?? [],
       works: new Map(works),
       businesses,
     },
@@ -103,7 +116,7 @@ describe("the blue card", () => {
     const { card, isQuiet } = day({
       earned: made(closed("e1", 3325, "08:50"), closed("e2", 5600, "09:20")),
     });
-    expect(card).toMatchObject({ title: "All 2 jobs are done", line: "You made $89.25 so far" });
+    expect(card).toMatchObject({ title: "No jobs ahead", line: "2 jobs done, you made $89.25" });
     expect(card?.action).toBeUndefined();
     expect(isQuiet).toBe(true);
   });
@@ -123,6 +136,42 @@ describe("the blue card", () => {
   });
 });
 
+describe("nothing left today (B958)", () => {
+  const rest = (given: Given, isTaking = true) => quietTech(day(given).rest, isTaking);
+  const omar = scheduled("c3", "08:30", {
+    day: "2026-12-23",
+    address: "31 Colfax Rd, Springfield",
+  });
+
+  it("Given a job tomorrow, then when and where it is, and that one can come before; not when they take no jobs", () => {
+    expect(rest({ jobs: [omar], earned: one })).toEqual({
+      title: "Tomorrow, 8:30 AM",
+      line: "31 Colfax Rd. We tell you if a job comes in before.",
+    });
+    expect(rest({ jobs: [omar] }, false).line).toBe("31 Colfax Rd");
+  });
+
+  it("Given nothing tomorrow, then new ones can come in, after a day of work or an empty one; or how to take jobs again", () => {
+    expect(rest({ earned: one }).title).toBe("New ones can still come in");
+    expect(rest({}).title).toBe("Ready for the next call");
+    expect(rest({}, false).title).toBe("Not taking jobs");
+  });
+
+  it("Given a close that waits for a connection and no other job, then the card says whose job is closed", () => {
+    const ruth = scheduled("c1", "09:30", {
+      status: "arrived",
+      address: "27 Pine Way, Springfield",
+    });
+    const saved = [savedClose(ruth)];
+    const works: Given["works"] = [[ruth.id, workOf(ruth, "Ruth Adler")]];
+
+    expect(day({ jobs: [ruth], saved, works }).card?.title).toBe("Ruth Adler's job is closed");
+    expect(day({ jobs: [ruth], saved }).card?.title).toBe("27 Pine Way is closed");
+    const more = [ruth, scheduled("c2", "10:15")];
+    expect(day({ jobs: more, saved }).card?.title).toBe("Your job is at 10:15 AM");
+  });
+});
+
 describe("the three numbers", () => {
   it("Given a job done and one under way, then done of all, what they made, and when they are free", () => {
     const jobs = [scheduled("c1", "09:30", { status: "arrived" })];
@@ -135,8 +184,8 @@ describe("the three numbers", () => {
     expect(progress).toEqual({ done: 1, all: 2, label: "1 of 2 jobs done" });
   });
 
-  it("Given a quiet day, then no time to be free; given nothing at all, then no numbers", () => {
-    expect(day({ earned: one }).numbers.map(({ label }) => label)).toEqual(["Jobs", "You made"]);
+  it("Given a quiet day, or nothing at all, then no numbers: the blue card says it", () => {
+    expect(day({ earned: one }).numbers).toEqual([]);
     expect(day().numbers).toEqual([]);
   });
 
@@ -204,7 +253,7 @@ describe("the day's jobs", () => {
     expect(group?.rows).toMatchObject([{ title: "1 First St", end: { under: "Arrived" } }]);
   });
 
-  it("Given done jobs, then the time they were closed, the money, and the sum unless it stands above", () => {
+  it("Given done jobs, then the time they were closed, the money, and the sum, short when the card has it", () => {
     const [group] = day({
       earned: one,
       jobs: [scheduled("c1", "09:30", { status: "arrived" })],
@@ -213,7 +262,7 @@ describe("the day's jobs", () => {
       end: "You made $33.25",
       rows: [{ line: "8:50 AM", end: { top: "$33.25" }, press: null }],
     });
-    expect(day({ earned: one }).groups[0]?.end).toBeUndefined();
+    expect(day({ earned: one }).groups[0]?.end).toBe("$33.25");
   });
 
   it("Given a job that is not theirs any more, or of a business with a board, then it is not here", () => {

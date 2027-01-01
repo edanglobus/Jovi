@@ -3,15 +3,24 @@
 // Specs: agent-os/specs/2026-12-14-2020-tech-offline, agent-os/specs/2026-12-15-0715-offline-moves
 import { Button, GroupCard, ListRow } from "@jovi/ui";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { useSignedIn } from "../../auth";
 import { dismissAction, queueSummary } from "../close-outbox";
 import { useCloseOutbox } from "../hooks/use-close-outbox";
 import { notSentText } from "../not-sent";
+import type { WaitsOf } from "../waits";
+import { WaitsGroup } from "./WaitsGroup";
 
-export function OutboxBar() {
+/** `works` and `jobs`: whose jobs they are, for the new look. */
+export function OutboxBar({ works, jobs }: Pick<WaitsOf, "works" | "jobs">) {
   const saved = useCloseOutbox();
   const userId = useSignedIn()?.userId ?? null;
+  const isNewLook = useIsNewLook();
   if (!saved) return null;
+  if (isNewLook) {
+    const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
+    return <WaitsGroup saved={saved} of={{ works, jobs, userId, timeZone }} />;
+  }
   const { notSent } = queueSummary(saved.items);
   if (notSent.length + saved.broken === 0) return null;
   return (

@@ -4,7 +4,7 @@
 // hand-back-page.test.ts.
 import { jsx } from "react/jsx-runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { bad, fakeRoutes, good, leave, open, seen, start } from "../../../test/screen.fake";
+import { bad, fakeRoutes, good, leave, open, seen, settle, start } from "../../../test/screen.fake";
 import { A, offer, savedClose, savedMove, scheduled, TECH } from "../../../test/today.fake";
 import type { SavedAction } from "./close-outbox";
 import { NextJob } from "./components/NextJobCard";
@@ -14,7 +14,9 @@ import { useTodayOffers } from "./hooks/use-today-offers";
 import { scheduleProblem } from "./tech-today";
 
 /** What is saved on this phone; its list drops one, or all it can't read. */
-const saved = vi.hoisted(() => ({ items: [] as SavedAction[], broken: 0 }));
+const saved = vi.hoisted(() => ({ items: [] as SavedAction[], broken: 0, rounds: 0 }));
+
+const look = vi.hoisted(() => ({ isNew: false }));
 
 vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
 vi.mock("react-native", async () => (await import("../../../test/screen.fake")).reactNative());
@@ -34,10 +36,13 @@ vi.mock("../auth", async () => ({
   sessionStore: { state: () => ({ status: "loading" }), subscribe: () => () => undefined },
 }));
 vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shell());
+vi.mock("../appearance", () => ({ useIsNewLook: () => look.isNew }));
 vi.mock("../my-schedule", () => ({ scheduleKey: ["mySchedule"] }));
 vi.mock("./hooks/phone-location", () => ({ phoneLocation: { status: async () => "denied" } }));
 vi.mock("./hooks/use-close-outbox", () => ({
-  sendRound: () => undefined,
+  sendRound: () => {
+    saved.rounds += 1;
+  },
   useCloseOutbox: () => ({
     items: saved.items,
     broken: saved.broken,
@@ -46,6 +51,11 @@ vi.mock("./hooks/use-close-outbox", () => ({
       device: null,
       remove: async (key: string) => {
         saved.items = saved.items.filter((one) => one.key !== key);
+      },
+      tryAgain: async (keys: readonly string[]) => {
+        saved.items = saved.items.map((one) =>
+          keys.includes(one.key) ? { ...one, notSent: null } : one,
+        );
       },
       dropBroken: async () => {
         saved.broken = 0;
@@ -67,6 +77,8 @@ beforeEach(async () => {
   seen.businesses = { [A]: TECH };
   saved.items = [];
   saved.broken = 0;
+  saved.rounds = 0;
+  look.isNew = false;
 });
 afterEach(async () => {
   await leave();
@@ -93,6 +105,39 @@ describe("Today's notices", () => {
     expect(kit).toEqual([]);
     expect(page.words()).toEqual([expect.stringMatching(CLOSE), "Dismiss"]);
     expect(saved.items).toHaveLength(2);
+  });
+
+  it("Given the new look (B958), then what waits has a clock; a refused one says so, and can be sent again, or taken off this phone after a question", async () => {
+    look.isNew = true;
+    saved.items = [
+      { ...savedMove(scheduled("c1", "10:30"), "arrived"), notSent: refused },
+      savedClose(scheduled("c2", "13:30")),
+    ];
+    const page = await open(() => jsx(OutboxBar, {}));
+
+    expect(page.parts("StepGroup")).toMatchObject([{ title: "Waits for a connection", end: "2" }]);
+    expect(page.parts("JobRow")).toMatchObject([
+      { title: "A job, canceled", end: { icon: "clock" } },
+      { title: "A job, arrived", line: "Didn't go out" },
+    ]);
+    expect(page.words()).toContain("Don't log out until these are sent.");
+    await page.press("Try again");
+    expect(saved.items.every(({ notSent }) => notSent === null)).toBe(true);
+    expect(saved.rounds).toBe(1);
+  });
+
+  it("Given the new look and only refused ones, then why, and a press asks before it leaves this phone", async () => {
+    look.isNew = true;
+    saved.items = [{ ...savedMove(scheduled("c1", "10:30"), "arrived"), notSent: refused }];
+    const page = await open(() => jsx(OutboxBar, {}));
+
+    expect(page.parts("StepGroup")).toMatchObject([{ title: "Didn't go out", color: "late" }]);
+    expect(page.parts("JobRow")[0]?.line).toBe("This job is no longer yours.");
+    const ask = page.parts("JobRow")[0]?.onPress as () => void;
+    ask();
+    await settle();
+    await page.press("Delete it from this phone");
+    expect(saved.items).toEqual([]);
   });
 
   it("Given changes this phone can't read, then one row says how many, and Dismiss drops them", async () => {

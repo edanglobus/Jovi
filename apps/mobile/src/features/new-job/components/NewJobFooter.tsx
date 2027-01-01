@@ -7,7 +7,7 @@ import { assignFailedNote } from "../assign";
 import { draftWords } from "../draft-saver";
 import type { NewJobForm } from "../hooks/use-new-job";
 import { offersNote } from "../offers-state";
-import { mainButton } from "../who";
+import { mainButton, sendingLabel } from "../who";
 import { assigneeName } from "./BusyDialog";
 import { isPickingAddress } from "./NewCustomer";
 
@@ -100,16 +100,16 @@ function NextOrSend({
           </Button>
         </View>
       ) : null}
-      {form.sending || !(missing || toDo) ? <Send form={form} /> : null}
+      {form.sending || !(missing || toDo) ? <Send {...{ form, isNewLook }} /> : null}
     </>
   );
 }
 
-function Send({ form }: Pick<Props, "form">) {
+function Send({ form, isNewLook }: { form: NewJobForm; isNewLook: boolean }) {
   return (
     <Button
       loading={form.sending}
-      loadingLabel={t("working.creating")}
+      loadingLabel={isNewLook && form.who ? sendingLabel(form.who) : t("working.creating")}
       disabled={!form.who}
       onPress={() => form.submit(form.openJob)}
     >

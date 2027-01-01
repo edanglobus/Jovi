@@ -3,6 +3,7 @@
 
 import { foundPart, type StepColor } from "@jovi/shared";
 import { Text, useWindowDimensions, View, type ViewProps } from "react-native";
+import type { IconName } from "../icons/names";
 import { useColors } from "../look";
 import { Avatar } from "./Avatar";
 import { FoundText } from "./FoundText";
@@ -30,6 +31,8 @@ export type JobRowProps = {
         topColor?: StepColor | undefined;
         under?: string;
         underColor?: StepColor | undefined;
+        /** In place of words: a clock on what waits. Silent, so the words say it too. */
+        icon?: IconName;
       }
     | undefined;
   /** With `end`: an arrow after it, for a row that leads to a list of its own. */
@@ -61,10 +64,15 @@ const basisOf = (amount: string | undefined, fontScale: number) => ({
   flexBasis: (amount ? WORDS_BY_MONEY : WORDS) * fontScale,
 });
 
-function End({ top, topColor, under, underColor }: NonNullable<JobRowProps["end"]>) {
-  const { step, text } = useColors();
+function End({ top, topColor, under, underColor, icon }: NonNullable<JobRowProps["end"]>) {
+  const { fg, step, text } = useColors();
   return (
     <View className="ms-auto shrink-0 items-end">
+      {icon ? (
+        <View aria-hidden>
+          <Icon name={icon} size={18} color={fg.icon} />
+        </View>
+      ) : null}
       {top ? (
         <Text
           className="font-sans text-body tabular-nums"

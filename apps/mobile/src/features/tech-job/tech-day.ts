@@ -78,7 +78,7 @@ interface Me {
 
 const customerOf = ({ id }: DayJob, { works }: DayInput) => works.get(id)?.customer;
 /** On the card the street is enough: its row and its page have the town. */
-const streetOf = ({ address }: DayJob) => address.split(",")[0] ?? address;
+const streetOf = ({ address }: Pick<DayJob, "address">) => address.split(",")[0] ?? address;
 const hrefOf = ({ businessId, id }: DayJob) => jobRoute(businessId, id);
 
 function openAction(job: DayJob, input: DayInput): Pick<Card, "action"> {
@@ -127,9 +127,41 @@ function restCard({ earned }: Me): Card | null {
   if (earned === undefined) return null;
   if (earned === null) return { title: t("day.calm") };
   const count = earned.jobs.length;
-  if (count === 0) return { title: t("day.none"), line: t("day.quietLine") };
+  if (count === 0) return { title: t("day.none"), line: t("day.quietMore") };
   const amount = moneyText(earned.earningsCents);
-  return { title: t("day.allDone", { count }), line: t("techDay.madeSoFar", { amount }) };
+  return { title: t("day.quiet"), line: t("techDay.allDone", { count, amount }) };
+}
+
+/** The last job they closed with no connection, while it waits on this phone. */
+function savedCloseCard({ saved, schedule, earlier, works }: DayInput): Card | null {
+  const close = saved.findLast(({ kind, notSent }) => kind === "close" && !notSent);
+  const job = [...(earlier ?? []), ...schedule.jobs].find(({ id }) => id === close?.jobId);
+  if (!job) return null;
+  const name = works.get(job.id)?.customer?.name;
+  return {
+    title: name
+      ? t("techDay.closed", { name })
+      : t("techDay.closedPlace", { place: streetOf(job) }),
+    line: t("techDay.closedLine"),
+  };
+}
+
+/** The small card of a day with nothing left: what comes next. */
+export function quietTech(
+  { tomorrow, done }: { tomorrow: DayJob | undefined; done: number },
+  isTaking: boolean,
+): { title: string; line: string } {
+  if (tomorrow) {
+    const place = streetOf(tomorrow);
+    return {
+      title: t("techDay.tomorrowAt", { time: timeText(tomorrow.start, tomorrow.timeZone) }),
+      line: isTaking ? t("techDay.tomorrowLine", { place }) : place,
+    };
+  }
+  if (!isTaking) return { title: t("day.tech.off"), line: t("techDay.offLine") };
+  return done > 0
+    ? { title: t("day.quietMore"), line: t("day.quietLine") }
+    : { title: t("nothingToday.title"), line: t("techDay.quietLine") };
 }
 
 const STEP: Partial<Record<JobStatus, StepColor>> = {
@@ -235,18 +267,18 @@ function freeFrom(today: DayJob[], now: Date): DayNumber[] {
   return [{ label: t("techDay.freeFrom"), value }];
 }
 
+/** With nothing left the blue card says it all. */
 function numbersOf(today: DayJob[], isQuiet: boolean, { earned }: Me, now: Date): DayNumber[] {
-  const free = isQuiet ? [] : freeFrom(today, now);
+  if (isQuiet) return [];
+  const free = freeFrom(today, now);
   if (!earned) return free;
   const done = earned.jobs.length;
   if (done + today.length === 0) return [];
   return [
-    isQuiet
-      ? { label: t("techDay.jobs"), value: String(done) }
-      : {
-          label: t("techDay.jobsDone"),
-          value: t("techDay.doneOf", { done, count: done + today.length }),
-        },
+    {
+      label: t("techDay.jobsDone"),
+      value: t("techDay.doneOf", { done, count: done + today.length }),
+    },
     { label: t("techDay.made"), value: moneyText(earned.earningsCents) },
     ...free,
   ];
@@ -284,15 +316,24 @@ export function techDay(input: DayInput, me: Me) {
       id: "done",
       title: t("techDay.done"),
       color: "done",
-      // When nothing is left, the numbers say it right above.
-      ...(earned &&
-        !isQuiet && { end: t("techDay.madeLine", { amount: moneyText(earned.earningsCents) }) }),
+      // When nothing is left, the blue card says what it is.
+      ...(earned && {
+        end: isQuiet
+          ? moneyText(earned.earningsCents)
+          : t("techDay.madeLine", { amount: moneyText(earned.earningsCents) }),
+      }),
       rows: (earned?.jobs ?? []).map(doneRow),
     },
-    { id: "tomorrow", title: t("day.tomorrow"), rows: rows(ahead.filter(isTomorrow)) },
+    {
+      id: "tomorrow",
+      title: t("day.tomorrow"),
+      color: "accepted",
+      rows: rows(ahead.filter(isTomorrow)),
+    },
     {
       id: "ahead",
       title: t("day.comingUp"),
+      color: "accepted",
       rows: rows(ahead.filter((job) => !isTomorrow(job))),
     },
   ];
@@ -302,13 +343,15 @@ export function techDay(input: DayInput, me: Me) {
       ? nextCard(next, today, input, me)
       : old
         ? { title: t("board.notClosed", { count: leftOpen.length }), ...openAction(old, input) }
-        : restCard(me);
+        : (savedCloseCard(input) ?? restCard(me));
   return {
     card,
     progress: { done, all, label: t("day.progress", { done, count: all }) },
     numbers: numbersOf(today, isQuiet, me, now),
     groups: groups.filter((group) => group.rows.length > 0),
     isQuiet,
+    /** For `quietTech`. */
+    rest: { tomorrow: ahead.find(isTomorrow), done },
   };
 }
 

@@ -136,7 +136,11 @@ const pickNext = (jobs: readonly DayJob[]): DayJob | undefined =>
 export function jobsToRead(input: Omit<DayInput, "works" | "businesses">): ScheduleJob[] {
   const jobs = dayJobs(input);
   const next = pickNext(jobs);
-  return jobs.filter((job) => job.id === next?.id || job.day === job.today);
+  // A saved close is not one of the day's jobs, but Today still says whose it is.
+  const closed = [...(input.earlier ?? []), ...input.schedule.jobs].filter(
+    ({ id }) => waitingFor(input.saved, id) !== undefined,
+  );
+  return [...jobs.filter((job) => job.id === next?.id || job.day === job.today), ...closed];
 }
 
 function whenOf({ start, day, today }: DayJob, now: Date): string {

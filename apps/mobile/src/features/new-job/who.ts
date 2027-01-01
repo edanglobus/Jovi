@@ -376,6 +376,18 @@ export function mainButton(view: WhoView): { label: string; disabled: boolean } 
   }
 }
 
+/** The button while it is on its way: to whom. */
+export function sendingLabel(view: WhoView): string {
+  const draft = settledDraft(view);
+  const mode = whoOf(draft, view.can);
+  if (mode === "self" || mode === "none") return t("working.creating");
+  const picked = mode === "all" ? freeOf(view)?.map(pickOf) : pickedTechs(draft);
+  if (!picked || picked.length === 0) return t("working.sending");
+  return picked.length > 2
+    ? t("newJob.sendingCount", { count: picked.length })
+    : t("newJob.sendingTo", { names: namesText(view, picked) });
+}
+
 /** What Everyone free sends, for `offerTo`: the ones the button counted; not known, whom the API finds. */
 export function sendTo(view: WhoView): { freeTechIds?: string[]; isLater: boolean } {
   const isLater = view.techs !== null && !isNow(view.draft);

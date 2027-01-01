@@ -1,10 +1,9 @@
 // Today in the new look for someone who runs a business (B899, design/v4/servlex-look): the blue card, then each
 // business's day. Everything it reads is what ./TodayScreen reads. ADR 0028: the two stand side by side until B920.
 import { DEFAULT_LOCALE, formatLongDay } from "@jovi/shared";
-import { space } from "@jovi/ui";
+import { DayCardShape, space } from "@jovi/ui";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { t } from "../../../i18n";
 import { useDayOnPage } from "../../appearance";
 import type { useSignedIn } from "../../auth";
 import { canSwipe, type DayAct, DayBoard, DayHead, GetStartedCard } from "../../board";
@@ -17,8 +16,7 @@ import { BusinessesLeftOutNotice, ReadNote, TabScreen } from "../../shell";
 import { PendingJoin, usePendingJoin } from "../../team";
 import { OffersToTake, OfferToast, OutboxBar, TakingSwitches, useJobMoves } from "../../tech-job";
 import { MyThanks } from "../../thanks";
-import { NoJobsAhead } from "../components/NoJobsAhead";
-import { NothingToday } from "../components/NothingToday";
+import { QuietCard } from "../components/QuietCard";
 import { WorkElsewhere } from "../components/WorkElsewhere";
 import { useOwnerDay } from "../hooks/use-owner-day";
 import { useSwipeHint } from "../hooks/use-swipe-hint";
@@ -29,7 +27,7 @@ export function OwnerDayScreen({
   signedIn: NonNullable<ReturnType<typeof useSignedIn>>;
 }) {
   const own = useOwnerDay(signedIn);
-  const { days, has, isQuiet, name, nothing, shown, tech, welcomes, worksElsewhere } = own;
+  const { days, has, isLoading, isQuiet, name, quiet, shown, tech, welcomes, worksElsewhere } = own;
   const join = usePendingJoin();
   useAskAfterJoining(join.isOpen);
   const [doingNow, setDoingNow] = useState<NowJob | null>(null);
@@ -41,6 +39,8 @@ export function OwnerDayScreen({
   // Under the day's numbers; with two businesses, over both.
   const isOneBoard = shown.boards.length === 1;
   const offerCards = has("offers") ? <OffersToTake offers={shown.offers} /> : null;
+  const quietCard = quiet ? <QuietCard {...quiet} /> : null;
+  const thanks = has("thanks") ? <MyThanks timeZone={own.timeZone} /> : null;
   // The mascot stands in the page here, so the picture behind it never has him.
   useDayOnPage({ jobs: null, hasMascot: isQuiet });
 
@@ -57,23 +57,21 @@ export function OwnerDayScreen({
         }
         notice={<BusinessesLeftOutNotice />}
       >
-        {/* Saved moves and closes the API refused (B28, B94) come before every part. */}
-        <OutboxBar />
         {shown.note ? <ReadNote {...shown.note} /> : null}
         {welcomes ? (
           <GetStartedCard businessId={welcomes} welcome={{ name }} />
-        ) : nothing ? (
-          <NothingToday line={nothing.line} />
+        ) : isLoading ? (
+          <DayCardShape />
         ) : (
           <DayHead days={days} name={name} />
         )}
+        {/* Under the one blue card: what waits on this phone, and what the API refused (B958). */}
+        <OutboxBar works={tech.read?.works} jobs={tech.read?.schedule} />
         {moveView}
-        {isQuiet && !welcomes && !nothing ? (
-          <NoJobsAhead name={name} line={t("day.quietLine")} />
-        ) : null}
         <UnfinishedJobs />
         {isOneBoard ? null : offerCards}
-        {has("thanks") ? <MyThanks timeZone={own.timeZone} /> : null}
+        {isOneBoard ? null : quietCard}
+        {isQuiet ? null : thanks}
         {shown.boards.map((read) => (
           <DayBoard
             key={read.businessId}
@@ -86,9 +84,12 @@ export function OwnerDayScreen({
             movingId={movingId}
           >
             {isOneBoard ? offerCards : null}
+            {isOneBoard ? quietCard : null}
             {welcomes ? null : <GetStartedCard businessId={read.businessId} />}
           </DayBoard>
         ))}
+        {/* What is next comes before what is done. */}
+        {isQuiet ? thanks : null}
         {worksElsewhere ? (
           <WorkElsewhere tech={tech} isRead={shown.hasNextJobRead} onDoNow={setDoingNow} />
         ) : null}

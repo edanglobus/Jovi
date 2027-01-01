@@ -44,6 +44,7 @@ export {
   type DayGridProps,
 } from "./components/DayGrid";
 export { type DayNumber, DayNumbers, type DayNumbersProps } from "./components/DayNumbers";
+export { DayCardShape, DayShape } from "./components/DayShape";
 export { DetailPage, type DetailPageProps } from "./components/DetailPage";
 export { Dialog, type DialogAction, type DialogProps } from "./components/Dialog";
 export { DisclosureRow, type DisclosureRowProps } from "./components/DisclosureRow";

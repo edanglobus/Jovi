@@ -42,8 +42,10 @@ export const dayTexts = {
   "day.next": "Next is {name} {when}",
   "day.nextNow": "Next is {name}",
   "day.underWay": { one: "{count} job is under way", other: "{count} jobs are under way" },
-  "day.allDone": { one: "Today's job is done", other: "All {count} jobs are done" },
-  "day.booked": "{amount} booked today",
+  "day.allDone": {
+    one: "{count} job done, {amount} booked",
+    other: "{count} jobs done, {amount} booked",
+  },
   "day.none": "No jobs today",
   "day.tiles": "Show only",
   "day.tile.needsTech": "Needs a tech",
@@ -73,8 +75,8 @@ export const dayTexts = {
   "day.comingUp": "Coming up",
   "day.jobs": { one: "{count} job", other: "{count} jobs" },
   "day.quiet": "No jobs ahead",
-  "day.quietName": "No jobs ahead, {name}",
-  "day.quietLine": "New ones can still come in until midnight.",
+  "day.quietMore": "New ones can still come in",
+  "day.quietLine": "We tell you if one does before midnight.",
   "day.notClosed": { one: "{count} job not closed", other: "{count} jobs not closed" },
   "day.fromYesterday": "From yesterday",
   "day.fromDay": "From {day}",
@@ -267,8 +269,11 @@ export function dayCardWords(of: CardOf): DayCardWords {
       return { title: t("day.calm"), line: t("day.underWay", { count: now.jobs }) };
     case "allDone":
       return {
-        title: t("day.allDone", { count: now.jobs }),
-        line: t("day.booked", { amount: dayMoneyText(board.totals.bookedCents) }),
+        title: t("day.quiet"),
+        line: t("day.allDone", {
+          count: now.jobs,
+          amount: dayMoneyText(board.totals.bookedCents),
+        }),
       };
     case "noJobs":
       return { title: t("day.none"), ...(noJobsLine && { line: noJobsLine }) };

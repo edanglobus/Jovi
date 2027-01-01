@@ -302,7 +302,7 @@ function NothingAhead({
   return (
     <div className="today-quiet">
       <div>
-        <h2>{name ? t("day.quietName", { name }) : t("day.quiet")}</h2>
+        <h2>{t("day.quietMore")}</h2>
         <p>{t("day.quietLine")}</p>
       </div>
       {hasMascot ? <Mascot pose="thumbs-up" size={MASCOT} /> : null}

@@ -401,10 +401,13 @@ export function sentFirst(
   }
 }
 
-/** No job at all today in any business, open or done (B937): when tomorrow starts. Null: the day has some. */
-export function nothingToday(days: readonly DayOfBoard[]): { line: string } | null {
-  if (days.length === 0) return null;
-  if (days.some(({ board, day }) => board.totals.jobs > 0 || day.steps.length > 0)) return null;
+/** No job at all today in any business, open or done (B937). */
+export const nothingToday = (days: readonly DayOfBoard[]): boolean =>
+  days.length > 0 && days.every(({ board, day }) => board.totals.jobs === 0 && !day.steps.length);
+
+/** The small card of a day with nothing left: when tomorrow starts, or that new ones can still come in. */
+export function quietDay(days: readonly DayOfBoard[]): { title: string; line: string } {
+  if (!nothingToday(days)) return { title: t("day.quietMore"), line: t("day.quietLine") };
   const starts = days
     .flatMap(({ board }) => {
       const tomorrow = addDays(board.day, 1);
@@ -417,6 +420,7 @@ export function nothingToday(days: readonly DayOfBoard[]): { line: string } | nu
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   const [first] = starts;
   return {
+    title: t("nothingToday.title"),
     line: first
       ? t("nothingToday.tomorrow", {
           time: timeText(first.at, first.timeZone).replace(" ", "\u00a0"),
@@ -437,6 +441,7 @@ export function laterGroup(of: DayOfBoard): DayGroup | null {
   return {
     id: "later",
     title: t(areAllTomorrow ? "day.tomorrow" : "day.comingUp"),
+    color: "accepted",
     end: t("day.jobs", { count }),
     rows: jobs.map((job) => {
       const isMine = job.techId === view.me.userId;

@@ -4,7 +4,7 @@
 import { firstNameOf, type MissingPart } from "@jovi/shared";
 import { NewGroups, SheetPage, space } from "@jovi/ui";
 import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from "react";
-import { type ScrollView, View } from "react-native";
+import { Keyboard, type ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useIsNewLook } from "../../appearance";
@@ -153,7 +153,7 @@ export function NewJobForm({
         bottomInset={bottom}
       >
         {draft && who && isNewLook ? (
-          <>
+          <Lockable isLocked={form.sending}>
             {businessRow}
             <NewLookParts
               form={form}
@@ -166,7 +166,7 @@ export function NewJobForm({
               onAllTypes={() => setSheet("types")}
               onWho={() => setSheet("techs")}
             />
-          </>
+          </Lockable>
         ) : null}
         {draft && who && !isNewLook ? (
           <>
@@ -212,5 +212,14 @@ export function NewJobForm({
   );
 }
 
+/** What is sent can't change on its way; if it fails, all of it is still here. */
+function Lockable({ isLocked, children }: { isLocked: boolean; children: ReactNode }) {
+  useEffect(() => {
+    if (isLocked) Keyboard.dismiss();
+  }, [isLocked]);
+  return <View style={isLocked ? LOCKED : PARTS}>{children}</View>;
+}
+
 /** The gap between the parts of a SheetPage. */
 const PARTS = { gap: space.lg } as const;
+const LOCKED = { ...PARTS, opacity: 0.5, pointerEvents: "none" } as const;

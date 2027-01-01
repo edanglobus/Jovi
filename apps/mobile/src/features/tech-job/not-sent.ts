@@ -24,7 +24,7 @@ export function notSentText(action: SavedAction, userId: string | null): string 
   return t("outbox.notSent", { what, reason });
 }
 
-function reasonText({ notSent, body }: SavedAction, userId: string | null): string {
+export function reasonText({ notSent, body }: SavedAction, userId: string | null): string {
   if (!notSent) return "";
   // An owner closed a tech's job (B522): it never was theirs.
   const isAnothers = body.techId !== undefined && body.techId !== userId;

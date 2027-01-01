@@ -1,5 +1,5 @@
 // Phone StepTiles (design/v4/servlex-look, the owner's Today): how many jobs stand at each step. A press
-// shows only those jobs, a second press shows all again.
+// shows only those jobs, a second press shows all again. At 0 the circle and the number are light.
 
 import type { StepColor } from "@jovi/shared";
 import { Text, View } from "react-native";
@@ -28,6 +28,8 @@ export type StepTilesProps = {
   onPress: (id: string) => void;
 };
 
+const NONE = 0.35;
+
 export function StepTiles({ label, tiles, onPress }: StepTilesProps) {
   const { step } = useColors();
   const roomy = useRoomy();
@@ -47,11 +49,13 @@ export function StepTiles({ label, tiles, onPress }: StepTilesProps) {
             <View
               aria-hidden
               className="size-5.5 items-center justify-center rounded-full"
-              style={{ backgroundColor: step[color] }}
+              style={{ backgroundColor: step[color], opacity: count === 0 ? NONE : 1 }}
             >
               <Icon name={icon} size={13} color={step.on} />
             </View>
-            <Text className="font-sans text-title leading-[22px] tabular-nums text-text-primary">
+            <Text
+              className={`font-sans text-title leading-[22px] tabular-nums ${count === 0 ? "text-text-tertiary" : "text-text-primary"}`}
+            >
               {count}
             </Text>
           </View>

@@ -20,7 +20,7 @@ import {
 import { leave, open, seen, settle, signInAs, start } from "../../../test/screen.fake";
 import { TodayPage } from "./screens/TodayPage";
 
-const LINE = "New ones can still come in until midnight.";
+const LINE = "We tell you if one does before midnight.";
 const read = vi.hoisted(() => ({
   boards: [] as { businessId: string; state: string; board: unknown; readAt: Date }[],
   offers: {
@@ -233,7 +233,7 @@ describe("no jobs ahead", () => {
     const page = await open(TodayPage);
 
     expect(page.words()).toEqual(
-      expect.arrayContaining(["No jobs ahead, Noa", LINE, "Bax", "Booked"]),
+      expect.arrayContaining(["New ones can still come in", LINE, "Bax", "Booked"]),
     );
     expect(read.onPage.at(-1)?.hasMascot).toBe(true);
   });
@@ -245,28 +245,29 @@ describe("no jobs ahead", () => {
     expect((await open(TodayPage)).words()).not.toContain("Bax");
   });
 
-  it("Given not one job today (B937), then a cup of coffee says when tomorrow starts and adds a job, with no blue card and no Bax", async () => {
+  it("Given not one job today (B958), then the blue card, every step and $0 stay, and a small card says when tomorrow starts; only the plus adds a job", async () => {
     const tomorrow = job("t1", { status: "accepted", scheduledAt: "2026-12-23T14:30:00.000Z" });
     read.boards = [show({ comingUp: { jobs: [tomorrow], count: 1 } })];
     const page = await open(TodayPage);
 
-    expect(page.parts("ThingCard")).toMatchObject([
-      {
-        thing: "done",
-        title: "Nothing today",
-        body: "The day is free. Tomorrow starts at 8:30\u00a0AM.",
-      },
+    expect(page.parts("DayCard")).toMatchObject([
+      { title: "No jobs today", line: "Press + when a customer calls." },
     ]);
-    expect(page.parts("DayCard")).toEqual([]);
-    expect(page.words()).not.toContain("Bax");
-    await page.press("Add a job for today");
-    expect(read.newJob).toHaveBeenCalledOnce();
+    expect(page.parts("StepTiles")[0]?.tiles).toMatchObject(Array(4).fill({ count: 0 }));
+    expect(page.parts("DayNumbers")[0]?.items).toContainEqual({ label: "Booked", value: "$0" });
+    expect(page.words()).toEqual(
+      expect.arrayContaining([
+        "Ready for the next call",
+        "Tomorrow starts at 8:30\u00a0AM.",
+        "Bax",
+        "Tomorrow",
+      ]),
+    );
+    expect(page.words()).not.toContain("Add a job for today");
     await leave();
 
     read.boards = [show({})];
-    expect((await open(TodayPage)).parts("ThingCard")).toMatchObject([
-      { body: "The day is free." },
-    ]);
+    expect((await open(TodayPage)).words()).toContain("The day is free.");
   });
 
   it("Given a new owner with no job today, then the first steps are the page; given jobs, then they stand in the day", async () => {
@@ -275,7 +276,7 @@ describe("no jobs ahead", () => {
     const empty = await open(TodayPage);
     expect(empty.words()).toContain("Welcome, Noa");
     expect(empty.words()).not.toContain("First steps");
-    expect(empty.parts("ThingCard")).toEqual([]);
+    expect(empty.words()).not.toContain("Bax");
     expect(empty.parts("DayCard")).toEqual([]);
     await leave();
 
@@ -289,8 +290,8 @@ describe("no jobs ahead", () => {
     read.boards = [show({}), { ...show({}, B), state: "loading", board: undefined as never }];
     const page = await open(TodayPage);
 
-    expect(page.words()).not.toContain("No jobs ahead, Noa");
-    expect(page.has("LoadingRows")).toBe(true);
+    expect(page.words()).not.toContain("New ones can still come in");
+    expect(page.has("DayShape")).toBe(true);
   });
 });
 

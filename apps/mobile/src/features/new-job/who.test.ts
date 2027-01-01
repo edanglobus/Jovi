@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { draftOnOpen } from "./assign";
 import { createDraftStore, type DraftStorage } from "./draft-store";
 import { emptyDraft } from "./form";
-import { mainButton, whoCard, whoOf, withPicked, withWho } from "./who";
+import { mainButton, sendingLabel, whoCard, whoOf, withPicked, withWho } from "./who";
 
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
@@ -101,6 +101,24 @@ describe("Permissions", () => {
 
     expect(whoCard(view, false)).toBeNull();
     expect(mainButton(view).label).toBe("Create job");
+  });
+
+  it("Given the job is on its way, then the button says to whom (B958)", () => {
+    const draft = emptyDraft(JOB);
+    const picked = (...names: string[]) =>
+      sendingLabel({
+        draft: withPicked(
+          draft,
+          names.map((name, index) => ({ id: `${MIKE.slice(0, -1)}${index}`, name })),
+        ),
+        can,
+        techs: null,
+      });
+
+    expect(picked("Mike")).toBe("Sending to Mike");
+    expect(picked("Mike", "Dana", "Chris")).toBe("Sending to 3 techs");
+    expect(sendingLabel({ draft, can, techs: null })).toBe("Sending");
+    expect(sendingLabel({ draft: withWho(draft, "none"), can, techs: null })).toBe("Creating");
   });
 
   it("Given an owner with `job.assign` but without `job.accept` there, when New job opens, then Me is not shown", () => {

@@ -857,7 +857,7 @@ describe("Today in the new look: a quiet day and trouble", () => {
   it("Given no jobs ahead, then the mascot shows with the day's numbers; a job for tonight sends him away", async () => {
     world.jobs = [alice()];
     await open();
-    expect(wordsOf(host)).toContain("No jobs ahead, Sam");
+    expect(wordsOf(host)).toContain("New ones can still come in");
     expect(mascot()).not.toBeNull();
     expect(wordsOf(host)).toContain("1 of 1");
 
@@ -865,7 +865,7 @@ describe("Today in the new look: a quiet day and trouble", () => {
     await act(async () => window.dispatchEvent(new Event("focus")));
     await settle(12_000);
 
-    expect(wordsOf(host)).not.toContain("No jobs ahead");
+    expect(wordsOf(host)).not.toContain("New ones can still come in");
     expect(mascot()).toBeNull();
     expect(row("Late Night")).toBeDefined();
   });
