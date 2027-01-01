@@ -70,6 +70,7 @@ export function TeamToday({ form, when }: Props) {
       <TeamHours
         label={t("newJob.day.title")}
         opensAt={teamOpensAt(view)}
+        place={`${day.data.from} ${part.when} ${part.scheduledAt}`}
         fromHour={GRID_HOURS.from}
         hours={dayHourLabels()}
         nowMinute={nowLine(now, day.data.from, day.data.timeZone)}

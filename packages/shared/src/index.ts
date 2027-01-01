@@ -131,6 +131,7 @@ export {
   monthChoices,
   nextSettleUpOn,
   nowLine,
+  overlapping,
   placeBlock,
   shiftDay,
   shortNames,

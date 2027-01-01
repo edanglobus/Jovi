@@ -44,6 +44,8 @@ export type TeamHoursProps = {
   label: string;
   /** The hour at the top when it opens, and when another time is asked for. */
   opensAt: number;
+  /** The day and the time asked for: while it is the same, the hours stay where the person put them. */
+  place: string;
   fromHour: number;
   /** "8 AM" and on, the end of the last hour too. */
   hours: readonly string[];
@@ -63,16 +65,27 @@ const TWO_LINES = 38;
 const BLOCK =
   "absolute m-0 box-border overflow-hidden rounded-[10px] px-2 text-start font-sans text-caption";
 
-export function TeamHours({ label, opensAt, fromHour, hours, nowMinute, columns }: TeamHoursProps) {
+export function TeamHours({
+  label,
+  opensAt,
+  place,
+  fromHour,
+  hours,
+  nowMinute,
+  columns,
+}: TeamHoursProps) {
   const scroller = useRef<HTMLDivElement>(null);
+  const placed = useRef<string | null>(null);
   useLayoutEffect(() => {
     const box = scroller.current;
-    if (!box) return;
+    if (!box || placed.current === place) return;
+    const isFirst = placed.current === null;
+    placed.current = place;
     const top = (opensAt - fromHour) * HOUR;
     const end = box.scrollTop + box.clientHeight - HEAD;
     // A press on a spot that is in view moves nothing.
-    if (top < box.scrollTop || top + HOURS_IN_VIEW * HOUR > end) box.scrollTop = top;
-  }, [opensAt, fromHour]);
+    if (isFirst || top < box.scrollTop || top + HOURS_IN_VIEW * HOUR > end) box.scrollTop = top;
+  }, [place, opensAt, fromHour]);
   const topOf = (minute: number) => ((minute - fromHour * 60) / 60) * HOUR;
   const boxOf = ({ startMinute, minutes }: Placed) => ({
     insetBlockStart: topOf(startMinute) + 1,

@@ -8,10 +8,11 @@ import {
   type CalendarJob,
   dayOpensAt,
   firstFreeMinute,
-  lanes,
+  lanesOf,
   lateNote,
   MINUTES_PER_DAY,
   nowLine,
+  overlapping,
   placeBlock,
   STEP_LOOK,
   type StepColor,
@@ -33,6 +34,8 @@ const HOURS_BEFORE = 1;
 /** With no job type yet. */
 export const USUAL_MINUTES = 60;
 const QUARTER = 15;
+/** "3 done" is one line. */
+const DONE_MINUTES = 30;
 
 export interface TeamDayView {
   calendar: Calendar;
@@ -84,19 +87,37 @@ function colorOf(job: CalendarJob, now: Date): StepColor {
   return step === "canceled" ? "waiting" : STEP_LOOK[step].color;
 }
 
+/** Done ones at the same time are one line, as in the calendar: their names would be one letter each. */
+function closeDone(done: Omit<TeamHoursJob, "lane">[]): Omit<TeamHoursJob, "lane">[] {
+  const [first] = done;
+  if (!first || done.length === 1) return done;
+  return [
+    {
+      ...first,
+      minutes: DONE_MINUTES,
+      title: t("calendar.done", { count: done.length }),
+      line: done.map(({ title }) => title).join(", "),
+    },
+  ];
+}
+
 function jobsOf({ calendar, now }: TeamDayView, id: string): TeamHoursJob[] {
   const { from: day, timeZone } = calendar;
   const own = calendar.jobs.filter((job) => job.techId === id && job.status !== "canceled");
-  const beside = lanes(own, day, timeZone);
-  return own.map((job) => ({
+  const placed = own.map((job) => ({
     id: job.id,
     ...placeBlock(job, day, timeZone),
     title: job.customerName ?? job.jobType.name,
     line: timeText(new Date(job.start), timeZone),
     color: colorOf(job, now),
     isOver: job.status === "done",
-    lane: beside.get(job.id) ?? { lane: 0, of: 1 },
   }));
+  const shown = [
+    ...placed.filter(({ isOver }) => !isOver),
+    ...overlapping(placed.filter(({ isOver }) => isOver)).flatMap(closeDone),
+  ];
+  const beside = lanesOf(shown);
+  return shown.map((job) => ({ ...job, lane: beside.get(job.id) ?? { lane: 0, of: 1 } }));
 }
 
 /** The first time they can go; null: none left that day. */
@@ -200,7 +221,7 @@ export function teamColumns(view: TeamDayView, actions: TeamDayActions): TeamHou
 
 /** All 24 hours are there (B954); it opens a little before the time that is picked, else as any day. */
 export function teamOpensAt(view: TeamDayView): number {
-  const minute = minuteOf(view, view.part);
+  const minute = view.part.when === "now" ? null : minuteOf(view, view.part);
   return minute === null
     ? dayOpensAt(view.calendar, view.now)
     : Math.max(0, Math.floor(minute / 60) - HOURS_BEFORE);

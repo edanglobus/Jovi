@@ -110,6 +110,21 @@ export function weekDays(calendar: Calendar): { day: string; jobs: CalendarJob[]
   });
 }
 
+/** The ones that touch each other together, soonest first. */
+export function overlapping<T extends { startMinute: number; minutes: number }>(
+  spans: readonly T[],
+): T[][] {
+  const clusters: T[][] = [];
+  let end = -Infinity;
+  for (const span of [...spans].sort((a, b) => a.startMinute - b.startMinute)) {
+    const last = clusters.at(-1);
+    if (last && span.startMinute < end) last.push(span);
+    else clusters.push([span]);
+    end = Math.max(end, span.startMinute + span.minutes);
+  }
+  return clusters;
+}
+
 /** Side by side where one would cover another: which lane each has, and of how many. */
 export function lanesOf(
   spans: readonly { id: string; startMinute: number; minutes: number }[],

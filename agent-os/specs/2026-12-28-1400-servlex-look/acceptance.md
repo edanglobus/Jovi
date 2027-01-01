@@ -571,4 +571,4 @@ Pictures 15, 38 and 43, approved 2026-12-30.
 - [x] Given open jobs at the same time with no room side by side, then one "2 jobs" with the time; a press shows both
 - [x] Given a block, then it says the name, the time and the work; in a narrow column the name and the time. The step is its color, the tooltip and what a screen reader says
 - [x] Given today, then over each tech "Free now" or "Free from 11:15 AM", in a narrow column "Free 11:15"; another day says how many jobs
-- [x] Given Week, then a job is one line, a day shows four and "3 more", and the done ones are one line
+- [x] Given Week, then a job is one line, a day shows four and "3 more" (five when it is only one more), and the done ones are one line

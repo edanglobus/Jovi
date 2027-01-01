@@ -324,7 +324,9 @@ const laneStyle = ({ lane, of }: Lane, top: number, blockSize: number) => ({
 /** The one with the most to do about it gives the color. */
 const COLORS = ["late", "needsTech", "waiting", "onTheWay", "arrived", "accepted"] as const;
 const groupStep = (jobs: readonly CalendarBlock[]) => {
-  const rank = ({ step }: CalendarBlock) => COLORS.indexOf(step?.color as (typeof COLORS)[number]);
+  // A done one comes last: it is not in the list.
+  const rank = ({ step }: CalendarBlock) =>
+    COLORS.findIndex((color) => color === step?.color) + 1 || COLORS.length + 1;
   return [...jobs].sort((a, b) => rank(a) - rank(b))[0]?.step;
 };
 

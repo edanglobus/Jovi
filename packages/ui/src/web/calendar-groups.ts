@@ -1,6 +1,6 @@
 // Jobs at the same time share one column (B954, design/v4/servlex-look, pictures 38 and 43): the done ones are one
 // light line, and where there is no room side by side, the others are one block too.
-import { lanesOf } from "@jovi/shared";
+import { lanesOf, overlapping } from "@jovi/shared";
 import { type CalendarBlock, calendarBlockMinutes } from "./CalendarBlock";
 
 /** Side by side, a shorter name than this says nothing. */
@@ -28,19 +28,11 @@ const lengthOf = (one: CalendarBlock | Omit<CalendarGroup, "lane">) =>
 
 type Loose = CalendarBlock | Omit<CalendarGroup, "lane">;
 
-/** Jobs that touch each other, soonest first. */
-function clustersOf<T extends Loose>(parts: readonly T[]): T[][] {
-  const clusters: T[][] = [];
-  let end = -Infinity;
-  for (const part of [...parts].sort((a, b) => a.startMinute - b.startMinute)) {
-    const last = clusters.at(-1);
-    if (last && part.startMinute < end) last.push(part);
-    else clusters.push([part]);
-    // A new one starts after `end`, so its own end is the later one.
-    end = Math.max(end, part.startMinute + lengthOf(part));
-  }
-  return clusters;
-}
+/** Jobs that touch each other, as high as they are drawn. */
+const clustersOf = <T extends Loose>(parts: readonly T[]): T[][] =>
+  overlapping(
+    parts.map((part) => ({ part, startMinute: part.startMinute, minutes: lengthOf(part) })),
+  ).map((cluster) => cluster.map(({ part }) => part));
 
 function groupOf(jobs: readonly CalendarBlock[], kind: CalendarGroup["kind"]) {
   const startMinute = Math.min(...jobs.map((one) => one.startMinute));
@@ -50,12 +42,13 @@ function groupOf(jobs: readonly CalendarBlock[], kind: CalendarGroup["kind"]) {
   return { id: `${kind}-${first}`, kind, startMinute, minutes, jobs };
 }
 
-const closeDone = (cluster: CalendarBlock[]): Loose[] => {
-  const done = cluster.filter(isDone);
-  return done.length < 2
-    ? cluster
-    : [groupOf(done, "done"), ...cluster.filter((one) => !isDone(one))];
-};
+/** Done ones at the same time as one line; one with no other done beside it stays itself. */
+const closeDone = (blocks: readonly CalendarBlock[]): Loose[] => [
+  ...blocks.filter((one) => !isDone(one)),
+  ...clustersOf(blocks.filter(isDone)).flatMap((done): Loose[] =>
+    done.length < 2 ? done : [groupOf(done, "done")],
+  ),
+];
 
 const withLanes = (parts: readonly Loose[]): CalendarPart[] => {
   const lanes = lanesOf(
@@ -66,7 +59,7 @@ const withLanes = (parts: readonly Loose[]): CalendarPart[] => {
 
 /** What a column draws. `width` is the column's, in px; 0 while it is not known. */
 export function calendarParts(blocks: readonly CalendarBlock[], width: number): CalendarPart[] {
-  const placed = withLanes(clustersOf(blocks).flatMap(closeDone));
+  const placed = withLanes(closeDone(blocks)).sort((a, b) => a.startMinute - b.startMinute);
   const isTight = ({ lane }: CalendarPart) => width > 0 && width / lane.of < LEAST_LANE;
   if (!placed.some(isTight)) return placed;
   return withLanes(

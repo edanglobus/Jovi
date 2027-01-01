@@ -12,6 +12,7 @@ export {
   MINUTES_PER_DAY,
   nextSettleUpOn,
   nowLine,
+  overlapping,
   placeBlock,
   shiftDay,
   shownStart,

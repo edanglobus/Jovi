@@ -89,7 +89,7 @@ function StepCards({
   const isDone = ({ step }: CalendarCard) => step?.isOver === true && step.color === "done";
   const done = cards.filter(isDone);
   const open = done.length > 1 ? cards.filter((card) => !isDone(card)) : cards;
-  // One more takes the place of "1 more".
+  // "1 more" would take as much room as that one.
   const shown = open.length > CARDS_SHOWN + 1 ? open.slice(0, CARDS_SHOWN) : open;
   const rest = open.slice(shown.length);
   return (
@@ -208,6 +208,8 @@ export function CalendarWeek({
                   key={day.id}
                   data-day={day.id}
                   onClick={(event) => {
+                    // A menu of this cell is drawn elsewhere, and its press comes here too.
+                    if (!event.currentTarget.contains(event.target as Node)) return;
                     if (!(event.target as Element).closest("[data-job]")) day.onOpen();
                   }}
                   className={cn(

@@ -35,6 +35,16 @@ describe("calendarParts", () => {
     ]);
   });
 
+  it("Given done jobs with an open one between them, then each stays at its own time", () => {
+    expect(
+      seen([job("a", 540, "done"), job("b", 570, "accepted"), job("c", 610, "done")], 0),
+    ).toEqual([
+      { is: "a", lane: "0/2" },
+      { is: "b", lane: "1/2" },
+      { is: "c", lane: "0/2" },
+    ]);
+  });
+
   it("Given two open jobs at the same time, then side by side with room, and one block without", () => {
     const two = [job("a", 600, "accepted"), job("b", 600, "accepted"), job("c", 700, "accepted")];
 
