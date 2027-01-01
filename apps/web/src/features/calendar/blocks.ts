@@ -6,6 +6,7 @@ import {
   businessClock,
   type Calendar,
   type CalendarJob,
+  freeToday,
   jobsDayText,
   jobsGroupKind,
   lateNote,
@@ -39,7 +40,6 @@ import {
   type DayColumn,
   dayColumns,
   dayTitle,
-  gridHours,
   hourLabel,
   lanes,
   placeBlock,
@@ -57,6 +57,9 @@ import {
 } from "./slot";
 
 const MINUTE_MS = 60_000;
+/** Between 8 AM and 8 PM a time needs no AM or PM. */
+const PLAIN_FROM = 8;
+const PLAIN_TO = 20;
 /** The id of the column and row of jobs with no tech. */
 const NO_TECH = "no-tech";
 export const EVERYONE = "everyone";
@@ -90,6 +93,9 @@ const jobLine = (job: CalendarJob): string =>
 /** Its line, after "Originally Dec 27" when it was done early (B627): the end of a line is cut. */
 const fullLine = (job: CalendarJob, timeZone: string): string =>
   [originalText(job, timeZone), jobLine(job)].filter(Boolean).join(" · ");
+
+const isFinished = ({ status }: CalendarJob) => status === "done" || status === "canceled";
+const upperFirst = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
 const isLate = (job: CalendarJob, now: Date) => lateNote(job, now)?.kind === "late";
 
@@ -169,13 +175,18 @@ function buttonOf(job: CalendarJob, seen: Seen, { opener }: JobActions): Calenda
   return callTech({ name: tech?.name ?? null, phone: job.techPhone }, jobName(job));
 }
 
-/** "11:30 AM, Rekey, 14 Park Row"; urgent first, as the end is cut. */
+/** "10:45": the hours beside it say the half of the day; early and late it says so itself. */
+function blockTime(job: CalendarJob, timeZone: string): string {
+  const { minute } = businessClock(new Date(job.start), timeZone);
+  const isPlain = minute >= PLAIN_FROM * 60 && minute < PLAIN_TO * 60;
+  return isPlain ? shortTime(minute) : timeText(new Date(job.start), timeZone);
+}
+
+/** "10:45, House lockout, 14 Park Row"; urgent first, as the end is cut. */
 function stepLine(job: CalendarJob, timeZone: string): string {
-  const isOver = job.status === "done" || job.status === "canceled";
   return [
-    job.urgent && !isOver ? t("jobs.urgent") : null,
-    // A done job stands where it ended, which its words say.
-    job.status === "done" ? null : timeText(new Date(job.start), timeZone),
+    job.urgent && !isFinished(job) ? t("jobs.urgent") : null,
+    blockTime(job, timeZone),
     jobLine(job),
     originalText(job, timeZone),
   ]
@@ -193,6 +204,7 @@ function stepBlockOf(job: CalendarJob, seen: Seen, actions: JobActions): Calenda
     ...placeBlock(job, from, timeZone),
     title: jobName(job),
     line: stepLine(job, timeZone),
+    time: blockTime(job, timeZone),
     look: dayLook(job),
     step: job.status === "done" ? { ...step, words: t("calendar.job.doneAt", { time }) } : step,
     onOpen: () => actions.onOpen(job),
@@ -281,6 +293,46 @@ function headLine(column: DayColumn, techsNow: TodayTech[] | undefined, seen: Se
   return tech ? `${jobs}, ${techNowText(tech, seen)}` : jobs;
 }
 
+/** "Free now", "Free from 11:15 AM" and, in a narrow column, "Free 11:15"; null: the board doesn't say. */
+function freeWords(column: DayColumn, techsNow: TodayTech[] | undefined, seen: Seen) {
+  const tech = techsNow?.find((one) => one.id === column.techId);
+  const { from: day, timeZone } = seen.calendar;
+  if (!tech) return null;
+  const off = tech.now ? null : offText(column, seen);
+  const offWords = off ?? (tech.now || tech.available ? null : t("calendar.tech.off"));
+  if (offWords) return { line: upperFirst(offWords), short: t("tech.off"), isFree: false };
+  const free = freeToday({ jobs: column.jobs, day, timeZone, now: seen.now });
+  // The board knows a job the day doesn't show, as one from yesterday.
+  if (!free || (free.isNow && tech.now)) {
+    const words = t("day.tech.busy");
+    return { line: words, short: words, isFree: false };
+  }
+  if (free.isNow) {
+    const words = t("day.tech.freeNow");
+    return { line: words, short: words, isFree: true };
+  }
+  return {
+    line: t("day.tech.freeFrom", { time: timeLabel(free.minute) }),
+    short: t("day.tech.freeShort", { time: shortTime(free.minute) }),
+    isFree: false,
+  };
+}
+
+/** What the new look says over a column. */
+function lookHead(column: DayColumn, techsNow: TodayTech[] | undefined, seen: Seen) {
+  const { calendar, look } = seen;
+  const free = freeWords(column, techsNow, seen);
+  const line = free?.line ?? headLine(column, techsNow, seen);
+  const isMe = column.techId !== null && column.techId === look?.me;
+  const first =
+    column.techId === null || isMe ? null : shortNames(calendar.techs).get(column.techId);
+  return {
+    line,
+    isFree: free?.isFree ?? false,
+    short: { name: first || column.name, line: free?.short ?? line },
+  };
+}
+
 const idOf = ({ techId }: DayColumn) => techId ?? NO_TECH;
 
 /** The column's free half hours: a press starts New job then, with the column's tech. */
@@ -310,13 +362,15 @@ export function dayView(
   slots: SlotActions,
 ): CalendarDayColumn[] {
   const { calendar, now, preview, techsNow } = seen;
-  const ahead = slots ? halfHoursAhead(calendar, gridHours(calendar, now), now) : [];
+  const ahead = slots ? halfHoursAhead(calendar, now) : [];
   return columnsOf(seen).map((column) => {
     const blocks = blocksOf(column.jobs, seen, actions);
     return {
       id: idOf(column),
       name: column.name,
-      line: headLine(column, techsNow, seen),
+      ...(seen.look
+        ? lookHead(column, techsNow, seen)
+        : { line: headLine(column, techsNow, seen) }),
       isPerson: column.techId !== null,
       fullName: column.fullName,
       blocks,
@@ -335,13 +389,17 @@ function cardOf(job: CalendarJob, seen: Seen, actions: JobActions): CalendarCard
   return {
     id: job.id,
     title: jobName(job),
-    time: [timeText(new Date(job.start), calendar.timeZone), originalText(job, calendar.timeZone)]
-      .filter((part) => part !== null)
-      .join(" · "),
+    time: seen.look
+      ? blockTime(job, calendar.timeZone)
+      : [timeText(new Date(job.start), calendar.timeZone), originalText(job, calendar.timeZone)]
+          .filter((part) => part !== null)
+          .join(" · "),
     status: headStatus(job),
     look: look === "active" ? "taken" : look,
     late: isLate(job, now) ? t("calendar.job.late") : undefined,
-    ...(seen.look ? { step: stepOf(job, now) } : { move: moveOf(job, actions) }),
+    ...(seen.look
+      ? { step: stepOf(job, now), more: stepLine(job, calendar.timeZone) }
+      : { move: moveOf(job, actions) }),
     onOpen: () => actions.onOpen(job),
   };
 }
@@ -358,8 +416,6 @@ export const weekView = (seen: Seen, actions: JobActions): CalendarWeekRow[] =>
       jobs.map((job) => cardOf(job, seen, actions)),
     ),
   }));
-
-const isFinished = ({ status }: CalendarJob) => status === "done" || status === "canceled";
 
 function listJob(job: CalendarJob, seen: Seen, actions: JobActions): CalendarListJob {
   const { calendar } = seen;

@@ -17,3 +17,7 @@ export function topUnder(
     ...drawnTaller.map((job) => topOf(job.startMinute) + lowest + 1),
   );
 }
+
+/** Each hour's words with its hour: midnight is there twice, at the start and at the end of a day. */
+export const hoursFrom = (fromHour: number, hours: readonly string[]) =>
+  hours.map((words, index) => ({ at: fromHour + index, words }));

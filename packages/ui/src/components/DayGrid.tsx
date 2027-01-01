@@ -1,5 +1,5 @@
-// Phone DayGrid (design/v4/servlex-look/6-jobs.webp, "Calendar"): one day as hours, a column for each tech. It is the
-// page's scroll view: `before` moves away with it, the names stay. More columns than fit go to the side.
+// Phone DayGrid (design/v4/servlex-look/6-jobs.webp, "Calendar"): one day as hours, a column for each tech. The hours
+// scroll; `before` and the names stay on top (B954), with large text only the names. More columns than fit go to the side.
 import type { StepColor } from "@jovi/shared";
 import { type ComponentRef, type ReactNode, useRef, useState } from "react";
 import {
@@ -11,7 +11,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { EDGE, gridSizes, opensAt } from "../day-grid-sizes";
+import { EDGE, gridSizes } from "../day-grid-sizes";
 import { useColors } from "../look";
 import { DimmingPressable } from "./PressArea";
 
@@ -50,6 +50,10 @@ export type DayGridProps = {
   label: string;
   /** "8 AM", one for each hour that shows. */
   hours: readonly string[];
+  /** The words at the end of the last hour: "12 AM". */
+  end: string;
+  /** The hour under the names when it opens, counted from the first one. */
+  opensAt: number;
   /** Minutes from the first hour; null on another day. */
   now: number | null;
   columns: readonly DayGridColumn[];
@@ -59,12 +63,16 @@ export type DayGridProps = {
 };
 
 const GAP = 3;
+/** Above it what is over the hours would leave them no room. */
+const LARGE_TEXT = 1.5;
 
 const lanesOf = ({ jobs }: DayGridColumn) => Math.max(1, ...jobs.map(({ of }) => of));
 
 export function DayGrid({
   label,
   hours,
+  end,
+  opensAt,
   now,
   columns,
   before,
@@ -72,79 +80,87 @@ export function DayGrid({
   bottomInset = 0,
 }: DayGridProps) {
   const { bg } = useColors();
-  const { height, ...size } = useWindowDimensions();
+  const size = useWindowDimensions();
+  const staysOnTop = size.fontScale <= LARGE_TEXT;
   const lanes = columns.reduce((sum, column) => sum + lanesOf(column), 0);
   const { times, lane, hour } = gridSizes(size, lanes);
   const [side] = useState(() => new Animated.Value(0));
   const page = useRef<ComponentRef<typeof ScrollView>>(null);
   const isPlaced = useRef(false);
+  const beforeHeight = useRef(0);
   const nowTop = now === null ? null : (now / 60) * hour;
 
-  const place = (top: number) => {
+  // Once the hours are there; then they stay where the person puts them.
+  const place = () => {
     if (isPlaced.current) return;
     isPlaced.current = true;
-    const y = opensAt(top, nowTop, height);
+    const y = beforeHeight.current + opensAt * hour;
     if (y > 0) page.current?.scrollTo({ y, animated: false });
   };
+  const over = <View className="gap-4 px-4 pb-3">{before}</View>;
 
   return (
-    <ScrollView
-      ref={page}
-      stickyHeaderIndices={[1]}
-      contentContainerStyle={{ paddingBottom: bottomInset }}
-    >
-      <View className="gap-4 px-4 pb-3">{before}</View>
-      <View className="flex-row overflow-hidden" style={{ backgroundColor: bg.page }}>
-        <Animated.View
-          className="flex-row"
-          style={{
-            marginStart: times,
-            transform: [{ translateX: Animated.multiply(side, -1) }],
+    <View className="flex-1">
+      {staysOnTop ? over : null}
+      <ScrollView
+        ref={page}
+        stickyHeaderIndices={[1]}
+        contentContainerStyle={{ paddingBottom: bottomInset }}
+      >
+        <View
+          onLayout={({ nativeEvent: { layout } }) => {
+            beforeHeight.current = layout.height;
           }}
         >
-          {columns.map((column) => (
-            <Name key={column.id} column={column} width={lane * lanesOf(column)} />
-          ))}
-        </Animated.View>
-        {/* The names go under the hours' own column. */}
-        <View
-          className="absolute inset-y-0 start-0"
-          style={{ width: times, backgroundColor: bg.page }}
-        />
-      </View>
-      <View
-        role="group"
-        aria-label={label}
-        className="flex-row"
-        onLayout={({ nativeEvent: { layout } }) => place(layout.y)}
-      >
-        <Times hours={hours} hour={hour} width={times} nowTop={nowTop} />
-        <Animated.ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          scrollEventThrottle={16}
-          onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: side } } }], {
-            useNativeDriver: true,
-          })}
-          style={{ flex: 1 }}
-          contentContainerStyle={{ paddingEnd: EDGE }}
-        >
-          <View className="flex-row overflow-hidden rounded-card bg-bg-card">
+          {staysOnTop ? null : over}
+        </View>
+        <View className="flex-row overflow-hidden" style={{ backgroundColor: bg.page }}>
+          <Animated.View
+            className="flex-row"
+            style={{
+              marginStart: times,
+              transform: [{ translateX: Animated.multiply(side, -1) }],
+            }}
+          >
             {columns.map((column) => (
-              <Column
-                key={column.id}
-                column={column}
-                width={lane * lanesOf(column)}
-                hours={hours}
-                hour={hour}
-                nowTop={nowTop}
-              />
+              <Name key={column.id} column={column} width={lane * lanesOf(column)} />
             ))}
-          </View>
-        </Animated.ScrollView>
-      </View>
-      {after ? <View className="gap-4 px-4 pt-4">{after}</View> : null}
-    </ScrollView>
+          </Animated.View>
+          {/* The names go under the hours' own column. */}
+          <View
+            className="absolute inset-y-0 start-0"
+            style={{ width: times, backgroundColor: bg.page }}
+          />
+        </View>
+        <View role="group" aria-label={label} className="flex-row" onLayout={place}>
+          <Times hours={hours} end={end} hour={hour} width={times} nowTop={nowTop} />
+          <Animated.ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            scrollEventThrottle={16}
+            onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: side } } }], {
+              useNativeDriver: true,
+            })}
+            style={{ flex: 1 }}
+            contentContainerStyle={{ paddingEnd: EDGE }}
+          >
+            <View className="flex-row overflow-hidden rounded-card bg-bg-card">
+              {columns.map((column) => (
+                <Column
+                  key={column.id}
+                  column={column}
+                  width={lane * lanesOf(column)}
+                  hours={hours}
+                  hour={hour}
+                  nowTop={nowTop}
+                />
+              ))}
+            </View>
+          </Animated.ScrollView>
+        </View>
+        {after ? <View className="gap-4 px-4 pt-4">{after}</View> : null}
+      </ScrollView>
+    </View>
   );
 }
 
@@ -167,11 +183,13 @@ function Name({ column: { name, color, under }, width }: { column: DayGridColumn
 /** Each job says its own time. */
 function Times({
   hours,
+  end,
   hour,
   width,
   nowTop,
 }: {
   hours: readonly string[];
+  end: string;
   hour: number;
   width: number;
   nowTop: number | null;
@@ -188,6 +206,10 @@ function Times({
           {text}
         </Text>
       ))}
+      {/* Under the last line: two midnights, so no key of their own words. */}
+      <Text numberOfLines={1} className="font-sans text-caption tabular-nums text-text-tertiary">
+        {end}
+      </Text>
       {nowTop === null ? null : (
         <View
           className="absolute h-2 w-2 rounded-full bg-text-primary"

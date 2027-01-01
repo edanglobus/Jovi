@@ -117,7 +117,7 @@ export const weekdayText = (day: string) => dayText(day, { weekday: "long" });
 const jobsText = (count: number) =>
   count === 0 ? t("calendar.noJobs") : t("calendar.jobs", { count });
 export const hourText = (hour: number) =>
-  t(hour < 12 ? "calendar.hourAm" : "calendar.hourPm", { hour: hour % 12 || 12 });
+  t(hour % 24 < 12 ? "calendar.hourAm" : "calendar.hourPm", { hour: hour % 12 || 12 });
 /** The API names an erased person with empty text. */
 const nameOf = (name: string | undefined) => personName(name || null);
 

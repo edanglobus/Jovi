@@ -73,7 +73,7 @@ it("Given a job or an empty place is pressed, then the job opens, or New job on 
   const [none, dani] = grid(page)?.columns ?? [];
   none?.jobs[0]?.onPress?.();
   expect(seen.router.push).toHaveBeenLastCalledWith(`/job/${kevin.id}`);
-  dani?.onPressAt?.(460);
+  dani?.onPressAt?.(8 * 60 + 460);
   expect(seen.router.push).toHaveBeenLastCalledWith({
     pathname: "/new-job",
     params: {

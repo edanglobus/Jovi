@@ -63,3 +63,11 @@ export function freeSpans(person: PersonDay, from: number, to: number): Span[] {
   add(to);
   return spans;
 }
+
+/** When they can go today: now, from a minute on, or not any more. */
+export function freeToday(person: PersonDay): { isNow: boolean; minute: number } | null {
+  const now = nowLine(person.now, person.day, person.timeZone);
+  if (now === null) return null;
+  const minute = firstFreeMinute(person, now, LEAST_SPAN);
+  return minute === null ? null : { isNow: minute === now, minute };
+}

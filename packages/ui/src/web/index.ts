@@ -22,6 +22,7 @@ export {
   type CalendarDayProps,
   type CalendarSlot,
 } from "./CalendarDay";
+export type { CalendarGroupWords } from "./CalendarJobsMenu";
 export {
   CalendarList,
   type CalendarListDay,
@@ -222,6 +223,7 @@ export { StepTitle, type StepTitleProps } from "./StepTitle";
 export { StepWord, type StepWordProps } from "./StepWord";
 export { TAB_BAR_ROOM, TabBar, TabBarButton, TabBarLink, type TabBarProps } from "./TabBar";
 export { TeamDay, type TeamDayBar, type TeamDayProps } from "./TeamDay";
+export { TeamDayHours, type TeamDayHoursProps } from "./TeamDayHours";
 export { TeamHours, type TeamHoursColumn, type TeamHoursJob } from "./TeamHours";
 export { TechBoard, type TechBoardLine, type TechBoardProps } from "./TechBoard";
 export { TechCell, type TechCellProps, type TechChoice } from "./TechCell";

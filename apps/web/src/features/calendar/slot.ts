@@ -6,24 +6,23 @@ import {
   businessTimeToUtc,
   type Calendar,
   freeHourFrom,
+  GRID_HOURS,
 } from "@jovi/shared";
 import type { NewJobSlot } from "../ui";
-import { gridHours } from "./calendar";
 
 export const SLOT_MINUTES = 30;
 
 type Span = { startMinute: number; minutes: number };
 export type HalfHour = { startMinute: number; scheduledAt: string };
 
-/** The grid's half hours that did not start yet, on the business's clock. */
+/** The day's half hours that did not start yet, on the business's clock. */
 export function halfHoursAhead(
   { from: day, timeZone }: Pick<Calendar, "from" | "timeZone">,
-  hours: { from: number; to: number },
   now: Date,
 ): HalfHour[] {
-  const count = ((hours.to - hours.from) * 60) / SLOT_MINUTES;
+  const count = ((GRID_HOURS.to - GRID_HOURS.from) * 60) / SLOT_MINUTES;
   return Array.from({ length: count }, (_, i) => {
-    const startMinute = hours.from * 60 + i * SLOT_MINUTES;
+    const startMinute = GRID_HOURS.from * 60 + i * SLOT_MINUTES;
     return { startMinute, at: businessTimeToUtc(day, startMinute, timeZone) };
   })
     .filter(
@@ -53,7 +52,6 @@ export function nextFreeHour(calendar: Calendar, techId: string | null, now: Dat
 export const hasTimeAhead = (calendar: Calendar, now: Date): boolean =>
   halfHoursAhead(
     { from: addDays(calendar.from, calendar.days - 1), timeZone: calendar.timeZone },
-    gridHours(calendar, now),
     now,
   ).length > 0;
 

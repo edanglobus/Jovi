@@ -46,7 +46,9 @@ export type CalendarBlock = {
   note?: string | undefined;
   button?: CalendarBlockButton | undefined;
   move?: CalendarMove | undefined;
-  /** In the new look: a solid block with its title, `line` and this, and nothing else to press. */
+  /** Its time alone, for a narrow column of the new look: "10:45". */
+  time?: string | undefined;
+  /** In the new look: a solid block with its title and `line`, and nothing else to press; this is its color. */
   step?: CalendarStep | undefined;
   onOpen: () => void;
 };
@@ -58,8 +60,8 @@ export const BLOCK_GAP = 3;
 /** Up to this long, the status is beside the title. */
 const SHORT_MINUTES = 60;
 
-/** A solid block: 5 px over and under its three lines, so an hour holds them. */
-const STEP_WORDS_HEIGHT = 58;
+/** A solid block: 5 px over and under its two lines. */
+const STEP_WORDS_HEIGHT = 42;
 /** The px of each part, as the classes below draw them. */
 const PART = { frame: 18, title: 20, line: 18, row: 20, statusButton: 34, ownButton: 40 };
 

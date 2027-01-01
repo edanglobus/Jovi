@@ -11,6 +11,7 @@ export {
   assignErrorReason,
   type BusyText,
   busyText,
+  dayHourLabels,
   dayName,
   type FailureView,
   failureView,

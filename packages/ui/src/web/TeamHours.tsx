@@ -1,9 +1,10 @@
 // Web TeamHours (design/v4/servlex-look/2-web-uses-its-width.webp): the day of each person side by side, to say who
 // goes and when. A free spot is one press; a name picks the person for the time that is asked for.
 import type { StepColor } from "@jovi/shared";
+import { useLayoutEffect, useRef } from "react";
 import { Avatar } from "./Avatar";
 import { cn } from "./cn";
-import { topUnder } from "./day-place";
+import { hoursFrom, topUnder } from "./day-place";
 import { Icon } from "./Icon";
 import { STEP_FILL, STEP_TINT } from "./step-classes";
 import { Tooltip } from "./Tooltip";
@@ -41,6 +42,8 @@ export type TeamHoursColumn = {
 export type TeamHoursProps = {
   /** "Who goes?" */
   label: string;
+  /** The hour at the top when it opens, and when another time is asked for. */
+  opensAt: number;
   fromHour: number;
   /** "8 AM" and on, the end of the last hour too. */
   hours: readonly string[];
@@ -50,6 +53,8 @@ export type TeamHoursProps = {
 };
 
 const HOUR = 44;
+/** From the hour it opens at, so the picked time shows whole. */
+const HOURS_IN_VIEW = 3;
 /** One line of words fits in it. */
 const LOWEST = 22;
 /** Two lines fit from here. */
@@ -58,7 +63,16 @@ const TWO_LINES = 38;
 const BLOCK =
   "absolute m-0 box-border overflow-hidden rounded-[10px] px-2 text-start font-sans text-caption";
 
-export function TeamHours({ label, fromHour, hours, nowMinute, columns }: TeamHoursProps) {
+export function TeamHours({ label, opensAt, fromHour, hours, nowMinute, columns }: TeamHoursProps) {
+  const scroller = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const box = scroller.current;
+    if (!box) return;
+    const top = (opensAt - fromHour) * HOUR;
+    const end = box.scrollTop + box.clientHeight - HEAD;
+    // A press on a spot that is in view moves nothing.
+    if (top < box.scrollTop || top + HOURS_IN_VIEW * HOUR > end) box.scrollTop = top;
+  }, [opensAt, fromHour]);
   const topOf = (minute: number) => ((minute - fromHour * 60) / 60) * HOUR;
   const boxOf = ({ startMinute, minutes }: Placed) => ({
     insetBlockStart: topOf(startMinute) + 1,
@@ -67,28 +81,33 @@ export function TeamHours({ label, fromHour, hours, nowMinute, columns }: TeamHo
   const height = (hours.length - 1) * HOUR + 12;
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset draws its own frame
-    <div role="group" aria-label={label} className="flex max-w-full overflow-x-auto font-sans">
-      <div
-        aria-hidden="true"
-        className="sticky start-0 z-[3] w-14 shrink-0 bg-bg-page"
-        style={{ paddingBlockStart: HEAD }}
-      >
+    <div
+      ref={scroller}
+      role="group"
+      aria-label={label}
+      // The names stay over the hours, and what takes the focus stops under them.
+      style={{ scrollPaddingBlockStart: HEAD }}
+      // The dialog's title, the words over it and the footer are around it.
+      className="flex max-h-[max(280px,calc(100dvh-340px))] max-w-full overflow-auto font-sans [scrollbar-color:var(--color-border-strong)_transparent] [scrollbar-width:thin]"
+    >
+      <div aria-hidden="true" className="sticky start-0 z-[4] w-14 shrink-0 self-start bg-bg-page">
+        <div className="sticky top-0 z-[1] bg-bg-page" style={{ blockSize: HEAD }} />
         <div className="relative" style={{ blockSize: height }}>
-          {hours.map((hour, index) => (
+          {hoursFrom(fromHour, hours).map(({ at, words }, index) => (
             <span
-              key={hour}
+              key={at}
               style={{ insetBlockStart: index * HOUR }}
               className={cn(
                 "absolute end-2.5 text-caption font-[400] whitespace-nowrap text-text-tertiary",
                 index === 0 ? "" : "-translate-y-1/2",
               )}
             >
-              {hour}
+              {words}
             </span>
           ))}
         </div>
       </div>
-      <div className="relative flex rounded-sheet">
+      <div className="relative flex self-start rounded-sheet">
         {columns.map((column) => (
           <Column key={column.id} {...{ column, height, topOf, boxOf }} />
         ))}
@@ -122,7 +141,7 @@ function Column({
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset draws its own frame
     <div role="group" aria-label={name} className="w-[112px] shrink-0">
-      <div style={{ blockSize: HEAD }} className="px-1">
+      <div style={{ blockSize: HEAD }} className="sticky top-0 z-[3] bg-bg-page px-1">
         {/* biome-ignore lint/a11y/useSemanticElements: a native box can't hold the picture and the line */}
         <button
           type="button"

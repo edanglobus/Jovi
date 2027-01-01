@@ -551,3 +551,24 @@ Edan, 2026-12-30, of the web Today with no jobs: "where are all the bars (the bl
 - [x] Given the day by the hour, then it is one quiet block: from when the day is free, a line for each hour, the time now with a dot. A free hour says "Add a job at 2:00 PM" when it is pointed at or has the focus; a touch screen shows its plus
 - [x] Given a window of 1280x720 or more, then the page of an empty day doesn't scroll; a long day scrolls inside its block
 - [x] Given a job's row on Today or in Jobs, then a press anywhere on it opens the job; its own buttons keep doing their own thing
+
+## A day is 24 hours, and the steps always show (B954)
+
+Edan, 2026-12-30: "Make the calendar scrollable until midnight, a day is 24 hours, take reference from Google Calendar", "Also in today calendar", "in the web, with tech and without", "show always all of the status bars but only when the number inside them is above 0 they are on bold". Pictures 52 to 55.
+
+- [x] Given Day in the calendar (web, phone), the day beside New job or the day on web Today, then it goes from 12 AM to 12 AM and scrolls inside its own block, names and hours in place
+- [x] Given it opens, then today starts two hours before now, another day at its first job, a day with none at 8 AM; a new read of the same day leaves it where the person put it
+- [x] Given the team's day on web Today, then ten hours show, two arrows and the trackpad move all the lines together, and a bar says where in the day it is
+- [x] Given a tech alone, then the same for their own day
+- [x] Given web Today, then the five steps always show; one with 0 jobs is light and can't be pressed, one above 0 is solid and bold
+
+## The whole team fits the calendar (B955)
+
+Pictures 15, 38 and 43, approved 2026-12-30.
+
+- [x] Given Day on a window from 600 px, then five columns fit next to each other, all as wide; more people scroll sideways
+- [x] Given two or more done jobs at the same time, then they are one light "3 done"; a press shows their names, and a name opens its job
+- [x] Given open jobs at the same time with no room side by side, then one "2 jobs" with the time; a press shows both
+- [x] Given a block, then it says the name, the time and the work; in a narrow column the name and the time. The step is its color, the tooltip and what a screen reader says
+- [x] Given today, then over each tech "Free now" or "Free from 11:15 AM", in a narrow column "Free 11:15"; another day says how many jobs
+- [x] Given Week, then a job is one line, a day shows four and "3 more", and the done ones are one line

@@ -6,6 +6,7 @@ import {
   businessTimeToUtc,
   type Calendar,
   type CalendarJob,
+  dayOpensAt,
   firstFreeMinute,
   lanes,
   lateNote,
@@ -25,9 +26,10 @@ import { shortTime, timeLabel, timeText } from "../ui";
 import { NOW_PART } from "./when-choices";
 import type { TechRow } from "./who";
 
-/** The hours shown when nothing is outside them. */
+/** Where a free time is looked for on a day ahead. */
 const FIRST_HOUR = 8;
-const LAST_HOUR = 17;
+/** What is right before the picked time stays in view. */
+const HOURS_BEFORE = 1;
 /** With no job type yet. */
 export const USUAL_MINUTES = 60;
 const QUARTER = 15;
@@ -196,26 +198,12 @@ export function teamColumns(view: TeamDayView, actions: TeamDayActions): TeamHou
   return [...columns, columnOf(view, you, actions)];
 }
 
-/** 8 AM to 5 PM, wider for a job, a spot or the time now outside. */
-export function teamHours(
-  { calendar, now }: TeamDayView,
-  columns: readonly TeamHoursColumn[],
-): { from: number; to: number; now: number | null } {
-  const minute = nowLine(now, calendar.from, calendar.timeZone);
-  const placed = columns.flatMap(({ jobs, spot, picked }) => [
-    ...jobs,
-    ...(spot ? [spot] : []),
-    ...(picked ? [picked] : []),
-  ]);
-  const minutes = [
-    ...placed.flatMap((one) => [one.startMinute, one.startMinute + one.minutes]),
-    ...(minute === null ? [] : [minute]),
-  ];
-  return {
-    from: Math.max(0, Math.min(FIRST_HOUR, ...minutes.map((one) => Math.floor(one / 60)))),
-    to: Math.min(24, Math.max(LAST_HOUR, ...minutes.map((one) => Math.ceil(one / 60)))),
-    now: minute,
-  };
+/** All 24 hours are there (B954); it opens a little before the time that is picked, else as any day. */
+export function teamOpensAt(view: TeamDayView): number {
+  const minute = minuteOf(view, view.part);
+  return minute === null
+    ? dayOpensAt(view.calendar, view.now)
+    : Math.max(0, Math.floor(minute / 60) - HOURS_BEFORE);
 }
 
 /** The day beside the form: of the picked time, else today. */

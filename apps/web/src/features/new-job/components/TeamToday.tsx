@@ -1,14 +1,14 @@
 // The team's day beside the form (B908): a press on a free spot says who goes and when.
-import { shortName } from "@jovi/shared";
+import { GRID_HOURS, nowLine, shortName } from "@jovi/shared";
 import { DrawerNote, FormSideTitle, TeamHours } from "@jovi/ui/web";
 import { useQuery } from "@tanstack/react-query";
 import { t } from "../../../i18n";
-import { dayName, hourLabel, useVisible } from "../../ui";
+import { dayHourLabels, dayName, useVisible } from "../../ui";
 import { teamDayQuery } from "../api";
 import { draftLength } from "../form";
 import type { NewJobForm } from "../hooks/use-new-job";
 import type { WhenAsked } from "../hooks/use-when-asked";
-import { dayBeside, teamColumns, teamHours, USUAL_MINUTES } from "../team-day";
+import { dayBeside, teamColumns, teamOpensAt, USUAL_MINUTES } from "../team-day";
 import { withTechs, withWho } from "../who";
 import { WhoGetsIt } from "./WhoGetsIt";
 
@@ -58,7 +58,6 @@ export function TeamToday({ form, when }: Props) {
         ...(id === me?.id ? withWho("me") : withTechs([id])),
       }),
   });
-  const { from, to, now: minute } = teamHours(view, columns);
   const say = sayOf(form);
   return (
     <div data-field="who">
@@ -70,9 +69,10 @@ export function TeamToday({ form, when }: Props) {
       />
       <TeamHours
         label={t("newJob.day.title")}
-        fromHour={from}
-        hours={Array.from({ length: to - from + 1 }, (_, index) => hourLabel(from + index))}
-        nowMinute={minute}
+        opensAt={teamOpensAt(view)}
+        fromHour={GRID_HOURS.from}
+        hours={dayHourLabels()}
+        nowMinute={nowLine(now, day.data.from, day.data.timeZone)}
         columns={columns}
       />
     </div>

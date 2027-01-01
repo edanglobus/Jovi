@@ -123,10 +123,10 @@ describe("the jobs", () => {
   });
 
   it("Given its time, then it stands there: a done job before its close, a short one as tall as its words", () => {
-    // 5:15 PM on hours from 8 AM.
-    expect(only(omar)).toMatchObject({ start: 555, minutes: 60, lane: 0, of: 1 });
+    // 5:15 PM.
+    expect(only(omar)).toMatchObject({ start: 17 * 60 + 15, minutes: 60, lane: 0, of: 1 });
     // Closed at 10:30 AM after an hour.
-    expect(only(sarah)).toMatchObject({ start: 90, minutes: 60 });
+    expect(only(sarah)).toMatchObject({ start: 9 * 60 + 30, minutes: 60 });
     expect(only({ ...omar, minutes: 15 })?.minutes).toBe(48);
   });
 
@@ -148,33 +148,33 @@ describe("the jobs", () => {
 });
 
 describe("the hours", () => {
-  it("Given today, then the hours run 8 AM to 8 PM with a line now; another day has no line", () => {
+  it("Given today, then the hours run from midnight to midnight with a line now, and open a little before it; another day has no line and opens at its first job", () => {
     const today = grid(view());
-    expect([today.hours[0], today.hours.at(-1), today.now]).toEqual(["8 AM", "7 PM", 370]);
-    expect(grid(view([], { day: "2026-12-23" })).now).toBeNull();
+    expect([today.hours[0], today.hours.at(-1), today.end]).toEqual(["12 AM", "11 PM", "12 AM"]);
+    expect([today.now, today.opensAt]).toEqual([14 * 60 + 10, 12]);
+    const first = job("n1", { start: "2026-12-23T16:30:00.000Z" });
+    expect(grid(view([first], { day: "2026-12-23" }))).toMatchObject({ now: null, opensAt: 11 });
     expect(dayGrid(view([], { week: undefined }), DANI, opens)).toBeNull();
-    // 7:45 PM for 15 minutes is drawn past 8 PM.
-    const last = { ...job("l1", { start: "2026-12-23T00:45:00.000Z" }), minutes: 15 };
-    expect(grid(view([last])).hours.at(-1)).toBe("8 PM");
+    // Right before midnight it moves up, so its words show.
     const midnight = { ...job("l2", { start: "2026-12-23T04:50:00.000Z" }), minutes: 10 };
     const [late] = blocks(view([midnight]));
-    expect([late?.start, late?.minutes]).toEqual([15 * 60 + 12, 48]);
+    expect([late?.start, late?.minutes]).toEqual([23 * 60 + 12, 48]);
   });
 
   it("Given an empty place ahead, then New job starts on its half hour with the column's tech; before now nothing opens", () => {
     const [none, dani] = grid(view()).columns;
     opens.onSlot.mockClear();
     // 1:50 PM, already past.
-    dani?.onPressAt?.(350);
+    dani?.onPressAt?.(8 * 60 + 350);
     expect(opens.onSlot).not.toHaveBeenCalled();
     // 3:40 PM
-    dani?.onPressAt?.(460);
+    dani?.onPressAt?.(8 * 60 + 460);
     expect(opens.onSlot).toHaveBeenLastCalledWith({
       businessId: A,
       scheduledAt: "2026-12-22T20:30:00.000Z",
       tech: { id: DANI, name: "Dani" },
     });
-    none?.onPressAt?.(460);
+    none?.onPressAt?.(8 * 60 + 460);
     expect(opens.onSlot.mock.lastCall?.[0].tech).toBeNull();
   });
 

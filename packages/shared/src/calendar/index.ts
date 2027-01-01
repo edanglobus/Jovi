@@ -8,6 +8,7 @@ export {
   calendarRequest,
   daysBetween,
   lanes,
+  lanesOf,
   MINUTES_PER_DAY,
   nextSettleUpOn,
   nowLine,
@@ -18,8 +19,8 @@ export {
   weekDays,
   weekStart,
 } from "./calendar";
-export { calendarDay, gridHours } from "./day-grid";
-export { firstFreeMinute, freeSpans, type PersonDay, type Span } from "./free-time";
+export { calendarDay, dayOpensAt, GRID_HOURS } from "./day-grid";
+export { firstFreeMinute, freeSpans, freeToday, type PersonDay, type Span } from "./free-time";
 export {
   type DayBar,
   freeHourFrom,

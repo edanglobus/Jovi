@@ -11,9 +11,9 @@ describe("calendar slot math (B536)", () => {
   it("Given a half hour that starts now, when the slots are worked out, then it is none and the next one is", () => {
     const now = new Date("2026-12-22T20:30:00.000Z");
 
-    const ahead = halfHoursAhead(dayOf("2026-12-22"), { from: 14, to: 16 }, now);
+    const ahead = halfHoursAhead(dayOf("2026-12-22"), now);
 
-    expect(ahead).toEqual([
+    expect(ahead.slice(0, 2)).toEqual([
       { startMinute: 900, scheduledAt: "2026-12-22T21:00:00.000Z" },
       { startMinute: 930, scheduledAt: "2026-12-22T21:30:00.000Z" },
     ]);
@@ -22,15 +22,15 @@ describe("calendar slot math (B536)", () => {
   it("Given the hour the clocks skip, when the slots are worked out, then its half hours are none", () => {
     const now = new Date("2027-03-13T12:00:00.000Z");
 
-    const ahead = halfHoursAhead(dayOf("2027-03-14"), { from: 1, to: 4 }, now);
+    const ahead = halfHoursAhead(dayOf("2027-03-14"), now);
 
-    expect(minutes(ahead)).toEqual([60, 90, 180, 210]);
+    expect(minutes(ahead).slice(0, 6)).toEqual([0, 30, 60, 90, 180, 210]);
   });
 
-  it("Given a grid to midnight, when the slots are worked out, then the last one starts at 11:30 PM that day", () => {
+  it("Given a day to midnight, when the slots are worked out, then the last one starts at 11:30 PM that day", () => {
     const now = new Date("2026-12-22T12:00:00.000Z");
 
-    const last = halfHoursAhead(dayOf("2026-12-22"), { from: 8, to: 24 }, now).at(-1);
+    const last = halfHoursAhead(dayOf("2026-12-22"), now).at(-1);
 
     expect(last).toEqual({ startMinute: 1410, scheduledAt: "2026-12-23T05:30:00.000Z" });
   });

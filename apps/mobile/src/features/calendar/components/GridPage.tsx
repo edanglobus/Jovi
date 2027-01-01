@@ -44,9 +44,11 @@ export function GridPage({
   const slot = addSlot(view);
   return (
     <View style={styles.page}>
-      {/* Over the hours: they open near now, and old jobs must say so. */}
+      {/* Old jobs must say so. */}
       {note ? <View style={styles.note}>{note}</View> : null}
       <DayGrid
+        // Another day opens at its own first job.
+        key={view.day}
         {...grid}
         bottomInset={bottom + space.xxl}
         before={children}

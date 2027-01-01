@@ -286,7 +286,9 @@ const row = (customer: string) =>
   ) as HTMLElement;
 const team = () => host.querySelector<HTMLElement>('[aria-label="The team"]') as HTMLElement;
 const teamCard = (name: string) =>
-  [...team().children].find((one) => wordsOf(one.querySelector("p")) === name) as HTMLElement;
+  [...team().querySelectorAll<HTMLElement>("header ~ div > div")].find(
+    (one) => wordsOf(one.querySelector("p")) === name,
+  ) as HTMLElement;
 const sent = (route: string) => api.calls.filter((one) => one.route === route);
 const mascot = () => host.querySelector(".today-quiet img, .today-quiet video, .today-quiet svg");
 const dialog = () => document.querySelector<HTMLElement>('[role="alertdialog"]');
@@ -571,6 +573,12 @@ describe("Today in the new look: a business of one", () => {
       "Add a job at 3:00 PM",
       "Add a job at 4:00 PM",
       "Add a job at 5:00 PM",
+      "Add a job at 6:00 PM",
+      "Add a job at 7:00 PM",
+      "Add a job at 8:00 PM",
+      "Add a job at 9:00 PM",
+      "Add a job at 10:00 PM",
+      "Add a job at 11:00 PM",
     ]);
     await press(pageButton("Add a job at 1:45 PM"));
 
@@ -588,7 +596,7 @@ describe("Today in the new look: a business of one", () => {
     expect(wordsOf(host.querySelector(".today-own"))).toContain(
       "Free all day Press an hour to add a job.",
     );
-    expect(hours()).toHaveLength(6);
+    expect(hours()).toHaveLength(12);
     act(() => root.unmount());
     root = createRoot(host);
 

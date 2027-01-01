@@ -1,7 +1,7 @@
 // Spec: agent-os/specs/2026-12-28-1400-servlex-look (New job on the web, B908)
 import { describe, expect, it } from "vitest";
 import type { CalendarJob } from "../contract/jobs";
-import { firstFreeMinute, freeSpans, type PersonDay } from "./index";
+import { firstFreeMinute, freeSpans, freeToday, type PersonDay } from "./index";
 
 const DAY = "2026-12-22";
 /** A minute of the day in Chicago. */
@@ -91,5 +91,16 @@ describe("freeSpans", () => {
     expect(freeSpans(person([job(19, 0, 60)]), at(8), at(18))).toEqual([
       { startMinute: at(12, 15), minutes: 345 },
     ]);
+  });
+});
+
+describe("freeToday", () => {
+  it("Given no job now, then free now; on a job, from its end; another day, not known", () => {
+    expect(freeToday(person([job(15, 0, 60)]))).toEqual({ isNow: true, minute: at(12, 10) });
+    expect(freeToday(person([job(12, 0, 60, { status: "arrived" })]))).toEqual({
+      isNow: false,
+      minute: at(13),
+    });
+    expect(freeToday(person([], utc(12, 10), "2026-12-23"))).toBeNull();
   });
 });

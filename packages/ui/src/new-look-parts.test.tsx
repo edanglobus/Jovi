@@ -3,7 +3,7 @@
 // form on a page of the Servlex look. How they work before it: their own tests.
 import { describe, expect, it, vi } from "vitest";
 import { mount, press, readAloud } from "../testing/phone";
-import { gridSizes, opensAt } from "./day-grid-sizes";
+import { gridSizes } from "./day-grid-sizes";
 import {
   BottomSheet,
   ChoiceChips,
@@ -230,10 +230,17 @@ describe("parts on a page of the Servlex look", () => {
       },
     ];
     const view = mount(
-      <DayGrid label="Technician" hours={["8 AM", "9 AM"]} now={30} columns={columns} />,
+      <DayGrid
+        label="Technician"
+        hours={["8 AM", "9 AM"]}
+        end="10 AM"
+        opensAt={0}
+        now={30}
+        columns={columns}
+      />,
     );
     expect(view.host.textContent).toContain("No techMikeOff");
-    expect(view.host.textContent).toContain("8 AM9 AM");
+    expect(view.host.textContent).toContain("8 AM9 AM10 AM");
     press(view.one("button"));
     expect(view.one("button").getAttribute("aria-label")).toBe(job.label);
     expect(onPress).toHaveBeenCalledOnce();
@@ -245,7 +252,16 @@ describe("parts on a page of the Servlex look", () => {
       ({ style }) => style.backgroundColor === fills.at(-2)?.style.backgroundColor,
     );
     expect(teal).toHaveLength(1);
-    view.show(<DayGrid label="Technician" hours={["8 AM"]} now={null} columns={columns} />);
+    view.show(
+      <DayGrid
+        label="Technician"
+        hours={["8 AM"]}
+        end="9 AM"
+        opensAt={0}
+        now={null}
+        columns={columns}
+      />,
+    );
     expect(lines()).toEqual([]);
     view.done();
   });
@@ -255,12 +271,6 @@ describe("parts on a page of the Servlex look", () => {
     expect(gridSizes(phone, 4)).toMatchObject({ times: 58, lane: 79.25 });
     expect(gridSizes(phone, 9)).toMatchObject({ times: 58, lane: 76 });
     expect(gridSizes({ ...phone, fontScale: 3.1 }, 4)).toMatchObject({ times: 116, lane: 235.6 });
-  });
-
-  it("Given now is far down the first screen, then the page opens near it; else it stays at its top", () => {
-    expect(opensAt(300, 100, 844)).toBe(0);
-    expect(opensAt(300, 500, 844)).toBeCloseTo(546.8);
-    expect(opensAt(300, null, 844)).toBe(0);
   });
 
   it("Given a DetailPage, then its one heading is the large title with its line, and the way back is a button", () => {

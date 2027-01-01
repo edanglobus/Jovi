@@ -11,6 +11,7 @@ import {
   OPEN_BUTTON,
 } from "./CalendarBlock";
 import { CalendarHead } from "./CalendarDay";
+import { type CalendarGroupWords, CalendarJobsMenu } from "./CalendarJobsMenu";
 import { CalendarStepBlock } from "./CalendarStepBlock";
 import { cn } from "./cn";
 import { Tooltip } from "./Tooltip";
@@ -20,6 +21,8 @@ export type CalendarCard = {
   title: string;
   /** "5:15 PM" */
   time: string;
+  /** In the tooltip of the new look: "5:15 PM, Rekey, 14 Park Row". */
+  more?: string | undefined;
   /** Read aloud; the dot shows it. */
   status: CalendarStatus;
   look: "open" | "taken" | "closed";
@@ -59,6 +62,8 @@ export type CalendarWeekProps = {
   rows: readonly CalendarWeekRow[];
   /** The new look: "No tech" in its step's color. */
   isPlain?: boolean | undefined;
+  /** In the new look: what several jobs in one line are called. */
+  groupWords?: CalendarGroupWords | undefined;
   /** At most as high as its box, which has a height: it scrolls inside, under the days. */
   isFull?: boolean | undefined;
 };
@@ -67,7 +72,68 @@ const LINE = "border-0 border-solid border-border-default";
 const TODAY = "bg-bg-page/50";
 const FIRST = "sticky start-0 z-[2] w-[156px] bg-bg-surface";
 
-export function CalendarWeek({ label, days, rows, isPlain, isFull = false }: CalendarWeekProps) {
+/** More in one day are behind "3 more", so the whole team fits the screen. */
+const CARDS_SHOWN = 4;
+
+/** One line per job, the done ones together at the end. */
+function StepCards({
+  cards,
+  words,
+  name,
+}: {
+  cards: readonly CalendarCard[];
+  words: CalendarGroupWords;
+  /** "Chris Lane, Today 30" */
+  name: string;
+}) {
+  const isDone = ({ step }: CalendarCard) => step?.isOver === true && step.color === "done";
+  const done = cards.filter(isDone);
+  const open = done.length > 1 ? cards.filter((card) => !isDone(card)) : cards;
+  // One more takes the place of "1 more".
+  const shown = open.length > CARDS_SHOWN + 1 ? open.slice(0, CARDS_SHOWN) : open;
+  const rest = open.slice(shown.length);
+  return (
+    <div className="flex flex-col gap-1">
+      {shown.map(({ id, title, time, more, step, onOpen }) =>
+        step ? (
+          <CalendarStepBlock
+            key={id}
+            {...{ id, title, step, onOpen }}
+            line={time}
+            {...(more && { more })}
+            isOneLine
+          />
+        ) : null,
+      )}
+      {rest.length > 0 ? (
+        <CalendarJobsMenu
+          words={words.more(rest.length)}
+          name={name}
+          jobs={rest}
+          className={cn(MORE, "text-text-link")}
+        />
+      ) : null}
+      {done.length > 1 ? (
+        <CalendarJobsMenu
+          words={words.done(done.length)}
+          name={name}
+          jobs={done}
+          className={cn(MORE, "text-step-done-text")}
+        />
+      ) : null}
+    </div>
+  );
+}
+const MORE = "min-h-6 justify-center self-start bg-transparent px-[7px] hover:bg-bg-selected";
+
+export function CalendarWeek({
+  label,
+  days,
+  rows,
+  isPlain,
+  groupWords,
+  isFull = false,
+}: CalendarWeekProps) {
   return (
     <div
       className={cn(
@@ -151,20 +217,19 @@ export function CalendarWeek({ label, days, rows, isPlain, isFull = false }: Cal
                     "[&:not(:has([data-job]:hover))]:hover:bg-bg-hover",
                   )}
                 >
-                  <div className="flex flex-col gap-1.5">
-                    {row.days[index]?.map((card) =>
-                      card.step ? (
-                        <CalendarStepBlock
-                          key={card.id}
-                          {...{ id: card.id, title: card.title, onOpen: card.onOpen }}
-                          line={card.time}
-                          step={card.step}
-                        />
-                      ) : (
+                  {groupWords ? (
+                    <StepCards
+                      cards={row.days[index] ?? []}
+                      words={groupWords}
+                      name={`${row.name}, ${day.weekday} ${day.date}`}
+                    />
+                  ) : (
+                    <div className="flex flex-col gap-1.5">
+                      {row.days[index]?.map((card) => (
                         <Card key={card.id} card={card} />
-                      ),
-                    )}
-                  </div>
+                      ))}
+                    </div>
+                  )}
                 </td>
               ))}
             </tr>
