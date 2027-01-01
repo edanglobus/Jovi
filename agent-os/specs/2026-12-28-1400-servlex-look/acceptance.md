@@ -572,3 +572,15 @@ Pictures 15, 38 and 43, approved 2026-12-30.
 - [x] Given a block, then it says the name, the time and the work; in a narrow column the name and the time. The step is its color, the tooltip and what a screen reader says
 - [x] Given today, then over each tech "Free now" or "Free from 11:15 AM", in a narrow column "Free 11:15"; another day says how many jobs
 - [x] Given Week, then a job is one line, a day shows four and "3 more" (five when it is only one more), and the done ones are one line
+
+## New job on the web: empty each time, and one card (B956)
+
+Pictures 20, 29 and 34, approved 2026-12-30. Edan, 2027-01-01: closing New job resets the customer, and New customer comes first.
+
+- [x] Given something is typed, when New job closes (Cancel, the cross, Esc, outside), then "New job closed" shows with Undo, and the next one opens empty; Undo brings everything back
+- [x] Given nothing was typed, then it closes and says nothing
+- [x] Given a name or a part of a number, then New customer is the first line with what was typed, and Enter takes it; a whole number of someone saved puts them first
+- [x] Given a customer, then one row with name, number and address and one Change, which opens the fields
+- [x] Given they have a job that is not over, then it says when right away, with Open it in a new tab
+- [x] Given a picked free spot, then over the hours "Dana, free from 11:15 AM", and the button says "Send to Dana"; a busy one is said in orange
+- [x] Given the last questions, then price, the job's own questions and Before you go in are rows of one white card

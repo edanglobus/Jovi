@@ -2,10 +2,8 @@
 // goes and when. A free spot is one press; a name picks the person for the time that is asked for.
 import type { StepColor } from "@jovi/shared";
 import { useLayoutEffect, useRef } from "react";
-import { Avatar } from "./Avatar";
 import { cn } from "./cn";
 import { hoursFrom, topUnder } from "./day-place";
-import { Icon } from "./Icon";
 import { STEP_FILL, STEP_TINT } from "./step-classes";
 import { Tooltip } from "./Tooltip";
 
@@ -36,7 +34,7 @@ export type TeamHoursColumn = {
   /** `words` are drawn, `label` is read aloud with whose it is. */
   spot?: (Placed & { words: string; label: string; onPress: () => void }) | undefined;
   /** The new job, where it lands. */
-  picked?: (Placed & { words: string }) | undefined;
+  picked?: (Placed & { words: string /** "11:15, 1 h" */; line?: string }) | undefined;
 };
 
 export type TeamHoursProps = {
@@ -155,42 +153,38 @@ function Column({
     // biome-ignore lint/a11y/useSemanticElements: a fieldset draws its own frame
     <div role="group" aria-label={name} className="w-[112px] shrink-0">
       <div style={{ blockSize: HEAD }} className="sticky top-0 z-[3] bg-bg-page px-1">
-        {/* biome-ignore lint/a11y/useSemanticElements: a native box can't hold the picture and the line */}
-        <button
-          type="button"
-          role="checkbox"
-          aria-checked={isPicked}
-          onClick={onName}
-          className={cn(
-            "m-0 box-border flex h-11 w-full cursor-pointer items-center gap-2 rounded-control border-0 bg-transparent px-1.5 text-start font-sans outline-none hover:bg-bg-selected focus-visible:ring-4 focus-visible:ring-focus-ring",
-            isPicked && "bg-bg-brand-selected hover:bg-bg-brand-selected",
-          )}
-        >
-          {isPicked ? (
-            <span
-              aria-hidden="true"
-              className="flex size-6 shrink-0 items-center justify-center rounded-full bg-action-primary text-text-on-action"
-            >
-              <Icon name="check" size={14} />
+        <Tooltip words={fullName}>
+          {/* biome-ignore lint/a11y/useSemanticElements: a native box can't hold the name and the line */}
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={isPicked}
+            onClick={onName}
+            className={cn(
+              "m-0 box-border flex h-11 w-full cursor-pointer items-center rounded-control border-0 bg-transparent px-1.5 text-center font-sans outline-none hover:bg-bg-selected focus-visible:ring-4 focus-visible:ring-focus-ring",
+              isPicked && "bg-bg-brand-selected hover:bg-bg-brand-selected",
+            )}
+          >
+            <span className="min-w-0 flex-1">
+              <span
+                data-pick=""
+                className={cn(
+                  "block truncate text-label",
+                  isPicked ? "text-text-link" : "text-text-primary",
+                )}
+              >
+                {name}
+              </span>{" "}
+              {line ? (
+                <Tooltip words={line} onlyIfCut>
+                  <span className="block truncate text-caption font-[400] text-text-secondary">
+                    {line}
+                  </span>
+                </Tooltip>
+              ) : null}
             </span>
-          ) : (
-            <span aria-hidden="true" className="flex">
-              <Avatar name={fullName} size="sm" className="bg-bg-selected text-text-secondary" />
-            </span>
-          )}
-          <span className="min-w-0">
-            <span data-pick="" className="block truncate text-label text-text-primary">
-              {name}
-            </span>{" "}
-            {line ? (
-              <Tooltip words={line} onlyIfCut>
-                <span className="block truncate text-caption font-[400] text-text-secondary">
-                  {line}
-                </span>
-              </Tooltip>
-            ) : null}
-          </span>
-        </button>
+          </button>
+        </Tooltip>
       </div>
       <div
         style={{
@@ -224,10 +218,20 @@ function Column({
             style={{ ...boxOf(picked), insetBlockStart: topFor(picked.startMinute) }}
             className={cn(
               BLOCK,
-              "inset-x-1 z-[2] flex items-center bg-action-primary text-text-on-action",
+              "inset-x-1 z-[2] flex flex-col justify-center bg-action-primary text-text-on-action ring-2 ring-focus-ring",
             )}
           >
-            <span className="truncate">{picked.words}</span>
+            <span className="truncate font-[600]">{picked.words}</span>{" "}
+            {picked.line ? (
+              <span
+                className={cn(
+                  "truncate font-[400]",
+                  boxOf(picked).blockSize < TWO_LINES && "sr-only",
+                )}
+              >
+                {picked.line}
+              </span>
+            ) : null}
           </div>
         ) : null}
       </div>

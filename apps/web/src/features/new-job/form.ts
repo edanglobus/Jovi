@@ -495,6 +495,10 @@ export const changedPaths = (from: NewJobDraft, to: NewJobDraft): string[] => [
     .map((key) => `customFields.${key}`),
 ];
 
+/** What closing New job takes away: false when nothing was said yet. Who and when come with an opening too. */
+export const hasTyped = (from: NewJobDraft, to: NewJobDraft): boolean =>
+  changedPaths(from, to).some((path) => !["id", "filled", "picked", "techIds"].includes(path));
+
 /** The API's 400 details, one message per field path (the first one wins). */
 export function fieldErrorsFrom(details: readonly FieldProblem[] | undefined): FieldErrors {
   const errors: FieldErrors = {};

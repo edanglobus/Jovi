@@ -134,7 +134,7 @@ export { ShareField, ShareStep } from "./ShareInput";
 // The estimate and the invoice page (B336): moved down from estimates.
 export { SideCard } from "./SideCard";
 export { SEARCH_DEBOUNCE_MS, SEARCH_MIN_LENGTH, searchText } from "./search";
-export { loadMessagePlace, Messages, type Sent, useSentMessage } from "./sent-message";
+export { loadMessagePlace, Messages, type Sent, useSay, useSentMessage } from "./sent-message";
 // Job drawer tech share (B296): the choice and its save body.
 export { percentBody, type ShareChoice } from "./share-choice";
 export {

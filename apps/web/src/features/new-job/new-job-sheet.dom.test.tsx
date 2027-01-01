@@ -46,13 +46,15 @@ import {
   type,
   writes,
 } from "../../../test/new-job.fake";
-import { useOpenNewJob } from "../ui";
+import { loadMessagePlace, useOpenNewJob } from "../ui";
 import { loadNewJob } from "./index";
 
 vi.mock("../../api", async () => (await import("../../../test/new-job-api.fake")).apiModule);
 vi.mock("../auth", async () => (await import("../../../test/new-job-api.fake")).authModule);
 
-beforeAll(loadNewJob);
+beforeAll(async () => {
+  await Promise.all([loadNewJob(), loadMessagePlace()]);
+});
 beforeEach(() => {
   setUp();
   newLook.isOn = true;
@@ -147,7 +149,7 @@ async function fillRest() {
 }
 
 describe("New job in the new look: who it is for", () => {
-  it("Given nothing is typed, when the search is pressed, then the latest customers and Someone new are listed", async () => {
+  it("Given nothing is typed, when the search is pressed, then New customer and then the latest customers are listed", async () => {
     api.answers.searchCustomers = () =>
       ok({
         items: [found(maria.id, "Maria Lopez", maria.phone, "412 7th Ave, Brooklyn")],
@@ -157,11 +159,11 @@ describe("New job in the new look: who it is for", () => {
     await open();
     await focusFind();
 
-    expect(options()).toEqual(["Maria Lopez 718-555-0142 · 412 7th Ave · Rekey", "Someone new"]);
+    expect(options()).toEqual(["New customer", "Maria Lopez 718-555-0142 · 412 7th Ave · Rekey"]);
     expect(input("phone")).toBeNull();
   });
 
-  it("Given a name is typed, then who fits it shows with the typed part marked; a pick fills the card, and Change goes back", async () => {
+  it("Given a name is typed, then who fits it shows with the typed part marked; a pick fills the card, and Change opens its fields", async () => {
     api.answers.searchCustomers = ({ body }) =>
       ok(
         body?.q === "lop"
@@ -184,12 +186,12 @@ describe("New job in the new look: who it is for", () => {
 
     expect(clean(field("customer"))).toContain("Maria Lopez 718-555-0142");
     expect(clean(field("customer"))).toContain("412 7th Ave, Brooklyn 11215");
-    expect(text()).toContain("4 past jobs, last $185.00");
     expect(input("find")).toBeNull();
 
-    await pressButton("Change the address");
-    expect(shownIn("address")).toBe("412 7th Ave, Brooklyn 11215");
     await pressButton("Change the customer");
+    expect(shownIn("address")).toBe("412 7th Ave, Brooklyn 11215");
+    expect(shownIn("customerName")).toBe("Maria Lopez");
+    await pressButton("Search again");
     expect(shownIn("find")).toBe("");
     expect(document.activeElement).toBe(input("find"));
   });
@@ -244,7 +246,7 @@ describe("New job in the new look: who it is for", () => {
     expect(panel()).not.toBeNull();
 
     await key("ArrowDown");
-    expect(input("find")?.getAttribute("aria-activedescendant")).toBe(option("Someone")?.id);
+    expect(input("find")?.getAttribute("aria-activedescendant")).toBe(option("New customer")?.id);
     await key("Enter");
     await settle();
 
@@ -256,11 +258,11 @@ describe("New job in the new look: who it is for", () => {
     ["718555", "phone", "718-555"],
     ["12 Oak St", "address", "12 Oak St"],
     ["Nora", "customerName", "Nora"],
-  ])("Given %s is typed and Someone new pressed, then it is in %s", async (typed, name, shown) => {
+  ])("Given %s is typed and New customer pressed, then it is in %s", async (typed, name, shown) => {
     await open();
     await focusFind();
     await type("find", typed);
-    await press(option("Someone new"));
+    await press(option("New customer"));
 
     expect(shownIn(name)).toBe(shown);
   });
@@ -338,7 +340,7 @@ describe("New job in the new look: when, what and how much", () => {
     await open();
     await pick("jobTypeId", "AC service call");
 
-    expect(clean(field("jobTypeId"))).toContain("Takes about 1 h");
+    expect(clean(field("jobTypeId"))).not.toContain("Takes about");
     expect(clean(field("quotedPriceCents"))).toContain("Usually $120 to $220");
     expect(input("price")).not.toBeNull();
     expect(field("notes")).not.toBeNull();
@@ -368,10 +370,10 @@ describe("New job in the new look: who goes", () => {
     await press(button("Dani, free at 9:30 AM"));
 
     expect(picked("who")).toEqual(["Dani"]);
-    expect(landed()).toBe("Grace, 9:30");
+    expect(landed()).toBe("Grace 9:30, 1 h");
     expect(picked("when")).toEqual(["Today, 9:30 AM"]);
     expect(spots()).toEqual(["Mike, free now", "You, free now"]);
-    expect(clean(mainButton())).toBe("Assign to Dani");
+    expect(clean(mainButton())).toBe("Send to Dani");
     expect(text()).toContain("Goes straight to Dani");
     await pressMain();
 
@@ -384,7 +386,7 @@ describe("New job in the new look: who goes", () => {
     await open();
     await fillRest();
     await press(button("Mike, free now"));
-    expect([picked("when"), picked("who"), landed()]).toEqual([["Now"], ["Mike"], "New, Now"]);
+    expect([picked("when"), picked("who"), landed()]).toEqual([["Now"], ["Mike"], "New Now, 1 h"]);
 
     await press(button("You, free now"));
     expect(picked("who")).toEqual(["You"]);
@@ -553,6 +555,114 @@ describe("New job in the new look: who goes", () => {
   });
 });
 
+describe("New job in the new look: closing it", () => {
+  const close = () => pressButton("Cancel");
+  const said = () => clean(document.body);
+  const pageButton = (name: string) =>
+    press([...document.querySelectorAll("button")].find((one) => clean(one) === name) ?? null);
+
+  it("Given something was typed, when it closes, then the next one opens empty, and Undo brings it back", async () => {
+    await open();
+    await fillRest();
+    await close();
+    await settle(100);
+    expect(said()).toContain("New job closed");
+
+    await pageButton("New job");
+    expect(shownIn("find")).toBe("");
+    expect(picked("jobTypeId")).toEqual([]);
+    await fillRest();
+    await close();
+    await settle(100);
+    await pageButton("Undo");
+
+    expect(shownIn("address")).toBe("412 7th Ave");
+    expect(shownIn("phone")).toBe("718-555-0142");
+    expect(picked("jobTypeId")).toEqual(["Drain cleaning"]);
+  });
+
+  it("Given nothing was typed, then it closes with no message, also from a slot, whose time doesn't stay", async () => {
+    await render({ [A]: OWNER }, <Opener />);
+    await press(document.querySelector<HTMLElement>("[data-from-slot]"));
+    await close();
+    await settle(100);
+    expect(said()).not.toContain("New job closed");
+
+    await pageButton("New job");
+    expect(picked("when")).toEqual(["Now"]);
+  });
+
+  it("Given a draft a reload of the page left, when a slot opens it, then only the time and the tech are filled in", async () => {
+    keepDraft({});
+    await render({ [A]: OWNER }, <Opener />);
+    await press(document.querySelector<HTMLElement>("[data-from-slot]"));
+
+    expect(shownIn("find")).toBe("");
+    expect(picked("when")).toEqual(["Today, 2:00 PM"]);
+  });
+});
+
+describe("New job in the new look: a customer with a job", () => {
+  it("Given a known customer has one that is not over, then it says when, with the way there", async () => {
+    api.answers.lookupCustomer = () => ok({ customer: maria });
+    api.answers.searchJobs = () =>
+      ok({
+        items: [
+          {
+            id: theJob.id,
+            businessId: A,
+            number: 1002,
+            status: "accepted",
+            urgent: false,
+            jobType: { name: "Rekey", icon: "key" },
+            customerId: maria.id,
+            customerName: "Maria Lopez",
+            address: "412 7th Ave",
+            techId: null,
+            techName: null,
+            start: at("13:45"),
+            closedAt: null,
+            amountCents: null,
+            paymentMethod: null,
+
+            unpaidInvoice: null,
+            notPaid: null,
+            quotedPriceCents: null,
+            notes: null,
+          },
+        ],
+        totals: [],
+        nextCursor: null,
+      });
+    await open();
+    await type("find", "7185550142");
+    await settle(100);
+
+    expect(text()).toContain("Maria already has a job today at 1:45 PM.");
+    const link = [...(panel()?.querySelectorAll("a") ?? [])].find(
+      (one) => clean(one) === "Open it",
+    );
+    expect(link?.getAttribute("href")).toContain(theJob.id);
+  });
+
+  it("Given a name is typed and Enter pressed, then it is a new customer: the first line", async () => {
+    api.answers.searchCustomers = () =>
+      ok({
+        items: [found(maria.id, "Maria Lopez", maria.phone, "412 7th Ave")],
+        nextCursor: null,
+        total: 1,
+      });
+    await open();
+    await focusFind();
+    await type("find", "Mar");
+    await settle(100);
+    expect(options()[0]).toBe("New customer, Mar");
+    await key("Enter");
+
+    expect(shownIn("customerName")).toBe("Mar");
+  });
+});
+
 describe("New job in the new look: what stays", () => {
   it("Given a kept draft with a time, then it opens on it, and its spots are from that time", async () => {
     keepDraft({ when: "scheduled", scheduledAt: at("13:30") });
@@ -611,6 +721,6 @@ describe("New job in the new look: what stays", () => {
     await press(document.querySelector<HTMLElement>("[data-from-slot]"));
 
     expect(picked("when")).toEqual(["Today, 2:00 PM"]);
-    expect([picked("who"), landed()]).toEqual([["Mike"], "New, 2:00"]);
+    expect([picked("who"), landed()]).toEqual([["Mike"], "New 2:00, 1 h"]);
   });
 });

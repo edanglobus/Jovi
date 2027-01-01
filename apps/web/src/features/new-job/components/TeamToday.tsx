@@ -1,9 +1,9 @@
 // The team's day beside the form (B908): a press on a free spot says who goes and when.
-import { GRID_HOURS, nowLine, shortName } from "@jovi/shared";
+import { businessClock, firstNameOf, GRID_HOURS, nowLine, shortName } from "@jovi/shared";
 import { DrawerNote, FormSideTitle, TeamHours } from "@jovi/ui/web";
 import { useQuery } from "@tanstack/react-query";
-import { t } from "../../../i18n";
-import { dayHourLabels, dayName, useVisible } from "../../ui";
+import { personName, t } from "../../../i18n";
+import { dayHourLabels, dayName, timeText, useVisible } from "../../ui";
 import { teamDayQuery } from "../api";
 import { draftLength } from "../form";
 import type { NewJobForm } from "../hooks/use-new-job";
@@ -15,11 +15,26 @@ import { WhoGetsIt } from "./WhoGetsIt";
 type Props = { form: NewJobForm; when: WhenAsked };
 
 /** What the choice does, else what to press. */
-function sayOf({ who }: NewJobForm): { text: string; isWarning: boolean } {
+function sayOf({ who }: NewJobForm, { part }: WhenAsked, timeZone: string) {
   const { card } = who;
-  if (who.who !== "free" && card?.band) return card.band;
+  const band = who.who === "free" ? null : card?.band;
+  if (band?.isWarning) return { line: band.text, tone: "warning" as const };
+  const picked = card?.rows.filter((row) => row.picked) ?? [];
+  const isOne = who.who === "one" && picked.length === 1 && picked[0]?.state === "free";
+  if (isOne && picked[0] && (part.when === "now" || part.scheduledAt)) {
+    const name = firstNameOf(personName(picked[0].tech.name));
+    const line =
+      part.when === "now" || !part.scheduledAt
+        ? t("newJob.band.freeNow", { name })
+        : t("newJob.band.freeFrom", { name, time: timeText(new Date(part.scheduledAt), timeZone) });
+    return { line, tone: "free" as const };
+  }
+  if (band) return { line: band.text, tone: "plain" as const };
   const hasSeveral = (who.others?.length ?? 0) > 1;
-  return { text: t(hasSeveral ? "newJob.day.several" : "newJob.day.press"), isWarning: false };
+  return {
+    line: t(hasSeveral ? "newJob.day.several" : "newJob.day.press"),
+    tone: "plain" as const,
+  };
 }
 
 export function TeamToday({ form, when }: Props) {
@@ -58,14 +73,14 @@ export function TeamToday({ form, when }: Props) {
         ...(id === me?.id ? withWho("me") : withTechs([id])),
       }),
   });
-  const say = sayOf(form);
+  const { from, timeZone } = day.data;
+  const isToday = businessClock(now, timeZone).day === from;
   return (
     <div data-field="who">
       <FormSideTitle
         title={t("newJob.day.title")}
-        aside={dayName(day.data.from, now, day.data.timeZone)}
-        line={say.text}
-        isWarning={say.isWarning}
+        {...(!isToday && { aside: dayName(from, now, timeZone) })}
+        {...sayOf(form, when, timeZone)}
       />
       <TeamHours
         label={t("newJob.day.title")}

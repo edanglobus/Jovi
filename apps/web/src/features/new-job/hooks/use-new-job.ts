@@ -40,6 +40,7 @@ import {
   type FieldErrors,
   fillFromPick,
   formProblems,
+  hasTyped,
   lookupPhone,
   type NewJobDraft,
   NOTHING_SAID,
@@ -82,6 +83,13 @@ type MyBusinesses = Awaited<ReturnType<typeof myBusinessesQuery.queryFn>>;
 
 type Saved = "none" | "saved" | "refused";
 
+/** An opening for a customer or a time starts empty but for them (B956). */
+const keptFor = (
+  kept: NewJobDraft | null,
+  { customer, slot }: ReturnType<typeof openingFor>,
+  clears: boolean,
+) => (clears && (customer || slot) ? null : kept);
+
 function openDraft(
   kept: NewJobDraft | null,
   { customer, slot }: ReturnType<typeof openingFor>,
@@ -98,11 +106,17 @@ export function useNewJob({
   businesses,
   customer: openedForCustomer,
   slot: openedFromSlot,
+  clears = false,
   onClose,
+  onCleared,
   onLate,
 }: OpenedFor & {
   businesses: BusinessActions;
+  /** Closing takes what was typed away (B956); else it stays for the next time. */
+  clears?: boolean;
   onClose: () => void;
+  /** Something typed went with the close; `bringBack` keeps it for the next opening. */
+  onCleared?: ((bringBack: () => void) => void) | undefined;
   /** A send failed after the business changed and this form went (B519). */
   onLate: (late: LateJob) => void;
 }) {
@@ -116,12 +130,14 @@ export function useNewJob({
   const client = useQueryClient();
 
   const [opened] = useState(() =>
-    openDraft(readDraft(tab(), userId, businessId), opening, {
+    openDraft(keptFor(readDraft(tab(), userId, businessId), opening, clears), opening, {
       userId,
       canAccept: held.includes("job.accept"),
     }),
   );
   const [draft, setDraft] = useState<NewJobDraft>(opened.draft);
+  // A kept one was typed by this person too.
+  const [start] = useState(() => (opened.saved === "saved" ? emptyDraft("") : opened.draft));
   const [saved, setSaved] = useState<Saved>(opened.saved);
   /** Only looked at so far: closing now must leave the kept draft without the slot. */
   const isSlotOnly = useRef(opening.slot !== null);
@@ -316,6 +332,17 @@ export function useNewJob({
     );
   }
 
+  /** X, Escape, outside and Cancel. */
+  const leave = () => {
+    if (clears) {
+      clearDraft(tab(), userId, businessId);
+      if (hasTyped(start, draft)) {
+        onCleared?.(() => saveDraft(tab(), userId, businessId, draft));
+      }
+    }
+    onClose();
+  };
+
   /** Not while a send is on its way: its answer would have no one to tell. */
   const whenIdle = (leave: () => void) => () => {
     if (!isSending.current) leave();
@@ -373,8 +400,10 @@ export function useNewJob({
     assignAnyway: () => void run(dispatch.assignAnyway),
     /** Done after a note about the made job: the draft goes. */
     done: whenIdle(finish),
-    /** X, Escape and Cancel: once the job exists they close like Done, else the draft stays. */
-    close: whenIdle(jobExists ? finish : onClose),
+    /** Once the job exists they close like Done. */
+    close: whenIdle(jobExists ? finish : leave),
+    /** "Draft saved" would promise that it waits. */
+    clears,
   };
 }
 

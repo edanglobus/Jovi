@@ -5,6 +5,7 @@ import { MINUTES_PER_DAY, nowLine, placeBlock } from "./calendar";
 
 /** Free times are said on the quarter hour. */
 const STEP = 15;
+const MINUTE_MS = 60_000;
 /** Less is no time to start a job. */
 const LEAST_SPAN = 30;
 
@@ -34,7 +35,9 @@ function busyOf({ jobs, day, timeZone, now }: PersonDay): { start: number; end: 
       const isOnIt = job.status === "arrived" || job.status === "on_the_way";
       // It takes longer than planned: they are not free while they are still there.
       const least = isOnIt && minute !== null ? minute + 1 : 0;
-      return { start: startMinute, end: Math.max(startMinute + minutes, least) };
+      // A job that began at 10:45:40 ends in the minute after: at 11:15 sharp they are still busy.
+      const rest = Date.parse(job.start) % MINUTE_MS === 0 ? 0 : 1;
+      return { start: startMinute, end: Math.max(startMinute + minutes + rest, least) };
     })
     .sort((a, b) => a.start - b.start);
 }

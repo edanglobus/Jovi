@@ -106,7 +106,7 @@ const whoShown = () => picked("who");
 const busyDialog = () => document.querySelector('[role="alertdialog"]');
 
 describe("New job from a slot", () => {
-  it("Given New job opened from Mike's slot, when it shows, then When is Pick a day with that day and time in the business's time zone, Who gets it is Mike, and the button says \"Assign to Mike\"", async () => {
+  it("Given New job opened from Mike's slot, when it shows, then When is Pick a day with that day and time in the business's time zone, Who gets it is Mike, and the button says \"Send to Mike\"", async () => {
     vi.stubEnv("TZ", "Asia/Tokyo");
 
     await openFrom(mikes);
@@ -114,7 +114,7 @@ describe("New job from a slot", () => {
     expect(whenShown()).toEqual(AT_SIX);
     expect(whoShown()).toEqual(["Mike Tan"]);
     await fillJob();
-    expect(clean(mainButton())).toBe("Assign to Mike");
+    expect(clean(mainButton())).toBe("Send to Mike");
   });
 
   it("Given it is sent, when Create job succeeds, then `assignJob` goes for that job with Mike's id, the slot's business and `allowOverlap` false", async () => {

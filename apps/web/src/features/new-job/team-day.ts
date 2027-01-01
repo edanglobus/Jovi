@@ -24,6 +24,7 @@ import {
 import type { TeamHoursColumn, TeamHoursJob } from "@jovi/ui/web";
 import { personName, t } from "../../i18n";
 import { shortTime, timeLabel, timeText } from "../ui";
+import { chipText } from "./form";
 import { NOW_PART } from "./when-choices";
 import type { TechRow } from "./who";
 
@@ -178,7 +179,9 @@ function columnOf(view: TeamDayView, person: Person, actions: TeamDayActions): T
         spot: {
           startMinute: spot.minute,
           minutes: lengthFrom(spot.minute),
-          words: spot.isNow ? t("newJob.spot.now") : t("newJob.spot.at", { time }),
+          words: spot.isNow
+            ? t("newJob.spot.now")
+            : t("newJob.spot.at", { time: shortTime(spot.minute) }),
           label: spot.isNow
             ? t("newJob.spot.nowName", { name })
             : t("newJob.spot.atName", { name, time }),
@@ -189,9 +192,10 @@ function columnOf(view: TeamDayView, person: Person, actions: TeamDayActions): T
       picked: {
         startMinute: lands,
         minutes: lengthFrom(lands),
-        words: t("newJob.spot.picked", {
-          name: view.customer ?? t("newJob.spot.new"),
+        words: view.customer ?? t("newJob.spot.new"),
+        line: t("newJob.spot.picked", {
           time: part.when === "now" ? t("newJob.when.now") : shortTime(lands),
+          length: chipText(view.minutes),
         }),
       },
     }),

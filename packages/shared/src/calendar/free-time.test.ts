@@ -58,6 +58,11 @@ describe("firstFreeMinute", () => {
     );
   });
 
+  it("Given a job that began some seconds after the minute, then they are free a quarter later, as the API says", () => {
+    const began = job(12, 0, 60, { start: new Date(utc(12, 0).getTime() + 40_000).toISOString() });
+    expect(firstFreeMinute(person([began]), at(12, 10), 30)).toBe(at(13, 15));
+  });
+
   it("Given it is late, then a job may end after midnight; busy until midnight, then none", () => {
     expect(firstFreeMinute(person([job(22, 0, 130)]), at(21, 45), 30)).toBeNull();
     expect(firstFreeMinute(person([job(22, 0, 100)]), at(21, 45), 30)).toBe(at(23, 45));

@@ -12,6 +12,7 @@ import {
   listTechsFreeAt,
   lookupCustomer,
   searchCustomers,
+  searchJobs,
   valueOrThrow,
 } from "@jovi/shared";
 import { queryOptions, skipToken } from "@tanstack/react-query";
@@ -90,6 +91,24 @@ export const freeAtQuery = (businessId: string, asked: { start: string; minutes:
 /** The customer with this E.164 phone, or null. The phone goes in the body, never the URL. */
 export const readCustomer = async (businessId: string, phone: string) =>
   valueOrThrow(await getApi().call(lookupCustomer, { body: { businessId, phone } })).customer;
+
+/** The customer's next job that is not over, with its start; null: none. */
+export const openJobQuery = (businessId: string, customerId: string) => ({
+  queryKey: ["jobs", "newJobOpenJob", businessId, customerId] as const,
+  queryFn: async () => {
+    const { items } = valueOrThrow(
+      await getApi().call(searchJobs, {
+        body: {
+          businessId,
+          customerId,
+          statuses: ["new", "offered", "accepted", "on_the_way", "arrived"],
+          limit: 5,
+        },
+      }),
+    );
+    return [...items].sort((a, b) => a.start.localeCompare(b.start))[0] ?? null;
+  },
+});
 
 const search = async (body: { businessId: string; q?: string; limit: number }) =>
   valueOrThrow(await getApi().call(searchCustomers, { body: { ...body, order: "last_job" } }));

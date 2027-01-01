@@ -10,6 +10,7 @@ import { act, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { vi } from "vitest";
 import { AppShell } from "../src/features/shell";
+import { Messages } from "../src/features/ui";
 import { createQueryClient } from "../src/query-client";
 import { A, api, auth, DRAIN, defaults, ME, NOW, OFF, OWNER } from "./new-job-api.fake";
 import { pickDay, pickTime, timeOf } from "./pick-time.fake";
@@ -84,9 +85,13 @@ export async function render(
         QueryClientProvider,
         { client },
         createElement(
-          AppShell,
-          { pathname: "/", businesses: shown.businesses, isNewLook: newLook.isOn } as never,
-          page,
+          Messages,
+          null as never,
+          createElement(
+            AppShell,
+            { pathname: "/", businesses: shown.businesses, isNewLook: newLook.isOn } as never,
+            page,
+          ),
         ),
       ),
     ),

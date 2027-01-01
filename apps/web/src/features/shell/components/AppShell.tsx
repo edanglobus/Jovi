@@ -15,6 +15,7 @@ import {
   type NewJobSlot,
   PageToolbar,
   usePhoneWindow,
+  useSay,
 } from "../../ui";
 import { useFind } from "../hooks/use-find";
 import { useSidebarCollapsed } from "../hooks/use-sidebar-collapsed";
@@ -249,6 +250,19 @@ export function AppShell({
     [],
   );
   const closeNewJob = useCallback(() => setNewJob(null), []);
+  const say = useSay();
+  const sayClosed = (bringBack: () => void) =>
+    say?.({
+      title: t("newJob.closed"),
+      tone: "neutral",
+      action: {
+        label: t("newJob.closed.undo"),
+        onPress: () => {
+          bringBack();
+          openNewJob();
+        },
+      },
+    });
   const { lateJobs, dropLate, addLate } = useLateJobs();
   const canCreate = firstBusinessWith(businesses, ["job.create"]) !== null;
   useNewJobFile(canCreate);
@@ -308,6 +322,7 @@ export function AppShell({
           slot={newJob.slot}
           isNewLook={isNewLook}
           onClose={closeNewJob}
+          onCleared={sayClosed}
           onLate={addLate}
         />
       ) : null}

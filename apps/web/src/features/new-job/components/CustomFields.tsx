@@ -3,20 +3,27 @@
 import type { FieldDefinition as Field, TypedFields } from "@jovi/shared";
 import { ChoiceChips, DrawerPair, Input, Select } from "@jovi/ui/web";
 import { t } from "../../../i18n";
+import type { NewJobForm } from "../hooks/use-new-job";
 
 function CustomField({
   field,
   value,
   error,
   onChange,
+  isRow = false,
 }: {
   field: Field;
   value: string | boolean | undefined;
   error: string | undefined;
   onChange: (value: string | boolean) => void;
+  /** In a card: "Optional" stands in the empty field, not in its name. */
+  isRow?: boolean;
 }) {
   const name = `customFields.${field.key}`;
-  const label = field.required ? field.label : t("newJob.optionalField", { label: field.label });
+  const label =
+    field.required || (isRow && field.type !== "boolean")
+      ? field.label
+      : t("newJob.optionalField", { label: field.label });
   const common = { label, error, errorPath: name };
   const typed = typeof value === "string" ? value : "";
   if (field.type === "boolean") {
@@ -48,6 +55,7 @@ function CustomField({
       {...common}
       name={name}
       autoComplete="off"
+      {...(isRow && !field.required && { placeholder: t("newJob.optional") })}
       inputMode={field.type === "number" ? "decimal" : "text"}
       value={typed}
       onChange={(event) => onChange(event.target.value)}
@@ -80,3 +88,20 @@ export function FieldInputs({
   if (inputs.length === 0) return null;
   return inputs.length === 1 ? inputs : <DrawerPair>{inputs}</DrawerPair>;
 }
+
+/** The same as rows of the form's card (B956). */
+export const QuestionRows = ({ form }: { form: NewJobForm }) =>
+  (form.jobType?.fields ?? []).map((field) => (
+    <div
+      key={field.key}
+      style={field.type === "boolean" ? { padding: "var(--space-md) var(--space-lg)" } : undefined}
+    >
+      <CustomField
+        field={field}
+        value={form.draft.customFields[field.key]}
+        error={form.errors[`customFields.${field.key}`]}
+        onChange={(value) => form.setCustomField(field.key, value)}
+        isRow
+      />
+    </div>
+  ));

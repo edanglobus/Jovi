@@ -13,7 +13,7 @@ export function footerLine(form: NewJobForm): string | null {
   if (form.saved === "refused") return t("newJob.draftNotSaved");
   if (said) return said;
   if (Object.keys(form.errors).length > 0) return t("newJob.check");
-  return form.saved === "saved" ? t("newJob.draftSaved") : null;
+  return form.saved === "saved" && !form.clears ? t("newJob.draftSaved") : null;
 }
 
 /** 409 tech_busy: the job is made, so the only choice left is who has it. */

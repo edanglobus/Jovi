@@ -46,6 +46,8 @@ type Props = {
   /** Opened from an empty slot of the calendar: its time and tech are filled in. */
   slot?: NewJobSlot | undefined;
   onClose: () => void;
+  /** In the new look closing empties the form; this brings back what was typed. */
+  onCleared?: ((bringBack: () => void) => void) | undefined;
   /** The new look (B908). */
   isNewLook?: boolean | undefined;
   /** The page says it: this form went before its send ended (B519). */
@@ -75,13 +77,25 @@ function Rows({ form }: { form: Form }) {
   );
 }
 
-function BusinessForm({ businesses, customer, slot, isNewLook = false, onClose, onLate }: Props) {
+function BusinessForm({
+  businesses,
+  customer,
+  slot,
+  isNewLook = false,
+  onClose,
+  onCleared,
+  onLate,
+}: Props) {
   // Closed first, then taken away: the panel gives the focus back only when it closes.
   const [open, setOpen] = useState(true);
   useEffect(() => {
     if (!open) onClose();
   }, [open, onClose]);
-  const form = useNewJob({ businesses, customer, slot, onClose: () => setOpen(false), onLate });
+  const form = useNewJob({
+    ...{ businesses, customer, slot, onCleared, onLate },
+    clears: isNewLook,
+    onClose: () => setOpen(false),
+  });
   const body = useFirstProblem(form);
   return (
     <Drawer

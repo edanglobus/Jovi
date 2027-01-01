@@ -39,10 +39,12 @@ export function FindField({
 }: FindFieldProps) {
   const id = useId();
   const [isOpen, setOpen] = useState(false);
-  /** null: none yet, so Enter picks nothing by itself. */
+  /** null: none yet; Enter then takes the first one, once something is typed. */
   const [at, setAt] = useState<number | null>(null);
   const isShown = isOpen && items.length > 0;
   const active = isShown && at !== null ? items[at] : undefined;
+  const first = isShown && value.trim() !== "" ? items[0] : undefined;
+  const onEnter = active ?? first;
   const pick = (one: FindItem) => {
     setOpen(false);
     setAt(null);
@@ -55,9 +57,9 @@ export function FindField({
       setOpen(true);
       const from = at ?? (step === 1 ? -1 : items.length);
       setAt((from + step + items.length) % items.length);
-    } else if (event.key === "Enter" && active) {
+    } else if (event.key === "Enter" && onEnter) {
       event.preventDefault();
-      pick(active);
+      pick(onEnter);
     } else if (event.key === "Escape" && isShown) {
       // The list, not the form around it.
       event.stopPropagation();
