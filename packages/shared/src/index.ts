@@ -269,6 +269,7 @@ export {
   setPlan,
 } from "./contract/admin";
 export {
+  allGetStartedStepKeys,
   analyticsRoutes,
   BREAKDOWN_TREND_MONTHS,
   BUSY_BLOCK_HOURS,
@@ -288,6 +289,7 @@ export {
   exportTechPay,
   type GetStarted,
   type GetStartedStepKey,
+  type GetStartedSteps,
   getGetStarted,
   getMoneyToActOn,
   getMonthBreakdowns,

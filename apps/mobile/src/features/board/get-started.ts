@@ -44,7 +44,7 @@ export const getStartedOptions = (
   queryOptions({
     queryKey: keyOf(businessId),
     queryFn: async () =>
-      valueOrThrow(await api.call(getGetStarted, { query: { businessId, steps: "needed" } })),
+      valueOrThrow(await api.call(getGetStarted, { query: { businessId, steps: "with_address" } })),
     enabled: ({ state }) =>
       view.focused &&
       view.appActive &&
@@ -63,6 +63,7 @@ const STEPS: Record<
   { action: PermissionKey; href: (businessId: string) => string }
 > = {
   job_types_and_split: { action: "team.manage", href: (id) => `/job-types/${id}` },
+  add_address: { action: "business.manage", href: (id) => `/business/${id}/address` },
   invite_tech: { action: "team.manage", href: (id) => `/team/invite/${id}` },
   create_job: { action: "job.create", href: (id) => `/new-job?businessId=${id}` },
   close_job: { action: "job.view_all", href: () => "/jobs" },

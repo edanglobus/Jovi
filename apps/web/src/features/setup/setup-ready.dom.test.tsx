@@ -329,8 +329,8 @@ describe("Ready", () => {
       "Settle-up day",
     ]);
     expect([...callsOf("getBusinessSplit"), ...callsOf("listInvites")]).toEqual([]);
-    expect(picture).toContain("1 of 3 done");
-    for (const step of ["Job types and split", "Create a job", "Close a job"]) {
+    expect(picture).toContain("1 of 4 done");
+    for (const step of ["Job types and split", "Business address", "Create a job", "Close a job"]) {
       expect(picture).toContain(step);
     }
     expect(picture).not.toMatch(/Invite a tech|Settle up/);
@@ -347,7 +347,7 @@ describe("Ready", () => {
       await openReady(`${ready(A)}&alone=true`);
 
       expect(rowOf("Tech share")).toBe("35% after parts");
-      expect(words(preview())).toContain("1 of 5 done");
+      expect(words(preview())).toContain("1 of 6 done");
     },
   );
 
@@ -503,7 +503,7 @@ describe("Ready", () => {
       const picture = words(preview());
       expect(picture).toContain("Next, your first job.");
       expect(picture).toContain("Get started");
-      expect(picture).toContain(isInvited ? "2 of 5 done" : "1 of 5 done");
+      expect(picture).toContain(isInvited ? "2 of 6 done" : "1 of 6 done");
       expect(preview()?.querySelectorAll("a[href], button, input")).toHaveLength(0);
     },
   );

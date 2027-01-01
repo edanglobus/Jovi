@@ -433,6 +433,34 @@ describe("GET /v1/get-started?steps=needed (B537)", () => {
     expect(asked()[0]).toMatchObject({ userId: OLIVE, params: [BUSINESS] });
   });
 
+  // Spec: agent-os/specs/2027-01-01-2230-first-steps-address
+  it("Given `steps=with_address`, then the address step comes with the rest, from its own statement", async () => {
+    const steps = [
+      { key: "job_types_and_split", done: true },
+      { key: "add_address", done: false },
+      { key: "create_job", done: false },
+      { key: "close_job", done: false },
+    ];
+    const db = createFakeDb((text) =>
+      text.includes("analytics.get_started_with_address(")
+        ? [{ answer: { ...aloneAnswer, steps } }]
+        : [{}],
+    );
+    const app = createApp({
+      logger: createLogger("fatal"),
+      errorReporter: createFakeErrorReporter(),
+      verifyToken: async (token) => callers[token] as Caller,
+      db,
+    });
+
+    const answer = await app.request(`/v1/get-started?businessId=${BUSINESS}&steps=with_address`, {
+      headers: { authorization: "Bearer olive" },
+    });
+
+    expect(answer.status).toBe(200);
+    expect(((await answer.json()) as GetStarted).steps).toEqual(steps);
+  });
+
   it("Given `steps` is another word, when get started is read, then the answer is 400 `validation_failed`", async () => {
     const { read, asked } = neededSetup();
 

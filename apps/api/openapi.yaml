@@ -31950,11 +31950,14 @@ paths:
           required: false
           schema:
             description:
-              "B537. needed: without the steps about techs (invite_tech, settle_up) while the owner
-              works alone and never invited one; the counts and show follow. Left out: always all 5,
-              as older apps expect"
+              "with_address (B994): as needed, plus add_address, done once the business has an
+              address. needed (B537): without the steps about techs (invite_tech, settle_up) while
+              the owner works alone and never invited one; the counts and show follow. Left out:
+              always all 5, as older apps expect"
             type: string
-            const: needed
+            enum:
+              - needed
+              - with_address
       responses:
         "200":
           description: Done
@@ -31965,7 +31968,7 @@ paths:
                 properties:
                   steps:
                     minItems: 1
-                    maxItems: 5
+                    maxItems: 6
                     type: array
                     items:
                       type: object
@@ -31974,6 +31977,7 @@ paths:
                           type: string
                           enum:
                             - job_types_and_split
+                            - add_address
                             - invite_tech
                             - create_job
                             - close_job
@@ -31987,7 +31991,7 @@ paths:
                   doneCount:
                     type: integer
                     minimum: 0
-                    maximum: 5
+                    maximum: 6
                   allDone:
                     type: boolean
                   hidden:
@@ -32096,7 +32100,7 @@ paths:
                 properties:
                   steps:
                     minItems: 1
-                    maxItems: 5
+                    maxItems: 6
                     type: array
                     items:
                       type: object
@@ -32105,6 +32109,7 @@ paths:
                           type: string
                           enum:
                             - job_types_and_split
+                            - add_address
                             - invite_tech
                             - create_job
                             - close_job
@@ -32118,7 +32123,7 @@ paths:
                   doneCount:
                     type: integer
                     minimum: 0
-                    maximum: 5
+                    maximum: 6
                   allDone:
                     type: boolean
                   hidden:
@@ -32233,7 +32238,7 @@ paths:
                 properties:
                   steps:
                     minItems: 1
-                    maxItems: 5
+                    maxItems: 6
                     type: array
                     items:
                       type: object
@@ -32242,6 +32247,7 @@ paths:
                           type: string
                           enum:
                             - job_types_and_split
+                            - add_address
                             - invite_tech
                             - create_job
                             - close_job
@@ -32255,7 +32261,7 @@ paths:
                   doneCount:
                     type: integer
                     minimum: 0
-                    maximum: 5
+                    maximum: 6
                   allDone:
                     type: boolean
                   hidden:

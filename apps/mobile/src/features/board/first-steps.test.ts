@@ -1,5 +1,5 @@
 // Spec: agent-os/specs/2026-12-28-1400-servlex-look, "Empty, first day and error pages on the phone" (B937).
-import { type GetStartedStepKey, getStartedStepKeys } from "@jovi/shared";
+import { allGetStartedStepKeys, type GetStartedStepKey, getStartedStepKeys } from "@jovi/shared";
 import { jsx } from "react/jsx-runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { leave, open, seen, start } from "../../../test/screen.fake";
@@ -15,8 +15,11 @@ vi.mock("../brand", () => ({ Mascot: () => "Bax" }));
 const A = "0193b6a0-7c00-7000-8000-00000000000a";
 const OWNER = ["business.manage", "team.manage", "job.create", "job.view_all", "balance.view_all"];
 
-const cardOf = (done: readonly GetStartedStepKey[]) => {
-  const steps = getStartedStepKeys.map((key) => ({ key, done: done.includes(key) }));
+const cardOf = (
+  done: readonly GetStartedStepKey[],
+  keys: readonly GetStartedStepKey[] = getStartedStepKeys,
+) => {
+  const steps = keys.map((key) => ({ key, done: done.includes(key) }));
   const data = { steps, doneCount: done.length, allDone: false, hidden: false, show: true };
   const card = getStartedView({ data, errorCode: null }, A, { [A]: OWNER } as never);
   if (!card) throw new Error("no card");
@@ -57,6 +60,17 @@ describe("the first steps", () => {
     expect(call).toHaveBeenCalledWith(expect.objectContaining({ id: "confirmGetStartedSetup" }), {
       body: { businessId: A },
     });
+  });
+
+  // Spec: agent-os/specs/2027-01-01-2230-first-steps-address
+  it("Given the business has no address, then its step says why and opens the address page", async () => {
+    const page = await show({
+      card: cardOf(["job_types_and_split", "invite_tech", "create_job"], allGetStartedStepKeys),
+    });
+
+    expect(page.text()).toContain("Customer emails are sent only with it");
+    await page.press("Add");
+    expect(seen.router.push).toHaveBeenLastCalledWith(`/business/${A}/address`);
   });
 
   it("Given two are left, then the blue card counts them and Bax welcomes the owner by name", async () => {
