@@ -12,7 +12,7 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import { act } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   A,
   api,
@@ -57,7 +57,7 @@ import {
 } from "../../../test/jobs-page.fake";
 import { CHICAGO } from "../../../test/jobs-table.fake";
 import { JobsPage, jobsSearch } from "../jobs";
-import { NotificationsBell } from "../notifications";
+import { loadPanel, NotificationsBell } from "../notifications";
 import { LinkProvider, phoneText, RouterLink } from "../ui";
 
 vi.mock("../../api", async () => (await import("../../../test/jobs-page.fake")).fakeApi);
@@ -71,6 +71,9 @@ const CLOSER = [...OWNER, "job.close"];
 const NOT_OPEN = "This job didn't open";
 const ASSIGN_FAILED = "Couldn't assign Car key";
 const JOB_CHANGED = "The job just changed. Check the calendar and pick a tech again.";
+
+// The panel is not in the first load: here it is there before the bell is pressed.
+beforeAll(loadPanel);
 
 let omar: JobsTableRow;
 let lindas: JobsTableRow;

@@ -1,6 +1,6 @@
 // Spec: agent-os/specs/2026-12-28-1400-servlex-look (B916): the bell's panel, in the shell in the new look.
 import type { ListedNotification } from "@jovi/shared";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import {
   A,
   api,
@@ -14,6 +14,7 @@ import {
   tearDown,
   words,
 } from "../../../test/jobs-page.fake";
+import { loadPanel } from "../notifications";
 import { AppShell } from ".";
 
 vi.mock("../../api", async () => (await import("../../../test/jobs-page.fake")).fakeApi);
@@ -52,6 +53,8 @@ const panel = () => {
 };
 const headings = () => [...panel().querySelectorAll("h3")].map((one) => one.textContent);
 
+// The panel is not in the first load: here it is there before the bell is pressed.
+beforeAll(loadPanel);
 beforeEach(() => {
   setUp();
   const longAgo = new Date(Date.parse(NOW) - 5 * DAY_MS).toISOString();
@@ -70,7 +73,7 @@ it("Given the new look, then the notices stand under their time, and a new one s
   await open(shell(true));
   await press(button("Notifications"));
 
-  expect(headings()).toEqual(["Now", "Earlier"]);
+  expect(headings()).toEqual(["Today", "Earlier"]);
   expect(marks()).toEqual(["needs-tech", "done"]);
   expect(words(panel())).toContain("Nobody took the job yet");
   expect(words(panel())).toContain("A job is done");

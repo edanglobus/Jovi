@@ -1,8 +1,9 @@
 // The ticked list of setup step 3 (B322, design v4/onboarding/web-setup-3-jobs-and-prices).
 import type { JobTypeLineCode } from "@jovi/shared";
 import { Checkbox, Input, TextLink } from "@jovi/ui/web";
-import { useEffect, useId } from "react";
+import { useEffect, useId, useState } from "react";
 import { type TextKey, t } from "../../../i18n";
+import { useIsNewLook } from "../../new-look";
 import { lineText } from "../../ui";
 import type { SetupJobTypesState } from "../hooks/use-setup-job-types";
 import type { JobTypeRow } from "../job-types-steps";
@@ -46,6 +47,27 @@ function Prices({ row, state, name }: { row: JobTypeRow; state: Rows; name: stri
   );
 }
 
+/** The new look (B959, picture 42): the two fields come with a press, not 16 empty boxes at once. */
+function PriceCell(props: { row: JobTypeRow; state: Rows; name: string }) {
+  const { row, state, name } = props;
+  const isNewLook = useIsNewLook();
+  const [isOpen, setOpen] = useState(false);
+  const hasPrice = row.typed.min.trim() !== "" || row.typed.max.trim() !== "";
+  // Stays open once there is a price: clearing it to type another must not take the field away.
+  if (hasPrice && !isOpen) setOpen(true);
+  if (!isNewLook || isOpen || state.lines[row.key]?.price) return <Prices {...props} />;
+  return (
+    <TextLink
+      className="setup-add-price"
+      aria-label={t("setUpJobTypes.addPriceOf", { name })}
+      disabled={state.busy}
+      onClick={() => setOpen(true)}
+    >
+      {t("setUpJobTypes.addPrice")}
+    </TextLink>
+  );
+}
+
 function Row({ row, state }: { row: JobTypeRow; state: Rows }) {
   const id = useId();
   const nameId = `${id}-name`;
@@ -82,7 +104,7 @@ function Row({ row, state }: { row: JobTypeRow; state: Rows }) {
           />
         </div>
       ) : null}
-      {row.isTicked ? <Prices row={row} state={state} name={name} /> : null}
+      {row.isTicked ? <PriceCell row={row} state={state} name={name} /> : null}
       <Line id={`${id}-line`} line={line} />
     </li>
   );

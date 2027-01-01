@@ -5,15 +5,17 @@ import {
   invoiceLook,
   type JobDetail,
 } from "@jovi/shared";
-import { Badge, Button, type IconName, PageHeader } from "@jovi/ui/web";
+import { Badge, Button, type IconName, PageHeader as PlainHeader } from "@jovi/ui/web";
 import { type TextKey, t } from "../../../i18n";
-import { JobBreadcrumb, LeaveCheck, PricedItems, useLeaveCheck } from "../../ui";
+import { useIsNewLook } from "../../new-look";
+import { JobBreadcrumb, LeaveCheck, PageHeader, PricedItems, useLeaveCheck } from "../../ui";
 import { type InvoiceActions, useInvoiceActions } from "../hooks/use-invoice-actions";
 import { type Arrived, STATUS_TONES, subtitleText } from "../invoices";
 import { InvoiceCheckDialog } from "./InvoiceCheckDialog";
 import { InvoiceNotices } from "./InvoiceNotices";
 import { InvoicePaper } from "./InvoicePaper";
 import { type Email, HistoryCard, OptionsCard, PaymentCard, SendToCard } from "./InvoiceSide";
+import { NewInvoiceDraft } from "./NewInvoiceDraft";
 
 /**
  * The loaded page: the paper beside Payment and History (Figma 309:3183), or a draft's form beside who
@@ -27,6 +29,7 @@ export function InvoiceScreen({
   timeZone,
   email,
   canSeeCustomer,
+  canEditCustomer,
   canUndo,
   online,
   arrived,
@@ -39,6 +42,7 @@ export function InvoiceScreen({
   timeZone: string;
   email: Email;
   canSeeCustomer: boolean;
+  canEditCustomer: boolean;
   canUndo: boolean;
   online: boolean;
   /** Create invoice was pressed right before. */
@@ -46,6 +50,7 @@ export function InvoiceScreen({
   /** The job has no invoice any more. */
   onArrive: (arrived: Arrived | null) => void;
 }) {
+  const isNewLook = useIsNewLook();
   const view = useInvoiceActions({
     businessId,
     job,
@@ -57,20 +62,34 @@ export function InvoiceScreen({
     arrived,
     onArrive,
   });
-  const { shown, newer, check, isEditing } = view;
-  const look = invoiceLook(shown);
+  const { shown, check, isEditing } = view;
   const leave = useLeaveCheck(view.changed);
+  const isNewDraft = isNewLook && isEditing;
+  const top = (
+    <>
+      <InvoiceHeader {...{ view, job, timeZone, isNewLook, hasNoEmail: email === null }} />
+      <InvoiceNotices view={view} held={held} timeZone={timeZone} />
+    </>
+  );
+  const checks = (
+    <>
+      {check ? <InvoiceCheckDialog check={check} /> : null}
+      {leave ? <LeaveCheck body={t("invoices.leaveBody")} {...leave} /> : null}
+    </>
+  );
+  if (isNewDraft)
+    return (
+      <div ref={view.root}>
+        <NewInvoiceDraft
+          {...{ businessId, view, job, timeZone, email, online, canEditCustomer, top }}
+        />
+        {checks}
+      </div>
+    );
   return (
     // An email address or an item can be one long word.
     <div ref={view.root} style={{ overflowWrap: "anywhere" }}>
-      <PageHeader
-        eyebrow={<JobBreadcrumb job={job} here={t("invoices.card")} />}
-        title={t("invoices.title", { number: shown.number })}
-        badge={<Badge tone={STATUS_TONES[look]}>{t(`invoices.status.${look}`)}</Badge>}
-        subtitle={subtitleText(shown, shown.version > 1 || newer !== null, timeZone)}
-        actions={<HeaderActions view={view} hasNoEmail={email === null} />}
-      />
-      <InvoiceNotices view={view} held={held} timeZone={timeZone} />
+      {top}
       <div
         ref={view.formRoot}
         style={{
@@ -112,10 +131,53 @@ export function InvoiceScreen({
           <HistoryCard view={view} timeZone={timeZone} />
         </div>
       </div>
-      {check ? <InvoiceCheckDialog check={check} /> : null}
-      {leave ? <LeaveCheck body={t("invoices.leaveBody")} {...leave} /> : null}
+      {checks}
     </div>
   );
+}
+
+function InvoiceHeader({
+  view,
+  job,
+  timeZone,
+  hasNoEmail,
+  isNewLook,
+}: {
+  view: InvoiceActions;
+  job: JobDetail;
+  timeZone: string;
+  hasNoEmail: boolean;
+  isNewLook: boolean;
+}) {
+  const { shown, newer } = view;
+  const look = invoiceLook(shown);
+  const number = t("invoices.title", { number: shown.number });
+  const badge = <Badge tone={STATUS_TONES[look]}>{t(`invoices.status.${look}`)}</Badge>;
+  const actions = <HeaderActions {...{ view, hasNoEmail, isNewLook }} />;
+  const plain = {
+    eyebrow: <JobBreadcrumb job={job} here={t("invoices.card")} />,
+    title: number,
+    badge,
+    subtitle: subtitleText(shown, shown.version > 1 || newer !== null, timeZone),
+    actions,
+  };
+  if (!isNewLook) return <PlainHeader {...plain} />;
+  // In the new look New job stands on the title's line.
+  const name = shown.billTo?.name;
+  const named = name
+    ? {
+        eyebrow: <JobBreadcrumb job={job} here={number} />,
+        title: t("invoices.titleFor", { name }),
+      }
+    : {};
+  const draft = view.isEditing
+    ? {
+        badge: undefined,
+        subtitle: [job.jobType.name, shown.billTo?.address].filter(Boolean).join(", "),
+        actions: undefined,
+      }
+    : {};
+  return <PageHeader {...plain} {...named} {...draft} />;
 }
 
 type Look = { label: TextKey; icon?: IconName; isMain?: boolean };
@@ -129,7 +191,17 @@ const HEADER: Record<Exclude<InvoiceAction, "undo">, Look> = {
   send: { label: "priced.send", isMain: true },
 };
 
-function HeaderActions({ view, hasNoEmail }: { view: InvoiceActions; hasNoEmail: boolean }) {
+function HeaderActions({
+  view,
+  hasNoEmail,
+  isNewLook,
+}: {
+  view: InvoiceActions;
+  hasNoEmail: boolean;
+  /** New job is the page's one solid button. */
+  isNewLook: boolean;
+}) {
+  const main = isNewLook ? "soft" : "primary";
   const { actions, canAct, onAction, changed, hasItems } = view;
   const isOff = (action: InvoiceAction) =>
     !canAct || (action === "save" && !changed) || (action === "send" && (hasNoEmail || !hasItems));
@@ -139,7 +211,7 @@ function HeaderActions({ view, hasNoEmail }: { view: InvoiceActions; hasNoEmail:
     return (
       <Button
         key={action}
-        variant={isMain ? "primary" : "secondary"}
+        variant={isMain ? main : "secondary"}
         {...(icon && { icon })}
         disabled={isOff(action)}
         onClick={onAction[action]}
@@ -152,7 +224,7 @@ function HeaderActions({ view, hasNoEmail }: { view: InvoiceActions; hasNoEmail:
   return (
     <>
       {buttons}
-      <Button disabled={!canAct} onClick={view.onCreate}>
+      <Button variant={main} disabled={!canAct} onClick={view.onCreate}>
         {t("invoices.create")}
       </Button>
     </>

@@ -407,7 +407,11 @@ describe("Money in the new look", () => {
     expect(tab("Settle up")?.getAttribute("aria-checked")).toBe("true");
     await press(tab("Look back"));
     await vi.dynamicImportSettled();
-    await settle();
+    // Its file loads once asked for.
+    await vi.waitFor(async () => {
+      await settle();
+      expect(document.querySelectorAll("table")).toHaveLength(2);
+    }, 5000);
 
     const tables = [...document.querySelectorAll("table")];
     expect(tables.map((one) => one.getAttribute("aria-label"))).toEqual([

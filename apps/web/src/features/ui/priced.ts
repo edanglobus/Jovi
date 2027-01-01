@@ -28,6 +28,13 @@ export const itemLabels = () => ({
   total: t("priced.total"),
 });
 
+/** The new look's words (B959). */
+export const liveLabels = () => ({
+  ...itemLabels(),
+  quantity: t("priced.howMany"),
+  price: t("priced.priceForOne"),
+});
+
 /** Saved items as text. */
 export const savedRows = (lines: Invoice["lines"]) =>
   lines.map((line, at) => ({
@@ -55,6 +62,20 @@ export function pricedTotals(saved: Amounts | null) {
     { label: t("priced.total"), value: money(saved?.totalCents), strong: true },
   ];
 }
+
+/** The totals of what is typed so far; no tax is "None". */
+export const liveTotals = (typed: Amounts) => {
+  const [, tax, total] = pricedTotals(typed);
+  return [
+    { label: t("priced.beforeTax"), value: centsText(typed.subtotalCents) },
+    ...(typed.taxBasisPoints === 0
+      ? [{ label: t("priced.tax"), value: t("priced.none") }]
+      : tax
+        ? [tax]
+        : []),
+    ...(total ? [total] : []),
+  ];
+};
 
 const { lineTextMaxChars, maxQuantity, maxCents, noteMaxChars } = estimateLimits;
 

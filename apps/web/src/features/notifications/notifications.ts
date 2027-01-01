@@ -3,16 +3,18 @@
 // Spec: agent-os/specs/2026-12-21-0026-web-big-export-queue
 import {
   type BusinessActions,
+  type Cents,
   type ClientListedNotification,
   EXPORT_KEEP_DAYS,
   firstNameOf,
+  formatMoney,
   isGoneCode,
   listedJobWords,
   namedNotice,
   type SavedExport,
 } from "@jovi/shared";
 import { t } from "../../i18n";
-import { centsText, jobHref, viewAllBusiness } from "../ui";
+import { jobHref, viewAllBusiness } from "../ui";
 
 // One locale until the web picks one per user.
 const LOCALE = "en-US";
@@ -51,7 +53,8 @@ function rowTitle(item: ClientListedNotification): string {
 /** What the customer paid, tax too, in the town's place; only for who may see it (the API decides). */
 const closedWords = ({ jobTitle, job, amountCents, taxCents }: ClientListedNotification) => [
   jobTitle,
-  amountCents === null ? job?.area : centsText(amountCents + (taxCents ?? 0)),
+  // Not `centsText`: it would bring the estimates' words into the web's first load.
+  amountCents === null ? job?.area : formatMoney((amountCents + (taxCents ?? 0)) as Cents),
 ];
 
 /** "just now", "5 min ago", "on Dec 12". */

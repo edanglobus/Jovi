@@ -49,7 +49,7 @@ export function StepPage(props: StepPageProps) {
   const { logo, title, subtitle, children, actions, corner, aside } = props;
   const isWide = useMedia("(min-width: 900px)");
   return (
-    <div className="box-border flex min-h-svh gap-3 bg-bg-surface p-3 font-sans text-text-primary">
+    <div className="box-border flex min-h-svh gap-3 bg-bg-surface p-3 look:bg-(--setup-page,var(--color-bg-surface)) font-sans text-text-primary">
       <div className="box-border flex min-w-0 flex-1 flex-col px-3 pt-6 pb-8 min-[900px]:px-7">
         <div className="flex items-center justify-between gap-3">
           {logo}

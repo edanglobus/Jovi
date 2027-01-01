@@ -56,10 +56,14 @@ export function useTypedForm<Form extends PricedForm, Saved, Body, Field extends
       focusOn(Object.keys(answer.problems)[0] ?? "");
       return null;
     },
-    /** `answer` is the saved one now; text typed since `sent` went out stays. */
-    landed: (answer: Saved, sent?: Form) => {
+    /**
+     * `answer` is the saved one now; text typed since `sent` went out stays. `isAsTyped`: after a save nobody
+     * pressed all of it stays as it was typed, so no field changes under the person's hands (B959).
+     */
+    landed: (answer: Saved, sent?: Form, isAsTyped = false) => {
       const typedNow = now.current;
-      setTyped(typedNow && typedNow.form !== sent ? { form: typedNow.form, base: answer } : null);
+      const stays = typedNow && (isAsTyped || typedNow.form !== sent);
+      setTyped(stays ? { form: typedNow.form, base: answer } : null);
     },
     /** What is typed goes: the saved one shows. */
     drop: () => {

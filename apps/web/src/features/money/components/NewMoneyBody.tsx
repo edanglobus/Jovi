@@ -2,9 +2,10 @@
 // beside them what is settled; or the way to look back.
 import type { ListedBalance } from "@jovi/shared";
 import { DayCard, EmptyState, Segmented } from "@jovi/ui/web";
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
 import { t } from "../../../i18n";
 import { objects } from "../../brand";
+import { MonthsBack } from "../../insights";
 import { LoadingState } from "../../ui";
 import type { MoneyView } from "../hooks/use-money";
 import { useSettleDay } from "../hooks/use-settle-day";
@@ -13,9 +14,6 @@ import { SettleGroups } from "./SettleGroups";
 import { SettlementHistory } from "./SettlementHistory";
 import { UnpaidGroup } from "./UnpaidGroup";
 import "../money.css";
-
-// Insights comes only once it is asked for.
-const MonthsBack = lazy(async () => ({ default: (await import("../../insights")).MonthsBack }));
 
 export type MoneyTab = "settle" | "look_back";
 

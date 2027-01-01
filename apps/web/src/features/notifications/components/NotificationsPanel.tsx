@@ -13,16 +13,10 @@ import { LoginsRow } from "./LoginsRow";
 import { NothingNew } from "./NothingNew";
 import { NotificationRow } from "./NotificationRow";
 
+export type NotificationsPanelProps = { id: string; isNewLook: boolean; onClose: () => void };
+
 /** The open panel under the bell: the first page of notices, newest first (design 254:12789). */
-export function NotificationsPanel({
-  id,
-  isNewLook,
-  onClose,
-}: {
-  id: string;
-  isNewLook: boolean;
-  onClose: () => void;
-}) {
+export function NotificationsPanel({ id, isNewLook, onClose }: NotificationsPanelProps) {
   const { state, items, onRetry, readAll } = useNotifications(true);
   const now = useNow();
   const withoutTech = useJobsWithoutTech(isNewLook ? items : []);

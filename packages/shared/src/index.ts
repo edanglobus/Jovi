@@ -1498,6 +1498,7 @@ export {
   pricedFormChanged,
   taxPercentText,
 } from "./priced-form";
+export { isPricedSaved, typedAmounts } from "./priced-totals";
 export {
   type ReceiptProblem,
   type ReceiptStand,

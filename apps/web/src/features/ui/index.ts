@@ -114,6 +114,15 @@ export { PanelCheck, type PanelCheckProps } from "./PanelCheck";
 export { PercentStepper } from "./PercentStepper";
 export { PILL_TONES, Pill, type PillTone, statusColor } from "./Pill";
 export { PricedItems, TaxAndNote } from "./PricedFields";
+export {
+  type DraftState,
+  OptionLine,
+  OptionLines,
+  PricedPage,
+  SendBar,
+  TaxAndNoteLines,
+  WhereToSend,
+} from "./PricedPage";
 export { pageBusiness } from "./page-business";
 export { heldState, type PageState, pageState, type QueryView, showsData } from "./page-state";
 export { PageToolbar } from "./page-toolbar";
@@ -158,6 +167,7 @@ export { useActionKeys } from "./use-action-keys";
 export { useCopy } from "./use-copy";
 export { useDebouncedSearch } from "./use-debounced-search";
 // The correction preview's debounce, moved down from jobs (B241).
+export { useEmailField } from "./use-email-field";
 export { useFieldFocus } from "./use-field-focus";
 export { type InviteView, useInvite } from "./use-invite";
 export { useLeaveCheck } from "./use-leave-check";
@@ -167,8 +177,9 @@ export { useOneAction } from "./use-one-action";
 export { useOpenerFocus } from "./use-opener-focus";
 // Customers and Team (B469): back to the row after a job in the same panel.
 export { useReturnFocus } from "./use-return-focus";
-export { useSettled } from "./use-settled";
 // The estimate and the invoice form (B562).
+export { useSavesItself } from "./use-saves-itself";
+export { useSettled } from "./use-settled";
 export { useTypedForm } from "./use-typed-form";
 export { useVisible } from "./use-visible";
 // After a refused read (B566): what the query client can't drop.
