@@ -35,6 +35,19 @@ function EmailCode({
           {t("auth.code.edit")}
         </TextLink>
       }
+      footer={
+        <>
+          {code.error && !code.isCodeWrong ? <FormNote tone="error">{code.error}</FormNote> : null}
+          <Button
+            loading={code.busy}
+            loadingLabel={t("working.checking")}
+            disabled={!code.complete}
+            onPress={() => void code.submit()}
+          >
+            {t("auth.emailCode.create")}
+          </Button>
+        </>
+      }
     >
       <CodeStep
         digits={code.digits}
@@ -44,15 +57,6 @@ function EmailCode({
         resendIn={code.wait ? t("auth.emailCode.resendIn", { time: code.wait }) : null}
         onResend={() => void code.resend()}
       />
-      {code.error && !code.isCodeWrong ? <FormNote tone="error">{code.error}</FormNote> : null}
-      <Button
-        loading={code.busy}
-        loadingLabel={t("working.checking")}
-        disabled={!code.complete}
-        onPress={() => void code.submit()}
-      >
-        {t("auth.emailCode.create")}
-      </Button>
     </AuthScreen>
   );
 }

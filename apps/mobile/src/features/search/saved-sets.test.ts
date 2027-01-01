@@ -134,13 +134,13 @@ describe("Saved sets sheet", () => {
 
   it("given a saved set, when the sheet shows, then its line says what the sets are for", () => {
     expect(savedSetsView([savedSet({})], noPicks(), techs).subtitle).toBe(
-      "Filters you use often, one tap away.",
+      "Filters you use often, one press away.",
     );
   });
 
   it("given sets that aren't read yet or a read that failed, when the sheet shows, then it never says there are none", () => {
     expect(savedSetsView(null, noPicks(), techs).subtitle).toBe(
-      "Filters you use often, one tap away.",
+      "Filters you use often, one press away.",
     );
     expect(savedSetsView([], noPicks(), techs).subtitle).toBe(
       "None yet. Pick some filters, then save them here.",

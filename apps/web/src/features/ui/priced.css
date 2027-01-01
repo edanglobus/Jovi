@@ -75,4 +75,13 @@
     margin-block-end: 0;
     min-block-size: calc(100dvh - var(--tab-bar-room, 0px) - 96px);
   }
+  /* The tabs float over the page: nothing shows between them and the bar. */
+  .priced-bar::after {
+    content: "";
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline: 0;
+    block-size: var(--tab-bar-room, 0px);
+    background: inherit;
+  }
 }

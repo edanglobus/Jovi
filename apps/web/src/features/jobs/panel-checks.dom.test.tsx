@@ -123,7 +123,7 @@ async function openBusyEdit() {
 async function askInCorrection() {
   api.answers.correctJobAmount = () => failed("parts_above_amount_not_confirmed");
   await openJob(<JobsPage />, doneJob());
-  await press(inDialog("Correct the amount"));
+  await press(inDialog("Fix the amount"));
   await fill("New price", "5");
   const reason = [...(dialog()?.querySelectorAll("label") ?? [])].find((one) =>
     words(one).startsWith("Reason"),
@@ -250,7 +250,7 @@ describe("checks over a panel", () => {
       const label = [...(dialog()?.querySelectorAll("label") ?? [])].find((one) =>
         words(one).startsWith(field),
       );
-      // The label is around its input (Correct the amount), or beside it (Close the job).
+      // The label is around its input (Fix the amount), or beside it (Close the job).
       const input =
         label?.querySelector("input") ??
         document.querySelector<HTMLInputElement>(`[id="${label?.htmlFor}"]`);
@@ -414,9 +414,9 @@ describe("the job panel's last old buttons", () => {
     expect(words(dialog())).toContain("Mike");
   });
 
-  it("Given Correct the amount, when Change is pressed by the tech share, then the percent can be changed, as before", async () => {
+  it("Given Fix the amount, when Change is pressed by the tech share, then the percent can be changed, as before", async () => {
     await openJob(<JobsPage />, doneJob());
-    await press(inDialog("Correct the amount"));
+    await press(inDialog("Fix the amount"));
     const change = inDialog("Change");
     const look = isV4(change);
 

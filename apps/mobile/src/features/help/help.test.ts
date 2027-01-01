@@ -193,9 +193,9 @@ describe("Common questions (B328)", () => {
       "Can I close a job without internet?",
     ]);
     expect(questions.map((one) => one.answer)).toEqual([
-      expect.stringMatching(/^Go to Me, tap your business, then Invite a tech\./),
+      expect.stringMatching(/^Go to Me, press your business, then Invite a tech\./),
       SPLIT_ANSWER,
-      expect.stringMatching(/tap Settle up/),
+      expect.stringMatching(/then Settle up\./),
       expect.stringMatching(/^Open the job/),
       expect.stringMatching(/^Yes, if the job is already open on your phone\./),
     ]);
@@ -209,7 +209,7 @@ describe("Common questions (B328)", () => {
 
     const invite = phone.help.view().questions.find((one) => one.key === "invite");
 
-    expect(invite?.answer).toContain("Go to Me, tap your business, then Invite a tech.");
+    expect(invite?.answer).toContain("Go to Me, press your business, then Invite a tech.");
   });
 
   it("Given `INVITE_DAYS`, then the invite answer says that number of days", () => {

@@ -439,14 +439,14 @@ describe("customers page customer drawer", () => {
     expect(api.jobsAsked.at(-1)).toMatchObject({ businessId: A, customerId: tom.id });
   });
 
-  it('Given `searchJobs` totals of 3 jobs and 136650 cents, when the drawer shows, then it reads "Spent with you" "$1,366.50" and "Jobs" "3"', async () => {
+  it('Given `searchJobs` totals of 3 jobs and 136650 cents, when the drawer shows, then it reads "Paid you" "$1,366.50" and "Jobs" "3"', async () => {
     api.jobs = () => jobsOf([job(), job(), job()], { jobs: 3, amountCents: 136_650 }, null);
     await open();
 
     await press(rowOf("Tom Becker"));
 
     const text = words(dialog() as HTMLElement);
-    expect(text).toMatch(/Spent with you ?\$1,366\.50/);
+    expect(text).toMatch(/Paid you ?\$1,366\.50/);
     expect(text).toMatch(/Jobs ?3/);
   });
 
@@ -467,12 +467,12 @@ describe("customers page customer drawer", () => {
     await press(rowOf("Tom Becker"));
 
     const text = words(dialog() as HTMLElement);
-    expect(text).toMatch(/Spent with you ?\$50\.00/);
+    expect(text).toMatch(/Paid you ?\$50\.00/);
     expect(text).toMatch(/Jobs ?1/);
     expect(text).not.toContain("$999.00");
   });
 
-  it('Given a done job (Water heater repair, Dec 17, tech Dani, 97150 cents) and an open job with no tech, when the drawer shows, then the rows read "Water heater repair", "Dec 17 · Dani" with "$971.50", and the open job\'s job type, "Dec 18 · No technician" with its status and no amount', async () => {
+  it('Given a done job (Water heater repair, Dec 17, tech Dani, 97150 cents) and an open job with no tech, when the drawer shows, then the rows read "Water heater repair", "Dec 17 · Dani" with "$971.50", and the open job\'s job type, "Dec 18 · No tech yet" with its status and no amount', async () => {
     api.jobs = () =>
       jobsOf(
         [
@@ -501,7 +501,7 @@ describe("customers page customer drawer", () => {
     const text = words(dialog() as HTMLElement);
     for (const part of [
       "Rekey",
-      "Dec 18 · No technician",
+      "Dec 18 · No tech yet",
       "Needs a tech",
       "Water heater repair",
       "Dec 17 · Dani",
@@ -511,7 +511,7 @@ describe("customers page customer drawer", () => {
     }
     expect(text.indexOf("Rekey")).toBeLessThan(text.indexOf("Water heater repair"));
     const openJob = [...(dialog()?.querySelectorAll("li") ?? [])].find((row) =>
-      words(row).includes("No technician"),
+      words(row).includes("No tech yet"),
     );
     expect(words(openJob as Element)).not.toContain("$");
   });

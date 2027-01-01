@@ -6,6 +6,7 @@ export { type ActionTile, ActionTiles, type ActionTilesProps } from "./component
 export { AmountCard, type AmountCardProps } from "./components/AmountCard";
 export { AmountInput, type AmountInputProps } from "./components/AmountInput";
 export { type AnswerTile, AnswerTiles, type AnswerTilesProps } from "./components/AnswerTiles";
+export { AskCard, type AskCardProps } from "./components/AskCard";
 export { Avatar, type AvatarProps, type AvatarSize } from "./components/Avatar";
 export { Badge, type BadgeProps, type BadgeTone } from "./components/Badge";
 export { BarList, type BarListProps, type BarListRow } from "./components/BarList";
@@ -53,6 +54,7 @@ export { DonePage, type DonePageProps } from "./components/DonePage";
 export { EmptyRow, type EmptyRowProps } from "./components/EmptyRow";
 export { EmptyState, type EmptyStateProps } from "./components/EmptyState";
 export { type FactRow, FactRows, type FactRowsProps } from "./components/FactRows";
+export { FieldCard } from "./components/FieldCard";
 export { type FilterChip, FilterChips, type FilterChipsProps } from "./components/FilterChips";
 export { FormNote, type FormNoteProps } from "./components/FormNote";
 export { FormPage, type FormPageProps } from "./components/FormPage";

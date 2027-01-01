@@ -3,15 +3,22 @@
 // vitest never loads React Native here.
 import { type ComponentProps, createElement } from "react";
 import type * as Toast from "./components/AssignedToast";
+import type * as Give from "./components/GiveJobsSheet";
 import type * as WhoCan from "./components/WhoCanTake";
 import type * as Screen from "./screens/WhoTakesItScreen";
 
-export { canOpenWhoTakesIt, changeTechRoute, whoTakesItRoute } from "./routes";
+export { canOpenWhoTakesIt, changeTechRoute, isUnderway, whoTakesItRoute } from "./routes";
 
 /** Over the tab bar: who a job was just sent to, with Change. */
 export function AssignedToast() {
   const { AssignedToast: toast } = require("./components/AssignedToast") as typeof Toast;
   return createElement(toast);
+}
+
+/** One tech for several chosen jobs (B943). */
+export function GiveJobsSheet(props: ComponentProps<typeof Give.GiveJobsSheet>) {
+  const { GiveJobsSheet: sheet } = require("./components/GiveJobsSheet") as typeof Give;
+  return createElement(sheet, props);
 }
 
 /** The same techs on the page of a job nobody has (B902), for who may give jobs (`canOpenWhoTakesIt`). */

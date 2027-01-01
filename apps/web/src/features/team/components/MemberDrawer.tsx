@@ -230,7 +230,9 @@ export function MemberDrawer({ view, care = null, isNewLook = false }: MemberDra
         tabs={isNewLook ? tabsOf({ view, care, name }) : undefined}
         eyebrow={
           <Badge tone={member.active ? "success" : "neutral"}>
-            {t(status, { role: member.roleName })}
+            {t(status, {
+              role: member.roleKey === "technician" ? t("insights.tech") : member.roleName,
+            })}
           </Badge>
         }
         title={member.name ?? phone}

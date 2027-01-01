@@ -336,10 +336,10 @@ describe("the footer by status", () => {
     expect(section("Who can take it")).toBeUndefined();
   });
 
-  it("Given `done`, then there is only Correct the amount", async () => {
+  it("Given `done`, then there is only Fix the amount", async () => {
     await openJob(doneJob());
 
-    expect(footerButtons()).toEqual(["Correct the amount"]);
+    expect(footerButtons()).toEqual(["Fix the amount"]);
   });
 
   it("Given `canceled`, then there is no footer", async () => {
@@ -561,7 +561,7 @@ describe("the job's panel: permissions", () => {
     ]);
   });
 
-  it("Given no `job.change_amount_after_close`, then a done job shows amount, method and closed time, with no split and no Correct the amount", async () => {
+  it("Given no `job.change_amount_after_close`, then a done job shows amount, method and closed time, with no split and no Fix the amount", async () => {
     without("job.change_amount_after_close");
 
     await openJob(doneJob());

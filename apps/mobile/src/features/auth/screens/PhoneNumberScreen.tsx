@@ -8,7 +8,19 @@ import { usePhoneNumber } from "../hooks/use-phone-number";
 export function PhoneNumberScreen() {
   const phone = usePhoneNumber();
   return (
-    <AuthScreen title={t("auth.phone.title")} subtitle={t("auth.phone.body")}>
+    <AuthScreen
+      title={t("auth.phone.title")}
+      subtitle={t("auth.phone.body")}
+      footer={
+        <Button
+          loading={phone.sending}
+          loadingLabel={t("working.sending")}
+          onPress={() => void phone.submit()}
+        >
+          {t("auth.phone.send")}
+        </Button>
+      }
+    >
       <TextField
         label={t("auth.phone.label")}
         prefix="+1"
@@ -23,13 +35,6 @@ export function PhoneNumberScreen() {
         returnKeyType="send"
         onSubmitEditing={() => void phone.submit()}
       />
-      <Button
-        loading={phone.sending}
-        loadingLabel={t("working.sending")}
-        onPress={() => void phone.submit()}
-      >
-        {t("auth.phone.send")}
-      </Button>
       <FormNote>{t("auth.phone.rates")}</FormNote>
     </AuthScreen>
   );

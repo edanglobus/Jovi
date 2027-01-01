@@ -208,7 +208,7 @@ describe("a job closed as not paid", () => {
 
     expect(words(rowOf("Omar Haddad"))).toMatch(/Not paid/);
     expect(words(rowOf("Omar Haddad"))).toContain("$216.50");
-    expect(words(panel())).not.toContain("Correct the amount");
+    expect(words(panel())).not.toContain("Fix the amount");
     await press(
       [...panel().querySelectorAll<HTMLElement>('[role="tab"]')].find(
         (one) => words(one) === "Money",

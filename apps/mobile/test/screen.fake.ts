@@ -341,7 +341,7 @@ const part = (value: unknown) => (typeof value === "function" ? (value as () => 
 const UI_PARTS = (
   "AmountCard AmountInput Avatar CountBadge Badge BarList Button Card CardPart ChartCard Checkbox ChoiceChips ChoicePair CodeBoxes ColumnChart " +
   "CompareTable CopyRow CountField CountRow DateStepper DayCard DayNumbers DetailPage Dialog DisclosureRow DonePage EmptyRow EmptyState " +
-  "FilterChips FormNote FormPage FramePlayer GroupCard HeadCard Icon IconButton InfoRow Input InputRow " +
+  "FieldCard FilterChips FormNote FormPage FramePlayer GroupCard HeadCard Icon IconButton InfoRow Input InputRow " +
   "JobRow LegacyButton ListRow Logo MoneyLines MonthGrid MoreRow NoteBox Notice NumberColumns OfferRail OutlineRows PageFooter ProblemCard PaleBlue PagePicture " +
   "LoadingRows PageSection PasswordInput PeekOver PhoneInput PictureChoices ProgressBar QuickActions RunningChart Segmented ShareChoices SheetPage StartPage " +
   "StateCard StatStrip StepGroup StepLine StepRow StepTiles DayCardShape DayShape GapRow SwipeHint TabBar TextField TextLink WelcomePage"
@@ -361,6 +361,13 @@ const listParts = {
   NewGroups: ({ children }: Props) => children,
   ActionTiles: ({ actions: tiles }: Props) =>
     (tiles as Props[]).map((one) => host("ActionTile", one, null)),
+  AskCard: ({ title, line, answers }: Props) => [
+    host("Text", {}, title as string),
+    host("Text", {}, line as string),
+    ...Object.values((answers ?? {}) as Record<string, Props>).map(({ label, ...one }) =>
+      host("Button", one, label as string),
+    ),
+  ],
   AnswerTiles: ({ answers, onAnswer, disabled, picked }: Props) =>
     (answers as { id: string; label: string; line?: string }[]).map(({ id, label, line }) =>
       host(

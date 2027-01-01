@@ -66,7 +66,7 @@ describe("correction reason (B571)", () => {
     api.answers.previewJobCorrection = () => ok({ preview: moneyPreview({}) });
     await openFresh(<JobsPage />);
     await press(openButton(rowOf("Sarah Miller")));
-    await press(inDialog("Correct the amount"));
+    await press(inDialog("Fix the amount"));
     await typeIn("New price", "99");
 
     await typeIn("Reason", "Paid\u0007less \ud83d");

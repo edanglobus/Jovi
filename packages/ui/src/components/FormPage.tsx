@@ -20,12 +20,15 @@ export type FormPageProps = {
   /** Back's words for a screen reader. */
   backLabel: string;
   children: ReactNode;
+  /** The form's button and what belongs to it. In the Servlex look it stands at the bottom, over the keyboard. */
+  footer?: ReactNode;
   insets?: PageInsets;
 };
 
 const FILL = { flex: 1 };
 const HEADER = 24;
 const END = 32;
+const FOOT = 16;
 
 export function FormPage(props: FormPageProps) {
   return useNewGroups() ? <OpenForm {...props} /> : <SheetForm {...props} />;
@@ -41,14 +44,22 @@ function OpenForm({
   onBack,
   backLabel,
   children,
+  footer,
   insets = NO_INSETS,
 }: FormPageProps) {
   return (
     <View className="flex-1 bg-bg-page" style={{ paddingTop: insets.top }}>
-      <KeyboardAvoidingView style={FILL} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <KeyboardAvoidingView
+        style={FILL}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        // The home bar's room under the button is under the keyboard then.
+        keyboardVerticalOffset={footer !== undefined ? -insets.bottom : 0}
+      >
         <ScrollView
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingBottom: insets.bottom + END }}
+          contentContainerStyle={{
+            paddingBottom: footer !== undefined ? FOOT : insets.bottom + END,
+          }}
         >
           <View className="px-5 pt-1">
             <BackWords label={backLabel} onPress={onBack} />
@@ -66,6 +77,11 @@ function OpenForm({
           </View>
           <View className="gap-4 px-4 pt-5">{children}</View>
         </ScrollView>
+        {footer !== undefined ? (
+          <View className="gap-3 px-4 pt-2" style={{ paddingBottom: insets.bottom + FOOT }}>
+            {footer}
+          </View>
+        ) : null}
       </KeyboardAvoidingView>
     </View>
   );
@@ -79,6 +95,7 @@ function SheetForm({
   onBack,
   backLabel,
   children,
+  footer,
   insets = { top: 0, bottom: 0 },
 }: FormPageProps) {
   const colors = useColors();
@@ -119,7 +136,10 @@ function SheetForm({
               {subtitleEnd}
             </View>
           </View>
-          <View className="gap-5 px-6 pt-7">{children}</View>
+          <View className="gap-5 px-6 pt-7">
+            {children}
+            {footer}
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </View>

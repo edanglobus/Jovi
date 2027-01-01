@@ -2,7 +2,16 @@
 // other businesses, Join this business and Not now. No inviter name or share (#539). Words come
 // from ../join-invite.ts; the join from ../hooks/use-join-invite.ts.
 import { tokens } from "@jovi/shared";
-import { Button, FormNote, GroupCard, ListRow, NewGroups, PhoneInput, SheetPage } from "@jovi/ui";
+import {
+  Button,
+  FieldCard,
+  FormNote,
+  GroupCard,
+  ListRow,
+  NewGroups,
+  PhoneInput,
+  SheetPage,
+} from "@jovi/ui";
 import { Modal, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { countryWords, t } from "../../../i18n";
@@ -146,16 +155,18 @@ function Loaded({
             ))}
           </GroupCard>
         ) : null}
-        <PhoneInput
-          label={view.phone}
-          hint={view.phoneHint}
-          countries={countryWords}
-          value={sheet.phone}
-          onChangeText={sheet.setPhone}
-          textContentType="telephoneNumber"
-          autoComplete="tel"
-          {...(badPhone && { error: badPhone })}
-        />
+        <FieldCard>
+          <PhoneInput
+            label={view.phone}
+            hint={view.phoneHint}
+            countries={countryWords}
+            value={sheet.phone}
+            onChangeText={sheet.setPhone}
+            textContentType="telephoneNumber"
+            autoComplete="tel"
+            {...(badPhone && { error: badPhone })}
+          />
+        </FieldCard>
       </View>
     </SheetPage>
   );

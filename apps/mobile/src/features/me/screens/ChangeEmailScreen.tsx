@@ -1,3 +1,4 @@
+import { FieldCard } from "@jovi/ui";
 import { AccountEditPage } from "../components/AccountEditPage";
 import { EditField, EditPassword } from "../components/EditField";
 import { useChangeEmail } from "../hooks/use-change-email";
@@ -8,20 +9,22 @@ export function ChangeEmailScreen() {
   const [email, password] = view.fields;
   return (
     <AccountEditPage view={view} onSubmit={submit}>
-      <EditField
-        field={email}
-        onType={change}
-        keyboardType="email-address"
-        textContentType="emailAddress"
-        autoComplete="email"
-      />
-      <EditPassword
-        field={password}
-        onType={change}
-        sending={view.button.sending}
-        returnKeyType="send"
-        onSubmitEditing={() => void submit()}
-      />
+      <FieldCard>
+        <EditField
+          field={email}
+          onType={change}
+          keyboardType="email-address"
+          textContentType="emailAddress"
+          autoComplete="email"
+        />
+        <EditPassword
+          field={password}
+          onType={change}
+          sending={view.button.sending}
+          returnKeyType="send"
+          onSubmitEditing={() => void submit()}
+        />
+      </FieldCard>
     </AccountEditPage>
   );
 }

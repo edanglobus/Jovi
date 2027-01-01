@@ -6,6 +6,7 @@ import { useState } from "react";
 import { I18nManager, Text, View } from "react-native";
 import { useColors } from "../look";
 import { CountrySheet, type CountryWords } from "./CountrySheet";
+import { useIsFieldRow } from "./FieldCard";
 import { Icon } from "./Icon";
 import { Input, type InputProps } from "./Input";
 import { InputRow } from "./InputRow";
@@ -23,8 +24,9 @@ export type PhoneInputProps = Omit<
 };
 
 export function PhoneInput({ onChangeText, countries, isRow = false, ...props }: PhoneInputProps) {
+  const isInCard = useIsFieldRow();
   if (countries) {
-    return <AnyCountry {...props} {...{ onChangeText, countries, isRow }} />;
+    return <AnyCountry {...props} {...{ onChangeText, countries }} isRow={isRow || isInCard} />;
   }
   return (
     <Input

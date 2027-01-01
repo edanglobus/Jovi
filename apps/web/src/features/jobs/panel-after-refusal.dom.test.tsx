@@ -65,7 +65,7 @@ const Page = () => (
   </OnAppClient>
 );
 const NOT_OPEN = "This job didn't open";
-const CORRECT = "Correct the amount";
+const CORRECT = "Fix the amount";
 const PARTS = "Parts cost more than the job";
 const BUSY = "is busy then";
 const CANCEL = "Cancel this job?";
@@ -90,7 +90,7 @@ const factsOf = (row: JobsTableRow) => [
 ];
 const inPanel = (texts: string[]) => texts.filter((text) => panel().includes(text));
 
-/** James's done job with Correct the amount open and a new price typed. */
+/** James's done job with Fix the amount open and a new price typed. */
 async function openCorrection(price: string) {
   const row = await openJob(<Page />, doneJob());
   await press(inDialog(CORRECT));
@@ -187,7 +187,7 @@ describe("the job's panel after a refusal", () => {
 
 describe("a form open when the job is refused", () => {
   it.each(REFUSALS)(
-    "Given Correct the amount is open with a typed amount, when the detail is refused (%s), then the form and the saved amounts go, and the typed amount is there once the job is read again",
+    "Given Fix the amount is open with a typed amount, when the detail is refused (%s), then the form and the saved amounts go, and the typed amount is there once the job is read again",
     async (code) => {
       const row = await openCorrection("150");
       const texts = [CORRECT, "$240.00", numbered(row)];

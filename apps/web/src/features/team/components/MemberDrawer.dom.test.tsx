@@ -274,7 +274,7 @@ describe("member drawer", () => {
 
     const panel = drawer();
     expect(words(panel?.querySelector("h2"))).toBe("Dani Levi");
-    expect(words(panel)).toContain("Technician · active");
+    expect(words(panel)).toContain("Tech");
     expect(words(panel)).toContain("214-555-0142");
   });
 
@@ -523,17 +523,17 @@ describe("turn off", () => {
     expect(callsOf("disableMember")).toEqual([{ body: { businessId: A, userId: DANI } }]);
     expect(confirm()).toBeNull();
     expect(callsOf("listMembers").length).toBeGreaterThan(readsBefore);
-    expect(words(drawer())).toContain("Technician · turned off");
+    expect(words(drawer())).toContain("Tech, turned off");
   });
 });
 
 describe("turned off", () => {
-  it('Given a turned off tech, when the drawer shows, then the head reads "Technician · turned off", Access reads "Dani can\'t log in here or get offers. Past jobs and money stay." and "Turn back on", the share choices are off and there is no Save share', async () => {
+  it('Given a turned off tech, when the drawer shows, then the head reads "Tech, turned off", Access reads "Dani can\'t log in here or get offers. Past jobs and money stay." and "Turn back on", the share choices are off and there is no Save share', async () => {
     world.dani = member({ active: false });
 
     await openDani();
 
-    expect(words(drawer())).toContain("Technician · turned off");
+    expect(words(drawer())).toContain("Tech, turned off");
     expect(words(drawer())).toContain(
       "Dani can't log in here or get offers. Past jobs and money stay.",
     );
@@ -913,7 +913,7 @@ describe("erase permissions", () => {
 
     await openDani();
 
-    expect(words(drawer())).toContain("Technician · turned off");
+    expect(words(drawer())).toContain("Tech, turned off");
     expect(words(drawer())).not.toContain("Erase personal data");
     expect(inDrawer("Erase Dani's data")).toBeUndefined();
   });
@@ -923,7 +923,7 @@ describe("erase permissions", () => {
 
     await openDani();
 
-    expect(words(drawer())).toContain("Technician · turned off");
+    expect(words(drawer())).toContain("Tech, turned off");
     expect(words(drawer())).not.toContain("Erase personal data");
     expect(inDrawer("Erase Dani's data")).toBeUndefined();
     expect(callsOf("listMembers").every((call) => call.query?.businessId === A)).toBe(true);

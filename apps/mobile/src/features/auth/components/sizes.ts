@@ -4,4 +4,6 @@ export const authSizes = {
   codeGap: 12,
   /** Between "New here?" and its link. */
   wordGap: 4,
+  /** A line under a card of fields starts where its words do. */
+  beside: 16,
 } as const;

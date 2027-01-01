@@ -5,6 +5,8 @@ import { t } from "../../i18n";
 
 export interface LegalLinksView {
   sentence: string;
+  /** The sentence's words before each link, for a page that has the links inside it. */
+  words: string[];
   links: { label: string; url: string }[];
   /** The browser didn't open: says so and names the address. */
   failed: string | null;
@@ -29,6 +31,7 @@ export function createLegalLinks(deps: {
       if (!urls) return null;
       return {
         sentence: t("auth.legal.agree"),
+        words: [t("auth.legal.agreeTo"), t("auth.legal.andThe")],
         links: [
           { label: t("auth.legal.terms"), url: urls.terms },
           { label: t("auth.legal.privacy"), url: urls.privacy },

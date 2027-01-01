@@ -73,7 +73,7 @@ async function openCancel() {
 async function openParts() {
   api.answers.correctJobAmount = () => failed("parts_above_amount_not_confirmed");
   const row = await openJob(<Page />, doneJob());
-  await press(inDialog("Correct the amount"));
+  await press(inDialog("Fix the amount"));
   await typeInPanel("New price", "5");
   await typeInPanel("Reason", "Wrong price");
   await wait(400);

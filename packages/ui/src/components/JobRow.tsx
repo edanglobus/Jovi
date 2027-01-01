@@ -46,6 +46,8 @@ export type JobRowProps = {
   onPress?: (() => void) | undefined;
   /** Blue for a moment: the job just sent, where it stands now. */
   isLit?: boolean | undefined;
+  /** One of several to choose: a square before the words, and the whole row is its box. No `action` or `swipe` then. */
+  checked?: boolean | undefined;
   /** Buttons behind the row, up to two: a swipe shows them, and a screen reader has them as actions. */
   swipe?: readonly SwipeAction[];
   /** The one next step, on a swipe the other way. All the way does it. */
@@ -120,8 +122,10 @@ export function JobRow({
   isPeeking,
   onSwiped,
   isLit = false,
+  checked,
   ...row
 }: JobRowProps) {
+  if (checked !== undefined) return <ChosenRow {...row} checked={checked} />;
   // The row's own button does the same step already.
   const spoken = forward && !row.action ? [forward, ...swipe] : swipe;
   return (
@@ -130,6 +134,30 @@ export function JobRow({
         <Row {...row} spoken={spokenActions(spoken)} />
       </View>
     </SwipeRow>
+  );
+}
+
+function ChosenRow({ checked, onPress, ...row }: JobRowProps & { checked: boolean }) {
+  const { text } = useColors();
+  const { title, line, end } = row;
+  return (
+    <DimmingPressable
+      role="checkbox"
+      aria-checked={checked}
+      aria-label={[title, line, end?.top, end?.under].filter(Boolean).join(", ")}
+      onPress={onPress}
+      className={`flex-row items-center ps-4 ${checked ? "bg-bg-brand-selected" : ""}`}
+    >
+      <View
+        aria-hidden
+        className={`size-5 shrink-0 items-center justify-center rounded-[5px] border ${checked ? "border-fg-brand bg-fg-brand" : "border-border-strong bg-bg-surface"}`}
+      >
+        {checked ? <Icon name="check" size={14} color={text.onAction} /> : null}
+      </View>
+      <View className="min-w-0 flex-1" aria-hidden>
+        <Row {...row} spoken={{}} />
+      </View>
+    </DimmingPressable>
   );
 }
 
@@ -220,7 +248,7 @@ function Row({
   action,
   onPress,
   spoken,
-}: Omit<JobRowProps, "swipe" | "forward" | "isPeeking" | "onSwiped" | "isLit"> & {
+}: Omit<JobRowProps, "swipe" | "forward" | "isPeeking" | "onSwiped" | "isLit" | "checked"> & {
   spoken: SpokenActions;
 }) {
   const { fontScale } = useWindowDimensions();

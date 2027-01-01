@@ -78,13 +78,13 @@ const open = (
 ) => openExportFile({ exportId: EXPORT, read, remember, device: dev, timeZone: ZONE, log });
 
 describe("export ready in Notifications", () => {
-  it('PQ12. Given an export_ready row whose export is ready with 2,480 jobs, when the inbox shows, then the row reads "Your Excel file is ready" and "2,480 jobs · tap to open", with its time and unread dot as other rows', () => {
+  it('PQ12. Given an export_ready row whose export is ready with 2,480 jobs, when the inbox shows, then the row reads "Your Excel file is ready" and "2,480 jobs, press to open", with its time and unread dot as other rows', () => {
     const list = [note(), note({ id: "other", category: "job_offer", jobId: JOB })];
 
     const { rows, unreadCount } = inboxRows(list, NOW, ZONE, readsOf(found()));
 
     expect(rows[0]?.title).toBe("Your Excel file is ready");
-    expect(rows[0]?.subtitle).toBe("2,480 jobs · tap to open");
+    expect(rows[0]?.subtitle).toBe("2,480 jobs, press to open");
     expect(rows[0]?.time).toBe(rows[1]?.time);
     expect(rows[0]?.unread).toBe(true);
     expect(unreadCount).toBe(2);

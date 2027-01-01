@@ -84,7 +84,7 @@ const settleUp = () => link("Settle up");
 const percent = () => /(\d+)%/.exec(words(inDialog("Raise share")?.parentElement))?.[1];
 
 describe("the tech panel", () => {
-  it('Given a tech row, when it is pressed, then the panel shows "Technician · active", the name, the phone, Call and Text; no phone, then no links', async () => {
+  it('Given a tech row, when it is pressed, then the panel shows "Tech", the name, the phone, Call and Text; no phone, then no links', async () => {
     await openDani();
     const head = panelText();
     const hrefs = ["Call", "Text", "Directions"].map((name) => link(name)?.getAttribute("href"));
@@ -92,9 +92,9 @@ describe("the tech panel", () => {
 
     await openDani();
 
-    expect(head).toMatch(/^Technician · active ?Dani Reyes ?512-555-0142/);
+    expect(head).toMatch(/^Tech ?Dani Reyes ?512-555-0142/);
     expect(hrefs).toEqual([`tel:${DANI_PHONE}`, `sms:${DANI_PHONE}`, undefined]);
-    expect(panelText()).toMatch(/^Technician · active ?Dani Reyes/);
+    expect(panelText()).toMatch(/^Tech ?Dani Reyes/);
     expect(["Call", "Text", "Directions"].filter((name) => link(name))).toEqual([]);
   });
 
@@ -307,7 +307,7 @@ describe("tech share and access", () => {
 
     await openDani();
 
-    expect(panelText()).toMatch(/^Technician · turned off/);
+    expect(panelText()).toMatch(/^Tech, turned off/);
     expect([share("Business default").off, share("Only for Dani").off]).toEqual([true, true]);
     for (const name of ["Raise share", "Lower share"]) {
       expect((inDialog(name) as HTMLButtonElement | undefined)?.disabled).toBe(true);

@@ -8,7 +8,7 @@ import {
   type PropertyForm,
   tokens,
 } from "@jovi/shared";
-import { Button, FormNote, Input, TextLink, themed } from "@jovi/ui";
+import { Button, FieldCard, FormNote, Input, TextLink, themed } from "@jovi/ui";
 import { Text, View } from "react-native";
 import { t } from "../../../i18n";
 import type { useEditCustomer } from "../hooks/use-edit-customer";
@@ -35,22 +35,24 @@ export function PropertyFields({ edit }: { edit: ReturnType<typeof useEditCustom
         return (
           // Properties have no id: every field is controlled, so the place will do.
           <View key={`property ${number}`} style={styles.property}>
-            <Input
-              {...PLAIN}
-              label={t("customers.property.label", { number })}
-              value={row.label}
-              maxLength={CUSTOMER_NAME_MAX}
-              onChangeText={(text) => type(at, "label", text)}
-              error={problems[`properties.${at}.label`]}
-            />
-            <Input
-              {...PLAIN}
-              label={t("customers.property.address", { number })}
-              value={row.address}
-              maxLength={CUSTOMER_ADDRESS_MAX}
-              onChangeText={(text) => type(at, "address", text)}
-              error={problems[`properties.${at}.address`]}
-            />
+            <FieldCard>
+              <Input
+                {...PLAIN}
+                label={t("customers.property.label", { number })}
+                value={row.label}
+                maxLength={CUSTOMER_NAME_MAX}
+                onChangeText={(text) => type(at, "label", text)}
+                error={problems[`properties.${at}.label`]}
+              />
+              <Input
+                {...PLAIN}
+                label={t("customers.property.address", { number })}
+                value={row.address}
+                maxLength={CUSTOMER_ADDRESS_MAX}
+                onChangeText={(text) => type(at, "address", text)}
+                error={problems[`properties.${at}.address`]}
+              />
+            </FieldCard>
             <TextLink onPress={() => setProperties(properties.filter((_, one) => one !== at))}>
               {t("customers.property.remove", { number })}
             </TextLink>

@@ -32,7 +32,7 @@ function BluePage() {
         insets={insets}
         actions={ways.map(({ label, href }) => ({ label, onPress: () => router.push(href) }))}
       >
-        <LegalLinks isOnBlue />
+        <LegalLinks isOnBlue isInside />
       </BlueWelcome>
     </>
   );

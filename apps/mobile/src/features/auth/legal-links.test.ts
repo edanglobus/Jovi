@@ -56,6 +56,7 @@ describe("Terms and Privacy on Welcome and create account (B325)", () => {
 
     expect(links.view()).toEqual({
       sentence: "By continuing, you agree to the Terms and Privacy Policy.",
+      words: ["By continuing you agree to the", "and the"],
       links: [
         { label: expect.stringMatching(/^Terms/), url: TERMS },
         { label: expect.stringMatching(/^Privacy/), url: PRIVACY },

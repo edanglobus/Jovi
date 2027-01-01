@@ -104,7 +104,7 @@ async function openJob(row: JobsTableRow, preview: Partial<CorrectionPreview> = 
 /** Opens Sarah's done job and its correction form. */
 async function openForm() {
   const row = await openJob(sarah());
-  await press(inDialog("Correct the amount"));
+  await press(inDialog("Fix the amount"));
   return row;
 }
 const backTo = (row: JobsTableRow) =>
@@ -276,11 +276,11 @@ describe("the job's panel: money", () => {
     expect(money()).not.toContain("Parts");
   });
 
-  it("Given Correct the amount, then the form opens in the same panel, dimmed, with a Back link to the job, and Back or Cancel sends nothing", async () => {
+  it("Given Fix the amount, then the form opens in the same panel, dimmed, with a Back link to the job, and Back or Cancel sends nothing", async () => {
     const row = await openJob(sarah());
     const before = { form: field("New price"), dimmed: dimmed() };
 
-    await press(inDialog("Correct the amount"));
+    await press(inDialog("Fix the amount"));
     const form = {
       title: title(),
       amount: field("New price") !== null,
@@ -294,19 +294,19 @@ describe("the job's panel: money", () => {
       await typeIn("New price", "150");
       await leave();
       seen.push({ title: title(), form: field("New price"), footer: footerButtons() });
-      await press(inDialog("Correct the amount"));
+      await press(inDialog("Fix the amount"));
     }
 
     expect(before).toEqual({ form: null, dimmed: null });
     expect(form).toEqual({
-      title: "Correct the amount",
+      title: "Fix the amount",
       amount: true,
       dimmed: true,
       modal: "true",
       footer: ["Cancel", "Save correction"],
       back: `Sarah Miller · ${`#${row.number}`}`,
     });
-    const job = { title: "Sarah Miller", form: null, footer: ["Correct the amount"] };
+    const job = { title: "Sarah Miller", form: null, footer: ["Fix the amount"] };
     expect(seen).toEqual([job, job]);
     expect(sentTo("correctJobAmount")).toEqual([]);
   });
@@ -374,7 +374,7 @@ describe("the job's panel: money", () => {
 
     expect(asked).toContain("Parts cost more than the job");
     expect(question()).toBeNull();
-    expect(title()).toBe("Correct the amount");
+    expect(title()).toBe("Fix the amount");
     expect(field("New price")?.value).toBe("5");
     expect(named(dialog() as Element, "Save correction")).toBeDefined();
     expect(sentTo("correctJobAmount")).toHaveLength(1);

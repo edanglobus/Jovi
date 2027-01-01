@@ -1,7 +1,9 @@
+import { tokens } from "@jovi/shared";
 import { useRouter } from "expo-router";
+import { StyleSheet, View } from "react-native";
 import { useSignedIn } from "../../features/auth";
 import { CalendarButton, calendarRoute } from "../../features/calendar";
-import { JobsList } from "../../features/search";
+import { ChooseButton, JobsList } from "../../features/search";
 import { TabScreen } from "../../features/shell";
 import { JoinTeamCard } from "../../features/team";
 
@@ -13,9 +15,18 @@ export default function JobsTab() {
     <TabScreen
       tab="jobs"
       isList={!isInNone}
-      titleAction={<CalendarButton onOpen={() => router.push(calendarRoute)} />}
+      titleAction={
+        <View style={styles.actions}>
+          <ChooseButton onOpen={() => router.push("/choose-jobs")} />
+          <CalendarButton onOpen={() => router.push(calendarRoute)} />
+        </View>
+      }
     >
       {isInNone ? <JoinTeamCard /> : <JobsList />}
     </TabScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  actions: { flexDirection: "row", alignItems: "center", gap: tokens.space[4] },
+});

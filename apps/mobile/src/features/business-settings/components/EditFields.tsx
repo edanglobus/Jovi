@@ -1,7 +1,7 @@
 // The fields of the edit pages with no picture of their own (B476): name and phone, address, Google
 // reviews and time zone. Words, values and errors come from ../edit.ts.
 import { BUSINESS_NAME_MAX_LENGTH, type GooglePlace } from "@jovi/shared";
-import { Button, FormNote, GroupCard, Input, ListRow, PhoneInput } from "@jovi/ui";
+import { Button, FieldCard, FormNote, GroupCard, Input, ListRow, PhoneInput } from "@jovi/ui";
 import { t } from "../../../i18n";
 import type { FieldErrors, ReadyView, Typed } from "../edit";
 
@@ -18,7 +18,7 @@ const errorOf = (errors: FieldErrors, field: keyof FieldErrors) => {
 export function ContactFields({ view, onChange }: FieldsProps<"contact">) {
   const { values, errors, locked } = view;
   return (
-    <>
+    <FieldCard>
       <Input
         label={t("businessSettings.contact.name")}
         value={values.name}
@@ -35,7 +35,7 @@ export function ContactFields({ view, onChange }: FieldsProps<"contact">) {
         onChangeText={(phone) => onChange({ phone })}
         {...errorOf(errors, "phone")}
       />
-    </>
+    </FieldCard>
   );
 }
 
@@ -50,19 +50,23 @@ const ADDRESS_FIELDS = [
 
 export function AddressFields({ view, onChange }: FieldsProps<"address">) {
   const { values, errors, locked } = view;
-  return ADDRESS_FIELDS.map(({ field, maxLength, autoComplete }) => (
-    <Input
-      key={field}
-      label={t(`businessSettings.address.${field}`)}
-      value={values[field]}
-      maxLength={maxLength}
-      autoComplete={autoComplete}
-      autoCapitalize={field === "region" ? "characters" : "words"}
-      disabled={locked}
-      onChangeText={(text) => onChange({ [field]: text })}
-      {...errorOf(errors, field)}
-    />
-  ));
+  return (
+    <FieldCard>
+      {ADDRESS_FIELDS.map(({ field, maxLength, autoComplete }) => (
+        <Input
+          key={field}
+          label={t(`businessSettings.address.${field}`)}
+          value={values[field]}
+          maxLength={maxLength}
+          autoComplete={autoComplete}
+          autoCapitalize={field === "region" ? "characters" : "words"}
+          disabled={locked}
+          onChangeText={(text) => onChange({ [field]: text })}
+          {...errorOf(errors, field)}
+        />
+      ))}
+    </FieldCard>
+  );
 }
 
 export function ReviewsFields({ view, onChange }: FieldsProps<"reviews">) {

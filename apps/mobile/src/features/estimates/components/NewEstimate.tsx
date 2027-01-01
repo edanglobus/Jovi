@@ -1,10 +1,11 @@
 // The estimate page in the new look (B936, design/v4/servlex-look 32): a draft as "New estimate", a sent one with who
 // it is for, how far it is and what can be done. ../screens/EstimateScreen reads it; the two looks stand side by side
 // until B920 (ADR 0028).
-import { callUrl, handDecisionWays } from "@jovi/shared";
+import { callUrl, type EstimateDecision, handDecisionWays } from "@jovi/shared";
 import {
   AmountCard,
   AnswerTiles,
+  AskCard,
   Button,
   FormNote,
   GroupCard,
@@ -30,7 +31,15 @@ import {
 } from "../../priced";
 import { BottomSheet } from "../../shell";
 import type { EstimateFlow, EstimatePageView } from "../estimate-flow";
-import { askText, goodUntil, happened, headOf, saidText, stepsOf } from "../estimate-look";
+import {
+  askText,
+  goodUntil,
+  happened,
+  headOf,
+  saidText,
+  stepsOf,
+  waitsFor,
+} from "../estimate-look";
 import { checkWords, emailProblem, validDaysProblem } from "../estimate-view";
 import type { ReadyPage } from "../hooks/use-estimate-page";
 
@@ -100,7 +109,7 @@ function Draft({ view, flow, page: { job, email, timeZone } }: Props) {
         />
       </GoesWith>
       <DraftNote view={view} who={who} onType={flow.type} />
-      <Rows view={view} flow={flow} job={job} email={email} />
+      <Rows view={view} flow={flow} email={email} />
     </PageFrame>
   );
 }
@@ -112,7 +121,7 @@ function Sent({ view, flow, page: { job, email, timeZone } }: Props) {
   const phone = shown?.status === "sent" ? job.customerPhone : null;
   const said = notice ? <Said key="said" view={view} flow={flow} /> : null;
   const call = phone ? (
-    <Button key="call" icon="phone" onPress={() => contact.open(callUrl(phone))}>
+    <Button key="call" icon="phone" variant="soft" onPress={() => contact.open(callUrl(phone))}>
       {t("priced.call", { who: whoText(job.customerName) })}
     </Button>
   ) : null;
@@ -122,16 +131,44 @@ function Sent({ view, flow, page: { job, email, timeZone } }: Props) {
       {shown ? (
         <>
           <AmountCard isOnPage label={t("priced.total")} amount={centsText(shown.totalCents)} />
+          <Answer view={view} flow={flow} job={job} timeZone={timeZone} />
           {steps ? <StepLine {...steps} /> : null}
           <EmailLine view={view} timeZone={timeZone} />
           <FrozenItems priced={shown} />
-          <Rows view={view} flow={flow} job={job} email={email} />
+          <Rows view={view} flow={flow} email={email} />
           <Happened events={happened(shown, timeZone)} />
         </>
       ) : (
         <FormNote>{t("estimates.closedNone")}</FormNote>
       )}
     </PageFrame>
+  );
+}
+
+/** What it waits for, with what they said as two buttons for who may mark it. */
+function Answer({
+  view: { shown, actions, busy, hasItems },
+  flow,
+  job: { customerName },
+  timeZone,
+}: Pick<Props, "view" | "flow"> & Pick<ReadyPage, "job" | "timeZone">) {
+  const waits = shown && waitsFor(shown, customerName, timeZone);
+  if (!waits) return null;
+  const disabled = busy !== null || !hasItems;
+  const answer = (decision: EstimateDecision) => ({
+    label: saidText(decision, customerName),
+    disabled,
+    onPress: () => flow.ask(decision),
+  });
+  return (
+    <AskCard
+      {...waits}
+      answers={
+        actions.includes("decide")
+          ? { main: answer("approved"), second: answer("declined") }
+          : undefined
+      }
+    />
   );
 }
 
@@ -150,13 +187,11 @@ function EmailLine({ view, timeZone }: { view: EstimatePageView; timeZone: strin
 
 /** What can be done beside the page's one button. */
 function Rows({
-  view: { actions, busy, canResend, hasItems },
+  view: { actions, busy, canResend },
   flow,
-  job,
   email,
-}: Pick<Props, "view" | "flow"> & Pick<ReadyPage, "job" | "email">) {
+}: Pick<Props, "view" | "flow"> & Pick<ReadyPage, "email">) {
   const isOff = busy !== null;
-  const name = job.customerName;
   const rows = [
     canResend ? (
       <ListRow
@@ -168,25 +203,6 @@ function Rows({
         onPress={flow.resend}
       />
     ) : null,
-    ...(actions.includes("decide")
-      ? [
-          <ListRow
-            key="yes"
-            icon="check"
-            title={saidText("approved", name)}
-            line={t("estimates.look.yesLine")}
-            disabled={isOff || !hasItems}
-            onPress={() => flow.ask("approved")}
-          />,
-          <ListRow
-            key="no"
-            icon="x"
-            title={saidText("declined", name)}
-            disabled={isOff || !hasItems}
-            onPress={() => flow.ask("declined")}
-          />,
-        ]
-      : []),
     actions.includes("revise") ? (
       <ListRow
         key="revise"

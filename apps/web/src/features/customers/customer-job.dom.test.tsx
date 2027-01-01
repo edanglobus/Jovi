@@ -75,7 +75,7 @@ describe("a customer's job in the same panel", () => {
     expect(back("Sarah Miller")).toBeDefined();
     expect(panelText()).toContain(`Job ${numbered(1042)}Done`);
     expect(sections()).toContain("Money");
-    expect(panelText()).not.toContain("Spent with you");
+    expect(panelText()).not.toContain("Paid you");
   });
 
   // One test per status: all seven in one took over the 5 s limit on a busy machine.
@@ -105,13 +105,13 @@ describe("a customer's job in the same panel", () => {
     await press(back("Sarah Miller"));
 
     expect(panels()).toHaveLength(1);
-    expect(panelText()).toContain("Spent with you");
+    expect(panelText()).toContain("Paid you");
     expect(jobRows("Jobs")).toHaveLength(30);
   });
 
   it.each([
     ["Close the job", 1044],
-    ["Correct the amount", 1042],
+    ["Fix the amount", 1042],
   ])(
     "Given %s is open, when Back is pressed, then the job shows, and Back again shows the person",
     async (form, number) => {
@@ -126,7 +126,7 @@ describe("a customer's job in the same panel", () => {
 
       expect(opened).toBe(form);
       expect(job).toBe(true);
-      expect(panelText()).toContain("Spent with you");
+      expect(panelText()).toContain("Paid you");
     },
   );
 
@@ -140,7 +140,7 @@ describe("a customer's job in the same panel", () => {
     expect(panelText()).toContain(`Job ${numbered(1044)}Done`);
     expect(panelText()).not.toContain("Arrived");
     expect(section("Money")?.textContent).toContain("$130.00");
-    expect(footerButtons()).toEqual(["Correct the amount"]);
+    expect(footerButtons()).toEqual(["Fix the amount"]);
     expect(back("Sarah Miller")).toBeDefined();
   });
 
@@ -152,7 +152,7 @@ describe("a customer's job in the same panel", () => {
 
     await press(back("Sarah Miller"));
 
-    expect(panelText()).toMatch(/Spent with you ?\$315\.00/);
+    expect(panelText()).toMatch(/Paid you ?\$315\.00/);
     expect(jobRows("Jobs")[0]).toContain("$130.00");
     expect(jobRows("Jobs")[0]).not.toContain("Accepted");
     expect(sentTo("searchCustomers").length).toBeGreaterThan(before);
@@ -178,7 +178,7 @@ describe("a customer's job in the same panel", () => {
 
       expect(before).toContain("$185.00");
       expect(/\$[\d.]+$/.exec(pageRow("Sarah Miller").textContent ?? "")?.[0]).toBe(spent);
-      expect(/Spent with you ?(\$[\d.]+)/.exec(panelText())?.[1]).toBe(spent);
+      expect(/Paid you ?(\$[\d.]+)/.exec(panelText())?.[1]).toBe(spent);
     },
   );
 
@@ -205,13 +205,13 @@ describe("a customer's job in the same panel", () => {
     await press(inDialog("Close"));
     await pressRow("Sarah Miller");
     await pressJob("Jobs", numbered(1043));
-    await press(inDialog("Correct the amount"));
+    await press(inDialog("Fix the amount"));
     await fill("New price", "150.00");
 
     answer();
     await wait(60);
 
-    expect(title()).toBe("Correct the amount");
+    expect(title()).toBe("Fix the amount");
     expect(field("New price")?.value).toBe("150.00");
   });
 
@@ -228,13 +228,13 @@ describe("a customer's job in the same panel", () => {
       await press(inDialog("Close"));
       await pressRow("Sarah Miller");
       await pressJob("Jobs", numbered(1042));
-      await press(inDialog("Correct the amount"));
+      await press(inDialog("Fix the amount"));
       await fill("New price", "150.00");
 
       answer(late as never);
       await wait(60);
 
-      expect(title()).toBe("Correct the amount");
+      expect(title()).toBe("Fix the amount");
       expect(field("New price")?.value).toBe("150.00");
       expect(panelText().includes(`Couldn't correct Lockout · ${numbered(1042)}`)).toBe(says);
     },
@@ -343,7 +343,7 @@ describe("a customer's job in the same panel", () => {
 
     expect(panels()).toHaveLength(1);
     expect(title()).toBe("James Carter");
-    expect(panelText()).toContain("Spent with you");
+    expect(panelText()).toContain("Paid you");
     expect(back("Sarah Miller")).toBeUndefined();
   });
 
@@ -377,7 +377,7 @@ describe("a customer's job in the same panel", () => {
     expect(refused.text).not.toContain("Job #");
     expect(refused.details).toBeUndefined();
     expect(title()).toBe("Sarah Miller");
-    expect(panelText()).toContain("Spent with you");
+    expect(panelText()).toContain("Paid you");
   });
 });
 
