@@ -149,6 +149,7 @@ const buildAndSend =
         number: invoice.number,
         totalCents: invoice.totalCents,
         paid,
+        jobAddress: invoice.jobAddress,
         pdf: emailed,
       });
     } catch (error) {

@@ -19,6 +19,7 @@ import {
   type WebAddress,
 } from "./customer-email";
 import { saveWait } from "./email-wait";
+import { helloLine, midSentence, streetOf } from "./email-words";
 import type { CountedEmailPort, EstimateEmailFacts, EstimateRepo } from "./ports";
 import { receiptDate } from "./receipt";
 import { sendKey } from "./send-key";
@@ -49,15 +50,10 @@ interface Deps {
   errorReporter: ErrorReporter;
 }
 
-/** "Smart lock install" inside a sentence; "ECU reset" stays. */
-const midSentence = (title: string) =>
-  /^[A-Z][a-z]/.test(title) ? `${title[0]?.toLowerCase()}${title.slice(1)}` : title;
-
 /** The words, once as text and once as HTML. */
 function bodyOf(facts: Extract<EstimateEmailFacts, { outcome: "send" }>, link: string) {
-  const firstName = facts.customerName?.trim().split(/\s+/)[0];
-  const hello = firstName ? `Hi ${firstName},` : "Hi,";
-  const street = facts.jobAddress.split(",")[0]?.trim();
+  const hello = helloLine(facts.customerName);
+  const street = streetOf(facts.jobAddress);
   const intro = `Here is your estimate for the ${midSentence(facts.title)} at ${street}.`;
   const number = `Estimate E-${facts.number}`;
   const total = formatMoney(facts.totalCents);

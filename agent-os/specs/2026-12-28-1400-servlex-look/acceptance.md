@@ -672,3 +672,12 @@ Customers, Team and Find on the web, and the phone's Today:
 - [x] Given a job the signed-in owner does, when a list, a job's page, Calendar, a customer, Money or Insights names who has it, then it says "Owned by you", and the fact is called "Who", not "Tech"
 - [x] Given such a job, then no share, no "You keep" and no "owes" line shows: all of it goes to the business, also in the questions and words of closing it
 - [x] Given Insights, then the owner's own jobs are a row with no split, and no title calls the owner a tech
+
+## Customer emails say more (B946)
+
+- [x] Given the on the way, receipt and review request emails, then each starts "Hi Grace," with the first name only, or "Hi," with no name
+- [x] Given a tech on the way, then the email says "Dani is on the way to you.", the work, the street and the planned time, as far as each is known, and a phone gets a "Call" button
+- [x] Given a receipt, then it says how it was paid and the day ("Paid by card, Dec 17, 2026"), and lists the job, the tax when there is one, and the total
+- [x] Given a review request, then its subject is "How did it go with Dani?" and it asks "Are you happy with the work?"; "Something not right? Reply to this email" shows only when someone reads the answer
+- [x] Given an invoice email, then it says which street the work was at
+- [x] Given the three reads, then only the API can call them, as before, and the log has no name, address or phone

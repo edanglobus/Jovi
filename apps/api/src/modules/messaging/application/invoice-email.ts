@@ -10,6 +10,7 @@ import {
   type ReplyAddress,
   type WebAddress,
 } from "./customer-email";
+import { streetOf } from "./email-words";
 import type { CountedEmailPort, PostalAddress } from "./ports";
 
 export interface InvoiceEmail {
@@ -27,6 +28,8 @@ export interface InvoiceEmail {
   totalCents: Cents;
   /** As it was when the email was asked for. */
   paid: boolean;
+  /** Where the work was; null: none saved. */
+  jobAddress: string | null;
   pdf: Uint8Array;
 }
 
@@ -48,9 +51,11 @@ export const sendInvoiceEmail =
   async (invoice: InvoiceEmail): Promise<void> => {
     const { business, number } = invoice;
     const total = formatMoney(invoice.totalCents);
-    const hello = `Here is invoice ${number} from ${business.name}.`;
+    const street = streetOf(invoice.jobAddress);
+    // It can be for a company, so no first name.
+    const hello = "Hello,";
+    const intro = `Here is invoice ${number} from ${business.name}${street ? ` for the work at ${street}` : ""}. The PDF is attached.`;
     const state = invoice.paid ? `${total} paid. Thank you.` : `Total ${total}, due on receipt.`;
-    const attached = "The PDF is attached.";
     const key = `invoice-${invoice.emailId}`;
     const prepared = composeCustomerEmail(
       { ...business, suppressed: false },
@@ -59,12 +64,13 @@ export const sendInvoiceEmail =
         to: invoice.to,
         kind: "invoice",
         subject: `Invoice ${number} from ${business.name}`,
-        text: [hello, state, attached].join("\n\n"),
+        text: [hello, intro, state].join("\n\n"),
         html: {
-          title: hello,
-          body:
-            emailAmount(total, invoice.paid ? "Paid. Thank you." : "Due on receipt") +
-            emailLine(attached),
+          body: [
+            emailLine(hello),
+            emailLine(intro),
+            emailAmount(total, invoice.paid ? "Paid. Thank you." : "Due on receipt"),
+          ].join(""),
         },
         replyTo: await replyAddress(invoice.businessId),
         idempotencyKey: key,

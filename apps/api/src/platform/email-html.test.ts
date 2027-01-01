@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emailAmount, emailButton, emailCode, emailLine, emailPage } from "./email-html";
+import { emailAmount, emailButton, emailCode, emailLine, emailPage, emailRows } from "./email-html";
 
 const words = (html: string) =>
   html
@@ -9,6 +9,17 @@ const words = (html: string) =>
 
 // Spec: agent-os/specs/2026-12-27-2359-joining-and-customer-mail (Emails)
 describe("the email frame", () => {
+  it("Given the lines of a receipt, then each has its words and its amount, the last one is bold, and what a person typed is text (B946)", () => {
+    const html = emailRows([
+      { label: "Lockout <b>", value: "$370.00" },
+      { label: "Total", value: "$400.53" },
+    ]);
+
+    expect(words(html)).toBe("Lockout &lt;b&gt; $370.00 Total $400.53");
+    expect(html.match(/font-weight:700/g)).toHaveLength(2);
+    expect(html.indexOf("font-weight:700")).toBeGreaterThan(html.indexOf("$370.00"));
+  });
+
   it("Given a business with no logo, then its initials and name come first, then the heading, the body and the footer", () => {
     const html = emailPage({
       from: { name: "Lock Pros of Austin" },

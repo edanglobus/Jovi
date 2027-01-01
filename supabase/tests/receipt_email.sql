@@ -275,8 +275,9 @@ select is(
                                   "region": "TX", "postal_code": "78701", "country": "US"}'::jsonb,
                      'number', pg_temp.number_of('c1'), 'title', 'Lockout', 'amountCents', 37000, 'taxCents', 0,
                      'closedAt', pg_temp.closed_at('c1'), 'timeZone', 'America/Chicago',
-                     'logoId', null),
-  'Given a customer with an email and a done job "Lockout" of $370.00 in business "Lock Pros", when messaging.receipt_email is called for the JobDone event, then it answers send with the address, the business name and postal address, not suppressed, the job number, type, amount, close time and the business''s time zone'
+                     'logoId', null, 'customerName', 'Maria Garcia', 'phone', '+15125550100',
+                     'paymentMethod', 'cash'),
+  'Given a customer with an email and a done job "Lockout" of $370.00 in business "Lock Pros", when messaging.receipt_email is called for the JobDone event, then it answers send with the address, the business name and postal address, not suppressed, the job number, type, amount, close time, how it was paid, the customer''s name, and the business''s time zone and phone'
 );
 
 select is(

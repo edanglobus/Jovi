@@ -6,8 +6,9 @@
 // Specs: agent-os/specs/2026-12-19-0215-review-request-email,
 // agent-os/specs/2026-12-19-0430-scheduled-sends-queue, 2026-12-26-0810-receipt-email-waits
 
+import { firstNameOf } from "@jovi/shared";
 import type { EmailCap } from "../../../platform/email-cap";
-import { emailButton, emailLine } from "../../../platform/email-html";
+import { emailButton, emailLine, emailNote, emailTitle } from "../../../platform/email-html";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
 import type { QueueItem } from "../../../platform/queue";
@@ -19,7 +20,8 @@ import {
   type WebAddress,
 } from "./customer-email";
 import { saveWait } from "./email-wait";
-import type { CountedEmailPort, ReviewRequestRepo } from "./ports";
+import { helloLine } from "./email-words";
+import type { CountedEmailPort, ReviewRequestFacts, ReviewRequestRepo } from "./ports";
 import { sendKey } from "./send-key";
 
 interface Deps {
@@ -39,6 +41,36 @@ interface Deps {
 /** Google's direct "write a review" link for a Place ID. */
 export const reviewLink = (placeId: string) =>
   `https://search.google.com/local/writereview?placeid=${encodeURIComponent(placeId)}`;
+
+/** "How did it go with Dani?", or the business when the tech has no name. */
+function subjectOf({ techName, name }: { techName: string | null; name: string }) {
+  const tech = firstNameOf(techName);
+  return tech ? `How did it go with ${tech}?` : `How did ${name} do?`;
+}
+
+/** The words, once as text and once as HTML. */
+function bodyOf(
+  facts: Extract<ReviewRequestFacts, { outcome: "send" }>,
+  link: string,
+  canReply: boolean,
+) {
+  const hello = helloLine(facts.customerName);
+  const title = "Are you happy with the work?";
+  const ask = `Thanks for choosing ${facts.name}. If you have a minute, a Google review helps us a lot.`;
+  const wrong = canReply ? ["Something not right? Reply to this email and we'll fix it."] : [];
+  return {
+    text: [hello, title, ask, `Write a review: ${link}`, ...wrong].join("\n\n"),
+    html: {
+      body: [
+        emailLine(hello),
+        emailTitle(title),
+        emailLine(ask),
+        emailButton("Write a review", link),
+        ...wrong.map(emailNote),
+      ].join(""),
+    },
+  };
+}
 
 /**
  * Runs one 'messaging.review_request' item: one review request email. Throws on a database error
@@ -67,20 +99,18 @@ export const sendReviewRequest =
       log.info("review request email skipped", { reason: facts.reason });
       return;
     }
-    const thanks = `Thanks again for choosing ${facts.name}.`;
-    const ask = "If you have a minute, a Google review helps us a lot.";
     const link = reviewLink(facts.placeId);
     const key = sendKey("review-request", jobId, facts.to);
+    const replyTo = await replyAddress(businessId);
     const prepared = composeCustomerEmail(
       facts,
       {
         businessId,
         to: facts.to,
         kind: "review_request",
-        subject: `How did ${facts.name} do?`,
-        text: [thanks, ask, `Write a review: ${link}`].join("\n\n"),
-        html: { title: thanks, body: emailLine(ask) + emailButton("Write a review", link) },
-        replyTo: await replyAddress(businessId),
+        subject: subjectOf(facts),
+        ...bodyOf(facts, link, replyTo !== null),
+        replyTo,
         idempotencyKey: key,
       },
       { unsubscribeUrl, logoUrl, webAddress },

@@ -2,8 +2,10 @@
 // customer gets one email in the business's name. The move never waits for it: a jobs trigger
 // writes JobMovedOnTheWay to the outbox and this listener sends after the commit.
 // Spec: agent-os/specs/2026-12-19-0026-on-the-way-email
+import { DEFAULT_LOCALE, firstNameOf, formatDate, formatTime } from "@jovi/shared";
 import { z } from "zod";
 import type { EmailCap } from "../../../platform/email-cap";
+import { emailLine, emailTitle } from "../../../platform/email-html";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
 import { TryLater } from "../../../platform/try-later";
@@ -15,6 +17,7 @@ import {
   type ReplyAddress,
   type WebAddress,
 } from "./customer-email";
+import { callButton, helloLine, streetOf } from "./email-words";
 import type { CountedEmailPort, CustomerEmailMessage, EmailRepo, OnTheWayFacts } from "./ports";
 import { sendKey } from "./send-key";
 
@@ -41,9 +44,33 @@ interface Deps {
   errorReporter: ErrorReporter;
 }
 
-/** "<Tech> from <Business> is on the way", or "Your technician ..." when no name is saved. */
+/** "<Tech> from <Business> is on the way" with the first name only, or "Your technician ..." when none is saved. */
 export const onTheWayLine = (techName: string | null, businessName: string) =>
-  `${techName ?? "Your technician"} from ${businessName} is on the way`;
+  `${firstNameOf(techName) || "Your technician"} from ${businessName} is on the way`;
+
+type Facts = Extract<OnTheWayFacts, { outcome: "send" }>;
+
+/** "Lock change at 9 Meisel Ave, planned for Dec 28, 1:00 PM." With its day: a tech can go a day early. */
+function jobLine({ title, jobAddress, scheduledAt, timeZone }: Facts): string {
+  const street = streetOf(jobAddress);
+  const zone = { locale: DEFAULT_LOCALE, timeZone };
+  const planned =
+    scheduledAt &&
+    `${formatDate(scheduledAt, { ...zone, show: "monthDay" })}, ${formatTime(scheduledAt, zone)}`;
+  return `${title}${street ? ` at ${street}` : ""}${planned ? `, planned for ${planned}` : ""}.`;
+}
+
+/** The words, once as text and once as HTML. */
+function bodyOf(facts: Facts) {
+  const hello = helloLine(facts.customerName);
+  const title = `${firstNameOf(facts.techName) || "Your technician"} is on the way to you.`;
+  const job = jobLine(facts);
+  const call = callButton(facts.name, facts.phone);
+  return {
+    text: [hello, title, job, ...call.text].join("\n\n"),
+    html: { body: [emailLine(hello), emailTitle(title), emailLine(job), call.html].join("") },
+  };
+}
 
 const heldReason = (error: TryLater) => (error instanceof EmailsPaused ? "paused" : "daily_cap");
 
@@ -92,7 +119,7 @@ export const sendOnTheWay =
     };
 
     /** One try; false when no email goes and none will be tried again. */
-    const send = async (facts: Extract<OnTheWayFacts, { outcome: "send" }>): Promise<boolean> => {
+    const send = async (facts: Facts): Promise<boolean> => {
       const line = onTheWayLine(facts.techName, facts.name);
       const key = sendKey("on-the-way", eventId, facts.to);
       const prepared = composeCustomerEmail(
@@ -102,8 +129,7 @@ export const sendOnTheWay =
           to: facts.to,
           kind: "on_the_way",
           subject: line,
-          text: `${line}.`,
-          html: { title: `${line}.`, body: "" },
+          ...bodyOf(facts),
           replyTo: await replyAddress(businessId),
           idempotencyKey: key,
         },

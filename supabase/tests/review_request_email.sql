@@ -229,9 +229,10 @@ select is(
   pg_temp.email('0a', 'c1'),
   jsonb_build_object('outcome', 'send', 'to', 'maria@example.com', 'name', 'Lock Pros',
                      'suppressed', false, 'placeId', 'ChIJabc-123_x', 'logoId', null,
+                     'customerName', 'Maria Garcia', 'techName', 'Dani Rosen', 'phone', '+15125550100',
                      'address', '{"street": "412 7th St", "unit": "Suite 2", "city": "Austin",
                                   "region": "TX", "postal_code": "78701", "country": "US"}'::jsonb),
-  'Given a customer with an email, a done job in business "Lock Pros" with Place ID "ChIJabc-123_x", when messaging.review_request_email is called, then it answers send with the address, the business name and postal address, not suppressed, and the Place ID'
+  'Given a customer with an email, a done job in business "Lock Pros" with Place ID "ChIJabc-123_x", when messaging.review_request_email is called, then it answers send with the address, the business name and postal address, not suppressed, the Place ID, the customer''s and the tech''s names and the business''s phone'
 );
 
 select is(

@@ -126,8 +126,8 @@ Approved later: `sources-tips-places/` (2027-01-01) has job sources, tips, custo
   keep today's cards in the new colors
 - **Web Calendar** (B932): the arrows, Today and Day / Week stay over the seven days. The Week has the same solid jobs, a tech's head says when they are free.
   In a phone's window the list and the hours of the techs stay, in the same colors
-- **Customer pages and emails** (B918, B940): there is no invoice page and no receipt PDF, so "How to pay" and "Save the receipt" are not there. Some
-  emails have no first name or lines yet (B946). "Unsubscribe" keeps its word. An invite names the business, never who invited or the percent
+- **Customer pages and emails** (B918, B940): there is no invoice page and no receipt PDF, so "How to pay" and "Save the receipt" are not there. A receipt
+  has the job, the tax and the total, not every part, and the day a job is planned for stands with its hour (B946). "Unsubscribe" keeps its word. An invite names the business, never who invited or the percent
 - "What a customer said" needs reviews in the app, and there are none. It is left out until they exist
 - Inventory, Invoices, Price list, Expenses, My van and stock parts show the look only. They are not approved to build
 - The second batch shows a few things the app can't do yet: many jobs or invoices at once, and several kinds of work on the first day. They need the API

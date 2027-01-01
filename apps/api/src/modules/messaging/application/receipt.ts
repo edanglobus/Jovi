@@ -4,10 +4,10 @@
 // this listener sends after the commit. An unsubscribed address still gets its receipt.
 // Specs: agent-os/specs/2026-12-19-0135-receipt-email, 2026-12-26-0810-receipt-email-waits,
 // 2026-12-26-0845-owner-sends-receipt
-import { type Cents, formatMoney } from "@jovi/shared";
+import { type Cents, formatMoney, type PaymentMethod } from "@jovi/shared";
 import { z } from "zod";
 import type { EmailCap } from "../../../platform/email-cap";
-import { emailAmount, emailButton } from "../../../platform/email-html";
+import { emailAmount, emailButton, emailLine, emailRows } from "../../../platform/email-html";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
 import {
@@ -18,7 +18,8 @@ import {
   type WebAddress,
 } from "./customer-email";
 import { saveWait } from "./email-wait";
-import type { CountedEmailPort, ReceiptPageFacts, ReceiptRepo } from "./ports";
+import { helloLine } from "./email-words";
+import type { CountedEmailPort, ReceiptFacts, ReceiptPageFacts, ReceiptRepo } from "./ports";
 import { sendKey } from "./send-key";
 
 /** Written by messaging.ask_receipt (migration 20261227080000): ids only. */
@@ -61,6 +62,42 @@ export const receiptDate = (at: string, timeZone: string) =>
     year: "numeric",
   }).format(new Date(at));
 
+/** In the middle of "Paid by card, Dec 28, 2026"; Zelle and Venmo are names. */
+const PAID_WITH: Record<PaymentMethod, string> = {
+  cash: "Paid in cash",
+  card: "Paid by card",
+  zelle: "Paid with Zelle",
+  venmo: "Paid with Venmo",
+  check: "Paid by check",
+};
+
+/** The words, once as text and once as HTML. The parts inside the price are the business's own, so not said. */
+function bodyOf(facts: Extract<ReceiptFacts, { outcome: "send" }>, link: string) {
+  const hello = helloLine(facts.customerName);
+  const thanks = `Thanks for choosing ${facts.name}. Here is your receipt.`;
+  const total = formatMoney((facts.amountCents + facts.taxCents) as Cents);
+  const how = facts.paymentMethod ? PAID_WITH[facts.paymentMethod] : "Paid";
+  const paid = `${how}, ${receiptDate(facts.closedAt, facts.timeZone)}`;
+  const rows = [
+    { label: facts.title, value: formatMoney(facts.amountCents) },
+    ...(facts.taxCents > 0 ? [{ label: "Tax", value: formatMoney(facts.taxCents) }] : []),
+    { label: "Total", value: total },
+  ];
+  const lines = rows.map(({ label, value }) => `${label}: ${value}`).join("\n");
+  return {
+    text: [hello, thanks, `${total}\n${paid}`, lines, `Your receipt: ${link}`].join("\n\n"),
+    html: {
+      body: [
+        emailLine(hello),
+        emailLine(thanks),
+        emailAmount(total, paid),
+        emailRows(rows),
+        emailButton("Open the receipt", link),
+      ].join(""),
+    },
+  };
+}
+
 /**
  * JobDone: one receipt email to the customer's saved address. Throws on a database error or an
  * unavailable provider, so the outbox retries; the same event twice carries one idempotency key
@@ -95,10 +132,6 @@ export const sendReceipt =
       if (sendId) await receipts.markFailed(event.businessId, jobId);
       return;
     }
-    const thanks = `Thanks for choosing ${facts.name}.`;
-    const day = receiptDate(facts.closedAt, facts.timeZone);
-    const total = formatMoney((facts.amountCents + facts.taxCents) as Cents);
-    const line = `${facts.title} · ${day} · ${total} paid`;
     const link = receiptUrl(event.businessId, jobId, facts.inbox);
     const key = sendKey("receipt", sendId ?? eventId, facts.inbox);
     const prepared = composeCustomerEmail(
@@ -108,13 +141,7 @@ export const sendReceipt =
         to: facts.to,
         kind: "receipt",
         subject: `Your receipt from ${facts.name}`,
-        text: [thanks, line, `Your receipt: ${link}`].join("\n\n"),
-        html: {
-          title: thanks,
-          body:
-            emailAmount(total, `${facts.title} · Paid on ${day}`) +
-            emailButton("Open the receipt", link),
-        },
+        ...bodyOf(facts, link),
         replyTo: await replyAddress(event.businessId),
         idempotencyKey: key,
       },
