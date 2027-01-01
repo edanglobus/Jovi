@@ -277,8 +277,8 @@ Merge the held PRs first: #1054 changes 30 files of the tech's job page, #1056 t
 ## Small choices of B927 (choose several jobs on the web)
 
 - No new API (B926 is dropped): one job's own calls run once for each, so rights, history, messages to techs and the questions before a move are the ones that are tested already
-- A tech who is busy then, or one who is on the way, is asked about one by one. Nothing is given "anyway" to many at once
-- A job whose tech is there already goes to nobody: Give to then says how many can go ("Give 1 to"), the rest stay chosen
+- A tech who is busy then, or a job whose tech is on the way or there already, is asked about one by one. Nothing is given "anyway" to many at once
+- A closed job goes to nobody: Give to then says how many can go ("Give 1 to"), the rest stay chosen
 - Change time and Export of the picture wait: many jobs at one new time is rarely wanted, and Insights has the export
 - Boxes show only where a job is one line (from 840 px of list); Today, invoices and the phone have none yet
 

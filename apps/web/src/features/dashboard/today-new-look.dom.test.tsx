@@ -639,6 +639,21 @@ describe("Today in the new look: giving a job", () => {
     expect(sent("takeBackJob")[0]?.input).toMatchObject({ body: { techId: DANA } });
   });
 
+  it("Given its tech is already there, when another name is picked in its row, then it asks first and Move it moves it", async () => {
+    await open();
+    await press(pageButton("Dana. Change the tech of Lucy Hale"));
+    const chris = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((one) =>
+      wordsOf(one).includes("Chris Lane"),
+    );
+    await press(chris as HTMLElement);
+    expect(wordsOf(dialog())).toContain("Dana Stone is already there");
+    expect(sent("takeBackJob")).toHaveLength(0);
+
+    await press(pageButton("Move it"));
+
+    expect(sent("takeBackJob")[0]?.input).toMatchObject({ body: { techId: CHRIS } });
+  });
+
   it("Given its tech sets off while the job is held, when it is dropped, then the question still comes", async () => {
     await open();
     const line = row("Grace Kim");
@@ -825,13 +840,11 @@ describe("Today in the new look: giving a job", () => {
     expect(wordsOf(document.body)).not.toContain("sent to Chris");
   });
 
-  it("Given the tech is already there or the job is done, then it can't be dragged or changed in the row", async () => {
+  it("Given the job is done, then it can't be dragged or changed in the row", async () => {
     await open();
 
-    for (const customer of ["Lucy Hale", "Alice Wong"]) {
-      expect(row(customer).getAttribute("draggable")).toBeNull();
-      expect(row(customer).querySelectorAll("button")).toHaveLength(1);
-    }
+    expect(row("Alice Wong").getAttribute("draggable")).toBeNull();
+    expect(row("Alice Wong").querySelectorAll("button")).toHaveLength(1);
   });
 
   it("Given someone who may not assign, then nothing offers it", async () => {

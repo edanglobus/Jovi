@@ -1,5 +1,5 @@
 // Spec: agent-os/specs/2026-12-15-1805-cancel-taken-job-app (B220): Job actions on Today.
-import type { BoardJob } from "@jovi/shared";
+import type { BoardJob, BusinessActions } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { ownerJobRoute } from "../owner-job";
 import { jobActions } from "./job-actions";
@@ -27,7 +27,7 @@ const job = (status: BoardJob["status"], tech: { id: string; name: string } | nu
 const annsJob = job("on_the_way", { id: ANN, name: "Ann" });
 
 const JOB = annsJob.id;
-const MANAGER = ["job.view_all", "job.cancel", "team.manage"];
+const MANAGER: BusinessActions[string] = ["job.view_all", "job.cancel", "team.manage"];
 const me = {
   userId: OWNER,
   jobRoute: (businessId: string, jobId: string) =>
@@ -63,5 +63,24 @@ describe("Job actions (Today)", () => {
     expect(openOnly).toMatchObject({ open: { title: "Open the job" }, cancel: null });
     expect(cancelOnly).toMatchObject({ open: null, cancel: { title: "Cancel job" } });
     expect(neither).toBeNull();
+  });
+
+  it("Given a job a tech holds, when the owner taps it, then Job actions has Change tech; not for a job nobody holds, nor for who may not assign (B786)", () => {
+    const owner: BusinessActions = { [A]: [...MANAGER, "job.assign"] };
+    const held = (["accepted", "on_the_way", "arrived"] as const).map((status) =>
+      jobActions(job(status, { id: ANN, name: "Ann" }), A, owner, me),
+    );
+
+    expect(held.map((sheet) => sheet?.change)).toEqual(
+      held.map(() => ({
+        title: "Change tech",
+        href: {
+          pathname: "/who-takes-it/[jobId]",
+          params: { jobId: JOB, businessId: A, change: "yes" },
+        },
+      })),
+    );
+    expect(jobActions(job("new", null), A, owner, me)?.change).toBeNull();
+    expect(jobActions(annsJob, A, { [A]: MANAGER }, me)?.change).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
-// Job actions after a tap on a job on the board: Open the job and Cancel job, then the other open jobs
-// behind the same row. What shows comes from ../job-actions.ts and ../open-jobs.ts.
+// Job actions after a tap on a job on the board: Open the job, Change tech and Cancel job, then the
+// other open jobs behind the same row. What shows comes from ../job-actions.ts and ../open-jobs.ts.
 import { Button, FormNote, GroupCard, ListRow } from "@jovi/ui";
 import { t } from "../../../i18n";
 import { BottomSheet } from "../../shell";
@@ -10,6 +10,7 @@ export function JobActionsSheet({
   others,
   onOther,
   onOpenJob,
+  onChangeTech,
   onCancelJob,
   onDismiss,
   onClose,
@@ -19,6 +20,7 @@ export function JobActionsSheet({
   /** The sheet turns to that job. */
   onOther: (id: string) => void;
   onOpenJob: () => void;
+  onChangeTech: () => void;
   onCancelJob: () => void;
   /** iOS only: Job actions has gone, so the next sheet may open. */
   onDismiss: () => void;
@@ -34,6 +36,11 @@ export function JobActionsSheet({
       onDismiss={onDismiss}
     >
       {sheet?.open ? <Button onPress={onOpenJob}>{sheet.open.title}</Button> : null}
+      {sheet?.change ? (
+        <Button variant="secondary" onPress={onChangeTech}>
+          {sheet.change.title}
+        </Button>
+      ) : null}
       {sheet?.cancel ? (
         <>
           <Button variant="quietDestructive" onPress={onCancelJob}>

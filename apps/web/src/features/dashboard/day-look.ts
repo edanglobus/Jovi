@@ -146,7 +146,7 @@ export interface OwnStep {
   spoken: string;
 }
 
-/** Who can get the job. `isFixed`: the tech is there, so it is changed on the job's own page. */
+/** Who can get the job. `isFixed`: it can't be changed from here. */
 export interface RowTech {
   id: string | null;
   name: string;
@@ -195,10 +195,9 @@ function ownStep({ job, isMine }: DayJob, { can }: DayOfBoard): OwnStep | null {
     : null;
 }
 
-/** Until the tech is there. */
-const CAN_CHANGE: readonly DayStep[] = ["needs_tech", "offered", "accepted", "on_the_way"];
+/** Until it is closed. */
 export const canGive = ({ step }: Pick<DayJob, "step">, { day, can }: DayOfBoard): boolean =>
-  can.assign && CAN_CHANGE.includes(step) && !(day.worksAlone && step !== "needs_tech");
+  can.assign && step !== "done" && !(day.worksAlone && step !== "needs_tech");
 
 /** `isMoney`: how it was paid, so not drawn as a step. */
 type RowCell = { color: StepColor; words: string; isMoney?: boolean };
