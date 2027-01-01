@@ -1,6 +1,7 @@
-import { DataTable, type DataTableColumn, DataTableText, StepWord } from "@jovi/ui/web";
-import { type ReactNode, useMemo } from "react";
+import { DataTable, type DataTableColumn, DataTableText, DayLine, StepWord } from "@jovi/ui/web";
+import type { ReactNode } from "react";
 import { t } from "../../../i18n";
+import type { TeamToday } from "../hooks/use-techs-now";
 import { type BalancesView, owesText, type TeamRow } from "../team";
 
 /** The calm words between the name and the amount. */
@@ -9,12 +10,15 @@ function Quiet({ children }: { children: ReactNode }) {
   return <span style={{ color, whiteSpace: "nowrap" }}>{children}</span>;
 }
 
-const Name = ({ row }: { row: TeamRow }) => (
-  <DataTableText top={row.name} {...(row.under !== null && { bottom: row.under })} />
+const Name = ({ row, hasPicture = false }: { row: TeamRow; hasPicture?: boolean }) => (
+  <DataTableText
+    top={row.name}
+    {...(row.under !== null && { bottom: row.under })}
+    {...(hasPicture && { avatar: row.name })}
+  />
 );
 
-function Status({ row: { status, offThrough, step } }: { row: TeamRow }) {
-  if (step !== null) return <StepWord color={step.color}>{step.words}</StepWord>;
+function Status({ row: { status, offThrough } }: { row: TeamRow }) {
   if (status === null) return null;
   return offThrough ? <DataTableText top={status} bottom={offThrough} /> : <Quiet>{status}</Quiet>;
 }
@@ -24,48 +28,103 @@ function Owes({ balances, row }: { balances: NonNullable<BalancesView>; row: Tea
   return words && <DataTableText {...words} />;
 }
 
-// Widths of the design (387:6611), where all four stand beside an open panel.
-const columns = (balances: BalancesView, hasStatus: boolean): DataTableColumn<TeamRow>[] => [
-  {
-    id: "name",
-    header: t("team.column.name"),
-    width: 220,
-    minWidth: 120,
-    outline: "person",
-    cell: (row) => <Name row={row} />,
-  },
-  {
-    id: "share",
-    header: t("team.column.share"),
-    width: 100,
-    outline: "line",
-    cell: (row) => <Quiet>{row.share}</Quiet>,
-  },
-  // Only when someone is at work, off or disabled: no empty column.
-  ...(hasStatus
-    ? [
-        {
-          id: "status",
-          header: t("team.column.status"),
-          width: 110,
-          outline: "line" as const,
-          cell: (row: TeamRow) => <Status row={row} />,
-        },
-      ]
-    : []),
-  ...(balances
+/** "At Lucy Hale's" in the color of its step; who is off or disabled says that. */
+function Now({ row }: { row: TeamRow }) {
+  const { now } = row;
+  if (now === null) return <Status row={row} />;
+  const { words, color, under } = now;
+  const isLate = color === "late";
+  if (under !== undefined) {
+    return <DataTableText top={words} bottom={under} {...(isLate && { tone: "error" as const })} />;
+  }
+  return color ? <StepWord color={color}>{words}</StepWord> : <Quiet>{words}</Quiet>;
+}
+
+type Column = DataTableColumn<TeamRow>;
+
+const nameColumn: Column = {
+  id: "name",
+  header: t("team.column.name"),
+  width: 220,
+  minWidth: 120,
+  outline: "person",
+  cell: (row) => <Name row={row} />,
+};
+
+const shareColumn: Column = {
+  id: "share",
+  header: t("team.column.share"),
+  width: 100,
+  outline: "line",
+  cell: (row) => <Quiet>{row.share}</Quiet>,
+};
+
+const statusColumn: Column = {
+  id: "status",
+  header: t("team.column.status"),
+  width: 110,
+  outline: "line",
+  cell: (row) => <Status row={row} />,
+};
+
+const balanceColumns = (balances: BalancesView): Column[] =>
+  balances
     ? [
         {
           id: "owes",
           header: t("team.column.balance"),
-          align: "end" as const,
+          align: "end",
           width: 120,
-          outline: "line" as const,
-          cell: (row: TeamRow) => <Owes balances={balances} row={row} />,
+          outline: "line",
+          cell: (row) => <Owes balances={balances} row={row} />,
         },
       ]
-    : []),
+    : [];
+
+// Widths of the design (387:6611), where all four stand beside an open panel. Status only when someone is off
+// or disabled: no empty column.
+const columns = (balances: BalancesView, hasStatus: boolean): Column[] => [
+  nameColumn,
+  shareColumn,
+  ...(hasStatus ? [statusColumn] : []),
+  ...balanceColumns(balances),
 ];
+
+/** The new look (B958, design/v4/servlex-look picture 14): where each one is, and their day as on Today. */
+const liveColumns = (balances: BalancesView, { pieces, nowAt }: TeamToday): Column[] => [
+  { ...nameColumn, cell: (row) => <Name row={row} hasPicture /> },
+  {
+    id: "now",
+    header: t("team.column.now"),
+    width: 180,
+    minWidth: 120,
+    outline: "line",
+    cell: (row) => <Now row={row} />,
+  },
+  {
+    id: "day",
+    header: t("team.column.day"),
+    width: 260,
+    besideNeeds: "wide",
+    outline: "line",
+    cell: (row) => <DayLine bars={jobsOf(pieces, row)} now={nowAt} />,
+  },
+  {
+    id: "jobs",
+    header: t("team.column.jobsToday"),
+    align: "end",
+    width: 90,
+    besideNeeds: "wide",
+    outline: "line",
+    // Not read is not 0.
+    cell: (row) => (pieces ? jobsOf(pieces, row).length : null),
+  },
+  { ...shareColumn, align: "end", besideNeeds: "medium" },
+  ...balanceColumns(balances),
+];
+
+const jobsOf = (pieces: TeamToday["pieces"], row: TeamRow) =>
+  pieces?.filter(({ techId }) => techId === row.key) ?? [];
 
 /**
  * The members (design/v4/side-panel/web-team-member.png); under 900 px they are cards. A tech's
@@ -78,7 +137,7 @@ export function TeamTable({
   balances,
   openId,
   onOpen,
-  isLive = false,
+  today = null,
 }: {
   rows: TeamRow[];
   /** How many techs; none while `next` says it all. */
@@ -88,25 +147,22 @@ export function TeamTable({
   balances: BalancesView;
   openId: string | undefined;
   onOpen: (userId: string) => void;
-  /** The rows say where everyone is now (B915). */
-  isLive?: boolean;
+  /** The rows say where everyone is now (B915), with their day; null: they don't. */
+  today?: TeamToday | null;
 }) {
   const retry = balances?.state === "failed" ? balances.onRetry : null;
-  const list = useMemo(
-    () =>
-      isLive
-        ? { groups: [{ id: "now", title: t("team.now"), titleStep: "done" as const, rows }] }
-        : { rows },
-    [isLive, rows],
-  );
   return (
     <DataTable
       label={t("team.title")}
-      columns={columns(
-        balances,
-        rows.some(({ status, step }) => status !== null || step !== null),
-      )}
-      {...list}
+      columns={
+        today
+          ? liveColumns(balances, today)
+          : columns(
+              balances,
+              rows.some(({ status }) => status !== null),
+            )
+      }
+      rows={rows}
       rowId={(row) => row.key}
       rowOpen={{
         label: (row) => t("team.open", { name: row.name }),
@@ -116,10 +172,14 @@ export function TeamTable({
         beside: true,
       }}
       card={(row) => ({
-        start: <Name row={row} />,
+        // In the new look where they are stands under the name.
+        start: today ? (
+          <DataTableText avatar={row.name} top={row.name} bottom={<Now row={row} />} />
+        ) : (
+          <Name row={row} />
+        ),
         end: balances && <Owes balances={balances} row={row} />,
-        note: row.share,
-        status: <Status row={row} />,
+        ...(!today && { note: row.share, status: <Status row={row} /> }),
       })}
       next={next}
       outline={next !== undefined}

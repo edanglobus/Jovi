@@ -83,7 +83,7 @@ describe("Close the job: the split", () => {
       kind: "split",
       lines: [
         { key: "keep", label: "You keep", amount: "$96.00", look: "positive" },
-        { key: "move", label: "You give the business", amount: "$104.00" },
+        { key: "move", label: "You owe the business", amount: "$104.00" },
       ],
       note: "$40.00 back for parts, plus 35%: $56.00",
     });
@@ -110,7 +110,7 @@ describe("Close the job: the split", () => {
       note: "No split: all of it goes to the business.",
     });
     expect(cards[1]).toMatchObject({
-      lines: [{ label: "You keep" }, { label: "You give the business", amount: "$200.00" }],
+      lines: [{ label: "You keep" }, { label: "You owe the business", amount: "$200.00" }],
     });
   });
 
@@ -166,7 +166,7 @@ describe("Close the job: the split", () => {
   });
 });
 
-describe("You keep and You give (B353)", () => {
+describe("You keep and You owe (B353)", () => {
   const split = (change: Partial<ClosePreview>) => {
     const card = splitCard({ kind: "ready", preview: preview(change) });
     if (card.kind !== "split") throw new Error("no split");
@@ -176,7 +176,7 @@ describe("You keep and You give (B353)", () => {
   it("Given the business has the money, then the second line is what it gives the tech", () => {
     const { lines } = split({ paidTo: "business", balanceChangeCents: 9600 });
 
-    expect(lines.map((line) => line.label)).toEqual(["You keep", "The business gives you"]);
+    expect(lines.map((line) => line.label)).toEqual(["You keep", "The business owes you"]);
     expect(lines[1]?.amount).toBe("$96.00");
   });
 
@@ -198,7 +198,7 @@ describe("You keep and You give (B353)", () => {
 
     expect(lines).toEqual([
       { key: "keep", label: "You pay on top", amount: "$31.50" },
-      { key: "move", label: "You give the business", amount: "$41.50" },
+      { key: "move", label: "You owe the business", amount: "$41.50" },
     ]);
     expect(note).toBe("35% of the loss: $31.50");
     expect(split({ techCutCents: -350 }).note).toBe(

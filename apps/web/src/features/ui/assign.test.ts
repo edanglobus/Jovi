@@ -36,7 +36,7 @@ const job = (parts: Partial<CalendarJob> = {}): CalendarJob => ({
   urgent: false,
   techId: null,
   jobType: { name: "Drain cleaning", icon: "drain" },
-  address: "Bay Ridge · 82nd St",
+  address: "Bay Ridge, 82nd St",
   start: "2025-12-11T22:00:00.000Z", // 5:00 PM
   minutes: 60,
   quotedPriceCents: null,

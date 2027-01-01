@@ -1,5 +1,6 @@
 // The first steps in the new look (B937, design/v4/servlex-look/11-empty-and-error.webp): on a day with nothing else the
 // blue card and the mascot come first, on a busy one only the steps.
+import type { GetStartedStepKey } from "@jovi/shared";
 import {
   Button,
   DayCard,
@@ -27,11 +28,12 @@ type Props = {
   welcome: { name: string | null } | null;
   failed: string | null;
   onHide: (() => void) | null;
+  onOpenStep: (key: GetStartedStepKey) => void;
 };
 
 const MASCOT = 112;
 
-export function FirstSteps({ card, welcome, failed, onHide }: Props) {
+export function FirstSteps({ card, welcome, failed, onHide, onOpenStep }: Props) {
   const styles = useStyles();
   const steps = firstSteps(card);
   return (
@@ -50,7 +52,7 @@ export function FirstSteps({ card, welcome, failed, onHide }: Props) {
             }
           >
             {steps.rows.map((row) => (
-              <Step key={row.key} row={row} />
+              <Step key={row.key} row={row} onOpen={() => onOpenStep(row.key)} />
             ))}
           </GroupCard>
           {failed ? <FormNote tone="error">{failed}</FormNote> : null}
@@ -85,7 +87,13 @@ function Welcome({ name, steps, spoken }: { name: string | null; steps: Steps; s
   );
 }
 
-function Step({ row: { title, line, done, label, go } }: { row: Steps["rows"][number] }) {
+function Step({
+  row: { title, line, done, label, go },
+  onOpen,
+}: {
+  row: Steps["rows"][number];
+  onOpen: () => void;
+}) {
   if (done) {
     return (
       <View accessible aria-label={label}>
@@ -103,7 +111,10 @@ function Step({ row: { title, line, done, label, go } }: { row: Steps["rows"][nu
             variant="soft"
             size="sm"
             aria-label={t("getStarted.startStep", { title })}
-            onPress={() => router.push(go.href as Href)}
+            onPress={() => {
+              onOpen();
+              router.push(go.href as Href);
+            }}
           >
             {go.text}
           </Button>

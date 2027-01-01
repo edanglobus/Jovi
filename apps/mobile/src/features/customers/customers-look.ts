@@ -10,6 +10,7 @@ import {
   dateTimeFormat,
   isJobOpen,
   type JobSearchRow,
+  paidCents,
   STEP_LOOK,
   shortAddress,
   shortNames,
@@ -168,16 +169,22 @@ const JUST_BEFORE: Record<
 };
 
 /** First name of a tech; an imported job has only the name of the file. */
-const techWord = ({ techId, techName }: JobSearchRow): string | null => {
+const techWord = ({ techId, techName }: JobSearchRow, me: string | null): string | null => {
   if (!techId) return techName;
+  if (techId === me) return t("day.ownedByYou");
   const name = personName(techName);
   return shortNames([{ id: techId, name }]).get(techId) || name;
 };
 
 /** What is owed or was paid, or the told price of an open one; nothing when canceled. */
-function moneyOf({ status, notPaid, amountCents, quotedPriceCents }: JobSearchRow) {
+function moneyOf(job: JobSearchRow) {
+  const { status, notPaid, quotedPriceCents } = job;
   if (status === "canceled") return undefined;
-  const cents = notPaid ? notPaid.totalCents : status === "done" ? amountCents : quotedPriceCents;
+  const cents = notPaid
+    ? notPaid.totalCents
+    : status === "done"
+      ? paidCents(job)
+      : quotedPriceCents;
   return cents === null ? undefined : money(cents);
 }
 
@@ -199,6 +206,7 @@ export function customerJobLook(
   job: JobSearchRow,
   timeZone: string,
   now: Date,
+  me: string | null = null,
 ): Pick<JobRowProps, "title" | "line" | "note" | "end"> {
   const known = JUST_BEFORE[daysTo(job.start, timeZone, now)];
   return {
@@ -206,7 +214,7 @@ export function customerJobLook(
     line: commas([
       known ? t(known) : dayWord(job.start, timeZone, now),
       isJobOpen(job.status) ? timeText(job.start, timeZone) : null,
-      techWord(job),
+      techWord(job, me),
       originalText(job, timeZone),
     ]),
     note: job.notes ?? undefined,

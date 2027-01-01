@@ -2,6 +2,7 @@
 // paid and how, who has the money, parts, a photo, and the split the API works out from them.
 import { MAX_NEXT_TIME_NOTE, missingForClose } from "@jovi/shared";
 import {
+  AnswerTiles,
   Button,
   DrawerFields,
   DrawerRow,
@@ -15,7 +16,7 @@ import {
 import { useRef } from "react";
 import { t } from "../../../i18n";
 import { Banner, FooterLine, OffReason } from "../../ui";
-import { howOptions, laterHint, otherOptions, sendLabel } from "../close";
+import { laterHint, payAnswers, sendLabel } from "../close";
 import type { CloseJobView } from "../hooks/use-close-job";
 import { CloseSplit } from "./CloseSplit";
 import { PartsEditor } from "./PartsEditor";
@@ -50,26 +51,16 @@ export function CloseJobForm({ close }: { close: CloseJobView }) {
             disabled={off}
             error={close.taxInvalid ? t("priced.problem.tax") : undefined}
           />
-          <Segmented
+          <AnswerTiles
             field
             label={t("jobs.close.how")}
-            options={howOptions()}
-            value={close.how}
-            onValueChange={close.onHow}
+            answers={payAnswers()}
+            picked={close.how}
+            onAnswer={close.onHow}
             disabled={off}
           />
           {draft.notPaid ? (
             <FormNote>{laterHint(draft, close.asksWhoPaid ? close.techName : null)}</FormNote>
-          ) : null}
-          {draft.other ? (
-            <Segmented
-              field
-              label={t("jobs.close.otherHow")}
-              options={otherOptions()}
-              value={draft.paymentMethod}
-              onValueChange={close.onOther}
-              disabled={off}
-            />
           ) : null}
           {draft.paymentMethod !== null && close.asksWhoPaid ? (
             <Segmented
@@ -158,7 +149,6 @@ function PhotoRow({ close }: { close: CloseJobView }) {
 const WITH_NOT_PAID = {
   price: "priceOrNotPaid",
   how: "how",
-  which: "which",
   priceAndHow: "allOrNotPaid",
 } as const;
 

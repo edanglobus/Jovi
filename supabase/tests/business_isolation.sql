@@ -816,6 +816,7 @@ select is(
         'analytics.export_to_build(uuid,uuid)',
         'analytics.fail_export(uuid,uuid)', 'analytics.finish_export(uuid,uuid,integer)',
         'analytics.get_started(uuid)', 'analytics.get_started_needed(uuid)', -- B537
+        'analytics.get_started_with_address(uuid)', -- B994
         'analytics.hide_get_started(uuid)',
         'analytics.history_months(uuid)',
         'analytics.money_to_act_on(uuid,integer)',
@@ -973,6 +974,7 @@ select is(
         'jobs.add_own_job(uuid,uuid,text,text,text,text,uuid,timestamp with time zone,integer,text,jsonb,boolean,jsonb)',
         'jobs.archive_job_type(uuid,uuid)',
         'jobs.board(uuid)', 'jobs.calendar(uuid,date,integer,boolean)', 'jobs.cancel_job(uuid,uuid,text)',
+        'jobs.cancel_reason(uuid,uuid)',
         'jobs.canceled_view(uuid,uuid)',
         'jobs.check_job_create(uuid)',
         'jobs.close_job(uuid,uuid,text,jsonb,text)', 'jobs.close_view(uuid,uuid,text)',

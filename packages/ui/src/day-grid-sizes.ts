@@ -1,4 +1,4 @@
-// The sizes of DayGrid for one phone, its text and its columns, and where it opens.
+// The sizes of DayGrid for one phone, its text and its columns.
 const HOUR = 56;
 /** "12 PM" and the page's edge. */
 const TIMES = 58;
@@ -16,10 +16,4 @@ export function gridSizes({ width, fontScale }: Window, lanes: number) {
   const room = width - times - EDGE;
   const lane = Math.max(Math.min(LEAST_COLUMN * scale, room), room / Math.max(1, lanes));
   return { times, lane, hour: HOUR * scale };
-}
-
-/** How far down the page opens: near now, when that is under the first screen. */
-export function opensAt(hoursTop: number, nowTop: number | null, height: number): number {
-  if (nowTop === null || hoursTop + nowTop < height * 0.6) return 0;
-  return hoursTop + nowTop - height * 0.3;
 }

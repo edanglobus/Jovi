@@ -1,18 +1,9 @@
 // The customers list (B507, design/v4/calendar-customers/phone-customers.png): how many, search, and
 // a row per customer. What it says is in ../customers.ts, what it reads in ../customers-read.ts.
 import { type CustomerListItem, tokens } from "@jovi/shared";
-import {
-  CardPart,
-  FormNote,
-  GroupCard,
-  IconButton,
-  JobRow,
-  ListRow,
-  NewGroups,
-  themed,
-} from "@jovi/ui";
+import { CardPart, FormNote, GroupCard, IconButton, JobRow, ListRow, NewGroups } from "@jovi/ui";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { FlatList, StyleSheet, Text, View } from "react-native";
+import { FlatList, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useIsNewLook } from "../../appearance";
@@ -89,9 +80,13 @@ function Customers({ onOpenCustomer }: Props) {
   const now = new Date();
   const parts = listParts(items, timeZones, now);
 
+  // Whose money the rows say, over the first of them.
+  const hasPaid = items.some(({ spentCents }) => spentCents > 0);
+
   const newRow = (item: CustomerListItem, index: number) => (
     <CardPart
       {...(index === 0 && q === undefined && { title: t("customers.look.latest") })}
+      {...(index === 0 && hasPaid && { count: t("customers.look.paidSoFar") })}
       titleStep="accepted"
       isFirst={index === 0}
       isLast={index === items.length - 1}
@@ -161,40 +156,17 @@ function Customers({ onOpenCustomer }: Props) {
           if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
         }}
         ListFooterComponent={
-          <Foot query={query} hasPaid={items.some(({ spentCents }) => spentCents > 0)} />
+          query.isFetchNextPageError ? (
+            <RetryLine
+              text={t("customers.moreFailed")}
+              onRetry={() => void query.fetchNextPage()}
+            />
+          ) : undefined
         }
       />
     </Page>
   );
 }
-
-/** Under the last row: that the rest failed; in the new look, whose money the rows say. */
-function Foot({
-  query,
-  hasPaid,
-}: {
-  query: ReturnType<typeof useCustomers>["query"];
-  hasPaid: boolean;
-}) {
-  const styles = useStyles();
-  const isNewLook = useIsNewLook();
-  if (query.isFetchNextPageError) {
-    return (
-      <RetryLine text={t("customers.moreFailed")} onRetry={() => void query.fetchNextPage()} />
-    );
-  }
-  if (!isNewLook || !hasPaid) return null;
-  return <Text style={styles.note}>{t("customers.look.paidSoFar")}</Text>;
-}
-
-const useStyles = themed((colors) => ({
-  note: {
-    ...tokens.text.bodySmall,
-    color: colors.text.secondary,
-    paddingHorizontal: tokens.space[1],
-    paddingTop: tokens.space[3],
-  },
-}));
 
 function NoMatch() {
   if (!useIsNewLook()) return <GroupCard note={t("customers.noMatch")} />;

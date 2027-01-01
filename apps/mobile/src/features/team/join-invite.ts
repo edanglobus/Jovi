@@ -168,6 +168,8 @@ export async function joinBusiness(deps: {
     body: { token: deps.token, ...(phone.ok && { phone: phone.value }) },
   });
   if (answer.ok) {
+    // First: with the new business another Today page opens, and it would ask for a kept invite again.
+    inviteTokens.clear();
     // `mine` can be old, so read the session again before either answer.
     await deps.refreshSession();
     // An owner who tries their own link: it still works for the tech.

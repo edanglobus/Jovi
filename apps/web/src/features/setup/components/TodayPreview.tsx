@@ -1,10 +1,10 @@
 // The picture beside Ready (B472): Today on a phone, with what is left of Get started.
 import {
+  allGetStartedStepKeys,
   businessClock,
   DEFAULT_LOCALE,
   formatDay,
   type GetStartedStepKey,
-  getStartedStepKeys,
   getStartedTechStepKeys,
 } from "@jovi/shared";
 import { Icon, PhoneFrame, ProgressBar } from "@jovi/ui/web";
@@ -29,7 +29,7 @@ export function TodayPreview({
     "job_types_and_split",
     ...(isInvited ? ["invite_tech" as const] : []),
   ];
-  const steps = getStartedStepKeys.filter((key) => !isAlone || !isAboutTechs(key));
+  const steps = allGetStartedStepKeys.filter((key) => !isAlone || !isAboutTechs(key));
   const total = steps.length;
   return (
     <PhoneFrame>

@@ -56,17 +56,11 @@
   font-weight: 600;
 }
 .today-side > header span,
-.today-hours,
 .today-hint,
 .today-note p {
   color: var(--color-text-secondary);
   font-size: 13px;
   line-height: 18px;
-}
-.today-hours {
-  display: flex;
-  justify-content: space-between;
-  padding-inline: 14px;
 }
 .today-hint,
 .today-note p,
@@ -108,15 +102,8 @@
   padding: 14px 14px 10px;
   border-radius: 16px;
   background: var(--color-bg-hover);
-}
-.today-own > header {
-  position: sticky;
-  /* Over the block's own padding. */
-  inset-block-start: -14px;
-  z-index: 1;
-  margin-block-start: -14px;
-  padding-block: 14px 4px;
-  background: inherit;
+  /* All 24 hours scroll in it (B954). */
+  max-block-size: 560px;
 }
 .today-free {
   display: grid;
@@ -135,9 +122,9 @@
   border-radius: 16px;
   background: var(--color-bg-card);
 }
-/* Beside the hours it ends where they do (8 AM to 6 PM). */
+/* Beside the hours it ends where they do, at the end of the window. */
 .today-columns:has(> .today-own) {
-  --empty-most: 588px;
+  --empty-most: 100dvh;
 }
 /* Alone under the bar it goes down to the end of the window, as the day beside it. */
 @media (width >= 600px) {

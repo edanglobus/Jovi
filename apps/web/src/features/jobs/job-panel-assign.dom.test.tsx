@@ -92,7 +92,7 @@ beforeEach(async () => {
 afterEach(tearDown);
 
 describe("who can take it", () => {
-  it('Given a `new` job and `job.assign`, then free techs come first, then busy ones, each with "Free until 5:15 PM" or "Busy until 4:15 PM", their jobs that day, and Assign', async () => {
+  it('Given a `new` job and `job.assign`, then free techs come first, then busy ones, each with "Free until 5:15 PM" or "Free from 4:15 PM", their jobs that day, and Assign', async () => {
     const row = await openKevin([
       carlosBusy(),
       mike({ jobsThatDay: 1 }),
@@ -106,7 +106,7 @@ describe("who can take it", () => {
     expect(rows[0]).toMatch(/^.*Mike.*Free.*1 job(?!s).*Assign/);
     expect(rows[0]).not.toContain("until");
     expect(rows[1]).toMatch(/^.*Dani.*Free until 5:15 PM.*2 jobs.*Assign/);
-    expect(rows[2]).toMatch(/^.*Carlos.*Busy until 4:15 PM.*1 job(?!s).*Assign/);
+    expect(rows[2]).toMatch(/^.*Carlos.*Free from 4:15 PM.*1 job(?!s).*Assign/);
     expect(sentTo("getFreeTechs").map(({ input }) => input)).toEqual([
       { params: { jobId: row.id }, query: { businessId: A } },
     ]);
@@ -183,7 +183,7 @@ describe("who can take it", () => {
     expect(noAnswer).toContain("Check your connection and try again.");
     expect(again).toEqual([{ businessId: A, techId: DANI }]);
     expect(dialog()).toBeNull();
-    expect(shown()).toContain(`Couldn't assign Car key · ${`#${row.number}`}`);
+    expect(shown()).toContain(`Couldn't assign Car key ${`#${row.number}`}`);
   });
 
   it("Given an assign on its way, when its row leaves the table and it fails, then the open panel says why and the page does not", async () => {
@@ -201,7 +201,7 @@ describe("who can take it", () => {
     expect(listed).toBe(false);
     expect(panelText()).toContain("Couldn't assign the job");
     expect(panelText()).toContain("That tech can't take jobs now.");
-    expect(words(host)).not.toContain(`Couldn't assign Car key · #${row.number}`);
+    expect(words(host)).not.toContain(`Couldn't assign Car key #${row.number}`);
   });
 
   it('Given 2 free techs, then the main button reads "Send to 2 free techs" and sends `sendOffers` once with their ids', async () => {
@@ -331,8 +331,7 @@ describe("who can take it", () => {
     api.answers.getJobDetail = detailsOf([first, second]);
     api.answers.getFreeTechs = techsAnswer(dani(), mike());
     await openFresh(<JobsPage />);
-    const late = (row: { number: number }, type: string) =>
-      `Couldn't send ${type} · #${row.number}`;
+    const late = (row: { number: number }, type: string) => `Couldn't send ${type} #${row.number}`;
 
     await press(openButton(rowOf("Kevin Brooks")));
     await press(inDialog("Send to 2 free techs"));

@@ -35,7 +35,7 @@ describe("jobsGroup", () => {
     ]);
     expect(items[0]).toMatchObject({
       title: "Grace Kim",
-      line: "Rekey · 9 Meisel Ave · #3",
+      line: "Rekey, 9 Meisel Ave, #3",
       endLine: "step",
     });
   });
@@ -53,7 +53,7 @@ describe("jobsGroup", () => {
 
     expect(group.items).toHaveLength(5);
     expect(group.note).toBe("4 more. Keep typing to find them.");
-    expect(group.items[0]).toMatchObject({ title: "Job #6", line: "Rekey · #6" });
+    expect(group.items[0]).toMatchObject({ title: "Job #6", line: "Rekey, #6" });
   });
 
   it("Given the time zone is not known, or a job from a file, then no time is said", () => {
@@ -80,7 +80,7 @@ describe("customersGroup and actionsGroup", () => {
     } as unknown as CustomerSearchPage;
 
     expect(customersGroup(page)).toMatchObject({
-      items: [{ title: "718-555-0142", line: "718-555-0142 · 412 7th Ave · Rekey" }],
+      items: [{ title: "718-555-0142", line: "718-555-0142, 412 7th Ave, Rekey" }],
       note: "2 more. Keep typing to find them.",
     });
   });
@@ -99,11 +99,13 @@ describe("pagesGroup and rowId", () => {
     href: `/${label}`,
     label,
     icon: "home" as const,
+    isInMenu: label === "Money",
   }));
 
-  it("Given nothing typed, then every page; else those with a word that starts with it", () => {
+  it("Given nothing typed, then the pages the side menu does not have; else those with a word that starts with it", () => {
     const titles = (typed: string) => pagesGroup(pages, typed).items.map(({ title }) => title);
-    expect(titles("")).toEqual(["Money", "Job types", "My account"]);
+    expect(titles("")).toEqual(["Job types", "My account"]);
+    expect(titles("mon")).toEqual(["Money"]);
     expect(titles("TYP")).toEqual(["Job types"]);
     expect(titles("oney")).toEqual([]);
   });

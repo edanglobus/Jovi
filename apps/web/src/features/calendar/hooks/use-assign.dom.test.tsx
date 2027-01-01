@@ -75,7 +75,7 @@ const thursday = (): CalendarJob[] => [
     status: "accepted",
     techId: DANI,
     jobType: { name: "Lock change", icon: "lock" },
-    address: "Park Slope · 7th Ave",
+    address: "Park Slope, 7th Ave",
     start: "2025-12-11T16:30:00.000Z",
   }),
   job({
@@ -105,7 +105,7 @@ const thursday = (): CalendarJob[] => [
     status: "offered",
     techId: null,
     jobType: { name: "Drain cleaning", icon: "drain" },
-    address: "Bay Ridge · 82nd St",
+    address: "Bay Ridge, 82nd St",
     start: "2025-12-11T22:00:00.000Z",
   }),
 ];
@@ -348,7 +348,7 @@ afterEach(() => {
 });
 
 describe("calendar assign open the drawer", () => {
-  it('Given an owner with `job.assign` and a `new` or `offered` job block, when they press its Assign tech, then the Assign tech drawer opens with the job type as title, the status above it, When ("Today, 5:00–6:00 PM · about 1 hour") and Where (the address), and the free techs of that job are asked once', async () => {
+  it('Given an owner with `job.assign` and a `new` or `offered` job block, when they press its Assign tech, then the Assign tech drawer opens with the job type as title, the status above it, When ("Today, 5:00–6:00 PM, about 1 hour") and Where (the address), and the free techs of that job are asked once', async () => {
     await open();
 
     await openJob(DRAIN);
@@ -358,8 +358,8 @@ describe("calendar assign open the drawer", () => {
     expect(panel?.querySelector("h2")?.textContent).toBe("Drain cleaning");
     expect(words.indexOf("Needs a tech")).toBeGreaterThan(-1);
     expect(words.indexOf("Needs a tech")).toBeLessThan(words.indexOf("Drain cleaning"));
-    expect(words).toContain("Today, 5:00–6:00 PM · about 1 hour");
-    expect(words).toContain("Bay Ridge · 82nd St");
+    expect(words).toContain("Today, 5:00–6:00 PM, about 1 hour");
+    expect(words).toContain("Bay Ridge, 82nd St");
     expect(callsOf("getFreeTechs")).toEqual([
       { params: { jobId: DRAIN }, query: { businessId: A } },
     ]);
@@ -601,7 +601,7 @@ describe("calendar assign pick and preview", () => {
     expect(mainButton()?.hasAttribute("disabled")).toBe(false);
   });
 
-  it("Given the Day view and Dani picked for a 5:00–6:00 PM job, when the grid shows, then a dashed preview block reads the job type and \"Dani · 5:00 PM · preview\" in Dani's column at 5:00–6:00 PM, and the job's own block stays where it is", async () => {
+  it("Given the Day view and Dani picked for a 5:00–6:00 PM job, when the grid shows, then a dashed preview block reads the job type and \"Dani, 5:00 PM, preview\" in Dani's column at 5:00–6:00 PM, and the job's own block stays where it is", async () => {
     await open();
     await openJob(DRAIN);
 
@@ -610,7 +610,7 @@ describe("calendar assign pick and preview", () => {
     const shown = host.querySelector<HTMLElement>('[data-column="Dani"] [data-preview]');
     expect(shown).not.toBeNull();
     expect(clean(shown)).toContain("Drain cleaning");
-    expect(clean(shown)).toContain("Dani · 5:00 PM · preview");
+    expect(clean(shown)).toContain("Dani, 5:00 PM, preview");
     expect(shown?.getAttribute("data-start-minute")).toBe(String(17 * 60));
     expect(shown?.getAttribute("data-minutes")).toBe("60");
     expect(shown?.className).toContain("border-dashed");
@@ -626,7 +626,7 @@ describe("calendar assign pick and preview", () => {
     await press(row(MIKE));
 
     const shown = host.querySelector('[data-column="Mike"] [data-preview]');
-    expect(clean(shown)).toContain("Mike · 5:00 PM · overlaps");
+    expect(clean(shown)).toContain("Mike, 5:00 PM, overlaps");
     expect(clean(shown)).not.toContain("preview");
   });
 
@@ -962,7 +962,7 @@ describe("calendar assign permissions", () => {
 
     expect(callsOf("getCalendar").some((one) => one.query?.businessId === B)).toBe(true);
     expect(drawerOnB).toBeNull();
-    for (const old of ["Bay Ridge · 82nd St", "Dani", "Carlos", "Mike", "Sara"]) {
+    for (const old of ["Bay Ridge, 82nd St", "Dani", "Carlos", "Mike", "Sara"]) {
       expect(onB).not.toContain(old);
     }
     expect(drawer()).toBeNull();
@@ -1038,7 +1038,7 @@ describe("calendar assign drawer header", () => {
 
     await openJob(DRAIN);
 
-    expect(eyebrow()).toBe("#11852 · Needs a tech · offered to 2");
+    expect(eyebrow()).toBe("#11852, Needs a tech, offered to 2");
   });
 
   // Spec: agent-os/specs/2026-12-22-2001-web-today-v4 (a removed tech has an empty name).
@@ -1053,24 +1053,24 @@ describe("calendar assign drawer header", () => {
 
     await openJob(LOCK);
 
-    expect(eyebrow()).toBe("#11838 · Accepted · Removed person");
+    expect(eyebrow()).toBe("#11838, Accepted, Removed person");
     expect(clean(drawer())).toContain("Removed person gets a push.");
   });
 
-  it('Given the assign drawer of a `new` job #11853 (offeredTo 0), when the answer lands, then the line reads "#11853 · Needs a tech"', async () => {
+  it('Given the assign drawer of a `new` job #11853 (offeredTo 0), when the answer lands, then the line reads "#11853, Needs a tech"', async () => {
     await open();
 
     await openJob(FRESH);
 
-    expect(eyebrow()).toBe("#11853 · Needs a tech");
+    expect(eyebrow()).toBe("#11853, Needs a tech");
   });
 
-  it('Given the move drawer of `accepted` job #11838 held by Dani, when the answer lands, then the line reads "#11838 · Accepted · Dani"', async () => {
+  it('Given the move drawer of `accepted` job #11838 held by Dani, when the answer lands, then the line reads "#11838, Accepted, Dani"', async () => {
     await open();
 
     await openJob(LOCK);
 
-    expect(eyebrow()).toBe("#11838 · Accepted · Dani");
+    expect(eyebrow()).toBe("#11838, Accepted, Dani");
   });
 
   it("Given the free techs answer is loading or failed, when the drawer shows, then the line reads the status alone, as before", async () => {
@@ -1090,12 +1090,12 @@ describe("calendar assign drawer header", () => {
 });
 
 describe("calendar assign customer row", () => {
-  it('Given customerName "Jordan Patel" and quotedPriceCents 9500, when the drawer shows, then a Customer row under Where reads "Jordan Patel · $95 quoted"', async () => {
+  it('Given customerName "Jordan Patel" and quotedPriceCents 9500, when the drawer shows, then a Customer row under Where reads "Jordan Patel, $95 quoted"', async () => {
     await open();
 
     await openJob(DRAIN);
 
-    expect(customerRow()).toBe("Jordan Patel · $95 quoted");
+    expect(customerRow()).toBe("Jordan Patel, $95 quoted");
     expect(factNames().indexOf("Customer")).toBe(factNames().indexOf("Where") + 1);
   });
 
@@ -1113,7 +1113,7 @@ describe("calendar assign customer row", () => {
 
     await openJob(DRAIN);
 
-    expect(customerRow()).toBe("Jordan Patel · $125.50 quoted");
+    expect(customerRow()).toBe("Jordan Patel, $125.50 quoted");
   });
 
   it("Given a customer name and no quoted price, when the drawer shows, then the Customer row reads the name only", async () => {
@@ -1184,7 +1184,7 @@ describe("calendar assign header permissions", () => {
     world.free = () => failed("not_found", 404);
     await openJob(DRAIN);
 
-    expect(shown).toBe("#11852 · Needs a tech · offered to 2");
+    expect(shown).toBe("#11852, Needs a tech, offered to 2");
     expect(callsOf("getFreeTechs")[0]).toEqual({
       params: { jobId: DRAIN },
       query: { businessId: A },
@@ -1212,7 +1212,7 @@ describe("calendar assign an erased tech", () => {
     };
   };
 
-  it('Given a free tech whose name the API answers as "", when the owner picks them in the calendar\'s Assign drawer, then the row reads "Removed person", the button "Assign to Removed person", the note names them and the preview block reads "Removed person · 5:00 PM · preview"', async () => {
+  it('Given a free tech whose name the API answers as "", when the owner picks them in the calendar\'s Assign drawer, then the row reads "Removed person", the button "Assign to Removed person", the note names them and the preview block reads "Removed person, 5:00 PM, preview"', async () => {
     erase(DANI);
     await open();
     await openJob(DRAIN);
@@ -1222,7 +1222,7 @@ describe("calendar assign an erased tech", () => {
     expect(clean(row(DANI))).toContain("Removed person");
     expect(clean(mainButton())).toBe("Assign to Removed person");
     expect(clean(drawer())).toContain("Removed person gets a push");
-    expect(clean(preview())).toContain("Removed person · 5:00 PM · preview");
+    expect(clean(preview())).toContain("Removed person, 5:00 PM, preview");
   });
 
   it('Given a busy tech whose name the API answers as "", when the assign answers 409 `tech_busy`, then the check reads "Removed person is busy then", its text names them and the button before the safe one is "Assign to Removed person anyway" (B549, before: the last)', async () => {

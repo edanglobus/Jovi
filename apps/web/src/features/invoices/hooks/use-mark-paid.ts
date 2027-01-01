@@ -42,6 +42,8 @@ export function useMarkPaid(businessId: string | null, isRefused: boolean) {
   async function finish(said: LineNotice) {
     setOpen(null);
     setNotice(said);
+    // What the customer paid so far too.
+    void client.invalidateQueries({ queryKey: ["customers"] });
     await client.invalidateQueries({ queryKey: ["jobs"] });
   }
 

@@ -7,6 +7,8 @@ export type ChartCardHeadProps = {
   title: string;
   /** A small line above the title: what the card is about, when the title says what it shows. */
   topic?: string;
+  /** The title is the card's big number. */
+  isNumber?: boolean;
   /** What the chart says, in words. */
   line?: string | null;
   /** At the end (a secondary Button, a ChartLegend). */
@@ -26,7 +28,14 @@ export type ChartCardProps = Omit<ChartCardHeadProps, "titleId"> & {
 };
 
 /** The card's title row; also a DataTable's `header`. */
-export function ChartCardHead({ title, topic, line, action, titleId }: ChartCardHeadProps) {
+export function ChartCardHead({
+  title,
+  topic,
+  isNumber = false,
+  line,
+  action,
+  titleId,
+}: ChartCardHeadProps) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 font-sans">
       <div className="min-w-0 flex-1 basis-60 wrap-anywhere">
@@ -38,6 +47,7 @@ export function ChartCardHead({ title, topic, line, action, titleId }: ChartCard
           className={cn(
             "m-0 text-text-primary",
             topic ? "text-balance text-title leading-[26px]" : "text-body font-[600]",
+            isNumber && "text-display leading-[1.15] tabular-nums",
           )}
         >
           {title}

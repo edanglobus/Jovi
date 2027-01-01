@@ -60,6 +60,17 @@ export function useFind(businesses: BusinessActions) {
     ...FORGOTTEN,
   });
 
+  // Under "Nothing fits": in case it was a typing mistake. The same answer as before anything was typed.
+  const latest = useQuery({
+    queryKey: ["find", "latest"],
+    enabled: seesCustomers && asked !== null,
+    queryFn: async () => {
+      const body = { order: "last_job" as const, limit: LATEST_CUSTOMERS };
+      return valueOrThrow(await api.call(searchCustomers, { body }));
+    },
+    gcTime: 0,
+  });
+
   const jobsRead = asked === null || jobs.isError ? undefined : jobs.data;
   const people = customers.isError ? undefined : customers.data;
   const found = foundJobs(jobsRead?.page);
@@ -68,6 +79,10 @@ export function useFind(businesses: BusinessActions) {
   ]);
   const failed = [jobs, customers].filter((read) => read.isError && !read.isFetching);
   const isSettled = findAsk(typed) === asked;
+  const isLooking = !isSettled || jobs.isFetching || customers.isFetching;
+  const shown = people?.page.items ?? [];
+  const isNothing =
+    asked !== null && !isLooking && failed.length === 0 && found.shown.length + shown.length === 0;
   return {
     typed,
     type: (text: string) => {
@@ -77,11 +92,11 @@ export function useFind(businesses: BusinessActions) {
     asked,
     jobs: found,
     timeZones,
-    customers: people?.page.items ?? [],
+    customers: isNothing ? (latest.data?.items ?? []) : shown,
     moreCustomers: people?.asked ? people.page.total - people.page.items.length : 0,
-    /** With nothing typed: the latest customers. */
-    isLatest: people?.asked === null,
-    isLooking: !isSettled || jobs.isFetching || customers.isFetching,
+    /** With nothing typed, or nothing that fits: the latest customers. */
+    isLatest: people?.asked === null || isNothing,
+    isNothing,
     problem:
       failed.length === 0
         ? null

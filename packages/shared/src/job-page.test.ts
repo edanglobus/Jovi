@@ -47,9 +47,22 @@ describe("a job's page, in words", () => {
     expect(closedJobLine({ timeline }, later, t)).toBe("Closed today, 2:10 PM, by Dana Stone");
     const notPaid = { amountCents: null, taxBasisPoints: null, taxCents: null, totalCents: null };
     expect(closedJobLine({ timeline, notPaid }, later, t)).toBe(
-      "Not paid · Closed today, 2:10 PM, by Dana Stone",
+      "Not paid, closed today, 2:10 PM, by Dana Stone",
     );
     expect(jobLine("done", jobStepTimes(timeline), later, t)?.steps[3]?.time).toBe("2:10");
+  });
+
+  it("Given a canceled job, then the line says when, and who canceled it", () => {
+    const canceled = [
+      ...timeline.slice(0, 2),
+      step("accepted", "canceled", "2026-12-28T20:10:00Z", "Sam Cole"),
+    ];
+    const later = closedJobZone({ timeline: canceled, createdAt }, "America/Chicago");
+    expect(closedJobLine({ timeline: canceled }, later, t)).toBe(
+      "Canceled today, 2:10 PM, by Sam Cole",
+    );
+    const noName = canceled.map((one) => ({ ...one, byName: null }));
+    expect(closedJobLine({ timeline: noName }, later, t)).toBe("Canceled today, 2:10 PM");
   });
 
   it("Given History, then who gave it to whom shows, and a person who left has no name", () => {

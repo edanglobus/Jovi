@@ -1,4 +1,5 @@
 import { Button, FilterPills, Input, Segmented } from "@jovi/ui/web";
+import type { RefObject } from "react";
 import { t } from "../../../i18n";
 import { type JobFilters, QUICK_VIEWS, withView } from "../jobs";
 import { type ListPill, pillOf, pillsOf, withPill } from "../list-look";
@@ -79,6 +80,7 @@ export function JobsPills({
   onFilters,
   onSearch,
   onOpenFilters,
+  filtersButton,
 }: {
   filters: JobFilters;
   me: string | null;
@@ -88,6 +90,8 @@ export function JobsPills({
   onFilters: (next: JobFilters) => void;
   onSearch: (text: string) => void;
   onOpenFilters: () => void;
+  /** Where the filters open. */
+  filtersButton: RefObject<HTMLButtonElement | null>;
 }) {
   return (
     <div className="jobs-pills">
@@ -109,7 +113,13 @@ export function JobsPills({
             onChange={(event) => onSearch(event.target.value)}
           />
         </div>
-        <Button variant="secondary" icon="sliders" onClick={onOpenFilters}>
+        <Button
+          ref={filtersButton}
+          aria-haspopup="dialog"
+          variant="secondary"
+          icon="sliders"
+          onClick={onOpenFilters}
+        >
           {t("jobs.openFilters")}
         </Button>
       </div>

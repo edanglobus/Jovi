@@ -89,12 +89,12 @@ function setup(answers: (Answer | "no_network")[]) {
 }
 
 describe("questionScreen", () => {
-  it('Given a loaded line, when the screen shows, then it has "Settle-up · <business>", "#<number> · <type>", "<amount>, your <percent>%", what they give or get, the three chips, the "What\'s wrong" field and "Send to <owner name>"', () => {
+  it('Given a loaded line, when the screen shows, then it has "Settle-up, <business>", "#<number>, <type>", "<amount>, your <percent>%", what they give or get, the three chips, the "What\'s wrong" field and "Send to <owner name>"', () => {
     const shown = screen();
 
     expect(shown).toMatchObject({
-      header: "Settle-up · Key Pro Locksmith",
-      title: "#1042 · Car lockout",
+      header: "Settle-up, Key Pro Locksmith",
+      title: "#1042, Car lockout",
       detail: "$210.00, your 35%",
       amount: "You get $73.50",
       noteLabel: "What's wrong",
@@ -111,7 +111,7 @@ describe("questionScreen", () => {
     const shown = (lineCents: number) => screen({ line: line({ lineCents }) }).amount;
 
     expect([shown(-9750), shown(8373), shown(0)]).toEqual([
-      "You give $97.50",
+      "You owe $97.50",
       "You get $83.73",
       "$0.00",
     ]);

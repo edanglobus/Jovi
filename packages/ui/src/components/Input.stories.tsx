@@ -20,7 +20,7 @@ export const States: StoryObj = {
       <Input
         label="Mobile"
         defaultValue="512-201-4410"
-        hint="Sarah Miller · 3 past jobs, last $180"
+        hint="Sarah Miller, 3 past jobs, last $180"
         hintEnd={<TextLink>Change name</TextLink>}
       />
       <Input label="Search jobs" hideLabel icon="search" placeholder="Search jobs" />

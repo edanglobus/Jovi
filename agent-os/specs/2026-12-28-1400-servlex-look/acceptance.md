@@ -37,7 +37,8 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 - [x] Given a job with no phone saved for its tech, then Call tech is not there
 - [x] Given a business with no techs, then "Who goes" and "Needs a tech" are nowhere (phone B899, web B904)
 - [x] Given Today on the web, when a job is dropped on a name or a name is picked in its row, then the tech is changed as by Change tech, with the same overlap question
-- [x] Given a row of Today or Jobs that is a moment old, when a tech is changed there, then the job is read again first: it asks if the tech has just left, and says the job changed, sending nothing, if the tech is there, lost the job or closed it
+- [x] Given a row of Today or Jobs that is a moment old, when a tech is changed there, then the job is read again first: it asks if the tech has left or is there, and says the job changed, sending nothing, if the tech lost the job or closed it
+- [x] Given a row of Today or Jobs whose tech is already there, then the tech can be changed in the row too, and it asks first; given a closed job, then not
 - [x] Given a drop fails, then the job goes back to its place and a sentence says why
 - [x] Given loading, an error, no connection and two businesses, then each shows as today's page does (phone B899, web B904)
 - [x] Given the owner has jobs of their own today, then "My jobs" is the first group, with how many are left and the next step as a button, and those jobs are in no other group (phone B924, web B904)
@@ -266,7 +267,7 @@ Each line becomes one test with the same words. Stage 1 is written out here. A r
 
 - [x] Given open and closed jobs, then only an open one can be chosen, and the box over the list chooses them all; Clear lets go of them and the keyboard goes on from the list
 - [x] Given two jobs are chosen, when a name is picked under Give to, then each is sent on its own and one message counts them
-- [x] Given one of the chosen has a tech on the way, then the others go and it asks about that one by name
+- [x] Given one of the chosen has a tech on the way or there already, then the others go and it asks about that one by name
 - [x] Given two jobs are chosen, when they are canceled, then it asks once and each is canceled with the reason
 - [x] Given one of them is refused, then only that one stays chosen, and the question says so
 - [x] Given a refused one leaves the list, as it was closed meanwhile, then the question still says so
@@ -363,7 +364,7 @@ Pictures `21-today-colors-phone.webp` ("Money", "Tech, money", "Tech, my month")
 - [x] Given a tech's line is pressed, then their page opens as today; given no right to settle, then no line has Settle; given old numbers, then Settle does nothing
 - [x] Given the settle-up day is known, then one line under the groups says it
 - [x] Given customers who didn't pay, then a red group says how many jobs, their sum and how long the longest waits, and opens Jobs to settle; with none, Jobs to settle is a plain line
-- [x] Given Settle is pressed, then the sheet is titled "Mike gives you $834.75", shows why line by line ("Mike took $150, keeps $52.50"), and has one button, "Mike paid me"; what it sends is as today
+- [x] Given Settle is pressed, then the sheet is titled "Mike owes you $834.75", shows why line by line ("Mike took $150, keeps $52.50"), and has one button, "Mike paid me"; what it sends is as today
 - [x] Given a tech's Money, then the tabs are Settle up and My month; the first says who owes whom by the business's name, why, and each job behind it, which they can ask about
 - [x] Given My month, then the month with its arrows, this week, the charts, and the ways to past settle-ups
 - [x] Given one tech's page, Insights, its parts and My week, then every card of today is there as a plain white card
@@ -551,3 +552,141 @@ Edan, 2026-12-30, of the web Today with no jobs: "where are all the bars (the bl
 - [x] Given the day by the hour, then it is one quiet block: from when the day is free, a line for each hour, the time now with a dot. A free hour says "Add a job at 2:00 PM" when it is pointed at or has the focus; a touch screen shows its plus
 - [x] Given a window of 1280x720 or more, then the page of an empty day doesn't scroll; a long day scrolls inside its block
 - [x] Given a job's row on Today or in Jobs, then a press anywhere on it opens the job; its own buttons keep doing their own thing
+
+## A day is 24 hours, and the steps always show (B954)
+
+Edan, 2026-12-30: "Make the calendar scrollable until midnight, a day is 24 hours, take reference from Google Calendar", "Also in today calendar", "in the web, with tech and without", "show always all of the status bars but only when the number inside them is above 0 they are on bold". Pictures 52 to 55.
+
+- [x] Given Day in the calendar (web, phone), the day beside New job or the day on web Today, then it goes from 12 AM to 12 AM and scrolls inside its own block, names and hours in place
+- [x] Given it opens, then today starts two hours before now, another day at its first job, a day with none at 8 AM; a new read of the same day leaves it where the person put it
+- [x] Given the team's day on web Today, then ten hours show, two arrows and the trackpad move all the lines together, and a bar says where in the day it is
+- [x] Given a tech alone, then the same for their own day
+- [x] Given web Today, then the five steps always show; one with 0 jobs is light and can't be pressed, one above 0 is solid and bold
+
+## The whole team fits the calendar (B955)
+
+Pictures 15, 38 and 43, approved 2026-12-30.
+
+- [x] Given Day on a window from 600 px, then five columns fit next to each other, all as wide; more people scroll sideways
+- [x] Given two or more done jobs at the same time, then they are one light "3 done"; a press shows their names, and a name opens its job
+- [x] Given open jobs at the same time with no room side by side, then one "2 jobs" with the time; a press shows both
+- [x] Given a block, then it says the name, the time and the work; in a narrow column the name and the time. The step is its color, the tooltip and what a screen reader says
+- [x] Given today, then over each tech "Free now" or "Free from 11:15 AM", in a narrow column "Free 11:15"; another day says how many jobs
+- [x] Given Week, then a job is one line, a day shows four and "3 more" (five when it is only one more), and the done ones are one line
+
+## New job on the web: empty each time, and one card (B956)
+
+Pictures 20, 29 and 34, approved 2026-12-30. Edan, 2027-01-01: closing New job resets the customer, and New customer comes first.
+
+- [x] Given something is typed, when New job closes (Cancel, the cross, Esc, outside), then "New job closed" shows with Undo, and the next one opens empty; Undo brings everything back
+- [x] Given nothing was typed, then it closes and says nothing
+- [x] Given a name or a part of a number, then New customer is the first line with what was typed, and Enter takes it; a whole number of someone saved puts them first
+- [x] Given a customer, then one row with name, number and address and one Change, which opens the fields
+- [x] Given they have a job that is not over, then it says when right away, with Open it in a new tab
+- [x] Given a picked free spot, then over the hours "Dana, free from 11:15 AM", and the button says "Send to Dana"; a busy one is said in orange
+- [x] Given the last questions, then price, the job's own questions and Before you go in are rows of one white card
+
+On the phone (pictures 20 and 29):
+
+- [x] Given New job opens, then it is empty; a job left half typed waits in Not finished
+- [x] Given something is typed in the search, then New customer is the first line
+- [x] Given a customer, then one card with name, number and address and one Change: first the address, then Search again
+- [x] Given they have a job that is not over, then it says when before a second one is made
+- [x] Given the rest, then the times slide in one row, and one card says who goes and the price, each with Change
+- [x] Given Change on who goes, then one list has everyone free, the person, nobody yet, and each tech with "Free now" or what they are on
+- [x] Given the only other tech is busy, or the techs can't be read, then the row still says so, with Change or Try again
+- [x] Given the words "Send to Mike" and "Free now", then both looks say them (the same words as the web)
+- [x] Given More, then Urgent is first and a switch, and apartment, email and tax are rows of one card
+
+## More on a laptop's screen (B961)
+
+Edan, 2027-01-01: "now i just opened my laptop and the screen look like it is in closeup, can you fix this that a user will be able to see more in the screen?"
+
+- [x] Given a computer in the new look, then words, rows, buttons and gaps are smaller on every page: at 1280 x 620 Jobs shows 15 jobs (it was 9) and Customers 11 (it was 7). Edan, the same day, of 13 jobs: "Do it a little smaller"
+- [x] Given small words, then none is under 11 px
+- [x] Given the Calendar, then an hour is 50 px high (it was 64)
+- [x] Given a tablet, a phone, or the look of today, then the sizes stay
+
+## Giving, doing and closing a job (B957)
+
+Approved pictures 17, 24 to 26, 30 to 32, 35 and 36. The phone first, the web after it.
+
+- [x] Given a job on the way, then the step it is at is bold on its line, the next one is a gray dot (web and phone)
+- [x] Given a tech who is late, when the owner opens the job, then one card says who, how late, when it was due and when they left, with "Tell Grace" (a written message in the phone's own app, which the owner sends) and "Change the tech"; the job and the street stay under the name, and nothing is said twice
+- [x] Given a closed job that is not paid, then the first card says "Grace owes you" with the amount and when it closed, with Send invoice beside it
+- [x] Given How did they pay, then Cash, Card, Zelle, Venmo, Check and Not paid yet are six buttons in that order, everywhere the phone asks, and there is no Other
+- [x] Given a tech who was paid in cash, when the job is closed, then the blue page says how much cash is with them and how much of it is for the business
+- [x] Given an offer, then it says "fits your day" in green where nothing is in the way, no miles, and Take it is the wider button. A day that could not be read says nothing
+- [x] Given a list of who can take a job (web and phone), then who can go first is on top with "Free first", and each one says "Free now", "Free at 2:15 PM" or "Free from 11:15 AM"; the person's own row comes after whoever is free as soon
+- [x] Given the web asks how they paid (closing, Mark paid, an invoice), then it is the phone's buttons in the phone's order. Mark paid has the amount in its question; its field opens with "The amount was different", and the gray button says "Pick how they paid"
+- [x] Given Assign on Today or in the Calendar of the web, then the job's panel opens with who can take it, the same as from Jobs
+- [x] Given the owner sends a new job, when Today shows, then "Waiting for an answer" is the first group with that job on top, lit for two seconds, with who was asked; the message says "Sent to Mike" with Undo
+- [x] Given Starts is pressed on the phone's Edit job, when the sheet opens, then the day's 24 hours show in Morning, Afternoon and Evening (today: from the next hour) with who is free for the job's length, without who is off; an hour with nobody says so in red and can still be picked; Another time takes any minute
+- [ ] "You keep" on the tech's page before they arrive: needs the database (B962)
+
+## Money, Customers, Team, Find, invite and notifications (B958)
+
+Money on the web (pictures 12 and 37):
+
+- [x] Given Money opens, then the blue bar says what the techs owe (else what you owe, else what customers owe, else "All settled"), from how many jobs and the settle-up day; beside it what you owe, what customers didn't pay and the jobs to settle. What is not read or not theirs to see is not there
+- [x] Given the techs, then there is one list, the largest amount first: each row says the jobs and who owes, its amount and Settle on one line; a settled tech stays as a row with no amount
+- [x] Given customers who didn't pay, then they are on the page, the longest wait first, with Mark paid; more than five open with one press
+- [x] Given a tech or Settle is pressed, then the panel's title says who owes how much once, the jobs come first with the tech's name in them and add up, and the button is at the bottom with one line on what it does. The words are "owes you" and "You owe", never "gives"
+
+Customers, Team and Find on the web, and the phone's Today:
+
+- [x] Given Team on the web, then each row says where the tech is now in the color of the step, their day on one line of 24 hours, and what they owe; in a phone's window the place stands under the name
+- [x] Given Find or the bell, then what needs the owner is first, with Assign on it; a notice never has the customer's name
+- [x] Given Invite a tech, then the real share of the business is the first choice and it says what the tech gets
+- [x] Given the phone's Today with no jobs, loading or offline, then the blue card, the steps and the money stay where they are. Offline is one line on every tab, and what waits for a connection is a list
+
+## Swiping and My schedule on the phone (B929, B949)
+
+- [x] Given a job in a list, when it is swiped, then at most two buttons show, with words; no money moves by a swipe alone, and each button is also on the job's page
+- [x] Given the first days, then one line says that a job can be swiped, until "Got it"
+- [x] Given My schedule, then seven days start today, a job still open from before is on top, the free time between two jobs is a line, and it never says that the day is over
+
+## Account, set-up, estimate, invoice, Insights (B959)
+
+- [x] Given Edit job, Look back, the first Insights, New estimate, an invoice or set-up on the web, then they match pictures 40, 42, 49 and 50
+- [x] Given the phone's log in, create account, business and account forms, then the fields are rows of white cards, and the main button is at the foot
+
+## Choosing several jobs on the phone (B943)
+
+- [x] Given Jobs, when Choose is pressed, then only open jobs show, each with a square; the button says how many: "Give 2 jobs"
+- [x] Given jobs were chosen, then Give lists who can take all of them, Time moves them, and Cancel jobs asks for one reason first. A job that could not be changed is named, the others are done
+
+## Filters on the web (B945)
+
+- [x] Given Filters, then When, Where it stands, Who did it and How they paid are side by side, and the button says how many jobs will show
+- [x] Given Pick days, then two months show, a first and a last day are picked with the mouse or the keys, and the list shows the jobs of those days
+
+## The review of the built look (B960)
+
+- [x] Given any page of the web at 1280 and 390 and any of the phone's 77 screens, in Light and Dark, then titles, cards and words start on the same lines, and one thing has one name on web and phone
+- [x] Given words in one line, then commas are between them, not dots; a job is "Rekey #1042" everywhere; the phone says "press"
+- [x] Given a page of the phone still reads, then it shows the shape of its rows; a screen reader hears what loads
+- [x] Given a button in a row of a table or a list, then it is light blue: Assign, Settle up, Mark paid
+
+## An owner's own job (B992)
+
+- [x] Given a job the signed-in owner does, when a list, a job's page, Calendar, a customer, Money or Insights names who has it, then it says "Owned by you", and the fact is called "Who", not "Tech"
+- [x] Given such a job, then no share, no "You keep" and no "owes" line shows: all of it goes to the business, also in the questions and words of closing it
+- [x] Given Insights, then the owner's own jobs are a row with no split, and no title calls the owner a tech
+
+## Customer emails say more (B946)
+
+- [x] Given the on the way, receipt and review request emails, then each starts "Hi Grace," with the first name only, or "Hi," with no name
+- [x] Given a tech on the way, then the email says "Dani is on the way to you.", the work, the street and the planned time, as far as each is known, and a phone gets a "Call" button
+- [x] Given a receipt, then it says how it was paid and the day ("Paid by card, Dec 17, 2026"), and lists the job, the tax when there is one, and the total
+- [x] Given a review request, then its subject is "How did it go with Dani?" and it asks "Are you happy with the work?"; "Something not right? Reply to this email" shows only when someone reads the answer
+- [x] Given an invoice email, then it says which street the work was at
+- [x] Given the three reads, then only the API can call them, as before, and the log has no name, address or phone
+
+## What a tech keeps, before they start (B962)
+
+Picture 24. The offer has said it since B900.
+
+- [x] Given the tech's job with a price told, when they open it from Accepted on, then "You keep $56" stands under the price in green, split by the API with no parts
+- [x] Given no price, an owner's own job or no answer, then the row is not there and nothing says an error
+- [x] Given a tech before Arrived, then only the preview answers: closing the job still needs Arrived

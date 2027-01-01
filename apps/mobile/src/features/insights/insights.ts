@@ -252,8 +252,8 @@ function jobTypesCard(data: OwnerInsights) {
   };
 }
 
-function techsCard(data: OwnerInsights) {
-  const card = words.techsCard(data);
+function techsCard(data: OwnerInsights, me: string | null) {
+  const card = words.techsCard(data, me);
   if (!card) return null;
   return {
     ...card.head,
@@ -307,7 +307,7 @@ const partRows = (data: OwnerInsights) =>
     href: `/insights/parts/${part}?month=${data.month}` as const,
   }));
 
-function monthBody(data: OwnerInsights, stale: string | null) {
+function monthBody(data: OwnerInsights, stale: string | null, me: string | null) {
   const isEmpty = hasNoJobs(data);
   return {
     kind: "month" as const,
@@ -317,7 +317,7 @@ function monthBody(data: OwnerInsights, stale: string | null) {
     numbers: isEmpty ? null : words.numberItems(data),
     went: wentCard(data),
     jobTypes: isEmpty ? null : jobTypesCard(data),
-    techs: isEmpty ? null : techsCard(data),
+    techs: isEmpty ? null : techsCard(data, me),
     busy: isEmpty ? null : busyCard(data),
     parts: isEmpty ? [] : partRows(data),
   };
@@ -330,11 +330,12 @@ interface FirstJobsInput {
   stale: string | null;
   canAddJob: boolean;
   now: Date;
+  me: string | null;
 }
 
 /** Fewer than 10 jobs ever: the jobs, and how many to go. */
-function firstJobsBody({ data, first, stale, canAddJob, now }: FirstJobsInput) {
-  const { kept, jobs, next } = words.firstJobsCards(first, data.timeZone, now);
+function firstJobsBody({ data, first, stale, canAddJob, now, me }: FirstJobsInput) {
+  const { kept, jobs, next } = words.firstJobsCards(first, data.timeZone, now, me);
   return {
     kind: "first" as const,
     stale,
@@ -355,9 +356,19 @@ export interface InsightsInput {
   canOpen: boolean;
   canAddJob: boolean;
   now: Date;
+  /** The signed-in person: their own jobs are the business's. */
+  me?: string | null;
 }
 
-export function insightsPage({ read, month, current, canOpen, canAddJob, now }: InsightsInput) {
+export function insightsPage({
+  read,
+  month,
+  current,
+  canOpen,
+  canAddJob,
+  now,
+  me = null,
+}: InsightsInput) {
   if (!canOpen || isRefused(read.data)) return { month: null, running: null, body: refused() };
   const data = dataOf(read);
   const running = data?.isRunning ? data.month : current;
@@ -367,8 +378,8 @@ export function insightsPage({ read, month, current, canOpen, canAddJob, now }: 
   const first = data.firstJobs;
   // The first jobs are of all months, so no arrows.
   return first
-    ? { month: null, running, body: firstJobsBody({ data, first, stale, canAddJob, now }) }
-    : { month: steps, running, body: monthBody(data, stale) };
+    ? { month: null, running, body: firstJobsBody({ data, first, stale, canAddJob, now, me }) }
+    : { month: steps, running, body: monthBody(data, stale, me) };
 }
 
 /** A row of the card with what to act on (money-to-act-on.ts, customers-back.ts). */

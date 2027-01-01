@@ -7,13 +7,15 @@ import {
   type FreeTech,
   firstNameOf,
   formatTime,
-  freeFirst,
   freeToOffer,
   isFreeTech,
+  soonestFirst,
   waitsForTech,
+  whenFree,
 } from "@jovi/shared";
 import { personName, t } from "../../i18n";
-import { lengthText, overlapDialog, shortTime, timeSpan } from "../job-time";
+import { lengthText, overlapDialog, timeSpan } from "../job-time";
+import { timeText } from "../job-words";
 import { offThroughText } from "../time-off";
 import { failureText } from "./failure";
 import type { WhoRead } from "./read";
@@ -131,15 +133,19 @@ function subtitleOf(data: WhoRead, now: Date): string {
     : t("whoTakesIt.subtitle", words);
 }
 
-function timeWords(tech: FreeTech, { free, job }: WhoRead): string {
+function timeWords(tech: FreeTech, { free, job }: WhoRead, now: Date): string {
   if (tech.current) return t("whoTakesIt.hasJob");
   if (isFreeTech(tech)) {
     return job.scheduledAt === null
       ? t("whoTakesIt.freeNow")
-      : t("whoTakesIt.freeAt", { time: shortTime(new Date(free.start), free.timeZone) });
+      : t("whoTakesIt.freeAt", { time: timeText(free.start, free.timeZone) });
   }
   if (tech.offUntil) return offThroughText(tech.offUntil);
   if (tech.clashes.length === 0) return t("whoTakesIt.busyThen");
+  const then = whenFree(tech, free.start, now);
+  if (then && "time" in then) {
+    return t("whoTakesIt.freeFrom", { time: timeText(then.time.toISOString(), free.timeZone) });
+  }
   const starts = tech.clashes.map(({ start }) => Date.parse(start));
   const ends = tech.clashes.map(({ start, minutes }) => Date.parse(start) + minutes * MINUTE_MS);
   const [from, to] = [new Date(Math.min(...starts)), new Date(Math.max(...ends))];
@@ -151,22 +157,25 @@ function jobsWords(count: number, today: boolean): string {
   return t(today ? "whoTakesIt.jobsToday" : "whoTakesIt.jobsThatDay", { count });
 }
 
-function lineOf(tech: FreeTech, data: WhoRead, send: SendState, today: boolean): string {
+function lineOf(tech: FreeTech, data: WhoRead, send: SendState, now: Date): string {
   const { job, unavailableIds } = data;
   const parts = [
-    timeWords(tech, data),
-    isFreeTech(tech) && jobsWords(tech.jobsThatDay, today),
+    timeWords(tech, data, now),
+    isFreeTech(tech) && jobsWords(tech.jobsThatDay, isToday(data, now)),
     unavailableIds.includes(tech.id) && t("whoTakesIt.noOffers"),
     job.openOffers.some((offer) => offer.techId === tech.id) && t("whoTakesIt.hasOffer"),
     job.declinedTechIds.includes(tech.id) && t("whoTakesIt.declined"),
     send.refused.includes(tech.id) && t("whoTakesIt.refused"),
   ];
-  return parts.filter(Boolean).join(" · ");
+  return parts.filter(Boolean).join(", ");
 }
 
-const holderFirst = (techs: readonly FreeTech[]) => [
+const holderFirst = (techs: readonly FreeTech[], me: string | null) => [
   ...techs.filter((tech) => tech.current),
-  ...freeFirst(techs.filter((tech) => !tech.current)),
+  ...soonestFirst(
+    techs.filter((tech) => !tech.current),
+    me,
+  ),
 ];
 
 /** The row's button; none for who has the job already. */
@@ -182,13 +191,12 @@ function assignOf(tech: FreeTech, isMove: boolean, { sending, isDone }: SendStat
   };
 }
 
-function rowsOf(data: WhoRead, send: SendState, now: Date): TechRow[] {
-  const today = isToday(data, now);
+function rowsOf(data: WhoRead, send: SendState, now: Date, me: string | null): TechRow[] {
   const isMove = isHeld(data.job.status);
-  return holderFirst(data.free.techs).map((tech) => ({
+  return holderFirst(data.free.techs, me).map((tech) => ({
     id: tech.id,
     name: tech.name,
-    line: lineOf(tech, data, send, today),
+    line: lineOf(tech, data, send, now),
     tone: isFreeTech(tech) || tech.current ? "neutral" : "warning",
     assign: assignOf(tech, isMove, send),
   }));
@@ -275,57 +283,53 @@ function noteOf({ job, free }: WhoRead, selfId: string | null, isMove: boolean):
   return t(job.techId === selfId ? "whoTakesIt.moveNoteSelf" : "whoTakesIt.moveNote");
 }
 
-/** "I'll take it" stands last, and who is free first says so. */
+/** "Free first, no jobs today": when they are free is the job's own time, and the page says it. */
+const firstLine = (line: string) => {
+  const [, ...rest] = line.split(", ");
+  return [t("jobPage.firstFree"), ...rest].join(", ");
+};
+
+/** Who can go first is on top and says so; the person themselves is "I'll take it". */
 function pageRows(rows: TechRow[], data: WhoRead, selfId: string | null): TechRow[] {
   const free = data.free.techs.filter(isFreeTech).map(({ id }) => id);
-  const own = rows.filter(({ id }) => id === selfId);
-  const others = rows.filter(({ id }) => id !== selfId);
-  return [
-    ...others.map((row, index) => ({
+  return rows.map((row, index) => {
+    const isMe = row.id === selfId;
+    const words = isMe
+      ? { label: t("jobPage.take"), spoken: t("jobPage.takeIt") }
+      : { label: t("jobPage.give"), spoken: t("jobPage.giveTo", { name: row.name }) };
+    return {
       ...row,
+      ...(isMe && { title: t("jobPage.me") }),
       ...(index === 0 &&
-        others.length > 1 &&
+        rows.length > 1 &&
         free.includes(row.id) && {
-          line: [t("jobPage.firstFree"), row.line].join(" · "),
+          line: firstLine(row.line),
           tone: "good" as const,
         }),
-      assign: row.assign && {
-        ...row.assign,
-        variant: "secondary" as const,
-        label: t("jobPage.give"),
-        spoken: t("jobPage.giveTo", { name: row.name }),
-      },
-    })),
-    ...own.map((row) => ({
-      ...row,
-      title: t("jobPage.me"),
-      assign: row.assign && {
-        ...row.assign,
-        variant: "secondary" as const,
-        label: t("jobPage.take"),
-        spoken: t("jobPage.takeIt"),
-      },
-    })),
-  ];
+      assign: row.assign && { ...row.assign, variant: "secondary" as const, ...words },
+    };
+  });
 }
 
-/** The first rows, and the person's own at the end when they can take it. */
+/** The first rows, and the person's own among them when they can take it. */
 export function shownRows(rows: TechRow[], most: number): TechRow[] {
   if (rows.length <= most + 1) return rows;
-  const own = rows.slice(-1).filter(({ title }) => title);
-  return [...rows.slice(0, most - own.length), ...own];
+  const first = rows.slice(0, most);
+  const own = rows.slice(most).filter(({ title }) => title);
+  return [...first.slice(0, most - own.length), ...own];
 }
 
 function listView(data: WhoRead, { send, selfId, now, isInPage }: ViewInput): ListView {
   const move = moveOf(data, send, selfId);
   const offer = move ? null : offerOf(data, send, selfId);
+  const rows = rowsOf(data, send, now, selfId);
   return {
     kind: "list",
     title: t(move ? "whoTakesIt.changeTitle" : "whoTakesIt.title"),
     note: noteOf(data, selfId, move !== null),
     move,
     subtitle: subtitleOf(data, now),
-    rows: isInPage ? pageRows(rowsOf(data, send, now), data, selfId) : rowsOf(data, send, now),
+    rows: isInPage ? pageRows(rows, data, selfId) : rows,
     offer,
     noOffer: offer || move ? null : t("whoTakesIt.noOffer"),
     problem: send.failed

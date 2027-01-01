@@ -154,6 +154,34 @@ const rowOf = (item: JobsTableRow, businesses = owner) => {
 };
 const labels = (businesses: BusinessActions, on: TabFilters, needsYouJobs?: number) =>
   jobsChips(ctx, businesses, on, needsYouJobs).map((chip) => chip.label);
+describe("a row's swipe (B929)", () => {
+  const swiped = (item: JobsTableRow, businesses = owner) =>
+    rowOf(item, businesses).swipe.map(({ id, label }) => [id, label]);
+
+  it("Given a job with a tech, then its customer by name and Change tech, never more", () => {
+    expect(swiped(late)).toEqual([
+      ["customer", "Call Linda"],
+      ["change", "Change tech"],
+    ]);
+  });
+
+  it("Given a canceled job, one from a file or a job with no customer, then no call", () => {
+    for (const parts of [
+      { status: "canceled" as const },
+      { imported: true },
+      { customerName: null },
+    ])
+      expect(swiped({ ...late, needsYou: null, ...parts }).map(([id]) => id)).not.toContain(
+        "customer",
+      );
+  });
+
+  it("Given someone who may not see customers, then no call", () => {
+    const some = roles(OWNER.filter((action) => action !== "customer.view"));
+    expect(swiped(late, some).map(([id]) => id)).not.toContain("customer");
+  });
+});
+
 const chipsOn = (on: TabFilters) =>
   jobsChips(ctx, owner, on, 0)
     .filter((chip) => chip.on)
@@ -260,6 +288,13 @@ describe("the list", () => {
     expect(driving).toMatchObject({ line: "Carlos, on the way for 1 h 5 min", tone: "warning" });
   });
 
+  it("Given the owner's own job that is late or not closed, then it says it is theirs, not their name", () => {
+    const own = (item: JobsTableRow) => rowOf({ ...item, techId: me.userId });
+
+    expect(own(late)).toMatchObject({ line: "Owned by you, 40 min late", tone: "error" });
+    expect(own(notClosed)).toMatchObject({ line: "Dec 21, you didn't close it" });
+  });
+
   it("Given a job from an earlier day that is not closed, then the line says the day and who didn't close it", () => {
     const row = rowOf(notClosed);
 
@@ -300,7 +335,7 @@ describe("the list", () => {
   it("Given a job without a customer name, then the title is the job type and number", () => {
     const row = rowOf({ ...noTech, customerName: null });
 
-    expect(row.title).toBe("Car key · #1042");
+    expect(row.title).toBe("Car key #1042");
   });
 });
 
@@ -453,7 +488,7 @@ describe("chips, search and filters", () => {
       "This week",
       "Dani",
       "Cash",
-      "Filters · 3",
+      "Filters, 3",
     ]);
   });
 

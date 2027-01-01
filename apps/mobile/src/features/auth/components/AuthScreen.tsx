@@ -19,6 +19,8 @@ export function AuthScreen({
   /** A link under the subtitle, e.g. Edit. */
   subtitleEnd?: ReactNode;
   children: ReactNode;
+  /** The button, and what belongs to it. */
+  footer?: ReactNode;
 }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();

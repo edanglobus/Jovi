@@ -1,14 +1,22 @@
-import { type Calendar, type JobStatus, nowLine, type TimeOff, type TodayTech } from "@jovi/shared";
-import { CalendarDay, CalendarWeek, DotLegend } from "@jovi/ui/web";
+import {
+  type Calendar,
+  dayOpensAt,
+  GRID_HOURS,
+  type JobStatus,
+  nowLine,
+  type TimeOff,
+  type TodayTech,
+} from "@jovi/shared";
+import { CalendarDay, type CalendarGroupWords, CalendarWeek, DotLegend } from "@jovi/ui/web";
+import { t } from "../../../i18n";
 import { headStatus } from "../../jobs";
 import { usePhoneWindow } from "../../ui";
 import type { PreviewBlock } from "../assign";
 import { dayView, type JobActions, weekView } from "../blocks";
 import {
   type CalendarView,
+  dayHourLabels,
   dayTitle,
-  gridHours,
-  hourLabel,
   timeLabel,
   weekHeads,
   weekTitle,
@@ -17,6 +25,12 @@ import type { CalendarLook } from "../calendar-look";
 import type { HeldPicks } from "../hooks/use-list-picks";
 import type { SlotActions } from "../slot";
 import { CalendarPhoneList } from "./CalendarPhoneList";
+
+const GROUP_WORDS: CalendarGroupWords = {
+  done: (count) => t("calendar.done", { count }),
+  jobs: (count) => t("calendar.count.jobs", { count }),
+  more: (count) => t("calendar.more", { count }),
+};
 
 /** One status of each word, as a job moves. */
 const LEGEND: JobStatus[] = ["new", "accepted", "on_the_way", "arrived", "done", "canceled"];
@@ -55,18 +69,17 @@ export function CalendarGrid(props: CalendarGridProps) {
     );
   }
   if (view === "day") {
-    const hours = gridHours(calendar, now);
     const minute = nowLine(now, from, timeZone);
     return (
       <CalendarDay
         label={dayTitle(from)}
-        fromHour={hours.from}
-        hours={Array.from({ length: hours.to - hours.from + 1 }, (_, i) =>
-          hourLabel(hours.from + i),
-        )}
+        fromHour={GRID_HOURS.from}
+        hours={dayHourLabels()}
+        opensAt={dayOpensAt(calendar, now)}
         now={minute === null ? undefined : { minute, label: timeLabel(minute) }}
         columns={dayView(props, actions, slots)}
         isPlain={props.look !== undefined}
+        groupWords={props.look && GROUP_WORDS}
         isFull={props.look !== undefined}
       />
     );
@@ -81,7 +94,7 @@ export function CalendarGrid(props: CalendarGridProps) {
     rows: weekView(props, actions),
   };
   // In the new look each card says its step.
-  if (props.look) return <CalendarWeek {...week} isPlain isFull />;
+  if (props.look) return <CalendarWeek {...week} groupWords={GROUP_WORDS} isPlain isFull />;
   return (
     <div style={{ display: "grid", gap: "var(--space-xl)" }}>
       <CalendarWeek {...week} />

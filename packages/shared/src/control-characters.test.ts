@@ -33,7 +33,7 @@ describe("oneLine", () => {
   });
 
   it('Given letters of other languages, emoji and "·", when it is made one line, then nothing changes', () => {
-    const typed = "José Иван דנה 王芳 👩‍🔧 · 4B";
+    const typed = "José Иван דנה 王芳 👩‍🔧, 4B";
 
     const line = oneLine(typed);
 

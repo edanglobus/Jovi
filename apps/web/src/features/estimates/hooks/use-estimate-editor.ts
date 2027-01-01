@@ -16,6 +16,7 @@ import {
   type HandDecisionWay,
   hasMoved,
   isBlankEstimateLine,
+  isPricedSaved,
   markedEstimate,
   pricedAmountsChanged,
   saveDraftOver,
@@ -86,6 +87,13 @@ export function useEstimateEditor({
   const shown = isEditing ? base : counting;
   const actions = estimateActions(shown, { jobOpen: jobOpen || changed, canDecide });
 
+  const typedBody = changed ? checkEstimateForm(form) : null;
+  /** What is typed is saved already, said another way ("220" and "$220.00"). */
+  const isSaved =
+    typedBody?.ok === true &&
+    base?.validDays === typedBody.body.validDays &&
+    isPricedSaved(typedBody.body, base);
+
   const marked = jobOpen ? markedEstimate(held) : null;
   const canResend =
     email !== null && estimateActions(marked, { jobOpen, canDecide }).includes("resend");
@@ -145,26 +153,36 @@ export function useEstimateEditor({
   }
 
   /** An answer takes the place of what was held; text typed since it was sent stays. */
-  async function hold(answer: Estimate, previous: Estimate | null, sent?: EstimateForm) {
+  async function hold(
+    answer: Estimate,
+    previous: Estimate | null,
+    sent?: EstimateForm,
+    isAsTyped = false,
+  ) {
     // A read asked before the write must not land over it.
     await client.cancelQueries({ queryKey: query.queryKey });
     if (!isAlive()) return;
     client.setQueryData(query.queryKey, { newest: answer, previous });
-    text.landed(answer, sent);
+    text.landed(answer, sent, isAsTyped);
   }
 
   /** Saves over the estimate the typed text started from; null when that one moved. */
-  async function saveOver(from: Estimate, sent: EstimateForm, body: EstimateFormBody) {
+  async function saveOver(
+    from: Estimate,
+    sent: EstimateForm,
+    body: EstimateFormBody,
+    isAsTyped: boolean,
+  ) {
     const result = await saveDraftOver({ read: readNow, edit: calls.editDraft, from, body });
     if (result.kind === "changed") setNotice({ kind: "conflict" });
     if (result.kind !== "saved") return null;
     const { newest, previous } = result.held;
-    if (newest) await hold(newest, previous, sent);
+    if (newest) await hold(newest, previous, sent, isAsTyped);
     return newest;
   }
 
   /** Saves what is typed; null when it was not saved, and the page says why. */
-  async function save(): Promise<Estimate | null> {
+  async function save(isAsTyped = false): Promise<Estimate | null> {
     const now = text.typedNow();
     if (!now) return null;
     const body = text.checked(now.form);
@@ -173,10 +191,10 @@ export function useEstimateEditor({
       const answer = await keys.withKey(["create", body], (key) =>
         calls.createDraft(jobId, body, key),
       );
-      await hold(answer, null, now.form);
+      await hold(answer, null, now.form, isAsTyped);
       return answer;
     }
-    return saveOver(now.base, now.form, body);
+    return saveOver(now.base, now.form, body, isAsTyped);
   }
 
   /** The saved estimate a check may ask about, with nothing left unsaved. */
@@ -189,6 +207,7 @@ export function useEstimateEditor({
   const saysChanged = () => setNotice({ kind: "refused", line: t("estimates.refused.changed") });
 
   const askSend = async () => {
+    if (isSaved) text.drop();
     const isUnchanged = text.typedNow() === null;
     const estimate = await savedToAsk();
     if (!estimate || !isAlive()) return;
@@ -214,6 +233,7 @@ export function useEstimateEditor({
   };
 
   const askDecision = async (decision: EstimateDecision) => {
+    if (isSaved) text.drop();
     const estimate = await savedToAsk();
     if (!estimate || !isAlive()) return;
     setWay(null);
@@ -288,12 +308,19 @@ export function useEstimateEditor({
     /** Something to price: a blank line is dropped on save. */
     hasItems: form.lines.some((line) => !isBlankEstimateLine(line)),
     /** Unsaved text. */
-    changed,
+    changed: changed && !isSaved,
+    /** It can be saved as it is: no field has a problem. */
+    isReady: typedBody?.ok === true,
     /** The held amounts don't fit the form. */
     amountsStale: changed && pricedAmountsChanged(form, base, rate),
     onSave: () =>
       run(async () => {
         await save();
+      }),
+    /** The draft saves itself (B959). */
+    onSaveQuietly: () =>
+      run(async () => {
+        await save(true);
       }),
     onShowSaved: () =>
       run(async () => {

@@ -298,7 +298,7 @@ describe("get started card", () => {
     await open();
 
     const bar = card()?.querySelector('[role="progressbar"]');
-    expect(callsOf("getGetStarted")).toEqual([{ query: { businessId: A, steps: "needed" } }]);
+    expect(callsOf("getGetStarted")).toEqual([{ query: { businessId: A, steps: "with_address" } }]);
     expect(words(card())).toContain("2 of 5 done");
     expect(bar?.getAttribute("aria-valuenow")).toBe("2");
     expect(bar?.getAttribute("aria-valuemax")).toBe("5");
@@ -310,7 +310,7 @@ describe("get started card", () => {
   });
 
   // B537. Spec: agent-os/specs/2026-12-23-2030-business-keeps-trade
-  it('Given the web\'s Today, when it reads get started, then it asks with `steps=needed`; given 3 steps come, then the card shows 3, "1 of 3 done" and Start on Create a job', async () => {
+  it('Given the web\'s Today, when it reads get started, then it asks with `steps=with_address`; given 3 steps come, then the card shows 3, "1 of 3 done" and Start on Create a job', async () => {
     const three = ["job_types_and_split", "create_job", "close_job"] as const;
     world.started = () =>
       ok({
@@ -324,7 +324,7 @@ describe("get started card", () => {
     await open();
 
     const starts = steps().filter((one) => texts(one).includes("Start"));
-    expect(callsOf("getGetStarted")).toEqual([{ query: { businessId: A, steps: "needed" } }]);
+    expect(callsOf("getGetStarted")).toEqual([{ query: { businessId: A, steps: "with_address" } }]);
     expect(steps().map((one) => TITLES.find((title) => texts(one).includes(title)))).toEqual([
       "Job types and split",
       "Create a job",
@@ -443,6 +443,20 @@ describe("get started card", () => {
 });
 
 describe("get started: each step opens its screen", () => {
+  // Spec: agent-os/specs/2027-01-01-2230-first-steps-address
+  it("Given the business has no address, then its step says why and opens the address in Settings", async () => {
+    world.started = () =>
+      ok({
+        ...checklist(TWO_DONE),
+        steps: [{ key: "add_address", done: false }, ...checklist(TWO_DONE).steps],
+      });
+
+    await open();
+
+    expect(hrefOf("Business address")).toEqual(["/settings?edit=address"]);
+    expect(words(card())).toContain("Customer emails are sent only with it");
+  });
+
   it("Given Get started's first step, then it opens `/settings/job-types`, not setup; invite opens `/setup/invite` with this business's id", async () => {
     world.started = () => ok(checklist([]));
 

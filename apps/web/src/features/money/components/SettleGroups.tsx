@@ -1,18 +1,24 @@
-// The balances in the new look (B913, design/v4/servlex-look): who owes the business on one side, whom it owes
-// on the other. A line opens the tech; Settle opens the step that says who pays.
-import { balanceTotals, type ListedBalance } from "@jovi/shared";
-import { Button, EmptyState, GroupCard, ListRow } from "@jovi/ui/web";
+// The techs in the new look (B958, design/v4/servlex-look picture 12): one row each, which says who owes. A row
+// opens the tech; Settle opens the step that says who pays.
+import type { JobsToSettle, ListedBalance } from "@jovi/shared";
+import { Button, ButtonLink, GroupCard, ListRow } from "@jovi/ui/web";
 import { personName, t } from "../../../i18n";
-import { objects } from "../../brand";
-import { amountText, moneyCards } from "../money";
+import { useUserId } from "../../auth";
+import { AppLink } from "../../ui";
+import { toSettleRow } from "../jobs-to-settle";
+import { amountText } from "../money";
+import { openFirst, techLine } from "../money-look";
 import { rowName } from "../questions";
+import { JOBS_TO_SETTLE_HREF } from "../url";
 import "../money.css";
 
 export type SettleGroupsProps = {
   balances: ListedBalance[];
+  list: JobsToSettle | undefined;
+  timeZone: string;
   disputed: ReadonlySet<string>;
   selectedId: string | null;
-  /** Without it no line has the button. */
+  /** Without it no row has the button. */
   canSettle: boolean;
   /** False while offline or stale: the button stays but does nothing. */
   canSend: boolean;
@@ -20,90 +26,64 @@ export type SettleGroupsProps = {
   onSettleUp: (techId: string) => void;
 };
 
-function SettleLine({ tech, view }: { tech: ListedBalance; view: SettleGroupsProps }) {
-  const { techId, balanceCents, jobs } = tech;
+function TechRow({ tech, view }: { tech: ListedBalance; view: SettleGroupsProps }) {
+  const { techId, balanceCents } = tech;
   const name = personName(tech.techName);
   return (
     <ListRow
+      isTight
       avatar={name}
       title={rowName(name, view.disputed.has(techId))}
-      {...(jobs > 0 && { line: t("money.toSettle.jobs", { count: jobs }) })}
+      line={techLine(tech, view.timeZone)}
       onOpen={() => view.onSelect(techId)}
       isOpen={view.selectedId === techId}
       end={
-        <>
-          <span className="money-amount">{amountText(balanceCents)}</span>
-          {view.canSettle ? (
-            <Button
-              variant="soft"
-              size="sm"
-              aria-label={t("money.settleUpWith", { name })}
-              aria-disabled={!view.canSend || undefined}
-              onClick={() => {
-                if (view.canSend) view.onSettleUp(techId);
-              }}
-            >
-              {t("money.settle.short")}
-            </Button>
-          ) : null}
-        </>
+        balanceCents === 0 ? null : (
+          <>
+            <span className="money-amount">{amountText(balanceCents)}</span>
+            {view.canSettle ? (
+              <Button
+                variant="soft"
+                size="sm"
+                aria-label={t("money.settleUpWith", { name })}
+                aria-disabled={!view.canSend || undefined}
+                onClick={() => {
+                  if (view.canSend) view.onSettleUp(techId);
+                }}
+              >
+                {t("money.settle.short")}
+              </Button>
+            ) : null}
+          </>
+        )
       }
     />
   );
 }
 
-/** Techs with $0.00: a press opens what they did before. */
-function AllSettled({ techs, view }: { techs: ListedBalance[]; view: SettleGroupsProps }) {
-  if (techs.length === 0) return null;
+/** "9 jobs to settle": every open job by itself (B670). */
+function AllJobs({ list }: { list: JobsToSettle | undefined }) {
+  const label = toSettleRow(list).title;
   return (
-    <div className="money-even on-page is-bare">
-      <h2>{t("money.toSettle.allSettled")}</h2>
-      {techs.map((tech) => (
-        <Button
-          key={tech.techId}
-          variant="tertiary"
-          size="sm"
-          onClick={() => view.onSelect(tech.techId)}
-        >
-          {rowName(personName(tech.techName), view.disputed.has(tech.techId))}
-        </Button>
-      ))}
-    </div>
+    <ButtonLink
+      href={JOBS_TO_SETTLE_HREF}
+      variant="tertiary"
+      size="sm"
+      render={<AppLink href={JOBS_TO_SETTLE_HREF}>{label}</AppLink>}
+    >
+      {label}
+    </ButtonLink>
   );
 }
 
 export function SettleGroups(view: SettleGroupsProps) {
-  const { balances } = view;
-  if (balances.length === 0) {
-    return (
-      <EmptyState title={t("money.empty")} body={t("money.emptyBody")} object={objects.money} />
-    );
-  }
-  const totals = balanceTotals(balances);
-  const sums = moneyCards(balances);
-  const lines = (techs: readonly ListedBalance[]) =>
-    techs.map((tech) => <SettleLine key={tech.techId} tech={tech} view={view} />);
+  const techs = openFirst(view.balances, useUserId());
+  if (techs.length === 0) return null;
   return (
-    <div>
-      <div className="money-sides">
-        <GroupCard
-          title={t("money.owedToYou")}
-          titleStep="done"
-          total={sums.owedToYou.amount}
-          {...(totals.owedToYou.techs.length === 0 && { note: t("money.nobodyOwes") })}
-        >
-          {lines(totals.owedToYou.techs)}
-        </GroupCard>
-        <GroupCard
-          title={t("money.youOwe")}
-          titleStep="needsTech"
-          total={sums.youOwe.amount}
-          {...(totals.youOwe.techs.length === 0 && { note: t("money.youOweNobody") })}
-        >
-          {lines(totals.youOwe.techs)}
-        </GroupCard>
-      </div>
-      <AllSettled techs={balances.filter((one) => one.balanceCents === 0)} view={view} />
-    </div>
+    <GroupCard title={t("money.yourTechs")} action={<AllJobs list={view.list} />}>
+      {techs.map((tech) => (
+        <TechRow key={tech.techId} tech={tech} view={view} />
+      ))}
+    </GroupCard>
   );
 }

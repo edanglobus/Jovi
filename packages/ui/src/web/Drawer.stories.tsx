@@ -34,9 +34,9 @@ function JobBody() {
   return (
     <dl className="m-0 flex flex-col gap-4">
       {[
-        ["Customer", "Sarah Miller · 512-201-4410"],
+        ["Customer", "Sarah Miller, 512-201-4410"],
         ["Address", "12 Oak St, Austin, TX 78701"],
-        ["Time", "Today, 10:30 AM · about 1 hr"],
+        ["Time", "Today, 10:30 AM, about 1 hr"],
       ].map(([term, value]) => (
         <div key={term} className="flex flex-col gap-0.5">
           <dt className="text-caption text-text-tertiary">{term}</dt>
@@ -59,7 +59,7 @@ export const Open: StoryObj = {
     <div className="h-[600px] bg-bg-page p-6 font-sans">
       <Drawer
         defaultOpen
-        title="Lockout · #1042"
+        title="Lockout #1042"
         eyebrow={<Badge tone="info">In progress</Badge>}
         closeLabel="Close"
         footer={footer}
@@ -112,8 +112,8 @@ function WaitingJob() {
     <>
       <DrawerSection title="Who can take it" aside="At 3:00 PM">
         <DrawerPeople>
-          <DrawerPerson name="Dani" line="Free until 5:15 PM · 2 jobs today" end={assign} />
-          <DrawerPerson name="Mike" line="Busy until 4:15 PM · 1 job today" end={assign} />
+          <DrawerPerson name="Dani" line="Free until 5:15 PM, 2 jobs today" end={assign} />
+          <DrawerPerson name="Mike" line="Busy until 4:15 PM, 1 job today" end={assign} />
         </DrawerPeople>
       </DrawerSection>
       <DrawerSection title="Details">
@@ -162,7 +162,7 @@ function DoneJob() {
           items={[
             { key: "parts", label: "Parts", value: "$20.00" },
             { key: "tech", label: "Dani keeps", value: "$57.75" },
-            { key: "you", label: "Dani gives you", value: "$127.25", look: "positive" },
+            { key: "you", label: "Dani owes you", value: "$127.25", look: "positive" },
           ]}
         />
       </DrawerSection>
@@ -199,8 +199,8 @@ function Panel({ modal, defaultOpen = false }: { modal: boolean; defaultOpen?: b
           open={open}
           onOpenChange={setOpen}
           title="Kevin Brooks"
-          eyebrow={<Badge tone="error">Needs a tech · 1042</Badge>}
-          facts="Car key · Today, 3:00 PM · about 1 hr"
+          eyebrow={<Badge tone="error">Needs a tech, 1042</Badge>}
+          facts="Car key, Today, 3:00 PM, about 1 hr"
           links={links}
           closeLabel="Close"
           trigger={<Button variant="secondary">Open job #1042</Button>}
@@ -230,7 +230,7 @@ export const JobDone: StoryObj = {
         title="Sarah Miller"
         back={{ label: "Omar Haddad", here: "Job #1036", onBack: nothing }}
         eyebrow={<Badge tone="success">Done</Badge>}
-        facts="Lockout · Today, 10:30 AM · Dani Reyes"
+        facts="Lockout, Today, 10:30 AM, Dani Reyes"
         closeLabel="Close"
         actions={[{ label: "Correct the amount", onSelect: nothing }]}
       >
@@ -246,7 +246,7 @@ export const WithBack: StoryObj = {
       <Drawer
         defaultOpen
         title="Correct the amount"
-        back={{ label: "Sarah Miller · #1036", onBack: nothing }}
+        back={{ label: "Sarah Miller #1036", onBack: nothing }}
         closeLabel="Close"
         main={{ label: "Save correction", onSelect: nothing, disabled: true }}
         actions={[{ label: "Cancel", onSelect: nothing }]}
@@ -374,7 +374,7 @@ export const CloseJob: StoryObj = {
       <Drawer
         defaultOpen
         title="Close the job"
-        back={{ label: "Omar Haddad · #1041", onBack: nothing }}
+        back={{ label: "Omar Haddad #1041", onBack: nothing }}
         closeLabel="Close"
         footer={
           <>
@@ -382,7 +382,7 @@ export const CloseJob: StoryObj = {
               Cancel
             </Button>
             <Button size="sm" icon="check">
-              Close job · $130.00
+              Close job, $130.00
             </Button>
           </>
         }
@@ -407,7 +407,7 @@ export const CloseJob: StoryObj = {
           <DrawerRow
             icon="briefcase"
             title="Parts Dani paid for"
-            line="1 part · $12.00"
+            line="1 part, $12.00"
             end={<TextLink>Edit</TextLink>}
           />
           <DrawerRow
@@ -422,7 +422,7 @@ export const CloseJob: StoryObj = {
             size="lg"
             items={[
               { key: "tech", label: "Dani keeps", value: "$53.30" },
-              { key: "you", label: "Dani gives you", value: "$76.70", look: "positive" },
+              { key: "you", label: "Dani owes you", value: "$76.70", look: "positive" },
             ]}
           />
           <DrawerNote>Dani gets $12.00 back for parts, plus 35%: $41.30</DrawerNote>

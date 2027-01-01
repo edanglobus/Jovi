@@ -35,6 +35,7 @@ import {
   laterGroup,
   mostUrgent,
   myJobsGroup,
+  sentFirst,
 } from "./day-look";
 
 const plain = (text: string | undefined) => text?.replace(/\u202f/g, " ");
@@ -143,8 +144,8 @@ describe("the blue card", () => {
   it("Given all is done, then it says so with the day's money; given no jobs, how to add one", () => {
     const all = { ...totals, jobs: 3, done: 3, bookedCents: 157_500 };
     expect(cardOf({ closed: [done], totals: all })).toMatchObject({
-      title: "All 3 jobs are done",
-      line: "$1,575 booked today",
+      title: "No jobs ahead",
+      line: "3 jobs done, $1,575 booked",
     });
     expect(cardOf({}).title).toBe("No jobs today");
     expect(cardOf({}, { businesses: without("job.create") }).line).toBeUndefined();
@@ -179,6 +180,28 @@ describe("the jobs by step", () => {
     ]);
   });
 
+  // B957, picture 30: nobody has to look for the job they just sent.
+  it("Given the job just sent, then its group is on top with who was asked, lit, and the rest stays in order", () => {
+    const [old, fresh] = [
+      job("o1", { status: "offered", offeredTo: 2, customerName: "Nina Patel" }),
+      job("o2", { status: "offered", offeredTo: 1, customerName: "Grace Kim" }),
+    ];
+    const groups = dayGroups(dayOf({ openNow: [sarahs, old, fresh], closed: [done] }), null);
+    const sent = { jobId: fresh.id, name: "Mike", isLit: true };
+
+    const shown = sentFirst(groups, sent);
+
+    expect(shown[0]).toMatchObject({ title: "Waiting for an answer" });
+    expect(shown[0]?.rows.map(({ title, isLit, end }) => [title, isLit, end?.under])).toEqual([
+      ["Grace Kim", true, "Mike"],
+      ["Nina Patel", undefined, "Sent to 2 techs"],
+    ]);
+    expect(shown.slice(1)).toEqual(groups.filter(({ id }) => id !== "offered"));
+    // Answered by now, or nothing was sent: the day as it is.
+    expect(sentFirst(groups, { ...sent, jobId: done.id })).toEqual(groups);
+    expect(sentFirst(groups, null)).toEqual(groups);
+  });
+
   it("Given a late job, then its row says who and how late in the late color", () => {
     const row = dayGroups(day(), null)[1]?.rows[0];
     expect(row?.end).toMatchObject({ under: "Mike, 26 min late", underColor: "late" });
@@ -195,22 +218,27 @@ describe("the jobs by step", () => {
     ]);
   });
 
-  it("Given a swipe, then Call customer, Call tech and Change tech; no Call tech with no phone saved", () => {
+  it("Given a swipe, then two buttons: the customer by name, and Change tech; the tech's number is on the job (B929)", () => {
     const withPhone = techs.map((one) => (one.id === CARLOS ? { ...one, phone: MIKE_PHONE } : one));
     const labels = (list: typeof techs) =>
       dayGroups(dayOf({ today: [lindas], techs: list }), null)[0]?.rows[0]?.swipe.map(
         ({ label }) => label,
       );
-    expect(labels(withPhone)).toEqual(["Call customer", "Call tech", "Change tech"]);
-    expect(labels(techs)).toEqual(["Call customer", "Change tech"]);
+    expect(labels(withPhone)).toEqual(["Call Linda", "Change tech"]);
   });
 
   it("Given a done job, then only its customer can be called", () => {
     const row = dayGroups(dayOf({ closed: [done] }), null)[0]?.rows[0];
     expect(row?.swipe).toEqual([
-      expect.objectContaining({ label: "Call customer", press: { callCustomerOf: done.id } }),
+      expect.objectContaining({ label: "Call Sarah", press: { callCustomerOf: done.id } }),
     ]);
     expect(row?.end).toEqual({ top: "$240", under: "Dani" });
+  });
+
+  // Spec: agent-os/specs/2027-01-01-2030-qa-new-look
+  it("Given a done job with tax on top, then its row says all the customer paid, as Booked counts it", () => {
+    const row = dayGroups(dayOf({ closed: [{ ...done, taxCents: 1_920 }] }), null)[0]?.rows[0];
+    expect(row?.end).toEqual({ top: "$259.20", under: "Dani" });
   });
 
   it("Given a done job the customer didn't pay (B933), then its row says what is owed", () => {
@@ -344,11 +372,11 @@ describe("my jobs", () => {
       comingUp: { jobs: [tomorrow, lindas], count: 2 },
     });
     const [closed] = dayGroups(day, "done")[0]?.rows ?? [];
-    expect(closed).toMatchObject({ mark: "You", end: { top: "$90" } });
+    expect(closed).toMatchObject({ mark: "Owned by you", end: { top: "$90" } });
     expect(closed?.end?.under).toBeUndefined();
     const [filtered] = dayGroups(day, "comingUp")[0]?.rows ?? [];
-    expect(filtered).toMatchObject({ id: coming.id, mark: "You" });
-    expect(laterGroup(day)?.rows.map(({ mark }) => mark)).toEqual(["You", undefined]);
+    expect(filtered).toMatchObject({ id: coming.id, mark: "Owned by you" });
+    expect(laterGroup(day)?.rows.map(({ mark }) => mark)).toEqual(["Owned by you", undefined]);
   });
 
   it("Given a step still waits on the phone, then no other step is offered for that job", () => {

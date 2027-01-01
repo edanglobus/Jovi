@@ -237,13 +237,13 @@ afterEach(() => {
 });
 
 describe("Web: Job drawer close photo (B314)", () => {
-  it('Given a done job with a close photo, when the drawer opens, then a Photo of the finished work card (B374, before: Close photo) shows under Money with "Taken by Dani at close · 3:18 PM", the photo and "Click to open full size"', async () => {
+  it('Given a done job with a close photo, when the drawer opens, then a Photo of the finished work card (B374, before: Close photo) shows under Money with "Taken by Dani at close, 3:18 PM", the photo and "Click to open full size"', async () => {
     await openJob();
 
     const shown = words(card());
 
     expect(shown).toContain("Photo of the finished work");
-    expect(shown).toContain("Taken by Dani at close · 3:18 PM");
+    expect(shown).toContain("Taken by Dani at close, 3:18 PM");
     expect(shown).toContain("Click to open full size");
     expect(cardImage()?.getAttribute("src")).toBe(
       "https://storage.example.invalid/sign/job-media/a.jpg?token=link-1",
@@ -326,7 +326,7 @@ describe("Web: Job drawer close photo (B314)", () => {
     );
   });
 
-  it(`Given the card shows the photo, when the owner clicks it, then the overlay opens over the page with "AC service call · ${NO}", "Close", the photo and "Close photo · Dani · Nov 30, 3:18 PM · Esc to close"`, async () => {
+  it(`Given the card shows the photo, when the owner clicks it, then the overlay opens over the page with "AC service call ${NO}", "Close", the photo and "Close photo, Dani, Nov 30, 3:18 PM, Esc to close"`, async () => {
     await openJob();
     const link = cardImage()?.getAttribute("src");
 
@@ -335,8 +335,8 @@ describe("Web: Job drawer close photo (B314)", () => {
     const full = overlay();
     expect(full).toBeDefined();
     expect(drawer()?.contains(full ?? null)).toBe(false);
-    expect(words(full)).toContain(`AC service call · ${NO}`);
-    expect(words(full)).toContain("Close photo · Dani · Nov 30, 3:18 PM · Esc to close");
+    expect(words(full)).toContain(`AC service call ${NO}`);
+    expect(words(full)).toContain("Close photo, Dani, Nov 30, 3:18 PM, Esc to close");
     expect(full ? named(full, "Close") : undefined).toBeDefined();
     expect(full?.querySelector("img")?.getAttribute("src")).toBe(link);
     expect(photoAsks()).toHaveLength(1);

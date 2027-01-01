@@ -21,7 +21,7 @@ export const resolveAddress =
   async (
     userId: string,
     businessId: string,
-    input: { placeId: string; sessionToken: string },
+    input: { placeId: string; sessionToken: string; language?: "en" | "he" | undefined },
   ): Promise<AddressLookup<ResolvedAddress | null>> => {
     await rights.check(userId, businessId);
     const found = await addresses.resolve({ userId, businessId }, input);

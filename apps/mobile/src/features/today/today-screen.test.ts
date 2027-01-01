@@ -81,11 +81,19 @@ describe("presses on the owner's cards", () => {
     expect(actions).toMatch(/onClose\(\);[\s\S]{0,120}router\.push\(/);
   });
 
+  it("Given an iPhone, when Change tech is pressed in Job actions, then the list of techs opens only after Job actions is gone", () => {
+    const actions = read("features/board/components/BoardJobActions.tsx");
+
+    expect(read("features/board/components/JobActionsSheet.tsx")).toMatch(/sheet\?\.change\b/);
+    expect(actions).toMatch(/onClose\(\);[\s\S]{0,120}changeHandoff\.hand\(/);
+    expect(actions).toMatch(/changeHandoff\.dismissed\(/);
+  });
+
   it("Given an iPhone, when Cancel job is pressed, then the reason sheet opens only after Job actions is gone", () => {
     const actions = read("features/board/components/BoardJobActions.tsx");
 
     expect(actions).toMatch(/sheetHandoff[<(]/);
-    expect(actions).toMatch(/onDismiss=\{\(\) => handoff\.dismissed\(cancel\.open\)\}/);
+    expect(actions).toMatch(/onDismiss=[\s\S]{0,80}handoff\.dismissed\(cancel\.open\)/);
     // It is opened from the new rows: the old one is gone.
     expect(code("board")).not.toContain("BoardJobRow");
   });

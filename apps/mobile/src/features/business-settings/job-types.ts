@@ -118,7 +118,7 @@ export function jobTypesView(load: JobTypesLoad): JobTypesView {
       return {
         jobTypeId: one.jobTypeId,
         name: one.name,
-        line: [range, share].filter((part) => part !== null).join(" · ") || null,
+        line: [range, share].filter((part) => part !== null).join(", ") || null,
         techPercent: one.techPercent,
       };
     }),

@@ -116,7 +116,7 @@ export function useInvoiceActions({
   });
   const focus = useFocusBack(!busy && check === null, arrived !== null);
 
-  const { way, onWay, startAgain, jobNow } = usePaidWay({
+  const { way, onWay, startAgain, jobNow, paidWith } = usePaidWay({
     businessId,
     job,
     canSend: isEditing,
@@ -293,8 +293,8 @@ export function useInvoiceActions({
   };
 
   /** Saves what is typed; null when it was not saved, and the page says why. */
-  const save = async (): Promise<Invoice | null> => {
-    const saved = await draft.save(isAlive, show);
+  const save = async (isAsTyped = false): Promise<Invoice | null> => {
+    const saved = await draft.save(isAlive, show, isAsTyped);
     if (saved !== "conflict") return saved;
     setNotice({ kind: "conflict" });
     return null;
@@ -307,6 +307,7 @@ export function useInvoiceActions({
   };
 
   const askSend = async () => {
+    if (draft.isSaved) draft.drop();
     const isTyped = draft.typedNow() !== null;
     const invoice = isTyped ? await save() : await readVersion(businessId, shown.id);
     if (invoice && !isTyped && isAlive() && invoice.updatedAt !== shown.updatedAt) {
@@ -401,11 +402,20 @@ export function useInvoiceActions({
     hasItems: draft.hasItems,
     amountsStale: draft.amountsStale,
     /** Unsaved text that can still be saved. */
-    changed: canSaveTyped,
+    changed: canSaveTyped && !draft.isSaved,
+    isReady: draft.isReady,
+    /** The draft saves itself (B959). */
+    onSaveQuietly: () =>
+      run(async () => {
+        await save(true);
+      }),
+    /** How the customer paid at the close; null: they didn't, or it isn't known. */
+    paidWith,
     onShowSaved: () => run(showSaved),
     actions,
     onAction,
     canAct: online && !busy,
+    isBusy: busy,
     /** How the version that shows can go; null: it can't, or not by this person. */
     cancelAs,
     onCancel: () => {

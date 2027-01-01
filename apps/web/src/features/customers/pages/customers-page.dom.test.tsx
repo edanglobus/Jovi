@@ -439,14 +439,14 @@ describe("customers page customer drawer", () => {
     expect(api.jobsAsked.at(-1)).toMatchObject({ businessId: A, customerId: tom.id });
   });
 
-  it('Given `searchJobs` totals of 3 jobs and 136650 cents, when the drawer shows, then it reads "Spent with you" "$1,366.50" and "Jobs" "3"', async () => {
+  it('Given `searchJobs` totals of 3 jobs and 136650 cents, when the drawer shows, then it reads "Paid you" "$1,366.50" and "Jobs" "3"', async () => {
     api.jobs = () => jobsOf([job(), job(), job()], { jobs: 3, amountCents: 136_650 }, null);
     await open();
 
     await press(rowOf("Tom Becker"));
 
     const text = words(dialog() as HTMLElement);
-    expect(text).toMatch(/Spent with you ?\$1,366\.50/);
+    expect(text).toMatch(/Paid you ?\$1,366\.50/);
     expect(text).toMatch(/Jobs ?3/);
   });
 
@@ -467,12 +467,12 @@ describe("customers page customer drawer", () => {
     await press(rowOf("Tom Becker"));
 
     const text = words(dialog() as HTMLElement);
-    expect(text).toMatch(/Spent with you ?\$50\.00/);
+    expect(text).toMatch(/Paid you ?\$50\.00/);
     expect(text).toMatch(/Jobs ?1/);
     expect(text).not.toContain("$999.00");
   });
 
-  it('Given a done job (Water heater repair, Dec 17, tech Dani, 97150 cents) and an open job with no tech, when the drawer shows, then the rows read "Water heater repair", "Dec 17 · Dani" with "$971.50", and the open job\'s job type, "Dec 18 · No technician" with its status and no amount', async () => {
+  it('Given a done job (Water heater repair, Dec 17, tech Dani, 97150 cents) and an open job with no tech, when the drawer shows, then the rows read "Water heater repair", "Dec 17, Dani" with "$971.50", and the open job\'s job type, "Dec 18, No tech yet" with its status and no amount', async () => {
     api.jobs = () =>
       jobsOf(
         [
@@ -501,17 +501,17 @@ describe("customers page customer drawer", () => {
     const text = words(dialog() as HTMLElement);
     for (const part of [
       "Rekey",
-      "Dec 18 · No technician",
+      "Dec 18, No tech yet",
       "Needs a tech",
       "Water heater repair",
-      "Dec 17 · Dani",
+      "Dec 17, Dani",
       "$971.50",
     ]) {
       expect(text).toContain(part);
     }
     expect(text.indexOf("Rekey")).toBeLessThan(text.indexOf("Water heater repair"));
     const openJob = [...(dialog()?.querySelectorAll("li") ?? [])].find((row) =>
-      words(row).includes("No technician"),
+      words(row).includes("No tech yet"),
     );
     expect(words(openJob as Element)).not.toContain("$");
   });
@@ -772,7 +772,7 @@ function jobNumber(n: number) {
 const drawerJobs = () => [...(dialog()?.querySelectorAll("li") ?? [])].map(words);
 
 describe("customers page job number", () => {
-  it(`Given a customer with job 1851 of type "Water heater repair", when the drawer lists their jobs, then the row is "Water heater repair" over "${jobNumber(1851)} · Dec 17 · Dani"`, async () => {
+  it(`Given a customer with job 1851 of type "Water heater repair", when the drawer lists their jobs, then the row is "Water heater repair" over "${jobNumber(1851)}, Dec 17, Dani"`, async () => {
     api.jobs = () =>
       jobsOf(
         [
@@ -796,7 +796,7 @@ describe("customers page job number", () => {
 
     expect(drawerJobs()).toHaveLength(1);
     expect(drawerJobs()[0]?.startsWith("Water heater repair")).toBe(true);
-    expect(drawerJobs()[0]).toContain(`${jobNumber(1851)} · Dec 17 · Dani`);
+    expect(drawerJobs()[0]).toContain(`${jobNumber(1851)}, Dec 17, Dani`);
   });
 });
 

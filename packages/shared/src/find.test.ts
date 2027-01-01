@@ -1,7 +1,7 @@
 // Spec: agent-os/specs/2026-12-28-1400-servlex-look (Find, B911 and B934)
 import { describe, expect, it } from "vitest";
 import type { JobSearchPage } from "./contract/jobs";
-import { findAsk, foundJobs } from "./find";
+import { findAsk, foundJobs, newCustomerOf } from "./find";
 
 describe("findAsk", () => {
   it.each([
@@ -36,5 +36,15 @@ describe("foundJobs", () => {
     const { shown, more } = foundJobs(page(Array(6).fill("new"), 9));
     expect([shown.length, more]).toEqual([5, 4]);
     expect(foundJobs(undefined)).toEqual({ shown: [], more: 0 });
+  });
+});
+
+describe("newCustomerOf", () => {
+  it.each([
+    [" zzz ", { field: "name", phone: null, name: "zzz", address: null }],
+    ["202-555-0199", { field: "phone", phone: "202-555-0199", name: null, address: null }],
+    ["12 Oak St", { field: "address", phone: null, name: null, address: "12 Oak St" }],
+  ])("Given %s typed, then it goes in the field it belongs to", (typed, expected) => {
+    expect(newCustomerOf(typed)).toEqual(expected);
   });
 });

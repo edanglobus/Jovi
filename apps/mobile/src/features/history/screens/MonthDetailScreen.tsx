@@ -48,7 +48,9 @@ const monthTitle = (month: string | null) =>
 function MonthDetail({ businessId, month }: { businessId: string; month: string | null }) {
   const router = useRouter();
   const { top, bottom } = useSafeAreaInsets();
-  const businesses = useSignedIn()?.businesses ?? {};
+  const signedIn = useSignedIn();
+  const businesses = signedIn?.businesses ?? {};
+  const me = signedIn?.userId ?? null;
   const [filters, setFilters] = useState<HistoryFilters>(defaultHistoryFilters);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [picked, setPicked] = useState<HistoryFilters>(filters);
@@ -96,7 +98,7 @@ function MonthDetail({ businessId, month }: { businessId: string; month: string 
   const tiles = history.numbers ? historyTiles(history.numbers) : [];
   // B314: a done row opens Past job for someone who sees every job.
   const rows = history.items.map((item) => ({
-    ...historyRow(item, ctx.timeZone),
+    ...historyRow(item, ctx.timeZone, me),
     route: historyRowRoute(item, businesses),
   }));
   const chips = [

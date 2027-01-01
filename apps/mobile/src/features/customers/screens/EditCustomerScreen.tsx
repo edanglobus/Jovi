@@ -6,7 +6,7 @@ import {
   type CustomerCard,
   type CustomerTextField,
 } from "@jovi/shared";
-import { Button, FormNote, Input, NewGroups, PhoneInput, SheetPage } from "@jovi/ui";
+import { Button, FieldCard, FormNote, Input, NewGroups, PhoneInput, SheetPage } from "@jovi/ui";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -130,19 +130,21 @@ function EditFields({ customer, onRefused }: { customer: CustomerCard; onRefused
         </>
       }
     >
-      {FIELDS.map(({ field, label, input }) => {
-        const Field = field === "phone" ? PhoneInput : Input;
-        return (
-          <Field
-            key={field}
-            {...input}
-            label={t(label)}
-            value={form[field]}
-            onChangeText={(text) => change({ [field]: text }, field)}
-            {...(problems[field] && { error: problems[field] })}
-          />
-        );
-      })}
+      <FieldCard>
+        {FIELDS.map(({ field, label, input }) => {
+          const Field = field === "phone" ? PhoneInput : Input;
+          return (
+            <Field
+              key={field}
+              {...input}
+              label={t(label)}
+              value={form[field]}
+              onChangeText={(text) => change({ [field]: text }, field)}
+              {...(problems[field] && { error: problems[field] })}
+            />
+          );
+        })}
+      </FieldCard>
       <PropertyFields edit={edit} />
     </Sheet>
   );

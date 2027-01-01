@@ -19,7 +19,7 @@ export interface OpenMoneyRow {
 /** The row of the tech's share, where Change stands. */
 export const TECH_SHARE_ROW = "techShare";
 
-/** Who has the job: a tech, or no one yet; an owner, who keeps the price; not known yet. */
+/** Who has the job: a tech, or no one yet; an owner, whose price is all the business's; not known yet. */
 export type MoneyHolder = "asking" | "owner" | "tech";
 
 function keeps({ techName, percent, jobPercent }: JobPercentPreview, t: JobPageT): string {
@@ -29,7 +29,7 @@ function keeps({ techName, percent, jobPercent }: JobPercentPreview, t: JobPageT
   return t(isOnly ? "jobPage.keepsOnly" : "jobPage.keeps", { name, percent });
 }
 
-/** The split as the API previews it. An owner's own job has none: they keep the price. */
+/** The split as the API previews it. An owner's own job has none: all of it is the business's. */
 export function openJobMoney(
   {
     quotedPriceCents: price,
@@ -59,7 +59,7 @@ export function openJobMoney(
   if (holder === "asking" || (holder !== "owner" && share === null))
     return { rows: told, note: null };
   if (holder === "owner" || share === null) {
-    const yours = { key: "yours", label: t("jobPage.youWouldKeep"), isTotal: true };
+    const yours = { key: "yours", label: t("jobPage.toBusiness"), isTotal: true };
     const rows = price === null ? told : [...told, { ...yours, value: money(price) }];
     return { rows, note: null };
   }

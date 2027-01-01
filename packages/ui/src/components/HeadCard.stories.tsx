@@ -22,7 +22,7 @@ export const TechJob: StoryObj = {
         current: 2,
       }}
       title="Lockout"
-      line="Sarah Miller · Today 10:30 AM, about 1 hour"
+      line="Sarah Miller, Today 10:30 AM, about 1 hour"
       place={{ street: "230 Highland Avenue", city: "Springfield, NJ 07081" }}
       actions={[
         { label: "Directions", icon: "directions", onPress: nothing },
@@ -40,7 +40,7 @@ export const Invoice: StoryObj = {
       title="Invoice 1042"
       amount="$469.81"
       end={<Badge tone="warning">Unpaid</Badge>}
-      line="Sent Dec 22, 2026 to sarah.miller@example.com · due on receipt"
+      line="Sent Dec 22, 2026 to sarah.miller@example.com, due on receipt"
     />
   ),
 };

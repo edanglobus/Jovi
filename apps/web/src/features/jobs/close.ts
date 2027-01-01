@@ -22,7 +22,7 @@ import {
 } from "@jovi/shared";
 import type { DrawerLine } from "@jovi/ui/web";
 import { t } from "../../i18n";
-import { correctionCents, isNetworkFailure } from "../ui";
+import { correctionCents, isNetworkFailure, payWays } from "../ui";
 
 export { type CloseRights, closeShown } from "@jovi/shared";
 
@@ -48,8 +48,6 @@ export interface CloseDraft extends MethodPick {
   taxTyped: boolean;
   /** The customer pays later (B933): no way they paid, and maybe no price yet. */
   notPaid: boolean;
-  /** Other is open and shows Check and Venmo. */
-  other: boolean;
   parts: PartDraft[];
   partsOpen: boolean;
   part: TypedPart | null;
@@ -64,7 +62,6 @@ export const START_CLOSE: CloseDraft = {
   tax: "",
   taxTyped: false,
   notPaid: false,
-  other: false,
   paymentMethod: null,
   paidTo: "tech",
   paidToByHand: false,
@@ -85,11 +82,9 @@ export const withRate = (draft: CloseDraft, rate: number | null): CloseDraft =>
 
 /** The form opened again for another tech: what the last one had or paid is not the new one's. */
 export const forAnotherTech = (draft: CloseDraft): CloseDraft => {
-  const { other, paymentMethod, paidTo, paidToByHand } =
-    draft.paidTo === "tech" ? START_CLOSE : draft;
+  const { paymentMethod, paidTo, paidToByHand } = draft.paidTo === "tech" ? START_CLOSE : draft;
   return {
     ...draft,
-    other,
     paymentMethod,
     paidTo,
     paidToByHand,
@@ -98,40 +93,22 @@ export const forAnotherTech = (draft: CloseDraft): CloseDraft => {
   };
 };
 
-type How = "cash" | "card" | "zelle" | "other" | "not_paid";
+/** An answer to "How did Omar pay?" (B905): a way to pay, or that they pay later. */
+export type PayAnswer = PaymentMethod | "not_paid";
 
-export const howOptions = () => [
-  ...(["cash", "card", "zelle"] as const).map((value) => ({
-    value,
-    label: t(`jobs.payment.${value}`),
-  })),
-  { value: "other" as const, label: t("jobs.cancel.other") },
-  { value: "not_paid" as const, label: t("jobs.list.notPaid") },
+/** The same answers, in the same order, in every question about it and on the phone (B957). */
+export const payAnswers = (): { id: PayAnswer; label: string }[] => [
+  ...payWays(),
+  { id: "not_paid", label: t("invoices.notPaidYet") },
 ];
 
-export const otherOptions = () =>
-  (["check", "venmo"] as const).map((value) => ({ value, label: t(`jobs.payment.${value}`) }));
+export const howOf = ({ notPaid, paymentMethod }: CloseDraft): PayAnswer | null =>
+  notPaid ? "not_paid" : paymentMethod;
 
-export const howOf = ({ notPaid, other, paymentMethod }: CloseDraft): How | null => {
-  if (notPaid) return "not_paid";
-  return other ? "other" : (paymentMethod as "cash" | "card" | "zelle" | null);
-};
-
-/** Other clears the method until Check or Venmo is picked. */
-export const pickHow = (draft: CloseDraft, how: How): CloseDraft =>
-  how === "other" || how === "not_paid"
-    ? { ...draft, other: how === "other", notPaid: how === "not_paid", paymentMethod: null }
-    : { ...pickMethod(draft, how), other: false, notPaid: false };
-
-export const pickOther = (draft: CloseDraft, method: PaymentMethod): CloseDraft =>
-  pickMethod(draft, method);
-
-/** An answer to "How did Omar pay?": it says all that the question asks (B905). */
-export type PayAnswer = Exclude<How, "other"> | "check" | "venmo";
 export const payWith = (draft: CloseDraft, answer: PayAnswer): CloseDraft =>
-  answer === "check" || answer === "venmo"
-    ? pickOther(pickHow(draft, "other"), answer)
-    : pickHow(draft, answer);
+  answer === "not_paid"
+    ? { ...draft, notPaid: true, paymentMethod: null }
+    : { ...pickMethod(draft, answer), notPaid: false };
 
 /** What the customer pays, tax and all; null while the amount or the tax can't be read. */
 export function customerPays({ amount, tax }: Pick<CloseDraft, "amount" | "tax">): number | null {
@@ -218,7 +195,7 @@ export function laterHint({ amount }: CloseDraft, techName: string | null): stri
     : t("jobs.close.shareLater", { name: techName });
 }
 
-/** "Close job · $140.73": what the customer pays, tax and all. Summed here: it shows before the preview. */
+/** "Close job, $140.73": what the customer pays, tax and all. Summed here: it shows before the preview. */
 export function sendLabel(draft: CloseDraft): string {
   if (draft.notPaid) return t("jobs.close.sendNotPaid");
   const cents = customerPays(draft);

@@ -156,7 +156,7 @@ function Body(props: PanelProps & { openId: string | undefined }) {
         onMore={props.onMore}
         outline={props.isNew ?? false}
         isNewLook={props.isNewLook ?? false}
-        isFound={Boolean(searchText(props.search))}
+        canAddJob={props.canAddJob ?? false}
         empty={<NoRows {...props} />}
       />
     </>

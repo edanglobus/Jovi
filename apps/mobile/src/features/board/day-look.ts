@@ -35,7 +35,7 @@ import { personName, t } from "../../i18n";
 import { type NowJob, nowJob } from "../do-now";
 import { jobRowRoute } from "../job-routes";
 import { type JobMove, nextStep, stepWords } from "../job-steps";
-import { spanText, timeText } from "../job-words";
+import { callLabel, spanText, timeText } from "../job-words";
 import { changeTechRoute, whoTakesItRoute } from "../who-takes-it";
 import { type BoardView, may, tapJob } from "./view";
 
@@ -60,7 +60,7 @@ type SwipeWords<Press = DayPress> = Pick<
 type ForwardWords<Press = DayPress> = SwipeWords<Press> & { color: StepColor };
 
 export interface DayRow<Press = DayPress>
-  extends Pick<JobRowProps, "title" | "mark" | "line" | "end"> {
+  extends Pick<JobRowProps, "title" | "mark" | "line" | "end" | "isLit"> {
   id: string;
   action?: { label: string; spoken: string; press: Press } | null;
   press: Press | null;
@@ -190,9 +190,9 @@ export const dayTiles = (day: OwnerDay, only: DayTileId | null): StepTile[] =>
 /** Booked, paid so far and left for the owner. */
 export const dayMoney = (board: Board) => dayNumbers(board, { t });
 
-function swipeOf({ job, step, isMine }: DayJob, { board, day, view }: DayOfBoard): SwipeWords[] {
+/** Two at most: the customer, and who goes. Calling the tech is on the job's page. */
+function swipeOf({ job, step, isMine }: DayJob, { day, view }: DayOfBoard): SwipeWords[] {
   const { businessId, businesses } = view;
-  const phone = isMine ? null : board.techs.find(({ id }) => id === job.techId)?.phone;
   // While a step waits on the phone the API still has the old one: nobody else can take the job over.
   const isWaiting = isMine && view.waiting?.has(job.id);
   const change =
@@ -204,19 +204,9 @@ function swipeOf({ job, step, isMine }: DayJob, { board, day, view }: DayOfBoard
       ? [
           {
             id: "customer",
-            label: t("day.callCustomer"),
+            label: callLabel(job.customerName),
             icon: "phone" as const,
             press: { callCustomerOf: job.id },
-          },
-        ]
-      : []),
-    ...(phone && step !== "done"
-      ? [
-          {
-            id: "tech",
-            label: t("day.callTech"),
-            icon: "phone" as const,
-            press: { url: callUrl(phone) },
           },
         ]
       : []),
@@ -288,7 +278,7 @@ const wordsOf = ({ board, view }: DayOfBoard): DayRowOf => ({
 
 /** In a list of everyone's jobs, the person sees at once which are theirs. */
 const signOf = ({ isMine }: DayJob, { day }: DayOfBoard) =>
-  isMine && !day.worksAlone ? { mark: t("day.you") } : {};
+  isMine && !day.worksAlone ? { mark: t("day.ownedByYou") } : {};
 
 function dayRow(one: DayJob, of: DayOfBoard): DayRow {
   const { job, step } = one;
@@ -380,10 +370,34 @@ export function dayGroups(of: DayOfBoard, only: DayTileId | null): DayGroup[] {
     }));
 }
 
-/** No job at all today in any business, open or done (B937): when tomorrow starts. Null: the day has some. */
-export function nothingToday(days: readonly DayOfBoard[]): { line: string } | null {
-  if (days.length === 0) return null;
-  if (days.some(({ board, day }) => board.totals.jobs > 0 || day.steps.length > 0)) return null;
+/** The job just sent is the first thing on Today while it waits for its answer (B957), with who was asked. */
+export function sentFirst(
+  groups: readonly DayGroup[],
+  sent: { jobId: string; name: string | null; isLit: boolean } | null,
+): DayGroup[] {
+  const group = groups.find(({ id, rows }) => id === "offered" && rows.some(isSent));
+  if (!sent || !group) return [...groups];
+  const [row] = group.rows.filter(isSent);
+  if (!row) return [...groups];
+  const end = sent.name ? { ...row.end, under: sent.name } : row.end;
+  const rows = [
+    { ...row, ...(end && { end }), isLit: sent.isLit },
+    ...group.rows.filter((one) => one !== row),
+  ];
+  return [{ ...group, rows }, ...groups.filter((one) => one !== group)];
+
+  function isSent({ id }: DayRow) {
+    return id === sent?.jobId;
+  }
+}
+
+/** No job at all today in any business, open or done (B937). */
+export const nothingToday = (days: readonly DayOfBoard[]): boolean =>
+  days.length > 0 && days.every(({ board, day }) => board.totals.jobs === 0 && !day.steps.length);
+
+/** The small card of a day with nothing left: when tomorrow starts, or that new ones can still come in. */
+export function quietDay(days: readonly DayOfBoard[]): { title: string; line: string } {
+  if (!nothingToday(days)) return { title: t("day.quietMore"), line: t("day.quietLine") };
   const starts = days
     .flatMap(({ board }) => {
       const tomorrow = addDays(board.day, 1);
@@ -396,6 +410,7 @@ export function nothingToday(days: readonly DayOfBoard[]): { line: string } | nu
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   const [first] = starts;
   return {
+    title: t("nothingToday.title"),
     line: first
       ? t("nothingToday.tomorrow", {
           time: timeText(first.at, first.timeZone).replace(" ", "\u00a0"),
@@ -416,6 +431,7 @@ export function laterGroup(of: DayOfBoard): DayGroup | null {
   return {
     id: "later",
     title: t(areAllTomorrow ? "day.tomorrow" : "day.comingUp"),
+    color: "accepted",
     end: t("day.jobs", { count }),
     rows: jobs.map((job) => {
       const isMine = job.techId === view.me.userId;

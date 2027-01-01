@@ -341,20 +341,45 @@ const part = (value: unknown) => (typeof value === "function" ? (value as () => 
 const UI_PARTS = (
   "AmountCard AmountInput Avatar CountBadge Badge BarList Button Card CardPart ChartCard Checkbox ChoiceChips ChoicePair CodeBoxes ColumnChart " +
   "CompareTable CopyRow CountField CountRow DateStepper DayCard DayNumbers DetailPage Dialog DisclosureRow DonePage EmptyRow EmptyState " +
-  "FilterChips FormNote FormPage FramePlayer GroupCard HeadCard Icon IconButton InfoRow Input InputRow " +
+  "FieldCard FilterChips FormNote FormPage FramePlayer GroupCard HeadCard Icon IconButton InfoRow Input InputRow " +
   "JobRow LegacyButton ListRow Logo MoneyLines MonthGrid MoreRow NoteBox Notice NumberColumns OfferRail OutlineRows PageFooter ProblemCard PaleBlue PagePicture " +
   "LoadingRows PageSection PasswordInput PeekOver PhoneInput PictureChoices ProgressBar QuickActions RunningChart Segmented ShareChoices SheetPage StartPage " +
-  "StateCard StatStrip StepGroup StepLine StepRow StepTiles SwipeHint TabBar TextField TextLink WelcomePage"
+  "StateCard StatStrip StepGroup StepLine StepRow StepTiles DayCardShape DayShape GapRow SwipeHint TabBar TextField TextLink WelcomePage"
 ).split(" ");
 
 /** The parts that take their rows and buttons as a list: each is on its own here, so a test can read and press it. */
 const listParts = {
+  closeSwipedRow: () => undefined,
+  DayDots: ({ days, onPick }: Props) =>
+    (days as { day: string; label: string; isShown: boolean }[]).map(({ day, label, isShown }) =>
+      host(
+        "Button",
+        { "aria-selected": isShown, onPress: () => (onPick as (day: string) => void)(day) },
+        label,
+      ),
+    ),
   NewGroups: ({ children }: Props) => children,
   ActionTiles: ({ actions: tiles }: Props) =>
     (tiles as Props[]).map((one) => host("ActionTile", one, null)),
-  AnswerTiles: ({ answers, onAnswer, disabled }: Props) =>
-    (answers as { id: string; label: string }[]).map(({ id, label }) =>
-      host("Button", { disabled, onPress: () => (onAnswer as (id: string) => void)(id) }, label),
+  AskCard: ({ title, line, answers }: Props) => [
+    host("Text", {}, title as string),
+    host("Text", {}, line as string),
+    ...Object.values((answers ?? {}) as Record<string, Props>).map(({ label, ...one }) =>
+      host("Button", one, label as string),
+    ),
+  ],
+  AnswerTiles: ({ answers, onAnswer, disabled, picked }: Props) =>
+    (answers as { id: string; label: string; line?: string }[]).map(({ id, label, line }) =>
+      host(
+        "Button",
+        {
+          disabled,
+          ...(line !== undefined && { line }),
+          onPress: () => (onAnswer as (id: string) => void)(id),
+          ...(picked !== undefined && { "aria-checked": picked === id }),
+        },
+        label,
+      ),
     ),
   BottomSheet: ({ children, close, ...sheet }: Props) =>
     host("BottomSheet", sheet, [children, host("IconButton", close as Props, null)]),
@@ -562,6 +587,7 @@ export async function shell() {
   const undoToast = await vi.importActual<object>("../src/features/shell/components/UndoToast");
   const checkRow = await vi.importActual<object>("../src/features/shell/components/CheckRow");
   return {
+    useBusinessName: () => "Key Pro",
     ...back,
     ...pageBack,
     ...refused,
@@ -611,6 +637,7 @@ export async function shell() {
 export const pickerField = () => ({
   PillRow: ({ label, text, onPress }: Props) =>
     host("Button", { label, value: text, onPress }, null),
+  usePhonePicker: () => ({ open: () => undefined, element: null }),
   /** Typed as "2026-12-28"; the real one opens the phone's picker. */
   PickerField: ({ label, text, error, onPick }: Props) =>
     host(
@@ -630,6 +657,7 @@ export async function search() {
     ...(await vi.importActual<object>("../src/features/search/search-box")),
     ...(await vi.importActual<object>("../src/features/search/components/SearchBox")),
     JobsList: () => null,
+    ChooseButton: () => null,
   };
 }
 

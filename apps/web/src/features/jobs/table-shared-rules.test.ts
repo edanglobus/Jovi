@@ -57,5 +57,5 @@ it("Given a job done before its planned day, then When says the day it was plann
   const when = whenText(early, "America/Chicago", new Date("2026-12-25T18:00:00.000Z"));
 
   expect(when.cell).toEqual({ top: "4:00 PM", bottom: "Originally Dec 27" });
-  expect(when.short).toBe("4:00 PM · Thu, Dec 24 · Originally Dec 27");
+  expect(when.short).toBe("4:00 PM, Thu, Dec 24, Originally Dec 27");
 });

@@ -33,6 +33,7 @@ vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).e
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
 vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shell());
 vi.mock("../appearance", () => ({ useIsNewLook: () => false }));
+vi.mock("../brand", () => ({ ThingCard: "ThingCard" }));
 vi.mock("../estimates", () => ({ EstimateCard: "EstimateCard" }));
 vi.mock("../invoices", () => ({ InvoiceCard: "InvoiceCard" }));
 
@@ -42,7 +43,7 @@ const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
 const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a9";
 const DANI = "0193b6a0-7c00-7000-8000-0000000000d1";
 const OWNER: PermissionKey[] = ["job.view_all", "job.assign", "job.create", "team.manage"];
-const NO_SPLIT = "No split, the owner does it";
+const NO_SPLIT = "No split, all of it goes to the business";
 const SHEET = "Tech share for this job";
 
 const member = (userId: string, name: string, roleKey: "owner" | "technician") => ({
@@ -136,7 +137,7 @@ describe("a job the owner has", () => {
     ["no percent", null],
     ["a saved percent of 40", 40],
   ])(
-    'Given an open job Olive has with %s on the job, when Owner job shows, then Tech share reads "No split, the owner does it" with no percent and doesn\'t open',
+    'Given an open job Olive has with %s on the job, when Owner job shows, then Tech share reads "No split, all of it goes to the business" with no percent and doesn\'t open',
     async (_saved, jobPercent) => {
       give(olive, { percent: 0, jobPercent });
 
@@ -159,7 +160,7 @@ describe("a job the owner has", () => {
     await page.press("Tech share");
 
     expect(before).toContain(NO_SPLIT);
-    expect(after).toContain("Tech share | 35% · default");
+    expect(after).toContain("Tech share | 35%, default");
     expect(after).not.toContain("No split");
     expect(sheetShows(page)).toBe(true);
   });
@@ -178,7 +179,7 @@ describe("a job the owner has", () => {
 
     expect(opened).toBe(true);
     expect(withOlive).toEqual([false, true]);
-    expect(page.reads("Tech share", "35% · default")).toBe(true);
+    expect(page.reads("Tech share", "35%, default")).toBe(true);
     expect(sheetShows(page)).toBe(false);
   });
 });
@@ -204,7 +205,7 @@ describe("the team read behind a 0%", () => {
 
     const page = await openPage();
 
-    expect(page.reads("Tech share", "35% · default")).toBe(true);
+    expect(page.reads("Tech share", "35%, default")).toBe(true);
     expect(opens(page)).toBe(true);
   });
 
@@ -214,7 +215,7 @@ describe("the team read behind a 0%", () => {
     const page = await openPage();
 
     expect(api.asked("listMembers")).toEqual([]);
-    expect(page.reads("Tech share", "40% · this job only")).toBe(true);
+    expect(page.reads("Tech share", "40%, this job only")).toBe(true);
     expect(opens(page)).toBe(true);
   });
 
@@ -224,7 +225,7 @@ describe("the team read behind a 0%", () => {
     const page = await openPage();
 
     expect(api.asked("listMembers")).toEqual([]);
-    expect(page.reads("Tech share", "0% · this job only")).toBe(true);
+    expect(page.reads("Tech share", "0%, this job only")).toBe(true);
     expect(opens(page)).toBe(true);
   });
 
@@ -233,7 +234,7 @@ describe("the team read behind a 0%", () => {
 
     const page = await openPage();
 
-    expect(page.reads("Tech share", "0% · default")).toBe(true);
+    expect(page.reads("Tech share", "0%, default")).toBe(true);
     expect(opens(page)).toBe(true);
   });
 });
@@ -249,7 +250,7 @@ describe("permissions", () => {
     const page = await openPage(B);
 
     expect(api.asked("listMembers").map(({ query }) => query?.businessId)).toEqual([B]);
-    expect(page.reads("Tech share", "0% · this job only")).toBe(true);
+    expect(page.reads("Tech share", "0%, this job only")).toBe(true);
     expect(opens(page)).toBe(true);
   });
 });

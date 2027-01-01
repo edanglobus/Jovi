@@ -11,7 +11,7 @@ export const Customers: StoryObj = {
       <MatchList
         label="Customers"
         items={[
-          { id: "maria", title: "Maria Lopez", line: "202-555-0140 · 4 jobs" },
+          { id: "maria", title: "Maria Lopez", line: "202-555-0140, 4 jobs" },
           { id: "sam", title: "Sam Reed", line: "202-555-0141" },
         ]}
         onPick={() => undefined}

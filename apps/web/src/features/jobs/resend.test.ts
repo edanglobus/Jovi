@@ -68,30 +68,30 @@ describe("Resend to list (B297)", () => {
     expect(shown.map((row) => row.name)).toEqual(["Dani", "Mike", "Carlos", "Sara"]);
   });
 
-  it('Given Dani\'s open offer was sent 12 minutes ago, when her row shows, then it reads "Has the offer · sent 12 min ago"', () => {
+  it('Given Dani\'s open offer was sent 12 minutes ago, when her row shows, then it reads "Has the offer, sent 12 min ago"', () => {
     const id = DANI;
 
     const row = rowOf(id);
 
-    expect(row?.detail).toBe("Has the offer · sent 12 min ago");
+    expect(row?.detail).toBe("Has the offer, sent 12 min ago");
     expect(row?.pickable).toBe(true);
   });
 
-  it('Given Carlos has no offer and no clash, when his row shows, then it reads "Free then · gets a new offer"', () => {
+  it('Given Carlos has no offer and no clash, when his row shows, then it reads "Free then, gets a new offer"', () => {
     const id = CARLOS;
 
     const row = rowOf(id);
 
-    expect(row?.detail).toBe("Free then · gets a new offer");
+    expect(row?.detail).toBe("Free then, gets a new offer");
     expect(row?.pickable).toBe(true);
   });
 
-  it('Given Sara has a job 4:00 to 5:30 PM that meets this job, when her row shows, then it reads "Busy then · 4:00–5:30 PM" and she can be picked', () => {
+  it('Given Sara has a job 4:00 to 5:30 PM that meets this job, when her row shows, then it reads "Busy then, 4:00–5:30 PM" and she can be picked', () => {
     const id = SARA;
 
     const row = rowOf(id);
 
-    expect(row?.detail).toBe("Busy then · 4:00–5:30 PM");
+    expect(row?.detail).toBe("Busy then, 4:00–5:30 PM");
     expect(row?.pickable).toBe(true);
   });
 

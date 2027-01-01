@@ -31,10 +31,15 @@ import { StepCell } from "./StepCell";
 import { StepLine } from "./StepLine";
 import { StepTitle } from "./StepTitle";
 import { TeamDay } from "./TeamDay";
+import { TeamDayHours } from "./TeamDayHours";
 import { TechCell } from "./TechCell";
 import { TextLink } from "./TextLink";
 import { WeekStrip } from "./WeekStrip";
 
+const DAY_HOURS = Array.from(
+  { length: 25 },
+  (_, hour) => `${hour % 12 || 12} ${hour % 24 < 12 ? "AM" : "PM"}`,
+);
 const meta: Meta = {
   title: "Web/Servlex look",
   parameters: {
@@ -129,32 +134,40 @@ function Today() {
           />
         </div>
         <div style={{ display: "grid", gap: 8, alignContent: "start" }}>
-          <TeamDay
-            name="Mike Reyes"
-            shownName="Mike"
-            line="At Lucy Hale's"
-            now={42}
-            bars={[
-              { id: "a", start: 10, width: 8, color: "done" },
-              { id: "b", start: 35, width: 9, color: "arrived" },
-            ]}
-          />
-          <TeamDay
-            name="Chris Lane"
-            shownName="Chris"
-            line="25 min late to Owen"
-            color="late"
-            now={42}
-            bars={[{ id: "a", start: 38, width: 9, color: "late" }]}
-          />
-          <TeamDay
-            name="Sam Carter"
-            shownName="You"
-            line="Drop it to take it"
-            now={42}
-            bars={[]}
-            isOver
-          />
+          <TeamDayHours
+            label="Hours of the day"
+            hours={DAY_HOURS}
+            opensAt={8}
+            earlier="Earlier"
+            later="Later"
+          >
+            <TeamDay
+              name="Mike Reyes"
+              shownName="Mike"
+              line="At Lucy Hale's"
+              now={42}
+              bars={[
+                { id: "a", start: 10, width: 8, color: "done" },
+                { id: "b", start: 35, width: 9, color: "arrived" },
+              ]}
+            />
+            <TeamDay
+              name="Chris Lane"
+              shownName="Chris"
+              line="25 min late to Owen"
+              color="late"
+              now={42}
+              bars={[{ id: "a", start: 38, width: 9, color: "late" }]}
+            />
+            <TeamDay
+              name="Sam Carter"
+              shownName="You"
+              line="Drop it to take it"
+              now={42}
+              bars={[]}
+              isOver
+            />
+          </TeamDayHours>
         </div>
       </div>
     </>
@@ -351,11 +364,18 @@ function Calendar({ look }: { look: "light" | "dark" }) {
         isPlain
         label="Tuesday, December 22"
         fromHour={11}
+        opensAt={11}
         hours={["11 AM", "12 PM", "1 PM", "2 PM", "3 PM", "4 PM", "5 PM"]}
         columns={TECHS.map((tech) => ({ ...tech, blocks: of(tech.id) }))}
       />
       <CalendarWeek
         isPlain
+        isFull
+        groupWords={{
+          done: (count) => `${count} done`,
+          jobs: (count) => `${count} jobs`,
+          more: (count) => `${count} more`,
+        }}
         label="December 22 to 28"
         days={DAYS.map(({ words: _, tone: _tone, ...one }, index) => ({
           ...one,
@@ -414,8 +434,10 @@ export const JobsAndHours: StoryObj = {
           </ul>
         ))}
         <DayHours
+          day="2026-12-28"
           label="Your day"
           fromHour={8}
+          opensAt={8}
           hours={["8 AM", "9 AM", "10 AM", "11 AM"]}
           nowMinute={600}
           spots={[
@@ -508,14 +530,14 @@ function OneJobPanel({ startsOn, look }: { startsOn: string; look: "light" | "da
               <>
                 <DrawerSection title="Who can take it" aside="At 1:00 PM">
                   <DrawerPeople>
-                    <DrawerPerson name="Mike Reyes" line="Free first · 1 job today" />
+                    <DrawerPerson name="Mike Reyes" line="Free first, 1 job today" />
                     <DrawerPerson name="I'll take it" avatarName="Sam Carter" line="Free" />
                   </DrawerPeople>
                 </DrawerSection>
                 <DrawerSection title="Details">
                   <DrawerFacts
                     items={[
-                      { label: "Job", value: "Lock change · #1004" },
+                      { label: "Job", value: "Lock change #1004" },
                       { label: "Tech", value: "Dana Stone", end: change },
                     ]}
                   />

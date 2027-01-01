@@ -24,7 +24,10 @@ const ready = (parts?: Partial<ClosePreview>): PreviewView => ({
 /** An owner's own job, as the API answers it. */
 const OWNERS = { techPercent: 0, techCutCents: 0, techShareCents: 0, balanceChangeCents: 0 };
 const closed = (parts?: Partial<ClosePreview>) =>
-  closedWords({ result: "done", money: preview(parts) } as unknown as JobClose, true);
+  closedWords({ result: "done", money: preview(parts) } as unknown as JobClose, true, {
+    method: "cash",
+    businessName: "Key Pro",
+  });
 
 describe("the question", () => {
   const form = { ...emptyCloseForm(), amountText: "160" };
@@ -38,7 +41,7 @@ describe("the question", () => {
   it.each([
     [ready(), "You keep $56.00"],
     [ready({ techShareCents: -840 as Cents }), "This job loses money. You pay $8.40 on top."],
-    [ready(OWNERS), "You did this job, so you keep all of it"],
+    [ready(OWNERS), "You did this job, so all of it goes to the business"],
     [{ kind: "loading" }, "Working out the split…"],
     [{ kind: "offline" }, "The split shows when you're back online"],
     [{ kind: "failed" }, "The split couldn't load"],
@@ -57,10 +60,14 @@ describe("a closed job", () => {
     expect(closed()).toEqual({
       title: "$56.00",
       line: "is yours. The job is closed.",
-      notes: ["You give the business $104.00."],
+      notes: [],
+      rows: [
+        { label: "Cash with you", value: "$160.00" },
+        { label: "For Key Pro, when you settle up", value: "$104.00" },
+      ],
     });
     expect(closed({ balanceChangeCents: 5_600 as Cents })?.notes).toEqual([
-      "The business gives you $56.00.",
+      "The business owes you $56.00.",
     ]);
     expect(closed({ balanceChangeCents: 0 as Cents })?.notes).toEqual([]);
   });
@@ -70,7 +77,7 @@ describe("a closed job", () => {
     expect(loss).toEqual({
       title: "The job is closed",
       line: "It lost money. You pay $8.40 on top.",
-      notes: ["You give the business $8.40."],
+      notes: ["You owe the business $8.40."],
     });
     const zero = { techShareCents: 0 as Cents, balanceChangeCents: 0 as Cents };
     expect(closed({ ...zero, amountCents: 0 as Cents })?.line).toBe(
@@ -128,7 +135,7 @@ describe("a close saved with no signal", () => {
     expect(savedWords(body(), ready(), now)).toEqual({
       title: "$56.00",
       line: "is yours. The close is saved on this phone.",
-      notes: ["You give the business $104.00.", WAITS],
+      notes: ["You owe the business $104.00.", WAITS],
     });
     expect(savedWords(body(), ready(), { ...now, state: "sent" }).line).toBe(
       "is yours. The job is closed.",

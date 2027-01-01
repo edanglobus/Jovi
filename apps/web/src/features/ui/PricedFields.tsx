@@ -6,10 +6,18 @@ import {
   type PricedFormField,
   type PricedFormLine,
   type PricedFormProblems,
+  typedAmounts,
 } from "@jovi/shared";
 import { Button, Input, type LineItem, LineItems, Textarea } from "@jovi/ui/web";
 import { t } from "../../i18n";
-import { centsText, itemLabels, pricedProblemText, pricedTotals } from "./priced";
+import {
+  centsText,
+  itemLabels,
+  liveLabels,
+  liveTotals,
+  pricedProblemText,
+  pricedTotals,
+} from "./priced";
 
 /** What `useTypedForm` gives, as far as these fields need it. */
 export type PricedFields = {
@@ -18,19 +26,25 @@ export type PricedFields = {
   onField: (field: PricedFormField, parts: Partial<PricedForm>) => void;
   onLines: (lines: PricedFormLine[], focus: number) => void;
 };
-type Saved = Parameters<typeof pricedTotals>[0] & { lines: readonly { totalCents: number }[] };
+type Saved = Parameters<typeof pricedTotals>[0] & {
+  lines: readonly { totalCents: number | null }[];
+};
 
 /** The items as fields. `saved`: whose amounts still fit what is typed; null: they don't. */
 export function PricedItems({
   fields,
   saved,
   isStale,
+  isLive = false,
 }: {
   fields: PricedFields;
   saved: Saved | null;
   /** The amounts come with the next save. */
   isStale: boolean;
+  /** The new look: the amounts count while you type (B959). */
+  isLive?: boolean;
 }) {
+  if (isLive) return <LiveItems fields={fields} />;
   return (
     <LineItems
       label={t("priced.items")}
@@ -39,6 +53,22 @@ export function PricedItems({
       add={<AddItem fields={fields} />}
       totals={pricedTotals(saved)}
       {...(isStale && { note: t("priced.saveForTotal") })}
+    />
+  );
+}
+
+function LiveItems({ fields }: { fields: PricedFields }) {
+  const typed = typedAmounts(fields.form);
+  return (
+    <LineItems
+      label={t("priced.items")}
+      labels={liveLabels()}
+      rows={formRows(fields, {
+        ...typed,
+        lines: typed.lineCents.map((totalCents) => ({ totalCents })),
+      })}
+      add={<AddItem fields={fields} label={t("priced.addAnItem")} />}
+      totals={liveTotals(typed)}
     />
   );
 }
@@ -58,7 +88,7 @@ function formRows(fields: PricedFields, saved: Saved | null): LineItem[] {
       item: cell("text", t("priced.itemNumber", { number: at + 1 })),
       quantity: cell("quantity", t("priced.quantityOf", { item: name })),
       price: cell("price", t("priced.priceOf", { item: name })),
-      total: savedLine ? centsText(savedLine.totalCents) : t("priced.noAmount"),
+      total: savedLine?.totalCents == null ? t("priced.noAmount") : centsText(savedLine.totalCents),
       remove: {
         label: t("priced.remove", { item: name }),
         onRemove: () => {
@@ -108,7 +138,13 @@ function LineField({
   );
 }
 
-function AddItem({ fields: { form, onLines } }: { fields: PricedFields }) {
+function AddItem({
+  fields: { form, onLines },
+  label = t("priced.addItem"),
+}: {
+  fields: PricedFields;
+  label?: string;
+}) {
   const { lines } = form;
   return (
     <Button
@@ -118,7 +154,7 @@ function AddItem({ fields: { form, onLines } }: { fields: PricedFields }) {
       disabled={lines.length >= estimateLimits.maxLines}
       onClick={() => onLines([...lines, EMPTY_PRICED_LINE], lines.length)}
     >
-      {t("priced.addItem")}
+      {label}
     </Button>
   );
 }

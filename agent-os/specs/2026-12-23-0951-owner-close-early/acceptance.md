@@ -62,7 +62,7 @@ Each line becomes one test with the same words. Olive is the owner, Ann a tech w
 
 ## Permissions
 
-- [x] Given Ann's own accepted or on the way job, when Ann closes it as done or asks for its preview, then the answer is illegal and nothing is saved
+- [x] Given Ann's own accepted or on the way job, when Ann closes it as done, then the answer is illegal; its preview is ready (B962: what a tech keeps); nothing is saved
 - [x] Given Ann's own arrived job, when Ann closes it as done, then it closes as before
 - [x] Given another tech's accepted job, when Ann closes it or asks for its preview, then the answer is not found
 - [x] Given a caller with `job.view_all` but no `job.close`, when they close an accepted job or ask for its preview, then it is refused

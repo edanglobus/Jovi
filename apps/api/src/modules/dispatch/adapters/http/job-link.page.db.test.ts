@@ -772,9 +772,7 @@ describe("on my way, arrived (B655)", () => {
     expect(driving.shown).toContain("On your way, Rosa");
     expect(atDoor.shown).toContain("You've arrived, Rosa");
     const emails = email.sent.filter((one) => one.to === to);
-    expect(emails.map((one) => one.subject)).toEqual([
-      "Rosa Diaz from Lone Star Locks is on the way",
-    ]);
+    expect(emails.map((one) => one.subject)).toEqual(["Rosa from Lone Star Locks is on the way"]);
   });
 
   it("Given a status pressed twice, or an old tab, when the second arrives, then nothing changes and the page shows the job as it is", async () => {
@@ -1043,7 +1041,7 @@ describe("close the job (B656)", () => {
     expect(status).toBe(200);
     for (const words of [
       "You keep $74.10",
-      "You give Lone Star Locks $75.90",
+      "You owe Lone Star Locks $75.90",
       "Customer paid $150.00 in cash",
       "Your parts back $12.00",
       "Left to share $138.00",
@@ -1090,7 +1088,7 @@ describe("close the job (B656)", () => {
       expect(shown).toContain("Customer paid $162.38 in cash");
       expect(shown).toMatch(/Tax[^$]*\$12\.38/);
       expect(shown).toContain("$74.10");
-      expect(shown).toContain("You give Lone Star Locks $88.28");
+      expect(shown).toContain("You owe Lone Star Locks $88.28");
     }
     const [row] = await db.admin`
       select amount_cents::int as amount, tax_basis_points as rate, tax_cents::int as tax
@@ -1113,7 +1111,7 @@ describe("close the job (B656)", () => {
     for (const words of [
       "Something changed. Check the numbers again.",
       "You keep $94.80",
-      "You give Lone Star Locks $55.20",
+      "You owe Lone Star Locks $55.20",
       "Your 60% $82.80",
     ]) {
       expect(asked.shown).toContain(words);
@@ -1142,7 +1140,7 @@ describe("close the job (B656)", () => {
     for (const words of [
       "Job closed, ",
       "Nice work, Rosa. You keep $74.10",
-      "You give Lone Star Locks $75.90",
+      "You owe Lone Star Locks $75.90",
       "Customer paid $150.00 in cash",
       "Your parts back $12.00",
       "The customer's details are gone from this page.",
@@ -1172,7 +1170,7 @@ describe("close the job (B656)", () => {
 
     // 45% of $188.00, and the $12.00 of parts.
     expect(shown).toContain("You keep $96.60");
-    expect(shown).toContain("You give Lone Star Locks $103.40");
+    expect(shown).toContain("You owe Lone Star Locks $103.40");
     expect(shown).toContain("Customer paid $200.00 in cash");
     expect(shown).not.toContain("$74.10");
     expect(html.replaceAll(link.token, "")).not.toMatch(PRIVATE);

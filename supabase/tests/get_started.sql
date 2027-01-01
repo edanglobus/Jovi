@@ -13,7 +13,7 @@
 -- a day ago; what is done later through doors or plain writes leaves audit rows now.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(58);
+select plan(64);
 
 grant usage on schema extensions to jovi_api;
 
@@ -797,6 +797,61 @@ select results_eq(
   $$values ('analytics.get_started_needed(uuid)', array['jovi_api']),
            ('identity.get_started_signals(uuid)', array[]::text[])$$,
   'Given the changed and new database functions, then only `jovi_api` may run `analytics.get_started_needed`, and no app role `identity.get_started_signals`'
+);
+
+-- The business's address (B994) ----------------------------------------------------------------
+-- Spec: agent-os/specs/2027-01-01-2230-first-steps-address
+
+create function pg_temp.with_address(person text, business text) returns jsonb language sql as $$
+  select pg_temp.call_as(person, format('select analytics.get_started_with_address(%L)::jsonb', pg_temp.id(business)))
+$$;
+-- "key:done" of each step, then the count, all done and show.
+create function pg_temp.short(answer jsonb) returns text language sql as $$
+  select (select string_agg((s.step ->> 'key') || ':' || (s.step ->> 'done'), ' ' order by s.n)
+            from jsonb_array_elements(answer -> 'steps') with ordinality s(step, n))
+         || ' | ' || concat_ws(' ', answer ->> 'done_count', answer ->> 'all_done', answer ->> 'show')
+$$;
+select pg_temp.old_business(n) from unnest(array['31', '32']) n;
+select pg_temp.set_alone('32', true);
+select pg_temp.new_job('32', 'c32');
+select pg_temp.confirm('132', 'a32');
+select pg_temp.done('c32', '132');
+
+select is(
+  pg_temp.short(pg_temp.with_address('131', 'a31')),
+  'job_types_and_split:false add_address:false invite_tech:false create_job:false close_job:false settle_up:false | 0 false true',
+  'Given a business with no address, then the address is the second step, not done'
+);
+select is(
+  pg_temp.short(pg_temp.with_address('132', 'a32')),
+  'job_types_and_split:true add_address:false create_job:true close_job:true | 3 false true',
+  'Given an owner who works alone with all else done, then the card shows for the address, without the steps about techs'
+);
+update identity.businesses
+   set address_street = '1 Main St', address_city = 'Austin', address_region = 'TX',
+       address_postal_code = '78701', address_country = 'US'
+ where id = pg_temp.id('a32');
+select is(
+  pg_temp.short(pg_temp.with_address('132', 'a32')),
+  'job_types_and_split:true add_address:true create_job:true close_job:true | 4 true false',
+  'Given the address is saved, then the step is done and the card is over'
+);
+select is(
+  pg_temp.needed('132', 'a32'), pg_temp.want_alone(true, true, true, false),
+  'Given an older app, then its answer has no address step'
+);
+select results_eq(
+  $$select pg_temp.with_address('110', 'a11'), pg_temp.with_address('112', 'a12') ->> 'error'$$,
+  $$values ('{"outcome": "not_found"}'::jsonb, '42501')$$,
+  'Given someone of another business, or who lost `business.manage`, then the refusals are as before'
+);
+select results_eq(
+  $$select f, array(select r from unnest(array['anon', 'authenticated', 'jovi_api', 'public', 'service_role']) r
+                     where has_function_privilege(r, f::regprocedure::oid, 'EXECUTE') order by r)
+      from unnest(array['analytics.get_started_with_address(uuid)', 'identity.has_address(uuid)']) f order by f$$,
+  $$values ('analytics.get_started_with_address(uuid)', array['jovi_api']),
+           ('identity.has_address(uuid)', array[]::text[])$$,
+  'Given the new functions, then only `jovi_api` may run the one that checks the caller'
 );
 
 select * from finish();

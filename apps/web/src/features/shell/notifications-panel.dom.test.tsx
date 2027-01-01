@@ -131,6 +131,8 @@ async function mount() {
       </QueryClientProvider>,
     );
   });
+  // The panel comes in its own file, so a slow machine must wait for it.
+  await act(() => vi.dynamicImportSettled());
   await settle();
 }
 
@@ -282,7 +284,7 @@ describe("notifications panel", () => {
     expect(bell()?.getAttribute("aria-expanded")).toBe("false");
   });
 
-  it('WQ17. Given an `export_ready` row whose export is `ready` with 2,480 jobs and `expiresAt` Dec 28, when the panel shows, then the row reads "Your Excel file is ready", "2,480 jobs · ready until Dec 28", its time ("Now", "2 h", "Dec 12"), an unread dot when `readAt` is null, and a Download button', async () => {
+  it('WQ17. Given an `export_ready` row whose export is `ready` with 2,480 jobs and `expiresAt` Dec 28, when the panel shows, then the row reads "Your Excel file is ready", "2,480 jobs, ready until Dec 28", its time ("Now", "2 h", "Dec 12"), an unread dot when `readAt` is null, and a Download button', async () => {
     api.list = page([
       row({ id: NOTE_1, exportId: EXPORT_1, createdAt: NOW }),
       row({ id: NOTE_2, exportId: EXPORT_2, createdAt: "2026-12-21T16:00:00.000Z" }),
@@ -299,7 +301,7 @@ describe("notifications panel", () => {
     const [now, twoHours, december] = rows();
     for (const one of [now, twoHours, december]) {
       expect(words(one)).toContain("Your Excel file is ready");
-      expect(words(one)).toContain("2,480 jobs · ready until Dec 28");
+      expect(words(one)).toContain("2,480 jobs, ready until Dec 28");
       expect(buttonIn(one, "Download")).toBeDefined();
     }
     expect(words(now)).toContain("Now");

@@ -76,8 +76,8 @@ describe("What to ask (B751)", () => {
 
     expect(panelSays()).toContain("What to ask");
     expect(rows().map(words)).toEqual([
-      expect.stringMatching(/^Brand\s*Text · Required$/),
-      expect.stringMatching(/^Fuel\s*Pick one: Gas, Electric · Optional$/),
+      expect.stringMatching(/^Brand\s*Text, Required$/),
+      expect.stringMatching(/^Fuel\s*Pick one: Gas, Electric, Optional$/),
     ]);
   });
 

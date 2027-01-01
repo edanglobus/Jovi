@@ -41,7 +41,7 @@ const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
 const CLOSED_AT = "2026-12-22T20:10:00.000Z";
 const REFUSED = "This job couldn't load";
 const NO_MONEY = "Money didn't load";
-const PHOTO = "Tap to see it full size";
+const PHOTO = "Press to see it full size";
 const FULL_SIZE = "Pinch to zoom";
 
 const job = {

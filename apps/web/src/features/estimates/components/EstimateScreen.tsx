@@ -2,6 +2,7 @@ import type { HeldEstimate } from "@jovi/shared";
 import { type Estimate, estimateNumberText, isJobOpen, type JobDetail } from "@jovi/shared";
 import { Badge, Button, PageHeader } from "@jovi/ui/web";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../new-look";
 import { Banner, ConflictBanner, JobBreadcrumb, LeaveCheck, useLeaveCheck } from "../../ui";
 import { STATUS_TONES } from "../estimates";
 import { type EstimateEditor, useEstimateEditor } from "../hooks/use-estimate-editor";
@@ -9,6 +10,7 @@ import { EmailBanner } from "./EmailBanner";
 import { DecisionCheck, SendCheck } from "./EstimateChecks";
 import { EstimateItems } from "./EstimateItems";
 import { AnswerCard, DetailsCard, OptionsCard, SendToCard } from "./EstimateSide";
+import { NewEstimateScreen } from "./NewEstimateScreen";
 
 /** The loaded page: items and totals beside the customer, options and answer (Figma 309:2705). */
 export function EstimateScreen({
@@ -19,6 +21,7 @@ export function EstimateScreen({
   startRate,
   email,
   online,
+  canEditCustomer,
 }: {
   businessId: string;
   job: JobDetail;
@@ -29,7 +32,9 @@ export function EstimateScreen({
   /** null: the customer has none; undefined: not known (loading, or not theirs to see). */
   email: string | null | undefined;
   online: boolean;
+  canEditCustomer: boolean;
 }) {
+  const isNewLook = useIsNewLook();
   const jobOpen = isJobOpen(job.status);
   const jobId = job.id;
   const editor = useEstimateEditor({ businessId, jobId, jobOpen, held, startRate, email, online });
@@ -37,6 +42,30 @@ export function EstimateScreen({
   const { shown, isEditing, actions, check } = editor;
   const hasNoEmail = email === null;
   const canAct = online && !editor.busy;
+  const notices = (
+    <>
+      <Notices editor={editor} held={held} online={online} jobOpen={jobOpen} />
+      <EmailBanner editor={editor} hasNoEmail={hasNoEmail} online={online} timeZone={timeZone} />
+    </>
+  );
+  const checks = (
+    <>
+      {check?.kind === "send" ? <SendCheck check={check} busy={editor.busy} /> : null}
+      {check && check.kind !== "send" ? (
+        <DecisionCheck check={check} kind={check.kind} busy={editor.busy} />
+      ) : null}
+      {leave ? <LeaveCheck body={t("estimates.leaveBody")} {...leave} /> : null}
+    </>
+  );
+  if (isNewLook)
+    return (
+      <div ref={editor.root}>
+        <NewEstimateScreen
+          {...{ businessId, editor, job, timeZone, email, online, canEditCustomer, notices }}
+        />
+        {checks}
+      </div>
+    );
   return (
     <div ref={editor.root}>
       <PageHeader
@@ -58,8 +87,7 @@ export function EstimateScreen({
           />
         }
       />
-      <Notices editor={editor} held={held} online={online} jobOpen={jobOpen} />
-      <EmailBanner editor={editor} hasNoEmail={hasNoEmail} online={online} timeZone={timeZone} />
+      {notices}
       <div
         style={{
           display: "flex",
@@ -92,16 +120,12 @@ export function EstimateScreen({
           ) : null}
         </div>
       </div>
-      {check?.kind === "send" ? <SendCheck check={check} busy={editor.busy} /> : null}
-      {check && check.kind !== "send" ? (
-        <DecisionCheck check={check} kind={check.kind} busy={editor.busy} />
-      ) : null}
-      {leave ? <LeaveCheck body={t("estimates.leaveBody")} {...leave} /> : null}
+      {checks}
     </div>
   );
 }
 
-/** "Version 2 · Job number 1042 · Sarah Miller · Smart lock install"; the version once there are two. */
+/** "Version 2, Job number 1042, Sarah Miller, Smart lock install"; the version once there are two. */
 function subtitle(job: JobDetail, shown: Estimate | null, held: HeldEstimate): string {
   const hasVersions = (held.newest?.version ?? 1) > 1;
   return [
@@ -111,7 +135,7 @@ function subtitle(job: JobDetail, shown: Estimate | null, held: HeldEstimate): s
     job.jobType.name,
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(", ");
 }
 
 function HeaderActions({

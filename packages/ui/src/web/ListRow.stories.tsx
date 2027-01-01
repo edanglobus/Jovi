@@ -9,8 +9,8 @@ import { ListRow } from "./ListRow";
 const rows = (
   <GroupCard title="Rows">
     <ListRow
-      title="Kevin Brooks · Car key"
-      line="3:00 PM · no tech yet"
+      title="Kevin Brooks, Car key"
+      line="3:00 PM, no tech yet"
       tone="warning"
       end={<Button size="sm">Assign</Button>}
     />
@@ -27,14 +27,14 @@ const rows = (
     <ListRow
       time="9:00 AM"
       title="James Carter"
-      line="Rekey · Mike"
+      line="Rekey, Mike"
       end={<Badge tone="success">Done</Badge>}
       amount="$240.00"
     />
     <ListRow
       time="10:30 AM"
       title="Sarah Miller"
-      line="Lockout · Dani"
+      line="Lockout, Dani"
       onOpen={() => undefined}
       end={
         <>
@@ -49,7 +49,7 @@ const rows = (
     <ListRow
       time="1:30 PM"
       title="Linda Park"
-      line="Smart lock install · Carlos"
+      line="Smart lock install, Carlos"
       end={<Badge tone="neutral">Scheduled</Badge>}
       amount={null}
     />

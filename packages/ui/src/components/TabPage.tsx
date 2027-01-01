@@ -31,8 +31,8 @@ export type TabPageProps = {
   subtitle?: string;
   /** A small line above the title, for the new look: "Monday, December 28". */
   over?: string | undefined;
-  /** The way back, above the title: "‹ Me". */
-  back?: { label: string; onPress: () => void };
+  /** The way back, above the title: "‹ Me". `isClose`: an X, for what the page stops; its words are only read aloud. */
+  back?: { label: string; onPress: () => void; isClose?: boolean };
   /** Across from `back`: "Edit", or the job's number. */
   backEnd?: ReactNode;
   /** Red words under the title: "Chris is 25 min late". */
@@ -312,18 +312,31 @@ function Subtitle({ text, gray, isLate }: { text: string; gray: string; isLate: 
   );
 }
 
-function Back({ label, onPress, end }: { label: string; onPress: () => void; end: ReactNode }) {
+function Back({
+  label,
+  onPress,
+  isClose = false,
+  end,
+}: {
+  label: string;
+  onPress: () => void;
+  isClose?: boolean;
+  end: ReactNode;
+}) {
   const colors = useColors();
   const button = (
     <DimmingPressable
       role="button"
+      aria-label={isClose ? label : undefined}
       onPress={onPress}
-      className="-ms-1 min-h-11 min-w-0 shrink flex-row items-center gap-1 self-start pe-4"
+      className="-ms-1 min-h-11 min-w-11 shrink flex-row items-center gap-1 self-start pe-4"
     >
       <View aria-hidden>
-        <Icon name="chevron-back" color={colors.text.link} />
+        <Icon name={isClose ? "x" : "chevron-back"} color={colors.text.link} />
       </View>
-      <Text className="shrink font-sans text-body font-[500] text-text-link">{label}</Text>
+      {isClose ? null : (
+        <Text className="shrink font-sans text-body font-[500] text-text-link">{label}</Text>
+      )}
     </DimmingPressable>
   );
   if (!end) return button;

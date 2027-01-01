@@ -281,7 +281,7 @@ describe("Who gets it", () => {
     expect(writes()).toEqual(["createJob"]);
   });
 
-  it("Given one tech is pressed, then Assign to Mike sends `assignJob` for Mike", async () => {
+  it("Given one tech is pressed, then Send to Mike sends `assignJob` for Mike", async () => {
     await open();
     await fillJob();
 
@@ -289,7 +289,7 @@ describe("Who gets it", () => {
     const label = clean(mainButton());
     await pressMain();
 
-    expect(label).toBe("Assign to Mike");
+    expect(label).toBe("Send to Mike");
     expect(writes()).toEqual(["createJob", "assignJob"]);
     expect(bodyOf("assignJob")).toMatchObject({ businessId: A, techId: MIKE });
   });
@@ -389,7 +389,7 @@ describe("Who gets it", () => {
     // Everyone free is one more.
     expect([onCard, inList, found]).toEqual([4, 26, 2]);
     expect(picked("who")).toEqual(["Tech Y"]);
-    expect(clean(mainButton())).toBe("Assign to Tech Y.");
+    expect(clean(mainButton())).toBe("Send to Tech Y.");
   });
 
   it("Given Me, then `assignJob` gets the caller's id; given Decide later, then only `createJob` is sent", async () => {
@@ -1230,7 +1230,7 @@ describe("A tech by name, later", () => {
     const listed = rows();
 
     await pick("who", "Bo Busy");
-    await pressButton("Assign to Bo");
+    await pressButton("Send to Bo");
 
     expect(listed).toContain("Bo Busy Busy then");
     expect(bodyOf("assignJob")).toEqual({ businessId: A, techId: BUSY, allowOverlap: false });
@@ -1249,10 +1249,10 @@ describe("A tech by name, later", () => {
     await afterPause();
 
     expect(before).toEqual(["Mike Tan"]);
-    expect(during).toEqual([["Mike Tan"], "Assign to Mike"]);
+    expect(during).toEqual([["Mike Tan"], "Send to Mike"]);
     expect(picked("who")).toEqual(["Mike Tan"]);
     expect(who()).toContain("Mike is busy then");
-    expect(clean(mainButton())).toBe("Assign to Mike");
+    expect(clean(mainButton())).toBe("Send to Mike");
   });
 
   it("Given the read fails, then the names show with no line and can be picked", async () => {
@@ -1261,7 +1261,7 @@ describe("A tech by name, later", () => {
     const listed = rows();
 
     await pick("who", "Mike Tan");
-    await pressButton("Assign to Mike");
+    await pressButton("Send to Mike");
 
     expect(askedFree()).toHaveLength(1);
     expect(listed).toEqual(NAMES);

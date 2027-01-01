@@ -1,9 +1,17 @@
 // Today in the new look for someone who works jobs and runs no business (B900, design/v4/servlex-look/5-offers.webp):
 // where they are, the day in three numbers, the jobs they can take, then their own by day.
 import { DEFAULT_LOCALE, formatLongDay } from "@jovi/shared";
-import { DayCard, DayNumbers, FormNote, LoadingRows, StepGroup } from "@jovi/ui";
+import {
+  DayCard,
+  DayCardShape,
+  DayNumbers,
+  FormNote,
+  LoadingRows,
+  StepGroup,
+  space,
+} from "@jovi/ui";
 import { useState } from "react";
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
 import { useDayOnPage } from "../../appearance";
 import type { useSignedIn } from "../../auth";
@@ -24,7 +32,7 @@ import {
   useJobMoves,
 } from "../../tech-job";
 import { MyThanks } from "../../thanks";
-import { NoJobsAhead } from "../components/NoJobsAhead";
+import { QuietCard } from "../components/QuietCard";
 import { useSwipeHint } from "../hooks/use-swipe-hint";
 import { useTechDayLook } from "../hooks/use-tech-day-look";
 import { useTechPress } from "../hooks/use-tech-press";
@@ -35,7 +43,7 @@ export function TechDayScreen({
   signedIn: NonNullable<ReturnType<typeof useSignedIn>>;
 }) {
   const own = useTechDayLook(signedIn);
-  const { accepts, day, isQuiet, name, shown, tech } = own;
+  const { accepts, day, isQuiet, quiet, shown, tech } = own;
   const join = usePendingJoin();
   useAskAfterJoining(join.isOpen);
   const [doingNow, setDoingNow] = useState<NowJob | null>(null);
@@ -53,14 +61,14 @@ export function TechDayScreen({
         titleAction={<NotificationsBell />}
         notice={<BusinessesLeftOutNotice />}
       >
-        {/* Saved moves and closes the API refused (B28, B94) come before every part. */}
-        <OutboxBar />
         {shown.note ? <ReadNote {...shown.note} /> : null}
         {day ? <Head day={day} onPress={press} /> : null}
         {!day && shown.hasNextJobRead ? <NoDay tech={tech} /> : null}
+        {/* Under the one blue card: what waits on this phone, and what the API refused (B958). */}
+        <OutboxBar works={tech.read?.works} jobs={tech.read?.schedule} />
         {moveView}
         {problem ? <FormNote tone="error">{problem}</FormNote> : null}
-        {isQuiet ? <NoJobsAhead name={name} line={t("techDay.quietLine")} /> : null}
+        {quiet ? <QuietCard {...quiet} /> : null}
         <UnfinishedJobs />
         {accepts ? <OffersToTake offers={shown.offers} /> : null}
         <MyThanks timeZone={own.timeZone} />
@@ -120,10 +128,13 @@ function NoDay({ tech: { problem, refetch } }: Pick<ReturnType<typeof useTechDay
     return <ReadNote text={problem.title} retry={{ label: problem.action, onPress: refetch }} />;
   }
   return (
-    <View accessible aria-busy aria-label={t("techToday.loading")}>
+    <View accessible aria-busy aria-label={t("techToday.loading")} style={styles.loading}>
+      <DayCardShape />
       <StepGroup title={t("techDay.later")}>
         <LoadingRows rows={2} />
       </StepGroup>
     </View>
   );
 }
+
+const styles = StyleSheet.create({ loading: { gap: space.lg } });

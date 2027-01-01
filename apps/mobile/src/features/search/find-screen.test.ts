@@ -117,7 +117,7 @@ describe("Find on the phone", () => {
   it("Given nothing is typed, then the latest customers and New job are there, and no job is asked for", async () => {
     const page = await open(FindRoute);
 
-    expect(groups(page)).toEqual(["Latest"]);
+    expect(groups(page)).toEqual(["Latest customers"]);
     expect(rows(page).map(({ title, line }) => [title, line])).toEqual([
       ["Tom Reed", "202-555-0307"],
       ["Grace Kim", "9 Meisel Ave, Springfield"],
@@ -193,21 +193,32 @@ describe("Find on the phone", () => {
     });
   });
 
-  it("Given nothing fits, then it says what can be typed", async () => {
+  it("Given nothing fits, then what was typed starts a new job, and the latest customers show", async () => {
     api.routes.searchJobs = () => good({ items: [], nextCursor: null, totals: [] });
-    api.routes.searchCustomers = () => good({ items: [], total: 0, nextCursor: null });
+    api.routes.searchCustomers = (input) => {
+      const { q } = (input as { body: { q?: string } }).body;
+      const items = q === undefined ? [tom] : [];
+      return good({ items, total: items.length, nextCursor: null });
+    };
     const page = await open(FindRoute);
 
     await type(page, "zz");
 
-    expect(page.parts("ThingCard")).toMatchObject([
-      {
-        thing: "search",
-        title: 'Nothing fits "zz"',
-        body: "Try a street, or the last digits of a phone.",
-      },
+    expect(page.text()).toContain("Nothing fits “zz”");
+    expect(page.text()).toContain("Try a street, or the last digits of a phone.");
+    expect(page.rows().map(({ title, line }) => [title, line])).toEqual([
+      ["New job for “zz”", "A new customer with this name"],
     ]);
-    expect(page.rows().map(({ title }) => title)).toEqual(["New job"]);
+    expect(groups(page)).toEqual(["Latest customers"]);
+    expect(rows(page).map(({ title, typed }) => [title, typed])).toEqual([["Tom Reed", undefined]]);
+    await page.press("New job for “zz”");
+    expect(seen.router.push.mock.calls.at(-1)?.[0]).toMatchObject({
+      pathname: "/new-job",
+      params: { businessId: A, name: "zz", phone: undefined, address: undefined },
+    });
+
+    await type(page, "202-555-9");
+    expect(page.rows()[0]?.line).toBe("A new customer with this number");
   });
 
   it("Given one of the two reads fails, then the other shows, with a line and Try again", async () => {

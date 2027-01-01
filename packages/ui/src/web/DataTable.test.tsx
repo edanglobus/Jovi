@@ -445,8 +445,8 @@ describe("@jovi/ui/web DataTable groups", () => {
 
   const shared = { label: "All jobs", columns, rowId: (job: Job) => job.id };
   const groups = [
-    { id: "needs-you", title: "Needs you", total: "2 jobs · $30.00", rows: jobs.slice(0, 2) },
-    { id: "today", title: "Rest of today", total: "1 job · $30.00", rows: jobs.slice(2, 3) },
+    { id: "needs-you", title: "Needs you", total: "2 jobs, $30.00", rows: jobs.slice(0, 2) },
+    { id: "today", title: "Rest of today", total: "1 job, $30.00", rows: jobs.slice(2, 3) },
   ];
   const longGroups = [
     { id: "needs-you", title: "Needs you", rows: jobs.slice(0, 5) },
@@ -489,8 +489,8 @@ describe("@jovi/ui/web DataTable groups", () => {
       expect(
         bodies.map((body) => [...body.querySelectorAll("tr")].map((row) => row.textContent)),
       ).toEqual([
-        ["Needs you2 jobs · $30.00", "#1001$10.00", "#1002$20.00"],
-        ["Rest of today1 job · $30.00", "#1003$30.00"],
+        ["Needs you2 jobs, $30.00", "#1001$10.00", "#1002$20.00"],
+        ["Rest of today1 job, $30.00", "#1003$30.00"],
       ]);
       for (const body of bodies) {
         const band = body.querySelector("tr")?.querySelector("th");
@@ -504,7 +504,7 @@ describe("@jovi/ui/web DataTable groups", () => {
       const view = mount(<DataTable {...shared} groups={groups} />);
       const [band] = bands(view.host);
       const title = leaf(band, "Needs you");
-      const total = leaf(band, "2 jobs · $30.00");
+      const total = leaf(band, "2 jobs, $30.00");
 
       expect(heightOf(band) ?? heightOf(band?.parentElement)).toBe(48);
       expect(nearest(band, /^bg-bg-/)).toBe("bg-bg-selected");

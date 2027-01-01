@@ -27,6 +27,7 @@ import type { FilterChip, ListRowTone } from "@jovi/ui";
 import { personName, type TextKey, t } from "../../i18n";
 import { jobRowRoute, type Me, seesAll } from "../job-routes";
 import {
+  callLabel,
   commas,
   dayText,
   jobTitle,
@@ -37,7 +38,7 @@ import {
   timeText,
 } from "../job-words";
 import { owedText, toMarkPaid, type UnpaidJob } from "../not-paid";
-import { whoTakesItRoute } from "../who-takes-it";
+import { changeTechRoute, whoTakesItRoute } from "../who-takes-it";
 import { GROUP_COLORS, type RowLook, rowLook } from "./jobs-look";
 import {
   filtersChip,
@@ -210,6 +211,11 @@ export function jobsAsk(
   } as const;
 }
 
+export type RowSwipe = { id: string; label: string; icon: "phone" | "users" } & (
+  | { callCustomerOf: string }
+  | { route: NonNullable<ReturnType<typeof changeTechRoute>> }
+);
+
 export type RowButton =
   | {
       kind: "assign";
@@ -237,6 +243,8 @@ export interface JobRow {
   button: RowButton | null;
   opens: ReturnType<typeof jobRowRoute>;
   look: RowLook;
+  /** Behind the row in the new look (B929), two at most. */
+  swipe: RowSwipe[];
 }
 
 export interface JobRowGroup {
@@ -266,9 +274,10 @@ const statusText = (status: JobStatus) => t(`status.${statusWord(status)}`);
 function needsYouLine(
   job: JobsTableRow,
   { today, timeZone }: JobsTablePage,
-  now: Date,
+  { now, me }: View,
 ): Pick<JobRow, "line" | "tone"> | null {
   const { needsYou, start } = job;
+  const isMine = job.techId !== null && job.techId === me?.userId;
   const tech = personName(job.techName);
   if (needsYou === "no_tech") {
     const day = job.day === today ? null : dayText(start, timeZone);
@@ -277,23 +286,26 @@ function needsYouLine(
   }
   if (needsYou === "not_closed") {
     const day = dayText(start, timeZone);
-    return { line: t("search.line.notClosed", { day, tech }), tone: "warning" };
+    const line = isMine
+      ? t("search.line.notClosedOwn", { day })
+      : t("search.line.notClosed", { day, tech });
+    return { line, tone: "warning" };
   }
-  return needsYou === "late" ? lateLine({ ...job, tech }, now) : null;
+  return needsYou === "late" ? lateLine({ ...job, tech, isMine }, now) : null;
 }
 
 /** What a row says; what is not paid, with its money too. */
 function lineOf(
   job: JobsTableRow,
   page: JobsTablePage,
-  { now }: View,
+  view: View,
   part: TodayPart | null,
 ): Pick<JobRow, "line" | "tone"> {
   const { start, needsYou, status } = job;
   const { timeZone } = page;
   const owed = owedOn(job);
   const unpaid = owed && owedText(owed.cents);
-  const reason = needsYouLine(job, page, now);
+  const reason = needsYouLine(job, page, view);
   if (reason) return { ...reason, line: commas([reason.line, unpaid]) };
   if (needsYou === "unpaid") {
     const when = job.day === page.today ? timeText(start, timeZone) : dayText(start, timeZone);
@@ -368,6 +380,32 @@ const paidText = ({ status, amountCents, taxCents }: JobListItem) =>
 const opensOf = (job: JobListItem, { businessId, businesses, me }: View) =>
   jobRowRoute(job, actionsIn(businesses, businessId), businessId, me);
 
+/** Call the customer, and change who goes while the job is open. */
+function swipeOf(job: JobsTableRow, { businessId, businesses }: View): RowSwipe[] {
+  const canCall = job.customerName !== null && job.status !== "canceled" && !job.imported;
+  const change = changeTechRoute(job, businessId, businesses);
+  return [
+    ...(canCall && actionsIn(businesses, businessId).includes("customer.view")
+      ? [
+          {
+            id: "customer",
+            label: callLabel(job.customerName),
+            icon: "phone" as const,
+            callCustomerOf: job.id,
+          },
+        ]
+      : []),
+    ...(change
+      ? [{ id: "change", label: t("day.changeTech"), icon: "users" as const, route: change }]
+      : []),
+  ];
+}
+
+function holderOf({ techId, techName }: JobsTableRow, me: Me): string {
+  if (techId === null) return techName ?? "";
+  return techId === me?.userId ? t("day.ownedByYou") : personName(techName);
+}
+
 function tableRow(
   job: JobsTableRow,
   page: JobsTablePage,
@@ -385,11 +423,12 @@ function tableRow(
     opens: opensOf(job, view),
     look: rowLook(job, {
       timeZone: page.timeZone,
-      tech: job.techId ? personName(job.techName) : (job.techName ?? ""),
+      tech: holderOf(job, view.me),
       day: null,
       why: whyOf(job, page, view),
       moved: originalText(job, page.timeZone),
     }),
+    swipe: swipeOf(job, view),
   };
 }
 
@@ -404,8 +443,8 @@ const whyColor = (needsYou: JobsTableRow["needsYou"]): StepColor | undefined => 
 };
 
 /** Why a row needs a look, for the new look: late and not paid are red. */
-function whyOf(job: JobsTableRow, page: JobsTablePage, { now }: View) {
-  const reason = needsYouLine(job, page, now);
+function whyOf(job: JobsTableRow, page: JobsTablePage, view: View) {
+  const reason = needsYouLine(job, page, view);
   const owed = owedOn(job);
   const unpaid = owed && whyOwed(owed.cents);
   if (reason) {
@@ -532,6 +571,7 @@ function ownRow(job: JobListItem, view: OwnView, isInDay: boolean): JobRow {
     button: jobPayButton(job, title, view),
     opens: opensOf(job, view),
     look: ownLook(job, timeZone, { isInDay, isLeftOpen }),
+    swipe: [],
   };
 }
 

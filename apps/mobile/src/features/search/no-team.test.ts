@@ -10,7 +10,10 @@ vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).e
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
 vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shell());
 vi.mock("../calendar", () => ({ CalendarButton: () => null, calendarRoute: "/calendar" }));
-vi.mock("../search", () => ({ JobsList: () => (seen.signedIn ? "The jobs" : null) }));
+vi.mock("../search", () => ({
+  ChooseButton: () => null,
+  JobsList: () => (seen.signedIn ? "The jobs" : null),
+}));
 vi.mock("../team", () => vi.importActual<object>("../team/components/JoinTeamCard"));
 
 beforeEach(() => start("2026-12-22T15:00:00.000Z"));

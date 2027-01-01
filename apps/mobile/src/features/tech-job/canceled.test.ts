@@ -17,12 +17,12 @@ const job: CanceledJob = {
 };
 
 describe("canceledView", () => {
-  it("given a canceled job, when the view is built, then the header is #{number} · {business name}, the title Job canceled and the line {job type} · {when}", () => {
+  it("given a canceled job, when the view is built, then the header is #{number}, {business name}, the title Job canceled and the line {job type}, {when}", () => {
     const view = canceledView(job, zone, now);
 
-    expect(view.header).toBe("#1042 · Key Pro");
+    expect(view.header).toBe("#1042, Key Pro");
     expect(view.title).toBe("Job canceled");
-    expect(view.meta).toBe("AC service call · Today 2:00 PM");
+    expect(view.meta).toBe("AC service call, Today 2:00 PM");
   });
 
   it("given a start or cancel time on the phone's today, when the view is built, then it says Today {time} for the start and {time} for the cancel; on another day, the date and time", () => {
@@ -34,17 +34,17 @@ describe("canceledView", () => {
     );
 
     expect(today.meta).toContain("Today 2:00 PM");
-    expect(today.detail).toBe("10:00 AM · Reason: Customer canceled.");
+    expect(today.detail).toBe("10:00 AM, Reason: Customer canceled.");
     expect(other.meta).not.toContain("Today");
     expect(other.detail).not.toMatch(/^10:00 AM/);
     expect(other.detail).toContain("10:00 AM");
   });
 
-  it("given a reason Customer canceled, when the view is built, then the card says Canceled by {business name} and {time} · Reason: Customer canceled.", () => {
+  it("given a reason Customer canceled, when the view is built, then the card says Canceled by {business name} and {time}, Reason: Customer canceled.", () => {
     const view = canceledView(job, zone, now);
 
     expect(view.by).toBe("Canceled by Key Pro");
-    expect(view.detail).toBe("10:00 AM · Reason: Customer canceled.");
+    expect(view.detail).toBe("10:00 AM, Reason: Customer canceled.");
   });
 
   it("given a reason that ends in a period, an exclamation mark or a question mark, when the view is built, then no second period is added", () => {
@@ -53,9 +53,9 @@ describe("canceledView", () => {
     );
 
     expect(ends).toEqual([
-      "10:00 AM · Reason: Gone.",
-      "10:00 AM · Reason: Gone!",
-      "10:00 AM · Reason: Gone?",
+      "10:00 AM, Reason: Gone.",
+      "10:00 AM, Reason: Gone!",
+      "10:00 AM, Reason: Gone?",
     ]);
   });
 

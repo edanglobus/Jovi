@@ -553,7 +553,7 @@ export const rowIn = (name: string, text: string) =>
 /** The payroll part of the page: the biggest box with its title and no other title. */
 export const payroll = () => {
   const heading = [...document.querySelectorAll("h2")].find(
-    (one) => words(one) === "Monthly technician payroll",
+    (one) => words(one) === "What each tech earned",
   );
   let box: Element | undefined = heading?.parentElement ?? undefined;
   while (box?.parentElement && box.parentElement.querySelectorAll("h1, h2").length === 1) {
@@ -636,7 +636,7 @@ export function heard(one: Element | undefined | null): string[] {
 export function names(text: string, label: string, value: string) {
   const plain = (part: string) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const [a, b] = [plain(label), plain(value)];
-  return new RegExp(`${a}[\\s:·]*${b}(?![\\d,])|(?<![\\d,.$])${b}[\\s·]*${a}`, "i").test(text);
+  return new RegExp(`${a}[\\s:·]*${b}(?!,?\\d)|(?<![\\d,.$])${b}[\\s·]*${a}`, "i").test(text);
 }
 
 /** One column of Compare's table by its title: each number's label with its cell. */

@@ -2,8 +2,9 @@ import type { Board } from "@jovi/shared";
 import { ButtonLink, GroupCard, ListRow } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { type CloseRights, closeShown } from "../../jobs";
-import { moneyQuestionsHref, moneySettleHref } from "../../money";
-import { AppLink, UNPAID_JOBS_HREF } from "../../ui";
+import { moneyQuestionsHref } from "../../money";
+import { useIsNewLook } from "../../new-look";
+import { AppLink, moneySettleHref, UNPAID_JOBS_HREF } from "../../ui";
 import type { OpenTodayJob } from "../hooks/use-today-job";
 import { type NeedItem, needItems, needText, unpaidText } from "../today";
 import { CloseButton } from "./CloseButton";
@@ -27,7 +28,7 @@ function LinkTo({ href, label, name }: { href: string; label: string; name: stri
   return (
     <ButtonLink
       href={href}
-      variant="secondary"
+      variant={useIsNewLook() ? "soft" : "secondary"}
       size="sm"
       aria-label={name}
       render={<AppLink href={href}>{label}</AppLink>}
@@ -86,6 +87,7 @@ function UnpaidRow({ unpaid }: { unpaid: NonNullable<Board["unpaid"]> }) {
   const { title, line } = unpaidText(unpaid);
   return (
     <ListRow
+      isInline
       title={title}
       line={line}
       end={<LinkTo href={UNPAID_JOBS_HREF} {...named(t("dashboard.needsYou.review"), title)} />}
@@ -117,6 +119,7 @@ export function NeedsYou({
         return (
           <ListRow
             key={keyOf(item)}
+            isInline
             title={title}
             line={line}
             onOpen={opensJob(item) ? () => onOpenJob(item.job.id) : undefined}

@@ -9,7 +9,10 @@ const reviewRequestAnswer: z.ZodType<ReviewRequestFacts> = z.discriminatedUnion(
   z.object({
     outcome: z.literal("send"),
     to: z.string(),
+    customerName: z.string().nullable(),
+    techName: z.string().nullable(),
     name: z.string(),
+    phone: z.string().nullable(),
     address: postalAddress,
     suppressed: z.boolean(),
     placeId: z.string(),

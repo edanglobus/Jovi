@@ -241,13 +241,13 @@ async function openJob() {
 /** The form is behind the panel's button (B374). */
 async function openForm() {
   await openJob();
-  await press(button("Correct the amount"));
+  await press(button("Fix the amount"));
 }
 
 /** After a save or Cancel the panel shows the job; the form opens again with empty boxes. */
 async function emptyFormAgain() {
   expect(amountBox()).toBeNull();
-  await press(button("Correct the amount"));
+  await press(button("Fix the amount"));
   expect(amountBox()?.value).toBe("");
   expect((reasonBox() as HTMLInputElement | null)?.value).toBe("");
 }
@@ -276,17 +276,17 @@ afterEach(() => {
 });
 
 describe("job drawer correction", () => {
-  it("Given a done job and the owner holds job.change_amount_after_close, when its drawer opens, then the Money card shows Closed <date> by <tech> · <method>, Customer paid, Parts, Tech share <percent>% and <tech> gets, and the Correct the amount card shows", async () => {
+  it("Given a done job and the owner holds job.change_amount_after_close, when its drawer opens, then the Money card shows Closed <date> by <tech>, <method>, Customer paid, Parts, Tech share <percent>% and <tech> gets, and the Fix the amount card shows", async () => {
     await openForm();
 
     expect(api.previews[0]).toEqual({ jobId: JOB, businessId: A });
     expect(shown()).toContain("Money");
-    expect(shown()).toContain("Closed Dec 12, 12:30 PM by Dani · Cash");
+    expect(shown()).toContain("Closed Dec 12, 12:30 PM by Dani, Cash");
     expect(shown()).toContain("Customer paid$420.00");
     expect(shown()).toContain("Parts$60.00");
     expect(shown()).toContain("Tech share35%");
     expect(shown()).toContain("Dani gets$126.00");
-    expect(shown()).toContain("Correct the amount");
+    expect(shown()).toContain("Fix the amount");
     expect(amountBox()).not.toBeNull();
   });
 
@@ -298,7 +298,7 @@ describe("job drawer correction", () => {
       paymentMethod: null,
     });
     await openJob();
-    expect(shown()).not.toContain("Correct the amount");
+    expect(shown()).not.toContain("Fix the amount");
     expect(button("Save correction")).toBeUndefined();
     act(() => root.unmount());
     root = createRoot(host);
@@ -307,7 +307,7 @@ describe("job drawer correction", () => {
     auth.businesses = { [A]: ["job.view_all"] };
     await openJob();
 
-    expect(shown()).not.toContain("Correct the amount");
+    expect(shown()).not.toContain("Fix the amount");
     expect(button("Save correction")).toBeUndefined();
     expect(api.routes).not.toContain("previewJobCorrection");
   });
@@ -415,7 +415,7 @@ describe("job drawer correction", () => {
     await press(button("Cancel"));
 
     expect(amountBox()).toBeNull();
-    expect(button("Correct the amount")).toBeDefined();
+    expect(button("Fix the amount")).toBeDefined();
     expect(api.saves).toHaveLength(0);
     await emptyFormAgain();
   });
@@ -647,7 +647,7 @@ describe("job drawer tech share change", () => {
     expect(api.saves).toHaveLength(1);
     expect(button("Raise share")).toBeUndefined();
     expect(shown()).toMatch(/Tech share\s*40%/);
-    await press(button("Correct the amount"));
+    await press(button("Fix the amount"));
     expect(shown()).toContain("Tech share40%");
     expect(button("Change")).toBeDefined();
   });

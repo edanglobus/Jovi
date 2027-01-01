@@ -2,7 +2,7 @@
 // Every fake answer is parsed by its route's contract schema, so a fake can't drift.
 //
 // Assumed markup (the red step; change here if the form is built another way):
-// - the form is the panel itself: a header button "Omar Haddad · #<n>" is the Back link
+// - the form is the panel itself: a header button "Omar Haddad #<n>" is the Back link
 // - "Customer paid" labels an input; methods and who has the money are radios
 // - the Parts and Photo rows are a title with its button (Add, Edit, Change, Remove) beside it
 // - a part: "Add a part", inputs "Part name" and "Price for one", a radio with the tech's name in it
@@ -187,7 +187,7 @@ export const inPanel = (name: string) => {
 export const startClose = () => press(inPanel("Close the job"));
 export const closeButton = () =>
   all<HTMLButtonElement>("button").find((one) => /^(Close job|Closing$)/.test(words(one)));
-export const backLink = () => all("button").find((one) => / · #\d+$/.test(words(one)));
+export const backLink = () => all("button").find((one) => / #\d+$/.test(words(one)));
 export const isOff = (one: Element | null | undefined) => {
   if (!one) throw new Error("Nothing there to be off");
   return (

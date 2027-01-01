@@ -66,7 +66,7 @@ describe("ledgerLine", () => {
     expect(line).toEqual({ title: "Repair", detail: "Dec 14, 2026", amount: "−$43.00" });
   });
 
-  it('Given a correction entry with type "Repair", when it shows, then it reads "Amount corrected" with "Repair · <date>" and its signed amount', () => {
+  it('Given a correction entry with type "Repair", when it shows, then it reads "Amount corrected" with "Repair, <date>" and its signed amount', () => {
     const one = entry({
       kind: "correction",
       cents: 500,
@@ -78,7 +78,7 @@ describe("ledgerLine", () => {
 
     expect(line).toEqual({
       title: "Amount corrected",
-      detail: "Repair · Dec 10, 2026",
+      detail: "Repair, Dec 10, 2026",
       amount: "+$5.00",
     });
   });
@@ -113,8 +113,8 @@ describe("why a line is this much", () => {
     const lines = [cashToTech, cardToBusiness].map((one) => ledgerLine(one, utc, {}));
 
     expect(lines.map(({ title, detail }) => [title, detail])).toEqual([
-      ["House lockout · #1007", "You took $140 cash, keep $49"],
-      ["Rekey · #1002", "The business was paid $150, you keep $52.50"],
+      ["House lockout #1007", "You took $140 cash, keep $49"],
+      ["Rekey #1002", "The business was paid $150, you keep $52.50"],
     ]);
   });
 
@@ -149,7 +149,7 @@ describe("why a line is this much", () => {
     const correction = entry({ kind: "correction", jobTypeName: "Rekey", jobNumber: 1002 });
 
     expect(ledgerLine(odd, utc, {}).detail).toBe("Dec 14, 2026");
-    expect(ledgerLine(correction, utc, {}).detail).toBe("Rekey · #1002 · Dec 14, 2026");
+    expect(ledgerLine(correction, utc, {}).detail).toBe("Rekey #1002, Dec 14, 2026");
   });
 
   it("Given the tech owes the business, then a line that adds to it has no sign, and one that takes off it has a minus", () => {

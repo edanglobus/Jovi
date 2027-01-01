@@ -49,7 +49,7 @@ export function OptionsCard({ view }: { view: InvoiceActions }) {
 }
 
 /** Cancel invoice, or Delete draft, for who may (B591). */
-function CancelButton({ view: { cancelAs, canAct, onCancel } }: { view: InvoiceActions }) {
+export function CancelButton({ view: { cancelAs, canAct, onCancel } }: { view: InvoiceActions }) {
   if (cancelAs === null) return null;
   return (
     <div>

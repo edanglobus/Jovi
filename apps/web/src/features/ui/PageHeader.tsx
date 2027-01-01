@@ -7,6 +7,7 @@ export function PageHeader({
   title,
   eyebrow,
   avatar,
+  badge,
   subtitle,
   actions,
   tools,
@@ -17,6 +18,8 @@ export function PageHeader({
   eyebrow?: ReactNode;
   /** A person's page: their name, for the avatar before the title. */
   avatar?: string;
+  /** Beside the title. */
+  badge?: ReactNode;
   subtitle?: string;
   actions?: ReactNode;
   /** What works on the page's list; in the new look a part of the low top (B952). */
@@ -34,6 +37,7 @@ export function PageHeader({
             title={title}
             eyebrow={eyebrow}
             {...(avatar !== undefined && { avatar })}
+            badge={badge}
             subtitle={subtitle}
             isOneRow={isOneRow}
             tools={tools}

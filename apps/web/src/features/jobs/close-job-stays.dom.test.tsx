@@ -332,7 +332,7 @@ describe("a last try that may have closed it", () => {
 
       await answer(failed(code));
 
-      const title = `Couldn't close ${row.jobType.name} · #${row.number}`;
+      const title = `Couldn't close ${row.jobType.name} #${row.number}`;
       expect(pageBanner()).toContain(title);
       expect(pageBanner()).toContain(reason);
     },
@@ -378,7 +378,7 @@ describe("the amount and the quote", () => {
     await requote(17_000);
     await startClose();
 
-    expect(untouched).toEqual({ amount: "150.00", button: "Close job · $150.00" });
+    expect(untouched).toEqual({ amount: "150.00", button: "Close job, $150.00" });
     expect(field("Price")?.value).toBe("99");
   });
 
@@ -699,10 +699,10 @@ describe("a split below zero", () => {
       seen.push(panel());
     }
 
-    expect(seen[0]).toMatch(/You give Dani ?\$20\.00/);
+    expect(seen[0]).toMatch(/You owe Dani ?\$20\.00/);
     expect(seen[1]).toMatch(/Dani pays on top ?\$7\.00/);
     expect(seen[1]).toContain("Dani pays 35% of the loss: $7.00");
-    expect(seen[2]).toMatch(/Dani gives you ?\$7\.00/);
+    expect(seen[2]).toMatch(/Dani owes you ?\$7\.00/);
     expect(seen[3]).toMatch(/You pay on top ?\$20\.00/);
     expect(seen[3]).toContain("Dani gets $12.00 back for parts, less 35% of the loss: $24.50");
     expect(seen.join()).not.toMatch(/[-−]\$/);

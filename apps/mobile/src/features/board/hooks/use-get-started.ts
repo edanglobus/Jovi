@@ -1,11 +1,17 @@
 // One business's get started card (B330), read while Today is in front. Rules in ../get-started.ts.
-import { codeOf } from "@jovi/shared";
+import { codeOf, type GetStartedStepKey } from "@jovi/shared";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useIsFocused } from "expo-router";
 import { useState } from "react";
 import { api, useSignedIn } from "../../auth";
 import { useAppActive } from "../../shell";
-import { getStartedOptions, getStartedView, hideFlow, mayShowGetStarted } from "../get-started";
+import {
+  getStartedOptions,
+  getStartedView,
+  hideFlow,
+  mayShowGetStarted,
+  openedStep,
+} from "../get-started";
 
 export function useGetStarted(businessId: string) {
   const businesses = useSignedIn()?.businesses ?? {};
@@ -34,6 +40,7 @@ export function useGetStarted(businessId: string) {
     /** Hide is on its way. */
     hiding,
     hide: () => void hide(),
+    onOpenStep: (key: GetStartedStepKey) => void openedStep(api, businessId, key),
   };
 }
 

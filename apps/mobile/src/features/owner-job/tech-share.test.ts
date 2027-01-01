@@ -157,7 +157,7 @@ describe("Tech share sheet", () => {
     expect(changed.save.on).toBe(true);
   });
 
-  it("Given Custom at 40%, when the owner taps Save share, then setJobPercent is sent with jobPercent 40, the sheet closes and the row reads `40% · this job only`", async () => {
+  it("Given Custom at 40%, when the owner taps Save share, then setJobPercent is sent with jobPercent 40, the sheet closes and the row reads `40%, this job only`", async () => {
     const { save, sent, reloads } = setup(saved(40));
 
     const outcome = await save({ kind: "custom", percent: 40 });
@@ -168,7 +168,7 @@ describe("Tech share sheet", () => {
         input: { params: { jobId: JOB }, body: { businessId: BUSINESS, jobPercent: 40 } },
       },
     ]);
-    expect(outcome).toMatchObject({ kind: "saved", closes: true, row: "40% · this job only" });
+    expect(outcome).toMatchObject({ kind: "saved", closes: true, row: "40%, this job only" });
     expect(reloads()).toBe(1);
   });
 
@@ -178,15 +178,15 @@ describe("Tech share sheet", () => {
     const outcome = await save({ kind: "default" });
 
     expect(sent.map((one) => one.input.body)).toEqual([{ businessId: BUSINESS, jobPercent: null }]);
-    expect(outcome).toMatchObject({ kind: "saved", closes: true, row: "35% · default" });
+    expect(outcome).toMatchObject({ kind: "saved", closes: true, row: "35%, default" });
   });
 
-  it("Given the owner saves Default in the Tech share sheet with a follow percent of 30, when the save answers, then the new row reads `30% · default`", async () => {
+  it("Given the owner saves Default in the Tech share sheet with a follow percent of 30, when the save answers, then the new row reads `30%, default`", async () => {
     const { save } = setup(saved(null), 30);
 
     const outcome = await save({ kind: "default" });
 
-    expect(outcome).toMatchObject({ kind: "saved", closes: true, row: "30% · default" });
+    expect(outcome).toMatchObject({ kind: "saved", closes: true, row: "30%, default" });
   });
 
   it("Given the job closed meanwhile, when Save share answers 409, then it says the job is closed, the reads reload and the owner goes back to the Jobs list", async () => {

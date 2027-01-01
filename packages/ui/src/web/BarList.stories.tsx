@@ -11,14 +11,14 @@ const lists = (
         rows={[
           {
             id: "cash",
-            label: "Cash · 61%",
+            label: "Cash, 61%",
             value: "$11,240",
             size: 1,
             href: "#cash",
             name: "Open Cash jobs, November 2026",
           },
-          { id: "card", label: "Card · 24%", value: "$4,420", size: 0.39 },
-          { id: "none", label: "Not set · 0%", value: "$0", size: 0 },
+          { id: "card", label: "Card, 24%", value: "$4,420", size: 0.39 },
+          { id: "none", label: "Not set, 0%", value: "$0", size: 0 },
         ]}
       />
     </ChartCard>

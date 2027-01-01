@@ -38,11 +38,11 @@ afterEach(() => {
 const links = () => [...host.querySelectorAll<HTMLAnchorElement>("nav a")];
 
 describe("Settings header", () => {
-  it('Given an owner on Settings, then "Settings", "Your business, your team and your own account." and the links Business, Job types, My account, Appearance (B672) and Help show', () => {
+  it('Given an owner on Settings, then "Settings", "Your business, team and account." and the links Business, Job types, My account, Appearance (B672) and Help show', () => {
     act(() => root.render(<SettingsHeader picked="business" />));
 
     expect(host.querySelector("h1")?.textContent).toBe("Settings");
-    expect(host.textContent).toContain("Your business, your team and your own account.");
+    expect(host.textContent).toContain("Your business, team and account.");
     expect(links().map((one) => [one.textContent, one.getAttribute("href")])).toEqual([
       ["Business", "/settings"],
       ["Job types", "/settings/job-types"],

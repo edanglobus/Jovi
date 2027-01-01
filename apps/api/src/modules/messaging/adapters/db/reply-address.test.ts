@@ -61,7 +61,18 @@ interface World {
 /** What each messaging function answers, by the name in the query. */
 function answerTo(world: World, text: string) {
   const to = world.customer;
-  const send = { outcome: "send", to, ...business };
+  const send = {
+    outcome: "send",
+    to,
+    ...business,
+    phone: world.phone,
+    customerName: "Maria Garcia",
+    techName: "Dani",
+    title: "Lockout",
+    jobAddress: "12 Oak St, Austin, TX",
+    scheduledAt: null,
+    timeZone: "America/Chicago",
+  };
   const receipt = {
     ...send,
     inbox: hashOf(to),
@@ -69,6 +80,7 @@ function answerTo(world: World, text: string) {
     title: "Lockout",
     amountCents: 37_000,
     taxCents: 0,
+    paymentMethod: "cash",
     closedAt: "2026-12-18T03:30:00+00:00",
     timeZone: "America/Chicago",
   };
@@ -91,7 +103,7 @@ function answerTo(world: World, text: string) {
   // The longer names first: "settle_estimate_email" holds "estimate_email".
   const answers: [string, object][] = [
     ["settle_estimate_email", { outcome: "unchanged" }],
-    ["on_the_way_email", { ...send, techName: "Dani" }],
+    ["on_the_way_email", send],
     ["receipt_email", receipt],
     ["review_request_email", { ...send, placeId: "ChIJabc" }],
     ["estimate_email", estimate],
@@ -183,6 +195,7 @@ function setup() {
         number: 1042,
         totalCents: toCents(97.43),
         paid: false,
+        jobAddress: "4 Center St, Springfield, NJ 07081",
         pdf: new Uint8Array([1]),
       }),
     "review request": () =>

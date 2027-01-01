@@ -15,6 +15,11 @@ export function InvoiceCard(props: ComponentProps<typeof Card.InvoiceCard>) {
   return createElement(card, props);
 }
 
+export function InvoiceButton(props: ComponentProps<typeof Card.InvoiceButton>) {
+  const { InvoiceButton: button } = require("./components/InvoiceCard") as typeof Card;
+  return createElement(button, props);
+}
+
 export function MarkPaidCheck(props: Check.MarkPaidCheckProps) {
   const { MarkPaidCheck: check } = require("./components/MarkPaidCheck") as typeof Check;
   return createElement(check, props);

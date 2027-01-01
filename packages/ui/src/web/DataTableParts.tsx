@@ -68,17 +68,24 @@ export function OpenButton<Row extends object>({
   );
 }
 
-export function ActionButton({ action }: { action: DataTableAction }) {
+export function ActionButton({
+  action,
+  isSoft = false,
+}: {
+  action: DataTableAction;
+  isSoft?: boolean;
+}) {
+  const variant = (action.isSoft ?? isSoft) ? "soft" : "secondary";
   if (action.href !== undefined) {
     return (
-      <ButtonLink href={action.href} variant="secondary" size="sm" aria-label={action.name}>
+      <ButtonLink href={action.href} variant={variant} size="sm" aria-label={action.name}>
         {action.label}
       </ButtonLink>
     );
   }
   return (
     <Button
-      variant="secondary"
+      variant={variant}
       size="sm"
       aria-label={action.name}
       aria-disabled={action.busy || undefined}
@@ -110,7 +117,7 @@ export function BandText<Row extends object>({
     </span>
   );
   return (
-    <span className="flex items-center justify-between gap-3">
+    <span className="flex items-center justify-between gap-3 flat:phone:px-1">
       {note ? (
         // With no room the note goes under the title.
         <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2.5 wrap-anywhere">

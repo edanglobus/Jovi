@@ -2,6 +2,7 @@
 // each option is a full target.
 import { useState } from "react";
 import { Text, useWindowDimensions, View, type ViewProps } from "react-native";
+import { useNewGroups } from "../group-look";
 import { haptic } from "../haptic";
 import type { NativeProps } from "../native-props";
 import { LINE_SHADOW } from "../shadows";
@@ -44,6 +45,9 @@ export function Segmented<T extends string>({
   const wraps = useWindowDimensions().fontScale > EQUAL_PARTS_UP_TO && (field || isRound);
   const corners =
     isRound && !wraps ? "rounded-full" : isRound ? "rounded-sheet" : "rounded-control";
+  const labelLook = useNewGroups()
+    ? "px-1 pb-1 text-title leading-[24px] text-text-primary"
+    : "text-label font-[500] text-text-secondary";
   const pick = (next: T) => {
     if (next === picked) return;
     haptic("tick");
@@ -76,7 +80,7 @@ export function Segmented<T extends string>({
   return (
     <View className="gap-0.5">
       {/* The group says its label itself. */}
-      <Text aria-hidden className="font-sans text-label font-[500] text-text-secondary">
+      <Text aria-hidden className={`font-sans ${labelLook}`}>
         {label}
       </Text>
       {group}

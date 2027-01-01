@@ -179,7 +179,7 @@ function buttonOf(
   return later && { kind: "now", job: later };
 }
 
-/** "Kevin Brooks · Car key"; with no name its type and number, or its type alone when the board is a moment behind. */
+/** "Kevin Brooks, Car key"; with no name its type and number, or its type alone when the board is a moment behind. */
 function titleOf({ job, held }: DayJob): string {
   const type = job.jobType.name;
   const customer = held?.customerName ?? job.customerName;

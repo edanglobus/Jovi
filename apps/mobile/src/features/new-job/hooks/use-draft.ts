@@ -18,6 +18,8 @@ export function useDraft(input: {
   open: (saved: NewJobDraft | null) => NewJobDraft;
   /** The id of a job put aside with Finish later, to go on with. */
   resume?: string | undefined;
+  /** What was left half typed goes to Not finished first, so the form opens empty (B956). */
+  startsEmpty?: boolean;
 }) {
   const { userId, businessId } = input;
   // The screen keys this hook's component by person and business, so these never change in place.
@@ -38,13 +40,22 @@ export function useDraft(input: {
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const open = useRef(input.open);
   const resume = useRef(input.resume);
+  const startsEmpty = useRef(input.startsEmpty);
 
   useEffect(() => {
     let live = true;
     // Storage that can't be read starts an empty draft: the form must still open.
     const jobId = resume.current;
-    const ready = jobId ? unfinished.resume(businessId, jobId) : Promise.resolve();
-    const saved = ready.then(store.load).catch(() => null);
+    const ready = jobId
+      ? unfinished.resume(businessId, jobId)
+      : startsEmpty.current
+        ? unfinished.finishLater(businessId)
+        : Promise.resolve();
+    // A draft that can't be put aside opens again: an empty form would write over it.
+    const saved = ready
+      .catch(() => undefined)
+      .then(store.load)
+      .catch(() => null);
     void saved.then((found) => {
       if (!live) return;
       latest.current = open.current(found);

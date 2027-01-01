@@ -117,3 +117,18 @@ describe("JobRow's actions for a screen reader", () => {
     view.done();
   });
 });
+
+describe("A row to choose (B943)", () => {
+  it("Given it is chosen, then the whole row is one ticked box that says the job once", () => {
+    const onPress = vi.fn();
+    const page = mount(
+      <JobRow title="Grace Kim" line="Rekey" end={{ top: "2:15 PM" }} checked onPress={onPress} />,
+    );
+    const box = page.one("checkbox");
+    expect(box.getAttribute("aria-checked")).toBe("true");
+    expect(box.getAttribute("aria-label")).toBe("Grace Kim, Rekey, 2:15 PM");
+    box.click();
+    expect(onPress).toHaveBeenCalledOnce();
+    page.done();
+  });
+});

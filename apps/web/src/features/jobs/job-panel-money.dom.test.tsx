@@ -104,7 +104,7 @@ async function openJob(row: JobsTableRow, preview: Partial<CorrectionPreview> = 
 /** Opens Sarah's done job and its correction form. */
 async function openForm() {
   const row = await openJob(sarah());
-  await press(inDialog("Correct the amount"));
+  await press(inDialog("Fix the amount"));
   return row;
 }
 const backTo = (row: JobsTableRow) =>
@@ -220,7 +220,7 @@ describe("the job's panel: money", () => {
     expect(document.activeElement).toBe(searchBox());
   });
 
-  it('Given a done job whose tech has the money, then Money is the first section: amount, method, parts, share, "Dani keeps" and "Dani gives you", as the API sent them', async () => {
+  it('Given a done job whose tech has the money, then Money is the first section: amount, method, parts, share, "Dani keeps" and "Dani owes you", as the API sent them', async () => {
     await openJob(sarah());
 
     const text = money();
@@ -231,18 +231,18 @@ describe("the job's panel: money", () => {
     expect(text).toMatch(/Parts ?\$12\.00/);
     expect(text).toMatch(/Tech share ?35%/);
     expect(text).toMatch(/Dani keeps ?\$72\.55/);
-    expect(text).toMatch(/Dani gives you ?\$112\.46/);
+    expect(text).toMatch(/Dani owes you ?\$112\.46/);
   });
 
-  it('Given a done job whose business has the money, then it shows "You give Dani" and "You keep" as the API sent them', async () => {
+  it('Given a done job whose business has the money, then it shows "You owe Dani" and "You keep" as the API sent them', async () => {
     await openJob(sarah({ paymentMethod: "card" }), { paidTo: "business" });
 
     const text = money();
 
     expect(text).toContain("Card");
-    expect(text).toMatch(/You give Dani ?\$72\.55/);
+    expect(text).toMatch(/You owe Dani ?\$72\.55/);
     expect(text).toMatch(/You keep ?\$110\.47/);
-    expect(text).not.toContain("gives you");
+    expect(text).not.toContain("owes you");
   });
 
   // Spec: agent-os/specs/2026-12-25-2300-owner-no-split (B641)
@@ -258,7 +258,7 @@ describe("the job's panel: money", () => {
     const text = money();
 
     expect(text).toMatch(/You keep ?\$185\.00/);
-    expect(text).not.toMatch(/Tech share|You give/);
+    expect(text).not.toMatch(/Tech share|You owe/);
   });
 
   it("Given no parts, then the Parts row is hidden; given a $0 job, then $0.00 shows", async () => {
@@ -276,11 +276,11 @@ describe("the job's panel: money", () => {
     expect(money()).not.toContain("Parts");
   });
 
-  it("Given Correct the amount, then the form opens in the same panel, dimmed, with a Back link to the job, and Back or Cancel sends nothing", async () => {
+  it("Given Fix the amount, then the form opens in the same panel, dimmed, with a Back link to the job, and Back or Cancel sends nothing", async () => {
     const row = await openJob(sarah());
     const before = { form: field("New price"), dimmed: dimmed() };
 
-    await press(inDialog("Correct the amount"));
+    await press(inDialog("Fix the amount"));
     const form = {
       title: title(),
       amount: field("New price") !== null,
@@ -294,19 +294,19 @@ describe("the job's panel: money", () => {
       await typeIn("New price", "150");
       await leave();
       seen.push({ title: title(), form: field("New price"), footer: footerButtons() });
-      await press(inDialog("Correct the amount"));
+      await press(inDialog("Fix the amount"));
     }
 
     expect(before).toEqual({ form: null, dimmed: null });
     expect(form).toEqual({
-      title: "Correct the amount",
+      title: "Fix the amount",
       amount: true,
       dimmed: true,
       modal: "true",
       footer: ["Cancel", "Save correction"],
-      back: `Sarah Miller · ${`#${row.number}`}`,
+      back: `Sarah Miller ${`#${row.number}`}`,
     });
-    const job = { title: "Sarah Miller", form: null, footer: ["Correct the amount"] };
+    const job = { title: "Sarah Miller", form: null, footer: ["Fix the amount"] };
     expect(seen).toEqual([job, job]);
     expect(sentTo("correctJobAmount")).toEqual([]);
   });
@@ -351,7 +351,7 @@ describe("the job's panel: money", () => {
     expect(field("New price")).toBeNull();
     expect(money()).toContain("$150.00");
     expect(money()).toMatch(/Dani keeps ?\$60\.30/);
-    expect(money()).toMatch(/Dani gives you ?\$89\.71/);
+    expect(money()).toMatch(/Dani owes you ?\$89\.71/);
   });
 
   it('Given an amount below the parts, then "Parts cost more than the job" shows and Escape closes only that question', async () => {
@@ -374,7 +374,7 @@ describe("the job's panel: money", () => {
 
     expect(asked).toContain("Parts cost more than the job");
     expect(question()).toBeNull();
-    expect(title()).toBe("Correct the amount");
+    expect(title()).toBe("Fix the amount");
     expect(field("New price")?.value).toBe("5");
     expect(named(dialog() as Element, "Save correction")).toBeDefined();
     expect(sentTo("correctJobAmount")).toHaveLength(1);

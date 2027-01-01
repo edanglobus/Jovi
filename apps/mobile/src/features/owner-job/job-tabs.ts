@@ -11,7 +11,7 @@ import {
 } from "@jovi/shared";
 import type { FactRow } from "@jovi/ui";
 import { t } from "../../i18n";
-import { whenWords } from "../job-page";
+import { stepTimes, timeOrDay, whenWords } from "../job-page";
 import { commas, lateLine, moneyText } from "../job-words";
 import { jobNow } from "./job-now";
 import type { JobHolder, OwnerJobContext } from "./owner-job";
@@ -19,31 +19,34 @@ import type { JobHolder, OwnerJobContext } from "./owner-job";
 /** A row and what its blue word does. */
 type Fact = Pick<FactRow, "key" | "label" | "value" | "isTotal">;
 
-/** Under the customer's name: who should be there by now (never the reader), that nobody has it, or what and where. */
-export function subtitleOf(
-  job: JobDetail,
-  ctx: OwnerJobContext,
-  me: string | null,
-): { text: string; isLate: boolean } {
-  if (waitsForTech(job.status)) {
-    if (job.status === "new" && !job.declinedTechIds.length) {
-      return { text: t("jobPage.nobody"), isLate: false };
-    }
-    const { title, line } = jobNow(job, ctx, false);
-    return { text: line ?? title, isLate: false };
+/** Under the customer's name: that nobody has it, or what and where. Who is late has its own card (`lateOf`). */
+export function subtitleOf(job: JobDetail, ctx: OwnerJobContext): string {
+  if (!waitsForTech(job.status)) {
+    return commas([job.jobType.name, job.customer?.address ?? null]);
   }
+  if (job.status === "new" && !job.declinedTechIds.length) return t("jobPage.nobody");
+  const { title, line } = jobNow(job, ctx, false);
+  return line ?? title;
+}
+
+/** "Chris is 25 min late", and since when; null when they are not, or for the reader's own job. */
+export function lateOf(
+  job: JobDetail,
+  { timeZone, now }: OwnerJobContext,
+  me: string | null,
+): { title: string; line: string; isOnTheWay: boolean } | null {
+  if (waitsForTech(job.status) || job.techId === me) return null;
+  const tech = firstNameOf(job.techName) || t("person.removed");
   const start = job.scheduledAt ?? job.createdAt;
-  const late = lateLine(
-    {
-      tech: firstNameOf(job.techName) || t("person.removed"),
-      status: job.status,
-      start,
-      lateSince: job.lateSince ?? null,
-    },
-    ctx.now,
-  );
-  if (late && job.techId !== me) return { text: late.line, isLate: late.tone === "error" };
-  return { text: commas([job.jobType.name, job.customer?.address ?? null]), isLate: false };
+  const { status, lateSince = null } = job;
+  const late = lateLine({ tech, status, start, lateSince }, now);
+  if (late?.tone !== "error") return null;
+  const left = status === "on_the_way" && stepTimes(job.timeline).find(({ to }) => to === status);
+  const due = t("jobPage.late.due", { time: timeOrDay(start, { timeZone, now }) });
+  const since = left
+    ? t("jobPage.late.left", { name: tech, time: timeOrDay(left.at, { timeZone, now }) })
+    : t("jobPage.late.notLeft", { name: tech });
+  return { title: late.line, line: `${due} ${since}`, isOnTheWay: Boolean(left) };
 }
 
 /** What a job is, before where and who to call. */
@@ -70,8 +73,8 @@ export function jobFacts(
         ? null
         : {
             key: "tech",
-            label: t("jobPage.tech"),
-            value: techId === me ? t("day.you") : (techName ?? t("person.removed")),
+            label: t(techId === me ? "jobPage.who" : "jobPage.tech"),
+            value: techId === me ? t("day.ownedByYou") : (techName ?? t("person.removed")),
           },
     price: priceFact(job),
     tax: taxFact(job),

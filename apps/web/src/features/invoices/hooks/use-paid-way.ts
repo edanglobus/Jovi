@@ -63,6 +63,7 @@ export function usePaidWay({
 
   return {
     jobNow,
+    paidWith: isDone ? (paidWith.data ?? null) : null,
     /** null: nothing is picked. */
     way: pressed ? pressed.way : isSending ? suggested : null,
     onWay: (way: SendWay | null) => setLast({ way, over: suggested }),

@@ -3,9 +3,9 @@
 import type { BoardJob, DayTileId } from "@jovi/shared";
 import {
   DayNumbers,
+  DayShape,
   FormNote,
   JobRow,
-  LoadingRows,
   StateCard,
   StepGroup,
   StepTiles,
@@ -15,6 +15,7 @@ import {
 import { type ReactNode, useState } from "react";
 import { Text, View } from "react-native";
 import { t } from "../../../i18n";
+import { useJustSent } from "../../new-job";
 import { NotLoaded } from "../../shell";
 import {
   type DayAct,
@@ -27,6 +28,7 @@ import {
   hasSwipes,
   laterGroup,
   myJobsGroup,
+  sentFirst,
 } from "../day-look";
 import { canceledCard } from "../day-steps";
 import type { BoardRead } from "../hooks/use-board";
@@ -97,9 +99,7 @@ export function DayBoard({
 function Loading() {
   return (
     <View accessible aria-busy aria-label={t("board.loading")}>
-      <StepGroup title={t("board.jobs")}>
-        <LoadingRows rows={3} />
-      </StepGroup>
+      <DayShape />
     </View>
   );
 }
@@ -116,20 +116,26 @@ function Day({ of, onAct, hint, children, ...row }: DayProps) {
   const pick = (job: BoardJob) => setPicked(jobsBehind(job, board, view));
   const { press, problem } = useDayPress(view.businessId, pick, onAct);
   const own = only ? null : myJobsGroup(of);
-  const groups = [...(own ? [own] : []), ...dayGroups(of, only)];
+  const sent = useJustSent((jobId) =>
+    day.steps.some(
+      ({ step, jobs }) => step === "offered" && jobs.some(({ job }) => job.id === jobId),
+    ),
+  );
+  const groups = sentFirst([...(own ? [own] : []), ...dayGroups(of, only)], sent);
   const later = only ? null : laterGroup(of);
   const isHintLater = !groups.some(hasSwipes);
-  const hasDay = board.totals.jobs > 0 || day.steps.length > 0;
+  // With nothing left today, tomorrow comes before what is done.
+  const tomorrow = later ? (
+    <DaySteps groups={[later]} onPress={press} hint={isHintLater ? hint : null} {...row} />
+  ) : null;
   return (
     <>
-      {day.isQuiet ? null : (
-        <StepTiles
-          label={t("day.tiles")}
-          tiles={dayTiles(day, only)}
-          onPress={(id) => setOnly((now) => (now === id ? null : (id as DayTileId)))}
-        />
-      )}
-      {hasDay ? <DayNumbers items={dayMoney(board)} /> : null}
+      <StepTiles
+        label={t("day.tiles")}
+        tiles={dayTiles(day, only)}
+        onPress={(id) => setOnly((now) => (now === id ? null : (id as DayTileId)))}
+      />
+      <DayNumbers items={dayMoney(board)} />
       {children}
       {problem ? <FormNote tone="error">{problem}</FormNote> : null}
       {only && groups.length === 0 ? (
@@ -138,11 +144,10 @@ function Day({ of, onAct, hint, children, ...row }: DayProps) {
         </FormNote>
       ) : null}
       {only ? null : <NeedsYou of={of} onPress={press} />}
+      {day.isQuiet ? tomorrow : null}
       <DaySteps groups={groups} onPress={press} hint={isHintLater ? null : hint} {...row} />
       {only ? null : <Canceled of={of} onPress={press} />}
-      {later ? (
-        <DaySteps groups={[later]} onPress={press} hint={isHintLater ? hint : null} {...row} />
-      ) : null}
+      {day.isQuiet ? null : tomorrow}
       <BoardJobActions
         businessId={view.businessId}
         me={view.me}

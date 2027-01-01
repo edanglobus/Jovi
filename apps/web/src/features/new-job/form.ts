@@ -17,6 +17,7 @@ import {
   isLastAddress as isLastAddressOf,
   type JobType,
   jobLengthMinutesSchema,
+  keepsPick,
   type LeadSource,
   leadSources,
   oneLine,
@@ -71,7 +72,7 @@ export interface NewJobDraft {
   leadSource: LeadSource | null;
   /** For the tech. */
   notes: string;
-  /** The suggestion the address came from (B207); sent only while the address is unchanged. */
+  /** The suggestion the address came from (B207); sent only while the address starts with it. */
   picked: { placeId: string; address: string } | null;
   who: Who;
   /** The tech who gets it, for `one`. */
@@ -272,11 +273,11 @@ export function lengthChipsFor(shown: number): LengthChip[] {
 export const lengthChips = (draft: NewJobDraft, jobType: JobType): LengthChip[] =>
   lengthChipsFor(draftLength(draft, jobType));
 
-/** A typed address keeps the pick only while it is the picked text. */
+/** A typed address keeps the pick while it starts with the picked text, e.g. with ", Apt 4" added (B991). */
 export const withAddress = (draft: NewJobDraft, address: string): NewJobDraft => ({
   ...draft,
   address,
-  picked: draft.picked?.address === address ? draft.picked : null,
+  picked: draft.picked && keepsPick(draft.picked.address, address) ? draft.picked : null,
 });
 
 /** A picked suggestion: its full text and its place, so the API can find the area. */
@@ -332,6 +333,14 @@ export const withoutCustomer = (draft: NewJobDraft, before: Said): NewJobDraft =
   ...before,
   phone: "",
   customerName: "",
+});
+
+/** Another whole number typed over a saved customer's: nothing of the first one's goes along, and it is another job. */
+export const withOtherNumber = (draft: NewJobDraft, phone: string, before: Said): NewJobDraft => ({
+  ...withoutCustomer(draft, before),
+  id: uuidv7(),
+  phone,
+  customerName: draft.filled.includes("customerName") ? "" : draft.customerName,
 });
 
 /**
@@ -469,7 +478,9 @@ export function toCreateBody(
     durationMinutes: draftLength(draft, options.jobType),
     allowOpenJob: options.allowOpenJob ?? false,
     placeId:
-      draft.picked && oneLine(draft.picked.address) === address ? draft.picked.placeId : undefined,
+      draft.picked && keepsPick(oneLine(draft.picked.address), address)
+        ? draft.picked.placeId
+        : undefined,
   };
   // Leave out what was not typed, so the body is what the owner gave.
   return Object.fromEntries(
@@ -494,6 +505,10 @@ export const changedPaths = (from: NewJobDraft, to: NewJobDraft): string[] => [
     .filter((key) => from.customFields[key] !== to.customFields[key])
     .map((key) => `customFields.${key}`),
 ];
+
+/** What closing New job takes away: false when nothing was said yet. Who and when come with an opening too. */
+export const hasTyped = (from: NewJobDraft, to: NewJobDraft): boolean =>
+  changedPaths(from, to).some((path) => !["id", "filled", "picked", "techIds"].includes(path));
 
 /** The API's 400 details, one message per field path (the first one wins). */
 export function fieldErrorsFrom(details: readonly FieldProblem[] | undefined): FieldErrors {

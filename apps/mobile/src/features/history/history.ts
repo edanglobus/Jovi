@@ -23,6 +23,7 @@ import {
   isGoneCode,
   isRefused,
   monthBounds,
+  paidCents,
 } from "@jovi/shared";
 import { personName, t } from "../../i18n";
 import { jobsBusiness } from "../job-routes";
@@ -119,26 +120,36 @@ export interface HistoryRow {
   amount: string;
 }
 
+const holderOf = ({ techId, techName }: JobListItem, me: string | null) => {
+  if (techId === null) return techName;
+  return techId === me ? t("day.ownedByYou") : personName(techName);
+};
+
 /** "Car lockout" / "Maria Lopez · Mike · Nov 14" / "$180". Hidden names are left out. */
-export function historyRow(item: JobListItem, timeZone: string): HistoryRow {
+export function historyRow(
+  item: JobListItem,
+  timeZone: string,
+  me: string | null = null,
+): HistoryRow {
   const day = dateTimeFormat(DEFAULT_LOCALE, {
     month: "short",
     day: "numeric",
     timeZone,
   }).format(new Date(item.start));
+  const paid = paidCents(item);
   return {
     id: item.id,
     title: t("history.rowTitle", { type: item.jobType.name, number: item.number }),
     subtitle: [
       item.customerName,
-      item.techId ? personName(item.techName) : item.techName,
+      holderOf(item, me),
       day,
       originalText(item, timeZone),
       item.status === "canceled" ? t("status.canceled") : null,
     ]
       .filter((part) => part !== null)
-      .join(" · "),
-    amount: owedAmount(item) ?? (item.amountCents === null ? "" : wholeDollars(item.amountCents)),
+      .join(", "),
+    amount: owedAmount(item) ?? (paid === null ? "" : wholeDollars(paid)),
   };
 }
 
@@ -310,9 +321,10 @@ export const monthParam = (value: string | string[] | undefined): string | null 
 
 /**
  * B314: a done row opens Past job when the person has `job.view_all` in the job's business
- * (display only; the API checks). Canceled rows and techs open nothing.
+ * (display only; the API checks), a canceled one too: who canceled it, when and why. Techs open nothing.
  */
 export const historyRowRoute = (item: JobListItem, businesses: BusinessActions) =>
-  item.status === "done" && businesses[item.businessId]?.includes("job.view_all")
+  (item.status === "done" || item.status === "canceled") &&
+  businesses[item.businessId]?.includes("job.view_all")
     ? pastJobRoute(item.id, item.businessId)
     : null;

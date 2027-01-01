@@ -169,8 +169,8 @@ describe("receipt email on a real database (B126)", () => {
       senderName: "Lock Pros",
       idempotencyKey: expect.stringMatching(new RegExp(`^receipt-${event?.id}-[0-9a-f]{16}$`)),
     });
-    expect(receipts[0]?.text.startsWith("Thanks for choosing Lock Pros.")).toBe(true);
-    expect(receipts[0]?.text).toContain("$370.00 paid");
+    expect(receipts[0]?.text).toContain("Thanks for choosing Lock Pros.");
+    expect(receipts[0]?.text).toMatch(/\$370\.00\nPaid in cash, /);
   });
 
   it("Given a done close, when the email port is down, then the close still answers 200 with the same answer (the email never blocks the close)", async () => {

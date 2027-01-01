@@ -84,7 +84,7 @@ const maria: CustomerLookup = {
   phone: "+17185550142",
   name: "Maria Lopez",
   pastJobCount: 3,
-  lastAddress: "412 7th Ave, Brooklyn 11215 · Apt 4B",
+  lastAddress: "412 7th Ave, Brooklyn 11215, Apt 4B",
   email: null,
   company: null,
   properties: [],
@@ -531,6 +531,34 @@ describe("Address (B82, B207)", () => {
     expect(bodyOf("createJob")).toMatchObject({ placeId: "place_1" });
   });
 
+  // Spec: agent-os/specs/2027-01-01-2000-better-address-suggestions (Web)
+  it("Given suggestions are open, when Escape is pressed, then only they close; the next Escape closes New job", async () => {
+    await openDrawer();
+    await type("address", "5200 McK");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    await settle();
+    const shown = () => drawer()?.querySelectorAll("[data-place]").length;
+    const pressEscape = async () => {
+      await act(async () => {
+        drawer()
+          ?.querySelector('input[name="address"]')
+          ?.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+          );
+      });
+      await settle();
+    };
+
+    const before = shown();
+    await pressEscape();
+    const first = shown();
+    await pressEscape();
+
+    expect([before, first, drawer()]).toEqual([2, 0, null]);
+  });
+
   it("Given a picked address, when it is typed over, then no placeId is sent", async () => {
     await openDrawer();
     await type("phone", "7185550142");
@@ -541,7 +569,7 @@ describe("Address (B82, B207)", () => {
     await settle();
     await press(drawer()?.querySelector<HTMLElement>('[data-place="place_1"]'));
 
-    await type("address", "5200 McKinney Ave, Dallas, TX 75205 · Gate 2");
+    await type("address", "5210 McKinney Ave, Dallas, TX 75205");
     await choose("jobTypeId", DRAIN);
     await press(mainButton());
 
@@ -1183,7 +1211,7 @@ describe("Web New job gets the phone's missing fields (B366)", () => {
     expect(cleared).toEqual([]);
   });
 
-  it('Given all four are filled, when Create job is pressed, then `createJob` gets `urgent` true, the `notes`, the `leadSource`, and `address` as "412 7th Ave · Apt 4B"', async () => {
+  it('Given all four are filled, when Create job is pressed, then `createJob` gets `urgent` true, the `notes`, the `leadSource`, and `address` as "412 7th Ave, Apt 4B"', async () => {
     await openDrawer();
     await fillPlainJob();
 
@@ -1197,7 +1225,7 @@ describe("Web New job gets the phone's missing fields (B366)", () => {
       urgent: true,
       notes: "Dog in the yard",
       leadSource: "referral",
-      address: "412 7th Ave · Apt 4B",
+      address: "412 7th Ave, Apt 4B",
     });
   });
 

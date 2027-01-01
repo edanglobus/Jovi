@@ -187,7 +187,7 @@ export async function pressJob(part: string, text: string) {
 }
 /** Corrects the open job to $200 and presses Save. */
 export async function correctIt() {
-  await press(inDialog("Correct the amount"));
+  await press(inDialog("Fix the amount"));
   await fill("New price", "200.00");
   // The label holds its hint too.
   const reason = [...(dialog()?.querySelectorAll("label") ?? [])].find((one) =>

@@ -69,14 +69,14 @@ describe("@jovi/ui/web Tooltip", () => {
 
   it("Given a second line, then it shows under the first", async () => {
     const host = mount(
-      <Tooltip words="Kevin Brooks" more="1:00 PM · 14 Park Row">
+      <Tooltip words="Kevin Brooks" more="1:00 PM, 14 Park Row">
         <button type="button">Kevin</button>
       </Tooltip>,
     );
 
     await reach(host);
 
-    expect(tips()).toEqual([["Kevin Brooks", "1:00 PM · 14 Park Row"]]);
+    expect(tips()).toEqual([["Kevin Brooks", "1:00 PM, 14 Park Row"]]);
   });
 
   it("Given `onlyIfCut`, then the words show when the text doesn't fit, and not when it does", async () => {

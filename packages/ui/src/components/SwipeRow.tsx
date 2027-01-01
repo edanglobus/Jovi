@@ -1,6 +1,6 @@
-// Phone SwipeRow (design/v4/servlex-look, 24-swiping): a row that moves aside. To the left it shows up to three buttons,
+// Phone SwipeRow (design/v4/servlex-look, 24-swiping): a row that moves aside. To the left it shows up to two buttons,
 // to the right the one next step, and all the way to the right does that step. JobRow gives a screen reader the
-// same ones as actions of the row, so no one needs the swipe.
+// same ones as actions of the row, so no one needs the swipe. One row is open at a time.
 
 import type { StepColor } from "@jovi/shared";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -35,7 +35,7 @@ type SwipeRowProps = {
   children: ReactNode;
 };
 
-const WIDTH = 76;
+const WIDTH = 88;
 /** Under this the finger may only be scrolling the page. */
 const START = 12;
 /** So much of the row, and the step is done when the finger lets go. */
@@ -70,9 +70,13 @@ function placeOf(rest: Rest, dx: number, room: { actions: number; forward: numbe
   return between(-room.forward, dx, room.actions);
 }
 
+let openRow: (() => void) | null = null;
+
+/** For a list that starts to scroll. */
+export const closeSwipedRow = () => openRow?.();
+
 export function SwipeRow({ actions, forward, isPeeking, onSwiped, children }: SwipeRowProps) {
-  const { step, day } = useColors();
-  const backs = [step.accepted, day.to, step.waiting];
+  const { step } = useColors();
   const [rest, setRest] = useState<Rest>("closed");
   const [row, setRow] = useState(0);
   const at = useSpringValue(0);
@@ -81,10 +85,17 @@ export function SwipeRow({ actions, forward, isPeeking, onSwiped, children }: Sw
   const side = I18nManager.isRTL ? 1 : -1;
   const room = { actions: width, forward: forward ? row : 0 };
   const now = { rest, room, row, side };
+  /** The same function for as long as the row stands, so the open one is known by it. */
+  const close = useRef(() => settleNow.current("closed")).current;
   const seen = useRef(now);
   seen.current = now;
 
   const settle = (to: Rest) => {
+    if (to !== "closed" && openRow !== close) {
+      openRow?.();
+      openRow = close;
+    }
+    if (to === "closed" && openRow === close) openRow = null;
     setRest(to);
     springTo(at, side * (to === "actions" ? width : to === "forward" ? -WIDTH : 0));
   };
@@ -101,6 +112,13 @@ export function SwipeRow({ actions, forward, isPeeking, onSwiped, children }: Sw
   letGoNow.current = letGo;
   const settleNow = useRef(settle);
   settleNow.current = settle;
+  // Gone while open: nothing is left to close.
+  useEffect(
+    () => () => {
+      if (openRow === close) openRow = null;
+    },
+    [close],
+  );
 
   const pan = useRef(
     PanResponder.create({
@@ -165,11 +183,12 @@ export function SwipeRow({ actions, forward, isPeeking, onSwiped, children }: Sw
         </Behind>
       ) : null}
       <Behind isOpen={rest === "actions"} opacity={shownWhen(at, side)} place="end">
-        {actions.map((action, index) => (
+        {actions.map((action) => (
           <Back
             key={action.id}
             action={action}
-            color={backs[index % backs.length]}
+            // Blue calls, gray changes.
+            color={action.icon === "phone" ? step.accepted : step.waiting}
             isOpen={rest === "actions"}
             onClose={() => settle("closed")}
           />

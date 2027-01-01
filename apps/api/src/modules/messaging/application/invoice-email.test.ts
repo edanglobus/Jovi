@@ -46,6 +46,7 @@ async function bodiesOf(paid: boolean) {
     number: 1042,
     totalCents: toCents(97.43),
     paid,
+    jobAddress: "4 Center St, Springfield, NJ 07081",
     pdf: new Uint8Array([1]),
   });
   expect(sent).toHaveLength(1);
@@ -56,6 +57,9 @@ describe("the invoice email", () => {
   it('Given a paid invoice, when its email is written, then it says that it is paid, "Thank you." and "The PDF is attached."', async () => {
     const bodies = await bodiesOf(true);
 
+    expect(bodies[0]).toMatch(
+      /^Hello,\n\nHere is invoice 1042 from Lone Star Locks for the work at 4 Center St\./,
+    );
     expect(bodies[0]).toContain("$97.43 paid. Thank you.");
     expect(bodies[1]).toMatch(/>\$97\.43<.*>Paid\. Thank you\.</);
     for (const body of bodies) {

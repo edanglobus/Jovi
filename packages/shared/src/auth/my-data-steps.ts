@@ -1,8 +1,9 @@
 // Download my data (B324): the jobs Excel of every business at once; too big, one queued export per
 // business. Both apps use these steps; saving the file and the words are each app's own.
 // Spec: agent-os/specs/2026-12-22-2300-delete-account-screens
-import { exportJobs, type JobsExport, queueJobsExport } from "../contract/analytics";
+
 import type { ApiClient, ApiResult } from "../contract/client";
+import { exportJobs, type JobsExport, queueJobsExport } from "../contract/exports";
 import { listMyBusinesses } from "../contract/identity";
 import type { BusinessActions } from "../permissions";
 

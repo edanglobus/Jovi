@@ -135,6 +135,7 @@ vi.mock("../../auth", async () => {
   };
   return {
     useBusinesses: () => useSyncExternalStore(subscribe, () => auth.businesses),
+    useUserId: () => null,
   };
 });
 
@@ -396,7 +397,7 @@ describe("insights page export to excel", () => {
     expect([...new Uint8Array((await blob?.arrayBuffer()) ?? new ArrayBuffer(0))]).toEqual(
       FILE_BYTES,
     );
-    expect(bannerWith("Downloaded 142 jobs · $18,420.00")).toBeDefined();
+    expect(bannerWith("Downloaded 142 jobs, $18,420.00")).toBeDefined();
   });
 
   it("Given a download, when it is done, then the object URL is freed and the link is removed from the page", async () => {

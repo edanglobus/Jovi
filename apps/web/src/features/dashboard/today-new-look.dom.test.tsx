@@ -286,7 +286,9 @@ const row = (customer: string) =>
   ) as HTMLElement;
 const team = () => host.querySelector<HTMLElement>('[aria-label="The team"]') as HTMLElement;
 const teamCard = (name: string) =>
-  [...team().children].find((one) => wordsOf(one.querySelector("p")) === name) as HTMLElement;
+  [...team().querySelectorAll<HTMLElement>("header ~ div > div")].find(
+    (one) => wordsOf(one.querySelector("p")) === name,
+  ) as HTMLElement;
 const sent = (route: string) => api.calls.filter((one) => one.route === route);
 const mascot = () => host.querySelector(".today-quiet img, .today-quiet video, .today-quiet svg");
 const dialog = () => document.querySelector<HTMLElement>('[role="alertdialog"]');
@@ -373,6 +375,15 @@ describe("Today in the new look: the day", () => {
     expect(wordsOf(row("Alice Wong"))).toContain("Paid, card");
     // Only a step is a solid cell.
     expect(row("Alice Wong").innerHTML).not.toContain("bg-step-done");
+  });
+
+  // Spec: agent-os/specs/2027-01-01-2030-qa-new-look
+  it("Given a done job with tax on top, then its row says all the customer paid, as Booked counts it", async () => {
+    world.jobs = [{ ...alice(), taxCents: 1_920 }];
+
+    await open();
+
+    expect(wordsOf(row("Alice Wong"))).toContain("$259.20");
   });
 
   it("Given a job on its way 25 minutes late, then the blue card says it and the numbers are of the day", async () => {
@@ -471,7 +482,10 @@ describe("Today in the new look: the day", () => {
     const words = wordsOf(host.querySelector(".today-day"));
     expect(words).toContain("Good morning, Sam 2 jobs, 1 still needs a tech");
     await press(pageButton("Assign Nina Patel"));
+    await settle(60);
     expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+    // One way to give a job: its panel, where who can take it comes first (B957).
+    expect(sent("getJobDetail")).toHaveLength(1);
   });
 
   it("Given nothing needs the owner, then the card says the next job", async () => {
@@ -571,6 +585,12 @@ describe("Today in the new look: a business of one", () => {
       "Add a job at 3:00 PM",
       "Add a job at 4:00 PM",
       "Add a job at 5:00 PM",
+      "Add a job at 6:00 PM",
+      "Add a job at 7:00 PM",
+      "Add a job at 8:00 PM",
+      "Add a job at 9:00 PM",
+      "Add a job at 10:00 PM",
+      "Add a job at 11:00 PM",
     ]);
     await press(pageButton("Add a job at 1:45 PM"));
 
@@ -588,7 +608,7 @@ describe("Today in the new look: a business of one", () => {
     expect(wordsOf(host.querySelector(".today-own"))).toContain(
       "Free all day Press an hour to add a job.",
     );
-    expect(hours()).toHaveLength(6);
+    expect(hours()).toHaveLength(12);
     act(() => root.unmount());
     root = createRoot(host);
 
@@ -637,6 +657,21 @@ describe("Today in the new look: giving a job", () => {
     await press(pageButton("Move it"));
 
     expect(sent("takeBackJob")[0]?.input).toMatchObject({ body: { techId: DANA } });
+  });
+
+  it("Given its tech is already there, when another name is picked in its row, then it asks first and Move it moves it", async () => {
+    await open();
+    await press(pageButton("Dana. Change the tech of Lucy Hale"));
+    const chris = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((one) =>
+      wordsOf(one).includes("Chris Lane"),
+    );
+    await press(chris as HTMLElement);
+    expect(wordsOf(dialog())).toContain("Dana Stone is already there");
+    expect(sent("takeBackJob")).toHaveLength(0);
+
+    await press(pageButton("Move it"));
+
+    expect(sent("takeBackJob")[0]?.input).toMatchObject({ body: { techId: CHRIS } });
   });
 
   it("Given its tech sets off while the job is held, when it is dropped, then the question still comes", async () => {
@@ -719,7 +754,7 @@ describe("Today in the new look: giving a job", () => {
     expect(dialog()).toBeNull();
   });
 
-  it("Given a name is picked in the row, then the free ones come first, I'll take it last, and the job is sent", async () => {
+  it("Given a name is picked in the row, then who can go first is on top, me after who is free as well, and the job is sent", async () => {
     world.free = [
       freeTech(ME),
       freeTech(CHRIS, { overlapMinutes: 20, freeFrom: at("15:00") }),
@@ -732,7 +767,7 @@ describe("Today in the new look: giving a job", () => {
     const names = [...document.querySelectorAll('[role="menuitem"]')].map(wordsOf);
     expect(
       names.map((one) => /Dana Stone|Chris Lane|I'll take it|Ask several/.exec(one)?.[0]),
-    ).toEqual(["Dana Stone", "Chris Lane", "I'll take it", "Ask several"]);
+    ).toEqual(["Dana Stone", "I'll take it", "Chris Lane", "Ask several"]);
 
     await press(document.querySelector('[role="menuitem"]') as HTMLElement);
 
@@ -825,13 +860,11 @@ describe("Today in the new look: giving a job", () => {
     expect(wordsOf(document.body)).not.toContain("sent to Chris");
   });
 
-  it("Given the tech is already there or the job is done, then it can't be dragged or changed in the row", async () => {
+  it("Given the job is done, then it can't be dragged or changed in the row", async () => {
     await open();
 
-    for (const customer of ["Lucy Hale", "Alice Wong"]) {
-      expect(row(customer).getAttribute("draggable")).toBeNull();
-      expect(row(customer).querySelectorAll("button")).toHaveLength(1);
-    }
+    expect(row("Alice Wong").getAttribute("draggable")).toBeNull();
+    expect(row("Alice Wong").querySelectorAll("button")).toHaveLength(1);
   });
 
   it("Given someone who may not assign, then nothing offers it", async () => {
@@ -846,7 +879,7 @@ describe("Today in the new look: a quiet day and trouble", () => {
   it("Given no jobs ahead, then the mascot shows with the day's numbers; a job for tonight sends him away", async () => {
     world.jobs = [alice()];
     await open();
-    expect(wordsOf(host)).toContain("No jobs ahead, Sam");
+    expect(wordsOf(host)).toContain("New ones can still come in");
     expect(mascot()).not.toBeNull();
     expect(wordsOf(host)).toContain("1 of 1");
 
@@ -854,7 +887,7 @@ describe("Today in the new look: a quiet day and trouble", () => {
     await act(async () => window.dispatchEvent(new Event("focus")));
     await settle(12_000);
 
-    expect(wordsOf(host)).not.toContain("No jobs ahead");
+    expect(wordsOf(host)).not.toContain("New ones can still come in");
     expect(mascot()).toBeNull();
     expect(row("Late Night")).toBeDefined();
   });

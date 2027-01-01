@@ -132,16 +132,16 @@ const heldCalendar: Calendar = {
 };
 
 describe("Phone Edit job (design E.1)", () => {
-  it('Given job #1047 held by Dani Levi, type AC service call (90 min), at 4:30 PM today, when the edit screen opens, then it shows "#1047 · Dani Levi", "Edit job", the card "AC service call" with "Job type · usually 1 h 30 min", Date "Today, Dec 20", Start time "4:30 PM" and Length 1 h 30 min picked with the helper text', () => {
+  it('Given job #1047 held by Dani Levi, type AC service call (90 min), at 4:30 PM today, when the edit screen opens, then it shows "#1047, Dani Levi", "Edit job", the card "AC service call" with "Job type, usually 1 h 30 min", Date "Today, Dec 20", Start time "4:30 PM" and Length 1 h 30 min picked with the helper text', () => {
     const flow = flowFor(fakeCall());
 
     const view = flow.view(now);
 
-    expect(view.header).toBe("#1047 · Dani Levi");
+    expect(view.header).toBe("#1047, Dani Levi");
     expect(view.title).toBe("Edit job");
     expect(view.jobType).toEqual({
       name: "AC service call",
-      line: "Job type · usually 1 h 30 min",
+      line: "Job type, usually 1 h 30 min",
     });
     expect([view.date, view.startTime]).toEqual(["Today, Dec 20", "4:30 PM"]);
     expect(view.length.chips.map((chip) => chip.label)).toEqual([
@@ -165,13 +165,13 @@ describe("Phone Edit job (design E.1)", () => {
     expect(view.header).toBe("#1047");
   });
 
-  it('Given a job of length 45, when the edit screen opens, then Other is picked and reads "Other · 45 min"', () => {
+  it('Given a job of length 45, when the edit screen opens, then Other is picked and reads "Other, 45 min"', () => {
     const flow = flowFor(fakeCall(), job({ durationMinutes: 45 }));
 
     const chips = flow.view(now).length.chips;
 
     expect(chips.filter((chip) => chip.selected).map((chip) => chip.label)).toEqual([
-      "Other · 45 min",
+      "Other, 45 min",
     ]);
   });
 
@@ -254,7 +254,7 @@ describe("Phone Edit job (design E.1)", () => {
     // No customer here: the type is the title already.
     expect(reread).toMatchObject({
       title: "AC service call",
-      header: "#1047 · Today 5:00 PM",
+      header: "#1047, Today 5:00 PM",
     });
   });
 
@@ -444,7 +444,7 @@ describe("Job type picker (design 252:9008)", () => {
     expect(rows[0]?.type).toEqual({ id: AC, name: "AC service call", durationMinutes: 90 });
   });
 
-  it('Given the sheet, when the owner taps Water heater repair (120 min), then the sheet closes, the card shows "Water heater repair" and "Job type · usually 2 h", and Length shows 2 h picked', () => {
+  it('Given the sheet, when the owner taps Water heater repair (120 min), then the sheet closes, the card shows "Water heater repair" and "Job type, usually 2 h", and Length shows 2 h picked', () => {
     const flow = flowFor(fakeCall());
     flow.openJobTypes();
 
@@ -453,7 +453,7 @@ describe("Job type picker (design 252:9008)", () => {
 
     expect(view.jobTypeSheetOpen).toBe(false);
     expect(view.jobTypeId).toBe(WATER_HEATER);
-    expect(view.jobType).toEqual({ name: "Water heater repair", line: "Job type · usually 2 h" });
+    expect(view.jobType).toEqual({ name: "Water heater repair", line: "Job type, usually 2 h" });
     expect(view.length.minutes).toBe(120);
     expect(view.length.chips.filter((chip) => chip.selected).map((chip) => chip.label)).toEqual([
       "2 h",

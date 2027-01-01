@@ -33,7 +33,7 @@ import { JobsPage, jobsSearch } from ".";
 vi.mock("../../api", async () => (await import("../../../test/jobs-page.fake")).fakeApi);
 vi.mock("../auth", async () => (await import("../../../test/jobs-page.fake")).fakeAuth);
 
-const CHIP = "Cash · November 2026";
+const CHIP = "Cash, November 2026";
 const REFUSED = "A newer version was already sent in place of this one";
 let row: ReturnType<typeof unpaidGrace>;
 let paidLine: string;

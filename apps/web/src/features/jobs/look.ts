@@ -42,7 +42,7 @@ function lateLine(job: JobDetail, me: string | null, now: Date): string | null {
   return t("day.late", { name: firstNameOf(job.techName) || personName(null), time });
 }
 
-/** Under the name: who is late, that nobody has it, when it closed, or what and when. */
+/** Under the name: who is late, that nobody has it, when it closed or was canceled, or what and when. */
 export function headLine(
   job: JobDetail,
   { me, timeZone, now }: { me: string | null; timeZone: string; now: Date },
@@ -50,11 +50,9 @@ export function headLine(
   const zone = zoneOf(job, timeZone, now);
   const late = lateLine(job, me, now);
   if (late) return { text: late, isLate: true };
-  if (job.status === "done") return { text: closedJobLine(job, zone, t), isLate: false };
+  if (job.status === "done" || job.status === "canceled")
+    return { text: closedJobLine(job, zone, t), isLate: false };
   const what = `${job.jobType.name}, ${jobTimeOrDay(job.scheduledAt ?? job.createdAt, zone)}`;
-  if (job.status === "canceled") {
-    return { text: `${t("status.canceled")}. ${what}`, isLate: false };
-  }
   return {
     text: waitsForTech(job.status) ? `${t("jobPage.nobody")}. ${what}` : what,
     isLate: false,
@@ -92,18 +90,19 @@ export function leadFacts(
     { label: t("jobPage.job"), value: jobTitle(job) },
     {
       label: t("jobPage.time"),
-      value: isJobOpen(job.status) ? `${start} · ${aboutLength(job.durationMinutes)}` : start,
+      value: isJobOpen(job.status) ? `${start}, ${aboutLength(job.durationMinutes)}` : start,
     },
     ...(techId === null
       ? []
       : [
           {
-            label: t("jobPage.tech"),
-            value: techId === me ? t("day.you") : personName(job.techName),
+            label: t(techId === me ? "jobPage.who" : "jobPage.tech"),
+            value: techId === me ? t("day.ownedByYou") : personName(job.techName),
             end: techEnd,
           },
         ]),
     ...(asked === null ? [] : [{ label: t("jobs.panel.asked"), value: asked }]),
+    ...(job.cancelReason ? [{ label: t("jobPage.why"), value: job.cancelReason }] : []),
     priceFact(job),
     ...(tax ? [tax] : []),
   ];

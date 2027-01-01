@@ -18,7 +18,7 @@ function FakeRouterLink(props: AnchorHTMLAttributes<HTMLAnchorElement>) {
 const rows = [
   {
     id: "cash",
-    label: "Cash · 75%",
+    label: "Cash, 75%",
     value: "$7,500",
     size: 1,
     href: "/jobs?payment=cash",
@@ -34,7 +34,7 @@ describe("@jovi/ui/web BarList", () => {
 
     expect(cash).toMatch(/<a\b[^>]*href="\/jobs\?payment=cash"/);
     expect(cash).toMatch(/<a\b[^>]*aria-label="Open Cash jobs, November 2026"/);
-    expect(shownText(cash ?? "")).toEqual(["Cash · 75%", "$7,500"]);
+    expect(shownText(cash ?? "")).toEqual(["Cash, 75%", "$7,500"]);
     expect(shownText(dani ?? "")).toEqual(["Dani", "58 jobs", "$3,750"]);
     expect(shownText(none ?? "")).toEqual(["Not set", "$0"]);
     expect(`${dani}${none}`).not.toContain("<a");
@@ -49,7 +49,7 @@ describe("@jovi/ui/web BarList", () => {
     expect(cash).toContain("data-router-link");
     expect(cash).toContain('href="/jobs?payment=cash"');
     expect(cash).toContain('aria-label="Open Cash jobs, November 2026"');
-    expect(shownText(cash ?? "")).toEqual(["Cash · 75%", "$7,500"]);
+    expect(shownText(cash ?? "")).toEqual(["Cash, 75%", "$7,500"]);
     expect(dani).not.toContain("data-router-link");
   });
 });

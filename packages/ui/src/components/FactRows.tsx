@@ -10,6 +10,8 @@ export type FactRow = {
   value: string;
   /** The sum of the rows over it: larger. */
   isTotal?: boolean;
+  /** Money that is theirs: green. */
+  isMine?: boolean;
   /** "Change", after the value. `spoken` says what: "Change the tech". */
   action?: { label: string; spoken: string; onPress: () => void } | undefined;
   /** A press on the row copies it. `spoken`: "Copy the address". `done`: "Copied", in the label's place. */
@@ -18,7 +20,7 @@ export type FactRow = {
 
 export type FactRowsProps = { rows: readonly FactRow[] };
 
-function Words({ row: { label, value, isTotal = false, copy } }: { row: FactRow }) {
+function Words({ row: { label, value, isTotal = false, isMine = false, copy } }: { row: FactRow }) {
   return (
     <>
       <Text
@@ -27,7 +29,7 @@ function Words({ row: { label, value, isTotal = false, copy } }: { row: FactRow 
         {copy?.done ?? label}
       </Text>
       <Text
-        className={`ms-auto shrink text-right font-sans tabular-nums text-text-primary ${isTotal ? "text-heading-2" : "text-body"}`}
+        className={`ms-auto shrink text-right font-sans tabular-nums ${isMine ? "font-[600] text-status-success" : "text-text-primary"} ${isTotal ? "text-heading-2" : "text-body"}`}
       >
         {value}
       </Text>

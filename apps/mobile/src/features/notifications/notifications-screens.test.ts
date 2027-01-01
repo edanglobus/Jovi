@@ -128,12 +128,31 @@ describe("the list", () => {
     const inbox = await open(InboxRoute);
 
     expect(inbox.rows()).toEqual([
-      { title: "You have a new job offer", line: `Lockout · ${TIME}`, end: "New" },
+      { title: "You have a new job offer", line: `Lockout, ${TIME}`, end: "New" },
       {
         title: "New, changed or canceled job",
-        line: `Lockout · ${TIME}`,
+        line: `Lockout, ${TIME}`,
         end: undefined,
       },
+    ]);
+  });
+
+  // Spec: agent-os/specs/2027-01-01-2030-qa-new-look (B993)
+  it("Given notices about my jobs that say what happened, then each title is that", async () => {
+    list([
+      notice(1, { category: "job_changed", jobChange: "assigned" }),
+      notice(2, { category: "job_changed", jobChange: "moved", jobTitle: null }),
+      notice(3, { category: "job_changed", jobChange: "canceled" }),
+      notice(4, { category: "job_changed", jobChange: "changed" }),
+    ]);
+
+    const inbox = await open(InboxRoute);
+
+    expect(inbox.rows().map((row) => row.title)).toEqual([
+      "You have a new job",
+      "A job was taken off your list",
+      "Your job was canceled",
+      "Your job changed",
     ]);
   });
 
@@ -207,8 +226,8 @@ describe("the list", () => {
 
 // B707. Spec: agent-os/specs/2026-12-26-2141-phone-open-job-notice
 describe("the added job notice", () => {
-  const PLAIN = `Lockout · Bright Home · ${TIME}`;
-  const WARNED = `${PLAIN} · This customer already has an open job`;
+  const PLAIN = `Lockout, Bright Home, ${TIME}`;
+  const WARNED = `${PLAIN}, This customer already has an open job`;
   const added = (
     n: number,
     customerHasOpenJob: boolean,
@@ -257,7 +276,7 @@ describe("the added job notice", () => {
 
     expect(linesOf(inbox)).toEqual([
       PLAIN,
-      `Lockout · Key Pro · ${TIME} · This customer already has an open job`,
+      `Lockout, Key Pro, ${TIME}, This customer already has an open job`,
     ]);
   });
 });
@@ -482,7 +501,7 @@ describe("refused reads", () => {
 
     expect(offline).not.toContain("Lockout");
     expect(offline).toContain("Try again");
-    expect(inbox.rows().map(({ line }) => line)).toEqual([`Rekey · ${TIME}`]);
+    expect(inbox.rows().map(({ line }) => line)).toEqual([`Rekey, ${TIME}`]);
   });
 
   it.each(REFUSALS)(
@@ -680,7 +699,7 @@ describe("the new look", () => {
     list([notice(1), notice(2, { ...READ, category: "job_changed" })]);
     const inbox = await open(InboxRoute);
 
-    expect(inbox.parts("CardPart").map(({ title }) => title)).toEqual(["Now", undefined]);
+    expect(inbox.parts("CardPart").map(({ title }) => title)).toEqual(["Today", undefined]);
     expect(inbox.row("You have a new job offer")).toMatchObject({
       line: `Lockout, ${TIME}`,
       icon: "briefcase",

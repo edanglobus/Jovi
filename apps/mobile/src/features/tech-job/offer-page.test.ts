@@ -80,10 +80,10 @@ describe("Offer page", () => {
       .find(({ props }) => props.role === "heading" || props.accessibilityRole === "header");
 
     expect(words).toEqual(
-      expect.arrayContaining(["Job offer", "Rekey", "Urgent · Round Rock · Now", LOCKED]),
+      expect.arrayContaining(["Job offer", "Rekey", "Urgent, Round Rock, Now", LOCKED]),
     );
     expect(heading?.kids).toEqual(["Rekey"]);
-    expect(page.red()).toEqual(["Urgent · Round Rock · Now"]);
+    expect(page.red()).toEqual(["Urgent, Round Rock, Now"]);
     expect([page.canPress("Pass"), page.canPress("Accept job")]).toEqual([true, true]);
     expect(page.oldKit()).toEqual([]);
     expect(page.parts("Card")).toHaveLength(1);

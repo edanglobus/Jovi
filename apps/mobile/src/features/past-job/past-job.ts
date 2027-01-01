@@ -4,6 +4,8 @@
 import {
   type ApiClient,
   type ClosePhoto,
+  closedJobLine,
+  closedJobZone,
   dateTimeFormat,
   type FixRequest,
   formatTime,
@@ -54,14 +56,23 @@ function withPlan(line: string, job: JobDetail, closedAt: string | null, timeZon
     : line;
 }
 
+const lineOf = (job: JobDetail, timeZone: string): string => {
+  const canceled = job.status === "canceled" && closedJobLine(job, closedJobZone(job, timeZone), t);
+  return canceled || closeLine(job, timeZone);
+};
+
 /** The close is the timeline entry that moved the job to done (the newest one). */
-export function pastJobHeader(job: JobDetail, timeZone: string): PastJobHeader {
+function closeLine(job: JobDetail, timeZone: string): string {
   const close = job.timeline.findLast((entry) => entry.toStatus === "done");
   const day = close ? dayTimeOf(close.at, timeZone) : "";
   const line = close?.byName
     ? t("pastJob.closedBy", { day, name: close.byName })
     : t("pastJob.closed", { day });
-  const closed = withPlan(line, job, close?.at ?? null, timeZone);
+  return withPlan(line, job, close?.at ?? null, timeZone);
+}
+
+export function pastJobHeader(job: JobDetail, timeZone: string): PastJobHeader {
+  const closed = lineOf(job, timeZone);
   // Without customer.view, or once they are erased, the job names itself.
   const { name, phone } = job.customer ?? {};
   const who = name || (phone ? typedPhone(phone) : null);

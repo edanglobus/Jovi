@@ -395,13 +395,13 @@ describe("sending an invite", () => {
 });
 
 describe("an invite that is ready", () => {
-  it('Given an invite by WhatsApp, then it reads "Invite ready", "Did the message to Luis go out?", "Waiting to join · works until Dec 29", and never "Sent"', async () => {
+  it('Given an invite by WhatsApp, then it reads "Invite ready", "Did the message to Luis go out?", "Waiting to join, works until Dec 29", and never "Sent"', async () => {
     await inviteLuis("WhatsApp");
 
     expect(panelTitle()).toBe("Invite ready");
     expect(panelWords()).toContain("Did the message to Luis go out?");
     expect(panelWords()).toContain("Luis Perez");
-    expect(panelWords()).toContain("Waiting to join · works until Dec 29");
+    expect(panelWords()).toContain("Waiting to join, works until Dec 29");
     expect(panelWords()).not.toMatch(/\bsent\b/i);
   });
 

@@ -6,6 +6,7 @@ import {
   type ApiResult,
   type BusinessActions,
   codeOf,
+  confirmGetStartedSetup,
   type GetStarted,
   type GetStartedStepKey,
   getGetStarted,
@@ -43,7 +44,7 @@ export const getStartedOptions = (
   queryOptions({
     queryKey: keyOf(businessId),
     queryFn: async () =>
-      valueOrThrow(await api.call(getGetStarted, { query: { businessId, steps: "needed" } })),
+      valueOrThrow(await api.call(getGetStarted, { query: { businessId, steps: "with_address" } })),
     enabled: ({ state }) =>
       view.focused &&
       view.appActive &&
@@ -62,6 +63,7 @@ const STEPS: Record<
   { action: PermissionKey; href: (businessId: string) => string }
 > = {
   job_types_and_split: { action: "team.manage", href: (id) => `/job-types/${id}` },
+  add_address: { action: "business.manage", href: (id) => `/business/${id}/address` },
   invite_tech: { action: "team.manage", href: (id) => `/team/invite/${id}` },
   create_job: { action: "job.create", href: (id) => `/new-job?businessId=${id}` },
   close_job: { action: "job.view_all", href: () => "/jobs" },
@@ -127,6 +129,15 @@ export const firstSteps = ({ steps }: Card) => ({
     go: opens ? { text: t(`firstDay.go.${key}`), href: opens } : null,
   })),
 });
+
+/**
+ * Opening the job types is the check (the web's setup counts Continue the same), so the step is done also when nothing
+ * had to change. No answer: the step stays, and the next press asks again.
+ */
+export async function openedStep(api: Api, businessId: string, key: GetStartedStepKey) {
+  if (key !== "job_types_and_split") return;
+  await api.call(confirmGetStartedSetup, { body: { businessId } }).catch(() => undefined);
+}
 
 /** The card shows, or may once its first read is in. The mascot is on it, so nowhere else on Today. */
 export const mayShowGetStarted = (

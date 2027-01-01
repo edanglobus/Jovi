@@ -1,9 +1,19 @@
-// "How did Omar pay?" for a job closed as not paid (B933): the price it closed with, how it was paid and who has
-// the money, as Close the job asks them.
-import { firstNameOf, paymentMethods } from "@jovi/shared";
-import { Button, ChoiceChips, Dialog, FormNote, Input, openDrawer, Segmented } from "@jovi/ui/web";
+// "How did Omar pay $130?" for a job closed as not paid (B933, B957: picture 36): the price it closed with is in
+// the question, and its field opens only when the amount was different or there was none.
+import { closeAskTitle, firstNameOf } from "@jovi/shared";
+import {
+  AnswerTiles,
+  Button,
+  Dialog,
+  FormNote,
+  Input,
+  openDrawer,
+  Segmented,
+  TextLink,
+} from "@jovi/ui/web";
+import { useState } from "react";
 import { t } from "../../../i18n";
-import { centsText } from "../../ui";
+import { centsText, payWays } from "../../ui";
 import { amountInvalid, START_CLOSE } from "../close";
 import type { MarkJobPaidView } from "../hooks/use-mark-job-paid";
 import { PartsConfirmDialog } from "./PartsConfirmDialog";
@@ -16,27 +26,39 @@ const totalHint = ({ totalCents, job }: Form) =>
     ? t("jobs.markPaid.withTax", { total: centsText(totalCents) })
     : undefined;
 
-export function MarkJobPaid({
-  form,
-  returnTo = openDrawer,
-}: {
-  form: Form | null;
-  returnTo?: (() => HTMLElement | null) | null;
-}) {
-  if (!form) return null;
-  const { job, draft, busy, totalCents } = form;
+const titleOf = ({ job, totalCents }: Form, isAmountOpen: boolean) => {
+  if (!isAmountOpen && totalCents !== null) return closeAskTitle(job.customerName, totalCents, t);
+  return job.customerName
+    ? t("jobs.markPaid.title", { name: firstNameOf(job.customerName) })
+    : t("invoices.howPaid");
+};
+
+/** The button says what it will do, or what is missing. */
+const buttonWords = ({ draft, totalCents }: Form) => {
+  if (draft.paymentMethod === null && totalCents !== null) return t("jobs.markPaid.pick");
+  return totalCents === null
+    ? t("jobs.button.markPaid")
+    : t("jobs.markPaid.send", { amount: centsText(totalCents) });
+};
+
+type Props = { form: Form | null; returnTo?: (() => HTMLElement | null) | null };
+
+/** Each job starts with its amount closed. */
+export const MarkJobPaid = ({ form, ...props }: Props) =>
+  form && <PaidWindow key={form.job.id} form={form} {...props} />;
+
+function PaidWindow({ form, returnTo = openDrawer }: Props & { form: Form }) {
+  const [isDifferent, setIsDifferent] = useState(false);
+  const { draft, busy } = form;
   const hint = totalHint(form);
   const isInvalid = amountInvalid({ ...START_CLOSE, amount: draft.amount });
+  const isAmountOpen = isDifferent || form.job.notPaid.amountCents === null;
   return (
     <>
       <Dialog
         open
         {...(returnTo && { returnTo })}
-        title={
-          job.customerName
-            ? t("jobs.markPaid.title", { name: firstNameOf(job.customerName) })
-            : t("invoices.howPaid")
-        }
+        title={titleOf(form, isAmountOpen)}
         description={
           form.asksWhoPaid ? t("jobs.markPaid.body", { name: form.techName }) : undefined
         }
@@ -54,32 +76,41 @@ export function MarkJobPaid({
               loadingLabel={t("working.saving")}
               onClick={form.onSend}
             >
-              {totalCents === null
-                ? t("jobs.button.markPaid")
-                : t("jobs.markPaid.send", { amount: centsText(totalCents) })}
+              {buttonWords(form)}
             </Button>
           </>
         }
       >
-        <Input
-          label={t("jobs.close.paid")}
-          start="$"
-          inputMode="decimal"
-          autoComplete="off"
-          value={draft.amount}
-          onChange={(event) => form.onAmount(event.target.value)}
-          disabled={busy}
-          {...(hint && { hint })}
-          error={isInvalid ? t("jobs.close.amountInvalid") : undefined}
-        />
-        <ChoiceChips
+        {isAmountOpen ? (
+          <Input
+            label={t("jobs.close.paid")}
+            start="$"
+            inputMode="decimal"
+            autoComplete="off"
+            // They pressed for it, or nothing else can be answered first.
+            // biome-ignore lint/a11y/noAutofocus: the field takes the place of the link that had the focus
+            autoFocus
+            value={draft.amount}
+            onChange={(event) => form.onAmount(event.target.value)}
+            disabled={busy}
+            {...(hint && { hint })}
+            error={isInvalid ? t("jobs.close.amountInvalid") : undefined}
+          />
+        ) : null}
+        <AnswerTiles
           label={t("jobs.close.how")}
-          choices={paymentMethods.map((value) => ({ value, label: t(`jobs.payment.${value}`) }))}
+          answers={payWays()}
           picked={draft.paymentMethod}
-          // Pressing the picked one again keeps it.
-          onPick={(method) => method && form.onMethod(method)}
+          onAnswer={form.onMethod}
           disabled={busy}
         />
+        {isAmountOpen ? null : (
+          <div>
+            <TextLink disabled={busy} onClick={() => setIsDifferent(true)}>
+              {t("close.ask.different")}
+            </TextLink>
+          </div>
+        )}
         {draft.paymentMethod !== null && form.asksWhoPaid ? (
           <Segmented
             field
@@ -93,9 +124,8 @@ export function MarkJobPaid({
             disabled={busy}
           />
         ) : null}
-        {form.problem ? (
-          <FormNote tone="error">{form.problem}</FormNote>
-        ) : form.missing ? (
+        {form.problem ? <FormNote tone="error">{form.problem}</FormNote> : null}
+        {!form.problem && form.missing && form.missing !== "how" ? (
           <FormNote>{t(`jobs.close.missing.${form.missing}`)}</FormNote>
         ) : null}
       </Dialog>

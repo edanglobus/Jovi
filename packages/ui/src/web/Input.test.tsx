@@ -76,7 +76,7 @@ describe("@jovi/ui/web Input", () => {
   it('Given Input size="lg", then the field is 48 px high with 16 px text; left out, it is 40 px as before', () => {
     const large = html(<Input label="Email" size="lg" />).match(/<input[^>]*>/)?.[0] ?? "";
     expect(large).toContain("h-12");
-    expect(large).toContain("text-body ");
+    expect(large).toMatch(/text-body[ "]/);
     expect(large).not.toContain("h-10");
     expect(large).not.toMatch(/ size=/);
     expect(html(<Input label="Email" />)).toContain("h-10");

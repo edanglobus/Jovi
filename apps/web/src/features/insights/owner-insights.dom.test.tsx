@@ -771,7 +771,7 @@ describe("insights: first jobs", () => {
     expect(linkNamed("Compare months")).toBeDefined();
     const jobs = [...document.querySelectorAll("li")].find((one) => read(one).includes("Rekey"));
     expect(isAbove(jobs, payroll())).toBe(true);
-    await press(button("Export payroll"));
+    await press(button("Export tech pay"));
     await press(button("Export to Excel"));
 
     expect(sentTo("exportTechPay")).toHaveLength(1);

@@ -362,3 +362,73 @@ describe("address search is off (B678)", () => {
     expect(places).toEqual([...places].sort((a, b) => a - b));
   });
 });
+
+// Spec: agent-os/specs/2027-01-01-2000-better-address-suggestions (B991)
+describe("address search, apt and house number", () => {
+  const WAIT = 300;
+  const street: AddressRow = {
+    kind: "suggestion",
+    placeId: "p1",
+    mainText: "9 Oak Ave",
+    secondaryText: "Austin, TX",
+  };
+
+  it("Given a typed apt, then it is left out of the search and comes back after the full address", async () => {
+    const { search, suggest } = setup();
+    search.type("9 Oak Ave Apt 4B");
+    await vi.advanceTimersByTimeAsync(WAIT);
+
+    const picks = await filled(search, street);
+
+    expect(suggest).toHaveBeenCalledWith({ text: "9 Oak Ave", sessionToken: "token-1" });
+    expect(picks).toEqual([
+      { street: "9 Oak Ave, Austin, TX, Apt 4B", placeId: "p1" },
+      { street: "9 Oak Ave, Austin, TX 78701, USA, Apt 4B", placeId: "p1" },
+    ]);
+  });
+
+  it("Given a pick of the street alone after a typed number, then the number stays, no place is sent and nothing is read", async () => {
+    const { search, resolve } = setup();
+    search.type("412 oak");
+
+    const picks = await filled(search, { ...street, mainText: "Oak Ave", isStreet: true });
+
+    expect(picks).toEqual([{ street: "412 Oak Ave, Austin, TX", placeId: null }]);
+    expect(resolve).not.toHaveBeenCalled();
+  });
+
+  it("Given text added after a pick, then nothing is searched; given the pick itself changes, then it is", async () => {
+    const { search, suggest } = setup();
+    await filled(search, street);
+
+    search.type("9 Oak Ave, Austin, TX 78701, USA, Apt 4");
+    await vi.advanceTimersByTimeAsync(WAIT);
+    const added = suggest.mock.calls.length;
+    search.type("9 Oak Av");
+    await vi.advanceTimersByTimeAsync(WAIT);
+
+    expect([added, suggest.mock.calls.length]).toEqual([0, 1]);
+  });
+
+  it("Given the same text again, then its rows show at once and it is not asked again", async () => {
+    const { search, suggest, shown } = setup();
+    for (const text of ["9 Oak", "9 Oak A", "9 Oak"]) {
+      search.type(text);
+      if (text !== "9 Oak" || suggest.mock.calls.length === 0) {
+        await vi.advanceTimersByTimeAsync(WAIT);
+      }
+    }
+
+    expect(suggest).toHaveBeenCalledTimes(2);
+    expect(shown.at(-1)).toEqual([one("p1", "9 Oak Ave")]);
+  });
+
+  it("Given Hebrew letters, then the pick is read in Hebrew", async () => {
+    const { search, resolve } = setup();
+    search.type("הרצל 12");
+
+    await filled(search, { ...street, mainText: "הרצל 12" });
+
+    expect(resolve).toHaveBeenCalledWith(expect.objectContaining({ language: "he" }));
+  });
+});

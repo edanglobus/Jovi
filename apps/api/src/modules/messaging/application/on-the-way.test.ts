@@ -64,7 +64,13 @@ const sendFacts = (change: Record<string, unknown> = {}) => ({
   outcome: "send",
   to: CARLA,
   techName: "Dani",
+  customerName: "Carla Mendes",
+  title: "Lock change",
+  jobAddress: "9 Meisel Ave, Springfield, NJ 07081",
+  scheduledAt: "2026-12-19T19:00:00.000Z",
+  timeZone: "America/Chicago",
   name: "Lock Pros",
+  phone: null,
   address,
   suppressed: false,
   ...change,
@@ -217,7 +223,7 @@ const footerOf = (name: string, url: string) =>
   ].join("\n");
 
 describe("on the way email", () => {
-  it('Given a customer with an email and a tech named Dani in business "Lock Pros", when JobMovedOnTheWay is delivered, then one email goes to that address with subject "Dani from Lock Pros is on the way", senderName "Lock Pros", and text starting "Dani from Lock Pros is on the way."', async () => {
+  it('Given a customer with an email and a tech named Dani in business "Lock Pros", when JobMovedOnTheWay is delivered, then one email goes to that address with subject "Dani from Lock Pros is on the way", senderName "Lock Pros", and text that greets her, says who comes, for what and when', async () => {
     const { deliver, sent, marked } = setup();
 
     await deliver();
@@ -228,7 +234,9 @@ describe("on the way email", () => {
       subject: "Dani from Lock Pros is on the way",
       senderName: "Lock Pros",
     });
-    expect(sent[0]?.text.startsWith("Dani from Lock Pros is on the way.")).toBe(true);
+    expect(sent[0]?.text).toMatch(
+      /^Hi Carla,\n\nDani is on the way to you\.\n\nLock change at 9 Meisel Ave, planned for Dec 19, 1:00 PM\.\n/,
+    );
     expect(sent[0]?.replyTo).toBeUndefined();
     expect(marked("event_delivered")).toBe(1);
   });
@@ -248,8 +256,8 @@ describe("on the way email", () => {
     });
     expect(message?.text.endsWith(footerOf("Lock Pros", url))).toBe(true);
     const html = String(message?.html);
-    expect(html).toContain("Dani from Lock Pros is on the way.");
-    let from = html.indexOf("Dani from Lock Pros is on the way.");
+    let from = html.indexOf("Dani is on the way to you.");
+    expect(from).toBeGreaterThan(0);
     for (const part of [
       "Lock Pros",
       "412 7th St, Suite 2",
@@ -272,8 +280,21 @@ describe("on the way email", () => {
 
     expect(sent).toHaveLength(1);
     expect(sent[0]?.subject).toBe("Your technician from Lock Pros is on the way");
-    expect(sent[0]?.text.startsWith("Your technician from Lock Pros is on the way.")).toBe(true);
-    expect(sent[0]?.html).toContain("Your technician from Lock Pros is on the way.");
+    expect(sent[0]?.text).toContain("Your technician is on the way to you.");
+    expect(sent[0]?.html).toContain("Your technician is on the way to you.");
+  });
+
+  it("Given a phone, a tech's full name, no customer name, no address and no set time, then it can be pressed to call, says only what is known and only the first name", async () => {
+    const bare = { customerName: null, jobAddress: null, scheduledAt: null };
+    const facts = sendFacts({ techName: "Dani Levi", phone: "+12025550100", ...bare });
+    const { deliver, sent } = setup({ facts });
+
+    await deliver();
+
+    expect(sent[0]?.subject).toBe("Dani from Lock Pros is on the way");
+    expect(sent[0]?.text).toMatch(/^Hi,\n\nDani is on the way to you\.\n\nLock change\.\n/);
+    expect(sent[0]?.text).toContain("Call Lock Pros: 202-555-0100");
+    expect(sent[0]?.html).toContain('href="tel:+12025550100"');
   });
 
   it('Given a business or tech name with < > & ", when the html is made, then it is escaped', async () => {
@@ -288,9 +309,8 @@ describe("on the way email", () => {
     expect(html).not.toContain(tech);
     expect(html).not.toContain("<b>");
     expect(html).not.toContain("<i>");
-    expect(html).toContain(
-      "D&lt;i&gt;ani&lt;/i&gt; from Locks &lt;b&gt;&amp;&lt;/b&gt; &quot;Keys&quot; is on the way.",
-    );
+    expect(html).toContain("D&lt;i&gt;ani&lt;/i&gt; is on the way to you.");
+    expect(html).toContain("Locks &lt;b&gt;&amp;&lt;/b&gt; &quot;Keys&quot;");
     expect(sent[0]?.subject).toBe(`${tech} from ${business} is on the way`);
   });
 
@@ -525,7 +545,7 @@ describe("The on-the-way email logo (B148)", () => {
     const html = String(withLogo?.html);
     const plain = String(without?.html);
     expect(plain).not.toBe("undefined");
-    const body = "Dani from Lock Pros is on the way.";
+    const body = "Hi Carla,";
     const header = html.slice(0, html.indexOf(body));
     expect(html.slice(header.length)).toBe(plain.slice(plain.indexOf(body)));
     expect(logoImagesOf(header)).toEqual([

@@ -29,12 +29,12 @@ function stateLine({ jobTypes }: NewJobForm): ReactElement | null {
 export function JobTypeField({
   form,
   label = t("newJob.jobType"),
-  aside,
+  hasQuestionsBelow = false,
 }: {
   form: NewJobForm;
   label?: string;
-  /** How long the picked one takes. */
-  aside?: string | undefined;
+  /** The type's own questions stand in the card under it, not here. */
+  hasQuestionsBelow?: boolean;
 }) {
   const { draft, errors, jobType, jobTypes } = form;
   const [showAll, setShowAll] = useState(false);
@@ -51,7 +51,6 @@ export function JobTypeField({
         ) : (
           <ChoiceChips
             label={label}
-            aside={aside}
             choices={shown.map((type) => ({ value: type.id, label: type.name }))}
             picked={draft.jobTypeId}
             onPick={form.setJobType}
@@ -65,12 +64,14 @@ export function JobTypeField({
           />
         )}
       </div>
-      <FieldInputs
-        fields={jobType?.fields ?? []}
-        values={draft.customFields}
-        errors={errors}
-        onChange={form.setCustomField}
-      />
+      {hasQuestionsBelow ? null : (
+        <FieldInputs
+          fields={jobType?.fields ?? []}
+          values={draft.customFields}
+          errors={errors}
+          onChange={form.setCustomField}
+        />
+      )}
     </>
   );
 }

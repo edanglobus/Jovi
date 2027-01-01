@@ -73,7 +73,7 @@ describe("create", () => {
       { params: { jobId: JOB }, body: { businessId: A }, idempotencyKey: expect.any(String) },
     ]);
     expect(page.words()).toContain("Draft");
-    expect(page.text()).toContain(`Sarah Miller · ${EMAIL}`);
+    expect(page.text()).toContain(`Sarah Miller, ${EMAIL}`);
     expect(page.field(NOTE)?.value).toBe("");
   });
 

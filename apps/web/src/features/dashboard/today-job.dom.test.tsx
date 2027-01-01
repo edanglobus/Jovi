@@ -120,7 +120,7 @@ describe("a job opened from Today", () => {
     can(CLOSER.filter((one) => one !== "job.close"));
     await openFresh(<DashboardPage />);
 
-    expect(arrived?.getAttribute("aria-label")).toMatch(/^Close job: Omar Haddad · Rekey/);
+    expect(arrived?.getAttribute("aria-label")).toMatch(/^Close job: Omar Haddad, Rekey/);
     expect(past).toBeDefined();
     expect([done, ahead, inRow("Omar Haddad", "Close job")]).toEqual([
       undefined,
@@ -272,8 +272,8 @@ describe("Coming up", () => {
     expect(none).toBeUndefined();
     expect(words(card())).toContain("3 more");
     expect(words(card())).toContain("Kevin Brooks");
-    expect(words(card())).toContain("Tomorrow · 1:30 PM · Dani");
-    expect(words(card())).toContain("Tue, Dec 29 · 1:30 PM · Dani");
+    expect(words(card())).toContain("Tomorrow, 1:30 PM, Dani");
+    expect(words(card())).toContain("Tue, Dec 29, 1:30 PM, Dani");
     const cards = [...host.querySelectorAll("section")].map((one) => words(one));
     expect(cards.findIndex((one) => one.startsWith("Coming up"))).toBeGreaterThan(
       cards.findIndex((one) => one.startsWith("Today's schedule")),

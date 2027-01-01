@@ -62,39 +62,39 @@ function setup(answers: Answer[], tech = daniRow) {
 }
 
 describe("settleDialog", () => {
-  it('Given Dani owes $416.50, when the owner opens Close week, then the dialog reads "Dani gives you $416.50" and "Confirm when the money is in your hand. This closes Dani\'s week and starts a new balance at $0."', () => {
+  it('Given Dani owes $416.50, when the owner opens Close week, then the dialog reads "Dani owes you $416.50" and "Confirm when the money is in your hand. This closes Dani\'s week and starts a new balance at $0."', () => {
     const tech = { techName: "Dani", balanceCents: -41650 };
 
     const dialog = settleDialog(tech);
 
     expect(dialog).toEqual({
-      title: "Dani gives you $416.50",
+      title: "Dani owes you $416.50",
       body: "Confirm when the money is in your hand. This closes Dani's week and starts a new balance at $0.",
       confirm: "Dani paid me $416.50",
       shortConfirm: "Dani paid me",
       first: "Dani",
       cancel: "Cancel",
       square: "You and Dani are square",
-      lead: "Dani gives you",
+      lead: "Dani owes you",
       amount: "$416.50",
       name: "Dani",
     });
   });
 
-  it('Given the business owes Carlos $63.00, when the owner opens Close week, then the dialog reads "You give Carlos $63.00" and "Confirm when Carlos has the money. This closes Carlos\'s week and starts a new balance at $0."', () => {
+  it('Given the business owes Carlos $63.00, when the owner opens Close week, then the dialog reads "You owe Carlos $63.00" and "Confirm when Carlos has the money. This closes Carlos\'s week and starts a new balance at $0."', () => {
     const tech = { techName: "Carlos", balanceCents: 6300 };
 
     const dialog = settleDialog(tech);
 
     expect(dialog).toEqual({
-      title: "You give Carlos $63.00",
+      title: "You owe Carlos $63.00",
       body: "Confirm when Carlos has the money. This closes Carlos's week and starts a new balance at $0.",
       confirm: "I paid Carlos $63.00",
       shortConfirm: "I paid Carlos",
       first: "Carlos",
       cancel: "Cancel",
       square: "You and Carlos are square",
-      lead: "You give Carlos",
+      lead: "You owe Carlos",
       amount: "$63.00",
       name: "Carlos",
     });
@@ -188,8 +188,8 @@ describe("settle dialog uses the shared side (B102)", () => {
     const owed = settleDialog({ techName: "Carlos", balanceCents: 6300 });
 
     expect([settleSide(-41650), settleSide(6300)]).toEqual(["received", "paid"]);
-    expect(owes.title).toBe("Dani gives you $416.50");
-    expect(owed.title).toBe("You give Carlos $63.00");
+    expect(owes.title).toBe("Dani owes you $416.50");
+    expect(owed.title).toBe("You owe Carlos $63.00");
   });
 });
 
@@ -275,7 +275,7 @@ describe("settleFlow sends the amount seen", () => {
     const again = open();
     await again.confirm();
 
-    expect(again.words.title).toBe("Dani gives you $470.00");
+    expect(again.words.title).toBe("Dani owes you $470.00");
     expect(sent.map((one) => [one.idempotencyKey, one.body.seenBalanceCents])).toEqual([
       ["key-1", -41650],
       ["key-2", -47000],
@@ -337,7 +337,7 @@ describe("settling from the Money page", () => {
     return { page, sent, reloaded, haptics, confirmWith };
   }
 
-  it('Given Dani\'s Settle up, then the dialog asks "Dani gives you $310.00" and nothing is sent; given Carlos\'s, "You give Carlos $63.00"', () => {
+  it('Given Dani\'s Settle up, then the dialog asks "Dani owes you $310.00" and nothing is sent; given Carlos\'s, "You owe Carlos $63.00"', () => {
     const { page, sent } = desk();
 
     page.open(daniOwes);
@@ -346,8 +346,8 @@ describe("settling from the Money page", () => {
     page.open({ techId: carlos, techName: "Carlos", balanceCents: 6300 });
     const carlosTitle = page.state().dialog?.words.title;
 
-    expect(danis).toBe("Dani gives you $310.00");
-    expect(carlosTitle).toBe("You give Carlos $63.00");
+    expect(danis).toBe("Dani owes you $310.00");
+    expect(carlosTitle).toBe("You owe Carlos $63.00");
     expect(sent).toEqual([]);
   });
 

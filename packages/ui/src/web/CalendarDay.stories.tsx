@@ -55,6 +55,7 @@ const Day: StoryObj = {
       <CalendarDay
         label="Tuesday, December 22"
         fromHour={8}
+        opensAt={8}
         hours={["8 AM", "9 AM", "10 AM", "11 AM", "12 PM", "1 PM", "2 PM", "3 PM", "4 PM", "5 PM"]}
         now={{ minute: 850, label: "2:10 PM" }}
         columns={[
@@ -93,7 +94,7 @@ const Day: StoryObj = {
               startMinute: 900,
               minutes: 90,
               title: "Car key",
-              line: "Dani · 3:00 PM · preview",
+              line: "Dani, 3:00 PM, preview",
             },
           },
           {
@@ -119,6 +120,7 @@ export const ShortJobs: StoryObj = {
       <CalendarDay
         label="Wednesday, December 23"
         fromHour={9}
+        opensAt={9}
         hours={["9 AM", "10 AM", "11 AM", "12 PM", "1 PM"]}
         columns={[
           {
@@ -131,7 +133,7 @@ export const ShortJobs: StoryObj = {
                 ...kevin,
                 id: "urgent",
                 startMinute: 540,
-                note: "Urgent · Offered to 2 techs",
+                note: "Urgent, Offered to 2 techs",
                 lane: FULL,
               },
               { ...kevin, id: "short", startMinute: 690, minutes: 30, lane: FULL },
@@ -171,6 +173,7 @@ export const TwoLateJobs: StoryObj = {
       <CalendarDay
         label="Tuesday, December 22"
         fromHour={13}
+        opensAt={13}
         hours={["1 PM", "2 PM", "3 PM", "4 PM"]}
         columns={[
           {

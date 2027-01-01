@@ -7,11 +7,14 @@ import { Modal } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import type { NewJobForm } from "../hooks/use-new-job";
-import type { TechRow } from "../who";
+import type { TechRow, Who, WhoCard } from "../who";
 
 type Props = {
   rows: readonly TechRow[];
   onTap: NewJobForm["tapTech"];
+  /** In the new look this sheet has every choice: everyone free, me and nobody yet too (B956). */
+  choices?: WhoCard | null;
+  onChoose?: (who: Who) => void;
   onClose: () => void;
 };
 
@@ -26,7 +29,10 @@ export function TechsSheet({ open, ...list }: Props & { open: boolean }) {
 
 const GROUPS: readonly TechState[] = ["free", "unknown", "busy", "off"];
 
-function Techs({ rows, onTap, onClose }: Props) {
+/** A team this small is seen at once. */
+const SEARCHED_FROM = 7;
+
+function Techs({ rows, onTap, choices, onChoose, onClose }: Props) {
   const { bottom } = useSafeAreaInsets();
   const [typed, setTyped] = useState("");
   const wanted = typed.trim().toLowerCase();
@@ -34,7 +40,7 @@ function Techs({ rows, onTap, onClose }: Props) {
   const count = rows.filter(({ picked }) => picked).length;
   return (
     <SheetPage
-      title={t("newJob.who.allTechs", { count: rows.length })}
+      title={choices ? t("newJob.whoGoes") : t("newJob.who.allTechs", { count: rows.length })}
       ground="page"
       footer={
         <>
@@ -48,17 +54,20 @@ function Techs({ rows, onTap, onClose }: Props) {
       }
       bottomInset={bottom}
     >
-      <Input
-        label={t("newJob.who.find")}
-        hideLabel
-        icon="search"
-        placeholder={t("newJob.who.find")}
-        value={typed}
-        onChangeText={setTyped}
-        autoCorrect={false}
-        autoComplete="off"
-      />
-      {found.length === 0 ? (
+      {choices && onChoose ? <Choices card={choices} onChoose={onChoose} /> : null}
+      {choices && rows.length < SEARCHED_FROM ? null : (
+        <Input
+          label={t("newJob.who.find")}
+          hideLabel
+          icon="search"
+          placeholder={t("newJob.who.find")}
+          value={typed}
+          onChangeText={setTyped}
+          autoCorrect={false}
+          autoComplete="off"
+        />
+      )}
+      {wanted !== "" && found.length === 0 ? (
         <FormNote announce>{t("newJob.who.nobodyCalled", { name: typed.trim() })}</FormNote>
       ) : null}
       {GROUPS.map((state) => {
@@ -77,6 +86,36 @@ function Techs({ rows, onTap, onClose }: Props) {
         );
       })}
     </SheetPage>
+  );
+}
+
+/** Nobody by name: everyone free, the person, or nobody yet. */
+function Choices({
+  card: { everyone, others, isAlone },
+  onChoose,
+}: {
+  card: WhoCard;
+  onChoose: (who: Who) => void;
+}) {
+  return (
+    <>
+      <GroupCard>
+        {everyone ? (
+          <ListRow
+            title={everyone.title}
+            line={everyone.line}
+            {...(everyone.picked !== null && {
+              picked: everyone.picked,
+              onPress: () => onChoose("all"),
+            })}
+          />
+        ) : null}
+        {others.map(({ value, label, picked }) => (
+          <ListRow key={value} title={label} picked={picked} onPress={() => onChoose(value)} />
+        ))}
+      </GroupCard>
+      {isAlone ? <FormNote>{t("newJob.who.alone")}</FormNote> : null}
+    </>
   );
 }
 

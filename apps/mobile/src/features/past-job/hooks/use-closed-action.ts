@@ -26,8 +26,8 @@ export function useClosedAction(
 
   const actionOf = (): ClosedAction | null => {
     if (unpaid) return { label: t("notPaid.send"), isMain: true, onPress: () => setIsPaying(true) };
-    // There is no amount to fix before it is paid.
-    if (job?.notPaid || !canFixAmount(actions)) return null;
+    // There is no amount to fix before it is paid, nor on a canceled job.
+    if (job?.notPaid || job?.status === "canceled" || !canFixAmount(actions)) return null;
     return { label: t("pastJob.fix"), isMain: false, onPress: onFix };
   };
   return {

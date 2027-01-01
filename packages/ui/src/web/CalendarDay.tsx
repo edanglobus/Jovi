@@ -9,9 +9,13 @@ import {
   type CalendarBlock,
   CalendarBlockView,
   HOUR_HEIGHT,
+  PLAIN_HOUR_HEIGHT,
 } from "./CalendarBlock";
-import { CalendarStepBlock } from "./CalendarStepBlock";
+import { type CalendarGroupWords, CalendarJobsMenu } from "./CalendarJobsMenu";
+import { CalendarStepBlock, stepLook } from "./CalendarStepBlock";
+import { type CalendarGroup, calendarParts, isGroup } from "./calendar-groups";
 import { cn } from "./cn";
+import { hoursFrom } from "./day-place";
 import { Tooltip } from "./Tooltip";
 
 export type CalendarSlot = { startMinute: number; minutes: number; onPick: () => void };
@@ -22,6 +26,10 @@ export type CalendarDayColumn = {
   name: string;
   /** "2 jobs, free until 5:15" */
   line: string;
+  /** In a narrow column: "Chris", "Free 11:30". */
+  short?: { name: string; line: string } | undefined;
+  /** Free this minute: their line is green. */
+  isFree?: boolean | undefined;
   /** A tech: their Avatar before the name. */
   isPerson: boolean;
   /** Whose Avatar, when `name` is "You". */
@@ -42,15 +50,21 @@ export type CalendarDayProps = {
   fromHour: number;
   /** "8 AM" and on, the end of the last hour too. */
   hours: readonly string[];
+  /** The hour at the top when a day opens. */
+  opensAt: number;
   /** Today only. */
   now?: { minute: number; label: string } | undefined;
   columns: readonly CalendarDayColumn[];
   /** The new look: the names on the page over one gray plane, no lines between the techs. */
   isPlain?: boolean | undefined;
+  /** In the new look: what several jobs in one block are called. */
+  groupWords?: CalendarGroupWords | undefined;
   /** As high as its box, which has a height: a short day has higher hours. */
   isFull?: boolean | undefined;
 };
 
+/** "3 done" is one line. */
+const GROUP_LINE = 20;
 const HEAD_HEIGHT = 68;
 /** The first hour's words sit under the head's line, not on it. */
 const FIRST_LABEL_TOP = 12;
@@ -60,41 +74,52 @@ const FOOT = 20;
 const NOW_ROOM_MINUTES = 18;
 /** Room for a status and Assign tech side by side. "Needs a tech" and three techs fit a 1280 px window. */
 const COLUMN_WIDTH = 216;
+/** In the new look five people fit a tablet: a name and a time each. */
+const PLAIN_WIDTH = 92;
+/** Narrower than this a column has no room for an Avatar and what the work is. */
+const NARROW = 150;
 /** Side by side: a name and a dot, so two overlapping jobs hardly widen their column. */
 const LANE_WIDTH = 124;
 /** "12:02 PM" on the now line is the widest. */
 const HOURS_WIDTH = 72;
-/** Today opens this many hours before the current one. */
-const HOURS_BEFORE_NOW = 2;
 
 /** The height of an hour: more than the least when the whole day fits the box with room to spare. */
-export const hourHeightIn = (boxHeight: number, hours: number): number =>
-  Math.max(HOUR_HEIGHT, Math.floor((boxHeight - HEAD_HEIGHT - FOOT) / Math.max(hours, 1)));
+export const hourHeightIn = (boxHeight: number, hours: number, least = HOUR_HEIGHT): number =>
+  Math.max(least, Math.floor((boxHeight - HEAD_HEIGHT - FOOT) / Math.max(hours, 1)));
 
-function useHourHeight(box: RefObject<HTMLDivElement | null>, isFull: boolean, hours: number) {
-  const [boxHeight, setBoxHeight] = useState(0);
+/** Zero while it is not known. */
+function useBoxSize(box: RefObject<HTMLDivElement | null>, isFull: boolean) {
+  const [size, setSize] = useState({ width: 0, height: 0 });
   useLayoutEffect(() => {
     const shown = box.current;
     if (!shown || !isFull || typeof ResizeObserver === "undefined") return;
-    setBoxHeight(shown.clientHeight);
-    const sizes = new ResizeObserver(() => setBoxHeight(shown.clientHeight));
+    const read = () => setSize({ width: shown.clientWidth, height: shown.clientHeight });
+    read();
+    const sizes = new ResizeObserver(read);
     sizes.observe(shown);
     return () => sizes.disconnect();
   }, [box, isFull]);
-  return isFull ? hourHeightIn(boxHeight, hours) : HOUR_HEIGHT;
+  return size;
 }
 
 export function CalendarDay({
   label,
   fromHour,
   hours,
+  opensAt,
   now,
   columns,
   isPlain = false,
+  groupWords,
   isFull = false,
 }: CalendarDayProps) {
   const scroller = useRef<HTMLDivElement>(null);
-  const hourHeight = useHourHeight(scroller, isFull, hours.length - 1);
+  const { width, height } = useBoxSize(scroller, isFull);
+  const least = isPlain ? PLAIN_HOUR_HEIGHT : HOUR_HEIGHT;
+  const hourHeight = isFull ? hourHeightIn(height, hours.length - 1, least) : least;
+  // All are as wide; with many people they scroll.
+  const columnWidth =
+    width > 0 ? Math.max(PLAIN_WIDTH, (width - HOURS_WIDTH) / Math.max(columns.length, 1)) : 0;
   const topOf = (minute: number) => ((minute - fromHour * 60) / 60) * hourHeight;
   const blocks = columns.flatMap((column) => column.blocks);
   // A short job at the end of the day is taller than its time.
@@ -104,20 +129,13 @@ export function CalendarDay({
   );
   const shownNow =
     now && topOf(now.minute) >= 0 && now.minute <= (fromHour + hours.length - 1) * 60 ? now : null;
-  // Once per day shown: a new read of the same day, or the clock, leaves the page where the person put
-  // it. A read with an earlier job adds hours over it: the same hours stay in view.
-  const placed = useRef<{ label: string; fromHour: number } | null>(null);
+  // Once per day shown: a new read of the same day, or the clock, leaves the page where the person put it.
+  const placed = useRef<string | null>(null);
   useLayoutEffect(() => {
-    if (!scroller.current) return;
-    const before = placed.current;
-    placed.current = { label, fromHour };
-    if (before?.label === label) {
-      scroller.current.scrollTop += (before.fromHour - fromHour) * hourHeight;
-      return;
-    }
-    const hour = shownNow ? Math.floor(shownNow.minute / 60) - HOURS_BEFORE_NOW : fromHour;
+    if (!scroller.current || placed.current === label) return;
+    placed.current = label;
     // The hour's words are half over its line.
-    scroller.current.scrollTop = hour > fromHour ? topOf(hour * 60) - FIRST_LABEL_TOP : 0;
+    scroller.current.scrollTop = opensAt > fromHour ? topOf(opensAt * 60) - FIRST_LABEL_TOP : 0;
   });
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset is for form fields
@@ -158,15 +176,14 @@ export function CalendarDay({
               !isPlain && "border-b border-solid border-border-default",
             )}
           />
-          {hours.map((hour, index) =>
-            shownNow &&
-            Math.abs((fromHour + index) * 60 - shownNow.minute) < NOW_ROOM_MINUTES ? null : (
+          {hoursFrom(fromHour, hours).map(({ at, words }) =>
+            shownNow && Math.abs(at * 60 - shownNow.minute) < NOW_ROOM_MINUTES ? null : (
               <span
-                key={hour}
-                style={{ insetBlockStart: HEAD_HEIGHT + (index * hourHeight || FIRST_LABEL_TOP) }}
+                key={at}
+                style={{ insetBlockStart: HEAD_HEIGHT + (topOf(at * 60) || FIRST_LABEL_TOP) }}
                 className="absolute end-3 -translate-y-1/2 text-caption font-[400] whitespace-nowrap text-text-quaternary"
               >
-                {hour}
+                {words}
               </span>
             ),
           )}
@@ -180,7 +197,11 @@ export function CalendarDay({
           ) : null}
         </div>
         {columns.map((column) => (
-          <Column key={column.id} {...{ column, bodyHeight, hourHeight, topOf, isPlain }} />
+          <Column
+            key={column.id}
+            {...{ column, bodyHeight, hourHeight, topOf, isPlain, groupWords }}
+            width={isPlain ? columnWidth : 0}
+          />
         ))}
       </div>
     </div>
@@ -193,15 +214,22 @@ function Column({
   hourHeight,
   topOf,
   isPlain,
+  groupWords,
+  width,
 }: {
   column: CalendarDayColumn;
   bodyHeight: number;
   hourHeight: number;
   topOf: (minute: number) => number;
   isPlain: boolean;
+  groupWords: CalendarGroupWords | undefined;
+  /** In px; 0 while not known. */
+  width: number;
 }) {
   const { blocks, preview, slots = [] } = column;
   const lanes = Math.max(1, ...blocks.map((one) => one.lane.of));
+  const isNarrow = width > 0 && width < NARROW;
+  const parts = groupWords ? calendarParts(blocks, width) : blocks;
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset is for form fields
     <div
@@ -210,9 +238,11 @@ function Column({
       data-column={column.name}
       // No stop: it holds the focus of a pressed slot, so closing what that opened comes back here.
       tabIndex={-1}
-      style={{ minInlineSize: Math.max(COLUMN_WIDTH, lanes * LANE_WIDTH) }}
+      style={{ minInlineSize: isPlain ? PLAIN_WIDTH : Math.max(COLUMN_WIDTH, lanes * LANE_WIDTH) }}
       className={cn(
-        "flex-1 outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-inset",
+        // The same width each, however long a name is.
+        isPlain && "basis-0",
+        "min-w-0 flex-1 outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-inset",
         !isPlain && "border-0 border-s border-solid border-border-default",
       )}
     >
@@ -220,14 +250,17 @@ function Column({
         data-head=""
         style={{ blockSize: HEAD_HEIGHT }}
         className={cn(
-          "sticky top-0 z-[2] box-border flex items-center gap-2.5 border-0 bg-bg-surface px-3",
+          "sticky top-0 z-[2] box-border flex items-center gap-2.5 border-0 bg-bg-surface",
+          isNarrow ? "px-2" : "px-3",
           !isPlain && "border-b border-solid border-border-default",
         )}
       >
         <CalendarHead
-          name={column.name}
-          line={column.line}
-          isPerson={column.isPerson}
+          name={(isNarrow && column.short?.name) || column.name}
+          line={(isNarrow && column.short?.line) || column.line}
+          isPerson={column.isPerson && !isNarrow}
+          isNoTech={!column.isPerson}
+          isFree={column.isFree}
           fullName={column.fullName}
           isPlain={isPlain}
         />
@@ -258,11 +291,74 @@ function Column({
             />
           ))}
         </div>
-        {blocks.map(({ lane, ...block }) => (
-          <Block key={block.id} {...{ block, lane, hourHeight }} top={topOf(block.startMinute)} />
-        ))}
+        {parts.map((part) =>
+          isGroup(part) ? (
+            groupWords && (
+              <Group
+                key={part.id}
+                {...{ group: part, hourHeight, words: groupWords, name: column.name }}
+                top={topOf(part.startMinute)}
+              />
+            )
+          ) : (
+            <Block
+              key={part.id}
+              {...{ block: part, lane: part.lane, hourHeight }}
+              isNarrow={width > 0 && width / part.lane.of < NARROW}
+              top={topOf(part.startMinute)}
+            />
+          ),
+        )}
         {preview ? <Preview {...{ preview, hourHeight }} top={topOf(preview.startMinute)} /> : null}
       </div>
+    </div>
+  );
+}
+
+type Lane = { lane: number; of: number };
+const laneStyle = ({ lane, of }: Lane, top: number, blockSize: number) => ({
+  insetBlockStart: top + BLOCK_GAP,
+  blockSize,
+  insetInlineStart: `calc(${(lane / of) * 100}% + 3px)`,
+  inlineSize: `calc(${100 / of}% - 6px)`,
+});
+
+/** The one with the most to do about it gives the color. */
+const COLORS = ["late", "needsTech", "waiting", "onTheWay", "arrived", "accepted"] as const;
+const groupStep = (jobs: readonly CalendarBlock[]) => {
+  // A done one comes last: it is not in the list.
+  const rank = ({ step }: CalendarBlock) =>
+    COLORS.findIndex((color) => color === step?.color) + 1 || COLORS.length + 1;
+  return [...jobs].sort((a, b) => rank(a) - rank(b))[0]?.step;
+};
+
+/** Jobs at the same time as one block; a press shows them. */
+function Group({
+  group,
+  top,
+  hourHeight,
+  words,
+  name,
+}: {
+  group: CalendarGroup;
+  top: number;
+  hourHeight: number;
+  words: CalendarGroupWords;
+  name: string;
+}) {
+  const { jobs, kind, lane, minutes } = group;
+  const isDone = kind === "done";
+  const step = groupStep(jobs);
+  const height = isDone ? GROUP_LINE : (minutes / 60) * hourHeight - 2 * BLOCK_GAP;
+  return (
+    <div className="absolute z-[1] flex" style={laneStyle(lane, top, height)}>
+      <CalendarJobsMenu
+        words={(isDone ? words.done : words.jobs)(jobs.length)}
+        line={isDone ? undefined : jobs[0]?.time}
+        name={name}
+        jobs={jobs.map(({ id, title, time = "", onOpen }) => ({ id, title, time, onOpen }))}
+        className={cn("min-w-0 flex-1", isDone ? "py-0.5" : "py-[5px]", step && stepLook(step))}
+      />
     </div>
   );
 }
@@ -272,28 +368,27 @@ function Block({
   top,
   hourHeight,
   lane,
+  isNarrow,
 }: {
   block: CalendarBlock;
   top: number;
   hourHeight: number;
-  lane: { lane: number; of: number };
+  lane: Lane;
+  isNarrow: boolean;
 }) {
-  const { id, title, line, step, onOpen, startMinute, minutes } = block;
+  const { id, title, line, time, step, onOpen, startMinute, minutes } = block;
   if (!step) return <CalendarBlockView block={block} top={top} lane={lane} />;
   return (
     <CalendarStepBlock
-      {...{ id, title, line, step, onOpen }}
+      {...{ id, title, step, onOpen }}
+      line={(isNarrow && time) || line}
+      {...(isNarrow && { more: line })}
       data-start-minute={startMinute}
       data-minutes={minutes}
       data-lane={`${lane.lane}/${lane.of}`}
       // Over the now line, as drawn.
       className="absolute z-[1]"
-      style={{
-        insetBlockStart: top + BLOCK_GAP,
-        blockSize: blockHeight(block, hourHeight),
-        insetInlineStart: `calc(${(lane.lane / lane.of) * 100}% + 3px)`,
-        inlineSize: `calc(${100 / lane.of}% - 6px)`,
-      }}
+      style={laneStyle(lane, top, blockHeight(block, hourHeight))}
     />
   );
 }
@@ -303,10 +398,14 @@ export function CalendarHead({
   name,
   line,
   isPerson,
+  isNoTech = !isPerson,
   fullName = name,
+  isFree = false,
   isPlain = false,
-}: Pick<CalendarDayColumn, "name" | "line" | "isPerson" | "fullName"> & {
+}: Pick<CalendarDayColumn, "name" | "line" | "isPerson" | "fullName" | "isFree"> & {
   isPlain?: boolean | undefined;
+  /** The jobs nobody has; a narrow column leaves out the Avatar of a person too. */
+  isNoTech?: boolean;
 }) {
   return (
     <>
@@ -321,14 +420,19 @@ export function CalendarHead({
           <p
             className={cn(
               "m-0 truncate text-[15px] leading-5 font-[600]",
-              isPlain && !isPerson ? "text-step-needs-tech-text" : "text-text-primary",
+              isPlain && isNoTech ? "text-step-needs-tech-text" : "text-text-primary",
             )}
           >
             {name}
           </p>
         </Tooltip>{" "}
         <Tooltip words={line} onlyIfCut>
-          <p className="m-0 truncate text-[13px] leading-[18px] font-[400] text-text-tertiary">
+          <p
+            className={cn(
+              "m-0 truncate text-[13px] leading-[18px] font-[400]",
+              isFree ? "text-step-done-text" : "text-text-tertiary",
+            )}
+          >
             {line}
           </p>
         </Tooltip>

@@ -217,17 +217,13 @@ describe("calendar day blocks", () => {
 });
 
 describe("calendar day hours", () => {
-  it("Given a job at 6:30 AM, when Day shows, then the hours start at 6 AM; without it they run 8 AM to 8 PM", async () => {
+  it("Given any day, when Day shows, then the hours run from midnight to midnight, and a job at 6:30 AM stands there", async () => {
     const early = jobOf({ start: "2026-12-22T12:30:00.000Z" });
-    await openCalendar(<CalendarPage />, [day.omar]);
-    const usual = words(host);
-
     await openCalendar(<CalendarPage />, [early]);
 
-    expect(usual).toContain("8 AM");
-    expect(usual).toContain("8 PM");
-    expect(usual).not.toMatch(/7 AM|9 PM/);
-    expect(words(host)).toContain("6 AM");
+    // Midnight before the day and the one after it.
+    expect(words(host).match(/12 AM/g)).toHaveLength(2);
+    expect(words(host)).toMatch(/1 AM.*6 AM.*11 PM/);
     expect(block(early).getAttribute("data-start-minute")).toBe("390");
   });
 

@@ -18,10 +18,10 @@ export function GetStartedCard({
 }) {
   const styles = useStyles();
   const isNewLook = useIsNewLook();
-  const { card, failed, hiding, hide } = useGetStarted(businessId);
+  const { card, failed, hiding, hide, onOpenStep } = useGetStarted(businessId);
   if (!card) return null;
   if (isNewLook) {
-    return <FirstSteps {...{ card, welcome, failed }} onHide={hiding ? null : hide} />;
+    return <FirstSteps {...{ card, welcome, failed, onOpenStep }} onHide={hiding ? null : hide} />;
   }
   return (
     <MascotPeek>
@@ -53,7 +53,12 @@ export function GetStartedCard({
           <ProgressBar label={card.title} {...card.progress} />
         </View>
         {card.steps.map(({ key, start, opens, ...step }) => {
-          const open = opens ? () => router.push(opens as Href) : undefined;
+          const open = opens
+            ? () => {
+                onOpenStep(key);
+                router.push(opens as Href);
+              }
+            : undefined;
           return (
             <StepRow
               key={key}

@@ -4,6 +4,7 @@
 
 import { hasNoSplit } from "./close-job";
 import { DEFAULT_LOCALE } from "./constants/locales";
+import type { PaymentMethod } from "./contract/jobs";
 import type { ClosePreview } from "./contract/ledger";
 import { firstNameOf } from "./first-name";
 import type { TextEntry, TextParams } from "./i18n/translator";
@@ -15,7 +16,7 @@ export const closeWordTexts = {
   "close.ask.titleNoName": "How did they pay {amount}?",
   "close.ask.keep": "You keep {amount}",
   "close.ask.loss": "This job loses money. You pay {amount} on top.",
-  "close.ask.allYours": "You did this job, so you keep all of it",
+  "close.ask.allYours": "You did this job, so all of it goes to the business",
   "close.ask.partsUsed": "Parts used",
   "close.ask.different": "The amount was different",
   "close.end.yours": "is yours. The job is closed.",
@@ -23,10 +24,20 @@ export const closeWordTexts = {
   "close.end.title": "The job is closed",
   "close.end.loss": "It lost money. You pay {amount} on top.",
   "close.end.nothing": "There is nothing for you to keep from this one.",
+  "close.end.paidNothing": "The customer paid nothing.",
   "close.end.free": "The customer paid nothing, so there is nothing to split.",
-  "close.end.gives": "The business gives you {amount}.",
-  "close.end.give": "You give the business {amount}.",
+  "close.end.gives": "The business owes you {amount}.",
+  "close.end.give": "You owe the business {amount}.",
 } satisfies Record<string, TextEntry>;
+
+/** Every way to pay in every question about it, in both apps (B957); "Not paid yet" is the sixth tile where it can be said. */
+export const PAY_WAYS = [
+  "cash",
+  "card",
+  "zelle",
+  "venmo",
+  "check",
+] as const satisfies readonly PaymentMethod[];
 
 /** Each app's own translator. */
 export type CloseWordT = (key: keyof typeof closeWordTexts, params?: TextParams) => string;
@@ -74,7 +85,7 @@ export function closedWords(
   const { title } = say;
   if (hasNoSplit(split)) {
     return total === 0
-      ? { title, line: t("close.end.nothing"), notes: [] }
+      ? { title, line: t("close.end.paidNothing"), notes: [] }
       : { title: money(total), line: say.cameIn, notes: [] };
   }
   const keep = split.techShareCents;

@@ -150,7 +150,7 @@ describe("see an invoice", () => {
         "#1042",
         "Invoice 1042",
         "Unpaid",
-        `Sent Dec 22, 2026 to ${EMAIL} · due on receipt`,
+        `Sent Dec 22, 2026 to ${EMAIL}, due on receipt`,
         "Rekey cylinder",
         "2 × $45.00",
         "$90.00",
@@ -174,7 +174,7 @@ describe("see an invoice", () => {
     const page = await openInvoice();
 
     expect(page.words()).toContain("Paid");
-    expect(page.text()).toContain("Paid Dec 22, 2026 · Cash");
+    expect(page.text()).toContain("Paid Dec 22, 2026, Cash");
     expect(page.text()).not.toContain("due on receipt");
     expect(offered(page)).toEqual(["Download PDF", "Resend email", "Undo paid"]);
   });

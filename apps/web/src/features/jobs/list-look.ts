@@ -7,7 +7,6 @@ import {
   dayMoneyText,
   firstNameOf,
   formatTime,
-  type JobStatus,
   type JobsTablePage,
   type JobsTableRow,
   jobsDayText,
@@ -73,9 +72,6 @@ export interface ListGroup {
 const NEEDS_YOU = "needs-you";
 const isClosed = ({ status }: JobsTableRow) => status === "done" || status === "canceled";
 
-/** Until the tech is there. */
-const CAN_CHANGE: readonly JobStatus[] = ["new", "offered", "accepted", "on_the_way"];
-
 /** The step in words and color, the same in the list and in the calendar (B932). */
 export function stepCell(
   job: Pick<JobsTableRow, "status" | "start" | "lateSince">,
@@ -116,7 +112,7 @@ function techOf(job: JobsTableRow, { me, worksAlone }: ListLook): PickRow["tech"
   const isMe = job.techId !== null && job.techId === me;
   // Alone, only who did it before is worth a name.
   if (name === null || (worksAlone && isMe)) return null;
-  return { name, shownName: isMe ? t("day.you") : firstNameOf(job.techName) || name };
+  return { name, shownName: isMe ? t("day.ownedByYou") : firstNameOf(job.techName) || name };
 }
 
 /** A button stands at the row's end, so what is owed or the time goes in the line. Null with no button. */
@@ -146,7 +142,7 @@ function phoneWords(
     job.customerName ? job.jobType.name : null,
   ];
   return {
-    ...(isMine && { mark: t("day.you") }),
+    ...(isMine && { mark: t("day.ownedByYou") }),
     ...(wordsBesideButton(row, work) ?? {
       line: said([
         ...work,
@@ -195,10 +191,7 @@ function listRow(job: JobsTableRow, timeZone: string, look: ListLook, day?: stri
     title: customerName ?? jobTitle(job),
     ...(line && { line }),
     tech: techOf(job, look),
-    canGive:
-      look.canAssign &&
-      CAN_CHANGE.includes(job.status) &&
-      !(look.worksAlone && job.techId !== null),
+    canGive: look.canAssign && !isClosed(job) && !(look.worksAlone && job.techId !== null),
     step: stepCell(job, look.now),
     price: cents === null ? (job.notPaid ? t("jobs.list.noPrice") : null) : dayMoneyText(cents),
     paid: canMarkPaid ? null : paidCell(job),

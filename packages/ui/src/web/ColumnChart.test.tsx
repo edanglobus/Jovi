@@ -18,7 +18,7 @@ const scale = [
 const november = {
   id: "11",
   label: "Nov",
-  title: "November · Charged $24,000",
+  title: "November, Charged $24,000",
   top: true,
   parts: [{ tone: "solid" as const, size: 1 }],
   tip: { title: "November", rows: [{ label: "Charged", value: "$24,000" }] },

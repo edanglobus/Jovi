@@ -66,7 +66,7 @@ describe("company and properties of a customer", () => {
   it("Given a company, an email and properties, then the list names the company, and the panel shows all three", async () => {
     await openSarah();
 
-    expect(words(host.querySelector("tbody tr"))).toContain("Sarah Miller · Miller Homes");
+    expect(words(host.querySelector("tbody tr"))).toContain("Sarah Miller, Miller Homes");
     expect(title()).toBe("Sarah Miller");
     expect(words(section("Details"))).toContain("Company Miller Homes");
     expect(words(section("Details"))).toContain("Email sarah@example.com");
@@ -289,7 +289,7 @@ describe("New job for a customer with properties", () => {
         []),
     ];
 
-    expect(choices().map(words)).toEqual(["Oak building · 12 Oak St", "8 Pine Rd"]);
+    expect(choices().map(words)).toEqual(["Oak building, 12 Oak St", "8 Pine Rd"]);
     await press(choices()[0]);
 
     expect(newJob()?.querySelector<HTMLInputElement>('input[name="address"]')?.value).toBe(

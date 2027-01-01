@@ -11,6 +11,7 @@ import {
   TextLink,
 } from "@jovi/ui/web";
 import { t } from "../../../i18n";
+import { useUserId } from "../../auth";
 import { AppLink } from "../../ui";
 import {
   areasCard,
@@ -38,7 +39,7 @@ function JobTypesCard({ insights }: Props) {
 }
 
 function TechsCard({ insights }: Props) {
-  const card = techsCard(insights);
+  const card = techsCard(insights, useUserId());
   if (!card) return null;
   return (
     <ChartCard {...card.head} note={t("insights.techsNote")}>

@@ -92,7 +92,7 @@ export function GoogleRow(props: DetailsRowProps) {
       rowKey="google"
       title={t("settings.google.title")}
       value={place && place.name}
-      note={[place?.address, t("settings.google.opens")].filter(Boolean).join(" · ")}
+      note={[place?.address, t("settings.google.opens")].filter(Boolean).join(", ")}
       form={() => <GoogleForm {...props} />}
     />
   );

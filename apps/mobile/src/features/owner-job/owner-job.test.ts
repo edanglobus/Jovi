@@ -84,7 +84,7 @@ describe("Owner job", () => {
       ctx,
     );
 
-    expect(view.header).toBe("AC service call #1042 · Today 2:00 PM · Urgent");
+    expect(view.header).toBe("AC service call #1042, Today 2:00 PM, Urgent");
     expect(view.know).toEqual([
       { key: "note", icon: "message", label: "Note for the tech", value: "Gate code 4455" },
       { key: "field.make", icon: "briefcase", label: "Vehicle make", value: "Honda" },
@@ -105,7 +105,7 @@ describe("Owner job", () => {
     const view = ownerJobView(job(), 35, ctx);
 
     expect(view.title).toBe("Maria Lopez");
-    expect(view.header).toBe("AC service call #1042 · Today 2:00 PM");
+    expect(view.header).toBe("AC service call #1042, Today 2:00 PM");
     expect(view.contact).toMatchObject({ title: "Maria Lopez", address: "412 Elm St, Dallas" });
     expect(view.rows.map((row) => row.key)).toEqual(["price", "techShare"]);
     expect(view.rows.map((row) => row.label)).toEqual(["Price told on the phone", "Tech share"]);
@@ -125,30 +125,30 @@ describe("Owner job", () => {
     expect(shown).toEqual([value, value]);
   });
 
-  it("Given a job on another day, when Owner job shows, then the header reads `job type #number · Mon D time`", () => {
+  it("Given a job on another day, when Owner job shows, then the header reads `job type #number, Mon D time`", () => {
     const view = ownerJobView(job({ scheduledAt: "2026-12-19T20:00:00.000Z" }), 35, ctx);
 
-    expect(view.header).toBe("AC service call #1042 · Dec 19 2:00 PM");
+    expect(view.header).toBe("AC service call #1042, Dec 19 2:00 PM");
   });
 
   it("Given a job for right away, when Owner job shows, then the header says when it was made, as the web does", () => {
     const view = ownerJobView(job({ scheduledAt: null }), 35, ctx);
 
-    expect(view.header).toBe("AC service call #1042 · Today 8:00 AM");
+    expect(view.header).toBe("AC service call #1042, Today 8:00 AM");
   });
 
-  it("Given a job at 40%, when Owner job shows, then the Tech share row reads `40% · this job only`", () => {
+  it("Given a job at 40%, when Owner job shows, then the Tech share row reads `40%, this job only`", () => {
     const view = ownerJobView(job({ jobPercent: 40 }), 35, ctx);
 
-    expect(rowOf(view, "techShare")?.value).toBe("40% · this job only");
-    expect(techShareLine(40, 35)).toBe("40% · this job only");
+    expect(rowOf(view, "techShare")?.value).toBe("40%, this job only");
+    expect(techShareLine(40, 35)).toBe("40%, this job only");
   });
 
-  it("Given a job with no percent and a follow percent of 35, when Owner job shows, then the Tech share row reads `35% · default`", () => {
+  it("Given a job with no percent and a follow percent of 35, when Owner job shows, then the Tech share row reads `35%, default`", () => {
     const view = ownerJobView(job({ jobPercent: null }), 35, ctx);
 
-    expect(rowOf(view, "techShare")?.value).toBe("35% · default");
-    expect(techShareLine(null, 35)).toBe("35% · default");
+    expect(rowOf(view, "techShare")?.value).toBe("35%, default");
+    expect(techShareLine(null, 35)).toBe("35%, default");
   });
 
   it("Given a job with no quoted price, when Owner job shows, then the Price row is not shown", () => {
@@ -197,12 +197,12 @@ describe("Owner job, given back", () => {
       givenBack: { techName: "Dani", reason: REASON, at: "2026-12-17T16:12:00.000Z", ...parts },
     });
 
-  it('Given a given-back job, when Owner job shows, then a banner reads "Dani gave this job back" and "10:12 AM · “Customer asked to move it to next week.”"', () => {
+  it('Given a given-back job, when Owner job shows, then a banner reads "Dani gave this job back" and "10:12 AM, “Customer asked to move it to next week.”"', () => {
     const view = ownerJobView(givenBack(), 35, noon);
 
     expect(view.givenBack).toEqual({
       title: "Dani gave this job back",
-      line: "10:12 AM · “Customer asked to move it to next week.”",
+      line: "10:12 AM, “Customer asked to move it to next week.”",
     });
   });
 
@@ -217,9 +217,7 @@ describe("Owner job, given back", () => {
   it("Given a hand-back on another day, when Owner job shows, then the banner's time reads `Mon D time`", () => {
     const view = ownerJobView(givenBack({ at: "2026-12-15T16:12:00.000Z" }), 35, noon);
 
-    expect(view.givenBack?.line).toBe(
-      "Dec 15 10:12 AM · “Customer asked to move it to next week.”",
-    );
+    expect(view.givenBack?.line).toBe("Dec 15 10:12 AM, “Customer asked to move it to next week.”");
   });
 
   it('Given a tech with no name now, when Owner job shows, then the banner reads "A tech gave this job back"', () => {
@@ -244,7 +242,7 @@ describe("Owner job, given back", () => {
     const view = ownerJobView(givenBack({ reason: long }), 35, noon);
 
     expect(long).toHaveLength(300);
-    expect(view.givenBack?.line).toBe(`10:12 AM · “${long}”`);
+    expect(view.givenBack?.line).toBe(`10:12 AM, “${long}”`);
   });
 });
 

@@ -51,8 +51,8 @@ beforeEach(() => {
 afterEach(tearDown);
 
 // The number is built, never written, so the raw color check skips it.
-const MADE = `Drain cleaning · #${theJob.number} · Ace Locks`;
-const NOT_MADE = "Drain cleaning · Ace Locks";
+const MADE = `Drain cleaning #${theJob.number}, Ace Locks`;
+const NOT_MADE = "Drain cleaning, Ace Locks";
 
 const banners = () =>
   [...document.querySelectorAll<HTMLElement>('main [role="alert"]')].map((one) => ({

@@ -368,7 +368,7 @@ function JobParts() {
         onValueChange={setTab}
       />
       <GroupCard title="Who can take it" titleStep="needsTech">
-        <ListRow avatar="Dana Fox" title="Dana Fox" line="Free first · Free at 2:15" tone="good" />
+        <ListRow avatar="Dana Fox" title="Dana Fox" line="Free first, Free at 2:15" tone="good" />
         <ListRow
           avatar="Chris Romero"
           title="Chris Romero"
@@ -427,7 +427,7 @@ function JobCloses() {
         <BluePage
           title="$56.00"
           line="is yours. The job is closed."
-          notes={["You give the business $104.00."]}
+          notes={["You owe the business $104.00."]}
           action={{ label: "Next job", onPress: nothing }}
           insets={NO_BARS}
         />

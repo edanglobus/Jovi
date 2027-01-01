@@ -124,7 +124,7 @@ describe("Sending and drafts", () => {
           phone: "+15122014410",
           customerName: "Sarah Miller",
           customerEmail: "sarah@example.com",
-          address: "12 Oak St, Austin · Gate 42",
+          address: "12 Oak St, Austin, Gate 42",
           placeId: "place_1",
           jobTypeId: LOCKOUT,
           urgent: true,

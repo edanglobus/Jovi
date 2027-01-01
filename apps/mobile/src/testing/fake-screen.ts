@@ -221,6 +221,7 @@ export const reactNative = {
   Pressable: "Pressable",
   ActivityIndicator: "ActivityIndicator",
   Modal: "Modal",
+  Switch: "Switch",
   StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
   Platform: {
     OS: "ios",

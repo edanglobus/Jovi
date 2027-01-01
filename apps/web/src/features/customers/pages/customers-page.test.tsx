@@ -12,7 +12,7 @@ import type { CustomerListItem, CustomerSearchPage } from "@jovi/shared";
 import type { ComponentProps } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { html as escaped, wordsOn } from "../../../../test/react-tree";
 import { CustomersPanel } from "..";
 
@@ -87,7 +87,12 @@ const plain = (html: string) =>
     .join(" ")
     .replace(/\s+/g, " ");
 
+// The dates below have no year while it is this one.
+beforeEach(
+  () => void vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-20T15:00:00Z") }),
+);
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllEnvs();
 });
 

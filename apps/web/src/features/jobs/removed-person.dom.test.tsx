@@ -69,7 +69,7 @@ describe("Removed person on web job rows", () => {
     expect(tech.inRow).toBe("Removed person");
     expect(tech.inPanel).toContain("John Reed");
     // B374: with no label of its own, on the head's line after the type and the time.
-    expect(tech.inPanel).toMatch(/Dec 12, 10:00 AM.*· Removed person/);
+    expect(tech.inPanel).toMatch(/Dec 12, 10:00 AM.*, Removed person/);
   });
 
   it('Given a job with no tech id, when Olivia reads the jobs table and the job panel, then the table shows "No tech yet" (B345) and the panel "Needs a tech" (B374)', async () => {
@@ -87,12 +87,12 @@ describe("Removed person on web job rows", () => {
     expect(tech.inPanel).not.toContain("Removed person");
   });
 
-  it('Given Dani\'s done job, when Olivia opens its Money card, then it reads "Removed person gets" and "Closed {time} by Removed person · {method}"', () => {
+  it('Given Dani\'s done job, when Olivia opens its Money card, then it reads "Removed person gets" and "Closed {time} by Removed person, {method}"', () => {
     const job = danisJob();
 
     const card = moneyCard(job, preview, CHICAGO);
 
-    expect(card.closed).toBe("Closed Dec 12, 12:30 PM by Removed person · Cash");
+    expect(card.closed).toBe("Closed Dec 12, 12:30 PM by Removed person, Cash");
     expect(card.lines.find((line) => line.kind === "techGets")).toEqual({
       kind: "techGets",
       label: "Removed person gets",

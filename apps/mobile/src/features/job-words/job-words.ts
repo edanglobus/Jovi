@@ -4,6 +4,7 @@ import {
   type BoardJob,
   type Cents,
   DEFAULT_LOCALE,
+  firstNameOf,
   formatDate,
   formatDay,
   formatMoney,
@@ -14,6 +15,12 @@ import {
   spanOf,
 } from "@jovi/shared";
 import { t } from "../../i18n";
+
+/** "Call Grace", of a job's customer in a list. */
+export const callLabel = (customerName: string | null | undefined): string => {
+  const name = firstNameOf(customerName);
+  return name ? t("day.callName", { name }) : t("day.callCustomer");
+};
 
 export const commas = (parts: readonly (string | null)[]): string =>
   parts.filter((part) => part !== null).join(", ");
@@ -67,16 +74,23 @@ interface LateWords {
   tone: "warning" | "error";
 }
 
-type LateJob = Parameters<typeof lateNote>[0] & { tech: string };
+/** `isMine`: the reader has the job, so it is theirs and not a tech's. */
+type LateJob = Parameters<typeof lateNote>[0] & { tech: string; isMine?: boolean };
 
 /** "Mike is 41 min late"; on the way before the start he is not late yet. Null when nothing is late. */
 export function lateLine(job: LateJob & { lateSince: string }, now: Date): LateWords;
 export function lateLine(job: LateJob, now: Date): LateWords | null;
-export function lateLine({ tech, ...job }: LateJob, now: Date): LateWords | null {
+export function lateLine({ tech, isMine = false, ...job }: LateJob, now: Date): LateWords | null {
   const note = lateNote(job, now);
   if (!note) return null;
   const time = spanText(note.since, now);
   return note.kind === "late"
-    ? { line: t("search.line.late", { tech, time }), tone: "error" }
-    : { line: t("search.line.onTheWay", { tech, time }), tone: "warning" };
+    ? {
+        line: isMine ? t("search.line.lateOwn", { time }) : t("search.line.late", { tech, time }),
+        tone: "error",
+      }
+    : {
+        line: t("search.line.onTheWay", { tech: isMine ? t("day.ownedByYou") : tech, time }),
+        tone: "warning",
+      };
 }

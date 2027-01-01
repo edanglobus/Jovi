@@ -22,7 +22,7 @@ function measureTop(top: HTMLElement | null) {
 
 /** The new look in a wide window (B952): low, and it stays while the page scrolls under it. */
 const STAYS =
-  "wide:sticky wide:top-0 wide:z-20 wide:-mx-5 wide:mb-3 wide:bg-(--page-fill,var(--color-bg-page)) wide:px-5 wide:py-3";
+  "wide:sticky wide:top-0 wide:z-20 wide:-mx-(--space-xl) wide:mb-3 wide:bg-(--page-fill,var(--color-bg-page)) wide:px-(--space-xl) wide:py-3";
 
 export type PageHeaderProps = {
   title: string;
@@ -74,13 +74,23 @@ function Top({
         heading
       )}
       {subtitle ? (
-        <p className="m-0 text-body-small text-text-secondary wide:leading-[18px]">{subtitle}</p>
+        <p
+          className={cn(
+            "m-0 text-body-small text-text-secondary wide:truncate wide:leading-[18px]",
+            // The way back is over the title: a third line would move the buttons.
+            eyebrow !== undefined && "wide:hidden",
+          )}
+        >
+          {subtitle}
+        </p>
       ) : null}
     </>
   );
   return (
     <div className={className}>
-      {eyebrow ? <div className="text-body-small text-text-secondary">{eyebrow}</div> : null}
+      {eyebrow === undefined ? null : (
+        <div className="text-body-small text-text-secondary">{eyebrow}</div>
+      )}
       {avatar ? (
         <div className="mt-1 flex items-center gap-4 wide:gap-3">
           {/* The title already says the name. */}
@@ -111,7 +121,7 @@ export function PageHeader({
         "flex min-w-0 flex-[1_1_200px] flex-col gap-1 wide:gap-0",
         hasCorner && "gap-0",
         !isOneRow && !hasCorner && "max-[600px]:basis-full",
-        Boolean(tools) && "wide:@min-[1080px]:flex-none",
+        Boolean(tools) && "wide:@min-[960px]:flex-none",
       )}
     />
   );
@@ -124,17 +134,12 @@ export function PageHeader({
   const header = (
     <header
       className={cn(
-        "m-0 box-border flex flex-wrap items-start justify-between gap-4 font-sans wide:items-center wide:gap-x-3 wide:gap-y-2",
+        "m-0 box-border flex flex-wrap items-start justify-between gap-4 font-sans wide:min-h-[46px] wide:items-center wide:gap-x-3 wide:gap-y-2",
         hasTools && "mb-6 phone:mb-4 wide:mb-0",
       )}
     >
       {hasCorner ? (
-        <div
-          className={cn(
-            "flex basis-full gap-3",
-            words.eyebrow === undefined ? "items-start" : "items-end",
-          )}
-        >
+        <div className={cn("flex basis-full items-start gap-3")}>
           {top}
           {isOneRow ? buttons : null}
           {corner}
@@ -160,7 +165,7 @@ export function PageHeader({
 
 /** After the buttons, so it is the first to take a second row. */
 const Tools = ({ children }: { children: ReactNode }) => (
-  <div className="mt-4 min-w-0 basis-full phone:mt-0 wide:order-3 wide:mt-0 wide:@min-[1080px]:order-1 wide:@min-[1080px]:flex-[1_1_0]">
+  <div className="mt-4 min-w-0 basis-full phone:mt-0 wide:order-3 wide:mt-0 wide:@min-[960px]:order-1 wide:@min-[960px]:flex-[1_1_0]">
     {children}
   </div>
 );

@@ -231,12 +231,12 @@ afterEach(() => {
 });
 
 describe("fix request answer view", () => {
-  it('Given one open ask and the owner holds `job.change_amount_after_close`, when the questions drawer opens, then it shows the answer view: "Question from Dani", "job number 1043 · Water heater repair · Dec 12, 2026", "Dani asked about this job at 9:40 AM", "Reason" "Wrong price", "“Customer paid $380 in the end, not $420.”", "Customer paid now" "$420.00" and "Dani gets now" "$126.00"', async () => {
+  it('Given one open ask and the owner holds `job.change_amount_after_close`, when the questions drawer opens, then it shows the answer view: "Question from Dani", "job number 1043, Water heater repair, Dec 12, 2026", "Dani asked about this job at 9:40 AM", "Reason" "Wrong price", "“Customer paid $380 in the end, not $420.”", "Customer paid now" "$420.00" and "Dani gets now" "$126.00"', async () => {
     await openQuestions();
 
     expect(dialogTitle()).toBe("Question from Dani");
     const text = dialogWords();
-    expect(text).toContain(`${jobNumber(1043)} · Water heater repair · Dec 12, 2026`);
+    expect(text).toContain(`${jobNumber(1043)}, Water heater repair, Dec 12, 2026`);
     expect(text).toContain("Dani asked about this job at 9:40 AM");
     expect(text).toMatch(/Reason\s*Wrong price/);
     expect(text).toContain(`“${NOTE}”`);

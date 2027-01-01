@@ -118,7 +118,7 @@ describe("Close the job", () => {
       expect.objectContaining({
         title: "$56.00",
         line: "is yours. The job is closed.",
-        notes: ["The business gives you $56.00."],
+        notes: ["The business owes you $56.00."],
       }),
     ]);
     await page.press("Next job");
@@ -153,17 +153,9 @@ describe("Close the job", () => {
       { quotedPriceCents: null },
     );
     expect(page.button("Close job")).toMatchObject({ disabled: true });
-    await page.pick("Not paid yet");
-    expect(page.parts("ChoiceChips")[0]).toMatchObject({ picked: "not_paid" });
-    const [ways] = page.parts("ChoiceChips") as unknown as [{ choices: { label: string }[] }];
-    expect(ways.choices.map(({ label }) => label)).toEqual([
-      "Cash",
-      "Card",
-      "Zelle",
-      "Check",
-      "Venmo",
-      "Not paid yet",
-    ]);
+    await page.press("Not paid yet");
+    const picked = page.all().filter(({ props }) => props["aria-checked"] === true);
+    expect(picked.map(({ kids }) => kids)).toEqual([["Not paid yet"]]);
     expect(page.words()).toContain("You add the price when it's paid.");
     expect(page.words()).not.toContain("Who has the money?");
     await page.press("Close, not paid");
@@ -181,12 +173,16 @@ describe("Close the job", () => {
     expect(page.words()).toContain("The price told was $160.");
   });
 
-  it("Given Other, then it asks which one, and Back returns", async () => {
+  it("Given the question, then all six answers are one press each, in one order", async () => {
     const { page, api } = await openClose();
-    await page.press("Other");
-    expect(page.canPress("Cash")).toBe(false);
-    await page.press("Back");
-    await page.press("Other");
+    expect(page.words().slice(2, 8)).toEqual([
+      "Cash",
+      "Card",
+      "Zelle",
+      "Venmo",
+      "Check",
+      "Not paid yet",
+    ]);
     await page.press("Venmo");
     expect(api.asked("closeJob")[0]?.body).toMatchObject({ paymentMethod: "venmo" });
   });
@@ -250,10 +246,10 @@ describe("Close the job", () => {
 
   it("Given a close by Venmo failed, then the full form opens with Venmo picked", async () => {
     const { page } = await openClose({ closeJob: () => bad("internal_error", 500) });
-    await page.press("Other");
     await page.press("Venmo");
     await page.press("The amount was different");
-    expect(page.parts("ChoiceChips")[0]).toMatchObject({ picked: "venmo" });
+    const picked = page.all().filter(({ props }) => props["aria-checked"] === true);
+    expect(picked.map(({ kids }) => kids)).toEqual([["Venmo"]]);
   });
 
   it("Given two answers in one moment, then one close goes and its answer stays", async () => {

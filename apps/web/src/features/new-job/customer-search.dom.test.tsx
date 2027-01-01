@@ -214,7 +214,7 @@ describe("Customers who fit", () => {
 
     expect(early).toEqual([]);
     expect(searched()).toEqual(["0142"]);
-    expect(shown).toEqual(["Maria Lopez 718-555-0142 · 412 7th Ave"]);
+    expect(shown).toEqual(["Maria Lopez 718-555-0142, 412 7th Ave"]);
     expect(who()).toEqual({ phone: "718-555-0142", customerName: "Maria Lopez", address: HOME });
     expect(matches()).toEqual([]);
   });

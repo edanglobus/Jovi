@@ -106,6 +106,7 @@ export function useInsights({ userId, access }: Who) {
     canOpen: access !== null,
     canAddJob: access?.canAddJob ?? false,
     now: new Date(),
+    me: userId,
   });
   const { body } = page;
   const isMonth = body.kind === "month";

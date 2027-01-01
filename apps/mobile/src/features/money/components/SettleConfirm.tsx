@@ -50,7 +50,7 @@ type CheckProps = {
   onConfirm: () => void;
 };
 
-/** "Mike gives you $834.75", why line by line, and one button (B912, design/v4/servlex-look/7-money.webp). */
+/** "Mike owes you $834.75", why line by line, and one button (B912, design/v4/servlex-look/7-money.webp). */
 function NewCheck({ dialog, businessId, canSend, onCancel, onConfirm }: CheckProps) {
   const { techId, balanceCents, jobs, words, sending, failed } = dialog;
   const { bottom } = useSafeAreaInsets();

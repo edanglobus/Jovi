@@ -231,7 +231,7 @@ export const previewJobClose = defineRoute({
   path: "/v1/jobs/{jobId}/close-preview",
   tag: "ledger",
   summary:
-    "The split a done close would make for this amount and these parts, with the job's percent. Writes nothing",
+    "The split a done close would make, from accepted on, for this amount and these parts, with the job's percent. Writes nothing",
   access: "job.close",
   params: z.object({ jobId: z.uuid() }),
   body: z.object({
@@ -259,7 +259,7 @@ export const previewJobClose = defineRoute({
     {
       status: 409,
       code: "illegal_status_change",
-      when: "The job can't close as done now: it needs arrived, or with job.view_all accepted, on the way or arrived",
+      when: "The job can't close as done now: it is new, offered, done or canceled",
     },
     { ...jobTechChanged, when: "techId is not the job's tech now: read the job again" },
   ],

@@ -147,12 +147,20 @@ describe("google maps adapter (fake fetch)", () => {
   });
 
   // Spec: agent-os/specs/2026-12-25-2100-closed-early-near-addresses (B626)
-  it("Given a point to be near, then Google is asked around it and the closest come first; one with no distance stays last", async () => {
+  it("Given a point to be near, then Google is asked around it; its first answer stays first, then those within 50 km, then the rest, each in Google's order", async () => {
     const at = (id: string, distanceMeters?: number) => ({
       placePrediction: { ...prediction(id, id).placePrediction, distanceMeters },
     });
     const net = fetchAnswering(
-      answer(200, { suggestions: [at("far", 900_000), at("unknown"), at("close", 1_200)] }),
+      answer(200, {
+        suggestions: [
+          at("best", 90_000),
+          at("far", 900_000),
+          at("unknown"),
+          at("near", 49_000),
+          at("nearer", 1_200),
+        ],
+      }),
     );
     const maps = createMapsProvider(withKey, { fetch: net.fetch });
 
@@ -167,7 +175,36 @@ describe("google maps adapter (fake fetch)", () => {
       origin: center,
       locationBias: { circle: { center, radius: 50_000 } },
     });
-    expect(found.map((one) => one.placeId)).toEqual(["close", "far", "unknown"]);
+    expect(found.map((one) => one.placeId)).toEqual(["best", "near", "nearer", "far", "unknown"]);
+  });
+
+  it("Given a street with no house number, then the row says so; a whole address does not (B991)", async () => {
+    const typed = (id: string, types: string[]) => ({
+      placePrediction: { ...prediction(id, id).placePrediction, types },
+    });
+    const suggestions = [typed("street", ["route", "geocode"]), typed("house", ["premise"])];
+    const net = fetchAnswering(answer(200, { suggestions }));
+
+    const found = await createMapsProvider(withKey, { fetch: net.fetch }).suggest({
+      text: "7th ave",
+      sessionToken: TOKEN,
+    });
+
+    expect(found.map(({ isStreet }) => isStreet)).toEqual([true, undefined]);
+  });
+
+  // Spec: agent-os/specs/2027-01-01-2000-better-address-suggestions (B991)
+  it("Given Hebrew letters, then Google is asked for Hebrew; else for no language, which is English; a pick is read in the language sent", async () => {
+    const net = { fn: vi.fn(async (..._: [string, RequestInit?]) => answer(200, {})) };
+    const maps = createMapsProvider(withKey, { fetch: net.fn as unknown as FetchFn });
+    await maps.suggest({ text: "הרצל 12", sessionToken: TOKEN });
+    await maps.suggest({ text: "412 7th", sessionToken: TOKEN });
+    await maps.resolve({ placeId: "abc", sessionToken: TOKEN, language: "he" }).catch(() => null);
+
+    const [hebrew, english, pick] = net.fn.mock.calls;
+    const languageOf = (call: typeof hebrew) => JSON.parse(String(call?.[1]?.body)).languageCode;
+    expect([languageOf(hebrew), languageOf(english)]).toEqual(["iw", undefined]);
+    expect(String(pick?.[0])).toContain("languageCode=iw");
   });
 
   it("Given a prediction with no secondary text, when suggest runs, then secondaryText is null", async () => {

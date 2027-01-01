@@ -7,7 +7,9 @@ import type { IconName } from "../icons/names";
 import { useColors } from "../look";
 import type { NativeProps } from "../native-props";
 import { useAnnounce } from "../use-announce";
+import { useIsFieldRow } from "./FieldCard";
 import { Icon } from "./Icon";
+import { InputRow } from "./InputRow";
 
 export type InputProps = Omit<
   NativeProps<ComponentProps<typeof TextInput>>,
@@ -81,7 +83,33 @@ function useGround({ focused, error, icon, isCard, isMain }: Ground): string {
   return `bg-bg-surface ${lineOf(error, focused)}`;
 }
 
-export function Input({
+export function Input(props: InputProps) {
+  return useIsFieldRow() ? <RowInput {...props} /> : <BoxInput {...props} />;
+}
+
+/** In a FieldCard: `labelEnd`, `hintEnd` and `icon` have no place in a row, so put such a link beside the card. */
+function RowInput({
+  hideLabel: _hidden,
+  icon: _icon,
+  hintEnd: _hintEnd,
+  labelEnd: _labelEnd,
+  isCard: _isCard,
+  isMain: _isMain,
+  style: _style,
+  accessibilityLabel,
+  disabled = false,
+  ...props
+}: InputProps) {
+  return (
+    <InputRow
+      {...props}
+      disabled={disabled}
+      {...(accessibilityLabel && { spokenLabel: accessibilityLabel })}
+    />
+  );
+}
+
+function BoxInput({
   label,
   hideLabel,
   icon,

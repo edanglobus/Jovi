@@ -1,5 +1,14 @@
 import "@jovi/ui/styles.css";
-import { PressArea, QuestionsBelow, StartPage, space, themed, useColors, useLook } from "@jovi/ui";
+import {
+  NewGroups,
+  PressArea,
+  QuestionsBelow,
+  StartPage,
+  space,
+  themed,
+  useColors,
+  useLook,
+} from "@jovi/ui";
 import { type ErrorBoundaryProps, Stack, usePathname } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { Platform, Text, View } from "react-native";
@@ -53,68 +62,77 @@ export default function RootLayout() {
       <QuestionsBelow isOn={isNewLook} insets={insets} closeLabel={t("common.close")}>
         <StatusBar style={look === "dark" ? "light" : "dark"} />
         {/* The color behind a page while it slides in. */}
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: bg.page } }}>
-          <Stack.Screen name="index" />
-          {/* A join link opens it signed in or out (B38). */}
-          <Stack.Screen name="join" />
-          <Stack.Protected guard={screen === "welcome"}>
-            <Stack.Screen name="(auth)" />
-          </Stack.Protected>
-          <Stack.Protected guard={screen === "tabs"}>
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="set-up" />
-            <Stack.Screen name="new-job" options={fullSheetOptions(Platform.OS)} />
-            <Stack.Screen name="add-job" options={fullSheetOptions(Platform.OS)} />
-            <Stack.Screen name="who-takes-it/[jobId]" options={sheetOptions([0.6, 1])} />
-            <Stack.Screen name="offer/[jobId]" />
-            <Stack.Screen name="job/[jobId]" />
-            <Stack.Screen name="close/[jobId]" options={closeOptions} />
-            <Stack.Screen name="hand-back/[jobId]" options={isNewLook ? overPageOptions : {}} />
-            <Stack.Screen name="owner-job/[jobId]" />
-            <Stack.Screen name="owner-job/edit/[jobId]" />
-            <Stack.Screen name="owner-job/close/[jobId]" options={closeOptions} />
-            <Stack.Screen name="estimate/[jobId]" />
-            <Stack.Screen name="invoice/[jobId]" />
-            <Stack.Screen name="past-job/[jobId]" />
-            <Stack.Screen name="past-job/fix/[jobId]" options={closeOptions} />
-            <Stack.Screen name="calendar" />
-            <Stack.Screen name="find" />
-            <Stack.Screen name="insights/index" />
-            <Stack.Screen name="insights/techs/[techId]" />
-            <Stack.Screen name="insights/parts/[part]" />
-            <Stack.Screen name="insights/customers" />
-            <Stack.Screen name="insights/call-again" />
-            <Stack.Screen name="my-month" />
-            <Stack.Screen name="my-week" />
-            <Stack.Screen name="history/index" />
-            <Stack.Screen name="history/[month]" />
-            <Stack.Screen name="balances/[businessId]/[techId]" />
-            <Stack.Screen name="jobs-to-settle/[businessId]" />
-            <Stack.Screen name="question-line/[jobId]" options={isNewLook ? overPageOptions : {}} />
-            <Stack.Screen name="my-schedule" />
-            <Stack.Screen name="notifications" />
-            <Stack.Screen name="customers/index" />
-            <Stack.Screen name="customers/[customerId]" />
-            <Stack.Screen
-              name="customers/edit/[customerId]"
-              options={fullSheetOptions(Platform.OS)}
-            />
-            <Stack.Screen name="login-security" />
-            <Stack.Screen name="help" />
-            <Stack.Screen name="appearance" />
-            <Stack.Screen name="business/[businessId]/index" />
-            <Stack.Screen name="business/[businessId]/[part]" />
-            <Stack.Screen name="job-types/[businessId]" />
-            <Stack.Screen name="team/[businessId]" />
-            <Stack.Screen name="team/tech/[userId]" />
-            <Stack.Screen name="team/invite/[businessId]" options={fullSheetOptions(Platform.OS)} />
-            <Stack.Screen name="change-password" />
-            <Stack.Screen name="change-username" />
-            <Stack.Screen name="change-email" />
-            <Stack.Screen name="change-email-code" />
-            <Stack.Screen name="delete-account" options={{ presentation: "modal" }} />
-          </Stack.Protected>
-        </Stack>
+        <NewGroups isOn={isNewLook}>
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: bg.page } }}>
+            <Stack.Screen name="index" />
+            {/* A join link opens it signed in or out (B38). */}
+            <Stack.Screen name="join" />
+            <Stack.Protected guard={screen === "welcome"}>
+              <Stack.Screen name="(auth)" />
+            </Stack.Protected>
+            <Stack.Protected guard={screen === "tabs"}>
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="set-up" />
+              <Stack.Screen name="new-job" options={fullSheetOptions(Platform.OS)} />
+              <Stack.Screen name="add-job" options={fullSheetOptions(Platform.OS)} />
+              <Stack.Screen name="who-takes-it/[jobId]" options={sheetOptions([0.6, 1])} />
+              <Stack.Screen name="offer/[jobId]" />
+              <Stack.Screen name="job/[jobId]" />
+              <Stack.Screen name="close/[jobId]" options={closeOptions} />
+              <Stack.Screen name="hand-back/[jobId]" options={isNewLook ? overPageOptions : {}} />
+              <Stack.Screen name="owner-job/[jobId]" />
+              <Stack.Screen name="owner-job/edit/[jobId]" />
+              <Stack.Screen name="owner-job/close/[jobId]" options={closeOptions} />
+              <Stack.Screen name="estimate/[jobId]" />
+              <Stack.Screen name="invoice/[jobId]" />
+              <Stack.Screen name="past-job/[jobId]" />
+              <Stack.Screen name="past-job/fix/[jobId]" options={closeOptions} />
+              <Stack.Screen name="calendar" />
+              <Stack.Screen name="choose-jobs" />
+              <Stack.Screen name="find" />
+              <Stack.Screen name="insights/index" />
+              <Stack.Screen name="insights/techs/[techId]" />
+              <Stack.Screen name="insights/parts/[part]" />
+              <Stack.Screen name="insights/customers" />
+              <Stack.Screen name="insights/call-again" />
+              <Stack.Screen name="my-month" />
+              <Stack.Screen name="my-week" />
+              <Stack.Screen name="history/index" />
+              <Stack.Screen name="history/[month]" />
+              <Stack.Screen name="balances/[businessId]/[techId]" />
+              <Stack.Screen name="jobs-to-settle/[businessId]" />
+              <Stack.Screen
+                name="question-line/[jobId]"
+                options={isNewLook ? overPageOptions : {}}
+              />
+              <Stack.Screen name="my-schedule" />
+              <Stack.Screen name="notifications" />
+              <Stack.Screen name="customers/index" />
+              <Stack.Screen name="customers/[customerId]" />
+              <Stack.Screen
+                name="customers/edit/[customerId]"
+                options={fullSheetOptions(Platform.OS)}
+              />
+              <Stack.Screen name="login-security" />
+              <Stack.Screen name="help" />
+              <Stack.Screen name="appearance" />
+              <Stack.Screen name="business/[businessId]/index" />
+              <Stack.Screen name="business/[businessId]/[part]" />
+              <Stack.Screen name="job-types/[businessId]" />
+              <Stack.Screen name="team/[businessId]" />
+              <Stack.Screen name="team/tech/[userId]" />
+              <Stack.Screen
+                name="team/invite/[businessId]"
+                options={fullSheetOptions(Platform.OS)}
+              />
+              <Stack.Screen name="change-password" />
+              <Stack.Screen name="change-username" />
+              <Stack.Screen name="change-email" />
+              <Stack.Screen name="change-email-code" />
+              <Stack.Screen name="delete-account" options={{ presentation: "modal" }} />
+            </Stack.Protected>
+          </Stack>
+        </NewGroups>
       </QuestionsBelow>
     </QueryProvider>
   );

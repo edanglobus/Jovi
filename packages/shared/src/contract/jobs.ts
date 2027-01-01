@@ -1601,6 +1601,14 @@ export const jobDetailSchema = z.object({
     .describe(
       "The job is on the way and no message about it went out to the customer; false when customer is null",
     ),
+  // Spec: agent-os/specs/2027-01-01-2030-qa-new-look
+  cancelReason: z
+    .string()
+    .nullable()
+    .optional()
+    .describe(
+      "A canceled job's reason, word for word; null on any other job, and when customer is null",
+    ),
   // Spec: agent-os/specs/2026-12-28-1400-servlex-look (B902)
   lateSince: z.iso
     .datetime()
@@ -2665,6 +2673,10 @@ export const addressSuggestionSchema = z.object({
   placeId: z.string().describe("Pass to resolveAddress as is"),
   mainText: z.string().describe("Street line, e.g. 412 7th Ave"),
   secondaryText: z.string().nullable().describe("City, state and zip; null when none"),
+  isStreet: z
+    .boolean()
+    .optional()
+    .describe("A street with no house number in it: its place is the middle of the street"),
 });
 
 export type AddressSuggestion = z.infer<typeof addressSuggestionSchema>;
@@ -2721,6 +2733,10 @@ export const resolveAddress = defineRoute({
     businessId: z.uuid(),
     placeId: placeIdSchema.describe("From suggestAddresses"),
     sessionToken: addressSessionToken,
+    language: z
+      .enum(["en", "he"])
+      .optional()
+      .describe("The language the address was typed in. Not sent: English"),
   }),
   response: { status: 200, schema: z.object({ address: resolvedAddressSchema }) },
   errors: [

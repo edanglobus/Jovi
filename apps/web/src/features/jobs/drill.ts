@@ -60,7 +60,7 @@ export function drillBody(drill: PageDrill, timeZone: string): Partial<JobsTable
   return { ...valuePart(drill), doneFrom: from, doneTo: to };
 }
 
-/** "Cash · November 2026", or "Done in November 2026" for a month only. */
+/** "Cash, November 2026", or "Done in November 2026" for a month only. */
 export function drillChip(drill: PageDrill, names: DrillNames): string {
   if (isEstimates(drill)) return t("jobs.chip.estimatesWaiting", { count: MAX_ESTIMATES_COUNTED });
   const month = drillMonthName(drill.month);

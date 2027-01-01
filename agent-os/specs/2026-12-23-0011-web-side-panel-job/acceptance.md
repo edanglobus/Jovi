@@ -29,7 +29,7 @@ Each line becomes one test with the same words. (k) runs in a real browser (`vis
 
 ## Who can take it
 
-- [x] Given a `new` job and `job.assign`, then free techs come first, then busy ones, each with "Free until 5:15 PM" or "Busy until 4:15 PM", their jobs that day, and Assign
+- [x] Given a `new` job and `job.assign`, then free techs come first, then busy ones, each with "Free until 5:15 PM" or "Free from 4:15 PM" (B957), their jobs that day, and Assign
 - [x] Given Assign on a free tech, then `assignJob` is sent once and the job and list are read again
 - [x] Given Assign on a busy tech, when the API answers `tech_busy`, then the overlap question shows; Assign anyway sends `allowOverlap`, and Pick another sends nothing
 - [x] Given a failed assign, then its reason shows, with Try again only when no answer came; after the panel closed, the page names the job

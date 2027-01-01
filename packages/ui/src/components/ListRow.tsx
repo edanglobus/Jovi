@@ -48,6 +48,8 @@ export type ListRowProps = Omit<NativeProps<ViewProps>, "children"> & {
   disabled?: boolean;
   /** A press opens a sheet over this page, not another page: no chevron. */
   isInPlace?: boolean;
+  /** It adds something: a blue plus at the end, no chevron. */
+  isAdd?: boolean;
   /** One choice of a list: the row is a radio, with a check when it is picked. No `end` then. */
   picked?: boolean;
   /** With `picked`, something found while typing: a press takes it and the list goes, so it has no dot. */
@@ -153,6 +155,7 @@ type EndProps = {
   news: ListRowProps["news"];
   end: ReactNode;
   opens: boolean;
+  isAdd: boolean;
   picked: boolean;
   /** The dot of the Servlex look, on every choice. */
   hasDot: boolean;
@@ -172,10 +175,10 @@ function Circle({ on }: { on: boolean }) {
   );
 }
 
-function End({ amount, value, news, end, opens, picked, hasDot, checked }: EndProps) {
+function End({ amount, value, news, end, opens, isAdd, picked, hasDot, checked }: EndProps) {
   const colors = useColors();
   const mark = picked || hasDot || checked !== undefined;
-  if (!amount && !value && !news?.isNew && !end && !opens && !mark) return null;
+  if (!amount && !value && !news?.isNew && !end && !opens && !isAdd && !mark) return null;
   return (
     <View className="ms-auto shrink flex-row items-center gap-3 py-1 pe-4">
       {end}
@@ -187,6 +190,11 @@ function End({ amount, value, news, end, opens, picked, hasDot, checked }: EndPr
         <Text className="font-sans text-body-small font-[500] tabular-nums text-text-primary">
           {amount}
         </Text>
+      ) : null}
+      {isAdd ? (
+        <View aria-hidden>
+          <Icon name="plus" color={colors.text.link} />
+        </View>
       ) : null}
       {opens ? (
         <View aria-hidden>
@@ -260,6 +268,7 @@ export function ListRow({
   onPress,
   disabled = false,
   isInPlace = false,
+  isAdd = false,
   picked,
   isFound = false,
   checked,
@@ -315,8 +324,14 @@ export function ListRow({
         news={news}
         end={end}
         opens={
-          Boolean(wholeRow) && !isInPlace && !news && picked === undefined && checked === undefined
+          Boolean(wholeRow) &&
+          !isInPlace &&
+          !isAdd &&
+          !news &&
+          picked === undefined &&
+          checked === undefined
         }
+        isAdd={isAdd}
         picked={Boolean(picked)}
         hasDot={hasDot}
         checked={checked}

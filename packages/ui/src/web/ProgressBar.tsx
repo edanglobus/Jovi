@@ -28,13 +28,13 @@ export function ProgressBar({ label, value, max, steps = false }: ProgressBarPro
             key={step}
             className={cn(
               "flex-1 rounded-full",
-              step <= value ? "bg-text-primary" : "bg-border-default",
+              step <= value ? "bg-text-primary look:bg-fg-brand" : "bg-border-default",
             )}
           />
         ))
       ) : (
         <div
-          className="h-full rounded-full bg-text-primary transition-[width] duration-300 ease-out motion-reduce:transition-none"
+          className="h-full rounded-full bg-text-primary look:bg-fg-brand transition-[width] duration-300 ease-out motion-reduce:transition-none"
           style={{ width: `${(value / max) * 100}%` }}
         />
       )}

@@ -252,7 +252,7 @@ describe("past members section", () => {
     expect(words(row).split("347-555-0188")).toHaveLength(2);
   });
 
-  it('Given a past member erased on Nov 1 holding 9 jobs, when the row shows, then it reads "Removed person", no phone, "9 jobs · erased Nov 1" and no button', async () => {
+  it('Given a past member erased on Nov 1 holding 9 jobs, when the row shows, then it reads "Removed person", no phone, "9 jobs, erased Nov 1" and no button', async () => {
     world.past = () => ({
       ok: true,
       value: {
@@ -274,7 +274,7 @@ describe("past members section", () => {
 
     expect(row).toBeDefined();
     expect(words(row)).not.toMatch(/\(\d{3}\) \d{3}-\d{4}/);
-    expect(words(row)).toContain("9 jobs · erased Nov 1");
+    expect(words(row)).toContain("9 jobs, erased Nov 1");
     // Said once (B348): no "Erased" in the last column.
     expect(words(row)).not.toContain("Erased");
     expect(row?.querySelector("button")).toBeNull();
@@ -407,7 +407,7 @@ describe("past members erase confirm", () => {
     expect(callsOf("listPastMembers").length).toBeGreaterThan(readsBefore);
     expect(confirm()).toBeNull();
     expect(pastRowOf("Jordan Hayes")).toBeUndefined();
-    expect(words(pastRowOf("Removed person"))).toContain("38 jobs · erased Dec 16");
+    expect(words(pastRowOf("Removed person"))).toContain("38 jobs, erased Dec 16");
   });
 });
 
@@ -488,7 +488,7 @@ describe("past members balance", () => {
     await press(eraseData);
     await press(inConfirm("Erase for good"));
 
-    expect(words(row)).toContain("38 jobs · owes $416.50");
+    expect(words(row)).toContain("38 jobs, owes $416.50");
     expect(eraseData).toBeDefined();
     expect(callsOf("eraseMember")).toEqual([{ body: { businessId: A, userId: JORDAN } }]);
   });

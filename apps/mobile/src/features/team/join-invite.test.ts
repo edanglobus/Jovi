@@ -17,6 +17,7 @@ import {
   afterSignIn,
   createInviteTokenStore,
   invitationView,
+  inviteTokens,
   joinBusiness,
   joinSheetView,
   notNow,
@@ -165,6 +166,20 @@ describe("Join sheet", () => {
     expect(sent).toEqual([{ routeId: "joinInvite", input: { body: { token: TOKEN } } }]);
     expect(log).toEqual(["joinInvite", "refreshSession"]);
     expect(outcome).toEqual({ kind: "joined", business: keyPro, href: "/" });
+  });
+
+  // Spec: agent-os/specs/2027-01-01-2030-qa-new-look (B993)
+  it("Given an invite kept through log in, when the join is done, then it is gone before the session is read again, so the next page doesn't ask one more time", async () => {
+    inviteTokens.keep(TOKEN);
+    const { call } = fakeCall({ joinInvite: ok({ business: keyPro }) });
+    let kept: string | null = TOKEN;
+    const refreshSession = async () => {
+      kept = inviteTokens.peek();
+    };
+
+    await joinBusiness({ mine: [], phone: "", call, refreshSession, token: TOKEN });
+
+    expect(kept).toBeNull();
   });
 
   // agent-os/specs/2026-12-26-1615-phone-any-country

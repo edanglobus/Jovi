@@ -36,6 +36,16 @@ function SmsCode({
           {t("auth.code.edit")}
         </TextLink>
       }
+      footer={
+        <Button
+          loading={code.verifying}
+          loadingLabel={t("working.checking")}
+          disabled={!codeDigits(code.digits).complete}
+          onPress={() => void code.verify()}
+        >
+          {t("auth.code.verify")}
+        </Button>
+      }
     >
       <CodeStep
         digits={code.digits}
@@ -45,14 +55,6 @@ function SmsCode({
         resendIn={code.wait ? t("auth.code.resendIn", { time: code.wait }) : null}
         onResend={() => void code.resend()}
       />
-      <Button
-        loading={code.verifying}
-        loadingLabel={t("working.checking")}
-        disabled={!codeDigits(code.digits).complete}
-        onPress={() => void code.verify()}
-      >
-        {t("auth.code.verify")}
-      </Button>
     </AuthScreen>
   );
 }

@@ -112,19 +112,11 @@ describe("calendar slot (Day)", () => {
     },
   );
 
-  it("Given a column, when its slots show, then each is 30 minutes and they fill only the hours on the grid", async () => {
-    const halfHours = (from: number, to: number) =>
-      Array.from({ length: (to - from) * 2 }, (_, i) => from * 60 + i * 30);
+  it("Given a column, when its slots show, then each is 30 minutes and they fill the 24 hours", async () => {
     await open([wednesday()]);
     await press(button("Next day"));
-    const usual = starts("Mike Tan");
 
-    // At 6:30 AM, so the grid starts at 6.
-    await open([jobOf({ start: "2026-12-23T12:30:00.000Z" }, 60)]);
-    await press(button("Next day"));
-
-    expect(usual).toEqual(halfHours(8, 20));
-    expect(starts("Mike Tan")).toEqual(halfHours(6, 20));
+    expect(starts("Mike Tan")).toEqual(Array.from({ length: 48 }, (_, i) => i * 30));
     expect(new Set(allSlots().map((one) => one.getAttribute("data-minutes")))).toEqual(
       new Set(["30"]),
     );

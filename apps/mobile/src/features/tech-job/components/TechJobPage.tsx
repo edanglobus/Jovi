@@ -1,6 +1,6 @@
 // The tech's job in the new look (B903, design/v4/servlex-look 9-tech): where to go is the title, then how far it is, what to
 // know before going in, and the facts. ../screens/JobScreen reads the job; the two looks stand side by side until B920.
-import { type JobStatus, type JobWork, jobCopyText } from "@jovi/shared";
+import { type Cents, type JobStatus, type JobWork, jobCopyText } from "@jovi/shared";
 import { GroupCard, InfoRow, StepLine } from "@jovi/ui";
 import type { ComponentProps } from "react";
 import { t } from "../../../i18n";
@@ -8,6 +8,7 @@ import { EstimateCard } from "../../estimates";
 import { FactsToCopy, JobFrame, jobLine, useContactTiles } from "../../job-page";
 import { NextTimeCard } from "../../next-time-note";
 import { AlertRow } from "../../shell";
+import { useKeeps } from "../hooks/use-keeps";
 import { beforeRows, placeOf, techFacts } from "../tech-job-page";
 import { phoneZone } from "../when";
 import { JobActions } from "./JobActions";
@@ -35,6 +36,7 @@ export function TechJobPage({ work, status, footer, ...props }: Props) {
   const { address } = job;
   const contact = useContactTiles({ phone: customer.phone, address });
   const place = placeOf(address);
+  const keeps = useKeeps(work, status);
   const zone = { timeZone: phoneZone().timeZone, now: new Date() };
   const line = jobLine(status, work.stepTimes ?? [], zone);
   return (
@@ -61,7 +63,12 @@ export function TechJobPage({ work, status, footer, ...props }: Props) {
         timeZone={zone.timeZone}
         onRemoved={props.onNoteRemoved}
       />
-      <Facts work={work} zone={zone} business={props.hasBusinesses ? props.businessName : null} />
+      <Facts
+        work={work}
+        zone={zone}
+        keeps={keeps}
+        business={props.hasBusinesses ? props.businessName : null}
+      />
       <EstimateCard businessId={job.businessId} jobId={job.id} status={status} />
       <JobActions {...props.actions} />
     </JobFrame>
@@ -83,10 +90,12 @@ function BeforeYouGoIn({ work }: { work: JobWork }) {
 function Facts({
   work,
   zone,
+  keeps,
   business,
 }: {
   work: JobWork;
   zone: { timeZone: string; now: Date };
+  keeps: Cents | null;
   business: string | null;
 }) {
   const { job, jobType, customer } = work;
@@ -99,7 +108,7 @@ function Facts({
     : [];
   return (
     <FactsToCopy
-      rows={[...techFacts(work, zone), ...whose]}
+      rows={[...techFacts(work, zone, keeps), ...whose]}
       phone={phone}
       address={address}
       all={jobCopyText(all)}

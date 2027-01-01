@@ -26,20 +26,20 @@ describe("ownerSplitWords", () => {
     [
       "the tech has the money",
       { paidTo: "tech" as const },
-      ["Dani keeps $35.00", "Dani gives you $65.00"],
+      ["Dani keeps $35.00", "Dani owes you $65.00"],
     ],
-    ["the business has it", {}, ["You give Dani $35.00", "You keep $65.00"]],
+    ["the business has it", {}, ["You owe Dani $35.00", "You keep $65.00"]],
     [
       "it paid for parts too",
       { partsCents: 2_000 },
-      ["You give Dani $35.00", "Your share with your parts back $65.00"],
+      ["You owe Dani $35.00", "Your share with your parts back $65.00"],
     ],
     [
       "a loss, the tech has it",
       { ...loss, paidTo: "tech" as const },
-      ["Dani pays on top $7.00", "You give Dani $13.00"],
+      ["Dani pays on top $7.00", "You owe Dani $13.00"],
     ],
-    ["a loss, the business has it", loss, ["Dani gives you $7.00", "You pay on top $13.00"]],
+    ["a loss, the business has it", loss, ["Dani owes you $7.00", "You pay on top $13.00"]],
   ])("Given %s, then each line says who gives what, never with a minus", (_, over, expected) => {
     expect(lines(over)).toEqual(expected);
   });
@@ -95,10 +95,10 @@ describe("ownerClosedLines", () => {
 
     expect(labels("business")).toEqual([
       "Customer paid",
-      "You give Dani",
+      "You owe Dani",
       "Your share with your parts back",
     ]);
-    expect(labels("tech")).toEqual(["Customer paid", "You give Dani", "You keep"]);
+    expect(labels("tech")).toEqual(["Customer paid", "You owe Dani", "You keep"]);
   });
 
   it("Given no money was saved, then there are no lines", () => {

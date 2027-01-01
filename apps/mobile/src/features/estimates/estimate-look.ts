@@ -37,35 +37,40 @@ const ANSWERS = {
 const answerOf = ({ status }: Estimate) =>
   status in ANSWERS ? ANSWERS[status as keyof typeof ANSWERS] : null;
 
-/** Sent, then what they said. Null: it was not sent and nobody answered. */
+/** Sent, then what they said. Null: nobody answered yet (`waitsFor`). */
 export function stepsOf(estimate: Estimate, timeZone: string) {
   const { sentAt, decidedAt, validUntil } = estimate;
-  const dayOf = (at: string | null) => (at ? shortDay(at, timeZone) : undefined);
-  const steps: LineStep[] = [];
-  if (sentAt) {
-    steps.push({ label: t("priced.happened.sent"), color: "accepted", time: dayOf(sentAt) });
-  }
   const answer = answerOf(estimate);
-  if (answer) {
-    steps.push({
-      label: t(answer.label),
-      color: answer.color,
-      time: dayOf(decidedAt ?? validUntil),
-    });
-  }
-  if (steps.length === 0) return null;
-  const passed = steps.length;
-  if (!answer) {
-    steps.push({
-      label: t("estimates.look.theirAnswer"),
-      color: "waiting",
-      time: validUntil
-        ? t("estimates.look.goodUntil", { day: shortDay(validUntil, timeZone) })
-        : undefined,
-    });
+  if (!answer) return null;
+  const dayOf = (at: string | null) => (at ? shortDay(at, timeZone) : undefined);
+  const steps: LineStep[] = [
+    { label: t(answer.label), color: answer.color, time: dayOf(decidedAt ?? validUntil) },
+  ];
+  if (sentAt) {
+    steps.unshift({ label: t("priced.happened.sent"), color: "accepted", time: dayOf(sentAt) });
   }
   const label = steps.map((step) => [step.label, step.time].filter(Boolean).join(" ")).join(", ");
-  return { label, steps, passed };
+  return { label, steps, passed: steps.length };
+}
+
+/** A sent one nobody answered: what the page waits for. */
+export function waitsFor(estimate: Estimate, name: string | null, timeZone: string) {
+  if (estimate.status !== "sent") return null;
+  const { sentAt, validUntil } = estimate;
+  const first = firstNameOf(name);
+  const title = first
+    ? t("estimates.look.waitsForName", { name: first })
+    : t("estimates.look.waitsForThem");
+  const until = validUntil ? shortDay(validUntil, timeZone) : null;
+  if (!sentAt)
+    return { title, line: until ? t("estimates.look.goodUntil", { day: until }) : undefined };
+  const day = shortDay(sentAt, timeZone);
+  return {
+    title,
+    line: until
+      ? t("estimates.look.sentGood", { day, until })
+      : t("estimates.look.sentOn", { day }),
+  };
 }
 
 /** What happened, the newest first. */

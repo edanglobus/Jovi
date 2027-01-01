@@ -51,6 +51,7 @@ export function NewCustomer({ customer, read, onEdit, newJob }: Props) {
   });
   const openJob = useOpenJob(customer.businessId);
   const now = new Date();
+  const me = useSignedIn()?.userId ?? null;
   const head = customerHead(customer, jobs.total, timeZone, now);
   const isJobs = tab === "jobs";
   const row = ({ item: { job, part } }: { item: CustomerJob }) => {
@@ -58,7 +59,7 @@ export function NewCustomer({ customer, read, onEdit, newJob }: Props) {
     return (
       <View style={part.isFirst ? styles.nextCard : undefined}>
         <CardPart {...part}>
-          <JobRow {...customerJobLook(job, timeZone, now)} {...(onPress && { onPress })} />
+          <JobRow {...customerJobLook(job, timeZone, now, me)} {...(onPress && { onPress })} />
         </CardPart>
       </View>
     );

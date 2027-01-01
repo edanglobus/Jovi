@@ -129,7 +129,10 @@ const fakeRoutes: Record<string, (input: Record<string, Record<string, unknown>>
   },
 };
 const auth = vi.hoisted(() => ({ businesses: {} as Record<string, string[]> }));
-vi.mock("../../auth", () => ({ useBusinesses: () => auth.businesses }));
+vi.mock("../../auth", () => ({
+  useBusinesses: () => auth.businesses,
+  useUserId: () => null,
+}));
 
 const numbers = (parts: Partial<MonthNumbers> = {}): MonthNumbers => ({
   revenueCents: 1842000,
@@ -814,7 +817,7 @@ describe("archive page export to excel", () => {
     );
   });
 
-  it('Given the export answers 1204 jobs and totals 15240000 for the business, when it is done, then the banner reads "Downloaded 1,204 jobs · $152,400" and "The file is in your downloads."', async () => {
+  it('Given the export answers 1204 jobs and totals 15240000 for the business, when it is done, then the banner reads "Downloaded 1,204 jobs, $152,400" and "The file is in your downloads."', async () => {
     api.exportJobs = exportAnswer(1204, [{ businessId: A, jobs: 1204, amountCents: 15240000 }]);
     await open();
 
@@ -822,7 +825,7 @@ describe("archive page export to excel", () => {
 
     const banner = bannerWith("Downloaded");
     expect(banner).toBeDefined();
-    expect(words(banner as HTMLElement)).toContain("Downloaded 1,204 jobs · $152,400");
+    expect(words(banner as HTMLElement)).toContain("Downloaded 1,204 jobs, $152,400");
     expect(words(banner as HTMLElement)).toContain("The file is in your downloads.");
     expect(isAbove(banner, table())).toBe(true);
   });
@@ -885,7 +888,7 @@ describe("archive page export to excel", () => {
     expect(download.clicks.map((one) => one.name)).toEqual([
       `${PRODUCT_NAME} · Dec 2026 · 142 jobs.xlsx`,
     ]);
-    expect(bannerWith("Downloaded 142 jobs · $18,420.00")).toBeDefined();
+    expect(bannerWith("Downloaded 142 jobs, $18,420.00")).toBeDefined();
   });
 });
 
@@ -1152,7 +1155,7 @@ describe("archive page business change while exporting", () => {
       `${PRODUCT_NAME} · 2026 · 1,204 jobs.xlsx`,
     ]);
     expect(api.exported.map((one) => one.businessId)).toEqual([A]);
-    expect(bannerWith("Downloaded 1,204 jobs · $152,400")).toBeDefined();
+    expect(bannerWith("Downloaded 1,204 jobs, $152,400")).toBeDefined();
   });
 
   it('Given an export for business A ended while B was in view, when the business changes back to A, then no banner from that run shows and the button reads "Export to Excel" and is on', async () => {

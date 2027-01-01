@@ -4,13 +4,22 @@
 
 import type { BusinessActions } from "@jovi/shared";
 import { tokens } from "@jovi/shared";
-import { FilterChips, FormNote, NewGroups, space, themed, useWordsBack } from "@jovi/ui";
+import {
+  closeSwipedRow,
+  FilterChips,
+  FormNote,
+  NewGroups,
+  space,
+  themed,
+  useWordsBack,
+} from "@jovi/ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Linking, Platform, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { useIsNewLook } from "../../appearance";
 import { useSignedIn } from "../../auth";
+import { customerCallUrl } from "../../call-customer";
 import { MarkPaidCheck, type PaidNote } from "../../invoices";
 import { jobsBusiness, UNPAID_VIEW } from "../../job-routes";
 import { MarkJobPaid } from "../../not-paid";
@@ -39,6 +48,7 @@ import {
   ownTotals,
   pressChip,
   type RowButton,
+  type RowSwipe,
   type TabFilters,
   tableTotals,
 } from "../jobs-tab";
@@ -124,6 +134,7 @@ function Jobs({
     setMessage(null);
     setSheetOpen(true);
   };
+  /** From the filter sheet, so what is picked there is what gets saved, shown or not yet. */
   const openSets = () => {
     // A new opening starts without the last failure's message.
     setSetsMessage(null);
@@ -171,7 +182,7 @@ function Jobs({
     savingRef.current = true;
     setSaving(true);
     try {
-      const shown = await pressSaveCurrent({ ctx, picks: filters.picks, save: sets.save });
+      const shown = await pressSaveCurrent({ ctx, picks: draft, save: sets.save });
       setSetsMessage(shown.message);
     } finally {
       savingRef.current = false;
@@ -187,6 +198,16 @@ function Jobs({
       else Linking.openURL(button.url).catch(() => setCallFailed(true));
     },
     [router, showPaid],
+  );
+  const pressSwipe = useCallback(
+    (swipe: RowSwipe) => {
+      setCallFailed(false);
+      if ("route" in swipe) return router.push(swipe.route);
+      customerCallUrl(swipe.callCustomerOf, businessId)
+        .then((url) => (url ? Linking.openURL(url) : setCallFailed(true)))
+        .catch(() => setCallFailed(true));
+    },
+    [router, businessId],
   );
   const openRow = useCallback(
     (row: JobRow) => {
@@ -205,6 +226,7 @@ function Jobs({
       {/* One list for every state, so the search box keeps its keyboard while an answer loads. */}
       <FlatList
         onScroll={onScroll}
+        onScrollBeginDrag={closeSwipedRow}
         scrollEventThrottle={16}
         data={groups}
         keyExtractor={(group) => group.id}
@@ -264,6 +286,7 @@ function Jobs({
             onToggle={toggle}
             onOpen={openRow}
             onButton={pressButton}
+            onSwipe={pressSwipe}
           />
         )}
       />
@@ -272,7 +295,7 @@ function Jobs({
         <>
           <SavedSetsSheet
             open={setsOpen}
-            view={savedSetsView(sets.readSets, filters.picks, sets.techs, saving)}
+            view={savedSetsView(sets.readSets, draft, sets.techs, saving)}
             message={setsMessage}
             onPick={pick}
             onSave={() => void saveCurrent()}

@@ -7,6 +7,8 @@ import { Icon } from "./Icon";
 import { FLOAT_SHADOW } from "./layer";
 
 export type MenuItem = {
+  /** When two can have the same label. */
+  id?: string;
   label: string;
   /** With `href` too: what else a press does. */
   onSelect?: () => void;
@@ -51,7 +53,7 @@ export const MenuItems = ({
   onPick: (item: MenuItem) => void;
 }) =>
   items.map((item) => (
-    <Fragment key={item.label}>
+    <Fragment key={item.id ?? item.label}>
       {item.isApart ? <Base.Separator className="mx-3 my-1 h-px bg-border-default" /> : null}
       {item.href ? (
         <Base.LinkItem

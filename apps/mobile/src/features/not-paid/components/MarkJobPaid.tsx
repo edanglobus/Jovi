@@ -1,6 +1,7 @@
 // "How did Lucy pay?" for a job closed as not paid (B933): the price it closed with, how it was paid and who has
 // the money, as Close the job asks them. Shown while it is open, so each opening starts clean.
 import {
+  PAY_WAYS,
   type PaidDraft,
   type PaymentMethod,
   paymentMethods,
@@ -9,7 +10,15 @@ import {
   seesOwnOnly,
   typedAmount,
 } from "@jovi/shared";
-import { AmountInput, Button, ChoiceChips, FormNote, Segmented, space } from "@jovi/ui";
+import {
+  AmountInput,
+  AnswerTiles,
+  Button,
+  ChoiceChips,
+  FormNote,
+  Segmented,
+  space,
+} from "@jovi/ui";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
@@ -26,7 +35,7 @@ import {
   techOf,
   type UnpaidJob,
 } from "../mark-paid";
-import { PaidAsk, WAYS } from "./PaidAsk";
+import { PaidAsk } from "./PaidAsk";
 
 export interface MarkJobPaidProps {
   businessId: string;
@@ -83,20 +92,7 @@ export function MarkJobPaid({ businessId, job, canSend, onClose }: MarkJobPaidPr
       onClose={paid.onCancel}
     >
       <Price draft={draft} job={job} disabled={busy} onChange={paid.change} />
-      <ChoiceChips
-        hideLabel={isNewLook}
-        label={t("close.method")}
-        choices={(isNewLook ? WAYS : paymentMethods).map((value) => ({
-          value,
-          label: t(`close.method.${value}`),
-        }))}
-        picked={draft.paymentMethod}
-        // Pressing the picked one again keeps it.
-        onPick={(method: PaymentMethod | null) =>
-          method && paid.change((now) => pickMethod(now, method))
-        }
-        disabled={busy}
-      />
+      <Ways draft={draft} disabled={busy} onChange={paid.change} />
       {draft.paymentMethod !== null && asksWho ? (
         <WhoHasIt draft={draft} techName={techName} disabled={busy} onChange={paid.change} />
       ) : null}
@@ -118,6 +114,33 @@ export function MarkJobPaid({ businessId, job, canSend, onClose }: MarkJobPaidPr
         )}
       </View>
     </BottomSheet>
+  );
+}
+
+function Ways({ draft, disabled, onChange }: Typing) {
+  // Pressing the picked one again keeps it.
+  const pick = (method: PaymentMethod | null) =>
+    method && onChange((now) => pickMethod(now, method));
+  const label = t("close.method");
+  if (useIsNewLook()) {
+    return (
+      <AnswerTiles
+        label={label}
+        answers={PAY_WAYS.map((id) => ({ id, label: t(`close.method.${id}`) }))}
+        picked={draft.paymentMethod}
+        onAnswer={pick}
+        disabled={disabled}
+      />
+    );
+  }
+  return (
+    <ChoiceChips
+      label={label}
+      choices={paymentMethods.map((value) => ({ value, label: t(`close.method.${value}`) }))}
+      picked={draft.paymentMethod}
+      onPick={pick}
+      disabled={disabled}
+    />
   );
 }
 

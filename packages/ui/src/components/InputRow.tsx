@@ -14,7 +14,7 @@ export type InputRowProps = Omit<
   "style" | "editable" | "children" | "placeholderTextColor"
 > & {
   /** Not on a page of the Servlex look: the label says it. */
-  icon: IconName;
+  icon?: IconName;
   label: string;
   /** Said after the label: what is known about the value ("4 past jobs"). */
   labelNote?: string | undefined;
@@ -22,10 +22,15 @@ export type InputRowProps = Omit<
   hint?: string | undefined;
   /** Error text under the value; the row turns red. */
   error?: string | undefined;
+  /** Before the value, on its line: a country's code. */
+  start?: ReactNode;
   /** At the end of the row, e.g. a "Change" link. */
   end?: ReactNode;
   /** Emails, phones and amounts read left to right in every language. */
   ltr?: boolean;
+  disabled?: boolean;
+  /** Read aloud in place of the label, when that says too little alone. */
+  spokenLabel?: string;
 };
 
 const TOP = { textAlignVertical: "top" } as const;
@@ -43,8 +48,11 @@ export function InputRow({
   labelNote,
   hint,
   error,
+  start,
   end,
   ltr = false,
+  disabled = false,
+  spokenLabel,
   multiline = false,
   accessibilityHint,
   onFocus,
@@ -60,9 +68,9 @@ export function InputRow({
   const spoken = [accessibilityHint, error ?? hint].filter(Boolean).join(". ");
   return (
     <View
-      className={`min-h-11 flex-row items-center gap-3 px-4 py-[9px] ${lookOf(error, focused, isNew)}`}
+      className={`min-h-11 flex-row items-center gap-3 px-4 py-[9px] ${lookOf(error, focused, isNew)} ${disabled ? "opacity-50" : "opacity-100"}`}
     >
-      {isNew ? null : (
+      {isNew || !icon ? null : (
         <View aria-hidden>
           <Icon name={icon} color={focused ? colors.text.link : colors.fg.icon} />
         </View>
@@ -75,12 +83,15 @@ export function InputRow({
         >
           {words}
         </Text>
-        <View style={ltr ? LTR : undefined}>
+        <View className="flex-row items-center gap-2" style={ltr ? LTR : undefined}>
+          {start}
           {/* Size without line height: iOS draws a one-line field with a line height too low. */}
           <TextInput
             {...props}
             multiline={multiline}
-            aria-label={words}
+            aria-label={spokenLabel ?? words}
+            aria-disabled={disabled}
+            editable={!disabled}
             accessibilityHint={spoken || undefined}
             placeholderTextColor={colors.text.tertiary}
             onFocus={(event) => {
@@ -91,7 +102,7 @@ export function InputRow({
               setFocused(false);
               onBlur?.(event);
             }}
-            className="min-h-7 min-w-0 p-0 font-sans text-[16px] font-[500] text-text-primary"
+            className="min-h-7 min-w-0 flex-1 p-0 font-sans text-[16px] font-[500] text-text-primary"
             // Android centers more than one line; an iPhone starts at the top.
             style={multiline ? TOP : undefined}
           />

@@ -5,6 +5,7 @@
 import { themed } from "@jovi/ui";
 import type { ReactNode } from "react";
 import { View } from "react-native";
+import { useIsNewLook } from "../../appearance";
 import { useSignedIn } from "../../auth";
 import { type CustomerParams, customerFromParams, type SlotParams } from "../assign";
 import { BusinessPickerSheet } from "../components/BusinessPickerSheet";
@@ -115,7 +116,8 @@ function NewJobSheet(props: {
   businessRow: ReactNode;
 }) {
   const { businessRow, ...options } = props;
-  const form = useNewJob({ ...options, onCreated: closeSheet });
+  const isNewLook = useIsNewLook();
+  const form = useNewJob({ ...options, isNewLook, onCreated: closeSheet });
   return <NewJobForm form={form} businessRow={businessRow} onClose={closeSheet} />;
 }
 

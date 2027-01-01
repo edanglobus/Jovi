@@ -13,6 +13,7 @@ import { QuestionsDrawer } from "../components/QuestionsDrawer";
 import { QuestionsLine } from "../components/QuestionsLine";
 import { SettlementDrawer } from "../components/SettlementDrawer";
 import { SettlementHistory } from "../components/SettlementHistory";
+import { SettlePanel } from "../components/SettlePanel";
 import { SettleUpTable } from "../components/SettleUpTable";
 import { TechDrawer } from "../components/TechDrawer";
 import { ToSettleRow } from "../components/ToSettleRow";
@@ -118,7 +119,7 @@ function Body({
 }
 
 /** The open panel: a tech's, an old settlement's or the questions. Only one; null shows none. */
-function openPanel(view: MoneyView): ReactElement | null {
+function openPanel(view: MoneyView, isNewLook: boolean): ReactElement | null {
   const { selected, balances, timeZone, state } = view;
   if (state === "no_access" || !selected || !balances) return null;
   const place = { onClose: view.onCloseDrawer, returnTo: view.returnTo };
@@ -135,17 +136,17 @@ function openPanel(view: MoneyView): ReactElement | null {
   if (timeZone === null) return null;
   if (selected.kind === "tech") {
     const tech = balances.find((one) => one.techId === selected.techId);
-    return tech ? (
-      <TechDrawer
-        tech={tech}
-        lines={view.lines}
-        settle={view.settle}
-        timeZone={timeZone}
-        canSettle={view.canSettle}
-        canSend={view.canSend}
-        {...place}
-      />
-    ) : null;
+    if (!tech) return null;
+    const panel = {
+      tech,
+      lines: view.lines,
+      settle: view.settle,
+      timeZone,
+      canSettle: view.canSettle,
+      canSend: view.canSend,
+      ...place,
+    };
+    return isNewLook ? <SettlePanel {...panel} /> : <TechDrawer {...panel} />;
   }
   const settlement =
     view.history.settlements.find((one) => one.id === selected.settlementId) ??
@@ -173,8 +174,8 @@ const isShown = ({ state, balances, timeZone }: MoneyView) =>
 
 /** The page without the data hook, so it renders from any view. */
 export function MoneyPanel({ view }: { view: MoneyView }) {
-  const panel = openPanel(view);
   const isNewLook = useIsNewLook();
+  const panel = openPanel(view, isNewLook);
   const [tab, setTab] = useState<MoneyTab>("settle");
   const hasTabs = isNewLook && view.canLookBack && isShown(view);
   return (

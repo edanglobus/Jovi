@@ -122,7 +122,7 @@ afterEach(async () => {
 });
 
 const sent = () => api.asked("markJobPaid") as unknown as Sent[];
-const SEND = "Mark paid · $102.84";
+const SEND = "Mark paid, $102.84";
 
 describe("a job closed as not paid, on Jobs", () => {
   it("Given a price, then its row says what is owed, and Mark paid sends the price before tax with how they paid", async () => {
@@ -170,7 +170,7 @@ describe("a job closed as not paid, on Jobs", () => {
     const [price] = page.parts("AmountInput") as [{ onChangeText: unknown }];
     (price.onChangeText as (text: string) => void)("$150");
     await settle();
-    await page.press("Mark paid · $150.00");
+    await page.press("Mark paid, $150.00");
     expect(sent()[0]?.body).toMatchObject({
       amountCents: 15_000,
       paymentMethod: "card",

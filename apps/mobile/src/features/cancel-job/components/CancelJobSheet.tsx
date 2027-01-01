@@ -1,21 +1,14 @@
 // "Why was the job canceled?" (design job-flow, Cancel job / Reason prompt; Error and Offline
 // from states-job-flow). The choice and note live only while this sheet is open: it
 // is keyed by job, so a new sheet starts empty. Rules in ../cancel.ts and ../hooks/use-cancel-job.
-import { Button, GroupCard, Input, ListRow, StateCard } from "@jovi/ui";
+import { Button, StateCard } from "@jovi/ui";
 import { useState } from "react";
 import { t } from "../../../i18n";
-import { useIsNewLook } from "../../appearance";
 import { useSignedIn } from "../../auth";
-import { BottomSheet, NoteRow } from "../../shell";
-import {
-  CANCEL_NOTE_MAX,
-  CANCEL_REASONS,
-  type CancelChoice,
-  type CancelJob,
-  cancelHint,
-  cancelSheetStart,
-} from "../cancel";
+import { BottomSheet } from "../../shell";
+import { type CancelChoice, type CancelJob, cancelHint, cancelSheetStart } from "../cancel";
 import type { CancelCard, CancelView } from "../hooks/use-cancel-job";
+import { ReasonFields } from "./ReasonFields";
 
 function Card({
   card,
@@ -90,17 +83,7 @@ function ReasonSheet({
   onAgain: () => void;
   onKeep: () => void;
 }) {
-  const isNewLook = useIsNewLook();
   const [form, setForm] = useState(cancelSheetStart);
-  const note = {
-    label: t("board.cancel.note"),
-    value: form.note,
-    onChangeText: (text: string) => setForm((now) => ({ ...now, note: text })),
-    maxLength: CANCEL_NOTE_MAX,
-    // Free text may be personal: keep it out of keyboard prediction.
-    autoCorrect: false,
-    autoComplete: "off",
-  } as const;
   return (
     // While a cancel is on its way it can't be undone: Keep, the backdrop and back wait for it.
     <BottomSheet
@@ -115,22 +98,7 @@ function ReasonSheet({
         <Card card={card} sending={sending} onAgain={onAgain} onClose={onKeep} />
       ) : (
         <>
-          <GroupCard role="radiogroup" aria-label={t("board.cancel.reasonLabel")}>
-            {CANCEL_REASONS.map((reason) => (
-              <ListRow
-                key={reason.value}
-                title={t(reason.label)}
-                picked={reason.value === form.choice}
-                disabled={sending}
-                onPress={() => setForm((now) => ({ ...now, choice: reason.value }))}
-              />
-            ))}
-          </GroupCard>
-          {isNewLook ? (
-            <NoteRow {...note} readOnly={sending} />
-          ) : (
-            <Input {...note} multiline disabled={sending} />
-          )}
+          <ReasonFields form={form} onChange={setForm} disabled={sending} />
           <Button
             variant="destructive"
             loading={sending}

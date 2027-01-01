@@ -228,6 +228,7 @@ export function useMoney(url?: MoneyUrl) {
 
   return {
     state,
+    businessId,
     balances: shown,
     timeZone: day.timeZone,
     history,

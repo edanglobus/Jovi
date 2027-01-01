@@ -2,6 +2,7 @@
 // web's `DrawerMore`. The caller holds `open`, so it can open the part for a problem in it.
 import { type ReactNode, useState } from "react";
 import { Pressable, Text, View } from "react-native";
+import { useNewGroups } from "../group-look";
 import { useColors } from "../look";
 import { Icon } from "./Icon";
 import { TextLink } from "./TextLink";
@@ -17,11 +18,17 @@ export type MoreRowProps = {
 };
 
 export function MoreRow({ open, onOpenChange, label, title, hideLabel, children }: MoreRowProps) {
+  const isNew = useNewGroups();
   if (!open) return <OpenLink label={label} onPress={() => onOpenChange(true)} />;
   return (
-    <View className="gap-5 border-t border-border-default pt-5">
-      <View className="flex-row flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <Text role="heading" className="shrink font-sans text-body font-[600] text-text-primary">
+    <View className={isNew ? "gap-3" : "gap-5 border-t border-border-default pt-5"}>
+      <View
+        className={`flex-row flex-wrap items-center justify-between gap-x-4 gap-y-3 ${isNew ? "px-1" : ""}`}
+      >
+        <Text
+          role="heading"
+          className={`shrink font-sans text-text-primary ${isNew ? "text-title leading-[24px]" : "text-body font-[600]"}`}
+        >
           {title}
         </Text>
         <TextLink aria-expanded onPress={() => onOpenChange(false)}>

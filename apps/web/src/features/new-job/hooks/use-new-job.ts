@@ -40,6 +40,7 @@ import {
   type FieldErrors,
   fillFromPick,
   formProblems,
+  hasTyped,
   lookupPhone,
   type NewJobDraft,
   NOTHING_SAID,
@@ -50,6 +51,7 @@ import {
   withFilled,
   withFound,
   withJobType,
+  withOtherNumber,
   withoutCustomer,
   withSlot,
 } from "../form";
@@ -65,7 +67,12 @@ const CHANGED_LISTS = [["dashboard"], ["jobs"], ["customers"]] as const;
 const tab = (): Storage => sessionStorage;
 const isRefusal = (error: unknown) => isGoneCode(codeOf(error));
 /** What New job is opened for; neither is a plain opening. */
-type OpenedFor = { customer?: NewJobCustomer | undefined; slot?: NewJobSlot | undefined };
+type OpenedFor = {
+  customer?: NewJobCustomer | undefined;
+  slot?: NewJobSlot | undefined;
+  /** Undo: where the job that comes back was. */
+  businessId?: string | undefined;
+};
 
 /** Works in the customer's or slot's business; without `job.create` there, the opening is a plain one. */
 export function openingFor(businesses: BusinessActions, asked: OpenedFor) {
@@ -74,13 +81,23 @@ export function openingFor(businesses: BusinessActions, asked: OpenedFor) {
   const customer = allowed(asked.customer);
   const slot = allowed(asked.slot);
   const businessId =
-    (customer ?? slot)?.businessId ?? firstBusinessWith(businesses, ["job.create"]) ?? "";
+    (customer ?? slot ?? allowed(asked.businessId ? { businessId: asked.businessId } : undefined))
+      ?.businessId ??
+    firstBusinessWith(businesses, ["job.create"]) ??
+    "";
   return { businessId, customer, slot };
 }
 
 type MyBusinesses = Awaited<ReturnType<typeof myBusinessesQuery.queryFn>>;
 
 type Saved = "none" | "saved" | "refused";
+
+/** An opening for a customer or a time starts empty but for them (B956). */
+const keptFor = (
+  kept: NewJobDraft | null,
+  { customer, slot }: ReturnType<typeof openingFor>,
+  clears: boolean,
+) => (clears && (customer || slot) ? null : kept);
 
 function openDraft(
   kept: NewJobDraft | null,
@@ -98,16 +115,27 @@ export function useNewJob({
   businesses,
   customer: openedForCustomer,
   slot: openedFromSlot,
+  businessId: openedIn,
+  clears = false,
   onClose,
+  onCleared,
   onLate,
 }: OpenedFor & {
   businesses: BusinessActions;
+  /** Closing takes what was typed away (B956); else it stays for the next time. */
+  clears?: boolean;
   onClose: () => void;
+  /** Something typed went with the close; `bringBack` keeps it for the next opening and answers its business. */
+  onCleared?: ((bringBack: () => string) => void) | undefined;
   /** A send failed after the business changed and this form went (B519). */
   onLate: (late: LateJob) => void;
 }) {
   const userId = useUserId() ?? "";
-  const opening = openingFor(businesses, { customer: openedForCustomer, slot: openedFromSlot });
+  const opening = openingFor(businesses, {
+    customer: openedForCustomer,
+    slot: openedFromSlot,
+    businessId: openedIn,
+  });
   const { businessId } = opening;
   const held = businesses[businessId] ?? [];
   const canLookup = held.includes("customer.view");
@@ -116,12 +144,14 @@ export function useNewJob({
   const client = useQueryClient();
 
   const [opened] = useState(() =>
-    openDraft(readDraft(tab(), userId, businessId), opening, {
+    openDraft(keptFor(readDraft(tab(), userId, businessId), opening, clears), opening, {
       userId,
       canAccept: held.includes("job.accept"),
     }),
   );
   const [draft, setDraft] = useState<NewJobDraft>(opened.draft);
+  // A kept one was typed by this person too.
+  const [start] = useState(() => (opened.saved === "saved" ? emptyDraft("") : opened.draft));
   const [saved, setSaved] = useState<Saved>(opened.saved);
   /** Only looked at so far: closing now must leave the kept draft without the slot. */
   const isSlotOnly = useRef(opening.slot !== null);
@@ -174,7 +204,10 @@ export function useNewJob({
   /** What the person changed. */
   const update = (changed: NewJobDraft) => {
     const number = lookupPhone(changed.phone);
-    if (number !== null && number !== about.current) setAbout(number);
+    const isOther = number !== null && number !== about.current;
+    const isOver = clears && isOther && about.current !== null && draft.filled.length > 0;
+    if (isOther) setAbout(number);
+    if (isOver) return apply(withOtherNumber(draft, changed.phone, saidBefore.current));
     apply(withFilled(draft, changed, customer));
   };
   const apply = (next: NewJobDraft) => {
@@ -316,6 +349,20 @@ export function useNewJob({
     );
   }
 
+  /** X, Escape, outside and Cancel. */
+  const leave = () => {
+    if (clears) {
+      clearDraft(tab(), userId, businessId);
+      if (hasTyped(start, draft)) {
+        onCleared?.(() => {
+          saveDraft(tab(), userId, businessId, draft);
+          return businessId;
+        });
+      }
+    }
+    onClose();
+  };
+
   /** Not while a send is on its way: its answer would have no one to tell. */
   const whenIdle = (leave: () => void) => () => {
     if (!isSending.current) leave();
@@ -373,8 +420,10 @@ export function useNewJob({
     assignAnyway: () => void run(dispatch.assignAnyway),
     /** Done after a note about the made job: the draft goes. */
     done: whenIdle(finish),
-    /** X, Escape and Cancel: once the job exists they close like Done, else the draft stays. */
-    close: whenIdle(jobExists ? finish : onClose),
+    /** Once the job exists they close like Done. */
+    close: whenIdle(jobExists ? finish : leave),
+    /** "Draft saved" would promise that it waits. */
+    clears,
   };
 }
 

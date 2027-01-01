@@ -229,14 +229,14 @@ describe("a line of the list", () => {
       }),
     );
 
-    expect(row.title.replace(/[^\w ]/g, "")).toBe("Lockout  1042");
+    expect(row.title.replace(/[^\w ]/g, "")).toBe("Lockout 1042");
     expect(row.line).toBe("18 Linden Ave, Springfield, Originally Dec 30");
   });
 
-  it("Given the person does jobs too and has techs, then their own jobs say You; a business of one has no techs in its lines", () => {
+  it("Given the person does jobs too and has techs, then their own jobs say Owned by you; a business of one has no techs in its lines", () => {
     const mine = job("Grace", "2026-12-28T19:00:00Z", { techId: ME, techName: "Sam Carter" });
 
-    expect(rowOf(mine).tech?.shownName).toBe("You");
+    expect(rowOf(mine).tech?.shownName).toBe("Owned by you");
     expect(rowOf(mine, { worksAlone: true })).toMatchObject({ tech: null, canGive: false });
     // Who did it before still shows.
     expect(rowOf(job("Tess", "2026-12-20T19:00:00Z", DONE), { worksAlone: true }).tech?.name).toBe(
@@ -246,11 +246,12 @@ describe("a line of the list", () => {
     expect(rowOf(open, { worksAlone: true }).canGive).toBe(true);
   });
 
-  it("Given a person who can't assign, a tech who is there, and a removed tech, then only a job before the tech arrives can go to another, and a removed one has a name", () => {
+  it("Given a person who can't assign, a tech who is there, a closed job and a removed tech, then any open job can go to another, and a removed one has a name", () => {
     const at = "2026-12-28T17:30:00Z";
 
     expect(rowOf(job("a", at), { canAssign: false }).canGive).toBe(false);
-    expect(rowOf(job("b", at, { status: "arrived" })).canGive).toBe(false);
+    expect(rowOf(job("b", at, { status: "arrived" })).canGive).toBe(true);
+    expect(rowOf(job("e", at, DONE)).canGive).toBe(false);
     expect(rowOf(job("c", at, { status: "on_the_way" })).canGive).toBe(true);
     expect(rowOf(job("d", at, { techName: null })).tech?.shownName).toBe("Removed person");
   });

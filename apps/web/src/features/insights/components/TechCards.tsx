@@ -3,8 +3,7 @@
 import { type Cents, firstNameOf, formatMoney, type OwnerInsights } from "@jovi/shared";
 import { BarList, ChartCard, RankTable, TextLink } from "@jovi/ui/web";
 import { personName, t } from "../../../i18n";
-import { moneySettleHref } from "../../money";
-import { AppLink } from "../../ui";
+import { AppLink, moneySettleHref } from "../../ui";
 import { areasCard, paymentsCard, sameJobCard, techJobTypes } from "../owner";
 import { CardsRow } from "./CardsRow";
 

@@ -1,4 +1,4 @@
-// "Correct the amount" in the job panel (B240, behind its button since B374): the saved money, the
+// "Fix the amount" in the job panel (B240, behind its button since B374): the saved money, the
 // form (design jobs-job-drawer-correct-amount, Figma 212:10152) and the footer's Cancel and Save.
 import { type JobListItem, MAX_CORRECTION_REASON } from "@jovi/shared";
 import { Button, TextLink } from "@jovi/ui/web";

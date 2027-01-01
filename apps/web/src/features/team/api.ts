@@ -6,6 +6,7 @@ import {
   enableMember,
   eraseMember,
   getBoard,
+  getCalendar,
   listBalances,
   listInvites,
   listMembers,
@@ -69,6 +70,10 @@ export const techsNowKey = (businessId: string | null) =>
 /** The board of Today: where each tech is now (B915), with `job.view_all`. */
 export const readBoard = async (businessId: string) =>
   valueOrThrow(await getApi().call(getBoard, { query: { businessId } }));
+
+/** Everyone's jobs of a day, for the day line of each row (B958). */
+export const readDay = async (businessId: string, day: string) =>
+  valueOrThrow(await getApi().call(getCalendar, { query: { businessId, from: day, days: 1 } }));
 
 /** Most jobs of a day the tech panel lists (one page). */
 const TODAY_SHOWN = 25;

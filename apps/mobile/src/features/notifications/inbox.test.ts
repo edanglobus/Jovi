@@ -76,8 +76,8 @@ describe("inboxRows", () => {
     });
 
     expect(rows.map(({ title, subtitle }) => [title, subtitle])).toEqual([
-      ["Dana took the job", "Rekey · Austin · Dec 28, 4:00 PM"],
-      ["Dana finished a job", "Rekey · Austin · $220.00"],
+      ["Dana took the job", "Rekey, Austin, Dec 28, 4:00 PM"],
+      ["Dana finished a job", "Rekey, Austin, $220.00"],
     ]);
   });
 
@@ -88,12 +88,12 @@ describe("inboxRows", () => {
   });
 
   // B218 (spec 2026-12-18-1600-job-closed-notice): the amount only for people with money rights.
-  it('Given a `job_closed` row with a number and an amount, when the inbox builds rows, then the title is "Job #1042 closed · $185.00"', () => {
+  it('Given a `job_closed` row with a number and an amount, when the inbox builds rows, then the title is "Job #1042 closed, $185.00"', () => {
     const closed = note({ category: "job_closed", jobNumber: 1042, amountCents: 18500 });
 
     const { rows } = inboxRows([closed], NOW, ZONE);
 
-    expect(rows[0]?.title).toBe("Job #1042 closed · $185.00");
+    expect(rows[0]?.title).toBe("Job #1042 closed, $185.00");
   });
 
   // Spec: agent-os/specs/2026-12-26-0900-tax-on-top/b721.md: the title says what the customer paid.
@@ -104,9 +104,9 @@ describe("inboxRows", () => {
     const { rows } = inboxRows(list, NOW, ZONE);
 
     expect(rows.map((row) => row.title)).toEqual([
-      "Job #1042 closed · $108.25",
-      "Job #1042 closed · $100.00",
-      "Job #1042 closed · $100.00",
+      "Job #1042 closed, $108.25",
+      "Job #1042 closed, $100.00",
+      "Job #1042 closed, $100.00",
     ]);
   });
 
@@ -141,7 +141,7 @@ describe("inboxRows", () => {
     const several = inboxRows(list, NOW, ZONE, new Map(), true).rows;
     const one = inboxRows(list, NOW, ZONE).rows;
 
-    expect(several.map((r) => r.subtitle)).toEqual(["Lockout · Key Pro", "Bob Locks"]);
+    expect(several.map((r) => r.subtitle)).toEqual(["Lockout, Key Pro", "Bob Locks"]);
     expect(one.map((r) => r.subtitle)).toEqual(["Lockout", ""]);
   });
 

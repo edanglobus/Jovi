@@ -77,12 +77,12 @@ export function ShareChoices({
       aria-label={label}
       className={`gap-2 ${disabled ? "opacity-50" : "opacity-100"}`}
     >
-      {label ? (
+      {label && !isNew ? (
         <Text aria-hidden className="font-sans text-label font-[500] text-text-secondary">
           {label}
         </Text>
       ) : null}
-      {isNew ? <GroupCard>{choices}</GroupCard> : choices}
+      {isNew ? <GroupCard title={label}>{choices}</GroupCard> : choices}
     </View>
   );
 }
@@ -116,7 +116,7 @@ function Choice({ label, line, picked, disabled, onPress, children }: ChoiceProp
         onPress={onPress}
         onPressIn={() => setPressed(true)}
         onPressOut={() => setPressed(false)}
-        className="min-h-12 shrink grow basis-40 flex-row items-center gap-3 px-3.5 py-3"
+        className={`min-h-12 shrink grow basis-40 flex-row items-center gap-3 py-3 ${isNew ? "px-4" : "px-3.5"}`}
       >
         {isNew ? null : (
           <View

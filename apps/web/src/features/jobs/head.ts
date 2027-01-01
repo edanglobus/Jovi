@@ -42,7 +42,7 @@ const startFact = ({ start, imported }: JobListItem, timeZone: string, now: Date
     ? jobsDayText(businessClock(new Date(start), timeZone).day, businessClock(now, timeZone).day)
     : dayTime(start, timeZone, now);
 
-/** "Closed Dec 24, 4:00 PM · Originally scheduled for Dec 27" when done on another day (B627), else its start. */
+/** "Closed Dec 24, 4:00 PM, Originally scheduled for Dec 27" when done on another day (B627), else its start. */
 const whenFact = (job: JobListItem, timeZone: string, now: Date): string =>
   job.plannedStart
     ? t("jobs.panel.closedEarly", {
@@ -52,7 +52,7 @@ const whenFact = (job: JobListItem, timeZone: string, now: Date): string =>
     : startFact(job, timeZone, now);
 
 /**
- * "Car key · Today, 3:00 PM · about 1 hr · Dani Reyes"; the length only while the job is open.
+ * "Car key, Today, 3:00 PM, about 1 hr, Dani Reyes"; the length only while the job is open.
  * `otherBusiness`: the name of a business that isn't the page's, said first (B708).
  */
 export function panelFacts(
@@ -70,5 +70,5 @@ export function panelFacts(
     jobTechName(job),
   ]
     .filter((part) => part !== null)
-    .join(" · ");
+    .join(", ");
 }

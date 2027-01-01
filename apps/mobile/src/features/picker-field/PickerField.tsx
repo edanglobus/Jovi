@@ -3,7 +3,7 @@
 import { tokens } from "@jovi/shared";
 import { Button, ListRow, PressArea, radius, space, themed, useLook, WhiteCard } from "@jovi/ui";
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
-import { useState } from "react";
+import { type ReactElement, useState } from "react";
 import { Modal, Platform, Text, View } from "react-native";
 import { t } from "../../i18n";
 
@@ -21,11 +21,20 @@ type Props = {
   isRow?: boolean;
 };
 
-export function PickerField(props: Props) {
+type PickerProps = Pick<Props, "mode" | "value" | "minimum" | "onPick"> & {
+  /** Minutes between two times; left out: 15. Android always has every minute. */
+  step?: 1 | 15;
+};
+
+/** The phone's own picker: a press calls `open`, and `element` stands beside what was pressed. */
+export function usePhonePicker({ mode, value, minimum, onPick, step = 15 }: PickerProps): {
+  open: () => void;
+  element: ReactElement | null;
+} {
   const styles = useStyles();
   const look = useLook();
-  const { label, text, mode, value, error, minimum, onPick, isRow = false } = props;
   const [iosValue, setIosValue] = useState<Date | null>(null);
+  const close = () => setIosValue(null);
 
   const open = () => {
     if (Platform.OS === "ios") {
@@ -40,6 +49,40 @@ export function PickerField(props: Props) {
     });
   };
 
+  const element = iosValue ? (
+    <Modal animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
+      <View style={styles.sheet}>
+        <DateTimePicker
+          value={iosValue}
+          mode={mode}
+          display={mode === "date" ? "inline" : "spinner"}
+          minuteInterval={step}
+          themeVariant={look}
+          {...(minimum && { minimumDate: minimum })}
+          onValueChange={(_event, picked) => setIosValue(picked)}
+        />
+        <View style={styles.actions}>
+          <Button variant="tertiary" onPress={close}>
+            {t("newJob.cancel")}
+          </Button>
+          <Button
+            onPress={() => {
+              onPick(iosValue);
+              close();
+            }}
+          >
+            {t("newJob.done")}
+          </Button>
+        </View>
+      </View>
+    </Modal>
+  ) : null;
+  return { open, element };
+}
+
+export function PickerField({ label, text, error, isRow = false, ...picker }: Props) {
+  const styles = useStyles();
+  const { open, element } = usePhonePicker(picker);
   return (
     <View style={isRow ? null : styles.wrap}>
       {isRow ? (
@@ -58,38 +101,7 @@ export function PickerField(props: Props) {
           {error ? <Text style={styles.error}>{error}</Text> : null}
         </>
       )}
-      {iosValue ? (
-        <Modal
-          animationType="slide"
-          presentationStyle="pageSheet"
-          onRequestClose={() => setIosValue(null)}
-        >
-          <View style={styles.sheet}>
-            <DateTimePicker
-              value={iosValue}
-              mode={mode}
-              display={mode === "date" ? "inline" : "spinner"}
-              minuteInterval={15}
-              themeVariant={look}
-              {...(minimum && { minimumDate: minimum })}
-              onValueChange={(_event, picked) => setIosValue(picked)}
-            />
-            <View style={styles.actions}>
-              <Button variant="tertiary" onPress={() => setIosValue(null)}>
-                {t("newJob.cancel")}
-              </Button>
-              <Button
-                onPress={() => {
-                  onPick(iosValue);
-                  setIosValue(null);
-                }}
-              >
-                {t("newJob.done")}
-              </Button>
-            </View>
-          </View>
-        </Modal>
-      ) : null}
+      {element}
     </View>
   );
 }

@@ -19,6 +19,10 @@ export type ListRowProps = {
   avatar?: string;
   /** Badge or buttons. */
   end?: ReactNode;
+  /** In a phone's window everything stays on one line, without the avatar: a long name ends in three dots. */
+  isTight?: boolean;
+  /** At a computer the line stands beside the title, in a list of short ones. */
+  isInline?: boolean;
   /** Money in its own column; null keeps the column empty so rows line up. */
   amount?: string | null;
   /** Colors the amount: good news green, bad news red. The words must say it too. */
@@ -54,14 +58,16 @@ function Amount({ tone, children }: { tone: NewsTone | undefined; children: stri
 function Title({
   onOpen,
   isOpen,
+  isTight,
   children,
-}: Pick<ListRowProps, "onOpen" | "isOpen"> & { children: string }) {
+}: Pick<ListRowProps, "onOpen" | "isOpen" | "isTight"> & { children: string }) {
   if (!onOpen) return children;
   return (
     <button
       type="button"
       aria-current={isOpen || undefined}
-      className={ROW_BUTTON}
+      // A button is one box in its line: the line's three dots don't reach into it.
+      className={cn(ROW_BUTTON, isTight && "max-[600px]:max-w-full max-[600px]:truncate")}
       onClick={onOpen}
     >
       {children}
@@ -76,14 +82,16 @@ function RowEnd({
   amount,
   amountTone,
   onOpen,
+  isTight,
 }: {
-  [K in "end" | "amount" | "amountTone" | "onOpen"]: ListRowProps[K];
+  [K in "end" | "amount" | "amountTone" | "onOpen" | "isTight"]: ListRowProps[K];
 }) {
   if (!end && amount === undefined) return null;
   return (
     <div
       className={cn(
         "ms-auto flex max-w-full flex-wrap items-center justify-end gap-x-4 gap-y-1",
+        isTight && "max-[600px]:shrink-0 max-[600px]:flex-nowrap max-[600px]:gap-x-3",
         onOpen &&
           "pointer-events-none relative z-10 [&_a]:pointer-events-auto [&_button]:pointer-events-auto",
       )}
@@ -105,6 +113,8 @@ export function ListRow({
   amountTone,
   onOpen,
   isOpen = false,
+  isTight = false,
+  isInline = false,
 }: ListRowProps) {
   const timed = time !== undefined;
   return (
@@ -112,6 +122,8 @@ export function ListRow({
       className={cn(
         "m-0 box-border flex flex-wrap items-center gap-x-4 gap-y-2 border-0 border-t border-solid border-border-default flat:first:border-transparent px-4 @min-[400px]:px-6",
         timed ? "py-3.5" : "py-[11px]",
+        isInline && "wide:py-2",
+        isTight && "max-[600px]:flex-nowrap max-[600px]:gap-x-3 max-[600px]:[&_p]:truncate",
         onOpen && ["relative", isOpen ? "bg-bg-brand-subtle flat:bg-bg-brand-selected" : ROW_HOVER],
       )}
     >
@@ -122,12 +134,16 @@ export function ListRow({
       ) : null}
       {/* The title already says the name. */}
       {avatar ? (
-        <span aria-hidden="true" className="flex">
+        <span aria-hidden="true" className={cn("flex", isTight && "max-[600px]:hidden")}>
           <Avatar name={avatar} size="lg" />
         </span>
       ) : null}
       <div
-        className={cn("min-w-0 flex-1 wrap-anywhere", timed || avatar ? "basis-24" : "basis-40")}
+        className={cn(
+          "min-w-0 flex-1 wrap-anywhere",
+          timed || avatar ? "basis-24" : "basis-40",
+          isInline && "wide:flex wide:flex-wrap wide:items-baseline wide:gap-x-2.5",
+        )}
       >
         <p
           className={cn(
@@ -135,13 +151,13 @@ export function ListRow({
             timed ? "text-body-small" : "text-body",
           )}
         >
-          <Title onOpen={onOpen} isOpen={isOpen}>
+          <Title onOpen={onOpen} isOpen={isOpen} isTight={isTight}>
             {title}
           </Title>
         </p>
         {line ? <p className={cn("m-0 text-body-small", LINE_TONES[tone])}>{line}</p> : null}
       </div>
-      <RowEnd {...{ end, amount, amountTone, onOpen }} />
+      <RowEnd {...{ end, amount, amountTone, onOpen, isTight }} />
     </li>
   );
 }

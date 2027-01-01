@@ -84,7 +84,7 @@ export function subtitleText(invoice: Invoice, hasVersions: boolean, timeZone: s
     status === "sent" ? t("invoices.dueOnReceipt") : null,
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(", ");
 }
 
 /** The API's amounts, never added up here. */

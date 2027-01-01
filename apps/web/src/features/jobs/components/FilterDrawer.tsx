@@ -41,7 +41,6 @@ export function FilterDrawer({
   open,
   filters,
   techs,
-  views,
   count,
   onFilters,
   onReset,
@@ -50,8 +49,6 @@ export function FilterDrawer({
   open: boolean;
   filters: JobFilters;
   techs: Tech[];
-  /** In the new look (B910): in place of Status, with the views that have no pill. */
-  views?: { label: string; isOn: boolean; onPress: () => void }[];
   count: number;
   onFilters: (next: JobFilters) => void;
   onReset: () => void;
@@ -90,18 +87,14 @@ export function FilterDrawer({
           ))}
         </Group>
         <Group name={t("jobs.group.status")}>
-          {views
-            ? views.map(({ label, isOn, onPress }) => (
-                <Choice key={label} on={isOn} label={label} onPress={onPress} />
-              ))
-            : STATUS_CHOICES.map((status) => (
-                <Choice
-                  key={status}
-                  on={filters.status === status}
-                  label={t(`jobs.status.${status}`)}
-                  onPress={() => onFilters(withStatus(filters, status))}
-                />
-              ))}
+          {STATUS_CHOICES.map((status) => (
+            <Choice
+              key={status}
+              on={filters.status === status}
+              label={t(`jobs.status.${status}`)}
+              onPress={() => onFilters(withStatus(filters, status))}
+            />
+          ))}
         </Group>
         <Group name={t("jobs.group.tech")}>
           {techs.map((tech) => (

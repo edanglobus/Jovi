@@ -108,6 +108,8 @@ describe("one customer", () => {
       customerJobLook(job(1, parts), ZONE, NOW).end;
 
     expect(endOf({ amountCents: 15000 })).toEqual({ top: "$150" });
+    // With the tax on top, as the receipt says.
+    expect(endOf({ amountCents: 15000, taxCents: 1200 })).toEqual({ top: "$162" });
     expect(endOf({ amountCents: null, notPaid: priced })).toEqual({
       top: "$680",
       under: "Not paid",
@@ -118,6 +120,13 @@ describe("one customer", () => {
       underColor: "late",
     });
     expect(endOf({ status: "canceled", quotedPriceCents: 9000 })).toEqual({ under: "Canceled" });
+  });
+
+  it("Given the person's own job, then it says Owned by you and not their name (B964)", () => {
+    const own = job(1, { techId: "me", techName: "Olive Carter" });
+    expect(customerJobLook(own, ZONE, NOW, "me").line).toContain("Owned by you");
+    expect(customerJobLook(own, ZONE, NOW, "me").line).not.toContain("Olive");
+    expect(customerJobLook(own, ZONE, NOW, "someone").line).toContain("Olive");
   });
 
   it("Given a job of tomorrow, then it says that and not its date", () => {

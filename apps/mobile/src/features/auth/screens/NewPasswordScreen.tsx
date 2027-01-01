@@ -1,4 +1,4 @@
-import { Button, FormNote } from "@jovi/ui";
+import { Button, FieldCard, FormNote } from "@jovi/ui";
 import { Redirect } from "expo-router";
 import { t } from "../../../i18n";
 import { AuthScreen } from "../components/AuthScreen";
@@ -17,7 +17,23 @@ export function NewPasswordScreen() {
 function NewPassword({ name, sentAt }: { name: string; sentAt: Date }) {
   const reset = useNewPassword(name, sentAt);
   return (
-    <AuthScreen title={t("auth.newPassword.title")} subtitle={t("auth.newPassword.body")}>
+    <AuthScreen
+      title={t("auth.newPassword.title")}
+      subtitle={t("auth.newPassword.body")}
+      footer={
+        <>
+          {reset.error ? <FormNote tone="error">{reset.error}</FormNote> : null}
+          <Button
+            loading={reset.busy}
+            loadingLabel={t("working.saving")}
+            disabled={!reset.complete}
+            onPress={() => void reset.submit()}
+          >
+            {t("auth.newPassword.save")}
+          </Button>
+        </>
+      }
+    >
       <CodeStep
         digits={reset.digits}
         onChange={reset.change}
@@ -26,27 +42,20 @@ function NewPassword({ name, sentAt }: { name: string; sentAt: Date }) {
         resendIn={reset.wait ? t("auth.emailCode.resendIn", { time: reset.wait }) : null}
         onResend={() => void reset.resend()}
       />
-      <PasswordField
-        sending={reset.busy}
-        label={t("auth.newPassword.label")}
-        hint={t("auth.newPassword.helper")}
-        value={reset.password}
-        onChangeText={reset.changePassword}
-        error={reset.passwordError ?? undefined}
-        textContentType="newPassword"
-        autoComplete="new-password"
-        returnKeyType="go"
-        onSubmitEditing={() => void reset.submit()}
-      />
-      {reset.error ? <FormNote tone="error">{reset.error}</FormNote> : null}
-      <Button
-        loading={reset.busy}
-        loadingLabel={t("working.saving")}
-        disabled={!reset.complete}
-        onPress={() => void reset.submit()}
-      >
-        {t("auth.newPassword.save")}
-      </Button>
+      <FieldCard>
+        <PasswordField
+          sending={reset.busy}
+          label={t("auth.newPassword.label")}
+          hint={t("auth.newPassword.helper")}
+          value={reset.password}
+          onChangeText={reset.changePassword}
+          error={reset.passwordError ?? undefined}
+          textContentType="newPassword"
+          autoComplete="new-password"
+          returnKeyType="go"
+          onSubmitEditing={() => void reset.submit()}
+        />
+      </FieldCard>
     </AuthScreen>
   );
 }

@@ -66,7 +66,7 @@ export function paidBody(
   };
 }
 
-export const missingForPaid = (draft: PaidDraft) => missingForClose({ ...draft, other: false });
+export const missingForPaid = (draft: PaidDraft) => missingForClose(draft);
 
 /** The job was paid or changed by somebody else: nothing more to press here. */
 export const isPaidElsewhere = (code: string | null): boolean =>

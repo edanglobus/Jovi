@@ -39,11 +39,15 @@ export const dayTexts = {
   "day.ownNext": "Your job is {when}",
   "day.ownNow": "Your job is waiting for you",
   "day.calm": "Nothing needs you now",
+  /** A question or a balance still waits under it. */
+  "day.calmJobs": "No job needs you now",
   "day.next": "Next is {name} {when}",
   "day.nextNow": "Next is {name}",
   "day.underWay": { one: "{count} job is under way", other: "{count} jobs are under way" },
-  "day.allDone": { one: "Today's job is done", other: "All {count} jobs are done" },
-  "day.booked": "{amount} booked today",
+  "day.allDone": {
+    one: "{count} job done, {amount} booked",
+    other: "{count} jobs done, {amount} booked",
+  },
   "day.none": "No jobs today",
   "day.tiles": "Show only",
   "day.tile.needsTech": "Needs a tech",
@@ -59,6 +63,8 @@ export const dayTexts = {
   "day.notTakenYet": "Not taken yet",
   "day.take": "Take it",
   "day.you": "You",
+  /** Edan's words (B964): on a job, in place of a tech's name. An owner is no tech with a share. */
+  "day.ownedByYou": "Owned by you",
   "day.myJobs": "My jobs",
   "day.left": "{count} left",
   "day.sentTo": { one: "Sent to {count} tech", other: "Sent to {count} techs" },
@@ -73,8 +79,8 @@ export const dayTexts = {
   "day.comingUp": "Coming up",
   "day.jobs": { one: "{count} job", other: "{count} jobs" },
   "day.quiet": "No jobs ahead",
-  "day.quietName": "No jobs ahead, {name}",
-  "day.quietLine": "New ones can still come in until midnight.",
+  "day.quietMore": "New ones can still come in",
+  "day.quietLine": "We tell you if one does before midnight.",
   "day.notClosed": { one: "{count} job not closed", other: "{count} jobs not closed" },
   "day.fromYesterday": "From yesterday",
   "day.fromDay": "From {day}",
@@ -84,6 +90,9 @@ export const dayTexts = {
   "day.tech.dueAt": "Due at {place}",
   "day.tech.nextAt": "Next at {time}",
   "day.tech.freeNow": "Free now",
+  "day.tech.freeFrom": "Free from {time}",
+  "day.tech.freeShort": "Free {time}",
+  "day.tech.busy": "Busy now",
   "day.tech.off": "Not taking jobs",
   "day.tech.offThrough": "Off through {day}",
   "day.tech.lateTo": "{time} late to {name}",
@@ -234,6 +243,7 @@ export function dayCardWords(of: CardOf): DayCardWords {
   const { board, day, noJobsLine, tools } = of;
   const { t } = tools;
   const { now } = day;
+  const calm = board.needsYou.length > 0 ? "day.calmJobs" : "day.calm";
   switch (now.kind) {
     case "late":
       return lateCard(now.job, of);
@@ -256,16 +266,19 @@ export function dayCardWords(of: CardOf): DayCardWords {
       const when = whenWords(job, board, tools);
       const next = { name: dayCustomer(job) };
       return {
-        title: t("day.calm"),
+        title: t(calm),
         line: when ? t("day.next", { ...next, when }) : t("day.nextNow", next),
       };
     }
     case "underWay":
-      return { title: t("day.calm"), line: t("day.underWay", { count: now.jobs }) };
+      return { title: t(calm), line: t("day.underWay", { count: now.jobs }) };
     case "allDone":
       return {
-        title: t("day.allDone", { count: now.jobs }),
-        line: t("day.booked", { amount: dayMoneyText(board.totals.bookedCents) }),
+        title: t("day.quiet"),
+        line: t("day.allDone", {
+          count: now.jobs,
+          amount: dayMoneyText(board.totals.bookedCents),
+        }),
       };
     case "noJobs":
       return { title: t("day.none"), ...(noJobsLine && { line: noJobsLine }) };

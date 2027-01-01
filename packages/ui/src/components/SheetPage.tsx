@@ -11,7 +11,7 @@ export type SheetPageProps = {
   title: string;
   /** Over the title, only in the Servlex look: whose page it is. */
   mark?: ReactNode;
-  /** A whole sentence as the title ("Mike gives you $834.75"): smaller, so it keeps to one line. */
+  /** A whole sentence as the title ("Mike owes you $834.75"): smaller, so it keeps to one line. */
   isSentence?: boolean;
   /** A short state across from the title ("Draft saved"). */
   titleEnd?: string | undefined;

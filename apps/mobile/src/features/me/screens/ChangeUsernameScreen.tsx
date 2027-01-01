@@ -1,3 +1,4 @@
+import { FieldCard } from "@jovi/ui";
 import { AccountEditPage } from "../components/AccountEditPage";
 import { EditField, EditPassword } from "../components/EditField";
 import { useChangeUsername } from "../hooks/use-change-username";
@@ -8,19 +9,21 @@ export function ChangeUsernameScreen() {
   const [username, password] = view.fields;
   return (
     <AccountEditPage view={view} onSubmit={submit}>
-      <EditField
-        field={username}
-        onType={change}
-        textContentType="username"
-        autoComplete="username-new"
-        maxLength={30}
-      />
-      <EditPassword
-        field={password}
-        onType={change}
-        sending={view.button.sending}
-        onSubmitEditing={() => void submit()}
-      />
+      <FieldCard>
+        <EditField
+          field={username}
+          onType={change}
+          textContentType="username"
+          autoComplete="username-new"
+          maxLength={30}
+        />
+        <EditPassword
+          field={password}
+          onType={change}
+          sending={view.button.sending}
+          onSubmitEditing={() => void submit()}
+        />
+      </FieldCard>
     </AccountEditPage>
   );
 }

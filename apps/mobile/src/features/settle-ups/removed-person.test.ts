@@ -75,7 +75,7 @@ describe("Removed person on phone settle-ups", () => {
     expect(row.amount).toBe("$416.50");
     expect(grouped?.name).toBe("Removed person");
     expect(chips[1]).toEqual({ techId: DANI, label: "Removed person", selected: false });
-    expect(header.title).toBe("Removed person · Dec 7–12");
+    expect(header.title).toBe("Removed person, Dec 7–12");
     expect(header.subtitle).toBe("Removed person paid you $416.50");
     expect(totals.map((one) => one.label)).toContain("Removed person's share");
     expect(totals.map((one) => one.label)).toContain("Removed person paid you");

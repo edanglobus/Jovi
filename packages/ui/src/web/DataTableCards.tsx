@@ -89,7 +89,8 @@ function CardRow<Row extends object>({
   rowAction?: DataTableRowAction<Row> | undefined;
 }) {
   const { start, end, note, status } = content;
-  const action = rowAction?.forRow(row);
+  // Nothing hovers on a card: what it opens has the same button.
+  const action = rowAction?.isOnHover ? null : rowAction?.forRow(row);
   const hasNote = note !== undefined && note !== null;
   const hasStatus = status !== undefined && status !== null;
   return (

@@ -14,6 +14,7 @@ Where a screen is in two sections, the later one in this list wins:
 - [544:36](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=544-36): the colors of Today on the other pages, and two offers
 - [547:36](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=547-36): the second batch, approved the same day at 19:11 UTC: small
   questions, forms, picking, tooltips, swiping, My jobs (pictures 23 to 37)
+- [606:18](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=606-18): job sources, tips, customer places and codes, approved 2027-01-01
 - 541:36 was refused: blue cards, numbers and tiles on every page. Don't build from it
 
 | Picture                                 | Shows                                                                               |
@@ -56,6 +57,8 @@ Where a screen is in two sections, the later one in this list wins:
 | `35-questions-dark.webp`                | Eight of them in Dark                                                               |
 | `36-questions-and-side-panels-web.webp` | Questions, side panels and filters on the web                                       |
 | `37-account-and-details-web.webp`       | Getting in on the web, first day, loading, no connection                            |
+
+Approved later: `sources-tips-places/` (2027-01-01) has job sources, tips, customer places and codes, with its own rules.
 
 ## Rules
 
@@ -123,8 +126,8 @@ Where a screen is in two sections, the later one in this list wins:
   keep today's cards in the new colors
 - **Web Calendar** (B932): the arrows, Today and Day / Week stay over the seven days. The Week has the same solid jobs, a tech's head says when they are free.
   In a phone's window the list and the hours of the techs stay, in the same colors
-- **Customer pages and emails** (B918, B940): there is no invoice page and no receipt PDF, so "How to pay" and "Save the receipt" are not there. Some
-  emails have no first name or lines yet (B946). "Unsubscribe" keeps its word. An invite names the business, never who invited or the percent
+- **Customer pages and emails** (B918, B940): there is no invoice page and no receipt PDF, so "How to pay" and "Save the receipt" are not there. A receipt
+  has the job, the tax and the total, not every part, and the day a job is planned for stands with its hour (B946). "Unsubscribe" keeps its word. An invite names the business, never who invited or the percent
 - "What a customer said" needs reviews in the app, and there are none. It is left out until they exist
 - Inventory, Invoices, Price list, Expenses, My van and stock parts show the look only. They are not approved to build
 - The second batch shows a few things the app can't do yet: many jobs or invoices at once, and several kinds of work on the first day. They need the API

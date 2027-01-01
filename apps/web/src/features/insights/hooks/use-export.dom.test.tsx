@@ -219,7 +219,7 @@ describe("export hook with the compare ask", () => {
         base64: "UEsDBA==",
       },
     ]);
-    expect(renders.at(-1)?.banner?.title).toBe("Downloaded 246 jobs · $31,370.00");
+    expect(renders.at(-1)?.banner?.title).toBe("Downloaded 246 jobs, $31,370.00");
   });
 
   it('CE13. Given an export is running, when the page shows, then it is "Exporting…" and off, and a second press starts no second run', async () => {

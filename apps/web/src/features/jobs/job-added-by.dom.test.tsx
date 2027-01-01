@@ -33,7 +33,7 @@ const madeBy = (
   at = NOW,
 ): Partial<JobDetail> => ({ timeline: [{ fromStatus: null, toStatus, byName, at }] });
 const ADDED = madeBy("accepted", "Dani Reyes");
-const TODAY = "Dani Reyes · Today, 2:10 PM";
+const TODAY = "Dani Reyes, Today, 2:10 PM";
 
 /** Opens Omar's accepted job; gives its Details line by line and its History. */
 async function openJob(parts: Partial<JobDetail>) {
@@ -52,7 +52,7 @@ beforeEach(() => {
 afterEach(tearDown);
 
 describe("who added the job", () => {
-  it('Given an added job, when its panel opens, then Details says "Added by" with "Dani Reyes · Today, 2:10 PM" in the business time zone', async () => {
+  it('Given an added job, when its panel opens, then Details says "Added by" with "Dani Reyes, Today, 2:10 PM" in the business time zone', async () => {
     const { details } = await openJob(ADDED);
 
     // Copy all is on the title's line (B789).
@@ -62,7 +62,7 @@ describe("who added the job", () => {
   it("Given it was added on another day, then the date shows in place of Today", async () => {
     const { details } = await openJob(madeBy("accepted", "Dani Reyes", "2026-12-19T20:10:00.000Z"));
 
-    expect(details).toContain("Dani Reyes · Dec 19, 2:10 PM");
+    expect(details).toContain("Dani Reyes, Dec 19, 2:10 PM");
   });
 
   it('Given an added job, then History says "Added by Dani Reyes" and not "Created by"', async () => {
@@ -75,7 +75,7 @@ describe("who added the job", () => {
   it('Given the person who added it has no name now, then Details says "A tech" and History "Added by a tech"', async () => {
     const { details, history } = await openJob(madeBy("accepted", null));
 
-    expect(details).toContain("A tech · Today, 2:10 PM");
+    expect(details).toContain("A tech, Today, 2:10 PM");
     expect(history).toContain("Added by a tech");
   });
 

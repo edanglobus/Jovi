@@ -12,6 +12,8 @@ export type BluePageProps = {
   line: string;
   /** Smaller, under it: who gives whom, or that it waits for signal. A change is read aloud. */
   notes?: readonly string[];
+  /** Under it all, in one light card: the cash with them, and whose it is. */
+  rows?: readonly { label: string; value: string }[];
   action: { label: string; onPress: () => void };
   insets: { top: number; bottom: number };
 };
@@ -19,8 +21,10 @@ export type BluePageProps = {
 const LOGO = 112;
 const END = 16;
 
-export function BluePage({ title, line, notes = [], action, insets }: BluePageProps) {
-  useAnnounce([title, line, ...notes].join(". "));
+export function BluePage({ title, line, notes = [], rows = [], action, insets }: BluePageProps) {
+  useAnnounce(
+    [title, line, ...notes, ...rows.map(({ label, value }) => `${label}, ${value}`)].join(". "),
+  );
   return (
     <View className="flex-1 bg-day-middle">
       <DayBlue />
@@ -44,6 +48,7 @@ export function BluePage({ title, line, notes = [], action, insets }: BluePagePr
               </Text>
             ))}
           </View>
+          {rows.length > 0 ? <Rows rows={rows} /> : null}
         </View>
       </ScrollView>
       <View className="px-4 pt-3" style={{ paddingBottom: insets.bottom + END }}>
@@ -57,6 +62,23 @@ export function BluePage({ title, line, notes = [], action, insets }: BluePagePr
           </Text>
         </DimmingPressable>
       </View>
+    </View>
+  );
+}
+
+function Rows({ rows }: { rows: NonNullable<BluePageProps["rows"]> }) {
+  return (
+    <View className="self-stretch rounded-sheet border border-day-track bg-day-track/40 px-4">
+      {rows.map(({ label, value }, index) => (
+        <View
+          key={label}
+          accessible
+          className={`flex-row items-center justify-between gap-3 py-3 ${index > 0 ? "border-t border-day-track" : ""}`}
+        >
+          <Text className="min-w-0 shrink font-sans text-body-small text-day-soft">{label}</Text>
+          <Text className="font-sans text-body font-[600] tabular-nums text-day-text">{value}</Text>
+        </View>
+      ))}
     </View>
   );
 }

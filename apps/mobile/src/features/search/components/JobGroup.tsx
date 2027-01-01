@@ -4,7 +4,7 @@ import { Button, GroupCard, JobRow as JobLine, ListRow, StepGroup } from "@jovi/
 import { memo } from "react";
 import { t } from "../../../i18n";
 import { useIsNewLook } from "../../appearance";
-import type { JobRow, JobRowGroup, RowButton } from "../jobs-tab";
+import type { JobRow, JobRowGroup, RowButton, RowSwipe } from "../jobs-tab";
 
 /** The two looks stand side by side until B920 (ADR 0028). Drawn again only when its own jobs change: a letter in the search box leaves it alone. */
 export const JobGroup = memo(function JobGroup(props: GroupProps) {
@@ -19,9 +19,10 @@ type GroupProps = {
   onToggle: (() => void) | null;
   onOpen: (row: JobRow) => void;
   onButton: (button: RowButton) => void;
+  onSwipe: (swipe: RowSwipe) => void;
 };
 
-function NewGroup({ group, isClosed, onToggle, onOpen, onButton }: GroupProps) {
+function NewGroup({ group, isClosed, onToggle, onOpen, onButton, onSwipe }: GroupProps) {
   const { title, count, color, end, rows, isFinished } = group;
   const jobs = count === undefined ? undefined : t("day.jobs", { count: Number(count) });
   return (
@@ -44,6 +45,12 @@ function NewGroup({ group, isClosed, onToggle, onOpen, onButton }: GroupProps) {
           <JobLine
             key={row.id}
             {...row.look}
+            swipe={row.swipe.map((one) => ({
+              id: one.id,
+              label: one.label,
+              icon: one.icon,
+              onPress: () => onSwipe(one),
+            }))}
             onPress={row.opens ? () => onOpen(row) : undefined}
             action={
               button

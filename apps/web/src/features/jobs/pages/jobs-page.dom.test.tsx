@@ -820,14 +820,14 @@ describe("jobs page job detail (B157)", () => {
       "No hot water since last night. Has a dog.",
       "Google",
       "History",
-      "Accepted · Dani",
+      "Accepted, Dani",
       "2:40 PM",
       "Created by Avi",
       "2:36 PM",
     ]) {
       expect(text).toContain(part);
     }
-    expect(text.indexOf("Accepted · Dani")).toBeLessThan(text.indexOf("Created by Avi"));
+    expect(text.indexOf("Accepted, Dani")).toBeLessThan(text.indexOf("Created by Avi"));
   });
 
   it('Given no customer.view (customer null), when the panel shows, then it reads "No access to customer details"', async () => {
@@ -1295,7 +1295,7 @@ describe("jobs page job drawer extras (B255)", () => {
       });
       expect(techs()).toHaveLength(2);
       expect(first?.text).toMatch(/Dani.*Free/);
-      expect(second?.text).toMatch(/Mike.*Busy until 5:30 PM/);
+      expect(second?.text).toMatch(/Mike.*Free from 5:30 PM/);
       expect([first?.assign.disabled, second?.assign.disabled]).toEqual([false, false]);
     });
 
@@ -1862,7 +1862,7 @@ describe("jobs page drill (B266)", () => {
     await openAt("/jobs?month=2026-11&payment=cash");
 
     const asked = lastSearch();
-    expect(shown()).toContain("Cash · November 2026");
+    expect(shown()).toContain("Cash, November 2026");
     expect(asked.paymentMethods).toEqual(["cash"]);
     expect(asked).toMatchObject(NOVEMBER);
     expect("from" in asked || "to" in asked).toBe(false);
@@ -1873,14 +1873,14 @@ describe("jobs page drill (B266)", () => {
   it("[J6] Given /jobs?month=2026-11&weekday=6, when the jobs page opens, then the list asks for weekday 6", async () => {
     await openAt("/jobs?month=2026-11&weekday=6");
 
-    expect(shown()).toContain("Saturday · November 2026");
+    expect(shown()).toContain("Saturday, November 2026");
     expect(lastSearch().weekdays).toEqual([6]);
   });
 
   it("[J7] Given the chip, when × is pressed, then the page goes to /jobs and asks without the drill", async () => {
     await openAt("/jobs?month=2026-11&payment=cash");
 
-    await press(button("Remove Cash · November 2026"));
+    await press(button("Remove Cash, November 2026"));
 
     expect(router.state.location.pathname).toBe("/jobs");
     expect(router.state.location.search).toEqual({});
@@ -2042,28 +2042,28 @@ describe("jobs page Resend to (B297)", () => {
     expect(names).toEqual(["Dani", "Mike", "Carlos", "Sara"]);
   });
 
-  it('Given Dani\'s open offer was sent 12 minutes ago, when her row shows, then it reads "Has the offer · sent 12 min ago"', async () => {
+  it('Given Dani\'s open offer was sent 12 minutes ago, when her row shows, then it reads "Has the offer, sent 12 min ago"', async () => {
     await openResendTo();
 
     const row = rowFor("Dani");
 
-    expect(words(row as HTMLElement)).toContain("Has the offer · sent 12 min ago");
+    expect(words(row as HTMLElement)).toContain("Has the offer, sent 12 min ago");
   });
 
-  it('Given Carlos has no offer and no clash, when his row shows, then it reads "Free then · gets a new offer"', async () => {
+  it('Given Carlos has no offer and no clash, when his row shows, then it reads "Free then, gets a new offer"', async () => {
     await openResendTo();
 
     const row = rowFor("Carlos");
 
-    expect(words(row as HTMLElement)).toContain("Free then · gets a new offer");
+    expect(words(row as HTMLElement)).toContain("Free then, gets a new offer");
   });
 
-  it('Given Sara has a job 4:00 to 5:30 PM that meets this job, when her row shows, then it reads "Busy then · 4:00–5:30 PM" and she can be picked', async () => {
+  it('Given Sara has a job 4:00 to 5:30 PM that meets this job, when her row shows, then it reads "Busy then, 4:00–5:30 PM" and she can be picked', async () => {
     await openResendTo();
 
     await pick("Sara");
 
-    expect(words(rowFor("Sara") as HTMLElement)).toContain("Busy then · 4:00–5:30 PM");
+    expect(words(rowFor("Sara") as HTMLElement)).toContain("Busy then, 4:00–5:30 PM");
     expect(boxOf("Sara")?.disabled).toBe(false);
     expect(boxOf("Sara")?.checked).toBe(true);
   });

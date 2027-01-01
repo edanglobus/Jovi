@@ -196,6 +196,7 @@ describe("GET /v1/jobs/{jobId}", () => {
         scheduledAt: null,
         createdAt: "2026-12-18T14:36:00.000Z",
         nextTimeNote: null,
+        cancelReason: null,
         thanks: null,
         lateSince: null,
         techPhone: null,

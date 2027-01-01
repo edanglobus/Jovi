@@ -55,10 +55,18 @@
   .settings-tabs a {
     padding-inline: 12px;
   }
-}
 
-@media (width < 600px) {
+  /* One line that moves sideways; the next tab is cut, so it shows. */
+  [data-new-look="on"] .settings-tabs {
+    flex-wrap: nowrap;
+    max-inline-size: 100%;
+    box-sizing: border-box;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
   [data-new-look="on"] .settings-tabs a {
+    flex: none;
     padding-inline: 12px;
   }
 }

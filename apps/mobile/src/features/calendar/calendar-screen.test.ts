@@ -35,7 +35,7 @@ describe("way in", () => {
     const layout = read("app/_layout.tsx");
     const line = layout.split("<Stack.Screen").find((one) => one.includes('name="calendar"')) ?? "";
 
-    expect(jobsTab()).toMatch(/titleAction=\{\s*<CalendarButton\b/);
+    expect(jobsTab()).toMatch(/titleAction=\{[\s\S]*<ChooseButton\b[\s\S]*<CalendarButton\b/);
     expect(button).toContain("canOpenCalendar(");
     expect(button).toMatch(/<IconButton\b[\s\S]*icon="calendar"/);
     expect(jobsTab() + button).toMatch(/\.push\((?:"\/calendar"|calendarRoute)\)/);

@@ -19,6 +19,9 @@ export type SettleDialog = {
   body: string;
   confirm: string;
   cancel: string;
+  /** The new look says the amount in the title, so the button has only who paid, and a line says what it does. */
+  shortConfirm: string;
+  hint: string;
   /** Once it is settled: "You and Dani are square". */
   square: string;
 };
@@ -41,6 +44,8 @@ export function settleDialog(tech: {
     body: t(`money.settle.${side}.body`, { name }),
     confirm: t(`money.settle.${side}.confirm`, { first, amount }),
     cancel: t("money.settle.cancel"),
+    shortConfirm: t(`money.settle.${side}.short`, { first }),
+    hint: t(`money.settle.${side}.hint`, { first }),
     square: t("money.settle.square", { first }),
   };
 }

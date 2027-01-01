@@ -325,7 +325,7 @@ describe("pick", () => {
     if (state.kind !== "added") throw new Error("not added");
     expect(s.phone.kept).toEqual([state.uri]);
     expect(s.phone.files.has(state.uri)).toBe(true);
-    expect(photoLine(state.sizeBytes, false)).toBe("Tap to see it · 1 KB");
+    expect(photoLine(state.sizeBytes, false)).toBe("Press to see it, 1 KB");
   });
 
   it("Given the tech chooses a photo from photos, when it is picked, then it is shrunk and kept on the phone and the step shows Photo added", async () => {
@@ -447,12 +447,12 @@ describe("pick", () => {
     expect(s.phone.files.has(added.uri)).toBe(false);
   });
 
-  it('Given a kept photo of 194,560 bytes, when its line is shown, then it reads "Tap to see it · 190 KB"', async () => {
+  it('Given a kept photo of 194,560 bytes, when its line is shown, then it reads "Press to see it, 190 KB"', async () => {
     const { photoLine } = await closePhoto();
 
     const line = photoLine(194_560, false);
 
-    expect(line).toBe("Tap to see it · 190 KB");
+    expect(line).toBe("Press to see it, 190 KB");
   });
 });
 
@@ -630,7 +630,7 @@ describe("photo lost at close", () => {
 });
 
 describe("offline", () => {
-  it('Given a photo was added and the split preview is offline, when Check and close shows, then the card reads "Waits to upload · 190 KB" and the offline note shows', async () => {
+  it('Given a photo was added and the split preview is offline, when Check and close shows, then the card reads "Waits to upload, 190 KB" and the offline note shows', async () => {
     const { photoLine, showOfflineNote } = await closePhoto();
     const added = {
       kind: "added" as const,
@@ -642,7 +642,7 @@ describe("offline", () => {
     const line = photoLine(added.sizeBytes, true);
     const note = showOfflineNote(added as never, { kind: "offline" });
 
-    expect(line).toBe("Waits to upload · 190 KB");
+    expect(line).toBe("Waits to upload, 190 KB");
     expect(note).toBe(true);
   });
 
