@@ -80,7 +80,7 @@ const closes = () =>
 const typed = () => ({
   amount: field("Price")?.value,
   method: picked().includes("Cash"),
-  parts: panel().includes("1 part · $12.00"),
+  parts: panel().includes("1 part, $12.00"),
 });
 const QUESTION = "Check the numbers first.";
 const question = () =>
@@ -285,7 +285,7 @@ describe("closing", () => {
     expect(stayed).toBe(true);
     expect(dialog()).toBeNull();
     const banner = words(host.querySelector('[role="alert"]'));
-    expect(banner).toContain(`${row.jobType.name} · #${row.number}`);
+    expect(banner).toContain(`${row.jobType.name}, #${row.number}`);
     expect(banner).toContain("Something went wrong. Open the job to see if it closed.");
   });
 

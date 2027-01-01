@@ -285,7 +285,7 @@ describe("the panel", () => {
     await openAt(urlIn(B, nora));
 
     // 23:15 UTC: 5:15 PM in A's Chicago. Its history starts at 19:48 UTC: 1:48 PM there.
-    expect(facts()).toMatch(/^Bell Locks · Rekey, 2 locks · Today, 3:15 PM · /);
+    expect(facts()).toMatch(/^Bell Locks, Rekey, 2 locks, Today, 3:15 PM, /);
     expect(words(dialog())).toContain("11:48 AM");
     expect(words(dialog())).not.toMatch(/5:15 PM|\b1:48 PM/);
   });
@@ -296,7 +296,7 @@ describe("the panel", () => {
     await openAt(urlIn(B, nora));
 
     expect(title()).toBe("Nora Bell");
-    expect(facts()).toMatch(/^Rekey, 2 locks · Today, 3:15 PM · /);
+    expect(facts()).toMatch(/^Rekey, 2 locks, Today, 3:15 PM, /);
   });
 
   it("Given B's job is open, when a tech is assigned in it, then the call names B", async () => {
@@ -327,7 +327,7 @@ describe("the panel", () => {
 
     const banner = [...host.querySelectorAll('[role="alert"]')].map(words).join(" ");
     expect(closed).toBeNull();
-    expect(banner).toContain(`${ASSIGN_FAILED} · #${nora.number}`);
+    expect(banner).toContain(`${ASSIGN_FAILED}, #${nora.number}`);
     expect(banner).toContain(JOB_CHANGED);
   });
 

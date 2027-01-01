@@ -1445,7 +1445,7 @@ describe("text of a job (B524)", () => {
   });
 
   it('Given letters of other languages, emoji and "·", when they are in any of these fields, then they pass', () => {
-    const text = "José Иван דנה محمد 王芳 👩‍🔧 · 4B";
+    const text = "José Иван דנה محمد 王芳 👩‍🔧, 4B";
     const shared = { address: text, notes: text, customFields: { vehicle_make: text } };
 
     const created = routes.createJob?.({ ...shared, customerName: text }).data;

@@ -80,7 +80,6 @@ const cardOf = (row: ArchiveRow): DataTableCard => ({
     profit: row.profit,
     jobs: row.jobsLine,
     average: row.average,
-    vsPrev: row.vsPrev,
   }),
 });
 

@@ -92,7 +92,7 @@ const jobLine = (job: CalendarJob): string =>
 
 /** Its line, after "Originally Dec 27" when it was done early (B627): the end of a line is cut. */
 const fullLine = (job: CalendarJob, timeZone: string): string =>
-  [originalText(job, timeZone), jobLine(job)].filter(Boolean).join(" · ");
+  [originalText(job, timeZone), jobLine(job)].filter(Boolean).join(", ");
 
 const isFinished = ({ status }: CalendarJob) => status === "done" || status === "canceled";
 const upperFirst = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
@@ -136,7 +136,7 @@ function lateText(job: CalendarJob, { calendar, now }: Seen): string | undefined
   });
 }
 
-/** "Urgent · Offered to 2 techs", while the job is open. */
+/** "Urgent, Offered to 2 techs", while the job is open. */
 function noteText(job: CalendarJob): string | undefined {
   if (job.status === "done" || job.status === "canceled") return undefined;
   const parts: string[] = [];
@@ -144,7 +144,7 @@ function noteText(job: CalendarJob): string | undefined {
   if (job.status === "offered" && job.offeredTo > 0) {
     parts.push(t("calendar.job.offeredTo", { count: job.offeredTo }));
   }
-  return parts.length > 0 ? parts.join(" · ") : undefined;
+  return parts.length > 0 ? parts.join(", ") : undefined;
 }
 
 function moveOf(job: CalendarJob, { opener }: JobActions): CalendarMove | undefined {
@@ -393,7 +393,7 @@ function cardOf(job: CalendarJob, seen: Seen, actions: JobActions): CalendarCard
       ? blockTime(job, calendar.timeZone)
       : [timeText(new Date(job.start), calendar.timeZone), originalText(job, calendar.timeZone)]
           .filter((part) => part !== null)
-          .join(" · "),
+          .join(", "),
     status: headStatus(job),
     look: look === "active" ? "taken" : look,
     late: isLate(job, now) ? t("calendar.job.late") : undefined,

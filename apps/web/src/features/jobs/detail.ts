@@ -11,7 +11,7 @@ export function customFieldText(value: CustomFieldList[number]["value"]): string
   return String(value);
 }
 
-/** "Dani Reyes · Today, 2:10 PM" on a job a tech added (B438), else null. */
+/** "Dani Reyes, Today, 2:10 PM" on a job a tech added (B438), else null. */
 export function addedByText(job: JobDetail, timeZone: string, now: Date): string | null {
   const added = addedByTech(job.timeline);
   if (added === null) return null;

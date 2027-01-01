@@ -137,7 +137,7 @@ export function historyRow(item: JobListItem, timeZone: string): HistoryRow {
       item.status === "canceled" ? t("status.canceled") : null,
     ]
       .filter((part) => part !== null)
-      .join(" · "),
+      .join(", "),
     amount: owedAmount(item) ?? (item.amountCents === null ? "" : wholeDollars(item.amountCents)),
   };
 }

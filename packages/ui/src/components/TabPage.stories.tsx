@@ -26,7 +26,7 @@ export const Full: StoryObj = {
     <View style={FULL}>
       <TabPage
         title="Today"
-        subtitle="4 jobs · $895 booked"
+        subtitle="4 jobs, $895 booked"
         topInset={59}
         start={<Logo label="Servlex" mark={mark} collapsed />}
         end={
@@ -36,8 +36,8 @@ export const Full: StoryObj = {
         }
       >
         <GroupCard title="Later today">
-          <ListRow title="Linda Park · Smart lock install" line="1:30 PM · Carlos" />
-          <ListRow title="Grace Kim · Lock change" line="3:00 PM · Mike" />
+          <ListRow title="Linda Park, Smart lock install" line="1:30 PM, Carlos" />
+          <ListRow title="Grace Kim, Lock change" line="3:00 PM, Mike" />
         </GroupCard>
       </TabPage>
     </View>
@@ -86,9 +86,9 @@ export const WithBackground: StoryObj = {
             {title}
             {["Now", "Later today", "Tomorrow", "Done today"].map((group) => (
               <GroupCard key={group} title={group}>
-                <ListRow title="Grace Kim · Lock change" line="3:00 PM · Mike" />
-                <ListRow title="Linda Park · Rekey" line="4:30 PM · Carlos" />
-                <ListRow title="Owen Clark · House lockout" line="6:00 PM · Mike" />
+                <ListRow title="Grace Kim, Lock change" line="3:00 PM, Mike" />
+                <ListRow title="Linda Park, Rekey" line="4:30 PM, Carlos" />
+                <ListRow title="Owen Clark, House lockout" line="6:00 PM, Mike" />
               </GroupCard>
             ))}
           </ScrollView>
@@ -106,7 +106,7 @@ export const WithBack: StoryObj = {
     <View style={FULL}>
       <TabPage
         title="Team"
-        subtitle="Bright Home Services · 3 techs"
+        subtitle="Bright Home Services, 3 techs"
         topInset={59}
         back={{ label: "Me", onPress: noop }}
         end={<Button size="md">Invite</Button>}

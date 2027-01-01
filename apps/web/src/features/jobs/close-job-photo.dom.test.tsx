@@ -560,7 +560,7 @@ describe("photo: whose job it was", () => {
     await wait(50);
 
     const banner = words(host.querySelector('[role="alert"]'));
-    expect(banner).toContain(`${row.jobType.name} · #${row.number}`);
+    expect(banner).toContain(`${row.jobType.name}, #${row.number}`);
     expect(banner).toContain(CHANGED);
   });
 

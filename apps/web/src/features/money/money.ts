@@ -202,7 +202,7 @@ export type HistoryRow = {
   id: string;
   techId: string;
   name: string;
-  /** "Closed Dec 5, 2026 · 14 lines", the card's one line. */
+  /** "Closed Dec 5, 2026, 14 lines", the card's one line. */
   closed: string;
   date: string;
   /** "14 lines", under the date in the table. */
@@ -241,7 +241,7 @@ export function historyRows(
     });
 }
 
-/** The settlement drawer's title: "Dani · Dec 5, 2026". */
+/** The settlement drawer's title: "Dani, Dec 5, 2026". */
 export const settlementTitle = (name: string, closedAt: string, timeZone: string): string =>
   t("money.settlement.title", { name, date: day(closedAt, timeZone) });
 

@@ -107,7 +107,7 @@ describe("opening the form", () => {
     expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
     expect(dialog()?.getAttribute("aria-modal")).toBe("true");
     expect(words(dialog()?.querySelector("h2"))).toBe("Close the job");
-    expect(words(backLink())).toBe(`Omar Haddad · #${row.number}`);
+    expect(words(backLink())).toBe(`Omar Haddad, #${row.number}`);
     const writes = api.sent.filter(({ method }) => method !== "get").map(({ id }) => id);
     expect(writes).toEqual(["previewJobClose"]);
   });
@@ -132,7 +132,7 @@ describe("opening the form", () => {
         "Zelle",
         "Bright Home has it",
       ]);
-      expect(panel()).toContain("1 part · $12.00");
+      expect(panel()).toContain("1 part, $12.00");
     },
   );
 
@@ -295,7 +295,7 @@ describe("parts", () => {
     await press(closeButton());
 
     const line = { name: "Deadbolt", quantity: 3, costCents: 1_920, paidBy: "tech" };
-    expect(row).toContain("1 part · $19.20");
+    expect(row).toContain("1 part, $19.20");
     expect(lastPreview()?.parts).toEqual([line]);
     expect(sentTo("closeJob")[0]?.input.body?.parts).toEqual([line]);
   });
@@ -310,12 +310,12 @@ describe("parts", () => {
 
     await press(lastNamed("One more"));
     await wait(400);
-    const more = { text: panel().includes("2 parts · $10.40"), costs: costs() };
+    const more = { text: panel().includes("2 parts, $10.40"), costs: costs() };
     await press(lastNamed("Remove"));
     await wait(400);
 
     expect(more).toEqual({ text: true, costs: [640, 400] });
-    expect(panel()).toContain("1 part · $6.40");
+    expect(panel()).toContain("1 part, $6.40");
     expect(costs()).toEqual([640]);
   });
 

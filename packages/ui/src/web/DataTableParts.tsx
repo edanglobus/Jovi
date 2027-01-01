@@ -117,7 +117,7 @@ export function BandText<Row extends object>({
     </span>
   );
   return (
-    <span className="flex items-center justify-between gap-3">
+    <span className="flex items-center justify-between gap-3 flat:phone:px-1">
       {note ? (
         // With no room the note goes under the title.
         <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2.5 wrap-anywhere">

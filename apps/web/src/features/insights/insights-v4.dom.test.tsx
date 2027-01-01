@@ -72,7 +72,7 @@ const open = (at = "/insights") => openPage(PAGES, at);
 const exportButton = () =>
   button("Export to Excel") ?? button("Exporting…") ?? button("Building file…");
 const payrollButton = () =>
-  button("Export payroll", payroll()) ?? button("Exporting…", payroll() ?? undefined);
+  button("Export tech pay", payroll()) ?? button("Exporting…", payroll() ?? undefined);
 const isOff = (one: HTMLButtonElement | undefined) => one?.disabled;
 
 beforeEach(startPage);
@@ -139,7 +139,7 @@ describe("technician payroll in v4", () => {
     expect(cells(tableRow("Bea", payroll())).at(-1)).toBe("−$3.50");
   });
 
-  it("Given Export payroll is pressed, then `exportTechPay` gets the same month and business as before; given an export running, then the button is off", async () => {
+  it("Given Export tech pay is pressed, then `exportTechPay` gets the same month and business as before; given an export running, then the button is off", async () => {
     await open("/insights?month=2026-10");
     const looks = isSecondary(payrollButton());
     await press(payrollButton());
@@ -157,7 +157,7 @@ describe("technician payroll in v4", () => {
     ]);
   });
 
-  it("Given no connection, then Export payroll is off", async () => {
+  it("Given no connection, then Export tech pay is off", async () => {
     await open();
 
     await goOffline();
@@ -167,7 +167,7 @@ describe("technician payroll in v4", () => {
     expect(offline).toBe(true);
   });
 
-  it("Given no tech line, then Export payroll is off", async () => {
+  it("Given no tech line, then Export tech pay is off", async () => {
     api.answers.getTechPay = () => ok({ ...payValue("2026-11"), techs: [] });
 
     await open();
@@ -176,9 +176,8 @@ describe("technician payroll in v4", () => {
   });
 
   it("Given loading, failed or no tech pay, then the card keeps its title with the same words as before", async () => {
-    const name = "Monthly technician payroll";
-    const line =
-      "November 2026 · Each tech's share from the percent split, after parts are paid back";
+    const name = "What each tech earned";
+    const line = "November 2026, Their share of each job, after parts are paid back.";
     const head = () => texts(card(name)).slice(0, 2);
     api.answers.getTechPay = never;
     await open();
@@ -232,7 +231,7 @@ describe("insights exports in v4", () => {
       await open(at);
       const looks = isSecondary(exportButton());
       await press(exportButton());
-      const done = banner("Downloaded 142 jobs · $18,420.00") !== undefined;
+      const done = banner("Downloaded 142 jobs, $18,420.00") !== undefined;
       const files = [...downloads];
       api.answers[route] = () => failed("internal");
       await press(exportButton());
@@ -400,7 +399,7 @@ describe("insights permissions in v4", () => {
     },
   );
 
-  it("Given no `export.run`, then no export button; given `export.run` with no `job.view_all`, then only Export payroll", async () => {
+  it("Given no `export.run`, then no export button; given `export.run` with no `job.view_all`, then only Export tech pay", async () => {
     await open();
     const owner = [isSecondary(exportButton()), isSecondary(payrollButton())];
     const seen: unknown[] = [];

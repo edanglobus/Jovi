@@ -14,7 +14,7 @@ import { useId, useState } from "react";
 import { t } from "../../../i18n";
 import { lineText } from "../../ui";
 
-/** "Text · Required" */
+/** "Text, Required" */
 const answerLine = ({ type, options, required }: TypedQuestion): string =>
   t("settings.jobTypes.questionLine", {
     answer: t(`settings.jobTypes.answer.${type}`, { options: (options ?? []).join(", ") }),

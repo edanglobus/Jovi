@@ -851,7 +851,7 @@ describe("Permissions", () => {
       tech.accessToken,
     ];
     const refuse = async () => {
-      throw new Error(`Lockout · Brooklyn ${secrets.join(" ")}`);
+      throw new Error(`Lockout, Brooklyn ${secrets.join(" ")}`);
     };
     const device = fakePushDevice();
     device.clearResponse = refuse;

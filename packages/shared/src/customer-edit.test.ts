@@ -140,7 +140,7 @@ describe("propertyChoices", () => {
 
 describe("customerListName", () => {
   it.each([
-    ["Maria Lopez", "Lopez Homes", "Maria Lopez · Lopez Homes"],
+    ["Maria Lopez", "Lopez Homes", "Maria Lopez, Lopez Homes"],
     ["Maria Lopez", null, "Maria Lopez"],
     [null, "Lopez Homes", "Lopez Homes"],
     [null, null, null],

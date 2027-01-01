@@ -47,7 +47,7 @@ describe("a job's page, in words", () => {
     expect(closedJobLine({ timeline }, later, t)).toBe("Closed today, 2:10 PM, by Dana Stone");
     const notPaid = { amountCents: null, taxBasisPoints: null, taxCents: null, totalCents: null };
     expect(closedJobLine({ timeline, notPaid }, later, t)).toBe(
-      "Not paid · Closed today, 2:10 PM, by Dana Stone",
+      "Not paid, Closed today, 2:10 PM, by Dana Stone",
     );
     expect(jobLine("done", jobStepTimes(timeline), later, t)?.steps[3]?.time).toBe("2:10");
   });

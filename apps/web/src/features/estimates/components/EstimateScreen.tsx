@@ -125,7 +125,7 @@ export function EstimateScreen({
   );
 }
 
-/** "Version 2 · Job number 1042 · Sarah Miller · Smart lock install"; the version once there are two. */
+/** "Version 2, Job number 1042, Sarah Miller, Smart lock install"; the version once there are two. */
 function subtitle(job: JobDetail, shown: Estimate | null, held: HeldEstimate): string {
   const hasVersions = (held.newest?.version ?? 1) > 1;
   return [
@@ -135,7 +135,7 @@ function subtitle(job: JobDetail, shown: Estimate | null, held: HeldEstimate): s
     job.jobType.name,
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(", ");
 }
 
 function HeaderActions({

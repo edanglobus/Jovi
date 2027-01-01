@@ -250,9 +250,9 @@ describe("the job beside the list", () => {
     const offered = lines();
 
     expect(moved).toHaveLength(3);
-    expect(moved[0]).toContain("On the way · Carlos Mendez");
+    expect(moved[0]).toContain("On the way, Carlos Mendez");
     expect(moved[0]).toContain("2:05 PM");
-    expect(moved[1]).toContain("Accepted · Carlos Mendez");
+    expect(moved[1]).toContain("Accepted, Carlos Mendez");
     expect(moved[2]).toContain("Created by Avi Cohen");
     expect(offered).toHaveLength(3);
     expect(offered[0]).toContain("Waiting for accept");
@@ -489,7 +489,7 @@ describe("kept from today's drawer", () => {
     const resend = panelText();
     await press(inDialog("Cancel"));
 
-    expect(edit).toContain(`Edit job · ${numberOf(row)}`);
+    expect(edit).toContain(`Edit job, ${numberOf(row)}`);
     expect(resend).toContain("Resend to");
     expect([afterEdit, title()]).toEqual(["Kevin Brooks", "Kevin Brooks"]);
     expect(sentTo("editJob")).toEqual([]);

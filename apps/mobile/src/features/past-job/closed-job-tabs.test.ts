@@ -153,7 +153,7 @@ describe("a job closed as not paid", () => {
     expect(page.words()).toContain("The job is marked paid");
     expect(page.words()).not.toContain("Maria owes you");
     expect(page.canPress("Mark paid")).toBe(false);
-    expect(facts()).toContainEqual(["Collected · cash", "$220.00"]);
+    expect(facts()).toContainEqual(["Collected, cash", "$220.00"]);
   });
 
   it("Given no price, then it says so; without the right to close jobs there is no Mark paid", async () => {
@@ -205,8 +205,8 @@ describe("a closed job", () => {
     const { page, tab, facts } = await openClosed({ receipt });
     await tab("money");
     expect(facts()).toEqual([
-      ["Collected · cash", "$220.00"],
-      ["Parts · paid by Dani Reyes", "-$20.00"],
+      ["Collected, cash", "$220.00"],
+      ["Parts, paid by Dani Reyes", "-$20.00"],
       ["Dani's share (35%)", "$50.00"],
       ["Your share (65%)", "$130.00"],
     ]);
@@ -233,7 +233,7 @@ describe("a closed job", () => {
     const { page, facts } = await openClosed({}, { getJobClosePhoto: () => good({ photo }) });
     await page.press("Photos");
     expect(facts()).toEqual([["Parts, paid by Dani Reyes", "$20"]]);
-    await page.press("Tap to see it full size");
+    await page.press("Press to see it full size");
     expect(page.parts("PhotoFullScreen")).toEqual([expect.objectContaining({ zoom: 1 })]);
   });
 

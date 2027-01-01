@@ -530,14 +530,14 @@ function OneJobPanel({ startsOn, look }: { startsOn: string; look: "light" | "da
               <>
                 <DrawerSection title="Who can take it" aside="At 1:00 PM">
                   <DrawerPeople>
-                    <DrawerPerson name="Mike Reyes" line="Free first · 1 job today" />
+                    <DrawerPerson name="Mike Reyes" line="Free first, 1 job today" />
                     <DrawerPerson name="I'll take it" avatarName="Sam Carter" line="Free" />
                   </DrawerPeople>
                 </DrawerSection>
                 <DrawerSection title="Details">
                   <DrawerFacts
                     items={[
-                      { label: "Job", value: "Lock change · #1004" },
+                      { label: "Job", value: "Lock change #1004" },
                       { label: "Tech", value: "Dana Stone", end: change },
                     ]}
                   />

@@ -19,7 +19,7 @@ import type { UnpaidJob } from "../jobs";
 
 const money = (cents: number) => formatMoney(Math.abs(cents) as Cents);
 
-/** "Rekey · 14 Main St". */
+/** "Rekey, 14 Main St". */
 export const pair = (first: string, second: string) => t("money.toSettle.pair", { first, second });
 
 /** What the words need besides the list. */

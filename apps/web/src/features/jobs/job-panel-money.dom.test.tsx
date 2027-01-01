@@ -304,7 +304,7 @@ describe("the job's panel: money", () => {
       dimmed: true,
       modal: "true",
       footer: ["Cancel", "Save correction"],
-      back: `Sarah Miller · ${`#${row.number}`}`,
+      back: `Sarah Miller, ${`#${row.number}`}`,
     });
     const job = { title: "Sarah Miller", form: null, footer: ["Fix the amount"] };
     expect(seen).toEqual([job, job]);

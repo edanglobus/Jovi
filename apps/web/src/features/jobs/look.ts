@@ -92,7 +92,7 @@ export function leadFacts(
     { label: t("jobPage.job"), value: jobTitle(job) },
     {
       label: t("jobPage.time"),
-      value: isJobOpen(job.status) ? `${start} · ${aboutLength(job.durationMinutes)}` : start,
+      value: isJobOpen(job.status) ? `${start}, ${aboutLength(job.durationMinutes)}` : start,
     },
     ...(techId === null
       ? []

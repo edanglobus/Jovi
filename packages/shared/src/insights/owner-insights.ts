@@ -223,7 +223,7 @@ export function ownerInsightWords(tools: OwnerInsightTools) {
         return {
           id: one.month,
           label: monthWord(one.month, "short"),
-          title: [name, ...rows.map(({ label, value }) => `${label} ${value}`)].join(" · "),
+          title: [name, ...rows.map(({ label, value }) => `${label} ${value}`)].join(", "),
           tip: { title: name, rows },
           top: one.month === shown,
           parts: [

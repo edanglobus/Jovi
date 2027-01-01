@@ -43,6 +43,7 @@ export function UnpaidGroup({
           {shown.map((row) => (
             <ListRow
               key={row.id}
+              isTight
               avatar={row.name}
               title={row.name}
               line={row.line}

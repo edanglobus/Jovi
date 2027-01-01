@@ -102,7 +102,7 @@ const MINUTE_MS = 60_000;
 export interface PanelTech {
   id: string;
   name: string;
-  /** "Free until 5:15 PM · 2 jobs today". */
+  /** "Free until 5:15 PM, 2 jobs today". */
   line: string;
   /** Already holds the job: nothing to assign. */
   current: boolean;
@@ -161,7 +161,7 @@ export function panelTechs({ free, now, ...marks }: PanelInput): PanelTech[] {
       marks.refused.includes(tech.id) ? t("jobs.who.refused") : null,
     ]
       .filter((part) => part !== null)
-      .join(" · "),
+      .join(", "),
   }));
 }
 

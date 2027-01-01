@@ -157,7 +157,7 @@ export function returningCustomerWords(tools: ReturningCustomerTools) {
         return {
           id: one.month,
           label: monthWord(one.month, "short"),
-          title: [name, ...rows.map(({ label, value }) => `${label} ${value}`)].join(" · "),
+          title: [name, ...rows.map(({ label, value }) => `${label} ${value}`)].join(", "),
           // A part too low for its number says it here.
           tip: { title: name, rows },
           top: one.month === returning.month,

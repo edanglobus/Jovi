@@ -160,7 +160,7 @@ describe("New job in the new look: who it is for", () => {
     await open();
     await focusFind();
 
-    expect(options()).toEqual(["New customer", "Maria Lopez 718-555-0142 · 412 7th Ave · Rekey"]);
+    expect(options()).toEqual(["New customer", "Maria Lopez 718-555-0142, 412 7th Ave, Rekey"]);
     expect(input("phone")).toBeNull();
   });
 

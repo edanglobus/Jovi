@@ -8,7 +8,7 @@ import { phoneText } from "../ui";
 export const customerTitle = (customer: Pick<CustomerListItem, "name" | "company" | "phone">) =>
   customerListName(customer) ?? phoneText(customer.phone);
 
-/** "202-555-0140 · 64 Elm Street · Rekey": tells two of one name apart. */
+/** "202-555-0140, 64 Elm Street, Rekey": tells two of one name apart. */
 export const matchLine = ({ phone, lastAddress, lastJob }: CustomerListItem): string =>
   [phoneText(phone), lastAddress?.split(",")[0], lastJob?.jobType]
     .filter((part) => part)

@@ -142,12 +142,12 @@ describe("My settle-ups entry", () => {
 });
 
 describe("My settle-ups header", () => {
-  it('Given My settle-ups, when it shows, then it reads "My settle-ups" and "Every time you and Bright Home squared up. Tap one to see the jobs in it."', () => {
+  it('Given My settle-ups, when it shows, then it reads "My settle-ups" and "Every time you and Bright Home squared up. Press one to see the jobs in it."', () => {
     const header = mySettleUpsHeader(BRIGHT_HOME);
 
     expect(header).toEqual({
       title: "My settle-ups",
-      subtitle: "Every time you and Bright Home squared up. Tap one to see the jobs in it.",
+      subtitle: "Every time you and Bright Home squared up. Press one to see the jobs in it.",
     });
   });
 });
@@ -232,20 +232,20 @@ describe("Past", () => {
     expect(section.title).toBe("Past");
     expect(section.subtitle).toBe("Newest first");
     expect(section.rows.map((row) => row.id)).toEqual([dec12.id, dec5.id]);
-    expect(section.rows.map((row) => row.title.split(" · ")[0])).toEqual(["Dec 12", "Dec 5"]);
+    expect(section.rows.map((row) => row.title.split(", ")[0])).toEqual(["Dec 12", "Dec 5"]);
   });
 
-  it('Given a settle-up closed Dec 12 with `amountCents` 41650 over 9 jobs from Dec 7, when shown, then the row reads "Dec 12 · Bright Home paid you", "9 jobs · Dec 7–12" and "$416.50"', () => {
+  it('Given a settle-up closed Dec 12 with `amountCents` 41650 over 9 jobs from Dec 7, when shown, then the row reads "Dec 12, Bright Home paid you", "9 jobs, Dec 7–12" and "$416.50"', () => {
     const item = settleUp({ amountCents: 41650, jobs: 9 });
 
     const [row] = past([page([item])]).rows;
 
-    expect(row?.title).toBe("Dec 12 · Bright Home paid you");
-    expect(row?.period).toBe("9 jobs · Dec 7–12");
+    expect(row?.title).toBe("Dec 12, Bright Home paid you");
+    expect(row?.period).toBe("9 jobs, Dec 7–12");
     expect(row?.amount).toBe("$416.50");
   });
 
-  it('Given a settle-up with `amountCents` -30150, when shown, then the row reads "Dec 5 · You paid Bright Home" and "$301.50"', () => {
+  it('Given a settle-up with `amountCents` -30150, when shown, then the row reads "Dec 5, You paid Bright Home" and "$301.50"', () => {
     const item = settleUp({
       amountCents: -30150,
       firstMoveAt: "2026-11-30T15:00:00.000Z",
@@ -254,11 +254,11 @@ describe("Past", () => {
 
     const [row] = past([page([item])]).rows;
 
-    expect(row?.title).toBe("Dec 5 · You paid Bright Home");
+    expect(row?.title).toBe("Dec 5, You paid Bright Home");
     expect(row?.amount).toBe("$301.50");
   });
 
-  it('Given a settle-up with `amountCents` 0, when shown, then the row reads "Dec 5 · All settled" and "$0.00"', () => {
+  it('Given a settle-up with `amountCents` 0, when shown, then the row reads "Dec 5, All settled" and "$0.00"', () => {
     const item = settleUp({
       amountCents: 0,
       firstMoveAt: "2026-11-30T15:00:00.000Z",
@@ -267,7 +267,7 @@ describe("Past", () => {
 
     const [row] = past([page([item])]).rows;
 
-    expect(row?.title).toBe("Dec 5 · All settled");
+    expect(row?.title).toBe("Dec 5, All settled");
     expect(row?.amount).toBe("$0.00");
   });
 
@@ -279,7 +279,7 @@ describe("Past", () => {
 
     const [row] = past([page([item])]).rows;
 
-    expect(row?.title).toBe("Dec 12, 2025 · Bright Home paid you");
+    expect(row?.title).toBe("Dec 12, 2025, Bright Home paid you");
   });
 
   it("Given more pages, when Dani scrolls to the end, then the next page loads under the same Past card", async () => {
@@ -402,7 +402,7 @@ describe("My settle-ups states (design states-earnings)", () => {
 
     expect(card.label).toBe(`You owe ${longName}`);
     expect(card.amount).toBe("$987,654.32");
-    expect(row?.title).toBe(`Dec 12 · ${longName} paid you`);
+    expect(row?.title).toBe(`Dec 12, ${longName} paid you`);
     expect(row?.amount).toBe("$1,234,567.89");
   });
 });

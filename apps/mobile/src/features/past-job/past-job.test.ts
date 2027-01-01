@@ -125,7 +125,7 @@ describe("Past job header", () => {
 
     expect(named).toMatchObject({
       title: "Maria Lopez",
-      closedLine: "AC service call #1042 · Nov 30, 3:25 PM, closed by Dani",
+      closedLine: "AC service call #1042, Nov 30, 3:25 PM, closed by Dani",
     });
     expect(unnamed.title).toMatch(/555.*0100/);
     expect(pastJobName(job({ customer }), ZONE)).toBe("Maria Lopez, AC service call #1042");
@@ -136,7 +136,7 @@ describe("Past job header", () => {
     const header = pastJobHeader({ ...job(), scheduledAt: "2026-12-03T18:00:00.000Z" }, ZONE);
 
     expect(header.closedLine).toBe(
-      "Nov 30, 3:25 PM, closed by Dani · Originally scheduled for Dec 3",
+      "Nov 30, 3:25 PM, closed by Dani, Originally scheduled for Dec 3",
     );
   });
 
@@ -156,7 +156,7 @@ describe("Past job header", () => {
 });
 
 describe("Close photo card", () => {
-  it('Given a close photo taken at 15:18 in the business zone by Dani, when Past job shows, then the card reads "Photo of the finished work", "Taken by Dani at close · 3:18 PM" and "Tap to see it full size"', () => {
+  it('Given a close photo taken at 15:18 in the business zone by Dani, when Past job shows, then the card reads "Photo of the finished work", "Taken by Dani at close, 3:18 PM" and "Press to see it full size"', () => {
     const answer = photo();
 
     const card = closePhotoCard(ready(answer), ZONE);
@@ -164,18 +164,18 @@ describe("Close photo card", () => {
     expect(card).toEqual({
       kind: "photo",
       title: "Photo of the finished work",
-      takenLine: "Taken by Dani at close · 3:18 PM",
-      hint: "Tap to see it full size",
+      takenLine: "Taken by Dani at close, 3:18 PM",
+      hint: "Press to see it full size",
       url: answer.url,
     });
   });
 
-  it('Given `takenBy` is null, when the card shows, then it reads "Taken at close · 3:18 PM"', () => {
+  it('Given `takenBy` is null, when the card shows, then it reads "Taken at close, 3:18 PM"', () => {
     const answer = photo({ takenBy: null });
 
     const card = closePhotoCard(ready(answer), ZONE);
 
-    expect(card).toMatchObject({ kind: "photo", takenLine: "Taken at close · 3:18 PM" });
+    expect(card).toMatchObject({ kind: "photo", takenLine: "Taken at close, 3:18 PM" });
   });
 
   it("Given the answer is `photo: null`, when Past job shows, then there is no Close photo card", () => {
@@ -267,7 +267,7 @@ describe("Close photo card", () => {
 });
 
 describe("Close photo full size", () => {
-  it('Given the card shows the photo, when the owner taps it, then full size opens with the same link, "Close", the title "AC service call #1042", the caption "Close photo · Dani · Nov 30, 3:18 PM" and "Pinch to zoom"', () => {
+  it('Given the card shows the photo, when the owner taps it, then full size opens with the same link, "Close", the title "AC service call #1042", the caption "Close photo, Dani, Nov 30, 3:18 PM" and "Pinch to zoom"', () => {
     const answer = photo();
     const card = closePhotoCard(ready(answer), ZONE);
 
@@ -278,7 +278,7 @@ describe("Close photo full size", () => {
     expect(view).toEqual({
       close: "Close",
       title: "AC service call #1042",
-      caption: "Close photo · Dani · Nov 30, 3:18 PM",
+      caption: "Close photo, Dani, Nov 30, 3:18 PM",
       taken: "Dani took it Nov 30, 3:18 PM",
       hint: "Pinch to zoom",
       url: card.kind === "photo" ? card.url : "card has no photo",
@@ -347,7 +347,7 @@ const moneyRead = (
 const labels = (rows: { label: string }[]) => rows.map((row) => row.label);
 
 describe("Past job Money card (B316)", () => {
-  it('Given the $150 cash job above, when Past job shows, then the Money card reads "Money", "Collected · cash $150.00", "Parts · paid by Dani -$25.00", "Dani\'s share (35%) $43.75" and "Bright Home\'s share (65%) $81.25"', () => {
+  it('Given the $150 cash job above, when Past job shows, then the Money card reads "Money", "Collected, cash $150.00", "Parts, paid by Dani -$25.00", "Dani\'s share (35%) $43.75" and "Bright Home\'s share (65%) $81.25"', () => {
     const answer = money();
 
     const card = moneyCard(moneyRead(answer));
@@ -356,21 +356,21 @@ describe("Past job Money card (B316)", () => {
       kind: "money",
       title: "Money",
       rows: [
-        { label: "Collected · cash", value: "$150.00" },
-        { label: "Parts · paid by Dani", value: "-$25.00" },
+        { label: "Collected, cash", value: "$150.00" },
+        { label: "Parts, paid by Dani", value: "-$25.00" },
         { label: "Dani's share (35%)", value: "$43.75" },
         { label: "Your share (65%)", value: "$81.25" },
       ],
     });
   });
 
-  it('Given parts paid by the business, when the card shows, then the parts row reads "Parts · paid by Bright Home" with its total below zero', () => {
+  it('Given parts paid by the business, when the card shows, then the parts row reads "Parts, paid by Bright Home" with its total below zero', () => {
     const answer = money({ partsByTechCents: 0, partsByBusinessCents: 1000 });
 
     const rows = moneyRows(answer);
 
-    expect(rows).toContainEqual({ label: "Parts · paid by Bright Home", value: "-$10.00" });
-    expect(labels(rows)).not.toContain("Parts · paid by Dani");
+    expect(rows).toContainEqual({ label: "Parts, paid by Bright Home", value: "-$10.00" });
+    expect(labels(rows)).not.toContain("Parts, paid by Dani");
   });
 
   it("Given parts paid by both, when the card shows, then there is one parts row per payer, the tech's first", () => {
@@ -380,8 +380,8 @@ describe("Past job Money card (B316)", () => {
 
     const parts = rows.filter((row) => row.label.startsWith("Parts"));
     expect(parts).toEqual([
-      { label: "Parts · paid by Dani", value: "-$25.00" },
-      { label: "Parts · paid by Bright Home", value: "-$10.00" },
+      { label: "Parts, paid by Dani", value: "-$25.00" },
+      { label: "Parts, paid by Bright Home", value: "-$10.00" },
     ]);
   });
 
@@ -395,7 +395,7 @@ describe("Past job Money card (B316)", () => {
     expect(rows.map(({ label, value }) => `${label} ${value}`)).toEqual([
       "Price $150.00",
       "Tax 8.25% $12.38",
-      "Collected · cash $162.38",
+      "Collected, cash $162.38",
       "Dani's share (35%) $52.50",
       "Your share (65%), and the tax $109.88",
     ]);
@@ -414,20 +414,20 @@ describe("Past job Money card (B316)", () => {
 
     const rows = moneyRows(answer);
 
-    expect(labels(rows)).toEqual(["Collected · cash", "Dani's share (35%)", "Your share (65%)"]);
+    expect(labels(rows)).toEqual(["Collected, cash", "Dani's share (35%)", "Your share (65%)"]);
   });
 
-  it('Given each payment method (cash, card, check, Zelle, Venmo), when the card shows, then the collected row names it ("Collected · card")', () => {
+  it('Given each payment method (cash, card, check, Zelle, Venmo), when the card shows, then the collected row names it ("Collected, card")', () => {
     const methods = ["cash", "card", "check", "zelle", "venmo"] as const;
 
     const collected = methods.map((paymentMethod) => moneyRows(money({ paymentMethod }))[0]?.label);
 
     expect(collected).toEqual([
-      "Collected · cash",
-      "Collected · card",
-      "Collected · check",
-      "Collected · Zelle",
-      "Collected · Venmo",
+      "Collected, cash",
+      "Collected, card",
+      "Collected, check",
+      "Collected, Zelle",
+      "Collected, Venmo",
     ]);
   });
 
@@ -438,13 +438,13 @@ describe("Past job Money card (B316)", () => {
     expect(labels(moneyRows(own))).toContain("Your share (100%)");
   });
 
-  it('Given `techName` is null, when the card shows, then the rows read "Tech\'s share (35%)" and "Parts · paid by the tech"', () => {
+  it('Given `techName` is null, when the card shows, then the rows read "Tech\'s share (35%)" and "Parts, paid by the tech"', () => {
     const answer = money({ techName: null });
 
     const rows = moneyRows(answer);
 
     expect(labels(rows)).toContain("Tech's share (35%)");
-    expect(labels(rows)).toContain("Parts · paid by the tech");
+    expect(labels(rows)).toContain("Parts, paid by the tech");
   });
 
   it('Given a loss job, when the card shows, then the shares read "-$3.50" and "-$6.50"', () => {
@@ -533,14 +533,14 @@ const fullTimeline: JobDetail["timeline"] = [
 ];
 
 describe("Past job Timeline card (B316)", () => {
-  it('Given a job created by Avi from Google, accepted by Dani, on the way, arrived and closed, when Past job shows, then the History card reads "History" and the lines "Created by Avi · Google", "Accepted by Dani", "On the way", "Arrived" and "Done", oldest first', () => {
+  it('Given a job created by Avi from Google, accepted by Dani, on the way, arrived and closed, when Past job shows, then the History card reads "History" and the lines "Created by Avi, Google", "Accepted by Dani", "On the way", "Arrived" and "Done", oldest first', () => {
     const detail = job({ leadSource: "google", timeline: fullTimeline });
 
     const card = timelineCard(detail, ZONE);
 
     expect(card.title).toBe("History");
     expect(labels(card.lines)).toEqual([
-      "Created by Avi · Google",
+      "Created by Avi, Google",
       "Accepted by Dani",
       "On the way",
       "Arrived",
@@ -651,15 +651,15 @@ const RECEIPT_SENT_AT = "2026-11-30T21:26:10.000Z";
 const receiptSentAtOf = (read: ReturnType<typeof moneyRead>) => read.data?.receiptSentAt ?? null;
 
 describe("Past job Timeline card receipt sent (B319)", () => {
-  it('Given a done job whose money answer has `receiptSentAt`, when Past job shows, then the close line reads "Done · receipt sent" with the close time', () => {
+  it('Given a done job whose money answer has `receiptSentAt`, when Past job shows, then the close line reads "Done, receipt sent" with the close time', () => {
     const detail = job({ leadSource: "google", timeline: fullTimeline });
     const read = moneyRead(money({ receiptSentAt: RECEIPT_SENT_AT }));
 
     const lines = timelineLines(detail, ZONE, receiptSentAtOf(read));
     const card = timelineCard(detail, ZONE, receiptSentAtOf(read));
 
-    expect(lines.at(-1)).toEqual({ label: "Done · receipt sent", time: "3:25 PM" });
-    expect(card.lines.at(-1)).toEqual({ label: "Done · receipt sent", time: "3:25 PM" });
+    expect(lines.at(-1)).toEqual({ label: "Done, receipt sent", time: "3:25 PM" });
+    expect(card.lines.at(-1)).toEqual({ label: "Done, receipt sent", time: "3:25 PM" });
   });
 
   it('Given `receiptSentAt` is null, when Past job shows, then the close line reads "Done"', () => {
@@ -694,11 +694,11 @@ describe("Past job Timeline card receipt sent (B319)", () => {
 
     expect(withReceipt.slice(0, -1)).toEqual(without.slice(0, -1));
     expect(labels(withReceipt)).toEqual([
-      "Created by Avi · Google",
+      "Created by Avi, Google",
       "Accepted by Dani",
       "On the way",
       "Arrived",
-      "Done · receipt sent",
+      "Done, receipt sent",
     ]);
     expect(withReceipt.map((line) => line.time)).toEqual(without.map((line) => line.time));
   });
@@ -712,37 +712,37 @@ describe("Past job Timeline card receipt email waits (B692)", () => {
   const closeLine = (parts: Partial<JobDetail>, receiptSentAt: string | null = null) =>
     timelineLines(job({ timeline: fullTimeline, ...parts }), ZONE, receiptSentAt).at(-1);
 
-  it('Given a waiting receipt, then the close line says "Done · receipt email is waiting"', () => {
+  it('Given a waiting receipt, then the close line says "Done, receipt email is waiting"', () => {
     const detail = job({ timeline: fullTimeline, receiptWaitsUntil: WAITS_UNTIL });
 
     const lines = timelineLines(detail, ZONE, null);
 
-    expect(lines.at(-1)).toEqual({ label: "Done · receipt email is waiting", time: "3:25 PM" });
+    expect(lines.at(-1)).toEqual({ label: "Done, receipt email is waiting", time: "3:25 PM" });
     expect(lines.slice(0, -1)).toEqual(
       timelineLines(job({ timeline: fullTimeline }), ZONE, null).slice(0, -1),
     );
   });
 
-  it('Given a failed receipt, then it says "Done · receipt email didn\'t go out"', () => {
+  it('Given a failed receipt, then it says "Done, receipt email didn\'t go out"', () => {
     const failed = closeLine({ receiptFailedAt: FAILED_AT, receiptWaitsUntil: null });
     // shape.md: failed wins over waiting.
     const both = closeLine({ receiptFailedAt: FAILED_AT, receiptWaitsUntil: WAITS_UNTIL });
 
-    expect(failed?.label).toBe("Done · receipt email didn't go out");
-    expect(both?.label).toBe("Done · receipt email didn't go out");
+    expect(failed?.label).toBe("Done, receipt email didn't go out");
+    expect(both?.label).toBe("Done, receipt email didn't go out");
   });
 
-  it('Given a receipt that went out, then it says "Done · receipt sent" also when an older copy of the job still has a mark', () => {
+  it('Given a receipt that went out, then it says "Done, receipt sent" also when an older copy of the job still has a mark', () => {
     const marks = [{ receiptWaitsUntil: WAITS_UNTIL }, { receiptFailedAt: FAILED_AT }];
 
     const sent = marks.map((mark) => closeLine(mark, RECEIPT_SENT_AT)?.label);
     const notSent = marks.map((mark) => closeLine(mark)?.label);
 
-    expect(sent).toEqual(["Done · receipt sent", "Done · receipt sent"]);
+    expect(sent).toEqual(["Done, receipt sent", "Done, receipt sent"]);
     // The control: the same marks show while it is not sent.
     expect(notSent).toEqual([
-      "Done · receipt email is waiting",
-      "Done · receipt email didn't go out",
+      "Done, receipt email is waiting",
+      "Done, receipt email didn't go out",
     ]);
   });
 

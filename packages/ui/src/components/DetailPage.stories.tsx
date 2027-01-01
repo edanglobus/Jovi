@@ -36,7 +36,7 @@ export const WithFooter: StoryObj = {
             current: 2,
           }}
           title="Lockout"
-          line="Sarah Miller · Today 10:30 AM, about 1 hour"
+          line="Sarah Miller, Today 10:30 AM, about 1 hour"
           actions={[
             { label: "Directions", icon: "directions", onPress: nothing },
             { label: "Call", icon: "phone", onPress: nothing },

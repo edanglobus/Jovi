@@ -98,7 +98,7 @@ function rowLine(
   const paid = n.category === "job_closed" && namedNotice(n) ? paidText(n) : null;
   return [...listedJobWords(n, look), paid, isInSeveral ? n.businessName : null]
     .filter((words) => words)
-    .join(" · ");
+    .join(", ");
 }
 
 // Saved exports in the inbox (B302). Spec: agent-os/specs/2026-12-21-0104-phone-big-export-queue

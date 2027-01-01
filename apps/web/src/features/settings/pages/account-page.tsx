@@ -48,7 +48,11 @@ export function AccountPage() {
           }
         >
           {data ? (
-            <ListRow title={t("settings.account.email")} end={<Value>{data.email}</Value>} />
+            <ListRow
+              isTight
+              title={t("settings.account.email")}
+              end={<Value>{data.email}</Value>}
+            />
           ) : null}
           {data ? (
             <ListRow

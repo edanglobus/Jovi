@@ -119,15 +119,15 @@ describe("who is waiting", () => {
 
     expect(waiting?.title).toBe("Waiting to join");
     expect(waiting?.rows.map(({ name, line }) => [name, line])).toEqual([
-      ["Luis Perez", "By WhatsApp · 6 days left"],
-      ["Tom Nguyen", "By email · 3 days left"],
-      ["Ana Diaz", "By text · 7 days left"],
-      ["Ben Ali", "By link · 7 days left"],
+      ["Luis Perez", "By WhatsApp, 6 days left"],
+      ["Tom Nguyen", "By email, 3 days left"],
+      ["Ana Diaz", "By text, 7 days left"],
+      ["Ben Ali", "By link, 7 days left"],
     ]);
     expect(waiting?.rows.map(({ again }) => again)).toEqual([null, null, null, null]);
   });
 
-  it('Given an expired invite, then it reads "By email · link expired" in the warning tone with Send again; given a link runs out while the page is open, then it turns expired', () => {
+  it('Given an expired invite, then it reads "By email, link expired" in the warning tone with Send again; given a link runs out while the page is open, then it turns expired', () => {
     const invites = [tomInvite(), luisInvite({ expiresAt: fromNow(2 * MINUTE).toISOString() })];
     const rows = (now: Date) => readyView({ data: team({ invites }) }, now).waiting?.rows ?? [];
 
@@ -135,14 +135,14 @@ describe("who is waiting", () => {
     const [, luisAfter] = rows(fromNow(2 * MINUTE));
 
     expect(tom).toMatchObject({
-      line: "By email · link expired",
+      line: "By email, link expired",
       tone: "warning",
       again: "Send again",
     });
-    expect(luisBefore).toMatchObject({ line: "By WhatsApp · 1 day left", again: null });
+    expect(luisBefore).toMatchObject({ line: "By WhatsApp, 1 day left", again: null });
     expect(luisBefore?.tone).not.toBe("warning");
     expect(luisAfter).toMatchObject({
-      line: "By WhatsApp · link expired",
+      line: "By WhatsApp, link expired",
       tone: "warning",
       again: "Send again",
     });
@@ -154,9 +154,9 @@ describe("who is waiting", () => {
     );
 
     expect(lines).toEqual([
-      ["By WhatsApp · 7 days left"],
-      ["By WhatsApp · 7 days left"],
-      ["By WhatsApp · 1 day left"],
+      ["By WhatsApp, 7 days left"],
+      ["By WhatsApp, 7 days left"],
+      ["By WhatsApp, 1 day left"],
     ]);
   });
 
@@ -186,7 +186,7 @@ describe("techs", () => {
       ["Carlos Mendez", "512-555-0119", "40%"],
       ["Sam Ortiz", expect.stringContaining("Turned off"), "35%"],
     ]);
-    expect(view.subtitle).toBe("Bright Home Services · 3 techs");
+    expect(view.subtitle).toBe("Bright Home Services, 3 techs");
   });
 
   it('Given the business name can\'t be read, then it reads "3 techs"; given no techs, then the name alone', () => {

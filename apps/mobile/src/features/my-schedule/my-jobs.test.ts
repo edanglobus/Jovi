@@ -252,7 +252,7 @@ describe("agendaGroups with earlier jobs", () => {
 
     const groups = agendaGroups(schedule({ jobs }), null, earlier);
 
-    expect(groups.map((g) => g.title)).toEqual(["Thu, Dec 10", "Today · Tue, Dec 15"]);
+    expect(groups.map((g) => g.title)).toEqual(["Thu, Dec 10", "Today, Tue, Dec 15"]);
     expect(groups.map((g) => short(g.jobs))).toEqual([["f1"], ["f2"]]);
   });
 

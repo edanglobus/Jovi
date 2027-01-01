@@ -33,7 +33,7 @@ describe("Removed person in phone History", () => {
 
     const row = historyRow(danisJob, ZONE);
 
-    expect(row.subtitle).toBe("Maria Lopez · Removed person · Nov 14");
+    expect(row.subtitle).toBe("Maria Lopez, Removed person, Nov 14");
     expect(row.amount).toBe("$180");
   });
 
@@ -42,6 +42,6 @@ describe("Removed person in phone History", () => {
 
     const row = historyRow(noTech, ZONE);
 
-    expect(row.subtitle).toBe("Maria Lopez · Nov 14");
+    expect(row.subtitle).toBe("Maria Lopez, Nov 14");
   });
 });

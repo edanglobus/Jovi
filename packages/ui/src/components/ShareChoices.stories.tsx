@@ -10,7 +10,7 @@ export default meta;
 // Stories only show the look: a pick or a step does nothing.
 const noop = () => undefined;
 
-const own = { label: "Each tech's own share", detail: "Dani 35% · Mike 35% · Carlos 40%" };
+const own = { label: "Each tech's own share", detail: "Dani 35%, Mike 35%, Carlos 40%" };
 const custom = {
   label: "Custom for this job type",
   hint: "Whole percents, 0 to 100",

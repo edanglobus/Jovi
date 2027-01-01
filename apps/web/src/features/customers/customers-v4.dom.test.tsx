@@ -174,7 +174,7 @@ describe("web Customers v4 rows", () => {
     expect(cut.map((one) => one?.classList.contains("truncate"))).toEqual([true, true]);
   });
 
-  it('Given 899 px, then each customer is a card with name, address, spent, "Dec 11 · Lockout · 6 jobs", and opens the same panel', async () => {
+  it('Given 899 px, then each customer is a card with name, address, spent, "Dec 11, Lockout, 6 jobs", and opens the same panel', async () => {
     setWindowWidth(899);
     answerWith(maria(), maria({ name: "New Caller", lastJob: null, pastJobCount: 1 }));
     await openPage("/customers");
@@ -189,7 +189,7 @@ describe("web Customers v4 rows", () => {
       "Maria Gonzalez-Whitfield",
       "412 7th Ave",
       "$1,240.00",
-      "Dec 11 · Lockout · 6 jobs",
+      "Dec 11, Lockout, 6 jobs",
     ]);
     expect(noJob.at(-1)).toBe("1 job");
     expect(title()).toBe("Maria Gonzalez-Whitfield");

@@ -57,7 +57,7 @@ it("Given a job done before its planned day, then its block says that day in its
   const view = dayView(seen, { opener: () => undefined, onOpen: vi.fn() }, null as never);
 
   const lines = view.flatMap((column) => column.blocks.map((block) => block.line));
-  expect(lines).toEqual(["Originally Dec 14 · 1 Main St"]);
+  expect(lines).toEqual(["Originally Dec 14, 1 Main St"]);
 });
 
 it("Given such a job in the week, then its card says that day after the time", () => {
@@ -68,7 +68,7 @@ it("Given such a job in the week, then its card says that day after the time", (
   const rows = weekView(seen, { opener: () => undefined, onOpen: vi.fn() });
 
   const times = rows.flatMap((row) => row.days.flat().map((card) => card.time));
-  expect(times).toEqual([expect.stringMatching(/M · Originally Dec 14$/)]);
+  expect(times).toEqual([expect.stringMatching(/M, Originally Dec 14$/)]);
 });
 
 const query = (parts: Partial<Parameters<typeof calendarState>[0]> = {}) => ({

@@ -287,7 +287,7 @@ describe("the list", () => {
 
     for (const text of [
       "Oak Cafe",
-      "Lock repair · 14 Main St",
+      "Lock repair, 14 Main St",
       "Settled Dec 11",
       "Tue, Dec 8",
       "Waiting 14 days",
@@ -305,7 +305,7 @@ describe("the list", () => {
 
     for (const text of [
       "James Carter",
-      "Rekey · 23 Pine Rd",
+      "Rekey, 23 Pine Rd",
       "Keeps 35%",
       "Today",
       "10:10 AM",
@@ -791,7 +791,7 @@ describe("a row to settle with tax", () => {
       ],
     });
 
-  it('W10. Given a tech who owes for a taxed job, then its row says "Owes you · includes $8.00 tax" and the amount is as before', async () => {
+  it('W10. Given a tech who owes for a taxed job, then its row says "Owes you, includes $8.00 tax" and the amount is as before', async () => {
     now = listed(
       [job("James Carter", -6_800, { taxCents: 800 })],
       // Never settled up: the close is still open, whenever it was.
@@ -800,7 +800,7 @@ describe("a row to settle with tax", () => {
 
     await openList();
 
-    const said = ["$68.00", "Owes you · includes $8.00 tax"];
+    const said = ["$68.00", "Owes you, includes $8.00 tax"];
     expect(amountOf("James Carter")).toEqual(said);
     expect(amountOf("Leo Martin")).toEqual(said);
   });
@@ -820,7 +820,7 @@ describe("a row to settle with tax", () => {
 
     expect(amountOf("Ana Lopez")).toEqual(["$40.00", "You owe"]);
     expect(amountOf("Paul Reed")).toEqual(["$10.00", "Owes you"]);
-    expect(amountOf("Nina Shah")).toEqual(["$68.00", "Owes you · includes $8.00 tax"]);
+    expect(amountOf("Nina Shah")).toEqual(["$68.00", "Owes you, includes $8.00 tax"]);
   });
 
   it("W3. Given a taxed job open with the tech and with the customer, when the list opens, then the tech's row names the job's tax and the customer's row the invoice's", async () => {
@@ -842,8 +842,8 @@ describe("a row to settle with tax", () => {
         return cell ? lines(cell) : [];
       });
     expect(amounts).toEqual([
-      ["$105.00", "Invoice 1042 · includes $5.00 tax"],
-      ["$108.00", "Owes you · includes $8.00 tax"],
+      ["$105.00", "Invoice 1042, includes $5.00 tax"],
+      ["$108.00", "Owes you, includes $8.00 tax"],
     ]);
   });
 });

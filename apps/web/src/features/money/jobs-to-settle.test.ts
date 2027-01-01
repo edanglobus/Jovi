@@ -127,7 +127,7 @@ describe("jobs to settle with tax", () => {
     const seesAll = amountOf({ ...owing, taxCents: 800 });
     const without = amountOf({ ...owing, taxCents: null, techPercent: null });
 
-    expect(seesAll.bottom).toBe("Owes you · includes $8.00 tax");
+    expect(seesAll.bottom).toBe("Owes you, includes $8.00 tax");
     expect(without.bottom).toBe("Owes you");
   });
 });
@@ -151,10 +151,10 @@ describe("jobs to settle: an unpaid invoice's own tax", () => {
     );
   const said = ({ amount, saysTax }: ReturnType<typeof rowOf>) => [amount.bottom, saysTax];
 
-  it('W1. Given an unpaid invoice with $5.00 tax on a job with $8.00, then its row says "Invoice 1042 · includes $5.00 tax", asks for the wide column, and the amount is as before', () => {
+  it('W1. Given an unpaid invoice with $5.00 tax on a job with $8.00, then its row says "Invoice 1042, includes $5.00 tax", asks for the wide column, and the amount is as before', () => {
     const row = rowOf(500);
 
-    expect(row.amount).toEqual({ top: "$105.00", bottom: "Invoice 1042 · includes $5.00 tax" });
+    expect(row.amount).toEqual({ top: "$105.00", bottom: "Invoice 1042, includes $5.00 tax" });
     expect(row.saysTax).toBe(true);
   });
 
@@ -164,7 +164,7 @@ describe("jobs to settle: an unpaid invoice's own tax", () => {
     const taxed = rowOf(500);
 
     expect(rows.map(said)).toEqual(Array(4).fill(["Invoice 1042", false]));
-    expect(said(taxed)).toEqual(["Invoice 1042 · includes $5.00 tax", true]);
+    expect(said(taxed)).toEqual(["Invoice 1042, includes $5.00 tax", true]);
   });
 
   it('P4. Given an invoice whose `taxCents` is null, then its row says only "Invoice 1042"', () => {
@@ -173,7 +173,7 @@ describe("jobs to settle: an unpaid invoice's own tax", () => {
     const seen = rowOf(500);
 
     expect(said(hidden)).toEqual(["Invoice 1042", false]);
-    expect(said(seen)).toEqual(["Invoice 1042 · includes $5.00 tax", true]);
+    expect(said(seen)).toEqual(["Invoice 1042, includes $5.00 tax", true]);
   });
 });
 

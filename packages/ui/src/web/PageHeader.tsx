@@ -74,7 +74,13 @@ function Top({
         heading
       )}
       {subtitle ? (
-        <p className="m-0 text-body-small text-text-secondary wide:truncate wide:leading-[18px]">
+        <p
+          className={cn(
+            "m-0 text-body-small text-text-secondary wide:truncate wide:leading-[18px]",
+            // The way back is over the title: a third line would move the buttons.
+            eyebrow !== undefined && "wide:hidden",
+          )}
+        >
           {subtitle}
         </p>
       ) : null}
@@ -82,7 +88,9 @@ function Top({
   );
   return (
     <div className={className}>
-      {eyebrow ? <div className="text-body-small text-text-secondary">{eyebrow}</div> : null}
+      {eyebrow === undefined ? null : (
+        <div className="text-body-small text-text-secondary">{eyebrow}</div>
+      )}
       {avatar ? (
         <div className="mt-1 flex items-center gap-4 wide:gap-3">
           {/* The title already says the name. */}
@@ -126,17 +134,12 @@ export function PageHeader({
   const header = (
     <header
       className={cn(
-        "m-0 box-border flex flex-wrap items-start justify-between gap-4 font-sans wide:items-center wide:gap-x-3 wide:gap-y-2",
+        "m-0 box-border flex flex-wrap items-start justify-between gap-4 font-sans wide:min-h-[46px] wide:items-center wide:gap-x-3 wide:gap-y-2",
         hasTools && "mb-6 phone:mb-4 wide:mb-0",
       )}
     >
       {hasCorner ? (
-        <div
-          className={cn(
-            "flex basis-full gap-3",
-            words.eyebrow === undefined ? "items-start" : "items-end",
-          )}
-        >
+        <div className={cn("flex basis-full items-start gap-3")}>
           {top}
           {isOneRow ? buttons : null}
           {corner}

@@ -102,7 +102,7 @@ export function plainRow(
       isInSeveral ? item.businessName : null,
     ]
       .filter((words) => words)
-      .join(isNewLook ? ", " : " · "),
+      .join(isNewLook ? ", " : ", "),
     download: false,
     ...(added?.customerHasOpenJob && { hint: t("notifications.hasOpenJob") }),
   };

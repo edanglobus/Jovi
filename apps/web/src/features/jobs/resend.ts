@@ -10,7 +10,7 @@ import { ageText } from "./offers";
 export interface ResendRow {
   id: string;
   name: string;
-  /** "Has the offer · sent 12 min ago", "Free then · gets a new offer", "Busy then · …". */
+  /** "Has the offer, sent 12 min ago", "Free then, gets a new offer", "Busy then, …". */
   detail: string;
   /** Busy techs can still be picked; one the API refused or who declined cannot. */
   pickable: boolean;

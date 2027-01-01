@@ -100,13 +100,13 @@ describe("Web Edit job: who sees it", () => {
 });
 
 describe("Web Edit job: what is sent", () => {
-  it("Given the owner picks job type Lockout (30 min), when the Job card shows, then Length goes to that type's length (Other · 30 min)", () => {
+  it("Given the owner picks job type Lockout (30 min), when the Job card shows, then Length goes to that type's length (Other, 30 min)", () => {
     const draft = withJobType(startEdit(job()), LOCKOUT);
 
     const chips = editLengthChips(draft, job(), jobTypes);
 
     expect(chips.filter((chip) => chip.selected).map((chip) => chip.label)).toEqual([
-      "Other · 30 min",
+      "Other, 30 min",
     ]);
   });
 

@@ -181,7 +181,7 @@ describe("an owner closes a tech's job on the phone", () => {
     expect(note?.hint).toBe("Whoever goes to Lucy Hale next sees this. The customer doesn't.");
     (note?.onChangeText as ((text: string) => void) | undefined)?.("Side gate sticks.");
     await settle();
-    await page.press("Close job · $100.00");
+    await page.press("Close job, $100.00");
 
     expect(api.asked("closeJob")[0]?.body).toMatchObject({ nextTimeNote: "Side gate sticks." });
   });
@@ -208,7 +208,7 @@ describe("an owner closes a tech's job on the phone", () => {
     tech = { techId: MIKE, techName: "Mike Tan" };
     await (seen.client as { invalidateQueries: () => Promise<void> }).invalidateQueries();
     await settle();
-    await page.press("Close job · $100.00");
+    await page.press("Close job, $100.00");
 
     expect(api.asked("closeJob").map(({ body }) => closeJob.body.parse(body))).toMatchObject([
       { result: "done", techId: DANI, amountCents: 10_000, paidTo: "tech" },
@@ -225,7 +225,7 @@ describe("an owner closes a tech's job on the phone", () => {
     const lists = [["jobsSearch"], ["calendar"], ["today"]];
     for (const list of lists) client.setQueryData(list, {});
     const before = api.asked("getJobDetail").length;
-    await page.press("Close job · $100.00");
+    await page.press("Close job, $100.00");
     const words = page.text();
     await page.press("Done");
 
@@ -245,7 +245,7 @@ describe("an owner closes a tech's job on the phone", () => {
     api.routes.closeJob = () => bad("job_tech_changed", 409);
     const page = await openPage();
     await fill(page, "cash");
-    await page.press("Close job · $100.00");
+    await page.press("Close job, $100.00");
 
     expect(page.text()).toContain("This job changed. Nothing was saved from here.");
     expect(page.canPress("Back to the job")).toBe(true);
@@ -267,7 +267,7 @@ describe("an owner closes a tech's job on the phone", () => {
     api.routes.closeJob = () => bad("service_unavailable", 503);
     const page = await openPage();
     await fill(page, "cash");
-    await page.press("Close job · $100.00");
+    await page.press("Close job, $100.00");
     const words = page.text();
     await page.press("Done");
 
@@ -362,7 +362,7 @@ describe("tax on the close form", () => {
     const page = await openTax(await openPage());
     const start = tax(page)?.value;
     await fill(page, "cash");
-    await page.press("Close job · $100.00");
+    await page.press("Close job, $100.00");
 
     expect(start).toBe("0%");
     expect(api.asked("getBusinessTaxRate")).toEqual([]);
@@ -462,7 +462,7 @@ describe("tax on the close form", () => {
     const page = await openTax(await openPage());
     await fill(page, "cash");
     const form = page.text();
-    await page.press("Close job · $108.25");
+    await page.press("Close job, $108.25");
 
     expect(form).toContain("Tax 8.25% | $8.25 | Customer pays | $108.25");
     expect(form).toContain("Dani Levi keeps | $35.00 | Dani Levi gives you | $73.25");
@@ -480,7 +480,7 @@ describe("tax on the close form", () => {
     await page.type("Tax", "");
     await settle(1_000);
     const emptied = page.text();
-    await page.press("Close job · $100.00");
+    await page.press("Close job, $100.00");
 
     expect(typed).toContain("Tax 5% | $5.00 | Customer pays | $105.00");
     expect(sentRates("previewJobClose")).toEqual([825, 500, undefined]);
@@ -524,7 +524,7 @@ describe("tax on the close form", () => {
     await fill(page, "cash");
     await page.type("Tax", "6");
     await settle(1_000);
-    await page.press("Close job · $106.00");
+    await page.press("Close job, $106.00");
 
     expect(hint).toBe("Couldn't read the saved tax rate. Type it if there is a tax.");
     expect(sentRates("closeJob")).toEqual([600]);
@@ -625,7 +625,7 @@ describe("the price told on the phone", () => {
     await typePrice(page, "$120");
     const label = price(page)?.label;
     await payCash(page);
-    await page.press("Close job · $120.00");
+    await page.press("Close job, $120.00");
 
     expect(label).toBe("Price");
     expect(sent()).toMatchObject([{ amountCents: 12_000 }]);
@@ -661,7 +661,7 @@ describe("the price told on the phone", () => {
     const page = await openAsTech();
     await payCash(page);
     const words = page.text();
-    await page.press("Close job · $100.00");
+    await page.press("Close job, $100.00");
 
     expect(words).toContain("You keep | $35.00");
     expect(sent()).toMatchObject([{ amountCents: 10_000, paymentMethod: "cash" }]);
@@ -765,7 +765,7 @@ describe("the price told on the phone", () => {
     await (seen.client as { invalidateQueries: () => Promise<void> }).invalidateQueries();
     await settle();
     await payCash(page);
-    await page.press("Close job · $120.00");
+    await page.press("Close job, $120.00");
 
     expect(sent()).toMatchObject([{ amountCents: 12_000, techId: DANI }]);
   });
@@ -775,7 +775,7 @@ describe("the price told on the phone", () => {
     api.routes.closeJob = () => bad("parts_above_amount_not_confirmed", 409);
     const page = await openPage();
     await payCash(page);
-    await page.press("Close job · $95.00");
+    await page.press("Close job, $95.00");
     const asks = page.parts("Dialog")[0]?.visible;
     told(5_000);
     await (seen.client as { invalidateQueries: () => Promise<void> }).invalidateQueries();
@@ -809,7 +809,7 @@ describe("a person closes their own job with no signal", () => {
     const page = await openPage();
     await fill(page, "cash");
     loseSignal();
-    await page.press("Close job · $100.00");
+    await page.press("Close job, $100.00");
 
     expect(page.text()).toContain("Closed and saved");
     expect(page.text()).toContain("Customer paid | $100.00 | You keep | $35.00");
@@ -825,7 +825,7 @@ describe("a person closes their own job with no signal", () => {
     loseSignal();
     const page = await openPage();
     await fill(page, "cash");
-    await page.press("Close job · $100.00");
+    await page.press("Close job, $100.00");
 
     expect(page.text()).toContain("Closed and saved");
     expect(page.text()).toContain("Customer paid | $100.00");
@@ -838,7 +838,7 @@ describe("a person closes their own job with no signal", () => {
     loseSignal();
     const page = await openPage();
     await fill(page, "cash");
-    await page.press("Close job · $100.00");
+    await page.press("Close job, $100.00");
 
     expect(page.words()).not.toContain("What you keep shows in Money once it's sent.");
   });

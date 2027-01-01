@@ -279,7 +279,7 @@ describe("Change", () => {
     expect(now?.id).not.toBe(AC);
     expect(sharesSent()).toEqual([[now?.id, 36]]);
     expect(sheet.isOpen()).toBe(false);
-    expect(lineOf(page, "AC tune-up")).toBe("$150–$250 · tech share 36%");
+    expect(lineOf(page, "AC tune-up")).toBe("$150–$250, tech share 36%");
   });
 
   it("Given the edit is saved and the share fails, then the sheet says which was saved, and Save again sends only the share", async () => {

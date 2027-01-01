@@ -88,7 +88,7 @@ beforeEach(setUp);
 afterEach(tearDown);
 
 describe("web Jobs v4 totals and groups", () => {
-  it('Given the strip, then it is Jobs, Total, Paid, Unpaid, Still to do, with Paid green; given a window under 900 px, then the line is "8 jobs · $835 paid · $95 not paid"', async () => {
+  it('Given the strip, then it is Jobs, Total, Paid, Unpaid, Still to do, with Paid green; given a window under 900 px, then the line is "8 jobs, $835 paid, $95 not paid"', async () => {
     api.table = () => page(designJobs());
     await open(<JobsPage />);
 
@@ -105,20 +105,20 @@ describe("web Jobs v4 totals and groups", () => {
       ["Still to do", "$600.00"],
     ]);
     expect(paid?.className).toContain("text-money-positive");
-    expect(small).toContain("8 jobs · $835 paid · $95 not paid");
+    expect(small).toContain("8 jobs, $835 paid, $95 not paid");
     expect(host.querySelector("dl")).toBeNull();
   });
 
-  it('Given the design\'s jobs, then the bands are Needs you, Still to do today, Done today and Yesterday, each with its count and money ("3 jobs · $565.00")', async () => {
+  it('Given the design\'s jobs, then the bands are Needs you, Still to do today, Done today and Yesterday, each with its count and money ("3 jobs, $565.00")', async () => {
     api.table = () => page(designJobs());
 
     await open(<JobsPage />);
 
     expect(bands()).toEqual([
-      ["Needs you", "3 jobs · $565.00"],
-      ["Still to do today", "1 job · $130.00"],
-      ["Done today", "2 jobs · $425.00", "Show"],
-      ["Yesterday", "2 jobs · $410.00"],
+      ["Needs you", "3 jobs, $565.00"],
+      ["Still to do today", "1 job, $130.00"],
+      ["Done today", "2 jobs, $425.00", "Show"],
+      ["Yesterday", "2 jobs, $410.00"],
     ]);
     expect(rows().map((row) => cell(row, "job")[0])).toEqual([
       "Kevin Brooks",
@@ -179,9 +179,9 @@ describe("web Jobs v4 totals and groups", () => {
 
     await press(button("Show older jobs"));
 
-    expect(before).toEqual([["Today", "2 jobs · $480.00"]]);
+    expect(before).toEqual([["Today", "2 jobs, $480.00"]]);
     expect(bands().map(([title]) => title)).toEqual(["Done today", "Yesterday"]);
-    expect(bands()[0]).toEqual(["Done today", "2 jobs · $480.00", "Show"]);
+    expect(bands()[0]).toEqual(["Done today", "2 jobs, $480.00", "Show"]);
     await press(button("Show jobs done today"));
     const body = rowOf("James Carter").closest("tbody");
     expect(rowOf("Sarah Miller").closest("tbody")).toBe(body);
@@ -230,13 +230,13 @@ describe("web Jobs, today in its parts", () => {
 
     await open(<JobsPage />);
 
-    expect(bands()).toEqual([["Done today", "1 job · $240.00"]]);
+    expect(bands()).toEqual([["Done today", "1 job, $240.00"]]);
     expect(rows()).toHaveLength(1);
   });
 });
 
 describe("web Jobs v4 rows", () => {
-  it(`Given a row, then it shows the customer over "Car key · 88 Elm St"; given no customer name, then "Car key · ${jobNumber(1042)}" over the address, and nothing under it when the address is null too`, async () => {
+  it(`Given a row, then it shows the customer over "Car key, 88 Elm St"; given no customer name, then "Car key, ${jobNumber(1042)}" over the address, and nothing under it when the address is null too`, async () => {
     const noName = kevin({ customerName: null });
     const nothing = kevin({ customerName: null, address: null });
 
@@ -244,9 +244,9 @@ describe("web Jobs v4 rows", () => {
     const withAddress = cell(await showRow(noName), "job");
     const alone = cell(await showRow(nothing), "job");
 
-    expect(full).toEqual(["Kevin Brooks", "Car key · 88 Elm St"]);
-    expect(withAddress).toEqual([`Car key · ${numberOf(noName)}`, "88 Elm St"]);
-    expect(alone).toEqual([`Car key · ${numberOf(nothing)}`]);
+    expect(full).toEqual(["Kevin Brooks", "Car key, 88 Elm St"]);
+    expect(withAddress).toEqual([`Car key, ${numberOf(noName)}`, "88 Elm St"]);
+    expect(alone).toEqual([`Car key, ${numberOf(nothing)}`]);
   });
 
   it('Given a late job, then its line is red "Today, 40 min late" from `lateSince`; at 65 minutes "1 h 5 min late", at 24 hours "1 day late"; on another day it starts with that day', async () => {
@@ -278,14 +278,14 @@ describe("web Jobs v4 rows", () => {
   it('Given a job on the way for 4 h 46 min whose start is later, when the Jobs table shows it, then When says "On the way for 4 h 46 min", not in red, in the wide and the short line', async () => {
     const row = await showRow(early());
     const wide = cell(row, "when");
-    const wideRed = isRed(leaf(row, "Today · On the way for 4 h 46 min"));
+    const wideRed = isRed(leaf(row, "Today, On the way for 4 h 46 min"));
     setWindowWidth(899);
     await openFresh(<JobsPage />);
 
     const card = rowOf("Linda Park");
-    const short = "9:00 PM · On the way for 4 h 46 min";
+    const short = "9:00 PM, On the way for 4 h 46 min";
 
-    expect(wide).toEqual(["9:00 PM", "Today · On the way for 4 h 46 min"]);
+    expect(wide).toEqual(["9:00 PM", "Today, On the way for 4 h 46 min"]);
     expect(wideRed).toBe(false);
     expect(lines(card)).toContain(short);
     expect(isRed(leaf(card, short))).toBe(false);
@@ -300,7 +300,7 @@ describe("web Jobs v4 rows", () => {
 
     await wait(120_000);
 
-    expect(before).toBe("Today · On the way for 4 h 46 min");
+    expect(before).toBe("Today, On the way for 4 h 46 min");
     expect(cell(rowOf("Linda Park"), "when")[1]).toBe("Today, 1 min late");
   });
 
@@ -356,7 +356,7 @@ describe("web Jobs v4 rows", () => {
 
     expect(today).toEqual(["9:30 PM"]);
     expect(cell(friday, "when")).toEqual(["11:30 PM"]);
-    expect(bands()).toEqual([["Fri, Dec 18", "1 job · $240.00"]]);
+    expect(bands()).toEqual([["Fri, Dec 18", "1 job, $240.00"]]);
   });
 
   // Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481).
@@ -369,7 +369,7 @@ describe("web Jobs v4 rows", () => {
     const urgent = await showRow(job({ urgent: true }));
 
     expect(seen).toEqual(STATUS_BADGES);
-    expect(words(urgent.querySelectorAll("td")[3])).toBe("Accepted · Urgent");
+    expect(words(urgent.querySelectorAll("td")[3])).toBe("Accepted, Urgent");
   });
 
   it('Given a tech, then the avatar and name show; a removed one reads "Removed person"; an open job with no tech "No tech yet"; a canceled one with no tech "—"', async () => {
@@ -401,7 +401,7 @@ describe("web Jobs v4 rows", () => {
     const long = "Alexandra Montgomery-Williams of the Lakeshore Property Group";
     const row = await showRow(kevin({ customerName: long, address: `${long} Ave` }));
 
-    for (const text of [long, `Car key · ${long} Ave`]) {
+    for (const text of [long, `Car key, ${long} Ave`]) {
       const line = leaf(row, text);
       expect(line, text).toBeDefined();
       expect(isCut(line), text).toBe(true);
@@ -549,7 +549,7 @@ describe("web Jobs v4 open a job", () => {
 });
 
 describe("web Jobs v4 cards", () => {
-  it('Given 899 px, then each group is a card with the customer, amount, "3:00 PM · in 50 min" (red "1:30 PM · 40 min late"; the day when it is not today), status and the same row button', async () => {
+  it('Given 899 px, then each group is a card with the customer, amount, "3:00 PM, in 50 min" (red "1:30 PM, 40 min late"; the day when it is not today), status and the same row button', async () => {
     api.table = () => page(designJobs());
     setWindowWidth(899);
     await open(<JobsPage />);
@@ -565,15 +565,15 @@ describe("web Jobs v4 cards", () => {
       "Done today",
       "Yesterday",
     ]);
-    for (const text of ["Car key · 88 Elm St", "$150.00", "3:00 PM · in 50 min", "Assign tech"]) {
+    for (const text of ["Car key, 88 Elm St", "$150.00", "3:00 PM, in 50 min", "Assign tech"]) {
       expect(kevins).toContain(text);
     }
     expect(words(rowOf("Kevin Brooks"))).toContain("Needs a tech");
-    expect(isRed(leaf(rowOf("Linda Park"), "1:30 PM · 40 min late"))).toBe(true);
+    expect(isRed(leaf(rowOf("Linda Park"), "1:30 PM, 40 min late"))).toBe(true);
     expect(words(rowOf("Linda Park").querySelector("a"))).toBe("Call Carlos");
-    expect(lines(rowOf("Grace Kim"))).toContain("2:00 PM · Sat, Dec 19");
+    expect(lines(rowOf("Grace Kim"))).toContain("2:00 PM, Sat, Dec 19");
     expect(lines(rowOf("James Carter"))).toContain("9:00 AM");
-    expect(lines(rowOf("Tom Becker"))).toContain("11:00 AM · Mon, Dec 21");
+    expect(lines(rowOf("Tom Becker"))).toContain("11:00 AM, Mon, Dec 21");
   });
 });
 
@@ -593,7 +593,7 @@ describe("web Jobs v4 permissions", () => {
 
     const row = await showRow(hidden);
 
-    expect(cell(row, "job")).toEqual([`Rekey, 2 locks · ${numberOf(hidden)}`]);
+    expect(cell(row, "job")).toEqual([`Rekey, 2 locks, ${numberOf(hidden)}`]);
   });
 
   it('Given two businesses with `job.view_all`, then only the first is asked, as before; given none, then "No access to jobs" and nothing is asked', async () => {

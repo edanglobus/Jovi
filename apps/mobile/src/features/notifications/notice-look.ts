@@ -64,19 +64,12 @@ function loginsRow(logins: readonly InboxRow[]): InboxRow[] {
   ];
 }
 
-/** Today's look has dots between the parts of a line. */
-const commas = (words: string): string => words.replaceAll(" · ", ", ");
-
 /** "Dana closed a job" over "Harbor Dental, $300, 10:35 AM". Under Yesterday the day is not said again. */
 export function noticeRow(row: InboxRow, time: NoticeGroupKey | undefined) {
   const { icon, color } = noticeMark(row.notification);
-  const words = [
-    commas(row.subtitle),
-    time === "yesterday" || row.logins ? null : row.time,
-    row.hint,
-  ];
+  const words = [row.subtitle, time === "yesterday" || row.logins ? null : row.time, row.hint];
   return {
-    title: commas(row.title),
+    title: row.title,
     line: words.filter(Boolean).join(", "),
     icon,
     iconColor: color,

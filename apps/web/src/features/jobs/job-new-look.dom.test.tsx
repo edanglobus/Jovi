@@ -200,7 +200,7 @@ describe("a job's panel in the new look", () => {
 describe("what today's panel says too", () => {
   it("Given an open job, then its time says how long it takes", async () => {
     await openJob(linda());
-    expect(facts().Time).toBe("Today, 1:30 PM · about 1 hr");
+    expect(facts().Time).toBe("Today, 1:30 PM, about 1 hr");
   });
 
   it("Given a job offered to techs, then it says who was asked", async () => {

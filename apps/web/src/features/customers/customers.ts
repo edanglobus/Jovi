@@ -107,7 +107,7 @@ export const lastJobText = (
     ? { top: dayText(lastJob.start, timeZone, now), bottom: lastJob.jobType }
     : { top: t("customers.none") };
 
-/** A card's line: "Dec 15 · Rekey · 6 jobs", or "6 jobs". */
+/** A card's line: "Dec 15, Rekey, 6 jobs", or "6 jobs". */
 export function cardLine(customer: CustomerListItem, timeZone: string, now: Date): string {
   const { lastJob, pastJobCount } = customer;
   const jobs = t("customers.jobs", { count: pastJobCount });
@@ -198,13 +198,13 @@ export function statsOf(
   ];
 }
 
-/** "1042 · Dec 17 · Dani" with its number sign; a job with no tech says so. */
+/** "1042, Dec 17, Dani" with its number sign; a job with no tech says so. */
 export const jobLine = (job: JobListItem, timeZone: string, now: Date): string =>
   t("customers.drawer.jobLine", {
     number: job.number,
     date: [shortDate(job.start, timeZone, now), originalText(job, timeZone)]
       .filter((part) => part !== null)
-      .join(" · "),
+      .join(", "),
     tech: job.techId ? personName(job.techName) : (job.techName ?? t("customers.drawer.noTech")),
   });
 

@@ -136,18 +136,18 @@ describe("web Jobs unpaid: strip and rows", () => {
     expect(nothing).toEqual({ said: "$0.00", amber: false });
   });
 
-  it('Given a window under 900 px with nothing unpaid, then the line is "8 jobs · $835 paid"', async () => {
+  it('Given a window under 900 px with nothing unpaid, then the line is "8 jobs, $835 paid"', async () => {
     const totals = { jobs: 8, totalCents: 83_500, paidCents: 83_500, unpaidCents: 0 };
     setWindowWidth(899);
     api.table = () => page([doneJob()], { totals });
 
     await open(<JobsPage />);
 
-    expect(lines(host)).toContain("8 jobs · $835 paid");
+    expect(lines(host)).toContain("8 jobs, $835 paid");
     // The control: with some unpaid the same line goes on.
     api.table = () => page([unpaidGrace()], { totals: { ...totals, unpaidCents: 9_500 } });
     await openFresh(<JobsPage />);
-    expect(lines(host)).toContain("8 jobs · $835 paid · $95 not paid");
+    expect(lines(host)).toContain("8 jobs, $835 paid, $95 not paid");
   });
 
   it('Given a row with an unpaid invoice, then its amount is the invoice\'s total over an amber "Not paid"; also on an open and a canceled job', async () => {

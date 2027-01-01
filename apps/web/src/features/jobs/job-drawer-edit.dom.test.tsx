@@ -448,13 +448,13 @@ describe("Web Edit job drawer (B273)", () => {
     expect(seen).toEqual([false, false]);
   });
 
-  it(`Given accepted job ${NO} held by Dani, type AC service call, at 4:30 PM today with length 90, when the owner clicks Edit job, then the drawer shows "Edit job · ${NO}", the Job card "${NO} · Dani", Job type AC service call, Date "Today, Dec 20", Start time "4:30 PM", Length 1 h 30 min picked, the push line, and Cancel and Save changes`, async () => {
+  it(`Given accepted job ${NO} held by Dani, type AC service call, at 4:30 PM today with length 90, when the owner clicks Edit job, then the drawer shows "Edit job, ${NO}", the Job card "${NO}, Dani", Job type AC service call, Date "Today, Dec 20", Start time "4:30 PM", Length 1 h 30 min picked, the push line, and Cancel and Save changes`, async () => {
     await openJob();
 
     await press(inDrawer("Edit job"));
 
-    expect(drawerText()).toContain(`Edit job · ${NO}`);
-    expect(drawerText()).toContain(`${NO} · Dani`);
+    expect(drawerText()).toContain(`Edit job, ${NO}`);
+    expect(drawerText()).toContain(`${NO}, Dani`);
     expect(drawerText()).not.toContain("offer");
     expect([
       picked("jobTypeId"),
@@ -478,7 +478,7 @@ describe("Web Edit job drawer (B273)", () => {
 
     const text = drawerText();
 
-    expect(text).toContain(`Edit job · ${NO}`);
+    expect(text).toContain(`Edit job, ${NO}`);
     expect(text).not.toContain("gets a push with the changes");
     expect(text).toContain("The techs you sent it to see the changes");
   });
@@ -489,16 +489,16 @@ describe("Web Edit job drawer (B273)", () => {
       detail({ status: "new", techId: null, techName: null }),
     );
 
-    expect(drawerText()).toContain(`${NO} · No tech yet`);
+    expect(drawerText()).toContain(`${NO}, No tech yet`);
     expect(drawerText()).not.toContain("see the changes");
   });
 
-  it("Given the owner picks job type Lockout (30 min), when the Job card shows, then Length goes to that type's length (Other · 30 min)", async () => {
+  it("Given the owner picks job type Lockout (30 min), when the Job card shows, then Length goes to that type's length (Other, 30 min)", async () => {
     await openEdit();
 
     await choose("jobTypeId", "Lockout");
 
-    expect(pickedChips()).toEqual(["Other · 30 min"]);
+    expect(pickedChips()).toEqual(["Other, 30 min"]);
   });
 
   it("Given the owner picks Lockout and does not touch Length, when they click Save changes, then editJob is sent with `jobTypeId` (Lockout), `customFields` {} and no `durationMinutes`", async () => {
@@ -542,7 +542,7 @@ describe("Web Edit job drawer (B273)", () => {
     await press(inDrawer("Save changes"));
 
     expect(edits()).toEqual([]);
-    expect(drawerText()).not.toContain(`Edit job · ${NO}`);
+    expect(drawerText()).not.toContain(`Edit job, ${NO}`);
     expect(inDrawer("Edit job")).toBeDefined();
   });
 
@@ -552,7 +552,7 @@ describe("Web Edit job drawer (B273)", () => {
 
     await press(inDrawer("Cancel"));
 
-    expect(drawerText()).not.toContain(`Edit job · ${NO}`);
+    expect(drawerText()).not.toContain(`Edit job, ${NO}`);
     expect(inDrawer("Edit job")).toBeDefined();
     expect(edits()).toEqual([]);
   });
@@ -567,7 +567,7 @@ describe("Web Edit job drawer (B273)", () => {
 
     await press(inDrawer("Save changes"));
 
-    expect(drawerText()).not.toContain(`Edit job · ${NO}`);
+    expect(drawerText()).not.toContain(`Edit job, ${NO}`);
     expect(drawerText()).toContain("5:00 PM");
     expect(words(rowOf("AC service call"))).toContain("5:00 PM");
   });
@@ -614,7 +614,7 @@ describe("Web Edit job drawer (B273)", () => {
     expect(busy).toBeDefined();
     expect(busyDialog()).toBeUndefined();
     expect(edits()).toHaveLength(1);
-    expect(drawerText()).toContain(`Edit job · ${NO}`);
+    expect(drawerText()).toContain(`Edit job, ${NO}`);
     expect(picked("startTime")).toBe("5:00 PM");
   });
 
@@ -655,7 +655,7 @@ describe("Web Edit job drawer (B273)", () => {
     await press(inDrawer("Save changes"));
 
     expect(words(field("jobTypeId"))).toContain("Key code is required");
-    expect(drawerText()).toContain(`Edit job · ${NO}`);
+    expect(drawerText()).toContain(`Edit job, ${NO}`);
   });
 
   it("Given the save answers 400 with path `durationMinutes`, when it comes back, then its message shows under Length", async () => {

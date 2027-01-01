@@ -270,15 +270,15 @@ describe("web Jobs v4 filter row", () => {
       expect(button("Clear all")).toBeUndefined();
     });
 
-    it('Given /jobs?month=2026-11&payment=cash from Insights, then the chip "Cash · November 2026" shows and the ask has the drill\'s filters; when its x is pressed, then the page is /jobs without them', async () => {
+    it('Given /jobs?month=2026-11&payment=cash from Insights, then the chip "Cash, November 2026" shows and the ask has the drill\'s filters; when its x is pressed, then the page is /jobs without them', async () => {
       const router = await openAt("/jobs?month=2026-11&payment=cash");
-      const chip = named(host, "Remove Cash · November 2026");
+      const chip = named(host, "Remove Cash, November 2026");
       const asked = [...api.asked];
       const text = shown();
 
       await press(chip);
 
-      expect(text).toContain("Cash · November 2026");
+      expect(text).toContain("Cash, November 2026");
       expect(asked).toEqual([{ ...PLAIN, ...NOVEMBER, paymentMethods: ["cash"] }]);
       expect(router.state.location.pathname).toBe("/jobs");
       expect(router.state.location.search).toEqual({});

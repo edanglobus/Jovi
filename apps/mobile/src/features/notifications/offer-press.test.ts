@@ -296,7 +296,7 @@ describe("Logs", () => {
     ];
     const failing = fakePushDevice();
     const refuse = async () => {
-      throw new Error(`Lockout · Brooklyn ${secrets.join(" ")}`);
+      throw new Error(`Lockout, Brooklyn ${secrets.join(" ")}`);
     };
     failing.dismiss = refuse;
     failing.clearResponse = refuse;

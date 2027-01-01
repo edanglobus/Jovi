@@ -192,6 +192,6 @@ describe("job drawer timeline offer words (B255)", () => {
 
     const lines = timelineLines(job, CHICAGO).map((one) => one.text);
 
-    expect(lines).toEqual(["Created by Avi", "Offered · Avi", "Accepted · Dani"]);
+    expect(lines).toEqual(["Created by Avi", "Offered, Avi", "Accepted, Dani"]);
   });
 });

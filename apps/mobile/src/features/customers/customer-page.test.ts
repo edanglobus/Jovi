@@ -226,10 +226,10 @@ describe("the customer", () => {
       { businessId: A, customerId: MARIA, limit: 25 },
       { businessId: A, customerId: MARIA, limit: 25, cursor: "page-2" },
     ]);
-    expect(titles(page)).toEqual(["Lockout · #1042", "Lockout · #1041"]);
+    expect(titles(page)).toEqual(["Lockout #1042", "Lockout #1041"]);
   });
 
-  it('Given a done, open and canceled job, then the rows read "Lockout · #1042" over "Today, Dani" with "$185" at the end of the done one and nothing at the end of the others', async () => {
+  it('Given a done, open and canceled job, then the rows read "Lockout #1042" over "Today, Dani" with "$185" at the end of the done one and nothing at the end of the others', async () => {
     api.world.jobs = [
       job(1042),
       job(1041, { status: "accepted", amountCents: null }),
@@ -239,9 +239,9 @@ describe("the customer", () => {
     const page = await openMaria();
 
     expect(page.rows()).toEqual([
-      { title: "Lockout · #1042", line: "Today, Dani", end: "$185" },
-      { title: "Lockout · #1041", line: "Today, Dani, Accepted", end: undefined },
-      { title: "Lockout · #1040", line: "Today, Dani, Canceled", end: undefined },
+      { title: "Lockout #1042", line: "Today, Dani", end: "$185" },
+      { title: "Lockout #1041", line: "Today, Dani, Accepted", end: undefined },
+      { title: "Lockout #1040", line: "Today, Dani, Canceled", end: undefined },
     ]);
   });
 
@@ -272,7 +272,7 @@ describe("the customer", () => {
     expect(shown).toContain("Maria Lopez");
     expect(api.asked("getCustomer")).toHaveLength(customerAsks);
     expect(api.jobAsks()).toHaveLength(2);
-    expect(titles(page)).toEqual(["Lockout · #1042"]);
+    expect(titles(page)).toEqual(["Lockout #1042"]);
   });
 });
 
@@ -364,7 +364,7 @@ describe("states of the customer", () => {
     await reload();
 
     expect(page.words()).toContain("Maria Lopez");
-    expect(titles(page)).toEqual(["Lockout · #1042"]);
+    expect(titles(page)).toEqual(["Lockout #1042"]);
     expect(page.words().filter((word) => !before.includes(word))).not.toEqual([]);
   });
 

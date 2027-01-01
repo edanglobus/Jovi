@@ -326,7 +326,7 @@ describe("Customer and address", () => {
     await pause();
     await press(panel()?.querySelector<HTMLElement>('[data-place="place_1"]'));
     await pressMain();
-    await type("address", "5200 McKinney Ave · Gate 2");
+    await type("address", "5200 McKinney Ave, Gate 2");
     await pressMain();
 
     expect(short).toBe(0);
@@ -342,7 +342,7 @@ describe("Customer and address", () => {
     await type("aptNote", "Apt 4B");
     await pressMain();
 
-    expect(bodyOf("createJob")).toMatchObject({ address: "412 7th Ave · Apt 4B" });
+    expect(bodyOf("createJob")).toMatchObject({ address: "412 7th Ave, Apt 4B" });
   });
 });
 

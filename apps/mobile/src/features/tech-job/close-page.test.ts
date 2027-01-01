@@ -27,7 +27,7 @@ describe("Close the job on one page", () => {
     expect(places).not.toContain(-1);
     expect(places).toEqual([...places].sort((a, b) => a - b));
     expect(form).toContain('t("close.sendAmount", { amount })');
-    expect(t("close.sendAmount", { amount: "$185.00" })).toBe("Close job · $185.00");
+    expect(t("close.sendAmount", { amount: "$185.00" })).toBe("Close job, $185.00");
   });
 
   it("Given a failed close, then everything typed is still there: only Cancel leaves the sheet", () => {

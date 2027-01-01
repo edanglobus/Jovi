@@ -90,7 +90,7 @@ describe("the list", () => {
     expect(view.rows[1]?.line).toBe("Off through Jan 2");
   });
 
-  it('Given a free tech, then the line says "Free at 3:00 PM · 1 job today"; for a "now" job "Free now"; for another day "1 job that day"', () => {
+  it('Given a free tech, then the line says "Free at 3:00 PM, 1 job today"; for a "now" job "Free now"; for another day "1 job that day"', () => {
     const none = tech(MIKE, "Mike Tan", { jobsThatDay: 0 });
     const onTheDay = freeTechs([carlos, none], { start: "2026-12-24T21:00:00.000Z" });
 
@@ -105,13 +105,13 @@ describe("the list", () => {
     });
 
     expect([lineOf(today, CARLOS), lineOf(today, MIKE)]).toEqual([
-      "Free at 3:00 PM · 1 job today",
-      "Free at 3:00 PM · no jobs today",
+      "Free at 3:00 PM, 1 job today",
+      "Free at 3:00 PM, no jobs today",
     ]);
-    expect(lineOf(now, CARLOS)).toBe("Free now · 1 job today");
+    expect(lineOf(now, CARLOS)).toBe("Free now, 1 job today");
     expect([lineOf(otherDay, CARLOS), lineOf(otherDay, MIKE)]).toEqual([
-      "Free at 3:00 PM · 1 job that day",
-      "Free at 3:00 PM · no jobs that day",
+      "Free at 3:00 PM, 1 job that day",
+      "Free at 3:00 PM, no jobs that day",
     ]);
   });
 
@@ -144,10 +144,10 @@ describe("the list", () => {
     ].map(({ subtitle }) => subtitle);
 
     expect(subtitles).toEqual([
-      "Kevin Brooks · Car key · 3:00 PM, about 1 hr",
-      "Car key · 3:00 PM, about 1 hr",
-      "Kevin Brooks · Car key · Dec 24, 3:00 PM, about 1 hr",
-      "Kevin Brooks · Car key · now, about 1 hr",
+      "Kevin Brooks, Car key, 3:00 PM, about 1 hr",
+      "Car key, 3:00 PM, about 1 hr",
+      "Kevin Brooks, Car key, Dec 24, 3:00 PM, about 1 hr",
+      "Kevin Brooks, Car key, now, about 1 hr",
     ]);
   });
 
@@ -156,9 +156,9 @@ describe("the list", () => {
 
     const [row] = view.rows;
 
-    expect(row?.line).toBe("Free at 3:00 PM · 1 job today · takes no offers");
+    expect(row?.line).toBe("Free at 3:00 PM, 1 job today, takes no offers");
     expect(row?.assign).toMatchObject({ label: "Assign", disabled: false });
-    expect(lineOf(view, DANI)).toBe("Free from 4:00 PM · takes no offers");
+    expect(lineOf(view, DANI)).toBe("Free from 4:00 PM, takes no offers");
   });
 
   it("Given a tech who has the offer or declined it, then the row says so", () => {
@@ -168,8 +168,8 @@ describe("the list", () => {
       job: jobDetail({ status: "offered", openOffers, declinedTechIds: [MIKE] }),
     });
 
-    expect(lineOf(view, CARLOS)).toBe("Free at 3:00 PM · 1 job today · has the offer");
-    expect(lineOf(view, MIKE)).toBe("Free at 3:00 PM · 1 job today · declined");
+    expect(lineOf(view, CARLOS)).toBe("Free at 3:00 PM, 1 job today, has the offer");
+    expect(lineOf(view, MIKE)).toBe("Free at 3:00 PM, 1 job today, declined");
   });
 
   it('Given a row, then its button is read "Assign to Carlos Mendez"', () => {
@@ -230,7 +230,7 @@ describe("offer to all free techs", () => {
   it("Given a 400 for one tech, then that tech is marked and left out of the next tap", () => {
     const view = list({}, { refused: [MIKE] });
 
-    expect(lineOf(view, MIKE)).toBe("Free at 3:00 PM · 1 job today · can't get offers now");
+    expect(lineOf(view, MIKE)).toBe("Free at 3:00 PM, 1 job today, can't get offers now");
     expect(view.offer?.techIds).toEqual([CARLOS]);
   });
 });

@@ -102,12 +102,12 @@ const madeBy = async (toStatus: "new" | "accepted", byName: string | null) => {
   return page.words();
 };
 
-it('Given an added job, when Owner job shows it, then the head says "Added by Dani Reyes · Today 2:10 PM"', async () => {
-  expect(await madeBy("accepted", "Dani Reyes")).toContain("Added by Dani Reyes · Today 2:10 PM");
+it('Given an added job, when Owner job shows it, then the head says "Added by Dani Reyes, Today 2:10 PM"', async () => {
+  expect(await madeBy("accepted", "Dani Reyes")).toContain("Added by Dani Reyes, Today 2:10 PM");
 });
 
 it('Given an added job with no name now, then the head says "Added by a tech"', async () => {
-  expect(await madeBy("accepted", null)).toContain("Added by a tech · Today 2:10 PM");
+  expect(await madeBy("accepted", null)).toContain("Added by a tech, Today 2:10 PM");
 });
 
 // Holds today too: a guard for the two above.

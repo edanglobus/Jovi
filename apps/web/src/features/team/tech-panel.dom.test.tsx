@@ -168,10 +168,10 @@ describe("the tech panel", () => {
 
     expect(words(section("Today"))).toContain("2 jobs");
     expect(rows).toHaveLength(2);
-    expect(done).toContain(`${numbered(1042)} · Lockout · 10:30 AM`);
+    expect(done).toContain(`${numbered(1042)}, Lockout, 10:30 AM`);
     expect(done).toContain("$185.00");
     expect(done).toContain("Done");
-    expect(open).toContain(`${numbered(1041)} · Rekey · 5:15 PM`);
+    expect(open).toContain(`${numbered(1041)}, Rekey, 5:15 PM`);
     expect(open).toContain("$130.00");
     expect(open).toContain("Accepted");
   });

@@ -152,9 +152,9 @@ describe("tech lines", () => {
     });
 
     expect([cash, card].map((one) => lineOf(one, CHICAGO, -3850))).toEqual([
-      { title: "Repair · #42", detail: "They took $140 cash, keep $49", amount: "$91.00" },
+      { title: "Repair #42", detail: "They took $140 cash, keep $49", amount: "$91.00" },
       {
-        title: "Repair · #43",
+        title: "Repair #43",
         detail: "You were paid $150, they keep $52.50",
         amount: "−$52.50",
       },
@@ -179,7 +179,7 @@ describe("settlement history rows", () => {
     expect(rows[6]?.id).toBe(many[0]?.id);
   });
 
-  it('Given a settlement of -41650 with 14 entries closed 2026-12-05, when its row shows, then it reads "Dani", "Closed Dec 5, 2026 · 14 lines" and "$416.50 received"; a settlement of 6300 reads "$63.00 paid"', () => {
+  it('Given a settlement of -41650 with 14 entries closed 2026-12-05, when its row shows, then it reads "Dani", "Closed Dec 5, 2026, 14 lines" and "$416.50 received"; a settlement of 6300 reads "$63.00 paid"', () => {
     const rows = historyRows(
       [
         settlement(1, dani, -41650, "2026-12-05T18:00:00.000Z", 14),
@@ -190,8 +190,8 @@ describe("settlement history rows", () => {
     );
 
     expect(rows.map(({ name, closed, amount }) => ({ name, closed, amount }))).toEqual([
-      { name: "Dani", closed: "Closed Dec 5, 2026 · 14 lines", amount: "$416.50 received" },
-      { name: "Carlos", closed: "Closed Dec 4, 2026 · 2 lines", amount: "$63.00 paid" },
+      { name: "Dani", closed: "Closed Dec 5, 2026, 14 lines", amount: "$416.50 received" },
+      { name: "Carlos", closed: "Closed Dec 4, 2026, 2 lines", amount: "$63.00 paid" },
     ]);
   });
 });

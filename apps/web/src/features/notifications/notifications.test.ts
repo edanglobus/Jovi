@@ -40,6 +40,6 @@ describe("plainRow", () => {
       job: { area: "Austin", scheduledAt: null, urgent: true, techFirstName: "Dana" },
     });
 
-    expect(row).toMatchObject({ title: "Dana took the job", line: "Rekey · Austin · Urgent" });
+    expect(row).toMatchObject({ title: "Dana took the job", line: "Rekey, Austin, Urgent" });
   });
 });

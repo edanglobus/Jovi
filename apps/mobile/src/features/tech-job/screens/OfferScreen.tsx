@@ -86,7 +86,7 @@ function OpenOffer({
     miles: (miles) => t("techJob.offerMiles", { miles }),
     now: t("techJob.now"),
   });
-  const meta = (card.urgent ? [t("techJob.urgent"), ...parts] : parts).join(" · ");
+  const meta = (card.urgent ? [t("techJob.urgent"), ...parts] : parts).join(", ");
   return (
     <FullPage at="bottom">
       <Card>

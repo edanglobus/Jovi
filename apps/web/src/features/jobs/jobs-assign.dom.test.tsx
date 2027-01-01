@@ -174,7 +174,7 @@ describe("web Jobs v4 an assign belongs to one job", () => {
 // B443. Two jobs with the numbers of the spec's words.
 const jobA = kevin({ number: 1042, customerName: "Job A" });
 const jobB = kevin({ number: 1043, customerName: "Job B" });
-const failedTitle = (job: { number: number }) => `Couldn't assign Car key · #${job.number}`;
+const failedTitle = (job: { number: number }) => `Couldn't assign Car key, #${job.number}`;
 const CHANGED = "The job just changed. Check the calendar and pick a tech again.";
 
 /** The late failure banners of the page: not the ones inside a drawer. */

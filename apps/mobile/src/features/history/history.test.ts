@@ -96,17 +96,17 @@ describe("historyQuery", () => {
 });
 
 describe("history list", () => {
-  it('given the list answer, when shown, then the header reads "<N> jobs · newest first" from totals, and each row shows job type, customer, tech, day and amount', () => {
+  it('given the list answer, when shown, then the header reads "<N> jobs, newest first" from totals, and each row shows job type, customer, tech, day and amount', () => {
     const answer = page();
 
     const header = historyHeader(answer.totals);
     const row = historyRow(answer.items[0] as JobListItem, ctx.timeZone);
 
-    expect(header).toBe("142 jobs · newest first");
+    expect(header).toBe("142 jobs, newest first");
     expect(row).toEqual({
       id: answer.items[0]?.id,
-      title: "Car lockout · #1001",
-      subtitle: "Maria Lopez · Mike · Nov 14",
+      title: "Car lockout #1001",
+      subtitle: "Maria Lopez, Mike, Nov 14",
       amount: "$180",
     });
   });
@@ -127,7 +127,7 @@ describe("history list", () => {
 
     const row = historyRow(early, ctx.timeZone);
 
-    expect(row.subtitle).toBe("Maria Lopez · Mike · Nov 14 · Originally Nov 17");
+    expect(row.subtitle).toBe("Maria Lopez, Mike, Nov 14, Originally Nov 17");
   });
 });
 
@@ -303,15 +303,15 @@ describe("history job number", () => {
   it("Given a canceled job in the month, then its row says Canceled, as it is no closed job", () => {
     const row = historyRow(item({ status: "canceled", amountCents: null }), ctx.timeZone);
 
-    expect(row.subtitle).toBe("Maria Lopez · Mike · Nov 14 · Canceled");
+    expect(row.subtitle).toBe("Maria Lopez, Mike, Nov 14, Canceled");
   });
 
-  it('Given a closed job 1042 of type "AC service call", when the month detail lists it, then the row title is "AC service call · #1042"', () => {
+  it('Given a closed job 1042 of type "AC service call", when the month detail lists it, then the row title is "AC service call #1042"', () => {
     const closed = item({ number: 1042, jobType: { name: "AC service call", icon: "wrench" } });
 
     const row = historyRow(closed, ctx.timeZone);
 
-    expect(row.title).toBe(`AC service call · ${jobNumber(1042)}`);
+    expect(row.title).toBe(`AC service call, ${jobNumber(1042)}`);
   });
 
   it("Given a tech, when their phone history lists jobs, then only their own jobs and numbers show (the API filters; the screen adds no other source)", () => {
@@ -329,8 +329,8 @@ describe("history job number", () => {
     expect(body).not.toHaveProperty("techIds");
     expect(rows.map((row) => row.id)).toEqual(own.items.map((one) => one.id));
     expect(rows.map((row) => row.title)).toEqual([
-      `Car lockout · ${jobNumber(1042)}`,
-      `Car lockout · ${jobNumber(1031)}`,
+      `Car lockout, ${jobNumber(1042)}`,
+      `Car lockout, ${jobNumber(1031)}`,
     ]);
   });
 });

@@ -219,7 +219,11 @@ export function Drawer({
               ) : null}
               <Base.Title className="m-0 text-heading-2 text-text-primary">{title}</Base.Title>
               {facts ? <div className="text-body-small text-text-secondary">{facts}</div> : null}
-              {links ? <div className="mt-3.5 flex flex-wrap gap-2">{links}</div> : null}
+              {links ? (
+                <div className="mt-3.5 flex flex-wrap gap-2 max-[600px]:w-full max-[600px]:gap-1.5 max-[600px]:*:flex-1 max-[600px]:*:px-2">
+                  {links}
+                </div>
+              ) : null}
             </div>
             <Base.Close aria-label={closeLabel} className={cn(ICON_BUTTON, "-me-1.5 -mt-1.5")}>
               <Icon name="x" />

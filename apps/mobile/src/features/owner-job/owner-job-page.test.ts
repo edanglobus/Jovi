@@ -58,7 +58,7 @@ describe("Owner job", () => {
     const { page } = await openJob();
 
     expect(page.parts("TabPage")).toEqual([
-      expect.objectContaining({ title: "Maria Lopez", subtitle: "Lockout #1042 · Today 2:10 PM" }),
+      expect.objectContaining({ title: "Maria Lopez", subtitle: "Lockout #1042, Today 2:10 PM" }),
     ]);
     expect(page.words()).toEqual(
       expect.arrayContaining(["Jobs", "Maria Lopez", "412 Elm St", "Dani has this job"]),
@@ -73,7 +73,7 @@ describe("Owner job", () => {
         steps: expect.objectContaining({ current: 1 }),
       }),
     ]);
-    expect(page.row("Tech share")?.line).toBe("35% · default");
+    expect(page.row("Tech share")?.line).toBe("35%, default");
     // Each row is one stop for a screen reader.
     expect(page.parts("ListRow").map(({ accessible }) => accessible)).toEqual([true, true]);
     expect(page.oldKit()).toEqual([]);
@@ -144,7 +144,7 @@ describe("Owner job", () => {
 
     const card = partWith(page, "Card", "Dani gave this job back");
     const icons = card ? inside(card).filter(({ type }) => type === "Icon") : [];
-    expect(page.reads("Dani gave this job back", "9:05 AM · “Van broke down”")).toBe(true);
+    expect(page.reads("Dani gave this job back", "9:05 AM, “Van broke down”")).toBe(true);
     expect(icons.map(({ props }) => [props.name, props.color])).toEqual([
       ["undo", tokens.color.semantic.status.warning],
     ]);

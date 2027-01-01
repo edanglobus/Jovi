@@ -88,7 +88,7 @@ describe("cardJobRow", () => {
     );
     const canceled = cardJobRow(job({ status: "canceled" }), "America/Chicago", NOW);
 
-    expect(done).toMatchObject({ title: "Car lockout · #1001", line: "Dec 14, Mike" });
+    expect(done).toMatchObject({ title: "Car lockout #1001", line: "Dec 14, Mike" });
     expect(open.line).toBe("Dec 14, Needs a tech");
     expect(canceled.line).toBe("Dec 14, Mike, Canceled");
     // An imported job: the file's tech, who is no member here.
@@ -211,12 +211,12 @@ describe("cardTimeZone", () => {
 const jobNumber = (n: number) => `#${n}`;
 
 describe("cardJobRow job number", () => {
-  it('Given a customer job 1851 on Dec 17 done by Dani, when the customer card lists it, then the row title is "Car lockout · #1851" and the line "Dec 17, Dani"', () => {
+  it('Given a customer job 1851 on Dec 17 done by Dani, when the customer card lists it, then the row title is "Car lockout #1851" and the line "Dec 17, Dani"', () => {
     const done = job({ number: 1851, techName: "Dani", start: "2026-12-17T16:00:00.000Z" });
 
     const row = cardJobRow(done, "America/Chicago", NOW);
 
-    expect(row.title).toBe(`Car lockout · ${jobNumber(1851)}`);
+    expect(row.title).toBe(`Car lockout, ${jobNumber(1851)}`);
     expect(row.line).toBe("Dec 17, Dani");
   });
 

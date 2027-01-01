@@ -108,13 +108,13 @@ describe("@jovi/ui TabPage", () => {
         <Badge>{ROWS}</Badge>
       </TabPage>
     );
-    const view = mount(page("4 jobs · $895 booked"));
+    const view = mount(page("4 jobs, $895 booked"));
 
     const withSubtitle = lines(view.host);
     view.show(page());
     const without = lines(view.host);
 
-    expect(withSubtitle).toEqual(["Today", "4 jobs · $895 booked", "Rows"]);
+    expect(withSubtitle).toEqual(["Today", "4 jobs, $895 booked", "Rows"]);
     expect(without).toEqual(["Today", "Rows"]);
     view.done();
   });

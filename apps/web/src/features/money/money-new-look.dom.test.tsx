@@ -232,7 +232,7 @@ describe("Money in the new look", () => {
 
     expect(shown()).toContain("Your techs owe you $596.50");
     expect(shown()).toContain("From 8 jobs. Settle-up day is Friday.");
-    expect(bar()).toEqual(["you owe $63", "not paid by customers $540", "jobs to settle 9"]);
+    expect(bar()).toEqual(["you owe $63", "customers owe $540", "to settle 9"]);
     expect(lines("Your techs").map(lineWords)).toEqual([
       ["Dani", "7 jobs, owes you", "$416.50", "Settle"],
       ["Mike", "1 job, owes you", "$180.00", "Settle"],
@@ -330,7 +330,7 @@ describe("Money in the new look", () => {
     ]);
     await press(button("Open settle-up with Dani, Dec 5, 2026"));
 
-    expect(words(dialog())).toContain("Dani · Dec 5, 2026");
+    expect(words(dialog())).toContain("Dani, Dec 5, 2026");
   });
 
   it("Given a phone's window, then a past settle-up is a card with the same words and Settled, as text", async () => {

@@ -186,9 +186,9 @@ describe("the customer panel", () => {
       expect(open).toContain(part);
     }
     expect(open).not.toContain("$");
-    expect(open).toContain(`${numbered(1044)} · Dec 24 · Dani Reyes`);
+    expect(open).toContain(`${numbered(1044)}, Dec 24, Dani Reyes`);
     expect(done).toContain("Lockout");
-    expect(done).toContain(`${numbered(1042)} · Dec 17 · Mike Tan`);
+    expect(done).toContain(`${numbered(1042)}, Dec 17, Mike Tan`);
     expect(done).toContain("$185.00");
     expect(done).not.toContain("Done");
     expect(rest).toEqual([]);

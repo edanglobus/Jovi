@@ -1282,7 +1282,7 @@ describe("money page v4 layout", () => {
     expect(stat("Techs owe you")?.[0]).toBe("$596.50");
   });
 
-  it('Given 899 px, then each tech is a card with name, balance, status, "Last settled Dec 5, 2026" and the same Settle up button; each settlement a card with "Closed Dec 5, 2026 · 14 lines"', async () => {
+  it('Given 899 px, then each tech is a card with name, balance, status, "Last settled Dec 5, 2026" and the same Settle up button; each settlement a card with "Closed Dec 5, 2026, 14 lines"', async () => {
     stubWindowWidth(899);
 
     await open();
@@ -1294,7 +1294,7 @@ describe("money page v4 layout", () => {
     expect(cardOf("Settle up", "Dani")?.contains(settleButton("Dani"))).toBe(true);
     expect(cardsOf("Settle up")).toHaveLength(4);
     const closed = texts(cardOf("Past settle-ups", "Dani"));
-    for (const text of ["Dani", "$416.50 received", "Closed Dec 5, 2026 · 14 lines"]) {
+    for (const text of ["Dani", "$416.50 received", "Closed Dec 5, 2026, 14 lines"]) {
       expect(closed).toContain(text);
     }
     expect(document.querySelector("table")).toBeNull();

@@ -194,7 +194,7 @@ describe("get started card on the phone", () => {
 
     const after = viewOf(checklist(THREE_DONE)).line;
 
-    expect(before).toBe("2 of 5 done · about 5 minutes");
+    expect(before).toBe("2 of 5 done, about 5 minutes");
     expect(after).toBe("3 of 5 done");
   });
 
@@ -549,7 +549,7 @@ describe("get started on the phone: permissions", () => {
 
     await ofA.hide.press();
 
-    expect(lines).toEqual(["2 of 5 done · about 5 minutes", "3 of 5 done"]);
+    expect(lines).toEqual(["2 of 5 done, about 5 minutes", "3 of 5 done"]);
     expect(ofA.card()).toBeNull();
     expect(ofB.card()?.line).toBe("3 of 5 done");
     // Its place on the page, over the boards: today/today.test.ts (B352).

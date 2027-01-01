@@ -123,7 +123,7 @@ describe("Calendar: a refusal, then a 500", () => {
 
 describe("Calendar: a failed call's line after a refusal (B700)", () => {
   // A job number written out reads as a hex color to the token guard (css-variables.test.ts).
-  const LATE = `Couldn't assign Car key · #${1001}`;
+  const LATE = `Couldn't assign Car key, #${1001}`;
 
   it.each(REFUSALS.flatMap((code) => (["Try again", "Next day"] as const).map((go) => [code, go])))(
     "Given a line that names a job and the calendar is refused (%s), when %s is pressed, then no line shows until a good read, which brings it back",

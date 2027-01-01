@@ -138,7 +138,7 @@ export function closedJobLine(
 ): string {
   // Done, and the customer pays later (B933): said first, on every tab.
   return job.notPaid
-    ? `${t("jobPage.notPaid")} · ${closeLine(job, zone, t)}`
+    ? `${t("jobPage.notPaid")}, ${closeLine(job, zone, t)}`
     : closeLine(job, zone, t);
 }
 

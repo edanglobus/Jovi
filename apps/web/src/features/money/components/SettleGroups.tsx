@@ -30,6 +30,7 @@ function TechRow({ tech, view }: { tech: ListedBalance; view: SettleGroupsProps 
   const name = personName(tech.techName);
   return (
     <ListRow
+      isTight
       avatar={name}
       title={rowName(name, view.disputed.has(techId))}
       line={techLine(tech, view.timeZone)}

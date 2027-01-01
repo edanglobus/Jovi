@@ -78,9 +78,9 @@ describe("Edit job", () => {
 
     const fields = ["Date", "Start time", "Address", "Price", "Tax", "Description (optional)"];
     expect(page.parts("EditPage")).toEqual([
-      expect.objectContaining({ title: "Edit job", why: "#1042 · Dani" }),
+      expect.objectContaining({ title: "Edit job", why: "#1042, Dani" }),
     ]);
-    expect(page.row("Lockout")?.line).toBe("Job type · usually 1 h");
+    expect(page.row("Lockout")?.line).toBe("Job type, usually 1 h");
     expect(fields.filter((label) => !page.field(label))).toEqual([]);
     expect(["LengthChips", "Checkbox", "ChoiceChips"].filter((part) => !page.has(part))).toEqual(
       [],
@@ -100,7 +100,7 @@ describe("Edit job", () => {
 
     expect([before, opened]).toEqual([false, true]);
     expect(page.row("Rekey")).toBeDefined();
-    expect(page.reads("Job type · usually 1 h 30 min", "Pick another type")).toBe(true);
+    expect(page.reads("Job type, usually 1 h 30 min", "Pick another type")).toBe(true);
     expect(page.red()).toEqual(["Pick another type"]);
   });
 

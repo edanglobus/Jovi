@@ -54,7 +54,7 @@ describe("job drawer timeline", () => {
     ]);
   });
 
-  it('Given a later change by Dani to Accepted, when the timeline shows, then it reads "Accepted · Dani"; with no name it reads "Accepted"', () => {
+  it('Given a later change by Dani to Accepted, when the timeline shows, then it reads "Accepted, Dani"; with no name it reads "Accepted"', () => {
     const lines = timelineLines(
       detail({
         timeline: [
@@ -76,10 +76,10 @@ describe("job drawer timeline", () => {
       CHICAGO,
     );
 
-    expect(lines.map((line) => line.text)).toEqual(["Created", "Accepted · Dani", "On the way"]);
+    expect(lines.map((line) => line.text)).toEqual(["Created", "Accepted, Dani", "On the way"]);
   });
 
-  it('Given a change back to New from a later status, when the timeline shows, then it reads "Needs a tech again" and who did it ("Needs a tech again · Avi")', () => {
+  it('Given a change back to New from a later status, when the timeline shows, then it reads "Needs a tech again" and who did it ("Needs a tech again, Avi")', () => {
     const lines = timelineLines(
       detail({
         timeline: [
@@ -94,7 +94,7 @@ describe("job drawer timeline", () => {
       CHICAGO,
     );
 
-    expect(lines[0]?.text).toBe("Needs a tech again · Avi");
+    expect(lines[0]?.text).toBe("Needs a tech again, Avi");
   });
 });
 

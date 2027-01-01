@@ -183,7 +183,7 @@ describe("who can take it", () => {
     expect(noAnswer).toContain("Check your connection and try again.");
     expect(again).toEqual([{ businessId: A, techId: DANI }]);
     expect(dialog()).toBeNull();
-    expect(shown()).toContain(`Couldn't assign Car key · ${`#${row.number}`}`);
+    expect(shown()).toContain(`Couldn't assign Car key, ${`#${row.number}`}`);
   });
 
   it("Given an assign on its way, when its row leaves the table and it fails, then the open panel says why and the page does not", async () => {
@@ -201,7 +201,7 @@ describe("who can take it", () => {
     expect(listed).toBe(false);
     expect(panelText()).toContain("Couldn't assign the job");
     expect(panelText()).toContain("That tech can't take jobs now.");
-    expect(words(host)).not.toContain(`Couldn't assign Car key · #${row.number}`);
+    expect(words(host)).not.toContain(`Couldn't assign Car key, #${row.number}`);
   });
 
   it('Given 2 free techs, then the main button reads "Send to 2 free techs" and sends `sendOffers` once with their ids', async () => {
@@ -331,8 +331,7 @@ describe("who can take it", () => {
     api.answers.getJobDetail = detailsOf([first, second]);
     api.answers.getFreeTechs = techsAnswer(dani(), mike());
     await openFresh(<JobsPage />);
-    const late = (row: { number: number }, type: string) =>
-      `Couldn't send ${type} · #${row.number}`;
+    const late = (row: { number: number }, type: string) => `Couldn't send ${type}, #${row.number}`;
 
     await press(openButton(rowOf("Kevin Brooks")));
     await press(inDialog("Send to 2 free techs"));

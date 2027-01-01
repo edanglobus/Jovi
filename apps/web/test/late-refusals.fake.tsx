@@ -33,7 +33,7 @@ export const EDITOR = [...OWNER, "job.create", "job.cancel"];
 
 type Named = { jobType: { name: string }; number: number };
 // The number is built, never written, so the raw color check skips it.
-const nameOf = (row: Named) => `${row.jobType.name} · #${row.number}`;
+const nameOf = (row: Named) => `${row.jobType.name}, #${row.number}`;
 
 /** What the page itself says in its red lines, never the panel's. */
 export const pageLine = () => [...host.querySelectorAll('[role="alert"]')].map(words).join(" ");

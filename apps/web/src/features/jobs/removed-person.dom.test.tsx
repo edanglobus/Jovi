@@ -87,12 +87,12 @@ describe("Removed person on web job rows", () => {
     expect(tech.inPanel).not.toContain("Removed person");
   });
 
-  it('Given Dani\'s done job, when Olivia opens its Money card, then it reads "Removed person gets" and "Closed {time} by Removed person · {method}"', () => {
+  it('Given Dani\'s done job, when Olivia opens its Money card, then it reads "Removed person gets" and "Closed {time} by Removed person, {method}"', () => {
     const job = danisJob();
 
     const card = moneyCard(job, preview, CHICAGO);
 
-    expect(card.closed).toBe("Closed Dec 12, 12:30 PM by Removed person · Cash");
+    expect(card.closed).toBe("Closed Dec 12, 12:30 PM by Removed person, Cash");
     expect(card.lines.find((line) => line.kind === "techGets")).toEqual({
       kind: "techGets",
       label: "Removed person gets",

@@ -7,8 +7,8 @@ const NOW = new Date(2026, 11, 29, 14, 0);
 const row = (id: string, at: Date, parts: Partial<InboxRow> = {}): InboxRow =>
   ({
     id,
-    title: "Job #1042 closed · $300.00",
-    subtitle: "Lockout · Bright Home",
+    title: "Job #1042 closed, $300.00",
+    subtitle: "Lockout, Bright Home",
     time: "1:55 PM",
     unread: false,
     notification: { category: "job_closed", createdAt: at.toISOString() },

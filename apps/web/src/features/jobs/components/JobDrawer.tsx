@@ -344,7 +344,7 @@ function JobChecks(props: OpenJob) {
   );
 }
 
-/** "Needs a tech · 1039" with its dot, and the urgent mark. The trail back has the number instead. */
+/** "Needs a tech, 1039" with its dot, and the urgent mark. The trail back has the number instead. */
 function Status({ job, hasNumber }: { job: JobListItem; hasNumber: boolean }) {
   const { words, ...dot } = headStatus(job);
   return (
@@ -384,7 +384,7 @@ function LookLine({
   const { text, isLate } = headLine(job, { me: userId, timeZone, now });
   return (
     <>
-      {otherBusiness?.name ? `${otherBusiness.name} · ` : null}
+      {otherBusiness?.name ? `${otherBusiness.name}, ` : null}
       {isLate ? (
         <span style={{ color: "var(--color-status-danger)", fontWeight: 600 }}>{text}</span>
       ) : (

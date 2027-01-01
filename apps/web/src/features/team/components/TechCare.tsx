@@ -109,7 +109,7 @@ function DaysOffNote({ view, days, name }: { view: DaysOffView; days: TimeOff[];
   const note = t(days.length > 0 ? "team.daysOff.note" : "team.daysOff.none", { name });
   return (
     <DrawerNote role="status">
-      {view.done ? `${t(`team.daysOff.${view.done}`)} · ${note}` : note}
+      {view.done ? `${t(`team.daysOff.${view.done}`)}, ${note}` : note}
     </DrawerNote>
   );
 }

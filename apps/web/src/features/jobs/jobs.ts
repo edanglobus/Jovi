@@ -252,7 +252,7 @@ export function searchBody(ask: {
   };
 }
 
-/** "Water heater repair · " and the job number: the drawer title. */
+/** "Water heater repair, " and the job number: the drawer title. */
 export const jobTitle = (job: Pick<JobListItem, "number" | "jobType">): string =>
   t("jobs.rowTitle", { type: job.jobType.name, number: job.number });
 

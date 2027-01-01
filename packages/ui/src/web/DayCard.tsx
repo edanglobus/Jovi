@@ -48,13 +48,13 @@ export function DayCard({ progress, title, line, action, numbers = [] }: DayCard
           </button>
         ) : null}
         {numbers.length > 0 ? (
-          <dl className="m-0 flex basis-full gap-5 @min-[680px]:basis-auto">
+          <dl className="m-0 flex basis-full justify-between gap-3 @min-[680px]:basis-auto @min-[680px]:gap-5">
             {numbers.map(({ value, label }, index) => (
               <div
                 key={label}
                 className={cn(
                   "flex flex-col-reverse",
-                  index > 0 && "border-0 border-s border-solid border-day-track ps-5",
+                  index > 0 && "border-0 border-s border-solid border-day-track ps-3",
                   "@min-[680px]:border-0 @min-[680px]:border-s @min-[680px]:border-solid @min-[680px]:border-day-track @min-[680px]:ps-5",
                 )}
               >

@@ -126,5 +126,5 @@ export function settleUpPage(detail: SettleUpDetail, now: Date, view: SettleUpVi
 /** "Rekey" over "Fri, Dec 18, cash". */
 export function settledJobLook(job: SettleUpDetail["jobs"][number], timeZone: string) {
   const { subtitle, amount } = settleUpJobRow(job, timeZone);
-  return { title: `${job.jobType} #${job.number}`, line: subtitle.replace(" · ", ", "), amount };
+  return { title: `${job.jobType} #${job.number}`, line: subtitle, amount };
 }

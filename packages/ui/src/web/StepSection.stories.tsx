@@ -18,7 +18,7 @@ function Day() {
       <StepSection title="Needs a tech" line="Nobody has it yet" count={1} tone="warning">
         <ListRow
           time="2:15 PM"
-          title="Nina Patel · House lockout"
+          title="Nina Patel, House lockout"
           line="Waiting 20 min"
           tone="warning"
           end={button("Assign")}
@@ -28,7 +28,7 @@ function Day() {
       <StepSection title="On the way" line="Driving to the customer" count={1} tone="info" hollow>
         <ListRow
           time="1:00 PM"
-          title="Owen Clark · House lockout"
+          title="Owen Clark, House lockout"
           line="Chris is 1 h 15 min late"
           tone="warning"
           end={button("Call Chris")}
@@ -36,7 +36,7 @@ function Day() {
         />
       </StepSection>
       <StepSection title="Done" line="Closed today" count={5} tone="success" folds>
-        <ListRow time="9:00 AM" title="James Carter · Rekey" line="Mike Reyes" />
+        <ListRow time="9:00 AM" title="James Carter, Rekey" line="Mike Reyes" />
       </StepSection>
     </GroupCard>
   );

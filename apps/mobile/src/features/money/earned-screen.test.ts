@@ -120,7 +120,7 @@ describe("a tech's Money", () => {
       "$164.50",
       "3 jobs",
       "You owe the business",
-      "House lockout · #1007",
+      "House lockout #1007",
       "You took $140 cash, keep $49",
       "Look back",
     ].map((words) => text.indexOf(words));
@@ -145,7 +145,7 @@ describe("a tech's Money", () => {
     const page = await open(MoneyRoute);
 
     expect(page.words()).toEqual(
-      expect.arrayContaining([`${EARNED} · Business 1`, `${EARNED} · Business 2`]),
+      expect.arrayContaining([`${EARNED}, Business 1`, `${EARNED}, Business 2`]),
     );
   });
 

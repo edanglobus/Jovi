@@ -34,7 +34,7 @@ import type {
 import { personName, t } from "../../i18n";
 import { type DateFilter, isDaySpan, jobTechName, jobTitle, originalText } from "./jobs";
 
-const DOT = " · ";
+const DOT = ", ";
 const MINUTE_MS = 60_000;
 
 const BAND_TITLES = {
@@ -159,7 +159,7 @@ function soonText(job: JobsTableRow, today: string, now: Date): string | null {
 export interface WhenText {
   /** "3:00 PM" over "Today, in 50 min". */
   cell: DataTableTextProps;
-  /** Under 900 px: "3:00 PM · in 50 min"; the day only when it is not today. */
+  /** Under 900 px: "3:00 PM, in 50 min"; the day only when it is not today. */
   short: string;
   late: boolean;
 }

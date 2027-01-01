@@ -38,7 +38,7 @@ describe("the words of a job", () => {
     const titles = [jobTitle(job), jobTitle({ ...job, customerName: null })];
     const lines = [late, driving, { ...late, lateSince: null }].map((one) => lateLine(one, NOW));
 
-    expect(titles).toEqual(["Kevin Brooks, Car key", "Car key · #1042"]);
+    expect(titles).toEqual(["Kevin Brooks, Car key", "Car key #1042"]);
     expect(lines).toEqual([
       { line: "Mike is 41 min late", tone: "error" },
       { line: "Mike, on the way for 1 h 5 min", tone: "warning" },

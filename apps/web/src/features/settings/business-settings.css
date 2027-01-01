@@ -413,6 +413,10 @@
 }
 /* As a group's title in the phone app (B951). */
 @media (width < 600px) {
+  [data-background="servlex"] .settings-card-head.settings-card-head {
+    padding-inline: 4px;
+  }
+
   [data-background="servlex"] .settings-card-head h2 {
     font-size: 18px;
     line-height: 24px;

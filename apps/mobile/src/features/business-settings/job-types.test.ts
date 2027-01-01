@@ -146,7 +146,7 @@ describe("Job types screen", () => {
     ]);
   });
 
-  it('Given "AC service call" with no percent, when its row shows, then it reads "AC service call" over `$150–$250 · tech\'s own share`', () => {
+  it('Given "AC service call" with no percent, when its row shows, then it reads "AC service call" over `$150–$250, tech\'s own share`', () => {
     const view = jobTypesView(loaded());
 
     expect(rowsOf(view)[0]).toMatchObject({
@@ -155,16 +155,16 @@ describe("Job types screen", () => {
     });
   });
 
-  it('Given "Water heater repair" at 40%, when its row shows, then it reads `$180–$1,100 · tech share 40%`', () => {
+  it('Given "Water heater repair" at 40%, when its row shows, then it reads `$180–$1,100, tech share 40%`', () => {
     const view = jobTypesView(loaded());
 
-    expect(rowsOf(view)[1]?.line).toBe("$180–$1,100 · tech share 40%");
+    expect(rowsOf(view)[1]?.line).toBe("$180–$1,100, tech share 40%");
   });
 
   it("Given a type at 0%, when its row shows, then it reads `tech share 0%` (0 is a percent, only null is each tech's own)", () => {
     const view = jobTypesView(loaded([{ jobTypeId: AC, name: "AC service call", techPercent: 0 }]));
 
-    expect(rowsOf(view)[0]?.line).toBe("$150–$250 · tech share 0%");
+    expect(rowsOf(view)[0]?.line).toBe("$150–$250, tech share 0%");
   });
 
   it("Given a type with no price range, or not in the job types answer, when its row shows, then only its own share stands under the name, or nothing", () => {
@@ -240,7 +240,7 @@ describe("Tech share sheet", () => {
     expect(read).toEqual({ members: team, businessDefault: 35 });
   });
 
-  it('Given "AC service call" (no percent), when the sheet opens, then "Each tech\'s own share" is picked and reads `Dani 35% · Mike 35% · Carlos 40%`', () => {
+  it('Given "AC service call" (no percent), when the sheet opens, then "Each tech\'s own share" is picked and reads `Dani 35%, Mike 35%, Carlos 40%`', () => {
     const pick = startPick(null);
 
     const sheet = jobTypeShareSheet(sheetFor(null), pick);
@@ -248,7 +248,7 @@ describe("Tech share sheet", () => {
     expect(pick).toEqual({ kind: "own" });
     expect(sheet.ownChoice).toEqual({
       label: "Each tech's own share",
-      detail: "Dani 35% · Mike 35% · Carlos 40%",
+      detail: "Dani 35%, Mike 35%, Carlos 40%",
       picked: true,
     });
     expect(sheet.customChoice.picked).toBe(false);
@@ -263,7 +263,7 @@ describe("Tech share sheet", () => {
 
     const sheet = jobTypeShareSheet(sheetFor(null, members), startPick(null));
 
-    expect(sheet.ownChoice.detail).toBe("Dani 35% · Mike 35% · Carlos 40%");
+    expect(sheet.ownChoice.detail).toBe("Dani 35%, Mike 35%, Carlos 40%");
   });
 
   // Spec: agent-os/specs/2026-12-26-1505-owner-no-split-rest (B710)
@@ -283,7 +283,7 @@ describe("Tech share sheet", () => {
 
       const { detail } = ownShare([olive(), ...techs]);
 
-      expect(detail).toBe("Dani 35% · Mike 35% · Carlos 40% · +1 more");
+      expect(detail).toBe("Dani 35%, Mike 35%, Carlos 40%, +1 more");
     });
 
     it('Given Olive alone, then it reads "No techs yet"', () => {
@@ -298,7 +298,7 @@ describe("Tech share sheet", () => {
 
     const sheet = jobTypeShareSheet(sheetFor(null, members), startPick(null));
 
-    expect(sheet.ownChoice.detail).toBe("Dani 35% · Mike 35% · Carlos 40% · +2 more");
+    expect(sheet.ownChoice.detail).toBe("Dani 35%, Mike 35%, Carlos 40%, +2 more");
   });
 
   it('Given no active techs, when the detail shows, then it reads "No techs yet"', () => {

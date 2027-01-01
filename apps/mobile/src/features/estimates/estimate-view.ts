@@ -27,7 +27,7 @@ export const STATUS_TONES: Record<EstimateStatus, BadgeProps["tone"]> = {
   replaced: "neutral",
 };
 
-const joined = (parts: (string | null | undefined)[]) => parts.filter(Boolean).join(" · ");
+const joined = (parts: (string | null | undefined)[]) => parts.filter(Boolean).join(", ");
 
 /** Who it is for, then what and where. The email only when the page was given one. */
 export const headLine = (job: EstimateJob, email: string | null | undefined): string =>

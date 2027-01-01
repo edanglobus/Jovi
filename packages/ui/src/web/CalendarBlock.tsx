@@ -229,7 +229,7 @@ function Lines({ block, id, isNarrow }: { block: CalendarBlock; id: string; isNa
 
 /** What a narrow or short block cuts, whole. */
 const blockTip = ({ line, note, status, late }: CalendarBlock) =>
-  [line, note, status?.words, late].filter((words) => words).join(" · ");
+  [line, note, status?.words, late].filter((words) => words).join(", ");
 
 export function CalendarBlockView({
   block,

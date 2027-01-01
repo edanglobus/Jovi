@@ -32,7 +32,7 @@ export const CloseTheJob: StoryObj = {
         subtitle="#1042"
         action={{ label: "Cancel", onPress: noop }}
         bottomInset={34}
-        footer={<Button icon="check">Close job · $185.00</Button>}
+        footer={<Button icon="check">Close job, $185.00</Button>}
       >
         <Card>
           <View className="gap-4">
@@ -67,7 +67,7 @@ export const CloseTheJob: StoryObj = {
           <ListRow
             icon="briefcase"
             title="Parts you paid for"
-            line="1 part · $12.00"
+            line="1 part, $12.00"
             end={<TextLink>Edit</TextLink>}
           />
           <ListRow
@@ -100,7 +100,7 @@ export const PartsOpen: StoryObj = {
           <View key={name} className="p-4">
             <CountRow
               title={name}
-              line="$6.40 each · I paid"
+              line="$6.40 each, I paid"
               count={index + 1}
               onLess={noop}
               onMore={noop}

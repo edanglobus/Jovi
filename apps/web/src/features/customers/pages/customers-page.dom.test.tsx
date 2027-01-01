@@ -472,7 +472,7 @@ describe("customers page customer drawer", () => {
     expect(text).not.toContain("$999.00");
   });
 
-  it('Given a done job (Water heater repair, Dec 17, tech Dani, 97150 cents) and an open job with no tech, when the drawer shows, then the rows read "Water heater repair", "Dec 17 · Dani" with "$971.50", and the open job\'s job type, "Dec 18 · No tech yet" with its status and no amount', async () => {
+  it('Given a done job (Water heater repair, Dec 17, tech Dani, 97150 cents) and an open job with no tech, when the drawer shows, then the rows read "Water heater repair", "Dec 17, Dani" with "$971.50", and the open job\'s job type, "Dec 18, No tech yet" with its status and no amount', async () => {
     api.jobs = () =>
       jobsOf(
         [
@@ -501,10 +501,10 @@ describe("customers page customer drawer", () => {
     const text = words(dialog() as HTMLElement);
     for (const part of [
       "Rekey",
-      "Dec 18 · No tech yet",
+      "Dec 18, No tech yet",
       "Needs a tech",
       "Water heater repair",
-      "Dec 17 · Dani",
+      "Dec 17, Dani",
       "$971.50",
     ]) {
       expect(text).toContain(part);
@@ -772,7 +772,7 @@ function jobNumber(n: number) {
 const drawerJobs = () => [...(dialog()?.querySelectorAll("li") ?? [])].map(words);
 
 describe("customers page job number", () => {
-  it(`Given a customer with job 1851 of type "Water heater repair", when the drawer lists their jobs, then the row is "Water heater repair" over "${jobNumber(1851)} · Dec 17 · Dani"`, async () => {
+  it(`Given a customer with job 1851 of type "Water heater repair", when the drawer lists their jobs, then the row is "Water heater repair" over "${jobNumber(1851)}, Dec 17, Dani"`, async () => {
     api.jobs = () =>
       jobsOf(
         [
@@ -796,7 +796,7 @@ describe("customers page job number", () => {
 
     expect(drawerJobs()).toHaveLength(1);
     expect(drawerJobs()[0]?.startsWith("Water heater repair")).toBe(true);
-    expect(drawerJobs()[0]).toContain(`${jobNumber(1851)} · Dec 17 · Dani`);
+    expect(drawerJobs()[0]).toContain(`${jobNumber(1851)}, Dec 17, Dani`);
   });
 });
 

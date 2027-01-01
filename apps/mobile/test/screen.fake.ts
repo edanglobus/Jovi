@@ -657,6 +657,7 @@ export async function search() {
     ...(await vi.importActual<object>("../src/features/search/search-box")),
     ...(await vi.importActual<object>("../src/features/search/components/SearchBox")),
     JobsList: () => null,
+    ChooseButton: () => null,
   };
 }
 

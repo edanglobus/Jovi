@@ -74,7 +74,7 @@ export function lateJob(
   const name = number === null ? type : t("jobs.rowTitle", { type, number });
   return {
     jobId: id,
-    title: business ? `${name} · ${business}` : name,
+    title: business ? `${name}, ${business}` : name,
     line: lateLine(outcome, who),
   };
 }

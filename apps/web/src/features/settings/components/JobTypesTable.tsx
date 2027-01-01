@@ -3,6 +3,7 @@ import type { JobType } from "@jovi/shared";
 import { Button, DataTable, type DataTableColumn, EmptyState, Icon, TextLink } from "@jovi/ui/web";
 import type { ReactNode } from "react";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../new-look";
 import { usualPrice } from "../../ui";
 import type { JobTypesReads } from "../hooks/use-job-types";
 import { cardShareText, shareText } from "../job-types";
@@ -37,7 +38,7 @@ function LastCell({ children }: { children: ReactNode }) {
   );
 }
 
-function columnsOf(reads: JobTypesReads, seesShare: boolean, onOpen: Open) {
+function columnsOf(reads: JobTypesReads, seesShare: boolean, onOpen: Open, isNewLook: boolean) {
   const price = (jobType: JobType) => <Price jobType={jobType} onOpen={onOpen} />;
   const columns: DataTableColumn<JobType>[] = [
     {
@@ -56,13 +57,16 @@ function columnsOf(reads: JobTypesReads, seesShare: boolean, onOpen: Open) {
       id: "share",
       header: t("settings.jobTypes.share"),
       cell: (jobType) => {
-        const { top, bottom } = shareText(reads.shareOf(jobType));
+        const share = reads.shareOf(jobType);
+        const { top, bottom } = shareText(share);
+        // The usual share is said once, under the table; only an own one is named.
+        const isSaid = bottom !== undefined && !(isNewLook && share.kind === "default");
         return (
           <LastCell>
             <span className={bottom === undefined ? "job-types-calm" : "job-types-price"}>
               {top}
             </span>
-            {bottom === undefined ? null : (
+            {!isSaid ? null : (
               <>
                 {" "}
                 <span className="job-types-kind">{bottom}</span>
@@ -94,6 +98,8 @@ export function JobTypesTable({
   onAdd: () => void;
   onOpen: Open;
 }) {
+  const isNewLook = useIsNewLook();
+  const usual = jobTypes.map(reads.shareOf).find(({ kind }) => kind === "default");
   return (
     <section aria-labelledby="job-types-title" className="job-types">
       <div className="job-types-head">
@@ -101,14 +107,19 @@ export function JobTypesTable({
           <h2 id="job-types-title">{t("settings.jobTypes.title")}</h2>
           <p>{t("settings.jobTypes.note")}</p>
         </div>
-        <Button id={addButtonId} icon="plus" onClick={onAdd}>
+        <Button
+          id={addButtonId}
+          variant={isNewLook ? "soft" : "primary"}
+          icon="plus"
+          onClick={onAdd}
+        >
           {t("settings.jobTypes.add")}
         </Button>
       </div>
       <DataTable
         className="job-types-table"
         label={t("settings.jobTypes.title")}
-        columns={columnsOf(reads, seesShare, onOpen)}
+        columns={columnsOf(reads, seesShare, onOpen, isNewLook)}
         rows={jobTypes}
         // Not the id: an edit can answer a new one, and the row keeps the focus.
         rowId={({ key }) => key}
@@ -127,7 +138,11 @@ export function JobTypesTable({
         }
       />
       {seesShare && jobTypes.length > 0 ? (
-        <p className="job-types-foot">{t("settings.jobTypes.setSharesKeep")}</p>
+        <p className="job-types-foot">
+          {usual && "percent" in usual && usual.percent !== undefined
+            ? t("settings.jobTypes.setSharesKeep", { percent: usual.percent })
+            : t("settings.share.unknown")}
+        </p>
       ) : null}
     </section>
   );

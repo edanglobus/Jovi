@@ -110,7 +110,7 @@ describe("Send to all", () => {
     expect(fake.sent[1]?.input.body).toEqual({ businessId: BUSINESS });
   });
 
-  it('Given `sendOffers` answers 201 with three offers, when it lands, then New job closes to Today and Today shows "Job sent · Offered to 3 · waiting"', async () => {
+  it('Given `sendOffers` answers 201 with three offers, when it lands, then New job closes to Today and Today shows "Job sent, Offered to 3, waiting"', async () => {
     const fake = fakeCall({ createJob: [created], sendOffers: [offers(3)] });
 
     const outcome = await flowOf(fake).send(filled("all"), JOB_TYPE);

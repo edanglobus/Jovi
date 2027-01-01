@@ -59,14 +59,14 @@ export function balanceText(cents: number, name: string): { amount: string; who:
 /** The customer, or the job type when there is no name (or no `customer.view`). */
 export const todayTitle = (job: JobsTableRow): string => job.customerName ?? job.jobType.name;
 
-/** "1042 · Lockout · 10:30 AM" with its number sign, in the business time zone. */
+/** "1042, Lockout, 10:30 AM" with its number sign, in the business time zone. */
 export const todayLine = (job: JobsTableRow, timeZone: string): string =>
   t("team.member.jobLine", {
     number: job.number,
     type: job.jobType.name,
     when: [formatTime(job.start, { locale: DEFAULT_LOCALE, timeZone }), originalText(job, timeZone)]
       .filter((part) => part !== null)
-      .join(" · "),
+      .join(", "),
   });
 
 /** What a done job was paid with its tax, else the quote, else nothing. */
@@ -76,7 +76,7 @@ export function todayAmount(job: JobsTableRow): string | undefined {
   return cents === null ? undefined : formatMoney(cents as Cents);
 }
 
-/** "#10047 · AC service call · Dec 18, 4:30 PM" in the business time zone. */
+/** "#10047, AC service call, Dec 18, 4:30 PM" in the business time zone. */
 export function openJobLine(job: JobListItem, timeZone: string): string {
   const when = new Intl.DateTimeFormat(DEFAULT_LOCALE, {
     timeZone,

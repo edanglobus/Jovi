@@ -7,7 +7,7 @@
 //   ("347-555-0188") for a nameless person or "Removed person" once erased; phone is the line
 //   under the name, null when it would repeat the name or the person is erased; leftOn reads
 //   "Left on their own, Dec 3" in the business time zone; stays reads "38 jobs", "1 job" or
-//   "9 jobs · erased Nov 1"; erased is true when erasedAt is set (no Erase data button)
+//   "9 jobs, erased Nov 1"; erased is true when erasedAt is set (no Erase data button)
 import type { PastMember } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { pastMemberRow } from "./past-members";
@@ -54,7 +54,7 @@ describe("past member row", () => {
     expect(row.phone).toBeNull();
   });
 
-  it('Given a past member erased on Nov 1 holding 9 jobs, when the row shows, then it reads "Removed person", no phone, "9 jobs · erased Nov 1", "Erased" and no button', () => {
+  it('Given a past member erased on Nov 1 holding 9 jobs, when the row shows, then it reads "Removed person", no phone, "9 jobs, erased Nov 1", "Erased" and no button', () => {
     const row = pastMemberRow(
       pastMember({
         name: null,
@@ -68,32 +68,32 @@ describe("past member row", () => {
 
     expect(row.name).toBe("Removed person");
     expect(row.phone).toBeNull();
-    expect(row.stays).toBe("9 jobs · erased Nov 1");
+    expect(row.stays).toBe("9 jobs, erased Nov 1");
     expect(row.erased).toBe(true);
   });
 });
 
 // B320: the open balance after the job count. Spec:
 // agent-os/specs/2026-12-21-1427-web-past-member-balance (Web: the row's words). Assumed: stays
-// reads "{jobs} · settled", "{jobs} · owes $X" (below 0, the person owes the business) or
-// "{jobs} · you owe $X" (above 0), $X formatMoney of the absolute cents; null keeps "38 jobs".
+// reads "{jobs}, settled", "{jobs}, owes $X" (below 0, the person owes the business) or
+// "{jobs}, you owe $X" (above 0), $X formatMoney of the absolute cents; null keeps "38 jobs".
 describe("past member row balance", () => {
-  it('Given Jordan left holding 38 jobs with balanceCents 0, when his row shows, then What stays reads "38 jobs · settled"', () => {
+  it('Given Jordan left holding 38 jobs with balanceCents 0, when his row shows, then What stays reads "38 jobs, settled"', () => {
     const row = pastMemberRow(pastMember({ balanceCents: 0 }), ZONE);
 
-    expect(row.stays).toBe("38 jobs · settled");
+    expect(row.stays).toBe("38 jobs, settled");
   });
 
-  it('Given Jordan holds 38 jobs with balanceCents -41650, when his row shows, then What stays reads "38 jobs · owes $416.50"', () => {
+  it('Given Jordan holds 38 jobs with balanceCents -41650, when his row shows, then What stays reads "38 jobs, owes $416.50"', () => {
     const row = pastMemberRow(pastMember({ balanceCents: -41650 }), ZONE);
 
-    expect(row.stays).toBe("38 jobs · owes $416.50");
+    expect(row.stays).toBe("38 jobs, owes $416.50");
   });
 
-  it('Given Sam holds 1 job with balanceCents 6300, when his row shows, then What stays reads "1 job · you owe $63.00"', () => {
+  it('Given Sam holds 1 job with balanceCents 6300, when his row shows, then What stays reads "1 job, you owe $63.00"', () => {
     const row = pastMemberRow(pastMember({ name: "Sam", jobs: 1, balanceCents: 6300 }), ZONE);
 
-    expect(row.stays).toBe("1 job · you owe $63.00");
+    expect(row.stays).toBe("1 job, you owe $63.00");
   });
 
   it('Given balanceCents null, when the row shows, then What stays reads "38 jobs" only', () => {
@@ -102,7 +102,7 @@ describe("past member row balance", () => {
     expect(row.stays).toBe("38 jobs");
   });
 
-  it('Given an erased past member holding 9 jobs with balanceCents -41650, when the row shows, then What stays reads "9 jobs · erased Nov 1" and no button', () => {
+  it('Given an erased past member holding 9 jobs with balanceCents -41650, when the row shows, then What stays reads "9 jobs, erased Nov 1" and no button', () => {
     const row = pastMemberRow(
       pastMember({
         name: null,
@@ -114,7 +114,7 @@ describe("past member row balance", () => {
       ZONE,
     );
 
-    expect(row.stays).toBe("9 jobs · erased Nov 1");
+    expect(row.stays).toBe("9 jobs, erased Nov 1");
     expect(row.erased).toBe(true);
   });
 });

@@ -86,6 +86,7 @@ function UnpaidRow({ unpaid }: { unpaid: NonNullable<Board["unpaid"]> }) {
   const { title, line } = unpaidText(unpaid);
   return (
     <ListRow
+      isInline
       title={title}
       line={line}
       end={<LinkTo href={UNPAID_JOBS_HREF} {...named(t("dashboard.needsYou.review"), title)} />}
@@ -117,6 +118,7 @@ export function NeedsYou({
         return (
           <ListRow
             key={keyOf(item)}
+            isInline
             title={title}
             line={line}
             onOpen={opensJob(item) ? () => onOpenJob(item.job.id) : undefined}

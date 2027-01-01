@@ -558,15 +558,15 @@ describe("today needs you", () => {
 
     const shown = [...rows(JOBS), ...rows(NEEDS)];
     const expected = [
-      ["Kevin Brooks · Car key", "3:00 PM", "Assign"],
-      ["James Carter · Rekey", "Mike is 41 min late", "Call Mike"],
-      ["2 jobs not closed", "From yesterday · Mike", "See all"],
-      ["Dani has a question", "Sarah Miller · Lockout", "Review"],
+      ["Kevin Brooks, Car key", "3:00 PM", "Assign"],
+      ["James Carter, Rekey", "Mike is 41 min late", "Call Mike"],
+      ["2 jobs not closed", "From yesterday, Mike", "See all"],
+      ["Dani has a question", "Sarah Miller, Lockout", "Review"],
       ["Dani owes $310.00", "6 jobs since Fri, Dec 18", "Settle up"],
     ];
     expect(steps()).toEqual([
-      ["Needs a tech 1", "Kevin Brooks · Car key"],
-      ["Accepted 1", "James Carter · Rekey"],
+      ["Needs a tech 1", "Kevin Brooks, Car key"],
+      ["Accepted 1", "James Carter, Rekey"],
     ]);
     expect(shown).toHaveLength(5);
     for (const [at, [heading = "", line = "", button = ""]] of expected.entries()) {
@@ -583,7 +583,7 @@ describe("today needs you", () => {
     await open();
 
     expect([...rows(JOBS), ...rows(NEEDS)].flatMap(controls).map(nameOf)).toEqual([
-      "Assign: Kevin Brooks · Car key",
+      "Assign: Kevin Brooks, Car key",
       "See all: 2 jobs not closed",
       "Review: Dani has a question",
       "Settle up: Dani owes $310.00",
@@ -679,8 +679,8 @@ describe("today needs you", () => {
     await open();
 
     expect(steps()).toEqual([
-      ["Needs a tech 1", "Kevin Brooks · Car key"],
-      ["Waiting for an answer 1", "Offered Person · Car key"],
+      ["Needs a tech 1", "Kevin Brooks, Car key"],
+      ["Waiting for an answer 1", "Offered Person, Car key"],
     ]);
     expect(words(row(JOBS, "Kevin Brooks"))).not.toMatch(/offered/i);
     expect(words(row(JOBS, "Offered Person"))).toContain("offered to 2 techs");
@@ -694,12 +694,12 @@ describe("today needs you", () => {
     return { ...item, job, lateSince };
   };
 
-  it('Given a job on the way for 4 h 46 min whose start is later, then its line says "Mike · On the way for 4 h 46 min"', async () => {
+  it('Given a job on the way for 4 h 46 min whose start is later, then its line says "Mike, On the way for 4 h 46 min"', async () => {
     world.board = () => ok(needing([onTheWay("2026-12-22T21:00:00Z")]));
 
     await open();
 
-    expect(words(row(JOBS, "James Carter"))).toContain("Mike · On the way for 4 h 46 min");
+    expect(words(row(JOBS, "James Carter"))).toContain("Mike, On the way for 4 h 46 min");
     expect(words(row(JOBS, "James Carter"))).not.toContain("late");
   });
 
@@ -917,7 +917,7 @@ describe("today needs you", () => {
   it("Given Assign is open on Today, when Cancel is pressed, then the focus is back on the button that opened it", async () => {
     kevinWaits();
     await open();
-    const assign = control(host, "Assign: Kevin Brooks · Car key") ?? control(host, "Assign");
+    const assign = control(host, "Assign: Kevin Brooks, Car key") ?? control(host, "Assign");
     assign?.focus();
     await press(assign);
     // The loading panel gives its place to the job's: the focus is there a frame later.
@@ -951,7 +951,7 @@ describe("today needs you", () => {
     const late = words(host);
     await pressAssign();
 
-    expect(late).toContain(`Couldn't assign Car key · #${1001}`);
+    expect(late).toContain(`Couldn't assign Car key, #${1001}`);
     expect(late).toContain("The tech has another job then.");
     expect(words(host)).not.toContain("Couldn't assign");
   });
@@ -979,7 +979,7 @@ describe("today needs you", () => {
 
     await openAgain();
 
-    expect(two).toContain("From yesterday · Mike");
+    expect(two).toContain("From yesterday, Mike");
     expect(all).toBe("/jobs");
     const one = words(row(NEEDS, "1 job not closed"));
     expect(one).toContain("Dec 18");
@@ -1068,14 +1068,14 @@ describe("today needs you: unpaid invoices", () => {
   const lineOf = (scope: Element | undefined, text: string) =>
     [...(scope?.querySelectorAll("p") ?? [])].find((one) => words(one).includes(text));
 
-  it('Given 2 waiting invoices of $815.00, then Needs you has "2 jobs not paid" over "$815.00 · for over a week"', async () => {
+  it('Given 2 waiting invoices of $815.00, then Needs you has "2 jobs not paid" over "$815.00, for over a week"', async () => {
     world.board = () => ok(waiting(2));
 
     await open();
 
     expect(texts(rows(NEEDS)[0]).slice(0, 2)).toEqual([
       "2 jobs not paid",
-      "$815.00 · for over a week",
+      "$815.00, for over a week",
     ]);
   });
 
@@ -1318,9 +1318,9 @@ describe("today's schedule", () => {
       days: 1,
     });
     const expected = [
-      ["3:00 PM", "Kevin Brooks · Car key", "$150.00"],
-      ["10:30 AM", "Sarah Miller · Lockout", "Dani", "$185.00"],
-      ["9:00 AM", "James Carter · Rekey", "Mike", "$240.00"],
+      ["3:00 PM", "Kevin Brooks, Car key", "$150.00"],
+      ["10:30 AM", "Sarah Miller, Lockout", "Dani", "$185.00"],
+      ["9:00 AM", "James Carter, Rekey", "Mike", "$240.00"],
     ];
     expect(steps().map(([head]) => head)).toEqual(["Needs a tech 1", "Arrived 1", "Done 1"]);
     expect(rows(JOBS)).toHaveLength(3);

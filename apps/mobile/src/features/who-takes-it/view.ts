@@ -167,7 +167,7 @@ function lineOf(tech: FreeTech, data: WhoRead, send: SendState, now: Date): stri
     job.declinedTechIds.includes(tech.id) && t("whoTakesIt.declined"),
     send.refused.includes(tech.id) && t("whoTakesIt.refused"),
   ];
-  return parts.filter(Boolean).join(" · ");
+  return parts.filter(Boolean).join(", ");
 }
 
 const holderFirst = (techs: readonly FreeTech[], me: string | null) => [
@@ -297,7 +297,7 @@ function pageRows(rows: TechRow[], data: WhoRead, selfId: string | null): TechRo
       ...(index === 0 &&
         rows.length > 1 &&
         free.includes(row.id) && {
-          line: [t("jobPage.firstFree"), row.line].join(" · "),
+          line: [t("jobPage.firstFree"), row.line].join(", "),
           tone: "good" as const,
         }),
       assign: row.assign && { ...row.assign, variant: "secondary" as const, ...words },

@@ -120,7 +120,7 @@ describe("a customer's job in the same panel", () => {
       await press(inDialog(form));
       const opened = title();
 
-      await press(back(`Sarah Miller · ${numbered(number)}`));
+      await press(back(`Sarah Miller, ${numbered(number)}`));
       const job = footerButtons().includes(form) && back("Sarah Miller") !== undefined;
       await press(back("Sarah Miller"));
 
@@ -186,7 +186,7 @@ describe("a customer's job in the same panel", () => {
     await openSarahsJob();
     const answer = hold("correctJobAmount");
     await correctIt();
-    const toJob = () => back(`Sarah Miller · ${numbered(1042)}`);
+    const toJob = () => back(`Sarah Miller, ${numbered(1042)}`);
     const saving = [isOff(toJob()), isOff(inDialog("Cancel"))];
 
     answer();
@@ -236,7 +236,7 @@ describe("a customer's job in the same panel", () => {
 
       expect(title()).toBe("Fix the amount");
       expect(field("New price")?.value).toBe("150.00");
-      expect(panelText().includes(`Couldn't correct Lockout · ${numbered(1042)}`)).toBe(says);
+      expect(panelText().includes(`Couldn't correct Lockout, ${numbered(1042)}`)).toBe(says);
     },
   );
 
@@ -255,7 +255,7 @@ describe("a customer's job in the same panel", () => {
     await wait(60);
 
     expect(panels()).toHaveLength(0);
-    expect(shown()).toContain(`Couldn't correct Lockout · ${numbered(1042)}`);
+    expect(shown()).toContain(`Couldn't correct Lockout, ${numbered(1042)}`);
     expect(shown()).toContain("It may have saved. Check the amount before you try again.");
     expect(before).toBe(true);
     expect(pageRow("Sarah Miller").textContent).toContain("$695.00");
@@ -298,8 +298,8 @@ describe("a customer's job in the same panel", () => {
 
     expect(fromCustomer).toContain(`Sarah Miller / Job ${numbered(1044)}`);
     expect(fromCustomer).toMatch(/\bArrived\b/);
-    expect(fromCustomer).not.toContain(`Arrived · ${numbered(1044)}`);
-    expect(panelText()).toContain(`Arrived · ${numbered(1044)}`);
+    expect(fromCustomer).not.toContain(`Arrived, ${numbered(1044)}`);
+    expect(panelText()).toContain(`Arrived, ${numbered(1044)}`);
     expect(panelText()).not.toContain(`Job ${numbered(1044)}`);
   });
 
@@ -358,7 +358,7 @@ describe("a customer's job in the same panel", () => {
     await wait(60);
 
     expect(panels()).toHaveLength(0);
-    expect(shown()).toContain(`Couldn't assign Rekey · ${numbered(1044)}`);
+    expect(shown()).toContain(`Couldn't assign Rekey, ${numbered(1044)}`);
     expect(shown()).toContain("The tech has another job then.");
   });
 

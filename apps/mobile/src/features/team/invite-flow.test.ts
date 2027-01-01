@@ -508,7 +508,7 @@ describe("the sheet was swiped away", () => {
 });
 
 describe("ready", () => {
-  it('Given an invite by WhatsApp, then it reads "Invite ready", "Did the message to Luis go out?", "Waiting to join · works until Dec 29" in the business time zone, and never "Sent"', async () => {
+  it('Given an invite by WhatsApp, then it reads "Invite ready", "Did the message to Luis go out?", "Waiting to join, works until Dec 29" in the business time zone, and never "Sent"', async () => {
     const { flow, drawn } = await ready(byWhatsApp);
 
     const view = flow.view();
@@ -518,7 +518,7 @@ describe("ready", () => {
       title: "Invite ready",
       line: expect.stringContaining("Did the message to Luis go out?"),
       head: { label: "Done" },
-      person: { name: "Luis Perez", line: "Waiting to join · works until Dec 29" },
+      person: { name: "Luis Perez", line: "Waiting to join, works until Dec 29" },
       main: { label: "Invite another tech" },
     });
     expect([view.name, view.contact, view.share, view.gets]).toEqual([null, null, null, null]);

@@ -160,7 +160,7 @@ describe("a job the owner has", () => {
     await page.press("Tech share");
 
     expect(before).toContain(NO_SPLIT);
-    expect(after).toContain("Tech share | 35% · default");
+    expect(after).toContain("Tech share | 35%, default");
     expect(after).not.toContain("No split");
     expect(sheetShows(page)).toBe(true);
   });
@@ -179,7 +179,7 @@ describe("a job the owner has", () => {
 
     expect(opened).toBe(true);
     expect(withOlive).toEqual([false, true]);
-    expect(page.reads("Tech share", "35% · default")).toBe(true);
+    expect(page.reads("Tech share", "35%, default")).toBe(true);
     expect(sheetShows(page)).toBe(false);
   });
 });
@@ -205,7 +205,7 @@ describe("the team read behind a 0%", () => {
 
     const page = await openPage();
 
-    expect(page.reads("Tech share", "35% · default")).toBe(true);
+    expect(page.reads("Tech share", "35%, default")).toBe(true);
     expect(opens(page)).toBe(true);
   });
 
@@ -215,7 +215,7 @@ describe("the team read behind a 0%", () => {
     const page = await openPage();
 
     expect(api.asked("listMembers")).toEqual([]);
-    expect(page.reads("Tech share", "40% · this job only")).toBe(true);
+    expect(page.reads("Tech share", "40%, this job only")).toBe(true);
     expect(opens(page)).toBe(true);
   });
 
@@ -225,7 +225,7 @@ describe("the team read behind a 0%", () => {
     const page = await openPage();
 
     expect(api.asked("listMembers")).toEqual([]);
-    expect(page.reads("Tech share", "0% · this job only")).toBe(true);
+    expect(page.reads("Tech share", "0%, this job only")).toBe(true);
     expect(opens(page)).toBe(true);
   });
 
@@ -234,7 +234,7 @@ describe("the team read behind a 0%", () => {
 
     const page = await openPage();
 
-    expect(page.reads("Tech share", "0% · default")).toBe(true);
+    expect(page.reads("Tech share", "0%, default")).toBe(true);
     expect(opens(page)).toBe(true);
   });
 });
@@ -250,7 +250,7 @@ describe("permissions", () => {
     const page = await openPage(B);
 
     expect(api.asked("listMembers").map(({ query }) => query?.businessId)).toEqual([B]);
-    expect(page.reads("Tech share", "0% · this job only")).toBe(true);
+    expect(page.reads("Tech share", "0%, this job only")).toBe(true);
     expect(opens(page)).toBe(true);
   });
 });

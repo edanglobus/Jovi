@@ -357,7 +357,7 @@ describe("Jobs in the new look", () => {
       (price.onChangeText as (text: string) => void)("$80");
       await settle();
       await page.press("Card");
-      await page.press("Mark paid · $86.60");
+      await page.press("Mark paid, $86.60");
       expect(sent()).toEqual([expect.objectContaining({ amountCents: 8000 })]);
     });
 

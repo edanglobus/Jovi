@@ -328,7 +328,7 @@ describe("the list", () => {
   it("Given a job without a customer name, then the title is the job type and number", () => {
     const row = rowOf({ ...noTech, customerName: null });
 
-    expect(row.title).toBe("Car key · #1042");
+    expect(row.title).toBe("Car key #1042");
   });
 });
 
@@ -481,7 +481,7 @@ describe("chips, search and filters", () => {
       "This week",
       "Dani",
       "Cash",
-      "Filters · 3",
+      "Filters, 3",
     ]);
   });
 

@@ -3,8 +3,8 @@
 // getApi is a fake; the signed in person is a fake; the download is caught at URL.createObjectURL
 // and the link's click.
 // Spec: agent-os/specs/2026-12-22-2012-web-money-insights-v4 (part 2: the v4 card).
-// Assumed markup: the card's <h2> is "Monthly technician payroll"; the card holds its title,
-// subtitle, Export payroll button ("Exporting…" while it runs, `disabled` when off), a strip of
+// Assumed markup: the card's <h2> is "What each tech earned"; the card holds its title,
+// subtitle, Export tech pay button ("Exporting…" while it runs, `disabled` when off), a strip of
 // <dt> labels and <dd> values with the total, and a <table> with one <tr> per tech; while loading it holds skeleton
 // rows with data-skeleton="row"; its failed line and Try again sit inside it. Banners are the
 // shared Banner (role alert or status). A one-line cell has `truncate` on the element holding the
@@ -36,7 +36,7 @@ const GONE = "0193b6a0-7c00-7000-8000-0000000000a9";
 const CHICAGO = "America/Chicago";
 // "PK\x03\x04", the first bytes of every .xlsx file.
 const FILE_BASE64 = "UEsDBA==";
-const CARD = "Monthly technician payroll";
+const CARD = "What each tech earned";
 
 type Answer = { ok: true; value: unknown } | { ok: false; error: { code: string } };
 
@@ -279,7 +279,7 @@ const rows = () =>
 const rowOf = (first: string) => rows().find((cells) => cells[0] === first);
 const cardButton = (...names: string[]) =>
   [...(card()?.querySelectorAll("button") ?? [])].find((one) => names.includes(words(one)));
-const payrollButton = () => cardButton("Export payroll", "Exporting…");
+const payrollButton = () => cardButton("Export tech pay", "Exporting…");
 const chip = () => document.querySelector<HTMLElement>('button[aria-haspopup="menu"]');
 const menuItem = (name: string) =>
   [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"], [role="menuitem"]')].find(
@@ -336,12 +336,12 @@ afterEach(() => {
 });
 
 describe("payroll card", () => {
-  it('Given a tech pay answer, when the card shows, then it reads "Monthly technician payroll", the subtitle "December 2026 · Each tech\'s share from the percent split, after parts are paid back", and one row per tech: name, jobs, "$36,240.00", "$120.00", "$3,344.00"', async () => {
+  it('Given a tech pay answer, when the card shows, then it reads "What each tech earned", the subtitle "December 2026, Each tech\'s share from the percent split, after parts are paid back", and one row per tech: name, jobs, "$36,240.00", "$120.00", "$3,344.00"', async () => {
     await open();
 
-    expect(cardText()).toContain("Monthly technician payroll");
+    expect(cardText()).toContain("What each tech earned");
     expect(cardText()).toContain(
-      "December 2026 · Each tech's share from the percent split, after parts are paid back",
+      "December 2026, Their share of each job, after parts are paid back.",
     );
     expect(rowOf("Dani")).toEqual(["Dani", "58", "$36,240.00", "$120.00", "$3,344.00"]);
     const techRows = rows().filter((cells) => /^\d+$/.test(cells[1] ?? "") && cells[0] !== "Total");
@@ -382,7 +382,7 @@ describe("payroll card", () => {
     await press(menuItem("October 2026"));
 
     expect(api.techPayAsked.at(-1)).toEqual({ businessId: A, month: "2026-10" });
-    expect(cardText()).toContain("October 2026 · Each tech's share");
+    expect(cardText()).toContain("October 2026, Each tech's share");
   });
 
   it("Given tech pay is loading, when the card shows, then skeleton rows show", async () => {
@@ -410,7 +410,7 @@ describe("payroll card", () => {
     expect(cardText()).not.toContain("Tech pay couldn't load");
   });
 
-  it('Given a month with no tech line, when the card shows, then "No tech pay this month" shows and Export payroll is off', async () => {
+  it('Given a month with no tech line, when the card shows, then "No tech pay this month" shows and Export tech pay is off', async () => {
     api.techPay = (query) => ({
       ok: true,
       value: payOf(monthOf(query), {
@@ -460,14 +460,14 @@ describe("payroll card", () => {
 });
 
 describe("payroll export", () => {
-  it(`Given month 2026-12, when Export payroll is pressed, then exportTechPay gets the business id and month 2026-12, the bytes download as "${PRODUCT_NAME} · Tech pay · Dec 2026.xlsx", and the banner reads "Downloaded tech pay · 4 techs · $13,549.00"`, async () => {
+  it(`Given month 2026-12, when Export tech pay is pressed, then exportTechPay gets the business id and month 2026-12, the bytes download as "${PRODUCT_NAME} · Tech pay · Dec 2026.xlsx", and the banner reads "Downloaded tech pay · 4 techs · $13,549.00"`, async () => {
     await open();
 
     await press(payrollButton());
 
     expect(api.exported).toEqual([{ businessId: A, month: "2026-12" }]);
     expect(download.clicks).toEqual([{ name: `${PRODUCT_NAME} · Tech pay · Dec 2026.xlsx` }]);
-    expect(bannerWith("Downloaded tech pay · 4 techs · $13,549.00")).toBeDefined();
+    expect(bannerWith("Downloaded tech pay, 4 techs, $13,549.00")).toBeDefined();
   });
 
   it('Given an export is running, when the card shows, then the button reads "Exporting…" and is off', async () => {
@@ -502,7 +502,7 @@ describe("payroll export", () => {
     ]);
   });
 
-  it("Given the browser is offline, when the card shows, then the held table stays and Export payroll is off", async () => {
+  it("Given the browser is offline, when the card shows, then the held table stays and Export tech pay is off", async () => {
     await open();
     expect(rowOf("Dani")).toBeDefined();
 
@@ -520,7 +520,7 @@ describe("payroll export", () => {
 });
 
 describe("payroll permissions", () => {
-  it("Given a person with analytics.view_all but not export.run, when the card shows, then Export payroll does not show", async () => {
+  it("Given a person with analytics.view_all but not export.run, when the card shows, then Export tech pay does not show", async () => {
     auth.businesses = { [A]: VIEWER };
 
     await open();

@@ -195,7 +195,7 @@ export function laterHint({ amount }: CloseDraft, techName: string | null): stri
     : t("jobs.close.shareLater", { name: techName });
 }
 
-/** "Close job · $140.73": what the customer pays, tax and all. Summed here: it shows before the preview. */
+/** "Close job, $140.73": what the customer pays, tax and all. Summed here: it shows before the preview. */
 export function sendLabel(draft: CloseDraft): string {
   if (draft.notPaid) return t("jobs.close.sendNotPaid");
   const cents = customerPays(draft);

@@ -26,7 +26,7 @@ const titleLine = (state: string, count: number) => {
 };
 
 const rowLine = ({ subtitle, time, hint }: InboxRow) =>
-  [subtitle, time, hint].filter(Boolean).join(" · ");
+  [subtitle, time, hint].filter(Boolean).join(", ");
 
 export function InboxScreen() {
   const businesses = useSignedIn()?.businesses ?? {};

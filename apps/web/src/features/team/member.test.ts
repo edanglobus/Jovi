@@ -7,7 +7,7 @@
 // - pickCustom(member) -> the custom choice at the member's percent in use
 // - shareChanged(member, choice) -> true when Save would change something
 // - percentBody(choice) -> the techPercent to send: a number, or null for the default (features/ui, B308)
-// - openJobLine(job, timeZone) -> "#10047 · AC service call · Dec 18, 4:30 PM"
+// - openJobLine(job, timeZone) -> "#10047, AC service call, Dec 18, 4:30 PM"
 // - memberErrorText(code) -> the short reason of a failed action
 import type { JobListItem, JobsTableRow, TeamMember } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
@@ -109,17 +109,13 @@ describe("member drawer save", () => {
 it("Given a job of today that was planned for a later day, then the tech's row says that day", () => {
   const early = { ...job(), plannedStart: "2026-12-21T16:00:00.000Z" } as JobsTableRow;
 
-  expect(todayLine(early, "America/Chicago")).toMatch(/ · 4:30 PM · Originally Dec 21$/);
+  expect(todayLine(early, "America/Chicago")).toMatch(/, 4:30 PM, Originally Dec 21$/);
 });
 
 describe("turn off confirm", () => {
-  it('Given Dani holds 2 open jobs, when the confirm opens, then the box lists each as "#10047 · AC service call · Dec 18, 4:30 PM" in the business time zone', () => {
-    expect(openJobLine(job(), "America/Chicago")).toBe(
-      "#10047 · AC service call · Dec 18, 4:30 PM",
-    );
-    expect(openJobLine(job(), "America/New_York")).toBe(
-      "#10047 · AC service call · Dec 18, 5:30 PM",
-    );
+  it('Given Dani holds 2 open jobs, when the confirm opens, then the box lists each as "#10047, AC service call, Dec 18, 4:30 PM" in the business time zone', () => {
+    expect(openJobLine(job(), "America/Chicago")).toBe("#10047, AC service call, Dec 18, 4:30 PM");
+    expect(openJobLine(job(), "America/New_York")).toBe("#10047, AC service call, Dec 18, 5:30 PM");
   });
 
   it("Given Dani holds open jobs, when the search is built, then it asks accepted, on the way and arrived", () => {

@@ -43,7 +43,7 @@ export function CalendarStepBlock({
   const details = useId();
   return (
     <div data-job={id} {...data} style={style} className={cn("box-border flex", className)}>
-      <Tooltip words={title} more={`${more} · ${step.words}`}>
+      <Tooltip words={title} more={`${more}, ${step.words}`}>
         <button
           type="button"
           onClick={onOpen}

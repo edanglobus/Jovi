@@ -235,7 +235,7 @@ describe("a form open when the job is refused", () => {
 
       await refuse(setDetail, code);
 
-      expect(held).toBe(texts.join(" · "));
+      expect(held).toBe(texts.join(", "));
       expect(title()).toBe("Close the job");
       expect(field("Price")?.value).toBe("150.25");
       expect(seenSince([...texts, "Rekey, 2 locks"], "panel")).toEqual([]);
@@ -305,8 +305,8 @@ describe("a check open when the job is refused", () => {
       api.answers.getJobClosePhoto = () => ok({ photo });
       const row = await openJob(<Page />, doneJob());
       await press(section("Photo of the finished work")?.querySelector<HTMLElement>("button"));
-      const name = `Rekey, 4 locks · ${numbered(row)}`;
-      const caption = "Close photo · Mike Tan";
+      const name = `Rekey, 4 locks, ${numbered(row)}`;
+      const caption = "Close photo, Mike Tan";
       const held = words(checkOf(name));
 
       await refuse(setDetail, code);

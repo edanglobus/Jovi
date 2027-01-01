@@ -327,7 +327,7 @@ describe("money page tech rows", () => {
 });
 
 describe("money page questions drawer", () => {
-  it('Given one ask from Naomi on job 1842 "Drain cleaning" asked 2026-12-09 in America/Chicago with note "I paid $38.42 for parts" and reason `parts_missing`, when the drawer shows, then it reads "Question from Naomi", "job number 1842 · Drain cleaning · Dec 9, 2026", "Their note", "“I paid $38.42 for parts”" and "Reason: Parts missing"', async () => {
+  it('Given one ask from Naomi on job 1842 "Drain cleaning" asked 2026-12-09 in America/Chicago with note "I paid $38.42 for parts" and reason `parts_missing`, when the drawer shows, then it reads "Question from Naomi", "job number 1842, Drain cleaning, Dec 9, 2026", "Their note", "“I paid $38.42 for parts”" and "Reason: Parts missing"', async () => {
     asks = () => page([ask(1, { createdAt: "2026-12-10T03:00:00.000Z" })]);
     await open();
 
@@ -335,7 +335,7 @@ describe("money page questions drawer", () => {
 
     expect(dialogTitle()).toBe("Question from Naomi");
     const text = dialogWords();
-    expect(text).toContain(`${jobNumber(1842)} · Drain cleaning · Dec 9, 2026`);
+    expect(text).toContain(`${jobNumber(1842)}, Drain cleaning, Dec 9, 2026`);
     expect(text).toContain("Their note");
     expect(text).toContain("“I paid $38.42 for parts”");
     expect(text).toContain("Reason: Parts missing");

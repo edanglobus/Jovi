@@ -94,7 +94,7 @@ const Day: StoryObj = {
               startMinute: 900,
               minutes: 90,
               title: "Car key",
-              line: "Dani · 3:00 PM · preview",
+              line: "Dani, 3:00 PM, preview",
             },
           },
           {
@@ -133,7 +133,7 @@ export const ShortJobs: StoryObj = {
                 ...kevin,
                 id: "urgent",
                 startMinute: 540,
-                note: "Urgent · Offered to 2 techs",
+                note: "Urgent, Offered to 2 techs",
                 lane: FULL,
               },
               { ...kevin, id: "short", startMinute: 690, minutes: 30, lane: FULL },

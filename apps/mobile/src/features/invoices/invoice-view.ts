@@ -26,7 +26,7 @@ export const STATUS_TONES: Record<InvoiceLook, BadgeTone> = {
   canceled: "neutral",
 };
 
-const joined = (parts: (string | null | undefined)[]) => parts.filter(Boolean).join(" · ");
+const joined = (parts: (string | null | undefined)[]) => parts.filter(Boolean).join(", ");
 const wayText = (way: PaymentMethod) => t(`close.method.${way}`);
 
 /** "Paid Dec 23, 2026 · Cash". */

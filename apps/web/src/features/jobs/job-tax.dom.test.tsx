@@ -102,7 +102,7 @@ describe("tax in Close the job", () => {
     await pick("Cash");
     await wait(400);
 
-    expect(words(closeButton())).toBe("Close job · $140.73");
+    expect(words(closeButton())).toBe("Close job, $140.73");
     expect(previews().at(-1)).toMatchObject({ amountCents: 13_000, taxBasisPoints: 825 });
     expect(panel()).toMatch(/Tax 8\.25%\s?\$10\.73/);
     expect(panel()).toMatch(/Customer pays\s?\$140\.73/);
@@ -120,7 +120,7 @@ describe("tax in Close the job", () => {
     await wait(400);
 
     expect(previews().at(-1)).toMatchObject({ taxBasisPoints: null });
-    expect(words(closeButton())).toBe("Close job · $130.00");
+    expect(words(closeButton())).toBe("Close job, $130.00");
     expect(panel()).not.toContain("Customer pays");
   });
 

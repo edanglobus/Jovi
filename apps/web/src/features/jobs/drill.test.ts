@@ -89,13 +89,13 @@ describe("drill search body", () => {
 
 describe("drill chip words", () => {
   it.each([
-    [{ month: "2026-11", payment: "cash" as const }, "Cash · November 2026"],
-    [{ month: "2026-11", source: "google" as const }, "Google · November 2026"],
-    [{ month: "2026-11", weekday: 6 }, "Saturday · November 2026"],
-    [{ month: "2026-11", weekday: 0 }, "Sunday · November 2026"],
-    [{ month: "2026-11", hour: 9 }, "9 to 10 AM · November 2026"],
-    [{ month: "2026-11", tech: DANI }, "Dani · November 2026"],
-    [{ month: "2026-11", jobType: REKEY }, "Rekey · November 2026"],
+    [{ month: "2026-11", payment: "cash" as const }, "Cash, November 2026"],
+    [{ month: "2026-11", source: "google" as const }, "Google, November 2026"],
+    [{ month: "2026-11", weekday: 6 }, "Saturday, November 2026"],
+    [{ month: "2026-11", weekday: 0 }, "Sunday, November 2026"],
+    [{ month: "2026-11", hour: 9 }, "9 to 10 AM, November 2026"],
+    [{ month: "2026-11", tech: DANI }, "Dani, November 2026"],
+    [{ month: "2026-11", jobType: REKEY }, "Rekey, November 2026"],
     [{ month: "2026-11" }, "Done in November 2026"],
   ])("[J4] Given each drill (%j), when the chip is worded, then it reads %s", (drill, words) => {
     expect(drillChip(drill, known)).toBe(words);
@@ -104,8 +104,8 @@ describe("drill chip words", () => {
   it("[J5] Given a tech or job type the page does not know, when the chip is worded, then it reads Technician or Job type", () => {
     const none = { techs: [], jobTypes: [] };
 
-    expect(drillChip({ month: "2026-11", tech: DANI }, none)).toBe("Technician · November 2026");
-    expect(drillChip({ month: "2026-11", jobType: REKEY }, none)).toBe("Job type · November 2026");
+    expect(drillChip({ month: "2026-11", tech: DANI }, none)).toBe("Technician, November 2026");
+    expect(drillChip({ month: "2026-11", jobType: REKEY }, none)).toBe("Job type, November 2026");
   });
 });
 
@@ -148,9 +148,9 @@ describe("what got away drill (B523)", () => {
     expect(keys.filter((key) => key.startsWith("cancel"))).toEqual([]);
   });
 
-  it('Given a got away drill, when the chip is worded, then it reads "What got away · December 2026"', () => {
+  it('Given a got away drill, when the chip is worded, then it reads "What got away, December 2026"', () => {
     expect(drillChip({ month: "2026-12", gotAway: true }, known)).toBe(
-      "What got away · December 2026",
+      "What got away, December 2026",
     );
   });
 });

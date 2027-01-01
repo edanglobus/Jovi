@@ -64,7 +64,7 @@ type PanelProps = JobPanelView & {
   /** The date filter of the rows on screen: the last one while a new one loads. */
   shownDate: DateFilter | null;
   search: string;
-  /** B266: the chip words of a drill from Insights ("Cash · November 2026"), null without a drill. */
+  /** B266: the chip words of a drill from Insights ("Cash, November 2026"), null without a drill. */
   drillChip: string | null;
   onDropDrill: () => void;
   selectedId: string | null;

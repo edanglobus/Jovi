@@ -269,9 +269,9 @@ describe("the list", () => {
     const page = await openList();
 
     for (const text of [
-      "$320.00 · 14 days",
-      "$95.00 · 3 days",
-      "Rekey · today",
+      "$320.00, 14 days",
+      "$95.00, 3 days",
+      "Rekey, today",
       "$120.00",
       "owes you",
       "$38.00",

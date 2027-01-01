@@ -192,7 +192,7 @@ describe("why this amount", () => {
   it("Given a correction, or money that doesn't say it plainly, then the words of before stay", () => {
     const fixed = entry(null, 500, { kind: "correction" });
     expect(words(fixed, { techFirst: "Mike" })[0]).toBe("Amount corrected");
-    expect(words(entry(null, -500), { techFirst: null })[0]).toBe("Lockout · #1042");
+    expect(words(entry(null, -500), { techFirst: null })[0]).toBe("Lockout #1042");
   });
 });
 

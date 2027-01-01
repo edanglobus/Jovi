@@ -390,7 +390,7 @@ export function badgeIn(scope: Element | null | undefined) {
   const dot = scope?.querySelector('[aria-hidden="true"][class*="-status-"]');
   const look = dot?.getAttribute("class") ?? "";
   return {
-    words: words(dot?.parentElement).split(" · ")[0],
+    words: words(dot?.parentElement).split(", ")[0],
     tone: /-status-(success|warning|danger|info|neutral)\b/.exec(look)?.[1],
     hollow: !look.includes("bg-status-"),
   };
@@ -651,7 +651,7 @@ export const cell = (row: Element, column: keyof typeof COLUMNS) =>
 /** The way into the job, not the box the line is chosen with (B927). */
 export const openButton = (row: Element) =>
   row.querySelector<HTMLButtonElement>('button:not([role="checkbox"])');
-/** Each band as [title, "3 jobs · $565.00"]. */
+/** Each band as [title, "3 jobs, $565.00"]. */
 export const bands = () =>
   [...host.querySelectorAll('tbody th[scope="rowgroup"]')].map((one) => lines(one));
 
