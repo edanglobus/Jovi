@@ -159,7 +159,7 @@ describe("New job form (F1)", () => {
     expect(empty).not.toHaveProperty("customerEmail");
   });
 
-  it("Given a picked address, when Create job is pressed, then its placeId is sent; typed over, none is", () => {
+  it("Given a picked address, when Create job is pressed, then its placeId is sent, also with an apt added after it (B991); typed over, none is", () => {
     const picked = fillFromPick(emptyDraft(JOB), {
       text: "412 7th Ave, Brooklyn, NY",
       placeId: "place_1",
@@ -168,10 +168,15 @@ describe("New job form (F1)", () => {
       { ...picked, phone: "7185550142", jobTypeId: AC, customFields: { unit: "x" } },
       { businessId: A, jobType: acType },
     );
-    const typedOver = withAddress(picked, "412 7th Ave, Brooklyn, NY 11215");
+    const added = withAddress(picked, "412 7th Ave, Brooklyn, NY, Apt 4");
+    const typedOver = withAddress(added, "414 7th Ave, Brooklyn, NY");
 
     expect(pickedBody.placeId).toBe("place_1");
     expect(pickedBody.address).toBe("412 7th Ave, Brooklyn, NY");
+    expect(toCreateBody(added, { businessId: A, jobType: acType })).toMatchObject({
+      address: "412 7th Ave, Brooklyn, NY, Apt 4",
+      placeId: "place_1",
+    });
     expect(typedOver.picked).toBeNull();
   });
 

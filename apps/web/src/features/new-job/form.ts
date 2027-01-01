@@ -17,6 +17,7 @@ import {
   isLastAddress as isLastAddressOf,
   type JobType,
   jobLengthMinutesSchema,
+  keepsPick,
   type LeadSource,
   leadSources,
   oneLine,
@@ -71,7 +72,7 @@ export interface NewJobDraft {
   leadSource: LeadSource | null;
   /** For the tech. */
   notes: string;
-  /** The suggestion the address came from (B207); sent only while the address is unchanged. */
+  /** The suggestion the address came from (B207); sent only while the address starts with it. */
   picked: { placeId: string; address: string } | null;
   who: Who;
   /** The tech who gets it, for `one`. */
@@ -272,11 +273,11 @@ export function lengthChipsFor(shown: number): LengthChip[] {
 export const lengthChips = (draft: NewJobDraft, jobType: JobType): LengthChip[] =>
   lengthChipsFor(draftLength(draft, jobType));
 
-/** A typed address keeps the pick only while it is the picked text. */
+/** A typed address keeps the pick while it starts with the picked text, e.g. with ", Apt 4" added (B991). */
 export const withAddress = (draft: NewJobDraft, address: string): NewJobDraft => ({
   ...draft,
   address,
-  picked: draft.picked?.address === address ? draft.picked : null,
+  picked: draft.picked && keepsPick(draft.picked.address, address) ? draft.picked : null,
 });
 
 /** A picked suggestion: its full text and its place, so the API can find the area. */
@@ -477,7 +478,9 @@ export function toCreateBody(
     durationMinutes: draftLength(draft, options.jobType),
     allowOpenJob: options.allowOpenJob ?? false,
     placeId:
-      draft.picked && oneLine(draft.picked.address) === address ? draft.picked.placeId : undefined,
+      draft.picked && keepsPick(oneLine(draft.picked.address), address)
+        ? draft.picked.placeId
+        : undefined,
   };
   // Leave out what was not typed, so the body is what the owner gave.
   return Object.fromEntries(

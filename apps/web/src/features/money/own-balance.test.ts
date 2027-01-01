@@ -1,4 +1,4 @@
-// An owner's own jobs in Money: no split, so no row among the techs (B991).
+// An owner's own jobs in Money: no split, so no row among the techs (B992).
 // Spec: agent-os/specs/2026-12-28-1400-servlex-look
 import type { ListedBalance } from "@jovi/shared";
 import { describe, expect, it } from "vitest";

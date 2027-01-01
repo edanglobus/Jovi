@@ -105,8 +105,8 @@ beforeEach(() => {
 });
 
 /** One accepted job of Carlos in the list; the API's job is `now` by the time a name is picked. */
-async function openWithJobNow(now: Partial<JobsTableRow>) {
-  const seen = job({ techId: CARLOS, techName: "Carlos Mendez" });
+async function openWithJobNow(now: Partial<JobsTableRow>, listed: Partial<JobsTableRow> = {}) {
+  const seen = job({ techId: CARLOS, techName: "Carlos Mendez", ...listed });
   api.table = () => page([seen]);
   api.answers.getJobDetail = detailsOf([{ ...seen, ...now }]);
   api.answers.takeBackJob = () => ok({ job: {} });
@@ -349,7 +349,24 @@ describe("Jobs in the new look: giving a job", () => {
   });
 
   it.each([
-    ["the tech is already there", { status: "arrived" }],
+    ["before the list was read", { status: "arrived" }, {}],
+    ["after it", {}, { status: "arrived" }],
+  ] as const)(
+    "Given the tech got there %s, when another name is picked, then it asks first and Move it moves the job",
+    async (_when, seen, now) => {
+      await openWithJobNow({ ...seen, ...now }, seen);
+      expect(shown()).toContain("Carlos Mendez is already there");
+      expect(sentTo("takeBackJob")).toHaveLength(0);
+
+      await press(named(document, "Move it"));
+
+      expect(sentTo("takeBackJob").map(({ input }) => input.body)).toEqual([
+        { businessId: A, techId: DANI, allowOverlap: false },
+      ]);
+    },
+  );
+
+  it.each([
     ["another tech has the job", { techId: MIKE, techName: "Mike Tan" }],
     ["the job was closed", { status: "done" }],
   ] as const)(
@@ -746,19 +763,25 @@ describe("Jobs in the new look: choosing several", () => {
     expect(bar()).toBeNull();
   });
 
-  it("Given one of the chosen has a tech on the way, then the others go and it asks about that one by name", async () => {
-    await open(<JobsPage />);
-    await choose("Kevin Brooks");
-    await choose("Linda Park");
+  it.each(["on_the_way", "arrived"] as const)(
+    "Given one of the chosen has a tech on the way or there (%s), then the others go and it asks about that one by name",
+    async (status) => {
+      api.rows = api.rows.map((one) =>
+        one.customerName === "Linda Park" ? { ...one, status } : one,
+      );
+      await open(<JobsPage />);
+      await choose("Kevin Brooks");
+      await choose("Linda Park");
 
-    await press(inBar("Give to"));
-    await pick("Dani");
-    await settle();
+      await press(inBar("Give to"));
+      await pick("Dani");
+      await settle();
 
-    expect(bodies("assignJob")).toHaveLength(1);
-    expect(bodies("takeBackJob")).toHaveLength(0);
-    expect(shown()).toContain("Linda Park, Smart lock install. Move the job to Dani?");
-  });
+      expect(bodies("assignJob")).toHaveLength(1);
+      expect(bodies("takeBackJob")).toHaveLength(0);
+      expect(shown()).toContain("Linda Park, Smart lock install. Move the job to Dani?");
+    },
+  );
 
   it("Given two jobs are chosen, when they are canceled, then it asks once and each is canceled with the reason", async () => {
     await open(<JobsPage />);

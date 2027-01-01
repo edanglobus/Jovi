@@ -1,5 +1,5 @@
 // Where, for how much, and what the tech should know, in Edit job (B628), in New job's words.
-import { leadSources } from "@jovi/shared";
+import { keepsPick, leadSources } from "@jovi/shared";
 import {
   Checkbox,
   ChoiceChips,
@@ -10,7 +10,7 @@ import {
   type InputProps,
   InputRow,
 } from "@jovi/ui";
-import { Fragment } from "react";
+import { Fragment, useRef } from "react";
 import { View } from "react-native";
 import { t } from "../../../i18n";
 import { useIsNewLook } from "../../appearance";
@@ -113,15 +113,22 @@ function Address(props: {
   onEdit: Props["onEdit"];
 }) {
   const { businessId, address, error, onEdit } = props;
+  const picked = useRef<{ street: string; placeId: string } | null>(null);
   const { rows, isOff, type, pick } = useAddressSuggestions({
     businessId,
     lastAddress: null,
     properties: [],
-    onPick: ({ street, placeId }) => onEdit({ address: street, placeId }),
+    onPick: ({ street, placeId }) => {
+      picked.current = placeId ? { street, placeId } : null;
+      onEdit({ address: street, placeId });
+    },
   });
   const Card = useIsNewLook() ? GroupCard : Fragment;
   const typeAddress = (text: string) => {
-    onEdit({ address: text, placeId: null });
+    // An apt added after the picked address is still that place (B991).
+    const kept = picked.current && keepsPick(picked.current.street, text) ? picked.current : null;
+    picked.current = kept;
+    onEdit({ address: text, placeId: kept?.placeId ?? null });
     type(text);
   };
   return (

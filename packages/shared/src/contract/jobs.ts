@@ -2665,6 +2665,10 @@ export const addressSuggestionSchema = z.object({
   placeId: z.string().describe("Pass to resolveAddress as is"),
   mainText: z.string().describe("Street line, e.g. 412 7th Ave"),
   secondaryText: z.string().nullable().describe("City, state and zip; null when none"),
+  isStreet: z
+    .boolean()
+    .optional()
+    .describe("A street with no house number in it: its place is the middle of the street"),
 });
 
 export type AddressSuggestion = z.infer<typeof addressSuggestionSchema>;
@@ -2721,6 +2725,10 @@ export const resolveAddress = defineRoute({
     businessId: z.uuid(),
     placeId: placeIdSchema.describe("From suggestAddresses"),
     sessionToken: addressSessionToken,
+    language: z
+      .enum(["en", "he"])
+      .optional()
+      .describe("The language the address was typed in. Not sent: English"),
   }),
   response: { status: 200, schema: z.object({ address: resolvedAddressSchema }) },
   errors: [

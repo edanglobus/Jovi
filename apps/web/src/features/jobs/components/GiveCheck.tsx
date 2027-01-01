@@ -1,5 +1,5 @@
-// What is asked before a job goes to a tech from its row (B904, B910): its tech is on the way there, or the new one
-// has another job then.
+// What is asked before a job goes to a tech from its row (B904, B910): its tech is on the way or there, or
+// the new one has another job then.
 import type { Calendar } from "@jovi/shared";
 import { personName, t } from "../../../i18n";
 import { busyText, PanelCheck } from "../../ui";
@@ -36,9 +36,7 @@ export function GiveCheck<Job extends GiveableJob>({
     return (
       <PanelCheck
         icon="warning"
-        title={
-          isMine ? t("day.ownOnTheWay", { place: placeOf(job) }) : t("jobs.give.moving", words)
-        }
+        title={movingTitle(job, isMine)}
         description={which(t(bodyKey(isMine, to.id === me), words))}
         main="stay"
         stay={{
@@ -74,7 +72,15 @@ export function GiveCheck<Job extends GiveableJob>({
 const nameOf = ({ customerName, jobType }: GiveQuestion["job"]) =>
   [customerName, jobType.name].filter(Boolean).join(", ");
 
-const placeOf = ({ customerName, jobType }: GiveQuestion["job"]) => customerName ?? jobType.name;
+/** Who has it, and that they are driving there or there already. */
+function movingTitle(job: GiveQuestion["job"], isMine: boolean): string {
+  const isThere = job.status === "arrived";
+  const place = job.customerName ?? job.jobType.name;
+  if (isMine) return t(isThere ? "day.ownAt" : "day.ownOnTheWay", { place });
+  return t(isThere ? "jobs.tech.ask.arrived" : "jobs.give.moving", {
+    holder: personName(job.techName),
+  });
+}
 
 const bodyKey = (isMine: boolean, isToMe: boolean) =>
   isMine

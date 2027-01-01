@@ -326,7 +326,7 @@ describe("the form", () => {
     await screen.type("Address", "12 Oak");
     await vi.advanceTimersByTimeAsync(400);
     await screen.settle();
-    await screen.press("12 Oak St, Austin, TX");
+    await screen.press("12 Oak St");
     await screen.press("Add price or email");
     await screen.type(t("newJob.price"), "$185.50");
     await screen.press(t("newJob.when.today"));

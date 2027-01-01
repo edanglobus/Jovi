@@ -22,7 +22,7 @@ export function ChosenJobs({
   onClear: () => void;
 }) {
   const count = chosen.length;
-  // A job whose tech is there already goes to nobody.
+  // A closed job goes to nobody.
   const movable = chosen.filter(({ canGive }) => canGive);
   // "I'll take it" is last in every list of who can go.
   const people = [...techs.filter(({ id }) => id !== me), ...techs.filter(({ id }) => id === me)];

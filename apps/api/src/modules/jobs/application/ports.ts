@@ -694,7 +694,7 @@ export interface AddressFinder {
   /** value null: the place is unknown. */
   resolve(
     by: AddressSearchBy,
-    input: { placeId: string; sessionToken: string },
+    input: { placeId: string; sessionToken: string; language?: "en" | "he" | undefined },
   ): Promise<AddressLookup<ResolvedAddress | null>>;
 }
 

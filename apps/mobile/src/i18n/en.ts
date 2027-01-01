@@ -440,7 +440,6 @@ export const en = {
   "newJob.address.lastUsed": "Same as last time",
   "newJob.address.noNumber": "Add the street and number, so the tech finds it.",
   "newJob.address.off": "Suggestions are off right now. Type the street, city and ZIP.",
-  "newJob.address.suggestion": "Suggestion",
   "newJob.address.property": "Property",
   "newJob.aptNote": "Apt or gate",
   "newJob.aptNote.placeholder": "Unit, floor, gate code",

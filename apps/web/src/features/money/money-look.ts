@@ -66,7 +66,7 @@ export const openFirst = (
   balances: readonly ListedBalance[],
   me: string | null = null,
 ): ListedBalance[] =>
-  // An owner's own jobs have no split (B991), so only money still open from before shows.
+  // An owner's own jobs have no split (B992), so only money still open from before shows.
   balances.filter((one) => one.techId !== me || one.balanceCents !== 0).sort(compareBalances);
 
 /** "2 jobs, owes you", "You owe", "Settled Dec 5": said once, under the name. */
