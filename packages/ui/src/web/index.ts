@@ -2,6 +2,7 @@
 // TanStack Table, Lucide) stays behind it; apps import only from here. Props: packages/ui/AGENTS.md.
 
 export type { StepColor } from "@jovi/shared";
+export { type Answer, AnswerTiles, type AnswerTilesProps } from "./AnswerTiles";
 export { Avatar, type AvatarProps, type AvatarSize } from "./Avatar";
 export { Badge, type BadgeProps, type BadgeTone } from "./Badge";
 export { BarList, type BarListProps, type BarListRow } from "./BarList";

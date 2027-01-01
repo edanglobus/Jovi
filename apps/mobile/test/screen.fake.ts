@@ -352,9 +352,17 @@ const listParts = {
   NewGroups: ({ children }: Props) => children,
   ActionTiles: ({ actions: tiles }: Props) =>
     (tiles as Props[]).map((one) => host("ActionTile", one, null)),
-  AnswerTiles: ({ answers, onAnswer, disabled }: Props) =>
+  AnswerTiles: ({ answers, onAnswer, disabled, picked }: Props) =>
     (answers as { id: string; label: string }[]).map(({ id, label }) =>
-      host("Button", { disabled, onPress: () => (onAnswer as (id: string) => void)(id) }, label),
+      host(
+        "Button",
+        {
+          disabled,
+          onPress: () => (onAnswer as (id: string) => void)(id),
+          ...(picked !== undefined && { "aria-checked": picked === id }),
+        },
+        label,
+      ),
     ),
   BottomSheet: ({ children, close, ...sheet }: Props) =>
     host("BottomSheet", sheet, [children, host("IconButton", close as Props, null)]),
@@ -562,6 +570,7 @@ export async function shell() {
   const undoToast = await vi.importActual<object>("../src/features/shell/components/UndoToast");
   const checkRow = await vi.importActual<object>("../src/features/shell/components/CheckRow");
   return {
+    useBusinessName: () => "Key Pro",
     ...back,
     ...pageBack,
     ...refused,

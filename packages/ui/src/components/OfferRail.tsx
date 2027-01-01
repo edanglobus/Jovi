@@ -31,6 +31,8 @@ export type RailCard = {
   id: string;
   title: string;
   line?: string | undefined;
+  /** Goes on from `line`, in green: "fits your day". */
+  good?: string | null | undefined;
   /** What they keep, in green, over what it is of: "$52.50", "of $150". */
   amount?: { value: string; under: string } | null | undefined;
   note?: { text: string; isWarning: boolean } | null | undefined;
@@ -186,7 +188,7 @@ function Note({ note }: Pick<RailCard, "note">) {
 }
 
 /** When and what, and what they keep of it. A press opens the offer. */
-function Words({ card: { title, line, amount, taken, onPress } }: { card: RailCard }) {
+function Words({ card: { title, line, good, amount, taken, onPress } }: { card: RailCard }) {
   const { fontScale } = useWindowDimensions();
   const lines = fontScale > 1 ? undefined : 1;
   const end = taken ? { value: taken.word, under: null } : amount;
@@ -200,6 +202,9 @@ function Words({ card: { title, line, amount, taken, onPress } }: { card: RailCa
         {line ? (
           <Text numberOfLines={lines} className="font-sans text-body-small text-text-tertiary">
             {line}
+            {good && !taken ? (
+              <Text className="font-[500] text-step-done-text">{`, ${good}`}</Text>
+            ) : null}
           </Text>
         ) : null}
       </View>
@@ -221,7 +226,7 @@ function Words({ card: { title, line, amount, taken, onPress } }: { card: RailCa
   return (
     <DimmingPressable
       role="button"
-      aria-label={[title, line, amount?.value, amount?.under].filter(Boolean).join(", ")}
+      aria-label={[title, line, good, amount?.value, amount?.under].filter(Boolean).join(", ")}
       onPress={onPress}
       className="min-h-11"
     >
@@ -237,7 +242,7 @@ function Quiet({ label, spoken, onPress, isOff = false }: Press & { isOff?: bool
       aria-label={spoken}
       disabled={isOff}
       onPress={onPress}
-      className="min-h-11 grow basis-0 justify-center"
+      className="min-h-11 min-w-[104px] grow justify-center"
     >
       <View
         className={`min-h-10 items-center justify-center rounded-full bg-bg-selected px-4 py-2 ${isOff ? "opacity-50" : "opacity-100"}`}
@@ -262,7 +267,7 @@ function Answers({ no, yes }: Pick<RailCard, "no" | "yes">) {
   return (
     <View className={`gap-2 pt-2 ${roomy ? "flex-row" : "flex-col-reverse"}`}>
       <Quiet {...no} isOff={isWorking} />
-      <View className={roomy ? "grow basis-0" : ""}>
+      <View className={roomy ? "grow-[3] justify-center" : ""}>
         <Button {...take} />
       </View>
     </View>

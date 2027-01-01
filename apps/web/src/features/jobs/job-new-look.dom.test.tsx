@@ -372,11 +372,10 @@ describe("the owner's own job", () => {
     expect(text(panel())).toContain("The job is closed.");
   });
 
-  it("Given another way to pay, when Other is pressed, then Check and Venmo show, and the pick closes it", async () => {
+  it("Given any way to pay, then it is one press, with no Other, and the press closes it", async () => {
     await openJob(mine());
     await press(named(panel(), "Close the job"));
-    await press(inQuestion("Other"));
-    expect(sentTo("closeJob")).toHaveLength(0);
+    expect(inQuestion("Other")).toBeUndefined();
     await press(inQuestion("Venmo"));
     await settle();
     expect(sentTo("closeJob")[0]?.input.body).toMatchObject({ paymentMethod: "venmo" });

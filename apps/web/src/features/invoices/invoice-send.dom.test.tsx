@@ -55,7 +55,7 @@ const picked = () =>
   ways()
     .filter((one) => one.getAttribute("aria-checked") === "true")
     .map(words);
-const WAYS = ["Not paid yet", "Cash", "Card", "Check", "Zelle", "Venmo"];
+const WAYS = ["Cash", "Card", "Zelle", "Venmo", "Check", "Not paid yet"];
 
 describe("send", () => {
   it("Given unsaved changes, when Send by email is pressed, then the draft is saved first and the check shows the saved total; a failed save opens no check", async () => {
@@ -124,7 +124,7 @@ describe("send as already paid", () => {
   /** What `getJobMoney` answers for a job closed with this method; only that part is read. */
   const paidWith = (paymentMethod: string) => ok({ money: { paymentMethod } });
 
-  it("Given a done job, when Send by email is pressed, then the check asks how it was paid: Not paid yet, Cash, Card, Check, Zelle, Venmo; the job's own payment method is picked when the job answers one, else nothing is, and Send waits for a pick", async () => {
+  it("Given a done job, when Send by email is pressed, then the check asks how it was paid: Cash, Card, Zelle, Venmo, Check, Not paid yet; the job's own payment method is picked when the job answers one, else nothing is, and Send waits for a pick", async () => {
     server.jobStatus = "done";
     await draft();
 

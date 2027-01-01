@@ -204,7 +204,7 @@ describe("who can take it", () => {
     expect(lines([busy, dani, tech(SARA)])).toEqual([
       "Dani: Free until 5:15 PM · 2 jobs today",
       "Sara: Free · no jobs today",
-      "Mike: Busy until 4:15 PM · 1 job today",
+      "Mike: Free from 4:15 PM · 1 job today",
     ]);
   });
 

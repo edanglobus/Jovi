@@ -12,10 +12,12 @@ import {
   type JobStatus,
   laterTime,
   refusedTechIds,
+  soonestFirst,
   type TechFreeAt,
   type TodayTech,
   waitsForTech,
   waitUntil,
+  whenFree,
 } from "./index";
 
 const tech = (id: string, parts: Partial<FreeTech> = {}): FreeTech => ({
@@ -179,5 +181,44 @@ describe("who is free later, shared rules", () => {
     const waits = times.map((time) => waitUntil(time, NOW));
 
     expect(waits).toEqual([10 * 60_000, 2 ** 31 - 1, null, null]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-28-1400-servlex-look, acceptance (B957, picture 35)
+describe("who can go first", () => {
+  const START = "2026-12-22T21:00:00.000Z";
+  const busyTo = (time: string) => ({
+    overlapMinutes: 30,
+    clashes: [
+      { jobId: "j", start: new Date(Date.parse(time) - 30 * 60_000).toISOString(), minutes: 30 },
+    ],
+  });
+  const late = tech("late", busyTo("2026-12-22T23:00:00.000Z"));
+  const soon = tech("soon", busyTo("2026-12-22T21:15:00.000Z"));
+  const off = tech("off", { offUntil: "2026-12-24" });
+
+  it("Given free, busy and off techs, then they stand by when they can go, and I stand after who can go as soon", () => {
+    const techs = [off, late, tech("me"), soon, tech("dana")];
+    const ids = (me: string | null) => soonestFirst(techs, me).map(({ id }) => id);
+    expect(ids("me")).toEqual(["dana", "me", "soon", "late", "off"]);
+    expect(ids(null)).toEqual(["me", "dana", "soon", "late", "off"]);
+  });
+
+  it("Given a job for now or for later, then it says free now, free at its time, or from when", () => {
+    const before = new Date("2026-12-22T20:00:00.000Z");
+    const after = new Date("2026-12-22T21:05:00.000Z");
+    expect(whenFree(tech("a"), START, after)).toEqual({ when: "now" });
+    expect(whenFree(tech("a"), START, before)).toEqual({ when: "at", time: new Date(START) });
+    expect(whenFree(soon, START, after)).toEqual({
+      when: "from",
+      time: new Date("2026-12-22T21:15:00.000Z"),
+    });
+  });
+
+  it("Given a day off, the one who has it, or a clash that is over, then there is no such time to say", () => {
+    const now = new Date("2026-12-22T22:00:00.000Z");
+    expect(whenFree(off, START, now)).toBeNull();
+    expect(whenFree(tech("a", { current: true }), START, now)).toBeNull();
+    expect(whenFree(soon, START, now)).toBeNull();
   });
 });

@@ -24,7 +24,10 @@ const ready = (parts?: Partial<ClosePreview>): PreviewView => ({
 /** An owner's own job, as the API answers it. */
 const OWNERS = { techPercent: 0, techCutCents: 0, techShareCents: 0, balanceChangeCents: 0 };
 const closed = (parts?: Partial<ClosePreview>) =>
-  closedWords({ result: "done", money: preview(parts) } as unknown as JobClose, true);
+  closedWords({ result: "done", money: preview(parts) } as unknown as JobClose, true, {
+    method: "cash",
+    businessName: "Key Pro",
+  });
 
 describe("the question", () => {
   const form = { ...emptyCloseForm(), amountText: "160" };
@@ -57,7 +60,11 @@ describe("a closed job", () => {
     expect(closed()).toEqual({
       title: "$56.00",
       line: "is yours. The job is closed.",
-      notes: ["You give the business $104.00."],
+      notes: [],
+      rows: [
+        { label: "Cash with you", value: "$160.00" },
+        { label: "For Key Pro, when you settle up", value: "$104.00" },
+      ],
     });
     expect(closed({ balanceChangeCents: 5_600 as Cents })?.notes).toEqual([
       "The business gives you $56.00.",

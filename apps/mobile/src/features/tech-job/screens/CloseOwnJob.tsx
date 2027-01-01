@@ -36,7 +36,7 @@ export function CloseOwnJob({
   if (!isOpen && !page.isReading && (!page.priceTold || page.tax.isUnread)) setIsOpen(true);
 
   const { savedBody, savedState: state } = page;
-  const words = endWords(page, hasShare);
+  const words = endWords(page, hasShare, businessName);
   const whose = whoseJob(null, hasShare);
   const leave = () => router.dismissTo("/today");
   if (words) return <End words={words} onDone={leave} />;
@@ -75,9 +75,18 @@ export function CloseOwnJob({
 }
 
 /** Null: not closed yet, or the customer canceled. */
-function endWords(page: ClosePage, hasShare: boolean): EndWords | null {
+function endWords(
+  page: ClosePage,
+  hasShare: boolean,
+  businessName: string | null,
+): EndWords | null {
   const { outcome, savedBody, savedState: state, preview } = page;
-  if (outcome?.kind === "closed") return closedWords(outcome.close, hasShare);
+  if (outcome?.kind === "closed") {
+    return closedWords(outcome.close, hasShare, {
+      method: page.form.paymentMethod,
+      businessName,
+    });
+  }
   if (!savedBody || savedBody.result === "customer_canceled") return null;
   return savedWords(savedBody, preview.view, { hasShare, state });
 }

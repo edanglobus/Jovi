@@ -18,10 +18,17 @@ import {
 import type { PaidNote } from "../../not-paid";
 import { ReadNote } from "../../shell";
 import { ThanksCard } from "../../thanks";
-import { closedFacts, closedHistory, closedLine, closedZone, partsRows } from "../closed-job-tabs";
+import {
+  closedFacts,
+  closedHistory,
+  closedSubtitle,
+  closedZone,
+  partsRows,
+} from "../closed-job-tabs";
 import type { useJobMoney } from "../hooks/use-job-money";
 import { pastJobHeader } from "../past-job";
 import { ActionButton, type ClosedAction } from "./MoneyCard";
+import { OwedCard } from "./OwedCard";
 import { QuestionCard } from "./QuestionCard";
 import { ReceiptCard } from "./ReceiptCard";
 import { SaidNote } from "./SaidNote";
@@ -40,7 +47,8 @@ type Props = {
 };
 
 export function ClosedJobTabs(props: Props) {
-  const { job, timeZone, action } = props;
+  const { businessId, job, timeZone, action } = props;
+  const zone = { timeZone, now: new Date() };
   const [tab, setTab] = useState<JobTab>("job");
   const { phone, address } = job.customer ?? {};
   const contact = useContactTiles({ phone, address });
@@ -48,7 +56,8 @@ export function ClosedJobTabs(props: Props) {
     <JobFrame
       parent={{ label: t("tabs.jobs"), href: "/jobs" }}
       title={pastJobHeader(job, timeZone).title}
-      subtitle={closedLine(job, { timeZone, now: new Date() })}
+      subtitle={closedSubtitle(job, zone)}
+      top={job.notPaid ? <OwedCard businessId={businessId} job={job} zone={zone} /> : null}
       tiles={[
         ...contact.tiles,
         { label: t("jobPage.photos"), icon: "camera", onPress: () => setTab("parts") },

@@ -1,7 +1,7 @@
-import { type Invoice, paymentMethods, type SendWay } from "@jovi/shared";
-import { Button, ChoiceChips, Dialog, FormNote } from "@jovi/ui/web";
+import type { Invoice, SendWay } from "@jovi/shared";
+import { AnswerTiles, Button, Dialog, FormNote } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import { centsText } from "../../ui";
+import { centsText, payWays } from "../../ui";
 import type { InvoiceActions } from "../hooks/use-invoice-actions";
 
 type Check = Omit<NonNullable<InvoiceActions["check"]>, "invoice" | "hasUnsaved"> & {
@@ -24,7 +24,6 @@ export function InvoiceCheckDialog({ check }: { check: Check }) {
   const { keep, go } = isGoing
     ? BUTTONS[kind]
     : ({ keep: "invoices.cancel", go: "invoices.confirm" } as const);
-  const paidWays = paymentMethods.map((value) => ({ value, label: t(`jobs.payment.${value}`) }));
   return (
     <Dialog
       role="alertdialog"
@@ -54,15 +53,16 @@ export function InvoiceCheckDialog({ check }: { check: Check }) {
       }
     >
       {kind === "undo" || isGoing ? null : (
-        <ChoiceChips<SendWay>
+        <AnswerTiles<SendWay>
+          field
           label={t("invoices.howPaid")}
-          choices={
+          answers={
             kind === "send"
-              ? [{ value: "not_paid", label: t("invoices.notPaidYet") }, ...paidWays]
-              : paidWays
+              ? [...payWays(), { id: "not_paid", label: t("invoices.notPaidYet") }]
+              : payWays()
           }
           picked={check.way}
-          onPick={check.onWay}
+          onAnswer={check.onWay}
           disabled={busy}
         />
       )}

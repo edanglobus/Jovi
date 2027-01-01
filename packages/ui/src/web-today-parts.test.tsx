@@ -121,6 +121,12 @@ describe("@jovi/ui/web StepLine", () => {
 
     expect(host.textContent).toBe("Accepted10:52 AMOn the way");
     expect(readAloud(host)).toBe("Accepted at 10:52 AM. Next: On the way");
+    // Bold is the step the job is at, not the one it waits for (B957).
+    const isBold = (label: string) =>
+      [...host.querySelectorAll("div")]
+        .find((one) => one.children.length === 0 && one.textContent === label)
+        ?.className.includes("font-[600]");
+    expect([isBold("Accepted"), isBold("On the way")]).toEqual([true, false]);
     done();
   });
 });

@@ -84,14 +84,14 @@ export function partsTotals(parts: PartDraft[]) {
 export const needsPartsConfirm = (amountCents: number | null, parts: PartDraft[]): boolean =>
   amountCents !== null && partsTotals(parts).totalCents > amountCents;
 
-/** What is still to fill in before a done close can go; `other`: Other is picked, not yet which one.
- * Not paid needs nothing, not even a price (B933). */
-export function missingForClose(form: {
-  amount: string;
-  paymentMethod: PaymentMethod | null;
-  other: boolean;
-  notPaid?: boolean;
-}): "price" | "how" | "which" | "priceAndHow" | null {
+type CloseSoFar = { amount: string; paymentMethod: PaymentMethod | null; notPaid?: boolean };
+type MissingForClose = "price" | "how" | "priceAndHow" | null;
+
+/** What is still to fill in before a done close can go; `other`: Other is picked, not yet which one, in the
+ * form of the look before (gone with B920). Not paid needs nothing, not even a price (B933). */
+export function missingForClose(form: CloseSoFar): MissingForClose;
+export function missingForClose(form: CloseSoFar & { other: boolean }): MissingForClose | "which";
+export function missingForClose(form: CloseSoFar & { other?: boolean }): MissingForClose | "which" {
   if (form.notPaid) return null;
   const noPrice = form.amount.trim() === "";
   if (form.paymentMethod !== null) return noPrice ? "price" : null;

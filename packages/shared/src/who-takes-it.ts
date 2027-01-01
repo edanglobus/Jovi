@@ -24,6 +24,39 @@ export const freeFirst = (techs: readonly FreeTech[]): FreeTech[] => [
   ...techs.filter((tech) => !isFreeTech(tech)),
 ];
 
+/** When the last job in the way ends, in ms; null: nothing is in the way, or when is not known. */
+const clearAt = ({ clashes }: FreeTech): number | null =>
+  clashes.length === 0
+    ? null
+    : Math.max(...clashes.map(({ start, minutes }) => Date.parse(start) + minutes * 60_000));
+
+/** Who can go first is on top (B957): free for the job, then by when they get free, a day off last. The person
+ * themselves stands after whoever can go just as soon; else the API's order. */
+export function soonestFirst(techs: readonly FreeTech[], me: string | null): FreeTech[] {
+  const waits = (tech: FreeTech) => {
+    if (isFreeTech(tech)) return 0;
+    return tech.offUntil ? Number.MAX_VALUE : (clearAt(tech) ?? Number.MAX_SAFE_INTEGER);
+  };
+  return [...techs].sort(
+    (a, b) => waits(a) - waits(b) || Number(a.id === me) - Number(b.id === me),
+  );
+}
+
+export type WhenFree = { when: "now" } | { when: "at" | "from"; time: Date };
+
+/** When a tech can go to a job that starts then. Null: a day off, or not known: then say what is in the way. */
+export function whenFree(tech: FreeTech, start: string, now: Date): WhenFree | null {
+  if (tech.offUntil || tech.current) return null;
+  // A job for now started when it was made.
+  if (isFreeTech(tech)) {
+    return Date.parse(start) <= now.getTime()
+      ? { when: "now" }
+      : { when: "at", time: new Date(start) };
+  }
+  const end = clearAt(tech);
+  return end !== null && end > now.getTime() ? { when: "from", time: new Date(end) } : null;
+}
+
 /** Who an offer to all free techs asks: not the caller, nor who declined, was refused or takes no offers. */
 export function freeToOffer(
   techs: readonly FreeTech[],

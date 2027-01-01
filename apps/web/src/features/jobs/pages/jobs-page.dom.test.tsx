@@ -1295,7 +1295,7 @@ describe("jobs page job drawer extras (B255)", () => {
       });
       expect(techs()).toHaveLength(2);
       expect(first?.text).toMatch(/Dani.*Free/);
-      expect(second?.text).toMatch(/Mike.*Busy until 5:30 PM/);
+      expect(second?.text).toMatch(/Mike.*Free from 5:30 PM/);
       expect([first?.assign.disabled, second?.assign.disabled]).toEqual([false, false]);
     });
 

@@ -74,7 +74,7 @@ function techsOf({ detail, choose, sendFree, userId = null }: OpenJob, now: Date
   const refused = sendFree?.refused ?? [];
   const offered = detail.job.openOffers.map((offer) => offer.techId);
   return {
-    techs: panelTechs({ free, now, offered, declined, refused }),
+    techs: panelTechs({ free, now, me: userId, offered, declined, refused }),
     toSend: freeToSend(free.techs, { callerId: userId, declined, refused }),
   };
 }

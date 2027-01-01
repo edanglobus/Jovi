@@ -116,6 +116,7 @@ export { PricedItems, TaxAndNote } from "./PricedFields";
 export { pageBusiness } from "./page-business";
 export { heldState, type PageState, pageState, type QueryView, showsData } from "./page-state";
 export { PageToolbar } from "./page-toolbar";
+export { payWays } from "./pay-ways";
 export { stepPercent } from "./percent-step";
 // Team (B103): moved down from customers.
 export { phoneText } from "./phone";

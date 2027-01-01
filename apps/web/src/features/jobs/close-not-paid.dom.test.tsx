@@ -108,9 +108,9 @@ describe("Close the job, the customer pays later", () => {
     await fill("Price", "");
     await pick("Cash");
     expect(isOff(button(panel(), /^Close job/))).toBe(true);
-    expect(words(panel())).toContain("Add the price, or pick Not paid");
+    expect(words(panel())).toContain("Add the price, or pick Not paid yet");
 
-    await pick("Not paid");
+    await pick("Not paid yet");
     expect(words(panel())).toContain("You add the price when it's paid.");
     await press(button(panel(), /^Close, not paid$/));
     await settle();
@@ -127,7 +127,7 @@ describe("Close the job, the customer pays later", () => {
     await pick("Cash");
     expect(radioNames().some((name) => /has it/.test(name))).toBe(true);
 
-    await pick("Not paid");
+    await pick("Not paid yet");
     await wait(400);
 
     expect(radioNames().some((name) => /has it/.test(name))).toBe(false);
@@ -142,10 +142,9 @@ describe("Close the job, the customer pays later", () => {
 
   it("Given Not paid was picked, when another way is, then it closes as paid", async () => {
     await openForm();
-    await pick("Not paid");
-    await pick("Other");
+    await pick("Not paid yet");
     await pick("Venmo");
-    expect(radio("Not paid")?.getAttribute("aria-checked")).toBe("false");
+    expect(radio("Not paid yet")?.getAttribute("aria-checked")).toBe("false");
     await press(button(panel(), /^Close job/));
     await settle();
     expect(sentTo("closeJob")[0]?.input.body).toMatchObject({
@@ -157,7 +156,7 @@ describe("Close the job, the customer pays later", () => {
   it("Given a price that can't be read, then Not paid doesn't close it without one", async () => {
     await openForm();
     await fill("Price", "12.345");
-    await pick("Not paid");
+    await pick("Not paid yet");
     expect(isOff(button(panel(), /^Close, not paid$/))).toBe(true);
   });
 
@@ -175,7 +174,7 @@ describe("Close the job, the customer pays later", () => {
   it("Given its invoice is paid already, when it is closed as not paid, then it says so and stays open", async () => {
     api.answers.closeJob = () => failed("invoice_paid");
     await openForm();
-    await pick("Not paid");
+    await pick("Not paid yet");
     await press(button(panel(), /^Close, not paid$/));
     await settle();
 
@@ -230,17 +229,16 @@ describe("a job closed as not paid", () => {
     expect(words(panel())).toContain("No price yet");
   });
 
-  it("Given Mark paid, then the price is filled in, and it goes once it says how and who has it", async () => {
+  it("Given Mark paid, then the amount is in the question, and it goes once it says how and who has it", async () => {
     const row = owed(PRICED);
     await openJob(row, { notPaid: PRICED });
     await press(named(panel(), "Mark paid"));
 
-    expect(words(windowOver())).toContain("How did Omar pay?");
-    expect(windowOver()?.querySelector("input")?.value).toBe("200.00");
-    expect(words(windowOver())).toContain("$216.50 with the tax");
+    expect(words(windowOver())).toContain("How did Omar pay $216.50?");
+    expect(windowOver()?.querySelector('input[inputmode="decimal"]')).toBeNull();
     const send = () => button(windowOver(), /^Mark paid/);
-    expect(isOff(send())).toBe(true);
-    expect(words(windowOver())).toContain("Add how they paid");
+    // The gray button says what is missing (B957).
+    expect(isOff(button(windowOver(), /^Pick how they paid$/))).toBe(true);
 
     await press(inChips("Card"));
     await press(inChips("Dani has it"));
@@ -254,6 +252,18 @@ describe("a job closed as not paid", () => {
     });
     expect(windowOver()).toBeUndefined();
     expect(words(rowOf("Omar Haddad"))).toContain("Paid, card");
+  });
+
+  it("Given the amount was different, when that is pressed, then the price can be changed, with the tax beside it", async () => {
+    await openJob(owed(PRICED), { notPaid: PRICED });
+    await press(named(panel(), "Mark paid"));
+    await press(inWindow("The amount was different"));
+    expect(words(windowOver())).toContain("How did Omar pay?");
+    expect(windowOver()?.querySelector<HTMLInputElement>('input[inputmode="decimal"]')?.value).toBe(
+      "200.00",
+    );
+    expect(words(windowOver())).toContain("$216.50 with the tax");
+    expect(words(windowOver())).not.toContain("The amount was different");
   });
 
   it("Given no price yet, then it can't be sent without one", async () => {
@@ -325,7 +335,7 @@ describe("the Not paid list", () => {
     await settle();
     await press(document.querySelector<HTMLElement>('[aria-label="Mark paid for Omar Haddad"]'));
 
-    expect(words(windowOver())).toContain("How did Omar pay?");
+    expect(words(windowOver())).toContain("How did Omar pay $216.50?");
     expect(sentTo("payInvoice")).toHaveLength(0);
     await press(inWindow("Cancel"));
     expect(windowOver()).toBeUndefined();

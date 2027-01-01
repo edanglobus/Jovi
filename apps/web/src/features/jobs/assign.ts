@@ -7,10 +7,10 @@ import {
   businessClock,
   type FreeTech,
   type FreeTechs,
-  freeFirst,
   freeToOffer,
   isFreeTech,
   type JobStatus,
+  soonestFirst,
   waitsForTech,
 } from "@jovi/shared";
 import { t } from "../../i18n";
@@ -112,6 +112,8 @@ export interface PanelTech {
 type PanelInput = {
   free: Pick<FreeTechs, "techs" | "timeZone" | "start">;
   now: Date;
+  /** The signed-in person: after whoever can go just as soon. */
+  me?: string | null;
   /** Techs who hold an open offer. */
   offered: readonly string[];
   /** Techs who declined this job. */
@@ -120,7 +122,7 @@ type PanelInput = {
   refused: readonly string[];
 };
 
-/** "Free until 5:15 PM", "Busy until 4:15 PM" (the end of their last clash), "Has this job now". */
+/** "Free until 5:15 PM", "Free from 4:15 PM" (the end of their last clash), "Has this job now". */
 function timeWords(tech: FreeTech, timeZone: string): string {
   const time = (at: Date) => timeText(at, timeZone);
   if (tech.current) return t("calendar.assign.hasJob");
@@ -132,7 +134,7 @@ function timeWords(tech: FreeTech, timeZone: string): string {
   if (tech.offUntil) return offThroughText(tech.offUntil);
   const ends = tech.clashes.map(({ start, minutes }) => Date.parse(start) + minutes * MINUTE_MS);
   return ends.length > 0
-    ? t("jobs.who.busyUntil", { time: time(new Date(Math.max(...ends))) })
+    ? t("day.tech.freeFrom", { time: time(new Date(Math.max(...ends))) })
     : t("jobs.who.busy");
 }
 
@@ -141,12 +143,12 @@ function jobsWords(count: number, today: boolean): string {
   return t(today ? "jobs.who.jobsToday" : "jobs.who.jobsThatDay", { count });
 }
 
-/** Every tech, free first, else in the API's order. */
+/** Every tech, who can go first on top. */
 export function panelTechs({ free, now, ...marks }: PanelInput): PanelTech[] {
   const { techs, timeZone, start } = free;
   const day = (at: Date) => businessClock(at, timeZone).day;
   const today = day(new Date(start)) === day(now);
-  return freeFirst(techs).map((tech) => ({
+  return soonestFirst(techs, marks.me ?? null).map((tech) => ({
     id: tech.id,
     name: tech.name,
     current: tech.current,

@@ -1,18 +1,17 @@
 // Close the job in the new look (design/v4/servlex-look 30, "The amount was different"): the price, big, and every way
-// to pay as a pill, with Not paid yet as the last one. ./PaidCard is the look before it; both stand until B920.
-import { tokens } from "@jovi/shared";
-import { AmountInput, ChoiceChips, FormNote, Segmented } from "@jovi/ui";
+// to pay as a tile, with Not paid yet as the sixth one. ./PaidCard is the look before it; both stand until B920.
+import { PAY_WAYS, tokens } from "@jovi/shared";
+import { AmountInput, AnswerTiles, FormNote, Segmented } from "@jovi/ui";
 import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
 import { pickMethod, pickNotPaid, pickPaidTo, typedAmount } from "../close-form";
 import { type PaidProps, receivers } from "./PaidCard";
 
-/** In the order of the question before it, with Not paid yet last. */
-const WAYS = ["cash", "card", "zelle", "check", "venmo"] as const;
-type Answer = (typeof WAYS)[number] | "not_paid";
-const answers = (): { value: Answer; label: string }[] => [
-  ...WAYS.map((value) => ({ value, label: t(`close.method.${value}`) })),
-  { value: "not_paid", label: t("close.notPaid") },
+type Answer = (typeof PAY_WAYS)[number] | "not_paid";
+/** As in the question before it. */
+export const payAnswers = (): { id: Answer; label: string }[] => [
+  ...PAY_WAYS.map((id) => ({ id, label: t(`close.method.${id}`) })),
+  { id: "not_paid", label: t("close.notPaid") },
 ];
 
 export function PaidPart({
@@ -50,13 +49,11 @@ export function PaidPart({
           </View>
         ) : null}
       </View>
-      <ChoiceChips
-        hideLabel
+      <AnswerTiles
         label={t("close.method")}
-        choices={answers()}
+        answers={payAnswers()}
         picked={form.notPaid ? "not_paid" : form.paymentMethod}
-        // Pressing the picked one again keeps it.
-        onPick={(picked) => picked && answer(picked)}
+        onAnswer={answer}
         disabled={disabled}
       />
       {form.notPaid ? <FormNote announce>{notPaidHint}</FormNote> : null}

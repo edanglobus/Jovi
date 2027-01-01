@@ -186,6 +186,7 @@ export {
   closeAskTitle,
   closedWords,
   closeWordTexts,
+  PAY_WAYS,
   type SplitMoney,
 } from "./close-words";
 export {
@@ -1492,6 +1493,7 @@ export {
   receiptProblem,
   receiptView,
 } from "./receipt-rules";
+export { runningLateText } from "./running-late-text";
 // The job split and its example (B474): moved down from the API's ledger.
 export {
   EXAMPLE_JOB,
@@ -1568,10 +1570,13 @@ export {
   type OfferTo,
   offerTo,
   refusedTechIds,
+  soonestFirst,
   type Techs,
   techsOf,
+  type WhenFree,
   waitsForTech,
   waitUntil,
+  whenFree,
 } from "./who-takes-it";
 // The time limit on one wait (B604, moved down from the web), and on a file upload (B696).
 export { stopAfter, uploadLimitMs, withinLimit } from "./within-limit";

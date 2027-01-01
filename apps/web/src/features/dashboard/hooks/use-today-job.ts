@@ -49,5 +49,7 @@ export function useTodayJob(
     setClosing(to === "close" ? jobId : null);
     side.onOpen(job);
   };
-  return { side, onOpenJob };
+  /** A job of another day is not in today's read, so it has no panel here. */
+  const hasPanel = (jobId: string) => jobs?.jobs.some((one) => one.id === jobId) ?? false;
+  return { side, onOpenJob, hasPanel };
 }

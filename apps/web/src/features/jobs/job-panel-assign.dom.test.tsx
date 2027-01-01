@@ -92,7 +92,7 @@ beforeEach(async () => {
 afterEach(tearDown);
 
 describe("who can take it", () => {
-  it('Given a `new` job and `job.assign`, then free techs come first, then busy ones, each with "Free until 5:15 PM" or "Busy until 4:15 PM", their jobs that day, and Assign', async () => {
+  it('Given a `new` job and `job.assign`, then free techs come first, then busy ones, each with "Free until 5:15 PM" or "Free from 4:15 PM", their jobs that day, and Assign', async () => {
     const row = await openKevin([
       carlosBusy(),
       mike({ jobsThatDay: 1 }),
@@ -106,7 +106,7 @@ describe("who can take it", () => {
     expect(rows[0]).toMatch(/^.*Mike.*Free.*1 job(?!s).*Assign/);
     expect(rows[0]).not.toContain("until");
     expect(rows[1]).toMatch(/^.*Dani.*Free until 5:15 PM.*2 jobs.*Assign/);
-    expect(rows[2]).toMatch(/^.*Carlos.*Busy until 4:15 PM.*1 job(?!s).*Assign/);
+    expect(rows[2]).toMatch(/^.*Carlos.*Free from 4:15 PM.*1 job(?!s).*Assign/);
     expect(sentTo("getFreeTechs").map(({ input }) => input)).toEqual([
       { params: { jobId: row.id }, query: { businessId: A } },
     ]);

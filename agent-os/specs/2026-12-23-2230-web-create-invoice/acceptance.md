@@ -50,7 +50,7 @@ Three B336 lines change here, marked (B336); its tests change with them. The est
 
 ## Send as already paid (B335: who paid at the close never gets a bill that says money is due)
 
-- [x] Given a done job, when Send by email is pressed, then the check asks how it was paid: Not paid yet, Cash, Card, Check, Zelle, Venmo; the job's own payment method is picked when the job answers one, else nothing is, and Send waits for a pick
+- [x] Given a done job, when Send by email is pressed, then the check asks how it was paid: Cash, Card, Zelle, Venmo, Check, Not paid yet; the job's own payment method is picked when the job answers one, else nothing is, and Send waits for a pick
 - [x] Given a done job, when its payment method is read, then it is picked and can be changed; while it loads or when it fails nothing is, and Send waits for a pick
 - [x] Given an open job, when a draft shows, then its payment method is not asked for
 - [x] Given a send as paid that landed but whose answer got lost, when Confirm is pressed again, then no second `sendInvoice` is sent and the page shows Paid

@@ -473,7 +473,10 @@ describe("Today in the new look: the day", () => {
     const words = wordsOf(host.querySelector(".today-day"));
     expect(words).toContain("Good morning, Sam 2 jobs, 1 still needs a tech");
     await press(pageButton("Assign Nina Patel"));
-    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+    await settle(60);
+    expect(dialog()).not.toBeNull();
+    // One way to give a job: its panel, where who can take it comes first (B957).
+    expect(sent("getJobDetail")).toHaveLength(1);
   });
 
   it("Given nothing needs the owner, then the card says the next job", async () => {
@@ -727,7 +730,7 @@ describe("Today in the new look: giving a job", () => {
     expect(dialog()).toBeNull();
   });
 
-  it("Given a name is picked in the row, then the free ones come first, I'll take it last, and the job is sent", async () => {
+  it("Given a name is picked in the row, then who can go first is on top, me after who is free as well, and the job is sent", async () => {
     world.free = [
       freeTech(ME),
       freeTech(CHRIS, { overlapMinutes: 20, freeFrom: at("15:00") }),
@@ -740,7 +743,7 @@ describe("Today in the new look: giving a job", () => {
     const names = [...document.querySelectorAll('[role="menuitem"]')].map(wordsOf);
     expect(
       names.map((one) => /Dana Stone|Chris Lane|I'll take it|Ask several/.exec(one)?.[0]),
-    ).toEqual(["Dana Stone", "Chris Lane", "I'll take it", "Ask several"]);
+    ).toEqual(["Dana Stone", "I'll take it", "Chris Lane", "Ask several"]);
 
     await press(document.querySelector('[role="menuitem"]') as HTMLElement);
 

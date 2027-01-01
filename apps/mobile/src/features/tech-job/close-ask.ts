@@ -1,11 +1,14 @@
 // The words of closing a job in the new look (B903, design/v4/servlex-look 9-tech): "How did Lucy pay
 // $160?" with what you keep, and the blue page after it. The numbers are the API's, never the app's own.
 import {
+  type Cents,
   type ClosedWords,
   closeAskLine,
   closeAskTitle,
+  formatMoney,
   hasNoSplit,
   type JobClose,
+  type PaymentMethod,
   type PreviewView,
   closedWords as sharedWords,
 } from "@jovi/shared";
@@ -35,11 +38,50 @@ export function askLine(view: PreviewView): string | undefined {
   }
 }
 
-export type EndWords = ClosedWords;
+export type EndWords = ClosedWords & { rows?: { label: string; value: string }[] };
+
+/**
+ * Money the tech holds, and how much of it is the business's (B957, picture 32): said in two lines of a card in place
+ * of "You give the business $112". Null: the money is not with them, or all of it is theirs.
+ */
+function cashRows(
+  { amountCents, taxCents, paidTo, balanceChangeCents }: NonNullable<JobClose["money"]>,
+  method: PaymentMethod | null,
+  businessName: string | null,
+) {
+  if (paidTo !== "tech" || balanceChangeCents >= 0) return null;
+  const money = (cents: number) => formatMoney(cents as Cents);
+  return [
+    {
+      label: t(method === "cash" ? "close.end.cashWithYou" : "close.end.withYou"),
+      value: money(amountCents + (taxCents ?? 0)),
+    },
+    {
+      label: businessName
+        ? t("close.end.forBusiness", { name: businessName })
+        : t("close.end.forTheBusiness"),
+      value: money(-balanceChangeCents),
+    },
+  ];
+}
 
 /** Null: the customer canceled, which has its own page. */
-export function closedWords(close: JobClose, hasShare: boolean): EndWords | null {
-  if (close.money) return sharedWords(close.money, t);
+export function closedWords(
+  close: JobClose,
+  hasShare: boolean,
+  {
+    method = null,
+    businessName = null,
+  }: { method?: PaymentMethod | null; businessName?: string | null } = {},
+): EndWords | null {
+  if (close.money) {
+    const words = sharedWords(close.money, t);
+    const rows =
+      hasNoSplit(close.money) || close.money.techShareCents <= 0
+        ? null
+        : cashRows(close.money, method, businessName);
+    return rows ? { ...words, notes: [], rows } : words;
+  }
   const owed = owedOf(close);
   return owed === undefined ? null : notPaidWords(owed, whoseJob(null, hasShare));
 }

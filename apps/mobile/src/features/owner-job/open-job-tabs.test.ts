@@ -90,7 +90,6 @@ describe("the owner's open job", () => {
       expect.objectContaining({
         title: "Maria Lopez",
         subtitle: "Lockout, 412 Elm St",
-        isSubtitleLate: false,
       }),
     ]);
     expect(page.parts("Segmented")).toEqual([
@@ -119,7 +118,7 @@ describe("the owner's open job", () => {
     expect(page.words()).toEqual(expect.arrayContaining(["Before you go in", "Gate code 4"]));
   });
 
-  it("Given a job with no tech, then who can take it comes first, the first free on top and my own row last", async () => {
+  it("Given a job with no tech, then who can take it comes first, who can go first on top, and me after who is free as well", async () => {
     const me = seen.userId;
     const { page, api } = await openJob(waiting, {
       getFreeTechs: () =>
@@ -133,11 +132,11 @@ describe("the owner's open job", () => {
     expect(words.indexOf("Who can take it")).toBeLessThan(words.indexOf("Price told"));
     expect(page.rows().map(({ title, end }) => [title, end])).toEqual([
       ["Dani Reyes", "Give"],
-      ["Mike Tan", "Give"],
       ["I'll take it", "Take"],
+      ["Mike Tan", "Give"],
     ]);
     expect(page.row("Dani Reyes")).toMatchObject({
-      line: "Free first · Free at 2:10 · 1 job today",
+      line: "Free first · Free at 2:10 PM · 1 job today",
       tone: "good",
     });
 
@@ -194,16 +193,28 @@ describe("the owner's open job", () => {
     expect(page.words()).not.toContain("Who can take it");
   });
 
-  it("Given the tech should be there by now, then the line under the name says so in red, and the one button calls them", async () => {
+  it("Given the tech should be there by now, then one card says so with what to do about it, and the one button calls them", async () => {
     vi.setSystemTime(new Date("2026-12-26T20:35:00Z"));
     const { page } = await openJob({ lateSince: job.scheduledAt, techPhone: "+12025550144" });
 
-    expect(page.parts("TabPage")[0]).toMatchObject({
-      subtitle: "Dani is 25 min late",
-      isSubtitleLate: true,
-    });
+    expect(page.parts("TabPage")[0]).toMatchObject({ subtitle: "Lockout, 412 Elm St" });
+    expect(page.words()).toContain("Dani is 25 min late");
+    expect(page.words().join(" ")).toMatch(
+      /Due at \d+:\d\d [AP]M\. Dani (left at|hasn't left yet)/,
+    );
+    await page.press("Tell Maria");
+    expect(decodeURIComponent(String(seen.openUrl.mock.calls[0]?.[0]))).toMatch(
+      /^sms:.*Hi Maria, this is Key Pro\. Dani is running late.*Sorry for the wait\.$/,
+    );
     await page.press("Call Dani");
-    expect(seen.openUrl).toHaveBeenCalledWith("tel:+12025550144");
+    expect(seen.openUrl).toHaveBeenLastCalledWith("tel:+12025550144");
+  });
+
+  it("Given a late tech who can be changed, then Change stands once, in that card", async () => {
+    vi.setSystemTime(new Date("2026-12-26T20:35:00Z"));
+    const { page } = await openJob({ lateSince: job.scheduledAt });
+    const changes = page.words().filter((word) => word === "Change the tech" || word === "Change");
+    expect(changes).toEqual(["Change the tech"]);
   });
 
   it("Given the tech is there, then the one button closes the job, and calling them is at the end", async () => {

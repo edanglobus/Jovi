@@ -4,6 +4,7 @@
 
 import { hasNoSplit } from "./close-job";
 import { DEFAULT_LOCALE } from "./constants/locales";
+import type { PaymentMethod } from "./contract/jobs";
 import type { ClosePreview } from "./contract/ledger";
 import { firstNameOf } from "./first-name";
 import type { TextEntry, TextParams } from "./i18n/translator";
@@ -27,6 +28,15 @@ export const closeWordTexts = {
   "close.end.gives": "The business gives you {amount}.",
   "close.end.give": "You give the business {amount}.",
 } satisfies Record<string, TextEntry>;
+
+/** Every way to pay in every question about it, in both apps (B957); "Not paid yet" is the sixth tile where it can be said. */
+export const PAY_WAYS = [
+  "cash",
+  "card",
+  "zelle",
+  "venmo",
+  "check",
+] as const satisfies readonly PaymentMethod[];
 
 /** Each app's own translator. */
 export type CloseWordT = (key: keyof typeof closeWordTexts, params?: TextParams) => string;

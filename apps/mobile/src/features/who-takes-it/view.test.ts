@@ -66,7 +66,7 @@ const lineOf = (view: ReturnType<typeof list>, id: string) =>
 const free = (...techs: Parameters<typeof freeTechs>[0]) => ({ free: freeTechs(techs) });
 
 describe("the list", () => {
-  it("Given the techs, then free ones come first and busy ones show the clash time", () => {
+  it("Given the techs, then free ones come first and busy ones say when they get free", () => {
     const view = list(free(daniBusy, carlos, mike));
 
     const shown = view.rows.map(({ name, tone, assign }) => [name, tone, assign?.variant]);
@@ -76,7 +76,7 @@ describe("the list", () => {
       ["Mike Tan", "neutral", "secondary"],
       ["Dani", "warning", "tertiary"],
     ]);
-    expect(lineOf(view, DANI)).toBe("Busy 2:30 to 4:00 PM");
+    expect(lineOf(view, DANI)).toBe("Free from 4:00 PM");
   });
 
   // Spec: agent-os/specs/2026-12-26-0100-team-notes-days-off (B624)
@@ -90,7 +90,7 @@ describe("the list", () => {
     expect(view.rows[1]?.line).toBe("Off through Jan 2");
   });
 
-  it('Given a free tech, then the line says "Free at 3:00 · 1 job today"; for a "now" job "Free now"; for another day "1 job that day"', () => {
+  it('Given a free tech, then the line says "Free at 3:00 PM · 1 job today"; for a "now" job "Free now"; for another day "1 job that day"', () => {
     const none = tech(MIKE, "Mike Tan", { jobsThatDay: 0 });
     const onTheDay = freeTechs([carlos, none], { start: "2026-12-24T21:00:00.000Z" });
 
@@ -105,23 +105,23 @@ describe("the list", () => {
     });
 
     expect([lineOf(today, CARLOS), lineOf(today, MIKE)]).toEqual([
-      "Free at 3:00 · 1 job today",
-      "Free at 3:00 · no jobs today",
+      "Free at 3:00 PM · 1 job today",
+      "Free at 3:00 PM · no jobs today",
     ]);
     expect(lineOf(now, CARLOS)).toBe("Free now · 1 job today");
     expect([lineOf(otherDay, CARLOS), lineOf(otherDay, MIKE)]).toEqual([
-      "Free at 3:00 · 1 job that day",
-      "Free at 3:00 · no jobs that day",
+      "Free at 3:00 PM · 1 job that day",
+      "Free at 3:00 PM · no jobs that day",
     ]);
   });
 
-  it("Given a tech with two clashes, then the busy time runs from the first start to the last end", () => {
+  it("Given a tech with two clashes, then they get free when the last one ends", () => {
     // 2:30 to 4:30 PM holds the later 3:30 to 4:00 PM one, so the last start is not the last end.
     const clashes = [clash("2026-12-22T20:30:00.000Z", 120), clash("2026-12-22T21:30:00.000Z", 30)];
 
     const view = list(free(tech(DANI, "Dani", { overlapMinutes: 60, clashes })));
 
-    expect(lineOf(view, DANI)).toBe("Busy 2:30 to 4:30 PM");
+    expect(lineOf(view, DANI)).toBe("Free from 4:30 PM");
   });
 
   it("Given a clash from 11:30 AM to 12:30 PM, then both AM and PM show", () => {
@@ -156,9 +156,9 @@ describe("the list", () => {
 
     const [row] = view.rows;
 
-    expect(row?.line).toBe("Free at 3:00 · 1 job today · takes no offers");
+    expect(row?.line).toBe("Free at 3:00 PM · 1 job today · takes no offers");
     expect(row?.assign).toMatchObject({ label: "Assign", disabled: false });
-    expect(lineOf(view, DANI)).toBe("Busy 2:30 to 4:00 PM · takes no offers");
+    expect(lineOf(view, DANI)).toBe("Free from 4:00 PM · takes no offers");
   });
 
   it("Given a tech who has the offer or declined it, then the row says so", () => {
@@ -168,8 +168,8 @@ describe("the list", () => {
       job: jobDetail({ status: "offered", openOffers, declinedTechIds: [MIKE] }),
     });
 
-    expect(lineOf(view, CARLOS)).toBe("Free at 3:00 · 1 job today · has the offer");
-    expect(lineOf(view, MIKE)).toBe("Free at 3:00 · 1 job today · declined");
+    expect(lineOf(view, CARLOS)).toBe("Free at 3:00 PM · 1 job today · has the offer");
+    expect(lineOf(view, MIKE)).toBe("Free at 3:00 PM · 1 job today · declined");
   });
 
   it('Given a row, then its button is read "Assign to Carlos Mendez"', () => {
@@ -230,7 +230,7 @@ describe("offer to all free techs", () => {
   it("Given a 400 for one tech, then that tech is marked and left out of the next tap", () => {
     const view = list({}, { refused: [MIKE] });
 
-    expect(lineOf(view, MIKE)).toBe("Free at 3:00 · 1 job today · can't get offers now");
+    expect(lineOf(view, MIKE)).toBe("Free at 3:00 PM · 1 job today · can't get offers now");
     expect(view.offer?.techIds).toEqual([CARLOS]);
   });
 });

@@ -871,6 +871,7 @@ stays ready to release. Edan, 2026-12-28: the web pages go first (B905, B910, B9
 | B959 | New look, approved 2026-12-30: account and set-up, estimate, invoice, Insights and the small fixes of the review                                 | UI           | B958                                 | ready   | Approved 2026-12-30                        |
 | B960 | Check every page of the built new look, web and phone: nothing old left, one way back, aligned, clean; fix what is found                         | UI           | B959                                 | ready   | Edan asked 2027-01-01                      |
 | B961 | Web in the new look: everything a little smaller at a computer, so a laptop shows about a third more                                             | UI           | B954                                 | done    | Edan asked 2027-01-01                      |
+| B962 | What a tech keeps from a job before they arrive, on their page and on the offer (picture 24): the preview works from Arrived on                  | DB + UI      | B957                                 | ready   | Needs a migration; do it with B946         |
 | B920 | The new look is on for everyone: delete the old pages, their parts and the setting, lower the bundle limit, new test pictures, one design folder | UI           | B907 to B919, B921                   | blocked | Takes over what is left of B355            |
 
 Rules for editing this file:

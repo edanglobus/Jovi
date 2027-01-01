@@ -601,7 +601,22 @@ On the phone (pictures 20 and 29):
 
 Edan, 2027-01-01: "now i just opened my laptop and the screen look like it is in closeup, can you fix this that a user will be able to see more in the screen?"
 
-- [x] Given a computer in the new look, then words, rows, buttons and gaps are smaller on every page: at 1280 x 620 Jobs shows 13 jobs (it was 9) and Customers 9 (it was 7)
+- [x] Given a computer in the new look, then words, rows, buttons and gaps are smaller on every page: at 1280 x 620 Jobs shows 15 jobs (it was 9) and Customers 11 (it was 7). Edan, the same day, of 13 jobs: "Do it a little smaller"
 - [x] Given small words, then none is under 11 px
 - [x] Given the Calendar, then an hour is 50 px high (it was 64)
 - [x] Given a tablet, a phone, or the look of today, then the sizes stay
+
+## Giving, doing and closing a job (B957)
+
+Approved pictures 17, 24 to 26, 30 to 32, 35 and 36. The phone first, the web after it.
+
+- [x] Given a job on the way, then the step it is at is bold on its line, the next one is a gray dot (web and phone)
+- [x] Given a tech who is late, when the owner opens the job, then one card says who, how late, when it was due and when they left, with "Tell Grace" (a written message in the phone's own app, which the owner sends) and "Change the tech"; the job and the street stay under the name, and nothing is said twice
+- [x] Given a closed job that is not paid, then the first card says "Grace owes you" with the amount and when it closed, with Send invoice beside it
+- [x] Given How did they pay, then Cash, Card, Zelle, Venmo, Check and Not paid yet are six buttons in that order, everywhere the phone asks, and there is no Other
+- [x] Given a tech who was paid in cash, when the job is closed, then the blue page says how much cash is with them and how much of it is for the business
+- [x] Given an offer, then it says "fits your day" in green where nothing is in the way, no miles, and Take it is the wider button. A day that could not be read says nothing
+- [x] Given a list of who can take a job (web and phone), then who can go first is on top with "Free first", and each one says "Free now", "Free at 2:15 PM" or "Free from 11:15 AM"; the person's own row comes after whoever is free as soon
+- [x] Given the web asks how they paid (closing, Mark paid, an invoice), then it is the phone's buttons in the phone's order. Mark paid has the amount in its question; its field opens with "The amount was different", and the gray button says "Pick how they paid"
+- [x] Given Assign on Today or in the Calendar of the web, then the job's panel opens with who can take it, the same as from Jobs
+- [ ] "You keep" on the tech's page before they arrive: needs the database (B962)

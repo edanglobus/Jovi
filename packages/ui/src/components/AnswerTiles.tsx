@@ -1,5 +1,6 @@
 // Phone AnswerTiles (design/v4/servlex-look 9-tech, "Closing a job"): the answers to one question, big
-// and two in a row. A press is the answer; nothing stays picked.
+// and two in a row, or three when there are many. A press is the answer. On
+// a form the answer stays `picked`.
 import { ActivityIndicator, Text, View } from "react-native";
 import { useColors } from "../look";
 import { useRoomy } from "../use-roomy";
@@ -14,6 +15,13 @@ export type AnswerTilesProps<Id extends string> = {
   disabled?: boolean;
   /** The answer that is on its way. */
   working?: Id | null;
+  /** On a form: the answer so far, null for none. */
+  picked?: Id | null;
+};
+
+const tileWords = (isPicked: boolean, isOff: boolean) => {
+  if (isPicked) return "text-text-on-action";
+  return isOff ? "text-text-tertiary" : "text-text-primary";
 };
 
 export function AnswerTiles<Id extends string>({
@@ -22,29 +30,40 @@ export function AnswerTiles<Id extends string>({
   onAnswer,
   disabled = false,
   working = null,
+  picked,
 }: AnswerTilesProps<Id>) {
   const { text } = useColors();
   const roomy = useRoomy();
+  const row = answers.length > 4 ? "basis-[30%]" : "basis-[45%]";
   return (
-    <View role="group" aria-label={label} className="flex-row flex-wrap gap-2.5">
-      {answers.map((answer) => (
-        <DimmingPressable
-          key={answer.id}
-          role="button"
-          aria-busy={working === answer.id}
-          aria-disabled={disabled}
-          disabled={disabled}
-          onPress={() => onAnswer(answer.id)}
-          className={`min-h-14 grow flex-row items-center justify-center gap-2 rounded-[16px] bg-bg-card px-3 py-3 ${roomy ? "basis-[45%]" : "basis-full"}`}
-        >
-          {working === answer.id ? <ActivityIndicator color={text.secondary} /> : null}
-          <Text
-            className={`font-sans text-body font-[600] ${disabled && working !== answer.id ? "text-text-tertiary" : "text-text-primary"}`}
+    <View
+      role={picked === undefined ? "group" : "radiogroup"}
+      aria-label={label}
+      className="flex-row flex-wrap gap-2.5"
+    >
+      {answers.map(({ id, label: words }) => {
+        const isPicked = picked === id;
+        const isOff = disabled && working !== id;
+        return (
+          <DimmingPressable
+            key={id}
+            role={picked === undefined ? "button" : "radio"}
+            {...(picked !== undefined && { "aria-checked": isPicked })}
+            aria-busy={working === id}
+            aria-disabled={disabled}
+            disabled={disabled}
+            onPress={() => onAnswer(id)}
+            className={`min-h-14 grow flex-row items-center justify-center gap-2 rounded-[16px] px-2 py-3 ${isPicked ? "bg-action-primary" : "bg-bg-card"} ${roomy ? row : "basis-full"}`}
           >
-            {answer.label}
-          </Text>
-        </DimmingPressable>
-      ))}
+            {working === id ? <ActivityIndicator color={text.secondary} /> : null}
+            <Text
+              className={`text-center font-sans text-body font-[600] ${tileWords(isPicked, isOff)}`}
+            >
+              {words}
+            </Text>
+          </DimmingPressable>
+        );
+      })}
     </View>
   );
 }

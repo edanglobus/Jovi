@@ -10,7 +10,7 @@ import { DoNowDialog, type NowJob, nowJob } from "../../do-now";
 import { FactsToCopy, jobLine, stepTimes } from "../../job-page";
 import { NextTimeCard } from "../../next-time-note";
 import { changeTechRoute } from "../../who-takes-it";
-import { callTechLabel, jobFacts } from "../job-tabs";
+import { callTechLabel, jobFacts, lateOf } from "../job-tabs";
 import type { OwnStep } from "../own-work";
 import { canCancelJob, editJobButton, type OwnerJobContext, type OwnerJobView } from "../owner-job";
 
@@ -55,7 +55,9 @@ function Facts({ job, view, ctx, me, businesses, own }: Props) {
   const [doingNow, setDoingNow] = useState<NowJob | null>(null);
   const { phone, address } = job.customer ?? {};
   const facts = jobFacts(job, ctx, me);
-  const change = isWaiting ? null : changeTechRoute(job, job.businessId, businesses);
+  // A late tech has Change tech in their own card.
+  const isInCard = lateOf(job, ctx, me) !== null;
+  const change = isWaiting || isInCard ? null : changeTechRoute(job, job.businessId, businesses);
   const now = isWaiting ? null : nowOf(job, view.title, ctx, { me, businesses });
   const rows: FactRow[] = [
     facts.job,

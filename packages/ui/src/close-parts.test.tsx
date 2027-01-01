@@ -54,9 +54,41 @@ describe("AnswerTiles", () => {
     ]);
     view.done();
   });
+
+  // B957: where the answer waits for its own button, the picked one shows.
+  it("Given an answer that is picked, then they are a choice of one, and only that one is on", () => {
+    const view = mount(
+      <AnswerTiles label="How they paid" answers={answers} picked="card" onAnswer={vi.fn()} />,
+    );
+    expect(view.all("radio").map((one) => one.getAttribute("aria-checked"))).toEqual([
+      "false",
+      "true",
+    ]);
+    view.done();
+  });
 });
 
 describe("BluePage", () => {
+  it("Given cash with the tech, then each amount is read with what it is", () => {
+    const view = mount(
+      <BluePage
+        title="$56.00"
+        line="is yours."
+        notes={[]}
+        rows={[
+          { label: "Cash with you", value: "$160.00" },
+          { label: "For Key Pro, when you settle up", value: "$104.00" },
+        ]}
+        action={{ label: "Next job", onPress: vi.fn() }}
+        insets={insets}
+      />,
+    );
+    expect(readAloud(view.host)).toBe(
+      "$56.00 is yours. Cash with you $160.00 For Key Pro, when you settle up $104.00 Next job",
+    );
+    view.done();
+  });
+
   it("Given a closed job, then a screen reader hears what is yours and the one button", () => {
     const onPress = vi.fn();
     const view = mount(
