@@ -155,6 +155,10 @@ describe("the tech's page", () => {
     await leave();
     const noSplit = await openJob({ previewJobClose });
     expect(noSplit.facts().map(([label]) => label)).not.toContain("You keep");
+    await leave();
+    const failed = await openJob({ previewJobClose: () => bad("service_unavailable") });
+    expect(failed.facts().map(([label]) => label)).not.toContain("You keep");
+    expect(failed.page.text()).not.toMatch(/try again|went wrong|no connection/i);
   });
 
   it("Given what to know, then Before you go in stands above the facts, with each field the office asked for", async () => {

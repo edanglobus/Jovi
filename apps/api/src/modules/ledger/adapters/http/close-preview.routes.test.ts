@@ -34,10 +34,8 @@ const DELETED_JOB = "0193b6a0-7c00-7000-8000-0000000000d2";
 const EVES_JOB = "0193b6a0-7c00-7000-8000-0000000000d4";
 /** No job has this id. */
 const UNKNOWN_JOB = "0193b6a0-7c00-7000-8000-0000000000d9";
-/** Jobs not arrived: new, offered, accepted, on the way, done, canceled. */
-const NOT_ARRIVED = ["e1", "e2", "e3", "e4", "e5", "e6"].map(
-  (n) => `0193b6a0-7c00-7000-8000-0000000000${n}`,
-);
+/** New, offered, done and canceled. */
+const NO_PREVIEW = ["e1", "e2", "e3", "e4"].map((n) => `0193b6a0-7c00-7000-8000-0000000000${n}`);
 
 const callers: Record<string, Caller> = {
   ann: {
@@ -70,7 +68,7 @@ function viewAnswer(params: readonly unknown[]) {
   // Every job here is in BUSINESS; the database finds a job only inside the business asked.
   if (business !== BUSINESS || job === UNKNOWN_JOB) return { outcome: "not_found" };
   if (job === DANS_JOB || job === DELETED_JOB) return { outcome: "not_found" };
-  if (NOT_ARRIVED.includes(String(job))) return { outcome: "illegal" };
+  if (NO_PREVIEW.includes(String(job))) return { outcome: "illegal" };
   if (job === JOB_PERCENT_JOB) return { ...ready(35, 40), job_percent: 50 };
   if (job === TYPE_JOB) return { ...ready(30, 35), job_type_percent: 40, tech_owns: false };
   if (job === DEFAULT_JOB) return ready(null, 40);
@@ -354,12 +352,12 @@ describe("POST /v1/jobs/{jobId}/close-preview", () => {
     },
   );
 
-  it("Given a job that is not arrived (new, offered, accepted, on the way, done, canceled), when the preview is asked, then the answer is 409 `illegal_status_change`", async () => {
+  it("Given a new, offered, done or canceled job, when the preview is asked, then the answer is 409 `illegal_status_change`", async () => {
     const { preview } = setup();
 
-    const responses = await Promise.all(NOT_ARRIVED.map((job) => preview(job, body())));
+    const responses = await Promise.all(NO_PREVIEW.map((job) => preview(job, body())));
 
-    expect(responses.map((r) => r.status)).toEqual([409, 409, 409, 409, 409, 409]);
+    expect(responses.map((r) => r.status)).toEqual([409, 409, 409, 409]);
     const codes = await Promise.all(responses.map(async (r) => (await errorOf(r)).code));
     expect(new Set(codes)).toEqual(new Set(["illegal_status_change"]));
   });

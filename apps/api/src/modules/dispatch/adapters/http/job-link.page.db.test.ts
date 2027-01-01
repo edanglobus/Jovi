@@ -772,9 +772,7 @@ describe("on my way, arrived (B655)", () => {
     expect(driving.shown).toContain("On your way, Rosa");
     expect(atDoor.shown).toContain("You've arrived, Rosa");
     const emails = email.sent.filter((one) => one.to === to);
-    expect(emails.map((one) => one.subject)).toEqual([
-      "Rosa Diaz from Lone Star Locks is on the way",
-    ]);
+    expect(emails.map((one) => one.subject)).toEqual(["Rosa from Lone Star Locks is on the way"]);
   });
 
   it("Given a status pressed twice, or an old tab, when the second arrives, then nothing changes and the page shows the job as it is", async () => {
