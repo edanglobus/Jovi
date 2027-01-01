@@ -681,3 +681,11 @@ Customers, Team and Find on the web, and the phone's Today:
 - [x] Given a review request, then its subject is "How did it go with Dani?" and it asks "Are you happy with the work?"; "Something not right? Reply to this email" shows only when someone reads the answer
 - [x] Given an invoice email, then it says which street the work was at
 - [x] Given the three reads, then only the API can call them, as before, and the log has no name, address or phone
+
+## What a tech keeps, before they start (B962)
+
+Picture 24. The offer has said it since B900.
+
+- [x] Given the tech's job with a price told, when they open it from Accepted on, then "You keep $56" stands under the price in green, split by the API with no parts
+- [x] Given no price, an owner's own job or no answer, then the row is not there and nothing says an error
+- [x] Given a tech before Arrived, then only the preview answers: closing the job still needs Arrived

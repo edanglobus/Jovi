@@ -122,6 +122,41 @@ describe("the tech's page", () => {
     expect(placeOf(", Springfield")).toEqual({ title: ", Springfield", rest: undefined });
   });
 
+  it("Given a price told, when the tech has the job, then You keep stands under it in green, as the API splits it, before they arrive too (B962)", async () => {
+    const asked: unknown[] = [];
+    const previewJobClose = ({ body }: { body?: object }) => {
+      asked.push(body);
+      return good({
+        preview: { techPercent: 35, techShareCents: 5600, balanceChangeCents: -10400 },
+      });
+    };
+    const { page, facts } = await openJob({ previewJobClose });
+
+    expect(facts().slice(1, 3)).toEqual([
+      ["Price told", "$160"],
+      ["You keep", "$56"],
+    ]);
+    expect(page.parts("FactRow")[2]).toMatchObject({ isMine: true });
+    expect(asked).toEqual([
+      expect.objectContaining({ businessId: A, amountCents: 16000, parts: [] }),
+    ]);
+  });
+
+  it("Given no price, a job with no split, or an answer that did not come, then You keep is not there (B962)", async () => {
+    const own = { techPercent: 0, techShareCents: 0, balanceChangeCents: 0 };
+    let asks = 0;
+    const previewJobClose = () => {
+      asks += 1;
+      return good({ preview: own });
+    };
+    const noPrice = await openJob({ previewJobClose }, { quotedPriceCents: null });
+    expect(noPrice.facts().map(([label]) => label)).not.toContain("You keep");
+    expect(asks).toBe(0);
+    await leave();
+    const noSplit = await openJob({ previewJobClose });
+    expect(noSplit.facts().map(([label]) => label)).not.toContain("You keep");
+  });
+
   it("Given what to know, then Before you go in stands above the facts, with each field the office asked for", async () => {
     const { page, facts } = await openJob();
     const words = page.words();
