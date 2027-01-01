@@ -596,7 +596,7 @@ export const en = {
     "The job was created, but we can't tell if the offers went out: no connection.",
   "newJob.offers.failed": "The job was created, but the offers didn't go out. {message}",
   "newJob.offline.short": "No connection. Try again.",
-  "newJob.sent.toast": "Job sent · Offered to {count} · waiting",
+  "newJob.sent.to": "Sent to {name}",
   "newJob.sent.icon": "✓",
   // Undo on the toast pulls the offers back (B233)
   "newJob.sent.undo": "Undo",

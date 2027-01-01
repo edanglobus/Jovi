@@ -41,6 +41,8 @@ export type JobRowProps = {
     | { label: string; spoken: string; onPress: () => void; busy?: string; disabled?: boolean }
     | undefined;
   onPress?: (() => void) | undefined;
+  /** Blue for a moment: the job just sent, where it stands now. */
+  isLit?: boolean | undefined;
   /** Buttons behind the row, up to three: a swipe shows them, and a screen reader has them as actions. */
   swipe?: readonly SwipeAction[];
   /** The one next step, on a swipe the other way. All the way does it. */
@@ -98,12 +100,21 @@ const spokenActions = (swipe: readonly SwipeAction[]): SpokenActions =>
           swipe.find(({ id }) => id === nativeEvent.actionName)?.onPress(),
       };
 
-export function JobRow({ swipe = [], forward, isPeeking, onSwiped, ...row }: JobRowProps) {
+export function JobRow({
+  swipe = [],
+  forward,
+  isPeeking,
+  onSwiped,
+  isLit = false,
+  ...row
+}: JobRowProps) {
   // The row's own button does the same step already.
   const spoken = forward && !row.action ? [forward, ...swipe] : swipe;
   return (
     <SwipeRow actions={swipe} {...{ forward, isPeeking, onSwiped }}>
-      <Row {...row} spoken={spokenActions(spoken)} />
+      <View className={isLit ? "bg-bg-brand-selected" : ""}>
+        <Row {...row} spoken={spokenActions(spoken)} />
+      </View>
     </SwipeRow>
   );
 }
@@ -195,7 +206,9 @@ function Row({
   action,
   onPress,
   spoken,
-}: Omit<JobRowProps, "swipe" | "forward" | "isPeeking" | "onSwiped"> & { spoken: SpokenActions }) {
+}: Omit<JobRowProps, "swipe" | "forward" | "isPeeking" | "onSwiped" | "isLit"> & {
+  spoken: SpokenActions;
+}) {
   const { fontScale } = useWindowDimensions();
   const words = (
     <Start {...{ title, avatar, mark, line, lineColor, typed, note }} hasAction={!!action} />

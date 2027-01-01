@@ -6,6 +6,7 @@ import { type ApiResult, pullBackJob, UNDO_ADD_SECONDS, undoOwnJob } from "@jovi
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import { errorMessage, t } from "../../i18n";
 import { sentToastText } from "./dispatch-flow";
+import { justSent } from "./just-sent";
 
 const SHOW_MS = 4000;
 const ADDED_SHOW_MS = UNDO_ADD_SECONDS * 1000;
@@ -85,16 +86,20 @@ export function createSentToast() {
   };
 
   return {
-    /** Offers went out to `count` techs for this job. */
-    show(count: number, sent: SentJob) {
+    /** Offers went out to `count` techs for this job; `name`: the only one who got it. */
+    show(count: number, { name, ...sent }: SentJob & { name?: string | null }) {
+      justSent.set({ jobId: sent.jobId, name: name ?? null });
       const shown: Shown = {
         ...sent,
         route: pullBackJob,
         showMs: SHOW_MS,
-        undone: async () => null,
+        undone: async () => {
+          justSent.set(null);
+          return null;
+        },
         failed: (error) => ({ text: failureText(error), undo: null }),
       };
-      open(shown, sentToastText(count));
+      open(shown, sentToastText(count, name));
     },
     /** A tech added a job for `name`. `onUndone` cleans the phone and says if what they typed is back. */
     showAdded(added: SentJob & { name: string; onUndone: () => Promise<boolean> }) {
@@ -118,6 +123,7 @@ export function createSentToast() {
     /** The person leaves: nothing of theirs shows or is held for the next one. */
     clear() {
       if (timer) clearTimeout(timer);
+      justSent.set(null);
       set(null);
     },
     read: (): SentToastView | null => view,

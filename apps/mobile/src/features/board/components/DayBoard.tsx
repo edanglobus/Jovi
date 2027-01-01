@@ -15,6 +15,7 @@ import {
 import { type ReactNode, useState } from "react";
 import { Text, View } from "react-native";
 import { t } from "../../../i18n";
+import { useJustSent } from "../../new-job";
 import { NotLoaded } from "../../shell";
 import {
   type DayAct,
@@ -27,6 +28,7 @@ import {
   hasSwipes,
   laterGroup,
   myJobsGroup,
+  sentFirst,
 } from "../day-look";
 import { canceledCard } from "../day-steps";
 import type { BoardRead } from "../hooks/use-board";
@@ -116,7 +118,12 @@ function Day({ of, onAct, hint, children, ...row }: DayProps) {
   const pick = (job: BoardJob) => setPicked(jobsBehind(job, board, view));
   const { press, problem } = useDayPress(view.businessId, pick, onAct);
   const own = only ? null : myJobsGroup(of);
-  const groups = [...(own ? [own] : []), ...dayGroups(of, only)];
+  const sent = useJustSent((jobId) =>
+    day.steps.some(
+      ({ step, jobs }) => step === "offered" && jobs.some(({ job }) => job.id === jobId),
+    ),
+  );
+  const groups = sentFirst([...(own ? [own] : []), ...dayGroups(of, only)], sent);
   const later = only ? null : laterGroup(of);
   const isHintLater = !groups.some(hasSwipes);
   const hasDay = board.totals.jobs > 0 || day.steps.length > 0;

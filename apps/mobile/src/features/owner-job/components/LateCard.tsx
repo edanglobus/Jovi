@@ -84,7 +84,7 @@ const useStyles = themed((colors) => ({
     borderColor: colors.step.late,
     backgroundColor: colors.bg.card,
   },
-  words: { gap: 2 },
+  words: { gap: tokens.space[1] },
   title: { ...tokens.text.title, color: colors.step.lateText },
   line: { ...tokens.text.bodySmall, color: colors.text.tertiary },
   buttons: { flexDirection: "row", flexWrap: "wrap", gap: tokens.space[2] },

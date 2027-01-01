@@ -6,6 +6,7 @@ import {
   actionKeys,
   type assignJob,
   type createJob,
+  firstNameOf,
   type JobType,
   type OfferTo,
   offerTo,
@@ -19,7 +20,8 @@ import { type WhoCan, whoOf } from "./who";
 export type DispatchOutcome =
   | AssignOutcome
   /** Offers went out: New job closes to Today with the toast (its Undo pulls this job back). */
-  | { kind: "offers_sent"; count: number; jobId: string }
+  /** `name`: the one tech the owner picked, by first name. */
+  | { kind: "offers_sent"; count: number; jobId: string; name: string | null }
   /** 409 no_techs: the job exists, no one can take it now. */
   | { kind: "no_techs" }
   /** 400 for a picked tech: the API's words over the button. */
@@ -38,10 +40,10 @@ export type DispatchCall = (
   input: Input,
 ) => Promise<ApiResult<unknown>>;
 
-function offersOutcomeOf(result: ApiResult<unknown>): DispatchOutcome {
+function offersOutcomeOf(result: ApiResult<unknown>, name: string | null): DispatchOutcome {
   if (result.ok) {
     const { job, offers } = result.value as { job: { id: string }; offers: unknown[] };
-    return { kind: "offers_sent", count: offers.length, jobId: job.id };
+    return { kind: "offers_sent", count: offers.length, jobId: job.id, name };
   }
   const { code, message, details } = result.error;
   if (code === "no_techs") return { kind: "no_techs" };
@@ -57,6 +59,12 @@ function offersOutcomeOf(result: ApiResult<unknown>): DispatchOutcome {
 function techFor(who: Who, draft: NewJobDraft, selfId: string): NewJobDraft["assignTo"] {
   if (who === "self") return { id: selfId, name: "" };
   return who === "assign" ? draft.assignTo : null;
+}
+
+/** The first name of the one tech the owner picked; null: several, or whoever is free. */
+function onlyPicked(who: Who, { offerTo: picked }: NewJobDraft): string | null {
+  const [one, ...others] = who === "pick" ? picked : [];
+  return one && others.length === 0 ? firstNameOf(one.name) : null;
 }
 
 export function createDispatchFlow(options: {
@@ -85,6 +93,7 @@ export function createDispatchFlow(options: {
   // One Idempotency-Key per offer to these techs, kept until it worked (B698).
   const keys = actionKeys(options.newKey);
   let jobId: string | null = null;
+  let askedName: string | null = null;
   /** What Try again repeats once the job exists. */
   let last: { kind: "assign" } | { kind: "offers"; to: OfferTo } | null = null;
 
@@ -96,7 +105,7 @@ export function createDispatchFlow(options: {
     const idempotencyKey = keys.keyFor(wish);
     const result = await call(sendOffers, { params: { jobId }, body, idempotencyKey });
     if (result.ok) keys.done(wish);
-    return offersOutcomeOf(result);
+    return offersOutcomeOf(result, askedName);
   }
 
   return {
@@ -124,6 +133,7 @@ export function createDispatchFlow(options: {
       if (outcome.kind !== "created" || tech) return outcome;
       jobId = draft.id;
       // Also a busy one: the owner picked them by name.
+      askedName = onlyPicked(who, draft);
       if (who === "pick") return offer({ techIds: draft.offerTo.map(({ id }) => id) });
       // Nobody is free now, Decide later, or no `job.assign`: the job waits in Needs you.
       const to = who === "all" ? offerTo({ freeTechIds, isLater }) : null;
@@ -141,5 +151,6 @@ export function createDispatchFlow(options: {
 
 export type DispatchFlow = ReturnType<typeof createDispatchFlow>;
 
-/** Today's toast after offers went out. */
-export const sentToastText = (count: number): string => t("newJob.sent.toast", { count });
+/** Today's toast after offers went out: "Sent to Mike", the word on the button, or how many got it (B957). */
+export const sentToastText = (count: number, name?: string | null): string =>
+  name ? t("newJob.sent.to", { name }) : t("day.sentTo", { count });

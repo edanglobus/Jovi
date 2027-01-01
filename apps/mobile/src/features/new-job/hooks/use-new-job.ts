@@ -266,7 +266,11 @@ export function useNewJob({
           onCreated();
           return;
         case "offers_sent":
-          sentToast.show(outcome.count, { jobId: outcome.jobId, businessId });
+          sentToast.show(outcome.count, {
+            jobId: outcome.jobId,
+            businessId,
+            name: outcome.name,
+          });
           onCreated();
           return;
         case "no_techs":

@@ -115,8 +115,8 @@ describe("Send to all", () => {
 
     const outcome = await flowOf(fake).send(filled("all"), JOB_TYPE);
 
-    expect(outcome).toEqual({ kind: "offers_sent", count: 3, jobId: JOB });
-    expect(sentToastText(3)).toBe("Job sent · Offered to 3 · waiting");
+    expect(outcome).toEqual({ kind: "offers_sent", count: 3, jobId: JOB, name: null });
+    expect(sentToastText(3)).toBe("Sent to 3 techs");
   });
 
   it("Given `sendOffers` answers 409 `no_techs`, when it lands, then New job says the job was created but no tech is available to take it, with Done", async () => {
@@ -134,7 +134,7 @@ describe("Send to all", () => {
 
     const outcome = await flow.tryAgain();
 
-    expect(outcome).toEqual({ kind: "offers_sent", count: 2, jobId: JOB });
+    expect(outcome).toEqual({ kind: "offers_sent", count: 2, jobId: JOB, name: null });
     expect(fake.routes()).toEqual(["createJob", "sendOffers", "sendOffers"]);
   });
 
@@ -152,7 +152,7 @@ describe("Send to all", () => {
     const outcome = await flow.tryAgain();
 
     const sent = fake.sent.filter((one) => one.route === "sendOffers").map((one) => one.input);
-    expect(outcome).toEqual({ kind: "offers_sent", count: 2, jobId: JOB });
+    expect(outcome).toEqual({ kind: "offers_sent", count: 2, jobId: JOB, name: null });
     expect(sent).toEqual(
       ["key-1", "key-1"].map((idempotencyKey) => ({
         params: { jobId: JOB },

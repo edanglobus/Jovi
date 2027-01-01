@@ -60,7 +60,7 @@ type SwipeWords<Press = DayPress> = Pick<
 type ForwardWords<Press = DayPress> = SwipeWords<Press> & { color: StepColor };
 
 export interface DayRow<Press = DayPress>
-  extends Pick<JobRowProps, "title" | "mark" | "line" | "end"> {
+  extends Pick<JobRowProps, "title" | "mark" | "line" | "end" | "isLit"> {
   id: string;
   action?: { label: string; spoken: string; press: Press } | null;
   press: Press | null;
@@ -378,6 +378,27 @@ export function dayGroups(of: DayOfBoard, only: DayTileId | null): DayGroup[] {
       color: STEP_LOOK[step].color,
       rows: jobs.map((one) => dayRow(one, of)),
     }));
+}
+
+/** The job just sent is the first thing on Today while it waits for its answer (B957), with who was asked. */
+export function sentFirst(
+  groups: readonly DayGroup[],
+  sent: { jobId: string; name: string | null; isLit: boolean } | null,
+): DayGroup[] {
+  const group = groups.find(({ id, rows }) => id === "offered" && rows.some(isSent));
+  if (!sent || !group) return [...groups];
+  const [row] = group.rows.filter(isSent);
+  if (!row) return [...groups];
+  const end = sent.name ? { ...row.end, under: sent.name } : row.end;
+  const rows = [
+    { ...row, ...(end && { end }), isLit: sent.isLit },
+    ...group.rows.filter((one) => one !== row),
+  ];
+  return [{ ...group, rows }, ...groups.filter((one) => one !== group)];
+
+  function isSent({ id }: DayRow) {
+    return id === sent?.jobId;
+  }
 }
 
 /** No job at all today in any business, open or done (B937): when tomorrow starts. Null: the day has some. */

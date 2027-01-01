@@ -57,6 +57,7 @@ vi.mock("../shell", async () => ({
 vi.mock("../new-job", () => ({
   UnfinishedJobs: () => null,
   useNewJobAction: () => ({ creates: true, onPress: read.newJob }),
+  useJustSent: () => null,
 }));
 vi.mock("../appearance", () => ({
   useIsNewLook: () => read.isNewLook,

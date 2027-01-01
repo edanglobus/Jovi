@@ -474,7 +474,7 @@ describe("Today in the new look: the day", () => {
     expect(words).toContain("Good morning, Sam 2 jobs, 1 still needs a tech");
     await press(pageButton("Assign Nina Patel"));
     await settle(60);
-    expect(dialog()).not.toBeNull();
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
     // One way to give a job: its panel, where who can take it comes first (B957).
     expect(sent("getJobDetail")).toHaveLength(1);
   });

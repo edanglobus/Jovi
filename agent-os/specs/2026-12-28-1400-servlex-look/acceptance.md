@@ -619,4 +619,5 @@ Approved pictures 17, 24 to 26, 30 to 32, 35 and 36. The phone first, the web af
 - [x] Given a list of who can take a job (web and phone), then who can go first is on top with "Free first", and each one says "Free now", "Free at 2:15 PM" or "Free from 11:15 AM"; the person's own row comes after whoever is free as soon
 - [x] Given the web asks how they paid (closing, Mark paid, an invoice), then it is the phone's buttons in the phone's order. Mark paid has the amount in its question; its field opens with "The amount was different", and the gray button says "Pick how they paid"
 - [x] Given Assign on Today or in the Calendar of the web, then the job's panel opens with who can take it, the same as from Jobs
+- [x] Given the owner sends a new job, when Today shows, then "Waiting for an answer" is the first group with that job on top, lit for two seconds, with who was asked; the message says "Sent to Mike" with Undo
 - [ ] "You keep" on the tech's page before they arrive: needs the database (B962)

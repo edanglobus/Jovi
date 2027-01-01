@@ -35,6 +35,7 @@ import {
   laterGroup,
   mostUrgent,
   myJobsGroup,
+  sentFirst,
 } from "./day-look";
 
 const plain = (text: string | undefined) => text?.replace(/\u202f/g, " ");
@@ -177,6 +178,28 @@ describe("the jobs by step", () => {
       ["On the way", ["Sarah Miller"]],
       ["Done", ["Sarah Miller"]],
     ]);
+  });
+
+  // B957, picture 30: nobody has to look for the job they just sent.
+  it("Given the job just sent, then its group is on top with who was asked, lit, and the rest stays in order", () => {
+    const [old, fresh] = [
+      job("o1", { status: "offered", offeredTo: 2, customerName: "Nina Patel" }),
+      job("o2", { status: "offered", offeredTo: 1, customerName: "Grace Kim" }),
+    ];
+    const groups = dayGroups(dayOf({ openNow: [sarahs, old, fresh], closed: [done] }), null);
+    const sent = { jobId: fresh.id, name: "Mike", isLit: true };
+
+    const shown = sentFirst(groups, sent);
+
+    expect(shown[0]).toMatchObject({ title: "Waiting for an answer" });
+    expect(shown[0]?.rows.map(({ title, isLit, end }) => [title, isLit, end?.under])).toEqual([
+      ["Grace Kim", true, "Mike"],
+      ["Nina Patel", undefined, "Sent to 2 techs"],
+    ]);
+    expect(shown.slice(1)).toEqual(groups.filter(({ id }) => id !== "offered"));
+    // Answered by now, or nothing was sent: the day as it is.
+    expect(sentFirst(groups, { ...sent, jobId: done.id })).toEqual(groups);
+    expect(sentFirst(groups, null)).toEqual(groups);
   });
 
   it("Given a late job, then its row says who and how late in the late color", () => {
