@@ -55,11 +55,12 @@ vi.mock("../board", async () => ({
   ...(await vi.importActual<object>("../board/day-look")),
   boardBusinesses: () => [],
 }));
+vi.mock("../my-schedule/hooks/phone-reads", () => ({ readSavedJobWork: async () => null }));
 vi.mock("../my-schedule", async () => ({
+  ...(await vi.importActual<object>("../my-schedule/hooks/use-works")),
   ...(await vi.importActual<object>("../my-schedule/schedule-read")),
   hasScheduleRow: () => true,
   MyScheduleRow: () => null,
-  readSavedJobWork: async () => null,
   useMySchedule: () => read.schedule,
 }));
 vi.mock("../tech-job/hooks/use-close-outbox", () => ({ useCloseOutbox: () => ({ items: [] }) }));

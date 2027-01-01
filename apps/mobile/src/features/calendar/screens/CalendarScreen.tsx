@@ -1,7 +1,16 @@
 // The owner's calendar (B506, design/v4/calendar-customers/phone-calendar.png): a week strip, the techs and one
 // day as a list. What it says is in ../day-list.ts, what it asks in ../calendar-read.ts.
 import { type BusinessActions, businessClock, type CalendarJob } from "@jovi/shared";
-import { Button, FilterChips, FormNote, IconButton, NewGroups, StateCard, space } from "@jovi/ui";
+import {
+  Button,
+  DayDots,
+  FilterChips,
+  FormNote,
+  IconButton,
+  NewGroups,
+  StateCard,
+  space,
+} from "@jovi/ui";
 import { type Href, useRouter } from "expo-router";
 import { type ReactNode, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
@@ -13,7 +22,6 @@ import { BackPage, NotLoaded, useBusinessNames } from "../../shell";
 import { useTimeOff } from "../../team";
 import { backToToday, businessChips, moveWeek, pickBusiness, pickDay, pickTech } from "../calendar";
 import { type CalendarState, pageParts, stateWords } from "../calendar-read";
-import { DayDots } from "../components/DayDots";
 import { DoneLine } from "../components/DoneLine";
 import { EmptyDay } from "../components/EmptyDay";
 import { GridPage } from "../components/GridPage";
@@ -124,7 +132,7 @@ function CalendarPage({
 
 function Days({ view, onPick }: { view: DayView; onPick: (day: string) => void }) {
   return useIsNewLook() ? (
-    <DayDots days={dotDays(view)} onPick={onPick} />
+    <DayDots label={t("calendar.weekDays")} days={dotDays(view)} onPick={onPick} />
   ) : (
     <WeekStrip days={weekStrip(view)} onPick={onPick} />
   );

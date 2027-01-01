@@ -35,7 +35,7 @@ import { personName, t } from "../../i18n";
 import { type NowJob, nowJob } from "../do-now";
 import { jobRowRoute } from "../job-routes";
 import { type JobMove, nextStep, stepWords } from "../job-steps";
-import { spanText, timeText } from "../job-words";
+import { callLabel, spanText, timeText } from "../job-words";
 import { changeTechRoute, whoTakesItRoute } from "../who-takes-it";
 import { type BoardView, may, tapJob } from "./view";
 
@@ -190,9 +190,9 @@ export const dayTiles = (day: OwnerDay, only: DayTileId | null): StepTile[] =>
 /** Booked, paid so far and left for the owner. */
 export const dayMoney = (board: Board) => dayNumbers(board, { t });
 
-function swipeOf({ job, step, isMine }: DayJob, { board, day, view }: DayOfBoard): SwipeWords[] {
+/** Two at most: the customer, and who goes. Calling the tech is on the job's page. */
+function swipeOf({ job, step, isMine }: DayJob, { day, view }: DayOfBoard): SwipeWords[] {
   const { businessId, businesses } = view;
-  const phone = isMine ? null : board.techs.find(({ id }) => id === job.techId)?.phone;
   // While a step waits on the phone the API still has the old one: nobody else can take the job over.
   const isWaiting = isMine && view.waiting?.has(job.id);
   const change =
@@ -204,19 +204,9 @@ function swipeOf({ job, step, isMine }: DayJob, { board, day, view }: DayOfBoard
       ? [
           {
             id: "customer",
-            label: t("day.callCustomer"),
+            label: callLabel(job.customerName),
             icon: "phone" as const,
             press: { callCustomerOf: job.id },
-          },
-        ]
-      : []),
-    ...(phone && step !== "done"
-      ? [
-          {
-            id: "tech",
-            label: t("day.callTech"),
-            icon: "phone" as const,
-            press: { url: callUrl(phone) },
           },
         ]
       : []),

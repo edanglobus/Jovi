@@ -344,11 +344,20 @@ const UI_PARTS = (
   "FilterChips FormNote FormPage FramePlayer GroupCard HeadCard Icon IconButton InfoRow Input InputRow " +
   "JobRow LegacyButton ListRow Logo MoneyLines MonthGrid MoreRow NoteBox Notice NumberColumns OfferRail OutlineRows PageFooter ProblemCard PaleBlue PagePicture " +
   "LoadingRows PageSection PasswordInput PeekOver PhoneInput PictureChoices ProgressBar QuickActions RunningChart Segmented ShareChoices SheetPage StartPage " +
-  "StateCard StatStrip StepGroup StepLine StepRow StepTiles DayCardShape DayShape SwipeHint TabBar TextField TextLink WelcomePage"
+  "StateCard StatStrip StepGroup StepLine StepRow StepTiles DayCardShape DayShape GapRow SwipeHint TabBar TextField TextLink WelcomePage"
 ).split(" ");
 
 /** The parts that take their rows and buttons as a list: each is on its own here, so a test can read and press it. */
 const listParts = {
+  closeSwipedRow: () => undefined,
+  DayDots: ({ days, onPick }: Props) =>
+    (days as { day: string; label: string; isShown: boolean }[]).map(({ day, label, isShown }) =>
+      host(
+        "Button",
+        { "aria-selected": isShown, onPress: () => (onPick as (day: string) => void)(day) },
+        label,
+      ),
+    ),
   NewGroups: ({ children }: Props) => children,
   ActionTiles: ({ actions: tiles }: Props) =>
     (tiles as Props[]).map((one) => host("ActionTile", one, null)),

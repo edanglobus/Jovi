@@ -9,6 +9,7 @@ const pick = vi.hoisted(() => ({
   onPick: (_: { street: string; placeId: string | null }): void => undefined,
 }));
 vi.mock("../appearance", () => ({ useIsNewLook: () => look.isNew }));
+vi.mock("../brand", () => ({ ThingCard: "ThingCard" }));
 vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
 vi.mock("react-native", async () => (await import("../../../test/screen.fake")).reactNative());
 vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui());

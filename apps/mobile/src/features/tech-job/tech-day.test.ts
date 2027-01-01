@@ -216,7 +216,7 @@ describe("the day's jobs", () => {
     ]);
   });
 
-  it("Given a row, then its customer, time and step, and a swipe calls, leads there and starts it now", () => {
+  it("Given a row, then its customer, time and step, and a swipe calls or leads there", () => {
     const job = scheduled("c2", "14:15", { address: "18 Linden Ave" });
     const [group] = day({ jobs: [job], works: [[job.id, workOf(job, "Nina Patel")]] }).groups;
     const [row] = group?.rows ?? [];
@@ -225,7 +225,7 @@ describe("the day's jobs", () => {
       line: "Lockout, Nina Patel",
       end: { top: "2:15 PM", under: "Accepted", underColor: "accepted" },
     });
-    expect(row?.swipe.map(({ id }) => id)).toEqual(["call", "directions", "now"]);
+    expect(row?.swipe.map(({ id }) => id)).toEqual(["call", "directions"]);
   });
 
   it("Given a swipe the other way, then On my way today, Do it now on a later day, never both ways", () => {

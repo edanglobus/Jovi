@@ -1,5 +1,5 @@
 import { tokens } from "@jovi/shared";
-import { Button, Dialog, EmptyRow, GroupCard, TabPage } from "@jovi/ui";
+import { Button, closeSwipedRow, Dialog, EmptyRow, GroupCard, TabPage } from "@jovi/ui";
 import type { ReactNode } from "react";
 import { ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -75,6 +75,7 @@ export function TabScreen({
         return (
           <ScrollView
             onScroll={onScroll}
+            onScrollBeginDrag={closeSwipedRow}
             scrollEventThrottle={16}
             contentContainerStyle={{
               gap: tokens.space[4],

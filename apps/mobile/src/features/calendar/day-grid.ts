@@ -20,24 +20,15 @@ import {
   offOn,
   placeBlock,
   STEP_LOOK,
-  type StepColor,
   shortNames,
   spanOf,
   stepTextKey,
   weekDays,
 } from "@jovi/shared";
-import type { DayGridColumn, DayGridJob, DayGridProps } from "@jovi/ui";
+import type { DayGridColumn, DayGridJob, DayGridProps, DotDay } from "@jovi/ui";
 import type { Href } from "expo-router";
 import { personName, t } from "../../i18n";
-import {
-  type DayView,
-  hourText,
-  monthDay,
-  originalDay,
-  type StripDay,
-  weekdayText,
-  weekStrip,
-} from "./day-list";
+import { type DayView, hourText, monthDay, originalDay, weekdayText, weekStrip } from "./day-list";
 import type { Slot } from "./slot";
 
 /** Under this a block is too low for its two lines, and for a finger. */
@@ -83,8 +74,6 @@ export function gridTitle(view: DayView): { title: string; line: string } {
     line: words.charAt(0).toUpperCase() + words.slice(1),
   };
 }
-
-export type DotDay = StripDay & { dot: StepColor | null };
 
 /** The seven days, with a dot for what the words say. */
 export const dotDays = (view: DayView): DotDay[] =>

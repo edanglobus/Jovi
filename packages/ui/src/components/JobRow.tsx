@@ -46,7 +46,7 @@ export type JobRowProps = {
   onPress?: (() => void) | undefined;
   /** Blue for a moment: the job just sent, where it stands now. */
   isLit?: boolean | undefined;
-  /** Buttons behind the row, up to three: a swipe shows them, and a screen reader has them as actions. */
+  /** Buttons behind the row, up to two: a swipe shows them, and a screen reader has them as actions. */
   swipe?: readonly SwipeAction[];
   /** The one next step, on a swipe the other way. All the way does it. */
   forward?: SwipeForward | undefined;

@@ -154,6 +154,34 @@ const rowOf = (item: JobsTableRow, businesses = owner) => {
 };
 const labels = (businesses: BusinessActions, on: TabFilters, needsYouJobs?: number) =>
   jobsChips(ctx, businesses, on, needsYouJobs).map((chip) => chip.label);
+describe("a row's swipe (B929)", () => {
+  const swiped = (item: JobsTableRow, businesses = owner) =>
+    rowOf(item, businesses).swipe.map(({ id, label }) => [id, label]);
+
+  it("Given a job with a tech, then its customer by name and Change tech, never more", () => {
+    expect(swiped(late)).toEqual([
+      ["customer", "Call Linda"],
+      ["change", "Change tech"],
+    ]);
+  });
+
+  it("Given a canceled job, one from a file or a job with no customer, then no call", () => {
+    for (const parts of [
+      { status: "canceled" as const },
+      { imported: true },
+      { customerName: null },
+    ])
+      expect(swiped({ ...late, needsYou: null, ...parts }).map(([id]) => id)).not.toContain(
+        "customer",
+      );
+  });
+
+  it("Given someone who may not see customers, then no call", () => {
+    const some = roles(OWNER.filter((action) => action !== "customer.view"));
+    expect(swiped(late, some).map(([id]) => id)).not.toContain("customer");
+  });
+});
+
 const chipsOn = (on: TabFilters) =>
   jobsChips(ctx, owner, on, 0)
     .filter((chip) => chip.on)

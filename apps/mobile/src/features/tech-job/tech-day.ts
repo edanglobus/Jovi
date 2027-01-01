@@ -17,7 +17,7 @@ import { t } from "../../i18n";
 import type { NowJob } from "../do-now";
 import { seesAll } from "../job-routes";
 import { type JobMove, nextStep, stepWords, type WaitingJobs } from "../job-steps";
-import { commas, dayAhead, moneyText, spanWords, timeText } from "../job-words";
+import { callLabel, commas, dayAhead, moneyText, spanWords, timeText } from "../job-words";
 import { jobRoute } from "./routes";
 import { type DayInput, type DayJob, dayJobs, isMoving, nowOf } from "./tech-today";
 
@@ -193,16 +193,15 @@ function startNow(job: DayJob, input: DayInput): { startNow: NowJob } | null {
   return now && { startNow: now };
 }
 
-function swipeOf(job: DayJob, input: DayInput, { waiting }: Me): Swipe[] {
-  const phone = customerOf(job, input)?.phone;
-  // On a later day it is the swipe the other way (forwardOf).
-  const now = job.day > job.today || waiting?.has(job.id) ? null : startNow(job, input);
+function swipeOf(job: DayJob, input: DayInput): Swipe[] {
+  const customer = customerOf(job, input);
+  const phone = customer?.phone;
   return [
     ...(phone
       ? [
           {
             id: "call",
-            label: t("day.callCustomer"),
+            label: callLabel(customer?.name),
             icon: "phone",
             press: { url: callUrl(phone) },
           } as const,
@@ -214,7 +213,6 @@ function swipeOf(job: DayJob, input: DayInput, { waiting }: Me): Swipe[] {
       icon: "directions",
       press: { directionsTo: job.address },
     },
-    ...(now ? [{ id: "now", label: t("doNow.button"), icon: "clock", press: now } as const] : []),
   ];
 }
 
@@ -235,7 +233,7 @@ function rowOf(job: DayJob, input: DayInput, me: Me): TechRow {
             ...(color && { underColor: color }),
           },
     press: { href: hrefOf(job) },
-    swipe: swipeOf(job, input, me),
+    swipe: swipeOf(job, input),
     forward: forwardOf(job, input, me),
   };
 }

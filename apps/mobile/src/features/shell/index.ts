@@ -18,6 +18,7 @@ export { CheckRow } from "./components/CheckRow";
 export { EditPage } from "./components/EditPage";
 export { NoteRow } from "./components/NoteRow";
 export { NotLoaded } from "./components/NotLoaded";
+export { OfflineBar } from "./components/OfflineBar";
 export { PhotoPage } from "./components/PhotoPage";
 export { QueryProvider } from "./components/QueryProvider";
 export { ReadNote } from "./components/ReadNote";

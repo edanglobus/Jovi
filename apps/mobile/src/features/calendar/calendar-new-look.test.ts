@@ -89,10 +89,10 @@ it("Given another day is pressed, then its jobs show from the same read; a free 
   jobs = [omar, job("d1", { start: "2026-12-23T16:00:00.000Z", customerName: "Ben Ross" })];
   const page = await openPage();
   const asked = api.asked("getCalendar").length;
-  await page.press("23");
+  await page.press("Wednesday, December 23, 1 job");
   expect(page.words()).toContain("December 23, 1 job");
   expect(grid(page)?.columns.flatMap((one) => one.jobs.map(({ title }) => title))).toEqual(["Ben"]);
-  await page.press("24");
+  await page.press("Thursday, December 24, no jobs");
   expect(grid(page)).toBeUndefined();
   expect(page.parts("ThingCard")).toMatchObject([
     {
@@ -113,7 +113,7 @@ it("Given a free day with techs who are off, then only who works is named, and n
   const off = (userId: string) => ({ userId, firstDay: "2026-12-24", lastDay: "2026-12-24" });
   timeOff = [off(DANI)];
   const page = await openPage();
-  await page.press("24");
+  await page.press("Thursday, December 24, no jobs");
   expect(page.parts("ThingCard")).toMatchObject([
     { body: "Mike and Carlos have no jobs. Add one and it shows here." },
   ]);

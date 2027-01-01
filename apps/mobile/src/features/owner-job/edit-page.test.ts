@@ -18,6 +18,7 @@ import { OwnerJobEditScreen } from "./screens/OwnerJobEditScreen";
 
 const look = vi.hoisted(() => ({ isNew: false }));
 vi.mock("../appearance", () => ({ useIsNewLook: () => look.isNew }));
+vi.mock("../brand", () => ({ ThingCard: "ThingCard" }));
 vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
 vi.mock("react-native", async () => (await import("../../../test/screen.fake")).reactNative());
 vi.mock("react-native-safe-area-context", async () =>

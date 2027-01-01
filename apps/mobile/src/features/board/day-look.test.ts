@@ -218,20 +218,19 @@ describe("the jobs by step", () => {
     ]);
   });
 
-  it("Given a swipe, then Call customer, Call tech and Change tech; no Call tech with no phone saved", () => {
+  it("Given a swipe, then two buttons: the customer by name, and Change tech; the tech's number is on the job (B929)", () => {
     const withPhone = techs.map((one) => (one.id === CARLOS ? { ...one, phone: MIKE_PHONE } : one));
     const labels = (list: typeof techs) =>
       dayGroups(dayOf({ today: [lindas], techs: list }), null)[0]?.rows[0]?.swipe.map(
         ({ label }) => label,
       );
-    expect(labels(withPhone)).toEqual(["Call customer", "Call tech", "Change tech"]);
-    expect(labels(techs)).toEqual(["Call customer", "Change tech"]);
+    expect(labels(withPhone)).toEqual(["Call Linda", "Change tech"]);
   });
 
   it("Given a done job, then only its customer can be called", () => {
     const row = dayGroups(dayOf({ closed: [done] }), null)[0]?.rows[0];
     expect(row?.swipe).toEqual([
-      expect.objectContaining({ label: "Call customer", press: { callCustomerOf: done.id } }),
+      expect.objectContaining({ label: "Call Sarah", press: { callCustomerOf: done.id } }),
     ]);
     expect(row?.end).toEqual({ top: "$240", under: "Dani" });
   });

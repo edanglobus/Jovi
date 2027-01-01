@@ -33,6 +33,7 @@ vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).e
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
 vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shell());
 vi.mock("../appearance", () => ({ useIsNewLook: () => false }));
+vi.mock("../brand", () => ({ ThingCard: "ThingCard" }));
 vi.mock("../estimates", () => ({ EstimateCard: "EstimateCard" }));
 vi.mock("../invoices", () => ({ InvoiceCard: "InvoiceCard" }));
 
