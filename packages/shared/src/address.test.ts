@@ -80,7 +80,7 @@ describe("pickedAddress", () => {
 
   it("Given a typed unit, then it comes back after the picked address", () => {
     expect(pickedAddress("412 7th ave apt 4b", place("412 7th Ave"))).toEqual({
-      text: "412 7th Ave, Brooklyn, NY · apt 4b",
+      text: "412 7th Ave, Brooklyn, NY, apt 4b",
       unit: "apt 4b",
       isWhole: true,
     });
