@@ -92,10 +92,11 @@ select identity.disable_member(pg_temp.id('00a'), pg_temp.id('a01'));
 select identity.erase_member(pg_temp.id('00a'), pg_temp.id('a01'));
 select is((select count(*)::integer from identity.member_notes) + (select count(*)::integer from identity.time_off), 0,
           'Given the tech is erased, then the notes and days off are gone');
+-- A whole day in quotes, so a row written in January 2027 (its created_at) does not count.
 select is(
   (select count(*)::integer from audit.log l
     where l.table_name in ('identity.member_notes', 'identity.time_off')
-      and (coalesce(l.before::text, '') || coalesce(l.after::text, '')) ~ 'van keys|2027-01'),
+      and (coalesce(l.before::text, '') || coalesce(l.after::text, '')) ~ 'van keys|"2027-01-[0-9]{2}"'),
   0, 'The audit log never held them');
 select * from finish();
 rollback;

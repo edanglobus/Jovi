@@ -799,7 +799,7 @@ conflict). New rows go at the bottom of this table; only work Edan asks for now 
 ## The Servlex look (B893 to B931)
 
 Spec: `agent-os/specs/2026-12-28-1400-servlex-look`. Pictures: `design/v4/servlex-look`. Every row is behind the setting of B893, so `pre-develop`
-stays ready to release. Edan, 2026-12-28: the web pages go first (B905, B910, B913, B915) and do not wait for B906; the phone pages do. The thread "Make Servlex feel truly professional" builds every row; everyone else skips them. B904 has My jobs too (picture 23), B909 and B910 the filters (31, 36), B912 the settle-ups (31), B916 and B917 the account pages (33, 37). New sections (Inventory, Invoices, Price list, Expenses) are not here: they wait for Edan's answer.
+stays ready to release. Edan, 2026-12-28: the web pages go first (B905, B910, B913, B915) and do not wait for B906; the phone pages do. The thread "Make Servlex feel truly professional" builds every row; everyone else skips them. B904 has My jobs too (picture 23), B909 and B910 the filters (31, 36), B912 the settle-ups (31), B916 and B917 the account pages (33, 37). New sections are not here: Inventory, Expenses and Price list are B970 to B980, Invoices waits for Edan's answer.
 
 | ID   | Slice                                                                                                                                            | Feature      | Needs                                | Status  | Blocked on                                 |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ | ------------------------------------ | ------- | ------------------------------------------ |
@@ -864,6 +864,26 @@ stays ready to release. Edan, 2026-12-28: the web pages go first (B905, B910, B9
 | B952 | Web in the new look uses the whole window: low top that stays, scroll inside, groups that fold, Money as text                                    | UI           | B951                                 | done    | Edan asked 2026-12-29                      |
 | B953 | Web Today with no jobs: blue card and steps always there, one New job, a nicer day by the hour, whole rows to press                              | UI           | B952                                 | done    | Edan asked 2026-12-30                      |
 | B920 | The new look is on for everyone: delete the old pages, their parts and the setting, lower the bundle limit, new test pictures, one design folder | UI           | B907 to B919, B921                   | blocked | Takes over what is left of B355            |
+
+## Inventory, monthly costs and price guide (B970 to B980)
+
+Edan, 2027-01-01: put these in the backlog. Not for autopilot before the new look is released (B920). Each group starts with its own spec.
+Screens of Inventory, Expenses and Price list are in Figma 523:36. Stock counts as a cost when a job uses it, not when it is bought.
+B961 to B969 are left free for the new look.
+
+| ID   | Slice                                                                                                                                                     | Feature         | Needs | Status  | Blocked on                                                |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- | ----- | ------- | --------------------------------------------------------- |
+| B970 | Inventory API: items, how many on the shelf and in each van, moves and counts as an append-only history, a low mark per item; own module `inventory`      | F14             | B920  | blocked | After the new look is released (B920)                     |
+| B971 | Web Inventory: a column per place, low ones first, count, move to a van, Restock; the menu counts low items                                               | F14, Web        | B970  | blocked | After the new look is released (B920)                     |
+| B972 | Phone Inventory for the owner, and My van for a tech                                                                                                      | F14, Mobile     | B970  | blocked | After the new look is released (B920)                     |
+| B973 | Parts from stock when a job closes: taken off the van, cost off before the split, back to the business; a part not in stock can still be typed            | F14, F4, F5     | B970  | blocked | After the new look is released (B920). Money review       |
+| B974 | Monthly costs API: an expense with day, kind (gas, ads, tools, vans, rent, other), who paid, receipt photo, repeats every month; owners only              | F5, F9          | B920  | blocked | After the new look is released (B920)                     |
+| B975 | Web Money > Expenses: the list of a month, add an expense, and Left for you after techs, parts and expenses                                               | F5, Web         | B974  | blocked | After the new look is released (B920)                     |
+| B976 | Phone Money > Expenses, add an expense in a few presses; a tech adds one they paid and it is added to what the owner owes them                            | F5, Mobile      | B974  | blocked | After the new look is released (B920). Money review       |
+| B977 | Insights: real profit of a month, after monthly costs; the same number on web, phone and export                                                           | F9              | B974  | blocked | After the new look is released (B920)                     |
+| B978 | Price guide API: this business's usual price per job type from its own closed jobs (middle price, low to high, last 12 months); says nothing under 5 jobs | F9, F1          | B920  | blocked | After the new look is released (B920)                     |
+| B979 | Price guide on web and phone: one line under Price in New job and when closing ("Usually $120 to $180"); never fills the price by itself                  | F1, Web, Mobile | B978  | blocked | After the new look is released (B920). Small design first |
+| B980 | Price list page: a price per job type, with the usual price beside it                                                                                     | Web, Mobile     | B978  | blocked | After the new look is released (B920)                     |
 
 Rules for editing this file:
 
