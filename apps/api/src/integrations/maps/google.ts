@@ -24,6 +24,7 @@ interface AutocompleteAnswer {
     placePrediction?: {
       placeId?: unknown;
       distanceMeters?: unknown;
+      types?: unknown;
       structuredFormat?: { mainText?: { text?: unknown }; secondaryText?: { text?: unknown } };
     };
   }[];
@@ -97,6 +98,7 @@ function placesOf(body: AutocompleteAnswer, status: number): AddressSuggestionRe
         placeId: place.placeId,
         mainText,
         secondaryText: typeof secondaryText === "string" ? secondaryText : null,
+        ...(Array.isArray(place.types) && place.types.includes("route") && { isStreet: true }),
       },
       isNear: typeof place.distanceMeters === "number" && place.distanceMeters <= NEAR_METERS,
     });

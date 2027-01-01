@@ -6,11 +6,11 @@ import {
   ApiFailure,
   addressLanguage,
   addressSearchOffError,
-  addressWithNote,
   keepsPick,
   pickedAddress,
   placeSearchText,
   withoutUnit,
+  withUnit,
 } from "@jovi/shared";
 import type { AddressRow } from "./address-suggest";
 
@@ -123,7 +123,7 @@ export function createAddressSearch(deps: AddressSearchDeps) {
           ...(addressLanguage(typed) === "he" && { language: "he" }),
         })
         .catch(() => null);
-      if (full && mine === latest) fillIn(addressWithNote(full.text, found?.unit ?? ""));
+      if (full && mine === latest) fillIn(withUnit(full.text, found?.unit ?? ""));
     },
     /** Stops a waiting ask, e.g. when the screen closes. */
     stop,

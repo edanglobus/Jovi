@@ -4,6 +4,8 @@ export interface AddressSuggestionResult {
   placeId: string;
   mainText: string;
   secondaryText: string | null;
+  /** There only when true: a street with no house number in it (B991). */
+  isStreet?: boolean;
 }
 
 export interface PlaceAddress {

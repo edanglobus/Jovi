@@ -178,6 +178,21 @@ describe("google maps adapter (fake fetch)", () => {
     expect(found.map((one) => one.placeId)).toEqual(["best", "near", "nearer", "far", "unknown"]);
   });
 
+  it("Given a street with no house number, then the row says so; a whole address does not (B991)", async () => {
+    const typed = (id: string, types: string[]) => ({
+      placePrediction: { ...prediction(id, id).placePrediction, types },
+    });
+    const suggestions = [typed("street", ["route", "geocode"]), typed("house", ["premise"])];
+    const net = fetchAnswering(answer(200, { suggestions }));
+
+    const found = await createMapsProvider(withKey, { fetch: net.fetch }).suggest({
+      text: "7th ave",
+      sessionToken: TOKEN,
+    });
+
+    expect(found.map(({ isStreet }) => isStreet)).toEqual([true, undefined]);
+  });
+
   // Spec: agent-os/specs/2027-01-01-2000-better-address-suggestions (B991)
   it("Given Hebrew letters, then Google is asked for Hebrew; else for no language, which is English; a pick is read in the language sent", async () => {
     const net = { fn: vi.fn(async (..._: [string, RequestInit?]) => answer(200, {})) };

@@ -2,9 +2,9 @@
 // business (B82, B626, B620).
 import {
   type AddressSuggestion,
-  addressWithNote,
   type CustomerProperty,
   pickedAddress,
+  withUnit,
 } from "@jovi/shared";
 import { cn, Input, type InputProps } from "@jovi/ui/web";
 import {
@@ -111,28 +111,40 @@ function Suggestion({
 }
 
 /** Which row the arrows are on, and if the list is open. */
-function useListKeys(count: number, onChoose: (at: number) => void) {
+function useListKeys(
+  places: readonly AddressSuggestion[],
+  onChoose: (p: AddressSuggestion) => void,
+) {
   const [isOpen, setOpen] = useState(true);
-  const [active, setActive] = useState(-1);
-  const isShown = isOpen && count > 0;
-  const at = active < count ? active : -1;
+  // By its id: the rows may change under it while the next answer comes.
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const isShown = isOpen && places.length > 0;
+  const at = places.findIndex(({ placeId }) => placeId === activeId);
   const show = (open: boolean) => {
     setOpen(open);
-    setActive(-1);
+    setActiveId(null);
   };
+  const moveTo = (next: number) => {
+    setOpen(true);
+    setActiveId(places.at(next % places.length)?.placeId ?? null);
+  };
+  const active = places[at];
   const keys: Record<string, (() => void) | undefined> = {
-    ArrowDown: () => setActive((at + 1) % count),
-    ArrowUp: () => setActive(at <= 0 ? count - 1 : at - 1),
-    Enter: at >= 0 ? () => onChoose(at) : undefined,
-    Escape: () => show(false),
+    ArrowDown: () => moveTo(at + 1),
+    ArrowUp: () => moveTo(at <= 0 ? -1 : at - 1),
+    ...(isShown && {
+      Enter: active && (() => onChoose(active)),
+      Escape: () => show(false),
+    }),
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     // While letters are put together (Hebrew marks, Asian scripts) the keys are the keyboard's own.
-    const act = isShown && !event.nativeEvent.isComposing ? keys[event.key] : undefined;
+    const act = places.length > 0 && !event.nativeEvent.isComposing ? keys[event.key] : undefined;
     if (!act) return;
     event.preventDefault();
     // Escape closes the list, not the panel around it.
     event.stopPropagation();
+    event.nativeEvent.stopImmediatePropagation();
     act();
   };
   return { isShown, active: at, show, onKeyDown };
@@ -171,6 +183,14 @@ export function AddressField({
   useEffect(() => {
     now.current = { value, onPick };
   });
+  // A form that was sent or closed must not get the late address: it would bring its draft back.
+  const isMounted = useRef(true);
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
 
   async function pick(place: AddressSuggestion) {
     const { text, unit, isWhole } = pickedAddress(value, place);
@@ -182,14 +202,11 @@ export function AddressField({
     const { placeId } = place;
     onPick({ text, placeId });
     const full = await readFull(placeId, value);
-    if (full && now.current.value === text) {
-      now.current.onPick({ text: addressWithNote(full, unit), placeId });
+    if (full && isMounted.current && now.current.value === text) {
+      now.current.onPick({ text: withUnit(full, unit), placeId });
     }
   }
-  const list = useListKeys(suggestions.length, (at) => {
-    const place = suggestions[at];
-    if (place) void pick(place);
-  });
+  const list = useListKeys(suggestions, (place) => void pick(place));
 
   return (
     <div>

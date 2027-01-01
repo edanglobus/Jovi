@@ -12,6 +12,7 @@ export {
   lacksStreetNumber,
   pickedAddress,
   withoutUnit,
+  withUnit,
 } from "./address";
 // Which look and background the app shows, the same in both apps (B672, B673).
 export {

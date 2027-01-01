@@ -2665,6 +2665,10 @@ export const addressSuggestionSchema = z.object({
   placeId: z.string().describe("Pass to resolveAddress as is"),
   mainText: z.string().describe("Street line, e.g. 412 7th Ave"),
   secondaryText: z.string().nullable().describe("City, state and zip; null when none"),
+  isStreet: z
+    .boolean()
+    .optional()
+    .describe("A street with no house number in it: its place is the middle of the street"),
 });
 
 export type AddressSuggestion = z.infer<typeof addressSuggestionSchema>;

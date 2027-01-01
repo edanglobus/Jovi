@@ -191,7 +191,7 @@ describe("address field", () => {
   it("Given a street alone after a typed number, then the number stays, no place is sent and the list stays closed", async () => {
     answers.suggestAddresses = async () => ({
       ok: true,
-      value: { suggestions: [place("p1", "McKinney Ave")] },
+      value: { suggestions: [{ ...place("p1", "McKinney Ave"), isStreet: true }] },
     });
     await search("5200 McK");
     await key("ArrowDown");
@@ -200,5 +200,50 @@ describe("address field", () => {
 
     expect(field().value).toBe("5200 McKinney Ave, Dallas, TX");
     expect([picks, rows(), bodies("resolveAddress")]).toEqual([[], [], []]);
+  });
+
+  it("Given the form is closed before the full address came, then it gets nothing more", async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    answers.resolveAddress = () => new Promise((done) => (answer = done));
+    await search("5200 McK");
+    await key("ArrowDown");
+    await key("Enter");
+
+    await act(async () => root.render(null));
+    await act(async () => answer({ ok: true, value: { address: { text: FULL } } }));
+
+    expect(picks).toHaveLength(1);
+  });
+
+  it("Given a row is chosen and the next answer does not have it, then Enter picks nothing", async () => {
+    await search("5200 McK");
+    await key("ArrowDown");
+    answers.suggestAddresses = async () => ({
+      ok: true,
+      value: { suggestions: [place("p3", "52 Oak"), place("p1", "5200 McKinney Ave")] },
+    });
+    await type("5200 McKi");
+    await key("ArrowDown");
+    await wait(300);
+    await wait(1);
+    const moved = document.getElementById(field().getAttribute("aria-activedescendant") ?? "");
+    answers.suggestAddresses = async () => ({
+      ok: true,
+      value: { suggestions: [place("p4", "53 Elm")] },
+    });
+    await type("53");
+    await search("53 Elm");
+    await key("Enter");
+
+    expect(moved?.getAttribute("data-place")).toBe("p1");
+    expect(picks).toEqual([]);
+  });
+
+  it("Given Escape closed the list, when an arrow is pressed, then it opens again", async () => {
+    await search("5200 McK");
+    await key("Escape");
+    await key("ArrowDown");
+
+    expect(rows()).toEqual(["p1", "p2"]);
   });
 });

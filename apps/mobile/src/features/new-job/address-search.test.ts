@@ -391,7 +391,7 @@ describe("address search, apt and house number", () => {
     const { search, resolve } = setup();
     search.type("412 oak");
 
-    const picks = await filled(search, { ...street, mainText: "Oak Ave" });
+    const picks = await filled(search, { ...street, mainText: "Oak Ave", isStreet: true });
 
     expect(picks).toEqual([{ street: "412 Oak Ave, Austin, TX", placeId: null }]);
     expect(resolve).not.toHaveBeenCalled();

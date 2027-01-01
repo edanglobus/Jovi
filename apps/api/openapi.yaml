@@ -16984,6 +16984,9 @@ paths:
                           type:
                             - string
                             - "null"
+                        isStreet:
+                          description: "A street with no house number in it: its place is the middle of the street"
+                          type: boolean
                       required:
                         - placeId
                         - mainText

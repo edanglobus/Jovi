@@ -18,8 +18,9 @@
 
 - [x] Given the next letter, then the list stays until the new answer
 - [x] Given the arrows and Enter, then a row is picked and the form is not sent; Escape closes the list and not the panel
+- [x] Given the next answer changes the rows, then the chosen row is still the same place, or none
 - [x] Given the field is left, then the list closes
-- [x] Given a pick, then the full address comes in, unless the text was changed since; the next search has a new session token
+- [x] Given a pick, then the full address comes in, unless the text was changed or the form closed since; the next search has a new session token
 
 ## Phone
 

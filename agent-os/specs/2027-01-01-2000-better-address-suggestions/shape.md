@@ -19,9 +19,12 @@ like other sites". Read from the code, web and phone; no live Google call was ma
 
 ## Decisions
 
-- Cost: no more Google calls than before. The wait after the last key stays (250 ms web, 300 ms phone), since a shorter one means more paid calls
+- Cost: the web now reads the full address at a pick, as the phone does ($5 per 1,000 after 10,000 free a month). For a job it replaces the read at the save; new are a customer's edited address and a form closed after a pick. Repeated letters cost less than before. The wait after the last key stays (250 ms web, 300 ms phone), since a shorter one means more paid calls
 - "Near the business first" (B626) is kept by Google's own bias and the 50 km rule; only a better match may stand before it
 - US only or Israel only by the business's zone stays (B884)
+
+- Google says if a row is a street alone (`types` has `route`), so the apps don't guess it from words
+- A pick typed in Hebrew keeps its city in Hebrew, as its address is
 
 ## Out of scope
 
