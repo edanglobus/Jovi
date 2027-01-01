@@ -231,7 +231,13 @@ describe("Done and canceled", () => {
     });
     expect(canceledCard(closed, viewOf())).toMatchObject({
       title: "Canceled",
-      rows: [{ title: "James Carter, Lockout", amount: null, href: null }],
+      rows: [
+        {
+          title: "James Carter, Lockout",
+          amount: null,
+          href: { pathname: "/past-job/[jobId]" },
+        },
+      ],
     });
   });
 

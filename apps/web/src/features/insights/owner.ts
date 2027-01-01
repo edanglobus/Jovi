@@ -55,6 +55,8 @@ const monthLabel = (insights: OwnerInsights, month: string, form: "monthOnly" | 
 const techOf = ({ tech }: OwnerInsights) =>
   tech ? firstNameOf(tech.name) || personName(tech.name) : null;
 
+const wholeDollars = (cents: number) => Math.round(cents / 100) * 100;
+
 /** Where the first jobs' money went; null while there is none, or a file doesn't say what was kept. */
 export function firstMoney({
   chargedCents,
@@ -62,12 +64,14 @@ export function firstMoney({
   jobs,
 }: NonNullable<OwnerInsights["firstJobs"]>) {
   if (chargedCents <= 0 || keptCents < 0 || jobs.some((job) => job.keptUnknown)) return null;
+  // Of the whole dollars on the card, so the three lines add up: $200, $89, $111.
+  const toTechs = wholeDollars(chargedCents) - wholeDollars(keptCents);
   return {
     charged: chargedCents,
     kept: keptCents,
     rows: [
       { id: "paid", label: t("insights.customersPaid"), value: money(chargedCents) },
-      { id: "techs", label: t("insights.payAndParts"), value: money(chargedCents - keptCents) },
+      { id: "techs", label: t("insights.payAndParts"), value: money(toTechs) },
       { id: "kept", label: t("insights.youKept"), value: money(keptCents) },
     ],
   };

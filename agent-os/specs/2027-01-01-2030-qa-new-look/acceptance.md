@@ -21,3 +21,10 @@
 - [x] Given a long name in a list on a narrow web page, then it ends in three dots
 - [x] Given Page not found on the phone, then its picture is whole
 - [x] Given filters picked but not shown yet, when Saved sets opens, then it offers to save them
+- [x] Given sign-up, log in, join or setup on the phone, then the page is gray as the rest of the new look
+
+## Full stories
+
+- [x] Given a new tech who made their account from an invite, when they join, then Today opens and doesn't ask to join again
+- [x] Given a new owner presses Check on "Check your job types and split" on the phone, then that step is done
+- [x] Given the first jobs on the web's Insights, then what customers paid is what the techs and the owner got together
