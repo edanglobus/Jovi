@@ -529,7 +529,7 @@ export function ownerInsightWords(tools: OwnerInsightTools) {
     t("insights.jobsCharged", { count: jobsDone, amount: money(chargedCents) });
 
   /** Fewer than 10 jobs ever: the jobs themselves (null before the first) and how many to go, no charts. */
-  function firstJobsCards(first: FirstJobs, timeZone: string, now: Date) {
+  function firstJobsCards(first: FirstJobs, timeZone: string, now: Date, me: string | null = null) {
     const isNew = first.jobsDone === 0;
     const unknownJobs = first.jobs.filter((job) => job.keptUnknown).length;
     const most = first.jobs.find((job) => job.jobId === first.mostKeptJobId);
@@ -556,7 +556,10 @@ export function ownerInsightWords(tools: OwnerInsightTools) {
                 id: job.jobId,
                 label: job.jobTypeName,
                 line: job.techId
-                  ? t("insights.techAndDay", { name: personName(job.techName), day })
+                  ? t("insights.techAndDay", {
+                      name: rowName({ techId: job.techId, name: job.techName }, me),
+                      day,
+                    })
                   : day,
                 value: job.keptUnknown ? t("insights.notKnown") : money(job.keptCents),
               };

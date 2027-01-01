@@ -4,12 +4,13 @@ import type { ListedBalance } from "@jovi/shared";
 import { DayCard, EmptyState, Segmented } from "@jovi/ui/web";
 import { Suspense } from "react";
 import { t } from "../../../i18n";
+import { useUserId } from "../../auth";
 import { objects } from "../../brand";
 import { MonthsBack } from "../../insights";
 import { LoadingState } from "../../ui";
 import type { MoneyView } from "../hooks/use-money";
 import { useSettleDay } from "../hooks/use-settle-day";
-import { moneyBar } from "../money-look";
+import { moneyBar, openFirst } from "../money-look";
 import { SettleGroups } from "./SettleGroups";
 import { SettlementHistory } from "./SettlementHistory";
 import { UnpaidGroup } from "./UnpaidGroup";
@@ -50,18 +51,19 @@ export function NewMoneyBody({ isLookingBack, ...body }: BodyProps & { isLooking
 }
 
 /** No techs and nobody who owes: what will come here. */
-const isBlank = ({ view: { toSettle }, balances }: BodyProps) =>
-  balances.length === 0 && !toSettle?.groups.length;
+const isBlank = ({ view: { toSettle }, balances }: BodyProps, me: string | null) =>
+  openFirst(balances, me).length === 0 && !toSettle?.groups.length;
 
 function OpenMoney(body: BodyProps) {
   const { view, balances, timeZone } = body;
+  const me = useUserId();
   const weekday = useSettleDay(view.businessId ?? "");
   return (
     <>
       <DayCard {...moneyBar(balances, view.toSettle, weekday)} />
       <div className="money-open">
         <div className="money-now">
-          {isBlank(body) ? (
+          {isBlank(body, me) ? (
             <EmptyState
               title={t("money.empty")}
               body={t("money.emptyBody")}

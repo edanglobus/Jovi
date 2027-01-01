@@ -330,11 +330,12 @@ interface FirstJobsInput {
   stale: string | null;
   canAddJob: boolean;
   now: Date;
+  me: string | null;
 }
 
 /** Fewer than 10 jobs ever: the jobs, and how many to go. */
-function firstJobsBody({ data, first, stale, canAddJob, now }: FirstJobsInput) {
-  const { kept, jobs, next } = words.firstJobsCards(first, data.timeZone, now);
+function firstJobsBody({ data, first, stale, canAddJob, now, me }: FirstJobsInput) {
+  const { kept, jobs, next } = words.firstJobsCards(first, data.timeZone, now, me);
   return {
     kind: "first" as const,
     stale,
@@ -377,7 +378,7 @@ export function insightsPage({
   const first = data.firstJobs;
   // The first jobs are of all months, so no arrows.
   return first
-    ? { month: null, running, body: firstJobsBody({ data, first, stale, canAddJob, now }) }
+    ? { month: null, running, body: firstJobsBody({ data, first, stale, canAddJob, now, me }) }
     : { month: steps, running, body: monthBody(data, stale, me) };
 }
 

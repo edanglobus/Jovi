@@ -233,10 +233,10 @@ describe("a line of the list", () => {
     expect(row.line).toBe("18 Linden Ave, Springfield, Originally Dec 30");
   });
 
-  it("Given the person does jobs too and has techs, then their own jobs say You; a business of one has no techs in its lines", () => {
+  it("Given the person does jobs too and has techs, then their own jobs say Owned by you; a business of one has no techs in its lines", () => {
     const mine = job("Grace", "2026-12-28T19:00:00Z", { techId: ME, techName: "Sam Carter" });
 
-    expect(rowOf(mine).tech?.shownName).toBe("You");
+    expect(rowOf(mine).tech?.shownName).toBe("Owned by you");
     expect(rowOf(mine, { worksAlone: true })).toMatchObject({ tech: null, canGive: false });
     // Who did it before still shows.
     expect(rowOf(job("Tess", "2026-12-20T19:00:00Z", DONE), { worksAlone: true }).tech?.name).toBe(

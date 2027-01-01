@@ -3,6 +3,7 @@
 import type { JobsToSettle, ListedBalance } from "@jovi/shared";
 import { Button, ButtonLink, GroupCard, ListRow } from "@jovi/ui/web";
 import { personName, t } from "../../../i18n";
+import { useUserId } from "../../auth";
 import { AppLink } from "../../ui";
 import { toSettleRow } from "../jobs-to-settle";
 import { amountText } from "../money";
@@ -76,10 +77,11 @@ function AllJobs({ list }: { list: JobsToSettle | undefined }) {
 }
 
 export function SettleGroups(view: SettleGroupsProps) {
-  if (view.balances.length === 0) return null;
+  const techs = openFirst(view.balances, useUserId());
+  if (techs.length === 0) return null;
   return (
     <GroupCard title={t("money.yourTechs")} action={<AllJobs list={view.list} />}>
-      {openFirst(view.balances).map((tech) => (
+      {techs.map((tech) => (
         <TechRow key={tech.techId} tech={tech} view={view} />
       ))}
     </GroupCard>

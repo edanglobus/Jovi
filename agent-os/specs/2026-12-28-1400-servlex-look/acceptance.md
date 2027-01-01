@@ -666,3 +666,9 @@ Customers, Team and Find on the web, and the phone's Today:
 - [x] Given words in one line, then commas are between them, not dots; a job is "Rekey #1042" everywhere; the phone says "press"
 - [x] Given a page of the phone still reads, then it shows the shape of its rows; a screen reader hears what loads
 - [x] Given a button in a row of a table or a list, then it is light blue: Assign, Settle up, Mark paid
+
+## An owner's own job (B991)
+
+- [x] Given a job the signed-in owner does, when a list, a job's page, Calendar, a customer, Money or Insights names who has it, then it says "Owned by you", and the fact is called "Who", not "Tech"
+- [x] Given such a job, then no share, no "You keep" and no "owes" line shows: all of it goes to the business, also in the questions and words of closing it
+- [x] Given Insights, then the owner's own jobs are a row with no split, and no title calls the owner a tech

@@ -129,7 +129,10 @@ const fakeRoutes: Record<string, (input: Record<string, Record<string, unknown>>
   },
 };
 const auth = vi.hoisted(() => ({ businesses: {} as Record<string, string[]> }));
-vi.mock("../../auth", () => ({ useBusinesses: () => auth.businesses }));
+vi.mock("../../auth", () => ({
+  useBusinesses: () => auth.businesses,
+  useUserId: () => null,
+}));
 
 const numbers = (parts: Partial<MonthNumbers> = {}): MonthNumbers => ({
   revenueCents: 1842000,

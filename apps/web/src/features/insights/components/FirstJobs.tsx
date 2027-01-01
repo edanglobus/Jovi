@@ -3,6 +3,7 @@
 import type { OwnerInsights } from "@jovi/shared";
 import { BarList, Button, ChartCard, OutlineChart, ProgressBar } from "@jovi/ui/web";
 import { t } from "../../../i18n";
+import { useUserId } from "../../auth";
 import { useIsNewLook } from "../../new-look";
 import { text } from "../../ui";
 import { firstJobsCards, firstMoney } from "../owner";
@@ -18,7 +19,7 @@ export function FirstJobs({
   /** Opens the shell's New job drawer; null without `job.create`. */
   onNewJob: (() => void) | null;
 }) {
-  const { kept, jobs, next } = firstJobsCards(first, timeZone, new Date());
+  const { kept, jobs, next } = firstJobsCards(first, timeZone, new Date(), useUserId());
   if (useIsNewLook())
     return (
       <CardsRow minWidth={300}>
