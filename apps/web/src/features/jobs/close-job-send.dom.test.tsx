@@ -285,7 +285,7 @@ describe("closing", () => {
     expect(stayed).toBe(true);
     expect(dialog()).toBeNull();
     const banner = words(host.querySelector('[role="alert"]'));
-    expect(banner).toContain(`${row.jobType.name}, #${row.number}`);
+    expect(banner).toContain(`${row.jobType.name} #${row.number}`);
     expect(banner).toContain("Something went wrong. Open the job to see if it closed.");
   });
 

@@ -353,7 +353,7 @@ describe("the photo", () => {
     api.answers.getJobClosePhoto = () => ok({ photo: PHOTO });
     const row = await openJob(<JobsPage />, doneJob());
     await pressFocused(photoButton());
-    return `${row.jobType.name}, #${row.number}`;
+    return `${row.jobType.name} #${row.number}`;
   }
 
   it("Given a done job's photo, when it is pressed, then it opens in the shared dialog with the job's title, the photo, its caption and Close", async () => {

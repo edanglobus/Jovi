@@ -177,7 +177,7 @@ describe("technician payroll in v4", () => {
 
   it("Given loading, failed or no tech pay, then the card keeps its title with the same words as before", async () => {
     const name = "What each tech earned";
-    const line = "November 2026, Their share of each job, after parts are paid back.";
+    const line = "November 2026. Their share of each job, after parts are paid back.";
     const head = () => texts(card(name)).slice(0, 2);
     api.answers.getTechPay = never;
     await open();

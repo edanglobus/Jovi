@@ -332,7 +332,7 @@ describe("a last try that may have closed it", () => {
 
       await answer(failed(code));
 
-      const title = `Couldn't close ${row.jobType.name}, #${row.number}`;
+      const title = `Couldn't close ${row.jobType.name} #${row.number}`;
       expect(pageBanner()).toContain(title);
       expect(pageBanner()).toContain(reason);
     },

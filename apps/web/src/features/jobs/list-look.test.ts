@@ -229,7 +229,7 @@ describe("a line of the list", () => {
       }),
     );
 
-    expect(row.title.replace(/[^\w ]/g, "")).toBe("Lockout  1042");
+    expect(row.title.replace(/[^\w ]/g, "")).toBe("Lockout 1042");
     expect(row.line).toBe("18 Linden Ave, Springfield, Originally Dec 30");
   });
 

@@ -69,7 +69,7 @@ describe("Removed person on web job rows", () => {
     expect(tech.inRow).toBe("Removed person");
     expect(tech.inPanel).toContain("John Reed");
     // B374: with no label of its own, on the head's line after the type and the time.
-    expect(tech.inPanel).toMatch(/Dec 12, 10:00 AM.*· Removed person/);
+    expect(tech.inPanel).toMatch(/Dec 12, 10:00 AM.*, Removed person/);
   });
 
   it('Given a job with no tech id, when Olivia reads the jobs table and the job panel, then the table shows "No tech yet" (B345) and the panel "Needs a tech" (B374)', async () => {

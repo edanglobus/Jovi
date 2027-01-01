@@ -216,7 +216,7 @@ describe("cardJobRow job number", () => {
 
     const row = cardJobRow(done, "America/Chicago", NOW);
 
-    expect(row.title).toBe(`Car lockout, ${jobNumber(1851)}`);
+    expect(row.title).toBe(`Car lockout ${jobNumber(1851)}`);
     expect(row.line).toBe("Dec 17, Dani");
   });
 

@@ -2249,7 +2249,7 @@ export const en = {
   "pastJob.money.techShare": "Tech's share ({percent}%)",
   "pastJob.money.yours": "Your share ({percent}%)",
   "pastJob.money.yoursAndTax": "Your share ({percent}%), and the tax",
-  "pastJob.money.loading": "Loading money",
+  "pastJob.money.loading": "Loading money…",
   "pastJob.money.failed": "Money didn't load",
   // The receipt goes out only when the owner sends it (B717).
   "pastJob.receipt.title": "Receipt",

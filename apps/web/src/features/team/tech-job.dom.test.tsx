@@ -223,7 +223,7 @@ describe("a tech's job in the same panel", () => {
     await wait(60);
 
     expect(panels()).toHaveLength(0);
-    expect(shown()).toContain(`Couldn't close Rekey, ${numbered(1044)}`);
+    expect(shown()).toContain(`Couldn't close Rekey ${numbered(1044)}`);
     expect(shown()).toContain("No answer came back. Open the job to see if it closed.");
   });
 

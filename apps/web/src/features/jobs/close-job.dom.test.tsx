@@ -107,7 +107,7 @@ describe("opening the form", () => {
     expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
     expect(dialog()?.getAttribute("aria-modal")).toBe("true");
     expect(words(dialog()?.querySelector("h2"))).toBe("Close the job");
-    expect(words(backLink())).toBe(`Omar Haddad, #${row.number}`);
+    expect(words(backLink())).toBe(`Omar Haddad #${row.number}`);
     const writes = api.sent.filter(({ method }) => method !== "get").map(({ id }) => id);
     expect(writes).toEqual(["previewJobClose"]);
   });

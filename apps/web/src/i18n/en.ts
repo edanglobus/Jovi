@@ -2110,6 +2110,8 @@ When you're done, tell me: how many jobs my file has, how many rows you wrote, t
   // A month's card under 900 px.
   "insights.historyCardRevenue": "{revenue} charged",
   "insights.historyCard": "You kept {profit}, {jobs}, average job {average}",
+  // Only when there is a month before.
+  "insights.historyCardVs": "{line}, {vsPrev} vs month before",
   "insights.vsPrev": "vs month before",
   "insights.settlementOpen": "Not settled up",
   // Insights and one tech's page (B460, design v4/insights web-insights and web-one-tech): the words the

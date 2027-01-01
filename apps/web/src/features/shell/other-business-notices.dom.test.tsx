@@ -327,7 +327,7 @@ describe("the panel", () => {
 
     const banner = [...host.querySelectorAll('[role="alert"]')].map(words).join(" ");
     expect(closed).toBeNull();
-    expect(banner).toContain(`${ASSIGN_FAILED}, #${nora.number}`);
+    expect(banner).toContain(`${ASSIGN_FAILED} #${nora.number}`);
     expect(banner).toContain(JOB_CHANGED);
   });
 

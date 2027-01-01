@@ -1,6 +1,6 @@
 // What a page says in the place of what it could not read, or while it reads (B354).
 import { tokens } from "@jovi/shared";
-import { Button, FormNote, ProblemCard } from "@jovi/ui";
+import { Button, FormNote, GroupCard, LoadingRows, ProblemCard } from "@jovi/ui";
 import { StyleSheet, View } from "react-native";
 import { useIsNewLook } from "../../appearance";
 import { NotLoaded } from "./NotLoaded";
@@ -16,12 +16,23 @@ type Props = {
   retry?: { label: string; onPress: () => void } | undefined;
 };
 
+/** Every line that says we still read ends with three dots (a test over en.ts holds it). */
+const isReading = (text: string) => text.endsWith("…");
+
 export function ReadNote({ text, line, isError = false, isPage = false, retry }: Props) {
   const isNewLook = useIsNewLook();
   if (isNewLook && isPage && isError && retry) return <NotLoaded onRetry={retry.onPress} />;
-  // Only words while it reads: a line of its own is enough.
   if (isNewLook && (line || retry)) {
     return <ProblemCard isAnnounced title={text} body={line} action={retry} />;
+  }
+  if (isNewLook && isReading(text)) {
+    return (
+      <View accessible aria-busy aria-label={text}>
+        <GroupCard>
+          <LoadingRows rows={3} />
+        </GroupCard>
+      </View>
+    );
   }
   return (
     <View style={styles.note}>

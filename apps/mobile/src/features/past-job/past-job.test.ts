@@ -471,12 +471,12 @@ describe("Past job Money card (B316)", () => {
     expect(labels(rows)).toContain("Your share (70%)");
   });
 
-  it('Given the money call is loading, when Past job shows, then the Money card shows "Loading money" with no Try again', () => {
+  it('Given the money call is loading, when Past job shows, then the Money card shows "Loading money…" with no Try again', () => {
     const read = moneyRead(undefined, { isPending: true });
 
     const card = moneyCard(read);
 
-    expect(card).toEqual({ kind: "loading", message: "Loading money" });
+    expect(card).toEqual({ kind: "loading", message: "Loading money…" });
   });
 
   it('Given the money call fails (503 or no network), when the card shows, then it reads "Money didn\'t load" with "Try again", and Try again asks the API again', async () => {

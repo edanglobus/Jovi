@@ -236,7 +236,7 @@ describe("web Jobs, today in its parts", () => {
 });
 
 describe("web Jobs v4 rows", () => {
-  it(`Given a row, then it shows the customer over "Car key, 88 Elm St"; given no customer name, then "Car key, ${jobNumber(1042)}" over the address, and nothing under it when the address is null too`, async () => {
+  it(`Given a row, then it shows the customer over "Car key, 88 Elm St"; given no customer name, then "Car key ${jobNumber(1042)}" over the address, and nothing under it when the address is null too`, async () => {
     const noName = kevin({ customerName: null });
     const nothing = kevin({ customerName: null, address: null });
 
@@ -245,8 +245,8 @@ describe("web Jobs v4 rows", () => {
     const alone = cell(await showRow(nothing), "job");
 
     expect(full).toEqual(["Kevin Brooks", "Car key, 88 Elm St"]);
-    expect(withAddress).toEqual([`Car key, ${numberOf(noName)}`, "88 Elm St"]);
-    expect(alone).toEqual([`Car key, ${numberOf(nothing)}`]);
+    expect(withAddress).toEqual([`Car key ${numberOf(noName)}`, "88 Elm St"]);
+    expect(alone).toEqual([`Car key ${numberOf(nothing)}`]);
   });
 
   it('Given a late job, then its line is red "Today, 40 min late" from `lateSince`; at 65 minutes "1 h 5 min late", at 24 hours "1 day late"; on another day it starts with that day', async () => {
@@ -593,7 +593,7 @@ describe("web Jobs v4 permissions", () => {
 
     const row = await showRow(hidden);
 
-    expect(cell(row, "job")).toEqual([`Rekey, 2 locks, ${numberOf(hidden)}`]);
+    expect(cell(row, "job")).toEqual([`Rekey, 2 locks ${numberOf(hidden)}`]);
   });
 
   it('Given two businesses with `job.view_all`, then only the first is asked, as before; given none, then "No access to jobs" and nothing is asked', async () => {

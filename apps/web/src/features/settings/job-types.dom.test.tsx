@@ -134,12 +134,12 @@ describe("Job types, table", () => {
     expect(cells(HEATER)[2]).toMatch(/^0%\s*Own share$/);
   });
 
-  it("Given the table, then a line says techs with their own share keep it where a row says Business default", async () => {
+  it("Given the table, then a line says techs with their own share keep it and how much the usual one is", async () => {
     await show();
 
     const around = shown().replace(words(document.querySelector("table")), "");
     expect(around).toMatch(/techs? with their own share[^.]*keep/i);
-    expect(around).toContain("Business default");
+    expect(around).toContain("35%");
   });
 
   it("Given the list is loading, then a loading state shows; given it fails, then Try again reads it again", async () => {

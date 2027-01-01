@@ -121,7 +121,7 @@ describe.each([
   ["Tech busy", BUSY, openTechBusy],
   ["Cancel this job?", "Cancel this job?", openCancel],
   ["the parts check of a correction", "Parts cost more than the job", openParts],
-  ["the full size photo", "Rekey, 4 locks ·", openPhoto],
+  ["the full size photo", "Rekey, 4 locks #", openPhoto],
   ["Edit job's Tech busy", BUSY, openEditBusy],
 ])("%s open when the job is refused", (_name, check, open) => {
   it.each(REFUSALS)(

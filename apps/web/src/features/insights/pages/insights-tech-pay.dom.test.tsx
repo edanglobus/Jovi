@@ -336,12 +336,12 @@ afterEach(() => {
 });
 
 describe("payroll card", () => {
-  it('Given a tech pay answer, when the card shows, then it reads "What each tech earned", the subtitle "December 2026, Each tech\'s share from the percent split, after parts are paid back", and one row per tech: name, jobs, "$36,240.00", "$120.00", "$3,344.00"', async () => {
+  it('Given a tech pay answer, when the card shows, then it reads "What each tech earned", the subtitle "December 2026. Each tech\'s share from the percent split, after parts are paid back", and one row per tech: name, jobs, "$36,240.00", "$120.00", "$3,344.00"', async () => {
     await open();
 
     expect(cardText()).toContain("What each tech earned");
     expect(cardText()).toContain(
-      "December 2026, Their share of each job, after parts are paid back.",
+      "December 2026. Their share of each job, after parts are paid back.",
     );
     expect(rowOf("Dani")).toEqual(["Dani", "58", "$36,240.00", "$120.00", "$3,344.00"]);
     const techRows = rows().filter((cells) => /^\d+$/.test(cells[1] ?? "") && cells[0] !== "Total");
@@ -382,7 +382,7 @@ describe("payroll card", () => {
     await press(menuItem("October 2026"));
 
     expect(api.techPayAsked.at(-1)).toEqual({ businessId: A, month: "2026-10" });
-    expect(cardText()).toContain("October 2026, Each tech's share");
+    expect(cardText()).toContain("October 2026. Their share");
   });
 
   it("Given tech pay is loading, when the card shows, then skeleton rows show", async () => {

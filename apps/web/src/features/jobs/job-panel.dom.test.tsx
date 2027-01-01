@@ -489,7 +489,7 @@ describe("kept from today's drawer", () => {
     const resend = panelText();
     await press(inDialog("Cancel"));
 
-    expect(edit).toContain(`Edit job, ${numberOf(row)}`);
+    expect(edit).toContain(`Edit job ${numberOf(row)}`);
     expect(resend).toContain("Resend to");
     expect([afterEdit, title()]).toEqual(["Kevin Brooks", "Kevin Brooks"]);
     expect(sentTo("editJob")).toEqual([]);

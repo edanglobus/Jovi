@@ -53,7 +53,7 @@ describe("jobsGroup", () => {
 
     expect(group.items).toHaveLength(5);
     expect(group.note).toBe("4 more. Keep typing to find them.");
-    expect(group.items[0]).toMatchObject({ title: "Job #6", line: "Rekey #6" });
+    expect(group.items[0]).toMatchObject({ title: "Job #6", line: "Rekey, #6" });
   });
 
   it("Given the time zone is not known, or a job from a file, then no time is said", () => {

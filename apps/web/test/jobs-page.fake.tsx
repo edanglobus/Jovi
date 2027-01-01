@@ -390,7 +390,7 @@ export function badgeIn(scope: Element | null | undefined) {
   const dot = scope?.querySelector('[aria-hidden="true"][class*="-status-"]');
   const look = dot?.getAttribute("class") ?? "";
   return {
-    words: words(dot?.parentElement).split(", ")[0],
+    words: words(dot?.parentElement).split(" #")[0],
     tone: /-status-(success|warning|danger|info|neutral)\b/.exec(look)?.[1],
     hollow: !look.includes("bg-status-"),
   };

@@ -311,7 +311,7 @@ describe("history job number", () => {
 
     const row = historyRow(closed, ctx.timeZone);
 
-    expect(row.title).toBe(`AC service call, ${jobNumber(1042)}`);
+    expect(row.title).toBe(`AC service call ${jobNumber(1042)}`);
   });
 
   it("Given a tech, when their phone history lists jobs, then only their own jobs and numbers show (the API filters; the screen adds no other source)", () => {
@@ -329,8 +329,8 @@ describe("history job number", () => {
     expect(body).not.toHaveProperty("techIds");
     expect(rows.map((row) => row.id)).toEqual(own.items.map((one) => one.id));
     expect(rows.map((row) => row.title)).toEqual([
-      `Car lockout, ${jobNumber(1042)}`,
-      `Car lockout, ${jobNumber(1031)}`,
+      `Car lockout ${jobNumber(1042)}`,
+      `Car lockout ${jobNumber(1031)}`,
     ]);
   });
 });
