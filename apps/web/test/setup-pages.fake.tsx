@@ -349,7 +349,8 @@ export const invite = (name: string, parts: Partial<PendingInvite> = {}): Pendin
   channel: "email",
   techPercent: DEFAULT_TECH_PERCENT,
   sentAt: NOW,
-  expiresAt: "2026-12-30T15:00:00.000Z",
+  // A week from the real clock, which these pages read: a fixed day would end one day.
+  expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
   expired: false,
   ...parts,
 });
