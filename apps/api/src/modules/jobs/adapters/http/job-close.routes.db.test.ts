@@ -1469,7 +1469,7 @@ describe("tax on top of a job's price (B718)", () => {
 
     expect(sent.status, JSON.stringify(sent.body)).toBe(200);
     const text = email.sent.find((one) => one.subject.startsWith("Your receipt"))?.text ?? "";
-    expect(text).toContain("$108.25 paid");
+    expect(text).toContain("Total: $108.25");
     const link = new URL(/https?:\S+\/r\/\S+/.exec(text)?.[0] ?? "");
     const page = await (await app.request(link.pathname)).text();
     expect(page).toContain("Tax 8.25%");
