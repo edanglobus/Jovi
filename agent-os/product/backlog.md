@@ -883,7 +883,7 @@ B961 to B969 are left free for the new look.
 | B977 | Insights: real profit of a month, after monthly costs; the same number on web, phone and export                                                           | F9               | B974 | blocked | After the new look is released (B920)                     |
 | B978 | Price guide API: this business's usual price per job type from its own closed jobs (middle price, low to high, last 12 months); says nothing under 5 jobs | F9, F1           | B920 | blocked | After the new look is released (B920)                     |
 | B979 | Price guide on web and phone: one line under Price in New job and when closing ("Usually $120 to $180"); never fills the price by itself                  | F1, Web, Mobile  | B978 | blocked | After the new look is released (B920). Small design first |
-| B980 | Price list page: a price per job type, with the usual price beside it                                                                                     | F18, Web, Mobile | B978 | blocked | After the new look is released (B920)                     |
+| B980 | Price list page: a price per job type, with the usual price beside it                                                                                     | Web, Mobile      | B978 | blocked | After the new look is released (B920)                     |
 
 Rules for editing this file:
 
