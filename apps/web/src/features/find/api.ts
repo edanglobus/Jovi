@@ -5,6 +5,7 @@ import {
   FIND_JOBS_ASKED,
   searchCustomers,
   searchJobs,
+  searchJobsTable,
   valueOrThrow,
 } from "@jovi/shared";
 import { queryOptions, skipToken } from "@tanstack/react-query";
@@ -34,6 +35,41 @@ export const findCustomersQuery = (businessId: string, q: string | null) =>
             valueOrThrow(
               await getApi().call(searchCustomers, {
                 body: { businessId, q, limit: FIND_CUSTOMERS_ASKED },
+              }),
+            ),
+    gcTime: 0,
+  });
+
+/** Before anything is typed, or when nothing fits. */
+const LATEST_ASKED = 3;
+const NEEDING_ASKED = 3;
+
+export const latestCustomersQuery = (businessId: string | null) =>
+  queryOptions({
+    queryKey: ["find", "latest", businessId] as const,
+    queryFn:
+      businessId === null
+        ? skipToken
+        : async () =>
+            valueOrThrow(
+              await getApi().call(searchCustomers, {
+                body: { businessId, order: "last_job", limit: LATEST_ASKED },
+              }),
+            ),
+    gcTime: 0,
+  });
+
+/** The jobs that need the owner, as the top of Jobs has them. */
+export const needingJobsQuery = (businessId: string | null) =>
+  queryOptions({
+    queryKey: ["find", "needing", businessId] as const,
+    queryFn:
+      businessId === null
+        ? skipToken
+        : async () =>
+            valueOrThrow(
+              await getApi().call(searchJobsTable, {
+                body: { businessId, needsYou: true, limit: NEEDING_ASKED },
               }),
             ),
     gcTime: 0,

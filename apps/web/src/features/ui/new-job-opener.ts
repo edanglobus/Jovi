@@ -3,8 +3,8 @@ import { createContext, useContext } from "react";
 /** Who New job is opened for ("New job for this customer", B469). Never put in a URL. */
 export interface NewJobCustomer {
   businessId: string;
-  /** As the API sends it. */
-  phone: string;
+  /** As the API sends it, or as it was typed in Find; null: not known. */
+  phone: string | null;
   name: string | null;
   address: string | null;
 }

@@ -370,6 +370,12 @@ function Calendar({ look }: { look: "light" | "dark" }) {
       />
       <CalendarWeek
         isPlain
+        isFull
+        groupWords={{
+          done: (count) => `${count} done`,
+          jobs: (count) => `${count} jobs`,
+          more: (count) => `${count} more`,
+        }}
         label="December 22 to 28"
         days={DAYS.map(({ words: _, tone: _tone, ...one }, index) => ({
           ...one,

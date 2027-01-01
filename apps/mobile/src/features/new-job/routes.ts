@@ -4,17 +4,17 @@ import type { UnfinishedJob } from "./draft-store";
 
 /**
  * New job in one business: from Insights (B461), or from a customer card (B84) with the customer's phone,
- * name and address.
+ * name and address, or from Find with what was typed (B958).
  */
 export const newJobRoute = (
   businessId: string,
-  customer?: { phone: string; name: string | null; lastAddress: string | null },
+  customer?: { phone: string | null; name: string | null; lastAddress: string | null },
 ) =>
   ({
     pathname: "/new-job",
     params: {
       businessId,
-      phone: customer?.phone,
+      phone: customer?.phone ?? undefined,
       name: customer?.name ?? undefined,
       address: customer?.lastAddress ?? undefined,
     },

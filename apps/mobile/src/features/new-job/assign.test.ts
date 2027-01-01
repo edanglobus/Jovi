@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   assignFailedNote,
   createAssignFlow,
+  customerFromParams,
   draftFromSlot,
   draftOnOpen,
   overlapDialog,
@@ -353,6 +354,20 @@ describe("Permissions on New job", () => {
     expect(fromSlot.assignTo).toBeNull();
     expect(withoutSlot.phone).toBe(mikesJob.phone);
     expect(api.routes()).toEqual(["createJob"]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-28-1400-servlex-look (Find, nothing found, B958)
+describe("New job with what was typed in Find", () => {
+  it("Given only a name, then the draft has it and no phone; with none of the three, nothing is filled", () => {
+    const businesses = { [BUSINESS]: ["job.create"] };
+    const customer = customerFromParams({ businessId: BUSINESS, name: "Zoe" }, businesses);
+
+    expect(customerFromParams({ businessId: BUSINESS }, businesses)).toBeUndefined();
+    expect(draftOnOpen(mikesJob, { customer, canAssign: true })).toMatchObject({
+      customerName: "Zoe",
+      phone: "",
+    });
   });
 });
 

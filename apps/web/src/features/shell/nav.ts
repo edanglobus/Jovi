@@ -147,9 +147,10 @@ const SETTINGS_PAGES = [
 /** Every page of the menu, for Find (B911). */
 export function menuPages(
   businesses: BusinessActions,
-): Pick<NavSection, "path" | "icon" | "labelKey">[] {
-  const shown = visibleSections(businesses);
-  return shown.some(({ key }) => key === "settings") ? [...shown, ...SETTINGS_PAGES] : shown;
+): (Pick<NavSection, "path" | "icon" | "labelKey"> & { isInMenu: boolean })[] {
+  const shown = visibleSections(businesses).map((one) => ({ ...one, isInMenu: true }));
+  if (!shown.some(({ key }) => key === "settings")) return shown;
+  return [...shown, ...SETTINGS_PAGES.map((one) => ({ ...one, isInMenu: false }))];
 }
 
 export const toggleCollapsed = (collapsed: boolean): boolean => !collapsed;

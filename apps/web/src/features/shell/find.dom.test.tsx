@@ -73,7 +73,36 @@ const customers = [
     lastJob: { start: "2026-12-01T16:00:00Z", jobType: "Rekey" },
   },
 ];
-const fits = (body: Body) => "grace kim 2025550142".includes(body?.q?.toLowerCase() ?? "");
+/** The first two of Jobs: one has no tech, one is done and not paid. */
+const needing = [
+  {
+    ...jobs[0],
+    id: "need1",
+    status: "new",
+    customerName: "Dean Fox",
+    address: "43 Linden Ave, Springfield",
+    start: "2026-12-18T16:03:00Z",
+    day: "2026-12-18",
+    needsYou: "no_tech",
+    lateSince: null,
+    tech: null,
+    close: null,
+  },
+  {
+    ...jobs[0],
+    id: "need2",
+    status: "done",
+    customerName: "Carla Mendes",
+    day: "2026-12-17",
+    needsYou: "not_paid",
+    lateSince: null,
+    tech: null,
+    close: null,
+    notPaid: { totalCents: 18000 },
+  },
+];
+const fits = (body: Body) =>
+  body?.q === undefined || "grace kim 2025550142".includes(body.q.toLowerCase());
 
 let host: HTMLElement;
 let root: Root;
@@ -147,6 +176,8 @@ beforeEach(() => {
       const items = fits(body) ? jobs : [];
       return ok({ items, nextCursor: null, totals: [{ businessId: A, jobs: items.length }] });
     },
+    searchJobsTable: () =>
+      ok({ items: needing, nextCursor: null, groups: [], timeZone: "America/Chicago" }),
     searchCustomers: (body: Body) => {
       const items = fits(body) ? customers : [];
       return ok({ items, nextCursor: null, total: items.length });
@@ -237,22 +268,35 @@ describe("Find opens and closes", () => {
 });
 
 describe("What Find finds", () => {
-  it("Given nothing typed, then New job and the pages this person may open", async () => {
-    await mount({ held: ["job.view_all", "job.create", "business.manage"] });
+  it("Given nothing typed, then New job, the jobs that need the owner, the latest customers with their phone, and the pages the menu does not have", async () => {
+    await mount();
     await openByKeys();
+    await settle();
 
     expect(rows().map(words)).toEqual([
       "New job",
-      "Today",
-      "Calendar",
-      "Jobs",
-      "Settings",
+      "Dean Fox Rekey, 43 Linden Ave, 10:03 AM Needs a tech",
+      "Carla Mendes Rekey, $180 Not paid",
+      "Grace Kim 9 Meisel Ave, Springfield 202-555-0142",
       "Job types",
       "My account",
       "Appearance",
       "Help",
     ]);
-    expect(api.calls.filter(({ route }) => route.startsWith("search"))).toEqual([]);
+    expect(asked("searchJobsTable")[0]?.body).toMatchObject({ businessId: A, needsYou: true });
+    expect(asked("searchJobs")).toEqual([]);
+    await act(async () => (rows()[1] as HTMLElement).click());
+    expect(onGo).toHaveBeenCalledWith("/jobs?job=need1");
+  });
+
+  it("Given those can't be read, then New job and the pages are there, and nothing is said", async () => {
+    api.answers = {};
+    await mount();
+    await openByKeys();
+    await settle();
+
+    expect(rows().map(words)).toEqual(["New job", "Job types", "My account", "Appearance", "Help"]);
+    expect(words(box())).not.toContain("didn't load");
   });
 
   it("Given a name, then the job, the customer and New job for them, the typed part marked; Enter opens the job", async () => {
@@ -261,8 +305,8 @@ describe("What Find finds", () => {
     await type("gra");
 
     expect(rows().map(words)).toEqual([
-      `Grace Kim Rekey · 9 Meisel Ave · #${1042} 1:00 PM Accepted`,
-      "Grace Kim 202-555-0142 · 9 Meisel Ave · Rekey",
+      `Grace Kim Rekey, 9 Meisel Ave, #${1042} 1:00 PM Accepted`,
+      "Grace Kim 202-555-0142, 9 Meisel Ave, Rekey",
       "New job for Grace Kim",
     ]);
     expect(words(rows()[0]?.querySelector(".text-text-link"))).toBe("Gra");
@@ -291,7 +335,7 @@ describe("What Find finds", () => {
     await mount();
     await openByKeys();
     await type("202-555");
-    expect(asked("searchCustomers")[0]?.body).toMatchObject({ q: "202555" });
+    expect(asked("searchCustomers").at(-1)?.body).toMatchObject({ q: "202555" });
     await act(async () => (rows().at(-1) as HTMLElement).click());
     await settle(30);
 
@@ -321,14 +365,22 @@ describe("What Find finds", () => {
     expect(onGo).not.toHaveBeenCalled();
   });
 
-  it("Given nothing fits, then it says so and what can be typed", async () => {
+  it("Given nothing fits, then what was typed starts a new job, and the latest customers show", async () => {
     await mount();
     await openByKeys();
     await type("zzz");
 
     expect(words(box())).toContain(
-      'Nothing fits "zzz". Try a name, a phone number, a street or a job number.',
+      "Nothing fits “zzz”Try a street, or the last digits of a phone.",
     );
+    expect(rows().map(words)).toEqual([
+      "New job for “zzz” A new customer with this name",
+      "Grace Kim 9 Meisel Ave, Springfield 202-555-0142",
+    ]);
+    await act(async () => (rows()[0] as HTMLElement).click());
+    await settle(30);
+    expect(box()).toBeNull();
+    expect(words(document.querySelector('[role="dialog"]'))).toContain("New customer, zzz");
   });
 
   it("Given the jobs can't be read, then the customers show, with Try again", async () => {
@@ -367,7 +419,7 @@ describe("What Find finds", () => {
     await type("gra");
 
     expect(asked("searchJobs")).toEqual([]);
-    expect(rows().map(words)).toEqual(["New job"]);
+    expect(rows().map(words)).toEqual(["New job for “gra” A new customer with this name"]);
   });
 
   it("Given two businesses, then both searches ask the one whose jobs and customers the pages show", async () => {

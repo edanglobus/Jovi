@@ -1145,7 +1145,7 @@ export {
   type FeedbackState,
   type FeedbackSteps,
 } from "./feedback-steps";
-export { FIND_CUSTOMERS_ASKED, FIND_JOBS_ASKED, findAsk, foundJobs } from "./find";
+export { FIND_CUSTOMERS_ASKED, FIND_JOBS_ASKED, findAsk, foundJobs, newCustomerOf } from "./find";
 export { firstNameOf } from "./first-name";
 export {
   type DateFormat,
