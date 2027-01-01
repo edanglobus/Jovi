@@ -1408,11 +1408,14 @@ export {
 } from "./new-look";
 export { canRemoveNote, type NoteBy, noteBy } from "./next-time-note";
 export {
+  businessesToAsk,
+  jobsWithoutTech,
+  type NoticeGroupKey,
   type NoticeMark,
-  type NoticeTime,
+  noTechAsk,
   noticeGroups,
+  noticeGroupTexts,
   noticeMark,
-  noticeTimeTexts,
 } from "./notice-look";
 export { onTheWayText } from "./on-the-way-text";
 export {

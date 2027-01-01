@@ -69,7 +69,7 @@ export const needingJobsQuery = (businessId: string | null) =>
         : async () =>
             valueOrThrow(
               await getApi().call(searchJobsTable, {
-                body: { businessId, needsYou: true, limit: NEEDING_ASKED },
+                body: { businessId, needsYou: true, withUnpaid: true, limit: NEEDING_ASKED },
               }),
             ),
     gcTime: 0,

@@ -36,6 +36,8 @@ export interface InboxRow {
   /** The customer already had an open job when a tech added this one (B707). */
   hint?: string;
   unread: boolean;
+  /** One row for log ins on other devices: the new ones it stands for. */
+  logins?: readonly string[];
   notification: ClientListedNotification;
 }
 

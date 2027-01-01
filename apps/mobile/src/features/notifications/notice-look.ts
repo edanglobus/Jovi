@@ -1,6 +1,6 @@
 // The notices in the new look (B935, design/v4/servlex-look/21-today-colors-phone): in groups by time, each with the
 // icon and color of its kind, as on the web (B916).
-import { type NoticeTime, noticeGroups, noticeMark, type StepColor } from "@jovi/shared";
+import { type NoticeGroupKey, noticeGroups, noticeMark, type StepColor } from "@jovi/shared";
 import type { ListRowProps } from "@jovi/ui";
 import { t } from "../../i18n";
 import type { InboxRow } from "./inbox";
@@ -10,46 +10,77 @@ export interface NoticePart {
   /** Over the first of a group. */
   title?: string;
   titleStep?: StepColor;
-  time?: NoticeTime;
+  time?: NoticeGroupKey;
   isFirst: boolean;
   isLast: boolean;
 }
 
-/** Red is what just came, blue is today; older ones are calm. */
-const TITLE_STEPS: Record<NoticeTime, StepColor> = {
-  now: "late",
+/** Orange still needs the owner, blue is today; older ones are calm. */
+const TITLE_STEPS: Record<NoticeGroupKey, StepColor> = {
+  needsYou: "needsTech",
   today: "accepted",
   yesterday: "waiting",
   earlier: "waiting",
+  account: "waiting",
 };
 
 /** Today's look: one card of them all. */
 export const onePart = (rows: readonly InboxRow[]): NoticePart[] =>
   rows.map((row, index) => ({ row, isFirst: index === 0, isLast: index === rows.length - 1 }));
 
-export function noticeParts(rows: readonly InboxRow[], now: Date): NoticePart[] {
-  const withTime = rows.map((row) => ({ row, createdAt: row.notification.createdAt }));
-  return noticeGroups(withTime, now).flatMap(({ key, items }) =>
-    onePart(items.map(({ row }) => row)).map((part) => ({
+/** In their groups, each with its title over the first; the log ins are one row (B958). */
+export function noticeParts(
+  rows: readonly InboxRow[],
+  now: Date,
+  withoutTech: readonly string[] = [],
+): NoticePart[] {
+  const notices = rows.map((row) => {
+    const { category, jobId, businessId, createdAt } = row.notification;
+    return { row, category, jobId, businessId, createdAt };
+  });
+  return noticeGroups(notices, now, withoutTech).flatMap(({ key, items }) => {
+    const inGroup = items.map(({ row }) => row);
+    return onePart(key === "account" ? loginsRow(inGroup) : inGroup).map((part) => ({
       ...part,
       time: key,
       ...(part.isFirst && { title: t(`notifications.${key}`), titleStep: TITLE_STEPS[key] }),
-    })),
-  );
+    }));
+  });
+}
+
+/** The newest stands for all of them. */
+function loginsRow(logins: readonly InboxRow[]): InboxRow[] {
+  const [last] = logins;
+  if (!last) return [];
+  const line = logins.length > 1 ? "notifications.loginsLine" : "notifications.loginLine";
+  return [
+    {
+      ...last,
+      title: t("notifications.logins", { count: logins.length }),
+      subtitle: t(line, { time: last.time }),
+      unread: logins.some(({ unread }) => unread),
+      logins: logins.filter(({ unread }) => unread).map(({ id }) => id),
+    },
+  ];
 }
 
 /** Today's look has dots between the parts of a line. */
 const commas = (words: string): string => words.replaceAll(" · ", ", ");
 
 /** "Dana closed a job" over "Harbor Dental, $300, 10:35 AM". Under Yesterday the day is not said again. */
-export function noticeRow(row: InboxRow, time: NoticeTime | undefined) {
+export function noticeRow(row: InboxRow, time: NoticeGroupKey | undefined) {
   const { icon, color } = noticeMark(row.notification);
-  const words = [commas(row.subtitle), time === "yesterday" ? null : row.time, row.hint];
+  const words = [
+    commas(row.subtitle),
+    time === "yesterday" || row.logins ? null : row.time,
+    row.hint,
+  ];
   return {
     title: commas(row.title),
     line: words.filter(Boolean).join(", "),
     icon,
     iconColor: color,
-    news: { isNew: row.unread, word: t("notifications.isNew") },
+    // Assign stands at the end of one that needs the owner.
+    news: { isNew: row.unread && time !== "needsYou", word: t("notifications.isNew") },
   } satisfies ListRowProps;
 }

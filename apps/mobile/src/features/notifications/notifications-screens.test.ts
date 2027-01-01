@@ -680,7 +680,7 @@ describe("the new look", () => {
     list([notice(1), notice(2, { ...READ, category: "job_changed" })]);
     const inbox = await open(InboxRoute);
 
-    expect(inbox.parts("CardPart").map(({ title }) => title)).toEqual(["Now", undefined]);
+    expect(inbox.parts("CardPart").map(({ title }) => title)).toEqual(["Today", undefined]);
     expect(inbox.row("You have a new job offer")).toMatchObject({
       line: `Lockout, ${TIME}`,
       icon: "briefcase",

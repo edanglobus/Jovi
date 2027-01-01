@@ -1,10 +1,11 @@
 // The notifications panel's data: the first page of the list, each export row's export, and
 // Download (a fresh short-lived link, opened at once, then the row is marked read). B303.
-import { type ClientListedNotification, codeOf, isGoneCode } from "@jovi/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { businessesToAsk, type ClientListedNotification, codeOf, isGoneCode } from "@jovi/shared";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useBusinesses } from "../../auth";
+import { useIsNewLook } from "../../new-look";
 import { downloadLink, useBusinessDay } from "../../ui";
-import { markRead, readExport, readNotifications } from "../api";
+import { markRead, readExport, readJobsWithoutTech, readNotifications } from "../api";
 import {
   exportOf,
   exportRow,
@@ -50,6 +51,30 @@ export function useNotifications(open: boolean) {
             if (!readAll.isPending) readAll.mutate();
           }
         : null,
+  };
+}
+
+/** Jobs of these notices that nobody has now. A read that fails only leaves the notices under their day. */
+export function useJobsWithoutTech(items: readonly ClientListedNotification[]): string[] {
+  const businesses = useBusinesses();
+  return useQueries({
+    queries: businessesToAsk(items, businesses).map((businessId) => ({
+      queryKey: [...NOTIFICATIONS_KEY, "noTech", businessId],
+      queryFn: () => readJobsWithoutTech(businessId),
+      staleTime: 0,
+    })),
+    combine: (reads) => reads.flatMap(({ data }) => data ?? []),
+  });
+}
+
+/** The log ins as one row: a press marks them all read. */
+export function useReadLogins(logins: readonly ClientListedNotification[]) {
+  const client = useQueryClient();
+  return () => {
+    const news = logins.filter(({ readAt }) => readAt === null);
+    void Promise.allSettled(news.map(({ id }) => markRead(id))).then(() =>
+      client.invalidateQueries({ queryKey: LIST_KEY }),
+    );
   };
 }
 
@@ -105,9 +130,10 @@ export function useNotificationRow(item: ClientListedNotification) {
     onError: (error) =>
       isGoneCode(codeOf(error)) ? client.invalidateQueries({ queryKey: key }) : undefined,
   });
+  const isNewLook = useIsNewLook();
   const view: RowView =
     exportId === null
-      ? plainRow(item, Object.keys(businesses).length > 1, day.timeZone)
+      ? plainRow(item, Object.keys(businesses).length > 1, day.timeZone, isNewLook)
       : exportRow({
           saved: read.data,
           errorCode: read.error ? (codeOf(read.error) ?? "internal") : null,

@@ -12,7 +12,7 @@ import {
   type SavedExport,
 } from "@jovi/shared";
 import { t } from "../../i18n";
-import { jobHref, viewAllBusiness } from "../ui";
+import { centsText, jobHref, viewAllBusiness } from "../ui";
 
 // One locale until the web picks one per user.
 const LOCALE = "en-US";
@@ -48,11 +48,41 @@ function rowTitle(item: ClientListedNotification): string {
   return t(`notifications.says.${item.category}`);
 }
 
+/** What the customer paid, tax too, in the town's place; only for who may see it (the API decides). */
+const closedWords = ({ jobTitle, job, amountCents, taxCents }: ClientListedNotification) => [
+  jobTitle,
+  amountCents === null ? job?.area : centsText(amountCents + (taxCents ?? 0)),
+];
+
+/** "just now", "5 min ago", "on Dec 12". */
+export function agoText(createdAt: string, now: Date): string {
+  const ago = now.getTime() - new Date(createdAt).getTime();
+  if (ago < MINUTE_MS) return t("notifications.ago.now");
+  const time = timeText(createdAt, now);
+  return ago < DAY_MS
+    ? t("notifications.ago.time", { time })
+    : t("notifications.ago.date", { date: time });
+}
+
+/** Log ins on other devices, as one row (B958): null with none. The newest is first. */
+export function loginsRow(logins: readonly ClientListedNotification[], now: Date) {
+  const [last] = logins;
+  if (!last) return null;
+  const line = logins.length > 1 ? "notifications.loginsLine" : "notifications.loginLine";
+  return {
+    title: t("notifications.logins", { count: logins.length }),
+    line: t(line, { ago: agoText(last.createdAt, now) }),
+    time: timeText(last.createdAt, now),
+    isNew: logins.some(({ readAt }) => readAt === null),
+  };
+}
+
 /** A row with no button: what happened, then the job (its time by the business's clock), and the business for a person in several. */
 export function plainRow(
   item: ClientListedNotification,
   isInSeveral = false,
   timeZone: string | null = null,
+  isNewLook = false,
 ): RowView {
   const look = {
     locale: LOCALE,
@@ -62,9 +92,14 @@ export function plainRow(
   const added = item.category === "job_added" ? item.addedJob : null;
   return {
     title: rowTitle(item),
-    line: [...listedJobWords(item, look), isInSeveral ? item.businessName : null]
+    line: [
+      ...(isNewLook && item.category === "job_closed"
+        ? closedWords(item)
+        : listedJobWords(item, look)),
+      isInSeveral ? item.businessName : null,
+    ]
       .filter((words) => words)
-      .join(" · "),
+      .join(isNewLook ? ", " : " · "),
     download: false,
     ...(added?.customerHasOpenJob && { hint: t("notifications.hasOpenJob") }),
   };

@@ -1,6 +1,6 @@
 // The notification center (B74): one list across businesses, newest first.
 import { tokens } from "@jovi/shared";
-import { Badge, CardPart, FormNote, ListRow, TextLink } from "@jovi/ui";
+import { Badge, Button, CardPart, FormNote, ListRow, TextLink } from "@jovi/ui";
 import { router } from "expo-router";
 import { FlatList, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -13,7 +13,7 @@ import { NothingNew } from "../components/NothingNew";
 import { NotificationsPage } from "../components/NotificationsPage";
 import { OffBanner } from "../components/OffBanner";
 import { useExportFile } from "../hooks/use-export-file";
-import { useNotifications } from "../hooks/use-notifications";
+import { useJobsWithoutTech, useNotifications } from "../hooks/use-notifications";
 import { exportOpenWords, exportTapAction, type InboxRow, inboxRows, tapAction } from "../inbox";
 import { noticeParts, noticeRow, onePart } from "../notice-look";
 
@@ -33,6 +33,7 @@ export function InboxScreen() {
   const { bottom } = useSafeAreaInsets();
   const { query, list, view, markRead, markAllRead, didMarkFail } = useNotifications();
   const isNewLook = useIsNewLook();
+  const withoutTech = useJobsWithoutTech(isNewLook ? list : [], businesses);
   const now = new Date();
   const zone = phoneZone();
   const zones = useBusinessTimeZones([...new Set(list.map(({ businessId }) => businessId))]);
@@ -49,7 +50,13 @@ export function InboxScreen() {
   const openWords = open.data ? exportOpenWords(open.data) : null;
 
   /** What a press does; undefined when it would do nothing. */
-  const pressOf = ({ id, notification: n }: InboxRow): (() => void) | undefined => {
+  const pressOf = ({ id, notification: n, logins }: InboxRow): (() => void) | undefined => {
+    if (logins) {
+      return () => {
+        void markAllRead(logins);
+        router.push("/login-security");
+      };
+    }
     if (n.category === "export_ready") {
       const action = exportTapAction(n, n.exportId ? exportReads.get(n.exportId) : undefined);
       if (!action.markRead && !action.openExport) return undefined;
@@ -86,7 +93,7 @@ export function InboxScreen() {
       {openWords ? <FormNote announce>{openWords}</FormNote> : null}
       <FlatList
         style={styles.list}
-        data={isNewLook ? noticeParts(rows, now) : onePart(rows)}
+        data={isNewLook ? noticeParts(rows, now, withoutTech) : onePart(rows)}
         keyExtractor={({ row }) => row.id}
         contentContainerStyle={[styles.content, { paddingBottom: bottom + tokens.space[6] }]}
         ListEmptyComponent={
@@ -104,7 +111,13 @@ export function InboxScreen() {
           <View style={part.isFirst && index > 0 ? styles.nextGroup : undefined}>
             <CardPart {...part}>
               {isNewLook ? (
-                <ListRow {...noticeRow(row, part.time)} onPress={pressOf(row)} />
+                <ListRow
+                  {...noticeRow(row, part.time)}
+                  onPress={pressOf(row)}
+                  {...(part.time === "needsYou" && {
+                    end: <Assign row={row} markRead={markRead} />,
+                  })}
+                />
               ) : (
                 <ListRow
                   title={row.title}
@@ -118,6 +131,25 @@ export function InboxScreen() {
         )}
       />
     </NotificationsPage>
+  );
+}
+
+/** Right from the notice to who can take its job (B958). */
+function Assign({ row, markRead }: { row: InboxRow; markRead: (id: string) => Promise<void> }) {
+  const { jobId, businessId } = row.notification;
+  const press = () => {
+    if (row.unread) void markRead(row.id);
+    if (jobId) router.push({ pathname: "/who-takes-it/[jobId]", params: { jobId, businessId } });
+  };
+  return (
+    <Button
+      size="sm"
+      variant="soft"
+      aria-label={t("notifications.assignFor", { title: row.title })}
+      onPress={press}
+    >
+      {t("notifications.assign")}
+    </Button>
   );
 }
 
