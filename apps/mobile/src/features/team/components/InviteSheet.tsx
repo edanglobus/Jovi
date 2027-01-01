@@ -7,9 +7,8 @@ import {
   FormNote,
   GroupCard,
   type IconName,
-  Input,
+  InputRow,
   ListRow,
-  NoteBox,
   PhoneInput,
   Segmented,
   ShareChoices,
@@ -40,21 +39,27 @@ export function InviteSheet(props: Props) {
       {...(line && { lead: line })}
       action={{ ...head, onPress: flow.headPress }}
       bottomInset={bottom}
+      footer={
+        main || failed || note ? (
+          <>
+            {failed ? <FormNote tone="error">{failed}</FormNote> : null}
+            {main ? (
+              <Button
+                loading={main.loading}
+                loadingLabel={t("working.sending")}
+                disabled={main.disabled}
+                onPress={() => void flow.press()}
+              >
+                {main.label}
+              </Button>
+            ) : null}
+            {note ? <FormNote align="center">{note}</FormNote> : null}
+          </>
+        ) : undefined
+      }
     >
       <Fields view={view} flow={flow} />
-      {failed ? <FormNote tone="error">{failed}</FormNote> : null}
       <Ways view={view} flow={flow} />
-      {main ? (
-        <Button
-          loading={main.loading}
-          loadingLabel={t("working.sending")}
-          disabled={main.disabled}
-          onPress={() => void flow.press()}
-        >
-          {main.label}
-        </Button>
-      ) : null}
-      {note ? <FormNote align="center">{note}</FormNote> : null}
       {cancel ? (
         <>
           <TextLink
@@ -80,37 +85,53 @@ const EMAIL_FIELD = {
 } as const;
 
 function Fields({ view, flow }: PartProps) {
-  const { name, sendBy, contact, share, message } = view;
-  const ContactInput = contact?.kind === "email" ? Input : PhoneInput;
+  const { name, sendBy, contact, share, gets } = view;
   return (
     <>
-      {name ? (
-        <Input
-          label={name.label}
-          value={name.value}
-          onChangeText={flow.setName}
-          maxLength={INVITE_NAME_MAX}
-          autoCapitalize="words"
-          // Another person's name: the phone would offer the owner's own.
-          autoComplete="off"
-          {...(name.error && { error: name.error })}
-        />
+      {name || contact ? (
+        <GroupCard>
+          {name ? (
+            <InputRow
+              icon="user"
+              label={name.label}
+              placeholder={t("team.invite.name.placeholder")}
+              value={name.value}
+              onChangeText={flow.setName}
+              maxLength={INVITE_NAME_MAX}
+              autoCapitalize="words"
+              // Another person's name: the phone would offer the owner's own.
+              autoComplete="off"
+              error={name.error ?? undefined}
+            />
+          ) : null}
+          {contact ? <Contact key={contact.kind} contact={contact} flow={flow} /> : null}
+        </GroupCard>
       ) : null}
-      {sendBy ? <Segmented field {...sendBy} onValueChange={flow.pickChannel} /> : null}
-      {contact ? (
-        <ContactInput
-          key={contact.kind}
-          label={contact.label}
-          value={contact.value}
-          onChangeText={flow.setContact}
-          autoComplete="off"
-          {...(contact.kind === "email" ? EMAIL_FIELD : { countries: countryWords })}
-          {...(contact.error && { error: contact.error })}
-        />
-      ) : null}
+      {sendBy ? <Segmented field isRound {...sendBy} onValueChange={flow.pickChannel} /> : null}
       {share ? <ShareChoices {...share} onPick={flow.pickShare} onStep={flow.stepShare} /> : null}
-      {message ? <NoteBox title={message.title}>{message.body}</NoteBox> : null}
+      {gets ? <FormNote>{gets}</FormNote> : null}
     </>
+  );
+}
+
+type ContactProps = { contact: NonNullable<InviteView["contact"]>; flow: InviteFlow };
+
+function Contact({ contact, flow }: ContactProps) {
+  const { kind, label, value, error } = contact;
+  const field = { label, value, onChangeText: flow.setContact, autoComplete: "off" } as const;
+  if (kind === "email") {
+    return <InputRow icon="mail" {...field} {...EMAIL_FIELD} error={error ?? undefined} />;
+  }
+  // The placeholder is a US number; another country's code stands in the value.
+  const isUs = !value.startsWith("+");
+  return (
+    <PhoneInput
+      isRow
+      {...field}
+      countries={countryWords}
+      {...(isUs && { placeholder: t("team.invite.phone.placeholder") })}
+      {...(error && { error })}
+    />
   );
 }
 

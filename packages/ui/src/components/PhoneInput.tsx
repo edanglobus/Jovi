@@ -8,6 +8,7 @@ import { useColors } from "../look";
 import { CountrySheet, type CountryWords } from "./CountrySheet";
 import { Icon } from "./Icon";
 import { Input, type InputProps } from "./Input";
+import { InputRow } from "./InputRow";
 import { DimmingPressable } from "./PressArea";
 
 export type PhoneInputProps = Omit<
@@ -17,11 +18,13 @@ export type PhoneInputProps = Omit<
   onChangeText: (value: string) => void;
   /** Numbers of every country. The value then may be "+972 50-123-4567"; a US one has no code. */
   countries?: CountryWords;
+  /** A row of a GroupCard, as an InputRow, not a box of its own. */
+  isRow?: boolean;
 };
 
-export function PhoneInput({ onChangeText, countries, ...props }: PhoneInputProps) {
+export function PhoneInput({ onChangeText, countries, isRow = false, ...props }: PhoneInputProps) {
   if (countries) {
-    return <AnyCountry {...props} onChangeText={onChangeText} countries={countries} />;
+    return <AnyCountry {...props} {...{ onChangeText, countries, isRow }} />;
   }
   return (
     <Input
@@ -33,28 +36,34 @@ export function PhoneInput({ onChangeText, countries, ...props }: PhoneInputProp
   );
 }
 
-type AnyCountryProps = PhoneInputProps & { countries: CountryWords };
+type AnyCountryProps = PhoneInputProps & { countries: CountryWords; isRow: boolean };
 
-function AnyCountry({ onChangeText, countries, value = "", ...props }: AnyCountryProps) {
+function AnyCountry({ onChangeText, countries, isRow, value = "", ...props }: AnyCountryProps) {
   const [open, setOpen] = useState(false);
   const { code, number } = splitPhone(value);
+  const { label, error, hint, placeholder, autoComplete } = props;
+  const field = {
+    value: number,
+    keyboardType: "phone-pad",
+    ltr: true,
+    onChangeText: (text: string) => onChangeText(joinPhone(code, text)),
+    start: (
+      <CodeButton
+        code={code}
+        label={countries.label}
+        disabled={props.disabled ?? false}
+        isRow={isRow}
+        onPress={() => setOpen(true)}
+      />
+    ),
+  } as const;
   return (
     <>
-      <Input
-        {...props}
-        value={number}
-        keyboardType="phone-pad"
-        ltr
-        onChangeText={(text) => onChangeText(joinPhone(code, text))}
-        start={
-          <CodeButton
-            code={code}
-            label={countries.label}
-            disabled={props.disabled ?? false}
-            onPress={() => setOpen(true)}
-          />
-        }
-      />
+      {isRow ? (
+        <InputRow icon="phone" {...{ label, error, hint, placeholder, autoComplete }} {...field} />
+      ) : (
+        <Input {...props} {...field} />
+      )}
       <CountrySheet
         visible={open}
         code={code}
@@ -69,9 +78,15 @@ function AnyCountry({ onChangeText, countries, value = "", ...props }: AnyCountr
   );
 }
 
-type CodeButtonProps = { code: string; label: string; disabled: boolean; onPress: () => void };
+type CodeButtonProps = {
+  code: string;
+  label: string;
+  disabled: boolean;
+  isRow: boolean;
+  onPress: () => void;
+};
 
-function CodeButton({ code, label, disabled, onPress }: CodeButtonProps) {
+function CodeButton({ code, label, disabled, isRow, onPress }: CodeButtonProps) {
   const colors = useColors();
   // The chevron points to the start in right-to-left, so it turns the other way to point down.
   const turn = I18nManager.isRTL ? "-90deg" : "90deg";
@@ -82,7 +97,8 @@ function CodeButton({ code, label, disabled, onPress }: CodeButtonProps) {
       aria-disabled={disabled}
       disabled={disabled}
       onPress={onPress}
-      className="min-h-11 flex-row items-center gap-1 border-e border-border-default ps-4 pe-2.5"
+      className={`flex-row items-center gap-1 ${isRow ? "min-h-7" : "min-h-11 border-e border-border-default ps-4 pe-2.5"}`}
+      hitSlop={isRow ? 8 : undefined}
     >
       <Text className="font-sans text-[16px] text-text-primary">{`+${code}`}</Text>
       <View aria-hidden style={{ transform: [{ rotate: turn }] }}>

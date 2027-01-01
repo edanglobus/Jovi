@@ -83,19 +83,22 @@ function contactView({ channel, phone, email, errors }: InviteState) {
   } as const;
 }
 
-function shareView({ name, share, percent }: InviteState, { defaultPercent }: Facts) {
+/** The real number first (B958). */
+export const followWords = (percent: number | null) => ({
+  label:
+    percent === null ? t("team.invite.defaultUnread") : t("team.invite.defaultOf", { percent }),
+  detail: t("team.invite.defaultHint"),
+});
+
+function shareView({ share, percent }: InviteState, { defaultPercent }: Facts) {
   return {
     label: t("team.invite.share"),
     follow: {
-      label: t("team.invite.default"),
-      detail:
-        defaultPercent === null
-          ? t("team.invite.defaultUnread")
-          : t("team.invite.defaultOf", { percent: defaultPercent }),
+      ...followWords(defaultPercent),
       picked: share === "follow",
     },
     custom: {
-      label: t("team.invite.customFor", { name: firstName(name) || t("team.invite.them") }),
+      label: t("team.invite.custom"),
       hint: t("team.invite.customHint"),
       picked: share === "custom",
       percent: percent ?? defaultPercent ?? DEFAULT_TECH_PERCENT,
@@ -105,21 +108,12 @@ function shareView({ name, share, percent }: InviteState, { defaultPercent }: Fa
   };
 }
 
-/** What goes out, with no real link: there is none yet. */
-function messageView(channel: InviteChannel, business: string | null) {
-  if (channel !== "email") {
-    return {
-      title: t("team.invite.messageTitle"),
-      body: inviteMessage(business, t("team.invite.messageLink")),
-    };
-  }
-  return {
-    title: t("team.invite.emailTitle"),
-    body:
-      business === null
-        ? t("team.invite.emailNoName")
-        : t("team.invite.emailMessage", { business }),
-  };
+/** What they get, with no real link: there is none yet. */
+function getsView(channel: InviteChannel, business: string | null) {
+  const days = INVITE_DAYS;
+  const by = channel === "email" ? "Email" : "Message";
+  if (business === null) return t(`team.invite.gets${by}NoName`, { days });
+  return t(`team.invite.gets${by}`, { business, days });
 }
 
 type Way = { key: WayKey; label: string; disabled: boolean };
@@ -160,11 +154,8 @@ function formStep(state: InviteState, facts: Facts) {
     sendBy: sendByView(state),
     contact: contactView(state),
     share: shareView(state, facts),
-    message: messageView(channel, facts.businessName),
+    gets: getsView(channel, facts.businessName),
     main: { label: t(`team.open.${channel}`), loading: busy !== null, disabled: false },
-    note: t(channel === "email" ? "team.invite.noteEmail" : "team.invite.note", {
-      days: INVITE_DAYS,
-    }),
   };
 }
 
@@ -220,7 +211,8 @@ interface Parts {
   sendBy: ReturnType<typeof sendByView> | null;
   contact: ReturnType<typeof contactView> | null;
   share: ReturnType<typeof shareView> | null;
-  message: ReturnType<typeof messageView> | null;
+  /** Under the share: what the tech gets. */
+  gets: string | null;
   person: { name: string; line: string } | null;
   ways: ReturnType<typeof waysView>;
   main: { label: string; loading: boolean; disabled: boolean } | null;
@@ -239,7 +231,7 @@ export function inviteView(state: InviteState, facts: Facts): Parts & Pick<Invit
     sendBy: null,
     contact: null,
     share: null,
-    message: null,
+    gets: null,
     person: null,
     ways: [],
     main: null,

@@ -22,6 +22,8 @@ export type InputRowProps = Omit<
   hint?: string | undefined;
   /** Error text under the value; the row turns red. */
   error?: string | undefined;
+  /** Before the value, on its line: a country's code. */
+  start?: ReactNode;
   /** At the end of the row, e.g. a "Change" link. */
   end?: ReactNode;
   /** Emails, phones and amounts read left to right in every language. */
@@ -43,6 +45,7 @@ export function InputRow({
   labelNote,
   hint,
   error,
+  start,
   end,
   ltr = false,
   multiline = false,
@@ -75,7 +78,8 @@ export function InputRow({
         >
           {words}
         </Text>
-        <View style={ltr ? LTR : undefined}>
+        <View className="flex-row items-center gap-2" style={ltr ? LTR : undefined}>
+          {start}
           {/* Size without line height: iOS draws a one-line field with a line height too low. */}
           <TextInput
             {...props}
@@ -91,7 +95,7 @@ export function InputRow({
               setFocused(false);
               onBlur?.(event);
             }}
-            className="min-h-7 min-w-0 p-0 font-sans text-[16px] font-[500] text-text-primary"
+            className="min-h-7 min-w-0 flex-1 p-0 font-sans text-[16px] font-[500] text-text-primary"
             // Android centers more than one line; an iPhone starts at the top.
             style={multiline ? TOP : undefined}
           />

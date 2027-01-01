@@ -157,7 +157,7 @@ const readSms = (address: string | undefined) => {
 };
 
 describe("form", () => {
-  it("Given the form opens, then it has Name, Send it by with Text picked, Mobile phone and Tech share with Business default picked", async () => {
+  it("Given the form opens, then it has Name, Send it by with Text picked, Mobile phone and What they keep with the real number picked", async () => {
     const { flow, sent } = await setUp();
 
     const view = flow.view();
@@ -170,12 +170,12 @@ describe("form", () => {
       sendBy: { label: "Send it by", value: "text" },
       contact: { kind: "phone", label: "Mobile phone", value: "", error: null },
       share: {
-        label: "Tech share",
-        follow: { label: "Business default", picked: true },
-        custom: { label: "Only for them", picked: false },
+        label: "What they keep",
+        follow: { detail: "The same as the other techs", picked: true },
+        custom: { label: "Another share", hint: "Only for this tech", picked: false },
       },
       main: { label: "Open Messages", loading: false },
-      note: "You press send. The link works once, for 7 days.",
+      note: null,
       cancel: null,
     });
     expect(view.sendBy?.options).toEqual([
@@ -190,17 +190,16 @@ describe("form", () => {
     const { flow } = await setUp();
     const shown = (channel: InviteChannel) => {
       flow.pickChannel(channel);
-      const { contact, main, note } = flow.view();
-      return [contact?.kind, contact?.label, main?.label, note];
+      const { contact, main } = flow.view();
+      return [contact?.kind, contact?.label, main?.label];
     };
 
     const views = (["email", "text", "whatsapp"] as const).map(shown);
 
-    const pressThere = "You press send. The link works once, for 7 days.";
     expect(views).toEqual([
-      ["email", "Email", "Send email invite", "The link works once, for 7 days."],
-      ["phone", "Mobile phone", "Open Messages", pressThere],
-      ["phone", "Mobile phone", "Open WhatsApp", pressThere],
+      ["email", "Email", "Send email invite"],
+      ["phone", "Mobile phone", "Open Messages"],
+      ["phone", "Mobile phone", "Open WhatsApp"],
     ]);
   });
 
@@ -242,12 +241,12 @@ describe("form", () => {
     },
   );
 
-  it('Given a 40% default, then Business default reads "40% of each job, after parts"; given it can\'t be read, then there is no number', async () => {
+  it('Given a 40% default, then the first choice reads "40% of each job, after parts"; given it can\'t be read, then there is no number', async () => {
     const forty = await setUp({}, { defaultPercent: 40 });
     const unread = await setUp({}, { defaultPercent: null });
 
-    expect(forty.flow.view().share?.follow.detail).toBe("40% of each job, after parts");
-    expect(unread.flow.view().share?.follow.detail).toBe("Of each job, after parts");
+    expect(forty.flow.view().share?.follow.label).toBe("40% of each job, after parts");
+    expect(unread.flow.view().share?.follow.label).toBe("Of each job, after parts");
   });
 
   it.each([
@@ -255,7 +254,7 @@ describe("form", () => {
     [41, 6],
     [100, 80],
   ])(
-    'Given Business default, when sent, then no `techPercent` is sent; given "Only for Luis" stepped to 0, 41 or 100, then that whole number is, never under 0 or over 100 (%i)',
+    'Given the business\'s share, when sent, then no `techPercent` is sent; given "Another share" stepped to 0, 41 or 100, then that whole number is, never under 0 or over 100 (%i)',
     async (percent, steps) => {
       const byDefault = await ready(byText);
       const own = await setUp({ createInvite: [made(1, byText)] });
@@ -269,24 +268,27 @@ describe("form", () => {
       expect(byDefault.bodies("createInvite")).toEqual([
         { businessId: BUSINESS, name: "Luis Perez", channel: "text", phone: LUIS_PHONE },
       ]);
-      expect(custom).toMatchObject({ label: "Only for Luis", picked: true, percent });
+      expect(custom).toMatchObject({ label: "Another share", picked: true, percent });
       expect(follow?.picked).toBe(false);
       expect(own.bodies("createInvite")).toMatchObject([{ techPercent: percent }]);
     },
   );
 
-  it('Given Bright Home Services, then the message box names the business and Servlex, and no person, percent or link; given the name can\'t be read, then "Join our team on Servlex"', async () => {
+  it("Given Bright Home Services, then it says what the tech gets, with the business and no percent or link; given the name can't be read, then without it", async () => {
     const { flow } = await setUp();
     const nameless = await setUp({}, { businessName: null });
     fill(flow, "text");
 
-    const box = flow.view().message;
+    const byText = flow.view().gets;
     flow.pickChannel("email");
-    const forEmail = flow.view().message;
 
-    expect(box).toEqual({ title: "Message, ready to send", body: `${MESSAGE} your join link` });
-    expect(forEmail?.body).toBe("Join Bright Home Services on Servlex, with a Join button");
-    expect(nameless.flow.view().message?.body).toBe("Join our team on Servlex: your join link");
+    expect(byText).toBe(
+      "They get: “Bright Home Services invited you to join the team on Servlex”, with a link that works once, for 7 days.",
+    );
+    expect(flow.view().gets).toBe(
+      "They get an email: “Join Bright Home Services on Servlex”, with a button that works once, for 7 days.",
+    );
+    expect(nameless.flow.view().gets).toContain("They get: “Join our team on Servlex”");
   });
 });
 
@@ -519,7 +521,7 @@ describe("ready", () => {
       person: { name: "Luis Perez", line: "Waiting to join · works until Dec 29" },
       main: { label: "Invite another tech" },
     });
-    expect([view.name, view.contact, view.share, view.message]).toEqual([null, null, null, null]);
+    expect([view.name, view.contact, view.share, view.gets]).toEqual([null, null, null, null]);
     expect(drawn()).not.toMatch(/\bsent\b/i);
   });
 
