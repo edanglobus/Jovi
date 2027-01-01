@@ -13,7 +13,7 @@ description: Use to commit and open a pull request - branch name, Conventional C
    checks. Never `--no-verify`
 4. Push: `git push -u origin HEAD`
 5. Open the PR **into `pre-develop`, as a draft** (it runs only the light checks). Title = the Conventional Commit, 72 characters at most
-   (`echo "$TITLE" | pnpm exec commitlint`; editing it later does not re-run CI). Fill `.github/pull_request_template.md`:
+   (`echo "$TITLE" | pnpm exec commitlint`; editing it later does not re-run CI; backlog rows alone are `docs(agents)`). Fill `.github/pull_request_template.md`:
    - `Spec: agent-os/specs/<folder>` for `feat` and `fix` (CI checks it)
    - How you tested, screenshots for UI, and "Context updates" from the retro
 6. All done and `pnpm verify` green? Mark it ready (`pulls/<n>/ccr/ready_for_review`): now every check it
