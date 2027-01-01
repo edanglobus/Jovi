@@ -1,4 +1,5 @@
-// Web Avatar (Figma 287:36): initials on a soft tint that stays the same for a person.
+// Web Avatar (Figma 287:36): initials on a soft tint that stays the same for a person. In the Servlex look they are
+// gray: color there is only for a job's step.
 import { initialsOf } from "@jovi/shared";
 import type { HTMLAttributes } from "react";
 import { cn } from "./cn";
@@ -41,6 +42,7 @@ export function Avatar({ name, size = "md", className, ...props }: AvatarProps) 
         "inline-flex shrink-0 select-none items-center justify-center rounded-full font-sans",
         SIZES[size],
         tintOf(name),
+        "look:bg-border-default look:text-text-secondary",
         className,
       )}
       {...props}

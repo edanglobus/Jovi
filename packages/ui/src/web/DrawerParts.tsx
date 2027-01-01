@@ -312,7 +312,14 @@ export function DrawerLines({
 export type DrawerMoneyRow = { key: string; title: string; line: string; amount: string };
 
 /** Jobs or amounts, one under the other: what it is over a line about it, and the money at the end. */
-export function DrawerMoneyRows({ rows }: { rows: DrawerMoneyRow[] }) {
+export function DrawerMoneyRows({
+  rows,
+  total,
+}: {
+  rows: DrawerMoneyRow[];
+  /** The last row, bold: what the rows add up to. */
+  total?: { title: string; amount: string } | undefined;
+}) {
   return (
     <ul className="m-0 list-none p-0">
       {rows.map(({ key, title, line, amount }) => (
@@ -329,6 +336,12 @@ export function DrawerMoneyRows({ rows }: { rows: DrawerMoneyRow[] }) {
           </span>
         </li>
       ))}
+      {total ? (
+        <li className="m-0 flex items-center gap-4 border-0 border-t border-solid border-border-default py-2.5 text-body-small font-[600] text-text-primary">
+          <span className="min-w-0 flex-1 wrap-anywhere">{total.title}</span>{" "}
+          <span className="text-body whitespace-nowrap tabular-nums">{total.amount}</span>
+        </li>
+      ) : null}
     </ul>
   );
 }

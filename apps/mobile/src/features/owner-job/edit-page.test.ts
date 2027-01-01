@@ -124,7 +124,12 @@ describe("Edit job", () => {
   // B957, picture 09
   it("Given the new look, when Starts is pressed, then the day's hours show with who is free, and the picked one is saved", async () => {
     look.isNew = true;
-    const { page, api } = await openEdit();
+    const { page, api } = await openEdit(
+      {},
+      {
+        editJob: () => good({ job: {}, techNotified: false }),
+      },
+    );
 
     await page.press("Starts");
     const sheet = page.parts("BottomSheet")[0]?.title;

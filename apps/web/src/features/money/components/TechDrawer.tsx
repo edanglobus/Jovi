@@ -1,58 +1,11 @@
 import type { Balance } from "@jovi/shared";
 import { Button, Drawer, DrawerAmount, DrawerNote, DrawerSection } from "@jovi/ui/web";
 import { personName, t } from "../../../i18n";
-import { ErrorState, LoadingState } from "../../ui";
 import type { LinesView } from "../hooks/use-money";
 import type { SettleView } from "../hooks/use-settle";
 import { amountText, techLabel } from "../money";
-import { LineList } from "./LineList";
 import { SettleConfirm } from "./SettleConfirm";
-
-function Lines({
-  lines,
-  timeZone,
-  balanceCents,
-  hasPrimary,
-}: {
-  lines: LinesView;
-  timeZone: string;
-  balanceCents: number;
-  /** Settle up or the confirm step shows its primary button. */
-  hasPrimary: boolean;
-}) {
-  if (lines.state === "loading") return <LoadingState label={t("money.lines.loading")} />;
-  if (lines.state === "error") {
-    return (
-      <ErrorState
-        title={t("money.lines.error")}
-        onRetry={lines.onRetry}
-        retryVariant={hasPrimary ? "secondary" : "primary"}
-      />
-    );
-  }
-  if (lines.entries.length === 0) return null;
-  return (
-    <DrawerSection title={t("money.lines.title")}>
-      <LineList entries={lines.entries} timeZone={timeZone} balanceCents={balanceCents} />
-      {lines.state === "more_failed" ? (
-        <DrawerNote
-          role="alert"
-          action={
-            <Button variant="secondary" size="sm" onClick={() => lines.onMore()}>
-              {t("ui.error.retry")}
-            </Button>
-          }
-        >
-          {t("money.lines.moreError")}
-        </DrawerNote>
-      ) : lines.hasMore ? (
-        <Button variant="tertiary" size="sm" onClick={() => lines.onMore()}>
-          {t("money.lines.more")}
-        </Button>
-      ) : null}
-    </DrawerSection>
-  );
-}
+import { TechLines } from "./TechLines";
 
 /** One tech beside the table: who owes whom, the jobs behind it, and Settle up with its confirm step. */
 export function TechDrawer({
@@ -107,7 +60,7 @@ export function TechDrawer({
           <SettleConfirm words={words} settle={settle} canSend={canSend} />
         ) : null}
       </DrawerSection>
-      <Lines
+      <TechLines
         lines={lines}
         timeZone={timeZone}
         balanceCents={tech.balanceCents}

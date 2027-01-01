@@ -36,7 +36,7 @@ describe("Removed person on phone money", () => {
     const dialog = settleDialog(dani);
 
     expect(title).toBe("Removed person");
-    expect(dialog.title).toBe("Removed person gives you $416.50");
+    expect(dialog.title).toBe("Removed person owes you $416.50");
     expect(dialog.body).toContain("Removed person");
     expect(dialog.body).not.toContain("Former tech");
   });

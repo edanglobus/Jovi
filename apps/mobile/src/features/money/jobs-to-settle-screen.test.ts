@@ -419,7 +419,7 @@ describe("Settle up and Mark paid", () => {
     const sentBefore = api.asked("closeSettlement").length;
     await page.press("Dani paid me $310.00");
 
-    expect(asked).toContain("Dani gives you | $310.00");
+    expect(asked).toContain("Dani owes you | $310.00");
     expect(sentBefore).toBe(0);
     expect(api.asked("closeSettlement")).toEqual([
       {
@@ -647,7 +647,7 @@ describe("a check that is open when the list gets old", () => {
       api.routes.getJobsToSettle = () => good(now);
       await readAgain();
 
-      expect(asked).toContain("Dani gives you | $310.00");
+      expect(asked).toContain("Dani owes you | $310.00");
       expect(couldSend).toBe(false);
       expect(isOn(page, "Dani paid me $310.00")).toBe(true);
     },

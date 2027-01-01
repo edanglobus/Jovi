@@ -141,12 +141,18 @@ function signed(cents: number, balanceCents: number): string {
   return `${cents > 0 ? "+" : MINUS}${money(cents)}`;
 }
 
-/** "They took $140 cash, keep $49"; null when the money doesn't say it plainly. */
-function reasonOf(pay: LinePay | null | undefined): string | null {
+/** "They took $140 cash, keep $49", or with a first name "Dana took $140 in cash, keeps $49"; null when the money doesn't say it plainly. */
+function reasonOf(pay: LinePay | null | undefined, first: string | null): string | null {
   if (!pay || pay.paidCents <= 0 || pay.techShareCents < 0) return null;
   const short = (cents: number) =>
     formatMoney(cents as Cents, undefined, undefined, { trimZeroCents: true });
   const words = { paid: short(pay.paidCents), kept: short(pay.techShareCents) };
+  if (first !== null) {
+    const named = { ...words, name: first };
+    if (pay.paidTo === "business") return t("money.lines.named.youWerePaid", named);
+    const how = pay.paymentMethod === "cash" ? "tookCash" : "took";
+    return t(`money.lines.named.${how}`, named);
+  }
   if (pay.paidTo === "business") return t("money.lines.youWerePaid", words);
   return t(
     pay.paymentMethod === "cash" ? "money.lines.theyTookCash" : "money.lines.theyTook",
@@ -162,6 +168,7 @@ export function lineOf(
   entry: LedgerEntry & Partial<ListedLedgerEntry>,
   timeZone: string,
   balanceCents = 0,
+  first: string | null = null,
 ): LedgerLine {
   const amount = signed(entry.cents, balanceCents);
   const date = day(entry.createdAt, timeZone);
@@ -171,7 +178,11 @@ export function lineOf(
       ? t("money.lines.numbered", { type: jobTypeName, number: jobNumber })
       : (jobTypeName ?? null);
   if (entry.kind === "job") {
-    return { title: type ?? t("money.lines.job"), detail: reasonOf(entry.pay) ?? date, amount };
+    return {
+      title: type ?? t("money.lines.job"),
+      detail: reasonOf(entry.pay, first) ?? date,
+      amount,
+    };
   }
   return {
     title: t("money.lines.correction"),

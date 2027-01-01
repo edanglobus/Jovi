@@ -189,7 +189,7 @@ describe("settling", () => {
       shortName: "Mike R.",
     });
     expect([words.title, words.shortConfirm]).toEqual([
-      "Mike R. gives you $1.00",
+      "Mike R. owes you $1.00",
       "Mike R. paid me",
     ]);
   });
@@ -204,9 +204,9 @@ describe("settling", () => {
 
   it("Given the sheet, then its title has the amount and the button is short", () => {
     const owes = settleDialog({ techName: "Mike Reyes", balanceCents: -83475 });
-    expect([owes.title, owes.shortConfirm]).toEqual(["Mike gives you $834.75", "Mike paid me"]);
+    expect([owes.title, owes.shortConfirm]).toEqual(["Mike owes you $834.75", "Mike paid me"]);
     const owed = settleDialog({ techName: "Chris Lane", balanceCents: 17600 });
-    expect([owed.title, owed.shortConfirm]).toEqual(["You give Chris $176.00", "I paid Chris"]);
+    expect([owed.title, owed.shortConfirm]).toEqual(["You owe Chris $176.00", "I paid Chris"]);
   });
 });
 

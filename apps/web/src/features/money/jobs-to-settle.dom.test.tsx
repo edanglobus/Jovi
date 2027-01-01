@@ -480,7 +480,7 @@ describe("Settle up and Mark paid", () => {
     const sentBefore = sentTo("closeSettlement").length;
     await press(button("Dani paid me $310.00"));
 
-    expect(asked).toContain("Dani gives you $310.00");
+    expect(asked).toContain("Dani owes you $310.00");
     expect(sentBefore).toBe(0);
     expect(sentTo("closeSettlement").map((one) => one.input)).toEqual([
       {
@@ -617,7 +617,7 @@ describe("another business", () => {
     const left = button("Dani paid me $310.00");
     if (left) await press(left);
 
-    expect(asked).toContain("Dani gives you $310.00");
+    expect(asked).toContain("Dani owes you $310.00");
     expect(left).toBeUndefined();
     expect(sentTo("closeSettlement")).toEqual([]);
     expectOnlyB();
@@ -666,7 +666,7 @@ describe("another business", () => {
     await wait(100);
 
     expect(canConfirm).toBe(true);
-    expect(shown()).toContain("Zoe gives you $7.00");
+    expect(shown()).toContain("Zoe owes you $7.00");
     expectOnlyB();
   });
 });
@@ -737,7 +737,7 @@ describe("a refusal (B566)", () => {
         api.answers.getJobsToSettle = answer;
       });
 
-      expect(held).toContain("Dani gives you $310.00");
+      expect(held).toContain("Dani owes you $310.00");
       expect(held).toContain("Dani");
       expect(left).toBeNull();
       expect(seenSince(["Dani", "$310.00"])).toEqual([]);

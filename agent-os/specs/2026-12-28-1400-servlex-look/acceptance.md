@@ -363,7 +363,7 @@ Pictures `21-today-colors-phone.webp` ("Money", "Tech, money", "Tech, my month")
 - [x] Given a tech's line is pressed, then their page opens as today; given no right to settle, then no line has Settle; given old numbers, then Settle does nothing
 - [x] Given the settle-up day is known, then one line under the groups says it
 - [x] Given customers who didn't pay, then a red group says how many jobs, their sum and how long the longest waits, and opens Jobs to settle; with none, Jobs to settle is a plain line
-- [x] Given Settle is pressed, then the sheet is titled "Mike gives you $834.75", shows why line by line ("Mike took $150, keeps $52.50"), and has one button, "Mike paid me"; what it sends is as today
+- [x] Given Settle is pressed, then the sheet is titled "Mike owes you $834.75", shows why line by line ("Mike took $150, keeps $52.50"), and has one button, "Mike paid me"; what it sends is as today
 - [x] Given a tech's Money, then the tabs are Settle up and My month; the first says who owes whom by the business's name, why, and each job behind it, which they can ask about
 - [x] Given My month, then the month with its arrows, this week, the charts, and the ways to past settle-ups
 - [x] Given one tech's page, Insights, its parts and My week, then every card of today is there as a plain white card
@@ -622,3 +622,12 @@ Approved pictures 17, 24 to 26, 30 to 32, 35 and 36. The phone first, the web af
 - [x] Given the owner sends a new job, when Today shows, then "Waiting for an answer" is the first group with that job on top, lit for two seconds, with who was asked; the message says "Sent to Mike" with Undo
 - [x] Given Starts is pressed on the phone's Edit job, when the sheet opens, then the day's 24 hours show in Morning, Afternoon and Evening (today: from the next hour) with who is free for the job's length, without who is off; an hour with nobody says so in red and can still be picked; Another time takes any minute
 - [ ] "You keep" on the tech's page before they arrive: needs the database (B962)
+
+## Money, Customers, Team, Find, invite and notifications (B958)
+
+Money on the web (pictures 12 and 37):
+
+- [x] Given Money opens, then the blue bar says what the techs owe (else what you owe, else what customers owe, else "All settled"), from how many jobs and the settle-up day; beside it what you owe, what customers didn't pay and the jobs to settle. What is not read or not theirs to see is not there
+- [x] Given the techs, then there is one list, the largest amount first: each row says the jobs and who owes, its amount and Settle on one line; a settled tech stays as a row with no amount
+- [x] Given customers who didn't pay, then they are on the page, the longest wait first, with Mark paid; more than five open with one press
+- [x] Given a tech or Settle is pressed, then the panel's title says who owes how much once, the jobs come first with the tech's name in them and add up, and the button is at the bottom with one line on what it does. The words are "owes you" and "You owe", never "gives"

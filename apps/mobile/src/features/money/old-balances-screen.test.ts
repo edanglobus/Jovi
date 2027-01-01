@@ -221,7 +221,7 @@ describe("a check that is open when the balances get old", () => {
       const sent = api.asked("closeSettlement");
       await press(page, "Cancel");
 
-      expect(asked).toContain("Dani gives you | $310.00");
+      expect(asked).toContain("Dani owes you | $310.00");
       expect(sent).toEqual([]);
       expect(page.has("SheetPage")).toBe(false);
     },
@@ -256,7 +256,7 @@ describe("a check that is open when the balances get old", () => {
 
       expect(wasOff).toBe(true);
       expect(line).not.toMatch(ANY_SAVED);
-      expect(line).toContain("Dani gives you | $310.00");
+      expect(line).toContain("Dani owes you | $310.00");
       expect(api.asked("closeSettlement")).toEqual([
         {
           body: { businessId: A, techId: DANI, seenBalanceCents: -31_000 },

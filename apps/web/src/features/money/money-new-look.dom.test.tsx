@@ -33,11 +33,60 @@ vi.mock("../../api", () => ({
   }),
 }));
 const auth = vi.hoisted(() => ({ businesses: {} as Record<string, string[]> }));
-vi.mock("../auth", () => ({ useBusinesses: () => auth.businesses }));
+vi.mock("../auth", () => ({
+  useBusinesses: () => auth.businesses,
+  useUserId: () => "0193b6a0-7c00-7000-8000-0000000000a9",
+}));
 const look = vi.hoisted(() => ({ setting: "on" }));
 vi.mock("../../config", () => ({ getConfig: () => ({ EXPO_PUBLIC_NEW_LOOK: look.setting }) }));
 
 const OWNER = ["balance.view_own", "balance.view_all", "settlement.manage", "analytics.view_all"];
+const unpaid = (jobId: string, customerName: string, closedAt: string, cents: number) => ({
+  jobId,
+  jobNumber: 1018,
+  jobTypeName: "Rekey",
+  customerName,
+  address: "14 Main St",
+  techId: DANI,
+  techName: "Dani",
+  techPercent: 35,
+  closedAt,
+  owes: "customer",
+  cents,
+  bothOpen: false,
+  settledAt: null,
+  taxCents: null,
+  invoice: null,
+  notPaid: { totalCents: cents, invoiceId: null },
+});
+const toSettle = {
+  counts: { all: 9, techs: 7, customers: 2 },
+  totals: { techsOweCents: 59650, youOweCents: 6300, customersOweCents: 54000 },
+  groups: [
+    {
+      kind: "customers",
+      techId: null,
+      techName: null,
+      totalCents: 54000,
+      settledAt: null,
+      jobCount: 2,
+      jobs: [
+        unpaid(
+          "0193b6a0-7c00-7000-8000-0000000003b1",
+          "Oscar Bell",
+          "2026-11-26T18:00:00.000Z",
+          36000,
+        ),
+        unpaid(
+          "0193b6a0-7c00-7000-8000-0000000003b2",
+          "Gina Rossi",
+          "2026-12-15T15:00:00.000Z",
+          18000,
+        ),
+      ],
+    },
+  ],
+};
 const ok = (value: unknown) => ({ ok: true, value });
 const balance = (techId: string, techName: string, balanceCents: number, jobs: number) => ({
   techId,
@@ -125,6 +174,11 @@ const button = (name: string, within: ParentNode = document) =>
   [...within.querySelectorAll("button")].find(
     (one) => (one.getAttribute("aria-label") ?? words(one)) === name,
   );
+/** "you owe $63": the numbers of the blue bar. */
+const bar = () =>
+  [...document.querySelectorAll("dl > div")]
+    .map(words)
+    .map((one) => one.replace(/(\S)(\$|\d+$)/, "$1 $2"));
 const settles = () =>
   [...document.querySelectorAll("button")].filter((one) => words(one) === "Settle");
 const tab = (name: string) =>
@@ -140,6 +194,8 @@ beforeEach(() => {
     getCalendar: (query) =>
       ok({ timeZone: "America/Chicago", from: query.from, days: 1, techs: [] }),
     listBalances: () => ok({ balances: WEEK }),
+    getJobsToSettle: () => ok(toSettle),
+    getBusinessDetails: () => ok({ business: { settleUp: { weekday: 5 } } }),
     listLedgerEntries: () => ok({ items: [], nextCursor: null }),
     listFixRequests: () => ok({ items: [], nextCursor: null }),
     listSettlements: ({ techId }) =>
@@ -170,25 +226,50 @@ afterEach(() => {
 });
 
 describe("Money in the new look", () => {
-  it("Given Money opens, then Techs owe you and You owe each have their total and a line per tech: name, jobs, amount, Settle", async () => {
+  it("Given Money opens, then the blue bar says what the techs owe and the other numbers, and one row per tech who owes", async () => {
+    auth.businesses = { [A]: [...OWNER, "business.manage", "customer.view"] };
     await open();
 
-    expect(words(group("Techs owe you"))).toContain("$596.50");
-    expect(lines("Techs owe you").map(lineWords)).toEqual([
-      ["Dani", "7 jobs", "$416.50", "Settle"],
-      ["Mike", "1 job", "$180.00", "Settle"],
+    expect(shown()).toContain("Your techs owe you $596.50");
+    expect(shown()).toContain("From 8 jobs. Settle-up day is Friday.");
+    expect(bar()).toEqual(["you owe $63", "not paid by customers $540", "jobs to settle 9"]);
+    expect(lines("Your techs").map(lineWords)).toEqual([
+      ["Dani", "7 jobs, owes you", "$416.50", "Settle"],
+      ["Mike", "1 job, owes you", "$180.00", "Settle"],
+      // Only a corrected amount: no job to count.
+      ["Carlos", "You owe", "$63.00", "Settle"],
+      ["Sara", "All settled"],
     ]);
-    // Only a corrected amount: no job to count.
-    expect(lines("You owe").map(lineWords)).toEqual([["Carlos", "$63.00", "Settle"]]);
+    expect(document.querySelector('a[href="/money/to-settle"]')?.textContent).toBe(
+      "9 jobs to settle",
+    );
   });
 
-  it("Given nobody on one side, then it says so; given a tech with $0.00, then they are under All settled and a press opens them", async () => {
-    api.answers.listBalances = () => ok({ balances: [WEEK[0], WEEK[3]] });
+  it("Given customers who didn't pay, then they are on the page, the longest wait first, and Mark paid asks how", async () => {
     await open();
 
-    expect(lines("You owe")).toEqual([]);
-    expect(words(group("You owe"))).toContain("You don't owe anyone.");
-    expect(words(heading("All settled")?.parentElement)).toContain("Sara");
+    expect(lines("Customers who didn't pay").map(lineWords)).toEqual([
+      ["Oscar Bell", "Rekey, 19 days ago", "$360.00", "Mark paid"],
+      ["Gina Rossi", "Rekey, today", "$180.00", "Mark paid"],
+    ]);
+    await press(button("Mark paid for Oscar Bell"));
+
+    expect(words(dialog())).toContain("How did Oscar pay?");
+  });
+
+  it("Given nobody owes, then the bar says what you owe; given nothing open, then that all is settled", async () => {
+    api.answers.listBalances = () => ok({ balances: [WEEK[2]] });
+    await open();
+    expect(shown()).toContain("You owe your techs $63.00");
+
+    act(() => root.unmount());
+    client.clear();
+    root = createRoot(host);
+    api.answers.listBalances = () => ok({ balances: [WEEK[3]] });
+    api.answers.getJobsToSettle = () =>
+      ok({ counts: { all: 0 }, totals: { customersOweCents: 0 }, groups: [] });
+    await open();
+    expect(shown()).toContain("All settled");
     await press(button("Sara"));
 
     expect(words(dialog())).toContain("All settled with Sara");
@@ -198,7 +279,7 @@ describe("Money in the new look", () => {
     api.answers.listFixRequests = () => ok({ items: [question], nextCursor: null });
     await open();
 
-    expect(lineWords(lines("Techs owe you")[0] as Element)[0]).toBe("Dani (disputed)");
+    expect(lineWords(lines("Your techs")[0] as Element)[0]).toBe("Dani (disputed)");
     await press(button("1 question from a tech"));
 
     expect(words(dialog())).toContain("Question from Dani");
@@ -208,10 +289,15 @@ describe("Money in the new look", () => {
     await open();
     await press(button("Dani"));
 
-    expect(words(dialog())).toContain("Dani owes you");
+    expect(words(dialog())).toContain("Dani owes you $416.50");
+    expect(words(dialog())).toContain("7 jobs since the last settle-up");
     await press(button("Settle up with Carlos"));
 
-    expect(words(dialog())).toContain("You give Carlos $63.00");
+    expect(words(dialog())).toContain("You owe Carlos $63.00");
+    expect(words(dialog())).toContain(
+      "Press when Carlos has the money. Carlos starts again at $0.",
+    );
+    expect(button("I paid Carlos")).toBeDefined();
     expect(api.asked).not.toContain("closeSettlement");
   });
 
@@ -270,7 +356,7 @@ describe("Money in the new look", () => {
     await press(button("Settle up with Dani"));
 
     expect(document.querySelector('[role="alert"], [role="status"]')).not.toBeNull();
-    expect(lines("Techs owe you")).toHaveLength(2);
+    expect(lines("Your techs")).toHaveLength(4);
     expect(dialog()).toBeNull();
   });
 
@@ -288,7 +374,7 @@ describe("Money in the new look", () => {
     root = createRoot(host);
     await open();
     await press(button("Settle up with Dani"));
-    await press(button("Dani paid me $416.50"));
+    await press(button("Dani paid me"));
     await press(button("Close"));
     await act(async () => fail({ ok: false, status: 500, error: { code: "internal" } }));
     await settle();
@@ -304,7 +390,7 @@ describe("Money in the new look", () => {
 
     expect(document.querySelector('a[href="/insights"]')).not.toBeNull();
     expect(document.querySelector('a[href="/insights/history?from=money"]')).not.toBeNull();
-    expect(heading("Techs owe you")).toBeUndefined();
+    expect(heading("Your techs")).toBeUndefined();
   });
 
   it("Given who may not see Insights, then there are no tabs", async () => {
@@ -312,16 +398,18 @@ describe("Money in the new look", () => {
     await open();
 
     expect(tab("Look back")).toBeUndefined();
-    expect(lines("Techs owe you")).toHaveLength(2);
+    expect(lines("Your techs")).toHaveLength(4);
   });
 
   it("Given no techs, then one line says what comes here, with no empty groups; no settle-ups says so too", async () => {
     api.answers.listBalances = () => ok({ balances: [] });
+    api.answers.getJobsToSettle = () =>
+      ok({ counts: { all: 0 }, totals: { customersOweCents: 0 }, groups: [] });
     await open();
 
     expect(shown()).toContain("Each tech's balance shows here");
     expect(pictureOf(document)).toBe("money");
-    expect(heading("Techs owe you")).toBeUndefined();
+    expect(heading("Your techs")).toBeUndefined();
     expect(shown()).toContain("No settle-ups yet");
   });
 
@@ -352,6 +440,6 @@ describe("Money in the new look", () => {
     await open();
 
     expect(document.querySelector('table[aria-label="Settle up"]')).not.toBeNull();
-    expect(heading("Techs owe you")).toBeUndefined();
+    expect(heading("Your techs")).toBeUndefined();
   });
 });

@@ -423,7 +423,7 @@ describe("money page settle up", () => {
     expect(settleButtons()).toHaveLength(3);
   });
 
-  it('Given Dani\'s Settle up is pressed, then his drawer opens on "Dani gives you $416.50" and nothing is sent; given Carlos\'s, then on "You give Carlos $63.00"', async () => {
+  it('Given Dani\'s Settle up is pressed, then his drawer opens on "Dani owes you $416.50" and nothing is sent; given Carlos\'s, then on "You owe Carlos $63.00"', async () => {
     await open();
 
     await press(settleButton("Dani"));
@@ -432,8 +432,8 @@ describe("money page settle up", () => {
     await press(settleButton("Carlos"));
     const carlos = words(dialog() ?? document.createElement("div"));
 
-    expect(dani).toContain("Dani gives you $416.50");
-    expect(carlos).toContain("You give Carlos $63.00");
+    expect(dani).toContain("Dani owes you $416.50");
+    expect(carlos).toContain("You owe Carlos $63.00");
     expect(callsTo(closeSettlement)).toEqual([]);
   });
 
@@ -630,7 +630,7 @@ describe("money page settle up answers late", () => {
       await answerDani(value);
 
       const mike = words(dialog() ?? document.createElement("div"));
-      expect(mike).toContain("Mike gives you $180.00");
+      expect(mike).toContain("Mike owes you $180.00");
       expect(mike).not.toContain("The settle-up didn't go through");
       expect((confirmButton() as HTMLButtonElement | undefined)?.disabled).toBe(false);
       await press(confirmButton());
@@ -653,7 +653,7 @@ describe("money page settle up answers late", () => {
     expect(dialog()).toBeNull();
     expect(words(said ?? document.createElement("div"))).toContain("Dani owes you");
     await press(button("Settle up", said ?? document.createElement("div")));
-    expect(words(dialog() ?? document.createElement("div"))).toContain("Dani gives you $416.50");
+    expect(words(dialog() ?? document.createElement("div"))).toContain("Dani owes you $416.50");
     expect(banner("The settle-up didn't go through")).toBeUndefined();
   });
 
@@ -718,7 +718,7 @@ describe("money page settle up answers late", () => {
 
       await answerDani(value);
 
-      expect(words(dialog() ?? document.createElement("div"))).toContain("Dani gives you $416.50");
+      expect(words(dialog() ?? document.createElement("div"))).toContain("Dani owes you $416.50");
       expect(shown()).not.toContain("The settle-up didn't go through");
     },
   );
@@ -781,25 +781,25 @@ describe("money page tech drawer", () => {
 });
 
 describe("money page close week", () => {
-  it('Given Dani owes $416.50, when Settle up is pressed, then the drawer reads "Dani gives you $416.50" and the body', async () => {
+  it('Given Dani owes $416.50, when Settle up is pressed, then the drawer reads "Dani owes you $416.50" and the body', async () => {
     await open();
 
     await openConfirm("Dani");
 
     const text = words(dialog() as HTMLElement);
-    expect(text).toContain("Dani gives you $416.50");
+    expect(text).toContain("Dani owes you $416.50");
     expect(text).toContain(
       "Confirm when the money is in your hand. This closes Dani's week and starts a new balance at $0.",
     );
   });
 
-  it('Given the business owes Carlos $63.00, when Settle up is pressed, then it reads "You give Carlos $63.00" and the body', async () => {
+  it('Given the business owes Carlos $63.00, when Settle up is pressed, then it reads "You owe Carlos $63.00" and the body', async () => {
     await open();
 
     await openConfirm("Carlos");
 
     const text = words(dialog() as HTMLElement);
-    expect(text).toContain("You give Carlos $63.00");
+    expect(text).toContain("You owe Carlos $63.00");
     expect(text).toContain(
       "Confirm when Carlos has the money. This closes Carlos's week and starts a new balance at $0.",
     );
@@ -940,7 +940,7 @@ describe("money page settles the amount seen", () => {
     await press(confirmButton());
 
     expect(row).toBe("+$470.00");
-    expect(step).toContain("Dani gives you $416.50");
+    expect(step).toContain("Dani owes you $416.50");
     expect(sentAmounts()).toEqual([-41650]);
   });
 
@@ -986,7 +986,7 @@ describe("money page settles the amount seen", () => {
     const step = dialogWords();
     await press(confirmButton());
 
-    expect(step).toContain("Dani gives you $470.00");
+    expect(step).toContain("Dani owes you $470.00");
     expect(step).not.toContain(CHANGED);
     expect(sentAmounts()).toEqual([-41650, -47000]);
     const keys = callsTo(closeSettlement).map((one) => one.input.idempotencyKey);
@@ -1005,9 +1005,10 @@ describe("money page settles the amount seen", () => {
     const failedStep = dialogWords();
     await press(inDialog("Try again"));
 
-    expect(reopened).toContain("Dani gives you $470.00");
-    expect(failedStep).toContain("Dani gives you $416.50");
-    expect(failedStep).not.toContain("Dani gives you $470.00");
+    expect(reopened).toContain("Dani owes you $470.00");
+    expect(failedStep).toContain("Dani owes you $416.50");
+    // Only the live balance over the step.
+    expect(failedStep.split("Dani owes you $470.00")).toHaveLength(2);
     expect(sentAmounts()).toEqual([-41650, -41650]);
     const keys = callsTo(closeSettlement).map((one) => one.input.idempotencyKey);
     expect(keys[1]).toBe(keys[0]);
@@ -1025,7 +1026,7 @@ describe("money page settles the amount seen", () => {
       words(banner("The settle-up didn't go through") ?? document.createElement("div")),
     ).toContain("Dani owes you");
     expect(cells("Dani")[3]).toBe("+$470.00");
-    expect(dialogWords()).toContain("Mike gives you $180.00");
+    expect(dialogWords()).toContain("Mike owes you $180.00");
     expect(dialogWords()).not.toContain(CHANGED);
   });
 });
@@ -1188,7 +1189,7 @@ describe("money page opens by URL", () => {
     await press(inDialog("Close"));
 
     expect(newPage).toBe(true);
-    expect(opened).toContain("Dani gives you $416.50");
+    expect(opened).toContain("Dani owes you $416.50");
     expect(callsTo(closeSettlement)).toEqual([]);
     expect(dialog()).toBeNull();
     expect(router.state.location.href).toBe("/money");
@@ -1298,7 +1299,7 @@ describe("money page v4 layout", () => {
     }
     expect(document.querySelector("table")).toBeNull();
     await press(settleButton("Dani"));
-    expect(words(dialog() ?? document.createElement("div"))).toContain("Dani gives you $416.50");
+    expect(words(dialog() ?? document.createElement("div"))).toContain("Dani owes you $416.50");
   });
 
   it('Given a tech never settled, then the wide row reads "—" and the card has no last settled line', async () => {

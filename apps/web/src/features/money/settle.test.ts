@@ -54,19 +54,19 @@ function setup(answers: Answer[]) {
 }
 
 describe("settle words", () => {
-  it('Given Dani owes $416.50, when Settle up is pressed, then the drawer reads "Dani gives you $416.50" and "Confirm when the money is in your hand. This closes Dani\'s week and starts a new balance at $0."', () => {
+  it('Given Dani owes $416.50, when Settle up is pressed, then the drawer reads "Dani owes you $416.50" and "Confirm when the money is in your hand. This closes Dani\'s week and starts a new balance at $0."', () => {
     const words = settleDialog({ techName: "Dani", balanceCents: -41650 });
 
-    expect(words.title).toBe("Dani gives you $416.50");
+    expect(words.title).toBe("Dani owes you $416.50");
     expect(words.body).toBe(
       "Confirm when the money is in your hand. This closes Dani's week and starts a new balance at $0.",
     );
   });
 
-  it('Given the business owes Carlos $63.00, when Settle up is pressed, then it reads "You give Carlos $63.00" and "Confirm when Carlos has the money. This closes Carlos\'s week and starts a new balance at $0."', () => {
+  it('Given the business owes Carlos $63.00, when Settle up is pressed, then it reads "You owe Carlos $63.00" and "Confirm when Carlos has the money. This closes Carlos\'s week and starts a new balance at $0."', () => {
     const words = settleDialog({ techName: "Carlos", balanceCents: 6300 });
 
-    expect(words.title).toBe("You give Carlos $63.00");
+    expect(words.title).toBe("You owe Carlos $63.00");
     expect(words.body).toBe(
       "Confirm when Carlos has the money. This closes Carlos's week and starts a new balance at $0.",
     );
