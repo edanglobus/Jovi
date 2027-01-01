@@ -377,6 +377,15 @@ describe("Today in the new look: the day", () => {
     expect(row("Alice Wong").innerHTML).not.toContain("bg-step-done");
   });
 
+  // Spec: agent-os/specs/2027-01-01-2030-qa-new-look
+  it("Given a done job with tax on top, then its row says all the customer paid, as Booked counts it", async () => {
+    world.jobs = [{ ...alice(), taxCents: 1_920 }];
+
+    await open();
+
+    expect(wordsOf(row("Alice Wong"))).toContain("$259.20");
+  });
+
   it("Given a job on its way 25 minutes late, then the blue card says it and the numbers are of the day", async () => {
     const late = owen();
     world.jobs = [nina(), late, alice()];

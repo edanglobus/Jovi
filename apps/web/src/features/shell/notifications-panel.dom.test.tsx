@@ -131,6 +131,8 @@ async function mount() {
       </QueryClientProvider>,
     );
   });
+  // The panel comes in its own file, so a slow machine must wait for it.
+  await act(() => vi.dynamicImportSettled());
   await settle();
 }
 

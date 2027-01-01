@@ -1,6 +1,6 @@
 // Spec: agent-os/specs/2026-12-28-1400-servlex-look (Notifications, B958, picture 41): what still needs the owner on top,
 // with Assign; log ins in one row. The API and the signed in person are fakes (test/jobs-page.fake.tsx).
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   A,
   api,
@@ -19,6 +19,7 @@ import {
   tearDown,
 } from "../../../test/jobs-page.fake";
 import { NotificationsBell } from ".";
+import { loadPanel } from "./hooks/use-panel";
 
 vi.mock("../../api", async () => (await import("../../../test/jobs-page.fake")).fakeApi);
 vi.mock("../auth", async () => (await import("../../../test/jobs-page.fake")).fakeAuth);
@@ -64,6 +65,8 @@ async function openPanel() {
 }
 const shown = () => lines(dialog()).slice(1);
 
+// The panel comes in its own file: a slow machine must not read the page before it is there.
+beforeAll(loadPanel);
 beforeEach(() => {
   setUp();
   api.answers.listNotifications = () => ok({ items: NOTICES, nextCursor: null });

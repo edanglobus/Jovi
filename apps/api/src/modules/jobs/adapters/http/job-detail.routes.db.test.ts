@@ -120,7 +120,7 @@ describe("owner job detail for the edit screens against the real database (B273)
     expect([job.jobTypeId, job.jobType.durationMinutes]).toEqual([jobTypeId, typeMinutes]);
   }, 60_000);
 
-  // Spec: agent-os/specs/2027-01-01-2030-qa-new-look (B992)
+  // Spec: agent-os/specs/2027-01-01-2030-qa-new-look (B993)
   it("Given a job the owner canceled with a reason, when they read it, then the answer says why; an open job has none", async () => {
     const { businessId, owner } = await ownerOf("Cedar Park Locks");
     const { jobId } = await jobWithLength(owner, businessId, 30);

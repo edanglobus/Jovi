@@ -1,6 +1,6 @@
 // Spec: agent-os/specs/2026-12-24-0732-web-last-old-buttons (B588): Notifications. The bell and its panel
 // with their hooks; the API and the signed in person are fakes (test/jobs-page.fake.tsx).
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   A,
   api,
@@ -19,6 +19,7 @@ import {
 } from "../../../test/jobs-page.fake";
 import { variantOf } from "../../../test/v4-button.fake";
 import { NotificationsBell } from ".";
+import { loadPanel } from "./hooks/use-panel";
 
 vi.mock("../../api", async () => (await import("../../../test/jobs-page.fake")).fakeApi);
 vi.mock("../auth", async () => (await import("../../../test/jobs-page.fake")).fakeAuth);
@@ -65,6 +66,8 @@ async function openPanel() {
   await press(button("Notifications"));
 }
 
+// The panel comes in its own file: a slow machine must not read the page before it is there.
+beforeAll(loadPanel);
 beforeEach(() => {
   setUp();
   started = [];

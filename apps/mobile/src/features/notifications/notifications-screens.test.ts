@@ -137,6 +137,25 @@ describe("the list", () => {
     ]);
   });
 
+  // Spec: agent-os/specs/2027-01-01-2030-qa-new-look (B993)
+  it("Given notices about my jobs that say what happened, then each title is that", async () => {
+    list([
+      notice(1, { category: "job_changed", jobChange: "assigned" }),
+      notice(2, { category: "job_changed", jobChange: "moved", jobTitle: null }),
+      notice(3, { category: "job_changed", jobChange: "canceled" }),
+      notice(4, { category: "job_changed", jobChange: "changed" }),
+    ]);
+
+    const inbox = await open(InboxRoute);
+
+    expect(inbox.rows().map((row) => row.title)).toEqual([
+      "You have a new job",
+      "A job of yours went to someone else",
+      "Your job was canceled",
+      "Your job changed",
+    ]);
+  });
+
   it("Given a row, when pressed, then it is marked read and opens the same page as before; given a saved export, then its file", async () => {
     list([notice(1), notice(2, { category: "export_ready", jobId: null, exportId: EXPORT })]);
     api.routes.getExport = () =>

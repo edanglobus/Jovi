@@ -2,6 +2,7 @@
 import type {
   Cents,
   EstimateDecision,
+  JobChange,
   ListedNotification,
   Notification,
   NotificationCategory,
@@ -68,6 +69,13 @@ export interface JobFacts {
   timeZone: string;
 }
 
+/** What a push of a saved notice may say. job is null for a reader who may not see it now. */
+export interface NoticeFacts {
+  job: JobFacts | null;
+  /** On job_changed: what happened to it for the reader (B993). */
+  change: JobChange | null;
+}
+
 /** Every call runs as the caller; the database keeps each person to their own rows. */
 export interface NotificationsRepo {
   /**
@@ -75,8 +83,7 @@ export interface NotificationsRepo {
    * offer's push words (null when the job is gone).
    */
   notifyOffers(userId: string, businessId: string, jobId: string): Promise<NotifiedOffers>;
-  /** null: about no job, or one the reader may not see now. */
-  jobFacts(userId: string, notificationId: string): Promise<JobFacts | null>;
+  jobFacts(userId: string, notificationId: string): Promise<NoticeFacts>;
   page(
     userId: string,
     request: { businessId: string | null; before: { at: string; id: string } | null; rows: number },

@@ -168,7 +168,7 @@ describe("Join sheet", () => {
     expect(outcome).toEqual({ kind: "joined", business: keyPro, href: "/" });
   });
 
-  // Spec: agent-os/specs/2027-01-01-2030-qa-new-look (B992)
+  // Spec: agent-os/specs/2027-01-01-2030-qa-new-look (B993)
   it("Given an invite kept through log in, when the join is done, then it is gone before the session is read again, so the next page doesn't ask one more time", async () => {
     inviteTokens.keep(TOKEN);
     const { call } = fakeCall({ joinInvite: ok({ business: keyPro }) });

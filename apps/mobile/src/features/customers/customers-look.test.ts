@@ -108,6 +108,8 @@ describe("one customer", () => {
       customerJobLook(job(1, parts), ZONE, NOW).end;
 
     expect(endOf({ amountCents: 15000 })).toEqual({ top: "$150" });
+    // With the tax on top, as the receipt says.
+    expect(endOf({ amountCents: 15000, taxCents: 1200 })).toEqual({ top: "$162" });
     expect(endOf({ amountCents: null, notPaid: priced })).toEqual({
       top: "$680",
       under: "Not paid",

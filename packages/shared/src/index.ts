@@ -932,6 +932,8 @@ export {
   type ClientListedNotification,
   type ClientNotification,
   getQuietHours,
+  type JobChange,
+  jobChangeSchema,
   type ListedNotification,
   listedNotificationSchema,
   listNotificationSettings,

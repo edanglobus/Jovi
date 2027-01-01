@@ -1,6 +1,6 @@
 // Spec: agent-os/specs/2026-12-27-2050-notice-facts
 import { describe, expect, it } from "vitest";
-import { jobPushText } from "./job-push-text";
+import { changePushText, jobPushText } from "./job-push-text";
 
 const job = {
   jobType: "Rekey",
@@ -36,5 +36,27 @@ describe("jobPushText", () => {
       body: "Rekey · Austin",
     });
     expect(jobPushText({ ...job, techFirstName: null }, "job_taken")).not.toHaveProperty("title");
+  });
+});
+
+// Spec: agent-os/specs/2027-01-01-2030-qa-new-look
+describe("changePushText", () => {
+  const mine = { ...job, techFirstName: null };
+  const line = "Rekey · Austin · Dec 28, 4:00 PM · Urgent";
+
+  it("Given a job given to a tech, edited or canceled, then the title says which, and the line says the job", () => {
+    expect(changePushText("assigned", mine)).toEqual({ title: "You have a new job", body: line });
+    expect(changePushText("changed", mine)).toEqual({ title: "Your job changed", body: line });
+    expect(changePushText("canceled", mine)).toEqual({
+      title: "Your job was canceled",
+      body: line,
+    });
+  });
+
+  it("Given the job went to someone else, when its old tech can't see it any more, then the push still says it is gone", () => {
+    expect(changePushText("moved", null)).toEqual({
+      title: "A job of yours went to someone else",
+      body: "Nothing for you to do.",
+    });
   });
 });

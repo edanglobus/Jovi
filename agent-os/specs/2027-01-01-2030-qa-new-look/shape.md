@@ -1,4 +1,4 @@
-# Shape: the wide QA round on the new look (B992)
+# Shape: the wide QA round on the new look (B993)
 
 Edan, 2027-01-01: "just after you finish do a wide pass of qa to find bugs both in mobile and web and fix them in every
 section in the system", and "make sure to check also the full flows of things. end-to-end".

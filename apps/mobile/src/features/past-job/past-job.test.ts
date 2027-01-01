@@ -435,7 +435,7 @@ describe("Past job Money card (B316)", () => {
     const own = money({ techPercent: 0, techCutCents: 0, businessPercent: 100 });
 
     expect(labels(moneyRows(own))).not.toContain("Dani's share (0%)");
-    expect(labels(moneyRows(own))).toContain("Your share (100%)");
+    expect(labels(moneyRows(own))).toContain("You keep");
   });
 
   it('Given `techName` is null, when the card shows, then the rows read "Tech\'s share (35%)" and "Parts, paid by the tech"', () => {

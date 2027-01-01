@@ -1,4 +1,4 @@
--- B992: why a job was canceled, for who sees every job and the customers. Spec: agent-os/specs/2027-01-01-2030-qa-new-look
+-- B993: why a job was canceled, for who sees every job and the customers. Spec: agent-os/specs/2027-01-01-2030-qa-new-look
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(7);

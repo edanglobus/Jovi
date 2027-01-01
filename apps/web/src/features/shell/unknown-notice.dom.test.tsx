@@ -76,6 +76,8 @@ async function openPanel() {
       </QueryClientProvider>,
     );
   });
+  // The panel comes in its own file, so a slow machine must wait for it.
+  await act(() => vi.dynamicImportSettled());
   await settle();
   const bell = document.querySelector<HTMLButtonElement>('button[aria-label="Notifications"]');
   act(() => bell?.click());

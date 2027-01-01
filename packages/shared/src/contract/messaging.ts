@@ -42,6 +42,10 @@ export const notificationCategories = Object.keys(notificationAudience) as [
   ...NotificationCategory[],
 ];
 
+/** What a job_changed notice is about, for its reader (B993): given to them, gone to someone else, canceled, or edited. */
+export const jobChangeSchema = z.enum(["assigned", "moved", "canceled", "changed"]);
+export type JobChange = z.infer<typeof jobChangeSchema>;
+
 /** Always on: a tech can't turn job offers off (F17). */
 export const lockedNotificationCategories: readonly NotificationCategory[] = ["job_offer"];
 
@@ -128,6 +132,12 @@ export const listedNotificationSchema = notificationSchema.extend({
     .optional()
     .describe(
       "About the job, for the row's words; null as jobTitle is. Left out by an API before B886. Never the customer",
+    ),
+  jobChange: jobChangeSchema
+    .nullable()
+    .optional()
+    .describe(
+      "On a job_changed row: what happened to the job for the caller; null on older rows and other categories; left out by an API before B993",
     ),
   exportId: z.uuid().nullable().describe("The export a tap opens; null when it is not about one"),
   addedJob: z

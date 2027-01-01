@@ -1,4 +1,6 @@
 // B862. Spec: agent-os/specs/2026-12-27-1325-new-job-notice-words
+
+import type { JobChange } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { plainRow } from "./notifications";
 
@@ -20,6 +22,31 @@ describe("plainRow", () => {
     });
 
     expect(row.title).toBe("New, changed or canceled job");
+  });
+
+  // Spec: agent-os/specs/2027-01-01-2030-qa-new-look (B993)
+  it("Given a notice about my job that says what happened, then its title is that", () => {
+    const title = (jobChange: JobChange) =>
+      plainRow({
+        id: "01900000-0000-7000-8000-000000000001",
+        businessId: "01900000-0000-7000-8000-000000000002",
+        category: "job_changed",
+        jobId: "01900000-0000-7000-8000-000000000003",
+        createdAt: "2026-12-27T13:00:00.000Z",
+        readAt: null,
+        businessName: "Bright Home",
+        jobTitle: null,
+        jobNumber: null,
+        amountCents: null,
+        exportId: null,
+        addedJob: null,
+        jobChange,
+      }).title;
+
+    expect(title("assigned")).toBe("You have a new job");
+    expect(title("moved")).toBe("A job of yours went to someone else");
+    expect(title("canceled")).toBe("Your job was canceled");
+    expect(title("changed")).toBe("Your job changed");
   });
 
   // Spec: agent-os/specs/2026-12-27-2000-little-things (B5, B6)

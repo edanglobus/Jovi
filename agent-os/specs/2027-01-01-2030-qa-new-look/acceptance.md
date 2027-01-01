@@ -28,3 +28,18 @@
 - [x] Given a new tech who made their account from an invite, when they join, then Today opens and doesn't ask to join again
 - [x] Given a new owner presses Check on "Check your job types and split" on the phone, then that step is done
 - [x] Given the first jobs on the web's Insights, then what customers paid is what the techs and the owner got together
+- [x] Given calm jobs and a tech's question, then the blue card says "No job needs you now", not "Nothing needs you now"
+- [x] Given the owner's own canceled job, then its page doesn't say to tell the owner if something is wrong
+- [x] Given a closed job with nothing to split, then the money says "You keep", not "Your share (100%)"
+- [x] Given a done job with tax on top, then Today and the customer's page say all the customer paid, as Booked and the receipt do
+
+## A tech's notice about a job
+
+- [x] Given a job given to a tech, then the notice and the push say "You have a new job"
+- [x] Given a job moved to another tech, then the old tech's notice says it went to someone else, and nothing more of the job
+- [x] Given a taken job is canceled or edited, then its tech's notice says which of the two
+- [x] Given a notice from before this, then it keeps its old words
+
+## Left of the old look on the phone
+
+- [x] Given Change the tech or Not finished on Today, then they have the new look, as every page of the app does by itself

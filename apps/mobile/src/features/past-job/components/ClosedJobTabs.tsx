@@ -95,7 +95,7 @@ function JobContent({ businessId, job, timeZone, action, zone }: Props & { zone:
   const line = jobLine(job.status, stepTimes(job.timeline), zone);
   return (
     <>
-      {action ? null : <FormNote>{t("pastJob.readOnly")}</FormNote>}
+      {action || job.status === "canceled" ? null : <FormNote>{t("pastJob.readOnly")}</FormNote>}
       <QuestionCard businessId={businessId} jobId={job.id} />
       {line ? <StepLine {...line} /> : null}
       <ThanksCard businessId={businessId} job={job} timeZone={timeZone} />

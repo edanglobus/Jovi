@@ -221,7 +221,7 @@ describe("New look (B893)", () => {
     expect(shown).toEqual(["clean", "servlex", "sand"]);
   });
 
-  // Spec: agent-os/specs/2027-01-01-2030-qa-new-look (B992)
+  // Spec: agent-os/specs/2027-01-01-2030-qa-new-look (B993)
   it("Given log in, join or setup, then the page has the new look's gray too, also when a background was picked", async () => {
     const { logInBackground } = await openWith("on");
     kept.set("jovi.background", "sand");

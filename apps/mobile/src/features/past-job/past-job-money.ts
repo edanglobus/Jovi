@@ -84,19 +84,17 @@ export function moneyRows(m: JobMoney): MoneyRow[] {
     });
   }
   const techShare = shareLabel(m.techName, m.techPercent);
-  rows.push(
-    // Nothing to split: an owner did the job, or the tech's percent is 0.
-    ...(m.techPercent === 0 && m.techCutCents === 0
-      ? []
-      : [{ label: techShare, value: money(m.techCutCents) }]),
-    {
-      // The tax is in the business's side: it keeps it, or hands it over.
-      label: t(tax === 0 ? "pastJob.money.yours" : "pastJob.money.yoursAndTax", {
-        percent: m.businessPercent,
-      }),
-      value: money(m.businessCutCents + tax),
-    },
-  );
+  // Nothing to split: an owner did the job, or the tech's percent is 0.
+  const isAllYours = m.techPercent === 0 && m.techCutCents === 0;
+  rows.push(...(isAllYours ? [] : [{ label: techShare, value: money(m.techCutCents) }]), {
+    // The tax is in the business's side: it keeps it, or hands it over.
+    label: isAllYours
+      ? t(tax === 0 ? "close.youKeep" : "pastJob.money.keepAndTax")
+      : t(tax === 0 ? "pastJob.money.yours" : "pastJob.money.yoursAndTax", {
+          percent: m.businessPercent,
+        }),
+    value: money(m.businessCutCents + tax),
+  });
   return rows;
 }
 

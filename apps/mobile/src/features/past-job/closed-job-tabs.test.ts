@@ -101,7 +101,7 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-// Spec: agent-os/specs/2027-01-01-2030-qa-new-look (B992)
+// Spec: agent-os/specs/2027-01-01-2030-qa-new-look (B993)
 describe("a canceled job", () => {
   const canceled = {
     status: "canceled",
@@ -119,6 +119,7 @@ describe("a canceled job", () => {
     expect(page.words()).toContain("Canceled today, 11:00 AM, by Sam Cole");
     expect(facts()).toContainEqual(["Why", "The customer found a spare key"]);
     expect(page.canPress("Fix the amount")).toBe(false);
+    expect(page.text()).not.toContain("Tell the owner");
     expect(page.has("InvoiceButton")).toBe(false);
     await tab("money");
     expect(facts()).toEqual([["Price told", "$150"]]);

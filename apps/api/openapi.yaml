@@ -24900,6 +24900,18 @@ paths:
                                 - techFirstName
                               additionalProperties: false
                             - type: "null"
+                        jobChange:
+                          description:
+                            "On a job_changed row: what happened to the job for the caller; null on older rows and
+                            other categories; left out by an API before B993"
+                          anyOf:
+                            - type: string
+                              enum:
+                                - assigned
+                                - moved
+                                - canceled
+                                - changed
+                            - type: "null"
                         exportId:
                           anyOf:
                             - type: string

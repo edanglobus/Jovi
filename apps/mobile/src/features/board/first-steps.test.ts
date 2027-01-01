@@ -41,7 +41,7 @@ afterEach(async () => {
 });
 
 describe("the first steps", () => {
-  // Spec: agent-os/specs/2027-01-01-2030-qa-new-look (B992)
+  // Spec: agent-os/specs/2027-01-01-2030-qa-new-look (B993)
   it("Given Check your job types is pressed, then the API hears it was checked, so the step is done with nothing changed", async () => {
     const opened: string[] = [];
     const call = vi.fn(async () => ({ ok: true }));

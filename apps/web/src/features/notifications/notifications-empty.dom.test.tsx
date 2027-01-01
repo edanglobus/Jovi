@@ -1,6 +1,6 @@
 // Spec: agent-os/specs/2026-12-25-2130-web-empty-notices (B331): the notifications panel with nothing
 // in it. The bell and its panel; the API and the signed in person are fakes (test/jobs-page.fake.tsx).
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   A,
   api,
@@ -20,6 +20,7 @@ import {
   words,
 } from "../../../test/jobs-page.fake";
 import { NotificationsBell } from ".";
+import { loadPanel } from "./hooks/use-panel";
 
 vi.mock("../../api", async () => (await import("../../../test/jobs-page.fake")).fakeApi);
 vi.mock("../auth", async () => (await import("../../../test/jobs-page.fake")).fakeAuth);
@@ -58,6 +59,8 @@ async function openPanel(businesses: Record<string, string[]> = { [A]: EVERY }) 
 /** The panel's texts under its title, from the top. */
 const panel = () => lines(dialog()).slice(1);
 
+// The panel comes in its own file: a slow machine must not read the page before it is there.
+beforeAll(loadPanel);
 beforeEach(() => {
   setUp();
   api.answers.listNotifications = list([]);
