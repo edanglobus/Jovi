@@ -50,6 +50,10 @@ export function stepOpens(
       return viewAllBusiness(businesses, "business.manage") === businessId
         ? { href: "/settings/job-types" }
         : null;
+    case "add_address":
+      return viewAllBusiness(businesses, "business.manage") === businessId
+        ? { href: "/settings?edit=address" }
+        : null;
     case "invite_tech":
       return may("team.manage") ? { href: `${SETUP_INVITE_PATH}?businessId=${businessId}` } : null;
     case "create_job":
@@ -65,6 +69,7 @@ export function stepOpens(
 
 const ICONS: Record<GetStartedStepKey, IconName> = {
   job_types_and_split: "list",
+  add_address: "map",
   invite_tech: "users",
   create_job: "plus",
   close_job: "circle-check",

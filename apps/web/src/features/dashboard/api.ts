@@ -32,7 +32,9 @@ export const sendDoNow = async (
 
 /** The get started checklist and whether its card shows (B330). */
 export const readGetStarted = async (businessId: string) =>
-  valueOrThrow(await getApi().call(getGetStarted, { query: { businessId, steps: "needed" } }));
+  valueOrThrow(
+    await getApi().call(getGetStarted, { query: { businessId, steps: "with_address" } }),
+  );
 
 /** Hides the card for the whole business; answers the checklist. */
 export const sendHideGetStarted = async (businessId: string) =>

@@ -1635,7 +1635,7 @@ export type CompareExport = z.infer<typeof exportCompare.response.schema>;
 // Get started checklist (B329): the owner's first-run steps, each done or not from data.
 // Spec: agent-os/specs/2026-12-22-1329-get-started
 
-/** The steps in the order the card shows them. */
+/** The steps older apps know, in the order the card shows them. */
 export const getStartedStepKeys = [
   "job_types_and_split",
   "invite_tech",
@@ -1643,7 +1643,17 @@ export const getStartedStepKeys = [
   "close_job",
   "settle_up",
 ] as const;
-export type GetStartedStepKey = (typeof getStartedStepKeys)[number];
+
+/** Every step, in order. add_address (B994): without an address no customer email is sent. */
+export const allGetStartedStepKeys = [
+  "job_types_and_split",
+  "add_address",
+  "invite_tech",
+  "create_job",
+  "close_job",
+  "settle_up",
+] as const;
+export type GetStartedStepKey = (typeof allGetStartedStepKeys)[number];
 
 /** The steps about techs: an owner who works alone is not asked for them (B537). */
 export const getStartedTechStepKeys = [
@@ -1651,13 +1661,17 @@ export const getStartedTechStepKeys = [
   "settle_up",
 ] as const satisfies readonly GetStartedStepKey[];
 
+/** Which steps an app asks for. */
+export const getStartedSteps = ["needed", "with_address"] as const;
+export type GetStartedSteps = (typeof getStartedSteps)[number];
+
 export const getStartedSchema = z.object({
-  /** In `getStartedStepKeys` order. A done step never goes back. All 5, unless `needed` was asked. */
+  /** In `allGetStartedStepKeys` order. All 5 older ones, unless `steps` asks otherwise. A done step never goes back. */
   steps: z
-    .array(z.object({ key: z.enum(getStartedStepKeys), done: z.boolean() }))
+    .array(z.object({ key: z.enum(allGetStartedStepKeys), done: z.boolean() }))
     .min(1)
-    .max(getStartedStepKeys.length),
-  doneCount: z.int().min(0).max(getStartedStepKeys.length),
+    .max(allGetStartedStepKeys.length),
+  doneCount: z.int().min(0).max(allGetStartedStepKeys.length),
   allDone: z.boolean(),
   /** The owner pressed Hide (for the whole business, kept). */
   hidden: z.boolean(),
@@ -1687,10 +1701,10 @@ export const getGetStarted = defineRoute({
   query: z.object({
     businessId: z.uuid(),
     steps: z
-      .literal("needed")
+      .enum(getStartedSteps)
       .optional()
       .describe(
-        "B537. needed: without the steps about techs (invite_tech, settle_up) while the owner works alone and never invited one; the counts and show follow. Left out: always all 5, as older apps expect",
+        "with_address (B994): as needed, plus add_address, done once the business has an address. needed (B537): without the steps about techs (invite_tech, settle_up) while the owner works alone and never invited one; the counts and show follow. Left out: always all 5, as older apps expect",
       ),
   }),
   response: { status: 200, schema: getStartedSchema },

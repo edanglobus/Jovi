@@ -816,6 +816,7 @@ select is(
         'analytics.export_to_build(uuid,uuid)',
         'analytics.fail_export(uuid,uuid)', 'analytics.finish_export(uuid,uuid,integer)',
         'analytics.get_started(uuid)', 'analytics.get_started_needed(uuid)', -- B537
+        'analytics.get_started_with_address(uuid)', -- B994
         'analytics.hide_get_started(uuid)',
         'analytics.history_months(uuid)',
         'analytics.money_to_act_on(uuid,integer)',

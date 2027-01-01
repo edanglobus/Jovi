@@ -154,7 +154,7 @@ describe("get started card on the phone", () => {
 
     const card = today.card();
 
-    expect(calls).toEqual([{ route: "getGetStarted", businessId: A, steps: "needed" }]);
+    expect(calls).toEqual([{ route: "getGetStarted", businessId: A, steps: "with_address" }]);
     expect(card?.title).toBe("Get started");
     expect(card?.line).toContain("2 of 5 done");
     expect(card?.progress).toEqual({ value: 2, max: 5 });
@@ -169,7 +169,7 @@ describe("get started card on the phone", () => {
   });
 
   // B537. Spec: agent-os/specs/2026-12-23-2030-business-keeps-trade
-  it("Given the phone's Today, when it reads get started, then it asks with `steps=needed`; given 3 steps come, then the card shows those 3", async () => {
+  it("Given the phone's Today, when it reads get started, then it asks with `steps=with_address`; given 3 steps come, then the card shows those 3", async () => {
     const three = ["job_types_and_split", "create_job", "close_job"] as const;
     world.started = () =>
       ok({
@@ -183,7 +183,7 @@ describe("get started card on the phone", () => {
     const today = await open();
 
     const card = today.card();
-    expect(callsOf("getGetStarted").map((one) => one.steps)).toEqual(["needed"]);
+    expect(callsOf("getGetStarted").map((one) => one.steps)).toEqual(["with_address"]);
     expect(card?.steps.map((one) => one.key)).toEqual([...three]);
     expect(card?.line).toContain("1 of 3 done");
     expect(card?.progress).toEqual({ value: 1, max: 3 });
