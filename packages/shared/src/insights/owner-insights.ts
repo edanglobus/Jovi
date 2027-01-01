@@ -316,11 +316,16 @@ export function ownerInsightWords(tools: OwnerInsightTools) {
     };
   }
 
-  function techsTitle({ title, rows }: NonNullable<OwnerInsights["techs"]>) {
+  function techsTitle({ title, rows }: NonNullable<OwnerInsights["techs"]>, me: string | null) {
     const nameOf = (id: string) => personName(rows.find((row) => row.techId === id)?.name ?? null);
-    if (title.kind === "one_tech") return t("insights.oneTech", { name: nameOf(title.techId) });
+    if (title.kind === "one_tech")
+      return title.techId === me
+        ? t("insights.oneOwner")
+        : t("insights.oneTech", { name: nameOf(title.techId) });
     if (title.kind !== "most_charged") return nothingToName(title);
+    if (title.techId === me) return t("insights.ownMost");
     const name = nameOf(title.techId);
+    if (title.biggestAverageTechId === me) return t("insights.techMostOnly", { name });
     // A tech with too few jobs is never named, but their bigger average is in the table right below.
     const averageOf = (row?: (typeof rows)[number]) => row?.averageCents ?? 0;
     const named = averageOf(rows.find((row) => row.techId === title.biggestAverageTechId));
@@ -332,14 +337,22 @@ export function ownerInsightWords(tools: OwnerInsightTools) {
       : t("insights.techMost", { name, other: nameOf(title.biggestAverageTechId) });
   }
 
-  /** Your techs; `techId` null: the jobs closed with no tech. */
-  function techsCard({ techs, keptUnknownJobs }: OwnerInsights) {
+  const rowName = (
+    { techId, name }: { techId: string | null; name: string | null },
+    me: string | null,
+  ): string => {
+    if (techId === null) return t("insights.unassigned");
+    return techId === me ? t("insights.ownedByYou") : personName(name);
+  };
+
+  /** `me`: an owner's own jobs are the business's, not a tech's (B964). `techId` null: the jobs closed with no tech. */
+  function techsCard({ techs, keptUnknownJobs }: OwnerInsights, me: string | null = null) {
     if (!techs) return null;
     return {
-      head: insightHead(t("insights.yourTechs"), techsTitle(techs)),
+      head: insightHead(t("insights.yourTechs"), techsTitle(techs, me)),
       rows: techs.rows.map((row) => ({
         techId: row.techId,
-        name: row.techId === null ? t("insights.unassigned") : personName(row.name),
+        name: rowName(row, me),
         jobsDone: row.jobsDone,
         average: row.averageCents === null ? null : money(row.averageCents),
         // Imported jobs have no tech here, so a tech's own $0 is known.

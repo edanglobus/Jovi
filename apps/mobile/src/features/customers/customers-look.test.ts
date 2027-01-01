@@ -120,6 +120,13 @@ describe("one customer", () => {
     expect(endOf({ status: "canceled", quotedPriceCents: 9000 })).toEqual({ under: "Canceled" });
   });
 
+  it("Given the person's own job, then it says Owned by you and not their name (B964)", () => {
+    const own = job(1, { techId: "me", techName: "Olive Carter" });
+    expect(customerJobLook(own, ZONE, NOW, "me").line).toContain("Owned by you");
+    expect(customerJobLook(own, ZONE, NOW, "me").line).not.toContain("Olive");
+    expect(customerJobLook(own, ZONE, NOW, "someone").line).toContain("Olive");
+  });
+
   it("Given a job of tomorrow, then it says that and not its date", () => {
     const row = customerJobLook(job(1, { status: "accepted", start: at("2026-12-24") }), ZONE, NOW);
     expect(row.line).toMatch(/^Tomorrow, /);

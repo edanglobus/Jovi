@@ -68,6 +68,8 @@ const row = (n: number, customerName: string, parts: Partial<JobsTableRow> = {})
 
 let rows: JobsTableRow[];
 let refused: string[];
+let gone: string[];
+let more: JobsTableRow[];
 let canceled: unknown[];
 let api: ReturnType<typeof fakeRoutes>;
 beforeEach(async () => {
@@ -75,13 +77,15 @@ beforeEach(async () => {
   seen.businesses = { [A]: OWNER };
   rows = [row(1, "Nina Patel"), row(2, "Eva Lind"), row(3, "Lucy Hale", { status: "arrived" })];
   refused = [];
+  gone = [];
+  more = [];
   canceled = [];
   api = fakeRoutes({
     getBusinessTimeZone: () => good({ timeZone: "America/Chicago" }),
-    searchJobsTable: () =>
+    searchJobsTable: ({ body }) =>
       good({
-        items: rows,
-        nextCursor: null,
+        items: (body as { cursor?: string }).cursor ? more : rows,
+        nextCursor: more.length > 0 && !(body as { cursor?: string }).cursor ? "next" : null,
         timeZone: "America/Chicago",
         today: "2026-12-22",
         groups: [{ day: "2026-12-22", jobs: rows.length, totalCents: 0 }],
@@ -99,7 +103,8 @@ beforeEach(async () => {
       good({
         jobId: params?.jobId,
         timeZone: "America/Chicago",
-        start: "2026-12-22T21:00:00.000Z",
+        // One after the other.
+        start: `2026-12-22T2${String(params?.jobId).slice(-1)}:00:00.000Z`,
         minutes: 60,
         techs: [
           {
@@ -115,9 +120,12 @@ beforeEach(async () => {
         ],
         job: { number: 1041, customerName: null, quotedPriceCents: null, offeredTo: 0 },
       }),
-    assignJob: () => good({}),
+    getJobDetail: ({ params }) => good({ job: rows.find((one) => one.id === params?.jobId) }),
+    assignJob: ({ params }) =>
+      refused.includes(String(params?.jobId)) ? bad("internal") : good({}),
     cancelJob: ({ params, body }) => {
       if (refused.includes(String(params?.jobId))) return bad("conflict");
+      if (gone.includes(String(params?.jobId))) return bad("illegal_status_change");
       canceled.push(body);
       return good({});
     },
@@ -167,6 +175,25 @@ describe("Choosing several jobs", () => {
     expect(ticked(page)).toEqual([]);
   });
 
+  it("Given one that didn't go, then only that one is still chosen", async () => {
+    refused = [id(2)];
+    const page = await open(ChooseJobsScreen);
+    await choose(page, "Nina Patel");
+    await choose(page, "Eva Lind");
+    await page.press("Give 2 jobs");
+    await page.press("Give both to Chris");
+
+    expect(page.text()).toContain("Not given yet: Eva Lind. Try again.");
+    expect(ticked(page)).toEqual(["Eva Lind"]);
+  });
+
+  it("Given a job with no customer has started, then the line has its whole type", async () => {
+    rows = [{ ...row(1, ""), customerName: null, status: "arrived" }];
+    const page = await open(ChooseJobsScreen);
+    await choose(page, "Lock change");
+    expect(page.text()).toContain("Lock change has started, so it can't move with the others.");
+  });
+
   it("Given a job that has started is chosen, then Give is gray and one line says why", async () => {
     const page = await open(ChooseJobsScreen);
     await choose(page, "Nina Patel");
@@ -199,6 +226,26 @@ describe("Choosing several jobs", () => {
     refused = [];
     await page.press("Cancel 1 job");
     expect(page.text()).toContain("1 job canceled");
+  });
+
+  it("Given a job somebody else canceled meanwhile, then it says so and is not asked again", async () => {
+    gone = [id(2)];
+    const page = await open(ChooseJobsScreen);
+    await choose(page, "Nina Patel");
+    await choose(page, "Eva Lind");
+    await page.press("Cancel jobs");
+    await page.press("Cancel 2 jobs");
+    expect(page.text()).toContain("1 job canceled. Closed or canceled already: Eva Lind.");
+    expect(ticked(page)).toEqual([]);
+  });
+
+  it("Given more open jobs than one page, when Choose all is pressed, then the rest are read and chosen too", async () => {
+    more = [row(4, "Alice Wong"), row(5, "Tom Reed")];
+    const page = await open(ChooseJobsScreen);
+    await page.press("Choose all");
+    await settle();
+    expect(titleOf(page)).toBe("5 chosen");
+    expect(page.canPress("Clear")).toBe(true);
   });
 
   it("Given no open jobs, then the page says so and leads back, with no bar", async () => {

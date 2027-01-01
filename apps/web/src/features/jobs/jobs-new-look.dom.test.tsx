@@ -202,11 +202,11 @@ describe("Jobs in the new look", () => {
     expect(api.asked.at(-1)).not.toHaveProperty("unpaid");
   });
 
-  it("Given the person does jobs too and has techs, then Mine asks for their own, which say You", async () => {
+  it("Given the person does jobs too and has techs, then Mine asks for their own, which say Owned by you", async () => {
     auth.userId = DANI;
     await open(<JobsPage />);
 
-    expect(parts("Omar Haddad")[3]).toBe("DRYou");
+    expect(parts("Omar Haddad")[3]).toBe("DROwned by you");
     await press(pill("Mine"));
 
     expect(api.asked.at(-1)?.techIds).toEqual([DANI]);
@@ -422,7 +422,7 @@ describe("Jobs in the new look: giving a job", () => {
       </Messages>,
     );
     await press(pill("Mine"));
-    await press(named(lineOf("Omar Haddad"), "You. Change the tech of Omar Haddad"));
+    await press(named(lineOf("Omar Haddad"), "Owned by you. Change the tech of Omar Haddad"));
     await pick("Mike");
     // After the list is read again.
     await vi.waitFor(() => expect(shown()).toContain("Omar Haddad sent to Mike"));

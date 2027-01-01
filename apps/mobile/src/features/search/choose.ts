@@ -21,13 +21,16 @@ export const openJobs = (): TabFilters => pressChip("to_do", noFilters());
 
 export interface ChosenJob {
   id: string;
+  /** The customer, or the job type when there is no name. */
   title: string;
+  hasName: boolean;
   status: JobsTableRow["status"];
 }
 
 export const chosenJob = ({ id, customerName, jobType, status }: JobsTableRow): ChosenJob => ({
   id,
   title: customerName ?? jobType.name,
+  hasName: customerName !== null,
   status,
 });
 
@@ -43,7 +46,9 @@ export function chooseView(
   let why: string | null = null;
   if (count === 0) why = t("search.choose.none");
   else if (started) {
-    why = t("search.choose.started", { name: firstNameOf(started.title) || started.title });
+    why = started.hasName
+      ? t("search.choose.started", { name: firstNameOf(started.title) || started.title })
+      : t("search.choose.startedType", { type: started.title });
   }
   return {
     title: count === 0 ? t("search.choose.title") : t("search.choose.count", { count }),

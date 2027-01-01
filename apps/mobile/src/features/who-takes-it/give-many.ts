@@ -8,14 +8,15 @@ import {
   type FreeTechs,
   firstNameOf,
   getFreeTechs,
+  getJobDetail,
   isFreeTech,
   type JobStatus,
   takeBackJob,
   valueOrThrow,
 } from "@jovi/shared";
 import { t } from "../../i18n";
-import { timeText } from "../job-words";
-import { isHeld } from "./routes";
+import { dayAhead, timeText } from "../job-words";
+import { isHeld, isUnderway } from "./routes";
 
 /** At a time, so many jobs do not hold back the rest of the app. */
 const TOGETHER = 5;
@@ -68,25 +69,50 @@ function freeLine(ofTech: readonly FreeTech[], reads: readonly FreeTechs[], now:
   return t(isToday ? "whoTakesIt.many.noJobsToday" : "whoTakesIt.many.noJobsThatDay");
 }
 
+/** "2:15 PM"; with its day when the jobs are not all today. */
+function whenText(read: FreeTechs, reads: readonly FreeTechs[], now: Date): string {
+  const time = timeText(read.start, read.timeZone);
+  const today = businessClock(now, read.timeZone).day;
+  if (reads.every((one) => dayOf(one) === today)) return time;
+  const day = dayOf(read);
+  return t("whoTakesIt.many.dayTime", {
+    day: day === today ? t("tabs.today") : dayAhead(day, today),
+    time,
+  });
+}
+
+/** Two of the jobs meet in time, so nobody can be at both. */
+const hasSameTime = (inOrder: readonly FreeTechs[]) => {
+  let end = 0;
+  return inOrder.some(({ start, minutes }) => {
+    const at = Date.parse(start);
+    const meets = at < end;
+    end = Math.max(end, at + minutes * 60_000);
+    return meets;
+  });
+};
+
 /** "At another job at 2:15 PM": the first of these jobs they can't be at. */
-function busyLine(ofTech: readonly FreeTech[], reads: readonly FreeTechs[]) {
+function busyLine(ofTech: readonly FreeTech[], reads: readonly FreeTechs[], now: Date) {
   const at = ofTech.findIndex((tech) => !isFreeFor(tech));
   const read = reads[at];
+  if (at === -1) return t("whoTakesIt.many.sameTime");
   return ofTech[at]?.offUntil || !read
     ? t("whoTakesIt.many.off")
-    : t("whoTakesIt.many.busyAt", { time: timeText(read.start, read.timeZone) });
+    : t("whoTakesIt.many.busyAt", { time: whenText(read, reads, now) });
 }
 
 /** The techs who can take every job, then those who have another one at the time of some. The person is last. */
 export function manyRows(reads: readonly FreeTechs[], me: string | null, now: Date) {
   const inOrder = [...reads].sort((a, b) => a.start.localeCompare(b.start));
   const people = inOrder[0]?.techs ?? [];
+  const isSameTime = hasSameTime(inOrder);
   const rows = people.flatMap((person): ManyRow[] => {
     const ofTech = inOrder.flatMap(({ techs }) => techs.filter(({ id }) => id === person.id));
     // Left the team between two answers.
     if (ofTech.length !== inOrder.length) return [];
-    const isBusy = !ofTech.every(isFreeFor);
-    const line = isBusy ? busyLine(ofTech, inOrder) : freeLine(ofTech, inOrder, now);
+    const isBusy = isSameTime || !ofTech.every(isFreeFor);
+    const line = isBusy ? busyLine(ofTech, inOrder, now) : freeLine(ofTech, inOrder, now);
     return [
       {
         id: person.id,
@@ -104,11 +130,15 @@ export function manyRows(reads: readonly FreeTechs[], me: string | null, now: Da
 }
 
 /** "Nina Patel at 2:15 PM and Eva Lind at 4:00 PM"; the third and on are a number. */
-export function jobsLine(jobs: readonly GivenJob[], reads: readonly FreeTechs[] | undefined) {
+export function jobsLine(
+  jobs: readonly GivenJob[],
+  reads: readonly FreeTechs[] | undefined,
+  now: Date,
+) {
   const names = jobs.slice(0, 2).map(({ id, title }) => {
     const read = reads?.find(({ jobId }) => jobId === id);
-    return read
-      ? t("whoTakesIt.many.at", { name: title, time: timeText(read.start, read.timeZone) })
+    return read && reads
+      ? t("whoTakesIt.many.at", { name: title, time: whenText(read, reads, now) })
       : title;
   });
   const rest = jobs.length - names.length;
@@ -146,23 +176,62 @@ export function givenText(count: number, row: ManyRow, me: string | null): strin
     : t("whoTakesIt.many.given", { count, name: firstNameOf(row.name) || row.name });
 }
 
-/** Gives each job to this tech; the answer is those that didn't go. */
+export interface GiveAnswer {
+  given: GivenJob[];
+  /** Another try can help. */
+  failed: GivenJob[];
+  /** They are not free then, by the API. */
+  busy: GivenJob[];
+  /** Their tech set off or arrived since the list was read: not taken from them here. */
+  started: GivenJob[];
+  /** Done or canceled since. */
+  gone: GivenJob[];
+}
+
+/** Reads the job first: the list it was chosen from can be minutes old. */
+async function giveOne(
+  call: ApiClient["call"],
+  businessId: string,
+  { id }: GivenJob,
+  to: ManyRow,
+): Promise<keyof GiveAnswer> {
+  const params = { jobId: id };
+  const read = await call(getJobDetail, { params, query: { businessId } });
+  if (!read.ok) return read.error.code === "not_found" ? "gone" : "failed";
+  const { status, techId } = read.value.job;
+  const isTaken = isHeld(status);
+  if (isTaken && techId === to.id) return "given";
+  if (isUnderway(status)) return "started";
+  if (status === "done" || status === "canceled") return "gone";
+  const body = { businessId, techId: to.id, allowOverlap: to.isBusy };
+  const answer = await call(isTaken ? takeBackJob : assignJob, { params, body });
+  if (answer.ok) return "given";
+  return answer.error.code === "tech_busy" ? "busy" : "failed";
+}
+
+/** Gives each job to this tech, and says what became of each. */
 export async function giveAll(
   call: ApiClient["call"],
   businessId: string,
   jobs: readonly GivenJob[],
   to: ManyRow,
-): Promise<GivenJob[]> {
-  const failed: GivenJob[] = [];
-  const body = { businessId, techId: to.id, allowOverlap: to.isBusy };
+): Promise<GiveAnswer> {
+  const answer: GiveAnswer = { given: [], failed: [], busy: [], started: [], gone: [] };
   for (let from = 0; from < jobs.length; from += TOGETHER) {
     const some = jobs.slice(from, from + TOGETHER);
-    const answers = await Promise.all(
-      some.map(({ id, status }) =>
-        call(isHeld(status) ? takeBackJob : assignJob, { params: { jobId: id }, body }),
-      ),
-    );
-    failed.push(...some.filter((_, at) => answers[at]?.ok !== true));
+    const kinds = await Promise.all(some.map((job) => giveOne(call, businessId, job, to)));
+    some.forEach((job, at) => {
+      answer[kinds[at] ?? "failed"].push(job);
+    });
   }
-  return failed;
+  return answer;
+}
+
+/** Each thing that stopped a job, with the jobs it stopped; null when all went. */
+export function notGivenText(answer: GiveAnswer): string | null {
+  const lines = (["busy", "started", "gone", "failed"] as const).flatMap((kind) => {
+    const jobs = answer[kind].map(({ title }) => title).join(", ");
+    return jobs ? [t(`whoTakesIt.many.${kind}`, { jobs })] : [];
+  });
+  return lines.length > 0 ? lines.join(" ") : null;
 }

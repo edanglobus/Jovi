@@ -73,8 +73,8 @@ export function jobFacts(
         ? null
         : {
             key: "tech",
-            label: t("jobPage.tech"),
-            value: techId === me ? t("day.you") : (techName ?? t("person.removed")),
+            label: t(techId === me ? "jobPage.who" : "jobPage.tech"),
+            value: techId === me ? t("day.ownedByYou") : (techName ?? t("person.removed")),
           },
     price: priceFact(job),
     tax: taxFact(job),

@@ -98,8 +98,8 @@ export function leadFacts(
       ? []
       : [
           {
-            label: t("jobPage.tech"),
-            value: techId === me ? t("day.you") : personName(job.techName),
+            label: t(techId === me ? "jobPage.who" : "jobPage.tech"),
+            value: techId === me ? t("day.ownedByYou") : personName(job.techName),
             end: techEnd,
           },
         ]),

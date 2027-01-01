@@ -41,7 +41,7 @@ describe("the question", () => {
   it.each([
     [ready(), "You keep $56.00"],
     [ready({ techShareCents: -840 as Cents }), "This job loses money. You pay $8.40 on top."],
-    [ready(OWNERS), "You did this job, so you keep all of it"],
+    [ready(OWNERS), "You did this job, so all of it goes to the business"],
     [{ kind: "loading" }, "Working out the split…"],
     [{ kind: "offline" }, "The split shows when you're back online"],
     [{ kind: "failed" }, "The split couldn't load"],

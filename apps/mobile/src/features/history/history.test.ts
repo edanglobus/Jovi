@@ -111,6 +111,12 @@ describe("history list", () => {
     });
   });
 
+  it("Given the person's own job, then its row says Owned by you (B964)", () => {
+    const own = { ...(page().items[0] as JobListItem), techId: "me" };
+    expect(historyRow(own, ctx.timeZone, "me").subtitle).toContain("Owned by you");
+    expect(historyRow(own, ctx.timeZone, "other").subtitle).not.toContain("Owned by you");
+  });
+
   // Spec: agent-os/specs/2026-12-29-1700-close-not-paid (B933)
   it("Given a job closed as not paid, then its amount says so", () => {
     const notPaid = { amountCents: 16_000, taxBasisPoints: null, taxCents: 0, totalCents: 16_000 };

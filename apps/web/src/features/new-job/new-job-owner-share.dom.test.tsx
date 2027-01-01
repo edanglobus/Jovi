@@ -32,7 +32,7 @@ vi.mock("../auth", async () => (await import("../../../test/new-job-api.fake")).
 const OLIVE = ME;
 const OSCAR = "0193b6a0-7c00-7000-8000-0000000000a6";
 const MANAGES = [...OWNER, "team.manage"];
-const NO_SPLIT = "No split, the owner does it";
+const NO_SPLIT = "No split, all of it goes to the business";
 const TODAY = "Tech share 35% (business default)";
 
 const member = (userId: string, name: string, roleKey: "owner" | "technician"): TeamMember => ({
@@ -86,7 +86,7 @@ afterEach(tearDown);
 
 describe("the line under the price", () => {
   it.each(["Me", "Oscar Owner"] as const)(
-    'Given Olive picks "Me", or picks another owner (%s), then the line reads "No split, the owner does it" and no percent',
+    'Given Olive picks "Me", or picks another owner (%s), then the line reads "No split, all of it goes to the business" and no percent',
     async (owner) => {
       await openForm();
 

@@ -1392,7 +1392,7 @@ When you're done, tell me: how many jobs my file has, how many rows you wrote, t
   "jobs.share.sub": "Set when the job is closed",
   "jobs.share.quote": "Quote",
   "jobs.share.priceRange": "Price range",
-  "jobs.share.noSplit": "No split, the owner does it",
+  "jobs.share.noSplit": "No split, all of it goes to the business",
   "jobs.share.error": "The tech share couldn't load.",
   "jobs.share.title": "Tech share for this job",
   "jobs.share.body": "Changes this job only. Closed jobs keep the split they closed with.",

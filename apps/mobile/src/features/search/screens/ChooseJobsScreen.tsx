@@ -29,6 +29,7 @@ import { ChooseFooter } from "../components/ChooseFooter";
 import { ListState } from "../components/ListState";
 import { useJobGroups } from "../hooks/use-job-groups";
 import { useJobsList } from "../hooks/use-jobs-list";
+import { jobsRead } from "../jobs-read";
 
 const stop = () => backOr("/jobs");
 
@@ -69,7 +70,9 @@ function Choose({
   const items = state === "ready" ? (table?.items ?? []) : [];
   // A job that left the list since is not chosen any more.
   const chosen = items.filter(({ id }) => ids.has(id)).map(chosenJob);
-  const view = chooseView(chosen, items.length, businessId, businesses);
+  // More pages than are on the screen: not all of them yet.
+  const count = list.hasNextPage ? items.length + 1 : items.length;
+  const view = chooseView(chosen, count, businessId, businesses);
   const toggle = (id: string) => {
     setSaid(null);
     setIds((now) => {
@@ -78,13 +81,25 @@ function Choose({
       return next;
     });
   };
+  const chooseAll = async () => {
+    setSaid(null);
+    let read: Pick<typeof list, "data" | "hasNextPage" | "isError" | "fetchNextPage"> = list;
+    while (read.hasNextPage && !read.isError) read = await read.fetchNextPage();
+    const all = jobsRead(read.data?.pages ?? []).table?.items ?? [];
+    setIds(new Set(all.map(({ id }) => id)));
+  };
   const done = (text: string) => {
     setAsking(null);
     setIds(new Set());
     setSaid(text);
   };
   const [first] = chosen;
-  const sheet = { businessId, jobs: chosen, onClose: () => setAsking(null) };
+  const sheet = {
+    businessId,
+    jobs: chosen,
+    onClose: () => setAsking(null),
+    onLeft: (left: readonly string[]) => setIds(new Set(left)),
+  };
 
   return (
     <TabPage
@@ -92,7 +107,7 @@ function Choose({
       back={{ label: t("search.choose.stop"), onPress: stop, isClose: true }}
       backEnd={
         items.length > 0 ? (
-          <TextLink onPress={() => setIds(new Set(view.isAll ? [] : items.map(({ id }) => id)))}>
+          <TextLink onPress={() => (view.isAll ? setIds(new Set()) : void chooseAll())}>
             {view.all}
           </TextLink>
         ) : undefined

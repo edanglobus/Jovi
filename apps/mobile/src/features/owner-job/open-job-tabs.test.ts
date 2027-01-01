@@ -275,11 +275,11 @@ describe("the owner's open job", () => {
         listMembers: () => good({ members: [{ userId: seen.userId, roleKey: "owner" }] }),
       },
     );
-    expect(facts()).toContainEqual(["Tech", "You"]);
+    expect(facts()).toContainEqual(["Who", "Owned by you"]);
     await tab("money");
     expect(facts()).toEqual([
       ["Price told", "$180.00"],
-      ["You would keep", "$180.00"],
+      ["Goes to the business", "$180.00"],
     ]);
   });
 

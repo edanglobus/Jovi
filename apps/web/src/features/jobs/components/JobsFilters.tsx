@@ -140,7 +140,7 @@ function Lists({
           title={t("jobs.filter.who")}
           choices={techs.map(({ id, name }) => ({
             id,
-            label: id === me ? t("day.you") : personName(name),
+            label: id === me ? t("day.ownedByYou") : personName(name),
             isOn: techIds.includes(id),
             onPress: () => onFilters(withTech(filters, id)),
           }))}

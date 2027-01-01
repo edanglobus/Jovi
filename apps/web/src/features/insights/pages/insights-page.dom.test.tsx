@@ -135,6 +135,7 @@ vi.mock("../../auth", async () => {
   };
   return {
     useBusinesses: () => useSyncExternalStore(subscribe, () => auth.businesses),
+    useUserId: () => null,
   };
 });
 

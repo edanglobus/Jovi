@@ -76,7 +76,8 @@ export function numbersOf(
   ];
 }
 
-const techWord = (job: JobSearchRow): string => {
+const techWord = (job: JobSearchRow, me: string | null): string => {
+  if (job.techId !== null && job.techId === me) return t("day.ownedByYou");
   const name = job.techId ? personName(job.techName) : job.techName;
   return name ? firstNameOf(name) || name : t("customers.drawer.noTech");
 };
@@ -86,12 +87,13 @@ export function jobRowLook(
   job: JobSearchRow,
   timeZone: string,
   now: Date,
+  me: string | null = null,
 ): Pick<DrawerOpenRowProps, "title" | "line" | "amount" | "step"> {
   const line = [
     t("customers.look.jobNumber", { number: job.number }),
     dayWord(job.start, timeZone, now),
     originalText(job, timeZone),
-    techWord(job),
+    techWord(job, me),
   ]
     .filter((part) => part !== null)
     .join(", ");

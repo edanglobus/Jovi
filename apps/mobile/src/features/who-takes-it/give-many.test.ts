@@ -1,7 +1,15 @@
 // Spec: agent-os/specs/2026-12-28-1400-servlex-look, "Choosing several jobs" (B943): who is free for all of them.
 import { describe, expect, it } from "vitest";
 import { CARLOS, carlos, clash, DANI, freeTechs, JOB, ME, MIKE, mike, NOW, tech } from "./fake-who";
-import { freeTitle, giveAll, giveLabel, givenText, jobsLine, manyRows } from "./give-many";
+import {
+  freeTitle,
+  giveAll,
+  giveLabel,
+  givenText,
+  jobsLine,
+  manyRows,
+  notGivenText,
+} from "./give-many";
 
 const SECOND = "0193b6a0-7c00-7000-8000-0000000000c9";
 const AT_FIVE = "2026-12-22T23:00:00.000Z";
@@ -51,6 +59,29 @@ describe("who can take all of them", () => {
     ]);
   });
 
+  it("Given two jobs at the same time, then nobody is free for both, and the line says why", () => {
+    const rows = manyRows(
+      [freeTechs([carlos, mike]), second([carlos, mike], "2026-12-22T21:30:00.000Z")],
+      ME,
+      NOW,
+    );
+    expect(rows.free).toEqual([]);
+    expect(rows.busy.map(({ line }) => line)).toEqual([
+      "Two of these are at the same time",
+      "Two of these are at the same time",
+    ]);
+  });
+
+  it("Given jobs today and tomorrow, then each time has its day", () => {
+    const tomorrow = "2026-12-23T23:00:00.000Z";
+    const busy = tech(MIKE, "Mike Tan", { overlapMinutes: 60, clashes: [clash(tomorrow, 60)] });
+    const reads = [freeTechs([mike]), second([busy], tomorrow)];
+    expect(jobsLine([nina, eva], reads, NOW)).toBe(
+      "Nina Patel at 3:00 PM, Today and Eva Lind at 5:00 PM, Tomorrow",
+    );
+    expect(manyRows(reads, ME, NOW).busy[0]?.line).toBe("At another job at 5:00 PM, Tomorrow");
+  });
+
   it("Given a tech off that day, then the line says it", () => {
     const off = tech(DANI, "Dani", { offUntil: "2026-12-23T14:00:00.000Z" } as never);
     expect(manyRows([freeTechs([off])], ME, NOW).busy[0]?.line).toBe("Off that day");
@@ -73,27 +104,75 @@ describe("the words", () => {
 
   it("Given the jobs, then their times are under the title, and the third is a number", () => {
     const reads = [freeTechs([carlos]), second([carlos])];
-    expect(jobsLine([nina, eva], reads)).toBe("Nina Patel at 3:00 PM and Eva Lind at 5:00 PM");
-    expect(jobsLine([nina, eva, { ...eva, id: "x" }], undefined)).toBe(
+    expect(jobsLine([nina, eva], reads, NOW)).toBe("Nina Patel at 3:00 PM and Eva Lind at 5:00 PM");
+    expect(jobsLine([nina, eva, { ...eva, id: "x" }], undefined, NOW)).toBe(
       "Nina Patel, Eva Lind and 1 more",
     );
   });
 });
 
 describe("giving them", () => {
-  it("Given one with a tech already and one that is refused, then each has its own call and the refused one comes back", async () => {
-    const calls: { path: string; input: unknown }[] = [];
-    const call = (async (endpoint: { path: string }, input: unknown) => {
-      calls.push({ path: endpoint.path, input });
-      return calls.length === 1 ? { ok: true, value: {} } : { ok: false, error: {} };
+  const to = { id: DANI, name: "Dani", isBusy: false };
+  /** What the API has now for each job, and its answer to a give. */
+  const over = (
+    now: Record<string, { status: string; techId?: string }>,
+    refusals: object = {},
+  ) => {
+    const calls: { id: string; input: { params: { jobId: string }; body?: unknown } }[] = [];
+    const call = (async (
+      endpoint: { id: string },
+      input: { params: { jobId: string }; body?: unknown },
+    ) => {
+      calls.push({ id: endpoint.id, input });
+      const { jobId } = input.params;
+      if (endpoint.id === "getJobDetail") {
+        const job = now[jobId];
+        return job
+          ? { ok: true, value: { job: { techId: null, ...job } } }
+          : { ok: false, error: { code: "not_found" } };
+      }
+      const code = (refusals as Record<string, string>)[jobId];
+      return code ? { ok: false, error: { code } } : { ok: true, value: {} };
     }) as never;
-    const failed = await giveAll(call, "b1", [nina, eva], { id: DANI, name: "Dani", isBusy: true });
+    return { call, gives: () => calls.filter(({ id }) => id !== "getJobDetail") };
+  };
 
-    expect(failed).toEqual([eva]);
-    expect(calls.map(({ input }) => input)).toEqual([
-      { params: { jobId: JOB }, body: { businessId: "b1", techId: DANI, allowOverlap: true } },
-      { params: { jobId: SECOND }, body: { businessId: "b1", techId: DANI, allowOverlap: true } },
+  it("Given one with a tech already, by what the API has now, then it is taken back and the other is assigned", async () => {
+    // Nina's was "new" on the list, and a tech took it since.
+    const api = over({ [JOB]: { status: "accepted", techId: MIKE }, [SECOND]: { status: "new" } });
+    const answer = await giveAll(api.call, "b1", [nina, eva], { ...to, isBusy: true });
+
+    expect(answer.given).toEqual([nina, eva]);
+    expect(notGivenText(answer)).toBeNull();
+    const body = { businessId: "b1", techId: DANI, allowOverlap: true };
+    expect(api.gives()).toEqual([
+      { id: "takeBackJob", input: { params: { jobId: JOB }, body } },
+      { id: "assignJob", input: { params: { jobId: SECOND }, body } },
     ]);
-    expect(calls[0]?.path).not.toBe(calls[1]?.path);
+  });
+
+  it("Given a tech who set off since the list was read, then the job is not taken from them, and it says so", async () => {
+    const api = over({
+      [JOB]: { status: "on_the_way", techId: MIKE },
+      [SECOND]: { status: "done" },
+    });
+    const answer = await giveAll(api.call, "b1", [nina, eva], to);
+
+    expect(api.gives()).toEqual([]);
+    expect(notGivenText(answer)).toBe(
+      "Started, so not moved: Nina Patel. Closed or canceled already: Eva Lind.",
+    );
+  });
+
+  it("Given the tech has it already, then nothing is sent; given they are busy by now, then it says that", async () => {
+    const api = over(
+      { [JOB]: { status: "accepted", techId: DANI }, [SECOND]: { status: "new" } },
+      { [SECOND]: "tech_busy" },
+    );
+    const answer = await giveAll(api.call, "b1", [nina, eva], to);
+
+    expect(answer.given).toEqual([nina]);
+    expect(api.gives()).toHaveLength(1);
+    expect(notGivenText(answer)).toBe("Busy at that time: Eva Lind.");
   });
 });

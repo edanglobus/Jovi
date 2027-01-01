@@ -366,11 +366,11 @@ describe("my jobs", () => {
       comingUp: { jobs: [tomorrow, lindas], count: 2 },
     });
     const [closed] = dayGroups(day, "done")[0]?.rows ?? [];
-    expect(closed).toMatchObject({ mark: "You", end: { top: "$90" } });
+    expect(closed).toMatchObject({ mark: "Owned by you", end: { top: "$90" } });
     expect(closed?.end?.under).toBeUndefined();
     const [filtered] = dayGroups(day, "comingUp")[0]?.rows ?? [];
-    expect(filtered).toMatchObject({ id: coming.id, mark: "You" });
-    expect(laterGroup(day)?.rows.map(({ mark }) => mark)).toEqual(["You", undefined]);
+    expect(filtered).toMatchObject({ id: coming.id, mark: "Owned by you" });
+    expect(laterGroup(day)?.rows.map(({ mark }) => mark)).toEqual(["Owned by you", undefined]);
   });
 
   it("Given a step still waits on the phone, then no other step is offered for that job", () => {

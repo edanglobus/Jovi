@@ -179,14 +179,14 @@ describe("Web Edit job in the new look (B959)", () => {
 
   it("Given a customer and a tech, then the title says whose job and its number, and the line who has it", () => {
     expect(head({ customer, number: 1003, techName: "Dana Stone" })).toEqual({
-      title: "Edit Grace Kim's job #1003",
+      title: `Edit Grace Kim's job #${1003}`,
       facts: "Dana has it",
     });
   });
 
   it("Given no customer's name and no tech, then the number alone, and that nobody has it", () => {
     const { title, facts } = head({ number: 1003, techName: null, status: "new" });
-    expect(title).toBe("Edit job #1003");
+    expect(title).toBe(`Edit job #${1003}`);
     expect(facts).not.toContain("has it");
   });
 

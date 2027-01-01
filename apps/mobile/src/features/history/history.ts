@@ -119,8 +119,17 @@ export interface HistoryRow {
   amount: string;
 }
 
+const holderOf = ({ techId, techName }: JobListItem, me: string | null) => {
+  if (techId === null) return techName;
+  return techId === me ? t("day.ownedByYou") : personName(techName);
+};
+
 /** "Car lockout" / "Maria Lopez · Mike · Nov 14" / "$180". Hidden names are left out. */
-export function historyRow(item: JobListItem, timeZone: string): HistoryRow {
+export function historyRow(
+  item: JobListItem,
+  timeZone: string,
+  me: string | null = null,
+): HistoryRow {
   const day = dateTimeFormat(DEFAULT_LOCALE, {
     month: "short",
     day: "numeric",
@@ -131,7 +140,7 @@ export function historyRow(item: JobListItem, timeZone: string): HistoryRow {
     title: t("history.rowTitle", { type: item.jobType.name, number: item.number }),
     subtitle: [
       item.customerName,
-      item.techId ? personName(item.techName) : item.techName,
+      holderOf(item, me),
       day,
       originalText(item, timeZone),
       item.status === "canceled" ? t("status.canceled") : null,

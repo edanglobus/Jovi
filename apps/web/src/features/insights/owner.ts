@@ -275,9 +275,9 @@ export function techJobTypes(insights: OwnerInsights) {
 }
 
 /** Your techs: a row opens the tech's page on the same month. */
-export function techsCard(insights: OwnerInsights) {
+export function techsCard(insights: OwnerInsights, me: string | null = null) {
   const { techs, month } = insights;
-  const card = words.techsCard(insights);
+  const card = words.techsCard(insights, me);
   if (!techs || !card) return null;
   return {
     head: card.head,

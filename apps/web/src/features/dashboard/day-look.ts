@@ -261,7 +261,7 @@ const wordsOf = ({ board, now }: DayOfBoard): DayRowOf => ({
 });
 
 const nameOnRow = (job: BoardJob, isMine: boolean) =>
-  isMine ? t("day.you") : dayTech(job, { personName });
+  isMine ? t("day.ownedByYou") : dayTech(job, { personName });
 
 function dayRow(one: DayJob, of: DayOfBoard): DayRow {
   const { job, step, isMine } = one;
@@ -301,7 +301,7 @@ function dayRow(one: DayJob, of: DayOfBoard): DayRow {
     cell: rowCell(one, of),
     phone: {
       ...dayRowWords(one, wordsOf(of)),
-      ...(isMine && !day.worksAlone && { mark: t("day.you") }),
+      ...(isMine && !day.worksAlone && { mark: t("day.ownedByYou") }),
     },
   };
 }

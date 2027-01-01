@@ -278,7 +278,7 @@ const wordsOf = ({ board, view }: DayOfBoard): DayRowOf => ({
 
 /** In a list of everyone's jobs, the person sees at once which are theirs. */
 const signOf = ({ isMine }: DayJob, { day }: DayOfBoard) =>
-  isMine && !day.worksAlone ? { mark: t("day.you") } : {};
+  isMine && !day.worksAlone ? { mark: t("day.ownedByYou") } : {};
 
 function dayRow(one: DayJob, of: DayOfBoard): DayRow {
   const { job, step } = one;

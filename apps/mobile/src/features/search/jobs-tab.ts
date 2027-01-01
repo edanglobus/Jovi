@@ -397,6 +397,11 @@ function swipeOf(job: JobsTableRow, { businessId, businesses }: View): RowSwipe[
   ];
 }
 
+function holderOf({ techId, techName }: JobsTableRow, me: Me): string {
+  if (techId === null) return techName ?? "";
+  return techId === me?.userId ? t("day.ownedByYou") : personName(techName);
+}
+
 function tableRow(
   job: JobsTableRow,
   page: JobsTablePage,
@@ -414,7 +419,7 @@ function tableRow(
     opens: opensOf(job, view),
     look: rowLook(job, {
       timeZone: page.timeZone,
-      tech: job.techId ? personName(job.techName) : (job.techName ?? ""),
+      tech: holderOf(job, view.me),
       day: null,
       why: whyOf(job, page, view),
       moved: originalText(job, page.timeZone),

@@ -66,8 +66,9 @@ export function closedFacts(job: JobDetail, zone: Zone, me: string | null): Fact
     ...(planned ? [{ key: "planned", label: t("jobPage.plannedFor"), value: planned }] : []),
     {
       key: "tech",
-      label: t("jobPage.tech"),
-      value: techId !== null && techId === me ? t("day.you") : (techName ?? t("person.removed")),
+      label: t(techId !== null && techId === me ? "jobPage.who" : "jobPage.tech"),
+      value:
+        techId !== null && techId === me ? t("day.ownedByYou") : (techName ?? t("person.removed")),
     },
     ...(leadSource
       ? [

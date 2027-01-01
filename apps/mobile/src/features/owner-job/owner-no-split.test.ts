@@ -43,7 +43,7 @@ const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
 const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a9";
 const DANI = "0193b6a0-7c00-7000-8000-0000000000d1";
 const OWNER: PermissionKey[] = ["job.view_all", "job.assign", "job.create", "team.manage"];
-const NO_SPLIT = "No split, the owner does it";
+const NO_SPLIT = "No split, all of it goes to the business";
 const SHEET = "Tech share for this job";
 
 const member = (userId: string, name: string, roleKey: "owner" | "technician") => ({
@@ -137,7 +137,7 @@ describe("a job the owner has", () => {
     ["no percent", null],
     ["a saved percent of 40", 40],
   ])(
-    'Given an open job Olive has with %s on the job, when Owner job shows, then Tech share reads "No split, the owner does it" with no percent and doesn\'t open',
+    'Given an open job Olive has with %s on the job, when Owner job shows, then Tech share reads "No split, all of it goes to the business" with no percent and doesn\'t open',
     async (_saved, jobPercent) => {
       give(olive, { percent: 0, jobPercent });
 

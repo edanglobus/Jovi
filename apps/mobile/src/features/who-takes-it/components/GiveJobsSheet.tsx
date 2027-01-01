@@ -15,6 +15,7 @@ import {
   type ManyRow,
   manyRows,
   manyTitle,
+  notGivenText,
   readFreeForAll,
 } from "../give-many";
 
@@ -22,12 +23,15 @@ export function GiveJobsSheet({
   businessId,
   jobs: chosen,
   onClose,
+  onLeft,
   onGiven,
 }: {
   businessId: string;
   jobs: readonly GivenJob[];
   onClose: () => void;
-  /** Every job went: what to say on the page. */
+  /** Some didn't go: these are still chosen. */
+  onLeft: (ids: readonly string[]) => void;
+  /** Nothing is left to give: what to say on the page. */
   onGiven: (text: string) => void;
 }) {
   const me = useSignedIn()?.userId ?? null;
@@ -35,7 +39,7 @@ export function GiveJobsSheet({
   // As they were when it opened, then those that didn't go.
   const [jobs, setJobs] = useState(chosen);
   const [pickedId, setPickedId] = useState<string | null>(null);
-  const [hasFailed, setHasFailed] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const [isSending, setIsSending] = useState(false);
   const inFlight = useRef(false);
   const free = useQuery({
@@ -54,15 +58,22 @@ export function GiveJobsSheet({
     if (inFlight.current) return;
     inFlight.current = true;
     setIsSending(true);
-    setHasFailed(false);
-    const failed = await giveAll(api.call, businessId, jobs, to);
+    setProblem(null);
+    const answer = await giveAll(api.call, businessId, jobs, to);
     inFlight.current = false;
     setIsSending(false);
     // No key: every screen that shows one of them reads again.
     void client.invalidateQueries();
-    if (failed.length === 0) return onGiven(givenText(count, to, me));
-    setJobs(failed);
-    setHasFailed(true);
+    const left = [...answer.busy, ...answer.failed];
+    const stopped = notGivenText(answer);
+    if (left.length === 0) {
+      const went = answer.given.length;
+      const said = [went > 0 ? givenText(went, to, me) : null, stopped];
+      return onGiven(said.filter((one) => one !== null).join(". "));
+    }
+    onLeft(left.map(({ id }) => id));
+    setJobs(left);
+    setProblem(stopped);
   };
 
   const list = (title: string, people: readonly ManyRow[]) =>
@@ -84,7 +95,7 @@ export function GiveJobsSheet({
   return (
     <BottomSheet
       title={manyTitle(count)}
-      line={jobsLine(jobs, free.data)}
+      line={jobsLine(jobs, free.data, new Date())}
       closeLabel={t("whoTakesIt.close")}
       isBusy={isSending}
       onClose={onClose}
@@ -100,9 +111,9 @@ export function GiveJobsSheet({
         </Button>
       }
     >
-      {hasFailed ? (
+      {problem ? (
         <FormNote announce tone="error">
-          {t("whoTakesIt.many.failed", { jobs: jobs.map(({ title }) => title).join(", ") })}
+          {problem}
         </FormNote>
       ) : null}
       {free.isPending ? <FormNote>{t("whoTakesIt.loading")}</FormNote> : null}
@@ -116,7 +127,7 @@ export function GiveJobsSheet({
       ) : null}
       {free.data && all.length === 0 ? <FormNote>{t("whoTakesIt.none")}</FormNote> : null}
       {list(freeTitle(count), rows.free)}
-      {list(t("whoTakesIt.many.busy"), rows.busy)}
+      {list(t("whoTakesIt.many.busyTitle"), rows.busy)}
     </BottomSheet>
   );
 }

@@ -61,6 +61,8 @@ export const dayTexts = {
   "day.notTakenYet": "Not taken yet",
   "day.take": "Take it",
   "day.you": "You",
+  /** Edan's words (B964): on a job, in place of a tech's name. An owner is no tech with a share. */
+  "day.ownedByYou": "Owned by you",
   "day.myJobs": "My jobs",
   "day.left": "{count} left",
   "day.sentTo": { one: "Sent to {count} tech", other: "Sent to {count} techs" },

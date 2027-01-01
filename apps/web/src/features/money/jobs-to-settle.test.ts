@@ -195,6 +195,15 @@ describe("jobs to settle: closed as not paid", () => {
     });
   });
 
+  it("Given the owner's own job, then it says Owned by you and nothing of a share (B964)", () => {
+    const own = settleRow(
+      "customers",
+      job({ techId: TECH, techName: "Olive Carter", techPercent: null, notPaid, cents: 21_650 }),
+      { ...words, me: TECH },
+    );
+    expect(own.tech).toEqual({ top: "Owned by you" });
+  });
+
   it("Given its invoice was sent too, then the row names the invoice, and Mark paid is still the job's", () => {
     const row = rowOf({ cents: 21_650, notPaid, ...waitingInvoice });
 

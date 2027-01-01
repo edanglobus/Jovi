@@ -58,7 +58,8 @@ export function WhereToSend({
           placeholder={label}
           value={field.typed}
           onChange={({ target }) => field.onType(target.value)}
-          onBlur={() => field.typed.trim() !== "" && void field.save()}
+          // Saved with Send or Enter, not on leaving the field: a slip can still be fixed.
+          onKeyDown={({ key }) => key === "Enter" && void field.save()}
           error={field.problem ?? undefined}
         />
       ) : null}

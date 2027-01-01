@@ -165,13 +165,14 @@ function LookRows({
   onMarkPaid,
 }: RowsProps & { name: string; onMarkPaid: (job: JobSearchRow) => void }) {
   const now = useNow();
+  const me = useUserId();
   return (
     <div className="whitespace-pre-line">
       <DrawerPeople>
         {rows.map((job) => (
           <DrawerOpenRow
             key={job.id}
-            {...jobRowLook(job, timeZone, now)}
+            {...jobRowLook(job, timeZone, now, me)}
             onOpen={() => onOpenJob(job.id)}
             action={
               owedOn(job)

@@ -31,11 +31,12 @@ const numbersRow = (n: TechPayNumbers): TechPayNumbersRow => ({
 });
 
 /** One row per tech in the API's order. */
-export const techPayRows = (pay: TechPay): TechPayRow[] =>
+export const techPayRows = (pay: TechPay, me: string | null = null): TechPayRow[] =>
   pay.techs.map((line) => ({
     id: line.techId,
-    name: personName(line.name),
+    name: line.techId === me ? t("day.ownedByYou") : personName(line.name),
     ...numbersRow(line),
+    ...(line.techId === me && { share: t("team.noSplit") }),
   }));
 
 /** The total as answered, never added up here. */

@@ -367,7 +367,7 @@ describe("the owner's own job", () => {
       ok({ preview: { ...NO_PERCENT, jobId: params?.jobId } });
     await openJob(mine({ status: "accepted" }));
     await go("Money");
-    expect(facts()).toEqual({ "Price told": "$130", "You would keep": "$130.00" });
+    expect(facts()).toEqual({ "Price told": "$130", "Goes to the business": "$130.00" });
   });
 
   it("Given Close the job, then it asks only how the customer paid, and the answer closes it", async () => {
@@ -375,7 +375,7 @@ describe("the owner's own job", () => {
     await press(named(panel(), "Close the job"));
     expect(questions()).toHaveLength(1);
     expect(text(question())).toContain("How did Omar pay $130?");
-    expect(text(question())).toContain("You did this job, so you keep all of it");
+    expect(text(question())).toContain("You did this job, so all of it goes to the business");
     expect(question()?.querySelectorAll("input")).toHaveLength(0);
 
     await press(inQuestion("Cash"));
