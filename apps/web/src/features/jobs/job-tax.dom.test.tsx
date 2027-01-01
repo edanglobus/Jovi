@@ -102,7 +102,7 @@ describe("tax in Close the job", () => {
     await pick("Cash");
     await wait(400);
 
-    expect(words(closeButton())).toBe("Close job · $140.73");
+    expect(words(closeButton())).toBe("Close job, $140.73");
     expect(previews().at(-1)).toMatchObject({ amountCents: 13_000, taxBasisPoints: 825 });
     expect(panel()).toMatch(/Tax 8\.25%\s?\$10\.73/);
     expect(panel()).toMatch(/Customer pays\s?\$140\.73/);
@@ -120,7 +120,7 @@ describe("tax in Close the job", () => {
     await wait(400);
 
     expect(previews().at(-1)).toMatchObject({ taxBasisPoints: null });
-    expect(words(closeButton())).toBe("Close job · $130.00");
+    expect(words(closeButton())).toBe("Close job, $130.00");
     expect(panel()).not.toContain("Customer pays");
   });
 
@@ -222,7 +222,7 @@ describe("tax on the job's panel", () => {
     for (const one of ["$108.00", "$100.00", "Tax 8%", "$8.00"]) expect(shown).toContain(one);
   });
 
-  it("Given Correct the amount, when another rate is typed, then the split is asked with it and Save sends it with the saved price", async () => {
+  it("Given Fix the amount, when another rate is typed, then the split is asked with it and Save sends it with the saved price", async () => {
     const now = {
       amountCents: 10_000,
       techShareCents: 3_500,
@@ -234,7 +234,7 @@ describe("tax on the job's panel", () => {
     };
     api.answers.previewJobCorrection = () => ok({ preview: { ...moneyPreview({}), now } });
     await openDone(["job.change_amount_after_close"]);
-    await press(inPanel("Correct the amount"));
+    await press(inPanel("Fix the amount"));
     expect(field("Tax")?.value).toBe("8%");
 
     await fill("Tax", "5");
@@ -322,7 +322,7 @@ describe("tax on a done job", () => {
     }
   });
 
-  it("Given Correct the amount, then a changed rate alone can be saved, the same one can't, and a wrong one never", () => {
+  it("Given Fix the amount, then a changed rate alone can be saved, the same one can't, and a wrong one never", () => {
     const save = (tax: string | null, amount = "") =>
       correctionToSave(amount, null, preview(), "Wrong tax", tax);
 

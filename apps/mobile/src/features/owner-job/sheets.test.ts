@@ -39,6 +39,7 @@ vi.mock("../shell", async () => ({
   ...(await vi.importActual<object>("../shell/components/BottomSheet")),
 }));
 vi.mock("../appearance", () => ({ useIsNewLook: () => false }));
+vi.mock("../brand", () => ({ ThingCard: "ThingCard" }));
 vi.mock("../picker-field", async () => (await import("../../../test/screen.fake")).pickerField());
 vi.mock("../calendar", () => ({ calendarKey: (businessId: string) => ["calendar", businessId] }));
 vi.mock("../new-job", async () => ({

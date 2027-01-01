@@ -136,7 +136,7 @@ describe("toCreateBody", () => {
       businessId: BUSINESS,
       phone: "+15551234567",
       customerName: "Carla",
-      address: "1 Main St · Gate 42",
+      address: "1 Main St, Gate 42",
       jobTypeId: CAR,
       urgent: true,
       quotedPriceCents: 15050,
@@ -342,7 +342,7 @@ describe("New job sends the picked place", () => {
 
     const body = bodyOf(draft);
 
-    expect(body.address).toBe(`${PICKED_STREET} · Apt 4B`);
+    expect(body.address).toBe(`${PICKED_STREET}, Apt 4B`);
     expect(body.placeId).toBe(PLACE);
   });
 
@@ -664,7 +664,7 @@ describe("Job text in the Create job body (B524)", () => {
 
     expect(body).toMatchObject({
       customerName: "Maria Lopez",
-      address: "412 7th Ave Brooklyn · Apt 4B",
+      address: "412 7th Ave Brooklyn, Apt 4B",
       customFields: { vehicle_make: "Honda Civic" },
     });
     expect(createJob.body.safeParse(body).error?.issues ?? []).toEqual([]);

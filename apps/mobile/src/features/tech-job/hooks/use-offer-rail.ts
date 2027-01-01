@@ -1,14 +1,8 @@
-// The offers side by side on Today in the new look (B900): the read, how far each is, and the answers. Rules live in
+// The offers side by side on Today in the new look (B900): the read and the answers. Rules live in
 // ../offers-read.ts, ../offer-rail.ts and ../offer-look.ts.
-import {
-  codeOf,
-  isRefused,
-  type MySchedule,
-  measureOfferDistance,
-  type OfferView,
-} from "@jovi/shared";
+import { codeOf, isRefused, type MySchedule } from "@jovi/shared";
 import { haptic } from "@jovi/ui";
-import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useIsFocused } from "expo-router";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { api, deviceStorage, refreshSession, sessionStore, useSignedIn } from "../../auth";
@@ -18,17 +12,11 @@ import type { SavedAction } from "../close-outbox";
 import { busyTimes, offerLook, zoneIn } from "../offer-look";
 import { createOfferRail, forgetKeptNos } from "../offer-rail";
 import { offersKey, offersOptions } from "../offers-read";
-import { offerMilesOptions, offersProblem } from "../tech-today";
+import { offersProblem } from "../tech-today";
 import { phoneZone } from "../when";
-import { phoneLocation } from "./phone-location";
 
 // At module load, as the other things kept for a person: a deleted account leaves nothing (B324).
 onAccountWipe((userId) => forgetKeptNos(deviceStorage, userId));
-
-const measureOf =
-  ({ jobId, businessId }: OfferView) =>
-  (from: { lat: number; lng: number }) =>
-    api.call(measureOfferDistance, { params: { jobId }, body: { businessId, from } });
 
 /**
  * `accepts` false: the person takes no jobs, so nothing is asked. `schedule`, `saved`: when they have a job. `off`: the
@@ -82,23 +70,18 @@ export function useOfferRail(
   const cards = isRefusedNow
     ? []
     : rail.shown().filter(({ offer }) => !off.includes(offer.businessId));
-  const miles = useQueries({
-    queries: cards.map(({ offer }) => offerMilesOptions(phoneLocation, measureOf, offer)),
-    combine: (reads) => reads.map(({ data }) => data ?? null),
-  });
-  const busy = busyTimes(schedule, saved);
+  const busy = schedule ? busyTimes(schedule, saved) : null;
   const errorCode = isRefused(read.data)
     ? read.data.refused
     : read.error && (codeOf(read.error) ?? "internal_error");
   return {
     /** Undefined while not read. */
     count: rail.isRead() ? cards.length : undefined,
-    cards: cards.map((card, index) => ({
+    cards: cards.map((card) => ({
       ...card,
       look: offerLook(card.offer, {
         now: new Date(),
         timeZone: zoneOf(card.offer),
-        miles: miles[index] ?? null,
         busy,
       }),
     })),

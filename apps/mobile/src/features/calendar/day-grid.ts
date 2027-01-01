@@ -8,9 +8,10 @@ import {
   type CalendarJob,
   calendarDay,
   DEFAULT_LOCALE,
+  dayOpensAt,
   firstNameOf,
   formatTime,
-  gridHours,
+  GRID_HOURS,
   jobStep,
   lanes,
   lateNote,
@@ -19,24 +20,15 @@ import {
   offOn,
   placeBlock,
   STEP_LOOK,
-  type StepColor,
   shortNames,
   spanOf,
   stepTextKey,
   weekDays,
 } from "@jovi/shared";
-import type { DayGridColumn, DayGridJob, DayGridProps } from "@jovi/ui";
+import type { DayGridColumn, DayGridJob, DayGridProps, DotDay } from "@jovi/ui";
 import type { Href } from "expo-router";
 import { personName, t } from "../../i18n";
-import {
-  type DayView,
-  hourText,
-  monthDay,
-  originalDay,
-  type StripDay,
-  weekdayText,
-  weekStrip,
-} from "./day-list";
+import { type DayView, hourText, monthDay, originalDay, weekdayText, weekStrip } from "./day-list";
 import type { Slot } from "./slot";
 
 /** Under this a block is too low for its two lines, and for a finger. */
@@ -82,8 +74,6 @@ export function gridTitle(view: DayView): { title: string; line: string } {
     line: words.charAt(0).toUpperCase() + words.slice(1),
   };
 }
-
-export type DotDay = StripDay & { dot: StepColor | null };
 
 /** The seven days, with a dot for what the words say. */
 export const dotDays = (view: DayView): DotDay[] =>
@@ -180,13 +170,7 @@ function blockOf(
 }
 
 /** Two jobs at one time stand side by side; a short one takes the room its words need. */
-function blocksOf(
-  person: Person,
-  day: Calendar,
-  from: number,
-  view: DayView,
-  opens: Opens,
-): DayGridJob[] {
+function blocksOf(person: Person, day: Calendar, view: DayView, opens: Opens): DayGridJob[] {
   const own = day.jobs.filter(({ techId }) => techId === person.id);
   const tall = own.map((job) => {
     const { startMinute, minutes } = placeBlock(job, day.from, day.timeZone);
@@ -210,7 +194,7 @@ function blocksOf(
   );
   return tall.map(({ job, startMinute, minutes }) => ({
     ...blockOf(job, day, person, view, opens),
-    start: startMinute - from * 60,
+    start: startMinute,
     minutes,
     ...(placed.get(job.id) ?? { lane: 0, of: 1 }),
   }));
@@ -238,8 +222,6 @@ export function slotAt(view: DayView, techId: string | null, minute: number): Sl
 export function dayGrid(view: DayView, me: string, opens: Opens): DayGridProps | null {
   if (!view.week) return null;
   const day = calendarDay(view.week, view.day);
-  const { from, to } = gridHours(day, view.now, LEAST_MINUTES);
-  const minute = nowLine(view.now, view.day, day.timeZone);
   const columns = people(day, me).map((person): DayGridColumn => {
     const isOff = person.id !== null && offOn(view.timeOff ?? [], person.id, view.day) !== null;
     return {
@@ -247,17 +229,19 @@ export function dayGrid(view: DayView, me: string, opens: Opens): DayGridProps |
       name: person.name,
       ...(person.id === null && { color: "needsTech" as const }),
       ...(isOff && { under: t("calendar.off") }),
-      jobs: blocksOf(person, day, from, view, opens),
+      jobs: blocksOf(person, day, view, opens),
       onPressAt: (at) => {
-        const slot = slotAt(view, person.id, from * 60 + at);
+        const slot = slotAt(view, person.id, at);
         if (slot) opens.onSlot(slot);
       },
     };
   });
   return {
     label: t("calendar.techs"),
-    hours: Array.from({ length: to - from }, (_, index) => hourText(from + index)),
-    now: minute === null ? null : minute - from * 60,
+    hours: Array.from({ length: GRID_HOURS.to }, (_, hour) => hourText(hour)),
+    end: hourText(GRID_HOURS.to),
+    opensAt: dayOpensAt(day, view.now),
+    now: nowLine(view.now, view.day, day.timeZone),
     columns,
   };
 }

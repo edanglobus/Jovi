@@ -70,6 +70,8 @@ export type DataTableAction = {
   label: string;
   /** Read aloud, with the row in it ("Assign tech to Kevin Brooks"). */
   name: string;
+  /** Light blue, as a button in a row of the new look. */
+  isSoft?: boolean;
 } & (
   | {
       onSelect: () => void;
@@ -84,6 +86,8 @@ export type DataTableAction = {
 export type DataTableRowAction<Row extends object> = {
   /** Names the button column for screen readers. */
   columnLabel: string;
+  /** Soft blue, and seen on the row under the mouse or with the focus; always where nothing hovers. */
+  isOnHover?: boolean | undefined;
   forRow: (row: Row) => DataTableAction | null;
 };
 

@@ -50,7 +50,7 @@ import {
   without,
   world,
 } from "../../../test/people-panel.fake";
-import { moneySettleHref } from "../money";
+import { moneySettleHref } from "../ui";
 
 vi.mock("../../api", async () => (await import("../../../test/people-api.fake")).fakeApi);
 vi.mock("../auth", async () => (await import("../../../test/people-api.fake")).fakeAuth);
@@ -84,7 +84,7 @@ const settleUp = () => link("Settle up");
 const percent = () => /(\d+)%/.exec(words(inDialog("Raise share")?.parentElement))?.[1];
 
 describe("the tech panel", () => {
-  it('Given a tech row, when it is pressed, then the panel shows "Technician · active", the name, the phone, Call and Text; no phone, then no links', async () => {
+  it('Given a tech row, when it is pressed, then the panel shows "Tech", the name, the phone, Call and Text; no phone, then no links', async () => {
     await openDani();
     const head = panelText();
     const hrefs = ["Call", "Text", "Directions"].map((name) => link(name)?.getAttribute("href"));
@@ -92,9 +92,9 @@ describe("the tech panel", () => {
 
     await openDani();
 
-    expect(head).toMatch(/^Technician · active ?Dani Reyes ?512-555-0142/);
+    expect(head).toMatch(/^Tech ?Dani Reyes ?512-555-0142/);
     expect(hrefs).toEqual([`tel:${DANI_PHONE}`, `sms:${DANI_PHONE}`, undefined]);
-    expect(panelText()).toMatch(/^Technician · active ?Dani Reyes/);
+    expect(panelText()).toMatch(/^Tech ?Dani Reyes/);
     expect(["Call", "Text", "Directions"].filter((name) => link(name))).toEqual([]);
   });
 
@@ -168,10 +168,10 @@ describe("the tech panel", () => {
 
     expect(words(section("Today"))).toContain("2 jobs");
     expect(rows).toHaveLength(2);
-    expect(done).toContain(`${numbered(1042)} · Lockout · 10:30 AM`);
+    expect(done).toContain(`${numbered(1042)}, Lockout, 10:30 AM`);
     expect(done).toContain("$185.00");
     expect(done).toContain("Done");
-    expect(open).toContain(`${numbered(1041)} · Rekey · 5:15 PM`);
+    expect(open).toContain(`${numbered(1041)}, Rekey, 5:15 PM`);
     expect(open).toContain("$130.00");
     expect(open).toContain("Accepted");
   });
@@ -307,7 +307,7 @@ describe("tech share and access", () => {
 
     await openDani();
 
-    expect(panelText()).toMatch(/^Technician · turned off/);
+    expect(panelText()).toMatch(/^Tech, turned off/);
     expect([share("Business default").off, share("Only for Dani").off]).toEqual([true, true]);
     for (const name of ["Raise share", "Lower share"]) {
       expect((inDialog(name) as HTMLButtonElement | undefined)?.disabled).toBe(true);

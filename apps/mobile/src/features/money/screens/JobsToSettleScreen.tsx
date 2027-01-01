@@ -10,7 +10,6 @@ import {
   tokens,
 } from "@jovi/shared";
 import { EmptyRow, FilterChips, FormNote, GroupCard, NewGroups } from "@jovi/ui";
-import { useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { ScrollView } from "react-native";
@@ -18,15 +17,14 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useIsNewLook } from "../../appearance";
 import { useOffline, useSignedIn } from "../../auth";
-import { MarkPaidCheck, type PaidNote } from "../../invoices";
-import { MarkJobPaid } from "../../not-paid";
 import { BackPage, ReadNote, useBusinessTimeZone } from "../../shell";
+import { PaidLine, PayChecks, usePayChecks } from "../components/PayChecks";
 import { SavedLine } from "../components/SavedLine";
 import { SettleConfirm } from "../components/SettleConfirm";
 import { SettleGroups } from "../components/SettleGroups";
 import { useJobsToSettle } from "../hooks/use-jobs-to-settle";
 import { useSettle } from "../hooks/use-settle";
-import { jobsToSettleKey, type SettleLook, type ToPay, toSettleView } from "../jobs-to-settle";
+import { type SettleLook, toSettleView } from "../jobs-to-settle";
 
 export function JobsToSettleScreen() {
   const signedIn = useSignedIn();
@@ -92,23 +90,13 @@ function List({
   const router = useRouter();
   const [picked, setPicked] = useState<SettleListSide>("all");
   const settle = useSettle({ userId, businessId });
-  const queryClient = useQueryClient();
-  const [toPay, setToPay] = useState<ToPay | null>(null);
-  const [note, setNote] = useState<PaidNote | null>(null);
-  const showCheck = (next: ToPay | null, said: PaidNote | null = null) => {
-    setToPay(next);
-    setNote(said);
-  };
+  const checks = usePayChecks();
   const sides = settleListSides(list);
   const side = settleSideOf(list, picked);
   return (
     <>
       {settle.note ? <FormNote tone="error">{settle.note}</FormNote> : null}
-      {note ? (
-        <FormNote announce tone={note.isError ? "error" : "neutral"}>
-          {note.text}
-        </FormNote>
-      ) : null}
+      <PaidLine note={checks.note} />
       {isAllSettled(list) ? (
         <GroupCard>
           <EmptyRow
@@ -133,31 +121,13 @@ function List({
             look={look}
             canSend={canSend}
             onSettleUp={settle.open}
-            onMarkPaid={showCheck}
+            onMarkPaid={checks.show}
             onTech={(techId) => router.push(`/balances/${businessId}/${techId}`)}
           />
         </>
       )}
       <SettleConfirm settle={settle} canSend={canSend} />
-      {toPay && "job" in toPay ? (
-        <MarkJobPaid
-          businessId={businessId}
-          job={toPay.job}
-          canSend={canSend}
-          onClose={(said) => showCheck(null, said)}
-        />
-      ) : null}
-      {toPay && "invoice" in toPay ? (
-        <MarkPaidCheck
-          businessId={businessId}
-          invoice={toPay.invoice}
-          canSend={canSend}
-          onChanged={() =>
-            void queryClient.invalidateQueries({ queryKey: jobsToSettleKey(businessId) })
-          }
-          onClose={(said) => showCheck(null, said)}
-        />
-      ) : null}
+      <PayChecks checks={checks} businessId={businessId} canSend={canSend} />
     </>
   );
 }

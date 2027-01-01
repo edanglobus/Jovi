@@ -347,7 +347,7 @@ describe("calendar states", () => {
     expect(words(host)).toContain(NOTE);
     expect(newJob).toHaveBeenCalledWith(undefined, {
       businessId: A,
-      scheduledAt: "2026-12-23T14:00:00.000Z",
+      scheduledAt: "2026-12-23T06:00:00.000Z",
       techId: MIKE,
     });
   });

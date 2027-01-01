@@ -344,9 +344,12 @@ export function settleUpJobRow(job: SettleUpJob, timeZone: string): SettleUpJobR
   return {
     jobId: job.jobId,
     title: t("settleUps.jobTitle", { number: job.number, type: job.jobType }),
-    subtitle: [day && `${day.weekday}, ${day.month} ${day.day}`, job.paymentMethod]
+    subtitle: [
+      day && `${day.weekday}, ${day.month} ${day.day}`,
+      job.paymentMethod && t(`pastJob.money.method.${job.paymentMethod}`),
+    ]
       .filter((part) => part !== null)
-      .join(" · "),
+      .join(", "),
     amount: job.amountCents === null ? "" : money(job.amountCents),
   };
 }

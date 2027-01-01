@@ -110,18 +110,26 @@ export function weekDays(calendar: Calendar): { day: string; jobs: CalendarJob[]
   });
 }
 
-/**
- * Side by side for blocks of one day that overlap: each job gets a lane, and `of` lanes share
- * the width while they overlap. Greedy by start, so the first free lane is taken.
- */
-export function lanes(
-  jobs: readonly CalendarJob[],
-  day: string,
-  timeZone: string,
+/** The ones that touch each other together, soonest first. */
+export function overlapping<T extends { startMinute: number; minutes: number }>(
+  spans: readonly T[],
+): T[][] {
+  const clusters: T[][] = [];
+  let end = -Infinity;
+  for (const span of [...spans].sort((a, b) => a.startMinute - b.startMinute)) {
+    const last = clusters.at(-1);
+    if (last && span.startMinute < end) last.push(span);
+    else clusters.push([span]);
+    end = Math.max(end, span.startMinute + span.minutes);
+  }
+  return clusters;
+}
+
+/** Side by side where one would cover another: which lane each has, and of how many. */
+export function lanesOf(
+  spans: readonly { id: string; startMinute: number; minutes: number }[],
 ): Map<string, { lane: number; of: number }> {
-  const placed = jobs
-    .map((job) => ({ job, ...placeBlock(job, day, timeZone) }))
-    .sort((a, b) => a.startMinute - b.startMinute);
+  const placed = [...spans].sort((a, b) => a.startMinute - b.startMinute);
   const laneEnds: number[] = [];
   const found = new Map<string, { lane: number; of: number }>();
   let group: string[] = [];
@@ -137,13 +145,24 @@ export function lanes(
     let lane = laneEnds.findIndex((end) => end <= block.startMinute);
     if (lane === -1) lane = laneEnds.length;
     laneEnds[lane] = block.startMinute + block.minutes;
-    found.set(block.job.id, { lane, of: 1 });
-    group.push(block.job.id);
+    found.set(block.id, { lane, of: 1 });
+    group.push(block.id);
     groupEnd = Math.max(groupEnd, block.startMinute + block.minutes);
   }
   closeGroup();
   return found;
 }
+
+/**
+ * Side by side for blocks of one day that overlap: each job gets a lane, and `of` lanes share
+ * the width while they overlap. Greedy by start, so the first free lane is taken.
+ */
+export const lanes = (
+  jobs: readonly CalendarJob[],
+  day: string,
+  timeZone: string,
+): Map<string, { lane: number; of: number }> =>
+  lanesOf(jobs.map((job) => ({ id: job.id, ...placeBlock(job, day, timeZone) })));
 
 /** Weekdays as lists show them (B195 design): Monday to Sunday, 0 is Sunday. */
 export const WEEK_MONDAY_FIRST = [1, 2, 3, 4, 5, 6, 0] as const;

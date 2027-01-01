@@ -17,7 +17,6 @@ import {
   failed,
   host,
   inDialog,
-  lines,
   MIKE,
   named,
   ok,
@@ -123,15 +122,51 @@ describe("the team", () => {
   it("Given techs at work, then each says where they are, with the step in its color, and late in red", async () => {
     busyDay();
     await openPage("/team");
-    const title = [...host.querySelectorAll("tbody th")].find((one) => words(one) === "Right now");
-    expect(title?.innerHTML).toContain("text-step-done-text");
-    expect(words(pageRow("Dani Reyes"))).toContain("At Lucy Hale's");
-    expect(stepWord("Arrived")?.className).toContain("step-arrived-text");
+    const at = (word: string) =>
+      [...host.querySelectorAll("tbody span")].find((one) => words(one) === word);
+    expect(at("At Lucy Hale's")?.className).toContain("step-arrived-text");
     expect(words(pageRow("Mike Tan"))).toContain("On the way to Owen Clark");
-    expect(stepWord("25 min late")?.className).toContain("step-late-text");
+    expect(at("25 min late")?.className).toContain("status-danger");
+    // Who is under the name, with the phone.
+    expect(words(pageRow("Dani Reyes"))).toContain("512-555-0142");
     // What the table says today stays.
     expect(words(pageRow("Dani Reyes"))).toContain("40%");
     expect(words(pageRow("Dani Reyes"))).toContain("$412.45");
+  });
+
+  it("Given the day is read, then each row has the day's line and how many jobs; given it can't be, then no number (B958)", async () => {
+    busyDay();
+    const read = (jobs: object[]) =>
+      ok({ timeZone: "America/Chicago", from: "2026-12-22", days: 1, techs: [], jobs });
+    const job = (end: string) => ({
+      id: `0193b6a0-7c00-7000-8000-0000000013${end}`,
+      status: "accepted",
+      urgent: false,
+      techId: DANI,
+      jobType: { name: "Rekey", icon: "key" },
+      address: "",
+      start: START,
+      plannedStart: START,
+      offeredTo: 0,
+      techPhone: null,
+      minutes: 60,
+      customerName: null,
+      quotedPriceCents: null,
+      amountCents: null,
+      lateSince: null,
+    });
+    api.answers.getCalendar = () => read([job("01"), job("02")]);
+    await openPage("/team");
+    await calm();
+    const heads = [...host.querySelectorAll("thead th")].map((one) => words(one));
+    expect(heads).toEqual(["Name", "Now", "Today, 24 hours", "Jobs today", "Share", "Balance"]);
+    const jobsOf = (name: string) => words(pageRow(name)?.querySelectorAll("td")[3]);
+    expect([jobsOf("Dani Reyes"), jobsOf("Mike Tan")]).toEqual(["2", "0"]);
+    expect(pageRow("Dani Reyes")?.innerHTML.match(/bg-step-accepted/g)).toHaveLength(2);
+
+    api.answers.getCalendar = () => failed("internal");
+    await openPage("/team");
+    expect(jobsOf("Dani Reyes")).toBe("");
   });
 
   it("Given a tech with a job later, one who is free and an owner who takes jobs, then the lines say so", async () => {
@@ -222,7 +257,6 @@ describe("the team", () => {
     ];
     answerBoard({ techs: [today(DANI, { available: false, offUntil: "2026-12-28" })] });
     await openPage("/team");
-    expect(lines(pageRow("Dani Reyes"))[1]).toContain("Dec 28");
     expect(words(pageRow("Dani Reyes")).match(/Dec 28/g)).toHaveLength(1);
     expect(words(pageRow("Mike Tan"))).toContain("Disabled");
   });

@@ -39,9 +39,9 @@ describe("jobs to settle in words", () => {
     );
 
     expect(rows.map(({ line, isLate }) => [line, isLate])).toEqual([
-      ["$95.00 · today", false],
-      ["$95.00 · 7 days", false],
-      ["$95.00 · 8 days", true],
+      ["$95.00, today", false],
+      ["$95.00, 7 days", false],
+      ["$95.00, 8 days", true],
     ]);
   });
 
@@ -56,12 +56,12 @@ describe("jobs to settle in words", () => {
     ].map((one) => settleJobView(one, look));
 
     expect(plain).toMatchObject({
-      line: "$160.00 · Mon, Dec 21",
+      line: "$160.00, Mon, Dec 21",
       amount: null,
       toPay: { job: { techId: TECH, customerName: "Oak Cafe", notPaid } },
     });
-    expect(sent).toMatchObject({ line: "$160.00 · 7 days", toPay: { job: { notPaid } } });
-    expect(noPrice?.line).toBe("No price yet · Mon, Dec 21");
+    expect(sent).toMatchObject({ line: "$160.00, 7 days", toPay: { job: { notPaid } } });
+    expect(noPrice?.line).toBe("No price yet, Mon, Dec 21");
   });
 
   it("Given the business zone is not read yet, then no day shows; once it is, the day is the business's", () => {
@@ -69,7 +69,7 @@ describe("jobs to settle in words", () => {
       (timeZone) => settleJobView(job(), { ...look, timeZone }).line,
     );
 
-    expect(lines).toEqual(["Rekey", "Rekey · Mon, Dec 21"]);
+    expect(lines).toEqual(["Rekey", "Rekey, Mon, Dec 21"]);
   });
 
   it("Given a person without `customer.view`, then the job is named by its number", () => {
@@ -112,8 +112,8 @@ describe("jobs to settle in words", () => {
     );
 
     expect(views).toEqual([
-      { state: "ready", list, saved: "No connection. Saved Dec 21 · 2:10 PM", canSend: false },
-      { state: "ready", list, saved: "Couldn't refresh. Saved Dec 21 · 2:10 PM", canSend: false },
+      { state: "ready", list, saved: "No connection. Saved Dec 21, 2:10 PM", canSend: false },
+      { state: "ready", list, saved: "Couldn't refresh. Saved Dec 21, 2:10 PM", canSend: false },
     ]);
   });
 });

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { at, NOW, offer, schedule, scheduled } from "../../../test/today.fake";
 import { busyTimes, offerLook, zoneIn } from "./offer-look";
 
-const view = { now: NOW, timeZone: "America/Chicago", miles: null, busy: [] };
+const view = { now: NOW, timeZone: "America/Chicago", busy: [] };
 const at215 = offer("c1", {
   scheduledAt: at("14:15"),
   jobType: { name: "Lockout", icon: "key" },
@@ -12,13 +12,11 @@ const at215 = offer("c1", {
 
 describe("what an offer says", () => {
   it("Given a price, then the time leads, and what the tech keeps stands over the price", () => {
-    const look = offerLook(
-      { ...at215, priceCents: 15000, keepPercent: 35, keepCents: 5250 },
-      { ...view, miles: 1.2 },
-    );
+    const look = offerLook({ ...at215, priceCents: 15000, keepPercent: 35, keepCents: 5250 }, view);
     expect(look).toMatchObject({
       title: "2:15 PM, lockout",
-      line: "1.2 miles, Springfield",
+      line: "Springfield",
+      good: "fits your day",
       amount: { value: "$52.50", under: "of $150" },
       note: null,
       takesBoth: false,
@@ -59,6 +57,9 @@ describe("what an offer says", () => {
     const look = offerLook({ ...at215, usualKeep: usual }, { ...view, busy });
     expect(look.note).toEqual({ text: "You have another job at 2:00 PM", isWarning: true });
     expect(look.takesBoth).toBe(true);
+    expect(look.good).toBeNull();
+    // Their day is not read: nobody knows.
+    expect(offerLook(at215, { ...view, busy: null }).good).toBeNull();
   });
 
   it("Given a business on their schedule, then the times are its own; else the phone's", () => {

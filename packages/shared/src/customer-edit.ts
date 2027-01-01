@@ -200,4 +200,4 @@ export const customerListName = ({
   name,
   company,
 }: Pick<CustomerCard, "name" | "company">): string | null =>
-  [name, company].filter((part) => part !== null).join(" · ") || null;
+  [name, company].filter((part) => part !== null).join(", ") || null;

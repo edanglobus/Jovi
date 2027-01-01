@@ -85,6 +85,8 @@ export function CalendarPage() {
   // One panel at a time: a job's, or Assign and Move.
   function opener(job: CalendarJob) {
     const start = assign.opener(job);
+    // The new look gives a job in its panel, where who can take it comes first (B957).
+    if (start && isNewLook) return () => onOpen(job);
     return (
       start &&
       (() => {

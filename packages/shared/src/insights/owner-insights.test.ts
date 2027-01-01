@@ -242,6 +242,28 @@ describe("the shared words and rules of Insights", () => {
     },
   );
 
+  it("Given the owner did jobs too, then their row and the title speak of them as the owner, never as a tech (B964)", () => {
+    const words = wordsOf();
+    const row = (techId: string, name: string) => ({ ...NOW, techId, name, best: [] });
+    const titled = (title: NonNullable<OwnerInsights["techs"]>["title"]) =>
+      words.techsCard(
+        answer({ techs: { title, rows: [row(DANI, "Dani"), row(CARLOS, "Carlos")] } }),
+        DANI,
+      );
+    const most = (techId: string, biggestAverageTechId: string) =>
+      titled({ kind: "most_charged", techId, biggestAverageTechId })?.head.title;
+
+    expect(titled({ kind: "one_tech", techId: DANI })?.rows.map(({ name }) => name)).toEqual([
+      "Owned by you",
+      "Carlos",
+    ]);
+    expect(titled({ kind: "one_tech", techId: DANI })?.head.title).toBe(
+      "You did all of these jobs yourself",
+    );
+    expect(most(DANI, CARLOS)).toBe("Your own jobs brought in the most");
+    expect(most(CARLOS, DANI)).toBe("Carlos brought in the most");
+  });
+
   it("Given imported jobs whose file doesn't say what was kept, then the page says so, and shows no share and no $0 (B856)", () => {
     const words = wordsOf();
     const some = answer({ keptUnknownJobs: 3 });

@@ -72,7 +72,7 @@ export function OwnerJobEditScreen({ businessId, jobId }: { businessId: string; 
             onChange={(value) => form.typeField(field.key, value)}
           />
         ))}
-        <JobWhen form={form} view={view} shownAt={shownAt} />
+        <JobWhen job={job} timeZone={timeZone} form={form} view={view} shownAt={shownAt} />
         <JobExtras businessId={businessId} view={view} onEdit={form.editExtras} />
       </EditPage>
       <Overlap form={form} />

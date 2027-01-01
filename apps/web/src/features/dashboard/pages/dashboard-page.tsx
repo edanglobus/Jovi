@@ -246,7 +246,7 @@ export function DashboardPage() {
   const { say, sayDone } = useSentMessage(shownId);
   const asking = useAskTechs(shownId, sayDone);
   const doNow = useDoNow(shownId);
-  const { side, onOpenJob } = useTodayJob(data.businessId, board, data.schedule);
+  const { side, onOpenJob, hasPanel } = useTodayJob(data.businessId, board, data.schedule);
   const isNewLook = useIsNewLook();
   const isPhone = usePhoneWindow();
   const give = useGiveJob<BoardJob>(shownId, (given) => {
@@ -260,7 +260,13 @@ export function DashboardPage() {
   // In the new look he stands in the page, so the picture behind it never has him.
   useDayOnPage(isNewLook ? { jobs: null, hasMascot: true } : { jobs: street, hasMascot: hasCard });
   // One panel at a time: the pressed job's, or Assign.
+  const onOpen: OpenTodayJob = (jobId, to) => {
+    assigning.onReplace();
+    onOpenJob(jobId, to);
+  };
   const onAssign = (next: BoardJob, sent?: CalendarJob) => {
+    // The new look has one way to give a job: who can take it is the first thing in its panel (B957).
+    if (isNewLook && hasPanel(next.id)) return onOpen(next.id);
     side.onReplace();
     assigning.onOpen(next, sent);
   };
@@ -276,10 +282,6 @@ export function DashboardPage() {
   }
   const { businessId } = data;
   const { job } = assigning;
-  const onOpen: OpenTodayJob = (jobId, to) => {
-    assigning.onReplace();
-    onOpenJob(jobId, to);
-  };
   const newJob = () => openNewJob?.();
   const card = started ? (
     <Checklist

@@ -1,5 +1,5 @@
 // Phone DayCard (design/v4/servlex-look, Today): the one blue card. The logo is how much of the day is
-// done, the words are the one thing that matters now. Only on Today (the design's rule).
+// done, the words are the one thing that matters now. On Today, and on Money without the logo.
 import { useRef } from "react";
 import { Text, View } from "react-native";
 import { useAnnounce } from "../use-announce";
@@ -10,7 +10,7 @@ import { DimmingPressable } from "./PressArea";
 
 export type DayCardProps = {
   /** `label` is what a screen reader hears of the logo: "3 of 8 jobs done". */
-  progress: { label: string; done: number; all: number };
+  progress?: { label: string; done: number; all: number };
   title: string;
   line?: string | undefined;
   /** `spoken` when the word alone says too little: "Assign Nina Patel". */
@@ -32,9 +32,11 @@ export function DayCard({ progress, title, line, action }: DayCardProps) {
     >
       <DayBlue />
       <View className={`flex-row items-center gap-3 ${roomy ? "min-w-0 flex-1" : ""}`}>
-        <View accessible role="img" aria-label={progress.label}>
-          <LogoLine done={progress.done} all={progress.all} size={LOGO} />
-        </View>
+        {progress ? (
+          <View accessible role="img" aria-label={progress.label}>
+            <LogoLine done={progress.done} all={progress.all} size={LOGO} />
+          </View>
+        ) : null}
         {/* One stop for a screen reader; read again when the most urgent thing changes. */}
         <View accessible aria-live="polite" className="min-w-0 flex-1">
           <Text className="font-sans text-body font-[600] text-day-text">{title}</Text>

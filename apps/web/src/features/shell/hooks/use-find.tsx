@@ -30,9 +30,10 @@ export function useFind({
   }, [hasFind]);
   useFindKey(hasFind, isOpen, setOpen);
   if (!onGo) return { openFind: undefined, find: null };
-  const pages = menuPages(businesses).map(({ path, icon, labelKey }) => ({
+  const pages = menuPages(businesses).map(({ path, icon, labelKey, isInMenu }) => ({
     href: path,
     icon,
+    isInMenu,
     label: t(labelKey),
   }));
   return {

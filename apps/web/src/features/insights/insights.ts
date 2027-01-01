@@ -38,7 +38,7 @@ const wholeDollars = new Intl.NumberFormat(LOCALE, {
   maximumFractionDigits: 0,
 });
 const dollars = (cents: number) => wholeDollars.format(cents / 100);
-const rate = (basisPoints: number) => `${(basisPoints / 100).toFixed(1)}%`;
+const rate = (basisPoints: number) => `${Number((basisPoints / 100).toFixed(1))}%`;
 const show = (kind: NumberKind, value: number) =>
   kind === "rate" ? rate(value) : kind === "count" ? String(value) : dollars(value);
 

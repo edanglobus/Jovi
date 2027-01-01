@@ -3,9 +3,11 @@ import { leadSources, taxRateText } from "@jovi/shared";
 import { Checkbox, ChoiceChips, FormNote, Input, MoreRow } from "@jovi/ui";
 import { View } from "react-native";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { draftLength, moreLabel, type NewJobDraft, usualPrice } from "../form";
 import type { NewJobForm } from "../hooks/use-new-job";
 import { LengthChips } from "./LengthChips";
+import { MoreCards } from "./MoreCards";
 
 type Fields = Pick<NewJobForm, "errors" | "jobType" | "more" | "update">;
 
@@ -26,6 +28,19 @@ export function MorePart({
   savedRate?: number | null;
 }) {
   const { errors, jobType, more } = form;
+  if (useIsNewLook()) {
+    return (
+      <MoreRow
+        open={more.isOpen}
+        onOpenChange={more.setOpen}
+        label={moreLabel(draft, isOwn)}
+        title={t("newJob.more.about")}
+        hideLabel={t("newJob.more.hide")}
+      >
+        <MoreCards form={form} draft={draft} isOwn={isOwn} savedRate={savedRate} />
+      </MoreRow>
+    );
+  }
   return (
     <MoreRow
       open={more.isOpen}

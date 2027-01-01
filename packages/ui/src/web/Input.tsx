@@ -2,6 +2,7 @@
 import { type InputHTMLAttributes, type ReactNode, useId } from "react";
 import type { IconName } from "../icons/names";
 import { cn } from "./cn";
+import { fieldLook, ROW_INPUT, useIsRow } from "./FieldCard";
 import { FieldLine } from "./FieldLine";
 import { Icon } from "./Icon";
 
@@ -34,6 +35,20 @@ export type InputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "size"> & {
 /** A search box is a pill, like the buttons by it (Figma 327:2679). */
 const cornerOf = (type: string | undefined) =>
   type === "search" ? "rounded-full" : "rounded-control";
+
+const BOX =
+  "m-0 box-border w-full border border-border-strong bg-bg-surface font-sans text-text-primary outline-none placeholder:text-text-quaternary focus:border-border-brand focus:ring-4 focus:ring-focus-ring disabled:opacity-50";
+const SIZES = { md: "h-10 px-3 text-body-small", lg: "h-12 px-3.5 text-body" };
+
+const boxLook = ({
+  isRow,
+  type,
+  size,
+  error,
+}: { isRow: boolean } & Pick<InputProps, "type" | "error"> & { size: "md" | "lg" }) =>
+  isRow
+    ? cn(ROW_INPUT, "h-6")
+    : cn(BOX, cornerOf(type), SIZES[size], error && "border-status-danger");
 
 type BeforeProps = { icon: IconName | undefined; start: string | undefined };
 
@@ -75,17 +90,19 @@ export function Input({
   "aria-describedby": describedBy,
   ...props
 }: InputProps) {
+  const isRow = useIsRow();
+  const look = fieldLook(isRow);
   const ownId = useId();
   const inputId = id ?? ownId;
   const lineId = error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined;
   // Keep the caller's link and add ours, never drop one.
   const describedByAll = [describedBy, lineId].filter(Boolean).join(" ");
   return (
-    <div className={cn("relative flex flex-col gap-1.5 font-sans", className)}>
+    <div className={cn("relative flex flex-col gap-1.5 font-sans", look.around, className)}>
       <label
         id={`${inputId}-label`}
         htmlFor={inputId}
-        className={cn("text-label text-text-primary", hideLabel && "sr-only")}
+        className={cn(look.label, hideLabel && "sr-only")}
       >
         {label}
       </label>
@@ -97,15 +114,11 @@ export function Input({
           aria-invalid={error ? true : undefined}
           aria-describedby={describedByAll || undefined}
           className={cn(
-            "m-0 box-border w-full border border-border-strong bg-bg-surface font-sans text-text-primary outline-none",
-            cornerOf(type),
-            size === "lg" ? "h-12 px-3.5 text-body" : "h-10 px-3 text-body-small",
-            "placeholder:text-text-quaternary focus:border-border-brand focus:ring-4 focus:ring-focus-ring disabled:opacity-50",
+            boxLook({ isRow, type, size, error }),
             align === "end" && "text-end tabular-nums",
             roomBefore(icon, start),
             end && "pe-18",
             before && "ps-20",
-            error && "border-status-danger",
           )}
           {...props}
         />
@@ -117,7 +130,7 @@ export function Input({
         ) : null}
       </div>
       {labelEnd !== undefined ? (
-        <span className="absolute end-0 top-0 flex h-5 items-center">{labelEnd}</span>
+        <span className={cn("absolute flex h-5 items-center", look.corner)}>{labelEnd}</span>
       ) : null}
       <FieldLine id={lineId} {...{ hint, error, errorPath }} />
     </div>

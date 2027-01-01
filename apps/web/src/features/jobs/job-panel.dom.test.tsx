@@ -250,9 +250,9 @@ describe("the job beside the list", () => {
     const offered = lines();
 
     expect(moved).toHaveLength(3);
-    expect(moved[0]).toContain("On the way · Carlos Mendez");
+    expect(moved[0]).toContain("On the way, Carlos Mendez");
     expect(moved[0]).toContain("2:05 PM");
-    expect(moved[1]).toContain("Accepted · Carlos Mendez");
+    expect(moved[1]).toContain("Accepted, Carlos Mendez");
     expect(moved[2]).toContain("Created by Avi Cohen");
     expect(offered).toHaveLength(3);
     expect(offered[0]).toContain("Waiting for accept");
@@ -336,10 +336,10 @@ describe("the footer by status", () => {
     expect(section("Who can take it")).toBeUndefined();
   });
 
-  it("Given `done`, then there is only Correct the amount", async () => {
+  it("Given `done`, then there is only Fix the amount", async () => {
     await openJob(doneJob());
 
-    expect(footerButtons()).toEqual(["Correct the amount"]);
+    expect(footerButtons()).toEqual(["Fix the amount"]);
   });
 
   it("Given `canceled`, then there is no footer", async () => {
@@ -489,7 +489,7 @@ describe("kept from today's drawer", () => {
     const resend = panelText();
     await press(inDialog("Cancel"));
 
-    expect(edit).toContain(`Edit job · ${numberOf(row)}`);
+    expect(edit).toContain(`Edit job ${numberOf(row)}`);
     expect(resend).toContain("Resend to");
     expect([afterEdit, title()]).toEqual(["Kevin Brooks", "Kevin Brooks"]);
     expect(sentTo("editJob")).toEqual([]);
@@ -561,7 +561,7 @@ describe("the job's panel: permissions", () => {
     ]);
   });
 
-  it("Given no `job.change_amount_after_close`, then a done job shows amount, method and closed time, with no split and no Correct the amount", async () => {
+  it("Given no `job.change_amount_after_close`, then a done job shows amount, method and closed time, with no split and no Fix the amount", async () => {
     without("job.change_amount_after_close");
 
     await openJob(doneJob());

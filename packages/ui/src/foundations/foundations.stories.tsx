@@ -31,7 +31,7 @@ export const Type: StoryObj = {
     <View style={{ gap: space.md }}>
       {Object.entries(textStyles).map(([name, style]) => (
         <Text key={name} style={[style, { color: colors.ink }]}>
-          {name} · {style.fontSize}
+          {name}, {style.fontSize}
         </Text>
       ))}
     </View>
@@ -45,7 +45,7 @@ export const SpacingAndRadius: StoryObj = {
         <View key={name} style={styles.row}>
           <View style={{ width: size, height: 16, backgroundColor: colors.accent }} />
           <Text style={textStyles.caption}>
-            space.{name} · {size}
+            space.{name}, {size}
           </Text>
         </View>
       ))}
@@ -53,7 +53,7 @@ export const SpacingAndRadius: StoryObj = {
         <View key={name} style={styles.row}>
           <View style={[styles.box, { borderRadius: Math.min(r, 24) }]} />
           <Text style={textStyles.caption}>
-            radius.{name} · {r}
+            radius.{name}, {r}
           </Text>
         </View>
       ))}

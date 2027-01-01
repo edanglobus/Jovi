@@ -21,7 +21,7 @@ vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shel
 const VIEW = {
   close: "Close",
   title: "Rekey #1042",
-  caption: "Close photo · Dana · Nov 30, 3:18 PM",
+  caption: "Close photo, Dana, Nov 30, 3:18 PM",
   taken: "Dana took it Nov 30, 3:18 PM",
   hint: "Pinch to zoom",
   url: "https://files.example/one.jpg",

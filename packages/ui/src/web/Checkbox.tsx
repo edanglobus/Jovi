@@ -57,7 +57,7 @@ export function Checkbox({
       >
         <span
           className={cn(
-            "box-border flex size-4 items-center justify-center rounded-[4px] border border-border-strong bg-bg-surface text-text-on-action",
+            "box-border flex size-4 min-h-[14px] min-w-[14px] items-center justify-center rounded-[4px] border border-border-strong bg-bg-surface text-text-on-action",
             "group-data-checked:border-fg-brand group-data-checked:bg-fg-brand group-data-indeterminate:border-fg-brand group-data-indeterminate:bg-fg-brand",
             "group-focus-visible:ring-4 group-focus-visible:ring-focus-ring",
           )}

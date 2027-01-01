@@ -1,8 +1,9 @@
 // The web Customers page in the new look (B915): the whole page in the shell; the API is a fake
 // (test/people-api.fake.ts). 2:10 PM on Tuesday 2026-12-22 in Chicago.
 // Spec: agent-os/specs/2026-12-28-1400-servlex-look (Customers and Team on the web)
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { auth, dialog, host, inDialog, section, words } from "../../../test/jobs-page.fake";
+import { input } from "../../../test/new-job.fake";
 import { pictureOf } from "../../../test/object-picture";
 import {
   calm,
@@ -27,17 +28,22 @@ import {
   tearDown,
   world,
 } from "../../../test/people-panel.fake";
+import { loadNewJob } from "../new-job";
 
 vi.mock("../../api", async () => (await import("../../../test/people-api.fake")).fakeApi);
 vi.mock("../auth", async () => (await import("../../../test/people-api.fake")).fakeAuth);
 const look = vi.hoisted(() => ({ setting: "on" }));
 vi.mock("../../config", () => ({ getConfig: () => ({ EXPO_PUBLIC_NEW_LOOK: look.setting }) }));
 
+beforeAll(loadNewJob);
 beforeEach(() => {
   look.setting = "on";
   setUp();
 });
 afterEach(tearDown);
+
+const rowOf = (name: string) =>
+  [...host.querySelectorAll("tbody tr")].find((row) => words(row).includes(name));
 
 const omar = sarahJob({
   number: 1050,
@@ -56,14 +62,22 @@ describe("the list", () => {
     expect(top?.querySelector('input[type="search"]')).not.toBeNull();
   });
 
-  it("Given Customers opens, then its rows stand under a blue Latest; given a search, then no title is over what was found", async () => {
+  it("Given Customers opens, then each row has the phone to call, the last job, the jobs and what they paid, $0 too (B958)", async () => {
     await openPage("/customers");
-    const title = [...host.querySelectorAll("tbody th")].find((one) => words(one) === "Latest");
-    expect(title?.innerHTML).toContain("text-step-accepted-text");
-    expect(words(host.querySelector("table"))).toContain("Sarah Miller");
-    await searchFor("Search name, company, phone or address", "sarah", 400);
-    expect(words(host.querySelector("table"))).toContain("Sarah Miller");
+    const heads = [...host.querySelectorAll("thead th")].map((one) => words(one));
+    expect(heads).toEqual(["Customer", "Phone", "Last job", "Jobs", "Paid you", "New job"]);
+    const row = rowOf("Sarah Miller");
+    expect(row?.querySelector('a[href^="tel:"]')?.textContent).toBe("512-201-4410");
+    expect(words(rowOf("James Carter"))).toContain("$0");
     expect(words(host)).not.toContain("Latest");
+  });
+
+  it("Given New job on a row, then it starts with that customer and their panel stays closed", async () => {
+    await openPage("/customers");
+    await press(rowOf("Sarah Miller")?.querySelector('button[aria-label="New job for Sarah"]'));
+    expect(input("phone")?.value).toBe("512-201-4410");
+    expect(input("customerName")?.value).toBe("Sarah Miller");
+    expect(words(document.body)).not.toContain("Good to know");
   });
 
   it("Given no customer yet, then a card with a picture says so, with no title and no table", async () => {
@@ -100,10 +114,34 @@ describe("a customer", () => {
     expect(tabNames()).toEqual(["Jobs 4", "Good to know"]);
     expect(shownTab()).toBe("Jobs 4");
     const text = panelText();
-    expect(text.indexOf("Spent with you")).toBeGreaterThan(-1);
-    expect(text.indexOf("Spent with you")).toBeLessThan(text.indexOf("Good to know"));
+    expect(text.indexOf("Paid you")).toBeGreaterThan(-1);
+    expect(text.indexOf("Paid you")).toBeLessThan(text.indexOf("Good to know"));
     await press(tab("Good to know"));
     expect(words(section("Details"))).toContain("512-201-4410");
+  });
+
+  it("Given a job not paid, then the panel says what they owe in red, and Mark paid is on the job (B958)", async () => {
+    world.jobs = [
+      sarahJob({
+        number: 1018,
+        notPaid: { amountCents: 18000, taxBasisPoints: null, taxCents: null, totalCents: 18000 },
+        amountCents: null,
+        paymentMethod: null,
+      }),
+    ];
+    await openPage("/customers");
+    await pressRow("Sarah Miller");
+    expect(panelText()).toMatch(/Owes you ?\$180\.00/);
+    expect(jobRows("Before")[0]).toMatch(/1018, .*\$180\.00 ?Not paid/);
+    await press(dialog()?.querySelector('button[aria-label="Mark paid for Sarah Miller"]'));
+    expect(words(document.body)).toContain("How did Sarah pay $180?");
+  });
+
+  it("Given the panel, then the phone and the address are under the name, and nothing owed is $0", async () => {
+    await openPage("/customers");
+    await pressRow("Sarah Miller");
+    expect(words(dialog())).toContain("512-201-4410");
+    expect(panelText()).toMatch(/Owes you ?\$0/);
   });
 
   it("Given open and old jobs, then Coming up is blue with the soonest first, and Before is green", async () => {
@@ -182,7 +220,7 @@ describe("a customer", () => {
   });
 });
 
-it("Given the new look is off, then the panel has no tabs and the list no title", async () => {
+it("Given the new look is off, then the panel has no tabs", async () => {
   look.setting = "off";
   await openPage("/customers");
   expect(words(host)).not.toContain("Latest");

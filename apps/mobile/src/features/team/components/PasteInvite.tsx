@@ -1,7 +1,7 @@
 // Join a team: the link, or the whole message, pasted. For a phone that can't open the link itself,
 // like Expo Go (words from design/v4/tech-accounts/web-create-account.png).
 import { inviteTokenIn } from "@jovi/shared";
-import { Input } from "@jovi/ui";
+import { FieldCard, Input } from "@jovi/ui";
 import { useState } from "react";
 import { t } from "../../../i18n";
 import { backOr, EditPage } from "../../shell";
@@ -26,19 +26,21 @@ export function PasteInvite({ onToken }: { onToken: (token: string) => void }) {
         onPress: open,
       }}
     >
-      <Input
-        label={t("team.paste.link")}
-        value={text}
-        onChangeText={(next) => {
-          setText(next);
-          setIsWrong(false);
-        }}
-        error={isWrong ? t("team.paste.wrong") : undefined}
-        ltr
-        autoFocus
-        autoCapitalize="none"
-        autoCorrect={false}
-      />
+      <FieldCard>
+        <Input
+          label={t("team.paste.link")}
+          value={text}
+          onChangeText={(next) => {
+            setText(next);
+            setIsWrong(false);
+          }}
+          error={isWrong ? t("team.paste.wrong") : undefined}
+          ltr
+          autoFocus
+          autoCapitalize="none"
+          autoCorrect={false}
+        />
+      </FieldCard>
     </EditPage>
   );
 }

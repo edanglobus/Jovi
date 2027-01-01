@@ -338,14 +338,14 @@ const GROUPS: DataTableGroup<GroupedJob>[] = [
   {
     id: "needs-you",
     title: "Needs you",
-    total: "3 jobs · $565.00",
+    total: "3 jobs, $565.00",
     rows: [
       {
         id: "1039",
         customer: "Kevin Brooks",
-        work: "Car key · 88 Elm St",
+        work: "Car key, 88 Elm St",
         when: { top: "3:00 PM", bottom: "Today, in 50 min" },
-        shortWhen: "3:00 PM · in 50 min",
+        shortWhen: "3:00 PM, in 50 min",
         status: "Needs a tech",
         tone: "warning",
         amount: quote("$150.00"),
@@ -354,9 +354,9 @@ const GROUPS: DataTableGroup<GroupedJob>[] = [
       {
         id: "1040",
         customer: "Linda Park",
-        work: "Smart lock install · 410 Lake Ave",
+        work: "Smart lock install, 410 Lake Ave",
         when: { top: "1:30 PM", bottom: "Today, 40 min late", tone: "error" },
-        shortWhen: "1:30 PM · 40 min late",
+        shortWhen: "1:30 PM, 40 min late",
         late: true,
         tech: "Carlos Mendez",
         status: "On the way",
@@ -367,9 +367,9 @@ const GROUPS: DataTableGroup<GroupedJob>[] = [
       {
         id: "1036",
         customer: "Grace Kim",
-        work: "Lock change · 7 Cedar Ct",
+        work: "Lock change, 7 Cedar Ct",
         when: { top: "2:00 PM", bottom: "Sat, Dec 19" },
-        shortWhen: "2:00 PM · Sat, Dec 19",
+        shortWhen: "2:00 PM, Sat, Dec 19",
         tech: "Carlos Mendez",
         status: "Done",
         tone: "success",
@@ -381,12 +381,12 @@ const GROUPS: DataTableGroup<GroupedJob>[] = [
   {
     id: "today",
     title: "Rest of today",
-    total: "3 jobs · $555.00",
+    total: "3 jobs, $555.00",
     rows: [
       {
         id: "1041",
         customer: "James Carter",
-        work: "Rekey, 4 locks · 23 Pine Rd",
+        work: "Rekey, 4 locks, 23 Pine Rd",
         when: { top: "9:00 AM", bottom: "Today" },
         shortWhen: "9:00 AM",
         tech: "Mike Tan",
@@ -397,7 +397,7 @@ const GROUPS: DataTableGroup<GroupedJob>[] = [
       {
         id: "1042",
         customer: "Sarah Miller",
-        work: "Lockout · 12 Oak St",
+        work: "Lockout, 12 Oak St",
         when: { top: "10:30 AM", bottom: "Today" },
         shortWhen: "10:30 AM",
         tech: "Dani Reyes",
@@ -408,7 +408,7 @@ const GROUPS: DataTableGroup<GroupedJob>[] = [
       {
         id: "1043",
         customer: "Omar Haddad",
-        work: "Rekey, 2 locks · 5 Hill Dr",
+        work: "Rekey, 2 locks, 5 Hill Dr",
         when: { top: "5:15 PM", bottom: "Today" },
         shortWhen: "5:15 PM",
         tech: "Dani Reyes",
@@ -421,14 +421,14 @@ const GROUPS: DataTableGroup<GroupedJob>[] = [
   {
     id: "yesterday",
     title: "Yesterday",
-    total: "2 jobs · $410.00",
+    total: "2 jobs, $410.00",
     rows: [
       {
         id: "1037",
         customer: "Tom Becker",
-        work: "Door repair · 61 Main St",
+        work: "Door repair, 61 Main St",
         when: { top: "11:00 AM", bottom: "Mon, Dec 21" },
-        shortWhen: "11:00 AM · Mon, Dec 21",
+        shortWhen: "11:00 AM, Mon, Dec 21",
         tech: "Mike Tan",
         status: "Canceled",
         tone: "error",
@@ -437,9 +437,9 @@ const GROUPS: DataTableGroup<GroupedJob>[] = [
       {
         id: "1038",
         customer: "Ana Lopez",
-        work: "Safe opening · 9 River Ln",
+        work: "Safe opening, 9 River Ln",
         when: { top: "4:15 PM", bottom: "Mon, Dec 21" },
-        shortWhen: "4:15 PM · Mon, Dec 21",
+        shortWhen: "4:15 PM, Mon, Dec 21",
         tech: "Dani Reyes",
         status: "Done",
         tone: "success",
@@ -457,7 +457,7 @@ const TOTALS: DataTableTotals = {
     { label: "Unpaid", value: "$95.00", tone: "warning" },
     { label: "Still to do", value: "$600.00" },
   ],
-  short: "8 jobs · $835 paid · $95 unpaid",
+  short: "8 jobs, $835 paid, $95 unpaid",
 };
 
 /** With a job open beside the list there is less room: only the tech's avatar, no row button. */

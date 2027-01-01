@@ -382,8 +382,8 @@ describe("address search, apt and house number", () => {
 
     expect(suggest).toHaveBeenCalledWith({ text: "9 Oak Ave", sessionToken: "token-1" });
     expect(picks).toEqual([
-      { street: "9 Oak Ave, Austin, TX · Apt 4B", placeId: "p1" },
-      { street: "9 Oak Ave, Austin, TX 78701, USA · Apt 4B", placeId: "p1" },
+      { street: "9 Oak Ave, Austin, TX, Apt 4B", placeId: "p1" },
+      { street: "9 Oak Ave, Austin, TX 78701, USA, Apt 4B", placeId: "p1" },
     ]);
   });
 

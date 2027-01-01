@@ -107,7 +107,7 @@ describe("opening the form", () => {
     expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
     expect(dialog()?.getAttribute("aria-modal")).toBe("true");
     expect(words(dialog()?.querySelector("h2"))).toBe("Close the job");
-    expect(words(backLink())).toBe(`Omar Haddad · #${row.number}`);
+    expect(words(backLink())).toBe(`Omar Haddad #${row.number}`);
     const writes = api.sent.filter(({ method }) => method !== "get").map(({ id }) => id);
     expect(writes).toEqual(["previewJobClose"]);
   });
@@ -132,7 +132,7 @@ describe("opening the form", () => {
         "Zelle",
         "Bright Home has it",
       ]);
-      expect(panel()).toContain("1 part · $12.00");
+      expect(panel()).toContain("1 part, $12.00");
     },
   );
 
@@ -262,8 +262,6 @@ describe("amount, method and who has the money", () => {
     ["Card", "the business", "Bright Home has it"],
   ])("Given %s, then the money starts on %s", async (method, _who, has) => {
     await openForm();
-    if (method === "Check" || method === "Venmo") await pick("Other");
-
     await pick(method);
 
     expect(picked().find((name) => name.endsWith("has it"))).toBe(has);
@@ -280,20 +278,9 @@ describe("amount, method and who has the money", () => {
     expect(picked()).not.toContain("Dani has it");
   });
 
-  it("Given Other, then Check and Venmo show and no method is picked until one of them is", async () => {
+  it("Given the ways to pay, then all six show at once in the phone's order, with no Other", async () => {
     await openForm();
-    await pick("Cash");
-    const before = radioNames().filter((name) => name === "Check" || name === "Venmo");
-
-    await pick("Other");
-    const other = { names: radioNames(), off: isOff(closeButton()), cash: picked() };
-    await pick("Venmo");
-
-    expect(before).toEqual([]);
-    expect(other.names).toEqual(expect.arrayContaining(["Check", "Venmo"]));
-    expect(other.off).toBe(true);
-    expect(other.cash).not.toContain("Cash");
-    expect(isOff(closeButton())).toBe(false);
+    expect(radioNames()).toEqual(["Cash", "Card", "Zelle", "Venmo", "Check", "Not paid yet"]);
   });
 });
 
@@ -308,7 +295,7 @@ describe("parts", () => {
     await press(closeButton());
 
     const line = { name: "Deadbolt", quantity: 3, costCents: 1_920, paidBy: "tech" };
-    expect(row).toContain("1 part · $19.20");
+    expect(row).toContain("1 part, $19.20");
     expect(lastPreview()?.parts).toEqual([line]);
     expect(sentTo("closeJob")[0]?.input.body?.parts).toEqual([line]);
   });
@@ -323,12 +310,12 @@ describe("parts", () => {
 
     await press(lastNamed("One more"));
     await wait(400);
-    const more = { text: panel().includes("2 parts · $10.40"), costs: costs() };
+    const more = { text: panel().includes("2 parts, $10.40"), costs: costs() };
     await press(lastNamed("Remove"));
     await wait(400);
 
     expect(more).toEqual({ text: true, costs: [640, 400] });
-    expect(panel()).toContain("1 part · $6.40");
+    expect(panel()).toContain("1 part, $6.40");
     expect(costs()).toEqual([640]);
   });
 

@@ -73,15 +73,15 @@ const columns: DataTableColumn<ArchiveRow>[] = [
   number("vsPrev", t("insights.vsPrev"), 96),
 ];
 
+const cardLine = ({ profit, jobsLine, average, vsPrev }: ArchiveRow) => {
+  const line = t("insights.historyCard", { profit, jobs: jobsLine, average });
+  return /\d/.test(vsPrev) ? t("insights.historyCardVs", { line, vsPrev }) : line;
+};
+
 const cardOf = (row: ArchiveRow): DataTableCard => ({
   start: <Month row={row} />,
   end: <DataTableText top={t("insights.historyCardRevenue", { revenue: row.revenue })} />,
-  note: t("insights.historyCard", {
-    profit: row.profit,
-    jobs: row.jobsLine,
-    average: row.average,
-    vsPrev: row.vsPrev,
-  }),
+  note: cardLine(row),
 });
 
 /** One year each, then All time; the picked one is the URL's year. */

@@ -12,6 +12,7 @@ import {
   StepCell,
   StepLine,
   TeamDay,
+  TeamDayHours,
   TechCell,
 } from "./web";
 
@@ -120,6 +121,12 @@ describe("@jovi/ui/web StepLine", () => {
 
     expect(host.textContent).toBe("Accepted10:52 AMOn the way");
     expect(readAloud(host)).toBe("Accepted at 10:52 AM. Next: On the way");
+    // Bold is the step the job is at, not the one it waits for (B957).
+    const isBold = (label: string) =>
+      [...host.querySelectorAll("div")]
+        .find((one) => one.children.length === 0 && one.textContent === label)
+        ?.className.includes("font-[600]");
+    expect([isBold("Accepted"), isBold("On the way")]).toEqual([true, false]);
     done();
   });
 });
@@ -242,6 +249,8 @@ describe("@jovi/ui/web DayHours", () => {
     const { host, done } = mount(
       <DayHours
         label="Your day"
+        day="2026-12-28"
+        opensAt={9}
         fromHour={8}
         hours={["8 AM", "9 AM", "10 AM"]}
         nowMinute={null}
@@ -264,6 +273,33 @@ describe("@jovi/ui/web DayHours", () => {
       "Alice Wong Rekey, 9:00 AM Tom Reed Rekey, 9:00 AM",
     );
     expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(host.querySelector("section")?.scrollTop).toBe(52);
     done();
+  });
+});
+
+describe("@jovi/ui/web TeamDayHours", () => {
+  const hours = Array.from({ length: 25 }, (_, hour) => `h${hour}`);
+  const shown = (opensAt: number) =>
+    mount(
+      <TeamDayHours label="Hours" hours={hours} opensAt={opensAt} earlier="Earlier" later="Later">
+        <TeamDay name="Mike Reyes" line="Free now" bars={[]} now={null} />
+      </TeamDayHours>,
+    );
+  const shiftOf = (host: HTMLElement) =>
+    (host.firstElementChild as HTMLElement).style.getPropertyValue("--day-shift");
+
+  it("Given the hour it opens at, then the lines start there; late in the day they end at midnight and Later is off", () => {
+    const morning = shown(6);
+    const night = shown(20);
+
+    expect(shiftOf(morning.host)).toBe("25%");
+    expect(Number.parseFloat(shiftOf(night.host))).toBeCloseTo((14 / 24) * 100);
+    const off = ({ host }: typeof morning) =>
+      buttons(host).map((one) => one.getAttribute("aria-disabled"));
+    expect(off(morning)).toEqual(["false", "false"]);
+    expect(off(night)).toEqual(["false", "true"]);
+    morning.done();
+    night.done();
   });
 });

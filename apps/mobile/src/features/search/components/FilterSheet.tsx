@@ -130,7 +130,7 @@ export function FilterSheet({
                 value={toggle.saved || saveOn}
                 disabled={toggle.saved}
                 onValueChange={onSaveOn}
-                trackColor={{ true: colors.action.primary, false: colors.border.strong }}
+                trackColor={{ true: colors.status.success, false: colors.border.strong }}
               />
             }
           />

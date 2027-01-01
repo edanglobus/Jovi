@@ -1,12 +1,22 @@
 // Who it is for in the new look (B908): one search for a name, a number or a street, then a card with what the
 // business knows. Someone new gets today's three fields.
-import { type CustomerLookup, fieldOfTyped, typedPhone } from "@jovi/shared";
-import { FindField, FormCard, FormCardRow, TextLink } from "@jovi/ui/web";
+import {
+  businessClock,
+  type CustomerLookup,
+  DEFAULT_LOCALE,
+  fieldOfTyped,
+  firstNameOf,
+  formatDay,
+  typedPhone,
+} from "@jovi/shared";
+import { FindField, FormCard, FormCardRow, FormWarning, TextLink } from "@jovi/ui/web";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { t } from "../../../i18n";
-import { phoneText } from "../../ui";
+import { dayName, jobHref, phoneText, timeText, useNow } from "../../ui";
+import { openJobQuery } from "../api";
 import { customerTitle, matchLine } from "../customer-search";
-import { foundLine, lookupPhone } from "../form";
+import { lookupPhone } from "../form";
 import type { NewJobForm } from "../hooks/use-new-job";
 import { Address, Matches, PhoneAndName } from "./CustomerRows";
 
@@ -43,14 +53,17 @@ function Search({ form, onNew }: Props & { onNew: () => void }) {
         value={typed}
         onValueChange={type}
         listLabel={typed === "" ? t("newJob.latest") : t("newJob.matches")}
+        // Always in the same place. A whole number that a customer has is that customer already.
         items={[
-          ...found.map((one) => ({ id: one.id, title: customerTitle(one), line: matchLine(one) })),
           {
             id: NEW,
             icon: "plus" as const,
-            title: t("newJob.find.new"),
-            ...(typed !== "" && { line: typed }),
+            title:
+              typed === ""
+                ? t("newJob.find.new")
+                : t("newJob.find.newNamed", { typed: typed.trim() }),
           },
+          ...found.map((one) => ({ id: one.id, title: customerTitle(one), line: matchLine(one) })),
         ]}
         onPick={(id) => {
           const one = found.find((customer) => customer.id === id);
@@ -85,49 +98,77 @@ function Fields({ form, onSearch }: Props & { onSearch: (() => void) | null }) {
   );
 }
 
+/** What the business knows, in one row: who, their number and where. */
 function Known({
   form,
   customer,
   onChange,
 }: Props & { customer: CustomerLookup; onChange: () => void }) {
   const { draft, errors, addresses } = form;
-  const [isChanging, setChanging] = useState(false);
-  // Only an address of theirs is in the card. Typed by hand, several to pick from or a problem: then it is a field.
+  const [isTouched, setTouched] = useState(false);
+  // Typed by hand, several to pick from or a problem: then the address is a field. Once touched it stays one:
+  // picking one of theirs must not take it away under the person's hands.
   const isField =
-    isChanging || !draft.filled.includes("address") || errors.address || addresses.length > 1;
-  // Once touched it stays a field: picking one of theirs must not take it away under the person's hands.
+    isTouched ||
+    !draft.filled.includes("address") ||
+    Boolean(errors.address) ||
+    addresses.length > 1;
   const touched =
     <T,>(then: (value: T) => void) =>
     (value: T) => {
-      setChanging(true);
+      setTouched(true);
       then(value);
     };
   const kept = { ...form, setAddress: touched(form.setAddress), pick: touched(form.pick) };
-  const change = (label: string, onClick: () => void) => (
-    <TextLink aria-label={label} onClick={onClick}>
-      {t("newJob.find.change")}
-    </TextLink>
-  );
   return (
     <>
       <div data-field="customer">
         <FormCard>
           <FormCardRow
             title={draft.customerName || customerTitle(customer)}
-            line={phoneText(customer.phone)}
-            action={change(t("newJob.find.changeCustomer"), onChange)}
+            line={[phoneText(customer.phone), isField ? "" : draft.address]
+              .filter((part) => part !== "")
+              .join(", ")}
+            action={
+              <TextLink aria-label={t("newJob.find.changeCustomer")} onClick={onChange}>
+                {t("newJob.find.change")}
+              </TextLink>
+            }
           />
-          {isField ? null : (
-            <FormCardRow
-              title={draft.address}
-              action={change(t("newJob.find.changeAddress"), () => setChanging(true))}
-            />
-          )}
         </FormCard>
       </div>
-      <p style={{ margin: 0, color: "var(--color-text-secondary)" }}>{foundLine(customer)}</p>
+      <OpenJob form={form} customer={customer} />
       {isField ? <Address form={kept} /> : null}
     </>
+  );
+}
+
+/** They may already have one on the way: said before a second is made. */
+function OpenJob({ form, customer }: Props & { customer: CustomerLookup }) {
+  const { businessId, zone } = form;
+  const { data: job } = useQuery(openJobQuery(businessId, customer.id));
+  const now = useNow();
+  if (!job || !zone.timeZone) return null;
+  const start = new Date(job.start);
+  const startDay = businessClock(start, zone.timeZone).day;
+  const day = dayName(startDay, now, zone.timeZone);
+  // "today at", "tomorrow at", "Fri, Jan 8 at".
+  const isNear = day !== formatDay(startDay, DEFAULT_LOCALE);
+  return (
+    <FormWarning
+      action={
+        // In its own tab: what is typed here stays.
+        <TextLink href={jobHref(job.id, businessId)} target="_blank" className="font-[600]">
+          {t("newJob.find.openIt")}
+        </TextLink>
+      }
+    >
+      {t("newJob.find.hasJob", {
+        name: firstNameOf(customerTitle(customer)),
+        day: isNear ? day.toLowerCase() : day,
+        time: timeText(start, zone.timeZone),
+      })}
+    </FormWarning>
   );
 }
 
@@ -143,7 +184,11 @@ function useFocusKept(part: string) {
       const at = document.activeElement;
       if (at && at !== document.body && !at.matches('[role="dialog"]')) return;
       const fields = [...(box.current?.querySelectorAll<HTMLInputElement>("input") ?? [])];
-      (fields.find((one) => one.value === "") ?? box.current?.querySelector("button"))?.focus();
+      (
+        fields.find((one) => one.value === "") ??
+        fields[0] ??
+        box.current?.querySelector("button")
+      )?.focus();
     }, 0);
     return () => clearTimeout(timer);
   }, [part]);
@@ -167,11 +212,16 @@ export function WhoIsIt({ form }: Props) {
     const timer = setTimeout(() => setNew(true), phone.startsWith("+") ? PAUSE_MS : 0);
     return () => clearTimeout(timer);
   }, [isNobodys, phone]);
-  const part = known ? "known" : isNew || !canLookup ? "fields" : "find";
+  // Whose card Change opened; another saved customer gets a card of their own.
+  const [changing, setChanging] = useState<string | null>(null);
+  const isChanging = changing !== null && (known === null || known.id === changing);
+  const isFields = isChanging || isNew || !canLookup;
+  const part = known && !isChanging ? "known" : isFields ? "fields" : "find";
   const box = useFocusKept(part);
   const search = () => {
     form.clearCustomer();
     setNew(false);
+    setChanging(null);
   };
   const onNew = () => {
     if (draft.phone) form.setField("phone", typedPhone(draft.phone));
@@ -184,7 +234,9 @@ export function WhoIsIt({ form }: Props) {
       ) : (
         <h3 style={{ margin: 0, font: "inherit", fontWeight: 600 }}>{t("newJob.find.label")}</h3>
       )}
-      {known ? <Known form={form} customer={known} onChange={search} /> : null}
+      {known && part === "known" ? (
+        <Known form={form} customer={known} onChange={() => setChanging(known.id)} />
+      ) : null}
       {part === "fields" ? <Fields form={form} onSearch={canLookup ? search : null} /> : null}
     </div>
   );

@@ -41,10 +41,10 @@ export function draftFromSlot(draft: NewJobDraft, slot: SlotParams): NewJobDraft
     : withoutTech(timed);
 }
 
-/** New job's route params from a customer card (B84). */
+/** New job's route params from a customer card (B84), or what was typed in Find (B958): then one of the three. */
 export interface CustomerParams {
   businessId: string;
-  phone: string;
+  phone?: string | undefined;
   name?: string | undefined;
   address?: string | undefined;
 }
@@ -55,7 +55,8 @@ export function customerFromParams(
   businesses: Record<string, readonly string[]>,
 ): CustomerParams | undefined {
   const { businessId, phone, name, address } = params;
-  if (!businessId || !phone || !businesses[businessId]?.includes("job.create")) return undefined;
+  if (!businessId || !(phone || name || address) || !businesses[businessId]?.includes("job.create"))
+    return undefined;
   return { businessId, phone, name, address };
 }
 
@@ -70,14 +71,15 @@ export function draftFromCustomer(
   /** expo-crypto's on the phone, which has no global crypto. */
   randomBytes?: RandomBytes,
 ): NewJobDraft {
+  const phone = customer.phone ?? "";
   const typed = lookupPhone(draft.phone);
-  if (typed !== null && typed === lookupPhone(customer.phone)) return draft;
+  if (typed !== null && typed === lookupPhone(phone)) return draft;
   // A job already sent may be made, so its id is never used for this one.
   const isAnotherJob = draft.phone.trim() !== "" || draft.sentFor !== null;
   return {
     ...withStreet(draft, customer.address ?? ""),
     id: isAnotherJob ? uuidv7(randomBytes ? { randomBytes } : {}) : draft.id,
-    phone: typedPhone(customer.phone),
+    phone: typedPhone(phone),
     customerName: customer.name ?? "",
     aptNote: "",
     customerEmail: "",

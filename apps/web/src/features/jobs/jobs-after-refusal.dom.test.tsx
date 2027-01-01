@@ -211,7 +211,7 @@ describe("Jobs: a refusal, then a 500", () => {
       setSplit(() => ok({ preview: moneyPreview({ after: { ...now, techShareCents: 6_030 } }) }));
       await open(<Page />);
       await openRow("James Carter");
-      await press(inDialog("Correct the amount"));
+      await press(inDialog("Fix the amount"));
       await typeInPanel("New price", "150");
       const held = words(dialog()).includes("$60.30");
 

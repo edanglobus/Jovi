@@ -185,7 +185,7 @@ describe("money opens by URL", () => {
 
     await press(confirmButton());
 
-    expect(step).toContain("Dani gives you $310.00");
+    expect(step).toContain("Dani owes you $310.00");
     expect(api.settled).toEqual([{ businessId: A, techId: DANI, seenBalanceCents: -31000 }]);
   });
 

@@ -399,7 +399,7 @@ describe("code step in the new look (B917)", () => {
 });
 
 describe("code step (B275)", () => {
-  it('Given the code step, when it shows, then it has "Enter the code", "Sent to <email> · Edit", 6 code boxes and "Create account"', async () => {
+  it('Given the code step, when it shows, then it has "Enter the code", "Sent to <email>, Edit", 6 code boxes and "Create account"', async () => {
     await openCreateAccount();
 
     await toCodeStep();

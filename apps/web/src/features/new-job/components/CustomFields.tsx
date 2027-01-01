@@ -9,14 +9,20 @@ function CustomField({
   value,
   error,
   onChange,
+  isRow = false,
 }: {
   field: Field;
   value: string | boolean | undefined;
   error: string | undefined;
   onChange: (value: string | boolean) => void;
+  /** In a card: "Optional" stands in the empty field, not in its name. */
+  isRow?: boolean;
 }) {
   const name = `customFields.${field.key}`;
-  const label = field.required ? field.label : t("newJob.optionalField", { label: field.label });
+  const label =
+    field.required || (isRow && field.type !== "boolean")
+      ? field.label
+      : t("newJob.optionalField", { label: field.label });
   const common = { label, error, errorPath: name };
   const typed = typeof value === "string" ? value : "";
   if (field.type === "boolean") {
@@ -48,6 +54,7 @@ function CustomField({
       {...common}
       name={name}
       autoComplete="off"
+      {...(isRow && !field.required && { placeholder: t("newJob.optional") })}
       inputMode={field.type === "number" ? "decimal" : "text"}
       value={typed}
       onChange={(event) => onChange(event.target.value)}
@@ -80,3 +87,25 @@ export function FieldInputs({
   if (inputs.length === 0) return null;
   return inputs.length === 1 ? inputs : <DrawerPair>{inputs}</DrawerPair>;
 }
+
+/** The same as rows of a form's card (B956). */
+export const QuestionRows = ({
+  fields,
+  values,
+  errors,
+  onChange,
+}: Parameters<typeof FieldInputs>[0]) =>
+  fields.map((field) => (
+    <div
+      key={field.key}
+      style={field.type === "boolean" ? { padding: "var(--space-md) var(--space-lg)" } : undefined}
+    >
+      <CustomField
+        field={field}
+        value={values[field.key]}
+        error={errors[`customFields.${field.key}`]}
+        onChange={(value) => onChange(field.key, value)}
+        isRow
+      />
+    </div>
+  ));

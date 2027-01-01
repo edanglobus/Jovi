@@ -1,10 +1,10 @@
 // The day by the hour beside the jobs, for a business of one (B904, design/v4/servlex-look/15-web-owner-alone.webp).
-import { businessTimeToUtc, nowLine } from "@jovi/shared";
+import { businessTimeToUtc, GRID_HOURS, nowLine } from "@jovi/shared";
 import { Button, DayHours } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import { hourLabel, type NewJobSlot, useOpenNewJob } from "../../ui";
+import { dayHourLabels, type NewJobSlot, useOpenNewJob } from "../../ui";
 import type { ScheduleView } from "../dashboard";
-import { type DayOfBoard, ownFreeHours, ownFreeWords, ownHours, shownHours } from "../day-look";
+import { type DayOfBoard, opensAt, ownFreeHours, ownFreeWords, ownHours } from "../day-look";
 import { timeOf } from "../today";
 
 export function OwnDay({
@@ -25,10 +25,9 @@ export function OwnDay({
 }) {
   const { board, now } = of;
   const calendar = schedule.show === "ready" ? schedule.calendar : null;
-  const { from, to } = shownHours(of, calendar);
   const openNewJob = useOpenNewJob();
-  const free = calendar && canAdd && openNewJob ? ownFreeHours(of, calendar, { from, to }) : [];
-  const freeWords = calendar && ownFreeWords(of, calendar, { from, to });
+  const free = calendar && canAdd && openNewJob ? ownFreeHours(of, calendar) : [];
+  const freeWords = calendar && ownFreeWords(of, calendar);
   const label = t("dashboard.day.yours");
   return (
     <div className="today-side today-own">
@@ -52,8 +51,10 @@ export function OwnDay({
       ) : (
         <DayHours
           label={label}
-          fromHour={from}
-          hours={Array.from({ length: to - from + 1 }, (_, index) => hourLabel(from + index))}
+          day={board.day}
+          opensAt={opensAt(of)}
+          fromHour={GRID_HOURS.from}
+          hours={dayHourLabels()}
           nowMinute={nowLine(now, board.day, board.timeZone)}
           jobs={ownHours(of, calendar).map((job) => ({ ...job, onOpen: () => onOpenJob(job.id) }))}
           spots={free.map((spot) => ({

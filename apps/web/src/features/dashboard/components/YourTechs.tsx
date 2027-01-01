@@ -18,7 +18,7 @@ export function YourTechs({ board, calendar }: { board: Board; calendar: Calenda
             title={name}
             line={[techLine(tech, board.timeZone), moreToday(tech, calendar)]
               .filter(Boolean)
-              .join(" · ")}
+              .join(", ")}
             end={
               tech.phone ? (
                 <ButtonLink

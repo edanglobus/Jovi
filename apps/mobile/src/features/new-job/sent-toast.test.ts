@@ -4,6 +4,7 @@
 import type { ApiResult } from "@jovi/shared";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { justSent } from "./just-sent";
 import { createSentToast, readAgain, type UndoCall, type UndoDeps } from "./sent-toast";
 
 // The app has no @types/node, so type just the fs call we use.
@@ -54,12 +55,26 @@ afterEach(() => {
 });
 
 describe("Job sent toast: Undo", () => {
-  it('given offers went out for a job, when Today shows the toast, then it reads "Job sent · Offered to 3 · waiting" with Undo', () => {
+  it('given offers went out for a job, when Today shows the toast, then it reads "Sent to 3 techs" with Undo', () => {
     const toast = createSentToast();
 
     toast.show(3, sent);
 
-    expect(toast.read()).toEqual({ text: "Job sent · Offered to 3 · waiting", undo: "ready" });
+    expect(toast.read()).toEqual({ text: "Sent to 3 techs", undo: "ready" });
+  });
+
+  // B957: the word on the button, and the job itself on top of Today.
+  it("given one tech was picked, then it says their name, and Today knows which job it was until Undo", async () => {
+    const toast = createSentToast();
+    const { call, answer } = deferredCall();
+    toast.show(1, { ...sent, name: "Mike" });
+    expect(toast.read()?.text).toBe("Sent to Mike");
+    expect(justSent.read()).toEqual({ jobId: JOB, name: "Mike" });
+
+    const undone = toast.undo({ call, rereads: noReread });
+    answer(pulledBack);
+    await undone;
+    expect(justSent.read()).toBeNull();
   });
 
   it("given the toast, when the owner taps Undo, then `pullBackJob` is sent once for that job and business", async () => {
@@ -87,7 +102,7 @@ describe("Job sent toast: Undo", () => {
     const first = toast.undo({ call, rereads: noReread });
     const second = toast.undo({ call, rereads: noReread });
 
-    expect(toast.read()).toEqual({ text: "Job sent · Offered to 3 · waiting", undo: "sending" });
+    expect(toast.read()).toEqual({ text: "Sent to 3 techs", undo: "sending" });
     answer(pulledBack);
     await Promise.all([first, second]);
     expect(calls).toHaveLength(1);
@@ -211,7 +226,7 @@ describe("Job sent toast: Undo", () => {
     const undone = toast.undo({ call, rereads: noReread });
     vi.advanceTimersByTime(5000);
 
-    expect(toast.read()).toEqual({ text: "Job sent · Offered to 3 · waiting", undo: "sending" });
+    expect(toast.read()).toEqual({ text: "Sent to 3 techs", undo: "sending" });
     answer(pulledBack);
     await undone;
     expect(toast.read()).toBeNull();
@@ -233,7 +248,7 @@ describe("Job sent toast: Undo", () => {
     answer(pulledBack);
     await undone;
 
-    expect(shown).toEqual({ text: "Job sent · Offered to 3 · waiting", undo: "ready" });
+    expect(shown).toEqual({ text: "Sent to 3 techs", undo: "ready" });
     expect(late).toEqual(shown);
     expect(gone).toBeNull();
     expect(calls.map((one) => one.route)).toEqual(["pullBackJob"]);

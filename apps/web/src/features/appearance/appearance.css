@@ -44,6 +44,7 @@
 
 /* The new look with no drawing behind the page (B916): the title stands on it, the choices are in the gray card. */
 [data-background="servlex"] > * .appearance-card {
+  max-inline-size: none;
   border: none;
   background: none;
 }
@@ -62,6 +63,18 @@
 [data-background="servlex"] > * .appearance-head h2 {
   font-size: 14px;
   line-height: 20px;
+}
+
+/* A phone's window: as the titles over the cards of every other page. */
+@media (width < 600px) {
+  [data-background="servlex"] > * .appearance-head {
+    padding-inline: 4px;
+  }
+
+  [data-background="servlex"] > * .appearance-head h2 {
+    font-size: 18px;
+    line-height: 24px;
+  }
 }
 
 /* The small pages: every size is a share of the picture, so they shrink with it. */

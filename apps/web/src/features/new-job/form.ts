@@ -335,6 +335,14 @@ export const withoutCustomer = (draft: NewJobDraft, before: Said): NewJobDraft =
   customerName: "",
 });
 
+/** Another whole number typed over a saved customer's: nothing of the first one's goes along, and it is another job. */
+export const withOtherNumber = (draft: NewJobDraft, phone: string, before: Said): NewJobDraft => ({
+  ...withoutCustomer(draft, before),
+  id: uuidv7(),
+  phone,
+  customerName: draft.filled.includes("customerName") ? "" : draft.customerName,
+});
+
 /**
  * The last whole number typed or picked: with half of it deleted, the note and the filled address are still that
  * customer's. "": a kept draft with only half; null: nobody yet.
@@ -497,6 +505,10 @@ export const changedPaths = (from: NewJobDraft, to: NewJobDraft): string[] => [
     .filter((key) => from.customFields[key] !== to.customFields[key])
     .map((key) => `customFields.${key}`),
 ];
+
+/** What closing New job takes away: false when nothing was said yet. Who and when come with an opening too. */
+export const hasTyped = (from: NewJobDraft, to: NewJobDraft): boolean =>
+  changedPaths(from, to).some((path) => !["id", "filled", "picked", "techIds"].includes(path));
 
 /** The API's 400 details, one message per field path (the first one wins). */
 export function fieldErrorsFrom(details: readonly FieldProblem[] | undefined): FieldErrors {

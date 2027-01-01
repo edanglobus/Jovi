@@ -286,7 +286,9 @@ const row = (customer: string) =>
   ) as HTMLElement;
 const team = () => host.querySelector<HTMLElement>('[aria-label="The team"]') as HTMLElement;
 const teamCard = (name: string) =>
-  [...team().children].find((one) => wordsOf(one.querySelector("p")) === name) as HTMLElement;
+  [...team().querySelectorAll<HTMLElement>("header ~ div > div")].find(
+    (one) => wordsOf(one.querySelector("p")) === name,
+  ) as HTMLElement;
 const sent = (route: string) => api.calls.filter((one) => one.route === route);
 const mascot = () => host.querySelector(".today-quiet img, .today-quiet video, .today-quiet svg");
 const dialog = () => document.querySelector<HTMLElement>('[role="alertdialog"]');
@@ -471,7 +473,10 @@ describe("Today in the new look: the day", () => {
     const words = wordsOf(host.querySelector(".today-day"));
     expect(words).toContain("Good morning, Sam 2 jobs, 1 still needs a tech");
     await press(pageButton("Assign Nina Patel"));
+    await settle(60);
     expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+    // One way to give a job: its panel, where who can take it comes first (B957).
+    expect(sent("getJobDetail")).toHaveLength(1);
   });
 
   it("Given nothing needs the owner, then the card says the next job", async () => {
@@ -571,6 +576,12 @@ describe("Today in the new look: a business of one", () => {
       "Add a job at 3:00 PM",
       "Add a job at 4:00 PM",
       "Add a job at 5:00 PM",
+      "Add a job at 6:00 PM",
+      "Add a job at 7:00 PM",
+      "Add a job at 8:00 PM",
+      "Add a job at 9:00 PM",
+      "Add a job at 10:00 PM",
+      "Add a job at 11:00 PM",
     ]);
     await press(pageButton("Add a job at 1:45 PM"));
 
@@ -588,7 +599,7 @@ describe("Today in the new look: a business of one", () => {
     expect(wordsOf(host.querySelector(".today-own"))).toContain(
       "Free all day Press an hour to add a job.",
     );
-    expect(hours()).toHaveLength(6);
+    expect(hours()).toHaveLength(12);
     act(() => root.unmount());
     root = createRoot(host);
 
@@ -734,7 +745,7 @@ describe("Today in the new look: giving a job", () => {
     expect(dialog()).toBeNull();
   });
 
-  it("Given a name is picked in the row, then the free ones come first, I'll take it last, and the job is sent", async () => {
+  it("Given a name is picked in the row, then who can go first is on top, me after who is free as well, and the job is sent", async () => {
     world.free = [
       freeTech(ME),
       freeTech(CHRIS, { overlapMinutes: 20, freeFrom: at("15:00") }),
@@ -747,7 +758,7 @@ describe("Today in the new look: giving a job", () => {
     const names = [...document.querySelectorAll('[role="menuitem"]')].map(wordsOf);
     expect(
       names.map((one) => /Dana Stone|Chris Lane|I'll take it|Ask several/.exec(one)?.[0]),
-    ).toEqual(["Dana Stone", "Chris Lane", "I'll take it", "Ask several"]);
+    ).toEqual(["Dana Stone", "I'll take it", "Chris Lane", "Ask several"]);
 
     await press(document.querySelector('[role="menuitem"]') as HTMLElement);
 
@@ -859,7 +870,7 @@ describe("Today in the new look: a quiet day and trouble", () => {
   it("Given no jobs ahead, then the mascot shows with the day's numbers; a job for tonight sends him away", async () => {
     world.jobs = [alice()];
     await open();
-    expect(wordsOf(host)).toContain("No jobs ahead, Sam");
+    expect(wordsOf(host)).toContain("New ones can still come in");
     expect(mascot()).not.toBeNull();
     expect(wordsOf(host)).toContain("1 of 1");
 
@@ -867,7 +878,7 @@ describe("Today in the new look: a quiet day and trouble", () => {
     await act(async () => window.dispatchEvent(new Event("focus")));
     await settle(12_000);
 
-    expect(wordsOf(host)).not.toContain("No jobs ahead");
+    expect(wordsOf(host)).not.toContain("New ones can still come in");
     expect(mascot()).toBeNull();
     expect(row("Late Night")).toBeDefined();
   });

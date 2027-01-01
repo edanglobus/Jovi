@@ -36,7 +36,7 @@ export function CreateInvoice({
       <PageHeader
         eyebrow={<JobBreadcrumb job={job} here={t("invoices.card")} />}
         title={t("invoices.card")}
-        subtitle={[job.customer?.name, job.jobType.name].filter(Boolean).join(" · ")}
+        subtitle={[job.customer?.name, job.jobType.name].filter(Boolean).join(", ")}
       />
       {notice?.kind === "failed" ? (
         <Banner

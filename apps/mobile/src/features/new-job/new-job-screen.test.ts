@@ -189,7 +189,7 @@ describe("customer", () => {
     found = [tom];
     await screen.type("Name", "To");
     await pause(screen);
-    await screen.press("718-555-0142 · 88 Bay Ridge Pkwy");
+    await screen.press("718-555-0142, 88 Bay Ridge Pkwy");
 
     expect(afterOne).toBe(before);
     expect(asked().at(-1)).toBe("To");

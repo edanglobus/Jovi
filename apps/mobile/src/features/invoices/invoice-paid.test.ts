@@ -89,7 +89,7 @@ describe("mark as paid", () => {
       },
     ]);
     expect(check(page)).toBeUndefined();
-    expect(page.text()).toContain("Paid Dec 22, 2026 · Zelle");
+    expect(page.text()).toContain("Paid Dec 22, 2026, Zelle");
     expect(page.words()).toContain("Invoice 1042 is marked paid");
     expect(client.getQueryState(jobs)?.isInvalidated).toBe(true);
   });

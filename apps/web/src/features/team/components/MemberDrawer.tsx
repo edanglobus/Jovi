@@ -213,13 +213,22 @@ type MemberDrawerProps = {
   isNewLook?: boolean;
 };
 
+/** "Tech", "Owner", "Tech, turned off". */
+const roleText = ({ active, roleKey, roleName }: NonNullable<MemberView["member"]>) =>
+  t(active ? "team.member.roleActive" : "team.member.roleOff", {
+    role: roleKey === "technician" ? t("insights.tech") : roleName,
+  });
+
+/** Under the name in the new look: who they are and how to reach them. */
+const factsOf = (role: string, phone: string) => [role, phone].filter(Boolean).join(", ");
+
 export function MemberDrawer({ view, care = null, isNewLook = false }: MemberDrawerProps) {
   const { member } = view;
   const tabsOf = useTabs(member?.userId);
   if (!member) return null;
   const name = firstName(member);
   const phone = phoneText(member.phone);
-  const status = member.active ? "team.member.roleActive" : "team.member.roleOff";
+  const role = roleText(member);
   return (
     <>
       <Drawer
@@ -229,12 +238,10 @@ export function MemberDrawer({ view, care = null, isNewLook = false }: MemberDra
         isGrouped={isNewLook}
         tabs={isNewLook ? tabsOf({ view, care, name }) : undefined}
         eyebrow={
-          <Badge tone={member.active ? "success" : "neutral"}>
-            {t(status, { role: member.roleName })}
-          </Badge>
+          isNewLook ? undefined : <Badge tone={member.active ? "success" : "neutral"}>{role}</Badge>
         }
         title={member.name ?? phone}
-        facts={phone || undefined}
+        facts={isNewLook ? factsOf(role, phone) : phone || undefined}
         links={
           member.phone ? <ContactLinks phone={member.phone} isNewLook={isNewLook} /> : undefined
         }

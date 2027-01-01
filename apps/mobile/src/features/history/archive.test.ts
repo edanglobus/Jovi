@@ -55,8 +55,8 @@ describe("History screen", () => {
     const sections = archiveSections(data);
 
     expect(sections.map((s) => [s.year, s.line])).toEqual([
-      ["2026", "$94,920 charged · 747 jobs"],
-      ["2025", "$12,100 charged · 96 jobs"],
+      ["2026", "$94,920 charged, 747 jobs"],
+      ["2025", "$12,100 charged, 96 jobs"],
     ]);
     expect(sections.map((s) => s.months.map((m) => m.month))).toEqual([
       ["2026-11", "2026-10"],
@@ -64,13 +64,13 @@ describe("History screen", () => {
     ]);
   });
 
-  it('given an owner\'s month, when shown, then the row reads "<Month>", $18,420 and "142 jobs · you kept $9,870"', () => {
+  it('given an owner\'s month, when shown, then the row reads "<Month>", $18,420 and "142 jobs, you kept $9,870"', () => {
     const owner = month({ settlement: "closed" });
 
     const row = archiveMonthRow(owner, "business");
 
     expect(row.title).toBe("November");
-    expect(row.line).toBe("142 jobs · you kept $9,870");
+    expect(row.line).toBe("142 jobs, you kept $9,870");
     expect(row.amount).toBe("$18,420");
   });
 
@@ -80,7 +80,7 @@ describe("History screen", () => {
       "business",
     );
 
-    expect(row.line).toBe("142 jobs · what you kept isn't known");
+    expect(row.line).toBe("142 jobs, what you kept isn't known");
   });
 
   it("given a month with settlement open or closed, when shown, then only the open one says so", () => {
@@ -158,7 +158,7 @@ describe("History permissions", () => {
     const row = archiveMonthRow(own, "own");
 
     expect(row.amount).toBe("$2,000");
-    expect(row.line).toBe("12 jobs · $5,000 charged");
+    expect(row.line).toBe("12 jobs, $5,000 charged");
   });
 });
 

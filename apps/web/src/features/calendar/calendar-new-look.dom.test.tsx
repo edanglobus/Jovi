@@ -171,7 +171,32 @@ describe("Calendar in the new look: the day", () => {
     await openCalendar(<CalendarPage />);
 
     expect(columns()).toEqual(["No tech", "Mike Tan", "Carlos Mendez", "You"]);
-    expect(headOf("You")).toMatch(/^DR ?You 2 jobs, free until 5:15$/);
+    expect(headOf("You")).toMatch(/^DR ?You Free now$/);
+  });
+
+  it("Given a tech on a job, then the column says when they are free; on another day, how many jobs", async () => {
+    auth.userId = DANI;
+    await openCalendar(<CalendarPage />);
+    expect(headOf("Carlos Mendez")).toMatch(/Free from 4:15 PM$/);
+
+    await press(stripDay("23"));
+    expect(headOf("Carlos Mendez")).toMatch(/No jobs$/);
+  });
+
+  it("Given two done jobs at the same time, then they are one line whose names open them", async () => {
+    const other = {
+      ...day.sarah,
+      row: {
+        ...day.sarah.row,
+        id: "11111111-0000-4000-8000-000000000009",
+        customerName: "Ben Ortiz",
+      },
+    };
+    await openCalendar(<CalendarPage />, [day.sarah, other]);
+
+    await press(named(host, "2 done, You") ?? named(host, "2 done, Dani Reyes"));
+    const names = [...document.querySelectorAll('[role="menuitem"]')].map(words);
+    expect(names.sort()).toEqual(["Ben Ortiz, 10:30", "Sarah Miller, 10:30"]);
   });
 
   it("Given one who works alone, then there is no No tech column until such a job is there", async () => {
@@ -210,7 +235,7 @@ describe("Calendar in the new look: the day", () => {
       expect(block(one).querySelectorAll("button, a")).toHaveLength(1);
     }
     expect(words(block(day.omar))).toBe(
-      `Omar Haddad 5:15 PM, ${day.omar.row.jobType.name}, ${day.omar.row.address} Accepted`,
+      `Omar Haddad 5:15, ${day.omar.row.jobType.name}, ${day.omar.row.address} Accepted`,
     );
   });
 
@@ -258,7 +283,7 @@ describe("Calendar in the new look: the other views and states", () => {
     await showWeek();
 
     expect(weekRows()).toEqual(["No tech", "Mike Tan", "Carlos Mendez", "You"]);
-    expect(words(weekRow("You"))).toContain("Omar Haddad 5:15 PM Accepted");
+    expect(words(weekRow("You"))).toContain("Omar Haddad 5:15 Accepted");
     expect(fillOf(wed)).toContain("bg-step-accepted");
     expect(strip()).toEqual([]);
 

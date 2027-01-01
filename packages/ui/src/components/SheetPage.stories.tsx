@@ -30,7 +30,7 @@ export const Full: StoryObj = {
     <View style={FULL}>
       <SheetPage
         title="Who should take it?"
-        subtitle="Kevin Brooks · Car key · 3:00 PM, about 1 hr"
+        subtitle="Kevin Brooks, Car key, 3:00 PM, about 1 hr"
         note="Assign gives it to one tech now. An offer goes to the first who accepts."
         bottomInset={34}
       >
@@ -38,13 +38,13 @@ export const Full: StoryObj = {
           <ListRow
             avatar="Carlos Mendez"
             title="Carlos Mendez"
-            line="Free at 3:00 · 1 job today"
+            line="Free at 3:00, 1 job today"
             end={assign("Carlos Mendez", "secondary")}
           />
           <ListRow
             avatar="Mike Tan"
             title="Mike Tan"
-            line="Free at 3:00 · 1 job today"
+            line="Free at 3:00, 1 job today"
             end={assign("Mike Tan", "secondary")}
           />
           <ListRow
@@ -90,7 +90,7 @@ export const WithFooter: StoryObj = {
         footer={<Button>Send job to 2 free techs</Button>}
         bottomInset={34}
       >
-        <Input label="Phone" hint="Sarah Miller · 3 past jobs, last $180" />
+        <Input label="Phone" hint="Sarah Miller, 3 past jobs, last $180" />
         <Input label="Address" hint="Same as last time" />
         <Input label="Price" hint="Usually $120 to $220" />
         <Input label="Apt or gate" />

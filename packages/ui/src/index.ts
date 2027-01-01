@@ -6,6 +6,7 @@ export { type ActionTile, ActionTiles, type ActionTilesProps } from "./component
 export { AmountCard, type AmountCardProps } from "./components/AmountCard";
 export { AmountInput, type AmountInputProps } from "./components/AmountInput";
 export { type AnswerTile, AnswerTiles, type AnswerTilesProps } from "./components/AnswerTiles";
+export { AskCard, type AskCardProps } from "./components/AskCard";
 export { Avatar, type AvatarProps, type AvatarSize } from "./components/Avatar";
 export { Badge, type BadgeProps, type BadgeTone } from "./components/Badge";
 export { BarList, type BarListProps, type BarListRow } from "./components/BarList";
@@ -37,6 +38,7 @@ export { CountField, type CountFieldProps } from "./components/CountField";
 export { CountRow, type CountRowProps } from "./components/CountRow";
 export { type DateStep, DateStepper, type DateStepperProps } from "./components/DateStepper";
 export { DayCard, type DayCardProps } from "./components/DayCard";
+export { DayDots, type DayDotsProps, type DotDay } from "./components/DayDots";
 export {
   DayGrid,
   type DayGridColumn,
@@ -44,6 +46,7 @@ export {
   type DayGridProps,
 } from "./components/DayGrid";
 export { type DayNumber, DayNumbers, type DayNumbersProps } from "./components/DayNumbers";
+export { DayCardShape, DayShape } from "./components/DayShape";
 export { DetailPage, type DetailPageProps } from "./components/DetailPage";
 export { Dialog, type DialogAction, type DialogProps } from "./components/Dialog";
 export { DisclosureRow, type DisclosureRowProps } from "./components/DisclosureRow";
@@ -51,10 +54,12 @@ export { DonePage, type DonePageProps } from "./components/DonePage";
 export { EmptyRow, type EmptyRowProps } from "./components/EmptyRow";
 export { EmptyState, type EmptyStateProps } from "./components/EmptyState";
 export { type FactRow, FactRows, type FactRowsProps } from "./components/FactRows";
+export { FieldCard } from "./components/FieldCard";
 export { type FilterChip, FilterChips, type FilterChipsProps } from "./components/FilterChips";
 export { FormNote, type FormNoteProps } from "./components/FormNote";
 export { FormPage, type FormPageProps } from "./components/FormPage";
 export { FramePlayer, type FramePlayerProps } from "./components/FramePlayer";
+export { GapRow } from "./components/GapRow";
 export { GroupCard, type GroupCardProps } from "./components/GroupCard";
 export {
   HeadCard,
@@ -141,7 +146,7 @@ export { type LineStep, StepLine, type StepLineProps } from "./components/StepLi
 export { StepRow, type StepRowProps } from "./components/StepRow";
 export { type StepTile, StepTiles, type StepTilesProps } from "./components/StepTiles";
 export { SwipeHint, type SwipeHintProps } from "./components/SwipeHint";
-export type { SwipeAction, SwipeForward } from "./components/SwipeRow";
+export { closeSwipedRow, type SwipeAction, type SwipeForward } from "./components/SwipeRow";
 export { TabBar, type TabBarItem, type TabBarProps, tabBarRoom } from "./components/TabBar";
 export { TabPage, type TabPageProps, type TitleInScroll } from "./components/TabPage";
 export { TextField, type TextFieldProps } from "./components/TextField";

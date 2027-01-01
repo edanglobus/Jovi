@@ -27,6 +27,7 @@ import type { FilterChip, ListRowTone } from "@jovi/ui";
 import { personName, type TextKey, t } from "../../i18n";
 import { jobRowRoute, type Me, seesAll } from "../job-routes";
 import {
+  callLabel,
   commas,
   dayText,
   jobTitle,
@@ -37,7 +38,7 @@ import {
   timeText,
 } from "../job-words";
 import { owedText, toMarkPaid, type UnpaidJob } from "../not-paid";
-import { whoTakesItRoute } from "../who-takes-it";
+import { changeTechRoute, whoTakesItRoute } from "../who-takes-it";
 import { GROUP_COLORS, type RowLook, rowLook } from "./jobs-look";
 import {
   filtersChip,
@@ -210,6 +211,11 @@ export function jobsAsk(
   } as const;
 }
 
+export type RowSwipe = { id: string; label: string; icon: "phone" | "users" } & (
+  | { callCustomerOf: string }
+  | { route: NonNullable<ReturnType<typeof changeTechRoute>> }
+);
+
 export type RowButton =
   | {
       kind: "assign";
@@ -237,6 +243,8 @@ export interface JobRow {
   button: RowButton | null;
   opens: ReturnType<typeof jobRowRoute>;
   look: RowLook;
+  /** Behind the row in the new look (B929), two at most. */
+  swipe: RowSwipe[];
 }
 
 export interface JobRowGroup {
@@ -368,6 +376,32 @@ const paidText = ({ status, amountCents, taxCents }: JobListItem) =>
 const opensOf = (job: JobListItem, { businessId, businesses, me }: View) =>
   jobRowRoute(job, actionsIn(businesses, businessId), businessId, me);
 
+/** Call the customer, and change who goes while the job is open. */
+function swipeOf(job: JobsTableRow, { businessId, businesses }: View): RowSwipe[] {
+  const canCall = job.customerName !== null && job.status !== "canceled" && !job.imported;
+  const change = changeTechRoute(job, businessId, businesses);
+  return [
+    ...(canCall && actionsIn(businesses, businessId).includes("customer.view")
+      ? [
+          {
+            id: "customer",
+            label: callLabel(job.customerName),
+            icon: "phone" as const,
+            callCustomerOf: job.id,
+          },
+        ]
+      : []),
+    ...(change
+      ? [{ id: "change", label: t("day.changeTech"), icon: "users" as const, route: change }]
+      : []),
+  ];
+}
+
+function holderOf({ techId, techName }: JobsTableRow, me: Me): string {
+  if (techId === null) return techName ?? "";
+  return techId === me?.userId ? t("day.ownedByYou") : personName(techName);
+}
+
 function tableRow(
   job: JobsTableRow,
   page: JobsTablePage,
@@ -385,11 +419,12 @@ function tableRow(
     opens: opensOf(job, view),
     look: rowLook(job, {
       timeZone: page.timeZone,
-      tech: job.techId ? personName(job.techName) : (job.techName ?? ""),
+      tech: holderOf(job, view.me),
       day: null,
       why: whyOf(job, page, view),
       moved: originalText(job, page.timeZone),
     }),
+    swipe: swipeOf(job, view),
   };
 }
 
@@ -532,6 +567,7 @@ function ownRow(job: JobListItem, view: OwnView, isInDay: boolean): JobRow {
     button: jobPayButton(job, title, view),
     opens: opensOf(job, view),
     look: ownLook(job, timeZone, { isInDay, isLeftOpen }),
+    swipe: [],
   };
 }
 

@@ -5,7 +5,7 @@ import { Button } from "./Button";
 import { cn } from "./cn";
 import { Icon, type IconName } from "./Icon";
 import { FLOAT_SHADOW, ICON_BUTTON } from "./layer";
-import { STEP_FILL } from "./step-classes";
+import { STEP_FILL, STEP_WORDS } from "./step-classes";
 
 const MOST = 9;
 
@@ -105,11 +105,23 @@ export type NoticeRowProps = {
   mark?: { icon: IconName; color: StepColor } | undefined;
   /** The app's router link: the whole row opens its place. */
   link?: ReactElement<{ className?: string; children?: ReactNode }> | undefined;
+  /** At the end, in the time's place, which the line then says: a small Button. */
+  action?: ReactNode;
   /** Under the words, as Download. */
   children?: ReactNode;
 };
 
-export function NoticeRow({ title, line, hint, time, news, mark, link, children }: NoticeRowProps) {
+export function NoticeRow({
+  title,
+  line,
+  hint,
+  time,
+  news,
+  mark,
+  link,
+  action,
+  children,
+}: NoticeRowProps) {
   const isNew = news !== undefined;
   const words = (
     <>
@@ -136,8 +148,14 @@ export function NoticeRow({ title, line, hint, time, news, mark, link, children 
           : words}
         {children}
       </div>
-      <span className="shrink-0 text-body-small text-text-tertiary tabular-nums">{time}</span>
-      {mark ? <Dot news={news} /> : null}
+      {action ? (
+        <span className="relative z-1 shrink-0 self-center">{action}</span>
+      ) : (
+        <>
+          <span className="shrink-0 text-body-small text-text-tertiary tabular-nums">{time}</span>
+          {mark ? <Dot news={news} /> : null}
+        </>
+      )}
     </li>
   );
 }
@@ -170,11 +188,26 @@ function Mark({ icon, color }: NonNullable<NoticeRowProps["mark"]>) {
 }
 
 /** Notices of one time, "Today", in a gray group (new look). */
-export function NoticeGroup({ title, children }: { title: string; children: ReactNode }) {
+export function NoticeGroup({
+  title,
+  color,
+  children,
+}: {
+  title: string;
+  /** Of its step: what needs the owner. */
+  color?: StepColor | undefined;
+  children: ReactNode;
+}) {
   const titleId = useId();
   return (
     <section aria-labelledby={titleId} className="px-3 pt-3 last:pb-3">
-      <h3 id={titleId} className="m-0 px-1 pb-1.5 text-label text-text-primary">
+      <h3
+        id={titleId}
+        className={cn(
+          "m-0 px-1 pb-1.5 text-label",
+          color ? STEP_WORDS[color] : "text-text-primary",
+        )}
+      >
         {title}
       </h3>
       <ul className="m-0 list-none overflow-clip rounded-sheet bg-bg-hover p-0">{children}</ul>

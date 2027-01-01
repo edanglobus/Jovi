@@ -6,11 +6,13 @@ import {
   businessTimeToUtc,
   type Calendar,
   type CalendarJob,
+  dayOpensAt,
   firstFreeMinute,
-  lanes,
+  lanesOf,
   lateNote,
   MINUTES_PER_DAY,
   nowLine,
+  overlapping,
   placeBlock,
   STEP_LOOK,
   type StepColor,
@@ -22,15 +24,19 @@ import {
 import type { TeamHoursColumn, TeamHoursJob } from "@jovi/ui/web";
 import { personName, t } from "../../i18n";
 import { shortTime, timeLabel, timeText } from "../ui";
+import { chipText } from "./form";
 import { NOW_PART } from "./when-choices";
 import type { TechRow } from "./who";
 
-/** The hours shown when nothing is outside them. */
+/** Where a free time is looked for on a day ahead. */
 const FIRST_HOUR = 8;
-const LAST_HOUR = 17;
+/** What is right before the picked time stays in view. */
+const HOURS_BEFORE = 1;
 /** With no job type yet. */
 export const USUAL_MINUTES = 60;
 const QUARTER = 15;
+/** "3 done" is one line. */
+const DONE_MINUTES = 30;
 
 export interface TeamDayView {
   calendar: Calendar;
@@ -82,19 +88,37 @@ function colorOf(job: CalendarJob, now: Date): StepColor {
   return step === "canceled" ? "waiting" : STEP_LOOK[step].color;
 }
 
+/** Done ones at the same time are one line, as in the calendar: their names would be one letter each. */
+function closeDone(done: Omit<TeamHoursJob, "lane">[]): Omit<TeamHoursJob, "lane">[] {
+  const [first] = done;
+  if (!first || done.length === 1) return done;
+  return [
+    {
+      ...first,
+      minutes: DONE_MINUTES,
+      title: t("calendar.done", { count: done.length }),
+      line: done.map(({ title }) => title).join(", "),
+    },
+  ];
+}
+
 function jobsOf({ calendar, now }: TeamDayView, id: string): TeamHoursJob[] {
   const { from: day, timeZone } = calendar;
   const own = calendar.jobs.filter((job) => job.techId === id && job.status !== "canceled");
-  const beside = lanes(own, day, timeZone);
-  return own.map((job) => ({
+  const placed = own.map((job) => ({
     id: job.id,
     ...placeBlock(job, day, timeZone),
     title: job.customerName ?? job.jobType.name,
     line: timeText(new Date(job.start), timeZone),
     color: colorOf(job, now),
     isOver: job.status === "done",
-    lane: beside.get(job.id) ?? { lane: 0, of: 1 },
   }));
+  const shown = [
+    ...placed.filter(({ isOver }) => !isOver),
+    ...overlapping(placed.filter(({ isOver }) => isOver)).flatMap(closeDone),
+  ];
+  const beside = lanesOf(shown);
+  return shown.map((job) => ({ ...job, lane: beside.get(job.id) ?? { lane: 0, of: 1 } }));
 }
 
 /** The first time they can go; null: none left that day. */
@@ -155,7 +179,9 @@ function columnOf(view: TeamDayView, person: Person, actions: TeamDayActions): T
         spot: {
           startMinute: spot.minute,
           minutes: lengthFrom(spot.minute),
-          words: spot.isNow ? t("newJob.spot.now") : t("newJob.spot.at", { time }),
+          words: spot.isNow
+            ? t("newJob.spot.now")
+            : t("newJob.spot.at", { time: shortTime(spot.minute) }),
           label: spot.isNow
             ? t("newJob.spot.nowName", { name })
             : t("newJob.spot.atName", { name, time }),
@@ -166,9 +192,10 @@ function columnOf(view: TeamDayView, person: Person, actions: TeamDayActions): T
       picked: {
         startMinute: lands,
         minutes: lengthFrom(lands),
-        words: t("newJob.spot.picked", {
-          name: view.customer ?? t("newJob.spot.new"),
+        words: view.customer ?? t("newJob.spot.new"),
+        line: t("newJob.spot.picked", {
           time: part.when === "now" ? t("newJob.when.now") : shortTime(lands),
+          length: chipText(view.minutes),
         }),
       },
     }),
@@ -196,26 +223,12 @@ export function teamColumns(view: TeamDayView, actions: TeamDayActions): TeamHou
   return [...columns, columnOf(view, you, actions)];
 }
 
-/** 8 AM to 5 PM, wider for a job, a spot or the time now outside. */
-export function teamHours(
-  { calendar, now }: TeamDayView,
-  columns: readonly TeamHoursColumn[],
-): { from: number; to: number; now: number | null } {
-  const minute = nowLine(now, calendar.from, calendar.timeZone);
-  const placed = columns.flatMap(({ jobs, spot, picked }) => [
-    ...jobs,
-    ...(spot ? [spot] : []),
-    ...(picked ? [picked] : []),
-  ]);
-  const minutes = [
-    ...placed.flatMap((one) => [one.startMinute, one.startMinute + one.minutes]),
-    ...(minute === null ? [] : [minute]),
-  ];
-  return {
-    from: Math.max(0, Math.min(FIRST_HOUR, ...minutes.map((one) => Math.floor(one / 60)))),
-    to: Math.min(24, Math.max(LAST_HOUR, ...minutes.map((one) => Math.ceil(one / 60)))),
-    now: minute,
-  };
+/** All 24 hours are there (B954); it opens a little before the time that is picked, else as any day. */
+export function teamOpensAt(view: TeamDayView): number {
+  const minute = view.part.when === "now" ? null : minuteOf(view, view.part);
+  return minute === null
+    ? dayOpensAt(view.calendar, view.now)
+    : Math.max(0, Math.floor(minute / 60) - HOURS_BEFORE);
 }
 
 /** The day beside the form: of the picked time, else today. */

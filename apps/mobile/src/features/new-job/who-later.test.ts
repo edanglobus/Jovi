@@ -199,8 +199,8 @@ describe("The techs, later", () => {
     const names = ["Mike Tan", "Dani Reyes", "Bo Lind", "Kim Off"].map((name) => [name, null]);
     expect(rows).toEqual([names, names]);
     expect(picked).toEqual([
-      { label: "Assign to Mike, 2:00 PM", disabled: false },
-      { label: "Assign to Mike, 2:00 PM", disabled: false },
+      { label: "Send to Mike, 2:00 PM", disabled: false },
+      { label: "Send to Mike, 2:00 PM", disabled: false },
     ]);
   });
 

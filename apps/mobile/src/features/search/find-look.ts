@@ -89,6 +89,10 @@ export const newJobFor = (
 ): CustomerListItem | undefined =>
   customers.find(({ businessId }) => businesses[businessId]?.includes("job.create"));
 
+/** Where a job for someone new goes. */
+export const firstWithNewJob = (businesses: BusinessActions): string | undefined =>
+  Object.keys(businesses).find((id) => businesses[id]?.includes("job.create"));
+
 /** Find is for who runs jobs or customers; a tech's own jobs are few, and Jobs has its search. */
 export const canFind = (businesses: BusinessActions): boolean =>
   Object.values(businesses).some(

@@ -40,7 +40,7 @@ beforeEach(setUp);
 afterEach(tearDown);
 
 const OLIVE = CARLOS;
-const NO_SPLIT = "No split, the owner does it";
+const NO_SPLIT = "No split, all of it goes to the business";
 
 const member = (userId: string, name: string, roleKey: "owner" | "technician"): TeamMember => ({
   userId,
@@ -106,7 +106,7 @@ describe("the owner's job", () => {
     ["no percent", null],
     ["a saved percent of 40", 40],
   ])(
-    'Given an open job Olive has with %s on the job, when its panel shows, then Tech share reads "No split, the owner does it" with no percent and no Change',
+    'Given an open job Olive has with %s on the job, when its panel shows, then Tech share reads "No split, all of it goes to the business" with no percent and no Change',
     async (_saved, saved) => {
       jobPercent = saved;
 

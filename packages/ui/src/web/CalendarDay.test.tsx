@@ -12,6 +12,7 @@ const TODAY: CalendarDayProps = {
   label: "Saturday, December 26",
   fromHour: 8,
   hours: HOURS,
+  opensAt: 16,
   now: { minute: 18 * 60 + 18, label: "6:18 PM" },
   columns: [{ id: "chris", name: "Chris Walker", line: "2 jobs", isPerson: true, blocks: [] }],
 };
@@ -33,20 +34,12 @@ const show = (props: CalendarDayProps) => act(() => root.render(<CalendarDay {..
 const box = () => host.querySelector(`[role="group"]`) as HTMLElement;
 
 describe("CalendarDay opens at the current time", () => {
-  it("Given today at 6:18 PM, then it opens on 4 PM, and earlier hours are a scroll up", () => {
+  it("Given today opens at 4 PM, then 4 PM is at the top, and earlier hours are a scroll up", () => {
     show(TODAY);
 
     const fourPm = (16 - 8) * HOUR;
     expect(box().scrollTop).toBeGreaterThan(fourPm - HOUR / 2);
     expect(box().scrollTop).toBeLessThan(fourPm);
-  });
-
-  it("Given today soon after the first hour, or a time outside the hours, then it opens at the first hour", () => {
-    show({ ...TODAY, now: { minute: 9 * 60, label: "9:00 AM" } });
-    expect(box().scrollTop).toBe(0);
-
-    show({ ...TODAY, label: "Sunday", now: { minute: 5 * 60, label: "5:00 AM" } });
-    expect(box().scrollTop).toBe(0);
   });
 
   it("Given the same day read again or a later minute, then it stays where the person scrolled", () => {
@@ -58,23 +51,11 @@ describe("CalendarDay opens at the current time", () => {
     expect(box().scrollTop).toBe(100);
   });
 
-  it("Given a read that adds earlier hours, or drops them, then the same hours stay in view", () => {
+  it("Given another day, then it opens at its own hour, and today opens at now again", () => {
     show(TODAY);
     const atNow = box().scrollTop;
 
-    show({ ...TODAY, fromHour: 6, hours: ["hour 6", "hour 7", ...HOURS] });
-    const wider = box().scrollTop;
-    show(TODAY);
-
-    expect(wider).toBe(atNow + 2 * HOUR);
-    expect(box().scrollTop).toBe(atNow);
-  });
-
-  it("Given another day, then it opens at its first hour, and today opens at now again", () => {
-    show(TODAY);
-    const atNow = box().scrollTop;
-
-    show({ ...WITHOUT_NOW, label: "Sunday, December 27" });
+    show({ ...WITHOUT_NOW, opensAt: 8, label: "Sunday, December 27" });
     const next = box().scrollTop;
     show(TODAY);
 
@@ -95,6 +76,8 @@ describe("CalendarDay opens at the current time", () => {
     expect(hourHeightIn(888, 10)).toBe(80);
     expect(hourHeightIn(500, 10)).toBe(64);
     expect(hourHeightIn(0, 0)).toBe(64);
+    // The new look starts lower, so a laptop shows more hours.
+    expect(hourHeightIn(500, 10, 50)).toBe(50);
   });
 
   it("Given a day scrolled down, then the names stay in view", () => {

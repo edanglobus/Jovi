@@ -68,7 +68,7 @@ export function archiveMonthRow(m: HistoryMonth, scope: HistoryMonths["scope"]):
       t("archive.jobs", { count: m.jobsDone }),
       isOwn ? t("archive.charged", { amount: charged }) : kept,
       ...(m.settlement === "open" ? [t("archive.open")] : []),
-    ].join(" · "),
+    ].join(", "),
     amount: isOwn ? wholeDollars(m.earningsCents ?? 0) : charged,
   };
 }

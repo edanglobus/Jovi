@@ -2,6 +2,7 @@
 // picker work as people know them.
 import { type SelectHTMLAttributes, useId } from "react";
 import { cn } from "./cn";
+import { fieldLook, ROW_INPUT, useIsRow } from "./FieldCard";
 import { FieldLine } from "./FieldLine";
 import { Icon } from "./Icon";
 
@@ -25,6 +26,9 @@ export type SelectProps = Omit<
   /** The request field the error is about (`data-error` on its line). */
   errorPath?: string;
 };
+
+const BOX =
+  "m-0 box-border h-10 w-full rounded-control border border-solid border-border-strong bg-bg-surface ps-3 pe-9 font-sans text-body-small text-text-primary outline-none focus:border-border-brand focus:ring-4 focus:ring-focus-ring disabled:opacity-50";
 
 const optionOf = ({ value, label }: SelectOption) => (
   <option key={value} value={value}>
@@ -61,12 +65,14 @@ export function Select({
   className,
   ...props
 }: SelectProps) {
+  const isRow = useIsRow();
+  const look = fieldLook(isRow);
   const ownId = useId();
   const fieldId = id ?? ownId;
   const lineId = error ? `${fieldId}-error` : hint ? `${fieldId}-hint` : undefined;
   return (
-    <div className={cn("flex flex-col gap-1.5 font-sans", className)}>
-      <label htmlFor={fieldId} className="text-label text-text-primary">
+    <div className={cn("flex flex-col gap-1.5 font-sans", look.around, className)}>
+      <label htmlFor={fieldId} className={look.label}>
         {label}
       </label>
       <div className="relative">
@@ -75,9 +81,9 @@ export function Select({
           aria-invalid={error ? true : undefined}
           aria-describedby={lineId}
           className={cn(
-            "m-0 box-border h-10 w-full cursor-pointer appearance-none rounded-control border border-solid border-border-strong bg-bg-surface ps-3 pe-9 font-sans text-body-small text-text-primary outline-none",
-            "focus:border-border-brand focus:ring-4 focus:ring-focus-ring disabled:cursor-default disabled:opacity-50",
-            error && "border-status-danger",
+            "cursor-pointer appearance-none disabled:cursor-default",
+            isRow ? cn(ROW_INPUT, "h-6 pe-6") : BOX,
+            error && !isRow && "border-status-danger",
           )}
           {...props}
         >
@@ -86,7 +92,10 @@ export function Select({
         {/* The forward chevron turned down; it mirrors in right-to-left, so it turns the other way. */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-fg-icon"
+          className={cn(
+            "pointer-events-none absolute inset-y-0 flex items-center text-fg-icon",
+            isRow ? "end-0" : "end-3",
+          )}
         >
           <span className="flex rotate-90 rtl:-rotate-90">
             <Icon name="chevron-forward" size={16} />

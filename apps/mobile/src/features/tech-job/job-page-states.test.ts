@@ -115,14 +115,14 @@ describe("Canceled job and job page", () => {
     expect(page.words()).toEqual(
       expect.arrayContaining([
         "Job canceled",
-        "#1042 · Key Pro",
-        "Lockout · Today 5:15 PM",
+        "#1042, Key Pro",
+        "Lockout, Today 5:15 PM",
         "Canceled by Key Pro",
-        "9:00 AM · Reason: Customer canceled.",
+        "9:00 AM, Reason: Customer canceled.",
       ]),
     );
     expect(rows).toEqual(["No money moves", "Removed from your day", "Hidden after cancel"]);
-    expect(page.row("Canceled by Key Pro")?.line).toBe("9:00 AM · Reason: Customer canceled.");
+    expect(page.row("Canceled by Key Pro")?.line).toBe("9:00 AM, Reason: Customer canceled.");
     expect(page.oldKit()).toEqual([]);
   });
 
@@ -223,7 +223,7 @@ describe("Location", () => {
     expect(page.words()).toEqual(
       expect.arrayContaining([
         TITLE,
-        "When you tap “On the way” or “Arrived”, your business sees where you were at that moment. Nothing in between.",
+        "When you press “On my way” or “I'm here”, your business sees where you were at that moment. Nothing in between.",
         "Only during jobs",
         "Never off the clock",
         "You can turn it off",

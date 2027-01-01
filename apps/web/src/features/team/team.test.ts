@@ -85,7 +85,7 @@ describe("team list", () => {
       status: null,
     });
     expect(two).toMatchObject({ name: "Sam Hill", status: "Disabled" });
-    expect(boss).toMatchObject({ name: "Avi Cohen", under: "Owner · 718-555-0100" });
+    expect(boss).toMatchObject({ name: "Avi Cohen", under: "Owner, 718-555-0100" });
   });
 
   it("Given a member with no name, when the row shows, then the phone stands in the name's place", () => {
@@ -96,14 +96,14 @@ describe("team list", () => {
     expect(row).toMatchObject({ name: "347-555-0109", under: null });
   });
 
-  it('Given a tech at 40%, when the row shows, then Share reads "40%"; given a tech who follows a 35% default, then it reads "35% · default"; given an owner, then it reads "No split"', () => {
+  it('Given a tech at 40%, when the row shows, then Share reads "40%"; given a tech who follows a 35% default, then it reads "35%, default"; given an owner, then it reads "No split"', () => {
     const own = member({ techPercent: 40, percentInUse: 40 });
     const follows = member({ techPercent: null, percentInUse: 35 });
     const boss = owner();
 
     const shares = teamRows([own, follows, boss]).map((row) => row.share);
 
-    expect(shares).toEqual(["40%", "35% · default", "No split"]);
+    expect(shares).toEqual(["40%", "35%, default", "No split"]);
   });
 });
 

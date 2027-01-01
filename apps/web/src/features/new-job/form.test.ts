@@ -50,7 +50,7 @@ const maria: CustomerLookup = {
   phone: "+17185550142",
   name: "Maria Lopez",
   pastJobCount: 3,
-  lastAddress: "412 7th Ave, Brooklyn 11215 · Apt 4B",
+  lastAddress: "412 7th Ave, Brooklyn 11215, Apt 4B",
   email: null,
   company: null,
   properties: [],
@@ -327,14 +327,14 @@ describe("Length chips (B272)", () => {
     expect(picked(draft, waterHeater).map((chip) => chip.label)).toEqual(["1 h 30 min"]);
   });
 
-  it('Given a job type of 45 minutes, when it is picked, then Other is picked and reads "Other · 45 min"', () => {
+  it('Given a job type of 45 minutes, when it is picked, then Other is picked and reads "Other, 45 min"', () => {
     const draft = withJobType(heaterJob({ jobTypeId: null }), RISER);
 
     const chips = picked(draft, riser);
 
     expect(chips).toHaveLength(1);
     expect(chips[0]?.minutes).toBeNull();
-    expect(chips[0]?.label).toBe("Other · 45 min");
+    expect(chips[0]?.label).toBe("Other, 45 min");
   });
 
   it("Given the owner clicked 2 h, when they pick another job type, then the length goes back to that job type's length", () => {
@@ -418,7 +418,7 @@ describe("New job sends the phone's fields (B366)", () => {
   const bodyFor = (parts: Partial<NewJobDraft>) =>
     toCreateBody(filled(parts), { businessId: A, jobType: acType });
 
-  it('Given all four are filled, when Create job is pressed, then `createJob` gets `urgent` true, the `notes`, the `leadSource`, and `address` as "412 7th Ave · Apt 4B"', () => {
+  it('Given all four are filled, when Create job is pressed, then `createJob` gets `urgent` true, the `notes`, the `leadSource`, and `address` as "412 7th Ave, Apt 4B"', () => {
     const body = bodyFor({
       aptNote: " Apt 4B ",
       urgent: true,
@@ -430,7 +430,7 @@ describe("New job sends the phone's fields (B366)", () => {
       urgent: true,
       notes: "Dog in the yard",
       leadSource: "yelp",
-      address: "412 7th Ave · Apt 4B",
+      address: "412 7th Ave, Apt 4B",
     });
   });
 
@@ -452,7 +452,7 @@ describe("New job sends the phone's fields (B366)", () => {
       aptNote: "Apt 4B",
     });
 
-    expect(body.address).toBe("412 7th Ave, Brooklyn, NY · Apt 4B");
+    expect(body.address).toBe("412 7th Ave, Brooklyn, NY, Apt 4B");
     expect(body.placeId).toBe("place_1");
   });
 });
@@ -471,7 +471,7 @@ describe("Job text in the Create job body (B524)", () => {
 
     expect(body).toMatchObject({
       customerName: "Maria Lopez",
-      address: "412 7th Ave Brooklyn · Apt 4B",
+      address: "412 7th Ave Brooklyn, Apt 4B",
       customFields: { unit: "Honda Civic" },
     });
     expect(createJob.body.safeParse(body).error?.issues ?? []).toEqual([]);

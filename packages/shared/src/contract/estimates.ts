@@ -422,3 +422,7 @@ export const estimateRoutes = [
   reviseEstimate,
   decideEstimateByHand,
 ] as const;
+
+// Here, not with the insights: a link to these jobs is read on every web page.
+/** How many of the last sent estimates are counted, one per job. */
+export const MAX_ESTIMATES_COUNTED = 10;

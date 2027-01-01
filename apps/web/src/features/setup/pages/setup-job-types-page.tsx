@@ -4,6 +4,7 @@ import { tradePacks } from "@jovi/shared";
 import { Navigate, useSearch } from "@tanstack/react-router";
 import { t } from "../../../i18n";
 import { useBusinesses } from "../../auth";
+import { useIsNewLook } from "../../new-look";
 import { ErrorState, LoadingState } from "../../ui";
 import { JobTypeRows } from "../components/JobTypeRows";
 import { NewJobPreview } from "../components/NewJobPreview";
@@ -35,11 +36,12 @@ function Body({ state }: { state: SetupJobTypesState }) {
 
 function JobTypesStep({ businessId }: { businessId: string }) {
   const state = useSetupJobTypes(businessId);
+  const isNewLook = useIsNewLook();
   return (
     <SetupPage
       step={3}
       title={t("setUpJobTypes.title")}
-      subtitle={t("setUpJobTypes.subtitle")}
+      subtitle={t(isNewLook ? "setUpJobTypes.subtitleShort" : "setUpJobTypes.subtitle")}
       previewTitle={t("setUpJobTypes.preview")}
       preview={<NewJobPreview rows={state.rows} touchedKey={state.touchedKey} />}
       error={state.error}

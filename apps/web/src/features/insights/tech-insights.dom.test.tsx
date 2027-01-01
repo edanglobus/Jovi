@@ -237,7 +237,7 @@ describe("one tech", () => {
       expect(topic(other), other).toBeUndefined();
     }
     expect(shown()).not.toContain("How they found you");
-    expect(shown()).not.toContain("Monthly technician payroll");
+    expect(shown()).not.toContain("What each tech earned");
   });
 
   it('Given `charges_more` by $17, then the title reads "Dani charges $17 more for" that job type, and that price is marked; `charges_less` and `same_price` have their own words', async () => {

@@ -210,7 +210,7 @@ function readyView(data: TeamRead, businessId: string, now: Date, daysOff: DaysO
     /** Only how many: the page behind has the business's name. */
     count,
     invites,
-    subtitle: [businessName, count].filter(Boolean).join(" · "),
+    subtitle: [businessName, count].filter(Boolean).join(", "),
     /** The button at the top; an empty team has its own. */
     invite: isEmpty ? null : { label: t("team.invite"), href: form },
     waiting:

@@ -4,6 +4,7 @@ import {
   type HeldInvoice,
   type Invoice,
   isBlankPricedLine,
+  isPricedSaved,
   pricedAmountsChanged,
   pricedForm,
   pricedFormChanged,
@@ -20,6 +21,7 @@ export function useInvoiceDraft(businessId: string, held: HeldInvoice) {
     check: checkPricedForm,
   });
   const { base, form, changed } = text;
+  const typedBody = changed ? checkPricedForm(form) : null;
 
   /**
    * Saves what is typed: the saved draft, "conflict" when it changed since the typed text started, or
@@ -28,6 +30,7 @@ export function useInvoiceDraft(businessId: string, held: HeldInvoice) {
   async function save(
     isAlive: () => boolean,
     show: (answer: Invoice) => Promise<void>,
+    isAsTyped = false,
   ): Promise<Invoice | "conflict" | null> {
     const now = text.typedNow();
     if (!now?.base) return null;
@@ -40,13 +43,17 @@ export function useInvoiceDraft(businessId: string, held: HeldInvoice) {
     if (answer === "conflict") return answer;
     await show(answer);
     if (!isAlive()) return null;
-    text.landed(answer, now.form);
+    text.landed(answer, now.form, isAsTyped);
     return answer;
   }
 
   return {
     ...text,
     save,
+    /** It can be saved as it is: no field has a problem. */
+    isReady: typedBody?.ok === true,
+    /** What is typed is saved already, said another way ("220" and "$220.00"). */
+    isSaved: typedBody?.ok === true && isPricedSaved(typedBody.body, base),
     /** Something to bill: a blank line is dropped on save. */
     hasItems: form.lines.some((line) => !isBlankPricedLine(line)),
     /** The saved amounts don't fit the form. */

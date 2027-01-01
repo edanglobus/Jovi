@@ -74,13 +74,16 @@ const sendFacts = (change: Record<string, unknown> = {}) => ({
   outcome: "send",
   to: MARIA,
   inbox: INBOX,
+  customerName: "Maria Lopez",
   name: "Lock Pros",
+  phone: null,
   address,
   suppressed: false,
   number: 1042,
   title: "Lockout",
   amountCents: 37000,
   taxCents: 0,
+  paymentMethod: "card",
   closedAt: "2026-12-18T03:30:00+00:00",
   timeZone: "America/Chicago",
   ...change,
@@ -286,7 +289,7 @@ const footerOf = (name: string, url: string) =>
   ].join("\n");
 
 describe("receipt email", () => {
-  it('Given a customer with an email and a done job "Lockout" of $370.00 in business "Lock Pros", when JobDone is delivered, then one email goes to that address with subject "Your receipt from Lock Pros", senderName "Lock Pros", and text starting "Thanks for choosing Lock Pros."', async () => {
+  it('Given a customer with an email and a done job "Lockout" of $370.00 in business "Lock Pros", when JobDone is delivered, then one email goes to that address with subject "Your receipt from Lock Pros", senderName "Lock Pros", and text that greets her and thanks her for choosing Lock Pros', async () => {
     const { deliver, sent, marked } = setup();
 
     await deliver();
@@ -297,12 +300,12 @@ describe("receipt email", () => {
       subject: "Your receipt from Lock Pros",
       senderName: "Lock Pros",
     });
-    expect(sent[0]?.text.startsWith("Thanks for choosing Lock Pros.")).toBe(true);
+    expect(sent[0]?.text).toMatch(/^Hi Maria,\n\nThanks for choosing Lock Pros\./);
     expect(sent[0]?.replyTo).toBeUndefined();
     expect(marked("event_delivered")).toBe(1);
   });
 
-  it('Given that email, when its text is read, then it has the job type, the close date in the business\'s time zone, "$370.00 paid" and the receipt link, and ends with the B125 footer (business name, address, why line, unsubscribe link)', async () => {
+  it("Given that email, when its text is read, then it has the job type, the close date in the business's time zone, how it was paid, the lines and the receipt link, and ends with the B125 footer (business name, address, why line, unsubscribe link)", async () => {
     const { deliver, sent } = setup();
 
     await deliver();
@@ -313,7 +316,8 @@ describe("receipt email", () => {
     expect(text).toContain("Lockout");
     expect(text).toContain("Dec 17, 2026");
     expect(text).not.toContain("Dec 18");
-    expect(text).toContain("$370.00 paid");
+    expect(text).toContain("$370.00\nPaid by card, Dec 17, 2026");
+    expect(text).toContain("Lockout: $370.00\nTotal: $370.00");
     expect(text).toContain(`Your receipt: ${link}`);
     expect(link.startsWith(RECEIPT_PREFIX)).toBe(true);
     expect(readReceiptToken(SECRET, link.slice(RECEIPT_PREFIX.length))).toEqual({
@@ -340,8 +344,9 @@ describe("receipt email", () => {
     for (const part of [
       "Thanks for choosing Lock Pros.",
       ">$370.00<",
+      "Paid by card, Dec 17, 2026",
       "Lockout",
-      "Paid on Dec 17, 2026",
+      ">Total<",
       `href="${link}"`,
       "Open the receipt",
       "412 7th St, Suite 2",
@@ -564,7 +569,7 @@ describe("The receipt email logo (B148)", () => {
     const html = String(withLogo?.html);
     const plain = String(without?.html);
     expect(plain).not.toBe("undefined");
-    const body = "Thanks for choosing Lock Pros.";
+    const body = "Hi Maria,";
     const header = html.slice(0, html.indexOf(body));
     expect(html.slice(header.length)).toBe(plain.slice(plain.indexOf(body)));
     expect(logoImagesOf(header)).toEqual([
@@ -854,12 +859,11 @@ describe("A receipt the owner sent (B717)", () => {
 
 // Spec: agent-os/specs/2026-12-26-0900-tax-on-top (B718)
 describe("A receipt with tax", () => {
-  it("Given a taxed job, then the email says the total paid", async () => {
+  it("Given a taxed job, then the email says the total, and the tax on its own line", async () => {
     const { bus, sent } = setup({ facts: sendFacts({ taxCents: 3053 }) });
 
     await bus.publish(jobDone());
 
-    expect(sent[0]?.text).toContain("$400.53 paid");
-    expect(sent[0]?.text).not.toContain("$370.00");
+    expect(sent[0]?.text).toContain("Lockout: $370.00\nTax: $30.53\nTotal: $400.53");
   });
 });

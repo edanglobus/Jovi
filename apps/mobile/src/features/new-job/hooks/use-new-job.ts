@@ -49,6 +49,7 @@ import { useDraft } from "./use-draft";
 import { useFormFields } from "./use-form-fields";
 import { useFreeAt } from "./use-free-at";
 import { useJobTypes } from "./use-job-types";
+import { useOpenJob } from "./use-open-job";
 import { useZoneAndTechs } from "./use-zone-and-techs";
 
 export interface NewJobOptions {
@@ -68,6 +69,8 @@ export interface NewJobOptions {
   fromCustomer?: CustomerParams | undefined;
   /** Opened from Not finished on Today (B858): the job put aside to go on with. */
   resume?: string | undefined;
+  /** Opens empty, and says at once that a customer has a job (B956). */
+  isNewLook?: boolean;
   /** Called after the job was created (and given to the tech, if any) and the draft cleared. */
   onCreated: () => void;
   /** Last used business (B80): saved once the job is created. */
@@ -93,6 +96,7 @@ export function useNewJob({
   slot,
   fromCustomer: customerCard,
   resume,
+  isNewLook = false,
   onCreated,
   lastBusiness,
 }: NewJobOptions) {
@@ -100,6 +104,7 @@ export function useNewJob({
     userId,
     businessId,
     resume,
+    startsEmpty: isNewLook,
     open: (saved) =>
       draftOnOpen(startDraft(saved, getRandomBytes), {
         slot,
@@ -181,6 +186,7 @@ export function useNewJob({
       edit((current) => fillFromPick(current, pick), ["address"]),
     [edit],
   );
+  const nextJobAt = useOpenJob(businessId, customer, canList && isNewLook);
   const addresses = useAddressSuggestions({
     businessId,
     lastAddress: customer?.lastAddress ?? null,
@@ -260,7 +266,11 @@ export function useNewJob({
           onCreated();
           return;
         case "offers_sent":
-          sentToast.show(outcome.count, { jobId: outcome.jobId, businessId });
+          sentToast.show(outcome.count, {
+            jobId: outcome.jobId,
+            businessId,
+            name: outcome.name,
+          });
           onCreated();
           return;
         case "no_techs":
@@ -353,6 +363,8 @@ export function useNewJob({
     savedRate,
     typePhone,
     openJob,
+    /** In the new look: their job that is not over, known before a send; null: none, or not known. */
+    nextJobAt,
     sending: send.isPending,
     saveFailed,
     zone: { timeZone, failed: board.failed, readAgain: board.readAgain },

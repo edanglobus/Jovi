@@ -531,7 +531,7 @@ describe("one settle-up", () => {
     expect(page.parts("AmountCard")).toEqual([
       expect.objectContaining({ label: "Dani paid you", amount: "$416.50" }),
     ]);
-    expect(page.words()).toEqual(expect.arrayContaining(["Rekey · #1043", "How it adds up"]));
+    expect(page.words()).toEqual(expect.arrayContaining(["Rekey #1043", "How it adds up"]));
     expect(page.canPress("Export this settle-up")).toBe(true);
   });
 });

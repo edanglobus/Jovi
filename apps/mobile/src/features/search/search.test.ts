@@ -97,7 +97,7 @@ const page = (parts: Partial<JobSearchPage> = {}): JobSearchPage => ({
 const savedSet = (filters: SavedFilter["filters"]): SavedFilter => ({
   id: "0193b6a0-7c00-7000-8000-000000000301",
   businessId: BUSINESS,
-  name: "Dani · cash",
+  name: "Dani, cash",
   filters,
   updatedAt: "2026-12-15T10:00:00.000Z",
 });
@@ -229,13 +229,13 @@ describe("filter sheet", () => {
     expect(label).toBe("Show 23 jobs");
   });
 
-  it("given three groups picked, when the list shows, then the chip reads “Filters · 3” and one chip per pick follows (“November”, “Dani”, “Cash”)", () => {
+  it("given three groups picked, when the list shows, then the chip reads “Filters, 3” and one chip per pick follows (“November”, “Dani”, “Cash”)", () => {
     const picked = daniCashNovember;
 
     const chip = filtersChip(picked);
     const chips = pickChips(picked, ctx);
 
-    expect(chip).toBe("Filters · 3");
+    expect(chip).toBe("Filters, 3");
     expect(chips).toEqual(["November", "Dani", "Cash"]);
   });
 
@@ -244,19 +244,19 @@ describe("filter sheet", () => {
 
     const reset = resetPicks();
 
-    expect(filtersChip(picked)).toBe("Filters · 4");
+    expect(filtersChip(picked)).toBe("Filters, 4");
     expect(reset).toEqual({ date: null, status: null, tech: null, payment: null });
     expect(filtersChip(reset)).toBe("Filters");
   });
 });
 
 describe("Save as", () => {
-  it('given picks Dani and Cash, when the sheet shows, then the toggle reads `Save as "Dani · cash"`', () => {
+  it('given picks Dani and Cash, when the sheet shows, then the toggle reads `Save as "Dani, cash"`', () => {
     const picked = picks({ tech: dani, payment: "cash" });
 
     const toggle = saveToggle(picked, []);
 
-    expect(toggle).toEqual({ label: 'Save as "Dani · cash"', on: false, saved: false });
+    expect(toggle).toEqual({ label: 'Save as "Dani, cash"', on: false, saved: false });
   });
 
   it("given no pick, when the sheet shows, then there is no save toggle", () => {
@@ -305,7 +305,7 @@ describe("Save as", () => {
     const toggle = saveToggle(picked, sets);
     await pressShow({ ctx, picks: picked, saveOn: true, savedSets: sets, save, apply });
 
-    expect(toggle).toEqual({ label: 'Save as "Dani · cash"', on: true, saved: true });
+    expect(toggle).toEqual({ label: 'Save as "Dani, cash"', on: true, saved: true });
     expect(save).not.toHaveBeenCalled();
     expect(apply).toHaveBeenCalledWith(picked);
   });
@@ -363,7 +363,7 @@ describe("Save as with a long tech name", () => {
 
     expect(name.length).toBeLessThanOrEqual(60);
     expect(message).toBeNull();
-    expect(name).toMatch(/^Maximilian\w+… · card · this month · canceled$/);
+    expect(name).toMatch(/^Maximilian\w+…, card, this month, canceled$/);
   });
 
   it("given the same tech and no other pick, when the filters are saved, then the name is the start of the tech's name and “…”, 60 characters at most", async () => {
@@ -375,11 +375,11 @@ describe("Save as with a long tech name", () => {
   });
 
   it("given a name of exactly 60 characters, when it is saved, then it is not cut; given 61, then it is", async () => {
-    const fits = await saveFromSheet(named("a".repeat(53), { payment: "cash" }));
-    const over = await saveFromSheet(named("a".repeat(54), { payment: "cash" }));
+    const fits = await saveFromSheet(named("a".repeat(54), { payment: "cash" }));
+    const over = await saveFromSheet(named("a".repeat(55), { payment: "cash" }));
 
-    expect(fits.name).toBe(`${"a".repeat(53)} · cash`);
-    expect(over.name).toMatch(/^a+… · cash$/);
+    expect(fits.name).toBe(`${"a".repeat(54)}, cash`);
+    expect(over.name).toMatch(/^a+…, cash$/);
     expect(over.name.length).toBeLessThanOrEqual(60);
   });
 
@@ -409,7 +409,7 @@ describe("Save as with a long tech name", () => {
     const fromSheet = await saveFromSheet(picked);
     const fromSets = await pressSaveCurrent({ ctx, picks: picked, save });
 
-    expect(label).toMatch(/^Save as "Maximilian\w+… · cash"$/);
+    expect(label).toMatch(/^Save as "Maximilian\w+…, cash"$/);
     expect(label).toBe(`Save as "${fromSheet.name}"`);
     expect(label).toBe(`Save as "${names[0]}"`);
     expect(fromSets.message).toBeNull();

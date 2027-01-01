@@ -8,7 +8,7 @@
 // - techRow(tech, { timeZone, jobs }) -> { name, detail, pill, pickable }
 // - drawerNote({ kind, status, holder, picked }) -> string | null
 // - mainButton(kind, pickedName | null) -> { label, disabled }
-// - whenLine(job, now, timeZone) -> "Today, 5:00–6:00 PM · about 1 hour"
+// - whenLine(job, now, timeZone) -> "Today, 5:00–6:00 PM, about 1 hour"
 // - previewBlock(job, tech, calendar) -> { techId, startMinute, minutes, title, detail }
 // - busyDialog({ tech, techs, job, timeZone, jobs }) -> { title, body, freeAt, free }
 // - assignErrorReason(code) -> the banner's short reason
@@ -49,7 +49,7 @@ const job = (parts: Partial<CalendarJob> = {}): CalendarJob => ({
   urgent: false,
   techId: null,
   jobType: { name: "Drain cleaning", icon: "drain" },
-  address: "Bay Ridge · 82nd St",
+  address: "Bay Ridge, 82nd St",
   start: "2025-12-11T22:00:00.000Z", // 5:00 PM in New York
   minutes: 60,
   quotedPriceCents: null,
@@ -124,12 +124,12 @@ describe("assign which block opens what", () => {
     expect(drawerKind("canceled")).toBeNull();
   });
 
-  it('Given a `new` or `offered` job block, when the drawer opens, then When reads "Today, 5:00–6:00 PM · about 1 hour"', () => {
+  it('Given a `new` or `offered` job block, when the drawer opens, then When reads "Today, 5:00–6:00 PM, about 1 hour"', () => {
     const now = new Date("2025-12-11T19:40:00Z"); // 2:40 PM in New York
 
     const when = whenLine(job(), now, NEW_YORK);
 
-    expect(when).toBe("Today, 5:00–6:00 PM · about 1 hour");
+    expect(when).toBe("Today, 5:00–6:00 PM, about 1 hour");
   });
 
   it('Given the 25-hour day when New York clocks go back (2026-11-01, now 12:30 AM), when a job is on 2026-11-02 at 10:00 AM, then When reads "Tomorrow", not the date', () => {
@@ -237,7 +237,7 @@ describe("assign pick and preview", () => {
     expect(mainButton("move", "Dani")).toEqual({ label: "Move to Dani", disabled: false });
   });
 
-  it('Given the Day view and Dani picked for a 5:00–6:00 PM job, when the grid shows, then a dashed preview block reads the job type and "Dani · 5:00 PM · preview" in Dani\'s column at 5:00–6:00 PM', () => {
+  it('Given the Day view and Dani picked for a 5:00–6:00 PM job, when the grid shows, then a dashed preview block reads the job type and "Dani, 5:00 PM, preview" in Dani\'s column at 5:00–6:00 PM', () => {
     const preview = previewBlock(job(), tech(), calendar());
 
     expect(preview).toEqual({
@@ -245,7 +245,7 @@ describe("assign pick and preview", () => {
       startMinute: 17 * 60,
       minutes: 60,
       title: "Drain cleaning",
-      detail: "Dani · 5:00 PM · preview",
+      detail: "Dani, 5:00 PM, preview",
     });
   });
 
@@ -253,7 +253,7 @@ describe("assign pick and preview", () => {
     const preview = previewBlock(job(), mikeBusy, calendar());
 
     expect(preview.techId).toBe(MIKE);
-    expect(preview.detail).toBe("Mike · 5:00 PM · overlaps");
+    expect(preview.detail).toBe("Mike, 5:00 PM, overlaps");
   });
 });
 
@@ -329,28 +329,28 @@ const header = (parts: Partial<FreeTechsJob> = {}): FreeTechsJob => ({
 });
 
 describe("calendar assign drawer header", () => {
-  it('Given the assign drawer of `offered` job #11852 offered to 2, when the free techs answer lands, then the line above the title reads "#11852 · Needs a tech · offered to 2"', () => {
+  it('Given the assign drawer of `offered` job #11852 offered to 2, when the free techs answer lands, then the line above the title reads "#11852, Needs a tech, offered to 2"', () => {
     const job = header();
 
     const line = headerLine({ status: "offered", job, holder: null });
 
-    expect(line).toBe("#11852 · Needs a tech · offered to 2");
+    expect(line).toBe("#11852, Needs a tech, offered to 2");
   });
 
-  it('Given the assign drawer of a `new` job #11853 (offeredTo 0), when the answer lands, then the line reads "#11853 · Needs a tech"', () => {
+  it('Given the assign drawer of a `new` job #11853 (offeredTo 0), when the answer lands, then the line reads "#11853, Needs a tech"', () => {
     const job = header({ number: 11853, offeredTo: 0 });
 
     const line = headerLine({ status: "new", job, holder: null });
 
-    expect(line).toBe("#11853 · Needs a tech");
+    expect(line).toBe("#11853, Needs a tech");
   });
 
-  it('Given the move drawer of `accepted` job #11838 held by Dani, when the answer lands, then the line reads "#11838 · Accepted · Dani"', () => {
+  it('Given the move drawer of `accepted` job #11838 held by Dani, when the answer lands, then the line reads "#11838, Accepted, Dani"', () => {
     const job = header({ number: 11838, offeredTo: 0 });
 
     const line = headerLine({ status: "accepted", job, holder: "Dani" });
 
-    expect(line).toBe("#11838 · Accepted · Dani");
+    expect(line).toBe("#11838, Accepted, Dani");
   });
 
   it("Given the free techs answer is loading or failed, when the drawer shows, then the line reads the status alone, as before", () => {
@@ -362,12 +362,12 @@ describe("calendar assign drawer header", () => {
 });
 
 describe("calendar assign customer row", () => {
-  it('Given customerName "Jordan Patel" and quotedPriceCents 9500, when the drawer shows, then a Customer row under Where reads "Jordan Patel · $95 quoted"', () => {
+  it('Given customerName "Jordan Patel" and quotedPriceCents 9500, when the drawer shows, then a Customer row under Where reads "Jordan Patel, $95 quoted"', () => {
     const job = header();
 
     const line = customerLine(job);
 
-    expect(line).toBe("Jordan Patel · $95 quoted");
+    expect(line).toBe("Jordan Patel, $95 quoted");
   });
 
   it('Given quotedPriceCents 12550, when the row shows, then the price reads "$125.50 quoted"', () => {
@@ -375,7 +375,7 @@ describe("calendar assign customer row", () => {
 
     const line = customerLine(job);
 
-    expect(line).toBe("Jordan Patel · $125.50 quoted");
+    expect(line).toBe("Jordan Patel, $125.50 quoted");
   });
 
   it("Given a customer name and no quoted price, when the drawer shows, then the Customer row reads the name only", () => {

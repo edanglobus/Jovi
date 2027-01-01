@@ -1,7 +1,7 @@
 // The Jobs page's filter chips (B345): one per filter that is on, each dropping only its own.
 import type { FilterChip } from "@jovi/ui/web";
 import { personName, t } from "../../i18n";
-import { type JobFilters, withDate, withPayment, withStatus, withTech } from "./jobs";
+import { dateText, type JobFilters, withDate, withPayment, withStatus, withTech } from "./jobs";
 
 /** The chips in the order of the Filters drawer; the drill from Insights is first. */
 export function filterChips(ask: {
@@ -24,7 +24,7 @@ export function filterChips(ask: {
   const drop = (next: JobFilters) => () => onFilters(next);
   return [
     ...(drill ? [chip("drill", drill, ask.onDropDrill)] : []),
-    ...(date ? [chip("date", t(`jobs.date.${date}`), drop(withDate(filters, date)))] : []),
+    ...(date ? [chip("date", dateText(date), drop(withDate(filters, date)))] : []),
     ...(status
       ? [chip("status", t(`jobs.status.${status}`), drop(withStatus(filters, status)))]
       : []),

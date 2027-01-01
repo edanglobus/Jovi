@@ -40,7 +40,7 @@ export type MoneyLine = {
   value: string;
 };
 
-/** The Money card: "Closed <time> by <tech> · <method>", then the saved money. */
+/** The Money card: "Closed <time> by <tech>, <method>", then the saved money. */
 export function moneyCard(
   job: JobListItem,
   preview: CorrectionPreview,

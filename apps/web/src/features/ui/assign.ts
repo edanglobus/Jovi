@@ -9,6 +9,7 @@ import {
   DEFAULT_LOCALE,
   type FreeTech,
   formatDay,
+  GRID_HOURS,
   isFreeTech,
   isGoneCode,
 } from "@jovi/shared";
@@ -36,6 +37,12 @@ export const hourLabel = (hour: number): string =>
   t(hour % 24 < 12 ? "calendar.hourAm" : "calendar.hourPm", {
     hour: hour % 12 === 0 ? 12 : hour % 12,
   });
+
+/** The hours of a whole day, the midnight after it too (B954). */
+export const dayHourLabels = (): string[] =>
+  Array.from({ length: GRID_HOURS.to - GRID_HOURS.from + 1 }, (_, i) =>
+    hourLabel(GRID_HOURS.from + i),
+  );
 
 /** "5:15", no AM / PM: a tech's head ("free until 5:15"). */
 export const shortTime = (minute: number): string =>

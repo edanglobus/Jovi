@@ -137,7 +137,7 @@ describe("the customer panel", () => {
     expect(words(section("Details"))).not.toContain("Address");
   });
 
-  it("Given `searchJobs` totals of 4 jobs and 68000 cents, then it reads Spent with you $680.00 and Jobs 4, from the page business's totals", async () => {
+  it("Given `searchJobs` totals of 4 jobs and 68000 cents, then it reads Paid you $680.00 and Jobs 4, from the page business's totals", async () => {
     api.answers.searchJobs = () =>
       ok({
         items: designJobs().map((row) => ({ ...row, notes: null })),
@@ -150,7 +150,7 @@ describe("the customer panel", () => {
 
     await openSarah();
 
-    expect(panelText()).toMatch(/Spent with you ?\$680\.00/);
+    expect(panelText()).toMatch(/Paid you ?\$680\.00/);
     expect(panelText()).toMatch(/Jobs ?4(?!\d)/);
     expect(panelText()).not.toContain("$999.00");
   });
@@ -168,7 +168,7 @@ describe("the customer panel", () => {
     await openSarah();
 
     expect(seen).toEqual(["Today", "Dec 19"]);
-    expect(panelText()).toMatch(/Spent with you ?\$0\.00/);
+    expect(panelText()).toMatch(/Paid you ?\$0\.00/);
     expect(panelText()).not.toContain("Last job");
   });
 
@@ -186,9 +186,9 @@ describe("the customer panel", () => {
       expect(open).toContain(part);
     }
     expect(open).not.toContain("$");
-    expect(open).toContain(`${numbered(1044)} · Dec 24 · Dani Reyes`);
+    expect(open).toContain(`${numbered(1044)}, Dec 24, Dani Reyes`);
     expect(done).toContain("Lockout");
-    expect(done).toContain(`${numbered(1042)} · Dec 17 · Mike Tan`);
+    expect(done).toContain(`${numbered(1042)}, Dec 17, Mike Tan`);
     expect(done).toContain("$185.00");
     expect(done).not.toContain("Done");
     expect(rest).toEqual([]);
@@ -437,13 +437,13 @@ describe("what a customer spent, with tax", () => {
     await openSarah();
     const [open = "", done = ""] = jobRows("Jobs");
     return {
-      spent: /Spent with you ?(\$[\d,.]+)/.exec(panelText())?.[1],
+      spent: /Paid you ?(\$[\d,.]+)/.exec(panelText())?.[1],
       done: /\$[\d,.]+/.exec(done)?.[0],
       open: /\$[\d,.]+/.exec(open)?.[0],
     };
   }
 
-  it('W13. Given a customer with taxed jobs, then "Spent with you" is the totals\' amount + tax, and a done job in the drawer shows $108.00', async () => {
+  it('W13. Given a customer with taxed jobs, then "Paid you" is the totals\' amount + tax, and a done job in the drawer shows $108.00', async () => {
     const seen = await openTaxed(800);
 
     expect(seen).toEqual({ spent: "$108.00", done: "$108.00", open: undefined });

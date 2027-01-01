@@ -99,11 +99,11 @@ describe("Rows", () => {
     expect(callsOf("getBusinessDetails")).toEqual([{ params: { businessId: A } }]);
   });
 
-  it('Given an owner on Settings, when the page shows, then it shows "Settings" and "Your business, your team and your own account."', async () => {
+  it('Given an owner on Settings, when the page shows, then it shows "Settings" and "Your business, team and account."', async () => {
     await show();
 
     expect(shown()).toContain("Settings");
-    expect(shown()).toContain("Your business, your team and your own account.");
+    expect(shown()).toContain("Your business, team and account.");
     expect(shown()).not.toContain("Coming soon");
     expect(findRow("Name")).toBeDefined();
   });

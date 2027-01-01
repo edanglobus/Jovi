@@ -59,7 +59,7 @@ const noted = (number: number, notes: string | null) => ({
   ...sarahJob({ number, start: "2026-12-17T16:00:00.000Z" }),
   notes,
 });
-const bare = (number: number) => `${numbered(number)} · Dec 17 · Dani Reyes`;
+const bare = (number: number) => `${numbered(number)}, Dec 17, Dani Reyes`;
 
 async function openSarah() {
   await openPage("/customers");
@@ -77,7 +77,7 @@ const rowOf = (number: number) =>
 /** The element under the job's title, its line breaks kept. */
 const lineOf = (number: number) =>
   [...(rowOf(number)?.querySelectorAll("span") ?? [])]
-    .filter((one) => one.textContent?.startsWith(`${numbered(number)} ·`))
+    .filter((one) => one.textContent?.startsWith(`${numbered(number)},`))
     .at(-1);
 const textOf = (number: number) => lineOf(number)?.textContent;
 /** happy-dom lays nothing out: a line break shows only in a box that keeps it. */
@@ -85,7 +85,7 @@ const keepsBreaks = (number: number) =>
   lineOf(number)?.closest(".whitespace-pre-line, .whitespace-pre-wrap") != null;
 
 describe("job notes in the customer panel: the row", () => {
-  it('Given a job with notes, when the customer\'s panel opens, then the notes stand on their own line under "1042 · Dec 17 · Dani" with its number sign, and the amount stays as before', async () => {
+  it('Given a job with notes, when the customer\'s panel opens, then the notes stand on their own line under "1042, Dec 17, Dani" with its number sign, and the amount stays as before', async () => {
     world.jobs = [noted(1042, GATE)];
 
     await openSarah();

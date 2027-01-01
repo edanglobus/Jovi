@@ -12,8 +12,10 @@ import {
   formatDay,
   formatMoney,
   isRefused,
+  type JobsToSettle,
   type ListedBalance,
   listBalances,
+  moneyNow,
   type Refused,
   shortNames,
   weekdayName,
@@ -141,43 +143,68 @@ export type OwesRow = {
   /** "Mike"; "Mike R." when two share it. */
   title: string;
   line: string | undefined;
-  amount: string;
+  /** None when it is settled. */
+  amount: string | undefined;
   /** The Settle button; null for who may not, and on $0.00. */
   settle: { label: string; spoken: string } | null;
 };
 
-export type OwesGroups = {
-  owed: { rows: OwesRow[]; total: string };
-  owe: { rows: OwesRow[]; total: string };
-  settled: OwesRow[];
-};
-
-/** The rows of the new look: who owes the business, whom it owes, and who is at $0.00 (B912). */
-export function owesGroups(balances: readonly ListedBalance[], look: BalancesLook): OwesGroups {
+/** One row per tech in the new look, the largest amount first and who is settled last: each says who owes (B958). */
+export function techRows(balances: readonly ListedBalance[], look: BalancesLook): OwesRow[] {
   const first = firstNames(balances);
-  const totals = balanceTotals(balances);
-  const cents = new Map(balances.map((one) => [one.techId, one.balanceCents]));
-  const jobs = new Map(balances.map((one) => [one.techId, one.jobs]));
-  const rows = balanceRows(balances, look).map((row): OwesRow & { cents: number } => {
-    const count = jobs.get(row.techId) ?? 0;
-    const owes = cents.get(row.techId) ?? 0;
+  const byId = new Map(balances.map((one) => [one.techId, one]));
+  return balanceRows(balances, look).map((row) => {
+    const { balanceCents: cents = 0, jobs = 0 } = byId.get(row.techId) ?? {};
     return {
       techId: row.techId,
       name: row.name,
       title: first({ techId: row.techId, techName: row.name }),
-      // Open money says how many jobs; $0.00 says when it was settled.
-      line: (owes !== 0 && count > 0 ? t("money.owner.jobs", { count }) : row.line) ?? undefined,
-      amount: row.amount,
+      line: openLine(cents, jobs) ?? row.line ?? t("money.settled"),
+      amount: cents === 0 ? undefined : row.amount,
       settle: row.settle && { label: t("money.settle.short"), spoken: row.settle.spoken },
-      cents: owes,
     };
   });
-  const pick = (isIn: (cents: number) => boolean) =>
-    rows.filter((row) => isIn(row.cents)).map(({ cents: _, ...row }) => row);
+}
+
+/** "7 jobs, owes you"; only who owes when no job is behind it, null for $0.00. */
+function openLine(cents: number, jobs: number): string | null {
+  if (cents === 0) return null;
+  const side = cents < 0 ? "owesYou" : "youOwe";
+  return jobs === 0
+    ? t(`money.owner.${side}`)
+    : t(`money.row.${side}`, { jobs: t("money.owner.jobs", { count: jobs }) });
+}
+
+/** The blue bar of Money and the numbers under it (B958, picture 27). What is not read or theirs to see is left out. */
+export function moneyBar(
+  balances: readonly ListedBalance[],
+  list: JobsToSettle | undefined,
+  settleDay: string | null,
+): { title: string; line: string | undefined; numbers: { label: string; value: string }[] } {
+  const now = moneyNow(balances, list);
+  const amounts = {
+    techsOwe: now.techsOweCents,
+    youOwe: now.youOweCents,
+    customersOwe: now.customersOweCents ?? 0,
+    settled: 0,
+  };
   return {
-    owed: { rows: pick((one) => one < 0), total: money(totals.owedToYou.cents) },
-    owe: { rows: pick((one) => one > 0), total: money(totals.youOwe.cents) },
-    settled: pick((one) => one === 0),
+    title: t(`money.bar.${now.says}`, { amount: money(amounts[now.says]) }),
+    line: settleDay ?? undefined,
+    numbers: [
+      { label: t("money.owner.youOwe"), value: inWords(now.youOweCents) },
+      ...(now.customersOweCents === null
+        ? []
+        : [{ label: t("money.bar.notPaid"), value: inWords(now.customersOweCents) }]),
+      ...(now.jobsToSettle === null
+        ? []
+        : [
+            {
+              label: t("money.bar.toSettle"),
+              value: t("money.owner.jobs", { count: now.jobsToSettle }),
+            },
+          ]),
+    ],
   };
 }
 

@@ -4,16 +4,15 @@ import {
   changeCount,
   type MoneyParty,
   oneLine,
-  type PaymentMethod,
   pickPaidTo,
   removePart,
 } from "@jovi/shared";
 import {
   type CloseDraft,
   EMPTY_PART,
+  type PayAnswer,
   partPriceCents,
-  pickHow,
-  pickOther,
+  payWith,
   type TypedPart,
 } from "./close";
 
@@ -23,8 +22,7 @@ export const fieldsOf = (change: Change) => ({
   onAmount: (amount: string) => change((now) => ({ ...now, amount, amountTyped: true })),
   onTax: (tax: string) => change((now) => ({ ...now, tax, taxTyped: true })),
   onNextTime: (nextTime: string) => change((now) => ({ ...now, nextTime })),
-  onHow: (how: Parameters<typeof pickHow>[1]) => change((now) => pickHow(now, how)),
-  onOther: (method: PaymentMethod) => change((now) => pickOther(now, method)),
+  onHow: (how: PayAnswer) => change((now) => payWith(now, how)),
   onPaidTo: (paidTo: MoneyParty) => change((now) => pickPaidTo(now, paidTo)),
   onPartsOpen: () => change((now) => ({ ...now, partsOpen: !now.partsOpen })),
   onPart: (part: Partial<TypedPart> | null) =>

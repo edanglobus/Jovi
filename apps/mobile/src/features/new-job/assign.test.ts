@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   assignFailedNote,
   createAssignFlow,
+  customerFromParams,
   draftFromSlot,
   draftOnOpen,
   overlapDialog,
@@ -211,7 +212,7 @@ describe("New job from a slot", () => {
 });
 
 describe("Overlap dialog (`tech_busy`)", () => {
-  it('Given assign answers 409 `tech_busy` with Mike\'s 4:30-5:30 PM outlet repair in `busyJobIds` and in the held calendar, and this job type lasts 60 min at 5:00 PM, when the dialog shows, then it reads "Mike is busy then", "Mike is booked 4:30–5:30 PM (Outlet repair). This job is about 1 hour, so it overlaps by 30 min.", "Pick another tech" and "Assign to Mike anyway"', async () => {
+  it('Given assign answers 409 `tech_busy` with Mike\'s 4:30-5:30 PM outlet repair in `busyJobIds` and in the held calendar, and this job type lasts 60 min at 5:00 PM, when the dialog shows, then it reads "Mike is busy then", "Mike is booked 4:30–5:30 PM (Outlet repair). This job is about 1 hour, so it overlaps by 30 min.", "Pick another tech" and "Send to Mike anyway"', async () => {
     const api = fakeCall({ createJob: [created], assignJob: [techBusy([BUSY_JOB])] });
     const flow = createAssignFlow({ call: api.call, businessId: BUSINESS });
 
@@ -229,7 +230,7 @@ describe("Overlap dialog (`tech_busy`)", () => {
       title: "Mike is busy then",
       body: "Mike is booked 4:30–5:30 PM (Outlet repair). This job is about 1 hour, so it overlaps by 30 min.",
       pickAnother: "Pick another tech",
-      anyway: "Assign to Mike anyway",
+      anyway: "Send to Mike anyway",
     });
   });
 
@@ -245,7 +246,7 @@ describe("Overlap dialog (`tech_busy`)", () => {
     expect(dialog.body).toBe("Mike has another job then.");
   });
 
-  it('Given "Assign to Mike anyway", when it is tapped, then `assignJob` is sent again for the same job with `allowOverlap` true, and no second Create job is sent', async () => {
+  it('Given "Send to Mike anyway", when it is tapped, then `assignJob` is sent again for the same job with `allowOverlap` true, and no second Create job is sent', async () => {
     const api = fakeCall({ createJob: [created], assignJob: [techBusy([BUSY_JOB]), assigned] });
     const flow = createAssignFlow({ call: api.call, businessId: BUSINESS });
     await flow.create(mikesJob, { jobType: outletRepair });
@@ -353,6 +354,20 @@ describe("Permissions on New job", () => {
     expect(fromSlot.assignTo).toBeNull();
     expect(withoutSlot.phone).toBe(mikesJob.phone);
     expect(api.routes()).toEqual(["createJob"]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-28-1400-servlex-look (Find, nothing found, B958)
+describe("New job with what was typed in Find", () => {
+  it("Given only a name, then the draft has it and no phone; with none of the three, nothing is filled", () => {
+    const businesses = { [BUSINESS]: ["job.create"] };
+    const customer = customerFromParams({ businessId: BUSINESS, name: "Zoe" }, businesses);
+
+    expect(customerFromParams({ businessId: BUSINESS }, businesses)).toBeUndefined();
+    expect(draftOnOpen(mikesJob, { customer, canAssign: true })).toMatchObject({
+      customerName: "Zoe",
+      phone: "",
+    });
   });
 });
 

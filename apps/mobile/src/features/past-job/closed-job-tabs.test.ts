@@ -19,7 +19,10 @@ vi.mock("../appearance", () => ({ useIsNewLook: () => true }));
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
 vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shell());
 vi.mock("../not-paid", async () => (await import("../../../test/screen.fake")).notPaid());
-vi.mock("../invoices", () => ({ InvoiceCard: "InvoiceCard" }));
+vi.mock("../invoices", () => ({
+  InvoiceCard: "InvoiceCard",
+  InvoiceButton: "InvoiceButton",
+}));
 vi.mock("./components/PhotoFullScreen", () => ({ PhotoFullScreen: "PhotoFullScreen" }));
 vi.mock("../thanks", () => ({ ThanksCard: "ThanksCard" }));
 
@@ -118,6 +121,12 @@ describe("a job closed as not paid", () => {
         },
       },
     );
+    // What is owed is first, on every tab; when it closed stands with it.
+    expect(page.words()).toEqual(
+      expect.arrayContaining(["Maria owes you", "$216.50", expect.stringMatching(/^Closed /)]),
+    );
+    expect(page.parts("TabPage")[0]?.subtitle).not.toMatch(/Closed|Not paid/);
+    expect(page.has("InvoiceButton")).toBe(true);
     await tab("money");
     expect(facts()).toEqual([
       ["Price", "$200.00"],
@@ -142,8 +151,9 @@ describe("a job closed as not paid", () => {
       paidTo: "business",
     });
     expect(page.words()).toContain("The job is marked paid");
+    expect(page.words()).not.toContain("Maria owes you");
     expect(page.canPress("Mark paid")).toBe(false);
-    expect(facts()).toContainEqual(["Collected · cash", "$220.00"]);
+    expect(facts()).toContainEqual(["Collected, cash", "$220.00"]);
   });
 
   it("Given no price, then it says so; without the right to close jobs there is no Mark paid", async () => {
@@ -195,8 +205,8 @@ describe("a closed job", () => {
     const { page, tab, facts } = await openClosed({ receipt });
     await tab("money");
     expect(facts()).toEqual([
-      ["Collected · cash", "$220.00"],
-      ["Parts · paid by Dani Reyes", "-$20.00"],
+      ["Collected, cash", "$220.00"],
+      ["Parts, paid by Dani Reyes", "-$20.00"],
       ["Dani's share (35%)", "$50.00"],
       ["Your share (65%)", "$130.00"],
     ]);
@@ -223,7 +233,7 @@ describe("a closed job", () => {
     const { page, facts } = await openClosed({}, { getJobClosePhoto: () => good({ photo }) });
     await page.press("Photos");
     expect(facts()).toEqual([["Parts, paid by Dani Reyes", "$20"]]);
-    await page.press("Tap to see it full size");
+    await page.press("Press to see it full size");
     expect(page.parts("PhotoFullScreen")).toEqual([expect.objectContaining({ zoom: 1 })]);
   });
 

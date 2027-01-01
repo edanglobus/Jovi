@@ -40,7 +40,7 @@ export function closePhotoCard(
   };
 }
 
-/** The full size overlay: the job title ("AC service call · #" and its number) and the caption. */
+/** The full size overlay: the job title ("AC service call, #" and its number) and the caption. */
 export function photoOverlay(
   job: Pick<JobListItem, "number" | "jobType">,
   photo: ClosePhoto,

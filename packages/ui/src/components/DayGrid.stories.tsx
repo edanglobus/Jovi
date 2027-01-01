@@ -54,6 +54,8 @@ function Day({ look = "light", techs = 3 }: { look?: "light" | "dark"; techs?: n
       <DayGrid
         label="Technician"
         hours={HOURS}
+        end="6 PM"
+        opensAt={0}
         now={250}
         columns={[
           {

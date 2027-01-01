@@ -4,13 +4,22 @@
 
 import type { BusinessActions } from "@jovi/shared";
 import { tokens } from "@jovi/shared";
-import { FilterChips, FormNote, NewGroups, space, themed, useWordsBack } from "@jovi/ui";
+import {
+  closeSwipedRow,
+  FilterChips,
+  FormNote,
+  NewGroups,
+  space,
+  themed,
+  useWordsBack,
+} from "@jovi/ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Linking, Platform, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { useIsNewLook } from "../../appearance";
 import { useSignedIn } from "../../auth";
+import { customerCallUrl } from "../../call-customer";
 import { MarkPaidCheck, type PaidNote } from "../../invoices";
 import { jobsBusiness, UNPAID_VIEW } from "../../job-routes";
 import { MarkJobPaid } from "../../not-paid";
@@ -39,6 +48,7 @@ import {
   ownTotals,
   pressChip,
   type RowButton,
+  type RowSwipe,
   type TabFilters,
   tableTotals,
 } from "../jobs-tab";
@@ -188,6 +198,16 @@ function Jobs({
     },
     [router, showPaid],
   );
+  const pressSwipe = useCallback(
+    (swipe: RowSwipe) => {
+      setCallFailed(false);
+      if ("route" in swipe) return router.push(swipe.route);
+      customerCallUrl(swipe.callCustomerOf, businessId)
+        .then((url) => (url ? Linking.openURL(url) : setCallFailed(true)))
+        .catch(() => setCallFailed(true));
+    },
+    [router, businessId],
+  );
   const openRow = useCallback(
     (row: JobRow) => {
       if (row.opens) router.push(row.opens);
@@ -205,6 +225,7 @@ function Jobs({
       {/* One list for every state, so the search box keeps its keyboard while an answer loads. */}
       <FlatList
         onScroll={onScroll}
+        onScrollBeginDrag={closeSwipedRow}
         scrollEventThrottle={16}
         data={groups}
         keyExtractor={(group) => group.id}
@@ -264,6 +285,7 @@ function Jobs({
             onToggle={toggle}
             onOpen={openRow}
             onButton={pressButton}
+            onSwipe={pressSwipe}
           />
         )}
       />

@@ -1,6 +1,13 @@
 import type { BusinessActions } from "@jovi/shared";
 import { Button, TAB_BAR_ROOM } from "@jovi/ui/web";
-import { type ComponentProps, type ReactNode, useCallback, useEffect, useState } from "react";
+import {
+  type ComponentProps,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { t } from "../../../i18n";
 import { PageBackground } from "../../appearance";
 import { AppLogo } from "../../brand";
@@ -15,6 +22,7 @@ import {
   type NewJobSlot,
   PageToolbar,
   usePhoneWindow,
+  useSay,
 } from "../../ui";
 import { useFind } from "../hooks/use-find";
 import { useSidebarCollapsed } from "../hooks/use-sidebar-collapsed";
@@ -243,12 +251,31 @@ export function AppShell({
   const [newJob, setNewJob] = useState<{
     customer?: NewJobCustomer | undefined;
     slot?: NewJobSlot | undefined;
+    businessId?: string | undefined;
   } | null>(null);
+  const messages = useSay();
+  const closed = useRef<Parameters<NonNullable<typeof messages>["show"]>[0] | null>(null);
   const openNewJob = useCallback(
-    (customer?: NewJobCustomer, slot?: NewJobSlot) => setNewJob({ customer, slot }),
-    [],
+    (customer?: NewJobCustomer, slot?: NewJobSlot, businessId?: string) => {
+      // Undo over an open form would be written over by its next letter.
+      if (closed.current) messages?.clear(closed.current);
+      closed.current = null;
+      setNewJob({ customer, slot, businessId });
+    },
+    [messages],
   );
   const closeNewJob = useCallback(() => setNewJob(null), []);
+  const sayClosed = (bringBack: () => string) => {
+    closed.current = {
+      title: t("newJob.closed"),
+      tone: "neutral",
+      action: {
+        label: t("newJob.closed.undo"),
+        onPress: () => openNewJob(undefined, undefined, bringBack()),
+      },
+    };
+    messages?.show(closed.current);
+  };
   const { lateJobs, dropLate, addLate } = useLateJobs();
   const canCreate = firstBusinessWith(businesses, ["job.create"]) !== null;
   useNewJobFile(canCreate);
@@ -306,8 +333,10 @@ export function AppShell({
           businesses={businesses}
           customer={newJob.customer}
           slot={newJob.slot}
+          businessId={newJob.businessId}
           isNewLook={isNewLook}
           onClose={closeNewJob}
+          onCleared={sayClosed}
           onLate={addLate}
         />
       ) : null}

@@ -24,8 +24,8 @@ type Props = {
   parent: ComponentProps<typeof BackPage>["parent"];
   title: string;
   subtitle?: string | undefined;
-  /** Red: the tech should be there by now. */
-  isLate?: boolean;
+  /** Over the four buttons: what has to be seen first. */
+  top?: ReactNode;
   /** Across from the way back: Edit, or the job's number. */
   edit?: { label: string; onPress: () => void } | null;
   number?: number;
@@ -42,7 +42,7 @@ export function JobFrame({
   parent,
   title,
   subtitle,
-  isLate = false,
+  top,
   edit,
   number,
   tiles,
@@ -66,7 +66,6 @@ export function JobFrame({
         parent={parent}
         title={title}
         {...(subtitle !== undefined && { subtitle })}
-        isSubtitleLate={isLate}
         backEnd={end}
         footer={
           footer ? (
@@ -84,6 +83,7 @@ export function JobFrame({
             { paddingBottom: footer ? tokens.space[6] : bottom + tokens.space[6] },
           ]}
         >
+          {top}
           <ActionTiles actions={tiles} />
           {hasLinkFailed ? <FormNote tone="error">{t("techJob.linkFailed")}</FormNote> : null}
           {tabs ? (

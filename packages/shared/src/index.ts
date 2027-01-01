@@ -125,17 +125,21 @@ export {
   calendarDay,
   calendarRequest,
   type DayBar,
+  dayOpensAt,
   daysBetween,
   firstFreeMinute,
   freeHourFrom,
   freeSpans,
-  gridHours,
+  freeToday,
+  GRID_HOURS,
   lanes,
+  lanesOf,
   MINUTES_PER_DAY,
   monthBounds,
   monthChoices,
   nextSettleUpOn,
   nowLine,
+  overlapping,
   placeBlock,
   shiftDay,
   shortNames,
@@ -190,6 +194,7 @@ export {
   closeAskTitle,
   closedWords,
   closeWordTexts,
+  PAY_WAYS,
   type SplitMoney,
 } from "./close-words";
 export {
@@ -277,21 +282,12 @@ export {
   confirmGetStartedSetup,
   customerNumbersSchema,
   DAY_HOURS,
-  EXPORT_GIVE_UP_MINUTES,
-  EXPORT_INSTANT_MAX_JOBS,
-  EXPORT_KEEP_DAYS,
-  EXPORT_LINK_SECONDS,
-  EXPORT_MAX_BUILDING,
-  EXPORT_MAX_JOBS,
-  type ExportWithLink,
   estimateResults,
   exportCompare,
-  exportJobs,
   exportSettlement,
   exportTechPay,
   type GetStarted,
   type GetStartedStepKey,
-  getExport,
   getGetStarted,
   getMoneyToActOn,
   getMonthBreakdowns,
@@ -316,13 +312,11 @@ export {
   historyMonthSchema,
   type InsightNumbers,
   insightNumbersSchema,
-  type JobsExport,
   listCallAgain,
   listHistoryMonths,
   listSettleUps,
   MAX_BEST_CUSTOMERS,
   MAX_CALL_AGAIN,
-  MAX_ESTIMATES_COUNTED,
   MAX_HIGHLIGHTS,
   MIN_JOBS_FOR_CHARTS,
   MIN_JOBS_OF_GOOD_CUSTOMER,
@@ -348,18 +342,13 @@ export {
   ownMonthSchema,
   ownWeekSchema,
   QUIET_MONTHS,
-  type QueueJobsExportBody,
-  queueJobsExport,
   type ReturningCustomers,
   returningCustomersSchema,
-  type SavedExport,
   type SettlementExport,
   type SettleUp,
   type SettleUpDetail,
   type SettleUpJob,
   type SettleUpsPage,
-  savedExportSchema,
-  savedExportStates,
   settleUpJobSchema,
   settleUpSchema,
   type TechPay,
@@ -373,7 +362,6 @@ export {
   UNPAID_NEW_DAYS,
   unpaidAges,
   WEEKDAYS,
-  XLSX_MIME_TYPE,
 } from "./contract/analytics";
 export {
   ApiFailure,
@@ -509,10 +497,29 @@ export {
   getJobEstimate,
   type HandDecisionWay,
   handDecisionWays,
+  MAX_ESTIMATES_COUNTED,
   resendEstimate,
   reviseEstimate,
   sendEstimate,
 } from "./contract/estimates";
+export {
+  EXPORT_GIVE_UP_MINUTES,
+  EXPORT_INSTANT_MAX_JOBS,
+  EXPORT_KEEP_DAYS,
+  EXPORT_LINK_SECONDS,
+  EXPORT_MAX_BUILDING,
+  EXPORT_MAX_JOBS,
+  type ExportWithLink,
+  exportJobs,
+  getExport,
+  type JobsExport,
+  type QueueJobsExportBody,
+  queueJobsExport,
+  type SavedExport,
+  savedExportSchema,
+  savedExportStates,
+  XLSX_MIME_TYPE,
+} from "./contract/exports";
 export {
   ATTACHMENT_LINK_SECONDS,
   type Attachment,
@@ -1082,6 +1089,13 @@ export {
   dayTileSteps,
   dayTiles,
 } from "./day-list";
+export {
+  type DayPiece,
+  dayPercent,
+  dayPieces,
+  pieceColor,
+  placedJobs,
+} from "./day-pieces";
 export { createDayStore, type DayJobs, type DayOnToday } from "./day-store";
 // Do it now on Today, the same in both apps (B764).
 export { type DoNowProblem, doNowProblem, mayDoNow } from "./do-now";
@@ -1141,7 +1155,7 @@ export {
   type FeedbackState,
   type FeedbackSteps,
 } from "./feedback-steps";
-export { FIND_CUSTOMERS_ASKED, FIND_JOBS_ASKED, findAsk, foundJobs } from "./find";
+export { FIND_CUSTOMERS_ASKED, FIND_JOBS_ASKED, findAsk, foundJobs, newCustomerOf } from "./find";
 export { firstNameOf } from "./first-name";
 export {
   type DateFormat,
@@ -1160,6 +1174,7 @@ export {
 } from "./format/notice-job";
 export { shortAddress } from "./format/short-address";
 export { type FoundPart, foundPart } from "./found-part";
+export { type DayPart, type FreeHour, freeHours } from "./free-hours";
 // Get started card rules both apps use (B330).
 export { getStartedNext, showsMinutes } from "./get-started";
 // Help screens (B328).
@@ -1352,6 +1367,7 @@ export {
   startPaid,
 } from "./mark-paid";
 export { type Cents, centsOfText, centsSchema, formatMoney, toCents } from "./money";
+export { type MoneyNow, moneyNow, unpaidDays, unpaidJobs } from "./money-now";
 // New job's rules, the same on the phone and the web (B379).
 export {
   fillFromCustomer,
@@ -1402,11 +1418,14 @@ export {
 } from "./new-look";
 export { canRemoveNote, type NoteBy, noteBy } from "./next-time-note";
 export {
+  businessesToAsk,
+  jobsWithoutTech,
+  type NoticeGroupKey,
   type NoticeMark,
-  type NoticeTime,
+  noTechAsk,
   noticeGroups,
+  noticeGroupTexts,
   noticeMark,
-  noticeTimeTexts,
 } from "./notice-look";
 export { onTheWayText } from "./on-the-way-text";
 export {
@@ -1489,6 +1508,7 @@ export {
   pricedFormChanged,
   taxPercentText,
 } from "./priced-form";
+export { isPricedSaved, typedAmounts } from "./priced-totals";
 export {
   type ReceiptProblem,
   type ReceiptStand,
@@ -1496,6 +1516,7 @@ export {
   receiptProblem,
   receiptView,
 } from "./receipt-rules";
+export { runningLateText } from "./running-late-text";
 // The job split and its example (B474): moved down from the API's ledger.
 export {
   EXAMPLE_JOB,
@@ -1572,10 +1593,13 @@ export {
   type OfferTo,
   offerTo,
   refusedTechIds,
+  soonestFirst,
   type Techs,
   techsOf,
+  type WhenFree,
   waitsForTech,
   waitUntil,
+  whenFree,
 } from "./who-takes-it";
 // The time limit on one wait (B604, moved down from the web), and on a file upload (B696).
 export { stopAfter, uploadLimitMs, withinLimit } from "./within-limit";

@@ -23,7 +23,7 @@ import { personName, t } from "../../i18n";
 import type { SideJobs } from "../calendar";
 import { offThroughText } from "../ui";
 
-const DOT = " · ";
+const DOT = ", ";
 const NOON = 12 * 60;
 const EVENING = 17 * 60;
 
@@ -104,7 +104,7 @@ export function dayStats(board: Board): StatStripItem[] {
 export const typeAndNumber = (job: Pick<BoardJob, "number" | "jobType">): string =>
   t("dashboard.jobTitle", { type: job.jobType.name, number: job.number });
 
-/** "Kevin Brooks · Car key"; with no name, the job type and number. */
+/** "Kevin Brooks, Car key"; with no name, the job type and number. */
 const jobTitle = (job: BoardJob): string =>
   job.customerName ? joined([job.customerName, job.jobType.name]) : typeAndNumber(job);
 

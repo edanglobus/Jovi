@@ -12,6 +12,7 @@ import {
   offOn,
   type PastMember,
   type PendingInvite,
+  type StepColor,
   type TeamMember,
   type TechNow,
   type TimeOff,
@@ -24,6 +25,9 @@ import { type PageState, pageState, phoneText, viewAllBusiness } from "../ui";
 export const teamBusiness = (businesses: BusinessActions): string | null =>
   viewAllBusiness(businesses, "team.manage");
 
+/** `under`: how late, or until when they are off. */
+export type NowWords = { words: string; color?: StepColor; under?: string };
+
 export type TeamRow = {
   key: string;
   name: string;
@@ -34,8 +38,8 @@ export type TeamRow = {
   status: string | null;
   /** "through Dec 28" for a tech who is off today (B624). */
   offThrough: string | null;
-  /** The step of the job they are on, or how late they are (B915). */
-  step: TechNow["step"];
+  /** Where they are, in the color of its step (B915, B958); null: not read, or the look of today. */
+  now: NowWords | null;
   active: boolean;
   /** A tech's row opens the member drawer; those who manage have no action. */
   opens: boolean;
@@ -52,11 +56,7 @@ function shareText(member: TeamMember): string {
     : percentText(member.techPercent);
 }
 
-/** `now`: where they are, in place of the phone (B915). */
-function underName(member: TeamMember, phone: string, now: string | undefined): string | null {
-  if (now !== undefined) {
-    return member.manages ? t("team.rolePhone", { role: member.roleName, phone: now }) : now;
-  }
+function underName(member: TeamMember, phone: string): string | null {
   // A nameless member shows by phone once, in the name's place.
   const shown = member.name === null ? "" : phone;
   if (!member.manages) return shown || null;
@@ -67,23 +67,33 @@ type DaysOff = { timeOff: TimeOff[] | undefined; today: string | null } | undefi
 
 type TechsNow = ReadonlyMap<string, TechNow> | null;
 
+/** Said once, in one cell: where they are, and under it only what that leaves out. */
+function nowWords(now: TechNow | undefined, off: { lastDay: string } | null): NowWords | null {
+  if (!now) return null;
+  const isLate = now.step?.color === "late";
+  if (off && !isLate) {
+    const through = t("team.status.offThrough", { day: offDayText(off.lastDay) });
+    return now.saysOff ? { words: now.line } : { words: now.line, under: through };
+  }
+  if (isLate && now.step) return { words: now.line, color: "late", under: now.step.words };
+  // No job ahead and not off: free.
+  const color = now.step?.color ?? (now.saysOff ? undefined : "done");
+  return color ? { words: now.line, color } : { words: now.line };
+}
+
 function memberRow(member: TeamMember, daysOff: DaysOff, techsNow: TechsNow): TeamRow {
   const { timeOff = [], today = null } = daysOff ?? {};
   const off = member.active && today !== null ? offOn(timeOff, member.userId, today) : null;
   const phone = phoneText(member.phone);
-  const now = member.active ? techsNow?.get(member.userId) : undefined;
   return {
     key: member.userId,
     // A person who never gave a name shows by phone.
     name: member.name ?? phone,
-    under: underName(member, phone, now?.line),
+    under: underName(member, phone),
     share: shareText(member),
     status: off ? t("team.status.off") : member.active ? null : t("team.status.disabled"),
-    // Off, only being late still matters.
-    step: off && now?.step?.color !== "late" ? null : (now?.step ?? null),
-    // Their line says it already.
-    offThrough:
-      off && !now?.saysOff ? t("team.status.offThrough", { day: offDayText(off.lastDay) }) : null,
+    now: nowWords(member.active ? techsNow?.get(member.userId) : undefined, off),
+    offThrough: off ? t("team.status.offThrough", { day: offDayText(off.lastDay) }) : null,
     active: member.active,
     opens: !member.manages,
   };

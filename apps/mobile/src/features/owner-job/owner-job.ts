@@ -107,7 +107,7 @@ function addedLine({ timeline }: JobDetail, ctx: OwnerJobContext): string | null
   const by = added.name
     ? t("pastJob.timeline.addedBy", { name: added.name })
     : t("pastJob.timeline.addedByTech");
-  return `${by} · ${whenOf(added.at, ctx)}`;
+  return `${by}, ${whenOf(added.at, ctx)}`;
 }
 
 /** "8.25%, added on top of the price", or "No tax" when someone said so. */
@@ -143,7 +143,7 @@ function headerOf(
   const which = customer ? t("pastJob.title", { jobType: jobType.name, number }) : `#${number}`;
   // A job for "now" is due from when it was made, as the web says it.
   const when = whenOf(scheduledAt ?? createdAt, ctx);
-  return [which, when, urgent ? t("techJob.urgent") : null].filter(Boolean).join(" · ");
+  return [which, when, urgent ? t("techJob.urgent") : null].filter(Boolean).join(", ");
 }
 
 /** Plain digits for a number: a car year is 2008, never 2,008. */

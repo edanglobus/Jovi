@@ -7,29 +7,26 @@ import {
 import { Button, NoticeGroup, NoticePanel, TextLink } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { useNow } from "../../ui";
-import { useNotifications } from "../hooks/use-notifications";
-import { timeText } from "../notifications";
+import { useJobsWithoutTech, useNotifications } from "../hooks/use-notifications";
+import { agoText, timeText } from "../notifications";
+import { LoginsRow } from "./LoginsRow";
 import { NothingNew } from "./NothingNew";
 import { NotificationRow } from "./NotificationRow";
 
+export type NotificationsPanelProps = { id: string; isNewLook: boolean; onClose: () => void };
+
 /** The open panel under the bell: the first page of notices, newest first (design 254:12789). */
-export function NotificationsPanel({
-  id,
-  isNewLook,
-  onClose,
-}: {
-  id: string;
-  isNewLook: boolean;
-  onClose: () => void;
-}) {
+export function NotificationsPanel({ id, isNewLook, onClose }: NotificationsPanelProps) {
   const { state, items, onRetry, readAll } = useNotifications(true);
   const now = useNow();
-  const row = (item: ClientListedNotification, mark?: NoticeMark) => (
+  const withoutTech = useJobsWithoutTech(isNewLook ? items : []);
+  const row = (item: ClientListedNotification, mark?: NoticeMark, needsYou = false) => (
     <NotificationRow
       key={item.id}
       item={item}
       mark={mark}
-      time={timeText(item.createdAt, now)}
+      needsYou={needsYou}
+      time={(needsYou ? agoText : timeText)(item.createdAt, now)}
       onLeave={onClose}
     />
   );
@@ -56,9 +53,17 @@ export function NotificationsPanel({
       ) : null}
       {state === "ready" ? (
         isNewLook ? (
-          noticeGroups(items, now).map((group) => (
-            <NoticeGroup key={group.key} title={t(`notifications.${group.key}`)}>
-              {group.items.map((item) => row(item, noticeMark(item)))}
+          noticeGroups(items, now, withoutTech).map((group) => (
+            <NoticeGroup
+              key={group.key}
+              title={t(`notifications.${group.key}`)}
+              color={group.key === "needsYou" ? "needsTech" : undefined}
+            >
+              {group.key === "account" ? (
+                <LoginsRow logins={group.items} now={now} onLeave={onClose} />
+              ) : (
+                group.items.map((item) => row(item, noticeMark(item), group.key === "needsYou"))
+              )}
             </NoticeGroup>
           ))
         ) : (

@@ -19,7 +19,7 @@ import type { UnpaidJob } from "../jobs";
 
 const money = (cents: number) => formatMoney(Math.abs(cents) as Cents);
 
-/** "Rekey · 14 Main St". */
+/** "Rekey, 14 Main St". */
 export const pair = (first: string, second: string) => t("money.toSettle.pair", { first, second });
 
 /** What the words need besides the list. */
@@ -28,6 +28,8 @@ export type SettleWords = {
   timeZone: string;
   /** Holds `customer.view`: a job with no customer is then an erased one. */
   canSeeCustomers: boolean;
+  /** The signed-in person: their own job has no tech and no share. */
+  me?: string | null;
 };
 
 /** Two lines of a cell. */
@@ -125,6 +127,11 @@ function customerOf(job: JobToSettle, canSeeCustomers: boolean): SettleCell {
   };
 }
 
+const holderOf = ({ techId, techName }: JobToSettle, me: string | null = null): string => {
+  if (techId === null) return t("money.none");
+  return techId === me ? t("day.ownedByYou") : personName(techName);
+};
+
 /** Under the tech's name: what is settled with them, or what they keep. */
 function techLine(job: JobToSettle, timeZone: string): string | null {
   if (job.owes === "customer") {
@@ -188,7 +195,7 @@ export function settleRow(
     name: customer.top,
     customer,
     tech: {
-      top: job.techId === null ? t("money.none") : personName(job.techName),
+      top: holderOf(job, words.me),
       ...lineUnder(techLine(job, words.timeZone)),
     },
     day: closedOf(job, words),

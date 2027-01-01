@@ -38,6 +38,7 @@ export const jobPageTexts = {
   "jobPage.job": "Job",
   "jobPage.time": "Time",
   "jobPage.tech": "Tech",
+  "jobPage.who": "Who",
   "jobPage.price": "Price told",
   "jobPage.noPrice": "No price yet",
   "jobPage.before": "Before you go in",
@@ -55,7 +56,7 @@ export const jobPageTexts = {
   "jobPage.firstFree": "Free first",
   "jobPage.call": "Call {name}",
   "jobPage.callTech": "Call the tech",
-  "jobPage.youWouldKeep": "You would keep",
+  "jobPage.toBusiness": "Goes to the business",
   "jobPage.parts": "Parts",
   "jobPage.partsLater": "No parts yet. The tech adds them when closing the job.",
   "jobPage.partsLaterOwn": "No parts yet. You add them when closing the job.",
@@ -138,7 +139,7 @@ export function closedJobLine(
 ): string {
   // Done, and the customer pays later (B933): said first, on every tab.
   return job.notPaid
-    ? `${t("jobPage.notPaid")} · ${closeLine(job, zone, t)}`
+    ? `${t("jobPage.notPaid")}, ${closeLine(job, zone, t)}`
     : closeLine(job, zone, t);
 }
 

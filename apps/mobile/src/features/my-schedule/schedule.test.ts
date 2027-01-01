@@ -69,7 +69,7 @@ describe("hasScheduleRow", () => {
 });
 
 describe("agendaGroups", () => {
-  it('given jobs on two days, when My schedule shows, then they group under "Today · <date>", "Tomorrow · <date>" and later dates', () => {
+  it('given jobs on two days, when My schedule shows, then they group under "Today, <date>", "Tomorrow, <date>" and later dates', () => {
     const jobs = [
       job("c1"),
       job("c2", { day: "2026-12-16", start: "2026-12-16T15:00:00.000Z" }),
@@ -79,8 +79,8 @@ describe("agendaGroups", () => {
     const groups = agendaGroups(schedule({ jobs }), null);
 
     expect(groups.map((g) => g.title)).toEqual([
-      "Today · Tue, Dec 15",
-      "Tomorrow · Wed, Dec 16",
+      "Today, Tue, Dec 15",
+      "Tomorrow, Wed, Dec 16",
       "Fri, Dec 18",
     ]);
     expect(groups.map((g) => short(g.jobs))).toEqual([["c1"], ["c2"], ["c3"]]);
@@ -95,7 +95,7 @@ describe("agendaGroups", () => {
 
     const groups = agendaGroups(schedule({ businesses: [keyPro, early], jobs }), null);
 
-    expect(groups.map((g) => g.title)).toEqual(["Tomorrow · Wed, Dec 16"]);
+    expect(groups.map((g) => g.title)).toEqual(["Tomorrow, Wed, Dec 16"]);
     expect(groups.map((g) => short(g.jobs))).toEqual([["c1", "c2"]]);
   });
 
@@ -105,7 +105,7 @@ describe("agendaGroups", () => {
 
     const groups = agendaGroups(schedule({ businesses: [keyPro, early], jobs }), BOB_LOCKS);
 
-    expect(groups.map((g) => g.title)).toEqual(["Today · Wed, Dec 16"]);
+    expect(groups.map((g) => g.title)).toEqual(["Today, Wed, Dec 16"]);
   });
 
   it("given a business chosen, when they group, then only that business's jobs show", () => {
@@ -178,11 +178,11 @@ describe("reminderNote", () => {
 });
 
 describe("businessChips", () => {
-  it('given two or more businesses, when My schedule shows, then chips "All businesses · N" and one per business show', () => {
+  it('given two or more businesses, when My schedule shows, then chips "All businesses, N" and one per business show', () => {
     const chips = businessChips(schedule({ businesses: [keyPro, bobLocks] }));
 
     expect(chips.map((c) => [c.id, c.label])).toEqual([
-      [null, "All businesses · 2"],
+      [null, "All businesses, 2"],
       [KEY_PRO, "Key Pro"],
       [BOB_LOCKS, "Bob Locks"],
     ]);

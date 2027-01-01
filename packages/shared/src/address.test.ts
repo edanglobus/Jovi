@@ -10,12 +10,12 @@ import {
 } from "./index";
 
 describe("addressWithNote", () => {
-  it('Given a street and an apt note, when `addressWithNote` joins them, then it gives "<street> · <note>", both trimmed; a blank note gives the street alone', () => {
+  it('Given a street and an apt note, when `addressWithNote` joins them, then it gives "<street>, <note>", both trimmed; a blank note gives the street alone', () => {
     const joined = addressWithNote("  412 7th Ave ", " Apt 4B  ");
     const empty = addressWithNote(" 412 7th Ave ", "");
     const spaces = addressWithNote("412 7th Ave", "   ");
 
-    expect(joined).toBe("412 7th Ave · Apt 4B");
+    expect(joined).toBe("412 7th Ave, Apt 4B");
     expect(empty).toBe("412 7th Ave");
     expect(spaces).toBe("412 7th Ave");
   });
@@ -80,7 +80,7 @@ describe("pickedAddress", () => {
 
   it("Given a typed unit, then it comes back after the picked address", () => {
     expect(pickedAddress("412 7th ave apt 4b", place("412 7th Ave"))).toEqual({
-      text: "412 7th Ave, Brooklyn, NY · apt 4b",
+      text: "412 7th Ave, Brooklyn, NY, apt 4b",
       unit: "apt 4b",
       isWhole: true,
     });

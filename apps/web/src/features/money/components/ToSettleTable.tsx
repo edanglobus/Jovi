@@ -11,6 +11,7 @@ import { useState } from "react";
 import { t } from "../../../i18n";
 import type { MarkPaid } from "../../invoices";
 import type { MarkJobPaidView } from "../../jobs";
+import { useIsNewLook } from "../../new-look";
 import { AppLink, UNPAID_JOBS_HREF } from "../../ui";
 import type { SettleView } from "../hooks/use-settle";
 import {
@@ -54,7 +55,7 @@ const columns: DataTableColumn<SettleRow>[] = [
   },
 ];
 
-/** "Invoice 1042 · includes $1,008.00 tax" on one line; rows without tax keep the design's width. */
+/** "Invoice 1042, includes $1,008.00 tax" on one line; rows without tax keep the design's width. */
 const taxColumns = columns.map((column) =>
   column.id === "amount" ? { ...column, width: TAX_WIDTH } : column,
 );
@@ -117,6 +118,7 @@ export function ToSettleTable({
   onMarkJobPaid: MarkJobPaidView["onAsk"];
 }) {
   const [openIds, setOpenIds] = useState<readonly string[]>([]);
+  const isNewLook = useIsNewLook();
   const bands = groups.map((group): DataTableGroup<SettleRow> => {
     const { id, title, note, tech } = settleGroupWords(group, words.timeZone);
     const { jobs, hidden, elsewhere } = settleGroupJobs(group, openIds.includes(id));
@@ -128,6 +130,7 @@ export function ToSettleTable({
         tech && canSettle
           ? {
               label: t("money.settleUp"),
+              isSoft: isNewLook,
               name: t("money.settleUpWith", { name: tech.name }),
               busy: !canSend,
               onSelect: () => onSettleUp(tech),
@@ -158,6 +161,7 @@ export function ToSettleTable({
         forRow: ({ invoice, unpaidJob, name }) =>
           (unpaidJob ?? invoice) && {
             label: t("jobs.button.markPaid"),
+            isSoft: isNewLook,
             name: t("jobs.button.markPaidFor", { name }),
             busy: !canSend,
             onSelect: () => {

@@ -189,7 +189,7 @@ describe("Who gets it", () => {
     const rows = techRows({ ...view({}, withKim), timeZone: CHICAGO });
 
     expect(rows.map(({ tech, line, state }) => [tech.name, line, state])).toEqual([
-      ["Mike Tan", "Free", "free"],
+      ["Mike Tan", "Free now", "free"],
       ["Dani Reyes", "Free until 5:15 PM", "free"],
       ["Bo Lind", "On a job now", "busy"],
       ["Kim Off", "Not taking offers", "off"],
@@ -243,7 +243,7 @@ describe("Who gets it", () => {
     const assign = await press(one);
     const offers = await press(two);
 
-    expect(mainButton(one)).toEqual({ label: "Assign to Mike", disabled: false });
+    expect(mainButton(one)).toEqual({ label: "Send to Mike", disabled: false });
     expect(bandOf(one)?.text).toBe("Goes straight to Mike");
     expect(assign.api.routes()).toEqual(["createJob", "assignJob"]);
     expect(assign.api.bodies("assignJob")).toEqual([
@@ -322,7 +322,7 @@ describe("Who gets it", () => {
 
     expect(bandOf(busy)).toEqual({ text: "Dani is busy then", isWarning: true });
     expect(mainButton(busy).label).toBe("Send to Mike and Dani");
-    expect(mainButton(off).label).toBe("Assign to Mike");
+    expect(mainButton(off).label).toBe("Send to Mike");
     expect(settledDraft(off)).toMatchObject({ who: "assign", assignTo: mike });
   });
 
@@ -338,7 +338,7 @@ describe("Who gets it", () => {
     const one = tapAll(shown, { id: first.id, name: "Chris Wu" });
     const two = tapAll(one, { id: second.id, name: "Chris Bell" });
 
-    expect(mainButton(one).label).toBe("Assign to Chris W.");
+    expect(mainButton(one).label).toBe("Send to Chris W.");
     expect(mainButton(two).label).toBe("Send to Chris W. and Chris B.");
   });
 
@@ -356,7 +356,7 @@ describe("Who gets it", () => {
 
     const beforeBoard = { draft: dropMissingTech(draft, null), can: all, techs: null };
     expect(picked(beforeBoard)).toEqual(["Mike Tan"]);
-    expect(mainButton(beforeBoard)).toEqual({ label: "Assign to Mike", disabled: false });
+    expect(mainButton(beforeBoard)).toEqual({ label: "Send to Mike", disabled: false });
     expect(stays.assignTo).toEqual(mike);
     expect(pickedTechs(gone)).toEqual([]);
     expect(own).toMatchObject({ who: "self", scheduledAt: TWO_PM });

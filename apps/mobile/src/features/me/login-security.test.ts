@@ -101,7 +101,7 @@ describe("Me > Login & security (B44)", () => {
     expect(JSON.stringify(view)).not.toMatch(/phone|pending|Remove password login/i);
   });
 
-  it('Given Login & security, when it shows, then the footer says to log out and tap "Forgot password" to get an emailed code', () => {
+  it('Given Login & security, when it shows, then the footer says to log out and press "Forgot password" to get an emailed code', () => {
     const { footer } = readyView(DANI);
 
     expect(footer).toMatch(/log out/i);

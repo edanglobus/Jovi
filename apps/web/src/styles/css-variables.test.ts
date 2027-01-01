@@ -266,3 +266,34 @@ describe("the old names on a background (B673)", () => {
     expect(onLight("clean")).toEqual({});
   });
 });
+
+// Spec: agent-os/specs/2026-12-28-1400-servlex-look, "More on a laptop's screen" (B961).
+const compact = read("./compact.css");
+const sizes = (css: string) =>
+  new Map([...css.matchAll(/(--[\w-]+): ([\d.]+)px;/g)].map(([, name, px]) => [name, Number(px)]));
+
+describe("More on a laptop's screen", () => {
+  it("Given a computer in the new look, then each size is a size of the theme, and smaller", () => {
+    const full = sizes(read("../../../../packages/tokens/src/theme.css") + read("./tokens.css"));
+    const small = [...sizes(compact)];
+    expect(small.length).toBeGreaterThan(20);
+    expect(small.filter(([name, px]) => !(px < (full.get(name) ?? 0)))).toEqual([]);
+  });
+
+  it("Given small words, then none is under 11 px", () => {
+    const words = [...sizes(compact)].filter(([name]) =>
+      /^--text-(?!.*line-height)/.test(name ?? ""),
+    );
+    expect(words.filter(([, px]) => px < 11)).toEqual([]);
+  });
+
+  it("Given a finger, a phone's width or the look of today, then the sizes stay", () => {
+    expect(compact).toContain("@media (min-width: 600px) and (pointer: fine)");
+    expect([...compact.matchAll(/^ {2}(\S.*) \{$/gm)].map(([, rule]) => rule)).toEqual([
+      ':root[data-new-look="on"]',
+      // Made of --spacing, they would cut the letters that go under the line.
+      ':root[data-new-look="on"] .leading-5',
+      ':root[data-new-look="on"] .leading-4',
+    ]);
+  });
+});

@@ -125,7 +125,7 @@ describe("settle-ups asks", () => {
 });
 
 describe("Settle-ups screen", () => {
-  it('Given settle-ups closed in December and November, when the owner opens Settle-ups, then they show under "December · 3 settle-ups" and "November · 2 settle-ups", newest first', () => {
+  it('Given settle-ups closed in December and November, when the owner opens Settle-ups, then they show under "December, 3 settle-ups" and "November, 2 settle-ups", newest first', () => {
     const items = [
       settleUp({ closedAt: "2026-12-12T20:00:00.000Z" }),
       settleUp({ closedAt: "2026-12-08T20:00:00.000Z" }),
@@ -138,8 +138,8 @@ describe("Settle-ups screen", () => {
     const groups = settleUpGroups(items, ZONE, NOW);
 
     expect(groups.map((g) => g.title)).toEqual([
-      "December · 3 settle-ups",
-      "November · 2 settle-ups",
+      "December, 3 settle-ups",
+      "November, 2 settle-ups",
     ]);
     expect(groups.map((g) => g.rows.map((r) => r.id))).toEqual([
       items.slice(0, 3).map((i) => i.id),
@@ -154,7 +154,7 @@ describe("Settle-ups screen", () => {
       NOW,
     );
 
-    expect(groups[0]?.title).toBe("December 2025 · 1 settle-up");
+    expect(groups[0]?.title).toBe("December 2025, 1 settle-up");
   });
 
   it('Given a settle-up with `firstMoveAt` Dec 7 and `closedAt` Dec 13 in the business time zone, when shown, then its period reads "Dec 7–13"; Nov 30 to Dec 6 reads "Nov 30–Dec 6"', () => {
@@ -195,7 +195,7 @@ describe("Settle-ups screen", () => {
     expect(row.amount).toBe("$416.50");
     expect(row.direction).toBe("Dani paid you");
     expect(row.name).toBe("Dani");
-    expect(row.period).toBe("Dec 7–12 · 9 jobs");
+    expect(row.period).toBe("Dec 7–12, 9 jobs");
   });
 
   it('Given a settle-up with `amountCents` 6300 for Carlos, when shown, then the row reads "$63.00" and "You paid Carlos"', () => {
@@ -279,7 +279,7 @@ describe("Settle-ups screen", () => {
       nextSettleUpsCursor({ items: second, nextCursor: null, timeZone: ZONE, techs: [] }),
     ).toBeUndefined();
     expect(groups).toHaveLength(1);
-    expect(groups[0]?.title).toBe("December · 2 settle-ups");
+    expect(groups[0]?.title).toBe("December, 2 settle-ups");
     expect(groups[0]?.rows.map((r) => r.id)).toEqual([first[0]?.id, second[0]?.id]);
   });
 
@@ -315,7 +315,7 @@ describe("One settle-up screen", () => {
     }),
   });
 
-  it('Given Dani\'s settle-up closed Sat, Dec 12 by Avi, when opened, then the header reads "Closed Sat, Dec 12 by Avi", "Dani · Dec 7–12" and "Dani paid you $416.50"', () => {
+  it('Given Dani\'s settle-up closed Sat, Dec 12 by Avi, when opened, then the header reads "Closed Sat, Dec 12 by Avi", "Dani, Dec 7–12" and "Dani paid you $416.50"', () => {
     const header = settleUpHeader(
       detail({
         settleUp: settleUp({
@@ -328,7 +328,7 @@ describe("One settle-up screen", () => {
     );
 
     expect(header.closedLine).toBe("Closed Sat, Dec 12 by Avi");
-    expect(header.title).toBe("Dani · Dec 7–12");
+    expect(header.title).toBe("Dani, Dec 7–12");
     expect(header.subtitle).toBe("Dani paid you $416.50");
     // B283: no closedBy keeps "Closed {day}"; a set closedBy with a null name is a removed person.
     expect(
@@ -366,13 +366,13 @@ describe("One settle-up screen", () => {
     expect(jobsShown(dani.jobs.slice(0, 2), false, ZONE).moreLabel).toBeNull();
   });
 
-  it('Given a job row "Water heater repair · #1043", "Sat, Dec 12 · cash", "$420.00", when tapped, then the job\'s read-only screen opens', () => {
+  it('Given a job row "Water heater repair #1043", "Sat, Dec 12, cash", "$420.00", when tapped, then the job\'s read-only screen opens', () => {
     const job = jobRow(3);
 
     const row = settleUpJobRow(job, ZONE);
 
-    expect(row.title).toBe("Water heater repair · #1043");
-    expect(row.subtitle).toBe("Sat, Dec 12 · cash");
+    expect(row.title).toBe("Water heater repair #1043");
+    expect(row.subtitle).toBe("Sat, Dec 12, cash");
     expect(row.amount).toBe("$420.00");
     expect(settleUpJobRoute(job.jobId)).toEqual({
       pathname: "/job/[jobId]",

@@ -79,12 +79,12 @@ describe("the steps", () => {
 });
 
 describe("the customer's name and the line under it", () => {
-  it('Given a customer, a time today and 60 minutes, then the line under their name reads "Lockout · Today 10:30 AM, about 1 hour"; on another day it has the date', () => {
+  it('Given a customer, a time today and 60 minutes, then the line under their name reads "Lockout, Today 10:30 AM, about 1 hour"; on another day it has the date', () => {
     const today = headLine(workWith(), zone, now);
     const tomorrow = headLine(workWith({ scheduledAt: "2026-12-24T15:30:00.000Z" }), zone, now);
 
-    expect(today).toBe("Lockout · Today 10:30 AM, about 1 hour");
-    expect(tomorrow).toBe("Lockout · Dec 24, 2026, 10:30 AM, about 1 hour");
+    expect(today).toBe("Lockout, Today 10:30 AM, about 1 hour");
+    expect(tomorrow).toBe("Lockout, Dec 24, 2026, 10:30 AM, about 1 hour");
   });
 
   // Moved from job-details.test.ts: the Time row is in this line now.
@@ -95,8 +95,8 @@ describe("the customer's name and the line under it", () => {
     const losAngeles = headLine(work, { ...zone, timeZone: "America/Los_Angeles" }, lateNow);
     const newYork = headLine(work, zone, lateNow);
 
-    expect(losAngeles).toBe("Lockout · Today 10:30 PM, about 1 hour");
-    expect(newYork).toBe("Lockout · Dec 24, 2026, 1:30 AM, about 1 hour");
+    expect(losAngeles).toBe("Lockout, Today 10:30 PM, about 1 hour");
+    expect(newYork).toBe("Lockout, Dec 24, 2026, 1:30 AM, about 1 hour");
   });
 
   it("Given no time, then the line is only the job type; given no name, then the phone number stands in its place", () => {
@@ -115,7 +115,7 @@ describe("the customer's name and the line under it", () => {
     // The saved copy is JSON, checked with the answer's own schema (my-schedule saved reads).
     const readBack = getJobWork.response.schema.parse(JSON.parse(JSON.stringify(work)));
 
-    expect(headLine(readBack, zone, now)).toBe("Lockout · Today 10:30 AM, about 1 hour");
+    expect(headLine(readBack, zone, now)).toBe("Lockout, Today 10:30 AM, about 1 hour");
     expect(jobDetailRows(readBack, zone)).toEqual(jobDetailRows(work, zone));
     expect(readBack.job.address).toBe("12 Oak St, Austin, TX 78701");
   });

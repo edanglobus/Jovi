@@ -200,7 +200,7 @@ describe("a job's panel in the new look", () => {
 describe("what today's panel says too", () => {
   it("Given an open job, then its time says how long it takes", async () => {
     await openJob(linda());
-    expect(facts().Time).toBe("Today, 1:30 PM · about 1 hr");
+    expect(facts().Time).toBe("Today, 1:30 PM, about 1 hr");
   });
 
   it("Given a job offered to techs, then it says who was asked", async () => {
@@ -319,6 +319,24 @@ describe("the other tabs", () => {
   });
 });
 
+describe("Edit job (B959, picture 50)", () => {
+  it("Given Edit job is pressed, then the form says whose job it is, and only what changed is sent", async () => {
+    await openJob(omar({ status: "accepted", techId: MIKE, techName: "Mike Reyes" }));
+    await press(named(panel(), "Edit job"));
+    expect(text(panel())).toContain("Edit Omar");
+    expect(text(panel())).toContain("Mike has it");
+    expect(text(panel())).toContain("Mike gets a message when you save.");
+    for (const one of ["What is it?", "When?", "Price told"]) expect(text(panel())).toContain(one);
+    typeInto("Price", "210");
+    await settle();
+    await press(named(panel(), "Save changes"));
+    expect((sentTo("editJob").at(-1)?.input as { body: object } | undefined)?.body).toEqual({
+      businessId: A,
+      quotedPriceCents: 21000,
+    });
+  });
+});
+
 describe("the owner's own job", () => {
   it("Given it is accepted, then On my way is the button and moves it once; on the way it is I'm here", async () => {
     await openJob(mine({ status: "accepted" }));
@@ -349,7 +367,7 @@ describe("the owner's own job", () => {
       ok({ preview: { ...NO_PERCENT, jobId: params?.jobId } });
     await openJob(mine({ status: "accepted" }));
     await go("Money");
-    expect(facts()).toEqual({ "Price told": "$130", "You would keep": "$130.00" });
+    expect(facts()).toEqual({ "Price told": "$130", "Goes to the business": "$130.00" });
   });
 
   it("Given Close the job, then it asks only how the customer paid, and the answer closes it", async () => {
@@ -357,7 +375,7 @@ describe("the owner's own job", () => {
     await press(named(panel(), "Close the job"));
     expect(questions()).toHaveLength(1);
     expect(text(question())).toContain("How did Omar pay $130?");
-    expect(text(question())).toContain("You did this job, so you keep all of it");
+    expect(text(question())).toContain("You did this job, so all of it goes to the business");
     expect(question()?.querySelectorAll("input")).toHaveLength(0);
 
     await press(inQuestion("Cash"));
@@ -372,11 +390,10 @@ describe("the owner's own job", () => {
     expect(text(panel())).toContain("The job is closed.");
   });
 
-  it("Given another way to pay, when Other is pressed, then Check and Venmo show, and the pick closes it", async () => {
+  it("Given any way to pay, then it is one press, with no Other, and the press closes it", async () => {
     await openJob(mine());
     await press(named(panel(), "Close the job"));
-    await press(inQuestion("Other"));
-    expect(sentTo("closeJob")).toHaveLength(0);
+    expect(inQuestion("Other")).toBeUndefined();
     await press(inQuestion("Venmo"));
     await settle();
     expect(sentTo("closeJob")[0]?.input.body).toMatchObject({ paymentMethod: "venmo" });

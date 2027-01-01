@@ -227,6 +227,7 @@ vi.mock("../auth", async () => {
   };
   return {
     useBusinesses: () => useSyncExternalStore(subscribe, () => auth.businesses),
+    useUserId: () => null,
     getWebAuth: () => ({ liveJobs: undefined }),
   };
 });
@@ -425,7 +426,7 @@ describe("big export: choose instant or queued (This month)", () => {
     expect(api.exported).toHaveLength(1);
     expect(api.exported[0]).toMatchObject(MONTH_FILTERS);
     expect(api.queued).toEqual([]);
-    expect(bannerWith("Downloaded 142 jobs · $18,420.00")).toBeDefined();
+    expect(bannerWith("Downloaded 142 jobs, $18,420.00")).toBeDefined();
   });
 
   it("WQ3. Given the count is 2,480, when the export runs, then `queueJobsExport` is called once with a new uuid id and the same filters F, and `exportJobs` is not called", async () => {
@@ -458,7 +459,7 @@ describe("big export: choose instant or queued (This month)", () => {
 });
 
 describe("big export: building state (This month)", () => {
-  it('WQ6. Given a queued export (202 `building`), when the page shows, then the button reads "Building file…" and is off, and an info banner reads "Building your Excel file · 2,480 jobs" with the background note', async () => {
+  it('WQ6. Given a queued export (202 `building`), when the page shows, then the button reads "Building file…" and is off, and an info banner reads "Building your Excel file, 2,480 jobs" with the background note', async () => {
     await queueOne();
 
     const shownButton = button("Building file…");
@@ -468,7 +469,7 @@ describe("big export: building state (This month)", () => {
     expect(shownButton?.disabled).toBe(true);
     expect(banner?.getAttribute("role")).toBe("status");
     expect(words(banner ?? document.createElement("p"))).toContain(
-      "Building your Excel file · 2,480 jobs",
+      "Building your Excel file, 2,480 jobs",
     );
     expect(words(banner ?? document.createElement("p"))).toContain(
       "Big exports are built in the background. We'll tell you in Notifications when it's ready, usually in a few minutes. You can keep working.",
@@ -687,7 +688,7 @@ describe("web export, a list that grew past 2,000 goes to the queue (B312, This 
     expect(URL.createObjectURL).not.toHaveBeenCalled();
   });
 
-  it('XL2. Given that re-routed export answers 202 `building` with 2,480 jobs, when the page shows, then the button reads "Building file…" and is off, the info banner reads "Building your Excel file · 2,480 jobs", and no "Too many jobs to export" banner shows', async () => {
+  it('XL2. Given that re-routed export answers 202 `building` with 2,480 jobs, when the page shows, then the button reads "Building file…" and is off, the info banner reads "Building your Excel file, 2,480 jobs", and no "Too many jobs to export" banner shows', async () => {
     await growOne();
 
     const shownButton = button("Building file…");
@@ -697,7 +698,7 @@ describe("web export, a list that grew past 2,000 goes to the queue (B312, This 
     expect(shownButton?.disabled).toBe(true);
     expect(banner?.getAttribute("role")).toBe("status");
     expect(words(banner ?? document.createElement("p"))).toContain(
-      "Building your Excel file · 2,480 jobs",
+      "Building your Excel file, 2,480 jobs",
     );
     expect(bannerWith("Too many jobs to export")).toBeUndefined();
   });

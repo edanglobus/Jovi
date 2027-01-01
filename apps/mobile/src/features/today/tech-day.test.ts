@@ -55,11 +55,12 @@ vi.mock("../board", async () => ({
   ...(await vi.importActual<object>("../board/day-look")),
   boardBusinesses: () => [],
 }));
+vi.mock("../my-schedule/hooks/phone-reads", () => ({ readSavedJobWork: async () => null }));
 vi.mock("../my-schedule", async () => ({
+  ...(await vi.importActual<object>("../my-schedule/hooks/use-works")),
   ...(await vi.importActual<object>("../my-schedule/schedule-read")),
   hasScheduleRow: () => true,
   MyScheduleRow: () => null,
-  readSavedJobWork: async () => null,
   useMySchedule: () => read.schedule,
 }));
 vi.mock("../tech-job/hooks/use-close-outbox", () => ({ useCloseOutbox: () => ({ items: [] }) }));
@@ -167,7 +168,7 @@ describe("a tech's Today in the new look", () => {
     expect(cards(page)).toEqual([]);
     expect(page.parts("JobRow")[0]).toMatchObject({
       title: "No new offers now",
-      line: "They show when you're back online.",
+      line: "They show when you're online.",
     });
     expect(page.words()).not.toContain("Bax");
   });
@@ -180,14 +181,14 @@ describe("a tech's Today in the new look", () => {
     expect(page.words()).toContain("Bax");
   });
 
-  it("Given nothing to do and no offers, then no jobs ahead, by name; while offers are read, not yet", async () => {
+  it("Given nothing to do and no offers, then the small card; while offers are read, not yet", async () => {
     const answer = held();
     routes.routes.listMyOffers = answer.route;
     const page = await open(TodayPage);
     expect(page.words()).not.toContain("Bax");
     answer.answer(good({ offers: [] }));
     await settle();
-    expect(page.words()).toContain("No jobs ahead, Mike");
+    expect(page.words()).toContain("Ready for the next call");
     expect(page.words()).toContain("Bax");
   });
 

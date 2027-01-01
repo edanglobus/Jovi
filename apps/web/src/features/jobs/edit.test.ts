@@ -12,7 +12,9 @@ import { describe, expect, it } from "vitest";
 import {
   canEditJob,
   editBody,
+  editHead,
   editLengthChips,
+  messageLine,
   problemField,
   startEdit,
   withField,
@@ -98,13 +100,13 @@ describe("Web Edit job: who sees it", () => {
 });
 
 describe("Web Edit job: what is sent", () => {
-  it("Given the owner picks job type Lockout (30 min), when the Job card shows, then Length goes to that type's length (Other · 30 min)", () => {
+  it("Given the owner picks job type Lockout (30 min), when the Job card shows, then Length goes to that type's length (Other, 30 min)", () => {
     const draft = withJobType(startEdit(job()), LOCKOUT);
 
     const chips = editLengthChips(draft, job(), jobTypes);
 
     expect(chips.filter((chip) => chip.selected).map((chip) => chip.label)).toEqual([
-      "Other · 30 min",
+      "Other, 30 min",
     ]);
   });
 
@@ -168,5 +170,29 @@ describe("Web Edit job: what is sent", () => {
     const places = [problemField("durationMinutes"), problemField("scheduledAt")];
 
     expect(places).toEqual(["length", "startTime"]);
+  });
+});
+
+describe("Web Edit job in the new look (B959)", () => {
+  const head = (parts: Partial<JobDetail>) => editHead({ ...job(), ...parts } as JobDetail);
+  const customer = { name: "Grace Kim" } as JobDetail["customer"];
+
+  it("Given a customer and a tech, then the title says whose job and its number, and the line who has it", () => {
+    expect(head({ customer, number: 1003, techName: "Dana Stone" })).toEqual({
+      title: `Edit Grace Kim's job #${1003}`,
+      facts: "Dana has it",
+    });
+  });
+
+  it("Given no customer's name and no tech, then the number alone, and that nobody has it", () => {
+    const { title, facts } = head({ number: 1003, techName: null, status: "new" });
+    expect(title).toBe(`Edit job #${1003}`);
+    expect(facts).not.toContain("has it");
+  });
+
+  it("Given the owner's own job, then no message is promised; given a tech's, then their first name", () => {
+    const one = { ...job(), techId: DANI, techName: "Dana Stone" } as JobDetail;
+    expect(messageLine(one, DANI)).toBeNull();
+    expect(messageLine(one, null)).toBe("Dana gets a message when you save.");
   });
 });

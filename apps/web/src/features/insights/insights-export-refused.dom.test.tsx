@@ -1,5 +1,5 @@
 // Spec: agent-os/specs/2026-12-26-0010-insights-names-gone (B691): a refused export (its count, file, queue
-// or poll, or Export payroll) drops what the cards hold, as a refused read does. On the app's own query client;
+// or poll, or Export tech pay) drops what the cards hold, as a refused read does. On the app's own query client;
 // the API and the person are fakes. A card asked again waits, so a name on screen can only be the old one.
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -59,7 +59,7 @@ const holdsAny = () => shown().includes(NAME) || shown().includes(AMOUNT);
 const open = (at = "/insights") =>
   openPage({ month: InsightsPage, history: ArchivePage, compare: ComparePage, LinkProvider }, at);
 const pressExport = () => press(button("Export to Excel"));
-const pressPayroll = () => press(button("Export payroll"));
+const pressPayroll = () => press(button("Export tech pay"));
 /** More jobs than one instant file holds, so the export is queued. */
 const manyJobs = () =>
   ok({ items: [], nextCursor: null, totals: [{ businessId: A, jobs: 2480, amountCents: 1 }] });
@@ -113,7 +113,7 @@ async function pollFails(code: string) {
   return { held, before, answerCards };
 }
 
-/** Insights shows its names, then Export payroll is pressed and answers `code`. */
+/** Insights shows its names, then Export tech pay is pressed and answers `code`. */
 async function payrollFails(code: string) {
   await open();
   const held = holdsAll();
@@ -243,9 +243,9 @@ describe("a refused export", () => {
   });
 });
 
-describe("a refused Export payroll", () => {
+describe("a refused Export tech pay", () => {
   it.each(REFUSALS)(
-    "Given Insights shows a name, when Export payroll is refused with any of the three codes (`%s`), then the names leave and no file is saved",
+    "Given Insights shows a name, when Export tech pay is refused with any of the three codes (`%s`), then the names leave and no file is saved",
     async (code) => {
       const page = await payrollFails(code);
 
@@ -255,7 +255,7 @@ describe("a refused Export payroll", () => {
     },
   );
 
-  it("Pin: given Export payroll fails another way (500), then the names stay and no card is asked again", async () => {
+  it("Pin: given Export tech pay fails another way (500), then the names stay and no card is asked again", async () => {
     const { held, before } = await payrollFails("internal_error");
 
     expect(sentTo("exportTechPay")).toHaveLength(1);
@@ -308,7 +308,7 @@ describe("permissions", () => {
 
   it.each([
     ["Export to Excel", "searchJobs", pressExport],
-    ["Export payroll", "exportTechPay", pressPayroll],
+    ["Export tech pay", "exportTechPay", pressPayroll],
   ] as const)(
     "Given an export of business A is on its way and B is on screen, when A's export is refused, then B's names stay and B is not asked again, and back on A its old names don't show (%s)",
     async (_button, route, pressIt) => {

@@ -438,7 +438,7 @@ describe("after the invite (B290)", () => {
     expect(button("Back")).toBeUndefined();
     expect(text()).toContain("Did the message to Dani go out?");
     expect(text()).toContain("Dani Levi");
-    expect(text()).toMatch(/Waiting to join · works until Dec 2\d/);
+    expect(text()).toMatch(/Waiting to join, works until Dec 2\d/);
     expect(button(SEND)).toBeUndefined();
     expect(maybeField("Mobile phone")).toBeUndefined();
     expect(ways.texts.map(readText)).toEqual([
@@ -460,7 +460,7 @@ describe("after the invite (B290)", () => {
 
     await press(SEND);
 
-    await vi.waitFor(() => expect(text()).toContain("Waiting to join · works until Dec 29"));
+    await vi.waitFor(() => expect(text()).toContain("Waiting to join, works until Dec 29"));
   });
 
   it('Given the ready state, when "Copy the link" is pressed, then the link is copied and it reads "Copied"', async () => {

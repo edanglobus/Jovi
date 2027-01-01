@@ -64,7 +64,7 @@ function dayWord(start: string, now: Date, timeZone: string): string {
   }).format(new Date(`${day}T00:00:00Z`));
 }
 
-/** The drawer's When: "Today, 5:00–6:00 PM · about 1 hour". */
+/** The drawer's When: "Today, 5:00–6:00 PM, about 1 hour". */
 export const whenLine = (job: CalendarJob, now: Date, timeZone: string): string =>
   t("calendar.assign.whenLine", {
     day: dayWord(job.start, now, timeZone),
@@ -101,7 +101,7 @@ export interface PreviewBlock {
   startMinute: number;
   minutes: number;
   title: string;
-  /** "Dani · 5:00 PM · preview" or "Mike · 5:00 PM · overlaps". */
+  /** "Dani, 5:00 PM, preview" or "Mike, 5:00 PM, overlaps". */
   detail: string;
 }
 
@@ -130,10 +130,10 @@ export type BusyDialog = BusyText;
 export const busyDialog = busyText;
 
 // Spec: agent-os/specs/2026-12-18-1930-calendar-assign-header (B228)
-const DOT = " · ";
+const DOT = ", ";
 
 /**
- * The line above the drawer's title: "#11852 · Needs a tech · offered to 2", "#11838 · Accepted · Dani".
+ * The line above the drawer's title: "#11852, Needs a tech, offered to 2", "#11838, Accepted, Dani".
  * job is null while the free techs answer loads or after it fails: the status alone, as before.
  */
 export function headerLine(input: {
@@ -150,7 +150,7 @@ export function headerLine(input: {
   return parts.join(DOT);
 }
 
-/** The Customer row: "Jordan Patel · $95 quoted", either part alone, or null for no row. */
+/** The Customer row: "Jordan Patel, $95 quoted", either part alone, or null for no row. */
 export function customerLine(job: FreeTechsJob | null): string | null {
   if (!job) return null;
   const parts: string[] = [];

@@ -17,19 +17,26 @@ import {
   dayCardWords,
   dayCustomer,
   dayMoneyText,
+  dayOpensAt,
   dayOwnRowWords,
+  dayPercent,
+  dayPieces,
   dayRowWords,
   dayTech,
   dayTypeAndPlace,
   firstNameOf,
   formatDate,
   freeSpans,
+  JOB_STEPS,
+  type JobStep,
   lanes,
+  MINUTES_PER_DAY,
   type MovableStatus,
   nowLine,
   type OwnerDay,
   ownerDay,
-  placeBlock,
+  pieceColor,
+  placedJobs,
   STEP_LOOK,
   type StepColor,
   stepTextKey,
@@ -119,10 +126,20 @@ const stepTitle = (step: DayStep, worksAlone: boolean) =>
 export const isEmptyDay = ({ day, board }: DayOfBoard): boolean =>
   day.steps.length === 0 && board.totals.jobs === 0;
 
-/** What a job goes through, shown empty on a day with no jobs (B953). */
-const DAY_STEPS: readonly DayStep[] = ["needs_tech", "accepted", "on_the_way", "arrived", "done"];
+/** What every job goes through: always in the bar, light with no job (B953, B954). */
+const ALWAYS_SHOWN: readonly JobStep[] = [
+  "needs_tech",
+  "accepted",
+  "on_the_way",
+  "arrived",
+  "done",
+];
 const stepsShown = ({ steps }: OwnerDay): OwnerDay["steps"] =>
-  steps.length > 0 ? steps : DAY_STEPS.map((step) => ({ step, jobs: [] }));
+  JOB_STEPS.flatMap((step) => {
+    const standing = steps.find((one) => one.step === step);
+    if (standing) return [standing];
+    return step !== "late" && ALWAYS_SHOWN.includes(step) ? [{ step, jobs: [] }] : [];
+  });
 
 /** The day's steps as one bar; `only`: the one shown alone. */
 export const barParts = ({ day }: DayOfBoard, only: DayStep | null): StepBarPart[] =>
@@ -243,7 +260,7 @@ const wordsOf = ({ board, now }: DayOfBoard): DayRowOf => ({
 });
 
 const nameOnRow = (job: BoardJob, isMine: boolean) =>
-  isMine ? t("day.you") : dayTech(job, { personName });
+  isMine ? t("day.ownedByYou") : dayTech(job, { personName });
 
 function dayRow(one: DayJob, of: DayOfBoard): DayRow {
   const { job, step, isMine } = one;
@@ -283,7 +300,7 @@ function dayRow(one: DayJob, of: DayOfBoard): DayRow {
     cell: rowCell(one, of),
     phone: {
       ...dayRowWords(one, wordsOf(of)),
-      ...(isMine && !day.worksAlone && { mark: t("day.you") }),
+      ...(isMine && !day.worksAlone && { mark: t("day.ownedByYou") }),
     },
   };
 }
@@ -381,45 +398,14 @@ export interface TeamRow {
   bars: TeamDayBar[];
 }
 
-/** The hours beside the jobs: 8 AM to 6 PM, wider for a job or the time now outside them. */
-export function shownHours(
-  { board, now }: DayOfBoard,
-  calendar: Calendar | null,
-): { from: number; to: number } {
+/** The hour the day beside the jobs opens at; all 24 are there (B954). */
+export const opensAt = ({ board: { day, timeZone }, now }: DayOfBoard): number =>
+  dayOpensAt({ from: day, jobs: [], timeZone }, now);
+
+/** Percent of the 24 hours; null when the board is of another day than the clock. */
+export function nowPercent({ board, now }: DayOfBoard): number | null {
   const minute = nowLine(now, board.day, board.timeZone);
-  const spans = [
-    ...(minute === null ? [] : [[minute, minute] as const]),
-    ...placedJobs(board, calendar).map(
-      ({ startMinute, minutes }) => [startMinute, startMinute + minutes] as const,
-    ),
-  ];
-  return {
-    from: Math.min(8, ...spans.map(([start]) => Math.floor(start / 60))),
-    to: Math.min(24, Math.max(18, ...spans.map(([, end]) => Math.ceil(end / 60)))),
-  };
-}
-
-const DAY_MINUTES = 24 * 60;
-
-/** The calendar's jobs of this day by the business's clock, inside it. A canceled one takes nobody's time. */
-function placedJobs({ day, timeZone }: Board, calendar: Calendar | null) {
-  return (calendar?.jobs ?? []).flatMap((job) => {
-    const { startMinute, minutes } = placeBlock(job, day, timeZone);
-    if (job.status === "canceled" || startMinute < 0 || startMinute >= DAY_MINUTES) return [];
-    return [{ job, startMinute, minutes: Math.min(minutes, DAY_MINUTES - startMinute) }];
-  });
-}
-
-const percentOf = (minute: number, { from, to }: { from: number; to: number }) =>
-  ((minute - from * 60) / ((to - from) * 60)) * 100;
-
-/** Percent of the hours shown; null when the board is of another day than the clock. */
-export function nowPercent(
-  { board, now }: DayOfBoard,
-  hours: { from: number; to: number },
-): number | null {
-  const minute = nowLine(now, board.day, board.timeZone);
-  return minute === null ? null : percentOf(minute, hours);
+  return minute === null ? null : dayPercent(minute);
 }
 
 function teamLine(
@@ -436,16 +422,12 @@ function teamLine(
 }
 
 /** Everyone who takes jobs, the reader last, each with their day as pieces of one line. */
-export function teamRows(
-  of: DayOfBoard,
-  calendar: Calendar | null,
-  hours: { from: number; to: number },
-): TeamRow[] {
+export function teamRows(of: DayOfBoard, calendar: Calendar | null): TeamRow[] {
   const { board, day, can } = of;
   const late = new Set(
     day.steps.flatMap(({ jobs }) => jobs.filter((one) => one.late).map(({ job }) => job.id)),
   );
-  const placed = placedJobs(board, calendar);
+  const pieces = dayPieces(board, calendar, late);
   const isMe = ({ id }: TodayTech) => id === can.now.userId;
   const techs = [
     ...board.techs.filter((tech) => !isMe(tech)),
@@ -457,39 +439,18 @@ export function teamRows(
     shownName: isMe(tech) ? t("day.you") : firstNameOf(tech.name) || personName(tech.name),
     isMe: isMe(tech),
     ...teamLine(tech, of, isMe(tech)),
-    bars: placed
-      .filter(({ job }) => job.techId === tech.id)
-      .map(({ job, startMinute, minutes }) => ({
-        id: job.id,
-        start: percentOf(startMinute, hours),
-        width: (minutes / ((hours.to - hours.from) * 60)) * 100,
-        color: late.has(job.id) ? "late" : barColor(job.status),
-      })),
+    bars: pieces.filter(({ techId }) => techId === tech.id),
   }));
 }
 
-function barColor(status: BoardJob["status"]): StepColor {
-  if (status === "accepted" || status === "on_the_way" || status === "arrived") {
-    return STEP_LOOK[status].color;
-  }
-  return status === "done" ? "done" : "needsTech";
-}
-
 /** What is still free of the day of who works alone (B908). */
-const ownFree = (
-  { board, now }: DayOfBoard,
-  { jobs }: Calendar,
-  { from, to }: { from: number; to: number },
-) => freeSpans({ jobs, day: board.day, timeZone: board.timeZone, now }, from * 60, to * 60);
+const ownFree = ({ board, now }: DayOfBoard, { jobs }: Calendar) =>
+  freeSpans({ jobs, day: board.day, timeZone: board.timeZone, now }, 0, MINUTES_PER_DAY);
 
 /** "Free all day", "Free from 1:45 PM"; null: the day ends with a job. */
-export function ownFreeWords(
-  of: DayOfBoard,
-  calendar: Calendar,
-  hours: { from: number; to: number },
-): string | null {
-  const last = ownFree(of, calendar, hours).at(-1);
-  if (!last || last.startMinute + last.minutes < hours.to * 60) return null;
+export function ownFreeWords(of: DayOfBoard, calendar: Calendar): string | null {
+  const last = ownFree(of, calendar).at(-1);
+  if (!last || last.startMinute + last.minutes < MINUTES_PER_DAY) return null;
   return calendar.jobs.some(({ status }) => status !== "canceled")
     ? t("calendar.assign.freeFrom", { time: timeLabel(last.startMinute) })
     : t("calendar.assign.freeAllDay");
@@ -498,12 +459,8 @@ export function ownFreeWords(
 const HALF_HOUR = 30;
 
 /** The free hours still ahead, one by one: a press starts a job there. A short piece goes with the hour after it. */
-export const ownFreeHours = (
-  of: DayOfBoard,
-  calendar: Calendar,
-  hours: { from: number; to: number },
-): Omit<DayHoursSpot, "onPress">[] =>
-  ownFree(of, calendar, hours).flatMap(({ startMinute, minutes }) => {
+export const ownFreeHours = (of: DayOfBoard, calendar: Calendar): Omit<DayHoursSpot, "onPress">[] =>
+  ownFree(of, calendar).flatMap(({ startMinute, minutes }) => {
     const end = startMinute + minutes;
     const firstHour = Math.ceil((startMinute + HALF_HOUR) / 60) * 60;
     const starts = [startMinute];
@@ -534,7 +491,7 @@ export function ownHours(
     line: [job.customerName ? job.jobType.name : null, timeOf(job.start, board.timeZone)]
       .filter(Boolean)
       .join(", "),
-    color: barColor(job.status),
+    color: pieceColor(job.status),
     lane: beside.get(job.id) ?? { lane: 0, of: 1 },
   }));
 }

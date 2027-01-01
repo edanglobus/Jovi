@@ -194,7 +194,7 @@ export function saveName(picks: SearchPicks): string {
     picks.status ? statusLabel(picks.status).toLowerCase() : null,
   ]
     .filter((part): part is string => part !== null)
-    .join(" · ");
+    .join(", ");
 }
 
 /** The contract's longest name of a set. */
@@ -355,7 +355,7 @@ export function savedSetSummary(set: SavedFilter, techs: readonly TechPick[] | n
     picks.date ? summaryDate[picks.date]() : t("search.savedSets.anyTime"),
   ]
     .filter((part): part is string => part !== null)
-    .join(" · ");
+    .join(", ");
 }
 
 export interface SavedSetsView {

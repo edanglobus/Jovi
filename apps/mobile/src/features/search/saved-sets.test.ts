@@ -47,7 +47,7 @@ const picks = (parts: Partial<SearchPicks> = {}): SearchPicks => ({ ...noPicks()
 const savedSet = (parts: Partial<SavedFilter> = {}): SavedFilter => ({
   id: "0193b6a0-7c00-7000-8000-000000000301",
   businessId: BUSINESS,
-  name: "Dani · cash",
+  name: "Dani, cash",
   filters: {},
   updatedAt: "2026-12-15T10:00:00.000Z",
   ...parts,
@@ -117,50 +117,50 @@ describe("Saved sets sheet", () => {
       {
         id: "0193b6a0-7c00-7000-8000-000000000303",
         name: "Mike this week",
-        summary: "Tech: Mike · This week",
+        summary: "Tech: Mike, This week",
       },
       {
         id: "0193b6a0-7c00-7000-8000-000000000301",
         name: "Done cash",
-        summary: "Status: Done · Payment: Cash · Any time",
+        summary: "Status: Done, Payment: Cash, Any time",
       },
       {
         id: "0193b6a0-7c00-7000-8000-000000000302",
         name: "Dani",
-        summary: "Tech: Dani · Any time",
+        summary: "Tech: Dani, Any time",
       },
     ]);
   });
 
   it("given a saved set, when the sheet shows, then its line says what the sets are for", () => {
     expect(savedSetsView([savedSet({})], noPicks(), techs).subtitle).toBe(
-      "Filters you use often, one tap away.",
+      "Filters you use often, one press away.",
     );
   });
 
   it("given sets that aren't read yet or a read that failed, when the sheet shows, then it never says there are none", () => {
     expect(savedSetsView(null, noPicks(), techs).subtitle).toBe(
-      "Filters you use often, one tap away.",
+      "Filters you use often, one press away.",
     );
     expect(savedSetsView([], noPicks(), techs).subtitle).toBe(
       "None yet. Pick some filters, then save them here.",
     );
   });
 
-  it("given a set with tech Mike and this week, when its summary shows, then it reads “Tech: Mike · This week”", () => {
+  it("given a set with tech Mike and this week, when its summary shows, then it reads “Tech: Mike, This week”", () => {
     const set = savedSet({ filters: { techIds: [MIKE], date: "this_week" } });
 
     const summary = savedSetSummary(set, techs);
 
-    expect(summary).toBe("Tech: Mike · This week");
+    expect(summary).toBe("Tech: Mike, This week");
   });
 
-  it("given a set with status Done, payment Cash and no date, when its summary shows, then it reads “Status: Done · Payment: Cash · Any time”", () => {
+  it("given a set with status Done, payment Cash and no date, when its summary shows, then it reads “Status: Done, Payment: Cash, Any time”", () => {
     const set = savedSet({ filters: { statuses: ["done"], paymentMethods: ["cash"] } });
 
     const summary = savedSetSummary(set, techs);
 
-    expect(summary).toBe("Status: Done · Payment: Cash · Any time");
+    expect(summary).toBe("Status: Done, Payment: Cash, Any time");
   });
 
   it("given no saved sets, when the sheet shows, then only the title, subtitle and Save current filters show", () => {
@@ -228,7 +228,7 @@ describe("pick a set", () => {
     });
   });
 
-  it("given a set is picked, when the list shows, then the chips read “Filters · N” and one chip per pick, as picks made in the filter sheet", () => {
+  it("given a set is picked, when the list shows, then the chips read “Filters, N” and one chip per pick, as picks made in the filter sheet", () => {
     const set = savedSet({
       filters: { techIds: [DANI], paymentMethods: ["cash"], date: "this_month" },
     });
@@ -237,7 +237,7 @@ describe("pick a set", () => {
     const picked = picksOf(set, techs);
 
     expect(picked).toEqual(madeInSheet);
-    expect(filtersChip(picked)).toBe("Filters · 3");
+    expect(filtersChip(picked)).toBe("Filters, 3");
     expect(pickChips(picked, ctx)).toEqual(["November", "Dani", "Cash"]);
   });
 
@@ -290,10 +290,10 @@ describe("pick a set", () => {
 });
 
 describe("Save current filters", () => {
-  it("given picks Dani and Cash on the list, when Save current filters is pressed, then `saveFilters` is sent with name “Dani · cash” and those filters (date relative, not fixed dates), and the sheet lists the new set", async () => {
+  it("given picks Dani and Cash on the list, when Save current filters is pressed, then `saveFilters` is sent with name “Dani, cash” and those filters (date relative, not fixed dates), and the sheet lists the new set", async () => {
     const picked = picks({ tech: dani, payment: "cash" });
     const newSet = savedSet({
-      name: "Dani · cash",
+      name: "Dani, cash",
       filters: { techIds: [DANI], paymentMethods: ["cash"] },
     });
     // The fake API keeps the sets; the hook refetches them after a save.
@@ -309,20 +309,20 @@ describe("Save current filters", () => {
 
     expect(save).toHaveBeenNthCalledWith(1, {
       businessId: BUSINESS,
-      name: "Dani · cash",
+      name: "Dani, cash",
       filters: { techIds: [DANI], paymentMethods: ["cash"] },
     });
     expect(save).toHaveBeenNthCalledWith(2, {
       businessId: BUSINESS,
-      name: "Dani · cash · this month",
+      name: "Dani, cash, this month",
       filters: { techIds: [DANI], paymentMethods: ["cash"], date: "this_month" },
     });
     expect(shown).toEqual({ message: null, sheetOpen: true });
     expect(dated.message).toBeNull();
     expect(sheet.rows[0]).toEqual({
       id: newSet.id,
-      name: "Dani · cash",
-      summary: "Tech: Dani · Payment: Cash · Any time",
+      name: "Dani, cash",
+      summary: "Tech: Dani, Payment: Cash, Any time",
     });
   });
 
@@ -418,8 +418,8 @@ describe("odd characters in a saved filter's name (B595)", () => {
     const toggle = saveToggle(picked, []);
     await pressSaveCurrent({ ctx, picks: picked, save });
 
-    expect(save).toHaveBeenCalledWith(expect.objectContaining({ name: "Dani Reyes · cash" }));
-    expect(toggle?.label).toContain("Dani Reyes · cash");
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ name: "Dani Reyes, cash" }));
+    expect(toggle?.label).toContain("Dani Reyes, cash");
     expect(toggle?.label).not.toContain("\t");
   });
 });

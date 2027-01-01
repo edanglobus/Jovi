@@ -94,7 +94,7 @@ function PartLine({
   return (
     <CountRow
       title={name}
-      line={`${each} · ${payerName(part.paidBy, techName)}`}
+      line={`${each}, ${payerName(part.paidBy, techName)}`}
       count={part.count}
       disabled={disabled}
       onLess={() => onCount(-1)}

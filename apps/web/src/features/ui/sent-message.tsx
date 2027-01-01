@@ -54,6 +54,9 @@ export function Messages({ children }: { children: ReactNode }) {
   );
 }
 
+/** Says one thing that happened, wherever the person is, and takes it back; null outside the shell. */
+export const useSay = (): Shown | null => useContext(MessagesContext);
+
 export type Sent = {
   businessId: string;
   /** The customer's name; without one, the job's type. */

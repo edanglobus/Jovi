@@ -509,7 +509,7 @@ describe("compare page export to excel", () => {
     expect(shownFor).toEqual({ "no export.run": false, "no job.view_all": false });
   });
 
-  it('CE12. Given months 2026-11 and 2025-11, when Export to Excel is pressed, then `exportCompare` gets the business id and both months, and the banner reads "Downloaded 246 jobs · $31,370.00"', async () => {
+  it('CE12. Given months 2026-11 and 2025-11, when Export to Excel is pressed, then `exportCompare` gets the business id and both months, and the banner reads "Downloaded 246 jobs, $31,370.00"', async () => {
     auth.businesses = { [A]: OWNER };
     await open("/insights/compare?month=2026-11&with=2025-11");
 
@@ -517,7 +517,7 @@ describe("compare page export to excel", () => {
 
     expect(api.routes).toContain(exportCompare);
     expect(api.compared).toEqual([{ businessId: A, month: "2026-11", with: "2025-11" }]);
-    expect(bannerWith("Downloaded 246 jobs · $31,370.00")).toBeDefined();
+    expect(bannerWith("Downloaded 246 jobs, $31,370.00")).toBeDefined();
   });
 
   it('CE13. Given an export is running, when the page shows, then the button reads "Exporting…" and is off, and a second press starts no second run', async () => {

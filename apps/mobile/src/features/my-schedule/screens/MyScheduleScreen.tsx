@@ -7,7 +7,10 @@ import { useState } from "react";
 import { ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
-import { BackPage, ReadNote } from "../../shell";
+import { useIsNewLook } from "../../appearance";
+import { ThingCard } from "../../brand";
+import { BackPage, OfflineBar, ReadNote } from "../../shell";
+import { ScheduleDays, ScheduleLoading } from "../components/ScheduleDays";
 import { useMySchedule, useReminderSettings } from "../hooks/use-my-schedule";
 import {
   agendaGroups,
@@ -19,16 +22,25 @@ import {
   statusPill,
   todayLine,
 } from "../schedule";
+import { weekLine } from "../schedule-look";
 
 // ChoiceChips takes strings; this stands for "All businesses".
 const ALL = "all";
 
-export function MyScheduleScreen({
-  onOpenJob,
-}: {
-  onOpenJob: (businessId: string, jobId: string) => void;
-}) {
-  const { bottom } = useSafeAreaInsets();
+type OnOpenJob = (businessId: string, jobId: string) => void;
+
+export function MyScheduleScreen({ onOpenJob }: { onOpenJob: OnOpenJob }) {
+  const isNewLook = useIsNewLook();
+  const page = useSchedulePage();
+  return isNewLook ? (
+    <WeekPage page={page} onOpenJob={onOpenJob} />
+  ) : (
+    <AgendaPage page={page} onOpenJob={onOpenJob} />
+  );
+}
+
+/** What both looks show: the read, the picked business and the line on reminders. */
+function useSchedulePage() {
   const { schedule, earlier, state } = useMySchedule();
   const [businessId, setBusinessId] = useState<string | null>(null);
   const data = schedule.data;
@@ -50,6 +62,41 @@ export function MyScheduleScreen({
         settings,
       )
     : null;
+  return { schedule, data, earlier, businessId, setBusinessId, groups, chips, view, reminder };
+}
+
+type PageProps = { page: ReturnType<typeof useSchedulePage>; onOpenJob: OnOpenJob };
+
+/** The new look (B949). */
+function WeekPage({ page, onOpenJob }: PageProps) {
+  const { schedule, data, earlier, businessId, setBusinessId, view, reminder } = page;
+  const hasDays = data !== undefined && (view.chips || view.card !== "empty");
+  return (
+    <BackPage
+      title={t("mySchedule.title")}
+      {...(hasDays && { subtitle: weekLine(data, businessId) })}
+      parent={{ label: t("tabs.today"), href: "/today" }}
+    >
+      {hasDays ? (
+        <ScheduleDays
+          schedule={data}
+          earlier={earlier}
+          businessId={businessId}
+          onBusiness={setBusinessId}
+          note={view.offlineNote ? <OfflineBar /> : null}
+          reminder={reminder}
+          onOpen={(job) => onOpenJob(job.businessId, job.id)}
+        />
+      ) : (
+        <NoDays card={view.card} onRetry={() => void schedule.refetch()} />
+      )}
+    </BackPage>
+  );
+}
+
+function AgendaPage({ page, onOpenJob }: PageProps) {
+  const { schedule, data, businessId, setBusinessId, groups, chips, view, reminder } = page;
+  const { bottom } = useSafeAreaInsets();
   const note = view.offlineNote ? "offline" : view.card;
 
   const row = (job: ScheduleJob) => {
@@ -110,6 +157,22 @@ export function MyScheduleScreen({
       </ScrollView>
     </BackPage>
   );
+}
+
+/** The new look with no days to show: loading, nothing booked, or it didn't load. */
+function NoDays({
+  card,
+  onRetry,
+}: {
+  card: ReturnType<typeof scheduleView>["card"];
+  onRetry: () => void;
+}) {
+  if (card === "loading") return <ScheduleLoading />;
+  if (card === "empty")
+    return (
+      <ThingCard thing="done" title={t("mySchedule.empty")} body={t("mySchedule.emptyBody")} />
+    );
+  return card ? <ScheduleNote state={card} onRetry={onRetry} /> : null;
 }
 
 function ScheduleNote({

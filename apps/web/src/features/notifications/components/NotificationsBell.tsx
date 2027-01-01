@@ -2,12 +2,13 @@ import { NoticeBell } from "@jovi/ui/web";
 import { useEffect, useId, useRef, useState } from "react";
 import { t } from "../../../i18n";
 import { useUnread } from "../hooks/use-notifications";
-import { NotificationsPanel } from "./NotificationsPanel";
+import { usePanel } from "../hooks/use-panel";
 
 /** The toolbar bell (design 161:8593): opens the panel; Escape or a click outside closes it. */
 export function NotificationsBell({ isNewLook = false }: { isNewLook?: boolean }) {
   const [open, setOpen] = useState(false);
   const unread = useUnread();
+  const Panel = usePanel(open);
   const holder = useRef<HTMLDivElement>(null);
   const bell = useRef<HTMLButtonElement>(null);
   const panelId = useId();
@@ -38,11 +39,11 @@ export function NotificationsBell({ isNewLook = false }: { isNewLook?: boolean }
             ? { count: unread, words: t("notifications.news", { count: unread }) }
             : undefined
         }
-        panelId={open ? panelId : undefined}
+        panelId={open && Panel ? panelId : undefined}
         onPress={() => setOpen((was) => !was)}
       />
-      {open ? (
-        <NotificationsPanel id={panelId} isNewLook={isNewLook} onClose={() => setOpen(false)} />
+      {open && Panel ? (
+        <Panel id={panelId} isNewLook={isNewLook} onClose={() => setOpen(false)} />
       ) : null}
     </div>
   );

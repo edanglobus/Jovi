@@ -174,11 +174,11 @@ describe("review request email on the queue, on a real database (B201)", () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({
       to: "maria@example.com",
-      subject: "How did Lock Pros do?",
+      subject: "How did it go with Dani?",
       senderName: "Lock Pros",
       idempotencyKey: expect.stringMatching(new RegExp(`^review-request-${s.jobId}-[0-9a-f]{16}$`)),
     });
-    expect(sent[0]?.text.startsWith("Thanks again for choosing Lock Pros.")).toBe(true);
+    expect(sent[0]?.text).toContain("Thanks for choosing Lock Pros.");
     expect(sent[0]?.text).toContain(
       "https://search.google.com/local/writereview?placeid=ChIJabc-123_x",
     );

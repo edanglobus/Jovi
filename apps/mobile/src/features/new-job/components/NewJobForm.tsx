@@ -1,16 +1,17 @@
 // New job (design/v4/new-job-any-order/phone.png): what the caller says, in any order, in a sheet with the main
 // button under it. It knows no route, no list of businesses and no role: `form` says what to show.
 // Spec: agent-os/specs/2026-12-27-1120-new-job-any-order. Logic: ../hooks/use-new-job.ts
-import type { MissingPart } from "@jovi/shared";
+import { firstNameOf, type MissingPart } from "@jovi/shared";
 import { NewGroups, SheetPage, space } from "@jovi/ui";
 import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from "react";
-import { type ScrollView, View } from "react-native";
+import { Keyboard, type ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useIsNewLook } from "../../appearance";
 import { draftWords } from "../draft-saver";
 import type { NewJobForm as Form } from "../hooks/use-new-job";
-import { techRows } from "../who";
+import { openJobText } from "../open-job";
+import { techRows, whoCard } from "../who";
 import { BusyDialog } from "./BusyDialog";
 import { CustomerRows, type FieldRef } from "./CustomerRows";
 import { JobTypeRow } from "./JobTypeRow";
@@ -27,9 +28,22 @@ import { WhenRow } from "./WhenRow";
 import { WhoCard } from "./WhoCard";
 import { useWhoPart } from "./WhoIsIt";
 
-function HasOpenJob({ form }: { form: Pick<Form, "openJob" | "customer"> }) {
-  if (!form.openJob) return null;
-  const name = form.customer?.name ?? t("newJob.openJob.someone");
+function HasOpenJob({ form }: { form: Pick<Form, "openJob" | "customer" | "nextJobAt" | "zone"> }) {
+  const someone = t("newJob.openJob.someone");
+  const name = form.customer?.name ?? someone;
+  const { nextJobAt, zone } = form;
+  if (!form.openJob) {
+    return nextJobAt && zone.timeZone ? (
+      <OpenJobWarning
+        title={openJobText(
+          firstNameOf(form.customer?.name) || someone,
+          nextJobAt,
+          new Date(),
+          zone.timeZone,
+        )}
+      />
+    ) : null;
+  }
   return (
     <OpenJobWarning title={t("newJob.openJob.title", { name })} body={t("newJob.openJob.body")} />
   );
@@ -96,7 +110,7 @@ export function NewJobForm({
       case "time":
         return form.showProblems();
       case "who":
-        return goTo("who");
+        return isNewLook ? setSheet("techs") : goTo("who");
     }
   };
   // The job is made, or nothing is typed: there is nothing to ask.
@@ -139,7 +153,7 @@ export function NewJobForm({
         bottomInset={bottom}
       >
         {draft && who && isNewLook ? (
-          <>
+          <Lockable isLocked={form.sending}>
             {businessRow}
             <NewLookParts
               form={form}
@@ -150,9 +164,9 @@ export function NewJobForm({
               mark={mark}
               warning={<HasOpenJob form={form} />}
               onAllTypes={() => setSheet("types")}
-              onAllTechs={() => setSheet("techs")}
+              onWho={() => setSheet("techs")}
             />
-          </>
+          </Lockable>
         ) : null}
         {draft && who && !isNewLook ? (
           <>
@@ -182,6 +196,8 @@ export function NewJobForm({
       <TechsSheet
         open={sheet === "techs"}
         rows={who ? techRows(who) : []}
+        {...(isNewLook &&
+          who && { choices: whoCard(who, form.techsLoading), onChoose: form.choose })}
         onTap={form.tapTech}
         onClose={closeSheet}
       />
@@ -196,5 +212,14 @@ export function NewJobForm({
   );
 }
 
+/** What is sent can't change on its way; if it fails, all of it is still here. */
+function Lockable({ isLocked, children }: { isLocked: boolean; children: ReactNode }) {
+  useEffect(() => {
+    if (isLocked) Keyboard.dismiss();
+  }, [isLocked]);
+  return <View style={isLocked ? LOCKED : PARTS}>{children}</View>;
+}
+
 /** The gap between the parts of a SheetPage. */
 const PARTS = { gap: space.lg } as const;
+const LOCKED = { ...PARTS, opacity: 0.5, pointerEvents: "none" } as const;

@@ -58,10 +58,10 @@ const AFTER = {
 };
 
 describe("job drawer correction", () => {
-  it("Given a done job and the owner holds job.change_amount_after_close, when its drawer opens, then the Money card shows Closed <date> by <tech> · <method>, Customer paid, Parts, Tech share <percent>% and <tech> gets", () => {
+  it("Given a done job and the owner holds job.change_amount_after_close, when its drawer opens, then the Money card shows Closed <date> by <tech>, <method>, Customer paid, Parts, Tech share <percent>% and <tech> gets", () => {
     expect(showsCorrection(job(), ["job.view_all", "job.change_amount_after_close"])).toBe(true);
     expect(moneyCard(job(), preview(), CHICAGO)).toEqual({
-      closed: "Closed Dec 12, 12:30 PM by Dani · Cash",
+      closed: "Closed Dec 12, 12:30 PM by Dani, Cash",
       lines: [
         { kind: "paid", label: "Customer paid", value: "$420.00" },
         { kind: "parts", label: "Parts", value: "$60.00" },

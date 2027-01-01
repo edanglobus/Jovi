@@ -94,7 +94,7 @@ export const StackedNumbers: StoryObj = {
         columns={MONTHS.map((label, index) => ({
           id: label,
           label,
-          title: `${label} · Came back ${CAME_BACK[index]} · New ${NEW[index]}`,
+          title: `${label}, Came back ${CAME_BACK[index]}, New ${NEW[index]}`,
           top: label === "Dec",
           bars: [
             {

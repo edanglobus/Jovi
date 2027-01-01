@@ -3,9 +3,13 @@
 import type { Calendar } from "../contract/jobs";
 import { businessClock, nowLine, placeBlock } from "./calendar";
 
-/** Hours shown when no job is earlier or later (design: 8 AM to 8 PM). */
-const FIRST_HOUR = 8;
-const LAST_HOUR = 20;
+/** A day is drawn from midnight to midnight, as in any calendar (B954). What shows it scrolls. */
+export const GRID_HOURS = { from: 0, to: 24 } as const;
+
+/** Where a day with no jobs opens. */
+const QUIET_HOUR = 8;
+/** What was there just before now stays in view. */
+const HOURS_BEFORE_NOW = 2;
 
 /** One day of the days that were read: the week line and the day come from one read. */
 export function calendarDay(week: Calendar, day: string): Calendar {
@@ -14,24 +18,14 @@ export function calendarDay(week: Calendar, day: string): Calendar {
   return { ...week, from: day, days: 1, jobs };
 }
 
-/**
- * The Day grid's hours: 8 AM to 8 PM, widened to the whole hour of any job outside them. Today they also
- * hold the current hour and the next one, so a late evening has its line and room to add a job.
- * `leastMinutes`: how tall a short job is drawn, so the last one is not cut.
- */
-export function gridHours(
-  calendar: Calendar,
+/** The hour at the top when a day opens: a little before now, on another day its first job. */
+export function dayOpensAt(
+  { from: day, jobs, timeZone }: Pick<Calendar, "from" | "jobs" | "timeZone">,
   now: Date,
-  leastMinutes = 0,
-): { from: number; to: number } {
-  const minute = nowLine(now, calendar.from, calendar.timeZone);
-  const hour = minute === null ? null : Math.floor(minute / 60);
-  let from = Math.min(FIRST_HOUR, hour ?? FIRST_HOUR);
-  let to = Math.max(LAST_HOUR, (hour ?? 0) + 2);
-  for (const job of calendar.jobs) {
-    const block = placeBlock(job, calendar.from, calendar.timeZone);
-    from = Math.min(from, Math.floor(block.startMinute / 60));
-    to = Math.max(to, Math.ceil((block.startMinute + Math.max(block.minutes, leastMinutes)) / 60));
-  }
-  return { from: Math.max(0, from), to: Math.min(24, to) };
+): number {
+  const minute = nowLine(now, day, timeZone);
+  if (minute !== null) return Math.max(GRID_HOURS.from, Math.floor(minute / 60) - HOURS_BEFORE_NOW);
+  const starts = jobs.map((job) => placeBlock(job, day, timeZone).startMinute);
+  const first = starts.length > 0 ? Math.min(...starts) : QUIET_HOUR * 60;
+  return Math.max(GRID_HOURS.from, Math.floor(first / 60));
 }

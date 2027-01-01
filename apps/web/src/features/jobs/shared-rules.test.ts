@@ -16,7 +16,7 @@ vi.mock("@jovi/shared", async (load) => {
   return {
     ...real,
     ...watched("waitsForTech"),
-    ...watched("freeFirst"),
+    ...watched("soonestFirst"),
     ...watched("freeToOffer"),
     ...watched("refusedTechIds"),
   };
@@ -45,7 +45,7 @@ it("Given the web's job panel, then it uses the shared rules", () => {
 
   expect(vi.isMockFunction(shared.waitsForTech), "shared has waitsForTech").toBe(true);
   expect(shared.waitsForTech).toHaveBeenCalled();
-  expect(shared.freeFirst).toHaveBeenCalled();
+  expect(shared.soonestFirst).toHaveBeenCalled();
   expect(shared.freeToOffer).toHaveBeenCalled();
   expect(shared.refusedTechIds).toHaveBeenCalled();
 });

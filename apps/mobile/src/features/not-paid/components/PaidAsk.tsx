@@ -1,14 +1,11 @@
 // Mark paid in the new look (design/v4/servlex-look 9 "Closing a job", 32 "They paid me"): one question at a time, and a
 // press is the answer. Who has the money is asked only when the tech may have it. Another price has its own page.
-import { type PaymentMethod, pickMethod, pickPaidTo } from "@jovi/shared";
+import { PAY_WAYS, type PaymentMethod, pickMethod, pickPaidTo } from "@jovi/shared";
 import { AnswerTiles, Button, FormNote, TextLink } from "@jovi/ui";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
 import type { useMarkJobPaid } from "../hooks/use-mark-job-paid";
-
-/** The order of every question about paying. */
-export const WAYS = ["cash", "card", "zelle", "check", "venmo"] as const;
 
 interface PaidAskProps {
   paid: ReturnType<typeof useMarkJobPaid>;
@@ -51,7 +48,7 @@ export function PaidAsk({ paid, techName, asksWho, canSend, onMore }: PaidAskPro
       ) : (
         <AnswerTiles
           label={t("close.method")}
-          answers={WAYS.map((id) => ({ id, label: t(`close.method.${id}`) }))}
+          answers={PAY_WAYS.map((id) => ({ id, label: t(`close.method.${id}`) }))}
           disabled={isOff}
           working={busy ? draft.paymentMethod : null}
           onAnswer={answer}

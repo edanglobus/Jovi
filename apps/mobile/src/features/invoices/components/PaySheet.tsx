@@ -1,12 +1,9 @@
 // "How did Sarah pay $469.81?" (B936, design/v4/servlex-look 32, "They paid me"): a press on how is the answer.
-import type { PaymentMethod } from "@jovi/shared";
+import { PAY_WAYS, type PaymentMethod } from "@jovi/shared";
 import { AnswerTiles, FormNote } from "@jovi/ui";
 import { t } from "../../../i18n";
 import { BottomSheet } from "../../shell";
 import { payAsk } from "../invoice-look";
-
-/** The order of every question about paying. */
-const WAYS = ["cash", "card", "zelle", "check", "venmo"] as const satisfies PaymentMethod[];
 
 export function PaySheet({
   name,
@@ -45,9 +42,9 @@ export function PaySheet({
       ) : null}
       <AnswerTiles
         label={t("invoices.howPaid")}
-        answers={WAYS.map((id) => ({ id, label: t(`close.method.${id}`) }))}
+        answers={PAY_WAYS.map((id) => ({ id, label: t(`close.method.${id}`) }))}
         disabled={isBusy || !canSend}
-        working={isBusy ? (WAYS.find((way) => way === working) ?? null) : null}
+        working={isBusy ? (PAY_WAYS.find((way) => way === working) ?? null) : null}
         onAnswer={onAnswer}
       />
     </BottomSheet>

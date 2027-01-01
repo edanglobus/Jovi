@@ -3,6 +3,7 @@
 
 import { foundPart, type StepColor } from "@jovi/shared";
 import { Text, useWindowDimensions, View, type ViewProps } from "react-native";
+import type { IconName } from "../icons/names";
 import { useColors } from "../look";
 import { Avatar } from "./Avatar";
 import { FoundText } from "./FoundText";
@@ -30,6 +31,8 @@ export type JobRowProps = {
         topColor?: StepColor | undefined;
         under?: string;
         underColor?: StepColor | undefined;
+        /** In place of words: a clock on what waits. Silent, so the words say it too. */
+        icon?: IconName;
       }
     | undefined;
   /** With `end`: an arrow after it, for a row that leads to a list of its own. */
@@ -41,7 +44,11 @@ export type JobRowProps = {
     | { label: string; spoken: string; onPress: () => void; busy?: string; disabled?: boolean }
     | undefined;
   onPress?: (() => void) | undefined;
-  /** Buttons behind the row, up to three: a swipe shows them, and a screen reader has them as actions. */
+  /** Blue for a moment: the job just sent, where it stands now. */
+  isLit?: boolean | undefined;
+  /** One of several to choose: a square before the words, and the whole row is its box. No `action` or `swipe` then. */
+  checked?: boolean | undefined;
+  /** Buttons behind the row, up to two: a swipe shows them, and a screen reader has them as actions. */
   swipe?: readonly SwipeAction[];
   /** The one next step, on a swipe the other way. All the way does it. */
   forward?: SwipeForward | undefined;
@@ -52,11 +59,22 @@ export type JobRowProps = {
 
 /** The least room for the words beside the end, at normal text. */
 const WORDS = 150;
+/** With money and a button after them on one line, as the phone is not wider. */
+const WORDS_BY_MONEY = 100;
 
-function End({ top, topColor, under, underColor }: NonNullable<JobRowProps["end"]>) {
-  const { step, text } = useColors();
+const basisOf = (amount: string | undefined, fontScale: number) => ({
+  flexBasis: (amount ? WORDS_BY_MONEY : WORDS) * fontScale,
+});
+
+function End({ top, topColor, under, underColor, icon }: NonNullable<JobRowProps["end"]>) {
+  const { fg, step, text } = useColors();
   return (
     <View className="ms-auto shrink-0 items-end">
+      {icon ? (
+        <View aria-hidden>
+          <Icon name={icon} size={18} color={fg.icon} />
+        </View>
+      ) : null}
       {top ? (
         <Text
           className="font-sans text-body tabular-nums"
@@ -98,13 +116,48 @@ const spokenActions = (swipe: readonly SwipeAction[]): SpokenActions =>
           swipe.find(({ id }) => id === nativeEvent.actionName)?.onPress(),
       };
 
-export function JobRow({ swipe = [], forward, isPeeking, onSwiped, ...row }: JobRowProps) {
+export function JobRow({
+  swipe = [],
+  forward,
+  isPeeking,
+  onSwiped,
+  isLit = false,
+  checked,
+  ...row
+}: JobRowProps) {
+  if (checked !== undefined) return <ChosenRow {...row} checked={checked} />;
   // The row's own button does the same step already.
   const spoken = forward && !row.action ? [forward, ...swipe] : swipe;
   return (
     <SwipeRow actions={swipe} {...{ forward, isPeeking, onSwiped }}>
-      <Row {...row} spoken={spokenActions(spoken)} />
+      <View className={isLit ? "bg-bg-brand-selected" : ""}>
+        <Row {...row} spoken={spokenActions(spoken)} />
+      </View>
     </SwipeRow>
+  );
+}
+
+function ChosenRow({ checked, onPress, ...row }: JobRowProps & { checked: boolean }) {
+  const { text } = useColors();
+  const { title, line, end } = row;
+  return (
+    <DimmingPressable
+      role="checkbox"
+      aria-checked={checked}
+      aria-label={[title, line, end?.top, end?.under].filter(Boolean).join(", ")}
+      onPress={onPress}
+      className={`flex-row items-center ps-4 ${checked ? "bg-bg-brand-selected" : ""}`}
+    >
+      <View
+        aria-hidden
+        className={`size-5 shrink-0 items-center justify-center rounded-[5px] border ${checked ? "border-fg-brand bg-fg-brand" : "border-border-strong bg-bg-surface"}`}
+      >
+        {checked ? <Icon name="check" size={14} color={text.onAction} /> : null}
+      </View>
+      <View className="min-w-0 flex-1" aria-hidden>
+        <Row {...row} spoken={{}} />
+      </View>
+    </DimmingPressable>
   );
 }
 
@@ -195,11 +248,14 @@ function Row({
   action,
   onPress,
   spoken,
-}: Omit<JobRowProps, "swipe" | "forward" | "isPeeking" | "onSwiped"> & { spoken: SpokenActions }) {
+}: Omit<JobRowProps, "swipe" | "forward" | "isPeeking" | "onSwiped" | "isLit" | "checked"> & {
+  spoken: SpokenActions;
+}) {
   const { fontScale } = useWindowDimensions();
   const words = (
     <Start {...{ title, avatar, mark, line, lineColor, typed, note }} hasAction={!!action} />
   );
+  const basis = basisOf(amount, fontScale);
   const inside = "min-h-15 flex-row flex-wrap content-center items-center gap-x-3 px-4 py-2.5";
   if (action) {
     // A button inside a button can't be reached by VoiceOver, so they stand side by side.
@@ -212,17 +268,12 @@ function Row({
             aria-label={[title, mark, line, note, amount].filter(Boolean).join(", ")}
             onPress={onPress}
             className="min-w-0 shrink grow"
-            style={{ flexBasis: WORDS * fontScale }}
+            style={basis}
           >
             {words}
           </DimmingPressable>
         ) : (
-          <View
-            {...spoken}
-            accessible
-            className="min-w-0 shrink grow"
-            style={{ flexBasis: WORDS * fontScale }}
-          >
+          <View {...spoken} accessible className="min-w-0 shrink grow" style={basis}>
             {words}
           </View>
         )}
@@ -230,7 +281,7 @@ function Row({
           <Text
             // The row's own button says it.
             aria-hidden={onPress !== undefined}
-            className="ms-auto shrink-0 font-sans text-body tabular-nums text-text-primary"
+            className="ms-auto shrink-0 font-sans text-body font-[600] tabular-nums text-text-primary"
           >
             {amount}
           </Text>

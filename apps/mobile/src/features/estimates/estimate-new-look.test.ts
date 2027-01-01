@@ -117,9 +117,9 @@ describe("a draft", () => {
       ["Tax 8.25%", "$35.81"],
       ["Total", "$469.81"],
     ]);
-    expect(page.field("Good for, in days")?.hint).toBe("Good until Jan 21, 2027");
+    expect(page.field("Good for how many days")?.hint).toBe("Good until Jan 21, 2027");
     expect(goesTo(page)).toBe(EMAIL);
-    expect(page.field("Tax, in percent")?.value).toBe("8.25%");
+    expect(page.field("Tax")?.value).toBe("8.25%");
     expect(page.field("Note to Sarah")?.value).toBe("Old locks taken away.");
     await page.press("Send to Sarah");
     expect(page.parts("Dialog")[0]?.title).toBe("Send E-1007 for $469.81?");
@@ -144,10 +144,9 @@ describe("a sent one", () => {
 
     expect(head(page)).toEqual({ title: "Sarah Miller", line: "Estimate E-1007, Lock change" });
     expect(page.parts("AmountCard")[0]?.amount).toBe("$469.81");
-    expect(page.parts("StepLine")[0]).toMatchObject({
-      passed: 1,
-      label: "Sent Dec 22, Their answer Good until Jan 21, 2027",
-    });
+    expect(page.text()).toContain("Waiting for Sarah's answer");
+    expect(page.text()).toContain("Sent Dec 22, good until Jan 21, 2027");
+    expect(page.parts("StepLine")).toEqual([]);
     expect(page.rows().slice(0, 4)).toMatchObject([
       { title: "Rekey cylinder", line: "2 × $45.00", end: "$90.00" },
       { title: "Smart lock" },

@@ -73,11 +73,11 @@ export const jobsBody = (ask: {
 export const nameText = ({ name, company }: Pick<CustomerListItem, "name" | "company">): string =>
   name ?? company ?? t("customers.noName");
 
-const dayOf = (at: Date, timeZone: string) => businessClock(at, timeZone).day;
-const yearOf = (at: Date, timeZone: string) => dayOf(at, timeZone).slice(0, 4);
+export const zoneDay = (at: Date, timeZone: string): string => businessClock(at, timeZone).day;
+const yearOf = (at: Date, timeZone: string) => zoneDay(at, timeZone).slice(0, 4);
 
 /** "Dec 15" in the business time zone, whatever the browser's; with the year when it is not this one. */
-const shortDate = (at: string, timeZone: string, now: Date): string =>
+export const shortDate = (at: string, timeZone: string, now: Date): string =>
   new Intl.DateTimeFormat(DEFAULT_LOCALE, {
     timeZone,
     month: "short",
@@ -87,7 +87,7 @@ const shortDate = (at: string, timeZone: string, now: Date): string =>
 
 /** "Today", or "Dec 15", in the business time zone. */
 const dayText = (at: string, timeZone: string, now: Date): string =>
-  dayOf(new Date(at), timeZone) === dayOf(now, timeZone)
+  zoneDay(new Date(at), timeZone) === zoneDay(now, timeZone)
     ? t("customers.today")
     : shortDate(at, timeZone, now);
 
@@ -107,7 +107,7 @@ export const lastJobText = (
     ? { top: dayText(lastJob.start, timeZone, now), bottom: lastJob.jobType }
     : { top: t("customers.none") };
 
-/** A card's line: "Dec 15 · Rekey · 6 jobs", or "6 jobs". */
+/** A card's line: "Dec 15, Rekey, 6 jobs", or "6 jobs". */
 export function cardLine(customer: CustomerListItem, timeZone: string, now: Date): string {
   const { lastJob, pastJobCount } = customer;
   const jobs = t("customers.jobs", { count: pastJobCount });
@@ -155,6 +155,14 @@ export function jobTotals(
   return { jobs: totals?.jobs ?? 0, spentCents: (totals && paidCents(totals)) ?? 0 };
 }
 
+/** What New job starts with. */
+export const newJobFor = ({ businessId, phone, name, lastAddress }: DrawerCustomer) => ({
+  businessId,
+  phone,
+  name,
+  address: lastAddress,
+});
+
 /** "New job for Sarah" */
 export const newJobText = ({
   name,
@@ -190,13 +198,13 @@ export function statsOf(
   ];
 }
 
-/** "1042 · Dec 17 · Dani" with its number sign; a job with no tech says so. */
+/** "1042, Dec 17, Dani" with its number sign; a job with no tech says so. */
 export const jobLine = (job: JobListItem, timeZone: string, now: Date): string =>
   t("customers.drawer.jobLine", {
     number: job.number,
     date: [shortDate(job.start, timeZone, now), originalText(job, timeZone)]
       .filter((part) => part !== null)
-      .join(" · "),
+      .join(", "),
     tech: job.techId ? personName(job.techName) : (job.techName ?? t("customers.drawer.noTech")),
   });
 

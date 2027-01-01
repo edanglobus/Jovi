@@ -75,6 +75,7 @@ function setup(links = { secret: SECRET, publicApiUrl: PUBLIC_API_URL }) {
         number: 7,
         totalCents: toCents(120),
         paid: false,
+        jobAddress: "4 Center St, Springfield, NJ 07081",
         pdf: new Uint8Array([1]),
       });
       const message = sent.at(-1);

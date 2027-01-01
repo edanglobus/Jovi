@@ -177,8 +177,8 @@ select is(
   (select outcomes from owner_not_arrived)
     || array[pg_temp.preview('c4') ->> 'outcome', pg_temp.preview('c5') ->> 'outcome',
              pg_temp.preview('c6') ->> 'outcome', pg_temp.preview('c7') ->> 'outcome'],
-  array['illegal', 'illegal', 'illegal', 'illegal', 'illegal', 'illegal'],
-  'Given a job that is not arrived (new, offered, accepted, on the way, done, canceled), when the preview is asked, then the answer is illegal'
+  array['illegal', 'illegal', 'ready', 'ready', 'illegal', 'illegal'],
+  'Given the tech''s job that is accepted or on the way, when the preview is asked, then it is ready (B962); new, offered, done and canceled answer illegal'
 );
 
 -- Permissions

@@ -112,7 +112,7 @@ function techOf(job: JobsTableRow, { me, worksAlone }: ListLook): PickRow["tech"
   const isMe = job.techId !== null && job.techId === me;
   // Alone, only who did it before is worth a name.
   if (name === null || (worksAlone && isMe)) return null;
-  return { name, shownName: isMe ? t("day.you") : firstNameOf(job.techName) || name };
+  return { name, shownName: isMe ? t("day.ownedByYou") : firstNameOf(job.techName) || name };
 }
 
 /** A button stands at the row's end, so what is owed or the time goes in the line. Null with no button. */
@@ -142,7 +142,7 @@ function phoneWords(
     job.customerName ? job.jobType.name : null,
   ];
   return {
-    ...(isMine && { mark: t("day.you") }),
+    ...(isMine && { mark: t("day.ownedByYou") }),
     ...(wordsBesideButton(row, work) ?? {
       line: said([
         ...work,

@@ -160,7 +160,14 @@ export type OnTheWayFacts =
       outcome: "send";
       to: string;
       techName: string | null;
+      customerName: string | null;
+      title: string;
+      jobAddress: string | null;
+      /** When it was planned for; null: no set time. */
+      scheduledAt: string | null;
+      timeZone: string;
       name: string;
+      phone: string | null;
       address: PostalAddress | null;
       suppressed: boolean;
       logoId: string | null;
@@ -174,7 +181,9 @@ export type ReceiptFacts =
       to: string;
       /** The hash of `to`, for the link. Personal data: never log it. */
       inbox: string;
+      customerName: string | null;
       name: string;
+      phone: string | null;
       address: PostalAddress | null;
       suppressed: boolean;
       number: number;
@@ -182,6 +191,7 @@ export type ReceiptFacts =
       /** Before tax. */
       amountCents: Cents;
       taxCents: Cents;
+      paymentMethod: PaymentMethod | null;
       closedAt: string;
       timeZone: string;
       logoId: string | null;
@@ -301,7 +311,10 @@ export type ReviewRequestFacts =
   | {
       outcome: "send";
       to: string;
+      customerName: string | null;
+      techName: string | null;
       name: string;
+      phone: string | null;
       address: PostalAddress | null;
       suppressed: boolean;
       placeId: string;

@@ -4,6 +4,7 @@ import {
   type BoardJob,
   type Cents,
   DEFAULT_LOCALE,
+  firstNameOf,
   formatDate,
   formatDay,
   formatMoney,
@@ -14,6 +15,12 @@ import {
   spanOf,
 } from "@jovi/shared";
 import { t } from "../../i18n";
+
+/** "Call Grace", of a job's customer in a list. */
+export const callLabel = (customerName: string | null | undefined): string => {
+  const name = firstNameOf(customerName);
+  return name ? t("day.callName", { name }) : t("day.callCustomer");
+};
 
 export const commas = (parts: readonly (string | null)[]): string =>
   parts.filter((part) => part !== null).join(", ");

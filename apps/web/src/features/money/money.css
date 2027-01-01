@@ -6,18 +6,6 @@
   container-type: inline-size;
 }
 
-.money-sides {
-  display: grid;
-  gap: 24px 16px;
-}
-
-@container (min-width: 720px) {
-  .money-sides {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-  }
-}
-
 /* A wide window (B952): what is open now, and beside it what is settled, which scrolls by itself. */
 .money-now {
   display: grid;
@@ -52,21 +40,13 @@
 }
 
 .money-amount {
+  font-size: 14px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
-.money-even {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  margin-block-start: 8px;
-}
-
-.money-even h2 {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 400;
-  color: var(--color-text-secondary);
+.money-more {
+  margin: 8px 0 0;
 }
 
 .money-tabs {

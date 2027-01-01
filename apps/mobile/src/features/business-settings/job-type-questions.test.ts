@@ -85,8 +85,8 @@ describe("What to ask (B751)", () => {
     const { page } = await openSheet();
 
     expect(page.words()).toContain("What to ask");
-    expect(lineOf(page, "Brand")).toBe("Text · Required");
-    expect(lineOf(page, "Unit")).toBe("Pick one: Window, Central · Optional");
+    expect(lineOf(page, "Brand")).toBe("Text, Required");
+    expect(lineOf(page, "Unit")).toBe("Pick one: Window, Central, Optional");
     expect(question(page)).toBeUndefined();
   });
 

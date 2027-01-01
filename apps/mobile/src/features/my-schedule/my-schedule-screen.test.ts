@@ -103,8 +103,8 @@ describe("My schedule", () => {
 
     const days = page.parts("GroupCard").map(({ title, count }) => [title, String(count)[0]]);
     expect(days).toEqual([
-      ["Today · Tue, Dec 15", "2"],
-      ["Tomorrow · Wed, Dec 16", "1"],
+      ["Today, Tue, Dec 15", "2"],
+      ["Tomorrow, Wed, Dec 16", "1"],
     ]);
     expect(page.canPress("Today")).toBe(true);
     expect(plain(page.text())).toContain("2 to do today, next at 2:00 PM");
@@ -181,8 +181,8 @@ describe("My schedule", () => {
     const picked = page.text();
     await page.pick("Fast Fix");
 
-    expect(chips).toEqual(["All businesses · 2", "Bright Home", "Fast Fix"]);
-    expect(picked).toContain("Tomorrow · Wed, Dec 16");
+    expect(chips).toEqual(["All businesses, 2", "Bright Home", "Fast Fix"]);
+    expect(picked).toContain("Tomorrow, Wed, Dec 16");
     expect(page.words()).toContain("Nothing booked for these days");
     expect(page.text()).not.toContain("Car lockout");
     expect(page.chips()).toEqual(chips);
@@ -230,7 +230,7 @@ describe("My schedule", () => {
     const words = page.words();
     const offline = words.indexOf("You're offline");
     expect(offline).toBeGreaterThan(-1);
-    expect(offline).toBeLessThan(words.indexOf("Today · Tue, Dec 15"));
+    expect(offline).toBeLessThan(words.indexOf("Today, Tue, Dec 15"));
     expect(words.join()).toContain("Car lockout");
     expect(page.canPress("Check connection")).toBe(true);
     expect(page.oldKit()).toEqual([]);

@@ -39,9 +39,11 @@ export function FindField({
 }: FindFieldProps) {
   const id = useId();
   const [isOpen, setOpen] = useState(false);
-  /** null: none yet, so Enter picks nothing by itself. */
-  const [at, setAt] = useState<number | null>(null);
+  /** null: no arrow key yet. */
+  const [moved, setAt] = useState<number | null>(null);
   const isShown = isOpen && items.length > 0;
+  // Once something is typed Enter takes the first one, and it shows that.
+  const at = moved ?? (value.trim() === "" ? null : 0);
   const active = isShown && at !== null ? items[at] : undefined;
   const pick = (one: FindItem) => {
     setOpen(false);

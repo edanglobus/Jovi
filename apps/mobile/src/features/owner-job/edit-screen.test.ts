@@ -9,6 +9,7 @@ const pick = vi.hoisted(() => ({
   onPick: (_: { street: string; placeId: string | null }): void => undefined,
 }));
 vi.mock("../appearance", () => ({ useIsNewLook: () => look.isNew }));
+vi.mock("../brand", () => ({ ThingCard: "ThingCard" }));
 vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
 vi.mock("react-native", async () => (await import("../../../test/screen.fake")).reactNative());
 vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui());
@@ -166,7 +167,7 @@ describe("Edit job on the phone, the whole page", () => {
     const words = page.words();
     expect(words.indexOf("412 Elm St")).toBeLessThan(words.indexOf("What is it?"));
     expect(page.field("Day")).toBeDefined();
-    expect(page.field("Starts")).toBeDefined();
+    expect(page.canPress("Starts")).toBe(true);
     expect(page.has("LengthChips")).toBe(false);
     await page.press("Takes");
     expect(page.has("LengthChips")).toBe(true);

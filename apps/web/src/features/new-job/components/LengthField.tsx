@@ -8,10 +8,12 @@ import { minutesOf } from "./LengthChips";
 const OTHER = "other";
 
 export function LengthField({
+  label = t("newJob.length.title"),
   minutes,
   error,
   onChange,
 }: {
+  label?: string;
   /** The shown length: the one picked, else the job type's. */
   minutes: number;
   error: string | undefined;
@@ -25,7 +27,7 @@ export function LengthField({
     <div data-field="durationMinutes" style={{ display: "grid", gap: "var(--space-sm)" }}>
       <Select
         name="length"
-        label={t("newJob.length.title")}
+        label={label}
         options={[
           // While Other is open its own minutes are in the box, not in the list.
           ...lengthOptions(isOther ? 0 : minutes).map((one) => ({

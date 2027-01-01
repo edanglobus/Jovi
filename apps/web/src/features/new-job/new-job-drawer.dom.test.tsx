@@ -84,7 +84,7 @@ const maria: CustomerLookup = {
   phone: "+17185550142",
   name: "Maria Lopez",
   pastJobCount: 3,
-  lastAddress: "412 7th Ave, Brooklyn 11215 · Apt 4B",
+  lastAddress: "412 7th Ave, Brooklyn 11215, Apt 4B",
   email: null,
   company: null,
   properties: [],
@@ -1211,7 +1211,7 @@ describe("Web New job gets the phone's missing fields (B366)", () => {
     expect(cleared).toEqual([]);
   });
 
-  it('Given all four are filled, when Create job is pressed, then `createJob` gets `urgent` true, the `notes`, the `leadSource`, and `address` as "412 7th Ave · Apt 4B"', async () => {
+  it('Given all four are filled, when Create job is pressed, then `createJob` gets `urgent` true, the `notes`, the `leadSource`, and `address` as "412 7th Ave, Apt 4B"', async () => {
     await openDrawer();
     await fillPlainJob();
 
@@ -1225,7 +1225,7 @@ describe("Web New job gets the phone's missing fields (B366)", () => {
       urgent: true,
       notes: "Dog in the yard",
       leadSource: "referral",
-      address: "412 7th Ave · Apt 4B",
+      address: "412 7th Ave, Apt 4B",
     });
   });
 

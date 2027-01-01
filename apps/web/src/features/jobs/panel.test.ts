@@ -63,7 +63,7 @@ describe("panel head", () => {
   ])("Given a job of %i minutes, then the facts say %s", (durationMinutes, length) => {
     const facts = panelFacts(job(), { customer, durationMinutes }, CHICAGO, NOW);
 
-    expect(facts).toBe(`Car key · Today, 3:00 PM · ${length}`);
+    expect(facts).toBe(`Car key, Today, 3:00 PM, ${length}`);
   });
 
   it("Given a job done before its planned day, then the facts say both days (B627)", () => {
@@ -74,7 +74,7 @@ describe("panel head", () => {
     });
 
     expect(panelFacts(early, null, CHICAGO, NOW)).toBe(
-      "Car key · Closed Dec 24, 4:00 PM · Originally scheduled for Dec 27",
+      "Car key, Closed Dec 24, 4:00 PM, Originally scheduled for Dec 27",
     );
   });
 
@@ -82,9 +82,9 @@ describe("panel head", () => {
     const done = job({ status: "done", techId: DANI, techName: "Dani Reyes" });
 
     expect(panelFacts(done, { customer, durationMinutes: 60 }, CHICAGO, NOW)).toBe(
-      "Car key · Today, 3:00 PM · Dani Reyes",
+      "Car key, Today, 3:00 PM, Dani Reyes",
     );
-    expect(panelFacts(job(), null, CHICAGO, NOW)).toBe("Car key · Today, 3:00 PM");
+    expect(panelFacts(job(), null, CHICAGO, NOW)).toBe("Car key, Today, 3:00 PM");
   });
 
   it("Given no customer in the details, then the title is the job type, said once", () => {
@@ -92,7 +92,7 @@ describe("panel head", () => {
 
     expect(panelTitle(job(), null)).toBe("Kevin Brooks");
     expect(panelTitle(job(), hidden)).toBe("Car key");
-    expect(panelFacts(job(), hidden, CHICAGO, NOW)).toBe("Today, 3:00 PM · about 1 hr");
+    expect(panelFacts(job(), hidden, CHICAGO, NOW)).toBe("Today, 3:00 PM, about 1 hr");
   });
 
   it("Given a customer with no phone or no address, then only the links that work are there", () => {
@@ -202,15 +202,15 @@ describe("who can take it", () => {
     const dani = tech(DANI, { freeUntil: "2026-12-22T23:15:00.000Z", jobsThatDay: 2 });
 
     expect(lines([busy, dani, tech(SARA)])).toEqual([
-      "Dani: Free until 5:15 PM · 2 jobs today",
-      "Sara: Free · no jobs today",
-      "Mike: Busy until 4:15 PM · 1 job today",
+      "Dani: Free until 5:15 PM, 2 jobs today",
+      "Sara: Free, no jobs today",
+      "Mike: Free from 4:15 PM, 1 job today",
     ]);
   });
 
   it("Given a job on another day, then the count is for that day", () => {
     expect(lines([tech(DANI, { jobsThatDay: 2 })], {}, "2026-12-24T21:00:00.000Z")).toEqual([
-      "Dani: Free · 2 jobs that day",
+      "Dani: Free, 2 jobs that day",
     ]);
   });
 
@@ -221,7 +221,7 @@ describe("who can take it", () => {
 
     expect(new Set([offered, declined, refused]).size).toBe(3);
     for (const line of [offered, declined, refused]) {
-      expect(line).toMatch(/^Dani: Free · no jobs today · ./);
+      expect(line).toMatch(/^Dani: Free, no jobs today, ./);
     }
   });
 
@@ -318,7 +318,7 @@ describe("history and banners", () => {
     );
 
     expect(lines.map(({ text, time }) => [text, time])).toEqual([
-      ["Accepted · Dani", "12:05 PM"],
+      ["Accepted, Dani", "12:05 PM"],
       ["Created by Avi", "Dec 21, 10:00 AM"],
     ]);
   });

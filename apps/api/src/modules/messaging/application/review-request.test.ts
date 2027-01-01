@@ -73,7 +73,10 @@ const address = {
 const sendFacts = (change: Record<string, unknown> = {}) => ({
   outcome: "send",
   to: MARIA,
+  customerName: "Maria Lopez",
+  techName: "Dani Levi",
   name: "Lock Pros",
+  phone: null,
   address,
   suppressed: false,
   placeId: PLACE_ID,
@@ -241,7 +244,7 @@ const footerOf = (name: string, url: string) =>
   ].join("\n");
 
 describe("review request handler", () => {
-  it('Given a \'messaging.review_request\' item for a done job of "Lock Pros" with Place ID "ChIJabc-123_x", when the worker runs it, then one email goes with subject "How did Lock Pros do?", the review link, the B125 footer and idempotencyKey "review-request-<jobId>-<address digest>", and the item is done', async () => {
+  it('Given a \'messaging.review_request\' item for a done job of "Lock Pros" with Place ID "ChIJabc-123_x", when the worker runs it, then one email goes with subject "How did it go with Dani?", the review link, the B125 footer and idempotencyKey "review-request-<jobId>-<address digest>", and the item is done', async () => {
     const { runItem, sent, marked, factCalls } = setup();
 
     await runItem();
@@ -250,7 +253,7 @@ describe("review request handler", () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({
       to: MARIA,
-      subject: "How did Lock Pros do?",
+      subject: "How did it go with Dani?",
       senderName: "Lock Pros",
       idempotencyKey: expect.stringMatching(KEY),
     });
@@ -263,14 +266,18 @@ describe("review request handler", () => {
     expect(marked("queue_failed")).toHaveLength(0);
   });
 
-  it('Given that email, when its text is read, then it starts "Thanks again for choosing Lock Pros.", has the link "https://search.google.com/local/writereview?placeid=ChIJabc-123_x", and ends with the B125 footer (business name, address, why line, unsubscribe link)', async () => {
+  it('Given that email, when its text is read, then it greets her and asks if she is happy, has the link "https://search.google.com/local/writereview?placeid=ChIJabc-123_x", and ends with the B125 footer (business name, address, why line, unsubscribe link)', async () => {
     const { runItem, sent } = setup();
 
     await runItem();
 
     const text = String(sent[0]?.text);
     const url = String(sent[0]?.unsubscribeUrl);
-    expect(text.startsWith("Thanks again for choosing Lock Pros.")).toBe(true);
+    expect(text).toMatch(
+      /^Hi Maria,\n\nAre you happy with the work\?\n\nThanks for choosing Lock Pros\./,
+    );
+    // Nobody reads a reply here, so none is asked for.
+    expect(text).not.toContain("Reply to this email");
     expect(text).toContain(REVIEW_LINK);
     expect(
       readUnsubscribeToken(SECRET, url.slice(`${PUBLIC_API_URL}/email/unsubscribe/`.length)),
@@ -287,7 +294,7 @@ describe("review request handler", () => {
     const url = String(sent[0]?.unsubscribeUrl);
     let from = 0;
     for (const part of [
-      "Thanks again for choosing Lock Pros.",
+      "Thanks for choosing Lock Pros.",
       `href="${REVIEW_LINK}"`,
       "Write a review",
       "412 7th St, Suite 2",
@@ -304,7 +311,7 @@ describe("review request handler", () => {
 
   it('Given that email, when its html is read, then a business name with < > & " is escaped', async () => {
     const business = 'Locks <b>&</b> "Keys"';
-    const { runItem, sent } = setup({ facts: sendFacts({ name: business }) });
+    const { runItem, sent } = setup({ facts: sendFacts({ name: business, techName: null }) });
 
     await runItem();
 
@@ -312,9 +319,7 @@ describe("review request handler", () => {
     expect(html).not.toBe("undefined");
     expect(html).not.toContain(business);
     expect(html).not.toContain("<b>");
-    expect(html).toContain(
-      "Thanks again for choosing Locks &lt;b&gt;&amp;&lt;/b&gt; &quot;Keys&quot;.",
-    );
+    expect(html).toContain("Thanks for choosing Locks &lt;b&gt;&amp;&lt;/b&gt; &quot;Keys&quot;.");
     expect(sent[0]?.subject).toBe(`How did ${business} do?`);
   });
 
@@ -426,7 +431,7 @@ describe("review request handler", () => {
         "Lock Pros",
         PLACE_ID,
         "How did",
-        "Thanks again for choosing",
+        "Thanks for choosing",
         "writereview",
         "412 7th St",
         ...(url ? [url] : []),
@@ -517,7 +522,7 @@ describe("The review request email logo (B148)", () => {
     const html = String(withLogo?.html);
     const plain = String(without?.html);
     expect(plain).not.toBe("undefined");
-    const body = "Thanks again for choosing Lock Pros.";
+    const body = "Hi Maria,";
     const header = html.slice(0, html.indexOf(body));
     expect(html.slice(header.length)).toBe(plain.slice(plain.indexOf(body)));
     expect(logoImagesOf(header)).toEqual([

@@ -236,12 +236,12 @@ const openCard = (area: string | null, miles: number | null) =>
   offerCard({ ...offer, urgent: false, area }, zone, miles);
 
 describe("offerMeta", () => {
-  it('Given an open offer with area "Brooklyn", 2.5 mi and no time, when the card is built, then the meta line is "Brooklyn · 2.5 mi · Now"', () => {
+  it('Given an open offer with area "Brooklyn", 2.5 mi and no time, when the card is built, then the meta line is "Brooklyn, 2.5 mi, Now"', () => {
     const card = openCard("Brooklyn", 2.5);
 
     const meta = card.kind === "open" ? offerMeta(card) : [];
 
-    expect(meta.join(" · ")).toBe("Brooklyn · 2.5 mi · Now");
+    expect(meta.join(", ")).toBe("Brooklyn, 2.5 mi, Now");
   });
 
   it("Given an open offer with no area and no distance, when the card is built, then the meta line is only the time", () => {

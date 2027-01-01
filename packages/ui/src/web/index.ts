@@ -2,6 +2,7 @@
 // TanStack Table, Lucide) stays behind it; apps import only from here. Props: packages/ui/AGENTS.md.
 
 export type { StepColor } from "@jovi/shared";
+export { type Answer, AnswerTiles, type AnswerTilesProps } from "./AnswerTiles";
 export { Avatar, type AvatarProps, type AvatarSize } from "./Avatar";
 export { Badge, type BadgeProps, type BadgeTone } from "./Badge";
 export { BarList, type BarListProps, type BarListRow } from "./BarList";
@@ -22,6 +23,7 @@ export {
   type CalendarDayProps,
   type CalendarSlot,
 } from "./CalendarDay";
+export type { CalendarGroupWords } from "./CalendarJobsMenu";
 export {
   CalendarList,
   type CalendarListDay,
@@ -64,6 +66,11 @@ export { DatePicker, type DatePickerProps } from "./DatePicker";
 export { DateStepper, type DateStepperProps } from "./DateStepper";
 export { DayCard, type DayCardProps } from "./DayCard";
 export { DayHours, type DayHoursJob, type DayHoursProps, type DayHoursSpot } from "./DayHours";
+export {
+  type DaySpan,
+  DaySpanPicker,
+  type DaySpanPickerProps,
+} from "./DaySpanPicker";
 export { DayNumbers, type DayNumbersProps, DayTiles, type DayTilesProps } from "./DayTiles";
 export { Dialog, type DialogProps } from "./Dialog";
 export { DisclosureRow, type DisclosureRowProps } from "./DisclosureRow";
@@ -124,13 +131,15 @@ export type {
 export { EmptyNote, type EmptyNoteProps } from "./EmptyNote";
 export { EmptyRow, type EmptyRowProps } from "./EmptyRow";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
+export { FieldCard } from "./FieldCard";
 export { type FilterChip, FilterChips, type FilterChipsProps } from "./FilterChips";
+export { type FilterChoice, FilterFloat, FilterList } from "./FilterFloat";
 export { FilterPills, type FilterPillsProps } from "./FilterPills";
 export { FindBox, type FindBoxGroup, type FindBoxItem, type FindBoxProps } from "./FindBox";
 export { FindField, type FindFieldProps, type FindItem } from "./FindField";
 export { FormNote, type FormNoteProps } from "./FormNote";
 export { FormPage, type FormPageProps } from "./FormPage";
-export { FormCard, FormCardRow, FormSides, FormSideTitle } from "./FormSides";
+export { FormCard, FormCardRow, FormSides, FormSideTitle, FormWarning } from "./FormSides";
 export { GroupCard, type GroupCardProps } from "./GroupCard";
 export { HeatGrid, type HeatGridProps, HeatLegend, type HeatLegendProps } from "./HeatGrid";
 export { HourLines, type HourLinesProps } from "./HourLines";
@@ -221,7 +230,8 @@ export { StepTile, type StepTileProps } from "./StepTile";
 export { StepTitle, type StepTitleProps } from "./StepTitle";
 export { StepWord, type StepWordProps } from "./StepWord";
 export { TAB_BAR_ROOM, TabBar, TabBarButton, TabBarLink, type TabBarProps } from "./TabBar";
-export { TeamDay, type TeamDayBar, type TeamDayProps } from "./TeamDay";
+export { DayLine, TeamDay, type TeamDayBar, type TeamDayProps } from "./TeamDay";
+export { TeamDayHours, type TeamDayHoursProps } from "./TeamDayHours";
 export { TeamHours, type TeamHoursColumn, type TeamHoursJob } from "./TeamHours";
 export { TechBoard, type TechBoardLine, type TechBoardProps } from "./TechBoard";
 export { TechCell, type TechCellProps, type TechChoice } from "./TechCell";

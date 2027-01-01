@@ -126,6 +126,36 @@
   line-height: 20px;
 }
 
+/* At a computer its rows are as the rows of every other table (B961). */
+@media (width >= 900px) and (pointer: fine) {
+  [data-new-look="on"] .job-types :is(.job-types-name, .job-types-price, .job-types-calm) {
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  [data-new-look="on"] .job-types :is(.job-types-kind, .job-types-foot, .job-types-head p) {
+    font-size: 12.5px;
+    line-height: 16px;
+  }
+}
+
+@media (width < 600px) {
+  [data-new-look="on"] .job-types :is(.job-types-name, .job-types-price) {
+    font-size: 15px;
+    line-height: 20px;
+    font-weight: 600;
+  }
+
+  [data-background="servlex"] .job-types :is(.job-types-head > div, .job-types-foot) {
+    padding-inline: 4px;
+  }
+
+  [data-background="servlex"] .job-types-head h2 {
+    font-size: 18px;
+    line-height: 24px;
+  }
+}
+
 /* Cards, each on its own. */
 @media (width < 900px) {
   .job-types {

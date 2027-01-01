@@ -25,7 +25,7 @@ export function WhoCanTakeIt({
   techs: PanelTech[];
   /** An assign or a send is on its way: every Assign is off. */
   sending: boolean;
-  /** The signed-in person: the new look's words, with "I'll take it" last (B905). Left out: today's. */
+  /** The signed-in person: the new look's words, with "I'll take it" for them (B905). Left out: today's. */
   me?: string | null | undefined;
 }) {
   const { list, move } = choose;
@@ -64,10 +64,10 @@ export function WhoCanTakeIt({
 /** Longer lists wait behind "Show 3 more", as on the phone. */
 const FIRST = 5;
 
-/** "Free first · 2 jobs today", "Free first · Free until 5:15 PM · 2 jobs today". */
+/** "Free first, 2 jobs today", "Free first, Free until 5:15 PM, 2 jobs today". */
 const firstLine = (line: string) => {
-  const free = `${t("calendar.assign.free")} · `;
-  return `${t("jobPage.firstFree")} · ${line.startsWith(free) ? line.slice(free.length) : line}`;
+  const free = `${t("calendar.assign.free")}, `;
+  return `${t("jobPage.firstFree")}, ${line.startsWith(free) ? line.slice(free.length) : line}`;
 };
 
 type PeopleProps = {
@@ -94,37 +94,30 @@ function People({ techs, me, ...rest }: PeopleProps) {
       </DrawerPeople>
     );
   }
-  const others = techs.filter(({ id }) => id !== me);
-  const own = techs.find(({ id }) => id === me);
-  const shown = isAll ? others : others.slice(0, FIRST);
+  // The person's own row never waits behind "Show 3 more".
+  const shown = isAll ? techs : techs.filter(({ id }, index) => index < FIRST || id === me);
   return (
     <>
       <DrawerPeople>
-        {shown.map((tech, index) => (
-          <DrawerPerson
-            key={tech.id}
-            name={tech.name}
-            line={index === 0 && tech.isFree ? firstLine(tech.line) : tech.line}
-            end={giveButton(
-              tech,
-              t("jobPage.give"),
-              t("jobPage.giveTo", { name: tech.name }),
-              rest,
-            )}
-          />
-        ))}
-        {own ? (
-          <DrawerPerson
-            name={t("jobPage.me")}
-            avatarName={own.name}
-            line={own.line}
-            end={giveButton(own, t("jobPage.take"), t("jobPage.takeIt"), rest)}
-          />
-        ) : null}
+        {shown.map((tech, index) => {
+          const isMe = tech.id === me;
+          const [label, spoken] = isMe
+            ? [t("jobPage.take"), t("jobPage.takeIt")]
+            : [t("jobPage.give"), t("jobPage.giveTo", { name: tech.name })];
+          return (
+            <DrawerPerson
+              key={tech.id}
+              name={isMe ? t("jobPage.me") : tech.name}
+              {...(isMe && { avatarName: tech.name })}
+              line={index === 0 && tech.isFree ? firstLine(tech.line) : tech.line}
+              end={giveButton(tech, label, spoken, rest)}
+            />
+          );
+        })}
       </DrawerPeople>
-      {shown.length < others.length ? (
+      {shown.length < techs.length ? (
         <TextLink onClick={() => setIsAll(true)}>
-          {t("day.showMore", { count: others.length - shown.length })}
+          {t("day.showMore", { count: techs.length - shown.length })}
         </TextLink>
       ) : null}
     </>

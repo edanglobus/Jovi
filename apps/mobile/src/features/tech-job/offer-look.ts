@@ -68,17 +68,16 @@ export function offerLook(
     now: Date;
     /** The business's. */
     timeZone: string;
-    /** Null: not measured. */
-    miles: number | null;
-    busy: readonly BusyTime[];
+    /** Null: their day is not read, so nobody can say if it fits. */
+    busy: readonly BusyTime[] | null;
   },
 ) {
   const { scheduledAt, jobType, urgent, area } = offer;
-  const { now, timeZone, miles, busy } = view;
+  const { now, timeZone, busy } = view;
   const dayOf = (at: Date) => businessClock(at, timeZone).day;
   const day = scheduledAt && dayOf(new Date(scheduledAt));
   const from = scheduledAt ? Date.parse(scheduledAt) : now.getTime();
-  const clash = busy.find((job) => from < job.to && from + OFFER_MINUTES * MINUTE_MS > job.from);
+  const clash = busy?.find((job) => from < job.to && from + OFFER_MINUTES * MINUTE_MS > job.from);
   const usual = usualText(offer);
   return {
     title: commas([
@@ -86,11 +85,8 @@ export function offerLook(
       scheduledAt ? timeText(scheduledAt, timeZone) : t("techJob.now"),
       inLine(jobType.name),
     ]),
-    line: commas([
-      urgent ? t("techJob.urgent") : null,
-      miles === null ? null : t("offers.miles", { count: miles }),
-      area,
-    ]),
+    line: commas([urgent ? t("techJob.urgent") : null, area]),
+    good: busy && !clash ? t("offers.fits") : null,
     amount: amountOf(offer),
     note: clash
       ? { text: t("offers.clash", { time: clash.start }), isWarning: true }

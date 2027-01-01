@@ -5,6 +5,7 @@ import {
   boardBusinesses,
   daysOf,
   nothingToday,
+  quietDay,
   useBoards,
   useMayShowGetStarted,
 } from "../../board";
@@ -31,7 +32,10 @@ export function useOwnerDay({ businesses, userId }: NonNullable<ReturnType<typeo
   const isFreeElsewhere = !worksElsewhere || (tech.day !== undefined && !tech.day.next);
   const isQuiet = isDayQuiet && (!kinds.has("offers") || offers.count === 0) && isFreeElsewhere;
   const isFirstDay = useMayShowGetStarted(reads.map(({ businessId }) => businessId));
-  const nothing = isQuiet ? nothingToday(days) : null;
+  const welcomes =
+    isFirstDay && reads.length === 1 && isQuiet && nothingToday(days)
+      ? reads[0]?.businessId
+      : undefined;
   return {
     days,
     tech,
@@ -48,9 +52,11 @@ export function useOwnerDay({ businesses, userId }: NonNullable<ReturnType<typeo
     today: days[0]?.board.day ?? businessClock(new Date(), timeZone).day,
     /** Nothing left to do in any business, and nothing to answer. */
     isQuiet,
-    /** Not one job today, and not the first steps in its place. */
-    nothing: isFirstDay && reads.length === 1 ? null : nothing,
+    /** What the small card says then; the first steps stand in its place. */
+    quiet: isQuiet && !welcomes ? quietDay(days) : null,
+    /** No board is read yet. */
+    isLoading: days.length === 0 && reads.some(({ state }) => state === "loading"),
     /** The one business whose first steps are all there is today. */
-    welcomes: isFirstDay && reads.length === 1 && nothing ? reads[0]?.businessId : undefined,
+    welcomes,
   };
 }

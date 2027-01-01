@@ -14,7 +14,7 @@ import {
   type TimeOff,
 } from "@jovi/shared";
 import { t } from "../../i18n";
-import { firstName } from "./invite-view";
+import { followWords } from "./invite-view";
 
 type Call = ApiClient["call"];
 
@@ -110,17 +110,11 @@ export async function saveTech(options: {
 export const shareView = (member: TeamMember, form: TechForm, defaultPercent: number | null) => ({
   label: t("team.invite.share"),
   follow: {
-    label: t("team.invite.default"),
-    detail:
-      defaultPercent === null
-        ? t("team.invite.defaultUnread")
-        : t("team.invite.defaultOf", { percent: defaultPercent }),
+    ...followWords(defaultPercent),
     picked: form.share === "follow",
   },
   custom: {
-    label: t("team.invite.customFor", {
-      name: firstName(member.name ?? "") || t("team.invite.them"),
-    }),
+    label: t("team.invite.custom"),
     hint: t("team.tech.closedKeep"),
     picked: form.share === "custom",
     percent: customPercent(form, defaultPercent),

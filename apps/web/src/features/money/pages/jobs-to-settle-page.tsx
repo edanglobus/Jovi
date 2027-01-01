@@ -64,6 +64,7 @@ function Body({
   onMarkJobPaid: MarkJobPaidView["onAsk"];
 }) {
   const { state, list, timeZone, businessId } = view;
+  const me = useUserId();
   if (state === "loading") return <LoadingState label={t("money.toSettle.loading")} />;
   if (state === "error") {
     return <ErrorState isPage title={t("money.toSettle.error")} onRetry={view.onRetry} />;
@@ -87,7 +88,7 @@ function Body({
       <ToSettleTable
         groups={settleGroupsOf(list, view.side)}
         businessId={businessId}
-        words={{ now: new Date(), timeZone, canSeeCustomers: view.canSeeCustomers }}
+        words={{ now: new Date(), timeZone, canSeeCustomers: view.canSeeCustomers, me }}
         canSettle={view.canSettle}
         canSend={view.canSend}
         onSettleUp={view.settle.open}

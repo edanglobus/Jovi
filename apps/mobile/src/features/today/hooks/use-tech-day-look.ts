@@ -5,7 +5,7 @@ import { useOffline, type useSignedIn } from "../../auth";
 import { useEarnedToday } from "../../insights";
 import { useMyName } from "../../me";
 import { hasScheduleRow } from "../../my-schedule";
-import { acceptsJobs, techDay, useTechDay, useWaitingJobs } from "../../tech-job";
+import { acceptsJobs, quietTech, techDay, useTechDay, useWaitingJobs } from "../../tech-job";
 import { shownParts } from "../today";
 import { useOffers } from "./use-offers";
 
@@ -21,10 +21,12 @@ export function useTechDayLook({ businesses }: NonNullable<ReturnType<typeof use
   const isOffline = useOffline();
   const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
   const zone = tech.schedule?.businesses[0]?.timeZone ?? timeZone;
+  /** Nothing left to do and nothing to answer. */
+  const isQuiet = day?.isQuiet === true && !isOffline && (!accepts || offers.count === 0);
+  const isTaking = accepts && switches.some(({ on }) => on);
   return {
     tech,
     day,
-    name,
     accepts,
     offers,
     switches,
@@ -32,7 +34,8 @@ export function useTechDayLook({ businesses }: NonNullable<ReturnType<typeof use
     shown: shownParts({ offers, tech, boards: [], isOffline }),
     /** The business's day, never the phone's: it ends at 00:00 there. */
     today: businessClock(now, zone).day,
-    /** Nothing left to do and nothing to answer. */
-    isQuiet: day?.isQuiet === true && !isOffline && (!accepts || offers.count === 0),
+    isQuiet,
+    /** What the small card says then. */
+    quiet: isQuiet ? quietTech(day.rest, isTaking) : null,
   };
 }

@@ -2,19 +2,13 @@
 // and the answer closes it. Everything else (another amount, tax, parts, photo, note, email, who has the
 // money) is on the full form, one press away.
 import { AnswerTiles, BottomSheet, Button, FormNote, GroupCard, ListRow, TextLink } from "@jovi/ui";
-import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { errorMessage, t } from "../../../i18n";
 import { askLine, askTitle } from "../close-ask";
 import type { ClosePage } from "../hooks/use-close-page";
+import { payAnswers } from "./PaidPart";
 import { PartsConfirm } from "./PartsConfirm";
-
-const FIRST = ["cash", "card", "zelle", "other"] as const;
-const OTHERS = ["check", "venmo"] as const;
-const tiles = <Id extends "cash" | "card" | "zelle" | "other" | "check" | "venmo">(
-  ids: readonly Id[],
-) => ids.map((id) => ({ id, label: t(`close.method.${id}`) }));
 
 export function CloseSheet({
   page,
@@ -52,13 +46,12 @@ export function CloseSheet({
         insets={{ top, bottom }}
       >
         <Problem outcome={outcome} />
-        <HowPaid page={page} isBusy={isBusy} />
         <AnswerTiles
-          label={t("close.notPaid")}
-          answers={[{ id: "not_paid", label: t("close.notPaid") }]}
+          label={t("close.method")}
+          answers={payAnswers()}
           disabled={isBusy}
-          working={sending && page.form.notPaid ? "not_paid" : null}
-          onAnswer={page.onNotPaid}
+          working={workingOf(page)}
+          onAnswer={(how) => (how === "not_paid" ? page.onNotPaid() : page.onPaid(how))}
         />
         <GroupCard>
           <ListRow
@@ -99,34 +92,10 @@ export function CloseSheet({
   );
 }
 
-function HowPaid({ page, isBusy }: { page: ClosePage; isBusy: boolean }) {
-  const [isOther, setIsOther] = useState(false);
-  const shared = { disabled: isBusy, working: page.sending ? page.form.paymentMethod : null };
-  if (!isOther) {
-    return (
-      <AnswerTiles
-        {...shared}
-        label={t("close.method")}
-        answers={tiles(FIRST)}
-        onAnswer={(how) => (how === "other" ? setIsOther(true) : page.onPaid(how))}
-      />
-    );
-  }
-  return (
-    <>
-      <FormNote>{t("close.otherMethod")}</FormNote>
-      <AnswerTiles
-        {...shared}
-        label={t("close.otherMethod")}
-        answers={tiles(OTHERS)}
-        onAnswer={page.onPaid}
-      />
-      <TextLink disabled={isBusy} onPress={() => setIsOther(false)}>
-        {t("close.ask.back")}
-      </TextLink>
-    </>
-  );
-}
+const workingOf = ({ sending, form }: ClosePage) => {
+  if (!sending) return null;
+  return form.notPaid ? "not_paid" : form.paymentMethod;
+};
 
 function Problem({ outcome }: Pick<ClosePage, "outcome">) {
   if (outcome?.kind === "offline") return <FormNote tone="error">{t("close.offline")}</FormNote>;

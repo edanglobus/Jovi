@@ -1,5 +1,6 @@
 // Web StepLine (design/v4/servlex-look, a job's panel): the job's steps as the logo's line, the phone's
-// twin. Passed steps are a thick line with their time, the next one is its dot.
+// twin. Passed steps are a thick line with their time, the one it is at is bold in its color, the next is a gray dot,
+// later ones a gray line.
 import type { StepColor } from "@jovi/shared";
 import { cn } from "./cn";
 import { STEP_FILL, STEP_WORDS } from "./step-classes";
@@ -28,20 +29,20 @@ export function StepLine({ label, steps, passed }: StepLineProps) {
     >
       {steps.map((step, index) => {
         const isPassed = index < passed;
-        const isNext = index === passed;
+        const isNow = index === passed - 1;
         return (
           <div key={step.label} className="min-w-0">
             <div
               className={cn(
                 "mb-2 h-2.5 rounded-full",
-                isNext && "w-2.5",
-                index > passed ? "bg-border-default" : STEP_FILL[step.color],
+                isPassed ? STEP_FILL[step.color] : "bg-border-default",
+                index === passed && "w-2.5",
               )}
             />
             <div
               className={cn(
                 "text-caption",
-                isNext ? cn("font-[600]", STEP_WORDS[step.color]) : "text-text-secondary",
+                isNow ? cn("font-[600]", STEP_WORDS[step.color]) : "text-text-secondary",
               )}
             >
               {step.label}

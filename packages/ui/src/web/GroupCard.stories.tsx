@@ -18,8 +18,8 @@ export const Kinds: StoryObj = {
     <div className="flex max-w-[560px] flex-col gap-6 bg-bg-page p-6 font-sans">
       <GroupCard title="Needs you" note="5 more">
         <ListRow
-          title="Kevin Brooks · Car key"
-          line="3:00 PM · no tech yet"
+          title="Kevin Brooks, Car key"
+          line="3:00 PM, no tech yet"
           tone="warning"
           end={<Button size="sm">Assign</Button>}
         />

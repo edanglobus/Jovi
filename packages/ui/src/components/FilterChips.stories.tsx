@@ -12,7 +12,7 @@ const meta: Meta = {
 };
 export default meta;
 
-const labels = ["All", "Needs you 3", "In progress", "Canceled", "This week", "Filters · 1"];
+const labels = ["All", "Needs you 3", "In progress", "Canceled", "This week", "Filters, 1"];
 const chips = labels.map((label) => ({ id: label, label, on: label === "All" }));
 
 export const Row: StoryObj = {

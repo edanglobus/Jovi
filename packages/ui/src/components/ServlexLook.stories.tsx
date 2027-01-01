@@ -368,7 +368,7 @@ function JobParts() {
         onValueChange={setTab}
       />
       <GroupCard title="Who can take it" titleStep="needsTech">
-        <ListRow avatar="Dana Fox" title="Dana Fox" line="Free first · Free at 2:15" tone="good" />
+        <ListRow avatar="Dana Fox" title="Dana Fox" line="Free first, Free at 2:15" tone="good" />
         <ListRow
           avatar="Chris Romero"
           title="Chris Romero"

@@ -37,6 +37,7 @@ export function InvoicePage() {
       businessId={businessId}
       jobId={jobId}
       canSeeCustomer={actions.includes("customer.view")}
+      canEditCustomer={actions.includes("customer.edit")}
       canUndo={actions.includes("job.change_amount_after_close")}
     />
   );
@@ -59,11 +60,13 @@ function JobInvoice({
   businessId,
   jobId,
   canSeeCustomer,
+  canEditCustomer,
   canUndo,
 }: {
   businessId: string;
   jobId: string;
   canSeeCustomer: boolean;
+  canEditCustomer: boolean;
   canUndo: boolean;
 }) {
   const { online, view, readAgain } = useInvoice(businessId, jobId, canSeeCustomer);
@@ -91,6 +94,7 @@ function JobInvoice({
           timeZone={view.timeZone}
           email={view.email}
           canSeeCustomer={canSeeCustomer}
+          canEditCustomer={canEditCustomer}
           canUndo={canUndo}
           online={online}
           arrived={arrived}

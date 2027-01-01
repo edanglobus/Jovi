@@ -43,7 +43,7 @@ export const OneThing: StoryObj = {
         eyebrow="Jobs / #1042"
         title="Estimate E-1007"
         badge={<Badge>Draft</Badge>}
-        subtitle="Job #1042 · Sarah Miller · Smart lock install"
+        subtitle="Job #1042, Sarah Miller, Smart lock install"
         actions={<Button>Mark as sent</Button>}
       />
     </div>

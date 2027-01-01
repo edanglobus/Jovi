@@ -41,6 +41,17 @@ export const emailButton = (label: string, href: string) =>
 export const emailAmount = (amount: string, under: string) =>
   `<div style="margin:12px 0 16px"><div style="font-size:36px;line-height:44px;font-weight:700;letter-spacing:-1px;color:${ink}">${escapeHtml(amount)}</div><div style="font-size:14px;line-height:20px;color:${quiet}">${escapeHtml(under)}</div></div>`;
 
+/** What the amount is made of: words on one side, money on the other, the last one bold. */
+export const emailRows = (rows: readonly { label: string; value: string }[]) => {
+  const cell = (text: string, isLast: boolean, isValue: boolean) =>
+    `<td${isValue ? ` align="right"` : ""} style="padding:9px 0;border-top:1px solid ${line};font-size:14px;line-height:20px;color:${ink};${isLast ? "font-weight:700" : "font-weight:400"}">${escapeHtml(text)}</td>`;
+  const body = rows.map(({ label, value }, index) => {
+    const isLast = index === rows.length - 1;
+    return `<tr>${cell(label, isLast, false)}${cell(value, isLast, true)}</tr>`;
+  });
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${body.join("")}</table>`;
+};
+
 /** A code to type, alone in its element so a phone can offer it and a person can copy it. */
 export const emailCode = (code: string) =>
   `<p style="margin:16px 0;font-size:32px;line-height:40px;font-weight:700;letter-spacing:6px;color:${ink}">${escapeHtml(code)}</p>`;

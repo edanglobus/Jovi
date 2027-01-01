@@ -29,7 +29,7 @@ const NOW = new Date("2026-12-20T12:00:00.000Z");
 it("Given a job done before its planned day, then its row says both days", () => {
   const early = { ...danisJob, plannedStart: "2026-12-20T16:00:00.000Z" };
 
-  expect(jobLine(early, "America/Chicago", NOW)).toContain("Dec 17 · Originally Dec 20");
+  expect(jobLine(early, "America/Chicago", NOW)).toContain("Dec 17, Originally Dec 20");
 });
 
 // Spec: agent-os/specs/2026-12-27-0930-import-past-jobs (B856)
@@ -41,7 +41,7 @@ it("Given a job of an earlier year with a tech who is only a name, then its row 
     techName: "Mike Old",
   };
 
-  expect(jobLine(old, "America/Chicago", NOW)).toBe(`#${old.number} · Nov 9, 2023 · Mike Old`);
+  expect(jobLine(old, "America/Chicago", NOW)).toBe(`#${old.number}, Nov 9, 2023, Mike Old`);
 });
 
 describe("Removed person in the web customer drawer", () => {
@@ -52,6 +52,6 @@ describe("Removed person in the web customer drawer", () => {
 
     // B469: the number is in the line, the amount stands at the end of the row. Built, so the raw
     // color check skips it.
-    expect(line).toBe(`#${1043} · Dec 17 · Removed person`);
+    expect(line).toBe(`#${1043}, Dec 17, Removed person`);
   });
 });

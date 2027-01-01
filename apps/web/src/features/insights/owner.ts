@@ -55,6 +55,24 @@ const monthLabel = (insights: OwnerInsights, month: string, form: "monthOnly" | 
 const techOf = ({ tech }: OwnerInsights) =>
   tech ? firstNameOf(tech.name) || personName(tech.name) : null;
 
+/** Where the first jobs' money went; null while there is none, or a file doesn't say what was kept. */
+export function firstMoney({
+  chargedCents,
+  keptCents,
+  jobs,
+}: NonNullable<OwnerInsights["firstJobs"]>) {
+  if (chargedCents <= 0 || keptCents < 0 || jobs.some((job) => job.keptUnknown)) return null;
+  return {
+    charged: chargedCents,
+    kept: keptCents,
+    rows: [
+      { id: "paid", label: t("insights.customersPaid"), value: money(chargedCents) },
+      { id: "techs", label: t("insights.payAndParts"), value: money(chargedCents - keptCents) },
+      { id: "kept", label: t("insights.youKept"), value: money(keptCents) },
+    ],
+  };
+}
+
 // ---- Links ----
 
 /** `/insights/techs/<id>`, on the same month. */
@@ -257,9 +275,9 @@ export function techJobTypes(insights: OwnerInsights) {
 }
 
 /** Your techs: a row opens the tech's page on the same month. */
-export function techsCard(insights: OwnerInsights) {
+export function techsCard(insights: OwnerInsights, me: string | null = null) {
   const { techs, month } = insights;
-  const card = words.techsCard(insights);
+  const card = words.techsCard(insights, me);
   if (!techs || !card) return null;
   return {
     head: card.head,

@@ -168,8 +168,9 @@ const JUST_BEFORE: Record<
 };
 
 /** First name of a tech; an imported job has only the name of the file. */
-const techWord = ({ techId, techName }: JobSearchRow): string | null => {
+const techWord = ({ techId, techName }: JobSearchRow, me: string | null): string | null => {
   if (!techId) return techName;
+  if (techId === me) return t("day.ownedByYou");
   const name = personName(techName);
   return shortNames([{ id: techId, name }]).get(techId) || name;
 };
@@ -199,6 +200,7 @@ export function customerJobLook(
   job: JobSearchRow,
   timeZone: string,
   now: Date,
+  me: string | null = null,
 ): Pick<JobRowProps, "title" | "line" | "note" | "end"> {
   const known = JUST_BEFORE[daysTo(job.start, timeZone, now)];
   return {
@@ -206,7 +208,7 @@ export function customerJobLook(
     line: commas([
       known ? t(known) : dayWord(job.start, timeZone, now),
       isJobOpen(job.status) ? timeText(job.start, timeZone) : null,
-      techWord(job),
+      techWord(job, me),
       originalText(job, timeZone),
     ]),
     note: job.notes ?? undefined,

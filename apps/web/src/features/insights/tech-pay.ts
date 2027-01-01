@@ -31,17 +31,18 @@ const numbersRow = (n: TechPayNumbers): TechPayNumbersRow => ({
 });
 
 /** One row per tech in the API's order. */
-export const techPayRows = (pay: TechPay): TechPayRow[] =>
+export const techPayRows = (pay: TechPay, me: string | null = null): TechPayRow[] =>
   pay.techs.map((line) => ({
     id: line.techId,
-    name: personName(line.name),
+    name: line.techId === me ? t("day.ownedByYou") : personName(line.name),
     ...numbersRow(line),
+    ...(line.techId === me && { share: t("team.noSplit") }),
   }));
 
 /** The total as answered, never added up here. */
 export const techPayTotal = (pay: TechPay) => numbersRow(pay.total);
 
-/** "December 2026 · Each tech's share from the percent split, after parts are paid back". */
+/** "December 2026, Each tech's share from the percent split, after parts are paid back". */
 export const techPaySubtitle = (month: string) =>
   t("insights.techPaySubtitle", { month: monthName(month) });
 

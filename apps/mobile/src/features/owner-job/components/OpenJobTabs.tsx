@@ -14,6 +14,7 @@ import { callTechLabel, moneyTab, SHARE, subtitleOf } from "../job-tabs";
 import type { OwnStep } from "../own-work";
 import { closeJobButton, editJobButton, type JobHolder, ownerJobView } from "../owner-job";
 import { JobTabContent } from "./JobTabContent";
+import { LateCard } from "./LateCard";
 import { WhoTakes } from "./WhoTakes";
 
 type Props = {
@@ -39,7 +40,6 @@ export function OpenJobTabs({ job: read, share, holder, timeZone, sheet, own, ..
   const me = signedIn?.userId ?? null;
   const ctx = { timeZone, now: new Date() };
   const view = ownerJobView(job, share.followPercent, ctx, holder);
-  const subtitle = subtitleOf(job, ctx, me);
   const { phone, address } = job.customer ?? {};
   const contact = useContactTiles({ phone, address });
   const edit = editJobButton(job, businesses);
@@ -51,8 +51,7 @@ export function OpenJobTabs({ job: read, share, holder, timeZone, sheet, own, ..
     <JobFrame
       parent={{ label: t("tabs.jobs"), href: "/jobs" }}
       title={view.title}
-      subtitle={subtitle.text}
-      isLate={subtitle.isLate}
+      subtitle={subtitleOf(job, ctx)}
       edit={edit && { label: edit.label, onPress: () => router.push(edit.route) }}
       tiles={[
         ...contact.tiles,
@@ -71,6 +70,9 @@ export function OpenJobTabs({ job: read, share, holder, timeZone, sheet, own, ..
       }
     >
       {own?.notice}
+      {tab === "job" ? (
+        <LateCard job={job} ctx={ctx} businesses={businesses} onOpen={contact.open} />
+      ) : null}
       <WhoTakes
         job={job}
         givenBack={view.givenBack}

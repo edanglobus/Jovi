@@ -13,6 +13,8 @@ export type FindBoxItem = FindItem & {
   end?: string;
   /** Under `end`: `StepWord`. */
   endLine?: ReactNode;
+  /** It adds something: a blue plus at its end. */
+  hasPlus?: boolean;
   /** It opens a page, which takes no focus: it goes back to where it was. Else what opens takes it. */
   returnsFocus?: boolean;
 };
@@ -21,6 +23,10 @@ export type FindBoxGroup = {
   id: string;
   label: string;
   items: readonly FindBoxItem[];
+  /** Read aloud only: its one row says it. */
+  isLabelHidden?: boolean;
+  /** Short words side by side, not rows. */
+  isPills?: boolean;
   /** "2 more. Keep typing to find them." */
   note?: string | undefined;
 };
@@ -36,10 +42,16 @@ export type FindBoxProps = {
   onClose: () => void;
   /** More is on its way: Enter waits, so it never opens what only stood first for a moment. */
   isBusy?: boolean;
-  /** Said under the groups: nothing fits, or a part could not be read. */
+  /** Said over the groups: nothing fits, and what else to try. */
+  top?: { title: string; line: string } | undefined;
+  /** Said under the groups: a part could not be read. */
   children?: ReactNode;
   keys: readonly { keys: readonly string[]; words: string }[];
 };
+
+const ROWS =
+  "overflow-hidden rounded-sheet bg-bg-surface *:border-0 *:border-solid *:border-border-default *:not-first:border-t";
+const PILLS = "flex flex-wrap gap-2";
 
 const MOVES: Record<string, number> = { ArrowDown: 1, ArrowUp: -1 };
 
@@ -52,6 +64,7 @@ export function FindBox({
   onPick,
   onClose,
   isBusy = false,
+  top,
   children,
   keys,
 }: FindBoxProps) {
@@ -126,21 +139,34 @@ export function FindBox({
             />
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-3">
+            <div role="status" className={top ? "px-1 pt-3" : undefined}>
+              {top ? (
+                <>
+                  <p className="m-0 text-label text-text-primary">{top.title}</p>
+                  <p className="m-0 text-body-small text-text-secondary">{top.line}</p>
+                </>
+              ) : null}
+            </div>
             <div ref={list} id={`${id}-list`} role="listbox" aria-label={label}>
               {groups
                 .filter((group) => group.items.length > 0)
                 .map((group) => (
                   // biome-ignore lint/a11y/useSemanticElements: a fieldset can't stand in a listbox
                   <div key={group.id} role="group" aria-label={group.label}>
-                    <p aria-hidden="true" className="m-0 pt-3 pb-2 text-label text-text-primary">
-                      {group.label}
-                    </p>
-                    <div className="overflow-hidden rounded-sheet bg-bg-surface *:border-0 *:border-solid *:border-border-default *:not-first:border-t">
+                    {group.isLabelHidden ? null : (
+                      <p aria-hidden="true" className="m-0 pt-3 pb-2 text-label text-text-primary">
+                        {group.label}
+                      </p>
+                    )}
+                    <div
+                      className={cn(group.isPills ? PILLS : ROWS, group.isLabelHidden && "mt-2")}
+                    >
                       {group.items.map((item) => (
                         <Option
                           key={item.id}
                           id={idOf(item)}
                           {...{ item, typed: value, isMarked: item === active }}
+                          isPill={group.isPills === true}
                           onPick={() => pick(item)}
                         />
                       ))}
@@ -165,12 +191,14 @@ function Option({
   item,
   typed,
   isMarked,
+  isPill,
   onPick,
 }: {
   id: string;
   item: FindBoxItem;
   typed: string;
   isMarked: boolean;
+  isPill: boolean;
   onPick: () => void;
 }) {
   return (
@@ -183,11 +211,12 @@ function Option({
       onMouseDown={(event) => event.preventDefault()}
       onClick={onPick}
       className={cn(
-        "flex cursor-pointer items-center gap-3 px-4 py-2.5 hover:bg-bg-hover",
+        "flex cursor-pointer items-center gap-3 px-4 hover:bg-bg-hover",
+        isPill ? "rounded-full bg-bg-surface py-2" : "py-2.5",
         isMarked && "bg-bg-brand-selected hover:bg-bg-brand-selected",
       )}
     >
-      {item.icon ? (
+      {item.icon && !isPill ? (
         <span aria-hidden="true" className="flex text-fg-icon">
           <Icon name={item.icon} size={18} />
         </span>
@@ -195,8 +224,20 @@ function Option({
       <FoundWords item={item} typed={typed} />{" "}
       {item.end || item.endLine ? (
         <span className="ms-auto shrink-0 text-end">
-          <span className="block text-body-small text-text-primary">{item.end}</span>{" "}
+          <span
+            className={cn(
+              "block text-body-small tabular-nums",
+              item.endLine ? "text-text-primary" : "text-text-link",
+            )}
+          >
+            {item.end}
+          </span>{" "}
           <span className="block text-caption">{item.endLine}</span>
+        </span>
+      ) : null}
+      {item.hasPlus ? (
+        <span aria-hidden="true" className="ms-auto flex shrink-0 text-text-link">
+          <Icon name="plus" size={18} />
         </span>
       ) : null}
     </div>

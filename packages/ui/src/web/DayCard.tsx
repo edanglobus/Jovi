@@ -1,11 +1,11 @@
 // Web DayCard (design/v4/servlex-look, Today): the one blue card. The logo is how much of the day is
-// done, then the one thing that matters now, then the day's numbers. Only on Today (the design's rule).
+// done, then the one thing that matters now, then the day's numbers. On Today, and on Money without the logo.
 import { cn } from "./cn";
 import { LogoLine } from "./LogoLine";
 
 export type DayCardProps = {
   /** `label` is what a screen reader hears of the logo: "3 of 8 jobs done". */
-  progress: { label: string; done: number; all: number };
+  progress?: { label: string; done: number; all: number };
   title: string;
   line?: string | undefined;
   /** `spoken` when the word alone says too little: "Assign Nina Patel". */
@@ -27,9 +27,11 @@ export function DayCard({ progress, title, line, action, numbers = [] }: DayCard
           DAY_BLUE,
         )}
       >
-        <span role="img" aria-label={progress.label} className="flex">
-          <LogoLine done={progress.done} all={progress.all} size={42} />
-        </span>
+        {progress ? (
+          <span role="img" aria-label={progress.label} className="flex">
+            <LogoLine done={progress.done} all={progress.all} size={42} />
+          </span>
+        ) : null}
         {/* Read again when the most urgent thing changes. */}
         <div aria-live="polite" className="min-w-0 flex-1 basis-40">
           <p className="m-0 text-title leading-[24px] text-day-text">{title}</p>
@@ -46,13 +48,13 @@ export function DayCard({ progress, title, line, action, numbers = [] }: DayCard
           </button>
         ) : null}
         {numbers.length > 0 ? (
-          <dl className="m-0 flex basis-full gap-5 @min-[680px]:basis-auto">
+          <dl className="m-0 flex basis-full justify-between gap-3 @min-[680px]:basis-auto @min-[680px]:gap-5">
             {numbers.map(({ value, label }, index) => (
               <div
                 key={label}
                 className={cn(
                   "flex flex-col-reverse",
-                  index > 0 && "border-0 border-s border-solid border-day-track ps-5",
+                  index > 0 && "border-0 border-s border-solid border-day-track ps-3",
                   "@min-[680px]:border-0 @min-[680px]:border-s @min-[680px]:border-solid @min-[680px]:border-day-track @min-[680px]:ps-5",
                 )}
               >

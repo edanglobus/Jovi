@@ -8,7 +8,7 @@
 // phone-tabbar--no-action       the same tabs, no action, `bottomInset` 0
 // phone-tabbar--with-count      as with-action, "2 need you" on Jobs; --with-long-count: "9+"
 // phone-tabbar--right-to-left   as with-action, laid out right to left
-// phone-tabpage--full           title "Today", subtitle "4 jobs · $895 booked", `start` the collapsed
+// phone-tabpage--full           title "Today", subtitle "4 jobs, $895 booked", `start` the collapsed
 //                               Logo "Servlex", `end` a Button "Saved sets", `topInset` 59
 // phone-tabpage--with-background   title "Today", `end` a Button "Bell", a `background`, and a scroll "scroll"
 //                               longer than the screen that has the title
@@ -279,7 +279,7 @@ test.describe("TabPage", () => {
 
   test("Given a subtitle, then it is under the title in text/tertiary", async ({ page }) => {
     await open(page, "phone-tabpage--full");
-    const subtitle = page.getByText("4 jobs · $895 booked", { exact: true });
+    const subtitle = page.getByText("4 jobs, $895 booked", { exact: true });
 
     const [above, under] = [await box(title(page)), await box(subtitle)];
 

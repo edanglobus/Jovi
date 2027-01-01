@@ -10,6 +10,7 @@ import {
   type CustomFields,
   type FieldDefinition,
   type FreeTech,
+  firstNameOf,
   isGoneCode,
   type JobDetail,
   type JobEditExtras,
@@ -142,6 +143,17 @@ export type EditPlace =
   | "notes"
   | `customFields.${string}`;
 
+/** The job type's problem, or one of a field this list of types doesn't have (an older read). */
+export const jobTypeProblem = (
+  problems: Partial<Record<EditPlace, string>>,
+  fields: readonly FieldDefinition[],
+): string | undefined =>
+  problems.jobType ??
+  Object.entries(problems).find(
+    ([path]) =>
+      path.startsWith("customFields.") && !fields.some(({ key }) => path === `customFields.${key}`),
+  )?.[1];
+
 /** Where a 400's message shows, by its body path; null: in the drawer's banner. */
 export function problemField(path: string): EditPlace | null {
   if (path.startsWith("customFields.")) return path as EditPlace;
@@ -211,6 +223,22 @@ export function jobLine({ number, status, techName }: JobDetail): string {
     number,
   });
 }
+
+/** The new look's head (B959): whose job it is, and who has it. */
+export const editHead = ({ number, customer, status, techName }: JobDetail) => ({
+  title: customer?.name
+    ? t("jobs.edit.titleOf", { name: customer.name, number })
+    : t("jobs.edit.titleNoName", { number }),
+  facts: techName
+    ? t("jobs.edit.hasIt", { name: firstNameOf(techName) })
+    : t(status === "offered" ? "jobs.edit.sentTo" : "jobs.edit.noTech"),
+});
+
+/** Beside the new look's Save, when someone else has the job. */
+export const messageLine = (job: JobDetail, userId: string | null): string | null =>
+  job.techId && job.techName && job.techId !== userId
+    ? t("jobs.edit.message", { name: firstNameOf(job.techName) })
+    : null;
 
 /** The push line, when someone other than the signed-in person holds the job. */
 export const pushLine = (job: JobDetail, userId: string | null): string | null =>

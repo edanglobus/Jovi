@@ -202,7 +202,7 @@ describe("web Team v4 past members", () => {
     expect(cellsOf(pageRow("Removed person")).flat()).toEqual([
       "Removed person",
       "Left on their own, Dec 3",
-      "9 jobs · erased Nov 1",
+      "9 jobs, erased Nov 1",
     ]);
     expect(pageRow("Removed person").querySelector("button")).toBeNull();
   });
@@ -219,7 +219,7 @@ describe("web Team v4 past members", () => {
     for (const fact of ["347-555-0188", "Left on their own, Dec 3", "38 jobs", "Erase data"]) {
       expect(words(card)).toContain(fact);
     }
-    expect(words(gone)).toContain("9 jobs · erased Nov 1");
+    expect(words(gone)).toContain("9 jobs, erased Nov 1");
     expect(gone.querySelector("button")).toBeNull();
     expect(words(confirm())).toContain("Erase Jordan's data?");
   });

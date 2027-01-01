@@ -50,13 +50,13 @@ async function openLuis() {
 }
 
 describe("an invite's dates", () => {
-  it('Given a link that ends at 11 PM on December 29 in the business\'s zone, when the invite is ready, then it reads "Waiting to join · works until Dec 29"', async () => {
+  it('Given a link that ends at 11 PM on December 29 in the business\'s zone, when the invite is ready, then it reads "Waiting to join, works until Dec 29"', async () => {
     vi.setSystemTime(new Date("2026-12-23T05:00:00.000Z"));
 
     await inviteLuis("Text");
 
     expect(panelTitle()).toBe("Invite ready");
-    expect(panelWords()).toContain("Waiting to join · works until Dec 29");
+    expect(panelWords()).toContain("Waiting to join, works until Dec 29");
   });
 
   it('Given a waiting invite sent and ending late in the evening of the business, when it opens on Team, then "Invited by" and "The link works until" both say the business\'s days', async () => {
@@ -99,7 +99,7 @@ describe("an invite's dates", () => {
     expect(sentTo("resendInvite")).toHaveLength(1);
     expect(ready.title).toBe("Invite ready");
     expect(ready.words).not.toMatch(DATE);
-    expect(panelWords()).toContain("Waiting to join · works until Dec 29");
+    expect(panelWords()).toContain("Waiting to join, works until Dec 29");
   });
 
   it.each(["internal", "permission_denied", "not_found"])(

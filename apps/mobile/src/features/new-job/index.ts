@@ -14,6 +14,7 @@ export { useAddressSuggestions } from "./hooks/use-address-suggestions";
 // Edit job's job type sheet (B311) reads the same job types, one cache.
 export { useJobTypes } from "./hooks/use-job-types";
 export { useNewJobAction } from "./hooks/use-new-job-action";
+export { type JustSent, useJustSent } from "./just-sent";
 export { newJobRoute } from "./routes";
 export { AddJobScreen } from "./screens/AddJobScreen";
 export { NewJobScreen } from "./screens/NewJobScreen";

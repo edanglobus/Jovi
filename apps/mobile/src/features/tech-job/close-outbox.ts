@@ -384,6 +384,14 @@ export function createActionQueue(
       chain = run.catch(() => undefined);
       return run;
     },
+    /** Try again (B958): refused ones wait as if they were just saved, with their own key. */
+    tryAgain: (keys: readonly string[]) =>
+      change((list) =>
+        list.map((s) => {
+          if (!keys.includes(s.key)) return s;
+          return s.kind === "photo" ? { ...s, notSent: null, waits: 0 } : { ...s, notSent: null };
+        }),
+      ),
     markNotSent: (key: string, error: NotSentReason) =>
       change((list) =>
         list.map((s) =>

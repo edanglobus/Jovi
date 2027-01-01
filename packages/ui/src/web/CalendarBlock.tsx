@@ -46,20 +46,24 @@ export type CalendarBlock = {
   note?: string | undefined;
   button?: CalendarBlockButton | undefined;
   move?: CalendarMove | undefined;
-  /** In the new look: a solid block with its title, `line` and this, and nothing else to press. */
+  /** Its time alone, for a narrow column of the new look: "10:45". */
+  time?: string | undefined;
+  /** In the new look: a solid block with its title and `line`, and nothing else to press; this is its color. */
   step?: CalendarStep | undefined;
   onOpen: () => void;
 };
 
 /** One hour of the grid, in px; a Day with room to spare draws it higher. */
 export const HOUR_HEIGHT = 64;
+/** The same in the new look, whose blocks have two short lines: a laptop shows two hours more. */
+export const PLAIN_HOUR_HEIGHT = 50;
 /** Between a block and the lines around it. */
 export const BLOCK_GAP = 3;
 /** Up to this long, the status is beside the title. */
 const SHORT_MINUTES = 60;
 
-/** A solid block: 5 px over and under its three lines, so an hour holds them. */
-const STEP_WORDS_HEIGHT = 58;
+/** A solid block: 5 px over and under its two lines. */
+const STEP_WORDS_HEIGHT = 42;
 /** The px of each part, as the classes below draw them. */
 const PART = { frame: 18, title: 20, line: 18, row: 20, statusButton: 34, ownButton: 40 };
 
@@ -95,7 +99,12 @@ export const blockHeight = (
 
 /** How long the block looks on the grid: its own length, or more when its words need it. */
 export const calendarBlockMinutes = (block: Omit<CalendarBlock, "onOpen">): number =>
-  Math.max(block.minutes, Math.ceil(((wordsHeight(block) + 2 * BLOCK_GAP) / HOUR_HEIGHT) * 60));
+  Math.max(
+    block.minutes,
+    Math.ceil(
+      ((wordsHeight(block) + 2 * BLOCK_GAP) / (block.step ? PLAIN_HOUR_HEIGHT : HOUR_HEIGHT)) * 60,
+    ),
+  );
 
 const LINE = "m-0 truncate text-[13px] leading-[18px]";
 
@@ -220,7 +229,7 @@ function Lines({ block, id, isNarrow }: { block: CalendarBlock; id: string; isNa
 
 /** What a narrow or short block cuts, whole. */
 const blockTip = ({ line, note, status, late }: CalendarBlock) =>
-  [line, note, status?.words, late].filter((words) => words).join(" · ");
+  [line, note, status?.words, late].filter((words) => words).join(", ");
 
 export function CalendarBlockView({
   block,

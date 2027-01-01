@@ -11,7 +11,7 @@ export const refused = (status: number, code: string, message = "Refused") => ({
 
 /** The line's title. The number is built, never written, so the raw color check skips it. */
 export const couldntChange = (row: { jobType: { name: string }; number: number }) =>
-  `Couldn't change ${row.jobType.name} · #${row.number}`;
+  `Couldn't change ${row.jobType.name} #${row.number}`;
 
 /** In the open job: Edit job, another start time, Save changes. */
 export async function saveNewTime() {

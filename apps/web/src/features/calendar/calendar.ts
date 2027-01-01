@@ -17,7 +17,6 @@ import { heldState, type PageState, type QueryView } from "../ui";
 export {
   type CalendarView,
   calendarRequest,
-  gridHours,
   lanes,
   nowLine,
   placeBlock,
@@ -114,7 +113,7 @@ export const toolbarTitle = (view: CalendarView, shown: string, isShort = false)
 };
 
 /** "2:40 PM" for the now line, "8 AM" for the hour rail: shared with New job (B263, B908). */
-export { hourLabel, shortTime, timeLabel } from "../ui";
+export { dayHourLabels, hourLabel, shortTime, timeLabel } from "../ui";
 
 /** The day asked for: the picked one, else today where the business is, once that is known. */
 export const askedDay = (picked: string | null, zone: string | null, now: Date): string =>
