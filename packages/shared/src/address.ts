@@ -68,3 +68,10 @@ export const keepsPick = (picked: string, typed: string): boolean =>
 
 /** The language to answer an address search in: the one it is typed in (B991). */
 export const addressLanguage = (text: string): "en" | "he" => (/[א-ת]/.test(text) ? "he" : "en");
+
+/** While an address is typed it is asked at most this often, and the first time at once (B1023). */
+const ADDRESS_ASK_GAP_MS = 250;
+
+/** How long to wait before the next ask; `lastAskedAt` is null before the first one. */
+export const addressAskWait = (lastAskedAt: number | null, now: number): number =>
+  lastAskedAt === null ? 0 : Math.max(0, lastAskedAt + ADDRESS_ASK_GAP_MS - now);

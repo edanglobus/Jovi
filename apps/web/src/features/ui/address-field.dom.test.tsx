@@ -266,4 +266,65 @@ describe("address field", () => {
       expect(bodies("suggestAddresses").map(({ text }) => text)).toEqual(asked);
     },
   );
+
+  // Spec: agent-os/specs/2027-01-02-0800-addresses-while-typing (B1023)
+  it("Given the third letter, then it is asked at once; typed on without a pause over a slow line, then rows show before the person stops, never older ones, and the whole text is asked last", async () => {
+    net.call.mockImplementation(
+      (_route, { body: { text = "" } }) =>
+        new Promise((done) =>
+          setTimeout(() => done({ ok: true, value: { suggestions: [place(text, text)] } }), 600),
+        ),
+    );
+    const whole = "110 Covina avenue long beach";
+    const seen: string[] = [];
+    await type("110");
+    await wait(0);
+    const first = bodies("suggestAddresses").map(({ text }) => text);
+
+    for (let end = 4; end <= whole.length; end++) {
+      await type(whole.slice(0, end));
+      await wait(100);
+      seen.push(rows()[0] ?? "");
+    }
+    await wait(1000);
+    await wait(1);
+
+    expect(first).toEqual(["110"]);
+    expect(new Set(seen).size).toBeGreaterThan(5);
+    const lengths = seen.map((text) => text.length);
+    expect(lengths).toEqual([...lengths].sort((a, b) => a - b));
+    expect(rows()).toEqual([whole]);
+    const asked = bodies("suggestAddresses");
+    expect(asked.length).toBeLessThanOrEqual(12);
+    expect(new Set(asked.map(({ sessionToken }) => sessionToken)).size).toBe(1);
+  });
+
+  it("Given a pick while the next answer is on its way, then that answer shows nothing", async () => {
+    await search("5200 McK");
+    answers.suggestAddresses = () =>
+      new Promise((done) =>
+        setTimeout(() => done({ ok: true, value: { suggestions: [place("late", "x")] } }), 200),
+      );
+    await type("5200 McKi");
+    await wait(260);
+
+    await act(async () => document.querySelector<HTMLElement>('[data-place="p1"]')?.click());
+    await wait(500);
+
+    expect(picks.at(-1)?.placeId).toBe("p1");
+    expect(rows()).toEqual([]);
+  });
+
+  it("Given the text gets too short, then an answer on its way shows nothing", async () => {
+    answers.suggestAddresses = () =>
+      new Promise((done) =>
+        setTimeout(() => done({ ok: true, value: { suggestions: [place("late", "x")] } }), 200),
+      );
+    await type("5200");
+    await wait(50);
+    await type("52");
+    await wait(500);
+
+    expect(rows()).toEqual([]);
+  });
 });

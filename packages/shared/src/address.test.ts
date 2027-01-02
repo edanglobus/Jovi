@@ -1,6 +1,7 @@
 // Spec: agent-os/specs/2026-12-22-1300-web-new-job-fields (B366): one joining rule for both apps.
 import { describe, expect, it } from "vitest";
 import {
+  addressAskWait,
   addressLanguage,
   addressWithNote,
   keepsPick,
@@ -147,5 +148,16 @@ describe("keepsPick", () => {
 describe("addressLanguage", () => {
   it("Given Hebrew letters, then Hebrew; else English", () => {
     expect([addressLanguage("הרצל 12"), addressLanguage("Herzl 12")]).toEqual(["he", "en"]);
+  });
+});
+
+// Spec: agent-os/specs/2027-01-02-0800-addresses-while-typing (B1023)
+describe("addressAskWait", () => {
+  it.each([
+    [null, 0],
+    [1000, 150],
+    [800, 0],
+  ])("Given the last ask at %s and now 1100, then the next one waits %i ms", (last, wait) => {
+    expect(addressAskWait(last, 1100)).toBe(wait);
   });
 });

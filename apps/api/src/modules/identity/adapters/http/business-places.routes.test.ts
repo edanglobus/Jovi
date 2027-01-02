@@ -237,11 +237,11 @@ describe("POST /v1/businesses/{businessId}/google-places/suggest", () => {
     expect(JSON.stringify(failures)).not.toMatch(/Bright Home|socket hang up/);
   });
 
-  it("Given a caller who used 60 Places calls this minute (address search included), when they search for the business, then they get 429 rate_limited and Places is not called", async () => {
+  it("Given a caller who used 120 Places calls this minute (address search included), when they search for the business, then they get 429 rate_limited and Places is not called", async () => {
     const maps = createFakeMapsProvider();
     const { search, addressSearch } = setup(maps);
-    for (let i = 0; i < 30; i++) expect((await addressSearch("412 7th")).status).toBe(200);
-    for (let i = 0; i < 30; i++) expect((await search("Bright Home")).status).toBe(200);
+    for (let i = 0; i < 60; i++) expect((await addressSearch("412 7th")).status).toBe(200);
+    for (let i = 0; i < 60; i++) expect((await search("Bright Home")).status).toBe(200);
     const before = maps.calls.length;
 
     const response = await search("Bright Home");
@@ -488,10 +488,10 @@ describe("the Google business search asks the check (B678)", () => {
     await search("Bright Home", "ann");
     await search("Bright Home", "olive", OTHER_BUSINESS);
     const refused = takes(db).length;
-    for (let i = 0; i < 61; i++) await search("Bright Home");
+    for (let i = 0; i < 121; i++) await search("Bright Home");
 
     expect(refused).toBe(0);
-    expect(takes(db)).toHaveLength(60);
+    expect(takes(db)).toHaveLength(120);
     expect(takes(db)[0]).toMatchObject({
       userId: OLIVE,
       params: [BUSINESS, "address_search", TOKEN, 1],

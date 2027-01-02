@@ -51,18 +51,101 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 describe("address search", () => {
-  it("Given the owner types, when 300 ms pass with no new key, then suggestAddresses is asked once with the latest text and the search's session token", async () => {
+  // Spec: agent-os/specs/2027-01-02-0800-addresses-while-typing (B1023)
+  /** Types it letter by letter, one each `ms`. */
+  const typeOut = async (search: Search, text: string, ms: number) => {
+    for (let end = 1; end <= text.length; end++) {
+      search.type(text.slice(0, end));
+      await vi.advanceTimersByTimeAsync(ms);
+    }
+  };
+
+  it("Given the third letter, then it is asked at once; typed on without a pause, then at most each 250 ms, with one session token and the whole text last", async () => {
     const { search, suggest } = setup();
 
-    search.type("9 O");
-    await vi.advanceTimersByTimeAsync(200);
-    search.type("9 Oak");
-    await vi.advanceTimersByTimeAsync(299);
-    expect(suggest).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(1);
+    search.type("110");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(suggest).toHaveBeenCalledWith({ text: "110", sessionToken: "token-1" });
+    search.type("110 ");
+    await typeOut(search, "110 Covina avenue long beach", 100);
+    await vi.advanceTimersByTimeAsync(250);
 
-    expect(suggest).toHaveBeenCalledTimes(1);
-    expect(suggest).toHaveBeenCalledWith({ text: "9 Oak", sessionToken: "token-1" });
+    const asked = suggest.mock.calls.map(([ask]) => ask);
+    // 28 letters in 2.8 seconds.
+    expect(asked.length).toBeGreaterThan(6);
+    expect(asked.length).toBeLessThanOrEqual(13);
+    expect(asked.at(-1)?.text).toBe("110 Covina avenue long beach");
+    expect(new Set(asked.map(({ sessionToken }) => sessionToken))).toEqual(new Set(["token-1"]));
+  });
+
+  it("Given slow answers, when the person types without a pause, then rows show before they stop, and no older ones come back", async () => {
+    const suggest = vi.fn<AddressSearchDeps["suggest"]>(
+      ({ text }) => new Promise((done) => setTimeout(() => done([one(text, text)]), 600)),
+    );
+    const { search, shown } = setup({ suggest });
+
+    await typeOut(search, "110 Covina avenue", 100);
+    const whileTyping = shown.flat().length;
+    await vi.advanceTimersByTimeAsync(1000);
+
+    const lengths = shown.flat().map(({ placeId }) => placeId.length);
+    expect(whileTyping).toBeGreaterThan(2);
+    expect(lengths).toEqual([...lengths].sort((a, b) => a - b));
+    expect(shown.at(-1)).toEqual([one("110 Covina avenue", "110 Covina avenue")]);
+  });
+
+  it("Given no address for fewer letters, when the person types on, then nothing is said before the newest answer", async () => {
+    const suggest = vi.fn<AddressSearchDeps["suggest"]>(
+      () => new Promise((done) => setTimeout(() => done([]), 200)),
+    );
+    const { search, trouble } = setup({ suggest });
+
+    search.type("9 Oa");
+    await vi.advanceTimersByTimeAsync(100);
+    search.type("9 Oak");
+    await vi.advanceTimersByTimeAsync(150);
+    const early = trouble.filter((why) => why !== null);
+    await vi.advanceTimersByTimeAsync(400);
+
+    expect(early).toEqual([]);
+    expect(trouble.at(-1)).toBe("none");
+  });
+
+  it("Given an ask that fails after the next letter, when that letter is deleted at once, then the text is asked again", async () => {
+    const suggest = vi
+      .fn<AddressSearchDeps["suggest"]>(async () => [one("p1", "9 Oak Ave")])
+      .mockImplementationOnce(
+        () => new Promise((_done, fail) => setTimeout(() => fail(new Error("offline")), 50)),
+      );
+    const { search, shown } = setup({ suggest });
+
+    search.type("9 Oak");
+    await vi.advanceTimersByTimeAsync(20);
+    search.type("9 Oak S");
+    await vi.advanceTimersByTimeAsync(60);
+    search.type("9 Oak");
+    await vi.advanceTimersByTimeAsync(300);
+
+    expect(suggest.mock.calls.map(([{ text }]) => text)).toEqual(["9 Oak", "9 Oak"]);
+    expect(shown.at(-1)).toEqual([one("p1", "9 Oak Ave")]);
+  });
+
+  it("Given the text gets too short or a row is picked, then an answer on its way shows nothing", async () => {
+    const slow = () =>
+      vi.fn<AddressSearchDeps["suggest"]>(
+        () => new Promise((done) => setTimeout(() => done([one("late", "9 Oak Ave")]), 200)),
+      );
+    const short = setup({ suggest: slow() });
+    const picked = setup({ suggest: slow() });
+    short.search.type("9 Oak");
+    picked.search.type("9 Oak");
+    await vi.advanceTimersByTimeAsync(50);
+
+    short.search.type("9");
+    await picked.search.pick({ kind: "past", text: "1 Elm St" }, () => undefined);
+    await vi.advanceTimersByTimeAsync(500);
+
+    expect([short.shown.flat(), picked.shown.flat()]).toEqual([[], []]);
   });
 
   it("Given fewer than 3 typed characters, when the owner types, then no suggestion is asked", async () => {

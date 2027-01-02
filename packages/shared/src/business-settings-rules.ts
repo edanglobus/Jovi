@@ -47,7 +47,7 @@ export const addressBody = (form: AddressForm, saved: BusinessAddress | null): B
 
 /** The business search asks Google from 3 characters (contract `min(3)`)... */
 export const PLACE_SEARCH_MIN_LENGTH = 3;
-/** ...300 ms after the last key, as the address search does (each call is billed). */
+/** ...300 ms after the last key (each call is billed). */
 export const PLACE_SEARCH_WAIT_MS = 300;
 
 /** A business or address search as asked: cleaned, or nothing when too short (an emoji is one character). */
