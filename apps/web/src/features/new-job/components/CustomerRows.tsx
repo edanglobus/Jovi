@@ -86,13 +86,11 @@ function peopleThere({ matches, pickCustomer }: NewJobForm) {
 
 export function Address({
   form,
-  placeholder,
-  withPeople = false,
+  isOnePage = false,
 }: {
   form: NewJobForm;
-  placeholder?: string;
-  /** Who lives there is in the same list (B1000). Without it, `Matches` stands under the field. */
-  withPeople?: boolean;
+  /** New job's one page (B1034): who lives there is in the same list (B1000). Without it, `Matches` stands under it. */
+  isOnePage?: boolean;
 }) {
   const { businessId, draft, errors, customer } = form;
   const [isLeft, setLeft] = useState(true);
@@ -109,15 +107,16 @@ export function Address({
         properties={
           form.addresses.length > 1 ? form.addresses : propertyChoices(draft.address, customer)
         }
-        placeholder={placeholder}
+        {...(isOnePage && { placeholder: t("newJob.address") })}
         {...(form.addresses.length > 1 && { placeholder: t("newJob.address.which") })}
-        {...(withPeople && peopleThere(form))}
+        {...(isOnePage && peopleThere(form))}
         onType={form.setAddress}
         onPick={form.pick}
         onFocus={() => setLeft(false)}
         onBlur={() => setLeft(true)}
         {...(isTown && { hint: t("newJob.address.noNumber") })}
-        {...(isLastAddress(draft, customer) && { hint: t("newJob.address.lastUsed") })}
+        {...(!isOnePage &&
+          isLastAddress(draft, customer) && { hint: t("newJob.address.lastUsed") })}
         error={errors.address}
         errorPath="address"
       />

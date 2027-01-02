@@ -28,6 +28,8 @@ export type FindFieldProps = Pick<
   isPlain?: boolean;
   /** Writes a US number as 718-555-0142 while it is typed. */
   isPhone?: boolean;
+  /** Comes with true when the field has the focus, and false when it is left. */
+  onFocusChange?: (hasFocus: boolean) => void;
 };
 
 const MOVES: Record<string, number> = { ArrowDown: 1, ArrowUp: -1 };
@@ -41,6 +43,7 @@ export function FindField({
   note,
   isPlain = false,
   isPhone = false,
+  onFocusChange,
   hint,
   error,
   errorPath,
@@ -98,9 +101,15 @@ export function FindField({
           setAt(null);
           onValueChange(isPhone ? shapePhone(event.currentTarget) : event.target.value);
         }}
-        onFocus={() => setOpen(true)}
+        onFocus={() => {
+          setOpen(true);
+          onFocusChange?.(true);
+        }}
         onClick={() => setOpen(true)}
-        onBlur={() => setOpen(false)}
+        onBlur={() => {
+          setOpen(false);
+          onFocusChange?.(false);
+        }}
         onKeyDown={onKeyDown}
       />
       <div

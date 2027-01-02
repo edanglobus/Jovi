@@ -5,15 +5,14 @@ import type { BusinessActions } from "@jovi/shared";
 import { Drawer, DrawerFields, useMedia } from "@jovi/ui/web";
 import { useEffect, useRef, useState } from "react";
 import { t } from "../../../i18n";
-import { Banner, type NewJobCustomer, type NewJobSlot, useNow } from "../../ui";
+import { Banner, type NewJobCustomer, type NewJobSlot } from "../../ui";
 import { type NewJobForm as Form, openingFor, useNewJob } from "../hooks/use-new-job";
-import { useWhenAsked } from "../hooks/use-when-asked";
 import type { LateJob } from "../outcome";
 import { Address, Matches, PhoneAndName } from "./CustomerRows";
 import { JobTypeField } from "./JobTypeField";
 import { LatestCustomers } from "./LatestCustomers";
 import { MorePart } from "./MorePart";
-import { footerLine, NewJobFooter, SaidSoFar } from "./NewJobFooter";
+import { footerLine, NewJobFooter } from "./NewJobFooter";
 import { BESIDE, hasTeam, LaterLink, NewJobSheet } from "./NewJobSheet";
 import { PriceAndNote } from "./PriceAndNote";
 import { TeamToday } from "./TeamToday";
@@ -107,10 +106,8 @@ function BusinessForm({
     onClose: () => setOpen(false),
   });
   const body = useFirstProblem(form);
-  const when = useWhenAsked(form, useNow());
   const isWide = useMedia(BESIDE);
-  const beside = isWide && hasTeam(form) ? <TeamToday form={form} when={when} /> : null;
-  const said = footerLine(form);
+  const beside = isWide && hasTeam(form) ? <TeamToday form={form} /> : null;
   return (
     <Drawer
       open={open}
@@ -126,8 +123,7 @@ function BusinessForm({
         // The place to start is lit. Not in a phone's window: its keyboard would cover the form.
         startAt: () => (isWide ? phoneField() : null),
       })}
-      footerNote={said}
-      footerLine={isNewLook && !said ? <SaidSoFar form={form} when={when} /> : null}
+      footerNote={footerLine(form)}
       footer={<NewJobFooter form={form} {...(isNewLook && { first: <LaterLink form={form} /> })} />}
     >
       <div ref={body}>
@@ -140,7 +136,7 @@ function BusinessForm({
             body={t("newJob.openJob.body")}
           />
         ) : null}
-        {isNewLook ? <NewJobSheet form={form} when={when} /> : <Rows form={form} />}
+        {isNewLook ? <NewJobSheet form={form} /> : <Rows form={form} />}
       </div>
     </Drawer>
   );

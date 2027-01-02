@@ -1,11 +1,10 @@
 // Web FieldCard (B956, design/v4/servlex-look, pictures 18 and 34): several fields in one white card. Inside it an
 // Input, Textarea or Select is a row: its name small on top, no box of its own, a line between two.
 import { createContext, type ReactNode, useContext } from "react";
-import type { IconName } from "../icons/names";
-import { Icon } from "./Icon";
 
-/** What is drawn around a field: its own box with its name over it, the card it is a row of, or a `FieldBox`. */
-const Around = createContext<"own" | "card" | "box">("own");
+/** What is drawn around a field: its own box with its name over it, the card it is a row of, or a row of New job's
+ * groups: with its name in gray in the empty field (`line`), or its name at the start and the value at the end (`side`). */
+const Around = createContext<"own" | "card" | "line" | "side">("own");
 
 /** Around one field of the card, its line under it too. */
 const FIELD_ROW =
@@ -14,11 +13,18 @@ const ROW_LABEL = "text-caption font-[400] text-text-secondary";
 const LOOKS = {
   own: { around: "", label: "text-label text-text-primary", corner: "end-0 top-0", under: "" },
   card: { around: FIELD_ROW, label: ROW_LABEL, corner: "end-4 top-2.5", under: "px-4 pb-2.5" },
-  box: {
-    around: "gap-0 py-2 ps-11 pe-3.5",
-    label: ROW_LABEL,
-    corner: "end-3.5 top-2",
-    under: "ps-11 pe-3.5 pb-2",
+  line: {
+    around: "gap-0 py-2.5 ps-12 pe-4",
+    label: "sr-only",
+    corner: "end-4 top-2.5",
+    under: "ps-12 pe-4 pb-2",
+  },
+  side: {
+    around:
+      "flex-row flex-wrap items-center gap-x-4 gap-y-0 px-4 py-2.5 [&>div]:min-w-24 [&>div]:flex-1 [&>textarea]:min-w-24 [&>textarea]:flex-1 [&_input]:text-end [&_textarea]:text-end [&_select]:text-end [&>p]:basis-full [&>p]:text-end has-aria-invalid:shadow-[inset_0_0_0_1px_var(--color-status-danger)]",
+    label: "shrink-0 text-body-small text-text-secondary",
+    corner: "end-4 top-2.5",
+    under: "px-4 pb-2.5",
   },
 };
 /** The classes around a field, of its name, of what stands across from the name, and of a line put under it. */
@@ -40,35 +46,11 @@ export function FieldCard({ children }: { children: ReactNode }) {
   );
 }
 
-/** One field as a box of its own, with its icon and name inside (B1000, picture 69). A check once it is filled in. */
-export function FieldBox({
-  icon,
-  isDone = false,
-  children,
-}: {
-  icon: IconName;
-  isDone?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <Around value="box">
-      <div className="group relative rounded-sheet border border-solid border-border-default bg-bg-surface font-sans focus-within:border-border-brand focus-within:ring-4 focus-within:ring-focus-ring has-aria-invalid:border-status-danger">
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute start-3.5 top-4 flex text-fg-icon group-focus-within:text-fg-brand"
-        >
-          <Icon name={icon} size={18} />
-        </span>
-        {children}
-        {isDone ? (
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute end-3.5 top-4 flex text-status-success group-focus-within:hidden group-has-aria-invalid:hidden"
-          >
-            <Icon name="check" size={18} />
-          </span>
-        ) : null}
-      </div>
-    </Around>
-  );
-}
+/** Around the field of an `IconField`. Not in the door. */
+export const LineFields = ({ children }: { children: ReactNode }) => (
+  <Around value="line">{children}</Around>
+);
+/** Around the fields of a `SideGroup`. Not in the door. */
+export const SideFields = ({ children }: { children: ReactNode }) => (
+  <Around value="side">{children}</Around>
+);

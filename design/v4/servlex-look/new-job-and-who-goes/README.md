@@ -1,7 +1,8 @@
 # New job and Who goes (approved 2027-01-02)
 
 Approved by Edan on a page to tap, 2027-01-02 09:43 UTC. They add to the look in `../README.md`, and win over New job in
-`../1-smart-fields.webp` and `../../new-job-any-order`. Names and numbers are made up. Not built: rows B1033 to B1037, rules in
+`../1-smart-fields.webp` and `../../new-job-any-order`. Names and numbers are made up. Built for the team in release PR #1182
+(B1033 to B1036). WhatsApp, Outside and the tabs wait for B1037. Rules in
 `agent-os/specs/2027-01-02-0945-new-job-and-who-goes`.
 [Figma 617:18](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=617-18), the boards named APPROVED.
 

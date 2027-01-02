@@ -53,10 +53,12 @@ import {
   withJobType,
   withOtherNumber,
   withoutCustomer,
+  withPickedType,
+  withShown,
   withSlot,
 } from "../form";
 import { isMade, type LateJob, lateJob } from "../outcome";
-import type { WhoPick } from "../who";
+import { type WhoPick, withWho } from "../who";
 import { useCustomer } from "./use-customer";
 import { useCustomerSearch } from "./use-customer-search";
 import { useWho } from "./use-who";
@@ -103,11 +105,14 @@ function openDraft(
   kept: NewJobDraft | null,
   { customer, slot }: ReturnType<typeof openingFor>,
   caller: Parameters<typeof withSlot>[2],
+  isOnePage: boolean,
 ) {
   const saved: Saved = kept && !customer && !slot ? "saved" : "none";
   let draft = kept ?? emptyDraft(uuidv7());
   if (customer) draft = withCustomer(draft, customer);
   if (slot) draft = withSlot(draft, slot, caller);
+  // Other time was open with none picked yet.
+  if (isOnePage && draft.scheduledAt === null) draft = { ...draft, when: "now" };
   return { draft, saved };
 }
 
@@ -144,10 +149,12 @@ export function useNewJob({
   const client = useQueryClient();
 
   const [opened] = useState(() =>
-    openDraft(keptFor(readDraft(tab(), userId, businessId), opening, clears), opening, {
-      userId,
-      canAccept: held.includes("job.accept"),
-    }),
+    openDraft(
+      keptFor(readDraft(tab(), userId, businessId), opening, clears),
+      opening,
+      { userId, canAccept: held.includes("job.accept") },
+      clears,
+    ),
   );
   const [draft, setDraft] = useState<NewJobDraft>(opened.draft);
   // A kept one was typed by this person too.
@@ -239,6 +246,9 @@ export function useNewJob({
       : { phone: draft.phone, name: draft.customerName, address: draft.address },
   });
 
+  /** What shows is what is sent. */
+  const shown = clears ? withShown(draft, { jobType, customer }) : draft;
+
   const zone = useBusinessDay(businessId === "" ? null : businessId);
   const split = useQuery({ ...splitQuery(businessId), enabled: canSeeSplit && businessId !== "" });
   const rate = useQuery({
@@ -285,9 +295,9 @@ export function useNewJob({
     onClose();
   };
 
-  const refuse = (problems: FieldErrors) => {
+  const refuse = (problems: FieldErrors, isWhoSaid = false) => {
     setRefused({ errors: problems, draft });
-    if (Object.keys(problems).length === 0 && !who.isMissing) return;
+    if (Object.keys(problems).length === 0 && (isWhoSaid || !who.isMissing)) return;
     const { quotedPriceCents: _price, ...inMore } = problems;
     if (hasMoreProblem(inMore)) setMorePressed(true);
     setRefusals((count) => count + 1);
@@ -335,17 +345,23 @@ export function useNewJob({
     who.isMissing,
   );
 
-  function submit() {
+  /** `pick`: Decide later and I'll take it say who goes with the same press (B1036). */
+  function submit(pick?: WhoPick) {
     const problems = formProblems(draft, jobType, new Date());
     refuse(
       Object.fromEntries(
         Object.entries(problems).map(([path, problem]) => [path, problemText(problem)]),
       ),
+      pick !== undefined,
     );
-    if (Object.keys(problems).length > 0 || !jobType || who.isMissing) return;
+    if (Object.keys(problems).length > 0 || !jobType || (who.isMissing && !pick)) return;
+    if (pick) update({ ...draft, ...pick });
     const allowOpenJob = outcome?.kind === "open_job";
     void run(() =>
-      dispatch.send({ ...draft, ...who.pick }, { jobType, allowOpenJob, savedRate, ...who.sendTo }),
+      dispatch.send(
+        { ...shown, ...(pick ?? who.pick) },
+        { jobType, allowOpenJob, savedRate, ...who.sendTo },
+      ),
     );
   }
 
@@ -375,6 +391,8 @@ export function useNewJob({
     /** The typed number is being looked up. */
     isLooking,
     draft,
+    /** With the price and the source that filled themselves in. */
+    shown,
     errors,
     refusals,
     outcome,
@@ -394,7 +412,11 @@ export function useNewJob({
     setField: <K extends keyof NewJobDraft>(key: K, value: NewJobDraft[K]) =>
       update({ ...draft, [key]: value }),
     /** Another job type starts again from its length (B272). */
-    setJobType: (id: string | null) => update(withJobType(draft, id)),
+    setJobType: (id: string | null) => {
+      const next = withJobType(draft, id);
+      const type = jobTypes.data?.find((one) => one.id === id);
+      update(clears ? withPickedType(next, type) : next);
+    },
     setAddress: (text: string) => update(withAddress(draft, text)),
     pick: (pick: { text: string; placeId: string }) => update(fillFromPick(draft, pick)),
     setCustomField: (key: string, value: string | boolean) =>
@@ -415,7 +437,9 @@ export function useNewJob({
       apply(withoutCustomer(draft, saidBefore.current));
     },
     missing,
-    submit,
+    submit: () => submit(),
+    decideLater: () => submit(withWho("none")),
+    takeIt: () => submit(withWho("me")),
     tryAgain: () => void run(dispatch.tryAgain),
     assignAnyway: () => void run(dispatch.assignAnyway),
     /** Done after a note about the made job: the draft goes. */

@@ -62,7 +62,7 @@ export { ContextMenu, type ContextMenuProps } from "./ContextMenu";
 export { cn } from "./cn";
 export { DataTable } from "./DataTable";
 export { DataTableText, type DataTableTextProps } from "./DataTableText";
-export { DatePicker, type DatePickerProps } from "./DatePicker";
+export { DatePicker, type DatePickerProps, MonthPick, type MonthPickProps } from "./DatePicker";
 export { DateStepper, type DateStepperProps } from "./DateStepper";
 export { DayCard, type DayCardProps } from "./DayCard";
 export { DayHours, type DayHoursJob, type DayHoursProps, type DayHoursSpot } from "./DayHours";
@@ -131,7 +131,18 @@ export type {
 export { EmptyNote, type EmptyNoteProps } from "./EmptyNote";
 export { EmptyRow, type EmptyRowProps } from "./EmptyRow";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
-export { FieldBox, FieldCard } from "./FieldCard";
+export { FieldCard } from "./FieldCard";
+export {
+  CountRow,
+  type CountRowProps,
+  FieldGroup,
+  IconField,
+  OpenRow,
+  type OpenRowProps,
+  SideGroup,
+  SwitchRow,
+  type SwitchRowProps,
+} from "./FieldGroup";
 export { type FilterChip, FilterChips, type FilterChipsProps } from "./FilterChips";
 export {
   type FilterChoice,
@@ -143,9 +154,10 @@ export {
 export { FilterPills, type FilterPillsProps } from "./FilterPills";
 export { FindBox, type FindBoxGroup, type FindBoxItem, type FindBoxProps } from "./FindBox";
 export { FindField, type FindFieldProps, type FindItem } from "./FindField";
+export { FloatPanel, type FloatPanelProps } from "./FloatPanel";
 export { FormNote, type FormNoteProps } from "./FormNote";
 export { FormPage, type FormPageProps } from "./FormPage";
-export { FormCard, FormCardRow, FormColumn, FormSideTitle, FormWarning } from "./FormSides";
+export { FormColumn, FormSideTitle, FormWarning } from "./FormSides";
 export { GroupCard, type GroupCardProps } from "./GroupCard";
 export { HeatGrid, type HeatGridProps, HeatLegend, type HeatLegendProps } from "./HeatGrid";
 export { HourLines, type HourLinesProps } from "./HourLines";
@@ -248,5 +260,6 @@ export { TextLink, type TextLinkProps } from "./TextLink";
 export { TextPage, type TextPageProps } from "./TextPage";
 export { type ToastInput, ToastProvider, type ToastProviderProps, useToast } from "./Toast";
 export { Tooltip, type TooltipProps } from "./Tooltip";
+export { TurnWheel, type WheelColumn } from "./TurnWheel";
 export { useMedia } from "./use-media";
 export { WeekStrip, type WeekStripDay, type WeekStripProps } from "./WeekStrip";

@@ -7,7 +7,7 @@ import type { NewJobForm } from "../hooks/use-new-job";
 import { FieldInputs } from "./CustomFields";
 
 /** The line in place of the chips, while there are none. */
-function stateLine({ jobTypes }: NewJobForm): ReactElement | null {
+export function typesLine({ jobTypes }: NewJobForm): ReactElement | null {
   if (jobTypes.isPending) return <DrawerNote role="status">{t("newJob.typesLoading")}</DrawerNote>;
   if (jobTypes.isError) {
     return (
@@ -26,21 +26,13 @@ function stateLine({ jobTypes }: NewJobForm): ReactElement | null {
   return jobTypes.data.length === 0 ? <DrawerNote>{t("newJob.typesEmpty")}</DrawerNote> : null;
 }
 
-export function JobTypeField({
-  form,
-  label = t("newJob.jobType"),
-  hasQuestionsBelow = false,
-}: {
-  form: NewJobForm;
-  label?: string;
-  /** The type's own questions stand in the card under it, not here. */
-  hasQuestionsBelow?: boolean;
-}) {
+export function JobTypeField({ form }: { form: NewJobForm }) {
+  const label = t("newJob.jobType");
   const { draft, errors, jobType, jobTypes } = form;
   const [showAll, setShowAll] = useState(false);
   const types = jobTypes.data ?? [];
   const shown = shownJobTypes(types, draft.jobTypeId, showAll);
-  const line = stateLine(form);
+  const line = typesLine(form);
   return (
     <>
       <div data-field="jobTypeId">
@@ -64,14 +56,12 @@ export function JobTypeField({
           />
         )}
       </div>
-      {hasQuestionsBelow ? null : (
-        <FieldInputs
-          fields={jobType?.fields ?? []}
-          values={draft.customFields}
-          errors={errors}
-          onChange={form.setCustomField}
-        />
-      )}
+      <FieldInputs
+        fields={jobType?.fields ?? []}
+        values={draft.customFields}
+        errors={errors}
+        onChange={form.setCustomField}
+      />
     </>
   );
 }

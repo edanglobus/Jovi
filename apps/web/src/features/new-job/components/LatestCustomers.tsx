@@ -6,17 +6,19 @@ import type { NewJobForm } from "../hooks/use-new-job";
 
 export function LatestCustomers({
   form,
-  label = t("newJob.latest"),
+  isOnePage = false,
 }: {
   form: NewJobForm;
-  label?: string;
+  /** In one line with no title (B1034). */
+  isOnePage?: boolean;
 }) {
   const { latest, customer } = form;
   if (latest.length === 0) return null;
   return (
-    <div data-field="latest">
+    <div data-field="latest" style={{ minInlineSize: 0 }}>
       <ChoiceChips
-        label={label}
+        label={t("newJob.latest")}
+        {...(isOnePage && { hideLabel: true, isOneLine: true })}
         choices={latest.map((one) => ({ value: one.id, label: customerTitle(one) }))}
         picked={latest.find(({ phone }) => phone === customer?.phone)?.id ?? null}
         onPick={(id) => {
