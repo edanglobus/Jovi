@@ -11,3 +11,18 @@
 - [ ] Given that tech has no phone saved, then the first button calls the customer, as before
 - [ ] Given a job with no tech, the person's own job or a done one, then it calls the customer
 - [ ] Given someone without the right to the tech's number, then it calls the customer, when they may see customers
+
+## New job: a field each (B998)
+
+- [x] Given New job opens, then Phone, Name and Address are fields of their own, and the latest customers are one press away
+- [x] Given a part of a number or a name, then who fits shows under the fields (on the web in the field's own list), New customer first
+- [x] Given New customer is pressed, then the list goes, what was typed stays in its field, and the keyboard goes on to what is still to be said
+- [x] Given a street is typed first, then who lives there can be picked, beside the address suggestions
+- [x] Given a saved customer is picked, then the card says who they are, with Change, and then Someone else
+- [x] Given a number nobody has, then the fields stay as they are and nothing typed is lost
+
+## A live dot on Today (B999, picture 58)
+
+- [ ] Given the owner's Today, when a job is on the way or arrived, then a green dot stands right after the customer's name, on the phone and the web, and a screen reader says "Live now"
+- [ ] Given any other step, also done, or a tech's own Today, or the Jobs list, then there is no dot
+- [ ] Given reduced motion, then the dot is there and stands still

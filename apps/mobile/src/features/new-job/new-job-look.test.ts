@@ -99,7 +99,7 @@ async function open(): Promise<Screen> {
   await screen.settle();
   return screen;
 }
-const FIND = "Who is it for?";
+const fieldsOf = (screen: Screen) => ["Phone", "Name", "Address"].map((one) => screen.value(one));
 /** One of the Change links, by what it changes. */
 async function change(screen: Screen, what: string) {
   const link = screen.nodes().find(({ props }) => props["aria-label"] === `Change ${what}`)?.props;
@@ -131,10 +131,10 @@ afterEach(() => {
 });
 
 describe("who is it for", () => {
-  it("Given New job opens, then there is one search and the latest customers with their addresses, and nothing else to fill in", async () => {
+  it("Given New job opens, then phone, name and address are fields of their own over the latest customers, and nothing else to fill in", async () => {
     const screen = await open();
 
-    expect(screen.value(FIND)).toBe("");
+    expect(fieldsOf(screen)).toEqual(["", "", ""]);
     expect(screen.words()).toContain("Lately");
     expect(rows(screen)).toContainEqual(["Tom Becker", "88 Bay Ridge Pkwy, Brooklyn"]);
     expect(rows(screen).map(([title]) => title)).not.toContain("New customer");
@@ -146,10 +146,10 @@ describe("who is it for", () => {
     const screen = await open();
     found = [tom, ann];
 
-    await screen.type(FIND, "71855501");
+    await screen.type("Phone", "71855501");
     await pause(screen);
 
-    expect(screen.value(FIND)).toBe("718-555-01");
+    expect(screen.value("Phone")).toBe("718-555-01");
     expect(rows(screen)).toEqual([
       ["New customer", "718-555-01"],
       ["Tom Becker", "718-555-0142"],
@@ -157,17 +157,32 @@ describe("who is it for", () => {
     ]);
     const typed = screen.nodes().find(({ props }) => props.title === "Tom Becker")?.props.typed;
     expect(typed).toBe("718-555-01");
+    expect(restOf(screen)).toEqual([]);
   });
 
-  it("Given one letter, then nothing is asked and the latest ones that fit stay", async () => {
+  it("Given one letter of a name, then nothing is asked and the latest ones that fit stay", async () => {
     const screen = await open();
     const before = fake.calls("searchCustomers").length;
 
-    await screen.type(FIND, "B");
+    await screen.type("Name", "B");
     await pause(screen);
 
     expect(fake.calls("searchCustomers")).toHaveLength(before);
     expect(rows(screen).map(([title]) => title)).toEqual(["New customer", "Tom Becker"]);
+  });
+
+  it("Given a name nobody has, then no list is in the way and the rest shows; the keyboard stays", async () => {
+    const screen = await open();
+    found = [];
+
+    await screen.type("Name", "Dan Moss");
+    const during = restOf(screen);
+    await pause(screen);
+
+    expect(during).toEqual([]);
+    expect(rows(screen).map(([title]) => title)).not.toContain("New customer");
+    expect(restOf(screen)).toEqual(REST);
+    expect(screen.value("Name")).toBe("Dan Moss");
   });
 
   it("Given a pressed customer, then a card says name, number and address, what they had before, and the rest shows in order", async () => {
@@ -185,10 +200,10 @@ describe("who is it for", () => {
     );
     expect(words).toContain("3 past jobs, last $180");
     expect(restOf(screen)).toEqual(REST);
-    expect(screen.value(FIND)).toBeUndefined();
+    expect(screen.value("Phone")).toBeUndefined();
   });
 
-  it("Given the one Change, then the address is a field and stays one; given Search again, then the search is back and empty", async () => {
+  it("Given the one Change, then the address is a field and stays one; given Someone else, then the three fields are back and empty", async () => {
     const screen = await open();
     await screen.press("Tom Becker");
 
@@ -196,10 +211,10 @@ describe("who is it for", () => {
     const field = screen.value("Address");
     await screen.type("Address", "88 Bay Ridge Pkwy, Apt 2");
     const typed = screen.value("Address");
-    await screen.press("Search again");
+    await screen.press("Someone else");
 
     expect([field, typed]).toEqual(["88 Bay Ridge Pkwy, Brooklyn", "88 Bay Ridge Pkwy, Apt 2"]);
-    expect(screen.value(FIND)).toBe("");
+    expect(fieldsOf(screen)).toEqual(["", "", ""]);
     expect(restOf(screen)).toEqual([]);
   });
 
@@ -230,29 +245,43 @@ describe("who is it for", () => {
     expect(screen.value("Address")).toBe("7 Pine St");
   });
 
-  it("Given a whole number that nobody has, then phone, name and address are fields with it filled in", async () => {
+  it("Given a whole number that nobody has, then it stays in its field and the rest shows", async () => {
     const screen = await open();
 
-    await screen.type(FIND, "512-201-9999");
+    await screen.type("Phone", "512-201-9999");
     await pause(screen);
 
-    expect(["Phone", "Name", "Address"].map((one) => screen.value(one))).toEqual([
-      "512-201-9999",
-      "",
-      "",
-    ]);
+    expect(fieldsOf(screen)).toEqual(["512-201-9999", "", ""]);
+    expect(restOf(screen)).toEqual(REST);
   });
 
-  it("Given a street typed letter by letter, then the space after its number stays, and New customer has it whole", async () => {
+  it("Given a name typed before a new number, then the fields stay while the number is read", async () => {
+    fake.answerWith((route, input) =>
+      route === "lookupCustomer" ? Promise.race([]) : answers(route, input),
+    );
     const screen = await open();
-    found = [];
 
-    for (const letter of "64 Elm St") await screen.type(FIND, `${screen.value(FIND)}${letter}`);
+    await screen.type("Name", "Dan Moss");
+    await screen.type("Phone", "512-201-9999");
+
+    expect(fieldsOf(screen)).toEqual(["512-201-9999", "Dan Moss", ""]);
+  });
+
+  it("Given a street typed first, then it stays as typed and who lives there can be picked", async () => {
+    const screen = await open();
+    found = [tom];
+
+    for (const letter of "88 Bay") {
+      await screen.type("Address", `${screen.value("Address")}${letter}`);
+    }
     await pause(screen);
-    await screen.press("New customer");
 
-    expect(screen.value("Address")).toBe("64 Elm St");
-    expect(screen.nodes().find(({ props }) => props.autoFocus === true)?.props.label).toBe("Phone");
+    expect(screen.value("Address")).toBe("88 Bay");
+    await screen.press("Tom Becker");
+    expect(rows(screen)).toContainEqual([
+      "Tom Becker",
+      "718-555-0142\n88 Bay Ridge Pkwy, Brooklyn",
+    ]);
   });
 
   it("Given suggestions are open for a customer's address, when another customer is picked, then nothing of the first is left", async () => {
@@ -262,7 +291,7 @@ describe("who is it for", () => {
     await pause(screen);
     const during = restOf(screen);
 
-    await screen.press("Search again");
+    await screen.press("Someone else");
     await screen.press("Tom Becker");
 
     expect(during).toEqual([]);
@@ -270,18 +299,18 @@ describe("who is it for", () => {
     expect(restOf(screen)).toEqual(REST);
   });
 
-  it("Given a name and New customer, then the name is in its field, and Search again goes back", async () => {
+  it("Given New customer is pressed, then the list goes and doesn't come back while more is typed", async () => {
     const screen = await open();
-    found = [];
-    await screen.type(FIND, "Dan Moss");
+    await screen.type("Name", "Tom");
     await pause(screen);
 
     await screen.press("New customer");
-    const name = screen.value("Name");
-    await screen.press("Search again");
+    await screen.type("Name", "Tom Reed");
+    await pause(screen);
 
-    expect(name).toBe("Dan Moss");
-    expect(screen.value(FIND)).toBe("");
+    expect(fieldsOf(screen)).toEqual(["", "Tom Reed", ""]);
+    expect(rows(screen).map(([title]) => title)).not.toContain("Tom Becker");
+    expect(restOf(screen)).toEqual(REST);
   });
 
   it("Given no right to see customers, then the three fields show at once and nothing is asked", async () => {
@@ -290,7 +319,7 @@ describe("who is it for", () => {
     const screen = await open();
 
     expect(screen.value("Phone")).toBe("");
-    expect(screen.words()).not.toContain("Search again");
+    expect(screen.words()).not.toContain("Someone else");
     expect(fake.calls("searchCustomers")).toEqual([]);
   });
 });
@@ -298,7 +327,7 @@ describe("who is it for", () => {
 describe("the address of someone new", () => {
   const typeAddress = async () => {
     const screen = await open();
-    await screen.type(FIND, "512-201-9999");
+    await screen.type("Phone", "512-201-9999");
     await pause(screen);
     await screen.type("Address", "9 m");
     await pause(screen);
@@ -431,7 +460,7 @@ describe("the rest", () => {
 
     const second = await open();
 
-    expect(second.value(FIND)).toBe("");
+    expect(fieldsOf(second)).toEqual(["", "", ""]);
     expect([...fake.storage.values.values()].join()).toContain("Tom Becker");
   });
 

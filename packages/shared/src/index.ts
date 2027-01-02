@@ -1396,6 +1396,7 @@ export {
   customerMatches,
   fieldOfTyped,
   foundAddress,
+  isTooShortToAsk,
   type KnownAddress,
   LATEST_CUSTOMERS,
   type TypedCustomer,

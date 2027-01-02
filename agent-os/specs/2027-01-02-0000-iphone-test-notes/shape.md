@@ -9,4 +9,9 @@ and goes into the release that makes the new look the default (B920).
   a job a tech has offers to call that tech; the customer's number is on the job (B996)
 - "instead of 'me' do 'more'": picture 56, one page with every section (B997)
 
-Pictures 56 and 57 wait for Edan's yes before they merge.
+- "when creating a job, make the fields seperate that it will work better": Phone, Name and Address are fields of
+  their own, in any order, in place of the one search (B998)
+- "a live dot that flashing live in green on active jobs, only in Today section that the owner can see" (B999,
+  picture 58). Live means on the way or arrived
+
+Edan said yes to pictures 57 and 58 on Jan 2, 00:13 UTC. More (56) is drawn again and waits.

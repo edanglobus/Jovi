@@ -7,13 +7,13 @@ import {
   lacksStreetNumber,
   placeSearchText,
 } from "@jovi/shared";
-import { GroupCard, InputRow, ListRow, space, TextLink } from "@jovi/ui";
-import { type RefObject, useState } from "react";
+import { GroupCard, InputRow, ListRow, space } from "@jovi/ui";
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { Keyboard, StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
 import type { AddressRow } from "../address-suggest";
 import { phoneFieldText } from "../customer-search";
-import type { NewJobDraft } from "../form";
+import { lookupPhone, type NewJobDraft } from "../form";
 import type { NewJobForm } from "../hooks/use-new-job";
 import type { CustomerFields, FieldRef } from "./CustomerRows";
 
@@ -26,22 +26,28 @@ export function NewCustomer({
   form,
   draft,
   fields,
-  hasFocus = false,
-  onSearch = null,
+  isAsked = false,
+  found = null,
 }: {
   form: Fields;
   draft: NewJobDraft;
   fields?: CustomerFields;
-  /** The first empty field takes the keyboard. */
-  hasFocus?: boolean;
-  /** Back to the search; null: there is none. */
-  onSearch?: (() => void) | null;
+  /** They are new: the keyboard goes on to what is still to be said. */
+  isAsked?: boolean;
+  /** The customers to pick from, under the fields. */
+  found?: ReactNode;
 }) {
   const { errors } = form;
-  // As the fields came: a letter typed later must not move the keyboard.
-  const [first] = useState(() =>
-    !hasFocus ? null : draft.phone === "" ? "phone" : draft.customerName === "" ? "name" : null,
-  );
+  const name = useRef<FieldRef>(null);
+  const isWhole = lookupPhone(draft.phone) !== null;
+  const isNamed = draft.customerName !== "";
+  // A phone's number pad has no Next key.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only once they turn out to be new
+  useEffect(() => {
+    if (!isAsked) return;
+    if (!isWhole) fields?.phone.current?.focus();
+    else if (!isNamed) name.current?.focus();
+  }, [isAsked]);
   const address = useAddress({ form, draft, input: fields?.address });
   return (
     <View style={styles.part}>
@@ -55,30 +61,25 @@ export function NewCustomer({
           onChangeText={(text) => form.typePhone(phoneFieldText(text))}
           hint={isOddPhone(draft.phone) ? t("newJob.phone.odd") : undefined}
           error={errors.phone}
-          autoFocus={first === "phone"}
           keyboardType="phone-pad"
           textContentType="telephoneNumber"
           ltr
         />
         <InputRow
+          ref={name}
           icon="user"
           label={t("newJob.name")}
           placeholder={t("newJob.name.placeholder")}
           value={draft.customerName}
           onChangeText={(value) => form.update("customerName", value)}
           error={errors.customerName}
-          autoFocus={first === "name"}
           textContentType="name"
           autoCapitalize="words"
         />
         {address.field}
       </GroupCard>
+      {found}
       {address.list}
-      {onSearch && !isPickingAddress(form) ? (
-        <View style={styles.start}>
-          <TextLink onPress={onSearch}>{t("newJob.find.search")}</TextLink>
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -183,5 +184,4 @@ function addressWords(row: AddressRow): { title: string; line?: string } {
 
 const styles = StyleSheet.create({
   part: { gap: space.md },
-  start: { alignSelf: "flex-start", paddingHorizontal: space.xs },
 });

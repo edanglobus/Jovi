@@ -88,7 +88,7 @@ export function NewJobForm({
   const types = jobTypes.data ?? [];
   const isNewLook = useIsNewLook();
   const whoPart = useWhoPart(form);
-  const isFinding = isNewLook && whoPart.part === "find";
+  const isFinding = isNewLook && whoPart.isFinding;
 
   const hasOpenJob = form.openJob;
   useEffect(() => {

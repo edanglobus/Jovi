@@ -59,7 +59,7 @@ export function NewLookParts({
   /** Opens the list of who can go. */
   onWho: () => void;
 }) {
-  const isRestShown = who.part !== "find" && !isPickingAddress(form);
+  const isRestShown = !who.isFinding && !isPickingAddress(form);
   return (
     <>
       <WhoIsIt form={form} draft={draft} fields={fields} who={who} />
