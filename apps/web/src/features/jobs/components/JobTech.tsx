@@ -1,7 +1,7 @@
 // The tech who has the job in the job panel (B789), with Change for who may assign: then the list to
 // move it shows in its place (WhoCanTakeIt), with Take back and a way out under it.
 import type { JobDetail } from "@jovi/shared";
-import { Button, DrawerPeople, DrawerPerson, DrawerSection } from "@jovi/ui/web";
+import { Button, DrawerPeople, DrawerPerson, DrawerSection, RowButton } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { PanelCheck } from "../../ui";
 import { isHeld, isUnderway, type PanelTech } from "../assign";
@@ -61,9 +61,7 @@ export function JobTech({ job, choose, techs, sending, me }: Props) {
           end={
             move ? (
               <span ref={change}>
-                <Button size="sm" variant="secondary" onClick={move.onChange}>
-                  {t("jobs.tech.change")}
-                </Button>
+                <RowButton onClick={move.onChange}>{t("jobs.tech.change")}</RowButton>
               </span>
             ) : null
           }

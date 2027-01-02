@@ -3,7 +3,6 @@
 import type { Calendar } from "@jovi/shared";
 import { t } from "../../i18n";
 import { timeSpan } from "./clock";
-import { lengthText } from "./length";
 
 const MINUTE_MS = 60_000;
 
@@ -20,8 +19,6 @@ export function overlapDialog(input: {
   self?: boolean;
   busyJobIds: readonly string[];
   calendar: Calendar | undefined;
-  scheduledAt: string;
-  durationMinutes: number;
 }): { title: string; body: string; pickAnother: string; anyway: string } {
   const name = input.techName;
   if (input.self) {
@@ -41,15 +38,10 @@ export function overlapDialog(input: {
   if (!busy || !input.calendar) return { ...words, body: t("newJob.overlap.short", { name }) };
   const busyStart = new Date(busy.start);
   const busyEnd = new Date(busyStart.getTime() + busy.minutes * MINUTE_MS);
-  const start = Date.parse(input.scheduledAt);
-  const end = start + input.durationMinutes * MINUTE_MS;
-  const shared = Math.min(end, busyEnd.getTime()) - Math.max(start, busyStart.getTime());
   const body = t("newJob.overlap.body", {
     name,
     job: busy.jobType.name,
     range: rangeText(busyStart, busyEnd, input.calendar.timeZone),
-    length: lengthText(input.durationMinutes),
-    overlap: lengthText(Math.max(0, Math.round(shared / MINUTE_MS))),
   });
   return { ...words, body };
 }

@@ -348,7 +348,7 @@ afterEach(() => {
 });
 
 describe("calendar assign open the drawer", () => {
-  it('Given an owner with `job.assign` and a `new` or `offered` job block, when they press its Assign tech, then the Assign tech drawer opens with the job type as title, the status above it, When ("Today, 5:00–6:00 PM, about 1 hour") and Where (the address), and the free techs of that job are asked once', async () => {
+  it('Given an owner with `job.assign` and a `new` or `offered` job block, when they press its Assign tech, then the Assign tech drawer opens with the job type as title, the status above it, When ("Today, 5:00–6:00 PM") and Where (the address), and the free techs of that job are asked once', async () => {
     await open();
 
     await openJob(DRAIN);
@@ -358,7 +358,7 @@ describe("calendar assign open the drawer", () => {
     expect(panel?.querySelector("h2")?.textContent).toBe("Drain cleaning");
     expect(words.indexOf("Needs a tech")).toBeGreaterThan(-1);
     expect(words.indexOf("Needs a tech")).toBeLessThan(words.indexOf("Drain cleaning"));
-    expect(words).toContain("Today, 5:00–6:00 PM, about 1 hour");
+    expect(words).toContain("Today, 5:00–6:00 PM");
     expect(words).toContain("Bay Ridge, 82nd St");
     expect(callsOf("getFreeTechs")).toEqual([
       { params: { jobId: DRAIN }, query: { businessId: A } },
@@ -709,7 +709,7 @@ describe("calendar assign assign and move", () => {
 });
 
 describe("calendar assign tech busy", () => {
-  it('Given the assign answers 409 `tech_busy` for Mike whose Outlet repair is 4:30–5:30 PM and the job is 5:00–6:00 PM, when it lands, then a dialog reads "Mike is busy then" and says Mike has Outlet repair 4:30–5:30 PM and they overlap by 30 min', async () => {
+  it('Given the assign answers 409 `tech_busy` for Mike whose Outlet repair is 4:30–5:30 PM and the job is 5:00–6:00 PM, when it lands, then a dialog reads "Mike is busy then" and says Mike has Outlet repair 4:30–5:30 PM', async () => {
     world.assign = busyAnswer;
     await open();
     await openJob(DRAIN);
@@ -720,8 +720,7 @@ describe("calendar assign tech busy", () => {
     const words = clean(busy());
     expect(words).toContain("Mike is busy then");
     expect(words).toContain("Mike has Outlet repair 4:30–5:30 PM");
-    expect(words).toContain("5:00–6:00 PM");
-    expect(words).toContain("overlap by 30 min");
+    expect(words).not.toContain("overlap by");
   });
 
   it('Given that dialog and Dani, Carlos and Sara free in the list, when it shows, then "Free at 5:00 PM" lists Dani, Carlos and Sara; with no free tech the line does not show', async () => {

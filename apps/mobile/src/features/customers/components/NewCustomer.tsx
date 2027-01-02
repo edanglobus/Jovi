@@ -11,8 +11,8 @@ import {
   JobRow,
   NewGroups,
   PageFooter,
+  RowButton,
   Segmented,
-  TextLink,
 } from "@jovi/ui";
 import { router } from "expo-router";
 import { type ReactElement, useState } from "react";
@@ -70,7 +70,7 @@ export function NewCustomer({ customer, read, onEdit, newJob }: Props) {
         title={head.title}
         subtitle={head.subtitle}
         parent={{ label: t("customers.title"), href: customersRoute }}
-        backEnd={onEdit ? <TextLink onPress={onEdit}>{t("customers.edit")}</TextLink> : null}
+        backEnd={onEdit ? <RowButton onPress={onEdit}>{t("customers.edit")}</RowButton> : null}
         footer={
           newJob ? (
             <PageFooter isFloating bottomInset={bottom}>

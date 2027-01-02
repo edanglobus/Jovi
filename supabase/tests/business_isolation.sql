@@ -1001,7 +1001,7 @@ select is(
         'jobs.list_saved_filters(uuid)', 'jobs.load_trade_pack(uuid,text,jsonb)',
         'jobs.mark_paid(uuid,uuid,jsonb)', 'jobs.mark_paid_view(uuid,uuid)', -- B933
         'jobs.move_status(uuid,uuid,text,double precision,double precision,double precision)',
-        'jobs.my_schedule(date,integer)', 'jobs.my_thanks()', 'jobs.next_time_note(uuid,uuid)', 'jobs.own_step_times(uuid,uuid)', 'jobs.picked_place(uuid,text)',
+        'jobs.my_schedule(date,integer)', 'jobs.my_thanks()', 'jobs.next_time_note(uuid,uuid)', 'jobs.own_step_times(uuid,uuid)', 'jobs.own_usual_length(uuid,uuid)', 'jobs.picked_place(uuid,text)',
         'jobs.remember_pick(uuid,text,jsonb)', 'jobs.remove_next_time_note(uuid,uuid)', 'jobs.resend_estimate(uuid,uuid)', -- B532
         'jobs.revise_estimate(uuid,uuid)',
         'jobs.save_customer_email(uuid,uuid,text)',

@@ -13,6 +13,7 @@ import {
   InfoRow,
   ListRow,
   PageFooter,
+  RowButton,
   themed,
   useColors,
 } from "@jovi/ui";
@@ -346,14 +347,12 @@ function OpenJob({
           {...now}
           end={
             change ? (
-              <Button
-                variant="secondary"
-                size="sm"
+              <RowButton
                 aria-label={t("whoTakesIt.changeTitle")}
                 onPress={() => router.push(change)}
               >
                 {t("whoTakesIt.change")}
-              </Button>
+              </RowButton>
             ) : undefined
           }
         />

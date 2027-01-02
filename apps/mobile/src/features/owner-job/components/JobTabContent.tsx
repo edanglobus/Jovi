@@ -1,7 +1,7 @@
 // The first tab of the owner's open job (B902), under who can take it (./WhoTakes): how far it is, then what, when, who, how much and
 // where, what to know before going in, and at the end what is pressed once in a while.
 import type { BusinessActions, JobDetail } from "@jovi/shared";
-import { Button, type FactRow, GroupCard, InfoRow, ListRow, StepLine, TextLink } from "@jovi/ui";
+import { Button, type FactRow, GroupCard, InfoRow, ListRow, RowButton, StepLine } from "@jovi/ui";
 import { type Href, useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
@@ -67,6 +67,7 @@ function Facts({ job, view, ctx, me, businesses, own }: Props) {
       ...(now && {
         action: {
           label: t("doNow.button"),
+          icon: "clock" as const,
           spoken: t("today.buttonFor", { button: t("doNow.button"), title: view.title }),
           onPress: () => setDoingNow(now),
         },
@@ -125,12 +126,13 @@ function BeforeYouGoIn({
   // Without the customer the note is not theirs to see, so there is none to add either.
   const link =
     edit && job.customer ? (
-      <TextLink
+      <RowButton
+        icon={hasNote ? "pencil" : "plus"}
         aria-label={t(hasNote ? "jobPage.editNote" : "jobPage.addNote")}
         onPress={() => router.push(edit.route)}
       >
         {t(hasNote ? "jobPage.edit" : "jobPage.add")}
-      </TextLink>
+      </RowButton>
     ) : undefined;
   if (know.length === 0) {
     return link ? (

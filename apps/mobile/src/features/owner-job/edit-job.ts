@@ -343,8 +343,6 @@ export function editOverlapDialog(input: {
   techName: string;
   busyJobIds: readonly string[];
   calendar: Calendar | undefined;
-  scheduledAt: string;
-  durationMinutes: number;
 }): { title: string; body: string; changeTime: string; anyway: string } {
   const { title, body } = overlapDialog(input);
   return {

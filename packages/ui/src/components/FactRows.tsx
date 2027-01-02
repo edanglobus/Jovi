@@ -1,9 +1,11 @@
 // Phone FactRows (design/v4/servlex-look, a job's page): what a thing is, one fact a row: its name in gray, what it
-// is at the end, and a blue word that changes it.
+// is at the end, and the button that changes it.
 import { lineMark } from "@jovi/shared";
 import { Fragment } from "react";
 import { Text, View } from "react-native";
+import type { IconName } from "../icons/names";
 import { DimmingPressable } from "./PressArea";
+import { RowButton } from "./RowButton";
 
 export type FactRow = {
   key: string;
@@ -14,7 +16,7 @@ export type FactRow = {
   /** Money that is theirs: green. */
   isMine?: boolean;
   /** "Change", after the value. `spoken` says what: "Change the tech". */
-  action?: { label: string; spoken: string; onPress: () => void } | undefined;
+  action?: { label: string; spoken: string; icon?: IconName; onPress: () => void } | undefined;
   /** A press on the row copies it. `spoken`: "Copy the address". `done`: "Copied", in the label's place. */
   copy?: { spoken: string; done: string | null; onPress: () => void } | undefined;
 };
@@ -60,14 +62,11 @@ function Row({ row }: { row: FactRow }) {
         </View>
       )}
       {action ? (
-        <DimmingPressable
-          role="button"
-          aria-label={action.spoken}
-          onPress={action.onPress}
-          className="-me-2 min-h-11 justify-center px-2"
-        >
-          <Text className="font-sans text-body font-[500] text-text-link">{action.label}</Text>
-        </DimmingPressable>
+        <View className="ms-3">
+          <RowButton icon={action.icon} aria-label={action.spoken} onPress={action.onPress}>
+            {action.label}
+          </RowButton>
+        </View>
       ) : null}
     </View>
   );

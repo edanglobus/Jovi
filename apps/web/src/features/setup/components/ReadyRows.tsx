@@ -7,7 +7,7 @@ import {
   tradePacks,
   weekdayName,
 } from "@jovi/shared";
-import { TextLink } from "@jovi/ui/web";
+import { RowButton } from "@jovi/ui/web";
 import { useId } from "react";
 import { t } from "../../../i18n";
 import { AppLink } from "../../ui";
@@ -21,14 +21,14 @@ function Row({ title, value, href }: { title: string; value: string; href?: stri
       <span id={`${id}-title`}>{title}</span> <strong>{value}</strong>{" "}
       {href ? (
         // Read as "Edit Tech share": the word alone is the same on every row.
-        <TextLink
+        <RowButton
           id={`${id}-edit`}
           aria-labelledby={`${id}-edit ${id}-title`}
           href={href}
           render={<AppLink href={href}>{t("setUpReady.edit")}</AppLink>}
         >
           {t("setUpReady.edit")}
-        </TextLink>
+        </RowButton>
       ) : null}
     </div>
   );

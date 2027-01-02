@@ -218,6 +218,7 @@ export {
   type RankTableProps,
   type RankTableRow,
 } from "./RankTable";
+export { RowButton, type RowButtonProps } from "./RowButton";
 export { RunningChart, type RunningChartLine, type RunningChartProps } from "./RunningChart";
 export { ScenePanel, type ScenePanelProps } from "./ScenePanel";
 export { Segmented, type SegmentedOption, type SegmentedProps } from "./Segmented";
