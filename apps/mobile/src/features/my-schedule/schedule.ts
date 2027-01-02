@@ -8,6 +8,7 @@ import {
   businessTimeToUtc,
   DEFAULT_LOCALE,
   dateTimeFormat,
+  formatTime,
   JOB_REMINDER_MINUTES,
   type JobListItem,
   type JobSearch,
@@ -158,9 +159,7 @@ export function earlierJobs(
 }
 
 const clock = (iso: string, timeZone: string): string =>
-  dateTimeFormat(DEFAULT_LOCALE, { timeZone, hour: "numeric", minute: "2-digit" }).format(
-    new Date(iso),
-  );
+  formatTime(iso, { locale: DEFAULT_LOCALE, timeZone });
 
 /** "2:00 PM" in the job's business zone. */
 export const timeLabel = (job: ScheduleJob, timeZone: string): string => clock(job.start, timeZone);

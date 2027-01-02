@@ -1,6 +1,7 @@
 import { useColors } from "@jovi/ui";
 import { Tabs } from "expo-router/js-tabs";
 import type { ComponentProps } from "react";
+import { InClock } from "../../features/appearance";
 import { boardKey } from "../../features/board";
 import { calendarKey } from "../../features/calendar";
 import { useMoreTab } from "../../features/more";
@@ -33,6 +34,7 @@ export default function TabsLayout() {
         // Calendar goes back to where it was opened from, not to the first tab.
         backBehavior="history"
         screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: bg.page } }}
+        screenLayout={({ children }) => <InClock>{children}</InClock>}
         tabBar={(bar) => <CountedTabBar {...bar} action={newJob} />}
       >
         {TAB_ROUTES.map((name) => (

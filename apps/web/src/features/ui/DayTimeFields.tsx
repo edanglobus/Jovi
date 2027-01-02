@@ -1,9 +1,8 @@
 // The day and the time of a job (B625): New job and Edit job. Both are picked, never typed, in the
 // business's wall time. Times come in quarter hours, the working day first.
-import { businessClock } from "@jovi/shared";
+import { businessClock, hourText, minuteText } from "@jovi/shared";
 import { DatePicker, Select, type SelectOption } from "@jovi/ui/web";
 import { type TextKey, t } from "../../i18n";
-import { timeLabel } from "./assign";
 
 const STEP_MINUTES = 15;
 /** Parts of the day in the order a job is booked; the night after midnight comes last. */
@@ -29,7 +28,11 @@ export function timeOptions(shown: number | null, after?: number): SelectOption[
   return PARTS.flatMap(({ word, from, to }) =>
     all
       .filter((minute) => minute >= from && minute < to)
-      .map((minute) => ({ value: String(minute), label: timeLabel(minute), group: t(word) })),
+      .map((minute) => ({
+        value: String(minute),
+        label: minuteText(minute),
+        group: t(word, { midnight: hourText(0) }),
+      })),
   );
 }
 

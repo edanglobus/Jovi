@@ -1,14 +1,14 @@
 // The files that came in before, and taking one back.
-import type { JobImport } from "@jovi/shared";
+import { DEFAULT_LOCALE, formatDate, type JobImport } from "@jovi/shared";
 import { Button, Dialog, FormNote, GroupCard } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import { Banner } from "../../ui";
+import { Banner, browserTimeZone } from "../../ui";
 import type { PastImports } from "../hooks/use-past-imports";
 import { jobsText, many, money } from "../words";
 
 /** "Dec 27, 2026, 9:40 AM", by the browser's clock: the person did it here. */
 const whenText = (at: string) =>
-  new Date(at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
+  formatDate(at, { locale: DEFAULT_LOCALE, timeZone: browserTimeZone() });
 
 const aboutText = (one: JobImport) =>
   [

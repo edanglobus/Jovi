@@ -1,4 +1,9 @@
-import { type BackgroundChoice, type LookChoice, MASCOT_NAME } from "@jovi/shared";
+import {
+  type BackgroundChoice,
+  type ClockChoice,
+  type LookChoice,
+  MASCOT_NAME,
+} from "@jovi/shared";
 import { t } from "../../i18n";
 import { useLookChoice } from "./appearance-store";
 
@@ -20,6 +25,11 @@ export const backgroundWords: Record<BackgroundChoice, string> = {
   sky: t("appearance.background.sky"),
   sand: t("appearance.background.sand"),
   sage: t("appearance.background.sage"),
+};
+
+export const clockWords: Record<ClockChoice, string> = {
+  "12": t("appearance.clock.12"),
+  "24": t("appearance.clock.24"),
 };
 
 /** What the Appearance row of Me says is on now. */

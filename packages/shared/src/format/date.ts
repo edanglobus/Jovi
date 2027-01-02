@@ -1,11 +1,12 @@
 // Dates and times in the business time zone (time is UTC everywhere else).
+import { isClock24 } from "./clock";
 import { dateTimeFormat } from "./kept-formats";
 
 export interface DateFormat {
   locale: string;
   /** IANA name of the business time zone, like "America/New_York". */
   timeZone: string;
-  show?: "date" | "time" | "dateTime" | "weekdayDate" | "longDate" | "monthDay";
+  show?: "date" | "time" | "dateTime" | "weekdayDate" | "longDate" | "monthDay" | "monthDayTime";
 }
 
 const styles = {
@@ -16,19 +17,36 @@ const styles = {
   longDate: { dateStyle: "long" },
   /** "Dec 15": a day close to today. */
   monthDay: { month: "short", day: "numeric" },
+  /** "Dec 15, 6:00 PM" */
+  monthDayTime: { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" },
   /** "Tue, Dec 15, 2026": a page header's day. */
   weekdayDate: { weekday: "short", month: "short", day: "numeric", year: "numeric" },
 } as const;
 
-/** Shows a UTC time as the business sees it. Throws on an unknown time zone or a bad date. */
+/** "14:30". Asked by its parts: not every phone follows `hourCycle` beside a `timeStyle`. */
+const time24 = { hour: "2-digit", minute: "2-digit", hourCycle: "h23" } as const;
+
+/** The styles that say a time, and the date before it; null: none. */
+const DAY_BEFORE_TIME: Partial<Record<keyof typeof styles, "date" | "monthDay" | null>> = {
+  time: null,
+  dateTime: "date",
+  monthDayTime: "monthDay",
+};
+
+/** Shows a UTC time as the business sees it, in the person's clock (./clock.ts). Throws on an unknown time zone or a bad date. */
 export function formatDate(at: string | Date, format: DateFormat): string {
   const { locale, timeZone, show = "dateTime" } = format;
   const when = typeof at === "string" ? new Date(at) : at;
+  const day = DAY_BEFORE_TIME[show];
+  if (isClock24() && day !== undefined) {
+    const time = dateTimeFormat(locale, { ...time24, timeZone }).format(when);
+    return day ? `${formatDate(when, { ...format, show: day })}, ${time}` : time;
+  }
   return dateTimeFormat(locale, { ...styles[show], timeZone }).format(when);
 }
 
 /**
- * "6:00 PM" in the business zone with plain spaces (ICU's narrow no-break space differs by
+ * "6:00 PM" or "18:00" in the business zone with plain spaces (ICU's narrow no-break space differs by
  * phone), for times that sit inside sentences and chips.
  */
 export function formatTime(at: string | Date, format: Omit<DateFormat, "show">): string {
