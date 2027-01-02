@@ -364,12 +364,24 @@ function giveWords(data: WhoRead, offer: ListView["offer"], now: Date) {
   };
 }
 
+function overlapOf({ overlap }: SendState, selfId: string | null, isAlone: boolean) {
+  if (!overlap) return null;
+  const words = overlapDialog({
+    techName: overlap.name,
+    self: overlap.id === selfId,
+    busyJobIds: [],
+    calendar: undefined,
+  });
+  return isAlone ? { ...words, pickAnother: t("newJob.overlap.self.notNow") } : words;
+}
+
 function listView(data: WhoRead, input: ViewInput): ListView {
   const { send, selfId, now, isInPage, isNewLook } = input;
   const move = moveOf(data, send, selfId);
   const offer = move ? null : offerOf(data, send, selfId);
   const rows = rowsOf(data, send, now, selfId);
   const isGive = isNewLook && !move;
+  const isAlone = isGive === true && data.free.techs.every(({ id }) => id === selfId);
   return {
     kind: "list",
     title: t(move ? "whoTakesIt.changeTitle" : "whoTakesIt.title"),
@@ -378,21 +390,17 @@ function listView(data: WhoRead, input: ViewInput): ListView {
     subtitle: subtitleOf(data, now),
     rows: isInPage || isGive ? pageRows(isGive ? ownLast(rows, selfId) : rows, data, selfId) : rows,
     ...(isGive && giveWords(data, offer, now)),
+    ...(isAlone && { note: "" }),
     offer,
-    noOffer: offer || move ? null : t("whoTakesIt.noOffer"),
+    // Who works alone has nobody to offer it to, and only Take to press (B1017).
+    noOffer: offer || move || isAlone ? null : t("whoTakesIt.noOffer"),
     problem: send.failed
       ? {
           text: failureText(send.failed),
           action: send.failed === NO_ANSWER ? t("whoTakesIt.tryAgain") : null,
         }
       : null,
-    overlap: send.overlap
-      ? overlapDialog({
-          techName: send.overlap.name,
-          busyJobIds: [],
-          calendar: undefined,
-        })
-      : null,
+    overlap: overlapOf(send, selfId, isAlone),
   };
 }
 

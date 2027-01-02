@@ -90,6 +90,7 @@ function JobTabPart(props: Props) {
         </DrawerSection>
       ) : null}
       <JobDetails
+        key={`details ${job.id}`}
         job={job}
         lead={leadFacts(job, { me: userId, timeZone, now, techEnd })}
         {...{ timeZone, now, isFromCustomer: props.isFromCustomer ?? false }}

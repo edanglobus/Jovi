@@ -1,6 +1,12 @@
 // Spec: agent-os/specs/2027-01-02-0945-new-job-and-who-goes (B1033, B1035): the real screen and hooks over the
 // stand-in React and a fake API. What the rules under it do: page.test.ts and team-lines.test.ts.
-import type { CustomerListItem, CustomerLookup, JobType, TodayTech } from "@jovi/shared";
+import {
+  type CustomerListItem,
+  type CustomerLookup,
+  createClockStore,
+  type JobType,
+  type TodayTech,
+} from "@jovi/shared";
 import { jsx } from "react/jsx-runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Screen } from "../../testing/fake-screen";
@@ -594,6 +600,25 @@ describe("when", () => {
     expect(labels(screen, "When?")).toEqual(["Now", "Tue 29, 9:45 AM"]);
     await screen.press("Close");
     expect(chips(screen, "When?")?.picked).toBe("other");
+  });
+
+  it("Given a 24-hour clock, then the hours go from 00 to 23 with no AM or PM, and the pill says it the same way", async () => {
+    const clock = (saved: string) =>
+      createClockStore({ getItem: () => saved, setItem: () => undefined });
+    clock("24");
+    const screen = await open();
+    await screen.press("Other time");
+    const columns = (all(screen, "TurnWheel")[0]?.columns ?? []) as {
+      id: string;
+      values: string[];
+      onPick: (value: string) => void;
+    }[];
+    await call(screen, columns[0]?.onPick, "14");
+
+    expect(columns.map(({ id }) => id)).toEqual(["hour", "minute"]);
+    expect([columns[0]?.values[0], columns[0]?.values.at(-1)]).toEqual(["00", "23"]);
+    expect(labels(screen, "When?")[1]).toContain("14:00");
+    clock("12");
   });
 
   it("Given it opens, then it stands on the next whole hour, and the button picks that", async () => {

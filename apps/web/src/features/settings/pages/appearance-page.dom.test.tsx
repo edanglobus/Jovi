@@ -191,6 +191,32 @@ describe("Appearance page (B672)", () => {
   });
 });
 
+// Spec: agent-os/specs/2027-01-02-1000-clock-choice
+describe("Clock (B1040)", () => {
+  /** As the page is now: each load has its own modules. */
+  async function time() {
+    const { formatTime } = await import("@jovi/shared");
+    return formatTime("2026-12-22T19:30:00Z", { locale: "en-US", timeZone: "America/New_York" });
+  }
+
+  it("Given 24-hour is pressed, then times follow at once and after a reload, and a teammate's computer stays AM/PM", async () => {
+    const { browser } = await open();
+    const before = [radios("Clock").map(nameOf), picked("Clock"), await time()];
+
+    choice("24-hour", "Clock").click();
+    await vi.waitFor(() => expect(picked("Clock")).toEqual(["24-hour"]), PAGE_MS);
+    const now = await time();
+    await load(PATH, { businesses: OWNER, browser });
+    await vi.waitFor(() => expect(picked("Clock")).toEqual(["24-hour"]), PAGE_MS);
+
+    expect(before).toEqual([["AM/PM", "24-hour"], ["AM/PM"], "2:30 PM"]);
+    expect([now, browser.local.getItem("jovi.clock")]).toEqual(["14:30", "24"]);
+    expect(await time()).toBe("14:30");
+    await open({ browser: newBrowser() });
+    expect(picked("Clock")).toEqual(["AM/PM"]);
+  });
+});
+
 // Spec: agent-os/specs/2026-12-28-1400-servlex-look (The switch, B893).
 describe("New look (B893)", () => {
   const box = () =>
@@ -313,12 +339,12 @@ describe("Background (B673)", () => {
     "Bax up close",
   ];
 
-  it("Given a screen reader, when Appearance opens, then Look and Background are each one group of radio choices, the picked one is said, and the note stays last", async () => {
+  it("Given a screen reader, when Appearance opens, then Look, Clock and Background are each one group of radio choices, the picked one is said, and the note stays last", async () => {
     await open();
 
     const said = words(document.querySelector("main"));
     const line = "It fills every page, behind your cards.";
-    expect(groups().map(nameOf)).toEqual(["Look", "Background"]);
+    expect(groups().map(nameOf)).toEqual(["Look", "Clock", "Background"]);
     expect(radios("Background").map(nameOf)).toEqual(NAMES);
     // Regular and Special (B1022).
     expect([...document.querySelectorAll("main h3")].map(nameOf)).toEqual(["Regular", "Special"]);

@@ -241,8 +241,9 @@ export const partEach = (part: PartDraft, payer: string | null): string => {
 };
 
 /** Under Not paid: what comes later. `techName` null: an owner's own job, with nothing to split. */
-export function laterHint({ amount }: CloseDraft, techName: string | null): string {
-  if (amount.trim() === "") return t("jobs.close.noPriceYet");
+export function laterHint(draft: CloseDraft, techName: string | null): string {
+  // With a fee or a part's price the price can't come later: the form asks for it now (B1008).
+  if (draft.amount.trim() === "" && !priceMissing(draft)) return t("jobs.close.noPriceYet");
   return techName === null
     ? t("jobs.close.closedNotPaidBody")
     : t("jobs.close.shareLater", { name: techName });

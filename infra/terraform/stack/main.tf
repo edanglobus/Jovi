@@ -55,6 +55,7 @@ module "api" {
   github_wif_pool     = var.github_wif_pool
   deploy_branch       = var.branch
   min_instances       = var.api.min_instances
+  wake_up_schedule    = var.api.wake_up_schedule
   max_instances       = var.api.max_instances
   deletion_protection = var.api.deletion_protection
   custom_domain       = var.custom_domain

@@ -115,6 +115,7 @@ function TimeSheet({
   const shown = pickMonth(month, today);
   const title = inUtc({ month: "long", year: "numeric" }).format(utcNoon(`${month}-01`));
   const parts = clockParts(wall.minute);
+  const hourWords = (hour: number) => (parts.half ? String(hour) : twoDigits(hour));
   const turnTo = (part: Partial<ClockParts>) =>
     turn({ ...wall, minute: minuteOf({ ...parts, ...part }) });
   return (
@@ -157,8 +158,8 @@ function TimeSheet({
           {
             id: "hour",
             label: t("newJob.page.hour"),
-            values: clockHours().map(String),
-            picked: String(parts.hour),
+            values: clockHours().map(hourWords),
+            picked: hourWords(parts.hour),
             onPick: (hour) => turnTo({ hour: Number(hour) }),
             join: ":",
           },
@@ -169,13 +170,18 @@ function TimeSheet({
             picked: twoDigits(parts.minute),
             onPick: (minute) => turnTo({ minute: Number(minute) }),
           },
-          {
-            id: "half",
-            label: t("newJob.page.half"),
-            values: ["AM", "PM"],
-            picked: parts.half ?? "AM",
-            onPick: (half) => turnTo({ half: half === "PM" ? "PM" : "AM" }),
-          },
+          // A 24-hour clock has none.
+          ...(parts.half
+            ? [
+                {
+                  id: "half",
+                  label: t("newJob.page.half"),
+                  values: ["AM", "PM"],
+                  picked: parts.half,
+                  onPick: (half: string) => turnTo({ half: half === "PM" ? "PM" : "AM" }),
+                },
+              ]
+            : []),
         ]}
       />
     </BottomSheet>

@@ -2,6 +2,7 @@
 // Spec: agent-os/specs/2026-12-29-1700-close-not-paid
 import { type Cents, formatMoney, type JobClose } from "@jovi/shared";
 import { t } from "../../i18n";
+import { type CloseForm, priceMissing } from "./close-form";
 
 /** Whose job it is: the person's with a part of the price, a tech's an owner closes, or an owner's own. */
 export type WhoseJob = { kind: "mine" | "own" } | { kind: "tech"; name: string };
@@ -17,9 +18,9 @@ export const splitLater = (whose: WhoseJob): string =>
     ? t("close.notPaid.later.tech", { name: whose.name })
     : t(`close.notPaid.later.${whose.kind}`);
 
-/** Under Not paid yet on the form. */
-export const notPaidHint = (hasPrice: boolean, whose: WhoseJob): string =>
-  hasPrice ? splitLater(whose) : t("close.notPaid.noPrice");
+/** Under Not paid yet on the form. With a fee or a part's price the price can't come later (B1008). */
+export const notPaidHint = (form: CloseForm, whose: WhoseJob): string =>
+  form.amountText !== "" || priceMissing(form) ? splitLater(whose) : t("close.notPaid.noPrice");
 
 const owedLine = (owedCents: number | null): string =>
   owedCents === null

@@ -1,14 +1,5 @@
 import "@jovi/ui/styles.css";
-import {
-  NewGroups,
-  PressArea,
-  QuestionsBelow,
-  StartPage,
-  space,
-  themed,
-  useColors,
-  useLook,
-} from "@jovi/ui";
+import { NewGroups, PressArea, QuestionsBelow, space, themed, useColors, useLook } from "@jovi/ui";
 import { type ErrorBoundaryProps, Stack, usePathname } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { Platform, Text, View } from "react-native";
@@ -23,10 +14,11 @@ import {
   useLookOnPhone,
 } from "../features/appearance";
 import { useShellScreen } from "../features/auth";
-import { AppLogo, Mascot } from "../features/brand";
+import { AppLogo } from "../features/brand";
 // Its wipes of saved drafts must be there at app start, before New job is opened.
 import "../features/new-job";
 import { useOfferPresses, usePushTaps } from "../features/notifications";
+import { Opening, OpeningPage } from "../features/opening";
 import {
   fullSheetOptions,
   lockedSheetOptions,
@@ -43,7 +35,8 @@ export default function RootLayout() {
   const screen = useShellScreen();
   useOfferPresses(useOpenOffer(screen === "tabs"));
   usePushTaps(screen === "tabs");
-  useLookOnPhone(isAlwaysLight({ path: usePathname(), screen }));
+  const path = usePathname();
+  useLookOnPhone(isAlwaysLight({ path, screen }));
   // No drag to close: it would drop the typed amount and parts. Cancel does.
   const isNewLook = useIsNewLook();
   const insets = useSafeAreaInsets();
@@ -52,100 +45,92 @@ export default function RootLayout() {
   const { bg } = useColors();
   const look = useLook();
   const clock = useIsLightClock() || look === "dark" ? "light" : "dark";
-  // The same picture as the start screen in app.json, so nothing jumps while the session loads.
-  // The phone's start screen is always light; in Dark this page is already dark.
-  if (screen === "loading") {
-    return (
-      <StartPage
-        picture={<Mascot pose="wave" size="start" />}
-        logo={<AppLogo />}
-        line={t("app.starting")}
-      />
-    );
-  }
+  if (screen === "loading") return <OpeningPage />;
   return (
     <QueryProvider>
-      <QuestionsBelow isOn={isNewLook} insets={insets} closeLabel={t("common.close")}>
-        <StatusBar style={clock} />
-        {/* The color behind a page while it slides in. */}
-        <NewGroups isOn={isNewLook}>
-          <Stack
-            screenOptions={{
-              headerShown: false,
-              contentStyle: { backgroundColor: bg.page },
-              // An iPhone takes it from here, for all pages under this stack too (app.json).
-              ...(Platform.OS === "ios" && { statusBarStyle: clock }),
-            }}
-          >
-            <Stack.Screen name="index" />
-            {/* A join link opens it signed in or out (B38). */}
-            <Stack.Screen name="join" />
-            <Stack.Protected guard={screen === "welcome"}>
-              <Stack.Screen name="(auth)" />
-            </Stack.Protected>
-            <Stack.Protected guard={screen === "tabs"}>
-              <Stack.Screen name="(tabs)" />
-              <Stack.Screen name="set-up" />
-              <Stack.Screen name="new-job" options={fullSheetOptions(Platform.OS)} />
-              <Stack.Screen name="add-job" options={fullSheetOptions(Platform.OS)} />
-              <Stack.Screen name="who-takes-it/[jobId]" options={sheetOptions([0.6, 1])} />
-              <Stack.Screen name="offer/[jobId]" />
-              <Stack.Screen name="job/[jobId]" />
-              <Stack.Screen name="close/[jobId]" options={closeOptions} />
-              <Stack.Screen name="hand-back/[jobId]" options={isNewLook ? overPageOptions : {}} />
-              <Stack.Screen name="owner-job/[jobId]" />
-              <Stack.Screen name="owner-job/edit/[jobId]" />
-              <Stack.Screen name="owner-job/close/[jobId]" options={closeOptions} />
-              <Stack.Screen name="estimate/[jobId]" />
-              <Stack.Screen name="invoice/[jobId]" />
-              <Stack.Screen name="past-job/[jobId]" />
-              <Stack.Screen name="past-job/fix/[jobId]" options={closeOptions} />
-              <Stack.Screen name="choose-jobs" />
-              <Stack.Screen name="find" />
-              <Stack.Screen name="more" options={overPageOptions} />
-              <Stack.Screen name="insights/index" />
-              <Stack.Screen name="insights/techs/[techId]" />
-              <Stack.Screen name="insights/parts/[part]" />
-              <Stack.Screen name="insights/customers" />
-              <Stack.Screen name="insights/call-again" />
-              <Stack.Screen name="my-month" />
-              <Stack.Screen name="my-week" />
-              <Stack.Screen name="history/index" />
-              <Stack.Screen name="history/[month]" />
-              <Stack.Screen name="balances/[businessId]/[techId]" />
-              <Stack.Screen name="jobs-to-settle/[businessId]" />
-              <Stack.Screen
-                name="question-line/[jobId]"
-                options={isNewLook ? overPageOptions : {}}
-              />
-              <Stack.Screen name="notifications" />
-              <Stack.Screen name="customers/index" />
-              <Stack.Screen name="customers/[customerId]" />
-              <Stack.Screen
-                name="customers/edit/[customerId]"
-                options={fullSheetOptions(Platform.OS)}
-              />
-              <Stack.Screen name="login-security" />
-              <Stack.Screen name="help" />
-              <Stack.Screen name="appearance" />
-              <Stack.Screen name="business/[businessId]/index" />
-              <Stack.Screen name="business/[businessId]/[part]" />
-              <Stack.Screen name="job-types/[businessId]" />
-              <Stack.Screen name="team/[businessId]" />
-              <Stack.Screen name="team/tech/[userId]" />
-              <Stack.Screen
-                name="team/invite/[businessId]"
-                options={fullSheetOptions(Platform.OS)}
-              />
-              <Stack.Screen name="change-password" />
-              <Stack.Screen name="change-username" />
-              <Stack.Screen name="change-email" />
-              <Stack.Screen name="change-email-code" />
-              <Stack.Screen name="delete-account" options={{ presentation: "modal" }} />
-            </Stack.Protected>
-          </Stack>
-        </NewGroups>
-      </QuestionsBelow>
+      <Opening path={path}>
+        <QuestionsBelow isOn={isNewLook} insets={insets} closeLabel={t("common.close")}>
+          <StatusBar style={clock} />
+          {/* The color behind a page while it slides in. */}
+          <NewGroups isOn={isNewLook}>
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                contentStyle: { backgroundColor: bg.page },
+                // An iPhone takes it from here, for all pages under this stack too (app.json).
+                ...(Platform.OS === "ios" && { statusBarStyle: clock }),
+              }}
+            >
+              <Stack.Screen name="index" />
+              {/* A join link opens it signed in or out (B38). */}
+              <Stack.Screen name="join" />
+              <Stack.Protected guard={screen === "welcome"}>
+                <Stack.Screen name="(auth)" />
+              </Stack.Protected>
+              <Stack.Protected guard={screen === "tabs"}>
+                <Stack.Screen name="(tabs)" />
+                <Stack.Screen name="set-up" />
+                <Stack.Screen name="new-job" options={fullSheetOptions(Platform.OS)} />
+                <Stack.Screen name="add-job" options={fullSheetOptions(Platform.OS)} />
+                <Stack.Screen name="who-takes-it/[jobId]" options={sheetOptions([0.6, 1])} />
+                <Stack.Screen name="offer/[jobId]" />
+                <Stack.Screen name="job/[jobId]" />
+                <Stack.Screen name="close/[jobId]" options={closeOptions} />
+                <Stack.Screen name="hand-back/[jobId]" options={isNewLook ? overPageOptions : {}} />
+                <Stack.Screen name="owner-job/[jobId]" />
+                <Stack.Screen name="owner-job/edit/[jobId]" />
+                <Stack.Screen name="owner-job/close/[jobId]" options={closeOptions} />
+                <Stack.Screen name="estimate/[jobId]" />
+                <Stack.Screen name="invoice/[jobId]" />
+                <Stack.Screen name="past-job/[jobId]" />
+                <Stack.Screen name="past-job/fix/[jobId]" options={closeOptions} />
+                <Stack.Screen name="choose-jobs" />
+                <Stack.Screen name="find" />
+                <Stack.Screen name="more" options={overPageOptions} />
+                <Stack.Screen name="insights/index" />
+                <Stack.Screen name="insights/techs/[techId]" />
+                <Stack.Screen name="insights/parts/[part]" />
+                <Stack.Screen name="insights/customers" />
+                <Stack.Screen name="insights/call-again" />
+                <Stack.Screen name="my-month" />
+                <Stack.Screen name="my-week" />
+                <Stack.Screen name="history/index" />
+                <Stack.Screen name="history/[month]" />
+                <Stack.Screen name="balances/[businessId]/[techId]" />
+                <Stack.Screen name="jobs-to-settle/[businessId]" />
+                <Stack.Screen
+                  name="question-line/[jobId]"
+                  options={isNewLook ? overPageOptions : {}}
+                />
+                <Stack.Screen name="notifications" />
+                <Stack.Screen name="customers/index" />
+                <Stack.Screen name="customers/[customerId]" />
+                <Stack.Screen
+                  name="customers/edit/[customerId]"
+                  options={fullSheetOptions(Platform.OS)}
+                />
+                <Stack.Screen name="login-security" />
+                <Stack.Screen name="help" />
+                <Stack.Screen name="appearance" />
+                <Stack.Screen name="business/[businessId]/index" />
+                <Stack.Screen name="business/[businessId]/[part]" />
+                <Stack.Screen name="job-types/[businessId]" />
+                <Stack.Screen name="team/[businessId]" />
+                <Stack.Screen name="team/tech/[userId]" />
+                <Stack.Screen
+                  name="team/invite/[businessId]"
+                  options={fullSheetOptions(Platform.OS)}
+                />
+                <Stack.Screen name="change-password" />
+                <Stack.Screen name="change-username" />
+                <Stack.Screen name="change-email" />
+                <Stack.Screen name="change-email-code" />
+                <Stack.Screen name="delete-account" options={{ presentation: "modal" }} />
+              </Stack.Protected>
+            </Stack>
+          </NewGroups>
+        </QuestionsBelow>
+      </Opening>
     </QueryProvider>
   );
 }

@@ -159,11 +159,18 @@ const looksOf = (draft: CloseDraft | null, quote: number | null) => ({
   how: draft && howOf(draft),
 });
 
+const isPaidNow = (detail: JobDetailView) =>
+  detail.state === "ready" && detail.job.status === "done" && !detail.job.notPaid;
+
 function noticeOf(
-  landed: Landed,
+  landed: Landed | null,
+  detail: JobDetailView,
   words: (title: string, step: FailedStep) => { title: string; reason: string },
-): CloseNotice {
+): CloseNotice | null {
+  if (landed === null) return null;
   if (landed.done) {
+    // Marked paid since: "not paid" is no longer true.
+    if (!landed.isPaid && isPaidNow(detail)) return null;
     return landed.isPaid
       ? { done: true, title: t("jobs.close.closed"), body: "", own: landed.own }
       : {
@@ -186,6 +193,9 @@ const namesOf = (tech: FormTech | null, business: { name: string } | undefined) 
 /** Null: no name, or not theirs to see. */
 const customerNameOf = (detail: JobDetailView) =>
   detail.state === "ready" ? (detail.job.customer?.name ?? null) : null;
+
+/** Null: not read, or not theirs to see. */
+const sourceJobOf = (detail: JobDetailView) => (detail.state === "ready" ? detail.job : null);
 
 const jobNameOf = (job: JobListItem | null) => job?.jobType.name ?? null;
 
@@ -439,6 +449,8 @@ export function useCloseJob(
     asksWhoPaid: !isOwn,
     ...namesOf(techToName(detail, formTech), business),
     customerName: customerNameOf(detail),
+    /** Its source is saved by itself, not with the close (B1050). */
+    sourceJob: sourceJobOf(detail),
     /** What the receipt calls the job. */
     jobName: jobNameOf(job),
     preview,
@@ -452,7 +464,7 @@ export function useCloseJob(
     newTech,
     failed,
     asking,
-    notice: landedHere && noticeOf(landedHere, (title, step) => lost.lateWords(here, title, step)),
+    notice: noticeOf(landedHere, detail, (title, step) => lost.lateWords(here, title, step)),
     late: [
       ...hidden.lines,
       ...late.late.map(

@@ -169,7 +169,7 @@ it("Given the new look, then the businesses stand first, then the person's rows 
     "Fast Fix",
     "Your account",
     "Notifications",
-    "Look",
+    "Look and clock",
     "Join a team",
     "Help",
   ]);

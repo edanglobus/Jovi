@@ -12,6 +12,7 @@ import {
   firstNameOf,
   formatTime,
   GRID_HOURS,
+  hourText,
   jobStep,
   lanes,
   lateNote,
@@ -29,7 +30,7 @@ import {
 import type { DayGridColumn, DayGridJob, DayGridProps, DotDay } from "@jovi/ui";
 import type { Href } from "expo-router";
 import { personName, t } from "../../i18n";
-import { type DayView, hourText, monthDay, originalDay, weekdayText, weekStrip } from "./day-list";
+import { type DayView, monthDay, originalDay, weekdayText, weekStrip } from "./day-list";
 import type { Slot } from "./slot";
 
 /** Under this a block is too low for its two lines, and for a finger. */

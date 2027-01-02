@@ -13,6 +13,7 @@ import {
   type OwnerInsights,
 } from "../contract/analytics";
 import { firstNameOf } from "../first-name";
+import { hourSpan, hourText } from "../format/clock";
 import { dateTimeFormat } from "../format/kept-formats";
 import type { TextParams } from "../i18n/translator";
 import type { OtherAmount } from "../other-amount";
@@ -64,7 +65,6 @@ const START_HOURS = Array.from(
   { length: DAY_HOURS / BUSY_BLOCK_HOURS },
   (_, block) => (DAY_START + block * BUSY_BLOCK_HOURS) % DAY_HOURS,
 );
-const NOON = 12;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** A weekday names one day only within the last six. */
@@ -382,14 +382,8 @@ export function ownerInsightWords(tools: OwnerInsightTools) {
     };
   }
 
-  const clock = (hour: number) => hour % NOON || NOON;
-  const half = (hour: number) => t(hour % DAY_HOURS >= NOON ? "insights.pm" : "insights.am");
-  const hourName = (hour: number) => t("insights.hour", { hour: clock(hour), half: half(hour) });
   /** "4 to 8 PM", or "8 PM to 12 AM" when the half of the day changes. */
-  const hoursName = (from: number, to: number) =>
-    half(from) === half(to)
-      ? t("insights.hours", { from: clock(from), to: clock(to), half: half(to) })
-      : t("insights.hoursAcross", { from: hourName(from), to: hourName(to) });
+  const hoursName = (from: number, to: number) => t("insights.hours", hourSpan(from, to));
 
   /** When customers need you: Monday to Sunday, each day by two hours. */
   function busyCard({ busyHours: { title, blocks } }: OwnerInsights) {
@@ -404,7 +398,7 @@ export function ownerInsightWords(tools: OwnerInsightTools) {
             })
           : nothingToName(title),
       ),
-      hours: START_HOURS.map(hourName),
+      hours: START_HOURS.map(hourText),
       days: WEEK.map((weekday) => ({
         label: t(`insights.dayShort.${weekday}`),
         cells: START_HOURS.map((startHour) => {

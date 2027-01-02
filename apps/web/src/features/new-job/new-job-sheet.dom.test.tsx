@@ -1,7 +1,7 @@
 // Spec: agent-os/specs/2026-12-28-1400-servlex-look (New job on the web, B908): the form beside the team's day, on
 // the real shell. What is sent for each choice is today's form (who-gets-it.dom.test.tsx, new-job-slot.dom.test.tsx).
 // Now is 9:00 AM, Friday Dec 18 2026, Chicago.
-import type { CalendarJob } from "@jovi/shared";
+import { type CalendarJob, createClockStore } from "@jovi/shared";
 import { act } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { board, boardJob } from "../../../test/board.fake";
@@ -145,6 +145,8 @@ async function typeInFloat(name: string, value: string) {
   });
   await settle();
 }
+const clock = (saved: "12" | "24") =>
+  createClockStore({ getItem: () => saved, setItem: () => undefined });
 const landed = () => clean(field("who")?.querySelector("[data-picked]"));
 const options = () =>
   [...(panel()?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])]
@@ -412,6 +414,20 @@ describe("New job in the new look: when, what and how much", () => {
     expect(clean(field("who"))).toContain("Who goes? Mon, Dec 21");
     await pressMain();
     expect(bodyOf("createJob")).toMatchObject({ scheduledAt: at("13:30", "2026-12-21") });
+  });
+
+  it("Given a 24-hour clock, then the hours go from 00 to 23 with no AM or PM, and the pill says 14:30", async () => {
+    clock("24");
+    await open();
+    await pick("when", "Other time");
+    const isHalfThere = wheel("AM or PM") !== null;
+    await turn("Hour", "14");
+    await turn("Minutes", "30");
+
+    expect(isHalfThere).toBe(false);
+    expect(wheel("Hour")?.querySelectorAll("[data-value]")).toHaveLength(24);
+    expect(picked("when")).toEqual(["Today, 14:30"]);
+    clock("12");
   });
 
   it("Given the arrow keys on a wheel, then it turns; a time that has passed is the next 5 minutes", async () => {

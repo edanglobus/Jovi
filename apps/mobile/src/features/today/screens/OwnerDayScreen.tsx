@@ -11,6 +11,7 @@ import { DoNowDialog, type NowJob } from "../../do-now";
 import { MyScheduleRow } from "../../my-schedule";
 import { UnfinishedJobs } from "../../new-job";
 import { NotificationsBell, useAskAfterJoining } from "../../notifications";
+import { useDayIsReady } from "../../opening";
 import { FindButton } from "../../search";
 import { BusinessesLeftOutNotice, ReadNote, TabScreen } from "../../shell";
 import { PendingJoin, usePendingJoin } from "../../team";
@@ -28,6 +29,7 @@ export function OwnerDayScreen({
 }) {
   const own = useOwnerDay(signedIn);
   const { days, has, isLoading, isQuiet, name, quiet, shown, tech, welcomes, worksElsewhere } = own;
+  useDayIsReady(!isLoading);
   const join = usePendingJoin();
   useAskAfterJoining(join.isOpen);
   const [doingNow, setDoingNow] = useState<NowJob | null>(null);
@@ -72,7 +74,7 @@ export function OwnerDayScreen({
         <UnfinishedJobs />
         {isOneBoard ? null : offerCards}
         {quiet && !isOneBoard ? <QuietCard {...quiet} /> : null}
-        {isQuiet ? null : thanks}
+        {isQuiet || isLoading ? null : thanks}
         {shown.boards.map((read) => (
           <DayBoard
             key={read.businessId}

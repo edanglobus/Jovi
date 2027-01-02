@@ -82,6 +82,8 @@ variable "api" {
     sms_provider   = optional(string, "fake")
     push_provider  = optional(string, "fake")
     email_provider = optional(string, "fake")
+    # Cron for a call to /health that keeps the API from sleeping (B1031). Empty: none.
+    wake_up_schedule = optional(string, "")
     # supabase needs supabase_publishable_key and the secret supabase-secret-key (B203).
     storage_provider = optional(string, "fake")
     # Verified sender, a@b.c or Name <a@b.c>. Required with resend (B129).

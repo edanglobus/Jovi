@@ -2,6 +2,7 @@
 // that turns in steps of 5 minutes. All of it is the business's own wall clock, never the phone's.
 // Spec: agent-os/specs/2027-01-02-0945-new-job-and-who-goes
 import { addDays, businessClock, businessTimeToUtc } from "./calendar";
+import { isClock24 } from "./format/clock";
 import type { WhenPart } from "./new-job-when";
 
 export const MINUTE_STEP = 5;
@@ -44,7 +45,8 @@ export interface ClockParts {
   half: "AM" | "PM" | null;
 }
 
-export function clockParts(minute: number, is24 = false): ClockParts {
+/** By the clock the person picked (B1040). */
+export function clockParts(minute: number, is24 = isClock24()): ClockParts {
   const hour = Math.floor(minute / HOUR);
   const rest = minute % HOUR;
   if (is24) return { hour, minute: rest, half: null };
@@ -54,7 +56,7 @@ export function clockParts(minute: number, is24 = false): ClockParts {
 export const minuteOf = ({ hour, minute, half }: ClockParts): number =>
   (half === null ? hour : (hour % NOON) + (half === "PM" ? NOON : 0)) * HOUR + minute;
 
-export const clockHours = (is24 = false): readonly number[] =>
+export const clockHours = (is24 = isClock24()): readonly number[] =>
   Array.from({ length: is24 ? 24 : NOON }, (_, index) => (is24 ? index : index || NOON));
 
 export const CLOCK_MINUTES: readonly number[] = Array.from(

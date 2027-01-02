@@ -484,7 +484,9 @@ function Body({
       />
     );
   }
-  const details = <JobDetails job={detail.job} {...{ isFromCustomer, timeZone, now }} />;
+  const details = (
+    <JobDetails key={`details ${job.id}`} job={detail.job} {...{ isFromCustomer, timeZone, now }} />
+  );
   const isDone = detail.job.status === "done";
   const receipt = receiptOf ? receiptView(detail.job, receiptOf.actions, now) : null;
   return (

@@ -17,6 +17,7 @@ supabase_password_version = 2
 api = {
   min_instances       = 0
   max_instances       = 1
+  wake_up_schedule    = "*/5 * * * *" # B1031: the pilot runs here, and a sleeping API took 4.9 s
   log_level           = "debug"
   sms_provider        = "fake"
   push_provider       = "expo"     # B326: Apple's push key is in the Expo project

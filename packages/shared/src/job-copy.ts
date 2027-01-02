@@ -14,7 +14,7 @@ export interface JobToCopy {
   address: string | null | undefined;
 }
 
-/** The whole date, never "Today": the text may be read tomorrow. */
+/** The whole date, never "Today": the text may be read tomorrow. AM/PM in both clocks: someone else reads it. */
 function timeLine(at: string, timeZone: string): string {
   const parts = { weekday: "short", month: "short", day: "numeric", hour: "numeric" } as const;
   const format = new Intl.DateTimeFormat(DEFAULT_LOCALE, { ...parts, minute: "2-digit", timeZone });

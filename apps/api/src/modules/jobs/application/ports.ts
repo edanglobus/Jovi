@@ -192,6 +192,14 @@ export interface NextTimeNoteRepo {
   remove(userId: string, businessId: string, noteId: string): Promise<boolean>;
 }
 
+export interface JobSourceRepo {
+  /** False: no such job, or not the caller's (B1050). Null clears it. */
+  set(
+    userId: string,
+    job: { businessId: string; jobId: string; leadSource: LeadSource | null },
+  ): Promise<boolean>;
+}
+
 export type ThanksRefusal = "not_found" | "not_thankable" | "already_thanked";
 
 /** "Nice work" (B867). The owner's side of one job comes with `JobDetailRepo`. */

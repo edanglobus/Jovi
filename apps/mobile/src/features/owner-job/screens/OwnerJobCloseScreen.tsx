@@ -1,6 +1,6 @@
 // Close job as the owner (B522): the page a tech closes on, with the tech by name.
 // Spec: agent-os/specs/2026-12-26-0500-phone-owner-close
-import type { JobDetail } from "@jovi/shared";
+import { firstNameOf, type JobDetail } from "@jovi/shared";
 import { NewGroups, SheetPage } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { type ComponentType, useState } from "react";
@@ -18,8 +18,8 @@ export type ClosePage = ComponentType<{
   jobId: string;
   mode: "done";
   number: number;
-  /** The job's tax rate (B720) and told price as they saw them. */
-  job: Pick<JobDetail, "quotedPriceCents" | "taxBasisPoints">;
+  /** The job's tax rate (B720), told price and source as they saw them. */
+  job: Pick<JobDetail, "quotedPriceCents" | "taxBasisPoints" | "leadSource">;
   /** Null: the person closes their own job. */
   owner: { tech: { techId: string; name: string }; onLeave: () => void } | null;
 }>;
@@ -85,7 +85,7 @@ function Page({
 }) {
   // Their own job closes in a tech's words, as from the job page.
   const isOwn = techId === useSignedIn()?.userId;
-  const tech = { techId, name: job.techName ?? t("close.owner.tech") };
+  const tech = { techId, name: firstNameOf(job.techName) || t("close.owner.tech") };
   return (
     <CloseJob
       businessId={job.businessId}

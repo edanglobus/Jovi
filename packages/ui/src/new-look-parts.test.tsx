@@ -166,6 +166,27 @@ describe("parts on a page of the Servlex look", () => {
     view.done();
   });
 
+  it("Given choices on a white card, then a chip doesn't have the card's own color", () => {
+    const fill = (onCard: boolean) => {
+      const view = mount(
+        <NewGroups>
+          <ChoiceChips
+            label="Source"
+            choices={[{ value: "google", label: "Google" }]}
+            picked={null}
+            onPick={vi.fn()}
+            onCard={onCard}
+          />
+        </NewGroups>,
+      );
+      const color = (view.one("radio").firstElementChild as HTMLElement).style.backgroundColor;
+      view.done();
+      return color;
+    };
+    expect(fill(true)).not.toBe("");
+    expect(fill(true)).not.toBe(fill(false));
+  });
+
   it("Given money lines, then each is said with its amount, in order, and the note comes last", () => {
     const view = mount(
       <NewGroups>

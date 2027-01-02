@@ -21,6 +21,43 @@ describe("session", () => {
     expect(store.state().status).toBe("signed_in");
   });
 
+  // B1030, agent-os/specs/2027-01-02-0900-opening-the-app
+  const HELD: AuthSession = { accessToken: "old-token", userId: "ann" };
+  const opens = (getSession: () => Promise<AuthSession | null>, held: (AuthSession | null)[]) =>
+    createSessionStore({
+      ...createFakeAuthClient(),
+      getSession,
+      heldSession: async () => (held.length > 1 ? held.shift() : held[0]) ?? null,
+    });
+
+  it("Given a session the device holds, when the app opens, then the person is signed in before any answer", async () => {
+    const store = opens(() => new Promise(() => undefined), [HELD]);
+    void store.start();
+    await vi.waitFor(() => expect(store.state()).toEqual({ status: "signed_in", session: HELD }));
+  });
+
+  it("Given that the refresh finds no network, then the person stays signed in; given that the session is over, then not", async () => {
+    const offline = opens(async () => null, [HELD]);
+    await offline.start();
+    expect(offline.state().status).toBe("signed_in");
+
+    let reads = 0;
+    const locked = createSessionStore({
+      ...createFakeAuthClient(),
+      heldSession: async () => {
+        reads += 1;
+        if (reads > 1) throw new Error("locked");
+        return HELD;
+      },
+    });
+    await locked.start();
+    expect(locked.state().status).toBe("signed_in");
+
+    const over = opens(async () => null, [HELD, null]);
+    await over.start();
+    expect(over.state().status).toBe("signed_out");
+  });
+
   it("Given a signed-in person, when they sign out, then the session ends and the store says signed out", async () => {
     const auth = createFakeAuthClient({ signedIn: true });
     const store = createSessionStore(auth);

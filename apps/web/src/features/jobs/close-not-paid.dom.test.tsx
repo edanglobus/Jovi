@@ -140,6 +140,35 @@ describe("Close the job, the customer pays later", () => {
     expect(body).not.toHaveProperty("paymentMethod");
   });
 
+  it("Given a service fee and no price, then it doesn't say that the price can come later", async () => {
+    await openForm({ quotedPriceCents: null });
+    await fill("Price", "");
+    await fill("Service fee (optional)", "49");
+    await pick("Not paid yet");
+    expect(isOff(button(panel(), /^Close, not paid$/))).toBe(true);
+    expect(words(panel())).toContain("Add the price");
+    expect(words(panel())).not.toContain("You add the price when it's paid.");
+  });
+
+  it("Given it was closed here as not paid, when it is marked paid, then it no longer says not paid", async () => {
+    const { id } = omar();
+    await openForm({ id });
+    await pick("Not paid yet");
+    const row = owed(PRICED, { id });
+    show(row, { notPaid: PRICED });
+    await press(button(panel(), /^Close, not paid$/));
+    await settle();
+    expect(words(panel())).toContain("Job closed, not paid");
+
+    await press(named(panel(), "Mark paid"));
+    await press(inChips("Card"));
+    await press(inChips("Dani has it"));
+    show({ ...row, notPaid: null, amountCents: 20_000, paymentMethod: "card" }, { notPaid: null });
+    await press(button(windowOver(), /^Mark paid/));
+    await settle();
+    expect(words(panel())).not.toContain("Job closed, not paid");
+  });
+
   it("Given Not paid was picked, when another way is, then it closes as paid", async () => {
     await openForm();
     await pick("Not paid yet");

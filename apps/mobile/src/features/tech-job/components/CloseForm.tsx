@@ -4,6 +4,7 @@ import { type Cents, formatMoney, MAX_NEXT_TIME_NOTE, missingForClose } from "@j
 import { Button, Card, FormNote, GroupCard, Input, MoneyLines, SheetPage } from "@jovi/ui";
 import { errorMessage, t } from "../../../i18n";
 import { useIsNewLook } from "../../appearance";
+import { SourceRow } from "../../job-source";
 import { moneyText } from "../../job-words";
 import { useCloseInsets } from "../../shell";
 import {
@@ -83,7 +84,7 @@ function Done({ page, whose }: { page: ClosePage; whose: WhoseJob }) {
         told={isTold || priceTold === null ? null : moneyText(priceTold)}
         techName={page.techName}
         asksWho={page.asksWhoPaid}
-        notPaidHint={notPaidHint(filled.amountText !== "", whose)}
+        notPaidHint={notPaidHint(filled, whose)}
         disabled={sending}
         onChange={setForm}
       />
@@ -103,6 +104,9 @@ function Done({ page, whose }: { page: ClosePage; whose: WhoseJob }) {
         <FeeRow page={page} />
         <PartsRow page={page} />
         <PhotoRow page={page} />
+        {page.source ? (
+          <SourceRow source={page.source} empty={t("close.optional")} hasIcon disabled={sending} />
+        ) : null}
       </GroupCard>
       {waits ? <FormNote>{waits}</FormNote> : null}
       <NextTime page={page} />
