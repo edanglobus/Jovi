@@ -70,7 +70,7 @@ export type DrawerProps = {
   isGrouped?: boolean;
   /** In the middle of the window, for a form with something beside it (`side`): New job (B908). */
   isCentered?: boolean;
-  /** Centered: what helps to fill the form, on white at its end, as high as the panel. */
+  /** Centered: what helps to fill the form, at its end, as high as the panel. */
   side?: ReactNode;
   /** In place of the X: "Cancel". */
   closeWords?: string | undefined;
@@ -117,8 +117,7 @@ const looksOf = ({
     : cn(SIDE_PLACE, isForm && "bg-bg-page"),
   head: isGrouped || isCentered || isForm ? "pb-1" : "border-b pb-5",
   row: hasSide ? "flex min-h-0 flex-1" : "contents",
-  column: hasSide ? "flex w-[448px] shrink-0 flex-col" : "contents",
-  foot: isCentered ? "bg-bg-surface" : "",
+  column: hasSide ? "flex w-[400px] shrink-0 flex-col" : "contents",
   isGrouped,
   onGray: isCentered || isForm,
 });
@@ -263,7 +262,7 @@ export function Drawer({
             </div>
             <Side>{side}</Side>
           </div>
-          <Foot {...{ buttons, footerStart, footerNote, footerLine }} className={look.foot} />
+          <Foot {...{ buttons, footerStart, footerNote, footerLine }} />
         </Base.Popup>
       </Base.Portal>
     </Base.Root>
@@ -273,7 +272,7 @@ export function Drawer({
 function Side({ children }: { children: ReactNode }) {
   if (!children) return null;
   return (
-    <aside className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto border-0 border-s border-solid border-border-default bg-bg-surface px-5 pt-5">
+    <aside className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto pe-6 pt-5">
       <CenteredDrawer value={true}>{children}</CenteredDrawer>
     </aside>
   );
@@ -299,22 +298,15 @@ function Foot({
   footerStart,
   footerNote,
   footerLine,
-  className,
 }: {
   buttons: ReactNode;
   footerStart: ReactNode;
   footerNote: string | null | undefined;
   footerLine: ReactNode;
-  className: string;
 }) {
   if (!buttons) return null;
   return (
-    <footer
-      className={cn(
-        "flex shrink-0 flex-wrap items-center justify-end gap-2 border-0 border-t border-solid border-border-default px-6 py-3.5 max-[600px]:px-4",
-        className,
-      )}
-    >
+    <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-0 border-t border-solid border-border-default px-6 py-3.5 max-[600px]:px-4">
       {footerStart}
       <NoteAndButtons note={footerNote} line={footerLine}>
         {buttons}

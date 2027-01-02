@@ -6,10 +6,20 @@ import { FLOAT_SHADOW } from "../shadows";
 import { GroupCard } from "./GroupCard";
 
 /** Its parent needs `zIndex` over what comes after it. */
-export function DropList({ children }: { children: ReactNode }) {
+export function DropList({
+  children,
+  isInGroup = false,
+}: {
+  children: ReactNode;
+  /** Under a row of a FieldGroup, which has no gap. */
+  isInGroup?: boolean;
+}) {
   return (
-    <View className="z-10 -mt-2 h-0">
-      <View className="absolute inset-x-0 top-2 rounded-phone-card bg-bg-card" style={FLOAT_SHADOW}>
+    <View className={`z-10 h-0 ${isInGroup ? "" : "-mt-2"}`}>
+      <View
+        className={`absolute inset-x-0 rounded-phone-card bg-bg-card ${isInGroup ? "top-1" : "top-2"}`}
+        style={FLOAT_SHADOW}
+      >
         <GroupCard>{children}</GroupCard>
       </View>
     </View>

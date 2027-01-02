@@ -12,11 +12,14 @@ export function LengthChips({
   minutes,
   error,
   onChange,
+  isInSheet = false,
 }: {
   /** The shown length: the one picked, else the job type's. */
   minutes: number;
   error: string | undefined;
   onChange: (minutes: number | null) => void;
+  /** Under a row that has its name already. */
+  isInSheet?: boolean;
 }) {
   const chips = lengthChipsFor(minutes);
   const onOther = chips.some((chip) => chip.minutes === null && chip.selected);
@@ -42,6 +45,7 @@ export function LengthChips({
     <View style={styles.wrap}>
       <ChoiceChips
         label={t("newJob.length.title")}
+        hideLabel={isInSheet}
         choices={chips.map((chip) => ({
           value: chip.minutes === null ? OTHER : String(chip.minutes),
           label: chip.label,
@@ -66,7 +70,7 @@ export function LengthChips({
         />
       ) : null}
       {error && !otherOpen ? <FormNote tone="error">{error}</FormNote> : null}
-      <FormNote>{t("newJob.length.helper")}</FormNote>
+      {isInSheet ? null : <FormNote>{t("newJob.length.helper")}</FormNote>}
     </View>
   );
 }

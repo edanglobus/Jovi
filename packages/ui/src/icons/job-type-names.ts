@@ -28,6 +28,9 @@ export const JOB_TYPE_ICONS = {
   "car-key": { lucide: "key-square" },
   safe: { lucide: "vault" },
   wrench: { lucide: "wrench" },
+  // Rows of New job (B1034): only pages that load on demand draw them.
+  tag: { lucide: "tag" },
+  megaphone: { lucide: "megaphone" },
 } as const satisfies Record<string, { lucide: string }>;
 
 export type JobTypeIconName = keyof typeof JOB_TYPE_ICONS;

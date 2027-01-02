@@ -19,7 +19,7 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-it("Given the form's file can't load, when New job is opened, then the panel says so with Reload the page, and X closes it", async () => {
+it("Given the form's file can't load, when New job is opened, then the panel says so with Reload the page, and Close closes it", async () => {
   const onClose = vi.fn();
   await act(async () =>
     root.render(<NewJobDrawer businesses={{}} onClose={onClose} onLate={vi.fn()} />),
@@ -28,7 +28,7 @@ it("Given the form's file can't load, when New job is opened, then the panel say
   await vi.waitFor(() => expect(panel()).not.toBeNull());
   const buttons = [...(panel()?.querySelectorAll("button") ?? [])];
 
-  await act(async () => buttons.find((one) => one.getAttribute("aria-label") === "Close")?.click());
+  await act(async () => buttons.find((one) => one.textContent === "Close")?.click());
 
   expect(panel()?.querySelector('[role="alert"]')?.textContent).toBe("We couldn't open the form.");
   expect(buttons.map((one) => one.textContent)).toContain("Reload the page");

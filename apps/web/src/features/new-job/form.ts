@@ -20,7 +20,9 @@ import {
   keepsPick,
   type LeadSource,
   leadSources,
+  listPriceCents,
   oneLine,
+  sourceOf,
   taxRateOfText,
   toE164,
   typedFieldProblems,
@@ -28,6 +30,7 @@ import {
   uuidv7,
   type When,
   whenChoices,
+  withNoAnswers,
 } from "@jovi/shared";
 import { t } from "../../i18n";
 import {
@@ -70,6 +73,9 @@ export interface NewJobDraft {
   urgent: boolean;
   /** Where the customer found the business; null = not set. */
   leadSource: LeadSource | null;
+  /** The owner touched them (B1034), so nothing fills them in by itself. */
+  isOwnPrice: boolean;
+  isOwnSource: boolean;
   /** For the tech. */
   notes: string;
   /** The suggestion the address came from (B207); sent only while the address starts with it. */
@@ -88,13 +94,15 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isText = (value: unknown): value is string => typeof value === "string";
 const isTextOrNull = (value: unknown) => value === null || isText(value);
 
-/** Fields added after the first drafts (B272, B366, B380, B700, B859): a draft saved before them reads as these. */
+/** Fields added after the first drafts (B272, B366, B380, B700, B859, B1034): a draft saved before them reads as these. */
 const laterFields = {
   durationMinutes: null,
   tax: null,
   aptNote: "",
   urgent: false,
   leadSource: null,
+  isOwnPrice: false,
+  isOwnSource: false,
   notes: "",
   techId: null,
   techIds: [],
@@ -121,7 +129,7 @@ export function asDraft(value: unknown): NewJobDraft | null {
     isTextOrNull(draft.scheduledAt) &&
     isTextOrNull(draft.techId) &&
     isTextOrNull(draft.tax) &&
-    typeof draft.urgent === "boolean" &&
+    [draft.urgent, draft.isOwnPrice, draft.isOwnSource].every((one) => typeof one === "boolean") &&
     (leadSource === null || leadSources.includes(leadSource as LeadSource)) &&
     (durationMinutes === null || typeof durationMinutes === "number") &&
     whenChoices.includes(draft.when as When) &&
@@ -219,6 +227,33 @@ export const withJobType = (draft: NewJobDraft, jobTypeId: string | null): NewJo
   jobTypeId,
   durationMinutes: jobTypeId === draft.jobTypeId ? draft.durationMinutes : null,
 });
+
+/** "$150" */
+const moneyOf = (cents: number): string =>
+  formatMoney(cents as Cents, undefined, undefined, { trimZeroCents: true });
+
+/** What was typed, as an amount: "200" is "$200". Anything else stays as typed. */
+export function tidyPrice(price: string): string {
+  const cents = centsOfText(price);
+  return typeof cents === "number" ? moneyOf(cents) : price;
+}
+
+/** The draft as New job's one page shows and sends it (B1034): with the price and the source it filled in by itself. */
+export function withShown(
+  draft: NewJobDraft,
+  { jobType, customer }: { jobType: JobType | undefined; customer: CustomerLookup | null },
+): NewJobDraft {
+  const own = listPriceCents(jobType);
+  return {
+    ...draft,
+    price: draft.price !== "" || draft.isOwnPrice || own === null ? draft.price : moneyOf(own),
+    leadSource: sourceOf({ source: draft.leadSource, isOwnSource: draft.isOwnSource }, customer),
+  };
+}
+
+/** There a yes or no is a switch: one that must be answered starts on No. */
+export const withPickedType = (draft: NewJobDraft, jobType: JobType | undefined): NewJobDraft =>
+  jobType ? { ...draft, customFields: withNoAnswers(draft.customFields, jobType.fields) } : draft;
 
 /** The job's length in minutes: the one picked, else the job type's. */
 export const draftLength = (draft: NewJobDraft, jobType: JobType): number =>
@@ -391,6 +426,9 @@ export const withCustomer = (draft: NewJobDraft, customer: NewJobCustomer): NewJ
   notes: "",
   customFields: {},
   price: "",
+  isOwnPrice: false,
+  leadSource: null,
+  isOwnSource: false,
   filled: fillable,
   tax: null,
 });
@@ -508,7 +546,9 @@ export const changedPaths = (from: NewJobDraft, to: NewJobDraft): string[] => [
 
 /** What closing New job takes away: false when nothing was said yet. Who and when come with an opening too. */
 export const hasTyped = (from: NewJobDraft, to: NewJobDraft): boolean =>
-  changedPaths(from, to).some((path) => !["id", "filled", "picked", "techIds"].includes(path));
+  changedPaths(from, to).some(
+    (path) => !["id", "filled", "picked", "techIds", "isOwnPrice", "isOwnSource"].includes(path),
+  );
 
 /** The API's 400 details, one message per field path (the first one wins). */
 export function fieldErrorsFrom(details: readonly FieldProblem[] | undefined): FieldErrors {

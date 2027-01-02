@@ -22,6 +22,8 @@ export type SheetPageProps = {
   lead?: string;
   /** Blue words across from the title (Cancel, Done). */
   action?: { label: string; onPress: () => void; disabled?: boolean };
+  /** Only in the Servlex look: more blue words, across from the ones over the title ("Decide later"). */
+  sideAction?: { label: string; onPress: () => void; disabled?: boolean } | undefined;
   /** An X across from the title, in place of `action`: nothing here waits to be saved. */
   close?: { label: string; onPress: () => void };
   /** Only in the Servlex look, for a long form: the action across from the title, and the footer a bar of its own. */
@@ -53,6 +55,7 @@ export function SheetPage({
   subtitle,
   lead,
   action,
+  sideAction,
   close,
   isForm = false,
   children,
@@ -78,7 +81,9 @@ export function SheetPage({
         className={`gap-0.5 ${back} pb-3 ${isNew ? "px-5" : "px-4"}`}
         style={{ paddingTop: topInset + TOP }}
       >
-        <Head {...{ title, mark, isSentence, titleEnd, subtitle, action, close, isForm }} />
+        <Head
+          {...{ title, mark, isSentence, titleEnd, subtitle, action, sideAction, close, isForm }}
+        />
       </View>
       {/* Nested: Android's sheet would take the drag. */}
       <FormScroll
@@ -120,6 +125,7 @@ function Head({
   titleEnd,
   subtitle,
   action,
+  sideAction,
   close,
   isForm,
 }: {
@@ -130,6 +136,7 @@ function Head({
     | "titleEnd"
     | "subtitle"
     | "action"
+    | "sideAction"
     | "close"
     | "isForm"]: SheetPageProps[Key] | undefined;
 }) {
@@ -139,7 +146,7 @@ function Head({
   const big = close ? "text-large-title text-[27px] leading-[33px]" : "text-large-title";
   return (
     <>
-      {isOver && action ? <BackWords {...action} /> : null}
+      {isOver && action ? <OverTitle back={action} side={sideAction} /> : null}
       {isNew && mark ? <View className="pt-4 pb-3">{mark}</View> : null}
       <View
         className={`flex-row items-center justify-between gap-x-4 ${hasEnd ? "" : "flex-wrap"}`}
@@ -159,6 +166,26 @@ function Head({
         <Text className="font-sans text-body-small text-text-tertiary">{subtitle}</Text>
       ) : null}
     </>
+  );
+}
+
+/** Over the title: the way back, and more words across from it. */
+function OverTitle({
+  back,
+  side,
+}: {
+  back: NonNullable<SheetPageProps["action"]>;
+  side: SheetPageProps["sideAction"];
+}) {
+  return (
+    <View className="flex-row items-center justify-between gap-4">
+      <BackWords {...back} />
+      {side ? (
+        <TextLink disabled={side.disabled ?? false} onPress={side.onPress}>
+          {side.label}
+        </TextLink>
+      ) : null}
+    </View>
   );
 }
 

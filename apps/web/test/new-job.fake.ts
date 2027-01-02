@@ -125,7 +125,8 @@ export const buttonIn = (scope: ParentNode | null, name: string) =>
     .filter(visible)
     .find((one) => clean(one) === name || one.getAttribute("aria-label") === name);
 export const button = (name: string) => buttonIn(panel(), name);
-const MAIN = /^(Next: .+|Send to .+|Assign to .+|Take it myself|Create job|Create anyway)$/;
+const MAIN =
+  /^(Next: .+|Fix the phone|Ask .+|Send to .+|Assign to .+|Take it myself|Create job|Create anyway)$/;
 export const mainButton = () =>
   [...(panel()?.querySelectorAll<HTMLButtonElement>("button") ?? [])].find((one) =>
     MAIN.test(clean(one)),

@@ -27,3 +27,8 @@ the calendar, the close and the ledger all count on it. Both businesses must see
 - The receiver's features work on the copy with no second path, but each door that writes a copy must go through the pass
 - The copy needs a customer row that is hidden from every customer reader, and a test that walks those readers
 - Only the sender can settle up or correct. The receiver sees the result
+
+## Update, 2027-01-02
+
+Edan decided that two businesses connect first (one invites, one accepts) before any job passes, and that the split can change on each job.
+The decision above does not change: still two jobs and one balance. What changes is how the link between the businesses is made.

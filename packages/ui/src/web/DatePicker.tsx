@@ -33,11 +33,14 @@ export type DatePickerProps = {
   errorPath?: string;
 };
 
-type MonthProps = Pick<DatePickerProps, "value" | "today" | "min" | "words"> & {
+/** One month with its arrows, in the open. */
+export type MonthPickProps = Pick<DatePickerProps, "value" | "today" | "min" | "words"> & {
   onPick: (day: string) => void;
+  /** The days share the width there is. */
+  isWide?: boolean;
 };
 
-function Month({ value, today, min, words, onPick }: MonthProps) {
+export function MonthPick({ value, today, min, words, onPick, isWide = false }: MonthPickProps) {
   const first = [value, today, min ?? ""].find((day) => day !== "" && !(min && day < min)) ?? today;
   // The one day Tab reaches; the month around it shows.
   const [day, setDay] = useState(first);
@@ -81,7 +84,7 @@ function Month({ value, today, min, words, onPick }: MonthProps) {
         />
       </div>
       <MonthTable
-        {...{ day, today, min, onPick }}
+        {...{ day, today, min, onPick, isWide }}
         focusDay={day}
         isOn={(one) => one === value}
         onKeyDown={press}
@@ -150,7 +153,7 @@ export function DatePicker({
                 FLOAT_SHADOW,
               )}
             >
-              <Month
+              <MonthPick
                 {...{ value, today, min, words }}
                 onPick={(day) => {
                   onValueChange(day);

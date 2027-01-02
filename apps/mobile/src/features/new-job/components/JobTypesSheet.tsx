@@ -4,6 +4,8 @@ import { GroupCard, ListRow, SheetPage } from "@jovi/ui";
 import { Modal } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
+import { BottomSheet } from "../../shell";
 import { typePrice } from "../form";
 
 export function JobTypesSheet({
@@ -20,7 +22,31 @@ export function JobTypesSheet({
   onClose: () => void;
 }) {
   const { bottom } = useSafeAreaInsets();
+  const isNewLook = useIsNewLook();
   if (!open) return null;
+  const list = (
+    <GroupCard role="radiogroup" aria-label={t("newJob.jobType")}>
+      {types.map((type) => (
+        <ListRow
+          key={type.id}
+          title={type.name}
+          {...(typePrice(type) && { line: typePrice(type) })}
+          picked={type.id === picked}
+          onPress={() => {
+            onPick(type.id);
+            onClose();
+          }}
+        />
+      ))}
+    </GroupCard>
+  );
+  if (isNewLook) {
+    return (
+      <BottomSheet title={t("newJob.what")} closeLabel={t("newJob.page.close")} onClose={onClose}>
+        {list}
+      </BottomSheet>
+    );
+  }
   return (
     <Modal animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <SheetPage
@@ -29,20 +55,7 @@ export function JobTypesSheet({
         ground="page"
         bottomInset={bottom}
       >
-        <GroupCard role="radiogroup" aria-label={t("newJob.jobType")}>
-          {types.map((type) => (
-            <ListRow
-              key={type.id}
-              title={type.name}
-              {...(typePrice(type) && { line: typePrice(type) })}
-              picked={type.id === picked}
-              onPress={() => {
-                onPick(type.id);
-                onClose();
-              }}
-            />
-          ))}
-        </GroupCard>
+        {list}
       </SheetPage>
     </Modal>
   );

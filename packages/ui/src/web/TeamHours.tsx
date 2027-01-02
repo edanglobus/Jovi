@@ -1,9 +1,10 @@
 // Web TeamHours (design/v4/servlex-look/2-web-uses-its-width.webp): the day of each person side by side, to say who
-// goes and when. Under each name the first time they are free; a name picks the person for the time that is asked for.
+// goes and when. Under each name if they are free then; a name picks the person, and an empty hour the time too.
 import type { StepColor } from "@jovi/shared";
 import { useLayoutEffect, useRef } from "react";
 import { cn } from "./cn";
 import { hoursFrom, topUnder } from "./day-place";
+import { Icon } from "./Icon";
 import { STEP_FILL, STEP_TINT } from "./step-classes";
 import { Tooltip } from "./Tooltip";
 
@@ -26,18 +27,17 @@ export type TeamHoursColumn = {
   name: string;
   fullName: string;
   isPicked: boolean;
-  /** A press on the name. */
-  onName: () => void;
-  /** Why there is no spot: "Not taking offers". */
-  line?: string | undefined;
+  /** A press on the name. Left out: the person's own column, which is picked by `take`. */
+  onName?: (() => void) | undefined;
+  /** "Free", "Until 4:45 PM", "Not taking offers". */
+  line: string;
   jobs: readonly TeamHoursJob[];
-  /** The first time they can go, under the name: a press picks them for it; with no `onPress` they are picked for it.
-   * `words` are drawn, `label` is read aloud with whose it is. `isAsked`: free when it was asked for. */
-  free?: { words: string; label: string; isAsked: boolean; onPress?: () => void } | undefined;
   /** A press on an empty place of the day, in minutes from its midnight. */
   onTime?: ((minute: number) => void) | undefined;
   /** The new job, where it lands. `isDraft`: something is still missing. */
   picked?: (Placed & { words: string; line?: string | undefined; isDraft: boolean }) | undefined;
+  /** In the place of `picked`, for their own column: "I'll take it", one press. */
+  take?: (Placed & { words: string; onPress: () => void }) | undefined;
 };
 
 export type TeamHoursProps = {
@@ -106,11 +106,8 @@ export function TeamHours({
       style={{ scrollPaddingBlockStart: HEAD }}
       className="flex min-h-0 flex-1 max-w-full overflow-auto font-sans [scrollbar-color:var(--color-border-strong)_transparent] [scrollbar-width:thin]"
     >
-      <div
-        aria-hidden="true"
-        className="sticky start-0 z-[4] w-14 shrink-0 self-start bg-bg-surface"
-      >
-        <div className="sticky top-0 z-[1] bg-bg-surface" style={{ blockSize: HEAD }} />
+      <div aria-hidden="true" className="sticky start-0 z-[4] w-14 shrink-0 self-start bg-bg-page">
+        <div className="sticky top-0 z-[1] bg-bg-page" style={{ blockSize: HEAD }} />
         <div className="relative" style={{ blockSize: height }}>
           {hoursFrom(fromHour, hours).map(({ at, words }, index) => (
             <span
@@ -134,7 +131,7 @@ export function TeamHours({
           <span
             aria-hidden="true"
             style={{ insetBlockStart: HEAD + topOf(nowMinute) }}
-            className="pointer-events-none absolute inset-x-0 z-0 h-0.5 rounded-full bg-text-primary"
+            className="pointer-events-none absolute inset-x-0 z-0 h-0.5 rounded-full bg-text-primary before:absolute before:-start-1 before:-top-[3px] before:size-2 before:rounded-full before:bg-text-primary"
           />
         )}
       </div>
@@ -145,29 +142,61 @@ export function TeamHours({
 const HEAD = 56;
 /** A press on the day lands on a half hour. */
 const STEP = 30;
-const HEAD_BUTTON =
-  "m-0 box-border flex min-w-0 w-full cursor-pointer rounded-control border-0 bg-transparent px-1.5 font-sans outline-none focus-visible:ring-4 focus-visible:ring-focus-ring";
+const NEW = "inset-x-1 z-[2] flex flex-col justify-center border-2 border-action-primary";
 
-/** "Free now", "Free 2:30 PM": a press takes that time too. */
-function Free({
-  free: { words, label, isAsked, onPress },
-}: {
-  free: NonNullable<TeamHoursColumn["free"]>;
-}) {
-  const look = cn(
-    "truncate pb-1 text-caption",
-    isAsked ? "text-step-done-text" : "text-text-secondary",
+/** The name with its box, or only the name of the person's own column, and the line under it. */
+function Name({ column: { name, fullName, isPicked, onName, line } }: { column: TeamHoursColumn }) {
+  const words = (
+    <span
+      data-pick=""
+      className={cn(
+        "min-w-0 truncate text-label",
+        isPicked ? "text-text-link" : "text-text-primary",
+      )}
+    >
+      {name}
+    </span>
   );
-  if (!onPress) return <span className={look}>{words}</span>;
   return (
-    <button type="button" aria-label={label} onClick={onPress} className={HEAD_BUTTON}>
-      <span className={cn(look, "flex-1 hover:underline")}>{words}</span>
-    </button>
+    <div className="flex h-12 flex-col justify-center text-center">
+      {onName ? (
+        <Tooltip words={fullName}>
+          {/* biome-ignore lint/a11y/useSemanticElements: a native box can't hold the name */}
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={isPicked}
+            onClick={onName}
+            // It is in view already: the focus must not move the hours.
+            style={{ scrollMarginBlockStart: -HEAD }}
+            className="m-0 box-border flex w-full min-w-0 cursor-pointer items-center justify-center gap-2 rounded-control border-0 bg-transparent p-0.5 font-sans outline-none hover:bg-bg-selected focus-visible:ring-4 focus-visible:ring-focus-ring"
+          >
+            <span
+              aria-hidden="true"
+              className={cn(
+                "box-border flex size-[18px] shrink-0 items-center justify-center rounded-[5px] border border-solid text-text-on-action",
+                isPicked ? "border-fg-brand bg-fg-brand" : "border-border-strong bg-bg-surface",
+              )}
+            >
+              {isPicked ? <Icon name="check" size={12} /> : null}
+            </span>
+            {words}
+          </button>
+        </Tooltip>
+      ) : (
+        <span className="flex justify-center p-0.5">{words}</span>
+      )}
+      <Tooltip words={line} onlyIfCut>
+        <span className="block truncate px-1 text-caption font-[400] text-text-secondary">
+          {line}
+        </span>
+      </Tooltip>
+    </div>
   );
 }
 
 function Column({
-  column: { name, fullName, isPicked, onName, line, free, onTime, jobs, picked },
+  column,
   height,
   topOf,
   boxOf,
@@ -179,49 +208,14 @@ function Column({
   boxOf: (placed: Placed) => { insetBlockStart: number; blockSize: number };
   minuteAt: (top: number) => number;
 }) {
+  const { name, onTime, jobs, picked, take } = column;
   const topFor = (minute: number) =>
     topUnder(minute, jobs, { topOf, hour: HOUR, lowest: LOWEST }) + 1;
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset draws its own frame
     <div role="group" aria-label={name} className="min-w-0 flex-[1_0_116px]">
-      <div style={{ blockSize: HEAD }} className="sticky top-0 z-[3] bg-bg-surface px-1">
-        <div
-          className={cn(
-            "flex h-12 flex-col rounded-control text-center",
-            isPicked ? "bg-bg-brand-selected" : "hover:bg-bg-hover",
-          )}
-        >
-          <Tooltip words={fullName}>
-            {/* biome-ignore lint/a11y/useSemanticElements: a native box can't hold the name and the line */}
-            <button
-              type="button"
-              role="checkbox"
-              aria-checked={isPicked}
-              onClick={onName}
-              className={cn(HEAD_BUTTON, "flex-1 items-end", line && "items-center")}
-            >
-              <span className="min-w-0 flex-1">
-                <span
-                  data-pick=""
-                  className={cn(
-                    "block truncate text-label",
-                    isPicked ? "text-text-link" : "text-text-primary",
-                  )}
-                >
-                  {name}
-                </span>{" "}
-                {line ? (
-                  <Tooltip words={line} onlyIfCut>
-                    <span className="block truncate text-caption font-[400] text-text-secondary">
-                      {line}
-                    </span>
-                  </Tooltip>
-                ) : null}
-              </span>
-            </button>
-          </Tooltip>
-          {free ? <Free free={free} /> : null}
-        </div>
+      <div style={{ blockSize: HEAD }} className="sticky top-0 z-[3] bg-bg-page px-1">
+        <Name column={column} />
       </div>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: for the mouse; keys have the names and When */}
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: as above */}
@@ -232,11 +226,14 @@ function Column({
         }}
         onClick={(event) => {
           // A job that is there is not an empty place.
-          if (!onTime || (event.target as Element).closest("li, [data-picked]")) return;
+          if (!onTime || (event.target as Element).closest("li, [data-picked], button")) return;
           const top = event.clientY - event.currentTarget.getBoundingClientRect().top;
           onTime(minuteAt(top));
         }}
-        className={cn("relative bg-bg-surface", onTime && "cursor-pointer hover:bg-bg-hover")}
+        className={cn(
+          "relative mx-1 overflow-hidden rounded-card bg-bg-surface",
+          onTime && "cursor-pointer hover:bg-bg-hover",
+        )}
       >
         <ul className="m-0 list-none p-0">
           {jobs.map((job) => (
@@ -249,10 +246,10 @@ function Column({
             style={{ ...boxOf(picked), insetBlockStart: topFor(picked.startMinute) }}
             className={cn(
               BLOCK,
-              "inset-x-1 z-[2] flex flex-col justify-center border-2 border-action-primary",
+              NEW,
               picked.isDraft
                 ? "border-dashed bg-bg-surface text-text-link"
-                : "border-solid bg-action-primary text-text-on-action",
+                : "border-solid bg-action-primary text-text-on-action ring-2 ring-bg-surface ring-inset",
             )}
           >
             <span className="truncate font-[600]">{picked.words}</span>{" "}
@@ -267,6 +264,20 @@ function Column({
               </span>
             ) : null}
           </div>
+        ) : null}
+        {take && !picked ? (
+          <button
+            type="button"
+            onClick={take.onPress}
+            style={{ ...boxOf(take), insetBlockStart: topFor(take.startMinute) }}
+            className={cn(
+              BLOCK,
+              NEW,
+              "cursor-pointer items-center border border-dashed bg-status-info-bg font-[600] text-text-link outline-none hover:bg-bg-brand-selected focus-visible:ring-4 focus-visible:ring-focus-ring",
+            )}
+          >
+            {take.words}
+          </button>
         ) : null}
       </div>
     </div>

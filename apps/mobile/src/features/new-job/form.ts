@@ -4,6 +4,7 @@ import {
   addressWithNote,
   type Cents,
   type Customer,
+  type CustomerLookup,
   centsOfText,
   cleanLines,
   type createJob,
@@ -19,8 +20,10 @@ import {
   keepsPick,
   type LeadSource,
   leadSources,
+  listPriceCents,
   oneLine,
   type RandomBytes,
+  sourceOf,
   taxRateOfText,
   taxRateText,
   toE164,
@@ -28,6 +31,7 @@ import {
   typedFieldValues,
   uuidv7,
   whenChoices,
+  withNoAnswers,
 } from "@jovi/shared";
 import { z } from "zod";
 import { t } from "../../i18n";
@@ -56,9 +60,13 @@ export const draftSchema = z
     urgent: z.boolean(),
     /** Dollars as typed, like "150" or "$150.50". */
     price: z.string(),
+    /** The price was typed or emptied by hand, so the job type's own price stays away (B1033). */
+    isOwnPrice: z.boolean().default(false),
     /** Tax in percent as typed (B720); null: not touched, the business's saved rate shows. */
     tax: z.string().nullable().default(null),
     leadSource: z.enum(leadSources).nullable(),
+    /** The source was picked or cleared by hand, so "Came back" stays away (B1033). */
+    isOwnSource: z.boolean().default(false),
     notes: z.string(),
     /** `scheduled` is Pick a day. Defaults keep drafts saved before B81. */
     when: z.enum(whenChoices).default("now"),
@@ -118,8 +126,10 @@ export const emptyDraft = (id: string): NewJobDraft => ({
   customFields: {},
   urgent: false,
   price: "",
+  isOwnPrice: false,
   tax: null,
   leadSource: null,
+  isOwnSource: false,
   notes: "",
   when: "now",
   scheduledAt: null,
@@ -144,7 +154,14 @@ const blank = (value: string | boolean | undefined) =>
 
 /** True when nothing was typed: no draft to keep. A picked business alone is not typed. */
 export function isBlankDraft(draft: NewJobDraft): boolean {
-  const typed = { ...draft, businessId: null, pickedZone: null, refused: false };
+  const typed = {
+    ...draft,
+    businessId: null,
+    pickedZone: null,
+    refused: false,
+    isOwnPrice: false,
+    isOwnSource: false,
+  };
   return JSON.stringify(typed) === JSON.stringify(emptyDraft(draft.id));
 }
 
@@ -169,6 +186,22 @@ function priceProblems({ price, tax }: NewJobDraft): Record<string, FormProblem>
 /** The draft as it is sent: with the saved rate that shows, unless another was typed. */
 export const withSavedRate = (draft: NewJobDraft, saved: number | null): NewJobDraft =>
   draft.tax === null && saved !== null ? { ...draft, tax: taxRateText(saved) } : draft;
+
+/** The price that shows: the one typed, else the job type's when it has one price. */
+export function shownPrice(draft: NewJobDraft, jobType: JobType | undefined): string {
+  const own = listPriceCents(jobType);
+  return draft.price !== "" || draft.isOwnPrice || own === null ? draft.price : moneyOf(own);
+}
+
+/** The draft as New job's one page shows it: with the price and the source it filled in by itself. */
+export const withShown = (
+  draft: NewJobDraft,
+  { jobType, customer }: { jobType: JobType | undefined; customer: CustomerLookup | null },
+): NewJobDraft => ({
+  ...draft,
+  price: shownPrice(draft, jobType),
+  leadSource: sourceOf({ source: draft.leadSource, isOwnSource: draft.isOwnSource }, customer),
+});
 
 /** What blocks sending, by field path. Empty: the form may be sent. */
 export function formProblems(
@@ -206,6 +239,10 @@ export const withJobType = (draft: NewJobDraft, jobTypeId: string | null): NewJo
   jobTypeId,
   durationMinutes: jobTypeId === draft.jobTypeId ? draft.durationMinutes : null,
 });
+
+/** The same in the new look, where a yes or no is a switch: one that must be answered starts on No. */
+export const withPickedType = (draft: NewJobDraft, jobType: JobType | undefined): NewJobDraft =>
+  jobType ? { ...draft, customFields: withNoAnswers(draft.customFields, jobType.fields) } : draft;
 
 /** The job's length in minutes: the one picked, else the job type's. */
 export const draftLength = (draft: NewJobDraft, jobType: JobType): number =>
@@ -314,15 +351,23 @@ export const moreLabel = (draft: NewJobDraft, isOwn = false): string => {
   return t(isOwn ? "addJob.more.add" : "newJob.more.add");
 };
 
+/** "$150" */
+const moneyOf = (cents: number): string =>
+  formatMoney(cents as Cents, undefined, undefined, { trimZeroCents: true });
+
+/** What was typed, as an amount: "200" is "$200". Anything else stays as typed. */
+export function tidyPrice(price: string): string {
+  const cents = centsOfText(price);
+  return typeof cents === "number" ? moneyOf(cents) : price;
+}
+
 /** "$120 to $220", "$150" for one price, or "" when the job type has no range. */
 function priceRange(
   jobType: JobType | undefined,
   key: "newJob.price.usual" | "newJob.price.range",
 ) {
   if (!jobType || jobType.priceMinCents === null || jobType.priceMaxCents === null) return "";
-  const money = (cents: number) =>
-    formatMoney(cents as Cents, undefined, undefined, { trimZeroCents: true });
-  const [min, max] = [money(jobType.priceMinCents), money(jobType.priceMaxCents)];
+  const [min, max] = [moneyOf(jobType.priceMinCents), moneyOf(jobType.priceMaxCents)];
   if (min === max) return key === "newJob.price.usual" ? t("newJob.price.usualOne", { min }) : min;
   return t(key, { min, max });
 }

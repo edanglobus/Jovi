@@ -1,7 +1,6 @@
 // The part under "Add email, source or tax": what most calls don't need. Hide keeps what is typed.
 import { type LeadSource, leadSources } from "@jovi/shared";
 import { Checkbox, ChoiceChips, DrawerMore, DrawerPair, Input } from "@jovi/ui/web";
-import type { ReactNode } from "react";
 import { t } from "../../../i18n";
 import { draftLength } from "../form";
 import type { NewJobForm } from "../hooks/use-new-job";
@@ -72,16 +71,13 @@ function AptAndEmail({ form }: { form: NewJobForm }) {
   );
 }
 
-/** `beside`: the new look's other small buttons, in one row with its own (B1000). */
-export function MorePart({ form, beside }: { form: NewJobForm; beside?: ReactNode }) {
-  const { draft, errors, more, clears: isButton } = form;
-  const words = more.hasValue ? "newJob.more.show" : "newJob.more.add";
+export function MorePart({ form }: { form: NewJobForm }) {
+  const { draft, errors, more } = form;
   return (
     <DrawerMore
       open={more.open}
       onOpenChange={more.setOpen}
-      label={t(isButton ? "newJob.add.more" : words)}
-      {...{ beside, isButton }}
+      label={t(more.hasValue ? "newJob.more.show" : "newJob.more.add")}
       title={t("newJob.more.title")}
       hideLabel={t("newJob.more.hide")}
     >

@@ -11,6 +11,7 @@ import {
   moreAfterProblems,
   type NewJobDraft,
   withJobType,
+  withPickedType,
 } from "../form";
 import { chooseNow } from "../when";
 import type { useJobTypes } from "./use-job-types";
@@ -29,8 +30,10 @@ export function useFormFields(input: {
   jobTypes: ReturnType<typeof useJobTypes>;
   /** Add a job: Price is in the part under one link. */
   isOwn?: boolean;
+  /** New job's one page (B1033): a yes or no is a switch there. */
+  hasSwitches?: boolean;
 }) {
-  const { draft, change, jobTypes, isOwn = false } = input;
+  const { draft, change, jobTypes, isOwn = false, hasSwitches = false } = input;
   const [errors, setErrors] = useState<FieldErrors>({});
   const [banner, setBanner] = useState<string | null>(null);
   /** null: not pressed yet, so the open part is open only with something typed in it. */
@@ -67,9 +70,14 @@ export function useFormFields(input: {
   );
   /** Another job type: its fields and its length start again (design N.1). */
   const pickJobType = useCallback(
-    (id: string | null) =>
-      edit((current) => withJobType(current, id), ["jobTypeId", "durationMinutes"]),
-    [edit],
+    (id: string | null) => {
+      const type = hasSwitches ? jobTypes.data?.find((one) => one.id === id) : undefined;
+      edit(
+        (current) => withPickedType(withJobType(current, id), type),
+        ["jobTypeId", "durationMinutes"],
+      );
+    },
+    [edit, hasSwitches, jobTypes.data],
   );
   /** "Now": the picked time is dropped and never sent. */
   const pickNow = useCallback(() => edit(chooseNow, ["scheduledAt"]), [edit]);

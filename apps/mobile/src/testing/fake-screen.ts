@@ -179,7 +179,17 @@ export const ui = (() => {
     "DetailPage",
     "DropList",
     "FieldBox",
-    "PersonTiles",
+    "FieldGroup",
+    "FieldRow",
+    "ValueRow",
+    "SideField",
+    "SideRow",
+    "SwitchRow",
+    "CountField",
+    "MonthPick",
+    "TurnWheel",
+    "TeamRow",
+    "TeamHours",
     "Dialog",
     "FormNote",
     "GroupCard",
@@ -218,6 +228,13 @@ export const ui = (() => {
   };
 })();
 
+const backs: (() => boolean)[] = [];
+/** Android's back: the last one that listens gets it. */
+export const pressBack = () => backs.at(-1)?.();
+export const forgetBacks = () => void backs.splice(0);
+/** How many listen to it. */
+export const backListeners = () => backs.length;
+
 export const reactNative = {
   View: "View",
   Text: "Text",
@@ -232,6 +249,12 @@ export const reactNative = {
     select: (all: { ios?: unknown; default?: unknown }) => all.ios ?? all.default,
   },
   Keyboard: { dismiss: () => undefined },
+  BackHandler: {
+    addEventListener: (_event: string, onBack: () => boolean) => {
+      backs.push(onBack);
+      return { remove: () => void backs.splice(backs.indexOf(onBack), 1) };
+    },
+  },
   Linking: { openURL: async () => undefined, openSettings: async () => undefined },
   AppState: { currentState: "active", addEventListener: () => ({ remove: () => undefined }) },
 };
@@ -257,6 +280,7 @@ const holdsElements = (value: unknown): boolean =>
 /** What a host element draws from: a closed MoreRow draws no children, a hidden Dialog nothing. */
 function shownProps({ type, props }: Element): Record<string, unknown> | null {
   if (type === "Dialog" && !props.visible) return null;
+  if (type === "BottomSheet" && props.isOpen === false) return null;
   return type === "MoreRow" && !props.open ? { ...props, children: null } : props;
 }
 
@@ -268,6 +292,15 @@ function partsOf(shown: Record<string, unknown>): unknown[] {
   return [...inside, shown.children, shown.footer];
 }
 
+const FIELDS = [
+  "FieldBox",
+  "FieldRow",
+  "SideField",
+  "CountField",
+  "Input",
+  "InputRow",
+  "PhoneInput",
+];
 const TEXT_PROPS = ["subtitle", "line", "titleEnd", "body", "hint", "error", "placeholder"];
 
 interface Named {
@@ -275,15 +308,42 @@ interface Named {
   onPress: () => void;
   disabled?: boolean;
 }
+/** A sheet's X, and "Add" at the end of an empty row: words of their own, as a screen reader hears them. */
+const spokenParts = ({
+  closeLabel,
+  onClose,
+  add,
+  value,
+  label,
+  onPress,
+}: Record<string, unknown>) => [
+  closeLabel && { label: closeLabel, onPress: onClose },
+  add && !value && { label: `${add}: ${label}`, onPress },
+];
 const namedParts = (props: Record<string, unknown>) =>
-  [props.action, props.main, props.second, props.last, props.more].filter(Boolean) as Named[];
-const tilesOf = (props: Record<string, unknown>) =>
-  (props.tiles as { id: string; title: string }[] | undefined)?.map(({ id, title }) => ({
-    value: id,
-    label: title,
-  }));
+  [
+    ...spokenParts(props),
+    props.action,
+    props.sideAction,
+    props.close,
+    props.button,
+    props.less,
+    props.before,
+    props.after,
+    props.main,
+    props.second,
+    props.last,
+    props.more,
+  ].filter(Boolean) as Named[];
 const choicesOf = (props: Record<string, unknown>) =>
-  (props.choices ?? props.options ?? tilesOf(props) ?? []) as { value: string; label: string }[];
+  (props.choices ?? props.options ?? []) as { value: string; label: string }[];
+
+/** What only these show: a person's day, a value picked in a sheet. */
+const SAID: Record<string, readonly string[]> = {
+  TeamRow: ["name", "word"],
+  ValueRow: ["value"],
+  FieldRow: ["usual"],
+};
 
 /** The words one node itself shows. */
 function ownWords({ type, props }: Node): string[] {
@@ -292,7 +352,7 @@ function ownWords({ type, props }: Node): string[] {
   if (type !== "MoreRow") heading.push(props.title);
   return [
     ...heading,
-    ...TEXT_PROPS.map((name) => props[name]),
+    ...[...(SAID[type] ?? []), ...TEXT_PROPS].map((name) => props[name]),
     ...[...choicesOf(props), ...namedParts(props)].map((one) => one.label),
   ].filter((one): one is string => typeof one === "string" && one !== "");
 }
@@ -317,6 +377,8 @@ function pressOf(node: Node, label: string): Press | null {
   }
   const named = namedParts(props).find((one) => one.label === label && one.onPress);
   if (named) return { run: named.onPress, off: Boolean(named.disabled) };
+  const more = props.more as { label: string; onMore?: () => void } | undefined;
+  if (more?.onMore && more.label === label) return { run: more.onMore, off: false };
   if (type === "MoreRow" && !props.open && props.label === label) {
     const open = props.onOpenChange as (open: boolean) => void;
     return { run: () => open(true), off: false };
@@ -402,11 +464,7 @@ export function mount(screen: () => unknown, wait: () => Promise<unknown>) {
     return null;
   };
   const input = (label: string) =>
-    nodes().find(
-      (node) =>
-        ["FieldBox", "Input", "InputRow", "PhoneInput"].includes(node.type as string) &&
-        node.props.label === label,
-    );
+    nodes().find((node) => FIELDS.includes(node.type as string) && node.props.label === label);
 
   /** Presses without waiting, as a second finger would. A button that is off does nothing. */
   const tap = (label: string) => {

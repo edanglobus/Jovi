@@ -1,10 +1,16 @@
-// Spec: agent-os/specs/2026-12-28-1400-servlex-look, "New job on the phone" (B907): the real screen and hooks over
-// the stand-in React and a fake API. What the rules under it do: new-job-screen.test.ts.
-import type { CustomerListItem, CustomerLookup, JobType, TodayTech } from "@jovi/shared";
+// Spec: agent-os/specs/2027-01-02-0945-new-job-and-who-goes (B1033, B1035): the real screen and hooks over the
+// stand-in React and a fake API. What the rules under it do: page.test.ts and team-lines.test.ts.
+import {
+  type CustomerListItem,
+  type CustomerLookup,
+  createClockStore,
+  type JobType,
+  type TodayTech,
+} from "@jovi/shared";
 import { jsx } from "react/jsx-runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Screen } from "../../testing/fake-screen";
-import { mount } from "../../testing/fake-screen";
+import { backListeners, forgetBacks, mount, pressBack } from "../../testing/fake-screen";
 import { A, fake, OWNS, resetPhone } from "./fake-add-job";
 import { lockout, OWNER, sarah } from "./fake-new-job";
 
@@ -36,6 +42,46 @@ const pause = async (screen: Screen) => {
 const ok = (value: unknown) => ({ ok: true as const, value });
 
 const TYPE: JobType = { ...lockout, fields: [], durationMinutes: 30 };
+const field = (
+  key: string,
+  label: string,
+  type: "text" | "number" | "boolean",
+  required = true,
+) => ({
+  key,
+  label,
+  type,
+  required,
+});
+const CAR_KEY: JobType = {
+  ...TYPE,
+  id: "0193b6a0-7c00-7000-8000-0000000000e2",
+  key: "car_key",
+  name: "Car key",
+  priceMinCents: 20000,
+  priceMaxCents: 20000,
+  fields: [
+    field("vehicle_make", "Car make", "text"),
+    field("vehicle_model", "Car model", "text"),
+    field("vehicle_year", "Car year", "number"),
+  ],
+};
+const REKEY: JobType = {
+  ...TYPE,
+  id: "0193b6a0-7c00-7000-8000-0000000000e3",
+  key: "rekey",
+  name: "Rekey",
+  fields: [
+    field("lock_count", "How many locks", "number"),
+    field("parts", "Bring locks", "boolean"),
+  ],
+};
+const MORE_TYPES: JobType[] = ["Safe", "Garage", "Gate", "Trunk"].map((name, index) => ({
+  ...TYPE,
+  id: `0193b6a0-7c00-7000-8000-0000000001e${index}`,
+  key: name,
+  name,
+}));
 const tom: CustomerLookup = {
   ...sarah,
   id: "0193b6a0-7c00-7000-8000-0000000000f2",
@@ -64,16 +110,28 @@ const mike = {
   now: null,
   freeUntil: null,
 } as unknown as TodayTech;
+const dana = { ...mike, id: "0193b6a0-7c00-7000-8000-000000000202", name: "Dana Lee" };
+const chris = {
+  ...mike,
+  id: "0193b6a0-7c00-7000-8000-000000000203",
+  name: "Chris Ortiz",
+  now: { jobId: "x" },
+} as unknown as TodayTech;
 const SUGGESTION = { placeId: "p1", mainText: "9 Meisel Ave", secondaryText: "Springfield, NJ" };
 
 let found: CustomerLookup[];
+let team: TodayTech[];
+let waiting: Record<string, unknown>;
 const answers = (route: string, input: unknown): unknown => {
-  const { body = {} } = input as { body?: Record<string, unknown> };
+  const { body = {}, query = {} } = input as {
+    body?: Record<string, unknown>;
+    query?: Record<string, unknown>;
+  };
   switch (route) {
     case "listJobTypes":
-      return ok({ jobTypes: [TYPE] });
+      return ok({ jobTypes: [TYPE, CAR_KEY, REKEY, ...MORE_TYPES] });
     case "getBoard":
-      return ok({ timeZone: "America/New_York", techs: [mike], columns: [] });
+      return ok({ timeZone: "America/New_York", techs: team, columns: [] });
     case "getBusinessTaxRate":
       return ok({ taxBasisPoints: null });
     case "searchCustomers":
@@ -84,10 +142,32 @@ const answers = (route: string, input: unknown): unknown => {
       return ok({ suggestions: [SUGGESTION] });
     case "resolveAddress":
       return ok({ address: { text: "9 Meisel Ave, Springfield, NJ 07081", lat: 1, lng: 1 } });
+    case "getCalendar":
+      return ok({
+        timeZone: "America/New_York",
+        days: [],
+        from: query.from,
+        // 9:30 AM to 11:45 AM.
+        jobs: [
+          {
+            id: "j1",
+            techId: chris.id,
+            start: "2026-12-24T14:30:00.000Z",
+            minutes: 135,
+            status: "arrived",
+          },
+        ],
+      });
     case "createJob":
       return ok({ job: { id: body.id }, customer: null });
     case "assignJob":
       return ok({ job: { id: "x" } });
+    case "sendOffers": {
+      const asked = (body.techIds as string[] | undefined) ?? [mike.id, dana.id];
+      return ok({ job: { id: "x" }, offers: asked.map((techId) => ({ techId })) });
+    }
+    case "getJobDetail":
+      return ok({ job: waiting });
     default:
       return undefined;
   }
@@ -100,46 +180,71 @@ async function open(): Promise<Screen> {
   return screen;
 }
 const fieldsOf = (screen: Screen) => ["Phone", "Name", "Address"].map((one) => screen.value(one));
-/** One of the Change links, by what it changes. */
-async function change(screen: Screen, what: string) {
-  const link = screen.nodes().find(({ props }) => props["aria-label"] === `Change ${what}`)?.props;
-  (link?.onPress as (() => void) | undefined)?.();
+const all = (screen: Screen, type: string) =>
+  screen
+    .nodes()
+    .filter((node) => node.type === type)
+    .map(({ props }) => props);
+const chips = (screen: Screen, label: string) =>
+  all(screen, "ChoiceChips").find((props) => props.label === label);
+const labels = (screen: Screen, label: string) =>
+  ((chips(screen, label)?.choices ?? []) as { label: string }[]).map((one) => one.label);
+/** Calls what a part of the page calls, as the phone would. */
+const call = async (screen: Screen, run: unknown, ...values: unknown[]) => {
+  (run as (...all: unknown[]) => void)(...values);
   await screen.settle();
-}
-const REST = ["What is it?", "When?", "Who goes?"];
-const latest = (screen: Screen) => {
-  const row = screen.nodes().find(({ props }) => props.label === "Lately")?.props;
-  return ((row?.choices ?? []) as { label: string }[]).map(({ label }) => label);
 };
-/** Who can go: a name, its line, and if it is picked. */
-const tiles = (screen: Screen) => {
-  const all = screen.nodes().find(({ type }) => type === "PersonTiles")?.props.tiles ?? [];
-  return (all as { title: string; line: string; picked: boolean }[]).map(
-    ({ title, line, picked }) => [title, line, picked],
-  );
-};
+const row = (screen: Screen, label: string) =>
+  [...all(screen, "FieldRow"), ...all(screen, "ValueRow")].find((props) => props.label === label);
+/** The big button at the bottom. */
 const button = (screen: Screen) =>
   screen
     .nodes()
     .filter(({ type, props }) => type === "Button" && props.size !== "sm")
     .at(-1)?.children[0];
-const restOf = (screen: Screen) => {
-  const words = screen.words();
-  return words.filter((one) => REST.includes(one));
-};
-const rows = (screen: Screen) =>
-  screen
+const pressButton = async (screen: Screen) => {
+  const last = screen
     .nodes()
-    .filter(({ type }) => type === "ListRow")
-    .map(({ props }) => [props.title, props.line]);
+    .filter(({ type, props }) => type === "Button" && props.size !== "sm")
+    .at(-1)?.props;
+  if (!last?.disabled) await call(screen, last?.onPress);
+};
+const rows = (screen: Screen) => all(screen, "ListRow").map(({ title, line }) => [title, line]);
+/** What of the page is there, in its order. */
+const PAGE = ["Phone", "Name", "Address", "What is it?", "When?", "Price", "Source"];
+const pageOf = (screen: Screen) => {
+  const words = screen.words().filter((one) => PAGE.includes(one));
+  return [...new Set(words)];
+};
+const blur = async (screen: Screen, label: string, event: "onFocus" | "onBlur" = "onBlur") => {
+  await call(screen, row(screen, label)?.[event]);
+};
+/** A known customer and a job type with one price: all a usual job needs. */
+const usual = async () => {
+  const screen = await open();
+  await screen.press("Tom Becker");
+  await screen.press("Lockout");
+  return screen;
+};
+const people = (screen: Screen) =>
+  all(screen, "TeamRow").map(({ name, word, checked }) => [name, word, checked]);
 
 beforeEach(() => {
   // 10:00 AM in New York.
   vi.useFakeTimers({ now: new Date("2026-12-24T15:00:00.000Z") });
   resetPhone();
+  forgetBacks();
   fake.signIn(OWNER, { [A]: OWNS });
   fake.answerWith(answers);
   found = CUSTOMERS;
+  team = [mike, dana, chris];
+  waiting = {
+    status: "offered",
+    techId: null,
+    techName: null,
+    openOffers: [],
+    declinedTechIds: [],
+  };
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -147,19 +252,18 @@ afterEach(() => {
 });
 
 describe("who is it for", () => {
-  it("Given New job opens, then phone, name and address are fields of their own over the latest customers, and the whole job shows (B1000)", async () => {
+  it("Given New job opens, then the whole job is on one page, Now is picked and the button says the phone is next", async () => {
     const screen = await open();
 
     expect(fieldsOf(screen)).toEqual(["", "", ""]);
-    expect(latest(screen)).toContain("Tom Becker");
+    expect(labels(screen, "Lately")).toContain("Tom Becker");
+    expect(pageOf(screen)).toEqual(PAGE);
     expect(rows(screen)).toEqual([]);
-    expect(restOf(screen)).toEqual(REST);
+    expect(chips(screen, "When?")?.picked).toBe("now");
     expect(button(screen)).toBe("Next: phone");
-    const lit = screen.nodes().filter(({ props }) => props.isStart === true);
-    expect(lit.map(({ props }) => props.label)).toEqual(["Phone"]);
   });
 
-  it("Given the digits of a phone, then who fits shows by number, the typed part is known, and New customer is first", async () => {
+  it("Given the digits of a phone, then who fits lies over the page, New customer first, and nothing else goes", async () => {
     const screen = await open();
     found = [tom, ann];
 
@@ -172,14 +276,10 @@ describe("who is it for", () => {
       ["Tom Becker", "718-555-0142"],
       ["Ann Park", "718-555-0199"],
     ]);
-    const typed = screen.nodes().find(({ props }) => props.title === "Tom Becker")?.props.typed;
-    expect(typed).toBe("718-555-01");
-    // Nothing under the list moves while it is open.
-    expect(restOf(screen)).toEqual(REST);
-    expect(latest(screen)).toContain("Tom Becker");
+    expect(pageOf(screen)).toEqual(PAGE);
   });
 
-  it("Given one letter of a name, then nothing is asked and the latest ones that fit stay", async () => {
+  it("Given one letter of a name, then nothing is asked and the latest ones that fit show", async () => {
     const screen = await open();
     const before = fake.calls("searchCustomers").length;
 
@@ -190,15 +290,14 @@ describe("who is it for", () => {
     expect(rows(screen).map(([title]) => title)).toEqual(["New customer", "Tom Becker"]);
   });
 
-  it("Given a name nobody has, then no list is in the way and the rest shows; the keyboard stays", async () => {
+  it("Given a name nobody has, then no list is in the way", async () => {
     const screen = await open();
     found = [];
 
     await screen.type("Name", "Dan Moss");
     await pause(screen);
 
-    expect(rows(screen).map(([title]) => title)).not.toContain("New customer");
-    expect(restOf(screen)).toEqual(REST);
+    expect(rows(screen)).toEqual([]);
     expect(screen.value("Name")).toBe("Dan Moss");
   });
 
@@ -218,39 +317,63 @@ describe("who is it for", () => {
     await screen.press("Use it as I wrote it");
     expect(rows(screen)).toEqual([]);
     expect(screen.value("Address")).toBe("88 Bay");
-    expect(latest(screen)).not.toEqual([]);
   });
 
-  it("Given a pressed customer, then a card says name, number and address, what they had before, and the rest shows in order", async () => {
+  it("Given a pressed customer, then the three rows are filled in, one line says what they had, and they came back", async () => {
     const screen = await open();
 
     await screen.press("Tom Becker");
 
-    const words = screen.words();
-    expect(words).toEqual(
-      expect.arrayContaining([
-        "Tom Becker",
-        "718-555-0142\n88 Bay Ridge Pkwy, Brooklyn\n3 past jobs, last $180",
-      ]),
-    );
-    expect(latest(screen)).toEqual([]);
-    expect(restOf(screen)).toEqual(REST);
-    expect(screen.value("Phone")).toBeUndefined();
+    expect(fieldsOf(screen)).toEqual(["718-555-0142", "Tom Becker", "88 Bay Ridge Pkwy, Brooklyn"]);
+    expect(screen.words()).toContain("3 past jobs, last $180");
+    expect(labels(screen, "Lately")).toEqual([]);
+    expect(row(screen, "Source")?.value).toBe("Came back");
+    expect(button(screen)).toBe("Next: what is it?");
   });
 
-  it("Given the one Change, then the address is a field and stays one; given Someone else, then the three fields are back and empty", async () => {
+  it("Given a known customer, when their number is emptied, then their name and address go and the next one can be picked", async () => {
     const screen = await open();
     await screen.press("Tom Becker");
 
-    await change(screen, "the address");
-    const field = screen.value("Address");
-    await screen.type("Address", "88 Bay Ridge Pkwy, Apt 2");
-    const typed = screen.value("Address");
-    await screen.press("Someone else");
+    await screen.type("Phone", "");
+    const empty = [fieldsOf(screen), labels(screen, "Lately")[0], row(screen, "Source")?.value];
+    await screen.press("Ann Park");
 
-    expect([field, typed]).toEqual(["88 Bay Ridge Pkwy, Brooklyn", "88 Bay Ridge Pkwy, Apt 2"]);
-    expect(fieldsOf(screen)).toEqual(["", "", ""]);
-    expect(restOf(screen)).toEqual(REST);
+    expect(empty).toEqual([["", "", ""], "Sarah Miller", ""]);
+    expect(screen.value("Name")).toBe("Ann Park");
+  });
+
+  it("Given a note and an email about a known customer, when another number is typed over theirs, then neither goes with the new one", async () => {
+    team = [];
+    const screen = await usual();
+    await screen.press("Add: Note and more");
+    await screen.type("Note", "Gate code 4411");
+    await screen.type("Email", "tom@example.com");
+    await screen.press("Close");
+
+    for (const typed of ["718-555-014", "718-555-01", "718-555-0199"]) {
+      await screen.type("Phone", typed);
+    }
+    await screen.press("7 Pine St");
+    await pressButton(screen);
+
+    const [made] = fake.bodies("createJob");
+    expect(made?.phone ?? made?.customerPhone).toContain("7185550199");
+    expect(JSON.stringify(made)).not.toMatch(/4411|tom@example/);
+  });
+
+  it("Given a source picked by hand, then a customer who came back doesn't change it; picked off, it stays empty", async () => {
+    const screen = await open();
+    await screen.press("Add: Source");
+    await screen.press("Google");
+    await screen.press("Tom Becker");
+    const kept = row(screen, "Source")?.value;
+
+    await call(screen, row(screen, "Source")?.onPress);
+    await screen.press("Google");
+
+    expect(kept).toBe("Google");
+    expect(row(screen, "Source")?.value).toBe("");
   });
 
   it("Given they have a job that is not over, then it says when before a second one is made", async () => {
@@ -273,76 +396,57 @@ describe("who is it for", () => {
     const screen = await open();
 
     await screen.press("Ann Park");
-    const street = screen.value("Address");
+    const street = [screen.value("Address"), row(screen, "Address")?.usual];
     await screen.press("Shop");
 
-    expect(street).toBe("");
+    expect(street).toEqual(["", "Which one?"]);
     expect(screen.value("Address")).toBe("7 Pine St");
   });
 
-  it("Given a whole number that nobody has, then it stays in its field and the rest shows", async () => {
+  it("Given 8 digits, when the next row is pressed, then they stay and 2 digits are missing; typing again takes the words away", async () => {
     const screen = await open();
+    await blur(screen, "Phone", "onFocus");
+    await screen.type("Phone", "512-201-99");
+    const typing = row(screen, "Phone")?.error;
+    const next = button(screen);
 
-    await screen.type("Phone", "512-201-9999");
-    await pause(screen);
+    await blur(screen, "Phone");
+    const left = row(screen, "Phone")?.error;
+    await blur(screen, "Phone", "onFocus");
 
-    expect(fieldsOf(screen)).toEqual(["512-201-9999", "", ""]);
-    expect(restOf(screen)).toEqual(REST);
+    expect([typing, left]).toEqual([undefined, "2 digits missing"]);
+    expect(next).toBe("Fix the phone");
+    expect(screen.value("Phone")).toBe("512-201-99");
+    expect(row(screen, "Phone")?.error).toBeUndefined();
   });
 
-  it("Given a number nobody has, when it is corrected, then who fits shows again", async () => {
+  it("Given a whole number that nobody has, then it is a new customer, and a corrected one finds who fits again", async () => {
     const screen = await open();
     await screen.type("Phone", "512-201-9999");
     await pause(screen);
+    const fresh = screen.words();
 
     await screen.type("Phone", "718-555-01");
     await pause(screen);
 
+    expect(fresh).toContain("new customer");
     expect(rows(screen).map(([title]) => title)).toContain("Tom Becker");
   });
 
-  it("Given a name typed before a new number, then the fields stay while the number is read", async () => {
-    fake.answerWith((route, input) =>
-      route === "lookupCustomer" ? Promise.race([]) : answers(route, input),
-    );
-    const screen = await open();
-
-    await screen.type("Name", "Dan Moss");
-    await screen.type("Phone", "512-201-9999");
-
-    expect(fieldsOf(screen)).toEqual(["512-201-9999", "Dan Moss", ""]);
-  });
-
-  it("Given a street typed first, then it stays as typed and who lives there can be picked", async () => {
-    const screen = await open();
-    found = [tom];
-
-    for (const letter of "88 Bay") {
-      await screen.type("Address", `${screen.value("Address")}${letter}`);
-    }
-    await pause(screen);
-
-    expect(screen.value("Address")).toBe("88 Bay");
-    await screen.press("Tom Becker");
-    expect(rows(screen)).toContainEqual([
-      "Tom Becker",
-      "718-555-0142\n88 Bay Ridge Pkwy, Brooklyn\n3 past jobs, last $180",
-    ]);
-  });
-
-  it("Given suggestions are open for a customer's address, when another customer is picked, then nothing of the first is left", async () => {
+  it("Given suggestions are open for a customer's address, when another one is picked, then nothing of the first is left", async () => {
     const screen = await open();
     await screen.press("Ann Park");
     await screen.type("Address", "9 m");
     await pause(screen);
     const during = rows(screen).map(([title]) => title);
 
-    await screen.press("Someone else");
+    await screen.type("Phone", "");
+    await screen.type("Address", "");
     await screen.press("Tom Becker");
 
     expect(during).toContain("9 Meisel Ave");
-    expect(rows(screen).map(([title]) => title)).not.toContain("9 Meisel Ave");
-    expect(restOf(screen)).toEqual(REST);
+    expect(rows(screen)).toEqual([]);
+    expect(screen.value("Address")).toBe("88 Bay Ridge Pkwy, Brooklyn");
   });
 
   it("Given New customer is pressed, then the list goes and doesn't come back while more is typed", async () => {
@@ -355,33 +459,24 @@ describe("who is it for", () => {
     await pause(screen);
 
     expect(fieldsOf(screen)).toEqual(["", "Tom Reed", ""]);
-    expect(rows(screen).map(([title]) => title)).not.toContain("Tom Becker");
-    expect(restOf(screen)).toEqual(REST);
+    expect(rows(screen)).toEqual([]);
   });
 
-  it("Given no right to see customers, then the three fields show at once and nothing is asked", async () => {
+  it("Given no right to see customers, then the rows show and nothing is asked", async () => {
     fake.signIn(OWNER, { [A]: OWNS.filter((action) => action !== "customer.view") });
 
     const screen = await open();
 
     expect(screen.value("Phone")).toBe("");
-    expect(screen.words()).not.toContain("Someone else");
     expect(fake.calls("searchCustomers")).toEqual([]);
   });
-});
 
-describe("the address of someone new", () => {
-  const typeAddress = async () => {
+  it("Given suggestions for somebody new, then the button says the address is next; a pressed one fills it in", async () => {
     const screen = await open();
     await screen.type("Phone", "512-201-9999");
     await pause(screen);
     await screen.type("Address", "9 m");
     await pause(screen);
-    return screen;
-  };
-
-  it("Given suggestions, then they show under the field, and the button says the address is next; a pressed one fills it in", async () => {
-    const screen = await typeAddress();
     const during = { rows: rows(screen), button: button(screen) };
 
     await screen.press("9 Meisel Ave");
@@ -393,154 +488,214 @@ describe("the address of someone new", () => {
     expect(during.button).toBe("Next: address");
     expect(rows(screen)).toEqual([]);
     expect(screen.value("Address")).toContain("9 Meisel Ave");
-    expect(restOf(screen)).toEqual(REST);
+  });
+});
+
+describe("what is it", () => {
+  it("Given seven job types, then five and More show; one picked from More stands first", async () => {
+    const screen = await open();
+    const before = labels(screen, "What is it?");
+
+    await screen.press("More");
+    await screen.press("Trunk");
+
+    expect(before).toEqual(["Lockout", "Car key", "Rekey", "Safe", "Garage"]);
+    expect(labels(screen, "What is it?")).toEqual(["Trunk", "Lockout", "Car key", "Rekey", "Safe"]);
   });
 
-  it("Given Use it as I wrote it, then what is typed stays and the rest shows", async () => {
-    const screen = await typeAddress();
+  it("Given a car key, then only the car is asked, in one row, and the price of the list is in", async () => {
+    const screen = await open();
+    await screen.press("Tom Becker");
+    await screen.press("Car key");
+    const next = button(screen);
 
-    await screen.press("Use it as I wrote it");
+    await screen.press("Add: Car");
+    await screen.type("Make", "Honda");
+    await screen.type("Model", "Civic");
+    await screen.type("Year", "2019");
 
-    expect(screen.value("Address")).toBe("9 m");
-    expect(restOf(screen)).toEqual(REST);
+    expect(next).toBe("Next: about the job");
+    expect(row(screen, "Car")?.value).toBe("Honda Civic 2019");
+    expect(all(screen, "CountField")).toEqual([]);
+    expect(row(screen, "Price")?.value).toBe("$200");
+    expect(button(screen)).toBe("Choose who goes");
+  });
+
+  it("Given a car typed, when the type changes to Rekey and back, then the car is still there, and Rekey sends only its own", async () => {
+    team = [];
+    const screen = await open();
+    await screen.press("Tom Becker");
+    await screen.press("Car key");
+    await screen.press("Add: Car");
+    await screen.type("Make", "Honda");
+
+    await screen.press("Rekey");
+    const asked = [all(screen, "CountField").map(({ label }) => label), row(screen, "Car")];
+    await screen.press("One more: How many locks");
+    await screen.press("One more: How many locks");
+    await screen.press("Car key");
+    const back = row(screen, "Car")?.value;
+    await screen.press("Rekey");
+    await pressButton(screen);
+
+    expect(asked).toEqual([["How many locks"], undefined]);
+    expect(back).toBe("Honda");
+    // A switch nobody touched is No.
+    expect(fake.bodies("createJob")[0]?.customFields).toEqual({ lock_count: 2, parts: false });
+  });
+
+  it("Given a typed price, when the job type changes, then it stays; without one it follows the type", async () => {
+    const screen = await open();
+    await screen.press("Car key");
+    await screen.press("Lockout");
+    const range = [row(screen, "Price")?.value, row(screen, "Price")?.usual];
+
+    await screen.type("Price", "150");
+    await blur(screen, "Price");
+    await screen.press("Car key");
+
+    expect(range).toEqual(["", "Usually $120 to $220"]);
+    expect(row(screen, "Price")?.value).toBe("$150");
+  });
+
+  it("Given a price that is no amount, when the row is left, then it says so and keeps it", async () => {
+    const screen = await open();
+    await screen.type("Price", "abc");
+    await blur(screen, "Price");
+
+    expect(row(screen, "Price")?.error).toBeTruthy();
+    expect(row(screen, "Price")?.value).toBe("abc");
+  });
+});
+
+describe("when", () => {
+  const turn = async (screen: Screen, id: string, to: string) => {
+    const columns = all(screen, "TurnWheel")[0]?.columns as { id: string; onPick: unknown }[];
+    await call(screen, columns.find((one) => one.id === id)?.onPick, to);
+  };
+  const pickDay = (screen: Screen, day: string) =>
+    call(screen, all(screen, "MonthPick")[0]?.onPick, day);
+
+  it("Given Other time, when it is opened and closed with no change, then it is still Now", async () => {
+    const screen = await open();
+    await screen.press("Other time");
+    const isOpen = all(screen, "MonthPick").length;
+
+    await screen.press("Close");
+
+    expect(isOpen).toBe(1);
+    expect(all(screen, "MonthPick")).toEqual([]);
+    expect(labels(screen, "When?")).toEqual(["Now", "Other time"]);
+    expect(chips(screen, "When?")?.picked).toBe("now");
+  });
+
+  it("Given a day, an hour and minutes, then the pill says them as they are turned, and the button closes", async () => {
+    const screen = await open();
+    await screen.press("Other time");
+    await pickDay(screen, "2026-12-29");
+    await turn(screen, "hour", "9");
+    await turn(screen, "minute", "45");
+    await turn(screen, "half", "AM");
+
+    expect(labels(screen, "When?")).toEqual(["Now", "Tue 29, 9:45 AM"]);
+    await screen.press("Close");
+    expect(chips(screen, "When?")?.picked).toBe("other");
+  });
+
+  it("Given a 24-hour clock, then the hours go from 00 to 23 with no AM or PM, and the pill says it the same way", async () => {
+    const clock = (saved: string) =>
+      createClockStore({ getItem: () => saved, setItem: () => undefined });
+    clock("24");
+    const screen = await open();
+    await screen.press("Other time");
+    const columns = (all(screen, "TurnWheel")[0]?.columns ?? []) as {
+      id: string;
+      values: string[];
+      onPick: (value: string) => void;
+    }[];
+    await call(screen, columns[0]?.onPick, "14");
+
+    expect(columns.map(({ id }) => id)).toEqual(["hour", "minute"]);
+    expect([columns[0]?.values[0], columns[0]?.values.at(-1)]).toEqual(["00", "23"]);
+    expect(labels(screen, "When?")[1]).toContain("14:00");
+    clock("12");
+  });
+
+  it("Given it opens, then it stands on the next whole hour, and the button picks that", async () => {
+    const screen = await open();
+    await screen.press("Other time");
+
+    await screen.press("Today, 11:00 AM");
+
+    expect(labels(screen, "When?")).toEqual(["Now", "Today, 11:00 AM"]);
+    expect(all(screen, "MonthPick")).toEqual([]);
+  });
+
+  it("Given a time of today that has passed, then the next 5 minutes are picked", async () => {
+    const screen = await open();
+    await screen.press("Other time");
+
+    await turn(screen, "hour", "8");
+
+    expect(labels(screen, "When?")).toEqual(["Now", "Today, 10:05 AM"]);
   });
 });
 
 describe("the rest", () => {
-  const chips = (screen: Screen, label: string) =>
-    screen.nodes().find(({ type, props }) => type === "ChoiceChips" && props.label === label)
-      ?.props;
-
-  it("Given When, then Now, 4:00 PM today, 8:00 AM tomorrow and Other time are one press each", async () => {
-    const screen = await open();
-    await screen.press("Tom Becker");
-    const choices = chips(screen, "When?")?.choices as { label: string }[] | undefined;
-    const labels = choices?.map(({ label }) => label);
-
-    await screen.press("Today, 4:00 PM");
-    const picked = chips(screen, "When?")?.picked;
-    await screen.press("Other time");
-
-    expect(labels).toEqual(["Now", "Today, 4:00 PM", "Tomorrow, 8:00 AM", "Other time"]);
-    expect(picked).toBe("today");
-    expect(fake.pickers).toEqual([{ when: "scheduled", timeZone: "America/New_York" }]);
-  });
-
-  it("Given a job type, when Price is pressed, then its field opens with no length, as nobody set one, and what is typed stays there (B1024)", async () => {
-    const screen = await open();
-    await screen.press("Tom Becker");
-    await screen.press("Lockout");
-    expect(screen.value("Price to say")).toBeUndefined();
-    await screen.press("Price");
-    const note = screen.nodes().find(({ props }) => props.label === "Price to say")
-      ?.props.labelNote;
-
-    await screen.type("Price to say", "150");
-
-    expect(note).toBeUndefined();
-    expect(screen.value("Price to say")).toBe("150");
-    expect(screen.words()).not.toContain("Price");
-    await screen.press("Note");
-    expect(screen.value("Before you go in")).toBe("");
-  });
-
-  it("Given a length the owner set, then it stands beside the price (B1024)", async () => {
-    const screen = await open();
-    await screen.press("Tom Becker");
-    await screen.press("Lockout");
-    await screen.press("Price");
-    await screen.press("More");
+  it("Given what most jobs don't need is filled in, then the row Note and more says it", async () => {
+    const screen = await usual();
+    await screen.press("Add: Note and more");
+    await screen.type("Note", "Dog in the yard");
+    await screen.type("Apartment or gate", "4B");
+    await screen.press("How long");
     await screen.press("2 h");
+    await call(screen, all(screen, "SwitchRow")[0]?.onValueChange, true);
 
-    const note = screen.nodes().find(({ props }) => props.label === "Price to say")
-      ?.props.labelNote;
-
-    expect(note).toBe("about 2 hours");
+    expect(row(screen, "Note and more")?.value).toBe("Dog in the yard, Urgent, 4B, 2 hours");
+    await screen.type("Email", "tom@example.com");
+    expect(row(screen, "Note and more")?.value).toContain("tom@example.com");
   });
 
-  it("Given who goes, then each tech says if they are free, and You and Later are there too; a press picks (B1000)", async () => {
-    const dana = { ...mike, id: "0193b6a0-7c00-7000-8000-000000000202", name: "Dana Lee" };
-    const busy = { ...dana, id: "0193b6a0-7c00-7000-8000-000000000203", name: "Chris Ortiz" };
-    const techs = [mike, dana, { ...busy, now: { jobId: "x" } }];
-    const board = ok({ timeZone: "America/New_York", techs, columns: [] });
-    fake.answerWith((route, input) => (route === "getBoard" ? board : answers(route, input)));
-    const screen = await open();
-    const picked = () =>
-      tiles(screen)
-        .filter(([, , on]) => on)
-        .map(([title]) => title);
-    expect(tiles(screen)).toEqual([
-      ["Everyone free", "Mike and Dana", true],
-      ["Mike", "Free now", false],
-      ["Dana", "Free now", false],
-      ["Chris", "On a job now", false],
-      ["You", "Goes to your jobs", false],
-      ["Later", "No tech yet", false],
-    ]);
+  it("Given a wrong email behind the row and techs to choose, when Choose who goes is pressed, then the page stays and the row says it", async () => {
+    const screen = await usual();
+    await screen.press("Add: Note and more");
+    await screen.type("Email", "tom@");
+    await screen.press("Close");
 
-    await screen.press("Mike");
-    await screen.press("Dana");
-    expect(picked()).toEqual(["Mike", "Dana"]);
-    await screen.press("Later");
-    expect(picked()).toEqual(["Later"]);
-    await screen.press("Chris");
-    expect(picked()).toEqual(["Chris"]);
-    expect(screen.words()).toContain("Chris is busy now");
+    await screen.press("Choose who goes");
+
+    expect(row(screen, "Note and more")?.error).toBe("Check this");
+    await screen.press("Note and more");
+    await screen.type("Email", "tom@example.com");
+    await screen.press("Close");
+    await screen.press("Choose who goes");
+    expect(screen.words()).toContain("Who goes?");
   });
 
-  it("Given the only other tech is busy, then it says nobody is free, and the button asks who goes", async () => {
-    const busy = { ...mike, now: { jobId: "x" } };
-    const board = ok({ timeZone: "America/New_York", techs: [busy], columns: [] });
-    fake.answerWith((route, input) => (route === "getBoard" ? board : answers(route, input)));
+  it("Given a wrong email behind the row, when the job is sent, then the row says to check it", async () => {
+    team = [];
+    const screen = await usual();
+    await screen.press("Add: Note and more");
+    await screen.type("Email", "tom@");
+    await screen.press("Close");
+
+    await pressButton(screen);
+
+    expect(row(screen, "Note and more")?.error).toBe("Check this");
+    expect(fake.calls("createJob")).toEqual([]);
+  });
+
+  it("Given Cancel with something filled in, then it asks, and Save for later keeps the job", async () => {
     const screen = await open();
     await screen.press("Tom Becker");
-    await screen.press("Lockout");
-    expect(screen.words()).toContain("Nobody is free now");
-    expect(button(screen)).toBe("Next: who goes?");
-    await screen.press("Mike");
-    expect(button(screen)).toBe("Send to Mike");
-  });
 
-  it("Given what is said so far, then a line over the button says the job back", async () => {
-    const screen = await open();
-    const line = () => {
-      const note = screen.nodes().find(({ props }) => props.align === "center");
-      return `${note?.props.lead ?? ""}${note?.children.join("") ?? ""}`;
-    };
-    expect(line()).toBe("A job for now. Fill it in any order.");
-    await screen.press("Tom Becker");
-    expect(line()).toBe("Tom Becker, now");
-    await screen.press("Lockout");
-    expect(line()).toBe("Lockout, Tom Becker, now");
-    await screen.press("Tomorrow, 8:00 AM");
-    expect(line()).toBe("Lockout, Tom Becker, tomorrow, 8:00 AM");
-  });
+    await screen.press("Cancel");
+    const asked = screen.words();
+    await screen.press("Save for later");
 
-  it("Given the techs can't be read, then it says so, with Try again", async () => {
-    const down = { ok: false, error: { code: "service_unavailable", message: "No connection" } };
-    fake.answerWith((route, input) => (route === "getBoard" ? down : answers(route, input)));
-    const failed = await open();
-    await failed.press("Tom Becker");
-    expect(failed.words()).toEqual(
-      expect.arrayContaining(["We couldn't load your techs.", "Try again"]),
-    );
-  });
-
-  it("Given More, then Urgent is first and the rest is in one card", async () => {
-    const screen = await open();
-    await screen.press("Tom Becker");
-    await screen.press("More");
-
-    const words = screen.words();
-    const at = [
-      "Urgent",
-      "Apartment or gate",
-      "Email, for the receipt",
-      "Tax, on top of the price",
-      "Where did they find you?",
-    ].map((one) => words.indexOf(one));
-    expect(at.every((one) => one > 0)).toBe(true);
-    expect(at).toEqual([...at].sort((a, b) => a - b));
+    expect(asked).toEqual(expect.arrayContaining(["Stop here?", "Throw it away"]));
+    expect(fake.closes).toHaveLength(1);
+    expect([...fake.storage.values.values()].join()).toContain("Tom Becker");
   });
 
   it("Given a job left half typed without Cancel, when New job opens again, then it is empty and the job waits in Not finished", async () => {
@@ -566,38 +721,340 @@ describe("the rest", () => {
 
     const second = await open();
 
-    expect(second.words()).toContain("Tom Becker");
+    expect(second.value("Name")).toBe("Tom Becker");
+  });
+});
+
+describe("who goes", () => {
+  const toWho = async () => {
+    const screen = await usual();
+    await screen.press("Choose who goes");
+    return screen;
+  };
+
+  it("Given a known customer and a job type, then two presses are all, and the next page says the job and each one's time, I'll take it last", async () => {
+    const screen = await toWho();
+
+    expect(screen.words()).toEqual(expect.arrayContaining(["Who goes?", "Lockout, now"]));
+    expect(people(screen)).toEqual([
+      ["Mike", "Free", false],
+      ["Dana", "Free", false],
+      ["Chris", "Busy until 11:45", false],
+      ["I'll take it", "Free", undefined],
+    ]);
+    const day = all(screen, "TeamRow")[2]?.day as { parts: unknown[] };
+    expect(day.parts).toHaveLength(1);
+    expect(button(screen)).toBe("Ask everyone free");
   });
 
-  it("Given a part is missing, then the one button says which; at the end it sends the job for the picked time", async () => {
-    const screen = await open();
-    await screen.press("Tom Becker");
-    const first = button(screen);
+  it("Given nobody is picked, when the button is pressed, then the job is made once, everyone free is asked and the page waits", async () => {
+    const screen = await toWho();
 
-    await screen.press("Lockout");
-    await screen.press("Tomorrow, 8:00 AM");
-    await pause(screen);
-    const last = String(button(screen));
-    await screen.press(last);
+    await pressButton(screen);
 
-    expect(first).toBe("Next: what is it?");
-    expect(last).toBe("Send to Mike");
-    expect(fake.bodies("createJob")[0]).toMatchObject({
-      phone: "+17185550142",
-      scheduledAt: "2026-12-25T13:00:00.000Z",
-    });
+    expect(fake.calls("createJob")).toHaveLength(1);
+    expect(fake.bodies("sendOffers")).toHaveLength(1);
+    expect(fake.calls("assignJob")).toEqual([]);
+    expect(screen.words()).toEqual(
+      expect.arrayContaining(["Tom Becker", "Waiting for the first yes"]),
+    );
+    expect(people(screen).map(([name]) => name)).toEqual(["Mike", "Dana"]);
+    expect(fake.closes).toEqual([]);
   });
 
-  it("Given Cancel with something filled in, then it asks, and Finish later keeps the job", async () => {
-    const screen = await open();
-    await screen.press("Tom Becker");
+  it("Given techs are picked, then the button names them: one, two, or how many", async () => {
+    const screen = await toWho();
+    const said: unknown[] = [];
+    for (const name of ["Chris", "Dana", "Mike"]) {
+      await screen.press(name);
+      said.push(button(screen));
+    }
 
-    await screen.press("Cancel");
-    const asked = screen.words();
-    await screen.press("Finish later");
+    expect(said).toEqual(["Send to Chris", "Ask Chris and Dana", "Ask all 3"]);
+  });
 
-    expect(asked).toContain("Leave this job?");
+  it("Given one tech is picked, then they get the job itself and New job closes", async () => {
+    const screen = await toWho();
+    await screen.press("Dana");
+
+    await pressButton(screen);
+
+    expect(fake.bodies("assignJob")[0]).toMatchObject({ techId: dana.id });
+    expect(fake.calls("sendOffers")).toEqual([]);
     expect(fake.closes).toHaveLength(1);
-    expect([...fake.storage.values.values()].join()).toContain("Tom Becker");
+  });
+
+  it("Given Take is pressed, then the owner has the job and nobody was asked", async () => {
+    const screen = await toWho();
+
+    await screen.press("Take");
+
+    expect(fake.bodies("assignJob")[0]).toMatchObject({ techId: OWNER });
+    expect(fake.calls("sendOffers")).toEqual([]);
+    expect(fake.closes).toHaveLength(1);
+  });
+
+  it("Given Decide later, then the job is made with nobody on it", async () => {
+    const screen = await toWho();
+
+    await screen.press("Decide later");
+
+    expect(fake.calls("createJob")).toHaveLength(1);
+    expect([...fake.calls("assignJob"), ...fake.calls("sendOffers")]).toEqual([]);
+    expect(fake.closes).toHaveLength(1);
+  });
+
+  it("Given Decide later fails, then the ones picked before are picked again, and nothing is lost", async () => {
+    const screen = await toWho();
+    await screen.press("Dana");
+    fake.queue("createJob", {
+      ok: false,
+      error: { code: "service_unavailable", message: "No connection" },
+    });
+
+    await screen.press("Decide later");
+
+    expect(button(screen)).toBe("Send to Dana");
+    expect(fake.closes).toEqual([]);
+  });
+
+  it("Given they have an open job, then it says so on this page, and the same press again makes the job anyway", async () => {
+    const screen = await toWho();
+    fake.queue("createJob", {
+      ok: false,
+      status: 409,
+      error: { code: "open_job_exists", message: "open" },
+    });
+
+    await screen.press("Take");
+    const words = screen.words();
+    await screen.press("Take");
+
+    expect(words.join()).toContain("Tom Becker");
+    expect(fake.bodies("createJob").map(({ allowOpenJob }) => allowOpenJob)).toEqual([false, true]);
+  });
+
+  it("Given they have an open job, when techs are asked, then the button says the next press makes it anyway", async () => {
+    const screen = await toWho();
+    fake.queue("createJob", {
+      ok: false,
+      status: 409,
+      error: { code: "open_job_exists", message: "open" },
+    });
+
+    await pressButton(screen);
+
+    expect(button(screen)).toBe("Create anyway");
+  });
+
+  it("Given the server refuses a field, then New job shows again with the field", async () => {
+    const screen = await toWho();
+    fake.queue("createJob", {
+      ok: false,
+      status: 400,
+      error: {
+        code: "validation_failed",
+        message: "no",
+        details: [{ path: "address", message: "Too far" }],
+      } as never,
+    });
+
+    await pressButton(screen);
+
+    expect(pageOf(screen)).toEqual(PAGE);
+  });
+
+  it("Given Android's back, then it goes to New job; nobody else listens, and there is no WhatsApp and no Outside", async () => {
+    const screen = await toWho();
+    const words = screen.words().join();
+    const before = backListeners();
+    pressBack();
+    await screen.settle();
+
+    expect(words).not.toMatch(/WhatsApp|Outside/);
+    expect(before).toBe(1);
+    expect(pageOf(screen)).toEqual(PAGE);
+  });
+
+  it("Given back to New job, then all that was typed and picked is still there", async () => {
+    const screen = await toWho();
+    await screen.press("Dana");
+    await screen.press("New job");
+    const name = screen.value("Name");
+
+    await screen.press("Choose who goes");
+
+    expect(name).toBe("Tom Becker");
+    expect(button(screen)).toBe("Send to Dana");
+  });
+
+  it("Given the only free one, then the button names them; given nobody is free, then someone has to be picked", async () => {
+    team = [mike, chris];
+    const one = await toWho();
+    const named = button(one);
+    resetPhone();
+    fake.signIn(OWNER, { [A]: OWNS });
+    fake.answerWith(answers);
+    team = [chris, { ...chris, id: dana.id, name: "Dana Lee" }];
+    const none = await toWho();
+
+    expect(named).toBe("Ask Mike");
+    expect(button(none)).toBe("Pick who goes");
+    await none.press("Chris");
+    expect(button(none)).toBe("Send to Chris");
+  });
+
+  it("Given the techs can't be read, then it says so with Try again, and everyone free can still be asked", async () => {
+    const down = { ok: false, error: { code: "service_unavailable", message: "No connection" } };
+    fake.answerWith((route, input) => (route === "getBoard" ? down : answers(route, input)));
+    const screen = await toWho();
+
+    expect(screen.words()).toEqual(
+      expect.arrayContaining(["We couldn't load your techs.", "Try again"]),
+    );
+    expect(button(screen)).toBe("Ask everyone free");
+  });
+
+  it("Given a person alone, or one who can't give jobs, then there is no Who goes and the job is made at once", async () => {
+    team = [];
+    const alone = await usual();
+    const taken = button(alone);
+    resetPhone();
+    fake.signIn(OWNER, { [A]: OWNS.filter((action) => action !== "job.assign") });
+    fake.answerWith(answers);
+    const screen = await usual();
+    const create = button(screen);
+    await pressButton(screen);
+
+    expect([taken, create]).toEqual(["Take it myself", "Create job"]);
+    expect(fake.calls("createJob")).toHaveLength(1);
+    expect(fake.calls("assignJob")).toEqual([]);
+  });
+
+  it("Given no right to take jobs, then there is no I'll take it", async () => {
+    fake.signIn(OWNER, { [A]: OWNS.filter((action) => action !== "job.accept") });
+
+    expect(people(await toWho()).map(([name]) => name)).not.toContain("I'll take it");
+  });
+});
+
+describe("the page that waits", () => {
+  const ask = async () => {
+    const screen = await usual();
+    await screen.press("Choose who goes");
+    await pressButton(screen);
+    return screen;
+  };
+
+  it("Given one says no and one has it still, then each row says so", async () => {
+    waiting = { ...waiting, openOffers: [{ techId: mike.id }], declinedTechIds: [dana.id] };
+
+    expect(people(await ask()).map(([, word]) => word)).toEqual(["Asked", "Said no"]);
+  });
+
+  it("Given somebody took it, then it says who, and only Done is left", async () => {
+    waiting = { ...waiting, status: "accepted", techId: mike.id, techName: "Mike Tan" };
+    const screen = await ask();
+
+    expect(screen.words()).toContain("Mike Tan took it");
+    expect(button(screen)).toBe("Done");
+    await pressButton(screen);
+    expect(fake.closes).toHaveLength(1);
+  });
+
+  it("Given Ask more people, then the ones who have it can't be picked, and the next one gets the same job", async () => {
+    const screen = await ask();
+
+    await screen.press("Ask more people");
+    const choices = people(screen);
+    const before = button(screen);
+    await screen.press("Chris");
+    await pressButton(screen);
+
+    expect(choices).toEqual([
+      ["Mike", "Asked", undefined],
+      ["Dana", "Asked", undefined],
+      ["Chris", "Busy until 11:45", false],
+    ]);
+    expect(before).toBe("Pick who to ask");
+    expect(fake.calls("createJob")).toHaveLength(1);
+    expect(fake.bodies("sendOffers")[1]).toMatchObject({ techIds: [chris.id] });
+    expect(people(screen)).toHaveLength(3);
+  });
+
+  it("Given Ask more people is open, when Android's back is pressed, then it is the page that waits again", async () => {
+    const screen = await ask();
+    await screen.press("Ask more people");
+    const before = backListeners();
+
+    pressBack();
+    await screen.settle();
+
+    expect(before).toBe(1);
+    expect(screen.words()).toContain("Waiting for the first yes");
+    expect(fake.closes).toEqual([]);
+  });
+
+  it("Given asking more fails, then Try again asks the same ones", async () => {
+    const screen = await ask();
+    await screen.press("Ask more people");
+    await screen.press("Chris");
+    fake.queue("sendOffers", {
+      ok: false,
+      error: { code: "service_unavailable", message: "No connection" },
+    });
+    await pressButton(screen);
+
+    await screen.press("Try again");
+
+    expect(fake.bodies("sendOffers").at(-1)).toMatchObject({ techIds: [chris.id] });
+    expect(people(screen)).toHaveLength(3);
+  });
+
+  it("Given no right to see all jobs, then there is no page that waits: New job closes", async () => {
+    fake.signIn(OWNER, { [A]: OWNS.filter((action) => action !== "job.view_all") });
+    await ask();
+
+    expect(fake.closes).toHaveLength(1);
+    expect(fake.calls("getJobDetail")).toEqual([]);
+  });
+
+  it("Given I'll take it, then the same job is the owner's and New job closes", async () => {
+    const screen = await ask();
+
+    await screen.press("I'll take it");
+
+    expect(fake.calls("createJob")).toHaveLength(1);
+    expect(fake.bodies("assignJob")[0]).toMatchObject({ techId: OWNER });
+    expect(fake.closes).toHaveLength(1);
+  });
+
+  it("Given the owner is busy then, when I'll take it is pressed, then it asks, and no keeps the job with the others", async () => {
+    const screen = await ask();
+    fake.queue("assignJob", {
+      ok: false,
+      status: 409,
+      error: { code: "tech_busy", message: "busy", busyJobIds: [] } as never,
+    });
+    await screen.press("I'll take it");
+    const dialog = all(screen, "Dialog").find(({ title }) => title)?.main as {
+      onPress: () => void;
+    };
+    dialog.onPress();
+    await screen.settle();
+
+    expect(screen.words()).toContain("Waiting for the first yes");
+    expect(fake.closes).toEqual([]);
+  });
+
+  it("Given Done while it waits, then New job closes and the toast says it was sent", async () => {
+    const { sentToast } = await import("./sent-toast");
+    const screen = await ask();
+
+    await screen.press("Done");
+
+    expect(fake.closes).toHaveLength(1);
+    expect(sentToast.read()?.undo).toBe("ready");
+    sentToast.clear();
   });
 });
