@@ -41,8 +41,8 @@ Changed on 2027-01-02: the first yes wins (`b849.md`).
 - [ ] Given the job was taken by the link, when the owner looks, then a notice and the job show the typed name and number, and Call and Take the job back are there
 - [ ] Given the owner takes the job back, when the page loads again, then it shows no customer, and the open link stays ended
 - [ ] Given a saved person's number with another name, when it is taken, then the job is under the saved person, the saved name stays, and the owner sees both names
-- [ ] Given an active member's number, when it is taken, then the member has the job in the app and the page shows no customer
-- [ ] Given a new, a saved and a member's number, when the form is refused or the job is gone, then the page answers the same
+- [ ] Given an active member's number, when it is taken, then the page is the same as for a new number, the member gets no job, offer or notice, and the owner sees whose number it is
+- [ ] Given a new, a saved and a member's number, when each takes a job, or is refused, or is too late, then the page answers the same
 - [ ] Given a stopped or ended link, when Take the job is pressed, then nothing is saved and the page says it ended
 - [ ] Given too many presses from one IP on one link, when one more comes, then it is refused
 - [ ] Given a typed name with HTML or a link, when any screen, notice or message shows it, then it is plain text

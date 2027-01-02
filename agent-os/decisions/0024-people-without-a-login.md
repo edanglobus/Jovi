@@ -51,7 +51,7 @@ Edan chose this on a card that named the risk. A link for anyone used to only co
 name and phone and presses Take the job has it, and that browser sees the customer.
 
 - **Accepted risk**: whoever gets the link passed on can take the job and see the customer's name, phone and address. The typed number is not proven, so
-  a job can also land under a saved person or a member whose number a stranger typed
+  a job can also land under a saved outside tech whose number a stranger typed. It never lands on a member
 - **What limits it**: nothing about the customer before the yes, one winner, one browser, an end time, a notice to the owner at once with the
   name and number, and Take the job back. Details: spec 2026-12-25-2200-job-by-link, `b849.md`
 - A personal link keeps its 4 digits. "A typed phone is no proof" above still holds: two businesses' people are never matched

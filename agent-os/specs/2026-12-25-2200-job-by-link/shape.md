@@ -59,8 +59,9 @@ passed on can show a stranger the customer's name, phone and address. Before, pe
 - No 4 digits: there is no number to check them against. The typed number is not proven, and no screen says it is
 - The owner gets `job_taken` with the typed name and number. The job has Call and **Take the job back**, which hides the customer again
 - The number of a saved outside tech: the job goes under that person, whose saved name never changes. Another typed name shows beside it
-- The number of an active member: the job goes to them in the app with the link's share, and the page shows no customer, only "Open it in
-  the app". Pages say nothing about a number before the job is taken
+- The number of an active member changes nothing on the page and nothing for the member, as anyone can type it: whoever pressed has the
+  job as an outside tech. Only the owner sees "This is Dani's number, on your team", with Give it to Dani
+- The page answers the same for every number, before and after the job is taken
 - One open link per job, next to personal links and app offers: the first yes anywhere wins. It ends at the same time as a personal
   link. A lost open link: stop it and make a new one
 - `limiter()` per IP and link. A name has at most 60 characters and no web address. Typed names and phones never go to a log
