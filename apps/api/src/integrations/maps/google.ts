@@ -57,8 +57,16 @@ const CITY_TYPES = ["locality", "sublocality_level_1", "postal_town"];
 /** The widest circle Google takes, in meters: about an hour's drive. A preference, not a limit. */
 const NEAR_METERS = 50_000;
 
-const nearPart = (near: SuggestInput["near"]) => {
-  if (!near) return {};
+/** All of Israel. With no place to prefer Google takes our server's, which is in the US. */
+const ISRAEL_BIAS = {
+  rectangle: {
+    low: { latitude: 29.4, longitude: 34.2 },
+    high: { latitude: 33.4, longitude: 35.9 },
+  },
+};
+
+const nearPart = (near: SuggestInput["near"], [home]: readonly string[]) => {
+  if (!near) return home === "il" ? { locationBias: ISRAEL_BIAS } : {};
   const center = { latitude: near.lat, longitude: near.lng };
   return { origin: center, locationBias: { circle: { center, radius: NEAR_METERS } } };
 };
@@ -137,7 +145,7 @@ export function createGoogleMapsProvider({ apiKey, fetch }: GoogleOptions): Maps
           includedRegionCodes: countries,
           ...(addressLanguage(text) === "he" && { languageCode: HEBREW }),
           ...types,
-          ...nearPart(near),
+          ...nearPart(near, countries),
         }),
       });
       if (!answer.ok) throw new MapsUnavailable(reasonFor(answer.status), answer.status);

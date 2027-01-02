@@ -79,6 +79,7 @@ export function Address({ form }: { form: NewJobForm }) {
         businessId={businessId}
         value={draft.address}
         isKnown={isKnownAddress(draft, customer)}
+        isDraft
         properties={
           form.addresses.length > 1 ? form.addresses : propertyChoices(draft.address, customer)
         }

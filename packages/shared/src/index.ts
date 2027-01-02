@@ -1448,7 +1448,9 @@ export {
   ownerDay,
 } from "./owner-day";
 export {
+  type AddressTrouble,
   addressSearchOffError,
+  addressTroubleOf,
   featureOffError,
   hasFeature,
   type PaidFeature,

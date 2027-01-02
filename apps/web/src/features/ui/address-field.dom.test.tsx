@@ -1,6 +1,6 @@
 // Spec: agent-os/specs/2027-01-01-2000-better-address-suggestions (Web) (B991)
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, useState } from "react";
+import { act, type ReactNode, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AddressField, type AddressPick } from "./AddressField";
@@ -30,8 +30,8 @@ let root: Root;
 let picks: AddressPick[] = [];
 const outerKeys = vi.fn();
 
-function Form() {
-  const [value, setValue] = useState("");
+function Form({ opensWith = "", isDraft }: { opensWith?: string; isDraft?: boolean }) {
+  const [value, setValue] = useState(opensWith);
   const [picked, setPicked] = useState<string | null>(null);
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: stands for the panel around the field
@@ -41,6 +41,7 @@ function Form() {
         businessId="b1"
         value={value}
         isKnown={value === picked}
+        {...(isDraft && { isDraft })}
         onType={setValue}
         onPick={(pick) => {
           picks.push(pick);
@@ -75,6 +76,11 @@ async function key(name: string) {
   return event;
 }
 
+const open = (form: ReactNode) =>
+  act(async () =>
+    root.render(<QueryClientProvider client={new QueryClient()}>{form}</QueryClientProvider>),
+  );
+
 beforeEach(async () => {
   vi.useFakeTimers();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -89,13 +95,7 @@ beforeEach(async () => {
   net.call.mockImplementation(({ id }) => answers[id]?.() ?? Promise.reject(new Error(id)));
   const host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
-  await act(async () =>
-    root.render(
-      <QueryClientProvider client={new QueryClient()}>
-        <Form />
-      </QueryClientProvider>,
-    ),
-  );
+  await open(<Form />);
 });
 afterEach(async () => {
   await act(async () => root.unmount());
@@ -246,4 +246,24 @@ describe("address field", () => {
 
     expect(rows()).toEqual(["p1", "p2"]);
   });
+
+  // Spec: agent-os/specs/2027-01-02-0230-addresses-both-countries (B1005)
+  it.each([
+    [true, ["5200 McKinney"]],
+    [false, []],
+  ])(
+    "Given it opens with a typed address (a draft: %s), when it is pressed, then %j is searched",
+    async (isDraft, asked) => {
+      await open(<Form key="again" opensWith="5200 McKinney" isDraft={isDraft} />);
+      await wait(300);
+      const before = bodies("suggestAddresses").length;
+
+      await act(async () => field().focus());
+      await wait(300);
+      await wait(1);
+
+      expect(before).toBe(0);
+      expect(bodies("suggestAddresses").map(({ text }) => text)).toEqual(asked);
+    },
+  );
 });

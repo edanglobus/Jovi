@@ -163,9 +163,12 @@ const AddressInput = ({
       placeholder={t(isAsked ? "newJob.address.which" : "newJob.address.placeholder")}
       value={draft.street}
       onChangeText={form.typeStreet}
-      onFocus={() => onFocusChange(true)}
+      onFocus={() => {
+        onFocusChange(true);
+        addresses.resume(draft, customer);
+      }}
       onBlur={() => onFocusChange(false)}
-      {...(addresses.isOff && { hint: t("newJob.address.off") })}
+      {...(addresses.trouble && { hint: t(`newJob.address.${addresses.trouble}`) })}
       {...(isTown && { hint: t("newJob.address.noNumber") })}
       {...(isLastAddress(draft.street, customer) && { hint: t("newJob.address.lastUsed") })}
       error={errors.address}

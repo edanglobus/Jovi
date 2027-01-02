@@ -26,7 +26,7 @@ export interface SuggestInput {
   kind?: PlaceKind | undefined;
   /** The best match first, then the ones around it (B626, B991). */
   near?: { lat: number; lng: number } | undefined;
-  /** Only places in these (B884): lowercase codes, such as `us`. Not set: the US. */
+  /** Only places in these: lowercase codes, such as `us`, the one to prefer first. Not set: both, the US first (B1005). */
   countries?: readonly string[] | undefined;
 }
 

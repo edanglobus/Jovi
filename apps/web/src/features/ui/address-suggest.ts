@@ -2,8 +2,9 @@
 // (B620), moved down from New job.
 import {
   type AddressSuggestion,
+  type AddressTrouble,
   addressLanguage,
-  addressSearchOffError,
+  addressTroubleOf,
   placeSearchText,
   resolveAddress,
   suggestAddresses,
@@ -17,15 +18,15 @@ import { useSettled } from "./use-settled";
 // Not a record's id, so random and not a UUIDv7.
 const newSessionToken = () => crypto.randomUUID();
 
-/** `isOff`: address search is off for now, so the field says to type it all (B678). */
-type Answer = { suggestions: AddressSuggestion[]; isOff: boolean };
+/** `trouble`: why there are no rows, which the field says (B678, B1005). */
+type Answer = { suggestions: AddressSuggestion[]; trouble: AddressTrouble | null };
 /** How long the same letters are not asked, and paid, again. */
 const KEPT_MS = 5 * 60_000;
-const nothing: Answer = { suggestions: [], isOff: false };
+const nothing: Answer = { suggestions: [], trouble: null };
 
 /**
  * Up to 5 suggestions for the typed address. Any failure (maps down, too many searches) answers
- * none: the address is then sent as typed.
+ * none and says why: the address can be sent as typed.
  */
 async function readSuggestions(
   businessId: string,
@@ -35,15 +36,16 @@ async function readSuggestions(
   const result = await getApi().call(suggestAddresses, {
     body: { businessId, text, sessionToken },
   });
-  if (result.ok) return { suggestions: result.value.suggestions, isOff: false };
-  return { suggestions: [], isOff: result.error.code === addressSearchOffError.code };
+  if (!result.ok) return { suggestions: [], trouble: addressTroubleOf(result.error.code) };
+  const { suggestions } = result.value;
+  return { suggestions, trouble: suggestions.length === 0 ? "none" : null };
 }
 
 /** `isKnown`: picked from a list or saved, so there is nothing to suggest for it. */
 export function useSuggestions(businessId: string, address: string, isKnown: boolean) {
   const [sessionToken, setSessionToken] = useState(newSessionToken);
-  // What the field opened with was typed or saved before: suggestions start with the first key.
-  const [opened] = useState(address);
+  // What the field opened with was typed or saved before: suggestions start with the first key, or `start`.
+  const [opened, setOpened] = useState<string | null>(address);
   const wanted =
     !isKnown && address !== opened ? (placeSearchText(withoutUnit(address).address) ?? null) : null;
   const settled = useSettled(wanted);
@@ -74,5 +76,5 @@ export function useSuggestions(businessId: string, address: string, isKnown: boo
     });
     return result.ok ? result.value.address.text : null;
   }
-  return { ...(text === null || !data ? nothing : data), readFull };
+  return { ...(text === null || !data ? nothing : data), start: () => setOpened(null), readFull };
 }

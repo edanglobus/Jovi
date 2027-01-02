@@ -1,7 +1,7 @@
 // Spec: agent-os/specs/2026-12-15-0156-address-autocomplete (App, new job address field)
 // The hook use-address-suggestions is a thin shell over this plain controller, because the app
 // has no React renderer in its unit tests.
-import { ApiFailure } from "@jovi/shared";
+import { type AddressTrouble, ApiFailure } from "@jovi/shared";
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import { en } from "../../i18n/en";
 import { type AddressPick, type AddressSearchDeps, createAddressSearch } from "./address-search";
@@ -27,16 +27,16 @@ function setup(
     overrides.resolve ??
     vi.fn<AddressSearchDeps["resolve"]>(async () => ({ text: "9 Oak Ave, Austin, TX 78701, USA" }));
   const shown: Suggestion[][] = [];
-  /** Each time the search said if suggestions are off (B678). */
-  const off: boolean[] = [];
+  /** Each time the search said why there are no rows (B678, B1005). */
+  const trouble: (AddressTrouble | null)[] = [];
   const search = createAddressSearch({
     suggest,
     resolve,
     newSessionToken: () => `token-${++n}`,
     onSuggestions: (list: Suggestion[]) => shown.push(list),
-    onSearchOff: (isOff: boolean) => off.push(isOff),
+    onTrouble: (why) => trouble.push(why),
   });
-  return { search, suggest, resolve, shown, off };
+  return { search, suggest, resolve, shown, trouble };
 }
 
 type Search = ReturnType<typeof createAddressSearch>;
@@ -241,7 +241,7 @@ describe("odd characters in the address search (B595)", () => {
 });
 
 // Spec: agent-os/specs/2026-12-25-2350-paid-features/b678.md (What people see)
-// Assumed: `onSearchOff(isOff)` says after each answer, pick or too short text if the hint shows. The screens
+// Assumed: `onTrouble(why)` says after each answer, pick or too short text which hint shows. The screens
 // don't load in node, so how the fields use it is read from disk.
 describe("address search is off (B678)", () => {
   const HINT = "Suggestions are off right now. Type the street, city and ZIP.";
@@ -264,28 +264,47 @@ describe("address search is off (B678)", () => {
   };
 
   it("Given no address searches left, when an address is typed, then the hint shows and what was typed can be sent", async () => {
-    const { search, shown, off } = answering(refused("address_search_off"));
+    const { search, shown, trouble } = answering(refused("address_search_off"));
 
     await typeAndWait(search, "9 Oak");
 
-    expect(off.at(-1)).toBe(true);
+    expect(trouble.at(-1)).toBe("off");
     expect(shown.at(-1) ?? []).toEqual([]);
     expect(search.typed).toBe("9 Oak");
   });
 
-  it.each(["feature_off", "maps_unavailable", "rate_limited", "network_error"])(
-    "Given a business with no address search, maps down, too many searches or no network (%s), when an address is typed, then there are no suggestions and no hint, also after one showed",
-    async (code) => {
-      const { search, shown, off } = answering(refused("address_search_off"), refused(code));
+  // Spec: agent-os/specs/2027-01-02-0230-addresses-both-countries (B1005)
+  it.each([
+    ["feature_off", null],
+    ["maps_unavailable", "failed"],
+    ["rate_limited", "failed"],
+    ["network_error", "failed"],
+  ])(
+    "Given a search refused with %s, also after suggestions were off, then there are no suggestions and the field says %s",
+    async (code, why) => {
+      const { search, shown, trouble } = answering(refused("address_search_off"), refused(code));
       await typeAndWait(search, "9 Oak");
-      const before = off.at(-1);
+      const before = trouble.at(-1);
 
       await typeAndWait(search, "9 Oak A");
 
-      expect([before, off.at(-1)]).toEqual([true, false]);
+      expect([before, trouble.at(-1)]).toEqual(["off", why]);
       expect(shown.at(-1) ?? []).toEqual([]);
     },
   );
+
+  it("Given an answer with no address, then the field says none was found, also when the same text comes back without a new search", async () => {
+    const { search, suggest, trouble } = answering(async () => [], some);
+
+    await typeAndWait(search, "9 Oak");
+    const first = trouble.at(-1);
+    await typeAndWait(search, "9 Oak A");
+    const second = trouble.at(-1);
+    await typeAndWait(search, "9 Oak");
+
+    expect([first, second, trouble.at(-1)]).toEqual(["none", null, "none"]);
+    expect(suggest).toHaveBeenCalledTimes(2);
+  });
 
   it("Given the hint shows, when suggestions come again, a row is picked or the text gets too short, then it is gone", async () => {
     const off = refused("address_search_off");
@@ -293,29 +312,29 @@ describe("address search is off (B678)", () => {
     const picked = answering(off);
     const short = answering(off);
     for (const { search } of [again, picked, short]) await typeAndWait(search, "9 Oak");
-    const before = [again, picked, short].map((one) => one.off.at(-1));
+    const before = [again, picked, short].map((one) => one.trouble.at(-1));
 
     await typeAndWait(again.search, "9 Oak A");
     await filled(picked.search, { kind: "past", text: "9 Oak Ave, Austin, TX" });
     short.search.type("9");
 
-    expect(before).toEqual([true, true, true]);
-    expect([again, picked, short].map((one) => one.off.at(-1))).toEqual([false, false, false]);
+    expect(before).toEqual(["off", "off", "off"]);
+    expect([again, picked, short].map((one) => one.trouble.at(-1))).toEqual([null, null, null]);
   });
 
   it("Given the hint shows, when the person types on, then it stays until the next answer: the form does not jump", async () => {
     let answerNow: (list: Suggestion[]) => void = () => undefined;
     const slow: Answer = () => new Promise((done) => (answerNow = done));
-    const { search, off } = answering(refused("address_search_off"), slow);
+    const { search, trouble } = answering(refused("address_search_off"), slow);
     await typeAndWait(search, "9 Oak");
 
     await typeAndWait(search, "9 Oak A");
-    const whileAsking = [...off];
+    const whileAsking = [...trouble];
     answerNow([one("p1", "9 Oak Ave")]);
     await vi.advanceTimersByTimeAsync(0);
 
-    expect(whileAsking).toEqual([true]);
-    expect(off.at(-1)).toBe(false);
+    expect(whileAsking).toEqual(["off"]);
+    expect(trouble.at(-1)).toBe(null);
   });
 
   it("Given an old answer says suggestions are off after a newer one came, then there is no hint", async () => {
@@ -324,15 +343,15 @@ describe("address search is off (B678)", () => {
       new Promise((_done, refuse) => {
         refuseOld = () => refuse(new ApiFailure("address_search_off"));
       });
-    const { search, off } = answering(old, some);
+    const { search, trouble } = answering(old, some);
     await typeAndWait(search, "9 Oak");
     await typeAndWait(search, "9 Oak A");
 
     refuseOld();
     await vi.advanceTimersByTimeAsync(0);
 
-    expect(off.length).toBeGreaterThan(0);
-    expect(off).not.toContain(true);
+    expect(trouble.length).toBeGreaterThan(0);
+    expect(trouble).not.toContain("off");
   });
 
   // The app has no @types/node, so type just the fs call used here.
@@ -347,7 +366,7 @@ describe("address search is off (B678)", () => {
 
     expect(en).toMatchObject({ "newJob.address.off": HINT });
     for (const code of [rows, extras]) {
-      expect(code).toMatch(/hint: t\("newJob\.address\.off"\)/);
+      expect(code).toMatch(/hint: t\(`newJob\.address\.\$\{(addresses\.)?trouble\}`\)/);
     }
   });
 
@@ -355,8 +374,8 @@ describe("address search is off (B678)", () => {
     const rows = read("./components/CustomerRows.tsx");
 
     // The last spread wins.
-    const places = ["off", "noNumber", "lastUsed"].map((key) =>
-      rows.indexOf(`t("newJob.address.${key}")`),
+    const places = ["addresses.trouble && {", "address.noNumber", "address.lastUsed"].map((part) =>
+      rows.indexOf(part),
     );
     expect(places).not.toContain(-1);
     expect(places).toEqual([...places].sort((a, b) => a - b));

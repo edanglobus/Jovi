@@ -111,12 +111,12 @@ function useAddress({ form, draft, input }: AddressProps) {
   const known = customerAddresses(customer);
   const isAsked = draft.street === "" && known.length > 1;
   const isTown = (!isFocused || draft.picked !== null) && lacksStreetNumber(draft.street);
-  const hint = addresses.isOff
-    ? t("newJob.address.off")
+  const hint = isLastAddress(draft.street, customer)
+    ? t("newJob.address.lastUsed")
     : isTown
       ? t("newJob.address.noNumber")
-      : isLastAddress(draft.street, customer)
-        ? t("newJob.address.lastUsed")
+      : addresses.trouble
+        ? t(`newJob.address.${addresses.trouble}`)
         : undefined;
   const rows: AddressRow[] = isAsked
     ? known.map(({ address, label, isLast }) =>
@@ -137,7 +137,10 @@ function useAddress({ form, draft, input }: AddressProps) {
         placeholder={t(isAsked ? "newJob.address.which" : "newJob.address.placeholder")}
         value={draft.street}
         onChangeText={form.typeStreet}
-        onFocus={() => setFocused(true)}
+        onFocus={() => {
+          setFocused(true);
+          addresses.resume(draft, customer);
+        }}
         onBlur={() => setFocused(false)}
         hint={hint}
         error={errors.address}

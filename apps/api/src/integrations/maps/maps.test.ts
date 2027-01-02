@@ -109,7 +109,7 @@ describe("fake maps provider", () => {
 });
 
 describe("google maps adapter (fake fetch)", () => {
-  it('Given text and a session token, when suggest runs, then it POSTs https://places.googleapis.com/v1/places:autocomplete with input, sessionToken and includedRegionCodes ["us"]', async () => {
+  it('Given text and a session token, when suggest runs, then it POSTs https://places.googleapis.com/v1/places:autocomplete with input, sessionToken and includedRegionCodes ["us", "il"]', async () => {
     const net = fetchAnswering(answer(200, { suggestions: [] }));
     const maps = createMapsProvider(withKey, { fetch: net.fetch });
 
@@ -121,7 +121,7 @@ describe("google maps adapter (fake fetch)", () => {
     expect(JSON.parse(String(init?.body))).toEqual({
       input: "412 7th",
       sessionToken: TOKEN,
-      includedRegionCodes: ["us"],
+      includedRegionCodes: ["us", "il"],
     });
   });
 
@@ -388,7 +388,7 @@ describe("google maps adapter city and ZIP (fake fetch)", () => {
 // Spec: agent-os/specs/2026-12-20-2025-google-review-link (B295): `kind: "business"` finds
 // businesses (establishments), not street addresses; no kind stays the B82 address search.
 describe("maps search for a business (B295)", () => {
-  it('Given the Google adapter, when it searches for a business, then it calls Places Autocomplete (New) with includedPrimaryTypes ["establishment"], region US and the session token', async () => {
+  it('Given the Google adapter, when it searches for a business, then it calls Places Autocomplete (New) with includedPrimaryTypes ["establishment"], both countries and the session token', async () => {
     const net = fetchAnswering(answer(200, { suggestions: [] }));
     const maps = createMapsProvider(withKey, { fetch: net.fetch });
 
@@ -400,7 +400,7 @@ describe("maps search for a business (B295)", () => {
     expect(JSON.parse(String(init?.body))).toEqual({
       input: "Bright Home",
       sessionToken: TOKEN,
-      includedRegionCodes: ["us"],
+      includedRegionCodes: ["us", "il"],
       includedPrimaryTypes: ["establishment"],
     });
   });
@@ -423,7 +423,7 @@ describe("maps search for a business (B295)", () => {
       expect(JSON.parse(String(net.fn.mock.calls[0]?.[1]?.body))).toEqual({
         input: "412 7th",
         sessionToken: TOKEN,
-        includedRegionCodes: ["us"],
+        includedRegionCodes: ["us", "il"],
       });
     }
   });
