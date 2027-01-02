@@ -301,6 +301,9 @@ describe("Background (B673)", () => {
     vi.waitFor(() => expect(background()).toBe(expected), PAGE_MS);
   const NAMES = [
     "Clean",
+    "Sky",
+    "Sand",
+    "Sage",
     "Bax's street",
     "The S road",
     "The workshop",
@@ -308,9 +311,6 @@ describe("Background (B673)", () => {
     "Lights on",
     "Kites and stars",
     "Bax up close",
-    "Sky",
-    "Sand",
-    "Sage",
   ];
 
   it("Given a screen reader, when Appearance opens, then Look and Background are each one group of radio choices, the picked one is said, and the note stays last", async () => {
@@ -320,6 +320,8 @@ describe("Background (B673)", () => {
     const line = "It fills every page, behind your cards.";
     expect(groups().map(nameOf)).toEqual(["Look", "Background"]);
     expect(radios("Background").map(nameOf)).toEqual(NAMES);
+    // Regular and Special (B1022).
+    expect([...document.querySelectorAll("main h3")].map(nameOf)).toEqual(["Regular", "Special"]);
     expect(picked("Background")).toEqual(["Clean"]);
     expect(said).toContain(line);
     expect(said.indexOf("Only you see this")).toBeGreaterThan(said.indexOf(line));
@@ -329,7 +331,7 @@ describe("Background (B673)", () => {
     await open();
 
     const drawings = radios("Background").map((one) => scenesIn(one.closest("label") ?? one));
-    expect(drawings.map((found) => found.length)).toEqual([0, 0, 1, 1, 1, 1, 1, 1, 0, 0, 0]);
+    expect(drawings.map((found) => found.length)).toEqual([0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]);
     expect(new Set(drawings.flat()).size).toBe(6);
   });
 
@@ -356,10 +358,10 @@ describe("Background (B673)", () => {
     clean.dispatchEvent(
       new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }),
     );
-    await becomesBackground("street");
+    await becomesBackground("sky");
 
-    expect(picked("Background")).toEqual(["Bax's street"]);
-    expect(nameOf(document.activeElement)).toBe("Bax's street");
+    expect(picked("Background")).toEqual(["Sky"]);
+    expect(nameOf(document.activeElement)).toBe("Sky");
   });
 
   it("Given Dark is on, then each small picture shows its own background in Dark, whatever the page has", async () => {

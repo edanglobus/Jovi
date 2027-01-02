@@ -2952,6 +2952,8 @@ When you're done, tell me: how many jobs my file has, how many rows you wrote, t
   "settings.appearance.look.device": "Same as device",
   "settings.appearance.background": "Background",
   "settings.appearance.backgroundLine": "It fills every page, behind your cards.",
+  "settings.appearance.backgrounds.regular": "Regular",
+  "settings.appearance.backgrounds.special": "Special",
   "settings.appearance.background.clean": "Clean",
   "settings.appearance.background.street": "{name}'s street",
   "settings.appearance.background.road": "The S road",

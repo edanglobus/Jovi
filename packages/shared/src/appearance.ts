@@ -19,11 +19,22 @@ export function shownLook(choice: LookChoice, isDeviceDark: boolean): Look {
 }
 
 /**
- * The backgrounds (B673, B780), in the order they show: first the ones with a picture on Today, then the
- * colors. `street`: the mascot's street.
+ * The backgrounds (B673, B780) as Appearance lists them (B1022): the plain page and the calm colors, then the
+ * ones with a drawing. `street`: the mascot's street.
  */
-export const BACKGROUND_CHOICES = ["clean", "street", ...SCENES, "sky", "sand", "sage"] as const;
+const REGULAR = ["clean", "sky", "sand", "sage"] as const;
+const SPECIAL = ["street", ...SCENES] as const;
+export const BACKGROUND_CHOICES = [...REGULAR, ...SPECIAL] as const;
 export type BackgroundChoice = (typeof BACKGROUND_CHOICES)[number];
+
+export type BackgroundGroup = "regular" | "special";
+export const BACKGROUND_GROUPS: readonly {
+  group: BackgroundGroup;
+  choices: readonly BackgroundChoice[];
+}[] = [
+  { group: "regular", choices: REGULAR },
+  { group: "special", choices: SPECIAL },
+];
 
 export const DEFAULT_BACKGROUND_CHOICE: BackgroundChoice = "clean";
 
