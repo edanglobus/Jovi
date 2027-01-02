@@ -11,7 +11,7 @@ export type DayCardProps = {
   /** `spoken` when the word alone says too little: "Assign Nina Patel". */
   action?: { label: string; spoken?: string; onPress: () => void } | undefined;
   /** At the end, "$1,575" over "booked today"; under the words when narrow. */
-  numbers?: readonly { value: string; label: string; notes?: readonly string[] }[];
+  numbers?: readonly { value: string; label: string }[];
 };
 
 /** The one blue, also of LogoPanel. */
@@ -49,7 +49,7 @@ export function DayCard({ progress, title, line, action, numbers = [] }: DayCard
         ) : null}
         {numbers.length > 0 ? (
           <dl className="m-0 flex basis-full justify-between gap-3 @min-[680px]:basis-auto @min-[680px]:gap-5">
-            {numbers.map(({ value, label, notes = [] }, index) => (
+            {numbers.map(({ value, label }, index) => (
               <div
                 key={label}
                 className={cn(
@@ -58,9 +58,7 @@ export function DayCard({ progress, title, line, action, numbers = [] }: DayCard
                   "@min-[680px]:border-0 @min-[680px]:border-s @min-[680px]:border-solid @min-[680px]:border-day-track @min-[680px]:ps-5",
                 )}
               >
-                <dt className="m-0 text-body-small text-day-soft">
-                  {[label, ...notes].join(", ")}
-                </dt>
+                <dt className="m-0 text-body-small text-day-soft">{label}</dt>
                 <dd className="m-0 text-body leading-[22px] font-[600] text-day-text tabular-nums">
                   {value}
                 </dd>

@@ -341,7 +341,7 @@ const part = (value: unknown) => (typeof value === "function" ? (value as () => 
 const UI_PARTS = (
   "AmountCard AmountInput Avatar CountBadge Badge BarList Button Card CardPart ChartCard Checkbox ChoiceChips ChoicePair CodeBoxes ColumnChart " +
   "CompareTable CopyRow CountField CountRow DateStepper DayCard DayNumbers DetailPage Dialog DisclosureRow DonePage EmptyRow EmptyState " +
-  "FieldCard FilterChips FormNote FormPage FramePlayer GroupCard HeadCard Icon IconButton InfoRow Input InputRow " +
+  "FieldCard FilterChips FormNote FormPage FormScroll FramePlayer GroupCard HeadCard Icon IconButton InfoRow Input InputRow " +
   "JobRow LegacyButton ListRow Logo MoneyLines MonthGrid MoreRow NoteBox Notice NumberColumns OfferRail OutlineRows PageFooter ProblemCard PaleBlue PagePicture PersonCard " +
   "LoadingRows PageSection PasswordInput PeekOver PhoneInput PictureChoices ProgressBar QuickActions RunningChart Segmented ShareChoices SheetPage StartPage " +
   "StateCard StatStrip StepGroup StepLine StepRow StepTiles DayCardShape DayShape GapRow SwipeHint TabBar TextField TextLink WelcomePage"
@@ -424,6 +424,7 @@ export const ui = () => ({
   ...Object.fromEntries(UI_PARTS.map((name) => [name, name])),
   ...listParts,
   PressArea: "Pressable",
+  PlainInput: "TextInput",
   TabPage: tabPage,
   TopFade: "TopFade",
   useWordsBack: () => undefined,

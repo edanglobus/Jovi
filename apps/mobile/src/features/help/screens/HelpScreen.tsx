@@ -1,6 +1,6 @@
 import { tokens } from "@jovi/shared";
 import { DisclosureRow, FormNote, GroupCard, ListRow, PageSection } from "@jovi/ui";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useIsNewLook } from "../../appearance";
@@ -35,14 +35,12 @@ export function HelpScreen() {
   const { bottom } = useSafeAreaInsets();
   const { view, setText, send, emailUs, openLegal } = useHelp();
   return (
-    <KeyboardAvoidingView
-      style={styles.fill}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-    >
+    <View style={styles.fill}>
       <BackPage title={t("me.help.title")} parent={{ label: t("tabs.me"), href: "/me" }}>
         <ScrollView
           contentContainerStyle={[styles.content, { paddingBottom: bottom + tokens.space[6] }]}
           keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
         >
           {isNewLook ? (
             <NewHelp
@@ -79,7 +77,7 @@ export function HelpScreen() {
           />
         </ScrollView>
       </BackPage>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 

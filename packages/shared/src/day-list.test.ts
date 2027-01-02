@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { Board, BoardJob } from "./contract/jobs";
 import {
   createTranslator,
+  dayBooked,
   dayNumbers,
   dayOwnRowWords,
   dayRowWords,
@@ -135,32 +136,15 @@ describe("the counts and the money", () => {
 });
 
 // Spec: agent-os/specs/2027-01-02-0000-iphone-test-notes (B1004)
-describe("the day's money, with and before tax", () => {
-  const read = (totals: object) =>
-    dayNumbers({ totals, revenueCents: 16_275 } as unknown as Board, { t });
-  const booked = (own: object) => ({
-    bookedCents: 32_550,
-    leftCents: null,
-    paidCents: 16_275,
-    paidBeforeTaxCents: 15_000,
-    booked: { withTaxCents: 0, beforeTaxCents: 0, noPrice: 0, ...own },
-  });
+describe("Booked", () => {
+  it("Given finished jobs, then Booked leaves them out; an API from before it still counts them", () => {
+    const booked = { withTaxCents: 10_850, beforeTaxCents: 10_000, noPrice: 1 };
+    const totals = { bookedCents: 32_550, leftCents: null, paidCents: 16_275 } as Board["totals"];
 
-  it("Given tax, then the number has it and the one before tax stands under it; Booked has no finished job", () => {
-    expect(read(booked({ withTaxCents: 10_850, beforeTaxCents: 10_000 }))).toEqual([
-      { label: "Booked", value: "$108.50", notes: ["$100 + tax"] },
-      { label: "Paid so far", value: "$162.75", notes: ["$150 + tax"] },
+    expect(dayNumbers({ totals: { ...totals, booked }, revenueCents: 16_275 }, { t })).toEqual([
+      { label: "Booked", value: "$108.50" },
+      { label: "Paid so far", value: "$162.75" },
     ]);
-  });
-
-  it("Given no tax, then one number; given jobs with no price, then how many", () => {
-    expect(read(booked({ withTaxCents: 9_000, beforeTaxCents: 9_000 }))[0]).toEqual({
-      label: "Booked",
-      value: "$90",
-    });
-    expect(read(booked({ noPrice: 1 }))[0]).toMatchObject({
-      value: "$0",
-      notes: ["1 with no price"],
-    });
+    expect(dayBooked(totals)).toBe("$325.50");
   });
 });

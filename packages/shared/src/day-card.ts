@@ -70,8 +70,6 @@ export const dayTexts = {
   "day.money.booked": "Booked",
   "day.money.paid": "Paid so far",
   "day.money.left": "Left for you",
-  "day.money.beforeTax": "{amount} + tax",
-  "day.money.noPrice": { one: "{count} with no price", other: "{count} with no price" },
   "day.notTakenYet": "Not taken yet",
   "day.take": "Take it",
   "day.you": "You",

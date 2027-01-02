@@ -107,7 +107,7 @@ export function cardProgress({ day: { progress } }: DayOfBoard): DayCardProps["p
 /** "3 of 8" jobs done ("0" jobs today with none), "$1,575" booked, for the jobs not finished yet, "$335" paid so far (only for who may see it). */
 export function cardNumbers({ board, day }: DayOfBoard): NonNullable<DayCardProps["numbers"]> {
   const { done, all } = day.progress;
-  const paid = dayPaid(board, { t });
+  const paid = dayPaid(board);
   return [
     all === 0
       ? { value: "0", label: t("dashboard.day.jobsToday") }
@@ -115,8 +115,8 @@ export function cardNumbers({ board, day }: DayOfBoard): NonNullable<DayCardProp
           value: t("dashboard.day.doneOf", { done, count: all }),
           label: t("dashboard.day.jobsDone"),
         },
-    { ...dayBooked(board.totals, { t }), label: t("dashboard.day.booked") },
-    ...(paid ? [{ ...paid, label: t("dashboard.day.paid") }] : []),
+    { value: dayBooked(board.totals), label: t("dashboard.day.booked") },
+    ...(paid ? [{ value: paid, label: t("dashboard.day.paid") }] : []),
   ];
 }
 

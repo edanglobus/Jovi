@@ -16,7 +16,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 // Loads and checks the config at startup, so a bad build fails at once (config.md). On
 // purpose outside the ErrorBoundary: don't wrap it to "recover" from a wrong build.
 import "../config";
-import { isAlwaysLight, useIsNewLook, useLookOnPhone } from "../features/appearance";
+import {
+  isAlwaysLight,
+  useIsLightClock,
+  useIsNewLook,
+  useLookOnPhone,
+} from "../features/appearance";
 import { useShellScreen } from "../features/auth";
 import { AppLogo, Mascot } from "../features/brand";
 // Its wipes of saved drafts must be there at app start, before New job is opened.
@@ -46,6 +51,7 @@ export default function RootLayout() {
   const closeOptions = isNewLook ? overPageOptions : lockedSheetOptions(Platform.OS);
   const { bg } = useColors();
   const look = useLook();
+  const clock = useIsLightClock() || look === "dark" ? "light" : "dark";
   // The same picture as the start screen in app.json, so nothing jumps while the session loads.
   // The phone's start screen is always light; in Dark this page is already dark.
   if (screen === "loading") {
@@ -60,10 +66,17 @@ export default function RootLayout() {
   return (
     <QueryProvider>
       <QuestionsBelow isOn={isNewLook} insets={insets} closeLabel={t("common.close")}>
-        <StatusBar style={look === "dark" ? "light" : "dark"} />
+        <StatusBar style={clock} />
         {/* The color behind a page while it slides in. */}
         <NewGroups isOn={isNewLook}>
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: bg.page } }}>
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: bg.page },
+              // An iPhone takes it from here, for all pages under this stack too (app.json).
+              ...(Platform.OS === "ios" && { statusBarStyle: clock }),
+            }}
+          >
             <Stack.Screen name="index" />
             {/* A join link opens it signed in or out (B38). */}
             <Stack.Screen name="join" />

@@ -1,6 +1,7 @@
 // Phone CodeBoxes (design/v4/login): the emailed or texted code, one digit a box.
 import { SMS_CODE_LENGTH } from "@jovi/shared";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { PlainInput } from "./PlainInput";
 
 export interface CodeBoxesProps {
   digits: string;
@@ -38,7 +39,7 @@ export function CodeBoxes({
           <Text className="font-sans text-heading-2 text-text-primary">{digits[index] ?? ""}</Text>
         </View>
       ))}
-      <TextInput
+      <PlainInput
         value={digits}
         onChangeText={onChange}
         editable={editable}

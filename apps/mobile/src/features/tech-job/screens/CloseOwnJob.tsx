@@ -2,10 +2,10 @@
 // needed, and a blue page at the end. ./CloseJobScreen is the look before it; both stand until B920.
 import { BluePage } from "@jovi/ui";
 import { useRouter } from "expo-router";
-import { StatusBar } from "expo-status-bar";
 import { useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
+import { LightClock } from "../../appearance";
 import { closedWords, type EndWords, savedWords } from "../close-ask";
 import { Saved } from "../components/CloseEnd";
 import { CloseForm } from "../components/CloseForm";
@@ -95,7 +95,7 @@ function End({ words, onDone }: { words: EndWords; onDone: () => void }) {
   const { top, bottom } = useSafeAreaInsets();
   return (
     <>
-      <StatusBar style="light" />
+      <LightClock />
       <BluePage
         {...words}
         action={{ label: t("close.nextJob"), onPress: onDone }}

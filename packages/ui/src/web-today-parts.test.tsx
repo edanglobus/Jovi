@@ -48,14 +48,14 @@ describe("@jovi/ui/web DayCard", () => {
         title="Chris is 25 min late"
         line="Owen Clark, 11:45 AM"
         action={{ label: "Call", spoken: "Call Chris", onPress }}
-        numbers={[{ value: "$1,575", label: "booked", notes: ["$1,450 + tax"] }]}
+        numbers={[{ value: "$1,575", label: "booked" }]}
       />,
     );
 
     press(buttons(host)[0] as HTMLElement);
 
     expect(readAloud(host)).toBe(
-      "3 of 8 jobs done Chris is 25 min late Owen Clark, 11:45 AM Call Chris booked, $1,450 + tax $1,575",
+      "3 of 8 jobs done Chris is 25 min late Owen Clark, 11:45 AM Call Chris booked $1,575",
     );
     expect(onPress).toHaveBeenCalledTimes(1);
     done();

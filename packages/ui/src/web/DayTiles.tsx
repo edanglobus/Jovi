@@ -74,23 +74,17 @@ export function DayTiles<Id extends string>({ label, tiles, onPress }: DayTilesP
 
 export type DayNumbersProps = {
   /** `isTheirs`: green, money that is theirs. */
-  items: readonly {
-    label: string;
-    value: string;
-    /** Smaller, one under the other: "$150 + tax". */
-    notes?: readonly string[];
-    isTheirs?: boolean;
-  }[];
+  items: readonly { label: string; value: string; isTheirs?: boolean }[];
 };
 
 export function DayNumbers({ items }: DayNumbersProps) {
   return (
     <dl className="m-0 flex rounded-sheet bg-bg-card py-2.5 font-sans">
-      {items.map(({ label, value, notes = [], isTheirs = false }, index) => (
+      {items.map(({ label, value, isTheirs = false }, index) => (
         <div
           key={label}
           className={cn(
-            "min-w-0 flex-1 px-3",
+            "min-w-0 flex-1 px-3.5",
             index > 0 && "border-0 border-s border-solid border-border-default",
           )}
         >
@@ -103,11 +97,6 @@ export function DayNumbers({ items }: DayNumbersProps) {
           >
             {value}
           </dd>
-          {notes.map((note) => (
-            <dd key={note} className="m-0 text-caption text-text-tertiary">
-              {note}
-            </dd>
-          ))}
         </div>
       ))}
     </dl>

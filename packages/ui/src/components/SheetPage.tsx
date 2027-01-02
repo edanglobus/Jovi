@@ -1,10 +1,10 @@
 // Phone SheetPage (design/v4/ux-review/phone-assign-tech.png, phone-new-job.png): the inside of a route
 // that opens as a native sheet. The phone draws the sheet, so drag, escape and Reduce Motion are its own.
-import type { ComponentProps, ReactNode } from "react";
-import { ScrollView, Text, View } from "react-native";
+import type { ReactNode } from "react";
+import { Text, View } from "react-native";
 import { useNewGroups } from "../group-look";
 import { BackWords } from "./BackWords";
-import { OverKeyboard } from "./OverKeyboard";
+import { FormScroll, type FormScrollProps } from "./FormScroll";
 import { TextLink } from "./TextLink";
 
 export type SheetPageProps = {
@@ -31,7 +31,7 @@ export type SheetPageProps = {
   /** `page` is the warm ground of a screen, for a form made of cards. */
   ground?: "surface" | "page";
   /** The part that scrolls, to bring a card into view. */
-  scrollRef?: ComponentProps<typeof ScrollView>["ref"];
+  scrollRef?: FormScrollProps["scrollRef"];
   /** Room of the phone's clock, on a route that fills the screen. */
   topInset?: number;
   /** Room of the phone's home bar, from the app's safe area. */
@@ -62,8 +62,11 @@ export function SheetPage({
   const isNew = useNewGroups();
   const back = ground === "page" || isNew ? "bg-bg-page" : "bg-bg-surface";
   const room = bottomInset + END;
-  const content = (
-    <>
+  const hasFooter = Boolean(footer);
+  const newFooter = isForm ? "border-t border-border-default bg-bg-card" : "bg-bg-page";
+  const footerLook = isNew ? newFooter : "bg-bg-surface";
+  return (
+    <View style={FILL}>
       {/* Stays while the rest scrolls, so nothing slides under the sheet's handle. */}
       {/* `collapsable`: an iPhone's `formSheet` takes this view's height off what scrolls. */}
       <View
@@ -73,17 +76,22 @@ export function SheetPage({
       >
         <Head {...{ title, mark, isSentence, titleEnd, subtitle, action, isForm }} />
       </View>
-      {/* Nested: Android's sheet would take the drag. "handled": a button works at the first press while typing. */}
-      <ScrollView
-        ref={scrollRef}
+      {/* Nested: Android's sheet would take the drag. */}
+      <FormScroll
+        scrollRef={scrollRef}
         nestedScrollEnabled
-        keyboardShouldPersistTaps="handled"
         // The keyboard and the footer leave little room: a drag gives it back.
         keyboardDismissMode="on-drag"
         className={`flex-1 ${back}`}
-        contentContainerStyle={{ paddingBottom: footer ? END : room }}
-        // A field stays over the keyboard; with a footer `OverKeyboard` does it, and both would lift twice.
-        automaticallyAdjustKeyboardInsets={!footer}
+        contentContainerStyle={{ paddingBottom: hasFooter ? END : room }}
+        bottomInset={bottomInset}
+        footer={
+          hasFooter ? (
+            <View className={`gap-2 px-4 pt-3 ${footerLook}`} style={{ paddingBottom: room }}>
+              {footer}
+            </View>
+          ) : undefined
+        }
       >
         <View className="gap-4 px-4 pt-1">
           {lead ? (
@@ -96,20 +104,8 @@ export function SheetPage({
             <Text className="font-sans text-body-small text-text-tertiary">{note}</Text>
           ) : null}
         </View>
-      </ScrollView>
-    </>
-  );
-  if (!footer) return <View style={FILL}>{content}</View>;
-  return (
-    <OverKeyboard bottomInset={bottomInset}>
-      {content}
-      <View
-        className={`gap-2 px-4 pt-3 ${isNew && isForm ? "border-t border-border-default bg-bg-card" : isNew ? "bg-bg-page" : "bg-bg-surface"}`}
-        style={{ paddingBottom: room }}
-      >
-        {footer}
-      </View>
-    </OverKeyboard>
+      </FormScroll>
+    </View>
   );
 }
 

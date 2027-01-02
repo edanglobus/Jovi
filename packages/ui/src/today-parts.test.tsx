@@ -99,15 +99,13 @@ describe("StepTiles", () => {
 describe("DayNumbers and ActionTiles", () => {
   it("Given three numbers, then each is read as its name and value", () => {
     const items = [
-      { label: "Booked", value: "$1,575", notes: ["$1,450 + tax", "1 with no price"] },
+      { label: "Booked", value: "$1,575" },
       { label: "Left for you", value: "$977", isTheirs: true },
     ];
 
     const view = mount(<DayNumbers items={items} />);
 
-    expect(readAloud(view.host)).toBe(
-      "Booked $1,575 $1,450 + tax 1 with no price Left for you $977",
-    );
+    expect(readAloud(view.host)).toBe("Booked $1,575 Left for you $977");
     view.done();
   });
 

@@ -62,7 +62,6 @@
 ## Booked and tax on Today (B1004)
 
 - [x] Given today's jobs, then Booked counts only those not finished yet; a closed one is in Paid so far once it is paid
-- [x] Given tax, then Booked and Paid so far show the money with tax, and "$100 + tax" smaller under it; with no tax one
-      number. Left for you stays one number, before tax
-- [x] Given open jobs with no price, then Booked says how many
+- [x] Given tax, then Booked and Paid so far are with tax, one number each; Left for you is before tax, as tax is no one's income
 - [x] Given the web, then the blue card says the same
+- [ ] Given tax, then the amount before it is one press away (the look waits for Edan, pictures 71)
