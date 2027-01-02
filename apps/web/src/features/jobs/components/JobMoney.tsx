@@ -1,6 +1,13 @@
 // Money in the job panel (B374, design/v4/side-panel): a done job's saved split as the API sent it
 // (B240), an open job's price and tech share (B296), or only the payment when the split is not theirs.
-import type { JobDetail, JobListItem, NotPaid } from "@jovi/shared";
+import {
+  type ClosedJobMoney,
+  closedJobMoney,
+  type JobDetail,
+  type JobListItem,
+  type JobMoney as JobMoneyRead,
+  type NotPaid,
+} from "@jovi/shared";
 import {
   Button,
   DrawerAmount,
@@ -85,8 +92,11 @@ function DoneMoney({
   job,
   toldCents,
   preview,
+  lined,
 }: {
   job: JobListItem;
+  /** With a service fee or a part price (B1011): what the customer paid, and how it splits. */
+  lined: ClosedJobMoney | null;
   toldCents: number | null;
   preview: CorrectionPreviewView;
 }) {
@@ -111,11 +121,31 @@ function DoneMoney({
       {money ? (
         <>
           <DrawerAmount note={money.told}>{money.amount}</DrawerAmount>
-          <DrawerLines items={money.lines} />
+          {lined ? (
+            <>
+              <DrawerLines items={lined.paid} />
+              <DrawerNote>{t("jobPage.split.title")}</DrawerNote>
+              <DrawerLines items={lined.split} />
+              {lined.note ? <DrawerNote>{lined.note}</DrawerNote> : null}
+            </>
+          ) : (
+            <DrawerLines items={money.lines} />
+          )}
         </>
       ) : null}
     </DrawerSection>
   );
+}
+
+/** Only of the amount that shows: after a correction one of the two reads comes first. */
+function linedMoney(
+  { jobType, customer }: JobDetail,
+  preview: CorrectionPreviewView,
+  saved: JobMoneyRead | null,
+): ClosedJobMoney | null {
+  if (preview.state !== "ready" || saved?.amountCents !== preview.preview.now.amountCents)
+    return null;
+  return closedJobMoney(saved, { jobName: jobType.name, customerName: customer?.name ?? null }, t);
 }
 
 export function JobMoney({
@@ -125,9 +155,12 @@ export function JobMoney({
   correction,
   share,
   timeZone,
+  saved,
 }: {
   job: JobListItem;
   detail: JobDetail;
+  /** The done job's saved money, with the customer's lines (B1011). */
+  saved: JobMoneyRead | null | undefined;
   /** The person who looks. */
   me: string | null;
   correction: CorrectionView;
@@ -138,7 +171,14 @@ export function JobMoney({
     return <Owed job={job} detail={detail} notPaid={detail.notPaid} {...{ me, timeZone }} />;
   }
   if (correction.shown)
-    return <DoneMoney job={job} toldCents={detail.quotedPriceCents} preview={correction.preview} />;
+    return (
+      <DoneMoney
+        job={job}
+        toldCents={detail.quotedPriceCents}
+        preview={correction.preview}
+        lined={linedMoney(detail, correction.preview, saved ?? null)}
+      />
+    );
   if (job.status === "done") return <Payment job={job} detail={detail} timeZone={timeZone} />;
   return share?.row ? <OpenMoney detail={detail} share={share} row={share.row} /> : null;
 }

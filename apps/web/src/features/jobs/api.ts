@@ -96,6 +96,15 @@ export const readJobMoney = async (businessId: string, jobId: string) =>
   valueOrThrow(await getApi().call(getJobMoney, { params: { jobId }, query: { businessId } }))
     .money;
 
+/** Read again each time: a correction changes it. */
+export const jobMoneyQuery = (businessId: string | null, jobId: string | null) =>
+  ({
+    queryKey: ["jobs", "money", businessId, jobId],
+    queryFn: () => readJobMoney(businessId as string, jobId as string),
+    staleTime: 0,
+    gcTime: 0,
+  }) as const;
+
 // Moved down to features/ui (B241); kept here so the job drawer's imports stay.
 export { readCorrectionPreview, saveCorrection } from "../ui";
 

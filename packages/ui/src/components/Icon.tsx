@@ -46,6 +46,7 @@ import Navigation from "lucide-react-native/icons/navigation";
 import Phone from "lucide-react-native/icons/phone";
 import Plug from "lucide-react-native/icons/plug";
 import Plus from "lucide-react-native/icons/plus";
+import Receipt from "lucide-react-native/icons/receipt-text";
 import Refrigerator from "lucide-react-native/icons/refrigerator";
 import Search from "lucide-react-native/icons/search";
 import Settings from "lucide-react-native/icons/settings";
@@ -84,6 +85,7 @@ const GLYPHS: Record<IconName | JobTypeIconName, LucideIcon> = {
   users: Users,
   user: User,
   wallet: Wallet,
+  receipt: Receipt,
   chart: ChartColumn,
   settings: Settings,
   "chevron-back": ChevronLeft,

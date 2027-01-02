@@ -181,7 +181,6 @@ export type OnTheWayFacts =
     }
   | { outcome: "skipped"; reason: "not_found" | "not_on_the_way" | "no_email" };
 
-/** What the receipt email is made from (B126): the job as saved when the listener reads it. */
 /** What the customer paid, line by line (B1009): a part has the customer's price, never its cost. */
 export interface ReceiptLines {
   jobCents: Cents;
@@ -190,6 +189,7 @@ export interface ReceiptLines {
   parts: { name: string; quantity: number; amountCents: Cents }[];
 }
 
+/** What the receipt email is made from (B126): the job as saved when the listener reads it. */
 export type ReceiptFacts =
   | {
       outcome: "send";

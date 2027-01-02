@@ -19,7 +19,7 @@ export const getJobMoney =
     const { techShareCents, businessShareCents, ...money } = found.money;
     return ok({
       ...money,
-      partsAboveCostCents: soldAboveCost(money.parts),
+      partsAboveCostCents: money.customerLines ? soldAboveCost(money.parts) : 0,
       businessPercent: 100 - money.techPercent,
       techCutCents: techShareCents - money.partsByTechCents,
       businessCutCents: businessShareCents - money.partsByBusinessCents,

@@ -2,7 +2,7 @@
 -- Spec: agent-os/specs/2027-01-02-0230-service-fee-and-part-prices
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(26);
+select plan(45);
 
 create function pg_temp.id(name text) returns uuid language sql immutable as $$
   select md5('b1008 ' || name)::uuid
@@ -31,7 +31,7 @@ insert into customers.customers (id, business_id, phone, name, last_address, job
   values (pg_temp.id('cust'), pg_temp.id('shop'), '+15551089330', 'Lucy', '14 Park Row', 1);
 insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by)
   select pg_temp.id(n), pg_temp.id('shop'), pg_temp.id('cust'), pg_temp.id('type'), '14 Park Row', pg_temp.id('olive')
-    from unnest(array['lines', 'plain', 'inside', 'later', 'odd', 'over', 'many']) n;
+    from unnest(array['lines', 'plain', 'inside', 'later', 'odd', 'over', 'many', 'low', 'quoted']) n;
 update jobs.jobs set tech_id = pg_temp.id('mike');
 update jobs.jobs set status = 'accepted';
 update jobs.jobs set status = 'on_the_way';
@@ -82,6 +82,7 @@ create temp table closed on commit drop as
     ('lines', 4900::bigint, jsonb_build_array(pg_temp.part(7500))),
     ('plain', null, jsonb_build_array(pg_temp.part(null))),
     ('inside', 4900, jsonb_build_array(pg_temp.part(null))),
+    ('quoted', 4900, jsonb_build_array(pg_temp.part(7500))),
     ('odd', null, jsonb_build_array(pg_temp.part(1000, 3))),
     ('many', 4900, (select jsonb_agg(pg_temp.part(100)) from generate_series(1, 49)))) x(n, fee, parts);
 grant select on closed to public;
@@ -114,6 +115,15 @@ select is(jobs.mark_paid(pg_temp.id('shop'), pg_temp.id('later'), jsonb_build_ob
           pg_temp.lines(4900, 13500, '[{"name": "Deadbolt", "quantity": 1, "customer_cents": 7500}]'),
           'Mark paid keeps the lines');
 
+select is(jobs.close_job(pg_temp.id('shop'), pg_temp.id('low'), 'done', jsonb_build_object(
+            'not_paid', true, 'price_cents', null, 'tax_basis_points', 663, 'agreed_percent', 35,
+            'agreed_shares_tax', false, 'tech_owns', false, 'service_fee_cents', 4900), null) ->> 'outcome', 'closed',
+          'a not paid close with no price yet takes a fee');
+select is(jobs.mark_paid(pg_temp.id('shop'), pg_temp.id('low'), jsonb_build_object(
+            'amount_cents', 4000, 'payment_method', 'card', 'paid_to', 'business', 'tech_percent', 35,
+            'tech_share_cents', 1400, 'business_share_cents', 2600, 'balance_change_cents', 1400))
+            -> 'close' -> 'money' -> 'customer_lines', 'null', 'marked paid below the fee: one line');
+
 -- What the customer gets.
 select pg_temp.as_owner();
 select is(pg_temp.receipt('lines') -> 'lines',
@@ -122,27 +132,36 @@ select is(pg_temp.receipt('lines') -> 'lines',
 select is(pg_temp.receipt('plain') -> 'lines', 'null', 'a receipt with no lines says so');
 select unalike(pg_temp.receipt(n)::text, '%cost%', n || ': the cost is not in what the receipt page gets')
   from unnest(array['lines', 'plain', 'inside', 'odd']) n;
-select unalike(pg_temp.receipt('lines')::text, '%paid_by%', 'nor who paid');
+select unalike(pg_temp.receipt(n)::text, '%paid_by%', n || ': nor who paid') from unnest(array['lines', 'plain', 'inside', 'odd']) n;
+select unalike(pg_temp.receipt(n)::text, '%Deadbolt%', n || ': a part inside the price is not named') from unnest(array['plain', 'inside']) n;
 update customers.customers set email = 'lucy@example.com' where id = pg_temp.id('cust');
 create temp table emailed on commit drop as
   select messaging.receipt_email(pg_temp.id('shop'), pg_temp.id('lines'),
            (select e.id from jobs.job_events e where e.job_id = pg_temp.id('lines') and e.to_status = 'done')) as answer;
 select is(answer -> 'lines', pg_temp.receipt('lines') -> 'lines', 'the receipt email gets the same lines') from emailed;
 select unalike(answer::text, '%cost%', 'and no cost') from emailed;
+select unalike(answer::text, '%paid_by%', 'nor who paid') from emailed;
 
+-- An approved estimate of the same total: the close's lines still win.
+insert into jobs.estimates (id, business_id, job_id, number, version, status, tax_basis_points, valid_days, subtotal_cents, tax_cents,
+                            total_cents, created_by, sent_at, valid_until, decided_at, decided_how, decided_by)
+  values (pg_temp.id('est'), pg_temp.id('shop'), pg_temp.id('quoted'), 1001, 1, 'approved', 663, 30, 25900, 1717, 27617,
+          pg_temp.id('olive'), now(), now() + interval '30 days', now(), 'phone', pg_temp.id('olive'));
 select pg_temp.as_caller('olive');
 create temp table invoiced on commit drop as
   select n, documents.create_invoice(pg_temp.id('shop'), pg_temp.id(n), '{}') -> 'invoice' as answer
-    from unnest(array['lines', 'plain', 'odd', 'many']) n;
+    from unnest(array['lines', 'plain', 'odd', 'many', 'quoted']) n;
 select is((select jsonb_agg(jsonb_build_array(l -> 'text', l -> 'quantity', l -> 'unit_cents')) from jsonb_array_elements(answer -> 'lines') l),
-          '[["House lockout", 1, 13500], ["Service fee", 1, 4900], ["Deadbolt", 1, 7500]]', 'the invoice has the lines')
-  from invoiced where n = 'lines';
+          '[["House lockout", 1, 13500], ["Service fee", 1, 4900], ["Deadbolt", 1, 7500]]', n || ': the invoice has the lines')
+  from invoiced where n in ('lines', 'quoted');
 select is((select jsonb_agg(l -> 'unit_cents') from jsonb_array_elements(answer -> 'lines') l), '[25900]',
           'no lines: one line, as before') from invoiced where n = 'plain';
 select is(answer -> 'lines' -> 1 ->> 'text', 'Deadbolt x3', 'a price that does not divide is one line for all')
   from invoiced where n = 'odd';
 select is(jsonb_array_length(answer -> 'lines'), 1, 'more lines than an invoice holds: one line') from invoiced where n = 'many';
-select unalike(answer::text, '%cost%', n || ': no cost in the invoice') from invoiced where n = 'lines';
+select unalike(answer::text, '%cost%', n || ': no cost in the invoice') from invoiced;
+select unalike(answer::text, '%paid_by%', n || ': nor who paid') from invoiced;
+select unalike(answer::text, '%Deadbolt%', 'a part inside the price is not in the invoice') from invoiced where n = 'plain';
 
 -- The owner's money and a correction.
 select is(jobs.job_money(pg_temp.id('shop'), pg_temp.id('lines')) -> 'money' -> 'parts' -> 0,

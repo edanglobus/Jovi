@@ -5,16 +5,29 @@
 import {
   type Cents,
   type ClosePreview,
+  customerLinesOf,
   donePreviewBody,
+  firstNameOf,
   formatMoney,
   hasNoSplit,
   type PreviewBody,
   type PreviewView,
+  taxOf,
+  taxRateOfText,
 } from "@jovi/shared";
 import type { MoneyLine } from "@jovi/ui";
 import { type TextKey, t } from "../../i18n";
-import { type CloseForm, doneParts, ownId, taxInvalid } from "./close-form";
-import { balanceMove, noSplitLine, splitLines, taxLines } from "./close-send";
+import {
+  amountCents,
+  type CloseForm,
+  customerPays,
+  doneParts,
+  extrasOf,
+  hasAmount,
+  ownId,
+  taxInvalid,
+} from "./close-form";
+import { balanceMove, lineRows, noSplitLine, splitLines, taxLines } from "./close-send";
 import { ownerSplitWords } from "./owner-split";
 
 export {
@@ -53,6 +66,33 @@ export const asksWhoPaid = (
 ): boolean =>
   person.isForTech || person.hasShare || (view.kind === "ready" && !hasNoSplit(view.preview));
 
+/** The customer's own lines before the close (B1010), as the receipt will say them; null: no fee and no part price. */
+export function customerCard(
+  form: CloseForm,
+  { jobName, customerName }: { jobName: string | undefined; customerName: string | null },
+): MoneyLine[] | null {
+  const lines = customerLinesOf(amountCents(form.amountText), extrasOf(form));
+  if (!lines || !hasAmount(form) || taxInvalid(form)) return null;
+  const rate = taxRateOfText(form.taxText ?? "");
+  const before = doneParts(form).amountCents;
+  const name = firstNameOf(customerName);
+  return [
+    ...lineRows(lines, jobName),
+    ...(rate
+      ? taxLines({
+          amountCents: before,
+          taxBasisPoints: rate,
+          taxCents: taxOf(before as Cents, rate),
+        }).slice(0, 1)
+      : []),
+    {
+      key: "total",
+      label: name ? t("close.namePays", { name }) : t("close.customerPays"),
+      amount: money(customerPays(form)),
+    },
+  ];
+}
+
 export type SplitCard =
   | { kind: "split"; lines: MoneyLine[]; note: string }
   | { kind: "loading" }
@@ -61,13 +101,24 @@ export type SplitCard =
   | { kind: "message"; textKey: TextKey; retry: boolean };
 
 /** What the split card shows, in an owner's words with a tech's name. It never blocks Close job. */
-export function splitCard(view: PreviewView, techName: string | null = null): SplitCard {
+export function splitCard(
+  view: PreviewView,
+  techName: string | null = null,
+  /** The tax and the total stand in the customer's card over it (B1010). */
+  hasCustomerCard = false,
+): SplitCard {
   switch (view.kind) {
-    case "ready":
+    case "ready": {
+      const { lines, note } =
+        techName === null ? splitWords(view.preview) : ownerSplitWords(view.preview, techName);
       return {
         kind: "split",
-        ...(techName === null ? splitWords(view.preview) : ownerSplitWords(view.preview, techName)),
+        lines: hasCustomerCard
+          ? lines.filter(({ key }) => key !== "tax" && key !== "total")
+          : lines,
+        note,
       };
+    }
     case "loading":
       return { kind: "loading" };
     case "waiting":

@@ -1,16 +1,18 @@
 // Close the job on one page (design/v4/ux-review/phone-close-job.png, B353), or why the customer
 // canceled (F4), in a sheet with its one button under it.
 import { type Cents, formatMoney, MAX_NEXT_TIME_NOTE, missingForClose } from "@jovi/shared";
-import { Button, FormNote, GroupCard, Input, SheetPage } from "@jovi/ui";
+import { Button, Card, FormNote, GroupCard, Input, MoneyLines, SheetPage } from "@jovi/ui";
 import { errorMessage, t } from "../../../i18n";
 import { useIsNewLook } from "../../appearance";
 import { moneyText } from "../../job-words";
 import { useCloseInsets } from "../../shell";
-import { customerPays, emailProblem, isQuote } from "../close-form";
+import { customerPays, emailProblem, hasAmount, isQuote } from "../close-form";
+import { customerCard } from "../close-preview";
 import type { ClosePage } from "../hooks/use-close-page";
 import { notPaidHint, type WhoseJob } from "../not-paid";
 import type { CloseMode } from "../routes";
 import { PhotoRow, photoWaitsNote } from "./ClosePhoto";
+import { FeeRow } from "./FeeRow";
 import { PaidCard } from "./PaidCard";
 import { PaidPart } from "./PaidPart";
 import { PartsConfirm } from "./PartsConfirm";
@@ -65,6 +67,7 @@ function Done({ page, whose }: { page: ClosePage; whose: WhoseJob }) {
   const waits = photoWaitsNote(page);
   const Paid = useIsNewLook() ? PaidPart : PaidCard;
   const isTold = isQuote(filled, priceTold);
+  const customerLines = customerCard(filled, page);
   return (
     <>
       <Paid
@@ -74,13 +77,24 @@ function Done({ page, whose }: { page: ClosePage; whose: WhoseJob }) {
         told={isTold || priceTold === null ? null : moneyText(priceTold)}
         techName={page.techName}
         asksWho={page.asksWhoPaid}
-        notPaidHint={notPaidHint(filled.amountText, whose)}
+        notPaidHint={notPaidHint(hasAmount(filled), whose)}
         disabled={sending}
         onChange={setForm}
       />
-      <SplitCard view={preview.view} techName={page.techName} onRetry={preview.retry} />
+      {customerLines ? (
+        <Card aria-live="polite">
+          <MoneyLines lines={customerLines} />
+        </Card>
+      ) : null}
+      <SplitCard
+        view={preview.view}
+        techName={page.techName}
+        onRetry={preview.retry}
+        {...(customerLines && { title: whoSees(whose) })}
+      />
       <GroupCard>
         <TaxRow page={page} />
+        <FeeRow page={page} />
         <PartsRow page={page} />
         <PhotoRow page={page} />
       </GroupCard>
@@ -90,6 +104,12 @@ function Done({ page, whose }: { page: ClosePage; whose: WhoseJob }) {
     </>
   );
 }
+
+/** Over what the customer never sees: the cost of the parts and who keeps what. */
+const whoSees = (whose: WhoseJob): string =>
+  whose.kind === "tech"
+    ? t("close.seenBy.tech", { name: whose.name })
+    : t(`close.seenBy.${whose.kind}`);
 
 /** What the next visit needs to know (B866). */
 function NextTime({ page }: { page: ClosePage }) {
@@ -169,7 +189,7 @@ function Footer({
   const amount = formatMoney(customerPays(filled) as Cents);
   const label = filled.notPaid
     ? t("close.sendNotPaid")
-    : filled.amountText
+    : hasAmount(filled)
       ? t("close.sendAmount", { amount })
       : t("close.send");
   const missing = isCanceled ? null : missingForClose({ ...filled, amount: filled.amountText });

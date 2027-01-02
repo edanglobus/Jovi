@@ -1,5 +1,5 @@
 // What the job's panel is given: one type for the panel and its tabs, which stand in two files.
-import type { JobDetail } from "@jovi/shared";
+import type { JobDetail, JobMoney } from "@jovi/shared";
 import type { ReactNode } from "react";
 import type { CancelView } from "../hooks/use-cancel";
 import type { ChooseTechView } from "../hooks/use-choose-tech";
@@ -24,6 +24,8 @@ export type JobDrawerProps = {
   detail: JobDetailView;
   /** The owner's amount correction of a done job (B240). */
   correction: CorrectionView;
+  /** A done job's saved money, with the customer's own lines (B1011); null: not read. */
+  savedMoney?: JobMoney | null;
   /** An open job's tech share and its change (B296); none without `team.manage`. */
   share?: ShareView | undefined;
   /** Who can take it, Send and Resend show only with `job.assign` (display only). */

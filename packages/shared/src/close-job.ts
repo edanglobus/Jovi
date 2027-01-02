@@ -5,6 +5,7 @@
 import { MAX_CLOSE_CENTS } from "./constants/limits";
 import type { ApiResult } from "./contract/client";
 import {
+  type CustomerLines,
   type closeJob,
   defaultPaidTo,
   type JobClose,
@@ -19,10 +20,12 @@ import { cleanLines, oneLine } from "./control-characters";
 const MAX_PARTS = 50;
 const MAX_COUNT = 999;
 
-/** A part as it is typed: price for one, and how many. */
+/** A part as it is typed: what one cost, and how many. */
 export interface PartDraft {
   name: string;
   eachCents: number;
+  /** What the customer pays for one (B1008); left out: inside the job's price, and not on the receipt. */
+  customerEachCents?: number | undefined;
   count: number;
   paidBy: MoneyParty;
 }
@@ -48,8 +51,11 @@ export const pickPaidTo = <F extends MethodPick>(form: F, paidTo: MoneyParty): F
 
 const lineCents = (part: PartDraft): number => part.eachCents * part.count;
 
-/** The contract caps one line's cost at the close limit: a bigger line is refused here. */
-const lineFits = (part: PartDraft): boolean => lineCents(part) <= MAX_CLOSE_CENTS;
+const customerLineCents = (part: PartDraft): number => (part.customerEachCents ?? 0) * part.count;
+
+/** The contract caps one line at the close limit: a bigger line is refused here. */
+const lineFits = (part: PartDraft): boolean =>
+  lineCents(part) <= MAX_CLOSE_CENTS && customerLineCents(part) <= MAX_CLOSE_CENTS;
 
 export function addPart(parts: PartDraft[], part: PartDraft): PartDraft[] {
   if (parts.length >= MAX_PARTS || oneLine(part.name) === "" || part.eachCents <= 0) return parts;
@@ -73,11 +79,59 @@ export function partsTotals(parts: PartDraft[]) {
   const businessPaidCents = paidBy("business");
   return {
     lines: parts.length,
+    customerCents: parts.reduce((sum, part) => sum + customerLineCents(part), 0),
     totalCents: techPaidCents + businessPaidCents,
     techPaidCents,
     businessPaidCents,
   };
 }
+
+/** What stands beside the job's own price for the customer (B1008). */
+export interface CustomerExtras {
+  serviceFeeCents: number;
+  parts: PartDraft[];
+}
+
+/**
+ * Everything the customer pays before tax, the `amountCents` of a close: the job's own price, the fee and
+ * the parts that have a price of their own. Null: no price yet, and nothing beside it.
+ */
+export function chargedCents(jobCents: number | null, extras: CustomerExtras): number | null {
+  const beside = extras.serviceFeeCents + partsTotals(extras.parts).customerCents;
+  return jobCents === null && beside === 0 ? null : (jobCents ?? 0) + beside;
+}
+
+/** What the receipt will say, line by line, before it is sent; null: one line, as before the fee. */
+export function customerLinesOf(
+  jobCents: number | null,
+  { serviceFeeCents, parts }: CustomerExtras,
+): CustomerLines | null {
+  const priced = parts.filter((part) => part.customerEachCents);
+  if (serviceFeeCents === 0 && priced.length === 0) return null;
+  return {
+    jobCents: jobCents ?? 0,
+    serviceFeeCents,
+    parts: priced.map((part) => ({
+      name: part.name,
+      quantity: part.count,
+      customerCents: customerLineCents(part),
+    })),
+  };
+}
+
+/** The customer's lines as rows, the same on the phone and the web; the receipt says them the same way. */
+export const customerLineRows = (
+  { jobCents, serviceFeeCents, parts }: CustomerLines,
+  words: { job: string; fee: string },
+): { key: string; label: string; cents: number }[] => [
+  { key: "job", label: words.job, cents: jobCents },
+  ...(serviceFeeCents > 0 ? [{ key: "fee", label: words.fee, cents: serviceFeeCents }] : []),
+  ...parts.map(({ name, quantity, customerCents }, at) => ({
+    key: `part ${at}`,
+    label: quantity > 1 ? `${name} x${quantity}` : name,
+    cents: customerCents,
+  })),
+];
 
 /** F4: "Are you sure? The parts cost more than the job." The API checks it again.
  * With no price yet it is asked at Mark paid. */
@@ -105,7 +159,10 @@ export type PreviewBody = (typeof previewJobClose)["body"]["_input"];
 /** A filled close form. The amount is cents: each app reads its own typed text. */
 export interface DoneClose {
   businessId: string;
+  /** All of it before tax: `chargedCents`. */
   amountCents: number;
+  /** The part of the amount that is the service fee (B1008). */
+  serviceFeeCents?: number;
   parts: PartDraft[];
   paymentMethod: PaymentMethod;
   paidTo: MoneyParty;
@@ -125,10 +182,13 @@ export interface NotPaidClose extends Omit<DoneClose, "amountCents" | "paymentMe
 
 export type ClosePlan = DoneClose | NotPaidClose;
 
-type Extras = Pick<DoneClose, "taxBasisPoints" | "techId" | "nextTimeNote">;
+type Extras = Pick<DoneClose, "taxBasisPoints" | "techId" | "nextTimeNote" | "serviceFeeCents">;
 
 /** Left out when there is none, so an older body and its key stay the same. */
 const seenTech = ({ techId }: Extras) => (techId === undefined ? {} : { techId });
+
+/** Left out when there is none, like the next ones: the same body and key as before. */
+const typedFee = ({ serviceFeeCents }: Extras) => (serviceFeeCents ? { serviceFeeCents } : {});
 
 const typedTax = ({ taxBasisPoints }: Extras) =>
   taxBasisPoints === undefined ? {} : { taxBasisPoints };
@@ -145,6 +205,7 @@ const partLines = (parts: PartDraft[]) =>
     quantity: part.count,
     costCents: lineCents(part),
     paidBy: part.paidBy,
+    ...(part.customerEachCents ? { customerCents: customerLineCents(part) } : {}),
   }));
 
 /** The body to ask the split with. */
@@ -167,6 +228,7 @@ export const doneCloseBody = (close: DoneClose, confirmPartsAboveAmount: boolean
   paymentMethod: close.paymentMethod,
   paidTo: close.paidTo,
   confirmPartsAboveAmount,
+  ...typedFee(close),
   ...typedTax(close),
   ...seenTech(close),
   ...typedNote(close),
@@ -182,6 +244,7 @@ export const closeBody = (close: ClosePlan, confirmPartsAboveAmount: boolean): C
         ...(close.amountCents !== null && { amountCents: close.amountCents }),
         parts: partLines(close.parts),
         confirmPartsAboveAmount,
+        ...typedFee(close),
         ...typedTax(close),
         ...seenTech(close),
         ...typedNote(close),

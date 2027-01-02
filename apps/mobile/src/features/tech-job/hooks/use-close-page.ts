@@ -41,6 +41,7 @@ import { useCloseTax } from "./use-close-tax";
 
 /** What the page needs of the job; no rate is null, or missing in an older saved copy. */
 export type PageJob = Pick<JobWork["job"], "quotedPriceCents" | "taxBasisPoints"> & {
+  jobType?: { name: string };
   /** Null: not theirs to see. */
   customer?: { name: string | null } | null;
 };
@@ -103,7 +104,7 @@ export function useClosePage(
     const answered = answer(filled);
     clearOutcome();
     setForm(answer);
-    setAskedFor(answered.amountText);
+    setAskedFor(askedKey(answered));
     if (nextAction(answered, part) === "confirm") setAskConfirm(true);
     else sendClose(false, answered);
   };
@@ -112,8 +113,7 @@ export function useClosePage(
     number: work?.job.number ?? null,
     techName: seen?.name ?? null,
     asksWhoPaid: asksWhoPaid(preview.view, { isForTech: seen !== null, hasShare }),
-    /** Null: no name, or not known here. */
-    customerName: pageJob?.customer?.name ?? work?.customer.name ?? null,
+    ...namesOf(pageJob, work),
     /** As typed; `filled` has the price and the tax rate it starts with. */
     form,
     filled,
@@ -139,12 +139,11 @@ export function useClosePage(
     sending: send.isPending,
     canSend: mode === "canceled" || (canGoOn(filled) && !waits && photo.state.kind !== "working"),
     /** The F4 question: asked before sending, or when the API says the parts cost more (409). */
-    asksConfirm:
-      askedFor === filled.amountText && (askConfirm || outcome?.kind === "confirm_parts"),
+    asksConfirm: askedFor === askedKey(filled) && (askConfirm || outcome?.kind === "confirm_parts"),
     onClose: () => {
       clearOutcome();
       setTriedReason(true);
-      setAskedFor(filled.amountText);
+      setAskedFor(askedKey(filled));
       const action = mode === "canceled" ? "send" : nextAction(filled, part);
       if (action === "part_waits") {
         setPartWaits(true);
@@ -162,6 +161,14 @@ export function useClosePage(
     },
   };
 }
+
+const askedKey = ({ amountText, feeText }: CloseForm) => `${amountText} ${feeText}`;
+
+/** Null and undefined: no name, or not known here. `jobName`: what the receipt calls the job. */
+const namesOf = (pageJob: PageJob | undefined, work: JobWork | null | undefined) => ({
+  customerName: pageJob?.customer?.name ?? work?.customer.name ?? null,
+  jobName: pageJob?.jobType?.name ?? work?.jobType?.name,
+});
 
 /** A tech, who shares the price with the business. */
 const useHasShare = (businessId: string) =>

@@ -162,11 +162,15 @@ export {
   type CloseOutcome,
   type ClosePlan,
   type CloseRights,
+  type CustomerExtras,
   changeCount,
+  chargedCents,
   closeBody,
   closeKey,
   closeOutcome,
   closeShown,
+  customerLineRows,
+  customerLinesOf,
   type DoneClose,
   doneCloseBody,
   donePreviewBody,
@@ -197,6 +201,7 @@ export {
   PAY_WAYS,
   type SplitMoney,
 } from "./close-words";
+export { type ClosedJobMoney, closedJobMoney } from "./closed-job-money";
 export {
   type AppConfig,
   type AppEnv,

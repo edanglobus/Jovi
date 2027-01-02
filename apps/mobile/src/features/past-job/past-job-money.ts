@@ -4,6 +4,8 @@ import {
   type ApiClient,
   addedByTech,
   type Cents,
+  type ClosedJobMoney,
+  closedJobMoney,
   dateTimeFormat,
   firstNameOf,
   formatMoney,
@@ -101,7 +103,14 @@ export function moneyRows(m: JobMoney): MoneyRow[] {
 export type MoneyCard =
   | { kind: "loading"; message: string }
   | { kind: "failed"; message: string; retry: string }
-  | { kind: "money"; title: string; told?: string; rows: MoneyRow[] };
+  | {
+      kind: "money";
+      title: string;
+      told?: string;
+      rows: MoneyRow[];
+      /** With a service fee or a part price (B1010): what the customer paid and how it splits, in place of `rows`. */
+      lined?: ClosedJobMoney;
+    };
 
 /** "Told $150, closed at $220" (B795): only when a price was told and the job closed at another one. */
 function toldLine(toldCents: number | null, { amountCents, taxCents }: JobMoney): string | null {
@@ -112,14 +121,18 @@ function toldLine(toldCents: number | null, { amountCents, taxCents }: JobMoney)
 export function moneyCard(
   read: { isPending: boolean; isError: boolean; data: JobMoney | undefined },
   toldCents: number | null = null,
+  names: { jobName: string; customerName: string | null } = { jobName: "", customerName: null },
 ): MoneyCard {
   if (read.data) {
     const told = toldLine(toldCents, read.data);
+    const jobName = names.jobName || t("newJob.price");
+    const lined = closedJobMoney(read.data, { ...names, jobName }, t);
     return {
       kind: "money",
       title: t("pastJob.money.title"),
       ...(told && { told }),
       rows: moneyRows(read.data),
+      ...(lined && { lined }),
     };
   }
   if (read.isError) {

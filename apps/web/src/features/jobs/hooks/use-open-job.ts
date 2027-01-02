@@ -4,7 +4,7 @@
 import { type JobDetail, type JobListItem, shownStart } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { readJobMoney } from "../api";
+import { jobMoneyQuery } from "../api";
 import type { JobDetailView } from "./use-job-detail";
 
 /** The held row with what the detail says now. */
@@ -60,16 +60,13 @@ export function useOpenJob(
       ? detail.job
       : null;
   const money = useQuery({
-    queryKey: ["jobs", "money", businessId, selectedId],
-    queryFn: () => readJobMoney(businessId as string, selectedId as string),
+    ...jobMoneyQuery(businessId, selectedId),
     enabled:
       businessId !== null &&
       row !== undefined &&
       job?.status === "done" &&
       !job.imported &&
       !job.notPaid,
-    staleTime: 0,
-    gcTime: 0,
   });
   if (row === undefined || job === null) return row;
   const { amountCents, paymentMethod } = money.data ?? row;

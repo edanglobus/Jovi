@@ -395,10 +395,11 @@ begin
 end
 $$;
 
--- An invoice's first lines from the job's customer lines. Null: none, or more than an invoice holds.
+-- An invoice's first lines from the job's customer lines: one line when they are more than an invoice holds. Null: none.
 create function documents.lines_of_close(job_now jsonb) returns jsonb
 language sql immutable set search_path = '' as $$
-  select case when pg_catalog.jsonb_array_length(l.lines) <= 50 then l.lines end
+  select case when pg_catalog.jsonb_array_length(l.lines) <= 50 then l.lines
+              else jsonb_build_array(jsonb_set(l.lines -> 0, '{unit_cents}', lines_of_close.job_now -> 'price_cents')) end
     from (select jsonb_build_array(jsonb_build_object(
                    'text', pg_catalog.left(lines_of_close.job_now ->> 'title', 200), 'quantity', 1,
                    'unit_cents', c.lines -> 'job_cents'))

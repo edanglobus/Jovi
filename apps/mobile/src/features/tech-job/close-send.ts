@@ -4,6 +4,8 @@
 import {
   type Cents,
   type ClosePreview,
+  type CustomerLines,
+  customerLineRows,
   formatMoney,
   hasNoSplit,
   type JobClose,
@@ -20,7 +22,10 @@ export { type CloseOutcome, closeOutcome } from "@jovi/shared";
 export type BalanceMove = { kind: "owed_to_you" | "you_owe" | "none"; cents: Cents };
 
 /** A price with the tax on top of it, as the API says them. */
-export type Taxed = Pick<ClosePreview, "amountCents" | "taxBasisPoints" | "taxCents">;
+export type Taxed = Pick<ClosePreview, "amountCents" | "taxBasisPoints" | "taxCents"> & {
+  /** Only on a saved close (B1010). */
+  customerLines?: CustomerLines | null | undefined;
+};
 
 export type ClosedSummary =
   | { kind: "no_split"; paid: Taxed }
@@ -111,18 +116,28 @@ export const taxLines = (paid: Taxed): MoneyLine[] =>
       ]
     : [];
 
+/** The job, the fee and the parts as the customer pays them (B1010). */
+export const lineRows = (lines: CustomerLines, jobName: string = t("newJob.price")): MoneyLine[] =>
+  customerLineRows(lines, { job: jobName, fee: t("close.fee") }).map(({ key, label, cents }) => ({
+    key,
+    label,
+    amount: formatMoney(cents as Cents),
+  }));
+
 /** After the close: what the customer paid, over it the price and the tax when there is one. */
 export const paidLines = (paid: Taxed): MoneyLine[] => [
-  ...(paid.taxCents
-    ? [
-        {
-          key: "price",
-          label: t("newJob.price"),
-          amount: formatMoney(paid.amountCents as Cents),
-        },
-        taxLine(paid),
-      ]
-    : []),
+  ...(paid.customerLines
+    ? lineRows(paid.customerLines)
+    : paid.taxCents
+      ? [
+          {
+            key: "price",
+            label: t("newJob.price"),
+            amount: formatMoney(paid.amountCents as Cents),
+          },
+        ]
+      : []),
+  ...(paid.taxCents ? [taxLine(paid)] : []),
   { key: "paid", label: t("close.paid"), amount: formatMoney(totalOf(paid)) },
 ];
 

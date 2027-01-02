@@ -18,8 +18,9 @@ import { t } from "../../../i18n";
 import { Banner, FooterLine, OffReason } from "../../ui";
 import { laterHint, payAnswers, sendLabel } from "../close";
 import type { CloseJobView } from "../hooks/use-close-job";
-import { CloseSplit } from "./CloseSplit";
+import { CloseSplit, CustomerPart } from "./CloseSplit";
 import { PartsEditor } from "./PartsEditor";
+import { TWO } from "./two-fields";
 
 export function CloseJobForm({ close }: { close: CloseJobView }) {
   const { draft, customerName: name } = close;
@@ -29,17 +30,30 @@ export function CloseJobForm({ close }: { close: CloseJobView }) {
     <>
       <DrawerSection>
         <DrawerFields>
-          <Input
-            label={t("jobs.close.paid")}
-            start="$"
-            inputMode="decimal"
-            autoComplete="off"
-            value={draft.amount}
-            onChange={(event) => close.onAmount(event.target.value)}
-            disabled={off}
-            {...(close.sameAsQuote && { hint: t("jobs.close.sameAsQuote") })}
-            error={close.invalid ? t("jobs.close.amountInvalid") : undefined}
-          />
+          <div style={TWO}>
+            <Input
+              label={t("jobs.close.paid")}
+              start="$"
+              inputMode="decimal"
+              autoComplete="off"
+              value={draft.amount}
+              onChange={(event) => close.onAmount(event.target.value)}
+              disabled={off}
+              {...(close.sameAsQuote && { hint: t("jobs.close.sameAsQuote") })}
+              error={close.invalid ? t("jobs.close.amountInvalid") : undefined}
+            />
+            <Input
+              label={t("jobs.close.fee")}
+              hint={t("jobs.close.feeHint")}
+              start="$"
+              inputMode="decimal"
+              autoComplete="off"
+              value={draft.fee}
+              onChange={(event) => close.onFee(event.target.value)}
+              disabled={off}
+              error={close.feeInvalid ? t("jobs.close.amountInvalid") : undefined}
+            />
+          </div>
           <Input
             label={t("priced.tax")}
             inputMode="decimal"
@@ -95,6 +109,7 @@ export function CloseJobForm({ close }: { close: CloseJobView }) {
           disabled={off}
         />
       </DrawerSection>
+      <CustomerPart close={close} draft={draft} />
       {close.splitShows && !draft.notPaid ? <CloseSplit close={close} /> : null}
     </>
   );
