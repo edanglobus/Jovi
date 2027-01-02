@@ -37,6 +37,25 @@ describe("@jovi/ui PictureChoices", () => {
     view.done();
   });
 
+  // Spec: agent-os/specs/2027-01-02-0745-background-groups (B1022)
+  it("Given two parts, then each has its title, in one group of radio choices, and a press in the other part is picked", () => {
+    const onPick = vi.fn();
+    const groups = [
+      { title: "Regular", choices: choices.slice(0, 2) },
+      { title: "Special", choices: choices.slice(2) },
+    ];
+    const view = mount(
+      <PictureChoices label="Look" groups={groups} picked="dark" onPick={onPick} />,
+    );
+
+    press(view.all("radio")[2] as HTMLElement);
+
+    expect(view.all("radiogroup")).toHaveLength(1);
+    expect(view.all("heading").map(readAloud)).toEqual(["Regular", "Special"]);
+    expect(onPick.mock.calls).toEqual([["device"]]);
+    view.done();
+  });
+
   it("Given a choice, when it is pressed, then its value is picked, the picked one's too", () => {
     const onPick = vi.fn();
     const view = mount(

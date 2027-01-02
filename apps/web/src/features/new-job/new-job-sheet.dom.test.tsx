@@ -258,6 +258,29 @@ describe("New job in the new look: who it is for", () => {
     expect(clean(field("customer"))).toContain("Maria Lopez 718-555-0142");
   });
 
+  it("Given a street with somebody there and addresses that fit, then the person comes first, and a line under the list says there are more", async () => {
+    api.answers.searchCustomers = ({ body }) =>
+      ok({
+        items: body?.q ? [found(maria.id, "Maria Lopez", maria.phone, "412 7th Ave")] : [],
+        nextCursor: null,
+        total: 3,
+      });
+    const place = { placeId: "p1", mainText: "412 7th Ave", secondaryText: "Brooklyn, NY" };
+    api.answers.suggestAddresses = () =>
+      ok({ suggestions: [{ ...place, text: "412 7th Ave, Brooklyn, NY" }] });
+    await open();
+    await focusOn("address");
+    await type("address", "412 7th");
+    await settle(600);
+
+    expect(options()).toEqual([
+      expect.stringMatching(/^Maria Lopez,/),
+      "412 7th Ave, Brooklyn, NY",
+    ]);
+    expect(clean(field("address"))).toContain("2 more");
+    expect(clean(option("Maria")?.parentElement ?? null)).not.toContain("2 more");
+  });
+
   it("Given a number nobody has, when a digit of it goes, then the fields and what is in them stay", async () => {
     await open();
     await type("phone", "7185550142");

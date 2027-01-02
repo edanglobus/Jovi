@@ -273,24 +273,23 @@ export function AddressField({
         />
         {list.isShown ? (
           <div
-            id={listId}
-            role="listbox"
-            aria-label={t("newJob.address.suggestions")}
             // Over the page, so nothing under the field moves.
             className={cn(
               "absolute inset-x-0 top-full z-10 mt-1.5 overflow-clip rounded-control border border-solid border-border-default bg-bg-surface",
               FLOAT_SHADOW,
             )}
           >
-            {rows.map((row, at) => (
-              <Suggestion
-                key={row.id}
-                id={idOf(at)}
-                row={row}
-                isActive={at === list.active}
-                onPick={() => choose(row)}
-              />
-            ))}
+            <div id={listId} role="listbox" aria-label={t("newJob.address.suggestions")}>
+              {rows.map((row, at) => (
+                <Suggestion
+                  key={row.id}
+                  id={idOf(at)}
+                  row={row}
+                  isActive={at === list.active}
+                  onPick={() => choose(row)}
+                />
+              ))}
+            </div>
             {peopleNote ? (
               <p className="m-0 px-3.5 py-2 text-body-small text-text-tertiary">{peopleNote}</p>
             ) : null}

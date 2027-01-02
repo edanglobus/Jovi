@@ -108,6 +108,25 @@ describe("@jovi/ui/web PictureChoices", () => {
     expect(onPick.mock.calls).toEqual([["dark"]]);
   });
 
+  // Spec: agent-os/specs/2027-01-02-0745-background-groups (B1022)
+  it("Given two parts, then each has its title, it is still one group of radio choices, and a press in the other part is picked", () => {
+    const onPick = vi.fn();
+    const groups = [
+      { title: "Regular", choices: choices.slice(0, 2) },
+      { title: "Special", choices: choices.slice(2) },
+    ];
+    const view = mount(
+      <PictureChoices label="Look" groups={groups} picked="dark" onPick={onPick} />,
+    );
+
+    act(() => view.radios()[2]?.click());
+
+    expect(view.host.querySelectorAll('[role="radiogroup"]')).toHaveLength(1);
+    expect([...view.host.querySelectorAll("h3")].map(nameOf)).toEqual(["Regular", "Special"]);
+    expect(view.radios().map(nameOf)).toEqual(["Light", "Dark", "Same as device"]);
+    expect(onPick.mock.calls).toEqual([["device"]]);
+  });
+
   it("Given the design system, then PictureChoices has a Web/PictureChoices story", () => {
     const story = readFileSync(`${import.meta.dirname}/PictureChoices.stories.tsx`, "utf8");
 

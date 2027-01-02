@@ -39,7 +39,8 @@ async function openApp() {
     page.parts("PictureChoices") as unknown as {
       label: string;
       picked: string;
-      choices: { value: string; label: string }[];
+      choices?: { value: string; label: string }[];
+      groups?: { title: string; choices: { value: string; label: string }[] }[];
       onPick: (value: string) => void;
     }[];
   /** What the root of the app turns to, on a page that is always light or not. */
@@ -65,10 +66,17 @@ describe("Appearance", () => {
 
     expect(picked()).toEqual(["light", "clean"]);
     expect(groups().map(({ label }) => label)).toEqual(["Look", "Background"]);
-    expect(groups().map(({ choices }) => choices.map(({ label }) => label))).toEqual([
-      ["Light", "Dark", "Same as phone"],
+    expect(groups()[0]?.choices?.map(({ label }) => label)).toEqual([
+      "Light",
+      "Dark",
+      "Same as phone",
+    ]);
+    // Regular and Special (B1022).
+    const parts = groups()[1]?.groups ?? [];
+    expect(parts.map(({ title }) => title)).toEqual(["Regular", "Special"]);
+    expect(parts.map(({ choices }) => choices.map(({ label }) => label))).toEqual([
+      ["Clean", "Sky", "Sand", "Sage"],
       [
-        "Clean",
         "Bax's street",
         "The S road",
         "The workshop",
@@ -76,9 +84,6 @@ describe("Appearance", () => {
         "Lights on",
         "Kites and stars",
         "Bax up close",
-        "Sky",
-        "Sand",
-        "Sage",
       ],
     ]);
     expect(await shownOn(false)).toEqual({ look: "light", background: "clean" });
@@ -136,7 +141,9 @@ describe("Appearance", () => {
       MASCOT_NAME: "Rex",
     }));
 
-    const names = (await openApp()).groups()[1]?.choices.map(({ label }) => label);
+    const names = (await openApp())
+      .groups()[1]
+      ?.groups?.flatMap(({ choices }) => choices.map(({ label }) => label));
     vi.doUnmock("@jovi/shared");
 
     expect(names).toEqual(expect.arrayContaining(["Rex's street", "Rex up close"]));
@@ -264,7 +271,11 @@ async function drawnAt(
 it("Given Appearance, then each background with a picture shows its own small one (B782)", async () => {
   type Part = { type: (props: object) => Drawn | null; props: { scene: Part } };
   const { groups } = await openApp();
-  const choices = (groups()[1]?.choices ?? []) as unknown as { value: string; picture: Part }[];
+  const parts = groups()[1]?.groups ?? [];
+  const choices = parts.flatMap((part) => part.choices) as unknown as {
+    value: string;
+    picture: Part;
+  }[];
 
   const shown = choices.flatMap(({ value, picture: { props } }) => {
     const drawn = props.scene.type(props.scene.props);

@@ -6,6 +6,7 @@ export { type ActionKeys, actionKeys } from "./action-keys";
 export { addedByTech } from "./added-by";
 // The apt note joined to the street, the same in both apps (B366).
 export {
+  addressAskWait,
   addressLanguage,
   addressWithNote,
   keepsPick,
@@ -17,6 +18,7 @@ export {
 // Which look and background the app shows, the same in both apps (B672, B673).
 export {
   BACKGROUND_CHOICES,
+  BACKGROUND_GROUPS,
   type BackgroundChoice,
   backgroundChoiceOf,
   DEFAULT_BACKGROUND_CHOICE,
