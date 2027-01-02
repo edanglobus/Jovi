@@ -20,12 +20,12 @@ Left out: customer types (there is one kind of customer), job source (not built,
 
 ## Routes
 
-| Route | Access | Input | Answer |
-| --- | --- | --- | --- |
-| POST `/v1/customers/search` | as before | new, optional: `filters`, more values of `order` | rows also say `owesCents` |
-| GET `/v1/customers/filter-choices` | customer.view, live | `businessId` optional | `jobTypes`, `cities`, `techs` that some job has |
-| GET `/v1/customers/saved-filters` | customer.view | `businessId` | the caller's own, last changed first |
-| POST `/v1/customers/saved-filters` | customer.view | `businessId`, `name`, `filters`, `order` | the set; 422 `too_many_saved_filters` past 20 |
+| Route                              | Access              | Input                                            | Answer                                          |
+| ---------------------------------- | ------------------- | ------------------------------------------------ | ----------------------------------------------- |
+| POST `/v1/customers/search`        | as before           | new, optional: `filters`, more values of `order` | rows also say `owesCents`                       |
+| GET `/v1/customers/filter-choices` | customer.view, live | `businessId` optional                            | `jobTypes`, `cities`, `techs` that some job has |
+| GET `/v1/customers/saved-filters`  | customer.view       | `businessId`                                     | the caller's own, last changed first            |
+| POST `/v1/customers/saved-filters` | customer.view       | `businessId`, `name`, `filters`, `order`         | the set; 422 `too_many_saved_filters` past 20   |
 
 ## Database
 
