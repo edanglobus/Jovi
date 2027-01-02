@@ -21,6 +21,8 @@ export type SheetPageProps = {
   lead?: string;
   /** Blue words across from the title (Cancel, Done). */
   action?: { label: string; onPress: () => void; disabled?: boolean };
+  /** Only in the Servlex look, for a long form: the action across from the title, and the footer a bar of its own. */
+  isForm?: boolean;
   children: ReactNode;
   /** A calm line under the content. */
   note?: string;
@@ -48,6 +50,7 @@ export function SheetPage({
   subtitle,
   lead,
   action,
+  isForm = false,
   children,
   note,
   footer,
@@ -60,6 +63,8 @@ export function SheetPage({
   const back = ground === "page" || isNew ? "bg-bg-page" : "bg-bg-surface";
   const room = bottomInset + END;
   const hasFooter = Boolean(footer);
+  const newFooter = isForm ? "border-t border-border-default bg-bg-card" : "bg-bg-page";
+  const footerLook = isNew ? newFooter : "bg-bg-surface";
   return (
     <View style={FILL}>
       {/* Stays while the rest scrolls, so nothing slides under the sheet's handle. */}
@@ -69,7 +74,7 @@ export function SheetPage({
         className={`gap-0.5 ${back} pb-3 ${isNew ? "px-5" : "px-4"}`}
         style={{ paddingTop: topInset + TOP }}
       >
-        <Head {...{ title, mark, isSentence, titleEnd, subtitle, action }} />
+        <Head {...{ title, mark, isSentence, titleEnd, subtitle, action, isForm }} />
       </View>
       {/* Nested: Android's sheet would take the drag. */}
       <FormScroll
@@ -82,10 +87,7 @@ export function SheetPage({
         bottomInset={bottomInset}
         footer={
           hasFooter ? (
-            <View
-              className={`gap-2 px-4 pt-3 ${isNew ? "bg-bg-page" : "bg-bg-surface"}`}
-              style={{ paddingBottom: room }}
-            >
+            <View className={`gap-2 px-4 pt-3 ${footerLook}`} style={{ paddingBottom: room }}>
               {footer}
             </View>
           ) : undefined
@@ -114,15 +116,17 @@ function Head({
   titleEnd,
   subtitle,
   action,
+  isForm,
 }: {
-  [Key in "title" | "mark" | "isSentence" | "titleEnd" | "subtitle" | "action"]:
+  [Key in "title" | "mark" | "isSentence" | "titleEnd" | "subtitle" | "action" | "isForm"]:
     | SheetPageProps[Key]
     | undefined;
 }) {
   const isNew = useNewGroups();
+  const isOver = isNew && !isForm;
   return (
     <>
-      {isNew && action ? <BackWords {...action} /> : null}
+      {isOver && action ? <BackWords {...action} /> : null}
       {isNew && mark ? <View className="pt-4 pb-3">{mark}</View> : null}
       <View
         className={`flex-row items-center justify-between gap-x-4 ${action ? "" : "flex-wrap"}`}
@@ -136,7 +140,7 @@ function Head({
         {titleEnd ? (
           <Text className="font-sans text-body-small text-text-tertiary">{titleEnd}</Text>
         ) : null}
-        {action && !isNew ? (
+        {action && !isOver ? (
           <TextLink disabled={action.disabled ?? false} onPress={action.onPress}>
             {action.label}
           </TextLink>

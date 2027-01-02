@@ -7,6 +7,7 @@ export { DayBoard } from "./components/DayBoard";
 export { DayHead } from "./components/DayHead";
 export { DaySteps } from "./components/DaySteps";
 export { GetStartedCard } from "./components/GetStartedCard";
+export { QuietCard } from "./components/QuietCard";
 export {
   canSwipe,
   type DayAct,

@@ -73,6 +73,7 @@ function WeekPage({ page, onOpenJob }: PageProps) {
   const hasDays = data !== undefined && (view.chips || view.card !== "empty");
   return (
     <BackPage
+      isTab
       title={t("mySchedule.title")}
       {...(hasDays && { subtitle: weekLine(data, businessId) })}
       parent={{ label: t("tabs.today"), href: "/today" }}

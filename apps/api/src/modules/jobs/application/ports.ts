@@ -276,7 +276,7 @@ export interface DayMoney {
 
 /** The board as saved. `leftToday` is null without both balance actions. */
 export interface BoardRead extends Omit<Board, "totals"> {
-  totals: Omit<Board["totals"], "leftCents">;
+  totals: Omit<Board["totals"], "leftCents" | "paidCents" | "paidBeforeTaxCents">;
   leftToday: DayMoney | null;
   /** False without job.close: which jobs are paid is not known then. */
   seesPaid: boolean;

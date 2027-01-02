@@ -22,6 +22,12 @@ export const callLabel = (customerName: string | null | undefined): string => {
   return name ? t("day.callName", { name }) : t("day.callCustomer");
 };
 
+/** "Call Dana", of the tech who has a job. */
+export const callTechLabel = ({ techName }: { techName: string | null }): string => {
+  const name = firstNameOf(techName);
+  return name ? t("jobPage.call", { name }) : t("jobPage.callTech");
+};
+
 export const commas = (parts: readonly (string | null)[]): string =>
   parts.filter((part) => part !== null).join(", ");
 

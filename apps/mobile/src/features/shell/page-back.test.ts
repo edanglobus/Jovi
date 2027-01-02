@@ -19,7 +19,7 @@ describe("The name of the page behind", () => {
     [0, "Today"],
     [1, "Jobs"],
     [2, "Money"],
-    [3, "Me"],
+    [3, "Settings"],
   ])("Given a page opened from tab %i, then it is %s", (tab, name) => {
     expect(nameBehind(HERE, [at([tabs(tab), page("help")])])).toBe(name);
   });
@@ -28,7 +28,7 @@ describe("The name of the page behind", () => {
     const app = at([tabs(3), page("help")]);
     const root = at([{ key: "root", name: "__root", state: app }]);
 
-    expect(nameBehind(HERE, [app, root])).toBe("Me");
+    expect(nameBehind(HERE, [app, root])).toBe("Settings");
   });
 
   it("Given tabs that opened no other tab yet, then it is Today", () => {
@@ -42,7 +42,7 @@ describe("The name of the page behind", () => {
     ["customers/index", "Customers"],
     ["business/[businessId]/index", "Business"],
     ["insights/index", "Insights"],
-    ["calendar", "Calendar"],
+    ["(tabs)/calendar", "Calendar"],
   ])("Given a page opened from %s, then it is %s", (from, name) => {
     const stack = at([tabs(2), page(from, "from"), page("past-job/[jobId]")]);
 
@@ -58,14 +58,14 @@ describe("The name of the page behind", () => {
   it("Given another page opened over this one, then the name stays", () => {
     const stack = at([tabs(3), page("help"), page("calendar", "over")]);
 
-    expect(nameBehind(HERE, [stack])).toBe("Me");
+    expect(nameBehind(HERE, [stack])).toBe("Settings");
   });
 
   it("Given the first page of its own stack, then it is the page that stack was opened from", () => {
     const own = at([page("index")]);
     const root = at([tabs(3), { key: "bell", name: "notifications", state: own }]);
 
-    expect(nameBehind(HERE, [own, root])).toBe("Me");
+    expect(nameBehind(HERE, [own, root])).toBe("Settings");
   });
 
   it("Given the second page of its own stack, then it is the first one's name", () => {

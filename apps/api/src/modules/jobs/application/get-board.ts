@@ -12,13 +12,18 @@ const leftOf = ({ doneCents, open }: DayMoney): number =>
   );
 
 /** What came in today (B923): a job whose invoice still waits is done, not paid. */
-const paidOf = ({ closed, revenueCents }: Pick<Board, "closed" | "revenueCents">): number =>
-  closed
+const paidOf = ({ closed, revenueCents }: Pick<Board, "closed" | "revenueCents">) => {
+  const paidCents = closed
     .filter(({ isUnpaid }) => isUnpaid)
     .reduce(
       (left, { amountCents, taxCents }) => left - (amountCents ?? 0) - (taxCents ?? 0),
       revenueCents,
     );
+  const taxCents = closed
+    .filter(({ isUnpaid, amountCents }) => !isUnpaid && amountCents !== null)
+    .reduce((sum, job) => sum + (job.taxCents ?? 0), 0);
+  return { paidCents, paidBeforeTaxCents: paidCents - taxCents };
+};
 
 export const getBoard =
   ({ boards }: { boards: BoardRepo }) =>
@@ -29,7 +34,7 @@ export const getBoard =
       totals: {
         ...totals,
         leftCents: leftToday && leftOf(leftToday),
-        paidCents: seesPaid ? paidOf(board) : null,
+        ...(seesPaid ? paidOf(board) : { paidCents: null, paidBeforeTaxCents: null }),
       },
       needsYou: board.needsYou.map((item) =>
         item.reason === "late"

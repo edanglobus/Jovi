@@ -541,7 +541,7 @@ describe("The Help page (B493)", () => {
   it("Given the phone's Help, when Back is pressed, then it goes back once", async () => {
     const page = await open(HelpRoute);
 
-    await page.press("Me");
+    await page.press("Settings");
 
     expect(seen.router.back).toHaveBeenCalledOnce();
   });

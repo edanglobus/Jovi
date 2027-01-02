@@ -58,7 +58,7 @@ describe("Help", () => {
     const page = await open(HelpRoute);
 
     expect(page.words()).toEqual([
-      "Me",
+      "Settings",
       "Help",
       "Stuck? Ask me.",
       "Write to us, or look at the questions below.",

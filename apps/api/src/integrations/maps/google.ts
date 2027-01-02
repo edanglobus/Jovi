@@ -57,7 +57,7 @@ const CITY_TYPES = ["locality", "sublocality_level_1", "postal_town"];
 /** The widest circle Google takes, in meters: about an hour's drive. A preference, not a limit. */
 const NEAR_METERS = 50_000;
 
-/** All of Israel. With no place to prefer Google takes our server's, which is in the US. */
+/** Israel's edges, rounded outward: it only orders the answers. With no place to prefer Google takes our server's, which is in the US. */
 const ISRAEL_BIAS = {
   rectangle: {
     low: { latitude: 29.4, longitude: 34.2 },

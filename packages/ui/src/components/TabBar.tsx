@@ -16,6 +16,8 @@ export type TabBarItem = {
   icon: IconName;
   /** A number on the icon. `words` is what a screen reader says for the tab: "Jobs, 2 need you". */
   count?: { value: number; words: string };
+  /** A small dot on the icon, and what a screen reader says for the tab: "More, something waits in Money". */
+  sign?: string;
 };
 
 export type TabBarProps = {
@@ -108,7 +110,7 @@ function Tab({ item, isActive, onPress, onLayout }: TabProps) {
     <Pressable
       role="tab"
       aria-selected={isActive}
-      {...(item.count && { "aria-label": item.count.words })}
+      {...((item.count || item.sign) && { "aria-label": item.count?.words ?? item.sign })}
       onPress={onPress}
       onPressIn={press.onPressIn}
       onPressOut={press.onPressOut}
@@ -127,6 +129,8 @@ function Tab({ item, isActive, onPress, onLayout }: TabProps) {
               <View className="absolute -top-1.5 start-3.5">
                 <CountBadge count={item.count.value} />
               </View>
+            ) : item.sign ? (
+              <View className="absolute -top-0.5 -end-1.5 size-2.5 rounded-full border-2 border-bg-surface bg-status-danger" />
             ) : null}
           </View>
           <Text

@@ -38,6 +38,10 @@ export function useCustomerSearch({
   const isShown = canSeeCustomers && isSame && typed !== null && found.data !== undefined;
   const matches = isShown ? customerMatches(found.data, typed, asked.by) : null;
   return {
+    /** Who fits is on its way. */
+    isSearching: canSeeCustomers && q !== null && (!isSame || found.isFetching),
+    /** Their room is kept until they are read. */
+    isLatestLoading: canSeeCustomers && latest.isLoading,
     latest: canSeeCustomers ? (latest.data ?? []) : [],
     matches: matches
       ? { by: asked?.by ?? null, ...matches, isNobody: matches.shown.length === 0 }

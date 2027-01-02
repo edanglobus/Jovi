@@ -7,12 +7,13 @@ import { type FindItem, FoundWords } from "./FoundWords";
 import { Icon } from "./Icon";
 import { Input, type InputProps } from "./Input";
 import { FLOAT_SHADOW } from "./layer";
+import { shapePhone } from "./PhoneInput";
 
 export type { FindItem };
 
 export type FindFieldProps = Pick<
   InputProps,
-  "label" | "name" | "placeholder" | "error" | "errorPath" | "autoFocus"
+  "label" | "name" | "placeholder" | "hint" | "error" | "errorPath" | "autoFocus"
 > & {
   value: string;
   onValueChange: (value: string) => void;
@@ -22,6 +23,10 @@ export type FindFieldProps = Pick<
   onPick: (id: string) => void;
   /** Under the items: "2 more. Keep typing to find them." */
   note?: string | undefined;
+  /** One field of a form, not the one search over it: as tall as its neighbors, with no icon. */
+  isPlain?: boolean;
+  /** Writes a US number as 718-555-0142 while it is typed. */
+  isPhone?: boolean;
 };
 
 const MOVES: Record<string, number> = { ArrowDown: 1, ArrowUp: -1 };
@@ -33,6 +38,9 @@ export function FindField({
   items,
   onPick,
   note,
+  isPlain = false,
+  isPhone = false,
+  hint,
   error,
   errorPath,
   ...input
@@ -72,9 +80,8 @@ export function FindField({
     <div className="relative font-sans">
       <Input
         {...input}
-        type="text"
-        size="lg"
-        icon="search"
+        {...(isPhone ? { type: "tel", inputMode: "tel" } : { type: "text" })}
+        {...(!isPlain && { size: "lg", icon: "search" })}
         autoComplete="off"
         role="combobox"
         aria-expanded={isShown}
@@ -82,12 +89,12 @@ export function FindField({
         aria-autocomplete="list"
         aria-activedescendant={active ? `${id}-${active.id}` : undefined}
         aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
+        aria-describedby={error || hint ? `${id}-error` : undefined}
         value={value}
         onChange={(event) => {
           setOpen(true);
           setAt(null);
-          onValueChange(event.target.value);
+          onValueChange(isPhone ? shapePhone(event.currentTarget) : event.target.value);
         }}
         onFocus={() => setOpen(true)}
         onClick={() => setOpen(true)}
@@ -130,7 +137,7 @@ export function FindField({
         </div>
         {note ? <p className="m-0 px-4 py-2 text-body-small text-text-tertiary">{note}</p> : null}
       </div>
-      <FieldLine id={`${id}-error`} hint={undefined} error={error} errorPath={errorPath} />
+      <FieldLine id={`${id}-error`} hint={hint} error={error} errorPath={errorPath} />
     </div>
   );
 }

@@ -153,12 +153,8 @@ it("Given a read after the first one fails, then the hours stay and the page say
   expect(old.words()).toContain("Couldn't refresh. You're seeing the calendar from before.");
 });
 
-it("Given Add a job under the hours, then New job opens with no place pressed", async () => {
-  const page = await openPage();
-  await page.press("Add a job");
-  expect(seen.router.push).toHaveBeenLastCalledWith(
-    expect.objectContaining({ pathname: "/new-job" }),
-  );
+it("Given the bar has New job, then there is no second button for it under the hours (B997)", async () => {
+  expect((await openPage()).words()).not.toContain("Add a job");
 });
 
 it("Given the new look is off, then it is today's page: the weekday, the techs' lines and the list", async () => {

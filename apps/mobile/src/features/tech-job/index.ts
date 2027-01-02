@@ -6,6 +6,7 @@ export { AllSentToast } from "./components/AllSentToast";
 export { HandBackToast } from "./components/HandBackToast";
 export { LaterJobs } from "./components/LaterJobs";
 export { NextJob } from "./components/NextJobCard";
+export { NotTaking } from "./components/NotTaking";
 export { OfferCards } from "./components/OfferCards";
 export { OffersToTake, OfferToast } from "./components/OffersToTake";
 export { OutboxBar } from "./components/OutboxBar";

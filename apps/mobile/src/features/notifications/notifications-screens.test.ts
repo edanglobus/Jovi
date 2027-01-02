@@ -649,15 +649,15 @@ describe("the way back", () => {
     ["the inbox", InboxRoute],
     ["the settings", SettingsRoute],
   ])(
-    'Given a page opened with nothing behind it, when "‹ Me" is pressed, then Me opens (%s)',
+    'Given a page opened with nothing behind it, when "‹ Settings" is pressed, then it opens (%s)',
     async (_name, route) => {
       seen.behind = false;
       const page = await open(route);
 
-      await page.press("Me");
+      await page.press("Settings");
       const alone = [...seen.router.replace.mock.calls];
       seen.behind = true;
-      await page.press("Me");
+      await page.press("Settings");
 
       expect(alone).toEqual([["/me"]]);
       expect(seen.router.replace).toHaveBeenCalledTimes(1);

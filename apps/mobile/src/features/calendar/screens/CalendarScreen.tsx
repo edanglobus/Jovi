@@ -14,11 +14,10 @@ import {
 import { type Href, useRouter } from "expo-router";
 import { type ReactNode, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useIsNewLook } from "../../appearance";
 import { useSignedIn } from "../../auth";
-import { BackPage, NotLoaded, useBusinessNames } from "../../shell";
+import { BackPage, NotLoaded, useBusinessNames, useTabBarRoom } from "../../shell";
 import { useTimeOff } from "../../team";
 import { backToToday, businessChips, moveWeek, pickBusiness, pickDay, pickTech } from "../calendar";
 import { type CalendarState, pageParts, stateWords } from "../calendar-read";
@@ -106,6 +105,7 @@ function CalendarPage({
 
   const page = (
     <BackPage
+      isTab
       title={title}
       subtitle={line}
       parent={{ label: t("tabs.jobs"), href: "/jobs" }}
@@ -153,7 +153,7 @@ function ListPage({
   onPick: (techId: string) => void;
 }) {
   const router = useRouter();
-  const { bottom } = useSafeAreaInsets();
+  const bottom = useTabBarRoom();
   return (
     <ScrollView
       style={styles.list}

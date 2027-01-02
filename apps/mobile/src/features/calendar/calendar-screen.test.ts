@@ -24,7 +24,7 @@ const part = (name: string) => read(`features/calendar/components/${name}.tsx`);
 const screen = () => read("features/calendar/screens/CalendarScreen.tsx");
 const hook = () => read("features/calendar/hooks/use-calendar.ts");
 const jobsTab = () => read("app/(tabs)/jobs.tsx");
-const route = () => read("app/calendar.tsx");
+const route = () => read("app/(tabs)/calendar.tsx");
 /** Where each part starts in the code; a part that is not there is -1. */
 const places = (code: string, parts: string[]) => parts.map((one) => code.indexOf(one));
 const sorted = (list: number[]) => [...list].sort((a, b) => a - b);
@@ -32,20 +32,14 @@ const sorted = (list: number[]) => [...list].sort((a, b) => a - b);
 describe("way in", () => {
   it("Given Jobs, when the calendar button is pressed, then the calendar opens; the button is at the end of the title", () => {
     const button = part("CalendarButton");
-    const layout = read("app/_layout.tsx");
-    const line = layout.split("<Stack.Screen").find((one) => one.includes('name="calendar"')) ?? "";
 
     expect(jobsTab()).toMatch(/titleAction=\{[\s\S]*<ChooseButton\b[\s\S]*<CalendarButton\b/);
     expect(button).toContain("canOpenCalendar(");
     expect(button).toMatch(/<IconButton\b[\s\S]*icon="calendar"/);
     expect(jobsTab() + button).toMatch(/\.push\((?:"\/calendar"|calendarRoute)\)/);
     expect(route()).toMatch(/<CalendarScreen\b/);
-    // A page of someone signed in, not a sheet.
-    expect(line).not.toBe("");
-    expect(line).not.toMatch(/presentation|sheetOptions/);
-    expect(layout.indexOf('name="calendar"')).toBeGreaterThan(
-      layout.indexOf('guard={screen === "tabs"}'),
-    );
+    // Over the bar, for someone signed in (B997).
+    expect(read("features/shell/tabs.ts")).toMatch(/TAB_ROUTES = \[[^\]]*"calendar"/);
   });
 
   it('Given the calendar, when "‹ Jobs" is pressed, then Jobs shows again', () => {
@@ -98,7 +92,7 @@ describe("the page", () => {
       .slice(1)
       .map((one) => one.slice(0, 160));
 
-    expect(screen()).toContain("useSafeAreaInsets()");
+    expect(screen()).toContain("useTabBarRoom()");
     expect(ends).not.toEqual([]);
     expect(ends.filter((end) => !end.includes("paddingBottom: bottom"))).toEqual([]);
   });
@@ -111,7 +105,7 @@ describe("the page", () => {
 describe("a card that is pressed", () => {
   // What `jobRowRoute` gives for a job: features/search/search.test.ts.
   it("Given a card, when pressed, then the job opens as it does from Jobs: the route gives the page `jobRowRoute`", () => {
-    expect(route()).toMatch(/import \{ jobRowRoute \} from "\.\.\/features\/job-routes"/);
+    expect(route()).toMatch(/import \{ jobRowRoute \} from "\.\.\/\.\.\/features\/job-routes"/);
     expect(route()).toContain("jobRowRoute(job, ");
   });
 });

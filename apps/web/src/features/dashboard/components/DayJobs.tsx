@@ -121,7 +121,7 @@ function Who({ row, ...actions }: { row: DayRow } & DayJobActions) {
 
 /** As in the phone app: one button at most. `hasNow`: its step shows alone, so Do it now has room (a swipe there). */
 function PhoneRow({ row, hasNow, ...actions }: { row: DayRow; hasNow: boolean } & DayJobActions) {
-  const { job, title, step, canGive, startNow } = row;
+  const { job, title, live, step, canGive, startNow } = row;
   const hasButton = step !== null || (canGive && row.tech === null);
   const now = hasNow && !hasButton ? startNow : null;
   return (
@@ -129,6 +129,7 @@ function PhoneRow({ row, hasNow, ...actions }: { row: DayRow; hasNow: boolean } 
       id={jobRowId(job.id)}
       className="today-row"
       title={title}
+      live={live}
       {...(now ? wordsBesideNow(row) : row.phone)}
       isMoving={actions.isMoving(job.id)}
       onOpen={() => actions.onOpenJob(job.id)}
@@ -144,7 +145,7 @@ function PhoneRow({ row, hasNow, ...actions }: { row: DayRow; hasNow: boolean } 
 }
 
 function Row({ row, ...actions }: { row: DayRow } & DayJobActions) {
-  const { job, time, title, mark, line, price, cell, startNow, canGive } = row;
+  const { job, time, title, mark, live, line, price, cell, startNow, canGive } = row;
   const { onOpenJob, onDrag, isMoving } = actions;
   const isBusy = isMoving(job.id);
   const canDrag = canGive && !isBusy;
@@ -156,6 +157,7 @@ function Row({ row, ...actions }: { row: DayRow } & DayJobActions) {
       time={time}
       title={title}
       mark={mark}
+      live={live}
       line={line}
       price={price}
       isMoving={isBusy}
