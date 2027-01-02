@@ -1,4 +1,4 @@
-# Acceptance: the second QA round (B1005)
+# Acceptance: the second QA round (B1006)
 
 - [x] Given a job the person does, when On my way is pressed twice fast, then it is on the way and not arrived, on the job's page and in a list (phone), and in the panel and on Today (web). Later the next step can be pressed
 - [x] Given Mark paid on the phone, when a way to pay is pressed twice fast, then who has the money is still asked

@@ -1,4 +1,4 @@
-# Shape: the second QA round before the release (B1005)
+# Shape: the second QA round before the release (B1006)
 
 Edan, 2027-01-02: "We will release tomorrow, so do another test of qa searching bugs logic, fixing rendering,… On both
 web and mobile."

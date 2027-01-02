@@ -1679,4 +1679,4 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2027-01-01 [mobile] (B993) `Image` with `require()` keeps the file's own size and ignores `aspectRatio` -> give a picture its width and height
 - 2027-01-01 [db] (B993) what a notice is about can't be read later: the job moves on and its old tech may not see it -> save it with the notice, in the change's own transaction
 - 2027-01-01 [test] (B993) a part that loads in its own file made tests fail on a slow machine -> wait for it: `vi.dynamicImportSettled()` after the page shows, or its loader in `beforeAll`
-- 2027-01-02 [ui] (B1005) a button that does a different thing after its first press takes the second press of a double press too: "On my way" also said "Arrived" when the answer was fast, and a busy flag does not help -> `doublePress()` from `@jovi/shared` where a next step takes the same place
+- 2027-01-02 [ui] (B1006) a button that does a different thing after its first press takes the second press of a double press too: "On my way" also said "Arrived" when the answer was fast, and a busy flag does not help -> `doublePress()` from `@jovi/shared` where a next step takes the same place

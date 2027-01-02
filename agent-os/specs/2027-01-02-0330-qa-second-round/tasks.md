@@ -1,4 +1,4 @@
-# Tasks: the second QA round (B1005)
+# Tasks: the second QA round (B1006)
 
 Status: in progress
 Spec approved by: Edan on 2027-01-02 (asked for the round, see shape.md)
