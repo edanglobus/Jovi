@@ -1,6 +1,7 @@
 import {
   BACKGROUND_GROUPS,
   type BackgroundChoice,
+  CLOCK_CHOICES,
   LOOK_CHOICES,
   sceneOf,
   streetScene,
@@ -20,13 +21,16 @@ import { t } from "../../../i18n";
 import { MascotStreet, Scene } from "../../brand";
 import {
   backgroundStore,
+  clockStore,
   lookStore,
   useBackgroundChoice,
+  useClockChoice,
   useLookChoice,
 } from "../appearance-store";
+import { ClockPicture } from "../components/ClockPicture";
 import { NewLookCard } from "../components/NewLookCard";
 import { hasNewLookChoice, useIsNewLook } from "../new-look";
-import { backgroundWords, lookWords } from "../words";
+import { backgroundWords, clockWords, lookWords } from "../words";
 
 /** The small street is the morning's: the one most people see first. */
 const MORNING_HOUR = 9;
@@ -61,6 +65,20 @@ export function AppearanceScreen({ onBack }: { onBack: () => void }) {
               }))}
               picked={useLookChoice()}
               onPick={lookStore.pick}
+            />
+          </Card>
+        </PageSection>
+        <PageSection title={t("appearance.clock")}>
+          <Card>
+            <PictureChoices
+              label={t("appearance.clock")}
+              choices={CLOCK_CHOICES.map((value) => ({
+                value,
+                label: clockWords[value],
+                picture: <ClockPicture clock={value} />,
+              }))}
+              picked={useClockChoice()}
+              onPick={clockStore.pick}
             />
           </Card>
         </PageSection>

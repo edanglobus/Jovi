@@ -1,7 +1,13 @@
 // The job drawer's close photo (B314, designs 269:13625 card, 269:13899 full size, phone 268:9584
 // did not load): the card's state and words, and the overlay's. The API signs the link.
 // Spec: agent-os/specs/2026-12-21-0631-close-photo-view
-import { type ClosePhoto, DEFAULT_LOCALE, type JobListItem, type JobStatus } from "@jovi/shared";
+import {
+  type ClosePhoto,
+  DEFAULT_LOCALE,
+  formatTime,
+  type JobListItem,
+  type JobStatus,
+} from "@jovi/shared";
 import { t } from "../../i18n";
 import { jobTitle, shortDateTime } from "./jobs";
 
@@ -15,9 +21,7 @@ export type ClosePhotoCardView =
   | { kind: "photo"; takenLine: string; url: string };
 
 const timeOf = (at: string, timeZone: string) =>
-  new Intl.DateTimeFormat(DEFAULT_LOCALE, { timeZone, hour: "numeric", minute: "2-digit" })
-    .format(new Date(at))
-    .replace(/\s/g, " ");
+  formatTime(at, { locale: DEFAULT_LOCALE, timeZone });
 
 /** imageFailedFor: the url whose image failed to load; a new link clears it. */
 export function closePhotoCard(

@@ -26,6 +26,7 @@ import { createJobNowRepo } from "./adapters/db/job-now.repo";
 import { createJobPercentRepo } from "./adapters/db/job-percent.repo";
 import { createJobPercentPreviewRepo } from "./adapters/db/job-percent-preview.repo";
 import { createJobSearchRepo } from "./adapters/db/job-search.repo";
+import { createJobSourceRepo } from "./adapters/db/job-source.repo";
 import { createJobStatusRepo } from "./adapters/db/job-status.repo";
 import { createJobTypesRepo, type JobTypesRepo } from "./adapters/db/job-types.repo";
 import { createJobWorkRepo } from "./adapters/db/job-work.repo";
@@ -88,6 +89,7 @@ import { listSavedFilters, saveFilters } from "./application/saved-filters";
 import { searchJobs } from "./application/search-jobs";
 import { searchJobsTable } from "./application/search-jobs-table";
 import { setJobPercent } from "./application/set-job-percent";
+import { setJobSource } from "./application/set-job-source";
 import { setJobTypePercent } from "./application/set-job-type-percent";
 import { suggestAddresses } from "./application/suggest-addresses";
 import { giveThanks, listMyThanks, markThanksSeen } from "./application/thanks";
@@ -151,6 +153,7 @@ export function createJobsModule(deps: {
     setJobPercent: setJobPercent({ percents: createJobPercentRepo(deps.db) }),
     previewJobPercent: previewJobPercent({ previews: createJobPercentPreviewRepo(deps.db) }),
     removeNextTimeNote: removeNextTimeNote({ notes: createNextTimeNoteRepo(deps.db) }),
+    setJobSource: setJobSource({ sources: createJobSourceRepo(deps.db) }),
     giveThanks: giveThanks({ thanks }),
     listMyThanks: listMyThanks({ thanks }),
     markThanksSeen: markThanksSeen({ thanks }),

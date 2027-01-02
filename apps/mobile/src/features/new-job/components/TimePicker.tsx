@@ -5,6 +5,7 @@ import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/d
 import { type ReactElement, useState } from "react";
 import { Modal, Platform, View } from "react-native";
 import { t } from "../../../i18n";
+import { androidClock, iosClock } from "../../picker-field";
 import type { NewJobDraft } from "../form";
 import { type LaterWhen, pickerDate, pickerMinimum, pickerOpensAt } from "../when";
 
@@ -18,6 +19,7 @@ function openAndroid({ when, value, minimum }: Opened, onPick: OnPick) {
     DateTimePickerAndroid.open({
       value: day,
       mode: "time",
+      ...androidClock(),
       onValueChange: (_event, time) => onPick(when, time),
     });
   if (when === "today") {
@@ -60,6 +62,7 @@ export function useTimePicker(onPick: OnPick): {
             display={opened.when === "today" ? "spinner" : "inline"}
             minuteInterval={15}
             themeVariant={look}
+            {...iosClock()}
             {...(opened.minimum && { minimumDate: opened.minimum })}
             onValueChange={(_event, value) => setOpened({ ...opened, value })}
           />

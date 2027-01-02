@@ -64,15 +64,15 @@ describe("Appearance", () => {
   it("Given nothing was chosen, then it is Light and Clean, and each choice has its name", async () => {
     const { groups, picked, shownOn } = await openApp();
 
-    expect(picked()).toEqual(["light", "clean"]);
-    expect(groups().map(({ label }) => label)).toEqual(["Look", "Background"]);
+    expect(picked()).toEqual(["light", "12", "clean"]);
+    expect(groups().map(({ label }) => label)).toEqual(["Look", "Clock", "Background"]);
     expect(groups()[0]?.choices?.map(({ label }) => label)).toEqual([
       "Light",
       "Dark",
       "Same as phone",
     ]);
     // Regular and Special (B1022).
-    const parts = groups()[1]?.groups ?? [];
+    const parts = groups()[2]?.groups ?? [];
     expect(parts.map(({ title }) => title)).toEqual(["Regular", "Special"]);
     expect(parts.map(({ choices }) => choices.map(({ label }) => label))).toEqual([
       ["Clean", "Sky", "Sand", "Sage"],
@@ -93,12 +93,12 @@ describe("Appearance", () => {
     const { groups, shownOn } = await openApp();
 
     groups()[0]?.onPick("dark");
-    groups()[1]?.onPick("sand");
+    groups()[2]?.onPick("sand");
     const now = await shownOn(false);
     const again = await openApp();
 
     expect(now).toEqual({ look: "dark", background: "sand" });
-    expect(again.picked()).toEqual(["dark", "sand"]);
+    expect(again.picked()).toEqual(["dark", "12", "sand"]);
   });
 
   it("Given Dark was chosen, when log in or join shows, then it is Light and Clean, and Dark is back after it", async () => {
@@ -142,7 +142,7 @@ describe("Appearance", () => {
     }));
 
     const names = (await openApp())
-      .groups()[1]
+      .groups()[2]
       ?.groups?.flatMap(({ choices }) => choices.map(({ label }) => label));
     vi.doUnmock("@jovi/shared");
 
@@ -153,7 +153,48 @@ describe("Appearance", () => {
     kept.set("jovi.look", "midnight");
     kept.set("jovi.background", "beach");
 
-    expect((await openApp()).picked()).toEqual(["light", "clean"]);
+    expect((await openApp()).picked()).toEqual(["light", "12", "clean"]);
+  });
+});
+
+// Spec: agent-os/specs/2027-01-02-1000-clock-choice
+describe("Clock (B1040)", () => {
+  const AT = "2026-12-22T19:30:00Z";
+  /** As the app is now: each opening has its own modules. */
+  async function shown() {
+    const { formatTime } = await import("@jovi/shared");
+    return formatTime(AT, { locale: "en-US", timeZone: "America/New_York" });
+  }
+
+  it("Given 24-hour is pressed, then times follow at once, and again after the app opens again", async () => {
+    const { groups } = await openApp();
+    const clock = groups()[1];
+    const before = await shown();
+
+    clock?.onPick("24");
+    const now = await shown();
+    const again = await openApp();
+
+    expect(clock?.choices?.map(({ label }) => label)).toEqual(["AM/PM", "24-hour"]);
+    expect(before).toBe("2:30 PM");
+    expect(now).toBe("14:30");
+    expect([again.picked()[1], await shown()]).toEqual(["24", now]);
+  });
+
+  it("Given the tabs, which stay open under Appearance, then a new clock draws them again", async () => {
+    const { door, open, groups } = await openApp();
+    const keys: unknown[] = [];
+    const draw = () =>
+      open(() => {
+        keys.push((door.InClock({ children: null }) as { key: string | null }).key);
+        return null;
+      });
+
+    await draw();
+    groups()[1]?.onPick("24");
+    await draw();
+
+    expect([keys[0], keys.at(-1)]).toEqual(["12", "24"]);
   });
 });
 
@@ -271,7 +312,7 @@ async function drawnAt(
 it("Given Appearance, then each background with a picture shows its own small one (B782)", async () => {
   type Part = { type: (props: object) => Drawn | null; props: { scene: Part } };
   const { groups } = await openApp();
-  const parts = groups()[1]?.groups ?? [];
+  const parts = groups()[2]?.groups ?? [];
   const choices = parts.flatMap((part) => part.choices) as unknown as {
     value: string;
     picture: Part;

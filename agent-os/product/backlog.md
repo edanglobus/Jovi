@@ -917,6 +917,7 @@ Edan, 2027-01-02: in the next release, the fee is split like the rest. Pictures 
 | B1022 | Backgrounds in Appearance in two groups, Regular and Special, the same on phone and web                          | UI, Web, Mobile | B780  | done   | agent-os/specs/2027-01-02-0745-background-groups           |
 | B1024 | A job's length is said only when somebody set one: phone, web and the page of an outside tech                    | F3, Web, Mobile | B143  | done   | agent-os/specs/2027-01-02-0805-length-only-when-set        |
 | B1025 | One nicer button, a thin line with a pencil and the word, for Change, Edit and Add beside a row, phone and web   | UI, Web, Mobile | B780  | done   | agent-os/specs/2027-01-02-0810-row-button                  |
+| B1050 | The source of a job can be filled in or changed while closing it, and on its page after, phone and web           | F4, Web, Mobile | B902  | done   | agent-os/specs/2027-01-02-1030-source-after-close          |
 
 ## Job sources, tips, customer places and codes (B981 to B990)
 
@@ -964,3 +965,4 @@ Pictures and rules: `design/v4/servlex-look/sources-tips-places/`.
 | B1019 | Today on the first day fits a laptop, and History opens on all the months (67, 68)                                                                       | F17, Web         | B993       | done    | agent-os/specs/2027-01-02-0800-built-app-review           |
 | B1020 | Small fixes of round 10: Compare with last month, light blue Nice work, an invoice page with its picture, calm loading shapes                            | UI, Web, Mobile  | B993       | done    | agent-os/specs/2027-01-02-0800-built-app-review           |
 | B1023 | Addresses come while typing, without a pause, as on Google Maps, web and phone                                                                           | F1, Web, Mobile  | B1005      | done    | agent-os/specs/2027-01-02-0800-addresses-while-typing     |
+| B1040 | A 24-hour or AM/PM clock: each person picks it in Appearance, every time and time picker follows, web and phone                                          | UI, Web, Mobile  | B675       | done    | agent-os/specs/2027-01-02-1000-clock-choice               |

@@ -10,8 +10,11 @@ import {
   type FreeTech,
   formatDay,
   GRID_HOURS,
+  hourText,
   isFreeTech,
   isGoneCode,
+  minuteText,
+  shortMinuteText,
 } from "@jovi/shared";
 import { t } from "../../i18n";
 import type { PillTone } from "./Pill";
@@ -19,37 +22,20 @@ import { offThroughText } from "./time-off";
 
 const MINUTE_MS = 60_000;
 
-/** "2:40 PM" from minutes since the business midnight. */
-export function timeLabel(minute: number): string {
-  const hour = Math.floor(minute / 60);
-  return t(hour < 12 ? "calendar.timeAm" : "calendar.timePm", {
-    hour: hour % 12 === 0 ? 12 : hour % 12,
-    minute: String(minute % 60).padStart(2, "0"),
-  });
-}
+/** "2:40 PM"; "8 AM" for the hour rail; "5:15", no AM / PM, in a tech's head ("free until 5:15"). */
+export const timeLabel = minuteText;
+export const hourLabel = hourText;
+export const shortTime = shortMinuteText;
 
 /** "3:10 PM" on the business clock. */
 export const timeText = (at: Date, timeZone: string): string =>
-  timeLabel(businessClock(at, timeZone).minute);
-
-/** "8 AM", "12 PM" for the hour rail. */
-export const hourLabel = (hour: number): string =>
-  t(hour % 24 < 12 ? "calendar.hourAm" : "calendar.hourPm", {
-    hour: hour % 12 === 0 ? 12 : hour % 12,
-  });
+  minuteText(businessClock(at, timeZone).minute);
 
 /** The hours of a whole day, the midnight after it too (B954). */
 export const dayHourLabels = (): string[] =>
   Array.from({ length: GRID_HOURS.to - GRID_HOURS.from + 1 }, (_, i) =>
-    hourLabel(GRID_HOURS.from + i),
+    hourText(GRID_HOURS.from + i),
   );
-
-/** "5:15", no AM / PM: a tech's head ("free until 5:15"). */
-export const shortTime = (minute: number): string =>
-  t("calendar.timeShort", {
-    hour: Math.floor(minute / 60) % 12 === 0 ? 12 : Math.floor(minute / 60) % 12,
-    minute: String(minute % 60).padStart(2, "0"),
-  });
 
 /** "4:30–5:30 PM"; both periods when they differ ("11:30 AM–12:30 PM"). */
 export function rangeText(start: string, minutes: number, timeZone: string): string {

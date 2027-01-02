@@ -43,6 +43,12 @@ export const jobPageTexts = {
   "jobPage.noPrice": "No price yet",
   "jobPage.before": "Before you go in",
   "jobPage.noNote": "No note yet",
+  // Where the customer came from (B1050).
+  "jobPage.source.none": "Not filled in",
+  "jobPage.source.add": "Add",
+  "jobPage.source.edit": "Edit",
+  "jobPage.source.done": "Done",
+  "jobPage.source.failed": "Not saved. Try again.",
   "jobPage.add": "Add",
   "jobPage.addNote": "Add a note",
   "jobPage.editNote": "Edit the note",

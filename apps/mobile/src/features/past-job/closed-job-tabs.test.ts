@@ -379,4 +379,50 @@ describe("a closed job", () => {
     expect(facts()).toContainEqual(["Tech", "Removed person"]);
     expect(page.canPress("Call")).toBe(false);
   });
+
+  // Spec: agent-os/specs/2027-01-02-1030-source-after-close (B1050)
+  const OWNER = [...FIX, "job.close"];
+
+  it.each(["done", "canceled"])(
+    "Given a %s job with no source, when the owner adds one, then it is saved and the row says it",
+    async (status) => {
+      seen.businesses = { [A]: OWNER };
+      const { page, api, facts } = await openClosed(
+        { status, leadSource: null },
+        { setJobSource: () => good(undefined) },
+      );
+      expect(facts()).toContainEqual(["Came from", "Not filled in"]);
+      await page.press("Add: Where did they find you?");
+      await page.pick("Referral");
+
+      expect(api.asked("setJobSource")).toEqual([
+        expect.objectContaining({
+          params: { jobId: JOB },
+          body: { businessId: A, leadSource: "referral" },
+        }),
+      ]);
+      expect(facts()).toContainEqual(["Came from", "Referral"]);
+    },
+  );
+
+  it("Given a source, when the picked one is pressed again, then it is cleared; a failed save brings it back", async () => {
+    seen.businesses = { [A]: OWNER };
+    const { page, api, facts } = await openClosed(
+      {},
+      { setJobSource: () => bad("service_unavailable") },
+    );
+    await page.press("Edit: Where did they find you?");
+    const [chips] = page.parts("ChoiceChips") as [{ onPick: (picked: null) => void }];
+    chips.onPick(null);
+    await settle();
+    expect(api.asked("setJobSource")[0]?.body).toMatchObject({ leadSource: null });
+    expect(facts()).toContainEqual(["Came from", "Yelp"]);
+    expect(page.words()).toContain("Not saved. Try again.");
+  });
+
+  it("Given someone who can't close jobs, then the source has no button, and none is no row", async () => {
+    const { page, facts } = await openClosed({ leadSource: null });
+    expect(facts().map(([label]) => label)).not.toContain("Came from");
+    expect(page.canPress("Add: Where did they find you?")).toBe(false);
+  });
 });
