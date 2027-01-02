@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import { LOGO_LINE, START_LOGO } from "../packages/ui/src/icons/logo-line.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const source = `${root}design/brand/app-icon.svg`;
@@ -24,7 +25,12 @@ const forDev = (svg) =>
     .reduce((drawn, [from, to]) => drawn.replaceAll(from, to), svg)
     .replace(/(<circle [^>]*fill=")#fff"/, '$1#FFC833"');
 
+// The phone's own start screen: the logo before its line is drawn, the first frame of `StartPage` in @jovi/ui.
+const { viewBox, path: line, width: thick, dot } = LOGO_LINE;
+const startLogo = `<svg width="36" height="36" viewBox="${viewBox}"><g opacity=".302"><path d="${line}" fill="none" stroke="#fff" stroke-width="${thick}" stroke-linecap="round"/></g><circle cx="${dot.cx}" cy="${dot.cy}" r="${dot.r}" fill="#fff" opacity=".302"/></svg>`;
+
 const pictures = [
+  { path: `${assets}/splash-logo.png`, svg: startLogo, size: START_LOGO * 4 },
   { path: `${root}design/brand/app-icon-1024.png`, svg: square, size: 1024 },
   { path: `${assets}/icon.png`, svg: square, size: 1024 },
   { path: `${assets}/app-mark.png`, svg: square, size: 192 },

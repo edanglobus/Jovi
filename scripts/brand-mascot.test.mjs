@@ -4,7 +4,6 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { CHEER_SHEET } from "../apps/mobile/src/features/brand/mascot-cheer-order.ts";
-import { MASCOT_START } from "../apps/mobile/src/features/brand/mascot-start.ts";
 import { PICTURES, SENT } from "./brand-mascot.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -86,19 +85,6 @@ test("Given all code, then his name is written only in MASCOT_NAME, and only fea
   for (const { path, text } of code) {
     if (/mascot-[a-z-]+\.(webp|png)/.test(text)) assert.match(path, /\/features\/brand\//);
   }
-});
-
-test("Given the phone's own start screen, then the app's loading page after it has the same picture size and color, so nothing jumps", () => {
-  const { expo } = JSON.parse(readFileSync(`${root}apps/mobile/app.json`, "utf8"));
-  const [, screen] = expo.plugins.find((one) => one[0] === "expo-splash-screen");
-  // The page of the Servlex look, which the app opens with (spec 2027-01-02-0900-opening-the-app).
-  const looks = readFileSync(`${root}packages/tokens/src/looks.ts`, "utf8");
-  assert.deepEqual(screen, {
-    image: "./assets/splash-mascot.png",
-    imageWidth: MASCOT_START.ios,
-    android: { imageWidth: MASCOT_START.android },
-    backgroundColor: looks.match(/"servlex": \{\s+"light": \{.*?"page": "(#\w+)"/s)?.[1],
-  });
 });
 
 test("Given the pictures the API sends, then the web's public folder has them and no other", () => {

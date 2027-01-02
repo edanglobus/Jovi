@@ -11,6 +11,8 @@ for (const story of stories) {
     // A story of a web component's look under 900 px.
     if (story.tags?.includes("small-screen"))
       await page.setViewportSize({ width: 390, height: 844 });
+    // A story that never stops moving: its picture is what people with reduced motion see.
+    if (story.tags?.includes("still")) await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto(`/iframe.html?id=${story.id}&viewMode=story`);
     await page.locator("#storybook-root").waitFor();
     await page.evaluate(() => document.fonts.ready);

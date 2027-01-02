@@ -2,6 +2,7 @@
 // app's name is read out with the logo. Its words and buttons scroll when large text needs more than the screen.
 import type { ReactNode } from "react";
 import { ScrollView, Text, View } from "react-native";
+import { START_LOGO } from "../icons/logo-line";
 import { DayBlue } from "./DayBlue";
 import { LogoLine } from "./LogoLine";
 import { DimmingPressable } from "./PressArea";
@@ -19,7 +20,6 @@ export type BlueWelcomeProps = {
   insets: PageInsets;
 };
 
-const LOGO = 124;
 const END = 16;
 
 export function BlueWelcome({ name, title, line, actions, children, insets }: BlueWelcomeProps) {
@@ -36,7 +36,7 @@ export function BlueWelcome({ name, title, line, actions, children, insets }: Bl
       >
         <View className="flex-1 items-center justify-center gap-8 px-8 py-8">
           <View accessible role="img" aria-label={name}>
-            <LogoLine done={1} all={1} size={LOGO} />
+            <LogoLine done={1} all={1} size={START_LOGO} />
           </View>
           <View className="items-center gap-1">
             <Text

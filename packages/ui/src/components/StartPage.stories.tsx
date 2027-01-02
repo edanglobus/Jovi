@@ -1,8 +1,6 @@
-// Phone StartPage: while the app opens (design v4, start).
+// Phone StartPage: while the app opens (servlex-look, 10).
 import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
-import { Image, View } from "react-native";
-import { figure, mark } from "../../testing/story-pictures";
-import { Logo } from "./Logo";
+import { View } from "react-native";
 import { StartPage } from "./StartPage";
 
 const meta: Meta = {
@@ -14,13 +12,10 @@ const meta: Meta = {
 export default meta;
 
 export const Default: StoryObj = {
+  tags: ["still"],
   render: () => (
     <View style={{ height: 780 }}>
-      <StartPage
-        picture={<Image source={figure} style={{ width: 300, height: 300 }} />}
-        logo={<Logo label="Servlex" mark={mark} />}
-        line="Getting your day ready"
-      />
+      <StartPage name="Servlex" line="Your day, sorted" />
     </View>
   ),
 };

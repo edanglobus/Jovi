@@ -11,7 +11,8 @@ vi.mock("../auth", () => ({ useShellScreen: () => (seen.signedIn ? "tabs" : "wel
 vi.mock("./use-opening-copy", () => ({ useOpeningCopy: () => phone.isRead }));
 vi.mock("./ready", () => ({ useIsDayReady: () => phone.isDayReady }));
 vi.mock("./components/OpeningPage", () => ({
-  OpeningPage: ({ isLeaving }: { isLeaving: boolean }) => (isLeaving ? "Bax leaves" : "Bax waves"),
+  OpeningPage: ({ isLeaving }: { isLeaving: boolean }) =>
+    isLeaving ? "Blue page leaves" : "Blue page",
 }));
 
 /** The app at its start, on this path, with Today behind it. */
@@ -39,11 +40,11 @@ describe("The opening page", () => {
   it("Given the day is not there yet, then it stays over the app that loads under it, and leaves once the day is", async () => {
     const app = await startApp("/today");
     await app.wait(1_500);
-    expect(app.words()).toEqual(["The app", "Bax waves"]);
+    expect(app.words()).toEqual(["The app", "Blue page"]);
 
     phone.isDayReady = true;
     await app.wait(0);
-    expect(app.words()).toEqual(["The app", "Bax leaves"]);
+    expect(app.words()).toEqual(["The app", "Blue page leaves"]);
     await app.wait(300);
     expect(app.words()).toEqual(["The app"]);
   });
@@ -51,7 +52,7 @@ describe("The opening page", () => {
   it("Given a server that doesn't answer, then it leaves after 3 seconds", async () => {
     const app = await startApp("/today");
     await app.wait(2_900);
-    expect(app.words()).toContain("Bax waves");
+    expect(app.words()).toContain("Blue page");
     await app.wait(100);
     await app.wait(300);
     expect(app.words()).toEqual(["The app"]);
@@ -70,6 +71,6 @@ describe("The opening page", () => {
 
   it("Given the saved day is still being read, then the app waits for it, so gray boxes never flash", async () => {
     phone.isRead = false;
-    expect((await startApp("/today")).words()).toEqual(["Bax waves"]);
+    expect((await startApp("/today")).words()).toEqual(["Blue page"]);
   });
 });

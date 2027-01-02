@@ -79,7 +79,8 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 
 ## Opening (B1030, `features/opening`)
 
-- `OpeningPage` (Bax) stays over the tabs until Today calls `useDayIsReady(true)`, 3 s at most. A new Today page must call it
+- `OpeningPage` (blue, the logo draws itself) stays over the tabs until Today calls `useDayIsReady(true)`, 3 s at most. A new Today
+  page must call it. Its first frame is the phone's start screen (`app.json`, `splash-logo.png` by `scripts/brand-icons.mjs`): change both
 - The day shows from `opening-copy.ts` (secure store, same day, same person) before any answer. A read of Today that should be there
   at once goes in `KEPT` with its schema. Own jobs and their customers never: they come from `my-schedule`'s saved reads (B433)
 - The session starts from what the phone holds (`heldSession`), maybe with an old token. `api` sends nothing without a token that works
@@ -336,8 +337,7 @@ Changed log in, Today's next job or Close? Add the label `phone-test` to your PR
 - The app has no `@types/node`: a test that needs `node:` code types it and loads it with
   `process.getBuiltinModule` (see `photos/fake-photo-device.ts`)
 - `features/brand`: `AppLogo`, `Mascot` (`pose`, `size`), `MascotWithApp` (Welcome) and `MascotPeek` (wraps the one card that needs a look). Only
-  this folder names his pictures; one per screen, never beside amounts, errors or a delete. The phone's start screen
-  (`app.json`, `mascot-start.ts`) shows him in the size of the loading page after it. New pose: `scripts/brand-mascot.mjs`
+  this folder names his pictures; one per screen, never beside amounts, errors or a delete. New pose: `scripts/brand-mascot.mjs`
 - Help (B328, `features/help`): logic in `help.ts`, shared rules and steps in `@jovi/shared` (`help.ts`,
   `feedback-steps.ts`). No `EXPO_PUBLIC_SUPPORT_EMAIL` in the build, no Email us. A new question is one line in
   `helpQuestions` and its words in each app

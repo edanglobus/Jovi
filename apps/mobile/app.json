@@ -13,6 +13,7 @@
       "config": { "usesNonExemptEncryption": false },
       "infoPlist": {
         "LSApplicationQueriesSchemes": ["waze"],
+        "UIStatusBarStyle": "UIStatusBarStyleLightContent",
         "UIViewControllerBasedStatusBarAppearance": true
       },
       "entitlements": {
@@ -90,10 +91,9 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/splash-mascot.png",
-          "imageWidth": 300,
-          "android": { "imageWidth": 160 },
-          "backgroundColor": "#F2F3F7"
+          "image": "./assets/splash-logo.png",
+          "imageWidth": 124,
+          "backgroundColor": "#2C56E4"
         }
       ]
     ],
