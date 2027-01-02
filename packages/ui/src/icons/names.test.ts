@@ -83,6 +83,8 @@ const NAMES = [
   "copy",
   "pencil",
   "swap",
+  "tag",
+  "megaphone",
 ];
 
 /** Folder of a package's ESM icon files, as installed for packages/ui. */

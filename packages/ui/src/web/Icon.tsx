@@ -24,6 +24,7 @@ import List from "lucide-react/icons/list";
 import ListChecks from "lucide-react/icons/list-checks";
 import Mail from "lucide-react/icons/mail";
 import MapPin from "lucide-react/icons/map-pin";
+import Megaphone from "lucide-react/icons/megaphone";
 import Menu from "lucide-react/icons/menu";
 import MessageCircle from "lucide-react/icons/message-circle";
 import MessageSquare from "lucide-react/icons/message-square";
@@ -37,6 +38,7 @@ import Search from "lucide-react/icons/search";
 import Settings from "lucide-react/icons/settings";
 import SlidersHorizontal from "lucide-react/icons/sliders-horizontal";
 import Sparkles from "lucide-react/icons/sparkles";
+import Tag from "lucide-react/icons/tag";
 import TriangleExclamationPoint from "lucide-react/icons/triangle-exclamation-point";
 import Undo2 from "lucide-react/icons/undo-2";
 import User from "lucide-react/icons/user";
@@ -94,6 +96,8 @@ const GLYPHS: Record<IconName, LucideIcon> = {
   copy: Copy,
   pencil: Pencil,
   swap: ArrowLeftRight,
+  tag: Tag,
+  megaphone: Megaphone,
 };
 
 /** Decorative: the button or text next to it carries the meaning. Takes the text color. */

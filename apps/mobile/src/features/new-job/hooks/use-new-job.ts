@@ -36,6 +36,7 @@ import {
   withoutCustomer,
   withPhone,
   withSavedRate,
+  withShown,
   withStreet,
 } from "../form";
 import { type OffersState, offersStateOf } from "../offers-state";
@@ -43,6 +44,7 @@ import { sentToast } from "../sent-toast";
 import { type LaterWhen, withPick } from "../when";
 import { dropMissingTech, isWhoMissing, sendTo, settledDraft, tapped, withWho } from "../who";
 import { useAddressSuggestions } from "./use-address-suggestions";
+import { useAsked } from "./use-asked";
 import { useCustomerLookup } from "./use-customer-lookup";
 import { useCustomerSearch } from "./use-customer-search";
 import { useDraft } from "./use-draft";
@@ -76,6 +78,15 @@ export interface NewJobOptions {
   /** Last used business (B80): saved once the job is created. */
   lastBusiness?: { save(businessId: string): Promise<void> } | undefined;
 }
+
+/** Kept as the person left them, so what the page fills in goes on following the job type and the customer. */
+const ownOf = ({ price, leadSource }: NewJobDraft) => ({ price, leadSource });
+const withWhoOf = (draft: NewJobDraft, { who, assignTo, offerTo }: NewJobDraft): NewJobDraft => ({
+  ...draft,
+  who,
+  assignTo,
+  offerTo,
+});
 
 /** api.call for the routes Send job uses. */
 const callApi: DispatchCall = (route, input) => api.call(route, input as never);
@@ -124,7 +135,7 @@ export function useNewJob({
   const jobTypes = useJobTypes(businessId);
   const rate = useQuery(savedRateOptions(api.call, { userId, businessId }));
   const savedRate = rate.data ?? null;
-  const fields = useFormFields({ draft, change, jobTypes });
+  const fields = useFormFields({ draft, change, jobTypes, hasSwitches: isNewLook });
   const { jobType, edit, refuse, setBanner } = fields;
 
   /** Another customer's number also takes out what the last one filled in. */
@@ -233,6 +244,7 @@ export function useNewJob({
 
   const [assign, setAssign] = useState<AssignState | null>(null);
   const [offers, setOffers] = useState<OffersState | null>(null);
+  const { asked, addAsked, leaveAsked, isTaking, setTaking } = useAsked(businessId, onCreated);
   // Kept for the form's life: after Create job it holds the job and tech, so "anyway" and Try
   // again send only the assign.
   const flow = useMemo(
@@ -266,6 +278,12 @@ export function useNewJob({
           onCreated();
           return;
         case "offers_sent":
+          if (isNewLook) {
+            const { jobId, techIds, count, name } = outcome;
+            setOffers(null);
+            addAsked({ jobId, techIds, count, name });
+            return;
+          }
           sentToast.show(outcome.count, {
             jobId: outcome.jobId,
             businessId,
@@ -302,10 +320,12 @@ export function useNewJob({
           return;
       }
     },
-    [busyCalendar, onCreated, refuse, setBanner, businessId],
+    [busyCalendar, onCreated, refuse, setBanner, businessId, isNewLook, addAsked],
   );
 
   const isSending = useRef(false);
+  /** The draft before "I'll take it" or Decide later was pressed. */
+  const whoBefore = useRef<NewJobDraft | null>(null);
   const send = useMutation({
     mutationFn: async (step: () => Promise<DispatchOutcome>) => land(await step()),
     // A throw outside the API call (storage, token): the draft stays, the owner can try again.
@@ -317,7 +337,20 @@ export function useNewJob({
   /** Try again after an offline assign or offers: only that call, never a second job. */
   const retryAssign = useCallback(() => send.mutate(() => flow.tryAgain()), [flow, send]);
   /** "Pick another tech": New job closes, the job still needs a tech (needs-edan #198). */
-  const pickAnotherTech = useCallback(() => void land(flow.closePick()), [flow, land]);
+  const pickAnotherTech = useCallback(() => {
+    // The job still waits for the ones who were asked.
+    if (isTaking) setAssign(null);
+    else void land(flow.closePick());
+  }, [flow, land, isTaking]);
+  const askMore = (techs: readonly PickedTech[]) => {
+    setTaking(false);
+    send.mutate(() => flow.askMore(techs.map(({ id }) => id)));
+  };
+  const takeAsked = () => {
+    setOffers(null);
+    setTaking(true);
+    send.mutate(() => flow.take());
+  };
 
   const who = draft && freeAt.addTo(viewOf(draft));
   /** The picked choice again goes back to Everyone free. */
@@ -325,11 +358,13 @@ export function useNewJob({
     edit((current) => withWho(current, current.who === next ? "all" : next));
   const tapTech = (tech: PickedTech) =>
     edit((current) => tapped(freeAt.addTo(viewOf(current)), tech));
-  const missing =
-    draft && who ? missingPart(formProblems(draft, jobType), isWhoMissing(who)) : null;
+  const missing = who && missingPart(formProblems(who.draft, jobType), isWhoMissing(who));
 
+  /** Takes what the page filled in by itself. */
+  const shownOf = (current: NewJobDraft) =>
+    isNewLook ? withShown(current, { jobType, customer }) : current;
   const submit = (allowOpenJob = false) => {
-    const current = latest.current;
+    const current = latest.current && shownOf(latest.current);
     // The ref: a second press can come before React draws the first one.
     if (!current || send.isPending || isSending.current) return;
     const type = fields.check(current);
@@ -341,7 +376,7 @@ export function useNewJob({
     // The only tech, picked by nobody, is kept too: what is said after the send names them.
     const settled = settledDraft(view);
     // Saved with the draft: with no answer, the job may be made.
-    edit(() => markSent(settled));
+    edit((typed) => markSent({ ...settled, ...ownOf(typed) }));
     isSending.current = true;
     send.mutate(() =>
       flow
@@ -353,13 +388,34 @@ export function useNewJob({
         })
         .finally(() => {
           isSending.current = false;
+          const before = whoBefore.current;
+          whoBefore.current = null;
+          // The job was not made: the draft is still here.
+          if (before) edit((draftNow) => withWhoOf(draftNow, before));
         }),
     );
   };
 
+  /** "I'll take it" or Decide later on Who goes; if it fails, the techs picked before are picked again. */
+  const submitAs = (next: Who) => {
+    const before = latest.current;
+    if (!before || send.isPending || isSending.current) return;
+    edit((current) => withWho(current, next));
+    submit(openJob);
+    if (!isSending.current) edit((current) => withWhoOf(current, before));
+    else whoBefore.current = before;
+  };
+
   return {
     ...fields,
-    draft,
+    draft: draft && (isTaking ? { ...draft, who: "self" as const } : draft),
+    /** The draft with what New job's one page fills in: the type's price, and where they came from. */
+    shown: draft && shownOf(draft),
+    submitAs,
+    asked,
+    askMore,
+    takeAsked,
+    leaveAsked,
     savedRate,
     typePhone,
     openJob,
@@ -390,6 +446,8 @@ export function useNewJob({
     /** Throw it away: nothing of it stays on the phone. */
     discard: finish,
     techsLoading: board.techsLoading,
+    /** Whose team Who goes shows, and whose own row is last. */
+    team: { businessId, userId, canList, userName: board.ownName },
     choose,
     tapTech,
     submit,

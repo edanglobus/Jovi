@@ -21,7 +21,7 @@ export type DispatchOutcome =
   | AssignOutcome
   /** Offers went out: New job closes to Today with the toast (its Undo pulls this job back). */
   /** `name`: the one tech the owner picked, by first name. */
-  | { kind: "offers_sent"; count: number; jobId: string; name: string | null }
+  | { kind: "offers_sent"; count: number; jobId: string; name: string | null; techIds: string[] }
   /** 409 no_techs: the job exists, no one can take it now. */
   | { kind: "no_techs" }
   /** 400 for a picked tech: the API's words over the button. */
@@ -42,8 +42,12 @@ export type DispatchCall = (
 
 function offersOutcomeOf(result: ApiResult<unknown>, name: string | null): DispatchOutcome {
   if (result.ok) {
-    const { job, offers } = result.value as { job: { id: string }; offers: unknown[] };
-    return { kind: "offers_sent", count: offers.length, jobId: job.id, name };
+    const { job, offers } = result.value as {
+      job: { id: string };
+      offers: { techId: string }[];
+    };
+    const techIds = offers.map(({ techId }) => techId);
+    return { kind: "offers_sent", count: offers.length, jobId: job.id, name, techIds };
   }
   const { code, message, details } = result.error;
   if (code === "no_techs") return { kind: "no_techs" };
@@ -138,6 +142,15 @@ export function createDispatchFlow(options: {
       // Nobody is free now, Decide later, or no `job.assign`: the job waits in Needs you.
       const to = who === "all" ? offerTo({ freeTechIds, isLater }) : null;
       return to ? offer(to) : outcome;
+    },
+    /** Ask more people (B1035): the job waits, and these techs get it too. */
+    askMore: (techIds: readonly string[]): Promise<DispatchOutcome> =>
+      offer({ techIds: [...techIds] }),
+    /** "I'll take it" while others are asked. */
+    async take(): Promise<DispatchOutcome> {
+      if (!jobId) return { kind: "created" };
+      last = { kind: "assign" };
+      return assignFlow.take({ jobId, techId: selfId });
     },
     assignAnyway: (): Promise<DispatchOutcome> => assignFlow.assignAnyway(),
     async tryAgain(): Promise<DispatchOutcome> {

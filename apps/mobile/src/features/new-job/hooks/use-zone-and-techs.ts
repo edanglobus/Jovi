@@ -35,6 +35,8 @@ export function useZoneAndTechs(input: {
     timeZone: board.data?.timeZone,
     failed: board.isError,
     techs: useMemo(() => (listed ? techsOf(listed, userId) : null), [listed, userId]),
+    /** The person's own, for their letters; null: they are no tech of the board. */
+    ownName: listed?.find(({ id }) => id === userId)?.name ?? null,
     /** The first read is on its way. */
     techsLoading: canList && board.isPending,
     readAgain: () => void refetch(),

@@ -85,8 +85,10 @@ export function draftFromCustomer(
     customerEmail: "",
     notes: "",
     price: "",
+    isOwnPrice: false,
     customFields: {},
     leadSource: null,
+    isOwnSource: false,
     urgent: false,
     sentFor: null,
   };
@@ -184,6 +186,11 @@ export function createAssignFlow(options: {
       await options.onJobCreated?.();
       if (!draft.assignTo) return outcome;
       pending = { jobId: draft.id, techId: draft.assignTo.id };
+      return assign(false);
+    },
+    /** A job that is made already, to this person. */
+    take(job: { jobId: string; techId: string }): Promise<AssignOutcome> {
+      pending = job;
       return assign(false);
     },
     assignAnyway: () => assign(true),

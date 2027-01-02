@@ -1,17 +1,18 @@
-// Who the job is for in the new look: phone, name and address as fields of their own, in any order (B998), with the
-// customers who fit under them, then a card with what the business knows of the one who is picked.
-import { isTooShortToAsk } from "@jovi/shared";
-import { ChoiceChips, FormNote, GroupCard, ListRow, RowButton, space } from "@jovi/ui";
-import { useEffect, useState } from "react";
-import { StyleSheet, View } from "react-native";
+// Who the job is for, in the new look (B1033, design/v4/servlex-look/new-job-and-who-goes): phone, name and address
+// as rows of one group, in any order. Who fits lies over the page, and the one line under the group says what the
+// business knows of them, so nothing ever moves.
+import { isOddPhone, isTooShortToAsk } from "@jovi/shared";
+import { ChoiceChips, DropList, FieldGroup, FieldRow, FormNote, ListRow, space } from "@jovi/ui";
+import { useEffect, useRef, useState } from "react";
+import { Keyboard, StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
-import type { AddressRow } from "../address-suggest";
 import { customerNote } from "../customer-chip";
-import { customerTitle, findLine, latestThatFit } from "../customer-search";
-import { type NewJobDraft, withStreet } from "../form";
+import { customerTitle, findLine, latestThatFit, phoneFieldText } from "../customer-search";
+import { lookupPhone, type NewJobDraft } from "../form";
 import type { NewJobForm } from "../hooks/use-new-job";
-import type { CustomerFields } from "./CustomerRows";
-import { AddressCard, isPickingAddress, NewCustomer } from "./NewCustomer";
+import { phoneTrouble } from "../page";
+import type { CustomerFields, FieldRef } from "./CustomerRows";
+import { useAddress } from "./NewCustomer";
 
 type Props = { form: NewJobForm; draft: NewJobDraft; fields: CustomerFields };
 
@@ -35,18 +36,16 @@ function foundFor({ draft, latest, matches }: NewJobForm) {
   };
 }
 
-/** Which part shows: the three fields, or the card of who was found; and whether the rest of the job waits. */
-export function useWhoPart(form: NewJobForm) {
-  const { draft, customer, canSeeCustomers, isNewCustomer, isLookingUp, latest } = form;
+/** Who fits what is typed, until one is picked or it is somebody new. */
+function useFound(form: NewJobForm) {
+  const { draft, customer, canSeeCustomers, isNewCustomer, isLookingUp } = form;
   // Said by a press stays; found by a number goes with that number.
   const [asNew, setNew] = useState<"said" | "found" | null>(null);
-  const isNew = asNew !== null;
   const [isPicked, setPicked] = useState(false);
   const isBlank = !draft?.phone && !draft?.customerName && !draft?.street;
-  // Just picked: the card stands before the rest of them is read.
-  const isKnown = Boolean(customer?.name) || (isPicked && isLookingUp);
-  // Theirs are read by the number: without a name the card would have nothing to say.
-  const hasNobody = !isKnown && (isNewCustomer || customer !== null);
+  // Just picked: the list goes before the rest of them is read.
+  const isKnown = customer !== null || (isPicked && isLookingUp);
+  const hasNobody = !isKnown && isNewCustomer;
   const isAbroad = draft?.phone.startsWith("+") === true;
   useEffect(() => {
     if (!hasNobody) {
@@ -58,77 +57,146 @@ export function useWhoPart(form: NewJobForm) {
   }, [hasNobody, isAbroad]);
   // Emptied: it starts again.
   useEffect(() => {
-    if (isBlank) setNew(null);
+    if (!isBlank) return;
+    setNew(null);
+    setPicked(false);
   }, [isBlank]);
-  const isOver = isNew || isKnown || !canSeeCustomers;
-  const found = isOver || isBlank ? null : foundFor(form);
+  const isOver = asNew !== null || isKnown || !canSeeCustomers || isBlank;
+  const found = isOver ? null : foundFor(form);
   return {
-    part: isKnown ? ("known" as const) : ("fields" as const),
+    isBlank,
     found: found && found.shown.length > 0 ? found : null,
-    /** In a row to press. They stay while more is typed and for someone new, so nothing under them moves. */
-    latest: isKnown || !canSeeCustomers ? [] : latest,
-    keepsLatestRoom: !isKnown && form.isLatestLoading,
-    isNew,
+    isNew: asNew !== null,
+    sayNew: () => setNew("said"),
     pick: (one: NewJobForm["latest"][number]) => {
       setPicked(true);
       form.addresses.close();
       form.pickCustomer(one);
+      Keyboard.dismiss();
     },
-    someoneElse: () => {
-      // Suggestions left open would keep the rest of the next customer's job closed.
+    /** The number is emptied: the next one may be somebody else's. */
+    clear: () => {
       form.addresses.close();
       form.clearCustomer();
-      form.edit((current) => withStreet(current, ""), ["address"]);
       setPicked(false);
       setNew(null);
     },
-    sayNew: () => setNew("said"),
   };
 }
 
-export type WhoPart = ReturnType<typeof useWhoPart>;
+type Who = ReturnType<typeof useFound>;
 
-export function WhoIsIt({ form, draft, fields, who }: Props & { who: WhoPart }) {
-  if (who.part === "known") {
-    return <Known form={form} draft={draft} fields={fields} onChange={who.someoneElse} />;
-  }
+export function WhoIsIt({ form, draft, fields }: Props) {
+  const who = useFound(form);
+  const { errors, customer } = form;
+  const name = useRef<FieldRef>(null);
+  const [isTypingPhone, setTypingPhone] = useState(false);
+  const isNamed = draft.customerName !== "";
+  const { found, isNew } = who;
+  // A phone's number pad has no Next key: somebody new goes on to what is still to be said.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only once they turn out to be new
+  useEffect(() => {
+    if (!isNew) return;
+    if (lookupPhone(draft.phone) === null) fields.phone.current?.focus();
+    else if (!isNamed) name.current?.focus();
+    else if (draft.street === "") fields.address.current?.focus();
+  }, [isNew]);
+  const address = useAddress({
+    form,
+    draft,
+    input: fields.address,
+    found:
+      found?.by === "address"
+        ? { rows: <Found form={form} who={who} />, onNobody: who.sayNew }
+        : null,
+    isInGroup: true,
+  });
+  const under = (field: "phone" | "name") =>
+    found?.by === field ? (
+      <DropList key={`${field}-found`} isInGroup>
+        <Found form={form} who={who} />
+      </DropList>
+    ) : null;
+  const phoneError = isTypingPhone ? undefined : (phoneTrouble(draft.phone) ?? errors.phone);
   return (
-    <>
-      <NewCustomer
-        form={form}
-        draft={draft}
-        fields={fields}
-        isAsked={who.isNew}
-        found={
-          who.found && {
-            by: who.found.by,
-            rows: <Found form={form} who={who} />,
-            onNobody: who.sayNew,
+    <View style={styles.part}>
+      <FieldGroup>
+        <FieldRow
+          key="phone"
+          ref={fields.phone}
+          icon="phone"
+          label={t("newJob.phone")}
+          value={draft.phone}
+          onChangeText={(text) =>
+            text === "" && customer ? who.clear() : form.typePhone(phoneFieldText(text))
           }
-        }
-      />
-      {who.latest.length > 0 ? (
-        <ChoiceChips
-          label={t("newJob.lately")}
-          choices={who.latest.map((one) => {
-            const label = customerTitle(one);
-            return { value: one.id, label, avatar: label };
-          })}
-          picked={null}
-          onPick={(id) => {
-            const one = who.latest.find((customer) => customer.id === id);
-            if (one) who.pick(one);
-          }}
-          oneLine
+          onFocus={() => setTypingPhone(true)}
+          onBlur={() => setTypingPhone(false)}
+          error={phoneError}
+          // Typing over a known customer's number is how somebody else is said.
+          selectTextOnFocus={customer !== null}
+          keyboardType="phone-pad"
+          textContentType="telephoneNumber"
+          ltr
         />
-      ) : who.keepsLatestRoom ? (
-        <View style={styles.lately} />
-      ) : null}
-    </>
+        {under("phone")}
+        <FieldRow
+          key="name"
+          ref={name}
+          icon="user"
+          label={t("newJob.name")}
+          value={draft.customerName}
+          onChangeText={(value) => form.update("customerName", value)}
+          error={errors.customerName}
+          textContentType="name"
+          autoCapitalize="words"
+        />
+        {under("name")}
+        <FieldRow
+          key="address"
+          {...address.row}
+          icon="map"
+          {...(address.isAsked && { usual: t("newJob.address.which") })}
+        />
+        {address.list}
+      </FieldGroup>
+      <UnderLine form={form} draft={draft} who={who} addressHint={address.hint} />
+    </View>
   );
 }
 
-function Found({ form, who }: { form: NewJobForm; who: WhoPart }) {
+/** One line of one height: the latest customers to press, or what is known of this one. */
+function UnderLine({
+  form,
+  draft,
+  who,
+  addressHint,
+}: Omit<Props, "fields"> & { who: Who; addressHint: string | undefined }) {
+  const { customer, latest, canSeeCustomers, isNewCustomer } = form;
+  if (who.isBlank && canSeeCustomers && latest.length > 0) {
+    return (
+      <ChoiceChips
+        label={t("newJob.lately")}
+        hideLabel
+        choices={latest.map((one) => {
+          const label = customerTitle(one);
+          return { value: one.id, label, avatar: label };
+        })}
+        picked={null}
+        onPick={(id) => {
+          const one = latest.find((known) => known.id === id);
+          if (one) who.pick(one);
+        }}
+        oneLine
+      />
+    );
+  }
+  const known = customer ? customerNote(customer) : isNewCustomer ? t("newJob.newCustomer") : null;
+  const line = isOddPhone(draft.phone) ? t("newJob.phone.odd") : (addressHint ?? known);
+  return <View style={styles.line}>{line ? <FormNote>{line}</FormNote> : null}</View>;
+}
+
+function Found({ form, who }: { form: NewJobForm; who: Who }) {
   const { found } = who;
   if (!found) return null;
   const { typed, shown, by } = found;
@@ -166,58 +234,10 @@ function Found({ form, who }: { form: NewJobForm; who: WhoPart }) {
   );
 }
 
-function Known({ form, draft, fields, onChange }: Props & { onChange: () => void }) {
-  const { customer, errors, addresses } = form;
-  const [isChanging, setChanging] = useState(false);
-  // None filled in means several to pick from, and a problem is said at the field.
-  const isField =
-    isChanging ||
-    errors.address !== undefined ||
-    isPickingAddress(form) ||
-    (customer !== null && draft.street === "");
-  const past =
-    customer && (customer.pastJobCount === 0 ? t("newJob.found.new") : customerNote(customer));
-  // Once touched it stays a field: it must not go away under the person's hands.
-  const kept = {
-    ...form,
-    typeStreet: (text: string) => {
-      setChanging(true);
-      form.typeStreet(text);
-    },
-    addresses: {
-      ...addresses,
-      pick: (row: AddressRow) => {
-        setChanging(true);
-        return addresses.pick(row);
-      },
-    },
-  };
-  return (
-    <View style={styles.part}>
-      <GroupCard>
-        <ListRow
-          title={draft.customerName}
-          avatar={draft.customerName}
-          line={[draft.phone, isField ? "" : draft.street, past].filter(Boolean).join("\n")}
-          end={
-            // First the address, as the customer is mostly the right one; then somebody else.
-            <RowButton
-              {...(!isField && { "aria-label": t("newJob.find.changeAddress") })}
-              onPress={isField ? onChange : () => setChanging(true)}
-            >
-              {t(isField ? "newJob.find.someoneElse" : "newJob.change")}
-            </RowButton>
-          }
-        />
-      </GroupCard>
-      {isField ? <AddressCard form={kept} draft={draft} input={fields.address} /> : null}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
+  // Over the rest of the page, for the lists that lie on it.
   part: { gap: space.sm, zIndex: 1 },
-  // The title, the gap and a line of chips.
-  lately: { height: 74 },
+  // As high as the pills that stand here first.
+  line: { minHeight: 44, paddingHorizontal: space.md, justifyContent: "center" },
   more: { padding: space.md },
 });
