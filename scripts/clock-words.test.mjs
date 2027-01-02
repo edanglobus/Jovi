@@ -7,7 +7,8 @@ import { join, resolve } from "node:path";
 import { test } from "node:test";
 
 const root = resolve(import.meta.dirname, "..");
-const OWN_CLOCK = /\btimeStyle:|\bhour: "(?:numeric|2-digit)"|\btoLocaleTimeString\(/;
+const OWN_CLOCK =
+  /\b(?:timeStyle|hour12|hourCycle):|\bhour: "(?:numeric|2-digit)"|\btoLocaleTimeString\(/;
 
 test("Given the code of the web and the phone, then no file words a clock itself: times come from formatTime, formatDate or hourText of @jovi/shared", () => {
   const files = execFileSync("git", ["ls-files", "apps/web/src", "apps/mobile/src"], {
