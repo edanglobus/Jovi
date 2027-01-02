@@ -5,7 +5,7 @@
 // - the form is the panel itself: a header button "Omar Haddad #<n>" is the Back link
 // - "Customer paid" labels an input; methods and who has the money are radios
 // - the Parts and Photo rows are a title with its button (Add, Edit, Change, Remove) beside it
-// - a part: "Add a part", inputs "Part name" and "Price for one", a radio with the tech's name in it
+// - a part: "Add a part", inputs "Part name" and "Cost of one", a radio with the tech's name in it
 //   for "the tech paid" (the business is picked at the start), "Add to this job"; then "One more",
 //   "One less" and "Remove" on its line (the phone's words)
 // - the footer has "Cancel" and "Close job ..."
@@ -261,7 +261,7 @@ export async function addPart(
   await openParts();
   await press(inPanel("Add a part"));
   await fill("Part name", name);
-  await fill("Price for one", price);
+  await fill("Cost of one", price);
   if (paidBy === "tech") {
     await press(radios().findLast((one) => /Dani/.test(words(one)) && !/has it/.test(words(one))));
   }

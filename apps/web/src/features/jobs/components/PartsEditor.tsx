@@ -131,6 +131,7 @@ function AddPart({ close, part }: { close: CloseJobView; part: TypedPart }) {
       />
       <Input
         label={t("jobs.close.partPrice")}
+        hint={t("jobs.close.partPriceHint")}
         start="$"
         inputMode="decimal"
         autoComplete="off"

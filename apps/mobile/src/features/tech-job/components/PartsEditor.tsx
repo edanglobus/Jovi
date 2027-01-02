@@ -154,6 +154,7 @@ function AddPart({
       />
       <Input
         label={t("close.partPrice")}
+        hint={t("close.partPriceHint")}
         value={part.price}
         disabled={disabled}
         inputMode="decimal"

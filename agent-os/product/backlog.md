@@ -902,6 +902,18 @@ Rules for editing this file:
 - A new item found while building goes at the bottom as `ready` with its Needs, never above
   items already listed. Product changes are Edan's call
 
+## Service fee and two part prices (B1007 to B1011)
+
+Edan, 2027-01-02. B1008 to B1011 wait for Edan's yes to pictures 73 to 77 and who gets the fee.
+
+| ID    | Slice                                                                                                            | Feature         | Needs | Status  | Blocked on                                                 |
+| ----- | ---------------------------------------------------------------------------------------------------------------- | --------------- | ----- | ------- | ---------------------------------------------------------- |
+| B1007 | The price field of a part says it is the cost and that the customer doesn't see it, web and phone                | F4, Web, Mobile | B993  | done    | agent-os/specs/2027-01-02-0230-service-fee-and-part-prices |
+| B1008 | Service fee and a part's customer price: contract, migration and close; the cost goes back, the extra is split   | F4, F5          | B1007 | blocked | Edan's yes to pictures 73 to 77. Money review              |
+| B1009 | Receipt page, its email and the invoice draft list the fee and the parts at the customer's price, never the cost | F6, F16         | B1008 | blocked | Edan's yes to pictures 73 to 77. Security review           |
+| B1010 | Service fee and two part prices on the phone: closing a job, and the Money tab in two groups                     | F4, Mobile      | B1008 | blocked | Edan's yes to pictures 73 to 77                            |
+| B1011 | Service fee and two part prices on the web: closing a job, and the Money tab in two groups                       | F4, Web         | B1008 | blocked | Edan's yes to pictures 73 to 77                            |
+
 ## Job sources, tips, customer places and codes (B981 to B990)
 
 Edan approved the screens on 2027-01-01. Not for autopilot before the new look is released (B920). Each group starts with its own spec.
