@@ -1,6 +1,16 @@
 # Acceptance: pass a job to another business
 
-## The first time
+## Connecting first (Edan, 2027-01-02, B1038)
+
+- [ ] Given two businesses that are not connected, when one sends the other a job, then 404 and nothing tells that the other exists
+- [ ] Given an invite, when the other side accepts it, then both see each other as connected, with the usual split
+- [ ] Given an invite that was declined, ended or used, when it is accepted, then it is refused
+- [ ] Given a caller without `team.manage`, when they invite, accept or end, then 403
+- [ ] Given either side ends it, when a job is sent, then it is refused, and open jobs and the balance stay
+- [ ] Given a split changed for one job, when the next job is sent, then it has the usual split
+- [ ] Given a service fee on a passed job, when it is closed, then it is split like the rest
+
+## The first time (before 2027-01-02; the way in is now Connecting first)
 
 - [ ] Given a job accepted by link, when Send one of your techs is pressed, then the web app opens with a one-time code and no job fact in the address
 - [ ] Given the code, when it is used twice, after 30 minutes or from a page another browser accepted, then it is refused and the job stays on the page

@@ -62,6 +62,8 @@ Approved later: `sources-tips-places/` (2027-01-01) has job sources, tips, custo
 `customer-filters/` (2027-01-02) has the filters and the sort of Customers, web and phone (B1002).
 `service-fee/` (2027-01-02) has the service fee, a part's two prices and the receipt without "Done by" (B1008 to B1012).
 
+`new-job-and-who-goes/` (2027-01-02) has New job and Who goes, web and phone (B1033 to B1037, not built). It replaces New job in picture 1.
+
 `round-10/` (2027-01-02) has the before and after pictures 60 to 68 of the built app, web and phone (B1013 to B1020).
 
 ## Rules
