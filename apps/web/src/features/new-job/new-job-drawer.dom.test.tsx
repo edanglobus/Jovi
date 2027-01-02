@@ -362,7 +362,7 @@ describe("F1 Create a job", () => {
 
     expect((input("customerName") as HTMLInputElement).value).toBe("Maria Lopez");
     expect((input("address") as HTMLInputElement).value).toBe(maria.lastAddress);
-    expect(clean(drawer())).toContain("3 past jobs, last $180.00");
+    expect(clean(drawer())).toContain("3 past jobs, last $180");
     expect(clean(drawer())).toContain("Same as last time");
     expect(bodyOf("lookupCustomer")).toEqual({ businessId: A, phone: "+17185550142" });
   });

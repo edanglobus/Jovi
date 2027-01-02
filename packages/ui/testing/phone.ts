@@ -7,15 +7,19 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 type AnyProps = Record<string, unknown>;
 
 /**
- * react-native-web drops `className` and `accessibilityHint`. This keeps them as `data-class` and
- * `data-hint`, so a test can see what the phone gets. For `vi.mock("react-native", ...)`.
+ * react-native-web drops `className` and `accessibilityHint`, and hides `numberOfLines` in a style. This keeps
+ * them as `data-class`, `data-hint` and `data-lines`, so a test can see what the phone gets. For `vi.mock("react-native", ...)`.
  */
 export function keepPhoneProps<T extends object>(reactNative: T): T {
   const real = reactNative as Record<string, React.ElementType>;
   const keep = (name: string) => (props: AnyProps) =>
     createElement(real[name] as React.ElementType, {
       ...props,
-      dataSet: { class: props.className, hint: props.accessibilityHint },
+      dataSet: {
+        class: props.className,
+        hint: props.accessibilityHint,
+        lines: props.numberOfLines,
+      },
     });
   return {
     ...reactNative,

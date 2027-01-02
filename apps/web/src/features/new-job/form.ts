@@ -462,13 +462,15 @@ const isCustomersAddress = (draft: NewJobDraft, customer: CustomerLookup | null)
 export const isKnownAddress = (draft: NewJobDraft, customer: CustomerLookup | null): boolean =>
   draft.picked !== null || isCustomersAddress(draft, customer);
 
-/** Under the phone: "4 past jobs, last $185.00", the count alone, or "New customer". */
+/** Under the phone: "4 past jobs, last $185", the count alone, or "New customer". */
 export function foundLine({ pastJobCount, lastJobAmountCents }: CustomerLookup): string {
   if (pastJobCount === 0) return t("newJob.found.new");
   const jobs = t("newJob.found.jobs", { count: pastJobCount });
-  return lastJobAmountCents === null
-    ? jobs
-    : t("newJob.found.last", { jobs, amount: formatMoney(lastJobAmountCents as Cents) });
+  if (lastJobAmountCents === null) return jobs;
+  const amount = formatMoney(lastJobAmountCents as Cents, undefined, undefined, {
+    trimZeroCents: true,
+  });
+  return t("newJob.found.last", { jobs, amount });
 }
 
 /** "$95 to $185" for the line under Price, when the job type has a range; else "". */

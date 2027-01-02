@@ -3,7 +3,7 @@
 import { ContextMenu, type LineBox, type MenuItem } from "@jovi/ui/web";
 import { type ReactElement, useState } from "react";
 import { t } from "../../../i18n";
-import { jobRowId, nameButton } from "../hooks/use-focus-on-moved";
+import { jobRowId } from "../hooks/use-focus-on-moved";
 import type { ListRow } from "../list-look";
 
 export interface JobMenuProps {
@@ -99,7 +99,7 @@ export function JobMenu({ children, ...props }: JobMenuProps & { children: React
         const box = line.querySelector("[data-box]");
         const hasBox = box !== null && getComputedStyle(box).display !== "none";
         setAsked({ row: pressedRow, hasBox });
-        return nameButton(line);
+        return line.querySelector<HTMLElement>('button:not([role="checkbox"])');
       }}
     >
       {children}

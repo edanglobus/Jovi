@@ -9,10 +9,10 @@ import { rowPress } from "./row-press";
 import { Tooltip } from "./Tooltip";
 
 const COLUMNS =
-  "@min-[840px]:grid-cols-[24px_84px_minmax(0,1.1fr)_minmax(0,1.25fr)_146px_112px_80px_112px]";
+  "@min-[840px]:grid-cols-[84px_minmax(0,1.1fr)_minmax(0,1.25fr)_146px_112px_80px_112px]";
 /** The same after a box to choose the line with. Only on one line: a phone has no room for it. */
 const BOX_COLUMNS =
-  "@min-[840px]:grid-cols-[24px_24px_84px_minmax(0,1.1fr)_minmax(0,1.25fr)_146px_112px_80px_112px]";
+  "@min-[840px]:grid-cols-[24px_84px_minmax(0,1.1fr)_minmax(0,1.25fr)_146px_112px_80px_112px]";
 
 /** The box a line is chosen with. */
 export type LineBox = {
@@ -38,6 +38,22 @@ const BoxCell = ({ box }: { box: LineBox | null }) => (
   </span>
 );
 
+/** Room at the start of a line for its dots, and of the head over it. A touch screen has no dots, so no room. */
+const DOTS_ROOM = "[@media(hover:hover)]:@min-[840px]:ps-8";
+
+/**
+ * The dots show only under the mouse, from the keyboard, or while their menu is open: on every line they make the
+ * list busy. On two lines they stand under the time. A touch screen has none: the open job has the same actions.
+ */
+const Dots = ({ children }: { children: ReactNode }) => (
+  <span
+    data-more=""
+    className="col-start-1 row-start-2 -my-1.5 -ms-1 hidden items-center justify-self-start opacity-0 has-focus-visible:opacity-100 has-data-popup-open:opacity-100 [@media(hover:hover)]:flex [@media(hover:hover)]:group-hover/line:opacity-100 @min-[840px]:absolute @min-[840px]:col-start-auto @min-[840px]:row-start-auto @min-[840px]:inset-y-0 @min-[840px]:start-0 @min-[840px]:m-0"
+  >
+    {children}
+  </span>
+);
+
 export type JobListLineProps = {
   id?: string | undefined;
   time: string;
@@ -51,7 +67,7 @@ export type JobListLineProps = {
   price?: string | null | undefined;
   /** How it was paid: a PaidMark, or a button. */
   paid?: ReactNode;
-  /** What else can be done with it, behind three dots at its start (B1027): a Menu. */
+  /** What else can be done with it, behind three dots that show under the mouse (B1027): a Menu. */
   menu?: ReactNode;
   /** Left out: no line of the list can be chosen. */
   box?: LineBox | null | undefined;
@@ -85,9 +101,10 @@ export function JobListLine({
       onClick={rowPress(onOpen)}
       aria-busy={isMoving || undefined}
       className={cn(
-        "-mx-2 my-0 box-border grid cursor-pointer list-none grid-cols-[72px_minmax(0,1fr)_112px] items-center gap-x-3 gap-y-1.5 border-0 border-b border-solid border-border-default px-2 py-2 font-sans text-body-small text-text-primary transition-opacity motion-reduce:transition-none",
+        "group/line relative -mx-2 my-0 box-border grid cursor-pointer list-none grid-cols-[72px_minmax(0,1fr)_112px] items-center gap-x-3 gap-y-1.5 border-0 border-b border-solid border-border-default px-2 py-2 font-sans text-body-small text-text-primary transition-opacity motion-reduce:transition-none",
         "@min-[480px]:grid-cols-[72px_minmax(0,1fr)_146px_112px] @min-[840px]:min-h-11 @min-[840px]:py-1",
         box === undefined ? COLUMNS : BOX_COLUMNS,
+        DOTS_ROOM,
         isOpen
           ? "rounded-control bg-bg-brand-selected"
           : box?.isOn
@@ -96,16 +113,10 @@ export function JobListLine({
         isMoving && "opacity-50",
       )}
     >
-      <span
-        data-more=""
-        // On two lines they stand under the time, which has the room.
-        className="col-start-1 row-start-2 -my-1.5 -ms-1 flex justify-self-start @min-[840px]:col-start-auto @min-[840px]:row-auto @min-[840px]:m-0 @min-[840px]:justify-self-center"
-      >
-        {menu}
-      </span>
       {box === undefined ? null : <BoxCell box={box} />}
       <span className="whitespace-nowrap tabular-nums">{time}</span>
       <JobName title={title} isOpen={isOpen} onOpen={onOpen} />
+      {menu ? <Dots>{menu}</Dots> : null}
       <Tooltip words={line ?? ""} onlyIfCut>
         <span className="order-2 col-start-2 min-w-0 truncate text-text-secondary @min-[840px]:order-none @min-[840px]:col-start-auto">
           {line}
@@ -156,10 +167,9 @@ export function JobListHead({ labels, box }: JobListHeadProps) {
         // It stays under the page's top, over the lines and their marks.
         "wide:sticky wide:top-(--page-top) wide:z-10 wide:-mx-2 wide:bg-(--page-fill,var(--color-bg-page)) wide:px-2 wide:py-1.5 pictured:[--page-fill:var(--color-bg-surface)]",
         box === undefined ? COLUMNS : BOX_COLUMNS,
+        DOTS_ROOM,
       )}
     >
-      {/* The place of the dots. */}
-      <span aria-hidden="true" />
       {box === undefined ? null : <BoxCell box={box} />}
       {labels.map((label, index) => (
         <span

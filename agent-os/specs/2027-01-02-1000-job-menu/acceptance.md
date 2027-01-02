@@ -2,10 +2,12 @@
 
 ## Web, rows of Jobs (B1027)
 
-- Given a job of the list, when the three dots at its start are pressed, then the menu has Open, Assign or Change tech, Mark paid, Copy the address and
+- Given a job of the list, when its three dots are pressed, then the menu has Open, Assign or Change tech, Mark paid, Copy the address and
   Cancel this job, each only when the right button's menu has it, and the job itself does not open
 - Given Cancel this job from the dots, then it asks why first, and after Keep it the keyboard is back on the dots
-- Given the list beside an open job, then the dots stand under the time, and no part is pushed out
+- Given the list at rest, then no dots; given the mouse is over a row, the keyboard is on its dots, or their
+  menu is open, then that row has them at its start (on two lines: under the time), and nothing else moves
+- Given a touch screen, then the list has no dots and no room for them, and the open job has the same actions
 - Given the old look or a phone's window, then there are no dots
 
 ## Phone, the owner's open job (B1028)

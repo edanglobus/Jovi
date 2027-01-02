@@ -14,12 +14,15 @@ export function BackWords({ label, onPress, disabled = false }: BackWordsProps) 
       disabled={disabled}
       aria-disabled={disabled}
       onPress={onPress}
-      className="-ms-1 min-h-11 flex-row items-center gap-1 self-start pe-3"
+      className="-ms-1 min-h-11 flex-row items-center gap-1 shrink self-start pe-3"
     >
       <View aria-hidden>
         <Icon name="chevron-back" size={20} color={text.link} />
       </View>
-      <Text className="font-sans text-body text-text-link">{label}</Text>
+      {/* One line: a customer's name may be long. */}
+      <Text numberOfLines={1} className="shrink font-sans text-body text-text-link">
+        {label}
+      </Text>
     </DimmingPressable>
   );
 }
