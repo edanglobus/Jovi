@@ -1445,6 +1445,7 @@ export {
   openJobMoney,
   TECH_SHARE_ROW,
 } from "./open-job-money";
+export { type OtherAmount, turnedAmount } from "./other-amount";
 export {
   type DayJob,
   type DayNow,

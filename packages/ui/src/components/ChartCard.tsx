@@ -1,8 +1,12 @@
 // Phone ChartCard (design/v4/insights/phone-my-month.png): a card with a title in words and one chart.
-import type { ReactNode } from "react";
-import { Text, View } from "react-native";
+
+import { type OtherAmount, turnedAmount } from "@jovi/shared";
+import { type ReactNode, useState } from "react";
+import { Pressable, Text, View } from "react-native";
 import { useNewGroups } from "../group-look";
+import { useColors } from "../look";
 import { LINE_SHADOW } from "../shadows";
+import { Icon } from "./Icon";
 
 export type ChartCardProps = {
   title: string;
@@ -14,6 +18,8 @@ export type ChartCardProps = {
   tint?: boolean;
   /** The tinted card's title is a big amount; off, it is a sentence. */
   amount?: boolean;
+  /** A press on the big amount turns it, and the topic, into this, and back. */
+  other?: OtherAmount | undefined;
   children?: ReactNode;
 };
 
@@ -26,28 +32,46 @@ const NEW_AMOUNT =
 const LINE = "mt-1 font-sans text-body font-[500] text-text-primary";
 const NEW_LINE = "font-sans text-body-small text-text-tertiary";
 
-function Head({ title, topic, line, tint, amount }: Omit<ChartCardProps, "children">) {
+function Head({ title, topic, line, tint, amount, other }: Omit<ChartCardProps, "children">) {
+  const colors = useColors();
   const isNew = useNewGroups();
   const isAmount = tint && amount;
   const bigAmount = isNew ? NEW_AMOUNT : AMOUNT;
+  const [isOther, setOther] = useState(false);
+  const shown = turnedAmount({ label: topic ?? "", value: title, line, other }, isOther);
+  const words = (
+    <Text
+      role="heading"
+      // A big amount shrinks to its one line; a sentence wraps.
+      {...(isAmount && { adjustsFontSizeToFit: true, numberOfLines: 1 })}
+      className={isAmount ? `${bigAmount} shrink` : TITLE}
+    >
+      {shown.value}
+    </Text>
+  );
   return (
     <View>
-      {topic ? (
+      {shown.label ? (
         <Text
           className={`font-sans text-text-secondary ${tint && !isNew ? "text-body" : "text-body-small font-[500]"}`}
         >
-          {topic}
+          {shown.label}
         </Text>
       ) : null}
-      <Text
-        role="heading"
-        // A big amount shrinks to its one line; a sentence wraps.
-        {...(isAmount && { adjustsFontSizeToFit: true, numberOfLines: 1 })}
-        className={isAmount ? bigAmount : TITLE}
-      >
-        {title}
-      </Text>
-      {line ? <Text className={isNew && tint ? NEW_LINE : LINE}>{line}</Text> : null}
+      {shown.spoken ? (
+        <Pressable
+          role="button"
+          accessibilityLabel={shown.spoken}
+          onPress={() => setOther(!isOther)}
+          className="max-w-full flex-row items-center gap-2 self-start active:opacity-60"
+        >
+          {words}
+          <Icon name="swap" size={18} color={colors.text.link} />
+        </Pressable>
+      ) : (
+        words
+      )}
+      {shown.line ? <Text className={isNew && tint ? NEW_LINE : LINE}>{shown.line}</Text> : null}
     </View>
   );
 }

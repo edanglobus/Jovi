@@ -1,6 +1,7 @@
 // The web door's Icon: Lucide behind the shared name map. Each icon comes from its own file, so
 // only mapped icons ship (names.test.ts builds this file and counts them).
 import type { LucideIcon } from "lucide-react";
+import ArrowLeftRight from "lucide-react/icons/arrow-left-right";
 import ArrowUpRight from "lucide-react/icons/arrow-up-right";
 import Bell from "lucide-react/icons/bell";
 import Bookmark from "lucide-react/icons/bookmark";
@@ -88,6 +89,7 @@ const GLYPHS: Record<IconName, LucideIcon> = {
   link: Link,
   clock: Clock,
   copy: Copy,
+  swap: ArrowLeftRight,
 };
 
 /** Decorative: the button or text next to it carries the meaning. Takes the text color. */

@@ -30,7 +30,13 @@ export function OwnerCards({ body, toActOn, onReadAgain }: OwnerCardsProps) {
   return (
     <>
       {stale ? <FormNote announce>{stale}</FormNote> : null}
-      <ChartCard tint topic={kept.topic} title={kept.title} line={kept.line ?? undefined}>
+      <ChartCard
+        tint
+        topic={kept.topic}
+        title={kept.title}
+        line={kept.line ?? undefined}
+        other={kept.other}
+      >
         <RunningChart {...kept.chart} />
       </ChartCard>
       {numbers ? <StatStrip items={numbers} /> : null}

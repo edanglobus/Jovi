@@ -9,6 +9,7 @@ import { type DayTools, dayMoneyText, dayTech, dayTypeAndPlace } from "./day-car
 import { formatDate, formatTime } from "./format/date";
 import { shortAddress } from "./format/short-address";
 import { STEP_LOOK, type StepColor, type StepLook } from "./job-steps";
+import type { OtherAmount } from "./other-amount";
 import type { DayJob, DayStep, OwnerDay } from "./owner-day";
 import { paidCents } from "./tax";
 
@@ -62,6 +63,8 @@ export interface DayNumberWords {
   label: string;
   value: string;
   isTheirs?: boolean;
+  /** What a press turns it into, and back. */
+  other?: OtherAmount;
 }
 
 /**
@@ -94,14 +97,26 @@ export function dayNumbers(
   board: Pick<Board, "totals" | "revenueCents">,
   { t }: Pick<DayTools, "t">,
 ): DayNumberWords[] {
-  const { leftCents } = board.totals;
+  const { leftCents, leftWithTaxCents } = board.totals;
+  // With no tax both are the same, so there is nothing to see.
+  const hasTax = typeof leftWithTaxCents === "number" && leftWithTaxCents !== leftCents;
+  const withTax = hasTax
+    ? {
+        other: {
+          label: t("day.money.leftWithTax"),
+          value: shortMoney(leftWithTaxCents),
+          see: t("day.money.seeWithTax"),
+          back: t("day.money.seeWithoutTax"),
+        },
+      }
+    : {};
   const paid = paidOf(board);
   return [
     { label: t("day.money.booked"), value: shortMoney(bookedOf(board.totals)) },
     ...(paid === null ? [] : [{ label: t("day.money.paid"), value: shortMoney(paid) }]),
     ...(leftCents === null
       ? []
-      : [{ label: t("day.money.left"), value: shortMoney(leftCents), isTheirs: true }]),
+      : [{ label: t("day.money.left"), value: shortMoney(leftCents), isTheirs: true, ...withTax }]),
   ];
 }
 

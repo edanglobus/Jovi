@@ -45,6 +45,7 @@ export const ICONS = {
   link: { lucide: "link" },
   clock: { lucide: "clock" },
   copy: { lucide: "copy" },
+  swap: { lucide: "arrow-left-right" },
 } as const satisfies Record<string, { lucide: string; mirror?: true }>;
 
 export type IconName = keyof typeof ICONS;

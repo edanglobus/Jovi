@@ -68,4 +68,7 @@
 - [x] Given the web, then the blue card says the same
 - [x] Given tax, then the amount before it is not shown on Today (pictures 70 to 72 were turned down; Edan, 2027-01-02:
       "leave the tax thing")
+- [x] Given tax, when "Left for you" (Today) or "You kept" (Insights) is pressed, then it is the amount with the tax and its
+      name says "with tax"; a second press goes back. Nothing to press with no tax. Without the part a tech gets of it.
+      The graph and the shares stay before tax (Edan: "just make the ability to see the profit including the tax also")
 - [x] Given $10,000 or more, then the phone's low card leaves the cents out, so each amount stays on one line

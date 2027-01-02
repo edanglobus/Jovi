@@ -172,6 +172,22 @@ describe("the shared words and rules of Insights", () => {
     expect(text(words.areasCard(insights))).toMatch(/What you kept, by area.*No area/s);
   });
 
+  // Spec: agent-os/specs/2027-01-02-0000-iphone-test-notes (B1004)
+  it("Given tax, then the kept money can be seen with it; not with no tax, for one tech, or when it is not known", () => {
+    const otherOf = (own: Parameters<typeof answer>[0]) => wordsOf().keptCard(answer(own)).other;
+
+    expect(otherOf({ keptWithTaxCents: 124_200, expectedWithTaxCents: 146_000 })).toEqual({
+      label: "You kept this month, with tax",
+      value: "$1242",
+      see: "See it with tax",
+      back: "See it without tax",
+      // The expected amount has its tax too, or the month would end with less than it has.
+      line: expect.stringMatching(/^About \$1460 by December 31/),
+    });
+    expect(otherOf({ keptWithTaxCents: 110_000 })).toBeUndefined();
+    expect(otherOf({ keptWithTaxCents: null })).toBeUndefined();
+  });
+
   it("Given a month of only imported jobs, then who took the money is Not known, and a type with no known money too (B856)", () => {
     const words = wordsOf();
     const { payments, jobTypes } = answer();

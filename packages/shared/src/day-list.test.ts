@@ -148,6 +148,30 @@ describe("Booked", () => {
     expect(dayBooked(totals)).toBe("$325.50");
   });
 
+  it("Given tax, then a press turns what is left into the amount with the tax; with no tax there is nothing to press", () => {
+    const left = (leftWithTaxCents: number) =>
+      dayNumbers(
+        {
+          totals: { bookedCents: 0, leftCents: 24_300, leftWithTaxCents } as Board["totals"],
+          revenueCents: 0,
+        },
+        { t },
+      ).at(-1);
+
+    expect(left(25_575)).toEqual({
+      label: "Left for you",
+      value: "$243",
+      isTheirs: true,
+      other: {
+        label: "Left, with tax",
+        value: "$255.75",
+        see: "See it with tax",
+        back: "See it without tax",
+      },
+    });
+    expect(left(24_300)).not.toHaveProperty("other");
+  });
+
   it("Given $10,000 or more, then the low card leaves the cents out so the amount stays on one line", () => {
     const totals = { bookedCents: 5_287_650, leftCents: 999_950, paidCents: 1_000_000 };
 

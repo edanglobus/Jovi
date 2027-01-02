@@ -1,7 +1,9 @@
 // Web ChartCard (design v4 screens-ledger, insights): a card with a title, a line and one chart.
-import { type ReactElement, type ReactNode, useId } from "react";
+import { type OtherAmount, turnedAmount } from "@jovi/shared";
+import { type ReactElement, type ReactNode, useId, useState } from "react";
 import { cn } from "./cn";
 import { FLAT, LINE_SHADOW } from "./layer";
+import { TurnButton } from "./TurnButton";
 
 export type ChartCardHeadProps = {
   title: string;
@@ -20,6 +22,8 @@ export type ChartCardHeadProps = {
 export type ChartCardProps = Omit<ChartCardHeadProps, "titleId"> & {
   /** The page's one blue card: its title is a big number, its chart reaches the edges. */
   tint?: boolean;
+  /** Of the tinted card: a press on the big number turns it, and the topic, into this, and back. */
+  other?: OtherAmount;
   /** Under a line, at the card's bottom. */
   note?: string;
   /** At the end of the note's row (a TextLink); not on the tinted card. */
@@ -69,8 +73,10 @@ function Note({ note, action }: { note: string | undefined; action: ReactElement
   );
 }
 
-function TintCard({ title, topic, line, note, children }: ChartCardProps) {
+function TintCard({ title, topic, line, note, other, children }: ChartCardProps) {
   const titleId = useId();
+  const [isOther, setOther] = useState(false);
+  const shown = turnedAmount({ label: topic ?? "", value: title, line, other }, isOther);
   return (
     <section
       aria-labelledby={titleId}
@@ -80,14 +86,22 @@ function TintCard({ title, topic, line, note, children }: ChartCardProps) {
       )}
     >
       <div className="p-4 wrap-anywhere @min-[340px]:px-7 @min-[340px]:py-6">
-        {topic ? <p className="m-0 text-body text-text-secondary">{topic}</p> : null}
+        {shown.label ? <p className="m-0 text-body text-text-secondary">{shown.label}</p> : null}
         <h2
           id={titleId}
-          className="m-0 text-[44px] leading-[1.15] font-[600] tracking-[-0.03em] text-text-primary tabular-nums @min-[400px]:text-[60px]"
+          className="relative m-0 w-fit max-w-full text-[44px] leading-[1.15] font-[600] tracking-[-0.03em] text-text-primary tabular-nums @min-[400px]:text-[60px]"
         >
-          {title}
+          {shown.spoken ? (
+            <TurnButton spoken={shown.spoken} onPress={() => setOther(!isOther)} size={18}>
+              {shown.value}
+            </TurnButton>
+          ) : (
+            shown.value
+          )}
         </h2>
-        {line ? <p className="m-0 mt-2 text-body font-[500] text-text-primary">{line}</p> : null}
+        {shown.line ? (
+          <p className="m-0 mt-2 text-body font-[500] text-text-primary">{shown.line}</p>
+        ) : null}
       </div>
       {children}
       {note ? (
@@ -99,7 +113,7 @@ function TintCard({ title, topic, line, note, children }: ChartCardProps) {
   );
 }
 
-function PlainCard({ children, note, noteAction, ...head }: ChartCardProps) {
+function PlainCard({ children, note, noteAction, other: _, ...head }: ChartCardProps) {
   const titleId = useId();
   return (
     <section
