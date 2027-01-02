@@ -13,7 +13,7 @@ import {
 } from "@jovi/shared";
 import { type OutboxDeliverer, REQUEST_DELIVER_MAX } from "../../../platform/outbox";
 import { keptParts, percentOf, splitClose } from "../../ledger";
-import { partsAboveAmount } from "../domain/close-rules";
+import { linesAboveAmount, partsAboveAmount } from "../domain/close-rules";
 import type { CloseView, CloseWrite, JobCloseRepo } from "./ports";
 
 export type CloseJobInput = {
@@ -26,6 +26,8 @@ export type CloseJobInput = {
       result: "done";
       amountCents: number;
       parts: PartLine[];
+      /** Inside the amount, its own line for the customer (B1008). */
+      serviceFeeCents?: number | undefined;
       paymentMethod: PaymentMethod;
       paidTo?: MoneyParty | undefined;
       /** Tax on top (B718). Left out or null: no tax. */
@@ -42,6 +44,7 @@ export type CloseJobInput = {
       result: "not_paid";
       amountCents?: number | undefined;
       parts: PartLine[];
+      serviceFeeCents?: number | undefined;
       taxBasisPoints?: number | null | undefined;
       confirmPartsAboveAmount?: boolean | undefined;
       customerEmail?: string | undefined;
@@ -56,6 +59,7 @@ export type CloseJobError =
   | "invoice_paid"
   | "job_tech_changed"
   | "idempotency_key_reused"
+  | "lines_above_amount"
   | "parts_above_amount_not_confirmed";
 
 /** The money to write for a done close, from the job's tech and percents. */
@@ -69,6 +73,7 @@ function decide(input: CloseJobInput, view: CloseView): CloseWrite {
       agreed: {
         amountCents: (input.amountCents ?? null) as Cents | null,
         parts: keptParts(input.parts, view),
+        serviceFeeCents: input.serviceFeeCents ?? null,
         taxBasisPoints: input.taxBasisPoints ?? null,
         techPercent: percentOf(view),
         techSharesTax: view.techSharesTax,
@@ -84,9 +89,22 @@ function decide(input: CloseJobInput, view: CloseView): CloseWrite {
     money: {
       amountCents: input.amountCents as Cents,
       paymentMethod: input.paymentMethod,
+      serviceFeeCents: input.serviceFeeCents ?? null,
       ...split.value,
     },
   };
+}
+
+/** What the typed amount can't hold, or not without the person's yes. */
+function refusedAmount(input: CloseJobInput) {
+  if (input.result === "customer_canceled" || input.amountCents === undefined) return null;
+  const amountCents = input.amountCents as Cents;
+  if (linesAboveAmount(amountCents, input.serviceFeeCents, input.parts)) {
+    return "lines_above_amount" as const;
+  }
+  return !input.confirmPartsAboveAmount && partsAboveAmount(amountCents, input.parts)
+    ? ("parts_above_amount_not_confirmed" as const)
+    : null;
 }
 
 export const closeJob =
@@ -97,14 +115,8 @@ export const closeJob =
     once: { key: string; requestHash: string },
   ): Promise<Result<{ job: Job; close: JobClose }, CloseJobError>> => {
     // Before the repo: a refused close writes nothing and doesn't spend the Idempotency-Key.
-    if (
-      input.result !== "customer_canceled" &&
-      !input.confirmPartsAboveAmount &&
-      input.amountCents !== undefined &&
-      partsAboveAmount(input.amountCents as Cents, input.parts)
-    ) {
-      return err("parts_above_amount_not_confirmed");
-    }
+    const refused = refusedAmount(input);
+    if (refused) return err(refused);
     const closed = await closes.close(
       userId,
       {

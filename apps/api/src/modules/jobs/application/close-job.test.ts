@@ -64,6 +64,7 @@ describe("closeJob", () => {
         money: {
           amountCents: 20000,
           parts: [{ name: "Cylinder", quantity: 1, costCents: 4000, paidBy: "tech" }],
+          serviceFeeCents: null,
           paymentMethod: "cash",
           paidTo: "tech",
           techPercent: 35,
@@ -76,6 +77,62 @@ describe("closeJob", () => {
         },
       },
     ]);
+  });
+
+  // Spec: agent-os/specs/2027-01-02-0230-service-fee-and-part-prices (B1008)
+  const deadbolt = {
+    name: "Deadbolt",
+    quantity: 1,
+    costCents: 4000,
+    paidBy: "tech" as const,
+    customerCents: 7500,
+  };
+  const withLines = { amountCents: 25900, serviceFeeCents: 4900, parts: [deadbolt] };
+
+  it("given a $135 job with a $49 fee and a $75 deadbolt that cost Mike $40, when it is closed, then $259 is split as with no lines: $116.65 and $142.35", async () => {
+    const { closes, writes } = fakeRepo(ann);
+    await closeJob({ closes, outbox: quietOutbox })(
+      ANN,
+      done({ ...withLines, taxBasisPoints: 663 }),
+      once,
+    );
+
+    expect(writes[0]).toMatchObject({
+      money: {
+        ...withLines,
+        techShareCents: 11665,
+        businessShareCents: 14235,
+        taxCents: 1717,
+        balanceChangeCents: -15952,
+      },
+    });
+  });
+
+  it("given a fee and a customer's price above the amount, when it is closed, paid or not, then it is refused before the repo; equal is fine", async () => {
+    for (const result of ["done", "not_paid"] as const) {
+      const { closes, writes } = fakeRepo(ann);
+      const close = (amountCents: number) =>
+        closeJob({ closes, outbox: quietOutbox })(
+          ANN,
+          done({ ...withLines, amountCents, result } as Partial<CloseJobInput>),
+          once,
+        );
+
+      expect(await close(12399)).toEqual({ ok: false, error: "lines_above_amount" });
+      expect(writes).toEqual([]);
+      expect((await close(12400)).ok).toBe(true);
+    }
+  });
+
+  it("given a not paid close with no price yet, when it has a fee, then the fee is kept", async () => {
+    const { closes, writes } = fakeRepo(ann);
+    await closeJob({ closes, outbox: quietOutbox })(
+      ANN,
+      done({ ...withLines, amountCents: undefined, result: "not_paid" } as Partial<CloseJobInput>),
+      once,
+    );
+
+    expect(writes[0]).toMatchObject({ agreed: { amountCents: null, serviceFeeCents: 4900 } });
   });
 
   it("given no paidTo, when the method is card, then the business received the money and owes the tech", async () => {

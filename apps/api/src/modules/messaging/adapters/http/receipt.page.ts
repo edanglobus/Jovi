@@ -27,7 +27,7 @@ import {
   toHonoPath,
 } from "../../../../platform/http";
 import type { ErrorReporter } from "../../../../platform/monitoring";
-import type { ReceiptPage } from "../../application/receipt";
+import { paidLines, type ReceiptPage } from "../../application/receipt";
 
 export interface ReceiptPageDeps {
   receiptPage: (token: string) => Promise<ReceiptPage>;
@@ -101,17 +101,16 @@ const factRow = (label: string, value: string | null) =>
 
 function rowsHtml(facts: Found) {
   const { taxCents, amountCents } = facts;
-  const taxed = [
-    row(
-      `<span class="muted">${text.tax(taxPercentText(facts.taxBasisPoints))}</span>`,
-      formatMoney(taxCents),
-    ),
-    row(text.total, formatMoney((amountCents + taxCents) as Cents), "total"),
-  ];
+  const tax = row(
+    `<span class="muted">${text.tax(taxPercentText(facts.taxBasisPoints))}</span>`,
+    formatMoney(taxCents),
+  );
+  const total = row(text.total, formatMoney((amountCents + taxCents) as Cents), "total");
   return [
-    row(escapeHtml(facts.title), formatMoney(amountCents)),
-    // Without tax the total would say the number above once more.
-    ...(taxCents === 0 ? [] : taxed),
+    ...paidLines(facts).map(({ label, value }) => row(escapeHtml(label), value)),
+    ...(taxCents === 0 ? [] : [tax]),
+    // One line and no tax: the total would say the number above once more.
+    ...(taxCents === 0 && facts.lines === null ? [] : [total]),
     factRow(text.address, facts.address),
   ].join("");
 }

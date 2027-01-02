@@ -52,6 +52,42 @@ export const closeViewAnswer = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.enum(["not_found", "illegal"]) }),
 ]);
 
+/** A saved part, for the people of the business: its cost, who paid, and the customer's price (B1008). */
+export const partRow = z
+  .object({
+    name: z.string(),
+    quantity: z.int(),
+    cost_cents: z.int(),
+    paid_by: z.enum(moneyParties),
+    customer_cents: z.int().nullable().default(null),
+  })
+  .transform((p) => ({
+    name: p.name,
+    quantity: p.quantity,
+    costCents: p.cost_cents,
+    paidBy: p.paid_by,
+    customerCents: p.customer_cents,
+  }));
+
+/** What jobs.customer_lines answers. */
+export const customerLinesRow = z
+  .object({
+    job_cents: z.int(),
+    service_fee_cents: z.int(),
+    parts: z.array(
+      z
+        .object({ name: z.string(), quantity: z.int(), customer_cents: z.int() })
+        .transform(({ customer_cents, ...part }) => ({ ...part, customerCents: customer_cents })),
+    ),
+  })
+  .transform((l) => ({
+    jobCents: l.job_cents,
+    serviceFeeCents: l.service_fee_cents,
+    parts: l.parts,
+  }))
+  .nullable()
+  .default(null);
+
 export const closeRow = z
   .object({
     result: z.enum(closeResults),
@@ -64,14 +100,8 @@ export const closeRow = z
         amount_cents: z.int(),
         tax_basis_points: z.int().nullable(),
         tax_cents: z.int(),
-        parts: z.array(
-          z.object({
-            name: z.string(),
-            quantity: z.int(),
-            cost_cents: z.int(),
-            paid_by: z.enum(moneyParties),
-          }),
-        ),
+        parts: z.array(partRow),
+        customer_lines: customerLinesRow,
         parts_cents: z.int(),
         payment_method: z.enum(paymentMethods),
         paid_to: z.enum(moneyParties),
@@ -94,12 +124,8 @@ export const closeRow = z
         taxBasisPoints: c.money.tax_basis_points,
         taxCents: c.money.tax_cents,
         totalCents: c.money.amount_cents + c.money.tax_cents,
-        parts: c.money.parts.map((p) => ({
-          name: p.name,
-          quantity: p.quantity,
-          costCents: p.cost_cents,
-          paidBy: p.paid_by,
-        })),
+        parts: c.money.parts,
+        customerLines: c.money.customer_lines,
         partsCents: c.money.parts_cents,
         paymentMethod: c.money.payment_method,
         paidTo: c.money.paid_to,
@@ -140,13 +166,18 @@ const partsJson = (parts: PartLine[]) =>
     quantity: p.quantity,
     cost_cents: p.costCents,
     paid_by: p.paidBy,
+    ...(p.customerCents ? { customer_cents: p.customerCents } : {}),
   }));
+
+const feeJson = (feeCents: number | null | undefined) =>
+  feeCents ? { service_fee_cents: feeCents } : {};
 
 /** The money in the database's snake case, for jobs.close_job. */
 export const closeMoneyJson = (money: CloseMoney) =>
   JSON.stringify({
     amount_cents: money.amountCents,
     parts: partsJson(money.parts),
+    ...feeJson(money.serviceFeeCents),
     payment_method: money.paymentMethod,
     paid_to: money.paidTo,
     tech_percent: money.techPercent,
@@ -169,6 +200,7 @@ const agreedJson = (agreed: NotPaidClose) =>
     agreed_shares_tax: agreed.techSharesTax,
     tech_owns: agreed.techOwns,
     parts: partsJson(agreed.parts),
+    ...feeJson(agreed.serviceFeeCents),
   });
 
 const moneyOf = (write: CloseWrite) => {

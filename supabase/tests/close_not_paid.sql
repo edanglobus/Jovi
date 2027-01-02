@@ -207,7 +207,7 @@ select is(
   (pg_temp.pay('price', 20000, 5700) -> 'close' -> 'money') - 'parts',
   '{"amount_cents": 20000, "tax_basis_points": 1000, "tax_cents": 2000, "parts_cents": 1000, "payment_method": "cash",
     "paid_to": "tech", "tech_percent": 30, "tech_share_cents": 5700, "business_share_cents": 14300,
-    "balance_change_cents": -16300}',
+    "balance_change_cents": -16300, "customer_lines": null}',
   'Given a not paid job, when its tech marks it paid, then it has the money of the close it would have been');
 select is(pg_temp.moves('price'), '{-16300}', 'and one ledger move');
 select is(pg_temp.pay('price', 20000, 5700) ->> 'outcome', 'illegal', 'Given a paid job, when it is marked paid, then it is illegal');

@@ -19,10 +19,11 @@ The field says it is the cost, and that the customer doesn't see it. Same number
 Edan, 2027-01-02: "Can we just remove the Done by who from what the customer will see?" The receipt page was the only place
 with it: the receipt email and the invoice name no tech.
 
-## Slice 2 (B1008 to B1011). WAITS for Edan's yes to pictures 73 to 77
+## Slice 2 (B1008 to B1011)
 
 Pictures: project files `jovi/service-fee-0102`. Decided by Edan: a part's cost goes back to whoever paid for it, and what
-it sold for above that is split like the rest of the job. Open: whether the service fee is split like the rest.
+it sold for above that is split like the rest of the job. The service fee is split like the rest too (our choice, told to
+Edan 2027-01-02, can change). Edan's "do you also update the tech app?" and "And owners" are the yes to build it for both.
 
 - A close takes a `serviceFeeCents` and, per part, a `customerCents` for the line. Both optional
 - `amountCents` stays everything the customer pays before tax, so the split, ledger, analytics, job lists and older phones
@@ -32,4 +33,4 @@ it sold for above that is split like the rest of the job. Open: whether the serv
   database functions behind them never return a cost or who paid
 - The owner and the tech see two groups: what the customer paid, then cost back and split
 - A corrected amount changes the job's own line. Lower than the fee and parts together: customer documents say one line
-- Not in this spec: a usual fee in Settings, a fee on New job or the job link's close page, parts from stock (B973)
+- Not in this spec: a usual fee in Settings, a fee on New job or the job link's close page, parts from stock (B973), a fee column in the exports

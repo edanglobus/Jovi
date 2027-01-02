@@ -9161,11 +9161,26 @@ paths:
                             enum:
                               - tech
                               - business
+                          customerCents:
+                            description:
+                              "What the customer pays for the whole line, inside amountCents: its own line on the
+                              receipt and the invoice. Null or left out: inside the price, and no
+                              customer document names the part"
+                            anyOf:
+                              - type: integer
+                                minimum: 1
+                                maximum: 10000000
+                              - type: "null"
                         required:
                           - name
                           - quantity
                           - costCents
                           - paidBy
+                    serviceFeeCents:
+                      description: "A service fee, inside amountCents: its own line for the customer, split like the rest"
+                      type: integer
+                      minimum: 1
+                      maximum: 10000000
                     confirmPartsAboveAmount:
                       default: false
                       description: The person confirmed parts that cost more than the amount (B32)
@@ -9244,11 +9259,26 @@ paths:
                             enum:
                               - tech
                               - business
+                          customerCents:
+                            description:
+                              "What the customer pays for the whole line, inside amountCents: its own line on the
+                              receipt and the invoice. Null or left out: inside the price, and no
+                              customer document names the part"
+                            anyOf:
+                              - type: integer
+                                minimum: 1
+                                maximum: 10000000
+                              - type: "null"
                         required:
                           - name
                           - quantity
                           - costCents
                           - paidBy
+                    serviceFeeCents:
+                      description: "A service fee, inside amountCents: its own line for the customer, split like the rest"
+                      type: integer
+                      minimum: 1
+                      maximum: 10000000
                     confirmPartsAboveAmount:
                       default: false
                       description: The person confirmed parts that cost more than the amount (B32)
@@ -9500,6 +9530,16 @@ paths:
                                       enum:
                                         - tech
                                         - business
+                                    customerCents:
+                                      description:
+                                        "What the customer pays for the whole line, inside amountCents: its own line on the
+                                        receipt and the invoice. Null or left out: inside the price,
+                                        and no customer document names the part"
+                                      anyOf:
+                                        - type: integer
+                                          minimum: 1
+                                          maximum: 10000000
+                                        - type: "null"
                                   required:
                                     - name
                                     - quantity
@@ -9510,6 +9550,49 @@ paths:
                                 type: integer
                                 minimum: -9007199254740991
                                 maximum: 9007199254740991
+                              customerLines:
+                                description:
+                                  "Null: no fee and no customer price, or a later amount too low to hold them; the
+                                  receipt says one line. Left out by an API from before it"
+                                anyOf:
+                                  - type: object
+                                    properties:
+                                      jobCents:
+                                        type: integer
+                                        minimum: -9007199254740991
+                                        maximum: 9007199254740991
+                                        description: "The job's own line: amountCents less the fee and the parts here"
+                                      serviceFeeCents:
+                                        type: integer
+                                        minimum: -9007199254740991
+                                        maximum: 9007199254740991
+                                        description: "0: no fee"
+                                      parts:
+                                        type: array
+                                        items:
+                                          type: object
+                                          properties:
+                                            name:
+                                              type: string
+                                            quantity:
+                                              type: integer
+                                              minimum: -9007199254740991
+                                              maximum: 9007199254740991
+                                            customerCents:
+                                              type: integer
+                                              minimum: -9007199254740991
+                                              maximum: 9007199254740991
+                                          required:
+                                            - name
+                                            - quantity
+                                            - customerCents
+                                          additionalProperties: false
+                                    required:
+                                      - jobCents
+                                      - serviceFeeCents
+                                      - parts
+                                    additionalProperties: false
+                                  - type: "null"
                               paymentMethod:
                                 type: string
                                 enum:
@@ -9653,6 +9736,10 @@ paths:
 
             invoice_paid: A not paid close of a job whose invoice is marked paid: close it as done
             instead
+
+
+            lines_above_amount: serviceFeeCents and the parts' customerCents together are more than
+            amountCents
 
 
             parts_above_amount_not_confirmed: The parts cost more than the amount and
@@ -9959,6 +10046,16 @@ paths:
                                       enum:
                                         - tech
                                         - business
+                                    customerCents:
+                                      description:
+                                        "What the customer pays for the whole line, inside amountCents: its own line on the
+                                        receipt and the invoice. Null or left out: inside the price,
+                                        and no customer document names the part"
+                                      anyOf:
+                                        - type: integer
+                                          minimum: 1
+                                          maximum: 10000000
+                                        - type: "null"
                                   required:
                                     - name
                                     - quantity
@@ -9969,6 +10066,49 @@ paths:
                                 type: integer
                                 minimum: -9007199254740991
                                 maximum: 9007199254740991
+                              customerLines:
+                                description:
+                                  "Null: no fee and no customer price, or a later amount too low to hold them; the
+                                  receipt says one line. Left out by an API from before it"
+                                anyOf:
+                                  - type: object
+                                    properties:
+                                      jobCents:
+                                        type: integer
+                                        minimum: -9007199254740991
+                                        maximum: 9007199254740991
+                                        description: "The job's own line: amountCents less the fee and the parts here"
+                                      serviceFeeCents:
+                                        type: integer
+                                        minimum: -9007199254740991
+                                        maximum: 9007199254740991
+                                        description: "0: no fee"
+                                      parts:
+                                        type: array
+                                        items:
+                                          type: object
+                                          properties:
+                                            name:
+                                              type: string
+                                            quantity:
+                                              type: integer
+                                              minimum: -9007199254740991
+                                              maximum: 9007199254740991
+                                            customerCents:
+                                              type: integer
+                                              minimum: -9007199254740991
+                                              maximum: 9007199254740991
+                                          required:
+                                            - name
+                                            - quantity
+                                            - customerCents
+                                          additionalProperties: false
+                                    required:
+                                      - jobCents
+                                      - serviceFeeCents
+                                      - parts
+                                    additionalProperties: false
+                                  - type: "null"
                               paymentMethod:
                                 type: string
                                 enum:
@@ -10412,6 +10552,16 @@ paths:
                                       enum:
                                         - tech
                                         - business
+                                    customerCents:
+                                      description:
+                                        "What the customer pays for the whole line, inside amountCents: its own line on the
+                                        receipt and the invoice. Null or left out: inside the price,
+                                        and no customer document names the part"
+                                      anyOf:
+                                        - type: integer
+                                          minimum: 1
+                                          maximum: 10000000
+                                        - type: "null"
                                   required:
                                     - name
                                     - quantity
@@ -10422,6 +10572,49 @@ paths:
                                 type: integer
                                 minimum: -9007199254740991
                                 maximum: 9007199254740991
+                              customerLines:
+                                description:
+                                  "Null: no fee and no customer price, or a later amount too low to hold them; the
+                                  receipt says one line. Left out by an API from before it"
+                                anyOf:
+                                  - type: object
+                                    properties:
+                                      jobCents:
+                                        type: integer
+                                        minimum: -9007199254740991
+                                        maximum: 9007199254740991
+                                        description: "The job's own line: amountCents less the fee and the parts here"
+                                      serviceFeeCents:
+                                        type: integer
+                                        minimum: -9007199254740991
+                                        maximum: 9007199254740991
+                                        description: "0: no fee"
+                                      parts:
+                                        type: array
+                                        items:
+                                          type: object
+                                          properties:
+                                            name:
+                                              type: string
+                                            quantity:
+                                              type: integer
+                                              minimum: -9007199254740991
+                                              maximum: 9007199254740991
+                                            customerCents:
+                                              type: integer
+                                              minimum: -9007199254740991
+                                              maximum: 9007199254740991
+                                          required:
+                                            - name
+                                            - quantity
+                                            - customerCents
+                                          additionalProperties: false
+                                    required:
+                                      - jobCents
+                                      - serviceFeeCents
+                                      - parts
+                                    additionalProperties: false
+                                  - type: "null"
                               paymentMethod:
                                 type: string
                                 enum:
@@ -13673,6 +13866,94 @@ paths:
                           - "null"
                       businessName:
                         type: string
+                      customerLines:
+                        description:
+                          "Null: no fee and no customer price, or a later amount too low to hold them; the
+                          receipt says one line. Left out by an API from before it"
+                        anyOf:
+                          - type: object
+                            properties:
+                              jobCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                                description: "The job's own line: amountCents less the fee and the parts here"
+                              serviceFeeCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                                description: "0: no fee"
+                              parts:
+                                type: array
+                                items:
+                                  type: object
+                                  properties:
+                                    name:
+                                      type: string
+                                    quantity:
+                                      type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    customerCents:
+                                      type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                  required:
+                                    - name
+                                    - quantity
+                                    - customerCents
+                                  additionalProperties: false
+                            required:
+                              - jobCents
+                              - serviceFeeCents
+                              - parts
+                            additionalProperties: false
+                          - type: "null"
+                      parts:
+                        description: Each part with its cost, who paid it and what the customer paid for it
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            name:
+                              type: string
+                              minLength: 1
+                              maxLength: 100
+                            quantity:
+                              type: integer
+                              minimum: 1
+                              maximum: 999
+                            costCents:
+                              type: integer
+                              minimum: 0
+                              maximum: 10000000
+                              description: Cents for the whole line
+                            paidBy:
+                              type: string
+                              enum:
+                                - tech
+                                - business
+                            customerCents:
+                              description:
+                                "What the customer pays for the whole line, inside amountCents: its own line on the
+                                receipt and the invoice. Null or left out: inside the price, and no
+                                customer document names the part"
+                              anyOf:
+                                - type: integer
+                                  minimum: 1
+                                  maximum: 10000000
+                                - type: "null"
+                          required:
+                            - name
+                            - quantity
+                            - costCents
+                            - paidBy
+                          additionalProperties: false
+                      partsAboveCostCents:
+                        description: "What the parts with a customer price sold for above their cost; below zero: for less"
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
                       partsByTechCents:
                         type: integer
                         minimum: -9007199254740991
@@ -24828,6 +25109,16 @@ paths:
                         enum:
                           - tech
                           - business
+                      customerCents:
+                        description:
+                          "What the customer pays for the whole line, inside amountCents: its own line on the
+                          receipt and the invoice. Null or left out: inside the price, and no
+                          customer document names the part"
+                        anyOf:
+                          - type: integer
+                            minimum: 1
+                            maximum: 10000000
+                          - type: "null"
                     required:
                       - name
                       - quantity
