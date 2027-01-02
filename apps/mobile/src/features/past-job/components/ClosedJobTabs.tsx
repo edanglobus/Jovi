@@ -55,6 +55,8 @@ export function ClosedJobTabs(props: Props) {
   const [tab, setTab] = useState<JobTab>("job");
   const { phone, address } = job.customer ?? {};
   const contact = useContactTiles({ phone, address });
+  // Mark paid is the next step, so it is on every tab. Fixing the amount is rare: it stands with the money.
+  const button = action && (action.isMain || tab === "money") ? action : null;
   return (
     <JobFrame
       parent={{ label: t("tabs.jobs"), href: "/jobs" }}
@@ -67,7 +69,7 @@ export function ClosedJobTabs(props: Props) {
       ]}
       hasLinkFailed={contact.hasFailed}
       tabs={{ open: tab, onOpen: setTab }}
-      footer={action ? <ActionButton action={action} /> : undefined}
+      footer={button ? <ActionButton action={button} /> : undefined}
     >
       <SaidNote note={props.note} />
       <Content {...props} tab={tab} zone={closedZone(job, timeZone)} />

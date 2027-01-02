@@ -64,6 +64,7 @@ export function InviteDrawer({ open, view }: { open: OpenInvite; view: TeamInvit
     <>
       <Drawer
         open
+        isForm
         subject={form.step}
         title={form.title}
         facts={form.line || undefined}

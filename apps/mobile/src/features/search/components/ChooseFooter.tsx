@@ -1,7 +1,7 @@
 // What can be done with the chosen jobs (B943, picture 07): one blue button that says how many, and two small ones.
 
 import { tokens } from "@jovi/shared";
-import { Button, FormNote } from "@jovi/ui";
+import { type ActionTile, ActionTiles, Button, FormNote } from "@jovi/ui";
 import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
 import type { chooseView } from "../choose";
@@ -17,43 +17,36 @@ export function ChooseFooter({
   onTime: () => void;
   onCancel: () => void;
 }) {
+  const tiles: ActionTile[] = [];
+  if (time) {
+    const label = t("search.choose.time");
+    const spoken = t("search.choose.timeSpoken");
+    tiles.push({ label, spoken, icon: "clock", disabled: time.disabled, onPress: onTime });
+  }
+  if (cancel) {
+    const { label, disabled } = cancel;
+    tiles.push({ label, icon: "x", isDanger: true, disabled, onPress: onCancel });
+  }
   return (
     <>
       {why ? <FormNote>{why}</FormNote> : null}
-      {give ? (
-        <Button icon="user-plus" disabled={give.disabled} onPress={onGive}>
-          {give.label}
-        </Button>
-      ) : null}
       <View style={styles.row}>
-        {time ? (
-          <Button
-            variant="soft"
-            style={styles.half}
-            aria-label={t("search.choose.timeSpoken")}
-            disabled={time.disabled}
-            onPress={onTime}
-          >
-            {t("search.choose.time")}
+        {give ? (
+          <Button icon="user-plus" style={styles.give} disabled={give.disabled} onPress={onGive}>
+            {give.label}
           </Button>
         ) : null}
-        {cancel ? (
-          <Button
-            variant="quietDestructive"
-            style={styles.half}
-            disabled={cancel.disabled}
-            onPress={onCancel}
-          >
-            {cancel.label}
-          </Button>
-        ) : null}
+        <View style={styles.tiles}>
+          <ActionTiles actions={tiles} />
+        </View>
       </View>
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  // With large text they go under each other.
-  row: { flexDirection: "row", flexWrap: "wrap", gap: tokens.space[2] },
-  half: { flexGrow: 1, flexBasis: "40%" },
+  // With large text the small ones go under the blue one.
+  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: tokens.space[2] },
+  give: { flexGrow: 1, flexBasis: 176 },
+  tiles: { flexGrow: 1, flexBasis: 152 },
 });

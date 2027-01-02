@@ -98,7 +98,7 @@ describe("the message after Assign", () => {
 
   it("Given the owner takes it themselves, then it says it is their job now", async () => {
     const sheet = await openSheet();
-    await sheet.pressIn("Olive", "Assign");
+    await sheet.pressIn("I'll take it", "Assign");
 
     expect(toast.words()[0]).toBe("Lucy Hart is your job now");
   });

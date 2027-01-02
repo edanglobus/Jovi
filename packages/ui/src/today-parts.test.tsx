@@ -150,6 +150,20 @@ describe("DayNumbers and ActionTiles", () => {
   });
 });
 
+// Spec: agent-os/specs/2027-01-02-1030-built-like-the-pictures (B1041)
+it("Given a tile that is off, then a press does nothing, and it is read in full", () => {
+  const onPress = vi.fn();
+  const tile = { label: "Time", spoken: "Move them to another time", icon: "clock" } as const;
+  const view = mount(<ActionTiles actions={[{ ...tile, disabled: true, onPress }]} />);
+  const button = view.one("button");
+  press(button);
+
+  expect(button.getAttribute("aria-label")).toBe("Move them to another time");
+  expect(button.getAttribute("aria-disabled")).toBe("true");
+  expect(onPress).not.toHaveBeenCalled();
+  view.done();
+});
+
 describe("StepGroup and JobRow", () => {
   it("Given rows and more of them, then the title is a heading and Show more is a button after the rows", () => {
     const onPress = vi.fn();

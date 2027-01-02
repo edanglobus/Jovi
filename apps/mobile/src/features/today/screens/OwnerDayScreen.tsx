@@ -96,9 +96,12 @@ export function OwnerDayScreen({
         {/* What is next comes before what is done. */}
         {isQuiet ? thanks : null}
         {worksElsewhere ? (
-          <WorkElsewhere tech={tech} isRead={shown.hasNextJobRead} onDoNow={setDoingNow} />
+          <>
+            <WorkElsewhere tech={tech} isRead={shown.hasNextJobRead} onDoNow={setDoingNow} />
+            {/* Their own old jobs here are in My jobs already. */}
+            <MyScheduleRow earlier={tech.earlier} />
+          </>
         ) : null}
-        <MyScheduleRow earlier={tech.earlier} />
       </TabScreen>
       <OfferToast rail={shown.offers.rail} />
       <PendingJoin {...join} />

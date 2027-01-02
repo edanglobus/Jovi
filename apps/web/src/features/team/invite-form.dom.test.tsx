@@ -72,7 +72,7 @@ const lastLink = () => inviteWorld.rows.at(-1)?.link;
 const MESSAGE = "Bright Home Services invited you to join the team on Servlex:";
 
 describe("the invite form", () => {
-  it("Given Invite a tech is pressed, then the side panel shows Name, Send it by (Text, WhatsApp, Email; Text picked), Mobile phone and Tech share, with the focus in Name", async () => {
+  it("Given Invite a tech is pressed, then the side panel shows Name, Send it by (Text, WhatsApp, Email; Text picked), Mobile phone and What they keep, with the focus in Name", async () => {
     await openForm();
 
     expect(panelTitle()).toBe("Invite a tech");
@@ -81,11 +81,24 @@ describe("the invite form", () => {
     expect(pickedWay()).toBe("Text");
     expect(field("Mobile phone").value).toBe("");
     expect(maybeField("Email")).toBeUndefined();
-    expect(panelWords()).toContain("Tech share");
-    expect(choice("Business default").picked).toBe(true);
-    expect(choice("Only for them").picked).toBe(false);
+    expect(panelWords()).toContain("What they keep");
+    expect(choice("The same as the other techs").picked).toBe(true);
+    expect(choice("Another share").picked).toBe(false);
     expect(panelWords()).toContain("The link works once, for 7 days");
     expect(document.activeElement).toBe(field("Name"));
+  });
+
+  // Spec: agent-os/specs/2027-01-02-1030-built-like-the-pictures (B1041, picture 16)
+  it("Given the form, then Name and the phone are rows of one card, and the share says the real number first", async () => {
+    await openForm();
+
+    const card = field("Name").closest(".rounded-sheet");
+    expect(card?.contains(field("Mobile phone"))).toBe(true);
+    expect(field("Name").placeholder).toBe("First and last name");
+    expect(choice("The same as the other techs").words).toMatch(
+      /^35% of each job, after parts\s*The same as the other techs$/,
+    );
+    expect(choice("Another share").words).toMatch(/^Another share\s*Only for this tech$/);
   });
 
   it('Given Email is picked, then the field asks for an email and the button is "Send email invite"; Text and WhatsApp ask for a phone, with "Open Messages" and "Open WhatsApp"', async () => {
@@ -153,19 +166,19 @@ describe("the invite form", () => {
     },
   );
 
-  it('Given a 40% default, then Business default reads "40% of each job, after parts"; given it can\'t be read, then there is no number', async () => {
+  it('Given a 40% default, then the default share reads "40% of each job, after parts"; given it can\'t be read, then there is no number', async () => {
     inviteWorld.split = 40;
     await openForm();
-    const read = choice("Business default").words;
+    const read = choice("The same as the other techs").words;
     world.fails.getBusinessSplit = "internal";
 
     await openForm();
 
     expect(read).toContain("40% of each job, after parts");
-    expect(choice("Business default").words).not.toMatch(/\d/);
+    expect(choice("The same as the other techs").words).not.toMatch(/\d/);
   });
 
-  it("Given Business default, when sent, then no `techPercent` is sent", async () => {
+  it("Given the default share, when sent, then no `techPercent` is sent", async () => {
     inviteWorld.split = 40;
     await inviteLuis("Text");
 
@@ -177,12 +190,12 @@ describe("the invite form", () => {
 
   // One test each: four whole invites in one ran out of time on a slow machine.
   it.each([0, 41, 100])(
-    'Given "Only for Luis" at %i, when sent, then that number is',
+    'Given "Another share" at %i, when sent, then that number is',
     async (percent) => {
       inviteWorld.split = 40;
       await openForm();
       await fillLuis("Text");
-      await pickShare("Only for Luis", 40, percent);
+      await pickShare("Another share", 40, percent);
       await pressMain(BUTTONS.Text);
 
       expect(bodies("createInvite").map((body) => body?.techPercent)).toEqual([percent]);
@@ -194,14 +207,14 @@ describe("the invite form", () => {
     await pressRow("Dani Reyes");
     await press(named(host, "Invite a tech"));
 
-    await choice("Only for them").press();
-    const own = choice("Only for them");
+    await choice("Another share").press();
+    const own = choice("Another share");
     const withOwn = [share("Business default").picked, share("Only for Dani").picked];
-    await choice("Business default").press();
+    await choice("The same as the other techs").press();
 
     expect(own.picked).toBe(true);
     expect(own.group).not.toBe("share");
-    expect(choice("Business default").picked).toBe(true);
+    expect(choice("The same as the other techs").picked).toBe(true);
     expect(withOwn).toEqual([false, true]);
     expect([share("Business default").picked, share("Only for Dani").picked]).toEqual([
       false,
@@ -354,12 +367,12 @@ describe("sending an invite", () => {
       await openForm();
       await typeIn("Mobile phone", LUIS_TYPED);
       await fillLuis("Email");
-      await pickShare("Only for Luis", 35, 37);
+      await pickShare("Another share", 35, 37);
       world.fails.createInvite = code;
 
       await pressMain(BUTTONS.Email);
       const refused = panelWords();
-      const kept = [field("Name").value, field("Email").value, choice("Only for Luis").picked];
+      const kept = [field("Name").value, field("Email").value, choice("Another share").picked];
       world.fails = {};
       await pressMain(BUTTONS.Email);
 
