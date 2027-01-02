@@ -60,7 +60,7 @@ const lineOf = (name: string) => {
 };
 const parts = (name: string) =>
   [...lineOf(name).children]
-    .filter((one) => !one.hasAttribute("data-box"))
+    .filter((one) => !one.hasAttribute("data-box") && !one.hasAttribute("data-more"))
     .map((one) => words(one));
 const pill = (name: string) => {
   const one = [...document.querySelectorAll<HTMLElement>('[role="radio"]')].find(
