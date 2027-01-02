@@ -29,6 +29,7 @@ import MessageCircle from "lucide-react/icons/message-circle";
 import MessageSquare from "lucide-react/icons/message-square";
 import Minus from "lucide-react/icons/minus";
 import Navigation from "lucide-react/icons/navigation";
+import Pencil from "lucide-react/icons/pencil";
 import Phone from "lucide-react/icons/phone";
 import Plus from "lucide-react/icons/plus";
 import Receipt from "lucide-react/icons/receipt-text";
@@ -91,6 +92,7 @@ const GLYPHS: Record<IconName, LucideIcon> = {
   link: Link,
   clock: Clock,
   copy: Copy,
+  pencil: Pencil,
   swap: ArrowLeftRight,
 };
 

@@ -39,15 +39,6 @@ export function drawerKind(status: JobStatus): DrawerKind | null {
   return null;
 }
 
-/** "1 hour", "2 hours", "45 min", "1 hr 30 min". */
-export function lengthText(minutes: number): string {
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  if (hours === 0) return t("calendar.assign.minutes", { minutes: rest });
-  if (rest > 0) return t("calendar.assign.hoursMinutes", { hours, minutes: rest });
-  return t("calendar.assign.hours", { count: hours });
-}
-
 /** "Today", "Tomorrow" or "Fri, Dec 12": the job's business day seen from now. */
 function dayWord(start: string, now: Date, timeZone: string): string {
   const day = businessClock(new Date(start), timeZone).day;
@@ -64,12 +55,11 @@ function dayWord(start: string, now: Date, timeZone: string): string {
   }).format(new Date(`${day}T00:00:00Z`));
 }
 
-/** The drawer's When: "Today, 5:00–6:00 PM, about 1 hour". */
+/** The drawer's When: "Today, 5:00–6:00 PM". */
 export const whenLine = (job: CalendarJob, now: Date, timeZone: string): string =>
   t("calendar.assign.whenLine", {
     day: dayWord(job.start, now, timeZone),
     range: rangeText(job.start, job.minutes, timeZone),
-    length: lengthText(job.minutes),
   });
 
 /**

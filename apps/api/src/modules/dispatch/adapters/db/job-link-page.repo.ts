@@ -8,6 +8,7 @@ import {
   jobContactSchema,
   moneyParties,
   paymentMethods,
+  saidLength,
 } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime } from "../../../../platform/db";
@@ -90,12 +91,14 @@ const pageAnswer = z
     facts: factsFields
       .extend({
         duration_minutes: z.int(),
+        // Left out by a database from before B1024.
+        usual_minutes: z.int().optional(),
         tech_percent: z.int(),
         name: z.string().nullable(),
       })
       .transform((f) => ({
         ...factsOf(f),
-        durationMinutes: f.duration_minutes,
+        saidMinutes: saidLength(f.duration_minutes, f.usual_minutes),
         techPercent: f.tech_percent,
         name: f.name,
       }))

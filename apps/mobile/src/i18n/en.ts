@@ -574,8 +574,7 @@ export const en = {
   "newJob.assign.retry": "Try again",
   "newJob.assign.done": "Done",
   "newJob.overlap.title": "{name} is busy then",
-  "newJob.overlap.body":
-    "{name} is booked {range} ({job}). This job is about {length}, so it overlaps by {overlap}.",
+  "newJob.overlap.body": "{name} is booked {range} ({job}).",
   "newJob.overlap.short": "{name} has another job then.",
   "newJob.overlap.pickAnother": "Pick another tech",
   "newJob.overlap.anyway": "Send to {name} anyway",
@@ -675,7 +674,8 @@ export const en = {
   "newJob.length.minutes": "{minutes} min",
   "newJob.length.hoursMinutes": "{hours} hr {minutes} min",
   "newJob.length.title": "Length",
-  "newJob.length.helper": "Used for the calendar and the reminder.",
+  "newJob.length.helper":
+    "For the calendar and the reminder. The job says it only when you change it.",
   "newJob.length.chipHours": "{hours} h",
   "newJob.length.chipHoursMinutes": "{hours} h {minutes} min",
   "newJob.length.chipMinutes": "{minutes} min",
@@ -743,7 +743,8 @@ export const en = {
   "techJob.retry": "Try again",
   // {status} is a status word: "Step 2 of 4, On the way"
   "techJob.step": "Step {step} of {total}, {status}",
-  "techJob.headLine": "{jobType}, {when}, about {length}",
+  "techJob.headLine": "{jobType}, {when}",
+  "techJob.headLineLength": "{jobType}, {when}, about {length}",
   "techJob.number": "#{number}",
   "techJob.directions": "Directions",
   // Pick a map app (B787).
@@ -2915,8 +2916,9 @@ export const en = {
   "whoTakesIt.giveNoteOne": "Give sends it to one tech now. With an offer, {name} can say no.",
   "whoTakesIt.giveOnly": "Give sends it to one tech now.",
   "whoTakesIt.note": "Assign gives it to one tech now. An offer goes to the first who accepts.",
-  "whoTakesIt.subtitle": "{job}, {when}, about {length}",
-  "whoTakesIt.subtitleNamed": "{customer}, {job}, {when}, about {length}",
+  "whoTakesIt.subtitle": "{job}, {when}",
+  "whoTakesIt.subtitleNamed": "{customer}, {job}, {when}",
+  "whoTakesIt.subtitleLength": "{line}, about {length}",
   "whoTakesIt.now": "now",
   "whoTakesIt.dayTime": "{day}, {time}",
   "whoTakesIt.hours": "{hours} hr",

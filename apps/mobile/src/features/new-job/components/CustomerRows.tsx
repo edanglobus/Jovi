@@ -8,7 +8,7 @@ import {
   type KnownAddress,
   lacksStreetNumber,
 } from "@jovi/shared";
-import { FormNote, GroupCard, InputRow, ListRow, space, TextLink } from "@jovi/ui";
+import { FormNote, GroupCard, InputRow, ListRow, RowButton, space } from "@jovi/ui";
 import {
   type ComponentRef,
   type ReactElement,
@@ -84,7 +84,7 @@ export function CustomerRows({
         error={errors.phone}
         end={
           customer && finder ? (
-            <TextLink onPress={change}>{t("newJob.change")}</TextLink>
+            <RowButton onPress={change}>{t("newJob.change")}</RowButton>
           ) : undefined
         }
         keyboardType="phone-pad"

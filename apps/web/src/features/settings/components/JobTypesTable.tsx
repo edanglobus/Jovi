@@ -1,6 +1,6 @@
 // The table of Settings, Job types (B475, design v4/onboarding/web-settings-job-types); cards under 900 px.
 import type { JobType } from "@jovi/shared";
-import { Button, DataTable, type DataTableColumn, EmptyState, Icon, TextLink } from "@jovi/ui/web";
+import { Button, DataTable, type DataTableColumn, EmptyState, Icon, RowButton } from "@jovi/ui/web";
 import type { ReactNode } from "react";
 import { t } from "../../../i18n";
 import { useIsNewLook } from "../../new-look";
@@ -14,8 +14,8 @@ function Price({ jobType, onOpen }: { jobType: JobType; onOpen: Open }) {
   const price = usualPrice(jobType);
   if (price !== null) return <span className="job-types-price">{price}</span>;
   return (
-    <TextLink
-      className="job-types-price"
+    <RowButton
+      icon="plus"
       aria-label={t("settings.jobTypes.addPriceTo", { name: jobType.name })}
       onClick={({ currentTarget }) => {
         // This link goes away with the price: the focus comes back to the row.
@@ -24,7 +24,7 @@ function Price({ jobType, onOpen }: { jobType: JobType; onOpen: Open }) {
       }}
     >
       {t("settings.jobTypes.addPrice")}
-    </TextLink>
+    </RowButton>
   );
 }
 

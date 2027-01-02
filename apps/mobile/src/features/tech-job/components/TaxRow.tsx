@@ -1,11 +1,12 @@
 // Close the job, the tax row: the rate on top of the price, and its field once it is open (B720).
 // Spec: agent-os/specs/2026-12-27-0140-eighteen-design-changes
 import { taxPercentText, taxRateOfText, tokens } from "@jovi/shared";
-import { Input, ListRow, TextLink } from "@jovi/ui";
+import { Input, ListRow, RowButton } from "@jovi/ui";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
 import type { ClosePage } from "../hooks/use-close-page";
+import { ROW_ICONS } from "../row-icons";
 
 export function TaxRow({ page }: { page: ClosePage }) {
   const { form, setForm, tax, sending } = page;
@@ -23,13 +24,14 @@ export function TaxRow({ page }: { page: ClosePage }) {
         {...(!tax.isUnread && !tax.isReading && { line: rateLine(tax.value) })}
         end={
           mustShow ? null : (
-            <TextLink
+            <RowButton
+              icon={ROW_ICONS[word]}
               aria-label={`${t(word)}: ${t("priced.tax")}`}
               disabled={sending}
               onPress={() => setOpened(!isOpen)}
             >
               {t(word)}
-            </TextLink>
+            </RowButton>
           )
         }
       />

@@ -7,8 +7,8 @@ import {
   FormNote,
   NewGroups,
   PageFooter,
+  RowButton,
   Segmented,
-  TextLink,
   themed,
 } from "@jovi/ui";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
@@ -54,9 +54,9 @@ export function JobFrame({
   const styles = useStyles();
   const { bottom } = useSafeAreaInsets();
   const end = edit ? (
-    <TextLink aria-label={edit.label} onPress={edit.onPress}>
+    <RowButton aria-label={edit.label} onPress={edit.onPress}>
       {t("jobPage.edit")}
-    </TextLink>
+    </RowButton>
   ) : number === undefined ? undefined : (
     <Text style={styles.number}>{t("jobPage.number", { number })}</Text>
   );

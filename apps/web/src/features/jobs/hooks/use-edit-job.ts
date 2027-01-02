@@ -24,7 +24,6 @@ import {
   editBusyText,
   editFields,
   lateEditReason,
-  shownLength,
   shownTime,
   startEdit,
   withExtras,
@@ -94,7 +93,6 @@ export function useEditJob(
       job,
       busyJobIds,
       start,
-      minutes: body.durationMinutes ?? shownLength(draft ?? startEdit(job), job, jobTypes),
       timeZone,
       calendarJobs: calendar?.jobs ?? [],
     });

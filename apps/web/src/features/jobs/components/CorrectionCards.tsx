@@ -1,7 +1,7 @@
 // "Fix the amount" in the job panel (B240, behind its button since B374): the saved money, the
 // form (design jobs-job-drawer-correct-amount, Figma 212:10152) and the footer's Cancel and Save.
 import { type JobListItem, MAX_CORRECTION_REASON } from "@jovi/shared";
-import { Button, TextLink } from "@jovi/ui/web";
+import { Button, RowButton } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import {
   ErrorState,
@@ -145,7 +145,7 @@ function ShareLine({ line: one, correction }: { line: MoneyLine; correction: Sho
         <span style={muted}>{one.label}</span>
         <span style={{ display: "flex", gap: "var(--space-sm)", alignItems: "baseline" }}>
           <span style={strong}>{one.value}</span>
-          <TextLink onClick={correction.onChangePercent}>{t("jobs.money.change")}</TextLink>
+          <RowButton onClick={correction.onChangePercent}>{t("jobs.money.change")}</RowButton>
         </span>
       </p>
     );

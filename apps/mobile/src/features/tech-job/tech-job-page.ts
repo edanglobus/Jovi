@@ -1,5 +1,5 @@
 // The words of the tech's job page in the new look (B903, design/v4/servlex-look 9-tech). Where to go is the title.
-import { type Cents, type JobWork, lineMark, typedPhone } from "@jovi/shared";
+import { type Cents, type JobWork, lineMark, saidLength, typedPhone } from "@jovi/shared";
 import type { FactRow } from "@jovi/ui";
 import { t } from "../../i18n";
 import { whenWords, type Zone } from "../job-page";
@@ -28,6 +28,7 @@ export const beforeRows = (work: JobWork): JobDetailRow[] =>
 export function techFacts(work: JobWork, zone: Zone, keeps: Cents | null): FactRow[] {
   const { job, jobType, customer } = work;
   const { quotedPriceCents: price } = job;
+  const said = saidLength(job.durationMinutes, jobType.durationMinutes);
   const tax = jobDetailRows(work, phoneZone()).find(({ key }) => key === "tax");
   return [
     {
@@ -58,7 +59,7 @@ export function techFacts(work: JobWork, zone: Zone, keeps: Cents | null): FactR
             label: t("jobPage.time"),
             value: commas([
               whenWords(job.scheduledAt, zone),
-              t("jobPage.about", { length: lengthText(job.durationMinutes) }),
+              said === null ? null : t("jobPage.about", { length: lengthText(said) }),
             ]),
           },
         ]),

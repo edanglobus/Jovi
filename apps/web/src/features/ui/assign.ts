@@ -153,28 +153,24 @@ export interface BusyText {
 export function busyText(input: {
   tech: FreeTech;
   techs: readonly FreeTech[];
-  job: Pick<CalendarJob, "start" | "minutes">;
+  job: Pick<CalendarJob, "start">;
   timeZone: string;
   jobs: readonly CalendarJob[];
 }): BusyText {
   const { tech, job, timeZone } = input;
   const clash = tech.clashes[0];
   const shown = clash ? input.jobs.find((one) => one.id === clash.jobId) : undefined;
-  const words = {
-    name: tech.name,
-    jobRange: rangeText(job.start, job.minutes, timeZone),
-    minutes: tech.overlapMinutes,
-  };
+  const { name } = tech;
   const body = !clash
-    ? t("calendar.assign.busyShort", { name: tech.name })
+    ? t("calendar.assign.busyShort", { name })
     : shown
       ? t("calendar.assign.busyBody", {
-          ...words,
+          name,
           job: shown.jobType.name,
           range: rangeText(clash.start, clash.minutes, timeZone),
         })
       : t("calendar.assign.busyBodyTime", {
-          ...words,
+          name,
           range: rangeText(clash.start, clash.minutes, timeZone),
         });
   const free = input.techs.filter((one) => one.id !== tech.id && isFreeTech(one));

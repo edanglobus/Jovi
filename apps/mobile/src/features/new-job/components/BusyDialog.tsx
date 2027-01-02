@@ -2,7 +2,6 @@
 import { Dialog } from "@jovi/ui";
 import { t } from "../../../i18n";
 import { overlapDialog } from "../assign";
-import { draftLength } from "../form";
 import type { NewJobForm } from "../hooks/use-new-job";
 
 /** Who the assign named, for its messages: "you" for Me. */
@@ -20,8 +19,6 @@ export function BusyDialog({ form }: { form: NewJobForm }) {
           self: draft.who === "self",
           busyJobIds: assign.busyJobIds,
           calendar: assign.calendar,
-          scheduledAt: draft.scheduledAt ?? "",
-          durationMinutes: form.jobType ? draftLength(draft, form.jobType) : 0,
         })
       : null;
   return (

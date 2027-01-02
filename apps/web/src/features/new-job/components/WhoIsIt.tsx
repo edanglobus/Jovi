@@ -15,6 +15,7 @@ import {
   FormCard,
   FormCardRow,
   FormWarning,
+  RowButton,
   TextLink,
 } from "@jovi/ui/web";
 import { useQuery } from "@tanstack/react-query";
@@ -176,9 +177,9 @@ function Known({
               foundLine(customer),
             ].filter((part) => part !== "")}
             action={
-              <TextLink aria-label={t("newJob.find.changeCustomer")} onClick={onChange}>
+              <RowButton aria-label={t("newJob.find.changeCustomer")} onClick={onChange}>
                 {t("newJob.find.change")}
-              </TextLink>
+              </RowButton>
             }
           />
         </FormCard>
