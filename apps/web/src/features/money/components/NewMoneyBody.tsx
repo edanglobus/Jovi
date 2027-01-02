@@ -118,7 +118,8 @@ function OpenMoney(body: BodyProps) {
 /** An owner who works alone (B1018, picture 66): who didn't pay, and who did. */
 function AloneMoney({ view, timeZone }: BodyProps) {
   const { toSettle, paid } = view;
-  const isEmpty = !toSettle?.groups.length && paid.data?.lately.length === 0;
+  // Only when both are read: an empty page is never a guess.
+  const isEmpty = toSettle?.groups.length === 0 && paid.data?.lately.length === 0;
   return (
     <>
       <DayCard {...aloneBar(toSettle, paid.data, { timeZone, now: new Date() })} />

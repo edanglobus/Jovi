@@ -57,7 +57,8 @@ export function OwesGroups({
     isAlone && timeZone
       ? aloneBar(list, paid.data, { timeZone, now: new Date() })
       : moneyBar(balances, list, settleDay);
-  const isNothingPaid = !isAlone || paid.data?.lately.length === 0;
+  // Alone, only when both are read: an empty page is never a guess.
+  const isNothingPaid = !isAlone || (list !== undefined && paid.data?.lately.length === 0);
   const isEmpty = rows.length === 0 && !list?.groups.length && isNothingPaid;
   const openAll = () => router.push(`/jobs-to-settle/${businessId}`);
   return (

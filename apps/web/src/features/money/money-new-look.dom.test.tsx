@@ -291,6 +291,19 @@ describe("an owner who works alone (B1018, picture 66)", () => {
     await press(button("Try again"));
     expect(lines("Paid lately")).toHaveLength(1);
   });
+
+  it("Given nothing was paid, then the page is empty only once what customers owe is read too", async () => {
+    alone();
+    api.answers.searchJobs = () => ok({ items: [], nextCursor: null });
+    api.answers.getJobsToSettle = () => undefined;
+    await open();
+    expect(shown()).not.toContain("What customers pay shows here");
+
+    api.answers.getJobsToSettle = () => ok({ ...toSettle, groups: [] });
+    await act(() => client.invalidateQueries());
+    await settle();
+    expect(shown()).toContain("What customers pay shows here");
+  });
 });
 
 describe("Money in the new look", () => {

@@ -33,7 +33,10 @@ export const moneyAloneTexts = {
 
 type Say = (key: keyof typeof moneyAloneTexts, params?: TextParams) => string;
 
-/** Nobody but the person who reads it can take a job. */
+/**
+ * Nobody but the person who reads it can take a job. `techs` is the calendar's list: everyone who may take jobs, also
+ * on a day without any, and who left but still has one. Only what the page shows first depends on it.
+ */
 export const worksAlone = (techs: readonly { id: string }[], me: string | null): boolean =>
   techs.length === 1 && techs[0]?.id === me;
 
@@ -143,9 +146,11 @@ export function aloneTitle(
   { money, ...look }: Look & { money: (cents: number) => string },
 ): { title: string; line: string | null } {
   const line = oweLine(list, look);
-  if (!list) return { title: look.t("moneyAlone.unread"), line };
+  const owed = list?.totals.customersOweCents;
+  // Not read yet, or not for this person to see.
+  if (owed === undefined || owed === null) return { title: look.t("moneyAlone.unread"), line };
   if (!line) return { title: look.t("moneyAlone.allPaid"), line };
-  const amount = money(list.totals.customersOweCents ?? 0);
+  const amount = money(owed);
   return { title: look.t("moneyAlone.owed", { amount }), line };
 }
 

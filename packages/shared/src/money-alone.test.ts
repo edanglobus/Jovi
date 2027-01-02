@@ -98,7 +98,10 @@ describe("what customers paid", () => {
       title: "Customers owe you $180",
       line: "1 job from today",
     });
-    expect(title(owes([]))).toEqual({ title: "Everyone has paid", line: null });
+    const nobody = { ...owes([]), totals: { ...owed.totals, customersOweCents: 0 } };
+    expect(title(nobody)).toEqual({ title: "Everyone has paid", line: null });
+    const hidden = { ...owes([]), totals: { ...owed.totals, customersOweCents: null } };
+    expect(title(hidden).title).toBe("What customers paid and owe");
     expect(title(undefined)).toEqual({ title: "What customers paid and owe", line: null });
   });
 
