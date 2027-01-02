@@ -24,8 +24,8 @@ export function AskedPage({
 }) {
   const { bottom } = useSafeAreaInsets();
   const [isMore, setMore] = useState(false);
-  const job = useAskedJob(form.team.businessId, asked);
-  const { line, isWaiting } = askedState(job);
+  const { job, isOld } = useAskedJob(form.team.businessId, asked);
+  const { line, isWaiting } = askedState(job, isOld);
   const leave = () => form.leaveAsked(isWaiting);
   // One listener: two would answer in the wrong order.
   useBack(isMore ? () => setMore(false) : leave);
@@ -96,7 +96,7 @@ export function AskedPage({
             name={short}
             avatar={tech.name}
             day={null}
-            {...askedWord(tech.id, job)}
+            {...askedWord(tech.id, job, isOld)}
           />
         ))}
       </GroupCard>

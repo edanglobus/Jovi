@@ -11,15 +11,16 @@ const AGAIN_MS = 5000;
 export function useAskedJob(businessId: string, { jobId, techIds }: AskedJob) {
   const isActive = useAppActive();
   const { data } = useQuery({
-    // With how many were asked: after one more ask, what was read before it is old.
-    queryKey: ["newJob", "asked", businessId, jobId, techIds.length],
+    queryKey: ["newJob", "asked", businessId, jobId],
     staleTime: 0,
     gcTime: 0,
     refetchInterval: isActive ? AGAIN_MS : false,
     queryFn: async () => {
       const input = { params: { jobId }, query: { businessId } };
-      return valueOrThrow(await api.call(getJobDetail, input)).job;
+      const { job } = valueOrThrow(await api.call(getJobDetail, input));
+      return { job, askedCount: techIds.length };
     },
   });
-  return data ?? null;
+  // Read before the last ask: who was asked since is not in it yet.
+  return { job: data?.job ?? null, isOld: data !== undefined && data.askedCount < techIds.length };
 }
