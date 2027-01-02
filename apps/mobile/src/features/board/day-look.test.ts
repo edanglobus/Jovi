@@ -218,13 +218,16 @@ describe("the jobs by step", () => {
     ]);
   });
 
-  it("Given a swipe, then two buttons: the customer by name, and Change tech; the tech's number is on the job (B929)", () => {
+  // Spec: agent-os/specs/2027-01-02-0000-iphone-test-notes (B996)
+  it("Given a swipe on a tech's job, then Call that tech and Change tech; with no phone saved, the customer", () => {
     const withPhone = techs.map((one) => (one.id === CARLOS ? { ...one, phone: MIKE_PHONE } : one));
-    const labels = (list: typeof techs) =>
-      dayGroups(dayOf({ today: [lindas], techs: list }), null)[0]?.rows[0]?.swipe.map(
-        ({ label }) => label,
-      );
-    expect(labels(withPhone)).toEqual(["Call Linda", "Change tech"]);
+    const swiped = (parts: Partial<Board>) =>
+      dayGroups(dayOf({ techs: withPhone, ...parts }), null)[0]?.rows[0]?.swipe ?? [];
+    const labels = (parts: Partial<Board>) => swiped(parts).map(({ label }) => label);
+    expect(labels({ today: [lindas] })).toEqual(["Call Carlos", "Change tech"]);
+    expect(swiped({ today: [lindas] })[0]).toMatchObject({ press: { url: `tel:${MIKE_PHONE}` } });
+    expect(labels({ today: [lindas], techs })).toEqual(["Call Linda", "Change tech"]);
+    expect(labels({ closed: [{ ...done, techId: CARLOS }] })).toEqual(["Call Sarah"]);
   });
 
   it("Given a done job, then only its customer can be called", () => {

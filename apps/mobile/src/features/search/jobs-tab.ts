@@ -28,6 +28,7 @@ import { personName, type TextKey, t } from "../../i18n";
 import { jobRowRoute, type Me, seesAll } from "../job-routes";
 import {
   callLabel,
+  callTechLabel,
   commas,
   dayText,
   jobTitle,
@@ -212,6 +213,7 @@ export function jobsAsk(
 }
 
 export type RowSwipe = { id: string; label: string; icon: "phone" | "users" } & (
+  | { url: string }
   | { callCustomerOf: string }
   | { route: NonNullable<ReturnType<typeof changeTechRoute>> }
 );
@@ -380,21 +382,23 @@ const paidText = ({ status, amountCents, taxCents }: JobListItem) =>
 const opensOf = (job: JobListItem, { businessId, businesses, me }: View) =>
   jobRowRoute(job, actionsIn(businesses, businessId), businessId, me);
 
-/** Call the customer, and change who goes while the job is open. */
-function swipeOf(job: JobsTableRow, { businessId, businesses }: View): RowSwipe[] {
-  const canCall = job.customerName !== null && job.status !== "canceled" && !job.imported;
-  const change = changeTechRoute(job, businessId, businesses);
+/** Its tech while they have the open job (B996), else the customer: the other number is on the job's page. */
+function callOf(job: JobsTableRow, { businessId, businesses }: View): RowSwipe[] {
+  const { id, customerName, techPhone } = job;
+  if (techPhone) {
+    return [{ id: "tech", label: callTechLabel(job), icon: "phone", url: callUrl(techPhone) }];
+  }
+  const canCall = customerName !== null && job.status !== "canceled" && !job.imported;
+  return canCall && actionsIn(businesses, businessId).includes("customer.view")
+    ? [{ id: "customer", label: callLabel(customerName), icon: "phone", callCustomerOf: id }]
+    : [];
+}
+
+/** A call, and change who goes while the job is open. */
+function swipeOf(job: JobsTableRow, view: View): RowSwipe[] {
+  const change = changeTechRoute(job, view.businessId, view.businesses);
   return [
-    ...(canCall && actionsIn(businesses, businessId).includes("customer.view")
-      ? [
-          {
-            id: "customer",
-            label: callLabel(job.customerName),
-            icon: "phone" as const,
-            callCustomerOf: job.id,
-          },
-        ]
-      : []),
+    ...callOf(job, view),
     ...(change
       ? [{ id: "change", label: t("day.changeTech"), icon: "users" as const, route: change }]
       : []),

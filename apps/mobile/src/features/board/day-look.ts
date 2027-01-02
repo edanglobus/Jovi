@@ -35,7 +35,7 @@ import { personName, t } from "../../i18n";
 import { type NowJob, nowJob } from "../do-now";
 import { jobRowRoute } from "../job-routes";
 import { type JobMove, nextStep, stepWords } from "../job-steps";
-import { callLabel, spanText, timeText } from "../job-words";
+import { callLabel, callTechLabel, spanText, timeText } from "../job-words";
 import { changeTechRoute, whoTakesItRoute } from "../who-takes-it";
 import { type BoardView, may, tapJob } from "./view";
 
@@ -190,26 +190,31 @@ export const dayTiles = (day: OwnerDay, only: DayTileId | null): StepTile[] =>
 /** Booked, paid so far and left for the owner. */
 export const dayMoney = (board: Board) => dayNumbers(board, { t });
 
-/** Two at most: the customer, and who goes. Calling the tech is on the job's page. */
-function swipeOf({ job, step, isMine }: DayJob, { day, view }: DayOfBoard): SwipeWords[] {
-  const { businessId, businesses } = view;
+/** Who to call about a job: its tech until it is done (B996), else the customer. The other number is on the job's page. */
+function callOf({ job, step }: DayJob, { board, view }: DayOfBoard): SwipeWords[] {
+  const phone = step === "done" ? null : board.techs.find(({ id }) => id === job.techId)?.phone;
+  if (phone) {
+    return [
+      { id: "tech", label: callTechLabel(job), icon: "phone", press: { url: callUrl(phone) } },
+    ];
+  }
+  if (!may(view, "customer.view") || (job.customerName === null && !job.address)) return [];
+  const press = { callCustomerOf: job.id };
+  return [{ id: "customer", label: callLabel(job.customerName), icon: "phone", press }];
+}
+
+/** Two at most: a call, and who goes. */
+function swipeOf(one: DayJob, of: DayOfBoard): SwipeWords[] {
+  const { job, step, isMine } = one;
+  const { businessId, businesses, waiting } = of.view;
   // While a step waits on the phone the API still has the old one: nobody else can take the job over.
-  const isWaiting = isMine && view.waiting?.has(job.id);
+  const isWaiting = isMine && waiting?.has(job.id);
   const change =
-    step === "done" || day.worksAlone || isWaiting
+    step === "done" || of.day.worksAlone || isWaiting
       ? null
       : changeTechRoute(job, businessId, businesses);
   return [
-    ...(may(view, "customer.view") && (job.customerName !== null || job.address)
-      ? [
-          {
-            id: "customer",
-            label: callLabel(job.customerName),
-            icon: "phone" as const,
-            press: { callCustomerOf: job.id },
-          },
-        ]
-      : []),
+    ...callOf(one, of),
     ...(change
       ? [
           {
