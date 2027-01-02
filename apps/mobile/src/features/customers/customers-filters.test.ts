@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { leave, open, type Page, seen, settle, start } from "../../../test/screen.fake";
 import ListRoute from "../../app/customers/index";
-import { A, B, bad, DANI, fakeApi, item, LOCKOUT, NOW, OWNER } from "./fake-customers";
+import { A, B, bad, DANI, fakeApi, good, item, LOCKOUT, NOW, never, OWNER } from "./fake-customers";
 
 vi.mock("../appearance", () => ({ useIsNewLook: () => true }));
 // Its doors bring screens, which don't load in node.
@@ -105,8 +105,11 @@ describe("the list", () => {
     expect(page.text()).toContain("No customer fits these filters");
     expect(page.chips()).toContain("Filters");
 
+    // While the whole list loads, the empty answer before it is not "no customers yet".
+    api.routes.searchCustomers = never;
     await page.press("Clear all");
     expect(asked().filters).toBeUndefined();
+    expect(page.chips()).toContain("Filters");
   });
 });
 
@@ -133,6 +136,29 @@ describe("the sheet", () => {
     await back(page);
     expect(page.row("What they needed")).toMatchObject({ value: "Lockout", isSet: true });
     expect(asked().filters).toEqual({ jobTypeIds: [LOCKOUT] });
+  });
+
+  it("Given no city is known and no tech may be seen, then there is no line for them", async () => {
+    api.routes.listCustomerFilterChoices = () => good({ jobTypes: [], cities: [], techs: [] });
+    const page = await openFilters();
+
+    expect(page.row("City")).toBeUndefined();
+    expect(page.row("Who did it")).toBeUndefined();
+    await page.press("What they needed");
+    expect(page.text()).toContain("Nothing to pick yet");
+  });
+
+  it("Given the choices can't load, then the line says so and asks again", async () => {
+    const answer = api.routes.listCustomerFilterChoices as () => unknown;
+    api.routes.listCustomerFilterChoices = () => bad("internal_error", 500);
+    const page = await openFilters();
+    await page.press("City");
+    expect(page.text()).toContain("Job types, cities and techs couldn't load");
+
+    api.routes.listCustomerFilterChoices = answer;
+    await page.press("Try again");
+    await page.press("Dallas");
+    expect(asked().filters).toEqual({ cities: ["Dallas"] });
   });
 
   it("Given a number typed from and to, or a ready choice, then the button says how many fit", async () => {

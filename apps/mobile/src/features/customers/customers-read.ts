@@ -144,7 +144,7 @@ interface ReadState<Data> {
   error: Error | null;
 }
 
-const errorCodeOf = (error: Error | null): string | null =>
+export const errorCodeOf = (error: Error | null): string | null =>
   error && (codeOf(error) ?? "internal_error");
 
 /** One answer as the screens see it: the data, or that it was refused. */

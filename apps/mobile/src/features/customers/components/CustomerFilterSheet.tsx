@@ -2,6 +2,7 @@
 // choices in the same sheet. The list behind changes at every press; the button says how many fit.
 import {
   type CustomerFilterPart,
+  customerChoices,
   filterPartText,
   isSameMix,
   tokens,
@@ -102,6 +103,7 @@ function Content({
       part={shown}
       filters={mix.filters}
       words={filters.words}
+      choices={filters.choices}
       onFilters={(next) => onMix({ ...mix, filters: next })}
     />
   );
@@ -109,7 +111,14 @@ function Content({
 
 /** Your filters, the sort, and a line for each thing to filter by. */
 function Lines({ filters, onOpen }: { filters: FiltersView; onOpen: (next: Shown) => void }) {
-  const { mix, kept, words, onMix } = filters;
+  const { mix, kept, words, choices, onMix } = filters;
+  // No line over nothing: a business may know no city, and only who sees every job gets the techs.
+  const parts = PARTS.filter(
+    (part) =>
+      (part !== "cities" && part !== "techIds") ||
+      choices.state !== "ready" ||
+      customerChoices(part, mix.filters, words).length > 0,
+  );
   return (
     <>
       {kept.length > 0 ? (
@@ -132,7 +141,7 @@ function Lines({ filters, onOpen }: { filters: FiltersView; onOpen: (next: Shown
         />
       </GroupCard>
       <GroupCard>
-        {PARTS.map((part) => {
+        {parts.map((part) => {
           const { text, isOn } = filterPartText(part, mix.filters, words);
           return (
             <ListRow

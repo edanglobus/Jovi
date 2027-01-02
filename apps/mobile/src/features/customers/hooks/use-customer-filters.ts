@@ -14,14 +14,21 @@ import { useState } from "react";
 import { t } from "../../../i18n";
 import { api, useSignedIn } from "../../auth";
 import { useBusinessTimeZones } from "../../shell";
-import { mayIn } from "../customers";
-import { filterChoicesOptions, keptFiltersOptions, PLAIN_MIX } from "../customers-read";
+import { type CustomersState, customersScreenState, mayIn } from "../customers";
+import {
+  errorCodeOf,
+  filterChoicesOptions,
+  keptFiltersOptions,
+  PLAIN_MIX,
+} from "../customers-read";
 
 export interface FiltersView {
   mix: CustomerMix;
   /** Any part is picked; a sort alone hides nobody. */
   isOn: boolean;
   words: FilterWords;
+  /** What there is to pick from: not read yet, or it couldn't be. */
+  choices: { state: CustomersState; onRetry: () => void };
   kept: readonly SavedCustomerFilter[];
   /** A mix is kept in one business, so who sees several keeps none here. */
   canKeep: boolean;
@@ -52,6 +59,14 @@ export function useCustomerFilters(isNewLook: boolean): FiltersView {
       today: businessClock(new Date(), timeZone ?? "UTC").day,
       choices: held(choices.data) as FilterWords["choices"],
       me: signedIn?.userId ?? null,
+    },
+    choices: {
+      state: customersScreenState({
+        isPending: choices.isPending,
+        hasData: choices.data !== undefined,
+        errorCode: errorCodeOf(choices.error),
+      }),
+      onRetry: () => void choices.refetch(),
     },
     kept: (held(kept.data) as SavedCustomerFilter[] | undefined) ?? [],
     canKeep: only,

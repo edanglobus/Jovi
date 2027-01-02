@@ -9,7 +9,7 @@ import {
   type Result,
 } from "@jovi/shared";
 import { z } from "zod";
-import { cursorTime, decodeCursorValue, pageOfRows } from "../../../platform/cursor";
+import { cursorTime, decodeCursorValue, encodeCursorValue } from "../../../platform/cursor";
 import type { CustomerSearchRequest, CustomersRepo } from "./ports";
 
 /** Digits of the search text when there are enough to match a phone, else null. */
@@ -18,18 +18,21 @@ const phoneDigits = (term: string) => {
   return digits.length >= PHONE_SEARCH_MIN_DIGITS ? digits : null;
 };
 
-// Where a row stands, by the sort: a time, a name or a number. A cursor of another sort must not reach Postgres
-// as a value it can't read.
+// Where a row stands, by the sort: a time, a name or a number. The cursor names its sort: a place of another sort
+// would skip customers. Postgres text can't hold a NUL.
 const byNumber = z.string().regex(/^-?\d{1,18}$/);
-const byName = z.string().max(300);
+const byName = z
+  .string()
+  .max(300)
+  .refine((name) => !name.includes("\u0000"));
 const placeOf = (sort: CustomerSearchRequest["sort"]) => {
   if (sort === "saved" || sort === "last_job") return cursorTime;
   return sort === "name" ? byName : byNumber;
 };
 
 function readCursor(cursor: string, sort: CustomerSearchRequest["sort"]) {
-  const read = decodeCursorValue(cursor, z.tuple([placeOf(sort), z.uuid()]));
-  return read && { at: read[0], id: read[1] };
+  const read = decodeCursorValue(cursor, z.tuple([z.literal(sort), placeOf(sort), z.uuid()]));
+  return read && { at: read[1], id: read[2] };
 }
 
 export const searchCustomers =
@@ -51,9 +54,12 @@ export const searchCustomers =
       sort,
       filters: input.filters ?? null,
     });
-    const page = pageOfRows(
-      found.items.map(({ at, item }) => ({ at, id: item.id, value: item })),
-      input.limit,
-    );
-    return ok({ ...page, total: found.total });
+    const shown = found.items.slice(0, input.limit);
+    const last = shown.at(-1);
+    const hasMore = found.items.length > input.limit;
+    return ok({
+      items: shown.map(({ item }) => item),
+      nextCursor: hasMore && last ? encodeCursorValue([sort, last.at, last.item.id]) : null,
+      total: found.total,
+    });
   };

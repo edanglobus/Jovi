@@ -75,6 +75,7 @@ export const customerFilterTexts = {
   "customers.filter.keepName": "Name",
   "customers.filter.keepHint": "Like Good customers",
   "customers.filter.nothingToPick": "Nothing to pick yet. It comes with your jobs.",
+  "customers.filter.choicesFailed": "Job types, cities and techs couldn't load",
   "customers.filter.backToAll": "Back to filters",
   "customers.filter.clearOne": "Clear",
   "customers.filter.keepSave": "Keep",

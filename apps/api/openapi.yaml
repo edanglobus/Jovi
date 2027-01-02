@@ -5599,7 +5599,7 @@ paths:
                         owesCents:
                           description:
                             What they still owe for jobs closed and not paid, tax too; 0 when none has a price yet,
-                            null when nothing is owed
+                            null when nothing is owed or the person does not see every job
                           anyOf:
                             - type: integer
                               minimum: 0

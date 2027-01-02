@@ -2,7 +2,7 @@
 -- Spec: agent-os/specs/2027-01-02-0010-customer-filters
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(27);
+select plan(31);
 
 create function pg_temp.id(name text) returns uuid language sql immutable as
   $$ select md5('b996 ' || name)::uuid $$;
@@ -26,7 +26,7 @@ insert into identity.role_permissions (business_id, role_id, permission_key)
 insert into identity.memberships (business_id, user_id, role_id)
   select pg_temp.id(b), pg_temp.id(who), pg_temp.id(role)
     from (values ('pro','olive','pro owner'), ('pro','dana','pro tech'), ('pro','mike','pro tech'), ('pro','sam','pro desk'),
-                 ('pro','tia','pro tech'), ('locks','bob','locks owner')) m(b, who, role);
+                 ('pro','tia','pro tech'), ('locks','bob','locks owner'), ('locks','olive','locks owner')) m(b, who, role);
 
 set local session_replication_role = replica;
 -- "Old rekey" was renamed: its jobs stay on the old row.
@@ -132,6 +132,17 @@ select is(pg_temp.fit(jsonb_build_object('last_job', jsonb_build_object('from', 
           || '|' || pg_temp.fit(jsonb_build_object('last_job', jsonb_build_object('from', pg_temp.today() + 1)))
           || '|' || pg_temp.fit(jsonb_build_object('last_job', jsonb_build_object('to', pg_temp.today() - 301))), 'Ada,ben|Cal|Eve',
   'Given days from and to, or one of them, then the last job is in them, both ends too');
+-- Ada's last job moves to 11:30 PM of its day in Los Angeles: the next day already in UTC.
+create function pg_temp.ada_at(hour time) returns text language plpgsql as $$
+begin
+  set local session_replication_role = replica;
+  update jobs.jobs set scheduled_at = (pg_temp.today() + hour) at time zone 'America/Los_Angeles' where id = pg_temp.id('job 1');
+  set local session_replication_role = origin;
+  return pg_temp.fit(jsonb_build_object('last_job', jsonb_build_object('from', pg_temp.today(), 'to', pg_temp.today())))
+         || '|' || pg_temp.fit(jsonb_build_object('last_job', jsonb_build_object('from', pg_temp.today() + 1, 'to', pg_temp.today() + 1)));
+end $$;
+select is(pg_temp.ada_at('23:30') || '|' || pg_temp.ada_at('00:00') || '|' || pg_temp.ada_at('12:00'), 'Ada||Ada||Ada|',
+  'Given a job at the start or the end of a day, then its day is the one of the business, not of UTC');
 select is(pg_temp.fit('{"job_count": {"from": 1, "to": 3}}') || '|' || pg_temp.fit('{"job_count": {"to": 0}}')
           || '|' || pg_temp.fit('{"job_count": {"from": 5}}'), 'Ada,ben,Eve|Dot|Cal',
   'Given how many jobs, then both ends are in');
@@ -149,6 +160,9 @@ select is(pg_temp.fit(jsonb_build_object('tech_ids', jsonb_build_array(pg_temp.i
           || pg_temp.fit(jsonb_build_object('tech_ids', jsonb_build_array(pg_temp.id('dana')),
                                             'job_type_ids', jsonb_build_array(pg_temp.id('safe')))), 'Ada,Cal|Cal',
   'Given a tech and a job type, then one job has both');
+select is(pg_temp.fit(jsonb_build_object('cities', '["Summit"]'::jsonb, 'tech_ids', jsonb_build_array(pg_temp.id('mike')))) || '|'
+          || pg_temp.fit(jsonb_build_object('cities', '["Millburn"]'::jsonb, 'job_type_ids', jsonb_build_array(pg_temp.id('rekey')))), 'ben|',
+  'Given a city with a tech or a job type, then one job has both');
 select is(pg_temp.fit('{"standing": ["not_paid"], "job_count": {"from": 1}}', 'olive', 'be'), 'ben',
   'Given filters and a search, then both hold');
 select is((pg_temp.as('olive', format('select customers.list(%L, null, null, null, null, 1, ''name'', %L)', pg_temp.id('pro'),
@@ -174,6 +188,10 @@ select is(pg_temp.as('olive', format('select customers.filter_choices(%L)', pg_t
 select is(pg_temp.as('sam', format('select customers.filter_choices(%L) -> ''techs''', pg_temp.id('pro')))::text || '|'
           || pg_temp.fit(jsonb_build_object('tech_ids', jsonb_build_array(pg_temp.id('dana'))), 'sam'), '[]|',
   'Given customer.view without job.view_all, then no techs, and a filter by tech finds nobody');
+select is(pg_temp.fit('{"standing": ["not_paid"]}', 'sam') || '|' || pg_temp.fit('{"owes_cents": {"from": 1}}', 'sam') || '|'
+          || coalesce((select string_agg(i ->> 'owes_cents', ',') from jsonb_array_elements(pg_temp.as('sam',
+               format('select customers.list(%L, null, null, null, null, 50, ''owes'', null)', pg_temp.id('pro'))) -> 'items') i), 'none'), '||none',
+  'Given customer.view without job.view_all, then nothing says who owes, or how much');
 select is(pg_temp.fit('{}', 'tia') || '|' || pg_temp.fit('{}', 'bob') || '|'
           || (pg_temp.as('bob', format('select customers.filter_choices(%L)', pg_temp.id('pro'))) ->> 'error'), '42501|42501|42501',
   'Given no customer.view, or another business, then the same refusal');
@@ -186,6 +204,8 @@ create function pg_temp.kept(who text, door text default 'customers') returns te
 select is(pg_temp.keep('olive', 'Good') || pg_temp.keep('olive', 'GOOD') || pg_temp.keep('olive', 'Good', 'jobs')
           || '|' || pg_temp.kept('olive') || '|' || pg_temp.kept('olive', 'jobs') || '|' || pg_temp.kept('sam'), 'okokok|GOOD|Good|',
   'Given a kept mix, then the same name replaces it, and neither Jobs nor another person shows it');
+select is(pg_temp.as('olive', format('select customers.list_saved_filters(%L)', pg_temp.id('locks'))) -> 'saved_filters', '[]',
+  'Given a kept mix, then the same person does not see it in another business of theirs');
 select is((select string_agg(distinct pg_temp.keep('olive', 'n' || n), ',') from generate_series(1, 19) n) || '|'
           || pg_temp.keep('olive', 'one more') || '|' || pg_temp.keep('olive', 'good') || '|' || pg_temp.keep('olive', 'x', 'jobs'),
   'ok|too_many|ok|ok', 'Given 20 kept mixes, then a new name is refused, a known one is not, and Jobs has its own 20');

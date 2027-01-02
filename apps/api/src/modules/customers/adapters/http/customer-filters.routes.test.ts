@@ -98,6 +98,10 @@ describe("the list with filters", () => {
     ["name", "carla", "paid"],
     ["paid", "-100", "last_job"],
     ["last_job", "2026-12-14T19:00:00.123456+00:00", "jobs"],
+    // The same kind of place: only the sort's name tells them apart.
+    ["paid", "-100", "jobs"],
+    ["last_job", "2026-12-14T19:00:00.123456+00:00", undefined],
+    ["last_job_oldest", "-100", "name"],
   ])(
     "Given the order %s, then its cursor reads the next page, and with another order it is 400",
     async (order, at, other) => {
@@ -115,6 +119,16 @@ describe("the list with filters", () => {
       expect(db.calls).toHaveLength(2);
     },
   );
+});
+
+it("Given a made-up cursor with a character Postgres can't hold, then 400 and nothing is read", async () => {
+  const { db, call } = setup();
+  const cursor = Buffer.from(JSON.stringify(["name", "a\u0000", CARLA])).toString("base64url");
+
+  const response = await call("search", { order: "name", cursor });
+
+  expect(response.status).toBe(400);
+  expect(db.calls).toEqual([]);
 });
 
 describe("the choices and the kept mixes", () => {

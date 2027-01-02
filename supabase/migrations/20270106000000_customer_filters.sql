@@ -2,14 +2,18 @@
 
 -- What jobs say of customers, asked by the customers module. Granted to no one. ------------------
 
--- What each of these customers still owes, tax too; 0 when the price is not known yet. Nothing owed: no row.
+-- What each of these customers still owes, tax too; 0 when the price is not known yet. Nothing owed: no row, and no
+-- row at all for who doesn't see every job, as in ledger.jobs_to_settle. `offset 0`: only their jobs are priced.
 create function jobs.customer_owes(business uuid, ids uuid[])
 returns table (customer_id uuid, owes_cents bigint)
 language sql stable set search_path = '' as $$
   select j.customer_id, coalesce(sum((n.owed ->> 'total_cents')::bigint), 0)::bigint
-    from jobs.not_paid_jobs(customer_owes.business) n
-    join jobs.jobs j on j.business_id = customer_owes.business and j.id = n.job_id
-   where j.customer_id = any (customer_owes.ids) and j.status = 'done' and n.owed is not null
+    from jobs.unpaid_closes c
+    join jobs.jobs j on j.business_id = c.business_id and j.id = c.job_id and j.deleted_at is null
+    cross join lateral (select jobs.not_paid(j) as owed offset 0) n
+   where c.business_id = customer_owes.business and c.paid_at is null
+     and j.customer_id = any (customer_owes.ids) and j.status = 'done' and n.owed is not null
+     and (select platform.can(customer_owes.business, 'job.view_all'))
    group by j.customer_id
 $$;
 
@@ -257,13 +261,14 @@ begin
   shown as (
     select p.business_id, array_agg(p.id) as ids from page p group by p.business_id
   ),
-  spent as (
+  -- Materialized: each is read once for the page, not again for every row.
+  spent as materialized (
     select s.* from shown g, lateral jobs.customer_spent(g.business_id, g.ids) s
   ),
-  owes as (
+  owes as materialized (
     select o.* from shown g, lateral jobs.customer_owes(g.business_id, g.ids) o
   ),
-  last_job as (
+  last_job as materialized (
     select l.* from shown g, lateral jobs.customer_last_job(g.business_id, g.ids) l
   )
   select jsonb_build_object(
@@ -326,12 +331,9 @@ $$;
 -- The kept mixes: the sets of B153, now with the page they are for --------------------------------
 
 alter table jobs.saved_filters
-  add column page text not null default 'jobs' check (page in ('jobs', 'customers'));
+  add column page text not null default 'jobs',
+  add constraint saved_filters_page_known check (page in ('jobs', 'customers')) not valid;
 insert into audit.columns (table_name, column_name, personal) values ('jobs.saved_filters', 'page', false);
--- One live name per person, business and page.
-drop index jobs.saved_filters_one_name;
-create unique index saved_filters_one_name on jobs.saved_filters (business_id, user_id, page, lower(name))
-  where deleted_at is null;
 
 -- The caller's sets of one page, as jobs.list_saved_filters answered them. Who may ask is checked by the callers.
 create function jobs.filter_sets(business uuid, page text) returns jsonb

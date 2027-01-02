@@ -22,6 +22,8 @@ export function useCustomers(q: string | undefined, mix?: CustomerMix) {
       errorCode,
     }),
     isStale: data !== undefined && query.isRefetchError,
+    /** The whole list is empty, as answered: not the rows a question before left here. */
+    hasNobody: items.length === 0 && q === undefined && !query.isPlaceholderData,
     items,
     total: data?.total ?? 0,
     timeZones,

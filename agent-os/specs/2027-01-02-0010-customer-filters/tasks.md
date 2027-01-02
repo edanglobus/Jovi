@@ -1,6 +1,6 @@
 # Tasks
 
-Status: in progress
+Status: built
 Spec approved by: Edan on 2027-01-02 (the pictures, "Yes, build them")
 
 - [x] 1. Database: the list, its filters and orders, the choices, the kept mixes

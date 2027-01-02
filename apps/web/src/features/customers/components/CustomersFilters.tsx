@@ -87,7 +87,7 @@ export function CustomersFilters({ open, anchor, filters, count, onClose }: Prop
 }
 
 function Lists({
-  filters: { mix, words, onMix },
+  filters: { mix, words, onRetryChoices, onMix },
   isPicking,
   onPicking,
 }: {
@@ -167,7 +167,15 @@ function Lists({
           />
         ))}
       </FilterColumn>
-      <FilterColumn>{many("jobTypeIds")}</FilterColumn>
+      <FilterColumn>
+        {many("jobTypeIds")}
+        {onRetryChoices ? (
+          <div role="alert" className="flex flex-col items-start gap-2 text-label">
+            {t("customers.filter.choicesFailed")}
+            <TextLink onClick={onRetryChoices}>{t("ui.error.retry")}</TextLink>
+          </div>
+        ) : null}
+      </FilterColumn>
       <FilterColumn>
         {many("cities")}
         {many("techIds")}

@@ -166,7 +166,7 @@ export const customerListItemSchema = z.object({
     .nullable()
     .optional()
     .describe(
-      "What they still owe for jobs closed and not paid, tax too; 0 when none has a price yet, null when nothing is owed",
+      "What they still owe for jobs closed and not paid, tax too; 0 when none has a price yet, null when nothing is owed or the person does not see every job",
     ),
   // Spec: agent-os/specs/2026-12-15-0555-web-customers (B105). Additive, both nullable.
   lastAddress: z.string().nullable().describe("The customer's saved last address"),

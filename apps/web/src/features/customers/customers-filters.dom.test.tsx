@@ -204,3 +204,17 @@ describe("the heads", () => {
     expect(asked().order).toBe("name");
   });
 });
+
+it("Given the choices can't load, then Filters says so, and Try again brings them", async () => {
+  world.fails = { listCustomerFilterChoices: "internal_error" };
+  await openPage("/customers");
+  // The read is tried a few times by itself first.
+  await act(async () => void (await vi.advanceTimersByTimeAsync(10_000)));
+  await press(button("Filters"));
+  expect(words(body())).toContain("Job types, cities and techs couldn't load");
+
+  world.fails = {};
+  await press(inPanel("Try again"));
+  await act(async () => void (await vi.advanceTimersByTimeAsync(100)));
+  expect(words(body())).not.toContain("couldn't load");
+});

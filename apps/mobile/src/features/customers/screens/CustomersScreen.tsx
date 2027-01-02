@@ -92,12 +92,15 @@ function Customers({ onOpenCustomer }: Props) {
   useEffect(() => () => box.stop(), [box]);
   const filters = useCustomerFilters(isNewLook);
   const [isFiltering, setIsFiltering] = useState(false);
-  const { query, refused, state, isStale, items, total, timeZones } = useCustomers(q, filters.mix);
+  const { query, refused, state, isStale, hasNobody, items, total, timeZones } = useCustomers(
+    q,
+    filters.mix,
+  );
   if (refused) return <Refused />;
 
   const isReady = state === "ready";
-  // Nobody to search for: no customer at all.
-  const isQuiet = isReady && items.length === 0 && q === undefined && typed === "" && !filters.isOn;
+  // Nobody to search for: no customer at all. Rows of the question before say nothing of it.
+  const isQuiet = isReady && hasNobody && typed === "" && !filters.isOn;
   const count = items.length > 0 ? t("customers.count", { count: total }) : undefined;
   const now = new Date();
   const parts = listParts(items, timeZones, now);

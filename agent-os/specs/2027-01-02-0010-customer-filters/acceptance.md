@@ -22,14 +22,14 @@
 ## Permissions
 
 - [x] Given no `customer.view`, then 403 on every route; given another business, then 404
-- [x] Given `customer.view` without `job.view_all`, then no techs are offered and a filter by tech finds nobody
+- [x] Given `customer.view` without `job.view_all`, then no techs are offered, a filter by tech finds nobody, and nothing says who owes
 
 ## Web
 
 - [x] Given Customers, then All, Coming up and Not paid are beside the title, and Filters beside the search
 - [x] Given Filters is open and something is picked, then the list behind changes at once and the button says how many
 - [x] Given picks, then each is a chip over the list; its x drops it, and Clear all drops them all
-- [x] Given the head of a column is pressed, then the list is by it; pressed again, the other way round
+- [x] Given the head of a column is pressed, then the list is by it; pressed again, the other way round (Customer and Owes you have one way)
 - [x] Given Not paid, then the last column says what they owe
 - [x] Given Keep these filters and a name, then it is under Your filters, and one press brings the mix back
 - [x] Given a mix nobody fits, then the page says so and offers to clear it
@@ -37,6 +37,6 @@
 ## Phone
 
 - [x] Given Customers, then the same pills and Filters are under the search, and nothing more until a pick
-- [x] Given Filters, then each line says what is picked and opens its own choices
+- [x] Given Filters, then each line says what is picked and opens its own choices; no City or Who did it when there is nobody to pick
 - [x] Given a number typed from and to, or a ready choice, then the button says how many customers fit
 - [x] Given picks, then the chips are over the list, and the title of the list says the sort

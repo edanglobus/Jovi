@@ -23,6 +23,8 @@ export interface FiltersView {
   /** Any part is picked; a sort alone hides nobody. */
   isOn: boolean;
   words: FilterWords;
+  /** Asks again for what there is to pick from; null while nothing went wrong. */
+  onRetryChoices: (() => void) | null;
   kept: readonly SavedCustomerFilter[];
   onMix: (next: CustomerMix) => void;
   /** Null once it is kept, else what went wrong. */
@@ -67,6 +69,8 @@ export function useCustomerFilters(ask: {
       choices: choices.data,
       me: ask.me,
     },
+    onRetryChoices:
+      choices.isError && choices.data === undefined ? () => void choices.refetch() : null,
     kept: kept.data ?? [],
     onMix: (next) => {
       setMix(next);
