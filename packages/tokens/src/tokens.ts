@@ -117,7 +117,8 @@ export const color = {
     "border": {
       "default": "#E6E3DC",
       "strong": "#D6D2C9",
-      "brand": "#84ADFF"
+      "brand": "#84ADFF",
+      "focus": "#5086EE"
     },
     "action": {
       "primary": "#155EEF",

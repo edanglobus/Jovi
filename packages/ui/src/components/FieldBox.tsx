@@ -17,7 +17,7 @@ export type FieldBoxProps = InputRowProps & {
 
 function lineOf(isBlue: boolean, error: string | undefined) {
   if (error) return "border-status-danger";
-  return isBlue ? "border-fg-brand" : "border-border-default";
+  return isBlue ? "border-border-focus" : "border-border-default";
 }
 
 export function FieldBox({
@@ -35,7 +35,7 @@ export function FieldBox({
   const isChecked = isDone && !focused && !row.error;
   return (
     <View
-      className={`flex-row items-center overflow-hidden rounded-sheet border-2 bg-bg-card ps-3.5 ${lineOf(isBlue, row.error)}`}
+      className={`flex-row items-center overflow-hidden rounded-sheet border bg-bg-card py-px ps-[15px] pe-px ${lineOf(isBlue, row.error)}`}
     >
       <View aria-hidden>
         <Icon name={icon} size={20} color={isBlue ? fg.brand : fg.icon} />

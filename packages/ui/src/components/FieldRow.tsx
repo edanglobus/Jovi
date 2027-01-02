@@ -35,6 +35,16 @@ export type FieldRowProps = Omit<
 const LTR = { direction: "ltr" } as const;
 const FROM_THE_LEFT = { writingDirection: "ltr" } as const;
 
+function TypingLine({ isWrong }: { isWrong: boolean }) {
+  return (
+    <View
+      aria-hidden
+      pointerEvents="none"
+      className={`absolute inset-1 rounded-card border ${isWrong ? "border-status-danger" : "border-border-focus"}`}
+    />
+  );
+}
+
 export function FieldRow({
   icon,
   label,
@@ -62,13 +72,7 @@ export function FieldRow({
       onPress={start}
       className="min-h-12 justify-center px-4 py-1.5"
     >
-      {focused ? (
-        <View
-          aria-hidden
-          pointerEvents="none"
-          className="absolute inset-0 rounded-sheet border-2 border-fg-brand"
-        />
-      ) : null}
+      {focused ? <TypingLine isWrong={Boolean(error)} /> : null}
       <View className="flex-row flex-wrap items-center gap-x-3">
         <View aria-hidden>
           <Icon name={icon} size={20} color={error ? status.danger : fg.brand} />

@@ -510,6 +510,10 @@
       },
       "brand": {
         "$value": "{primitive.brand.300}"
+      },
+      "focus": {
+        "$value": "{primitive.chart-blue.500}",
+        "$description": "The thin line around the field being typed in. 3:1 on a card and on the page"
       }
     },
     "action": {
@@ -833,6 +837,9 @@
           "components": [0.3098, 0.4824, 0.851],
           "hex": "#4F7BD9"
         }
+      },
+      "focus": {
+        "$value": "{primitive.chart-blue.500}"
       }
     },
     "action": {

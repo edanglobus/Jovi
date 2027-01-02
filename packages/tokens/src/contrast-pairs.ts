@@ -40,6 +40,8 @@ export const contrastPairs: readonly ContrastPair[] = [
     text(`status/${tone}`, [`status/${tone}-bg`]),
   ),
   ...nonText("fg/brand", ["bg/surface"]),
+  // The line around the field being typed in.
+  ...nonText("border/focus", ["bg/surface", "bg/page"]),
   ...nonText("text/on-action", ["fg/brand"]),
   // B372: the DataTable's rows, also hovered and open; danger is a late job, warning unpaid money.
   ...["text/primary", "text/secondary", "text/tertiary"].flatMap((name) =>

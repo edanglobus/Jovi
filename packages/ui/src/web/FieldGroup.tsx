@@ -79,7 +79,7 @@ export function IconField({
   children: ReactNode;
 }) {
   return (
-    <div className="group focus-within:shadow-[inset_0_0_0_2px_var(--color-border-brand)] has-aria-invalid:shadow-[inset_0_0_0_1px_var(--color-status-danger)]">
+    <div className="typing-row group has-aria-invalid:shadow-[inset_0_0_0_1px_var(--color-status-danger)]">
       <RowIcon name={icon} />
       <LineFields>{children}</LineFields>
       {add ? (

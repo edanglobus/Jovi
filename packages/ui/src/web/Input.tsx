@@ -37,7 +37,7 @@ const cornerOf = (type: string | undefined) =>
   type === "search" ? "rounded-full" : "rounded-control";
 
 const BOX =
-  "m-0 box-border w-full border border-border-strong bg-bg-surface font-sans text-text-primary outline-none placeholder:text-text-quaternary focus:border-border-brand focus:ring-4 focus:ring-focus-ring disabled:opacity-50";
+  "m-0 box-border w-full border border-border-strong bg-bg-surface font-sans text-text-primary outline-none placeholder:text-text-quaternary typing-box disabled:opacity-50";
 const SIZES = { md: "h-10 px-3 text-body-small", lg: "h-12 px-3.5 text-body" };
 
 const boxLook = ({

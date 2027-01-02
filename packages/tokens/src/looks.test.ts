@@ -79,6 +79,7 @@ const dark: Colors = {
   "border/default": "#2A3A4F",
   "border/strong": "#45566D",
   "border/brand": "#4F7BD9",
+  "border/focus": "#5086EE",
   "action/primary": "#8DB3FF",
   "action/primary-hover": "#A9C6FF",
   "action/destructive": "#FF9A90",

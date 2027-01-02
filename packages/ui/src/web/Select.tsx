@@ -28,7 +28,7 @@ export type SelectProps = Omit<
 };
 
 const BOX =
-  "m-0 box-border h-10 w-full rounded-control border border-solid border-border-strong bg-bg-surface ps-3 pe-9 font-sans text-body-small text-text-primary outline-none focus:border-border-brand focus:ring-4 focus:ring-focus-ring disabled:opacity-50";
+  "m-0 box-border h-10 w-full rounded-control border border-solid border-border-strong bg-bg-surface ps-3 pe-9 font-sans text-body-small text-text-primary outline-none typing-box disabled:opacity-50";
 
 const optionOf = ({ value, label }: SelectOption) => (
   <option key={value} value={value}>

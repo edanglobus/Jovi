@@ -65,7 +65,7 @@ function CodeSelect({ code, label, disabled, onPick }: CodeSelectProps) {
   return (
     <span
       className={cn(
-        "relative flex flex-1 items-center justify-between focus-within:ring-2 focus-within:ring-border-brand",
+        "relative flex flex-1 items-center justify-between focus-within:ring-1 focus-within:ring-border-focus",
         isRow
           ? "gap-1 rounded-control pe-1"
           : "my-px ms-px rounded-s-control border-0 border-e border-solid border-border-default ps-3 pe-2",

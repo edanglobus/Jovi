@@ -346,7 +346,7 @@ function contrast(one: string, other: string): number {
 test.describe("Input", () => {
   const field = (page: Page, name: string) => page.getByRole("textbox", { name });
 
-  test("Given an Input, then its label is above it, and it is at least 48 high with 16 text, radius 12 and a border/strong line, and border/brand when focused", async ({
+  test("Given an Input, then its label is above it, and it is at least 48 high with 16 text, radius 12 and a border/strong line, and border/focus when focused", async ({
     page,
   }) => {
     await open(page, "phone-input--states");
@@ -361,7 +361,7 @@ test.describe("Input", () => {
     await expect(look).toHaveCSS("border-top-left-radius", "12px");
     await expectBorder(look, border.strong);
     await input.focus();
-    await expectBorder(look, border.brand);
+    await expectBorder(look, border.focus);
   });
 
   test("Given error, then the text is under the field in status/danger, the line is red also when focused", async ({

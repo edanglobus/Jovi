@@ -48,6 +48,7 @@ layout only, no `className` (`src/native-props.ts`).
 `isLast`, `children` (one row): a row of a card as its own item of a `FlatList`, with no gap between them. Use it for a list of pages.
 
 `DisclosureRow` (B328, both doors): `question`, `answer`; a `GroupCard` row that opens its answer under it.
+The line of a field being typed in is always thin: 1 px of `border-border-focus`, never `border-2` or `border-border-brand`. On the web it is the class `typing-box` (a box) or `typing-row` (a row of a card) in `src/web/styles.css`.
 `PlainInput` (B1001): the one `TextInput` all fields are made of. Text size without a line height, in `style` and in `className`.
 `FormScroll` (B1001): `children`, `footer?` (the button, with its own color), `bottomInset`, `scrollRef?`. Every page with a form
 scrolls in it (`SheetPage`, `FormPage` and the app's `EditPage` do); no `KeyboardAvoidingView` around what scrolls.

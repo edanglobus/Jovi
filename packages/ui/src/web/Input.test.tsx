@@ -21,15 +21,13 @@ describe("@jovi/ui/web Input", () => {
     expect(attr(hidden, "label", "for")).toBe(attr(hidden, "input", "id"));
   });
 
-  it("Given the input, then it is 40 px high, radius 8, border-border-strong, with a focus:border-border-brand ring and placeholder:text-text-quaternary", () => {
+  it("Given the input, then it is 40 px high, radius 8, border-border-strong, with a thin, soft line while it is typed in and placeholder:text-text-quaternary", () => {
     const input = html(<Input label="Name" />).match(/<input[^>]*>/)?.[0] ?? "";
     for (const name of [
       "h-10",
       "rounded-control",
       "border-border-strong",
-      "focus:border-border-brand",
-      "focus:ring-4",
-      "focus:ring-focus-ring",
+      "typing-box",
       "placeholder:text-text-quaternary",
       "box-border",
     ]) {
