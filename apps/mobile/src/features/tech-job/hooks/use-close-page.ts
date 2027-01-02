@@ -87,6 +87,7 @@ export function useClosePage(
     isJobReading: isReading,
     form: withQuote(form, priceTold),
   });
+  const names = useNames(pageJob, work);
   const preview = useClosePreview(businessId, jobId, toPreview(filled, isAsking), techId);
   const photo = useClosePhoto();
 
@@ -113,7 +114,7 @@ export function useClosePage(
     number: work?.job.number ?? null,
     techName: seen?.name ?? null,
     asksWhoPaid: asksWhoPaid(preview.view, { isForTech: seen !== null, hasShare }),
-    ...namesOf(pageJob, work),
+    ...names,
     /** As typed; `filled` has the price and the tax rate it starts with. */
     form,
     filled,
@@ -165,6 +166,14 @@ export function useClosePage(
 const askedKey = ({ amountText, feeText }: CloseForm) => `${amountText} ${feeText}`;
 
 /** Null and undefined: no name, or not known here. `jobName`: what the receipt calls the job. */
+function useNames(pageJob: PageJob | undefined, work: JobWork | null | undefined) {
+  const now = namesOf(pageJob, work);
+  const [kept, setKept] = useState(now);
+  // A closed job leaves the saved ones: its page still says what it was.
+  if (now.jobName !== undefined && now.jobName !== kept.jobName) setKept(now);
+  return now.jobName === undefined ? kept : now;
+}
+
 const namesOf = (pageJob: PageJob | undefined, work: JobWork | null | undefined) => ({
   customerName: pageJob?.customer?.name ?? work?.customer.name ?? null,
   jobName: pageJob?.jobType?.name ?? work?.jobType?.name,

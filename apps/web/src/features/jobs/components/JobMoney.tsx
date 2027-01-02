@@ -12,6 +12,7 @@ import {
   Button,
   DrawerAmount,
   DrawerFacts,
+  type DrawerLine,
   DrawerLines,
   DrawerNote,
   DrawerSection,
@@ -88,6 +89,14 @@ function Owed({
   );
 }
 
+const linesOf = (rows: ClosedJobMoney["paid"]): DrawerLine[] =>
+  rows.map(({ key, label, value, isTotal }) => ({
+    key,
+    label,
+    value,
+    ...(isTotal && { tone: "strong" as const }),
+  }));
+
 function DoneMoney({
   job,
   toldCents,
@@ -102,38 +111,37 @@ function DoneMoney({
 }) {
   const money = preview.state === "ready" ? doneMoney(job, preview.preview, toldCents) : null;
   return (
-    <DrawerSection title={t("jobs.money.title")} aside={money?.who}>
-      {preview.state === "loading" ? (
-        <DrawerNote role="status">{t("jobs.money.loading")}</DrawerNote>
+    <>
+      <DrawerSection title={t("jobs.money.title")} aside={money?.who}>
+        {preview.state === "loading" ? (
+          <DrawerNote role="status">{t("jobs.money.loading")}</DrawerNote>
+        ) : null}
+        {preview.state === "error" ? (
+          <DrawerNote
+            role="alert"
+            action={
+              <Button variant="secondary" size="sm" onClick={preview.onRetry}>
+                {t("ui.error.retry")}
+              </Button>
+            }
+          >
+            {t("jobs.money.error")}
+          </DrawerNote>
+        ) : null}
+        {money ? (
+          <>
+            <DrawerAmount note={money.told}>{money.amount}</DrawerAmount>
+            <DrawerLines items={lined ? linesOf(lined.paid) : money.lines} />
+          </>
+        ) : null}
+      </DrawerSection>
+      {money && lined ? (
+        <DrawerSection title={t("jobPage.split.title")}>
+          <DrawerLines items={linesOf(lined.split)} />
+          {lined.note ? <DrawerNote>{lined.note}</DrawerNote> : null}
+        </DrawerSection>
       ) : null}
-      {preview.state === "error" ? (
-        <DrawerNote
-          role="alert"
-          action={
-            <Button variant="secondary" size="sm" onClick={preview.onRetry}>
-              {t("ui.error.retry")}
-            </Button>
-          }
-        >
-          {t("jobs.money.error")}
-        </DrawerNote>
-      ) : null}
-      {money ? (
-        <>
-          <DrawerAmount note={money.told}>{money.amount}</DrawerAmount>
-          {lined ? (
-            <>
-              <DrawerLines items={lined.paid} />
-              <DrawerNote>{t("jobPage.split.title")}</DrawerNote>
-              <DrawerLines items={lined.split} />
-              {lined.note ? <DrawerNote>{lined.note}</DrawerNote> : null}
-            </>
-          ) : (
-            <DrawerLines items={money.lines} />
-          )}
-        </>
-      ) : null}
-    </DrawerSection>
+    </>
   );
 }
 

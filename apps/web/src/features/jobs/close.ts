@@ -298,6 +298,7 @@ export function customerCard(
       key: "total",
       label: name ? t("jobs.close.namePays", { name }) : t("jobs.close.customerPays"),
       value: money(before + taxCents),
+      tone: "strong",
     },
   ];
 }

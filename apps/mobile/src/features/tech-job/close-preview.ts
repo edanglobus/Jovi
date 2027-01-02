@@ -65,6 +65,9 @@ export const asksWhoPaid = (
 ): boolean =>
   person.isForTech || person.hasShare || (view.kind === "ready" && !hasNoSplit(view.preview));
 
+/** Only what the customer pays in all stands out. */
+const quiet = (line: MoneyLine): MoneyLine => ({ ...line, look: "quiet" });
+
 /** The customer's own lines before the close (B1010), as the receipt will say them; null: no fee and no part price. */
 export function customerCard(
   form: CloseForm,
@@ -76,13 +79,15 @@ export function customerCard(
   const before = doneParts(form).amountCents;
   const name = firstNameOf(customerName);
   return [
-    ...lineRows(lines, jobName),
+    ...lineRows(lines, jobName).map(quiet),
     ...(rate
       ? taxLines({
           amountCents: before,
           taxBasisPoints: rate,
           taxCents: taxOf(before as Cents, rate),
-        }).slice(0, 1)
+        })
+          .slice(0, 1)
+          .map(quiet)
       : []),
     {
       key: "total",
