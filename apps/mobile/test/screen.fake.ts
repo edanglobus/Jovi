@@ -595,6 +595,7 @@ const backPage =
 export async function shell() {
   const zone = await vi.importActual<object>("../src/features/shell/hooks/use-business-time-zone");
   const active = await vi.importActual<object>("../src/features/shell/hooks/use-app-active");
+  const alone = await vi.importActual<object>("../src/features/shell/hooks/use-works-alone");
   const back = await vi.importActual<object>("../src/features/shell/back");
   const pageBack = await vi.importActual<
     typeof import("../src/features/shell/hooks/use-page-back")
@@ -628,6 +629,7 @@ export async function shell() {
         : null,
     ...zone,
     ...active,
+    ...alone,
     useTabBarRoom: () => 0,
     useTabHead: () => ({ head: null, onScroll: undefined, endRoom: 0 }),
     useLockedSheetInsets: () => ({ topInset: 0, bottomInset: 0 }),

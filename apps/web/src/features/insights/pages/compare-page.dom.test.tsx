@@ -273,12 +273,12 @@ describe("compare page months", () => {
     expect(api.monthAsked).toContainEqual({ businessId: A, month: "2025-11" });
   });
 
-  it("Given `/insights/compare` with no search, when the business's current month is 2026-12, then it compares December 2026 with December 2025", async () => {
+  it("Given `/insights/compare` with no search, when the business's current month is 2026-12, then it compares December 2026 with November 2026 (B1020)", async () => {
     await open("/insights/compare");
 
-    expect(api.monthAsked).toContainEqual({ businessId: A, month: "2025-12" });
+    expect(api.monthAsked).toContainEqual({ businessId: A, month: "2026-11" });
     expect(card("December 2026")).toBeDefined();
-    expect(card("December 2025")).toBeDefined();
+    expect(card("November 2026")).toBeDefined();
   });
 
   it("Given the business's current month 2026-12, when a month chip opens, then it offers December 2026 and the 23 months before it, newest first", async () => {

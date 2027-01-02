@@ -67,7 +67,12 @@ function Choices({ give, name }: { give: Give; name: string }) {
   return (
     <View style={styles.pair}>
       <View style={styles.half}>
-        <Button loading={give.isSending} onPress={give.onNiceWork}>
+        <Button
+          // Mark paid can stand beside it: one solid button a page (B1020).
+          variant={useIsNewLook() ? "soft" : "primary"}
+          loading={give.isSending}
+          onPress={give.onNiceWork}
+        >
           {t("thanks.plain")}
         </Button>
       </View>

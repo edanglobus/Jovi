@@ -64,16 +64,20 @@ function loginsRow(logins: readonly InboxRow[]): InboxRow[] {
   ];
 }
 
-/** "Dana closed a job" over "Harbor Dental, $300, 10:35 AM". Under Yesterday the day is not said again. */
+/** "Dana closed a job" over "Harbor Dental, $300", when it came at the end (B1016); beside Assign it is in the line.
+ * Under Yesterday the day is not said again. */
 export function noticeRow(row: InboxRow, time: NoticeGroupKey | undefined) {
   const { icon, color } = noticeMark(row.notification);
-  const words = [row.subtitle, time === "yesterday" || row.logins ? null : row.time, row.hint];
+  const came = time === "yesterday" || row.logins ? undefined : row.time;
+  const hasButton = time === "needsYou";
+  const words = [row.subtitle, hasButton ? came : null, row.hint];
   return {
     title: row.title,
     line: words.filter(Boolean).join(", "),
+    ...(came && !hasButton && { when: came }),
     icon,
     iconColor: color,
     // Assign stands at the end of one that needs the owner.
-    news: { isNew: row.unread && time !== "needsYou", word: t("notifications.isNew") },
+    news: { isNew: row.unread && !hasButton, word: t("notifications.isNew") },
   } satisfies ListRowProps;
 }

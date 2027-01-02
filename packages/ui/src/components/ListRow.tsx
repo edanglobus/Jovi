@@ -22,6 +22,8 @@ export type ListRowProps = Omit<NativeProps<ViewProps>, "children"> & {
   /** The start of `title` that stands out ("Grace Kim" of "Grace Kim, Rekey"); the title stays on one line then. */
   lead?: string | undefined;
   line?: string;
+  /** When it came, small and gray at the end of the title's line ("2:11 PM"). */
+  when?: string | undefined;
   /** What was typed to find this row: that part is blue in the title, else in the line. */
   typed?: string | undefined;
   /** The line's color: good for who is free first, warning for what can't wait, error for what is late. */
@@ -241,14 +243,27 @@ function Title({ title, lead, typed }: TitleProps) {
   );
 }
 
-type WordsProps = TitleProps & { line: string | undefined; tone: ListRowTone };
+type WordsProps = TitleProps & {
+  line: string | undefined;
+  when: string | undefined;
+  tone: ListRowTone;
+};
 
-function Words({ line, tone, ...title }: WordsProps) {
+function Words({ line, when, tone, ...title }: WordsProps) {
   const { typed } = title;
   const isInTitle = Boolean(typed && foundPart(title.title, typed));
   return (
     <View className="min-w-0 flex-1">
-      <Title {...title} />
+      {when ? (
+        <View className="flex-row items-baseline gap-2">
+          <View className="min-w-0 flex-1">
+            <Title {...title} />
+          </View>
+          <Text className="font-sans text-caption tabular-nums text-text-tertiary">{when}</Text>
+        </View>
+      ) : (
+        <Title {...title} />
+      )}
       {line ? (
         <Text className={`font-sans text-body-small ${LINE_TONES[tone]}`}>
           <FoundText text={line} typed={isInTitle ? undefined : typed} />
@@ -263,6 +278,7 @@ export function ListRow({
   spokenTitle = title,
   lead,
   line,
+  when,
   typed,
   tone = "neutral",
   icon,
@@ -309,6 +325,7 @@ export function ListRow({
               news?.isNew ? news.word : undefined,
               spokenTitle,
               line,
+              when,
               date?.title,
               amount,
               value,
@@ -325,7 +342,7 @@ export function ListRow({
         className={`min-h-11 shrink grow flex-row items-center gap-3 px-4 py-[11px] ${isWide ? "basis-52" : "basis-40"}`}
       >
         <Start icon={icon} iconColor={iconColor} avatar={avatar} date={date} />
-        <Words title={title} lead={lead} line={line} typed={typed} tone={tone} />
+        <Words title={title} lead={lead} line={line} when={when} typed={typed} tone={tone} />
       </Part>
       <End
         amount={amount}

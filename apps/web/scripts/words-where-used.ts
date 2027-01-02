@@ -97,6 +97,7 @@ export function wordsWhereUsed(webDir: string): Plugin {
     "insights/owner-insights.ts",
     "insights/returning-customers.ts",
     "day-card.ts",
+    "money-alone.ts",
     "job-steps.ts",
     "job-page.ts",
     "close-words.ts",

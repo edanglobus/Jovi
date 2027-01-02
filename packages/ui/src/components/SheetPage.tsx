@@ -5,6 +5,7 @@ import { Text, View } from "react-native";
 import { useNewGroups } from "../group-look";
 import { BackWords } from "./BackWords";
 import { FormScroll, type FormScrollProps } from "./FormScroll";
+import { IconButton } from "./IconButton";
 import { TextLink } from "./TextLink";
 
 export type SheetPageProps = {
@@ -21,6 +22,8 @@ export type SheetPageProps = {
   lead?: string;
   /** Blue words across from the title (Cancel, Done). */
   action?: { label: string; onPress: () => void; disabled?: boolean };
+  /** An X across from the title, in place of `action`: nothing here waits to be saved. */
+  close?: { label: string; onPress: () => void };
   /** Only in the Servlex look, for a long form: the action across from the title, and the footer a bar of its own. */
   isForm?: boolean;
   children: ReactNode;
@@ -50,6 +53,7 @@ export function SheetPage({
   subtitle,
   lead,
   action,
+  close,
   isForm = false,
   children,
   note,
@@ -74,7 +78,7 @@ export function SheetPage({
         className={`gap-0.5 ${back} pb-3 ${isNew ? "px-5" : "px-4"}`}
         style={{ paddingTop: topInset + TOP }}
       >
-        <Head {...{ title, mark, isSentence, titleEnd, subtitle, action, isForm }} />
+        <Head {...{ title, mark, isSentence, titleEnd, subtitle, action, close, isForm }} />
       </View>
       {/* Nested: Android's sheet would take the drag. */}
       <FormScroll
@@ -116,38 +120,71 @@ function Head({
   titleEnd,
   subtitle,
   action,
+  close,
   isForm,
 }: {
-  [Key in "title" | "mark" | "isSentence" | "titleEnd" | "subtitle" | "action" | "isForm"]:
-    | SheetPageProps[Key]
-    | undefined;
+  [Key in
+    | "title"
+    | "mark"
+    | "isSentence"
+    | "titleEnd"
+    | "subtitle"
+    | "action"
+    | "close"
+    | "isForm"]: SheetPageProps[Key] | undefined;
 }) {
   const isNew = useNewGroups();
   const isOver = isNew && !isForm;
+  const hasEnd = Boolean(action || close);
+  const big = close ? "text-large-title text-[27px] leading-[33px]" : "text-large-title";
   return (
     <>
       {isOver && action ? <BackWords {...action} /> : null}
       {isNew && mark ? <View className="pt-4 pb-3">{mark}</View> : null}
       <View
-        className={`flex-row items-center justify-between gap-x-4 ${action ? "" : "flex-wrap"}`}
+        className={`flex-row items-center justify-between gap-x-4 ${hasEnd ? "" : "flex-wrap"}`}
       >
         <Text
           role="heading"
-          className={`font-sans ${isNew && !isSentence ? "text-large-title" : "text-heading-2"} text-text-primary ${action ? "min-w-0 flex-1" : ""}`}
+          className={`font-sans ${isNew && !isSentence ? big : "text-heading-2"} text-text-primary ${hasEnd ? "min-w-0 flex-1" : ""}`}
         >
           {title}
         </Text>
         {titleEnd ? (
           <Text className="font-sans text-body-small text-text-tertiary">{titleEnd}</Text>
         ) : null}
-        {action && !isOver ? (
-          <TextLink disabled={action.disabled ?? false} onPress={action.onPress}>
-            {action.label}
-          </TextLink>
-        ) : null}
+        <HeadEnd action={isOver ? undefined : action} close={close} />
       </View>
       {subtitle ? (
         <Text className="font-sans text-body-small text-text-tertiary">{subtitle}</Text>
+      ) : null}
+    </>
+  );
+}
+
+/** Across from the title. */
+function HeadEnd({
+  action,
+  close,
+}: {
+  action: SheetPageProps["action"] | undefined;
+  close: SheetPageProps["close"] | undefined;
+}) {
+  return (
+    <>
+      {action ? (
+        <TextLink disabled={action.disabled ?? false} onPress={action.onPress}>
+          {action.label}
+        </TextLink>
+      ) : null}
+      {close ? (
+        <IconButton
+          icon="x"
+          look="quiet"
+          size={32}
+          accessibilityLabel={close.label}
+          onPress={close.onPress}
+        />
       ) : null}
     </>
   );

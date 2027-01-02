@@ -136,6 +136,20 @@
     );
   }
 }
+/* While Get started is open the page has enough on it (B1019): as tall as its words, so it fits a laptop. */
+@media (width >= 600px) {
+  .today-bar + :has(> .today-empty):last-child > .today-empty.is-low {
+    grid-template-columns: 260px minmax(0, 1fr);
+    min-block-size: 190px;
+  }
+  .today-empty.is-low [style*="background-image"] {
+    max-block-size: 150px;
+  }
+  .today-empty.is-low h2 {
+    font-size: 19px;
+    line-height: 24px;
+  }
+}
 /* With a mouse it comes when its row is pointed at; touch has nothing to point with. */
 @media (hover: hover) {
   .today-row:not(:hover, :focus-within) .today-now {

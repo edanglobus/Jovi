@@ -2,7 +2,7 @@
 import { allGetStartedStepKeys, type GetStartedStepKey, getStartedStepKeys } from "@jovi/shared";
 import { jsx } from "react/jsx-runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { leave, open, seen, start } from "../../../test/screen.fake";
+import { leave, open, seen, settle, start } from "../../../test/screen.fake";
 import { FirstSteps } from "./components/FirstSteps";
 import { getStartedView, openedStep } from "./get-started";
 
@@ -106,10 +106,28 @@ describe("the first steps", () => {
     expect((await show()).text()).not.toContain("Excel");
   });
 
-  it("Given a day that has jobs, then only the steps show, with Hide", async () => {
+  // Spec: agent-os/specs/2027-01-02-0800-built-app-review (B1015)
+  it("Given a day that has jobs, then the steps are one line that opens the next one", async () => {
+    const onOpenStep = vi.fn();
+    const page = await show({ welcome: null, onOpenStep });
+
+    expect(page.parts("ListRow")).toMatchObject([
+      { title: "First steps, 3 of 5 done", line: "Next: close your first job" },
+    ]);
+    expect(page.parts("DayCard")).toEqual([]);
+    await page.press("Open");
+    expect(onOpenStep).toHaveBeenCalledWith("close_job");
+    expect(seen.router.push).toHaveBeenLastCalledWith("/jobs");
+  });
+
+  it("Given the line's words are pressed, then all the steps show, with Hide", async () => {
     const onHide = vi.fn();
     const page = await show({ welcome: null, onHide });
-    expect(page.parts("DayCard")).toEqual([]);
+    const [line] = page.parts("ListRow") as { onPress: () => void }[];
+    line?.onPress();
+    await settle();
+
+    expect(page.parts("ListRow")).toHaveLength(5);
     expect(page.words()).not.toContain("Bax");
     await page.press("Hide");
     expect(onHide).toHaveBeenCalledOnce();

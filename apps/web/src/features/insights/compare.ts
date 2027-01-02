@@ -11,6 +11,7 @@ import {
   type InsightsState,
   insightsState,
   jobCount,
+  monthBefore,
   monthName,
   type News,
   numberRows,
@@ -37,11 +38,11 @@ export const sameMonthLastYear = (month: string) =>
 
 /**
  * The two months from the URL search. A wrong or missing `month` is the business's current month;
- * a wrong or missing `with` is A's same month last year (the design's default).
+ * a wrong or missing `with` is the month before A (B1020), as Insights opens it.
  */
 export function compareMonths(search: Record<string, unknown>, current: string): CompareMonths {
   const month = isMonth(search.month) ? search.month : current;
-  return { month, with: isMonth(search.with) ? search.with : sameMonthLastYear(month) };
+  return { month, with: isMonth(search.with) ? search.with : monthBefore(month) };
 }
 
 /** The compare page for two months, e.g. "/insights/compare?month=2026-11&with=2026-10". */

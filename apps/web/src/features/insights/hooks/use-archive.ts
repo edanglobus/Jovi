@@ -3,6 +3,7 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useBusinesses } from "../../auth";
 import { importJobsHref } from "../../imports";
+import { useIsNewLook } from "../../new-look";
 import { useOnline, viewAllBusiness } from "../../ui";
 import { readHistoryMonths } from "../api";
 import {
@@ -39,7 +40,7 @@ export function useArchive() {
   const answer = query.data;
   const { from } = archiveSearch(search);
   const years = answer?.years.map((one) => one.year) ?? [];
-  const year = archiveYear(search, years);
+  const year = archiveYear(search, years, useIsNewLook());
   // The pressed year's jobs (B211); nothing to ask until the months (and time zone) are held.
   const exporter = useExport(
     businessId,

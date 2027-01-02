@@ -411,3 +411,76 @@ describe("on the page of a job nobody has", () => {
     },
   );
 });
+
+// Spec: agent-os/specs/2027-01-02-0800-built-app-review (B1013)
+describe("the sheet in the new look", () => {
+  const give = (parts: Partial<WhoRead> = {}, more: Partial<ViewInput> = {}) => {
+    const view = show(loaded(parts), { isNewLook: true, ...more });
+    if (view.kind !== "list") throw new Error(`shows ${view.kind}, not the list`);
+    return view;
+  };
+  const until = "2026-12-22T23:00:00.000Z";
+  const customer = { name: "Kevin Brooks", address: "10 Park Row, New York, NY 10038" };
+
+  it("Given a job nobody has, then whose job it is is the title, and the work, the street and the time are under it", () => {
+    const job = jobDetail({ customer: customer as never });
+
+    expect(give({ job })).toMatchObject({
+      title: "Who takes Kevin Brooks?",
+      subtitle: "Car key, 10 Park Row, 3:00 PM, about 1 hr",
+    });
+    const noName = freeTechs([carlos]);
+    expect(give({ free: { ...noName, job: { ...noName.job, customerName: null } } }).title).toBe(
+      "Who takes this job?",
+    );
+  });
+
+  it("Given who is free first, a busy tech and the person, then it is green, calm, and I'll take it comes last, each with a light blue button", () => {
+    const me = tech(ME, "Edan Cohen", { freeUntil: "2026-12-23T00:30:00.000Z" });
+    const view = give(free(me, { ...carlos, freeUntil: until }, mike));
+
+    expect(
+      view.rows.map(({ title, name, line, tone, assign }) => [
+        title ?? name,
+        line,
+        tone,
+        assign?.label,
+        assign?.variant,
+      ]),
+    ).toEqual([
+      ["Carlos Mendez", "Free first, until 5:00 PM", "good", "Give", "soft"],
+      ["Mike Tan", "Free at 3:00 PM, 1 job today", "neutral", "Give", "soft"],
+      ["I'll take it", "You're free until 6:30 PM", "neutral", "Take", "soft"],
+    ]);
+    expect(give(free(daniBusy)).rows[0]).toMatchObject({
+      line: "Free from 4:00 PM",
+      tone: "neutral",
+    });
+  });
+
+  it("Given the person is free and the other tech is busy, then I'll take it still comes last", () => {
+    const names = give(free(tech(ME, "Edan Cohen"), daniBusy)).rows.map(
+      ({ title, name }) => title ?? name,
+    );
+
+    expect(names).toEqual([daniBusy.name, "I'll take it"]);
+  });
+
+  it("Given one, several or no techs for an offer, then the note says what an offer does, if there is one", () => {
+    expect(give(free(carlos)).note).toBe(
+      "Give sends it to one tech now. With an offer, Carlos can say no.",
+    );
+    expect(give(free(carlos, mike)).note).toBe(
+      "Give sends it to one tech now. An offer goes to the first who says yes.",
+    );
+    expect(give(free(daniBusy)).note).toBe("Give sends it to one tech now.");
+  });
+
+  it("Given a job a tech holds, then it is still Change the tech, with Move", () => {
+    const job = jobDetail({ status: "accepted", techId: DANI, techName: "Dani" });
+    const view = give({ job }, { isChange: true });
+
+    expect(view.title).toBe("Change the tech");
+    expect(view.rows.map(({ assign }) => assign?.label)).toContain("Move");
+  });
+});

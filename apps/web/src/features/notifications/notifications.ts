@@ -12,6 +12,7 @@ import {
   listedJobWords,
   namedNotice,
   type SavedExport,
+  workNotice,
 } from "@jovi/shared";
 import { t } from "../../i18n";
 import { jobHref, viewAllBusiness } from "../ui";
@@ -81,25 +82,35 @@ export function loginsRow(logins: readonly ClientListedNotification[], now: Date
   };
 }
 
+const workWords = () => ({
+  today: t("notifications.today"),
+  tomorrow: t("notifications.tomorrow"),
+  asSoon: t("notifications.asSoon"),
+});
+
 /** A row with no button: what happened, then the job (its time by the business's clock), and the business for a person in several. */
 export function plainRow(
   item: ClientListedNotification,
   isInSeveral = false,
   timeZone: string | null = null,
   isNewLook = false,
+  now = new Date(),
 ): RowView {
   const look = {
     locale: LOCALE,
     timeZone,
     urgentWord: t("notifications.urgent"),
   };
+  const work = isNewLook ? workNotice(item, { ...look, now, words: workWords() }) : null;
   const added = item.category === "job_added" ? item.addedJob : null;
   return {
-    title: rowTitle(item),
+    title: work ? t(`notifications.work.${work.kind}`, { work: work.work }) : rowTitle(item),
     line: [
-      ...(isNewLook && item.category === "job_closed"
-        ? closedWords(item)
-        : listedJobWords(item, look)),
+      ...(work
+        ? [work.when, item.job?.urgent ? look.urgentWord : null]
+        : isNewLook && item.category === "job_closed"
+          ? closedWords(item)
+          : listedJobWords(item, look)),
       isInSeveral ? item.businessName : null,
     ]
       .filter((words) => words)

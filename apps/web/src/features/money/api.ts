@@ -6,6 +6,7 @@ import {
   listFixRequests,
   listLedgerEntries,
   listSettlements,
+  readMoneyPaid,
   valueOrThrow,
 } from "@jovi/shared";
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
@@ -28,6 +29,20 @@ export const jobsToSettleQuery = (businessId: string | null) =>
         await getApi().call(getJobsToSettle, { query: { businessId: businessId as string } }),
       ),
     enabled: businessId !== null,
+    staleTime: 0,
+  });
+
+/** What customers paid, for an owner who works alone (B1018). Under the jobs to settle: Mark paid reads both again. */
+export const moneyPaidQuery = (businessId: string | null, timeZone: string | null) =>
+  queryOptions({
+    queryKey: [...jobsToSettleKey(businessId ?? ""), "paid"],
+    queryFn: () =>
+      readMoneyPaid(getApi().call, {
+        businessId: businessId as string,
+        timeZone: timeZone as string,
+        now: new Date(),
+      }),
+    enabled: businessId !== null && timeZone !== null,
     staleTime: 0,
   });
 

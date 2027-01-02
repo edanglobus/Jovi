@@ -3,6 +3,8 @@
 // Spec: agent-os/specs/2026-12-27-2000-little-things
 import type { ClientListedNotification, NotificationCategory } from "../contract/messaging";
 import { formatDate, formatTime } from "./date";
+import { inLine } from "./in-line";
+import { type DayWords, jobWhen } from "./job-when";
 
 export interface NoticeJob {
   jobType: string | null;
@@ -40,6 +42,34 @@ export function namedNotice({
   const kind = NAMED.find((one) => one === category);
   return kind && job?.techFirstName ? { kind, name: job.techFirstName } : null;
 }
+
+/** A new job or an offer in the new look (B1016): the work for the title, "Job offer: rekey", and when it is for the line.
+ * Null: any other notice, or a job the reader may not see. */
+export function workNotice(
+  { category, jobChange, jobTitle, job }: ListedWork,
+  look: {
+    now: Date;
+    locale: string;
+    /** As in `listedJobWords`. */
+    timeZone: string | null;
+    words: DayWords & { asSoon: string };
+  },
+): { kind: "offer" | "job"; work: string; when: string | null } | null {
+  const isOffer = category === "job_offer";
+  if (!jobTitle || !(isOffer || jobChange === "assigned")) return null;
+  const { timeZone, words } = look;
+  const whenOf = ({ scheduledAt }: NonNullable<typeof job>) => {
+    if (!scheduledAt) return words.asSoon;
+    return timeZone === null ? null : jobWhen(scheduledAt, { ...look, timeZone });
+  };
+  return {
+    kind: isOffer ? "offer" : "job",
+    work: inLine(jobTitle),
+    when: job ? whenOf(job) : null,
+  };
+}
+
+type ListedWork = Pick<ClientListedNotification, "category" | "jobChange" | "jobTitle" | "job">;
 
 /** What a row of the list says about its job. An API before B886 sends no `job`: only the work. */
 export function listedJobWords(

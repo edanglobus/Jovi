@@ -10,7 +10,8 @@ import { MonthsBack } from "../../insights";
 import { LoadingState } from "../../ui";
 import type { MoneyView } from "../hooks/use-money";
 import { useSettleDay } from "../hooks/use-settle-day";
-import { moneyBar, openFirst } from "../money-look";
+import { aloneBar, moneyBar, openFirst } from "../money-look";
+import { PaidGroup } from "./PaidGroup";
 import { SettleGroups } from "./SettleGroups";
 import { SettlementHistory } from "./SettlementHistory";
 import { UnpaidGroup } from "./UnpaidGroup";
@@ -19,12 +20,21 @@ import "../money.css";
 export type MoneyTab = "settle" | "look_back";
 
 /** What is open now, or the way to look back; a part of the page's top (B952). */
-export function MoneyTabs({ tab, onTab }: { tab: MoneyTab; onTab: (tab: MoneyTab) => void }) {
+export function MoneyTabs({
+  tab,
+  isAlone,
+  onTab,
+}: {
+  tab: MoneyTab;
+  /** Nobody to settle with. */
+  isAlone: boolean;
+  onTab: (tab: MoneyTab) => void;
+}) {
   return (
     <Segmented<MoneyTab>
       label={t("money.view")}
       options={[
-        { value: "settle", label: t("money.settleUp") },
+        { value: "settle", label: t(isAlone ? "moneyAlone.tab" : "money.settleUp") },
         { value: "look_back", label: t("money.lookBack.title") },
       ]}
       value={tab}
@@ -37,6 +47,7 @@ export function MoneyTabs({ tab, onTab }: { tab: MoneyTab; onTab: (tab: MoneyTab
 type BodyProps = { view: MoneyView; balances: ListedBalance[]; timeZone: string };
 
 export function NewMoneyBody({ isLookingBack, ...body }: BodyProps & { isLookingBack: boolean }) {
+  const Open = body.view.isAlone ? AloneMoney : OpenMoney;
   return (
     <div className="money-page">
       {isLookingBack ? (
@@ -44,7 +55,7 @@ export function NewMoneyBody({ isLookingBack, ...body }: BodyProps & { isLooking
           <MonthsBack />
         </Suspense>
       ) : (
-        <OpenMoney {...body} />
+        <Open {...body} />
       )}
     </div>
   );
@@ -100,6 +111,33 @@ function OpenMoney(body: BodyProps) {
           />
         </div>
       </div>
+    </>
+  );
+}
+
+/** An owner who works alone (B1018, picture 66): who didn't pay, and who did. */
+function AloneMoney({ view, timeZone }: BodyProps) {
+  const { toSettle, paid } = view;
+  // Only when both are read: an empty page is never a guess.
+  const isEmpty = toSettle?.groups.length === 0 && paid.data?.lately.length === 0;
+  return (
+    <>
+      <DayCard {...aloneBar(toSettle, paid.data, { timeZone, now: new Date() })} />
+      {isEmpty ? (
+        <EmptyState
+          title={t("moneyAlone.empty")}
+          body={t("moneyAlone.emptyBody")}
+          object={objects.money}
+        />
+      ) : null}
+      <UnpaidGroup
+        key={view.businessId}
+        businessId={view.businessId ?? ""}
+        list={toSettle}
+        timeZone={timeZone}
+        canSend={view.canSend}
+      />
+      <PaidGroup paid={paid} timeZone={timeZone} />
     </>
   );
 }

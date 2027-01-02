@@ -177,6 +177,7 @@ export function MoneyPanel({ view }: { view: MoneyView }) {
   const isNewLook = useIsNewLook();
   const panel = openPanel(view, isNewLook);
   const [tab, setTab] = useState<MoneyTab>("settle");
+  const isAlone = isNewLook && view.isAlone;
   const hasTabs = isNewLook && view.canLookBack && isShown(view);
   return (
     <>
@@ -184,8 +185,8 @@ export function MoneyPanel({ view }: { view: MoneyView }) {
       <div className={panel ? DRAWER_ROOM : undefined} style={{ isolation: "isolate" }}>
         <PageHeader
           title={t("money.title")}
-          subtitle={t("money.subtitle")}
-          tools={hasTabs ? <MoneyTabs tab={tab} onTab={setTab} /> : null}
+          subtitle={t(isAlone ? "money.subtitleAlone" : "money.subtitle")}
+          tools={hasTabs ? <MoneyTabs tab={tab} isAlone={isAlone} onTab={setTab} /> : null}
         />
         {view.state === "no_access" ? (
           <EmptyState icon="user" title={t("money.noAccess")} body={t("money.noAccessBody")} />

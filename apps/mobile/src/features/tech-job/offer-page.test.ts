@@ -32,6 +32,7 @@ vi.mock("@tanstack/react-query", async () =>
 vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui());
 vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
 // No session in the store: a refused call is not sent again with a new token (offer-press.test.ts).
+vi.mock("../appearance", () => ({ useIsNewLook: () => false }));
 vi.mock("../auth", async () => ({
   ...(await (await import("../../../test/screen.fake")).auth()),
   refreshSession: async () => null,

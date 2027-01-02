@@ -14,6 +14,7 @@ import { LookBack } from "../components/LookBack";
 import { OwesGroups } from "../components/OwesGroups";
 import { OwnBalance } from "../components/OwnBalance";
 import { OwnerBalances } from "../components/OwnerBalances";
+import { useNobodyToSettle } from "../hooks/use-money-alone";
 import { lookBackRows } from "../look-back";
 import {
   type MoneyPart,
@@ -42,7 +43,9 @@ type Tab = "settle" | "back";
 /** The new look (B912, design/v4/servlex-look "Money"): what is open now, or the way to look back. */
 function NewMoney({ userId, businesses }: Person) {
   const [tab, setTab] = useState<Tab>("settle");
-  const isTech = ownerBalanceBusinesses(businesses).length === 0;
+  const owned = ownerBalanceBusinesses(businesses);
+  const isTech = owned.length === 0;
+  const isAlone = useNobodyToSettle(owned.length === 1 ? (owned[0] ?? null) : null);
   const hasMonth = isTech && moneyParts(businesses).some(({ kind }) => kind === "own");
   const hasBack = hasMonth || lookBackRows(businesses).length > 0;
   return (
@@ -53,7 +56,10 @@ function NewMoney({ userId, businesses }: Person) {
             isRound
             label={t("money.view")}
             options={[
-              { value: "settle", label: t("money.owner.settleUp") },
+              {
+                value: "settle",
+                label: t(isAlone ? "moneyAlone.tab" : "money.owner.settleUp"),
+              },
               { value: "back", label: t(hasMonth ? "myMonth.title" : "money.lookBack") },
             ]}
             value={tab}
