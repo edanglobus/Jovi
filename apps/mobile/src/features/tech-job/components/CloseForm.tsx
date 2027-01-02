@@ -83,7 +83,7 @@ function Done({ page, whose }: { page: ClosePage; whose: WhoseJob }) {
         told={isTold || priceTold === null ? null : moneyText(priceTold)}
         techName={page.techName}
         asksWho={page.asksWhoPaid}
-        notPaidHint={notPaidHint(filled.amountText !== "", whose)}
+        notPaidHint={notPaidHint(filled, whose)}
         disabled={sending}
         onChange={setForm}
       />

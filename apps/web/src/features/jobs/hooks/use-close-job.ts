@@ -159,11 +159,18 @@ const looksOf = (draft: CloseDraft | null, quote: number | null) => ({
   how: draft && howOf(draft),
 });
 
+const isPaidNow = (detail: JobDetailView) =>
+  detail.state === "ready" && detail.job.status === "done" && !detail.job.notPaid;
+
 function noticeOf(
-  landed: Landed,
+  landed: Landed | null,
+  detail: JobDetailView,
   words: (title: string, step: FailedStep) => { title: string; reason: string },
-): CloseNotice {
+): CloseNotice | null {
+  if (landed === null) return null;
   if (landed.done) {
+    // Marked paid since: "not paid" is no longer true.
+    if (!landed.isPaid && isPaidNow(detail)) return null;
     return landed.isPaid
       ? { done: true, title: t("jobs.close.closed"), body: "", own: landed.own }
       : {
@@ -452,7 +459,7 @@ export function useCloseJob(
     newTech,
     failed,
     asking,
-    notice: landedHere && noticeOf(landedHere, (title, step) => lost.lateWords(here, title, step)),
+    notice: noticeOf(landedHere, detail, (title, step) => lost.lateWords(here, title, step)),
     late: [
       ...hidden.lines,
       ...late.late.map(
