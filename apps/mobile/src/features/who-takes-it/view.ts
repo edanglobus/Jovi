@@ -347,13 +347,14 @@ function giveWords(data: WhoRead, offer: ListView["offer"], now: Date) {
   const street = job.customer?.address.split(",")[0];
   const only = offer?.techIds.length === 1 ? offer.techIds[0] : undefined;
   const asked = free.techs.find(({ id }) => id === only)?.name;
+  const said = saidLength(job.durationMinutes, job.jobType.durationMinutes);
   return {
     title: name ? t("whoTakesIt.who", { name }) : t("whoTakesIt.whoJob"),
     subtitle: [
       job.jobType.name,
       street,
       whenText(data, now),
-      t("whoTakesIt.about", { length: shortLength(free.minutes) }),
+      said === null ? null : t("whoTakesIt.about", { length: shortLength(said) }),
     ]
       .filter(Boolean)
       .join(", "),

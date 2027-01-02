@@ -422,12 +422,15 @@ describe("the sheet in the new look", () => {
   const until = "2026-12-22T23:00:00.000Z";
   const customer = { name: "Kevin Brooks", address: "10 Park Row, New York, NY 10038" };
 
-  it("Given a job nobody has, then whose job it is is the title, and the work, the street and the time are under it", () => {
+  it("Given a job nobody has, then whose job it is is the title, and the work, the street and the time are under it, with a length only when somebody set one (B1024)", () => {
     const job = jobDetail({ customer: customer as never });
 
     expect(give({ job })).toMatchObject({
       title: "Who takes Kevin Brooks?",
-      subtitle: "Car key, 10 Park Row, 3:00 PM, about 1 hr",
+      subtitle: "Car key, 10 Park Row, 3:00 PM",
+    });
+    expect(give({ job: { ...job, durationMinutes: 120 } })).toMatchObject({
+      subtitle: "Car key, 10 Park Row, 3:00 PM, about 2 hr",
     });
     const noName = freeTechs([carlos]);
     expect(give({ free: { ...noName, job: { ...noName.job, customerName: null } } }).title).toBe(
