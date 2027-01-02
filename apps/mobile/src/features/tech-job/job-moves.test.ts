@@ -119,7 +119,7 @@ describe("the next step in a list", () => {
   });
 
   it("Given the API says no, then a press right after it tries again", async () => {
-    routes.routes.moveJobStatus = () => bad("internal_error", 500);
+    routes.routes.moveJobStatus = () => bad("invalid_transition", 409);
     const { press } = await openMoves();
     await press(move);
     await press(move);

@@ -58,9 +58,10 @@ function Move({ one, onBusy, onDone }: MoveProps) {
   const isStarting = useRef(one.to !== "close");
   useEffect(() => {
     // The first draw comes before the step was started: it is not done yet.
-    if (!isStarting.current) onBusy(moving || isAsking);
+    // An answer so fast that no draw said it was moving is done too.
+    if (!isStarting.current || moved) onBusy(moving || isAsking);
     isStarting.current = false;
-  }, [moving, isAsking, onBusy]);
+  }, [moving, isAsking, moved, onBusy]);
   const isDone = moved?.kind === "moved" || moved?.kind === "saved";
   useEffect(() => {
     if (isDone) onDone(one.jobId);
