@@ -44,7 +44,7 @@ export function createAddressSearch(deps: AddressSearchDeps) {
   let lastAsk = 0;
   let seen = 0;
   let lastText: string | null = null;
-  let lastAskedAt: number | null = null;
+  let pace: { at: number; asks: number } | null = null;
   /** What the field waits for now; null when there is nothing to search. */
   let wanted: string | null = null;
   /** Goes up with each key and pick, so a full address that comes late writes over nothing. */
@@ -72,7 +72,7 @@ export function createAddressSearch(deps: AddressSearchDeps) {
 
   async function ask(text: string) {
     const mine = ++lastAsk;
-    lastAskedAt = Date.now();
+    pace = { at: Date.now(), asks: (pace?.asks ?? 0) + 1 };
     lastText = text;
     let list: AddressSuggestion[];
     let trouble: AddressTrouble | null;
@@ -117,7 +117,7 @@ export function createAddressSearch(deps: AddressSearchDeps) {
       wanted = asked;
       // A key that changes nothing, such as a space, does not ask again what is on its way.
       if (asked === lastText && lastAsk > seen) return;
-      timer = setTimeout(() => void ask(asked), addressAskWait(lastAskedAt, Date.now()));
+      timer = setTimeout(() => void ask(asked), addressAskWait(pace, Date.now()));
     },
     /**
      * Fills in the picked row at once, with its placeId (null for a saved address), so a Save right after
@@ -140,7 +140,7 @@ export function createAddressSearch(deps: AddressSearchDeps) {
       show([]);
       const endedToken = token();
       sessionToken = null;
-      lastAskedAt = null;
+      pace = null;
       kept.clear();
       if (placeId === null) return;
       const full = await deps

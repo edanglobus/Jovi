@@ -283,10 +283,11 @@ describe("address field", () => {
 
     for (let end = 4; end <= whole.length; end++) {
       await type(whole.slice(0, end));
-      await wait(100);
+      await wait(150);
       seen.push(rows()[0] ?? "");
     }
-    await wait(1000);
+    await wait(300);
+    await wait(600);
     await wait(1);
 
     expect(first).toEqual(["110"]);
@@ -295,7 +296,8 @@ describe("address field", () => {
     expect(lengths).toEqual([...lengths].sort((a, b) => a - b));
     expect(rows()).toEqual([whole]);
     const asked = bodies("suggestAddresses");
-    expect(asked.length).toBeLessThanOrEqual(12);
+    // With the pick, 12 calls or fewer are one search of the plan.
+    expect(asked.length).toBeLessThanOrEqual(11);
     expect(new Set(asked.map(({ sessionToken }) => sessionToken)).size).toBe(1);
   });
 

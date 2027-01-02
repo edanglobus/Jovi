@@ -69,9 +69,12 @@ export const keepsPick = (picked: string, typed: string): boolean =>
 /** The language to answer an address search in: the one it is typed in (B991). */
 export const addressLanguage = (text: string): "en" | "he" => (/[א-ת]/.test(text) ? "he" : "en");
 
-/** While an address is typed it is asked at most this often, and the first time at once (B1023). */
-const ADDRESS_ASK_GAP_MS = 250;
+/** A pause in typing is always answered: nobody waits longer than this after the last key (B1023). */
+const ADDRESS_PAUSE_MS = 300;
 
-/** How long to wait before the next ask; `lastAskedAt` is null before the first one. */
-export const addressAskWait = (lastAskedAt: number | null, now: number): number =>
-  lastAskedAt === null ? 0 : Math.max(0, lastAskedAt + ADDRESS_ASK_GAP_MS - now);
+/** While an address is typed, first often and then less: 12 calls are one search of the plan (B677). */
+const gapAfter = (asks: number): number => (asks <= 4 ? 250 : asks <= 8 ? 500 : 1000);
+
+/** How long after this key to ask; `asks` counts those of this search, and the first one goes at once. */
+export const addressAskWait = (last: { at: number; asks: number } | null, now: number): number =>
+  last === null ? 0 : Math.min(Math.max(0, last.at + gapAfter(last.asks) - now), ADDRESS_PAUSE_MS);

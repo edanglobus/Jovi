@@ -48,7 +48,7 @@ export function limiter(
   };
 }
 
-// Each Places call costs budget (ADR 0019). The apps ask at most 4 times a second while an address is
+// Each Places call costs budget (ADR 0019). The apps ask up to 4 times a second while an address is
 // typed (B1023), so this leaves room for a few long ones in a minute.
 const ADDRESS_CALLS_PER_MINUTE = 120;
 

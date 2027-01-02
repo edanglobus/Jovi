@@ -154,10 +154,13 @@ describe("addressLanguage", () => {
 // Spec: agent-os/specs/2027-01-02-0800-addresses-while-typing (B1023)
 describe("addressAskWait", () => {
   it.each([
-    [null, 0],
-    [1000, 150],
-    [800, 0],
-  ])("Given the last ask at %s and now 1100, then the next one waits %i ms", (last, wait) => {
+    ["no ask yet", null, 0],
+    ["the first, 100 ms ago", { at: 1000, asks: 1 }, 150],
+    ["the first, 300 ms ago", { at: 800, asks: 1 }, 0],
+    ["the fifth, 300 ms ago", { at: 800, asks: 5 }, 200],
+    ["the fifth just now: a pause is answered after 300 ms", { at: 1100, asks: 5 }, 300],
+    ["the ninth, 900 ms ago", { at: 200, asks: 9 }, 100],
+  ])("Given %s, then the next one waits", (_what, last, wait) => {
     expect(addressAskWait(last, 1100)).toBe(wait);
   });
 });

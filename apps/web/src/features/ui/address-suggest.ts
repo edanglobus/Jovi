@@ -41,17 +41,17 @@ async function readSuggestions(
   return { suggestions, trouble: suggestions.length === 0 ? "none" : null };
 }
 
-/** The address as it is asked: the first letters at once, then at most every 250 ms while the person types. */
+/** The address as it is asked: the first letters at once, then at a pace while the person types. */
 function usePaced(wanted: string | null): string | null {
   const [paced, setPaced] = useState(wanted);
-  const askedAt = useRef<number | null>(null);
+  const pace = useRef<{ at: number; asks: number } | null>(null);
   useEffect(() => {
-    if (wanted === null) askedAt.current = null;
+    if (wanted === null) pace.current = null;
     const ask = () => {
-      if (wanted !== null) askedAt.current = Date.now();
+      if (wanted !== null) pace.current = { at: Date.now(), asks: (pace.current?.asks ?? 0) + 1 };
       setPaced(wanted);
     };
-    const timer = setTimeout(ask, addressAskWait(askedAt.current, Date.now()));
+    const timer = setTimeout(ask, addressAskWait(pace.current, Date.now()));
     return () => clearTimeout(timer);
   }, [wanted]);
   return wanted === null ? null : paced;

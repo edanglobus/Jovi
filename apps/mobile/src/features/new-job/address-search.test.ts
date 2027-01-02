@@ -60,20 +60,20 @@ describe("address search", () => {
     }
   };
 
-  it("Given the third letter, then it is asked at once; typed on without a pause, then at most each 250 ms, with one session token and the whole text last", async () => {
+  it("Given the third letter, then it is asked at once; typed on without a pause, then at a pace, with one session token and the whole text last", async () => {
     const { search, suggest } = setup();
 
     search.type("110");
     await vi.advanceTimersByTimeAsync(0);
     expect(suggest).toHaveBeenCalledWith({ text: "110", sessionToken: "token-1" });
     search.type("110 ");
-    await typeOut(search, "110 Covina avenue long beach", 100);
-    await vi.advanceTimersByTimeAsync(250);
+    await typeOut(search, "110 Covina avenue long beach", 150);
+    await vi.advanceTimersByTimeAsync(300);
 
     const asked = suggest.mock.calls.map(([ask]) => ask);
-    // 28 letters in 2.8 seconds.
+    // With the pick, 12 calls or fewer are one search of the plan.
     expect(asked.length).toBeGreaterThan(6);
-    expect(asked.length).toBeLessThanOrEqual(13);
+    expect(asked.length).toBeLessThanOrEqual(11);
     expect(asked.at(-1)?.text).toBe("110 Covina avenue long beach");
     expect(new Set(asked.map(({ sessionToken }) => sessionToken))).toEqual(new Set(["token-1"]));
   });
