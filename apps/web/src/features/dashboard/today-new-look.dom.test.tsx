@@ -1078,6 +1078,19 @@ describe("Today in a phone's window", () => {
     window.innerWidth = wide;
   });
 
+  // Spec: agent-os/specs/2027-01-02-0000-iphone-test-notes (B1004)
+  it("Given tax in what is left, when it is pressed, then it shows with the tax; a second press goes back", async () => {
+    world.parts.totals = { ...world.parts.totals, leftWithTaxCents: 105400 } as never;
+    await open();
+
+    await act(async () => pageButton("Left for you, $977. See it with tax")?.click());
+    const withTax = wordsOf(host);
+    await act(async () => pageButton("Left, with tax, $1,054. See it without tax")?.click());
+
+    expect(withTax).toContain("Left, with tax $1,054");
+    expect(wordsOf(host)).toContain("Left for you $977");
+  });
+
   it("Given jobs, then four counts and the money stand under the blue card, and no team or bar", async () => {
     await open();
     const words = wordsOf(host);

@@ -3,6 +3,7 @@
 // package root would ship every Lucide icon.
 import type { LucideIcon } from "lucide-react-native";
 import AirVent from "lucide-react-native/icons/air-vent";
+import ArrowLeftRight from "lucide-react-native/icons/arrow-left-right";
 import ArrowUpRight from "lucide-react-native/icons/arrow-up-right";
 import Bell from "lucide-react-native/icons/bell";
 import Bookmark from "lucide-react-native/icons/bookmark";
@@ -116,6 +117,7 @@ const GLYPHS: Record<IconName | JobTypeIconName, LucideIcon> = {
   link: Link,
   clock: Clock,
   copy: Copy,
+  swap: ArrowLeftRight,
   droplets: Droplets,
   faucet: Faucet,
   toilet: Toilet,

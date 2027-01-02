@@ -33,14 +33,16 @@
 
 ## New job on one page (B1000, picture 69, try page approved 2027-01-02)
 
-- [ ] Given New job opens, then who, what, when and who goes all show, Phone is lit as the place to start, and the latest customers are a row of names to press
+- [x] Given New job opens, then who, what, when and who goes all show, Phone is lit as the place to start, and the latest customers are a row of names to press
 - [ ] Given a part of a number, name or street, then who fits shows in a list over the page right under that field, New customer first, and nothing under it moves
-- [ ] Given a customer is picked, then one card says who they are and what they had before
-- [ ] Given something is missing, then the one button says what ("Next: address") and a press goes there
-- [ ] Given who goes, then each tech says if they are free at the picked time, several can be picked, and Everyone free, You and Later are there too
-- [ ] Given Price, Note or More is pressed, then it opens in its place; what was typed shows
-- [ ] Given a job type, a name or a time, then a line over the button says the job back
-- [ ] Given the web, then the same parts stand beside the team's day, and the new job shows in the day of who was picked
+- [x] Given a customer is picked, then one card says who they are and what they had before
+- [x] Given something is missing, then the one button says what ("Next: address") and a press goes there
+- [x] Given who goes, then each tech says if they are free at the picked time, several can be picked, and Everyone free, You and Later are there too
+- [x] Given Price, Note or More is pressed, then it opens in its place; what was typed shows
+- [x] Given a job type, a name or a time, then a line over the button says the job back
+- [x] Given the web, then the same parts stand beside the team's day, with the first free time under each name, and the new job shows in the day of who was picked: an outline until nothing is missing
+- [x] Given the web, when an empty hour of someone's day is pressed, then they and that half hour are picked; an hour that is over is now
+- [x] Given the web, when a part opens, then the panel keeps its size
 
 ## The phone's bar and More (B997, try page approved 2027-01-02)
 
@@ -64,4 +66,9 @@
 - [x] Given today's jobs, then Booked counts only those not finished yet; a closed one is in Paid so far once it is paid
 - [x] Given tax, then Booked and Paid so far are with tax, one number each; Left for you is before tax, as tax is no one's income
 - [x] Given the web, then the blue card says the same
-- [ ] Given tax, then the amount before it is one press away (the look waits for Edan, pictures 71)
+- [x] Given tax, then the amount before it is not shown on Today (pictures 70 to 72 were turned down; Edan, 2027-01-02:
+      "leave the tax thing")
+- [x] Given tax, when "Left for you" (Today) or "You kept" (Insights) is pressed, then it is the amount with the tax and its
+      name says "with tax"; a second press goes back. Nothing to press with no tax. Without the part a tech gets of it.
+      The graph and the shares stay before tax (Edan: "just make the ability to see the profit including the tax also")
+- [x] Given $10,000 or more, then the phone's low card leaves the cents out, so each amount stays on one line

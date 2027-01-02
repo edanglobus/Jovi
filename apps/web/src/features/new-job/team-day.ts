@@ -23,9 +23,8 @@ import {
 } from "@jovi/shared";
 import type { TeamHoursColumn, TeamHoursJob } from "@jovi/ui/web";
 import { personName, t } from "../../i18n";
-import { shortTime, timeLabel, timeText } from "../ui";
-import { chipText } from "./form";
-import { NOW_PART } from "./when-choices";
+import { timeLabel, timeText } from "../ui";
+import { atTime, NOW_PART } from "./when-choices";
 import type { TechRow } from "./who";
 
 /** Where a free time is looked for on a day ahead. */
@@ -54,8 +53,12 @@ export interface TeamDayView {
   /** What the job has now. */
   part: WhenPart;
   minutes: number;
-  /** "Grace", or null while nobody is picked. */
+  /** "Grace Kim", or null with no name yet. */
   customer: string | null;
+  /** "Rekey" */
+  jobType: string | null;
+  /** Something is still missing. */
+  isDraft: boolean;
 }
 
 export interface TeamDayActions {
@@ -121,6 +124,14 @@ function jobsOf({ calendar, now }: TeamDayView, id: string): TeamHoursJob[] {
   return shown.map((job) => ({ ...job, lane: beside.get(job.id) ?? { lane: 0, of: 1 } }));
 }
 
+/** A pressed time of the day shown; one that is over, or is running, is now. */
+function partAt({ calendar: { from, timeZone }, now }: TeamDayView, minute: number): WhenPart {
+  const passed = nowLine(now, from, timeZone);
+  return passed !== null && minute <= passed
+    ? NOW_PART
+    : atTime(businessTimeToUtc(from, minute, timeZone).toISOString());
+}
+
 /** The first time they can go; null: none left that day. */
 function spotOf(view: TeamDayView, id: string) {
   const { calendar, asked, minutes, now, busyNow } = view;
@@ -162,8 +173,6 @@ function columnOf(view: TeamDayView, person: Person, actions: TeamDayActions): T
   const isOff = row?.state === "off";
   const spot = isOff ? null : spotOf(view, id);
   const lands = isPicked ? minuteOf(view, part) : null;
-  // The job is there already.
-  const isSpotTaken = lands !== null && spot?.minute === lands;
   const time = spot && timeLabel(spot.minute);
   return {
     id,
@@ -174,29 +183,25 @@ function columnOf(view: TeamDayView, person: Person, actions: TeamDayActions): T
     ...(isOff && row?.line && { line: row.line }),
     jobs: jobsOf(view, id),
     ...(spot &&
-      time &&
-      !isSpotTaken && {
-        spot: {
-          startMinute: spot.minute,
-          minutes: lengthFrom(spot.minute),
-          words: spot.isNow
-            ? t("newJob.spot.now")
-            : t("newJob.spot.at", { time: shortTime(spot.minute) }),
+      time && {
+        free: {
+          words: spot.isNow ? t("newJob.spot.now") : t("newJob.spot.at", { time }),
           label: spot.isNow
             ? t("newJob.spot.nowName", { name })
             : t("newJob.spot.atName", { name, time }),
-          onPress: () => actions.onSpot(id, spot.part),
+          isAsked: spot.minute === askedMinute(view),
+          // The job is there already.
+          ...(spot.minute !== lands && { onPress: () => actions.onSpot(id, spot.part) }),
         },
       }),
+    ...(!isOff && { onTime: (minute: number) => actions.onSpot(id, partAt(view, minute)) }),
     ...(lands !== null && {
       picked: {
         startMinute: lands,
         minutes: lengthFrom(lands),
-        words: view.customer ?? t("newJob.spot.new"),
-        line: t("newJob.spot.picked", {
-          time: part.when === "now" ? t("newJob.when.now") : shortTime(lands),
-          length: chipText(view.minutes),
-        }),
+        words: view.customer ?? t("newJob.title"),
+        line: view.jobType ?? undefined,
+        isDraft: view.isDraft,
       },
     }),
   };

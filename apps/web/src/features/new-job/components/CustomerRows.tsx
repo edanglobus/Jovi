@@ -67,7 +67,7 @@ export function PhoneAndName({ form }: { form: NewJobForm }) {
   );
 }
 
-export function Address({ form }: { form: NewJobForm }) {
+export function Address({ form, placeholder }: { form: NewJobForm; placeholder?: string }) {
   const { businessId, draft, errors, customer } = form;
   const [isLeft, setLeft] = useState(true);
   const isTown = (isLeft || draft.picked !== null) && lacksStreetNumber(draft.address);
@@ -82,6 +82,7 @@ export function Address({ form }: { form: NewJobForm }) {
         properties={
           form.addresses.length > 1 ? form.addresses : propertyChoices(draft.address, customer)
         }
+        placeholder={placeholder}
         {...(form.addresses.length > 1 && { placeholder: t("newJob.address.which") })}
         onType={form.setAddress}
         onPick={form.pick}

@@ -131,7 +131,7 @@ export type {
 export { EmptyNote, type EmptyNoteProps } from "./EmptyNote";
 export { EmptyRow, type EmptyRowProps } from "./EmptyRow";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
-export { FieldCard } from "./FieldCard";
+export { FieldBox, FieldCard } from "./FieldCard";
 export { type FilterChip, FilterChips, type FilterChipsProps } from "./FilterChips";
 export {
   type FilterChoice,
@@ -145,7 +145,7 @@ export { FindBox, type FindBoxGroup, type FindBoxItem, type FindBoxProps } from 
 export { FindField, type FindFieldProps, type FindItem } from "./FindField";
 export { FormNote, type FormNoteProps } from "./FormNote";
 export { FormPage, type FormPageProps } from "./FormPage";
-export { FormCard, FormCardRow, FormSides, FormSideTitle, FormWarning } from "./FormSides";
+export { FormCard, FormCardRow, FormColumn, FormSideTitle, FormWarning } from "./FormSides";
 export { GroupCard, type GroupCardProps } from "./GroupCard";
 export { HeatGrid, type HeatGridProps, HeatLegend, type HeatLegendProps } from "./HeatGrid";
 export { HourLines, type HourLinesProps } from "./HourLines";

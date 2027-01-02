@@ -470,6 +470,17 @@ describe("GET /v1/insights/owner: expected", () => {
     expect(keptByDay.booked.at(-1)).toEqual({ day: 31, keptCents: 1073400 });
   });
 
+  // Spec: agent-os/specs/2027-01-02-0000-iphone-test-notes (B1004)
+  it("given tax on done and booked jobs, then the expected money is there with both taxes too", async () => {
+    const body = await read({
+      ...december,
+      tax_to_hand_over_cents: 2800,
+      booked: [{ ...booked(28, 20000), tax_basis_points: 800 }, booked(29, null)],
+    });
+
+    expect(body.expectedWithTaxCents).toBe((body.expected?.keptCents ?? 0) + 2800 + 1600);
+  });
+
   it("given a booked job of $200 and a tech at 35%, then expected adds $130; a job percent or a job type percent beats the tech's, as at close", async () => {
     const added = [
       await expectedOf(booked(28, 20000, { tech: 35 })),
@@ -807,6 +818,13 @@ describe("GET /v1/insights/owner: tax", () => {
     ];
 
     expect([some, none, oneTech].map((body) => body.taxToHandOverCents)).toEqual([2800, 0, null]);
+    // B1004: a press on the kept money shows it with the tax.
+    const kept = some.numbers.keptCents;
+    expect([some, none, oneTech].map((body) => body.keptWithTaxCents)).toEqual([
+      kept + 2800,
+      kept,
+      null,
+    ]);
     // The money of the month stays before tax.
     expect(some.numbers).toEqual(none.numbers);
   });
