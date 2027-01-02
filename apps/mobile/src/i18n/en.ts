@@ -2186,6 +2186,8 @@ export const en = {
   "ownerJob.onDay": "{day} {time}",
   // What is happening, in a sentence (specs/2026-12-27-2100-job-pages)
   // A job's page in the new look (B902, B903). Its other words: `jobPageTexts` of @jovi/shared
+  "jobPage.more": "More",
+  "jobPage.closeMore": "Close",
   "jobPage.until": "until {time}",
   "jobPage.youFree": "You're free until {time}",
   "jobPage.urgent": "{job}, urgent",

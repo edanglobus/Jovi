@@ -8,6 +8,7 @@ import {
   JobListLine,
   JobRow,
   type LineBox,
+  Menu,
   PaidMark,
   StepCard,
   StepCell,
@@ -28,7 +29,7 @@ import type { DateFilter } from "../jobs";
 import { footText, type ListGroup, type ListRow, listGroups } from "../list-look";
 import { ChosenJobs } from "./ChosenJobs";
 import { GiveCheck } from "./GiveCheck";
-import { JobMenu } from "./JobMenu";
+import { JobMenu, type JobMenuProps, menuOf } from "./JobMenu";
 import { TechPick } from "./TechPick";
 
 export interface JobsDaysProps {
@@ -78,18 +79,18 @@ export function JobsDays(props: JobsDaysProps) {
   const askedId = give.question?.job.id;
   const isOneOfMany = askedId !== undefined && together.has(askedId);
   const said = chosen.length > 0 ? t("jobs.choose.count", { count: chosen.length }) : "";
+  const acts: LineActs = {
+    worksAlone,
+    sending: give.sending,
+    boxOf,
+    isCancelable: ({ job }) => isCancelable(job, props),
+    onOpen: props.onSelect,
+    onMarkPaid: ({ job }) => props.onMarkPaid(job),
+    onCopyAddress: props.onCopyAddress,
+    onCancel: ({ job, title }) => cancelMany.onOpen([{ id: job.id, title }]),
+  };
   return (
-    <JobMenu
-      rows={groups.flatMap(({ rows }) => rows)}
-      worksAlone={worksAlone}
-      sending={give.sending}
-      boxOf={boxOf}
-      isCancelable={({ job }) => isCancelable(job, props)}
-      onOpen={props.onSelect}
-      onMarkPaid={({ job }) => props.onMarkPaid(job)}
-      onCopyAddress={props.onCopyAddress}
-      onCancel={({ job, title }) => cancelMany.onOpen([{ id: job.id, title }])}
-    >
+    <JobMenu rows={groups.flatMap(({ rows }) => rows)} {...acts}>
       <section className="jobs-days" aria-label={t("jobs.title")} tabIndex={-1}>
         {isEmpty ? (
           <Nothing {...props} />
@@ -137,7 +138,7 @@ export function JobsDays(props: JobsDaysProps) {
           />
         ) : null}
         {groups.map((group) => (
-          <Day key={group.id} group={group} {...props} onGive={onGive} boxOf={boxOf} />
+          <Day key={group.id} group={group} {...props} onGive={onGive} boxOf={boxOf} acts={acts} />
         ))}
         {isEmpty && !older ? null : (
           <div className="jobs-foot">
@@ -253,7 +254,9 @@ function Nothing({ onlyUnpaid, onClearFilters }: JobsDaysProps) {
   );
 }
 
+type LineActs = Omit<JobMenuProps, "rows">;
 type RowActions = Omit<JobsDaysProps, "page" | "older"> & {
+  acts: LineActs;
   onGive: (row: ListRow, to: GiveTo) => void;
   boxOf: (row: ListRow) => LineBox | null | undefined;
 };
@@ -373,6 +376,13 @@ function Line({ row, ...actions }: { row: ListRow } & RowActions) {
         ) : paid ? (
           <PaidMark color={paid.color}>{paid.words}</PaidMark>
         ) : null
+      }
+      // No Choose: its box stands on the same line.
+      menu={
+        <Menu
+          label={t("jobs.menu.label", { name: title })}
+          items={menuOf(row, actions.acts, false)}
+        />
       }
     />
   );

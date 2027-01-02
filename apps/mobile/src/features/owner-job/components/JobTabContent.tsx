@@ -13,7 +13,7 @@ import { NextTimeCard } from "../../next-time-note";
 import { changeTechRoute } from "../../who-takes-it";
 import { jobFacts, lateOf } from "../job-tabs";
 import type { OwnStep } from "../own-work";
-import { canCancelJob, editJobButton, type OwnerJobContext, type OwnerJobView } from "../owner-job";
+import { editJobButton, type OwnerJobContext, type OwnerJobView } from "../owner-job";
 
 type Props = {
   job: JobDetail;
@@ -27,7 +27,6 @@ type Props = {
   callTech: (() => void) | null;
   /** Their own job. Null: a tech does it, or nobody yet. */
   own: OwnStep | null;
-  onCancel: () => void;
   onNoteRemoved: () => void;
 };
 
@@ -150,7 +149,7 @@ function BeforeYouGoIn({
   );
 }
 
-function LastButtons({ job, businesses, closeEarly, callTech, own, onCancel }: Props) {
+function LastButtons({ job, closeEarly, callTech, own }: Props) {
   const router = useRouter();
   return (
     <View>
@@ -167,11 +166,6 @@ function LastButtons({ job, businesses, closeEarly, callTech, own, onCancel }: P
       {own?.onCanceled ? (
         <Button variant="tertiary" onPress={own.onCanceled}>
           {t("techJob.customerCanceled")}
-        </Button>
-      ) : null}
-      {!own?.isWaiting && canCancelJob(job, businesses) ? (
-        <Button variant="quietDestructive" onPress={onCancel}>
-          {t("board.actions.cancel")}
         </Button>
       ) : null}
     </View>

@@ -623,9 +623,14 @@ export async function shell() {
       title,
       line,
       onClose,
+      onDismiss,
     }: Props) =>
       isOpen
-        ? host("BottomSheet", { title, body: line, onClose }, [action(link), children, footer])
+        ? host("BottomSheet", { title, body: line, onClose, onDismiss }, [
+            action(link),
+            children,
+            footer,
+          ])
         : null,
     ...zone,
     ...active,

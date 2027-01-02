@@ -325,6 +325,49 @@ describe("the owner's open job", () => {
     expect(page.words()).not.toContain("Before you go in");
   });
 
+  it("Given the three dots, then Change tech opens the list of techs, and Cancel job, last and in red, asks why only once the menu has gone", async () => {
+    const { page } = await openJob();
+    expect(page.canPress("Cancel job")).toBe(false);
+    /** An iPhone says so once a sheet has gone. */
+    const pickInMenu = async (label: string) => {
+      await page.press("More");
+      const [menu] = page.parts("BottomSheet");
+      await page.press(label);
+      expect(page.has("BottomSheet")).toBe(false);
+      return async () => {
+        (menu as unknown as { onDismiss: () => void }).onDismiss();
+        await settle();
+      };
+    };
+    await page.press("More");
+    const words = page.parts("Button").map(({ children, variant }) => [children, variant]);
+    const at = words.findIndex(([word]) => word === "Change tech");
+    expect(words.slice(at, at + 2)).toEqual([
+      ["Change tech", "secondary"],
+      ["Cancel job", "quietDestructive"],
+    ]);
+
+    await (await pickInMenu("Change tech"))();
+    expect(seen.router.push).toHaveBeenCalledTimes(1);
+
+    await (await pickInMenu("Cancel job"))();
+    expect(page.parts("BottomSheet")).toEqual([
+      expect.objectContaining({ title: "Why was the job canceled?" }),
+    ]);
+  });
+
+  it("Given a job with no tech, then the menu has only Cancel job; given someone who may neither cancel nor change, then there are no dots", async () => {
+    const { page } = await openJob(waiting);
+    await page.press("More");
+    expect([page.canPress("Change tech"), page.canPress("Cancel job")]).toEqual([false, true]);
+
+    await leave();
+    ownerApi(job);
+    seen.businesses = { [A]: ["job.view_all", "team.manage"] };
+    const viewer = await open(() => jsx(OwnerJobScreen, { businessId: A, jobId: JOB }));
+    expect(viewer.canPress("More")).toBe(false);
+  });
+
   it("Given no note, then Before you go in leads to adding one", async () => {
     const customer = { ...job.customer, notes: null };
     const { page } = await openJob({ customer });
