@@ -39,11 +39,11 @@ export function techNowLine(tech: TodayTech, timeZone: string, t: Tools["t"]): s
 export const techLateJob = ({ steps }: OwnerDay, techId: string) =>
   steps.flatMap(({ jobs }) => jobs).find(({ late, job }) => late && job.techId === techId);
 
+const lateName = ({ job }: DayJob) => firstNameOf(job.customerName) || job.jobType.name;
+
 /** "25 min late to Owen" */
-export function techLateLine({ late, job }: DayJob, { t, span }: Tools): string | null {
-  if (!late) return null;
-  const name = firstNameOf(job.customerName) || job.jobType.name;
-  return t("day.tech.lateTo", { time: span(late.since), name });
+export function techLateLine(day: DayJob, { t, span }: Tools): string | null {
+  return day.late && t("day.tech.lateTo", { time: span(day.late.since), name: lateName(day) });
 }
 
 export type TechNow = {
@@ -53,11 +53,12 @@ export type TechNow = {
   saysOff: boolean;
 };
 
-/** At one job and late to another: the line names the one they are late to. */
+/** At one job and late to another: the line names the one they are late to. How late is said beside it. */
 function nowLine(tech: TodayTech, day: OwnerDay, timeZone: string, tools: Tools): string {
   const late = techLateJob(day, tech.id);
-  const words = late && late.job.id !== tech.now?.job.id ? techLateLine(late, tools) : null;
-  return words ?? techNowLine(tech, timeZone, tools.t);
+  if (late && late.job.id !== tech.now?.job.id)
+    return tools.t("day.tech.late", { name: lateName(late) });
+  return techNowLine(tech, timeZone, tools.t);
 }
 
 function stepOf(tech: TodayTech, day: OwnerDay, { t, span }: Tools): TechNow["step"] {

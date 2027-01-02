@@ -83,7 +83,7 @@ describe("the next step in a list", () => {
     expect(seen.actionSheet).toHaveBeenCalledTimes(1);
   });
 
-  it("Given two presses before the first answer, then one move; after it, the next one goes", async () => {
+  it("Given two presses before the first answer, then one move; right after it a fast press is the same double press, and later the next one goes", async () => {
     const answer = held();
     routes.routes.moveJobStatus = answer.route;
     const { press, movingId } = await openMoves();
@@ -94,6 +94,9 @@ describe("the next step in a list", () => {
     answer.answer(good({ job: { ...job, status: "on_the_way" } }));
     await settle();
     expect(movingId()).toBeNull();
+    await press({ ...move, to: "arrived" as never });
+    expect(routes.asked("moveJobStatus")).toHaveLength(1);
+    vi.setSystemTime(Date.now() + 700);
     await press({ ...move, to: "arrived" as never });
     expect(routes.asked("moveJobStatus")).toHaveLength(2);
   });

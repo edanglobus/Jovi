@@ -189,7 +189,10 @@ describe("the team", () => {
       needsYouCount: 1,
     });
     await openPage("/team");
-    expect(words(pageRow("Dani Reyes"))).toContain("25 min late to Owen");
+    const row = words(pageRow("Dani Reyes"));
+    expect(row).toContain("Late to Owen");
+    // Once.
+    expect(row.split("25 min late")).toHaveLength(2);
     expect(words(pageRow("Dani Reyes"))).not.toContain("Lucy");
   });
 

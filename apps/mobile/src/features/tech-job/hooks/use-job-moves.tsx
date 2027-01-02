@@ -1,4 +1,5 @@
 // The next step pressed in a list of Today (B924, B925): a button or a swipe, one at a time.
+import { doublePress } from "@jovi/shared";
 import { FormNote } from "@jovi/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { type ReactElement, useCallback, useEffect, useRef, useState } from "react";
@@ -17,14 +18,21 @@ export function useJobMoves(): {
   const [last, setLast] = useState<{ one: JobMove; count: number } | null>(null);
   const [isMoving, setIsMoving] = useState(false);
   const isBusy = useRef(false);
-  const onBusy = useCallback((busy: boolean) => {
-    isBusy.current = busy;
-    setIsMoving(busy);
-  }, []);
+  const jobId = useRef("");
+  const [presses] = useState(doublePress);
+  const onBusy = useCallback(
+    (busy: boolean) => {
+      if (isBusy.current && !busy) presses.stepDone(jobId.current);
+      isBusy.current = busy;
+      setIsMoving(busy);
+    },
+    [presses],
+  );
   return {
     move: (one) => {
       // Two presses before the first one answers are one.
-      if (isBusy.current) return;
+      if (isBusy.current || presses.isSecond(one.jobId)) return;
+      jobId.current = one.jobId;
       onBusy(true);
       setLast((before) => ({ one, count: (before?.count ?? 0) + 1 }));
     },

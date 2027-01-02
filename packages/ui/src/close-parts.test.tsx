@@ -55,6 +55,24 @@ describe("AnswerTiles", () => {
     view.done();
   });
 
+  // Seen in QA: "Tom has it" stands where "Venmo" stood, so a fast double press answered both.
+  it("Given a fast double press, then the next question isn't answered by it, and a slower press answers", () => {
+    vi.useFakeTimers();
+    const onWho = vi.fn();
+    const how = mount(<AnswerTiles label="How they paid" answers={answers} onAnswer={vi.fn()} />);
+    press(how.all("button")[0] as HTMLElement);
+    how.done();
+    const who = mount(<AnswerTiles label="Who has it" answers={answers} onAnswer={onWho} />);
+    vi.advanceTimersByTime(200);
+    press(who.all("button")[0] as HTMLElement);
+    expect(onWho).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(400);
+    press(who.all("button")[0] as HTMLElement);
+    expect(onWho).toHaveBeenCalledWith("cash");
+    who.done();
+    vi.useRealTimers();
+  });
+
   // B957: where the answer waits for its own button, the picked one shows.
   it("Given an answer that is picked, then they are a choice of one, and only that one is on", () => {
     const view = mount(

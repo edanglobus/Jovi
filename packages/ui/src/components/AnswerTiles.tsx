@@ -28,6 +28,19 @@ export type AnswerTilesProps<Id extends string> = {
   picked?: Id | null;
 };
 
+/** The last answer given by a press: the next question may stand in the same place. */
+const last = { question: "", at: 0 };
+const DOUBLE_PRESS_MS = 400;
+
+/** False for the second press of a fast double press that lands on the next question. */
+function isMeant(question: string): boolean {
+  const now = Date.now();
+  if (last.question !== question && now - last.at < DOUBLE_PRESS_MS) return false;
+  last.question = question;
+  last.at = now;
+  return true;
+}
+
 const tileWords = (isPicked: boolean, isOff: boolean) => {
   if (isPicked) return "text-text-on-action";
   return isOff ? "text-text-tertiary" : "text-text-primary";
@@ -100,7 +113,9 @@ export function AnswerTiles<Id extends string>({
             aria-busy={working === id}
             aria-disabled={disabled}
             disabled={disabled}
-            onPress={() => onAnswer(id)}
+            onPress={() => {
+              if (picked !== undefined || isMeant(label)) onAnswer(id);
+            }}
             className={`${line === undefined ? "min-h-14" : "min-h-12"} grow flex-row items-center justify-center gap-2 rounded-[16px] px-2 ${line === undefined ? "py-3" : "py-1.5"} ${isPicked ? "bg-action-primary" : "bg-bg-card"} ${roomy ? row : "basis-full"}`}
           >
             {working === id ? <ActivityIndicator color={text.secondary} /> : null}

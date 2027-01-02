@@ -97,7 +97,7 @@ export function RunningChart({ days, lines, marks = [], dayLabel }: RunningChart
                   ? "border-chart-card-tint bg-chart-kept"
                   : "border-chart-kept bg-bg-surface",
               )}
-              style={{ insetInlineStart: `${end.x}%`, top: `${end.y}%` }}
+              style={{ insetInlineStart: `max(6px, ${end.x}%)`, top: `${end.y}%` }}
             />
           ) : null;
         })}
