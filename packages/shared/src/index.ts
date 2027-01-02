@@ -17,6 +17,7 @@ export {
 // Which look and background the app shows, the same in both apps (B672, B673).
 export {
   BACKGROUND_CHOICES,
+  BACKGROUND_GROUPS,
   type BackgroundChoice,
   backgroundChoiceOf,
   DEFAULT_BACKGROUND_CHOICE,

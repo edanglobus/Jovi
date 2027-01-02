@@ -1,5 +1,5 @@
 import {
-  BACKGROUND_CHOICES,
+  BACKGROUND_GROUPS,
   type BackgroundChoice,
   LOOK_CHOICES,
   sceneOf,
@@ -68,12 +68,19 @@ export function AppearanceScreen({ onBack }: { onBack: () => void }) {
           <Card>
             <PictureChoices
               label={t("appearance.background")}
-              choices={BACKGROUND_CHOICES.map((value) => ({
-                value,
-                label: backgroundWords[value],
-                picture: (
-                  <PagePicture look={look} background={value} scene={<SmallPicture of={value} />} />
-                ),
+              groups={BACKGROUND_GROUPS.map(({ group, choices }) => ({
+                title: t(`appearance.backgrounds.${group}`),
+                choices: choices.map((value) => ({
+                  value,
+                  label: backgroundWords[value],
+                  picture: (
+                    <PagePicture
+                      look={look}
+                      background={value}
+                      scene={<SmallPicture of={value} />}
+                    />
+                  ),
+                })),
               }))}
               picked={useBackgroundChoice()}
               onPick={backgroundStore.pick}

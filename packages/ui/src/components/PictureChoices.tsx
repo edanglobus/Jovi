@@ -12,13 +12,21 @@ export type PictureChoice<T extends string> = Choice<T> & {
   picture: ReactNode;
 };
 
+export type PictureGroup<T extends string> = {
+  title: string;
+  choices: readonly PictureChoice<T>[];
+};
+
 export type PictureChoicesProps<T extends string> = {
   /** Read aloud: the words over the card say it to the eye. */
   label: string;
-  choices: readonly PictureChoice<T>[];
   picked: T;
   onPick: (value: T) => void;
-};
+} & (
+  | { choices: readonly PictureChoice<T>[]; groups?: undefined }
+  /** Many choices: still one pick, each part under its title. */
+  | { groups: readonly PictureGroup<T>[]; choices?: undefined }
+);
 
 /** A picture's shape, and its widest on a tablet. */
 const SHAPE = 98 / 122;
@@ -27,12 +35,39 @@ const MAX_WIDTH = 160;
 export function PictureChoices<T extends string>({
   label,
   choices,
+  groups,
+  ...pick
+}: PictureChoicesProps<T>) {
+  return (
+    <View role="radiogroup" aria-label={label} className="gap-6">
+      {groups ? (
+        groups.map((group) => (
+          <View key={group.title} className="gap-3">
+            <Text role="heading" className="px-1 font-sans text-body font-[600] text-text-primary">
+              {group.title}
+            </Text>
+            <Pictures choices={group.choices} {...pick} />
+          </View>
+        ))
+      ) : (
+        <Pictures choices={choices} {...pick} />
+      )}
+    </View>
+  );
+}
+
+function Pictures<T extends string>({
+  choices,
   picked,
   onPick,
-}: PictureChoicesProps<T>) {
+}: {
+  choices: readonly PictureChoice<T>[];
+  picked: T;
+  onPick: (value: T) => void;
+}) {
   const colors = useColors();
   return (
-    <View role="radiogroup" aria-label={label} className="flex-row flex-wrap gap-y-5">
+    <View className="flex-row flex-wrap gap-y-5">
       {choices.map((choice) => {
         const on = choice.value === picked;
         return (

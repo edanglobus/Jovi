@@ -183,6 +183,8 @@ export const en = {
   "appearance.look.dark": "Dark",
   "appearance.look.device": "Same as phone",
   "appearance.background": "Background",
+  "appearance.backgrounds.regular": "Regular",
+  "appearance.backgrounds.special": "Special",
   "appearance.background.clean": "Clean",
   "appearance.background.street": "{name}'s street",
   "appearance.background.road": "The S road",
