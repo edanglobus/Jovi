@@ -13,3 +13,11 @@
 - [x] Given no connection, when Today asks again, then "No connection" stays and gray boxes don't take its place
 - [x] Given Calendar or Customers while it loads, then the page doesn't move down when the line under its title comes
 - [x] Given reduced motion, then the opening page leaves with no fade
+
+## Blue, with movement (B1051)
+
+- [x] Given the app starts, then the phone's start screen and the opening page are one blue with the logo in the same size and place, in Light and Dark, and the clock is white once the app runs
+- [x] Given the opening page stands there, then the line draws itself to the dot, then "Your day, sorted" shows
+- [x] Given the day is there before the line is done, then the page leaves at once
+- [x] Given motion is turned off on the phone, then the whole logo shows at once and nothing moves
+- [x] Given a screen reader, then it says the app's name and the line, and nothing once the page leaves

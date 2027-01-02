@@ -57,7 +57,7 @@ Form pages (B450, `design/v4/login/phone-*.png`):
 
 | Name            | Props                                                                                                                                                                |
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `StartPage`     | `picture` (silent, in the middle), `logo`, `line`: while the app opens (B541)                                                                                        |
+| `StartPage`     | `name` (read aloud), `line`, `isLeaving?`: the blue page while the app opens; the logo draws itself (B1051)                                                          |
 | `AmountInput`   | `label`, `value` (with its `$`), `onChangeText`, `placeholder`, `disabled?`: the big amount of Close the job (B353)                                                  |
 | `CountRow`      | `title`, `line`, `count`, `disabled?`, `onLess`, `onMore`, `onRemove`, `words`: one part of Close the job (B353)                                                     |
 | `MoneyLines`    | `lines` (`{ key, label, amount, look? }`), `note?`: amounts with their words; `positive` for money to the reader (B353), `quiet` for parts of a total (B485)         |

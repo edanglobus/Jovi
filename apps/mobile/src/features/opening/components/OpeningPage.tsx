@@ -1,15 +1,10 @@
 import { StartPage } from "@jovi/ui";
+import { useEffect } from "react";
 import { t } from "../../../i18n";
-import { AppLogo, Mascot } from "../../brand";
+import { askLightClock } from "../../appearance";
 
-/** The same picture and place as the phone's own start screen in app.json, so nothing jumps from one to the other. */
-export function OpeningPage({ isLeaving }: { isLeaving?: boolean }) {
-  return (
-    <StartPage
-      picture={<Mascot pose="wave" size="start" />}
-      logo={<AppLogo />}
-      line={t("app.starting")}
-      isLeaving={isLeaving}
-    />
-  );
+/** Blue in Light and Dark, from the phone's own start screen in app.json until Today. */
+export function OpeningPage({ isLeaving = false }: { isLeaving?: boolean }) {
+  useEffect(() => (isLeaving ? undefined : askLightClock()), [isLeaving]);
+  return <StartPage name={t("app.name")} line={t("auth.welcome.title")} isLeaving={isLeaving} />;
 }

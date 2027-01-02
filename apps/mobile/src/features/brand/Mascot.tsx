@@ -1,6 +1,5 @@
 import type { MascotPose } from "@jovi/shared";
-import { Image, Platform } from "react-native";
-import { MASCOT_START } from "./mascot-start";
+import { Image } from "react-native";
 
 /** The poses the phone shows. One more: add it to scripts/brand-mascot.mjs and run it. */
 export const pictures = {
@@ -16,20 +15,19 @@ export const pictures = {
 
 /**
  * The product's character. Decoration only: silent to screen readers, so words must say it all.
- * Without a `size` he fills the room he is given; "start" is his size while the app opens.
+ * Without a `size` he fills the room he is given.
  */
 export function Mascot({
   pose,
   size = "100%",
 }: {
   pose: Exclude<keyof typeof pictures, "with-app">;
-  size?: number | "100%" | "start";
+  size?: number | "100%";
 }) {
-  const side = size === "start" ? MASCOT_START[Platform.OS === "ios" ? "ios" : "android"] : size;
   return (
     <Image
       source={pictures[pose]}
-      style={{ width: side, height: side }}
+      style={{ width: size, height: size }}
       resizeMode="contain"
       accessible={false}
       aria-hidden

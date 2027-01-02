@@ -43,9 +43,6 @@ export const PICTURES = [
  */
 const QUALITY = { pose: "82", moving: "60" };
 
-/** The phone's own start screen (app.json) takes only PNG. */
-const START_SCREEN = { file: "apps/mobile/assets/splash-mascot.png", pose: "wave", size: 900 };
-
 /**
  * What the API sends (apps/api/src/platform/mascot.ts): JPEG, as mail apps and phones show no WebP,
  * on his yellow, the color `bg/mascot`. `width` wider than `size` puts him in the middle of a banner.
@@ -145,7 +142,6 @@ async function main() {
       saveSmall(`${root}${folder}/mascot-${name}.webp`, bytesOf(drawn), QUALITY.moving);
     }
   }
-  await draw({ ...START_SCREEN, type: "image/png" });
   mkdirSync(`${root}apps/web/public/mascot`, { recursive: true });
   for (const picture of SENT) await draw({ ...picture, type: "image/jpeg", color: YELLOW });
   await browser.close();

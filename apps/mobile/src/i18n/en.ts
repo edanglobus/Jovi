@@ -16,7 +16,6 @@ import {
 // later with the same keys. Words fit any service business, not only locksmiths.
 export const en = {
   "app.name": PRODUCT_NAME,
-  "app.starting": "Getting your day ready",
   "app.tagline": "Jobs, team and money in one place",
   "app.crash.title": "Something went wrong",
   "app.crash.body": "Your data is safe. Try again.",

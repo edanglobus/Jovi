@@ -10,6 +10,9 @@ export const LOGO_LINE = {
   dot: { cx: 25, cy: 9.6, r: 2.6 },
 } as const;
 
+/** How big it is on the blue pages. The phone's own start screen has it in the same size (app.json). */
+export const START_LOGO = 124;
+
 /** How much of the line is drawn, 0 to 1. Nothing to do is not "all done". */
 export function shareDone(done: number, all: number): number {
   if (all <= 0) return 0;

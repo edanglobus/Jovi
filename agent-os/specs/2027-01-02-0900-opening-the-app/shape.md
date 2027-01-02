@@ -30,3 +30,16 @@ opening like you said you will do", with a picture of Today as gray boxes.
   characters nothing is saved
 - Someone logged out from elsewhere sees their own last day until the server answers, under a second
 - The web keeps no copy of customers in the browser
+
+## Blue (B1051, Edan 2027-01-02)
+
+Edan: "i prefer the blue screen that you did in the new design when open the app", and "You can do it dynamic". The
+only blue opening in the approved pictures is the welcome page (`design/v4/servlex-look/10-log-in-and-customer-pages.webp`):
+blue, the white logo, "Your day, sorted". So that one replaces Bax, on the phone's own start screen and on the opening
+page, the same in Light and Dark and in both looks.
+
+- The logo's line draws itself to its dot in 0.8 s, then the words come. Still loading: the dot beats slowly
+- It never holds Today: when the day is there, the page fades in 0.2 s, also in the middle of the line
+- The phone's start screen can't move, so it is the first frame: flat blue and the faint logo, in the same size and place
+- Motion turned off on the phone: the whole logo stands still
+- To check on an iPhone: the clock may be black for a moment, before the first page is there to ask for a white one
